@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Opportunity Curve Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "episode_id",
+    "chain_id",
+    "clock_domain",
+    "curve_view",
+    "base_token",
+    "amount_in_atomic",
+    "pool_uids",
+    "t0_ns",
+    "evidence_grade",
+    "coverage_status",
+    "horizons",
+    "artifact_paths",
+    "live_fill"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ats-opportunity/1.1"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chain_id": {
+      "const": 4663
+    },
+    "clock_domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "curve_view": {
+      "enum": [
+        "RETROSPECTIVE_FEED_ALIGNED",
+        "CAUSAL_AVAILABLE_INFORMATION"
+      ]
+    },
+    "base_token": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{40}$"
+    },
+    "amount_in_atomic": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "pool_uids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 2,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "t0_ns": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "evidence_grade": {
+      "enum": [
+        "Q_MATH",
+        "E_FULL_CALL",
+        "A_CONDITIONAL"
+      ]
+    },
+    "coverage_status": {
+      "enum": [
+        "COMPLETE_IN_SCOPE",
+        "LIMITED",
+        "UNKNOWN"
+      ]
+    },
+    "horizons": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "horizon_ms",
+          "status",
+          "reason",
+          "selected_state_hash",
+          "profit_lower_atomic",
+          "profit_upper_atomic",
+          "state_time_ns",
+          "timing_uncertainty_ns",
+          "target_time_ns",
+          "state_age_ns",
+          "source_resolution_ns",
+          "amount_out_atomic",
+          "gas_estimate_base_atomic",
+          "evidence_grade"
+        ],
+        "properties": {
+          "horizon_ms": {
+            "enum": [
+              0,
+              50,
+              100,
+              250,
+              500,
+              1000
+            ]
+          },
+          "status": {
+            "enum": [
+              "OBSERVED",
+              "BLOCK_DISCRETE",
+              "COALESCED",
+              "INSUFFICIENT_TIME_RESOLUTION",
+              "STATE_GAP",
+              "STALE_KNOWLEDGE",
+              "HOOK_UNMODELED",
+              "COST_UNKNOWN",
+              "INCLUSION_UNKNOWN"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "selected_state_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profit_lower_atomic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profit_upper_atomic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_time_ns": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timing_uncertainty_ns": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_time_ns": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "state_age_ns": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_resolution_ns": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_out_atomic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gas_estimate_base_atomic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_grade": {
+            "enum": [
+              "Q_MATH",
+              "E_FULL_CALL",
+              "A_CONDITIONAL"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "OBSERVED",
+                    "BLOCK_DISCRETE",
+                    "COALESCED"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "selected_state_hash": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{64}$"
+                },
+                "profit_lower_atomic": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "profit_upper_atomic": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "amount_out_atomic": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "gas_estimate_base_atomic": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "state_time_ns": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "reason": {
+                  "minLength": 1
+                },
+                "profit_lower_atomic": {
+                  "type": "null"
+                },
+                "profit_upper_atomic": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 0
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 50
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 100
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 250
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 500
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "horizon_ms": {
+                "const": 1000
+              }
+            },
+            "required": [
+              "horizon_ms"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    },
+    "artifact_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "live_fill": {
+      "const": false
+    }
+  }
+}

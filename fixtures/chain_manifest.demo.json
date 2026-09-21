@@ -1,0 +1,24 @@
+{
+  "schema_version": "ats-chain-manifest/1.1",
+  "chain_id": 4663,
+  "network_name": "Robinhood Chain",
+  "status": "DEMO_SYNTHETIC",
+  "contracts": {
+    "uniswap_v3_factory": {
+      "address": null,
+      "verification_status": "UNVERIFIED"
+    },
+    "uniswap_v4_pool_manager": {
+      "address": null,
+      "verification_status": "UNVERIFIED"
+    },
+    "pancake_v3_factory": {
+      "address": null,
+      "verification_status": "UNVERIFIED"
+    },
+    "ramses_cl_factory": {
+      "address": null,
+      "verification_status": "UNVERIFIED"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Offline validators only; Rust runtime does not use these packages.
+jsonschema>=4.22,<5
+PyYAML>=6,<7
+# Optional GUI verification: playwright (requires an installed browser).

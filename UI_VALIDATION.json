@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "engine": "/usr/bin/chromium",
+  "checks": {
+    "desktop_no_overflow": true,
+    "two_separate_curves": true,
+    "four_provider_rows": true,
+    "demo_banner": true,
+    "unknown_reasons_visible": true,
+    "html_input_is_text": true,
+    "mobile_no_overflow": true,
+    "no_external_http": true,
+    "no_js_errors": true
+  },
+  "errors": [],
+  "note": "Static synthetic demo only. Rust API server not compiled or tested."
+}

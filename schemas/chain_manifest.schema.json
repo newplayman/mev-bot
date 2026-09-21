@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Chain Manifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "chain_id",
+    "network_name",
+    "status",
+    "contracts"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-chain-manifest/1.1" },
+    "chain_id": { "type": "integer", "const": 4663 },
+    "network_name": { "type": "string" },
+    "status": { "enum": ["DEMO_SYNTHETIC", "TESTNET", "MAINNET_UNVERIFIED", "MAINNET_VERIFIED"] },
+    "contracts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["address", "verification_status"],
+        "properties": {
+          "address": { "type": ["string", "null"] },
+          "verification_status": { "enum": ["VERIFIED", "UNVERIFIED", "NOT_DEPLOYED", "MOCK_SYNTHETIC"] }
+        }
+      }
+    }
+  }
+}

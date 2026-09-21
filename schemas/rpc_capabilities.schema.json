@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS RPC Capabilities",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "provider_id",
+    "chain_id",
+    "status",
+    "capabilities"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-rpc-capabilities/1.1" },
+    "provider_id": { "type": "string" },
+    "chain_id": { "type": "integer", "const": 4663 },
+    "status": { "enum": ["HEALTHY", "DEGRADED", "UNSUPPORTED", "NOT_RUN", "DISABLED"] },
+    "capabilities": {
+      "type": "object",
+      "required": ["identity", "block_by_hash", "logs"],
+      "properties": {
+        "identity": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"] },
+        "block_by_hash": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"] },
+        "logs": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"] },
+        "trace_call": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"] },
+        "debug_trace": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"] }
+      }
+    }
+  }
+}

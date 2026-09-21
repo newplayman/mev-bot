@@ -1,0 +1,24 @@
+[Unit]
+Description=RH ATS read-only dashboard (scaffold; no collector)
+After=network.target
+
+[Service]
+Type=simple
+User=rhats
+Group=rhats
+WorkingDirectory=/opt/rh-ats
+ExecStart=/opt/rh-ats/bin/ats serve --config /etc/rh-ats/demo.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/rh-ats/data
+UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=2G
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

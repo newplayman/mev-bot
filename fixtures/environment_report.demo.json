@@ -1,0 +1,9 @@
+{
+  "schema_version": "ats-env-report/1.1",
+  "profile": "DEMO",
+  "sqlite_version": "3.46.1",
+  "sqlite_wal_compatible": false,
+  "network_authorized": false,
+  "signing_enabled": false,
+  "broadcast_enabled": false
+}

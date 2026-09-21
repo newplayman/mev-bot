@@ -1,0 +1,43 @@
+test_01_docs_exist (__main__.PackageTests.test_01_docs_exist) ... ok
+test_02_json_files_parse (__main__.PackageTests.test_02_json_files_parse) ... ok
+test_03_toml_files_parse (__main__.PackageTests.test_03_toml_files_parse) ... ok
+test_04_yaml_parses (__main__.PackageTests.test_04_yaml_parses) ... ok
+test_05_schemas_are_valid (__main__.PackageTests.test_05_schemas_are_valid) ... ok
+test_06_demo_matches_schema (__main__.PackageTests.test_06_demo_matches_schema) ... ok
+test_07_provider_template_matches_schema (__main__.PackageTests.test_07_provider_template_matches_schema) ... ok
+test_08_actual_providers_disabled (__main__.PackageTests.test_08_actual_providers_disabled) ... ok
+test_09_same_keygroup_shared (__main__.PackageTests.test_09_same_keygroup_shared) ... ok
+test_10_safety_flags (__main__.PackageTests.test_10_safety_flags) ... ok
+test_11_provider_refs_exist (__main__.PackageTests.test_11_provider_refs_exist) ... ok
+test_12_sql_migration (__main__.PackageTests.test_12_sql_migration) ... ok
+test_13_sql_negative_budget_rejected (__main__.PackageTests.test_13_sql_negative_budget_rejected) ... ok
+test_14_sql_overspend_rejected (__main__.PackageTests.test_14_sql_overspend_rejected) ... ok
+test_15_sql_conditional_reserve (__main__.PackageTests.test_15_sql_conditional_reserve) ... ok
+test_16_sql_live_pnl_rejected (__main__.PackageTests.test_16_sql_live_pnl_rejected) ... ok
+test_17_sql_bad_raw_amount_rejected (__main__.PackageTests.test_17_sql_bad_raw_amount_rejected) ... ok
+test_18_sql_unknown_profit_rejected (__main__.PackageTests.test_18_sql_unknown_profit_rejected) ... ok
+test_19_sql_zero_lock_rejected (__main__.PackageTests.test_19_sql_zero_lock_rejected) ... ok
+test_20_budget_tariff (__main__.PackageTests.test_20_budget_tariff) ... ok
+test_21_unknown_cost_not_zero (__main__.PackageTests.test_21_unknown_cost_not_zero) ... ok
+test_22_example_arithmetic (__main__.PackageTests.test_22_example_arithmetic) ... ok
+test_23_no_cross_provider_total (__main__.PackageTests.test_23_no_cross_provider_total) ... ok
+test_24_js_syntax (__main__.PackageTests.test_24_js_syntax) ... ok
+test_25_no_unsafe_dom_or_cdn (__main__.PackageTests.test_25_no_unsafe_dom_or_cdn) ... ok
+test_26_demo_is_synthetic (__main__.PackageTests.test_26_demo_is_synthetic) ... ok
+test_27_curves_are_six_points (__main__.PackageTests.test_27_curves_are_six_points) ... ok
+test_28_no_fabricated_lock (__main__.PackageTests.test_28_no_fabricated_lock) ... ok
+test_29_http_client_single_module (__main__.PackageTests.test_29_http_client_single_module) ... ok
+test_30_unimplemented_is_explicit (__main__.PackageTests.test_30_unimplemented_is_explicit) ... ok
+test_31_rs_modules_exist (__main__.PackageTests.test_31_rs_modules_exist) ... ok
+test_32_baseline_is_preserved (__main__.PackageTests.test_32_baseline_is_preserved) ... ok
+test_33_no_loopback_override (__main__.PackageTests.test_33_no_loopback_override) ... ok
+test_34_config_separates_demo (__main__.PackageTests.test_34_config_separates_demo) ... ok
+test_35_formal_plan_not_runtime (__main__.PackageTests.test_35_formal_plan_not_runtime) ... ok
+test_36_pricing_correction_documented (__main__.PackageTests.test_36_pricing_correction_documented) ... ok
+test_37_rust_unit_tests_present (__main__.PackageTests.test_37_rust_unit_tests_present) ... ok
+test_38_wal_gate_is_in_source (__main__.PackageTests.test_38_wal_gate_is_in_source) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 0.363s
+
+OK

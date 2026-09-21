@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Provider evidence and native quotas",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "account_accessed",
+    "providers",
+    "checked_date"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ats-provider-evidence/1.1"
+    },
+    "account_accessed": {
+      "type": "boolean"
+    },
+    "checked_date": {
+      "type": "string"
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "provider",
+          "chain_id",
+          "unit",
+          "account_remaining",
+          "capabilities_status"
+        ],
+        "properties": {
+          "chain_id": {
+            "const": 4663
+          },
+          "account_remaining": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

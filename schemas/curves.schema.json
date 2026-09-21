@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Dual Curves",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "episode_id",
+    "horizons_ms",
+    "r_curve",
+    "c_curve"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-curves/1.1" },
+    "episode_id": { "type": "string" },
+    "horizons_ms": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "r_curve": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["horizon_ms", "status"],
+        "properties": {
+          "horizon_ms": { "type": "integer" },
+          "status": { "enum": ["SURVIVED", "EXPIRED", "DECAYED", "GAP", "UNKNOWN"] },
+          "profit_raw": { "type": ["string", "null"] },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "c_curve": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["horizon_ms", "status"],
+        "properties": {
+          "horizon_ms": { "type": "integer" },
+          "status": { "enum": ["SURVIVED", "EXPIRED", "DECAYED", "GAP", "UNKNOWN"] },
+          "profit_raw": { "type": ["string", "null"] },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

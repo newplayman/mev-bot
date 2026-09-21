@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Run Verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "overall",
+    "dimensions",
+    "economic_evidence",
+    "actual_run_seconds",
+    "coverage_denominator_known",
+    "unknown_fraction",
+    "source_profile",
+    "outbound_write_count",
+    "live_pnl",
+    "artifact_paths"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ats-verdict/1.1"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "overall": {
+      "enum": [
+        "DELIVERED_NOT_RUN",
+        "PASS_RESEARCH_NO_EDGE",
+        "PASS_RESEARCH_CANDIDATE",
+        "LIMITED_COVERAGE_OR_TIMING",
+        "STOPPED_BUDGET",
+        "STOPPED_STORAGE",
+        "FAIL_SAFETY",
+        "FAIL_ENGINEERING",
+        "PARTIAL",
+        "SCAFFOLD_PROVIDED_NOT_COMPILED"
+      ]
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "safety",
+        "engineering",
+        "data_quality",
+        "coverage",
+        "temporal_evidence",
+        "economic_evidence",
+        "budget"
+      ],
+      "properties": {
+        "safety": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "engineering": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "data_quality": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "coverage": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "temporal_evidence": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "economic_evidence": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "budget": {
+          "enum": [
+            "PASS",
+            "LIMITED",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        }
+      }
+    },
+    "economic_evidence": {
+      "enum": [
+        "NOT_EVALUATED",
+        "INSUFFICIENT_EVIDENCE",
+        "NO_EDGE_IN_OBSERVED_SCOPE",
+        "STRUCTURAL_EDGE_ONLY",
+        "CONDITIONAL_CANDIDATE"
+      ]
+    },
+    "actual_run_seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage_denominator_known": {
+      "type": "boolean"
+    },
+    "unknown_fraction": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_profile": {
+      "enum": [
+        "FREE_MULTIPROVIDER_BOUNDED",
+        "CAPPED_PROVIDER_REPLAY",
+        "DEMO",
+        "NOT_RUN"
+      ]
+    },
+    "outbound_write_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "live_pnl": {
+      "type": "null"
+    },
+    "artifact_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outbound_write_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "overall": {
+            "const": "FAIL_SAFETY"
+          },
+          "dimensions": {
+            "properties": {
+              "safety": {
+                "const": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

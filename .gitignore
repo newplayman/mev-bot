@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+data/
+reports/local/
+rust/target/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pem
+*.key

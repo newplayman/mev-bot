@@ -1,0 +1,25 @@
+{
+  "schema_version": "ats-verdict/1.1",
+  "run_id": "demo-run-1",
+  "overall": "DELIVERED_NOT_RUN",
+  "dimensions": {
+    "safety": "PASS",
+    "engineering": "PASS",
+    "data_quality": "LIMITED",
+    "coverage": "NOT_RUN",
+    "temporal_evidence": "NOT_RUN",
+    "economic_evidence": "NOT_RUN",
+    "budget": "PASS"
+  },
+  "economic_evidence": "NOT_EVALUATED",
+  "actual_run_seconds": 0,
+  "coverage_denominator_known": false,
+  "unknown_fraction": null,
+  "source_profile": "DEMO",
+  "outbound_write_count": 0,
+  "live_pnl": null,
+  "artifact_paths": [
+    "data/demo/ats.sqlite",
+    "fixtures/dashboard.demo.json"
+  ]
+}

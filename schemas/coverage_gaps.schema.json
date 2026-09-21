@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Coverage Gaps",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "total_venues_catalogued",
+    "eligible_venues_count",
+    "venues"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-coverage-gaps/1.1" },
+    "total_venues_catalogued": { "type": "integer", "minimum": 0 },
+    "eligible_venues_count": { "type": "integer", "minimum": 0 },
+    "venues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["venue", "status", "catalogued", "eligible", "address_status"],
+        "properties": {
+          "venue": { "type": "string" },
+          "status": { "type": "string" },
+          "catalogued": { "type": "integer" },
+          "eligible": { "type": "integer" },
+          "address_status": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": "ats-curves/1.1",
+  "episode_id": "ep-demo-1",
+  "horizons_ms": [0, 50, 100, 250, 500, 1000],
+  "r_curve": [
+    { "horizon_ms": 0, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 50, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 100, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 250, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 500, "status": "EXPIRED", "profit_raw": null, "reason": "HORIZON_EXCEEDED" },
+    { "horizon_ms": 1000, "status": "EXPIRED", "profit_raw": null, "reason": "HORIZON_EXCEEDED" }
+  ],
+  "c_curve": [
+    { "horizon_ms": 0, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 50, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 100, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 250, "status": "SURVIVED", "profit_raw": "1000000", "reason": null },
+    { "horizon_ms": 500, "status": "EXPIRED", "profit_raw": null, "reason": "HORIZON_EXCEEDED" },
+    { "horizon_ms": 1000, "status": "EXPIRED", "profit_raw": null, "reason": "HORIZON_EXCEEDED" }
+  ]
+}

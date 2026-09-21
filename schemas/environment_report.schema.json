@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Environment Report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "profile",
+    "sqlite_wal_compatible",
+    "network_authorized",
+    "signing_enabled",
+    "broadcast_enabled"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-env-report/1.1" },
+    "profile": { "type": "string" },
+    "sqlite_version": { "type": "string" },
+    "sqlite_wal_compatible": { "type": "boolean" },
+    "network_authorized": { "type": "boolean" },
+    "signing_enabled": { "type": "boolean", "const": false },
+    "broadcast_enabled": { "type": "boolean", "const": false }
+  }
+}

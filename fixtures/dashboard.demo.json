@@ -1,0 +1,204 @@
+{
+  "schema_version": "ats-dashboard/1.1",
+  "data_kind": "DEMO_SYNTHETIC",
+  "status": "SCAFFOLD_DEMO_NOT_MARKET_DATA",
+  "run_id": "demo-ui-only",
+  "segment_id": "demo-01",
+  "chain_id": 4663,
+  "collector": "成都 · 布局演示，未测网络",
+  "market_ready": false,
+  "live_pnl": null,
+  "observed_seconds": 0,
+  "target_seconds": 604800,
+  "message": "所有曲线与配额用量均为合成布局数据；未读取 RH 市场、未签名、未广播。",
+  "safety": {
+    "signing": false,
+    "broadcast": false,
+    "paid_authorized": false,
+    "write_count": 0,
+    "count_source": "DEMO_FIXTURE"
+  },
+  "providers": [
+    {
+      "id": "Alchemy / key-A",
+      "account": "alchemy-account-1",
+      "role": "ARCHIVE · 待实测",
+      "state": "UNVERIFIED",
+      "p95_ms": null,
+      "failure_domain": "未知上游",
+      "quota": "ALCHEMY_CU"
+    },
+    {
+      "id": "Alchemy / key-B",
+      "account": "alchemy-account-1",
+      "role": "同账户备用，不增配额",
+      "state": "DISABLED",
+      "p95_ms": null,
+      "failure_domain": "同账户/未独立",
+      "quota": "ALCHEMY_CU"
+    },
+    {
+      "id": "dRPC / key-A",
+      "account": "drpc-account-1",
+      "role": "LOGS · 待实测",
+      "state": "UNVERIFIED",
+      "p95_ms": null,
+      "failure_domain": "未知上游",
+      "quota": "DRPC_CU"
+    },
+    {
+      "id": "Quicknode / key-A",
+      "account": "quicknode-account-1",
+      "role": "WS · 待实测",
+      "state": "UNVERIFIED",
+      "p95_ms": null,
+      "failure_domain": "未知上游",
+      "quota": "CREDIT_UNVERIFIED"
+    }
+  ],
+  "quotas": [
+    {
+      "account": "alchemy-account-1",
+      "unit": "ALCHEMY_CU",
+      "cap": "30000000",
+      "used": "6000000",
+      "reserved": "1000000",
+      "fraction": 0.2333,
+      "status": "DEMO · 非账户实际余额"
+    },
+    {
+      "account": "drpc-account-1",
+      "unit": "DRPC_CU",
+      "cap": "210000000",
+      "used": "21000000",
+      "reserved": "0",
+      "fraction": 0.1,
+      "status": "DEMO · 非账户实际余额"
+    },
+    {
+      "account": "quicknode-account-1",
+      "unit": "CREDIT_UNVERIFIED",
+      "cap": null,
+      "used": null,
+      "reserved": null,
+      "fraction": null,
+      "status": "UNKNOWN · 不计入可用预算"
+    }
+  ],
+  "coverage": [
+    {
+      "venue": "Uniswap V3",
+      "status": "MODEL_NOT_IMPLEMENTED",
+      "catalogued": null,
+      "eligible": null
+    },
+    {
+      "venue": "Uniswap V4",
+      "status": "HOOKS_NOT_VERIFIED",
+      "catalogued": null,
+      "eligible": null
+    },
+    {
+      "venue": "Fables",
+      "status": "DEPLOYMENT_UNVERIFIED",
+      "catalogued": null,
+      "eligible": null
+    },
+    {
+      "venue": "RamsesX",
+      "status": "DEPLOYMENT_UNVERIFIED",
+      "catalogued": null,
+      "eligible": null
+    }
+  ],
+  "curves": [
+    {
+      "view": "R",
+      "title": "R · 事后状态曲线（合成示例）",
+      "horizons": [
+        0,
+        50,
+        100,
+        250,
+        500,
+        1000
+      ],
+      "values": [
+        1.2,
+        1.08,
+        0.89,
+        0.42,
+        null,
+        -0.04
+      ],
+      "reasons": [
+        "",
+        "",
+        "",
+        "",
+        "STATE_GAP",
+        ""
+      ],
+      "unit": "示例工作币 / 非真实收益"
+    },
+    {
+      "view": "C",
+      "title": "C · 当时可用信息曲线（合成示例）",
+      "horizons": [
+        0,
+        50,
+        100,
+        250,
+        500,
+        1000
+      ],
+      "values": [
+        null,
+        null,
+        0.38,
+        0.14,
+        null,
+        -0.08
+      ],
+      "reasons": [
+        "STATE_NOT_READY",
+        "INSUFFICIENT_TIME_RESOLUTION",
+        "",
+        "",
+        "STALE_KNOWLEDGE",
+        ""
+      ],
+      "unit": "示例工作币 / 非真实收益"
+    }
+  ],
+  "capital": {
+    "base_token": "未核实",
+    "example_capital": "500",
+    "time_to_flat_ms": null,
+    "scheduled_turnover": null,
+    "idle_fraction": null,
+    "live_pnl": null,
+    "status": "NOT_EVALUATED"
+  },
+  "quality": {
+    "coverage_fraction": null,
+    "unknown_fraction": null,
+    "clock_uncertainty_ms": null,
+    "complete_watermark": null,
+    "status": "NOT_MEASURED"
+  },
+  "funnel": {
+    "candidates": null,
+    "episodes": null,
+    "Q": null,
+    "E": null,
+    "A": null,
+    "scheduled": null
+  },
+  "blockers": [
+    "正式 Feed / Nitro 解码未实现",
+    "V3/V4/Hook 精确模型待实现",
+    "当前 Rust 骨架未编译，需目标主机构建",
+    "同一账户 Key 不增加免费额度；未知数据不填 0"
+  ]
+}

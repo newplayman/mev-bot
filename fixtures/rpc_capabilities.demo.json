@@ -1,0 +1,13 @@
+{
+  "schema_version": "ats-rpc-capabilities/1.1",
+  "provider_id": "mock-a-key-1",
+  "chain_id": 4663,
+  "status": "HEALTHY",
+  "capabilities": {
+    "identity": "PASS",
+    "block_by_hash": "PASS",
+    "logs": "PASS",
+    "trace_call": "NOT_RUN",
+    "debug_trace": "NOT_RUN"
+  }
+}

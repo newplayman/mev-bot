@@ -1,0 +1,150 @@
+# Target contract only; Rust CLI consumes demo.toml/providers.example.toml, not this YAML.
+schema_version: ats-full-research-plan/1.1
+mode: READONLY
+profile: FREE_MULTIPROVIDER_BOUNDED
+chain:
+  chain_id: 4663
+  official_feed: wss://feed.mainnet.chain.robinhood.com
+  official_public_rpc: https://rpc.mainnet.chain.robinhood.com
+  deployment_registry: https://developers.uniswap.org/deployments.json
+safety:
+  signing_enabled: false
+  broadcast_enabled: false
+  live_enabled: false
+  paid_authorized: false
+  external_write_count_required: 0
+  private_wallet_import_allowed: false
+run:
+  run_id: null
+  started_at_utc: null
+  observation_seconds: 604800
+  auto_extend: false
+  segment_on_config_change: true
+  pilot_seconds: 1800
+  pilot_cu_cap: 100000
+budget:
+  provider_native_units_must_not_be_added: true
+  balance_unknown_action: PILOT_ONLY
+  period_change_requires_evidence: true
+  persist_reservations: true
+  refund_failed_calls_without_evidence: false
+  inflight_safety_reserve_fraction: '0.30'
+  thresholds:
+  - '0.70'
+  - '0.85'
+  - '0.95'
+  - '1.00'
+  account_allocations:
+  - id: alchemy-account-1
+    unit: ALCHEMY_CU
+    remaining_verified: null
+    task_cap: null
+    subscription_micro_units_per_byte_doc: 40000
+  - id: drpc-account-1
+    unit: DRPC_CU
+    remaining_verified: null
+    task_cap: null
+  - id: quicknode-account-1
+    unit: UNKNOWN
+    remaining_verified: null
+    task_cap: null
+public_rpc:
+  enabled_for_bounded_repair: true
+  own_requests_per_second: '0.2'
+  own_burst: 1
+  use_as_unlimited_fallback: false
+  respect_retry_after: true
+scope:
+  requested_venues:
+  - uniswap_v3
+  - uniswap_v4
+  - fables
+  - ramsesx
+  catalogue_goal: verified_deployments_all_discoverable_pools
+  high_resolution_initial_pool_target: 8
+  high_resolution_preflight_max: 12
+  capped_replay_pool_target: 32
+  capped_replay_pool_max: 64
+  freeze_before_formal_run: true
+  unknown_adapter_action: EXCLUDE_FROM_EXECUTABLE_SET
+  price_token_identity: chain_id_and_contract_address
+  venue_registry_path: templates/venue_registry.template.json
+state:
+  coherent_block_hash_required: true
+  unknown_tick_action: STATE_RANGE_INCOMPLETE
+  unknown_fee_action: COST_UNKNOWN
+  maintain_knowledge_timestamps: true
+  keep_snapshot_and_all_used_events: true
+  remote_historical_override_allowed: false
+curves:
+  horizons_ms:
+  - 0
+  - 50
+  - 100
+  - 250
+  - 500
+  - 1000
+  views:
+  - RETROSPECTIVE_FEED_ALIGNED
+  - CAUSAL_AVAILABLE_INFORMATION
+  fixed_route_and_amount: true
+  interpolate_missing: false
+  unknown_as_zero: false
+  future_data_in_causal_decision: false
+search:
+  max_hops: 3
+  repeated_liquidity_domain_allowed: false
+  capital_units_example: '500'
+  base_token_address: null
+  amount_grid_units:
+  - '25'
+  - '50'
+  - '100'
+  - '200'
+  - '300'
+  - '500'
+  - '1000'
+  max_inflight_routes: 1
+  release_delay_scenarios_ms:
+  - 1000
+  - 3000
+  - 10000
+  assume_flash_loan: false
+  reoptimize_on_future_state: false
+storage:
+  data_dir: /var/lib/rh-ats
+  raw_feed_retention_mode: scoped
+  min_free_fraction_to_continue: '0.05'
+  min_free_fraction_to_expand: '0.10'
+  retain_seven_day_sequence_clock_hashes: true
+  retain_all_economic_evidence: true
+  sqlite_wal_fixed_version_required: true
+report:
+  live_pnl_must_be_null: true
+  unknown_denominator_must_be_null: true
+  synthetic_fixtures_in_market_samples: false
+  allow_full_coverage_claim_without_verified_denominator: false
+implementation_status: TARGET_CONTRACT_NOT_RUNTIME_CONFIG
+rpc_pool:
+  capability_status_default: UNKNOWN
+  quota_scope: ACCOUNT_AND_BILLING_PERIOD
+  rate_scopes:
+  - ACCOUNT
+  - APP_IF_VERIFIED
+  - EGRESS_IP_IF_APPLICABLE
+  independent_verification_requires_distinct_failure_domain: true
+  same_provider_new_key_bypasses_quota: false
+  majority_vote_is_consensus_proof: false
+  immutable_cache_requires_block_hash: true
+  verification_bypasses_shared_cache: true
+  max_attempts_total: 3
+  ws_sticky: true
+  allow_hedged_calls: false
+  real_provider_default_enabled: false
+dashboard:
+  enabled: true
+  listen: 127.0.0.1:8787
+  read_only: true
+  refresh_seconds: 5
+  direct_rpc_allowed: false
+  demo_fallback_on_failure: false

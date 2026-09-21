@@ -1,0 +1,77 @@
+schema_version = "ats-runtime/1.1"
+profile = "DEMO"
+chain_id = 4663
+database = "data/demo/ats.sqlite"
+listen = "127.0.0.1:8787"
+[safety]
+network_authorized = false
+paid_authorized = false
+signing_enabled = false
+broadcast_enabled = false
+max_response_bytes = 1048576
+max_attempts = 3
+
+[[quotas]]
+id = "mock-account-a"
+period_id = "demo-fixed-period"
+unit_label = "MOCK_CU"
+hard_cap_micro_units = 1000000000
+evidence_status = "DEMO_SYNTHETIC"
+[[quotas]]
+id = "mock-account-b"
+period_id = "demo-fixed-period"
+unit_label = "MOCK_REQUEST"
+hard_cap_micro_units = 1000000000
+evidence_status = "DEMO_SYNTHETIC"
+[[rates]]
+id = "mock-a-rate"
+minimum_interval_ms = 0
+[[rates]]
+id = "mock-b-rate"
+minimum_interval_ms = 0
+
+[[providers]]
+id = "mock-a-key-1"
+kind = "mock"
+enabled = true
+paid = false
+endpoint_env = "UNUSED_MOCK"
+allowed_host = "unused.invalid"
+quota_id = "mock-account-a"
+rate_id = "mock-a-rate"
+failure_domain = "mock-backend-a"
+capabilities = ["identity", "block_by_hash"]
+max_logs_blocks = 10
+[providers.method_micro_units]
+eth_chainId = 0
+eth_getBlockByHash = 20000000
+[[providers]]
+id = "mock-a-key-2"
+kind = "mock"
+enabled = true
+paid = false
+endpoint_env = "UNUSED_MOCK"
+allowed_host = "unused.invalid"
+quota_id = "mock-account-a"
+rate_id = "mock-a-rate"
+failure_domain = "mock-backend-a"
+capabilities = ["identity", "block_by_hash"]
+max_logs_blocks = 10
+[providers.method_micro_units]
+eth_chainId = 0
+eth_getBlockByHash = 20000000
+[[providers]]
+id = "mock-b"
+kind = "mock"
+enabled = true
+paid = false
+endpoint_env = "UNUSED_MOCK"
+allowed_host = "unused.invalid"
+quota_id = "mock-account-b"
+rate_id = "mock-b-rate"
+failure_domain = "mock-backend-b"
+capabilities = ["identity", "block_by_hash"]
+max_logs_blocks = 100
+[providers.method_micro_units]
+eth_chainId = 1000000
+eth_getBlockByHash = 1000000

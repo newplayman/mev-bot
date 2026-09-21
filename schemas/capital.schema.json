@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Capital Schedule",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "base_token",
+    "capital_amount",
+    "scheduled_turnover",
+    "time_to_flat_ms",
+    "idle_fraction",
+    "status"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-capital/1.1" },
+    "base_token": { "type": "string" },
+    "capital_amount": { "type": "string" },
+    "scheduled_turnover": { "type": ["string", "number", "null"] },
+    "time_to_flat_ms": { "type": ["integer", "null"] },
+    "idle_fraction": { "type": ["number", "null"] },
+    "status": { "type": "string" }
+  }
+}

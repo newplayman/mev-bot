@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS dashboard v1.1",
+  "type": "object",
+  "required": [
+    "data_kind",
+    "status",
+    "live_pnl",
+    "providers",
+    "quotas",
+    "curves",
+    "coverage"
+  ],
+  "properties": {
+    "data_kind": {
+      "enum": [
+        "DEMO_SYNTHETIC",
+        "OBSERVATION",
+        "NOT_RUN"
+      ]
+    },
+    "live_pnl": {
+      "type": "null"
+    },
+    "market_ready": {
+      "type": "boolean"
+    },
+    "providers": {
+      "type": "array"
+    },
+    "quotas": {
+      "type": "array"
+    },
+    "curves": {
+      "type": "array"
+    },
+    "coverage": {
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "data_kind": {
+            "const": "DEMO_SYNTHETIC"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "market_ready": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

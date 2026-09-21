@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "offline_contract_tests": 40,
+  "failures": 0,
+  "errors": 0,
+  "python_sqlite_version": "3.46.1",
+  "cargo_detected": true,
+  "rust_compile": "PASS",
+  "rust_tests_provided": 50,
+  "rust_tests_executed": 50,
+  "market_rpc_calls": 0,
+  "market_run_started": false,
+  "note": "SQL tests use in-memory SQLite and do not validate a production WAL deployment."
+}

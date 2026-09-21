@@ -1,0 +1,19 @@
+{
+  "description": "Fault fixture where RPC ignores EIP-1898 blockHash parameter in eth_getLogs and returns latest block logs instead",
+  "requested_anchor": {
+    "chain_id": 4663,
+    "block_number": 200,
+    "block_hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "returned_logs": [
+    {
+      "address": "0x1111111111111111111111111111111111111111",
+      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "blockNumber": "0xc9",
+      "data": "0x",
+      "logIndex": "0x0"
+    }
+  ],
+  "expected_error": "EIP1898_BLOCK_HASH_MISMATCH",
+  "expected_action": "CIRCUIT_BREAKER_ABORT"
+}

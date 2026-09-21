@@ -1,0 +1,64 @@
+{
+  "schema_version": "ats-venue-registry/1.0",
+  "chain_id": 4663,
+  "generated_at": null,
+  "status": "TEMPLATE_NOT_VERIFIED",
+  "sources": [
+    "https://docs.robinhood.com/chain/connecting/",
+    "https://developers.uniswap.org/deployments.json"
+  ],
+  "venues": [
+    {
+      "name": "uniswap_v3",
+      "status": "UNVERIFIED_DEPLOYMENT",
+      "model_family": "v3",
+      "contracts": [],
+      "code_hashes": [],
+      "abi_hash": null,
+      "source_urls": [],
+      "liquidity_domain_ids": [],
+      "pools": [],
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Runtime source and onchain verification required"
+    },
+    {
+      "name": "uniswap_v4",
+      "status": "UNVERIFIED_DEPLOYMENT",
+      "model_family": "v4",
+      "contracts": [],
+      "code_hashes": [],
+      "abi_hash": null,
+      "source_urls": [],
+      "liquidity_domain_ids": [],
+      "pools": [],
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Runtime source and onchain verification required"
+    },
+    {
+      "name": "fables",
+      "status": "UNVERIFIED_DEPLOYMENT",
+      "model_family": "v4_hook_candidate",
+      "contracts": [],
+      "code_hashes": [],
+      "abi_hash": null,
+      "source_urls": [],
+      "liquidity_domain_ids": [],
+      "pools": [],
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Runtime source and onchain verification required"
+    },
+    {
+      "name": "ramsesx",
+      "status": "UNVERIFIED_DEPLOYMENT",
+      "model_family": "version_specific_unknown",
+      "contracts": [],
+      "code_hashes": [],
+      "abi_hash": null,
+      "source_urls": [],
+      "liquidity_domain_ids": [],
+      "pools": [],
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Runtime source and onchain verification required"
+    }
+  ]
+}

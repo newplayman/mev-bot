@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATS Cost Forecast",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "forecast_horizon_days",
+    "currency",
+    "providers"
+  ],
+  "properties": {
+    "schema_version": { "const": "ats-cost-forecast/1.1" },
+    "forecast_horizon_days": { "type": "integer", "minimum": 1 },
+    "currency": { "type": "string" },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["provider_id", "unit_label", "projected_usage", "estimated_cost"],
+        "properties": {
+          "provider_id": { "type": "string" },
+          "unit_label": { "type": "string" },
+          "projected_usage": { "type": "number", "minimum": 0 },
+          "estimated_cost": { "type": "string" }
+        }
+      }
+    }
+  }
+}

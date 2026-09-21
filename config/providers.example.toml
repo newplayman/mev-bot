@@ -1,0 +1,89 @@
+# Scaffold preflight only; NOT the full 7-day collector config.
+# Set the complete HTTPS URL in the named environment variable on YOUR host.
+# URLs/keys are never pasted into reports. All providers start disabled.
+schema_version = "ats-runtime/1.1"
+profile = "READONLY_PREFLIGHT"
+chain_id = 4663
+database = "data/preflight/ats.sqlite"
+listen = "127.0.0.1:8787"
+[safety]
+network_authorized = false
+paid_authorized = false
+signing_enabled = false
+broadcast_enabled = false
+max_response_bytes = 1048576
+max_attempts = 3
+
+# Pilot caps, NOT a declaration of account remaining balances.
+[[quotas]]
+id = "alchemy-account-1"
+period_id = "PILOT_PERIOD_VERIFY_LOCALLY"
+unit_label = "ALCHEMY_CU"
+hard_cap_micro_units = 1000000000
+evidence_status = "PILOT_ONLY_BALANCE_UNVERIFIED"
+[[quotas]]
+id = "drpc-account-1"
+period_id = "PILOT_PERIOD_VERIFY_LOCALLY"
+unit_label = "DRPC_CU"
+hard_cap_micro_units = 1000000000
+evidence_status = "PILOT_ONLY_BALANCE_UNVERIFIED"
+[[quotas]]
+id = "quicknode-account-1"
+period_id = "PILOT_PERIOD_VERIFY_LOCALLY"
+unit_label = "QUICKNODE_CREDIT_UNVERIFIED"
+hard_cap_micro_units = 100000000
+evidence_status = "PILOT_ONLY_BALANCE_UNVERIFIED"
+[[rates]]
+id = "alchemy-account-total"
+minimum_interval_ms = 5000
+[[rates]]
+id = "drpc-office-egress"
+minimum_interval_ms = 5000
+[[rates]]
+id = "quicknode-account-total"
+minimum_interval_ms = 5000
+
+[[providers]]
+id = "alchemy-rh-1"
+kind = "https"
+enabled = false
+paid = false
+endpoint_env = "ATS_ALCHEMY_RH_HTTP"
+allowed_host = "robinhood-mainnet.g.alchemy.com"
+quota_id = "alchemy-account-1"
+rate_id = "alchemy-account-total"
+failure_domain = "alchemy-backend-unknown"
+capabilities = ["identity"]
+max_logs_blocks = 10
+[providers.method_micro_units]
+eth_chainId = 0
+
+[[providers]]
+id = "drpc-rh-1"
+kind = "https"
+enabled = false
+paid = false
+endpoint_env = "ATS_DRPC_RH_HTTP"
+allowed_host = "lb.drpc.live"
+quota_id = "drpc-account-1"
+rate_id = "drpc-office-egress"
+failure_domain = "drpc-upstream-unknown"
+capabilities = ["identity"]
+max_logs_blocks = 0
+[providers.method_micro_units]
+eth_chainId = 10000000 # Conservative pilot estimate; not a verified billing tariff.
+
+[[providers]]
+id = "quicknode-rh-1"
+kind = "https"
+enabled = false
+paid = false
+endpoint_env = "ATS_QUICKNODE_RH_HTTP"
+allowed_host = "REPLACE_WITH_EXACT_HOST_FROM_YOUR_DASHBOARD"
+quota_id = "quicknode-account-1"
+rate_id = "quicknode-account-total"
+failure_domain = "quicknode-backend-unknown"
+capabilities = ["identity"]
+max_logs_blocks = 0
+[providers.method_micro_units]
+eth_chainId = 1000000 # Unverified pilot reservation only.

@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RH ATS · 只读研究台</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><div><span class="eyebrow">RH / ATOMIC TURNOVER SHADOW</span><h1>链上机会研究台 <small>v1.1</small></h1></div><span class="pill">READ ONLY</span></header>
+<div id="banner" class="banner">正在读取本地快照……</div>
+<main><section class="metrics" id="summary"></section>
+<section class="panel"><div class="heading"><h2>RPC 健康与账户分组</h2><span>来源能力须预检；Key ≠ 独立配额</span></div><div class="table-wrap"><table><thead><tr><th>接入别名</th><th>角色</th><th>账户</th><th>状态</th><th>P95</th><th>故障域</th></tr></thead><tbody id="providers"></tbody></table></div></section>
+<section class="panel"><div class="heading"><h2>原生配额账本</h2><span>不同服务商单位不可相加</span></div><div class="quotas" id="quotas"></div></section>
+<div id="curves" class="two-col"></div>
+<div class="two-col"><section class="panel"><h2>覆盖与证据等级</h2><div id="coverage"></div></section><section class="panel"><h2>同一资金 · 周转与缺口</h2><div id="capital"></div><p class="note">只读情景不是实盘收益；等待时间与互斥冲突必须计入。</p></section></div>
+<section class="panel"><div class="heading"><h2>最新机会 Episodes</h2><span>/api/episodes 样本</span></div><div class="table-wrap"><table><thead><tr><th>Episode ID</th><th>Route</th><th>Base Token</th><th>Size</th><th>Amount Out Raw</th><th>Grade</th></tr></thead><tbody id="episodes"></tbody></table></div></section>
+<section class="panel"><h2>当前阻塞项</h2><div id="blockers"></div></section>
+<footer id="footer">数据只从本地快照读取；刷新页面不调用任何外部 RPC。</footer></main><script src="/app.js"></script></body></html>

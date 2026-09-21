@@ -1,0 +1,19 @@
+{
+  "schema_version": "ats-cost-forecast/1.1",
+  "forecast_horizon_days": 7,
+  "currency": "USD",
+  "providers": [
+    {
+      "provider_id": "mock-a-key-1",
+      "unit_label": "MOCK_CU",
+      "projected_usage": 500000.0,
+      "estimated_cost": "0.00"
+    },
+    {
+      "provider_id": "mock-a-key-2",
+      "unit_label": "MOCK_CU",
+      "projected_usage": 500000.0,
+      "estimated_cost": "0.00"
+    }
+  ]
+}
