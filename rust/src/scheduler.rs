@@ -111,6 +111,13 @@ pub fn compute_locked_duration_union(intervals: &[(u64, u64)]) -> u64 {
     total_locked.saturating_add(cur_end.saturating_sub(cur_start))
 }
 
+#[derive(Clone, Debug)]
+pub struct ActivePosition {
+    pub amount: U256,
+    pub release_at_ms: u64,
+    pub pools: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScheduledEvent {
     pub event_id: String,
@@ -121,6 +128,8 @@ pub struct ScheduledEvent {
     pub scenario_only: bool,
     pub pool_conflict: bool,
     pub self_impact: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scenario_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -128,6 +137,9 @@ pub struct CapitalReport {
     pub base_token: String,
     pub initial_capital: Amount,
     pub scheduled_turnover: Option<f64>,
+    pub turnover_per_day: Option<f64>,
+    pub capital_utilization_amount_time: Option<f64>,
+    pub time_idle_no_position_ms: Option<u64>,
     pub idle_fraction: Option<f64>,
     pub time_to_flat_ms: Option<u64>,
     pub scheduled_count: u64,
@@ -136,12 +148,34 @@ pub struct CapitalReport {
     pub status: &'static str,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CapitalScenarioRecord {
+    pub scenario_id: String,
+    pub run_id: String,
+    pub base_token_address: String,
+    pub initial_capital_raw: String,
+    pub lock_model: String,
+    pub turnover_total: Option<f64>,
+    pub turnover_per_day: Option<f64>,
+    pub capital_utilization_amount_time: Option<f64>,
+    pub time_idle_no_position_ms: Option<u64>,
+    pub scheduled_count: u64,
+    pub completed_count: u64,
+    pub unfinished_count: u64,
+    pub right_censored_count: u64,
+    pub unfinished_amount_raw: String,
+    pub completed_input_raw: String,
+    pub conflict_count: u64,
+    pub observed_ms: u64,
+    pub status: String,
+}
+
 // A constrained capital SCENARIO, not a counterfactual market simulator or live PnL.
 pub struct CapitalScheduler {
     pub base_token: String,
     capital: U256,
-    locked_until_ms: u64,
-    locked_pools: std::collections::BTreeMap<String, u64>,
+    scenario_id: Option<String>,
+    active_positions: Vec<ActivePosition>,
     episodes: BTreeSet<String>,
     pub scheduled_input: U256,
     pub selected: u64,
@@ -162,8 +196,8 @@ impl CapitalScheduler {
         Self {
             base_token: token.to_string(),
             capital: capital.0,
-            locked_until_ms: 0,
-            locked_pools: std::collections::BTreeMap::new(),
+            scenario_id: None,
+            active_positions: Vec::new(),
             episodes: BTreeSet::new(),
             scheduled_input: U256::ZERO,
             selected: 0,
@@ -174,6 +208,14 @@ impl CapitalScheduler {
             conflict_count: 0,
             last_lock_duration_ms: 0,
         }
+    }
+
+    pub fn set_scenario_id(&mut self, scenario_id: &str) {
+        self.scenario_id = Some(scenario_id.to_string());
+    }
+
+    pub fn initial_capital(&self) -> Amount {
+        Amount(self.capital)
     }
 
     pub fn dedupe_opportunity_window(&mut self, key: &OpportunityWindowKey) -> bool {
@@ -233,20 +275,29 @@ impl CapitalScheduler {
             return Ok(false);
         }
 
-        // Check overall capital lock
-        if now_ms < self.locked_until_ms {
+        // 1. Capacity check against concurrently active positions
+        let active_locked: U256 = self
+            .active_positions
+            .iter()
+            .filter(|p| p.release_at_ms > now_ms)
+            .fold(U256::ZERO, |acc, p| acc.saturating_add(p.amount));
+
+        let available = self.capital.saturating_sub(active_locked);
+        if amount.0 > available {
             self.conflict_count = self.conflict_count.saturating_add(1);
             return Ok(false);
         }
 
-        // Check shared liquidity-domain/pool conflict
+        // 2. Shared liquidity-domain/pool conflict check with active positions
         for p in pools {
             let p_lower = p.to_lowercase();
-            if let Some(&until) = self.locked_pools.get(&p_lower) {
-                if now_ms < until {
-                    self.conflict_count = self.conflict_count.saturating_add(1);
-                    return Ok(false);
-                }
+            if self
+                .active_positions
+                .iter()
+                .any(|pos| pos.release_at_ms > now_ms && pos.pools.contains(&p_lower))
+            {
+                self.conflict_count = self.conflict_count.saturating_add(1);
+                return Ok(false);
             }
         }
 
@@ -260,17 +311,25 @@ impl CapitalScheduler {
 
         self.episodes.insert(episode.into());
         self.scheduled_input = total;
-        self.locked_until_ms = release;
-        for p in pools {
-            self.locked_pools.insert(p.to_lowercase(), release);
-        }
+        self.active_positions.push(ActivePosition {
+            amount: amount.0,
+            release_at_ms: release,
+            pools: pools.iter().map(|s| s.to_lowercase()).collect(),
+        });
         self.selected += 1;
         self.last_lock_duration_ms = release_delay_ms;
         self.total_locked_ms = self.total_locked_ms.saturating_add(release_delay_ms);
         self.intervals.push((now_ms, release));
 
+        let event_num = self.events.len() + 1;
+        let event_id = if let Some(ref sc_id) = self.scenario_id {
+            format!("{}-evt-{}", sc_id, event_num)
+        } else {
+            format!("cap-{}", event_num)
+        };
+
         self.events.push(ScheduledEvent {
-            event_id: format!("cap-{}", self.events.len() + 1),
+            event_id,
             episode_id: episode.to_string(),
             amount_in: amount.clone(),
             selected_at_ms: now_ms,
@@ -278,6 +337,7 @@ impl CapitalScheduler {
             scenario_only: true,
             pool_conflict: false,
             self_impact: !pools.is_empty(),
+            scenario_id: self.scenario_id.clone(),
         });
 
         Ok(true)
@@ -309,6 +369,90 @@ impl CapitalScheduler {
         Some(idle as f64 / total_wall_ms as f64)
     }
 
+    pub fn compute_scenario_metrics(
+        &self,
+        scenario_id: &str,
+        run_id: &str,
+        run_start_ms: u64,
+        run_stop_ms: u64,
+        lock_model: &str,
+    ) -> CapitalScenarioRecord {
+        let observed_ms = run_stop_ms.saturating_sub(run_start_ms).max(1);
+        let mut completed_count: u64 = 0;
+        let mut unfinished_count: u64 = 0;
+        let mut completed_input = U256::ZERO;
+        let mut unfinished_amount = U256::ZERO;
+        let mut integral_locked_amount_dt: u128 = 0;
+        let mut position_intervals: Vec<(u64, u64)> = Vec::new();
+
+        for e in &self.events {
+            let amt_u128: u128 = e.amount_in.0.try_into().unwrap_or(u128::MAX);
+            if e.release_at_ms <= run_stop_ms {
+                completed_count += 1;
+                completed_input = completed_input.saturating_add(e.amount_in.0);
+            } else {
+                unfinished_count += 1;
+                unfinished_amount = unfinished_amount.saturating_add(e.amount_in.0);
+            }
+
+            let overlap_start = e.selected_at_ms.max(run_start_ms);
+            let overlap_end = e.release_at_ms.min(run_stop_ms);
+            if overlap_end > overlap_start {
+                let dur = (overlap_end - overlap_start) as u128;
+                integral_locked_amount_dt =
+                    integral_locked_amount_dt.saturating_add(amt_u128.saturating_mul(dur));
+                position_intervals.push((overlap_start, overlap_end));
+            }
+        }
+
+        let cap_u128: u128 = self.capital.try_into().unwrap_or(1);
+        let completed_u128: u128 = completed_input.try_into().unwrap_or(0);
+        let turnover_total = if cap_u128 > 0 {
+            Some((completed_u128 as f64) / (cap_u128 as f64))
+        } else {
+            None
+        };
+
+        let turnover_per_day = turnover_total.map(|tot| tot * 86_400_000.0 / (observed_ms as f64));
+
+        let denominator = (cap_u128 as f64) * (observed_ms as f64);
+        let capital_utilization_amount_time = if denominator > 0.0 {
+            Some((integral_locked_amount_dt as f64) / denominator)
+        } else {
+            None
+        };
+
+        let any_position_locked_ms = compute_locked_duration_union(&position_intervals);
+        let time_idle_no_position_ms = Some(observed_ms.saturating_sub(any_position_locked_ms));
+
+        let status = if unfinished_count > 0 {
+            "CENSORED".to_string()
+        } else {
+            "VALID".to_string()
+        };
+
+        CapitalScenarioRecord {
+            scenario_id: scenario_id.to_string(),
+            run_id: run_id.to_string(),
+            base_token_address: self.base_token.clone(),
+            initial_capital_raw: self.capital.to_string(),
+            lock_model: lock_model.to_string(),
+            turnover_total,
+            turnover_per_day,
+            capital_utilization_amount_time,
+            time_idle_no_position_ms,
+            scheduled_count: self.events.len() as u64,
+            completed_count,
+            unfinished_count,
+            right_censored_count: unfinished_count,
+            unfinished_amount_raw: unfinished_amount.to_string(),
+            completed_input_raw: completed_input.to_string(),
+            conflict_count: self.conflict_count,
+            observed_ms,
+            status,
+        }
+    }
+
     pub fn report(&self, total_wall_ms: u64) -> CapitalReport {
         let turnover = self.scheduled_turnover();
         let idle = self.idle_fraction(total_wall_ms);
@@ -317,10 +461,18 @@ impl CapitalScheduler {
         } else {
             None
         };
+        let turnover_per_day = if total_wall_ms > 0 {
+            turnover.map(|t| t * 86_400_000.0 / (total_wall_ms as f64))
+        } else {
+            None
+        };
         CapitalReport {
             base_token: self.base_token.clone(),
             initial_capital: Amount(self.capital),
             scheduled_turnover: turnover,
+            turnover_per_day,
+            capital_utilization_amount_time: None,
+            time_idle_no_position_ms: None,
             idle_fraction: idle,
             time_to_flat_ms: time_to_flat,
             scheduled_count: self.selected,

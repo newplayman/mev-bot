@@ -96,6 +96,21 @@ class PackageTests(unittest.TestCase):
             self.assertIn("net_profit_raw", cols_oqs)
             self.assertIn("cost_micro_units", cols_oqs)
 
+            # Step 5: Migration 0005
+            c.executescript((ROOT/'rust/migrations/0005_lifecycle_scenarios_and_evidence_integrity.sql').read_text())
+            t5 = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            self.assertEqual(len(t5), 17)
+            self.assertIn("capital_scenarios", t5)
+            self.assertIn("opportunity_observation_ledger", t5)
+            cols_cp5 = {r[1] for r in c.execute("PRAGMA table_info(curve_points)").fetchall()}
+            self.assertIn("actual_state_time_ms", cols_cp5)
+            cols_ow5 = {r[1] for r in c.execute("PRAGMA table_info(opportunity_windows)").fetchall()}
+            self.assertIn("window_seq", cols_ow5)
+            self.assertIn("status", cols_ow5)
+            self.assertIn("close_reason", cols_ow5)
+            cols_ce5 = {r[1] for r in c.execute("PRAGMA table_info(capital_events)").fetchall()}
+            self.assertIn("scenario_id", cols_ce5)
+
             # Check integrity
             self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             c.close()
@@ -158,7 +173,7 @@ class PackageTests(unittest.TestCase):
         s2 = (ROOT/'rust/tests/engine_tests.rs').read_text()
         self.assertEqual(s2.count('#[test]') + s2.count('#[tokio::test]'), 14)
         s3 = (ROOT/'rust/tests/audit_regressions.rs').read_text()
-        self.assertEqual(s3.count('#[test]') + s3.count('#[tokio::test]'), 35)
+        self.assertEqual(s3.count('#[test]') + s3.count('#[tokio::test]'), 63)
         s4 = (ROOT/'rust/src/store.rs').read_text()
         self.assertEqual(s4.count('#[test]') + s4.count('#[tokio::test]'), 1)
     def test_38_wal_gate_is_in_source(self):
@@ -183,7 +198,7 @@ if __name__=='__main__':
     suite=unittest.defaultTestLoader.loadTestsFromTestCase(PackageTests);res=unittest.TextTestRunner(stream=sys.stderr,verbosity=2).run(suite)
     cargo_bin = shutil.which('cargo')
     rust_compile = 'NOT_RUN_TOOLCHAIN_UNAVAILABLE'
-    rust_tests_provided = 85
+    rust_tests_provided = 113
     rust_tests_executed = 0
     if cargo_bin:
         try:

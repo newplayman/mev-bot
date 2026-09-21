@@ -246,11 +246,49 @@ function render(data, providersList, quotasList, coverageList, episodesList, cap
   $('capital').append(
     row('工作资产', cap.base_token || '未核实'),
     row('示例本金（非当前资金）', cap.example_capital || cap.capital_amount || '—'),
-    row('日均周转倍数', cap.scheduled_turnover != null ? cap.scheduled_turnover : (cap.turnover_per_day || '—')),
-    row('Time to flat', cap.time_to_flat_ms ? cap.time_to_flat_ms + 'ms' : '—'),
-    row('闲置比例', cap.idle_fraction != null ? cap.idle_fraction : '—'),
+    row('累计周转倍数', cap.turnover_total != null ? cap.turnover_total : '—'),
+    row('日均周转倍数', cap.turnover_per_day != null ? cap.turnover_per_day : '—'),
+    row('资金时间利用率', cap.capital_utilization_amount_time != null ? cap.capital_utilization_amount_time : (cap.capital_utilization != null ? cap.capital_utilization : '—')),
+    row('完全空仓闲置时间', cap.time_idle_no_position_ms != null ? cap.time_idle_no_position_ms + 'ms' : (cap.idle_fraction != null ? cap.idle_fraction : '—')),
+    row('未结/截尾笔数', cap.unfinished_count != null ? String(cap.unfinished_count) : '0'),
     row('资本调度状态', cap.status || 'OFFLINE_DEMO')
   );
+
+  const scenarios = (Array.isArray(cap.scenarios) && cap.scenarios.length > 0)
+    ? cap.scenarios
+    : (Array.isArray(capitalData && capitalData.scenarios) ? capitalData.scenarios : []);
+  if (scenarios.length > 0) {
+    const table = document.createElement('table');
+    table.className = 'scenarios-table';
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    ['场景', '本金', '累计周转', '日均周转', '资金利用率', '未结笔数'].forEach(h => headTr.append(text('th', h)));
+    thead.append(headTr);
+    table.append(thead);
+    const tbody = document.createElement('tbody');
+    scenarios.forEach(s => {
+      const tr = document.createElement('tr');
+      let initCapStr = '—';
+      if (s.initial_capital_raw) {
+        try {
+          initCapStr = (BigInt(s.initial_capital_raw) / 1000000n).toString() + ' U';
+        } catch (_) {
+          initCapStr = s.initial_capital_raw;
+        }
+      }
+      [
+        s.scenario_id || '—',
+        initCapStr,
+        s.turnover_total != null ? String(s.turnover_total) : '—',
+        s.turnover_per_day != null ? String(s.turnover_per_day) : '—',
+        s.capital_utilization_amount_time != null ? String(s.capital_utilization_amount_time) : '—',
+        String(s.unfinished_count || 0)
+      ].forEach(val => tr.append(text('td', val)));
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    $('capital').append(table);
+  }
 
   if ($('episodes') && Array.isArray(episodesList)) {
     clear($('episodes'));
@@ -294,17 +332,6 @@ function buildCapitalApiUrl(overview) {
   const baseToken = cap.base_token || overview.base_token;
   if (baseToken && baseToken !== '未核实' && typeof baseToken === 'string' && baseToken.trim().length > 0) {
     params.push(`base_token=${encodeURIComponent(baseToken.trim())}`);
-  }
-  const rawCapital = cap.capital_raw != null ? cap.capital_raw : (cap.example_capital != null ? cap.example_capital : (overview.configured_capital != null ? overview.configured_capital : overview.capital_raw));
-  if (rawCapital != null) {
-    const rawStr = String(rawCapital).trim();
-    if (/^\d+$/.test(rawStr)) {
-      try {
-        if (BigInt(rawStr) > 0n) {
-          params.push(`capital_raw=${encodeURIComponent(rawStr)}`);
-        }
-      } catch (_) {}
-    }
   }
   return '/api/capital' + (params.length > 0 ? '?' + params.join('&') : '');
 }

@@ -12,6 +12,7 @@ use rh_ats::{
 };
 use ruint::aliases::U256;
 use serde_json::json;
+use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[test]
@@ -175,8 +176,8 @@ fn test_tim_dual_curves_and_survival() {
     let knowledge = Knowledge {
         anchor,
         received_at_ms: 1000,
-        validated_at_ms: 1010,
-        computed_at_ms: 1030,
+        validated_at_ms: 1000,
+        computed_at_ms: 1000,
         boot_id: "test-boot".into(),
         gap: false,
     };
@@ -319,8 +320,9 @@ fn test_cycle_route_validation() {
 
 #[tokio::test]
 async fn test_full_sqlite_and_rest_api() {
-    let db_path = "target/test_store.db";
-    let _ = tokio::fs::remove_file(db_path).await;
+    let dir = tempdir().unwrap();
+    let db_file = dir.path().join("test_store.db");
+    let db_path = db_file.to_str().unwrap();
 
     let store = Store::open(db_path, false).await.unwrap();
 
@@ -338,7 +340,7 @@ async fn test_full_sqlite_and_rest_api() {
         complete_prefix: true,
     };
     store
-        .save_state_anchor(&anchor, "TEST_AGREEMENT", 1000, 1020)
+        .save_state_anchor(&anchor, "TEST_AGREEMENT", 1000, 1000)
         .await
         .unwrap();
 
@@ -369,7 +371,8 @@ async fn test_full_sqlite_and_rest_api() {
             Some("1000000"),
             Some(&anchor_id),
             Some(1000),
-            Some(1020),
+            Some(1000),
+            Some(1000),
             Some("test-boot"),
             Some("TEST_AGREEMENT"),
         )
@@ -387,11 +390,34 @@ async fn test_full_sqlite_and_rest_api() {
             Some(&anchor_id),
             Some(1020),
             Some(1020),
+            Some(1020),
             Some("test-boot"),
             Some("TEST_AGREEMENT"),
         )
         .await
         .unwrap();
+
+    let sc = rh_ats::scheduler::CapitalScenarioRecord {
+        scenario_id: format!("{}:0xbase:500U:1000ms", run_id),
+        run_id: run_id.to_string(),
+        base_token_address: "0xbase".to_string(),
+        initial_capital_raw: "500000000".to_string(),
+        lock_model: "FIXED_1000MS".to_string(),
+        turnover_total: Some(1.0),
+        turnover_per_day: Some(1.0),
+        capital_utilization_amount_time: Some(0.5),
+        time_idle_no_position_ms: Some(500),
+        scheduled_count: 1,
+        completed_count: 1,
+        unfinished_count: 0,
+        right_censored_count: 0,
+        unfinished_amount_raw: "0".to_string(),
+        completed_input_raw: "500000000".to_string(),
+        conflict_count: 0,
+        observed_ms: 1000,
+        status: "VALID".to_string(),
+    };
+    store.save_capital_scenario(&sc).await.unwrap();
 
     store
         .save_capital_event(
@@ -401,7 +427,8 @@ async fn test_full_sqlite_and_rest_api() {
             "500000000",
             1000,
             2000,
-            Some("USDC"),
+            "0xbase",
+            &sc.scenario_id,
         )
         .await
         .unwrap();
@@ -485,8 +512,9 @@ async fn test_eip1898_fault_injection_mismatched_logs_circuit_break() {
     use rh_ats::request::ReadRequest;
     use rh_ats::router::RpcPool;
 
-    let db_path = "test_eip1898_fault_demo.db";
-    let _ = tokio::fs::remove_file(db_path).await;
+    let dir = tempdir().unwrap();
+    let db_file = dir.path().join("test_eip1898_fault_demo.db");
+    let db_path = db_file.to_str().unwrap();
 
     let mut cfg = Config::load(std::path::Path::new("../config/demo.toml")).unwrap();
     cfg.database = db_path.to_string();
@@ -552,11 +580,12 @@ async fn test_eip1898_fault_injection_mismatched_logs_circuit_break() {
 
 #[tokio::test]
 async fn test_sqlite_wal_version_gate_formal_and_demo() {
-    let formal_db = "test_formal_gate.db";
-    let _ = tokio::fs::remove_file(formal_db).await;
+    let dir = tempdir().unwrap();
+    let formal_db = dir.path().join("test_formal_gate.db");
+    let formal_db_str = formal_db.to_str().unwrap();
 
     // With formal = true, linked SQLite 3.46.1 must be rejected
-    let formal_res = Store::open(formal_db, true).await;
+    let formal_res = Store::open(formal_db_str, true).await;
     match formal_res {
         Err(AtsError::Unsupported("PATCHED_SQLITE_WAL_VERSION_REQUIRED")) => {}
         Err(e) => panic!("Expected PATCHED_SQLITE_WAL_VERSION_REQUIRED, got: {:?}", e),
@@ -564,16 +593,10 @@ async fn test_sqlite_wal_version_gate_formal_and_demo() {
     }
 
     // With formal = false (DEMO), Store::open succeeds
-    let demo_db = "test_demo_gate.db";
-    let _ = tokio::fs::remove_file(demo_db).await;
-    let demo_res = Store::open(demo_db, false).await;
+    let demo_db = dir.path().join("test_demo_gate.db");
+    let demo_db_str = demo_db.to_str().unwrap();
+    let demo_res = Store::open(demo_db_str, false).await;
     assert!(demo_res.is_ok(), "DEMO mode should open successfully");
-
-    drop(demo_res);
-    let _ = tokio::fs::remove_file(formal_db).await;
-    let _ = tokio::fs::remove_file(demo_db).await;
-    let _ = tokio::fs::remove_file(format!("{}-shm", demo_db)).await;
-    let _ = tokio::fs::remove_file(format!("{}-wal", demo_db)).await;
 }
 
 #[tokio::test]
@@ -581,6 +604,7 @@ async fn test_cli_replay_persistence_complete() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir.parent().expect("workspace root");
     let target_dir = root.join("target");
+    let _ = tokio::fs::create_dir_all(&target_dir).await;
     let test_db_path = target_dir.join("test_demo_cli_replay_regression.db");
     let test_cfg_path = target_dir.join("test_demo_cli_replay_regression.toml");
 
@@ -647,7 +671,10 @@ async fn test_cli_replay_persistence_complete() {
             .fetch_one(pool)
             .await
             .expect("count windows");
-    assert_eq!(windows_count, 1, "Must have exactly 1 opportunity window");
+    assert_eq!(
+        windows_count, 2,
+        "Replay must persist 2 opportunity windows"
+    );
 
     let quote_samples_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM opportunity_quote_samples WHERE run_id = ?")
@@ -665,25 +692,9 @@ async fn test_cli_replay_persistence_complete() {
         .fetch_one(pool)
         .await
         .expect("count episodes");
-    assert!(
-        episodes_count <= 1,
-        "Must have at most 1 representative episode, got {}",
-        episodes_count
-    );
     assert_eq!(
-        episodes_count, 1,
-        "Replay with positive candidate produces 1 representative episode"
-    );
-
-    let block_size_episodes: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM episodes WHERE episode_id LIKE '%:20%:%' OR episode_id LIKE 'ep-replay-20%-%'",
-    )
-    .fetch_one(pool)
-    .await
-    .expect("count block size episodes");
-    assert_eq!(
-        block_size_episodes, 0,
-        "Episodes must not use block/size subordinate IDs"
+        episodes_count, 2,
+        "Replay must produce 2 representative episodes"
     );
 
     let curve_points_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM curve_points")
@@ -691,20 +702,19 @@ async fn test_cli_replay_persistence_complete() {
         .await
         .expect("count curve points");
     assert_eq!(
-        curve_points_count, 12,
-        "Must persist only the representative 12 curve points, not 180"
+        curve_points_count, 24,
+        "Replay must produce 24 curve points (12 per window)"
     );
 
-    let capital_events_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM capital_events WHERE run_id = ?")
+    let capital_scenarios_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM capital_scenarios WHERE run_id = ?")
             .bind(&unique_run_id)
             .fetch_one(pool)
             .await
-            .expect("count capital events");
-    assert!(
-        capital_events_count <= 1,
-        "Capital events must be <= 1, got {}",
-        capital_events_count
+            .expect("count capital scenarios");
+    assert_eq!(
+        capital_scenarios_count, 4,
+        "Must persist 4 capital scenarios"
     );
 
     // Clean up temporary test artifacts

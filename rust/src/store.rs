@@ -12,6 +12,76 @@ pub struct Store {
     pub(crate) bound_mode: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct OpportunityObservationEvidence<'a> {
+    pub net_profit_raw: Option<&'a str>,
+    pub cost_complete: bool,
+    pub state_complete: bool,
+    pub anchor_id: Option<&'a str>,
+    pub anchor_hash: Option<&'a str>,
+}
+
+impl<'a> OpportunityObservationEvidence<'a> {
+    pub fn new(
+        net_profit_raw: Option<&'a str>,
+        cost_complete: bool,
+        state_complete: bool,
+        anchor_id: Option<&'a str>,
+        anchor_hash: Option<&'a str>,
+    ) -> Self {
+        Self {
+            net_profit_raw,
+            cost_complete,
+            state_complete,
+            anchor_id,
+            anchor_hash,
+        }
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.cost_complete
+            && self.state_complete
+            && self
+                .anchor_id
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false)
+            && self
+                .anchor_hash
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false)
+            && self.net_profit_raw.is_some()
+    }
+
+    pub fn parsed_profit(&self) -> Option<i128> {
+        if self.is_complete() {
+            self.net_profit_raw.and_then(|s| s.parse::<i128>().ok())
+        } else {
+            None
+        }
+    }
+}
+
+fn canonical_evidence_item(ev: &OpportunityObservationEvidence<'_>) -> String {
+    format!(
+        "anchor_hash={}|anchor_id={}|cost_complete={}|net_profit={}|state_complete={}",
+        ev.anchor_hash.unwrap_or(""),
+        ev.anchor_id.unwrap_or(""),
+        ev.cost_complete,
+        ev.net_profit_raw.unwrap_or(""),
+        ev.state_complete,
+    )
+}
+
+fn canonical_evidence_digest(evidences: &[OpportunityObservationEvidence<'_>]) -> String {
+    let mut items: Vec<String> = evidences.iter().map(canonical_evidence_item).collect();
+    items.sort();
+    let payload = items.join("||");
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(payload.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
 impl Store {
     pub async fn open(path: &str, formal: bool) -> Result<Self> {
         Self::open_with_mode(path, formal, None).await
@@ -420,42 +490,222 @@ impl Store {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub async fn save_opportunity_window(
+    pub async fn process_opportunity_observation(
         &self,
-        window_id: &str,
         run_id: &str,
         route_hash: &str,
-        start_block: u64,
-        end_block: u64,
-        first_observed_ms: u64,
-        last_observed_ms: u64,
-    ) -> Result<bool> {
-        let start_b = i64::try_from(start_block).unwrap_or(0);
-        let end_b = i64::try_from(end_block).unwrap_or(0);
-        let first_ms = i64::try_from(first_observed_ms).unwrap_or(0);
-        let last_ms = i64::try_from(last_observed_ms).unwrap_or(0);
+        block_number: u64,
+        observed_at_ms: u64,
+        evidences: &[OpportunityObservationEvidence<'_>],
+    ) -> Result<Option<String>> {
+        let block_i64 = i64::try_from(block_number).unwrap_or(0);
+        let obs_ms_i64 = i64::try_from(observed_at_ms).unwrap_or(0);
 
-        let res = sqlx::query(
-            "INSERT INTO opportunity_windows(window_id,run_id,route_hash,start_block,end_block,first_seen_at_ms,last_seen_at_ms,sample_count) VALUES(?,?,?,?,?,?,?,1) ON CONFLICT(run_id,route_hash) DO UPDATE SET start_block = MIN(opportunity_windows.start_block, excluded.start_block), end_block = MAX(opportunity_windows.end_block, excluded.end_block), last_seen_at_ms = MAX(opportunity_windows.last_seen_at_ms, excluded.last_seen_at_ms), sample_count = opportunity_windows.sample_count + 1",
+        let mut tx = self.pool.begin().await?;
+
+        // Opportunity evidence completeness: verify anchor_id exists in state_anchors with matching full block_hash before transition
+        for ev in evidences {
+            if ev.is_complete() {
+                let aid = ev.anchor_id.unwrap();
+                let ahash = ev.anchor_hash.unwrap();
+                let db_hash: Option<String> =
+                    sqlx::query_scalar("SELECT block_hash FROM state_anchors WHERE anchor_id = ?")
+                        .bind(aid)
+                        .fetch_optional(&mut *tx)
+                        .await?;
+
+                match db_hash {
+                    Some(ref h) if h.eq_ignore_ascii_case(ahash) => {}
+                    _ => {
+                        return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+                    }
+                }
+            }
+        }
+
+        // Deterministic eligibility calculation:
+        // - Incomplete evidence neither opens nor closes a window.
+        // - Positive requires at least one complete evidence with net_profit > 0.
+        // - Complete non-positive requires all evidences to be complete and all net_profit <= 0,
+        //   with at least one evidence present.
+        let is_positive = evidences
+            .iter()
+            .any(|e| e.parsed_profit().map(|p| p > 0).unwrap_or(false));
+
+        let is_complete_nonpositive = !evidences.is_empty()
+            && evidences.iter().all(|e| e.is_complete())
+            && evidences
+                .iter()
+                .all(|e| e.parsed_profit().map(|p| p <= 0).unwrap_or(false));
+
+        let classification_str = if is_positive {
+            "POSITIVE"
+        } else if is_complete_nonpositive {
+            "COMPLETE_NONPOSITIVE"
+        } else {
+            "INCOMPLETE"
+        };
+
+        let current_digest = canonical_evidence_digest(evidences);
+
+        // Check the durable append-only opportunity observation ledger
+        let ledger_row = sqlx::query(
+            "SELECT observed_at_ms, classification, evidence_digest FROM opportunity_observation_ledger WHERE run_id = ? AND route_hash = ? AND block_number = ?",
         )
-        .bind(window_id)
         .bind(run_id)
         .bind(route_hash)
-        .bind(start_b)
-        .bind(end_b)
-        .bind(first_ms)
-        .bind(last_ms)
-        .execute(&self.pool)
+        .bind(block_i64)
+        .fetch_optional(&mut *tx)
         .await?;
-        Ok(res.rows_affected() > 0)
+
+        if let Some(r) = ledger_row {
+            let ex_ms: i64 = r.get("observed_at_ms");
+            let ex_cls: String = r.get("classification");
+            let ex_dig: String = r.get("evidence_digest");
+
+            if ex_ms != obs_ms_i64 || ex_cls != classification_str || ex_dig != current_digest {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+
+            // On exact repeat: no-op / idempotent
+            if is_positive {
+                let win_id: Option<String> = sqlx::query_scalar(
+                    "SELECT window_id FROM opportunity_windows WHERE run_id = ? AND route_hash = ? AND ? >= start_block AND ? <= end_block",
+                )
+                .bind(run_id)
+                .bind(route_hash)
+                .bind(block_i64)
+                .bind(block_i64)
+                .fetch_optional(&mut *tx)
+                .await?;
+                return Ok(win_id);
+            } else {
+                return Ok(None);
+            }
+        }
+
+        let open_row = sqlx::query(
+            "SELECT window_id, start_block, end_block, first_seen_at_ms, last_seen_at_ms, sample_count FROM opportunity_windows WHERE run_id = ? AND route_hash = ? AND status = 'OPEN'",
+        )
+        .bind(run_id)
+        .bind(route_hash)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let assigned_window_id: Option<String>;
+
+        if let Some(r) = open_row {
+            let win_id: String = r.get("window_id");
+            let end_b: i64 = r.get("end_block");
+            let last_ms: i64 = r.get("last_seen_at_ms");
+            let count: i64 = r.get("sample_count");
+
+            if block_i64 < end_b || obs_ms_i64 < last_ms {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+
+            if is_positive {
+                let new_count = count + 1;
+                sqlx::query(
+                    "UPDATE opportunity_windows SET end_block = ?, last_seen_at_ms = ?, sample_count = ? WHERE window_id = ?",
+                )
+                .bind(block_i64)
+                .bind(obs_ms_i64)
+                .bind(new_count)
+                .bind(&win_id)
+                .execute(&mut *tx)
+                .await?;
+
+                assigned_window_id = Some(win_id);
+            } else if is_complete_nonpositive {
+                sqlx::query(
+                    "UPDATE opportunity_windows SET status = 'CLOSED', close_block = ?, closed_at_ms = ?, close_reason = 'OPPORTUNITY_EXPIRED_NON_POSITIVE' WHERE window_id = ?",
+                )
+                .bind(block_i64)
+                .bind(obs_ms_i64)
+                .bind(&win_id)
+                .execute(&mut *tx)
+                .await?;
+
+                assigned_window_id = None;
+            } else {
+                // Incomplete evidence neither opens nor closes a window
+                assigned_window_id = None;
+            }
+        } else {
+            // Check if any closed window exists with block_number >= this block
+            let max_closed: Option<(Option<i64>, Option<i64>)> = sqlx::query_as(
+                "SELECT MAX(CASE WHEN close_block IS NOT NULL THEN close_block ELSE end_block END), MAX(CASE WHEN closed_at_ms IS NOT NULL THEN closed_at_ms ELSE last_seen_at_ms END) FROM opportunity_windows WHERE run_id = ? AND route_hash = ?",
+            )
+            .bind(run_id)
+            .bind(route_hash)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+            if let Some((Some(max_b), Some(max_ms))) = max_closed {
+                if block_i64 <= max_b || obs_ms_i64 < max_ms {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+            }
+
+            if is_positive {
+                let max_seq: Option<i64> = sqlx::query_scalar(
+                    "SELECT MAX(window_seq) FROM opportunity_windows WHERE run_id = ? AND route_hash = ?",
+                )
+                .bind(run_id)
+                .bind(route_hash)
+                .fetch_one(&mut *tx)
+                .await?;
+                let next_seq = max_seq.unwrap_or(0) + 1;
+
+                let new_win_id = format!("{}:{}:seq{}", run_id, route_hash, next_seq);
+                sqlx::query(
+                    "INSERT INTO opportunity_windows (
+                        window_id, run_id, route_hash, window_seq,
+                        start_block, end_block, status,
+                        first_seen_at_ms, last_seen_at_ms, sample_count,
+                        close_block, closed_at_ms, close_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, 1, NULL, NULL, NULL)",
+                )
+                .bind(&new_win_id)
+                .bind(run_id)
+                .bind(route_hash)
+                .bind(next_seq)
+                .bind(block_i64)
+                .bind(block_i64)
+                .bind(obs_ms_i64)
+                .bind(obs_ms_i64)
+                .execute(&mut *tx)
+                .await?;
+
+                assigned_window_id = Some(new_win_id);
+            } else {
+                assigned_window_id = None;
+            }
+        }
+
+        // Record in the durable append-only opportunity observation ledger
+        sqlx::query(
+            "INSERT INTO opportunity_observation_ledger (run_id, route_hash, block_number, observed_at_ms, classification, evidence_digest) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(run_id)
+        .bind(route_hash)
+        .bind(block_i64)
+        .bind(obs_ms_i64)
+        .bind(classification_str)
+        .bind(&current_digest)
+        .execute(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(assigned_window_id)
     }
 
     #[allow(clippy::too_many_arguments)]
     pub async fn save_quote_sample(
         &self,
         sample_id: &str,
-        window_id: &str,
+        window_id: Option<&str>,
         run_id: &str,
         route_hash: &str,
         block_number: u64,
@@ -469,13 +719,92 @@ impl Store {
         evidence_status: &str,
         created_at_ms: u64,
     ) -> Result<bool> {
+        let aid = match anchor_id {
+            Some(a) if !a.trim().is_empty() => a,
+            _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+        };
+        let ahash = match anchor_hash {
+            Some(h) if !h.trim().is_empty() => h,
+            _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+        };
+
+        // Store verification: anchor must exist in state_anchors and block_hash must match
+        let anchor_row: Option<String> =
+            sqlx::query_scalar("SELECT block_hash FROM state_anchors WHERE anchor_id = ?")
+                .bind(aid)
+                .fetch_optional(&self.pool)
+                .await?;
+
+        match anchor_row {
+            Some(ref bh) if bh == ahash => {}
+            _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+        }
+
         let block_i64 = i64::try_from(block_number).unwrap_or(0);
         let cost_i64 = cost_micro_units.map(|c| i64::try_from(c).unwrap_or(0));
         let state_time_i64 = state_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
         let created_i64 = i64::try_from(created_at_ms).unwrap_or(0);
 
+        let existing = sqlx::query(
+            "SELECT window_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, cost_micro_units, net_profit_raw, anchor_id, anchor_hash, state_time_ms, evidence_status, created_at_ms FROM opportunity_quote_samples WHERE sample_id = ?",
+        )
+        .bind(sample_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_win: Option<String> = r.get("window_id");
+            let ex_run: String = r.get("run_id");
+            let ex_route: String = r.get("route_hash");
+            let ex_block: i64 = r.get("block_number");
+            let ex_in: String = r.get("input_amount_raw");
+            let ex_out: String = r.get("output_amount_raw");
+            let ex_cost: Option<i64> = r.get("cost_micro_units");
+            let ex_net: Option<String> = r.get("net_profit_raw");
+            let ex_anchor_id: Option<String> = r.get("anchor_id");
+            let ex_anchor_hash: Option<String> = r.get("anchor_hash");
+            let ex_state_time: Option<i64> = r.get("state_time_ms");
+            let ex_status: String = r.get("evidence_status");
+            let ex_created: i64 = r.get("created_at_ms");
+
+            if ex_win.as_deref() == window_id
+                && ex_run == run_id
+                && ex_route.eq_ignore_ascii_case(route_hash)
+                && ex_block == block_i64
+                && ex_in == input_amount_raw
+                && ex_out == output_amount_raw
+                && ex_cost == cost_i64
+                && ex_net.as_deref() == net_profit_raw
+                && ex_anchor_id.as_deref() == anchor_id
+                && ex_anchor_hash.as_deref() == anchor_hash
+                && ex_state_time == state_time_i64
+                && ex_status == evidence_status
+                && ex_created == created_i64
+            {
+                return Ok(true);
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        // Store validation: enforce (window_id, run_id, route_hash) consistency for new samples
+        if let Some(win) = window_id {
+            let win_matches: Option<bool> = sqlx::query_scalar(
+                "SELECT 1 FROM opportunity_windows WHERE window_id = ? AND run_id = ? AND route_hash = ?",
+            )
+            .bind(win)
+            .bind(run_id)
+            .bind(route_hash)
+            .fetch_optional(&self.pool)
+            .await?;
+
+            if win_matches.is_none() {
+                return Err(AtsError::Unsupported("QUOTE_SAMPLE_WINDOW_MISMATCH"));
+            }
+        }
+
         let res = sqlx::query(
-            "INSERT OR REPLACE INTO opportunity_quote_samples(
+            "INSERT INTO opportunity_quote_samples(
                 sample_id, window_id, run_id, route_hash, block_number,
                 input_amount_raw, output_amount_raw, cost_micro_units,
                 net_profit_raw, anchor_id, anchor_hash, state_time_ms,
@@ -497,7 +826,19 @@ impl Store {
         .bind(evidence_status)
         .bind(created_i64)
         .execute(&self.pool)
-        .await?;
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                let msg = db_err.message();
+                if msg.contains("QUOTE_SAMPLE_WINDOW_MISMATCH") {
+                    return AtsError::Unsupported("QUOTE_SAMPLE_WINDOW_MISMATCH");
+                }
+                if msg.contains("UNVERIFIED_STATE_ANCHOR") {
+                    return AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR");
+                }
+            }
+            AtsError::from(e)
+        })?;
 
         Ok(res.rows_affected() > 0)
     }
@@ -567,22 +908,42 @@ impl Store {
         knowledge_ready_at_ms: u64,
     ) -> Result<()> {
         anchor.validate()?;
-        let hash_prefix = if anchor.block_hash.len() >= 10 {
-            &anchor.block_hash[..10]
-        } else {
-            &anchor.block_hash
-        };
-        let anchor_id = format!(
-            "{}:{}:{}",
-            anchor.chain_id, anchor.block_number, hash_prefix
-        );
+        let anchor_id = anchor.anchor_id();
         let chain_id = i64::try_from(anchor.chain_id).unwrap_or(4663);
         let block_num = i64::try_from(anchor.block_number).unwrap_or(0);
         let recv = i64::try_from(received_at_ms).unwrap_or(0);
         let ready = i64::try_from(knowledge_ready_at_ms).unwrap_or(0);
         let complete = if anchor.complete_prefix { 1 } else { 0 };
-        sqlx::query("INSERT INTO state_anchors(anchor_id,chain_id,block_number,block_hash,source_agreement,complete_prefix,received_at_ms,knowledge_ready_at_ms) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")
-            .bind(anchor_id)
+
+        let existing = sqlx::query(
+            "SELECT chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms FROM state_anchors WHERE anchor_id = ?",
+        )
+        .bind(&anchor_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_chain: i64 = r.get("chain_id");
+            let ex_num: i64 = r.get("block_number");
+            let ex_hash: String = r.get("block_hash");
+            let ex_agr: String = r.get("source_agreement");
+            let ex_recv: i64 = r.get("received_at_ms");
+            let ex_ready: i64 = r.get("knowledge_ready_at_ms");
+            if ex_chain == chain_id
+                && ex_num == block_num
+                && ex_hash.eq_ignore_ascii_case(&anchor.block_hash)
+                && ex_agr == source_agreement
+                && ex_recv == recv
+                && ex_ready == ready
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query("INSERT INTO state_anchors(anchor_id,chain_id,block_number,block_hash,source_agreement,complete_prefix,received_at_ms,knowledge_ready_at_ms) VALUES(?,?,?,?,?,?,?,?)")
+            .bind(&anchor_id)
             .bind(chain_id)
             .bind(block_num)
             .bind(&anchor.block_hash)
@@ -607,7 +968,37 @@ impl Store {
         amount_out_raw: Option<&str>,
         reason: Option<&str>,
     ) -> Result<()> {
-        sqlx::query("INSERT INTO episodes(episode_id,run_id,route_hash,base_token_address,amount_in_raw,evidence_grade,amount_out_raw,reason) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(episode_id) DO UPDATE SET amount_out_raw=excluded.amount_out_raw,reason=excluded.reason")
+        let existing = sqlx::query(
+            "SELECT run_id, route_hash, base_token_address, amount_in_raw, evidence_grade, amount_out_raw, reason FROM episodes WHERE episode_id = ?",
+        )
+        .bind(episode_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_run: String = r.get("run_id");
+            let ex_route: String = r.get("route_hash");
+            let ex_tok: String = r.get("base_token_address");
+            let ex_in: String = r.get("amount_in_raw");
+            let ex_gr: String = r.get("evidence_grade");
+            let ex_out: Option<String> = r.get("amount_out_raw");
+            let ex_reas: Option<String> = r.get("reason");
+
+            if ex_run == run_id
+                && ex_route.eq_ignore_ascii_case(route_hash)
+                && ex_tok.eq_ignore_ascii_case(base_token_address)
+                && ex_in == amount_in_raw
+                && ex_gr == evidence_grade
+                && ex_out.as_deref() == amount_out_raw
+                && ex_reas.as_deref() == reason
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query("INSERT INTO episodes(episode_id,run_id,route_hash,base_token_address,amount_in_raw,evidence_grade,amount_out_raw,reason) VALUES(?,?,?,?,?,?,?,?)")
             .bind(episode_id)
             .bind(run_id)
             .bind(route_hash)
@@ -633,31 +1024,107 @@ impl Store {
         profit_upper_raw: Option<&str>,
         selected_anchor_id: Option<&str>,
         target_time_ms: Option<u64>,
+        actual_state_time_ms: Option<u64>,
         knowledge_ready_at_ms: Option<u64>,
         boot_id: Option<&str>,
         source_resolution: Option<&str>,
     ) -> Result<()> {
-        if status == "OK" && selected_anchor_id.is_none() {
-            return Err(AtsError::Unsupported("MISSING_STATE_ANCHOR_BINDING"));
+        if status == "OK" {
+            if selected_anchor_id.is_none()
+                || target_time_ms.is_none()
+                || actual_state_time_ms.is_none()
+                || knowledge_ready_at_ms.is_none()
+                || boot_id.is_none_or(|s| s.is_empty())
+                || source_resolution.is_none_or(|s| s.is_empty())
+                || profit_lower_raw.is_none()
+            {
+                return Err(AtsError::Unsupported("INVALID_CURVE_POINT_OK_EVIDENCE"));
+            }
+            if let (Some(ready), Some(target)) = (knowledge_ready_at_ms, target_time_ms) {
+                if ready > target {
+                    return Err(AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT"));
+                }
+            }
+        } else if status == "UNKNOWN"
+            && (reason.is_none_or(|s| s.is_empty())
+                || profit_lower_raw.is_some()
+                || profit_upper_raw.is_some())
+        {
+            return Err(AtsError::Unsupported(
+                "INVALID_CURVE_POINT_UNKNOWN_EVIDENCE",
+            ));
         }
+
         let h_i64 = i64::try_from(horizon_ms).unwrap_or(0);
         let target_i64 = target_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
+        let actual_state_i64 = actual_state_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
         let ready_i64 = knowledge_ready_at_ms.map(|t| i64::try_from(t).unwrap_or(0));
-        sqlx::query("INSERT INTO curve_points(episode_id,view,horizon_ms,status,reason,profit_lower_raw,profit_upper_raw,selected_anchor_id,target_time_ms,knowledge_ready_at_ms,boot_id,source_resolution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(episode_id,view,horizon_ms) DO UPDATE SET status=excluded.status,reason=excluded.reason,profit_lower_raw=excluded.profit_lower_raw,profit_upper_raw=excluded.profit_upper_raw,selected_anchor_id=excluded.selected_anchor_id,target_time_ms=excluded.target_time_ms,knowledge_ready_at_ms=excluded.knowledge_ready_at_ms,boot_id=excluded.boot_id,source_resolution=excluded.source_resolution")
-            .bind(episode_id)
-            .bind(view)
-            .bind(h_i64)
-            .bind(status)
-            .bind(reason)
-            .bind(profit_lower_raw)
-            .bind(profit_upper_raw)
-            .bind(selected_anchor_id)
-            .bind(target_i64)
-            .bind(ready_i64)
-            .bind(boot_id)
-            .bind(source_resolution)
-            .execute(&self.pool)
-            .await?;
+
+        let existing = sqlx::query(
+            "SELECT status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution FROM curve_points WHERE episode_id = ? AND view = ? AND horizon_ms = ?",
+        )
+        .bind(episode_id)
+        .bind(view)
+        .bind(h_i64)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_stat: String = r.get("status");
+            let ex_reas: Option<String> = r.get("reason");
+            let ex_lower: Option<String> = r.get("profit_lower_raw");
+            let ex_upper: Option<String> = r.get("profit_upper_raw");
+            let ex_anchor: Option<String> = r.get("selected_anchor_id");
+            let ex_target: Option<i64> = r.get("target_time_ms");
+            let ex_state: Option<i64> = r.get("actual_state_time_ms");
+            let ex_ready: Option<i64> = r.get("knowledge_ready_at_ms");
+            let ex_boot: Option<String> = r.get("boot_id");
+            let ex_res: Option<String> = r.get("source_resolution");
+
+            if ex_stat == status
+                && ex_reas.as_deref() == reason
+                && ex_lower.as_deref() == profit_lower_raw
+                && ex_upper.as_deref() == profit_upper_raw
+                && ex_anchor.as_deref() == selected_anchor_id
+                && ex_target == target_i64
+                && ex_state == actual_state_i64
+                && ex_ready == ready_i64
+                && ex_boot.as_deref() == boot_id
+                && ex_res.as_deref() == source_resolution
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO curve_points(episode_id,view,horizon_ms,status,reason,profit_lower_raw,profit_upper_raw,selected_anchor_id,target_time_ms,actual_state_time_ms,knowledge_ready_at_ms,boot_id,source_resolution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        )
+        .bind(episode_id)
+        .bind(view)
+        .bind(h_i64)
+        .bind(status)
+        .bind(reason)
+        .bind(profit_lower_raw)
+        .bind(profit_upper_raw)
+        .bind(selected_anchor_id)
+        .bind(target_i64)
+        .bind(actual_state_i64)
+        .bind(ready_i64)
+        .bind(boot_id)
+        .bind(source_resolution)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                let msg = db_err.message();
+                if msg.contains("FUTURE_KNOWLEDGE_OK_POINT") {
+                    return AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT");
+                }
+            }
+            AtsError::from(e)
+        })?;
         Ok(())
     }
 
@@ -670,21 +1137,266 @@ impl Store {
         amount_in_raw: &str,
         selected_at_ms: u64,
         release_at_ms: u64,
-        base_token_address: Option<&str>,
+        base_token_address: &str,
+        scenario_id: &str,
     ) -> Result<()> {
+        if event_id.trim().is_empty()
+            || run_id.trim().is_empty()
+            || episode_id.trim().is_empty()
+            || base_token_address.trim().is_empty()
+            || scenario_id.trim().is_empty()
+        {
+            return Err(AtsError::Config("EMPTY_MANDATORY_FIELD"));
+        }
+
+        // Validate canonical amount
+        crate::models::Amount::parse(amount_in_raw)?;
+
         let sel = i64::try_from(selected_at_ms).unwrap_or(0);
         let rel = i64::try_from(release_at_ms).unwrap_or(1);
-        let base_tok = base_token_address.unwrap_or("USDC");
-        sqlx::query("INSERT INTO capital_events(event_id,run_id,episode_id,amount_in_raw,selected_at_ms,release_at_ms,scenario_only,base_token_address) VALUES(?,?,?,?,?,?,1,?) ON CONFLICT(event_id) DO NOTHING")
-            .bind(event_id)
-            .bind(run_id)
-            .bind(episode_id)
-            .bind(amount_in_raw)
-            .bind(sel)
-            .bind(rel)
-            .bind(base_tok)
-            .execute(&self.pool)
-            .await?;
+
+        let mut tx = self.pool.begin().await?;
+
+        // 1. Enforce scenario consistency: scenario exists, scenario.run_id == run_id, scenario.base_token == base_token
+        let sc_row = sqlx::query(
+            "SELECT run_id, base_token_address FROM capital_scenarios WHERE scenario_id = ?",
+        )
+        .bind(scenario_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let (sc_run, sc_tok): (String, String) = match sc_row {
+            Some(sc) => (sc.get("run_id"), sc.get("base_token_address")),
+            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
+        };
+
+        if sc_run != run_id || !sc_tok.eq_ignore_ascii_case(base_token_address) {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
+        }
+
+        // 2. Enforce episode consistency: episode exists, episode.run_id == run_id, episode.base_token == base_token
+        let ep_row =
+            sqlx::query("SELECT run_id, base_token_address FROM episodes WHERE episode_id = ?")
+                .bind(episode_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+
+        let (ep_run, ep_tok): (String, String) = match ep_row {
+            Some(ep) => (ep.get("run_id"), ep.get("base_token_address")),
+            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
+        };
+
+        if ep_run != run_id || !ep_tok.eq_ignore_ascii_case(base_token_address) {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
+        }
+
+        // 3. Existing capital event idempotency and conflict check
+        let existing = sqlx::query(
+            "SELECT run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, base_token_address, scenario_id FROM capital_events WHERE event_id = ?",
+        )
+        .bind(event_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_run: String = r.get("run_id");
+            let ex_ep: String = r.get("episode_id");
+            let ex_amt: String = r.get("amount_in_raw");
+            let ex_sel: i64 = r.get("selected_at_ms");
+            let ex_rel: i64 = r.get("release_at_ms");
+            let ex_tok: String = r.get("base_token_address");
+            let ex_sc: Option<String> = r.get("scenario_id");
+
+            if ex_run == run_id
+                && ex_ep == episode_id
+                && ex_amt == amount_in_raw
+                && ex_sel == sel
+                && ex_rel == rel
+                && ex_tok.eq_ignore_ascii_case(base_token_address)
+                && ex_sc.as_deref() == Some(scenario_id)
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO capital_events(event_id,run_id,episode_id,amount_in_raw,selected_at_ms,release_at_ms,scenario_only,base_token_address,scenario_id) VALUES(?,?,?,?,?,?,1,?,?)",
+        )
+        .bind(event_id)
+        .bind(run_id)
+        .bind(episode_id)
+        .bind(amount_in_raw)
+        .bind(sel)
+        .bind(rel)
+        .bind(base_token_address)
+        .bind(scenario_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                let msg = db_err.message();
+                if msg.contains("CAPITAL_EVENT_SCENARIO_MISMATCH")
+                    || msg.contains("CAPITAL_EVENT_SCENARIO_REQUIRED")
+                {
+                    return AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH");
+                }
+            }
+            AtsError::from(e)
+        })?;
+
+        tx.commit().await?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn save_capital_event_with_scenario(
+        &self,
+        event_id: &str,
+        run_id: &str,
+        episode_id: &str,
+        amount_in_raw: &str,
+        selected_at_ms: u64,
+        release_at_ms: u64,
+        base_token_address: &str,
+        scenario_id: &str,
+    ) -> Result<()> {
+        self.save_capital_event(
+            event_id,
+            run_id,
+            episode_id,
+            amount_in_raw,
+            selected_at_ms,
+            release_at_ms,
+            base_token_address,
+            scenario_id,
+        )
+        .await
+    }
+
+    pub async fn save_capital_scenario(
+        &self,
+        scenario: &crate::scheduler::CapitalScenarioRecord,
+    ) -> Result<()> {
+        crate::models::Amount::parse(&scenario.initial_capital_raw)?;
+        if scenario.base_token_address.trim().is_empty() {
+            return Err(AtsError::Config("EMPTY_BASE_TOKEN_ADDRESS"));
+        }
+
+        // Check if an existing scenario matches the tier (run_id, base_token_address, initial_capital_raw, lock_model)
+        let existing_tier = sqlx::query(
+            "SELECT scenario_id FROM capital_scenarios WHERE run_id = ? AND base_token_address = ? AND initial_capital_raw = ? AND lock_model = ?",
+        )
+        .bind(&scenario.run_id)
+        .bind(&scenario.base_token_address)
+        .bind(&scenario.initial_capital_raw)
+        .bind(&scenario.lock_model)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing_tier {
+            let ex_sc_id: String = r.get("scenario_id");
+            if ex_sc_id != scenario.scenario_id {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        let existing = sqlx::query(
+            "SELECT run_id, base_token_address, initial_capital_raw, lock_model, turnover_total, turnover_per_day, capital_utilization_amount_time, time_idle_no_position_ms, scheduled_count, completed_count, unfinished_count, right_censored_count, unfinished_amount_raw, completed_input_raw, conflict_count, observed_ms, status FROM capital_scenarios WHERE scenario_id = ?",
+        )
+        .bind(&scenario.scenario_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_run: String = r.get("run_id");
+            let ex_token: String = r.get("base_token_address");
+            let ex_cap: String = r.get("initial_capital_raw");
+            let ex_model: String = r.get("lock_model");
+            let ex_turn_tot: Option<f64> = r.get("turnover_total");
+            let ex_turn_day: Option<f64> = r.get("turnover_per_day");
+            let ex_util: Option<f64> = r.get("capital_utilization_amount_time");
+            let ex_idle: Option<i64> = r.get("time_idle_no_position_ms");
+            let ex_sched: i64 = r.get("scheduled_count");
+            let ex_comp: i64 = r.get("completed_count");
+            let ex_unfin: i64 = r.get("unfinished_count");
+            let ex_rc: i64 = r.get("right_censored_count");
+            let ex_unfin_amt: Option<String> = r.get("unfinished_amount_raw");
+            let ex_comp_amt: Option<String> = r.get("completed_input_raw");
+            let ex_conf: i64 = r.get("conflict_count");
+            let ex_obs: i64 = r.get("observed_ms");
+            let ex_status: String = r.get("status");
+
+            let float_match = |a: Option<f64>, b: Option<f64>| match (a, b) {
+                (Some(x), Some(y)) => (x - y).abs() < 1e-9,
+                (None, None) => true,
+                _ => false,
+            };
+
+            if ex_run == scenario.run_id
+                && ex_token == scenario.base_token_address
+                && ex_cap == scenario.initial_capital_raw
+                && ex_model == scenario.lock_model
+                && float_match(ex_turn_tot, scenario.turnover_total)
+                && float_match(ex_turn_day, scenario.turnover_per_day)
+                && float_match(ex_util, scenario.capital_utilization_amount_time)
+                && ex_idle == scenario.time_idle_no_position_ms.map(|t| t as i64)
+                && ex_sched == scenario.scheduled_count as i64
+                && ex_comp == scenario.completed_count as i64
+                && ex_unfin == scenario.unfinished_count as i64
+                && ex_rc == scenario.right_censored_count as i64
+                && ex_unfin_amt.as_deref() == Some(scenario.unfinished_amount_raw.as_str())
+                && ex_comp_amt.as_deref() == Some(scenario.completed_input_raw.as_str())
+                && ex_conf == scenario.conflict_count as i64
+                && ex_obs == scenario.observed_ms as i64
+                && ex_status == scenario.status
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO capital_scenarios (
+                scenario_id, run_id, base_token_address, initial_capital_raw,
+                lock_model, turnover_total, turnover_per_day,
+                capital_utilization_amount_time, time_idle_no_position_ms,
+                scheduled_count, completed_count, unfinished_count,
+                right_censored_count, unfinished_amount_raw, completed_input_raw,
+                conflict_count, observed_ms, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&scenario.scenario_id)
+        .bind(&scenario.run_id)
+        .bind(&scenario.base_token_address)
+        .bind(&scenario.initial_capital_raw)
+        .bind(&scenario.lock_model)
+        .bind(scenario.turnover_total)
+        .bind(scenario.turnover_per_day)
+        .bind(scenario.capital_utilization_amount_time)
+        .bind(scenario.time_idle_no_position_ms.map(|t| t as i64))
+        .bind(scenario.scheduled_count as i64)
+        .bind(scenario.completed_count as i64)
+        .bind(scenario.unfinished_count as i64)
+        .bind(scenario.right_censored_count as i64)
+        .bind(&scenario.unfinished_amount_raw)
+        .bind(&scenario.completed_input_raw)
+        .bind(scenario.conflict_count as i64)
+        .bind(scenario.observed_ms as i64)
+        .bind(&scenario.status)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                if db_err.message().contains("UNIQUE constraint failed") {
+                    return AtsError::Unsupported("EVIDENCE_CONFLICT");
+                }
+            }
+            AtsError::from(e)
+        })?;
+
         Ok(())
     }
 
@@ -700,14 +1412,40 @@ impl Store {
             return Err(AtsError::Config("INVALID_SHA256"));
         }
         let normalized_sha256 = sha256.to_ascii_lowercase();
-        sqlx::query("INSERT INTO evidence_files(evidence_id,relative_path,sha256,bytes,kind) VALUES(?,?,?,?,?) ON CONFLICT(evidence_id) DO NOTHING")
-            .bind(evidence_id)
-            .bind(relative_path)
-            .bind(&normalized_sha256)
-            .bind(bytes)
-            .bind(kind)
-            .execute(&self.pool)
-            .await?;
+
+        let existing = sqlx::query(
+            "SELECT relative_path, sha256, bytes, kind FROM evidence_files WHERE evidence_id = ?",
+        )
+        .bind(evidence_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_path: String = r.get("relative_path");
+            let ex_sha: String = r.get("sha256");
+            let ex_bytes: i64 = r.get("bytes");
+            let ex_kind: String = r.get("kind");
+            if ex_path == relative_path
+                && ex_sha.eq_ignore_ascii_case(&normalized_sha256)
+                && ex_bytes == bytes
+                && ex_kind == kind
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO evidence_files(evidence_id,relative_path,sha256,bytes,kind) VALUES(?,?,?,?,?)",
+        )
+        .bind(evidence_id)
+        .bind(relative_path)
+        .bind(&normalized_sha256)
+        .bind(bytes)
+        .bind(kind)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
@@ -873,7 +1611,7 @@ impl Store {
             .map(|r| r.get::<String, _>("evidence_grade"));
 
         let rows = if let Some(v) = view {
-            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? AND cp.view=? ORDER BY cp.horizon_ms ASC LIMIT ? OFFSET ?")
+            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? AND cp.view=? ORDER BY cp.horizon_ms ASC LIMIT ? OFFSET ?")
                 .bind(episode_id)
                 .bind(v)
                 .bind(lim)
@@ -881,7 +1619,7 @@ impl Store {
                 .fetch_all(&self.pool)
                 .await?
         } else {
-            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? ORDER BY cp.view ASC, cp.horizon_ms ASC LIMIT ? OFFSET ?")
+            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? ORDER BY cp.view ASC, cp.horizon_ms ASC LIMIT ? OFFSET ?")
                 .bind(episode_id)
                 .bind(lim)
                 .bind(off)
@@ -897,13 +1635,14 @@ impl Store {
             let recv_opt: Option<i64> = r.get("received_at_ms");
             let anchor_ready_opt: Option<i64> = r.get("anchor_ready_ms");
             let pt_target_opt: Option<i64> = r.get("target_time_ms");
+            let pt_actual_state_opt: Option<i64> = r.get("actual_state_time_ms");
             let pt_ready_opt: Option<i64> = r.get("knowledge_ready_at_ms");
             let pt_boot_id: Option<String> = r.get("boot_id");
             let pt_source_res: Option<String> = r.get("source_resolution");
             let anchor_agreement: Option<String> = r.get("source_agreement");
 
             let has_anchor = anchor_hash.is_some();
-            let (status, reason) = if !has_anchor {
+            let (status, reason) = if !has_anchor && original_status == "OK" {
                 (
                     "UNKNOWN".to_string(),
                     Some(
@@ -915,15 +1654,12 @@ impl Store {
                 (original_status, original_reason)
             };
 
-            let state_time_ms = if has_anchor {
-                pt_target_opt.or(recv_opt).map(|t| t as u64)
-            } else {
-                None
-            };
+            let actual_state_time_ms = pt_actual_state_opt.map(|t| t as u64);
+            let state_time_ms = actual_state_time_ms.or(recv_opt.map(|t| t as u64));
 
             let ready_ms = pt_ready_opt.or(anchor_ready_opt).map(|t| t as u64);
-            let uncertainty = match (ready_ms, recv_opt) {
-                (Some(ready), Some(recv)) => Some(ready.saturating_sub(recv as u64)),
+            let uncertainty = match (ready_ms, state_time_ms) {
+                (Some(ready), Some(st)) => Some(ready.saturating_sub(st)),
                 _ => None,
             };
 
@@ -939,11 +1675,12 @@ impl Store {
                 "profit_upper_raw": r.get::<Option<String>, _>("profit_upper_raw"),
                 "anchor_hash": anchor_hash,
                 "state_time_ms": state_time_ms,
+                "actual_state_time_ms": actual_state_time_ms,
+                "target_time_ms": pt_target_opt.map(|t| t as u64),
                 "knowledge_ready_ms": ready_ms,
                 "timing_uncertainty_ms": uncertainty,
                 "source_resolution": source_res,
                 "evidence_grade": evidence_grade.clone(),
-                "target_time_ms": pt_target_opt.map(|t| t as u64),
                 "boot_id": pt_boot_id,
             }));
         }
@@ -961,24 +1698,10 @@ impl Store {
                 "status": "UNKNOWN",
                 "reason": "RUN_SCOPE_REQUIRED",
                 "live_pnl": null,
-                "scheduled_turnover": null,
+                "turnover_total": null,
+                "turnover_per_day": null,
                 "idle_fraction": null,
             }));
-        };
-
-        let cap_val = match capital_raw {
-            Some(c) if c > 0 => c,
-            _ => {
-                return Ok(json!({
-                    "run_id": r_id,
-                    "base_token": base_token.unwrap_or("USDC"),
-                    "status": "UNKNOWN",
-                    "reason": "CAPITAL_RAW_REQUIRED_POSITIVE",
-                    "live_pnl": null,
-                    "scheduled_turnover": null,
-                    "idle_fraction": null,
-                }));
-            }
         };
 
         let run_opt =
@@ -998,7 +1721,8 @@ impl Store {
                     "status": "UNKNOWN",
                     "reason": "RUN_NOT_FOUND",
                     "live_pnl": null,
-                    "scheduled_turnover": null,
+                    "turnover_total": null,
+                    "turnover_per_day": null,
                     "idle_fraction": null,
                 }));
             }
@@ -1009,73 +1733,169 @@ impl Store {
         let obs_window_ms = end_ms.saturating_sub(start_ms).max(1);
 
         let tok = base_token.unwrap_or("USDC");
-        let events = sqlx::query(
-            "SELECT amount_in_raw, selected_at_ms, release_at_ms FROM capital_events WHERE run_id = ? AND base_token_address = ? ORDER BY selected_at_ms ASC",
+
+        // Query persisted capital scenarios for (run_id, base_token)
+        let sc_rows = sqlx::query(
+            "SELECT scenario_id, run_id, base_token_address, initial_capital_raw, lock_model,
+                    turnover_total, turnover_per_day, capital_utilization_amount_time,
+                    time_idle_no_position_ms, scheduled_count, completed_count, unfinished_count,
+                    right_censored_count, unfinished_amount_raw, completed_input_raw,
+                    conflict_count, observed_ms, status
+             FROM capital_scenarios
+             WHERE run_id = ? AND base_token_address = ?
+             ORDER BY CAST(initial_capital_raw AS INTEGER) ASC",
         )
         .bind(r_id)
         .bind(tok)
         .fetch_all(&self.pool)
         .await?;
 
-        if events.is_empty() {
-            return Ok(json!({
+        let mut scenarios_json = Vec::new();
+        let mut matched_scenario: Option<Value> = None;
+
+        for r in sc_rows {
+            let sc_id: String = r.get("scenario_id");
+            let init_cap_raw: String = r.get("initial_capital_raw");
+            let turn_tot: Option<f64> = r.get("turnover_total");
+            let turn_day: Option<f64> = r.get("turnover_per_day");
+            let util: Option<f64> = r.get("capital_utilization_amount_time");
+            let idle_ms: Option<i64> = r.get("time_idle_no_position_ms");
+            let sched_cnt: i64 = r.get("scheduled_count");
+            let comp_cnt: i64 = r.get("completed_count");
+            let unfin_cnt: i64 = r.get("unfinished_count");
+            let rc_cnt: i64 = r.get("right_censored_count");
+            let unfin_amt: Option<String> = r.get("unfinished_amount_raw");
+            let comp_amt: Option<String> = r.get("completed_input_raw");
+            let conf_cnt: i64 = r.get("conflict_count");
+            let obs_ms: i64 = r.get("observed_ms");
+            let sc_status: String = r.get("status");
+
+            let sc_val = json!({
+                "scenario_id": sc_id,
+                "run_id": r_id,
+                "base_token_address": tok,
+                "initial_capital_raw": init_cap_raw,
+                "lock_model": r.get::<String, _>("lock_model"),
+                "turnover_total": turn_tot,
+                "turnover_per_day": turn_day,
+                "capital_utilization_amount_time": util,
+                "time_idle_no_position_ms": idle_ms.map(|t| t as u64),
+                "scheduled_count": sched_cnt as u64,
+                "completed_count": comp_cnt as u64,
+                "unfinished_count": unfin_cnt as u64,
+                "right_censored_count": rc_cnt as u64,
+                "unfinished_amount_raw": unfin_amt,
+                "completed_input_raw": comp_amt,
+                "conflict_count": conf_cnt as u64,
+                "observed_ms": obs_ms as u64,
+                "status": sc_status,
+            });
+
+            if let Some(c) = capital_raw {
+                if init_cap_raw == c.to_string() {
+                    matched_scenario = Some(sc_val.clone());
+                }
+            }
+
+            scenarios_json.push(sc_val);
+        }
+
+        // If capital_raw is supplied, it may ONLY select an exactly persisted scenario
+        if capital_raw.is_some() {
+            if let Some(sc) = matched_scenario {
+                let init_cap = sc["initial_capital_raw"].as_str().unwrap_or("0");
+                let turn_tot = sc["turnover_total"].as_f64();
+                let turn_day = sc["turnover_per_day"].as_f64();
+                let util = sc["capital_utilization_amount_time"].as_f64();
+                let idle_ms = sc["time_idle_no_position_ms"].as_u64();
+                let unfin_cnt = sc["unfinished_count"].as_u64().unwrap_or(0);
+                let status_str = sc["status"].as_str().unwrap_or("VALID");
+
+                return Ok(json!({
+                    "run_id": r_id,
+                    "data_kind": data_kind,
+                    "base_token": tok,
+                    "configured_capital": init_cap,
+                    "turnover_total": turn_tot,
+                    "turnover_per_day": turn_day,
+                    "capital_utilization_amount_time": util,
+                    "time_idle_no_position_ms": idle_ms,
+                    "unfinished_count": unfin_cnt,
+                    "events_count": sc["scheduled_count"],
+                    "total_observed_ms": sc["observed_ms"],
+                    "live_pnl": null,
+                    "status": status_str,
+                    "scenarios": scenarios_json,
+                }));
+            } else {
+                // Arbitrary values must return SCENARIO_NOT_FOUND; never recompute old events
+                return Ok(json!({
+                    "run_id": r_id,
+                    "data_kind": data_kind,
+                    "base_token": tok,
+                    "status": "UNKNOWN",
+                    "reason": "SCENARIO_NOT_FOUND",
+                    "live_pnl": null,
+                    "turnover_total": null,
+                    "turnover_per_day": null,
+                    "capital_utilization_amount_time": null,
+                    "time_idle_no_position_ms": null,
+                    "unfinished_count": 0,
+                    "scenarios": scenarios_json,
+                }));
+            }
+        }
+
+        // When capital_raw is NOT supplied: return full scenarios array
+        if !scenarios_json.is_empty() {
+            let rep = scenarios_json
+                .iter()
+                .find(|s| s["initial_capital_raw"] == "500000000")
+                .or_else(|| scenarios_json.first())
+                .unwrap();
+
+            let init_cap = rep["initial_capital_raw"].as_str().unwrap_or("0");
+            let turn_tot = rep["turnover_total"].as_f64();
+            let turn_day = rep["turnover_per_day"].as_f64();
+            let util = rep["capital_utilization_amount_time"].as_f64();
+            let idle_ms = rep["time_idle_no_position_ms"].as_u64();
+            let unfin_cnt = rep["unfinished_count"].as_u64().unwrap_or(0);
+            let status_str = rep["status"].as_str().unwrap_or("VALID");
+
+            Ok(json!({
                 "run_id": r_id,
                 "data_kind": data_kind,
                 "base_token": tok,
-                "configured_capital": cap_val.to_string(),
-                "time_to_flat_ms": null,
-                "scheduled_turnover": null,
-                "idle_fraction": null,
+                "configured_capital": init_cap,
+                "turnover_total": turn_tot,
+                "turnover_per_day": turn_day,
+                "capital_utilization_amount_time": util,
+                "time_idle_no_position_ms": idle_ms,
+                "unfinished_count": unfin_cnt,
+                "events_count": rep["scheduled_count"],
+                "total_observed_ms": rep["observed_ms"],
+                "live_pnl": null,
+                "status": status_str,
+                "scenarios": scenarios_json,
+            }))
+        } else {
+            Ok(json!({
+                "run_id": r_id,
+                "data_kind": data_kind,
+                "base_token": tok,
+                "configured_capital": "0",
+                "turnover_total": null,
+                "turnover_per_day": null,
+                "capital_utilization_amount_time": null,
+                "time_idle_no_position_ms": null,
+                "unfinished_count": 0,
                 "events_count": 0,
-                "locked_duration_ms": 0,
                 "total_observed_ms": obs_window_ms,
                 "live_pnl": null,
                 "status": "NOT_EVALUATED",
-            }));
+                "scenarios": [],
+            }))
         }
-
-        let mut total_input: u128 = 0;
-        let mut intervals: Vec<(u64, u64)> = Vec::new();
-        let mut last_selected: u64 = 0;
-        let mut last_release: u64 = 0;
-
-        for e in &events {
-            let amt_str: String = e.get("amount_in_raw");
-            let amt: u128 = amt_str.parse().unwrap_or(0);
-            total_input = total_input.saturating_add(amt);
-
-            let sel = e.get::<i64, _>("selected_at_ms") as u64;
-            let rel = e.get::<i64, _>("release_at_ms") as u64;
-
-            // Clamp lock interval to [start_ms, end_ms] before union
-            let clamped_start = sel.max(start_ms);
-            let clamped_end = rel.min(end_ms);
-            if clamped_end > clamped_start {
-                intervals.push((clamped_start, clamped_end));
-            }
-            last_selected = sel;
-            last_release = rel;
-        }
-
-        let total_locked_union = crate::scheduler::compute_locked_duration_union(&intervals);
-        let turnover = Some((total_input as f64) / (cap_val as f64));
-        let idle = 1.0 - ((total_locked_union.min(obs_window_ms) as f64) / (obs_window_ms as f64));
-        let time_to_flat = last_release.saturating_sub(last_selected);
-
-        Ok(json!({
-            "run_id": r_id,
-            "data_kind": data_kind,
-            "base_token": tok,
-            "configured_capital": cap_val.to_string(),
-            "time_to_flat_ms": time_to_flat,
-            "scheduled_turnover": turnover,
-            "idle_fraction": idle.max(0.0),
-            "events_count": events.len(),
-            "locked_duration_ms": total_locked_union,
-            "total_observed_ms": obs_window_ms,
-            "live_pnl": null,
-            "status": "EVALUATED_SCENARIO_ONLY",
-        }))
     }
 
     pub async fn episode_belongs_to_run(&self, episode_id: &str, run_id: &str) -> Result<bool> {

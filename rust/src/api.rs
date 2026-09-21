@@ -19,9 +19,8 @@ struct EpisodesQuery {
 struct CapitalQuery {
     run_id: Option<String>,
     base_token: Option<String>,
-    capital_raw: Option<u128>,
+    capital_raw: Option<String>,
 }
-
 #[derive(Deserialize)]
 struct CurvesQuery {
     episode_id: Option<String>,
@@ -132,10 +131,39 @@ async fn curves(State(store): State<Store>, Query(query): Query<CurvesQuery>) ->
     }
 }
 
-async fn capital(
-    State(store): State<Store>,
-    Query(query): Query<CapitalQuery>,
-) -> impl IntoResponse {
+async fn capital(State(store): State<Store>, Query(query): Query<CapitalQuery>) -> Response {
+    let capital_raw_parsed = match query.capital_raw {
+        None => None,
+        Some(ref s) => {
+            if s.is_empty()
+                || !s.chars().all(|c| c.is_ascii_digit())
+                || (s.len() > 1 && s.starts_with('0'))
+            {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({
+                        "error": "INVALID_CAPITAL_RAW",
+                        "message": "capital_raw must be an exact canonical decimal string"
+                    })),
+                )
+                    .into_response();
+            }
+            match s.parse::<u128>() {
+                Ok(val) => Some(val),
+                Err(_) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({
+                            "error": "INVALID_CAPITAL_RAW",
+                            "message": "capital_raw value exceeds u128 range"
+                        })),
+                    )
+                        .into_response();
+                }
+            }
+        }
+    };
+
     let run_scope = match query.run_id {
         Some(ref r) if !r.trim().is_empty() => Some(r.clone()),
         _ => match store.dashboard().await {
@@ -151,15 +179,16 @@ async fn capital(
         .get_capital_summary(
             run_scope.as_deref(),
             query.base_token.as_deref(),
-            query.capital_raw,
+            capital_raw_parsed,
         )
         .await
     {
-        Ok(v) => (StatusCode::OK, Json(v)),
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({"status":"STORAGE_FAILURE"})),
-        ),
+        )
+            .into_response(),
     }
 }
 

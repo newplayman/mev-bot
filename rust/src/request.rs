@@ -21,12 +21,12 @@ impl Anchor {
     }
 
     pub fn anchor_id(&self) -> String {
-        let hash_prefix = if self.block_hash.len() >= 10 {
-            &self.block_hash[..10]
-        } else {
-            &self.block_hash
-        };
-        format!("{}:{}:{}", self.chain_id, self.block_number, hash_prefix)
+        format!(
+            "{}:{}:{}",
+            self.chain_id,
+            self.block_number,
+            self.block_hash.to_ascii_lowercase()
+        )
     }
 }
 

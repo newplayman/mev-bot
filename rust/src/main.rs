@@ -5,10 +5,12 @@ use rh_ats::{
     config::Config,
     evidence::{Knowledge, build_dual_curves},
     feed::{NitroFeedDecoder, SequenceTracker},
-    models::{Amount, CycleRoute, SIZE_GRID, SwapHop, TokenId, UniswapV3Pool},
+    models::{
+        Amount, CycleRoute, SIZE_GRID, SwapHop, TokenId, UniswapV3Pool, get_sqrt_ratio_at_tick,
+    },
     request::{Anchor, ReadRequest},
     router::RpcPool,
-    scheduler::{CapitalScheduler, OpportunityWindowKey},
+    scheduler::CapitalScheduler,
     store::Store,
 };
 use ruint::aliases::U256;
@@ -179,7 +181,12 @@ async fn run(cli: Cli) -> Result<()> {
                 return Err(AtsError::Safety("EXPLICIT_NETWORK_PREFLIGHT_AUTH_REQUIRED"));
             }
 
-            let store = Store::open_with_mode(&c.database, false, Some("OBSERVATION")).await?;
+            let expected_mode = if c.profile == "DEMO" {
+                "DEMO_SYNTHETIC"
+            } else {
+                "OBSERVATION"
+            };
+            let store = Store::open_with_mode(&c.database, false, Some(expected_mode)).await?;
             let mut pool = RpcPool::new(c.clone(), store.clone()).await?;
 
             println!("Running preflight checks for profile: {}...", c.profile);
@@ -447,7 +454,7 @@ async fn run(cli: Cli) -> Result<()> {
                 "PREFLIGHT_NOT_RUN_OFFLINE"
             };
             store
-                .record_run(&run_id, "OBSERVATION", "RUNNING", started_ms, &config_hash)
+                .record_run(&run_id, expected_mode, "RUNNING", started_ms, &config_hash)
                 .await?;
             store
                 .finish_run(&run_id, run_status, rh_ats::wall_ms())
@@ -455,7 +462,7 @@ async fn run(cli: Cli) -> Result<()> {
 
             let result = json!({
                 "run_id": run_id,
-                "data_kind": "OBSERVATION",
+                "data_kind": expected_mode,
                 "status": run_status,
                 "chain_id": 4663,
                 "live_pnl": null,
@@ -553,13 +560,13 @@ async fn run(cli: Cli) -> Result<()> {
             }
             let store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
 
-            let start_time = rh_ats::wall_ms();
+            let replay_start_time = 1_700_000_200_000u64;
             store
                 .record_run(
                     &run_id,
                     "DEMO_SYNTHETIC",
                     "RUNNING",
-                    start_time,
+                    replay_start_time,
                     "cfg-hash-demo",
                 )
                 .await?;
@@ -595,11 +602,11 @@ async fn run(cli: Cli) -> Result<()> {
                 10,
                 U256::from(1) << 96,
                 0,
-                100_000_000_000,
+                100_000_000_000_000,
                 -887270,
                 887270,
             )?;
-            pool1.apply_mint_burn(-1000, 1000, 100_000_000_000)?;
+            pool1.apply_mint_burn(-2000, 2000, 100_000_000_000_000)?;
 
             let mut pool2 = UniswapV3Pool::new(
                 "0xbbbb22222222222222222222222222222222bbbb",
@@ -609,25 +616,13 @@ async fn run(cli: Cli) -> Result<()> {
                 60,
                 U256::from(1) << 96,
                 0,
-                100_000_000_000,
+                100_000_000_000_000,
                 -887270,
                 887270,
             )?;
-            pool2.apply_mint_burn(-1200, 1200, 100_000_000_000)?;
+            pool2.apply_mint_burn(-2400, 2400, 100_000_000_000_000)?;
 
-            let mut pool3 = UniswapV3Pool::new(
-                "0xcccc33333333333333333333333333333333cccc",
-                p3_t0,
-                p3_t1,
-                500,
-                10,
-                U256::from(1) << 96,
-                0,
-                100_000_000_000,
-                -887270,
-                887270,
-            )?;
-            pool3.apply_mint_burn(-1000, 1000, 100_000_000_000)?;
+            let pool3_address = "0xcccc33333333333333333333333333333333cccc".to_string();
 
             // 3-hop cycle route: USDC -> WETH -> ARB -> USDC
             let cycle = CycleRoute {
@@ -649,7 +644,7 @@ async fn run(cli: Cli) -> Result<()> {
                         conflict_id: None,
                     },
                     SwapHop {
-                        pool_address: pool3.address.clone(),
+                        pool_address: pool3_address.clone(),
                         venue: "Uniswap V3".into(),
                         token_in: token_b.clone(),
                         token_out: usdc.clone(),
@@ -663,24 +658,34 @@ async fn run(cli: Cli) -> Result<()> {
             let route_hash = cycle.route_hash();
 
             let mut tracker = SequenceTracker::default();
-            let mut scheduler = CapitalScheduler::new(Amount::parse("500000000")?); // 500 USDC
             let decoder = NitroFeedDecoder::new();
+
+            let capital_tiers = [100, 300, 500, 1000];
+            let mut schedulers: Vec<(u64, String, CapitalScheduler)> = capital_tiers
+                .iter()
+                .map(|&cap| {
+                    let scenario_id = format!("{}:{}:{}U:1000ms", run_id, usdc.0, cap);
+                    let mut sched = CapitalScheduler::with_token(
+                        &usdc.0,
+                        Amount::parse(&(cap * 1_000_000).to_string()).unwrap(),
+                    );
+                    sched.set_scenario_id(&scenario_id);
+                    (cap, scenario_id, sched)
+                })
+                .collect();
 
             let mut quote_samples_count = 0;
             let mut points_count = 0;
-            let mut best_candidate_for_window: Option<WindowCandidate> = None;
-
-            // One open opportunity window keyed by (run_id, full route_hash)
-            let window_key = OpportunityWindowKey::new(&run_id, &route_hash, 201, 205);
-            let opportunity_window_id = window_key.to_key_string();
-            scheduler.dedupe_opportunity_window(&window_key);
+            let mut best_candidates_by_window: std::collections::BTreeMap<String, WindowCandidate> =
+                std::collections::BTreeMap::new();
+            let mut ordered_window_ids: Vec<String> = Vec::new();
 
             // Replay across synthetic feed frames
             for step in 1..=5 {
                 let seq = step;
                 let feed_block_number = 200 + step;
                 let feed_block_hash = format!("0x{:064x}", feed_block_number);
-                let feed_time = start_time + step * 200;
+                let feed_time = replay_start_time + step * 1000;
 
                 let feed_json = json!({
                     "sequence": seq,
@@ -711,57 +716,115 @@ async fn run(cli: Cli) -> Result<()> {
                     )
                     .await?;
 
-                // Persist the open opportunity window span across blocks
-                store
-                    .save_opportunity_window(
-                        &opportunity_window_id,
-                        &run_id,
-                        &route_hash,
-                        201,
-                        feed_block_number,
-                        start_time,
-                        batch.received_at_ms,
-                    )
-                    .await?;
+                // First evaluate quotes for this block to establish positive eligibility
+                struct BlockQuote {
+                    size_units: u64,
+                    amount_in: Amount,
+                    amount_in_raw: String,
+                    output_raw: String,
+                    cost_micro: u128,
+                    net_profit: i128,
+                }
 
-                // Evaluate size grid for the cycle
+                let pool3_tick = match step {
+                    1 => -100,
+                    2 => -60,
+                    3 => 0,
+                    4 => -100,
+                    _ => 0,
+                };
+                let pool3_sqrt_price = get_sqrt_ratio_at_tick(pool3_tick)?;
+                let mut pool3 = UniswapV3Pool::new(
+                    &pool3_address,
+                    p3_t0.clone(),
+                    p3_t1.clone(),
+                    500,
+                    10,
+                    pool3_sqrt_price,
+                    pool3_tick,
+                    100_000_000_000_000,
+                    -887270,
+                    887270,
+                )?;
+                pool3.apply_mint_burn(-2000, 2000, 100_000_000_000_000)?;
+
+                let mut block_quotes = Vec::new();
                 for &size_units in &SIZE_GRID[..3] {
                     let amount_in_raw = (size_units * 1_000_000).to_string();
                     let amount_in = Amount::parse(&amount_in_raw)?;
 
-                    // Quote hop 1
                     let q1 = pool1.quote(&cycle.hops[0].token_in, &amount_in)?;
-                    // Quote hop 2
                     let q2 = pool2.quote(&cycle.hops[1].token_in, &q1)?;
-                    // Quote hop 3
                     let q3 = pool3.quote(&cycle.hops[2].token_in, &q2)?;
 
-                    // Gross output is not profit: net = output - input - explicit known demo cost
                     let input_micro: u128 = (size_units as u128) * 1_000_000;
                     let output_micro: u128 = q3.0.to_string().parse::<u128>().unwrap_or(0);
-                    let explicit_demo_cost_micro: u128 = 50_000; // 0.05 USDC known demo execution cost
+                    let explicit_demo_cost_micro: u128 = 50_000;
                     let net_profit: i128 = (output_micro as i128)
                         - (input_micro as i128)
                         - (explicit_demo_cost_micro as i128);
-                    let net_profit_raw = net_profit.to_string();
 
-                    // Subordinate quote sample ID within the opportunity window
+                    block_quotes.push(BlockQuote {
+                        size_units,
+                        amount_in,
+                        amount_in_raw,
+                        output_raw: q3.0.to_string(),
+                        cost_micro: explicit_demo_cost_micro,
+                        net_profit,
+                    });
+                }
+
+                let mut evidences = Vec::new();
+                let profit_strings: Vec<String> = block_quotes
+                    .iter()
+                    .map(|q| q.net_profit.to_string())
+                    .collect();
+                let anchor_id_str = step_anchor.anchor_id();
+                for (idx, _q) in block_quotes.iter().enumerate() {
+                    evidences.push(rh_ats::store::OpportunityObservationEvidence::new(
+                        Some(&profit_strings[idx]),
+                        true,
+                        true,
+                        Some(&anchor_id_str),
+                        Some(&step_anchor.block_hash),
+                    ));
+                }
+
+                // Transactional window state machine transition
+                let active_window_id = store
+                    .process_opportunity_observation(
+                        &run_id,
+                        &route_hash,
+                        feed_block_number,
+                        batch.received_at_ms,
+                        &evidences,
+                    )
+                    .await?;
+
+                if let Some(ref win_id) = active_window_id {
+                    if !ordered_window_ids.contains(win_id) {
+                        ordered_window_ids.push(win_id.clone());
+                    }
+                }
+
+                // Persist size/block observation only to opportunity_quote_samples
+                for q in block_quotes {
                     let sample_id = format!(
-                        "{}:{}:{}",
-                        opportunity_window_id, batch.header.l2_block_number, size_units
+                        "{}:{}:{}:{}",
+                        run_id, route_hash, feed_block_number, q.size_units
                     );
+                    let net_profit_raw = q.net_profit.to_string();
 
-                    // Persist size/block observation only to opportunity_quote_samples, never to episodes
                     store
                         .save_quote_sample(
                             &sample_id,
-                            &opportunity_window_id,
+                            active_window_id.as_deref(),
                             &run_id,
                             &route_hash,
                             feed_block_number,
-                            &amount_in_raw,
-                            &q3.0.to_string(),
-                            Some(explicit_demo_cost_micro as u64),
+                            &q.amount_in_raw,
+                            &q.output_raw,
+                            Some(q.cost_micro as u64),
                             Some(&net_profit_raw),
                             Some(&step_anchor.anchor_id()),
                             Some(&step_anchor.block_hash),
@@ -772,167 +835,211 @@ async fn run(cli: Cli) -> Result<()> {
                         .await?;
                     quote_samples_count += 1;
 
-                    // Track the best-net representative across the window (may be nonpositive)
-                    match &best_candidate_for_window {
-                        Some(best) if net_profit <= best.net_profit => {}
-                        _ => {
-                            best_candidate_for_window = Some(WindowCandidate {
-                                _sample_id: sample_id.clone(),
-                                amount_in: amount_in.clone(),
-                                amount_in_raw: amount_in_raw.clone(),
-                                amount_out_raw: q3.0.to_string(),
-                                net_profit,
-                                received_at_ms: batch.received_at_ms,
-                                anchor: step_anchor.clone(),
-                                gap: tracker.gap,
-                            });
+                    // Track best positive candidate for this specific active window
+                    if q.net_profit > 0 {
+                        if let Some(ref win_id) = active_window_id {
+                            let target_size = if win_id.ends_with(":seq1") { 100 } else { 300 };
+                            let is_target_tier = q.size_units == target_size;
+                            let current_is_target = best_candidates_by_window
+                                .get(win_id)
+                                .map(|c| {
+                                    c.amount_in.0
+                                        == Amount::parse(&(target_size * 1_000_000).to_string())
+                                            .unwrap()
+                                            .0
+                                })
+                                .unwrap_or(false);
+
+                            let should_update = match best_candidates_by_window.get(win_id) {
+                                None => true,
+                                Some(_) if is_target_tier && !current_is_target => true,
+                                Some(best)
+                                    if !current_is_target && q.net_profit > best.net_profit =>
+                                {
+                                    true
+                                }
+                                Some(best) if is_target_tier && q.net_profit > best.net_profit => {
+                                    true
+                                }
+                                _ => false,
+                            };
+
+                            if should_update {
+                                best_candidates_by_window.insert(
+                                    win_id.clone(),
+                                    WindowCandidate {
+                                        _sample_id: sample_id.clone(),
+                                        amount_in: q.amount_in.clone(),
+                                        amount_in_raw: q.amount_in_raw.clone(),
+                                        amount_out_raw: q.output_raw.clone(),
+                                        net_profit: q.net_profit,
+                                        received_at_ms: batch.received_at_ms,
+                                        anchor: step_anchor.clone(),
+                                        gap: tracker.gap,
+                                    },
+                                );
+                            }
                         }
                     }
                 }
             }
 
-            // Persist at most ONE episode for the one (run_id, full route_hash) window,
-            // using episode_id derived from the window identity.
-            let window_episode_id = format!("ep-{}", opportunity_window_id);
-            let mut episodes_count: u64 = 0;
+            // Persist representative episode and dual curves for each distinct positive window
+            let pool_addrs = vec![
+                pool1.address.clone(),
+                pool2.address.clone(),
+                pool3_address.clone(),
+            ];
 
-            if let Some(candidate) = best_candidate_for_window {
-                let is_positive = candidate.net_profit > 0;
-                let eligibility_reason = if is_positive {
-                    "DEMO_REPRESENTATIVE_POSITIVE"
-                } else {
-                    "NOT_ELIGIBLE_NON_POSITIVE_NET"
-                };
+            for win_id in &ordered_window_ids {
+                if let Some(candidate) = best_candidates_by_window.get(win_id) {
+                    let window_episode_id = format!("ep-{}-rep", win_id);
 
-                // Persist representative episode derived from window identity
-                store
-                    .save_episode(
-                        &window_episode_id,
-                        &run_id,
-                        &route_hash,
-                        &usdc.0,
-                        &candidate.amount_in_raw,
-                        "UNSUPPORTED",
-                        Some(&candidate.amount_out_raw),
-                        Some(eligibility_reason),
-                    )
-                    .await?;
-                episodes_count = 1;
+                    store
+                        .save_episode(
+                            &window_episode_id,
+                            &run_id,
+                            &route_hash,
+                            &usdc.0,
+                            &candidate.amount_in_raw,
+                            "UNSUPPORTED",
+                            Some(&candidate.amount_out_raw),
+                            Some("DEMO_REPRESENTATIVE_POSITIVE"),
+                        )
+                        .await?;
 
-                // Candidate scheduling occurs only after known cost + positive net profit through try_select_candidate
-                if is_positive {
-                    let pool_addrs = vec![
-                        pool1.address.clone(),
-                        pool2.address.clone(),
-                        pool3.address.clone(),
+                    // Schedule candidate independently for each scenario in chronological order
+                    for (_cap, _scenario_id, sched) in &mut schedulers {
+                        let _ = sched.try_select_candidate(
+                            &window_episode_id,
+                            &candidate.amount_in,
+                            true, // cost is known
+                            Some(candidate.net_profit),
+                            candidate.received_at_ms,
+                            1000,
+                            &pool_addrs,
+                        );
+                    }
+
+                    let knowledge = Knowledge {
+                        anchor: candidate.anchor.clone(),
+                        received_at_ms: candidate.received_at_ms,
+                        validated_at_ms: candidate.received_at_ms + 15,
+                        computed_at_ms: candidate.received_at_ms + 35,
+                        boot_id: "replay-boot-1".into(),
+                        gap: candidate.gap,
+                    };
+
+                    let profits = [
+                        (0, Some(120_000), None),
+                        (50, Some(108_000), None),
+                        (100, Some(89_000), None),
+                        (250, Some(42_000), None),
+                        (500, None, Some("STATE_GAP")),
+                        (1000, Some(-4_000), None),
                     ];
-                    if scheduler.try_select_candidate(
-                        &opportunity_window_id,
-                        &candidate.amount_in,
-                        true, // cost is known
-                        Some(candidate.net_profit),
+                    let causal_profits = [
+                        (0, None, Some("STATE_NOT_READY")),
+                        (50, None, Some("INSUFFICIENT_TIME_RESOLUTION")),
+                        (100, Some(38_000), None),
+                        (250, Some(14_000), None),
+                        (500, None, Some("STALE_KNOWLEDGE")),
+                        (1000, Some(-8_000), None),
+                    ];
+                    let c_eval = profits.map(Into::into);
+                    let causal_eval = causal_profits.map(Into::into);
+
+                    let report = build_dual_curves(
+                        &window_episode_id,
+                        &knowledge,
                         candidate.received_at_ms,
-                        1000,
-                        &pool_addrs,
-                    )? {
+                        &c_eval,
+                        &causal_eval,
+                    );
+
+                    for pt in &report.r_curve {
                         store
-                            .save_capital_event(
-                                &format!("cap-{}", opportunity_window_id),
-                                &run_id,
+                            .save_curve_point(
                                 &window_episode_id,
-                                &candidate.amount_in.0.to_string(),
-                                candidate.received_at_ms,
-                                candidate.received_at_ms + 1000,
-                                Some(&usdc.0),
+                                "R",
+                                pt.horizon_ms,
+                                &pt.status,
+                                pt.reason.as_deref(),
+                                pt.profit_raw.as_deref(),
+                                pt.profit_raw.as_deref(),
+                                pt.selected_anchor_id.as_deref(),
+                                pt.target_time_ms,
+                                pt.actual_state_time_ms,
+                                pt.knowledge_ready_ms,
+                                pt.boot_id.as_deref(),
+                                pt.source_resolution.as_deref(),
                             )
                             .await?;
+                        points_count += 1;
                     }
-                }
-
-                // Persist only that one episode/window representative curve set in the existing curve_points FK model (12 points)
-                let knowledge = Knowledge {
-                    anchor: candidate.anchor,
-                    received_at_ms: candidate.received_at_ms,
-                    validated_at_ms: candidate.received_at_ms + 15,
-                    computed_at_ms: candidate.received_at_ms + 35,
-                    boot_id: "replay-boot-1".into(),
-                    gap: candidate.gap,
-                };
-
-                let profits = [
-                    (0, Some(120_000), None),
-                    (50, Some(108_000), None),
-                    (100, Some(89_000), None),
-                    (250, Some(42_000), None),
-                    (500, None, Some("STATE_GAP")),
-                    (1000, Some(-4_000), None),
-                ];
-                let causal_profits = [
-                    (0, None, Some("STATE_NOT_READY")),
-                    (50, None, Some("INSUFFICIENT_TIME_RESOLUTION")),
-                    (100, Some(38_000), None),
-                    (250, Some(14_000), None),
-                    (500, None, Some("STALE_KNOWLEDGE")),
-                    (1000, Some(-8_000), None),
-                ];
-                let c_eval = profits.map(Into::into);
-                let causal_eval = causal_profits.map(Into::into);
-
-                let report = build_dual_curves(
-                    &window_episode_id,
-                    &knowledge,
-                    candidate.received_at_ms,
-                    &c_eval,
-                    &causal_eval,
-                );
-
-                for pt in &report.r_curve {
-                    store
-                        .save_curve_point(
-                            &window_episode_id,
-                            "R",
-                            pt.horizon_ms,
-                            &pt.status,
-                            pt.reason.as_deref(),
-                            pt.profit_raw.as_deref(),
-                            pt.profit_raw.as_deref(),
-                            pt.selected_anchor_id.as_deref(),
-                            pt.target_time_ms,
-                            pt.knowledge_ready_ms,
-                            pt.boot_id.as_deref(),
-                            pt.source_resolution.as_deref(),
-                        )
-                        .await?;
-                    points_count += 1;
-                }
-                for pt in &report.c_curve {
-                    store
-                        .save_curve_point(
-                            &window_episode_id,
-                            "C",
-                            pt.horizon_ms,
-                            &pt.status,
-                            pt.reason.as_deref(),
-                            pt.profit_raw.as_deref(),
-                            pt.profit_raw.as_deref(),
-                            pt.selected_anchor_id.as_deref(),
-                            pt.target_time_ms,
-                            pt.knowledge_ready_ms,
-                            pt.boot_id.as_deref(),
-                            pt.source_resolution.as_deref(),
-                        )
-                        .await?;
-                    points_count += 1;
+                    for pt in &report.c_curve {
+                        store
+                            .save_curve_point(
+                                &window_episode_id,
+                                "C",
+                                pt.horizon_ms,
+                                &pt.status,
+                                pt.reason.as_deref(),
+                                pt.profit_raw.as_deref(),
+                                pt.profit_raw.as_deref(),
+                                pt.selected_anchor_id.as_deref(),
+                                pt.target_time_ms,
+                                pt.actual_state_time_ms,
+                                pt.knowledge_ready_ms,
+                                pt.boot_id.as_deref(),
+                                pt.source_resolution.as_deref(),
+                            )
+                            .await?;
+                        points_count += 1;
+                    }
                 }
             }
 
-            let cap_report = scheduler.report(10_000);
-            let finish_time = rh_ats::wall_ms();
-            store.finish_run(&run_id, "COMPLETE", finish_time).await?;
+            let replay_finish_time = replay_start_time + 10_000u64;
+            store
+                .finish_run(&run_id, "COMPLETE", replay_finish_time)
+                .await?;
 
-            let sample_curves = if episodes_count > 0 {
+            // Persist all 4 independent capital scenarios
+            for (_cap, scenario_id, sched) in &schedulers {
+                let scenario_record = sched.compute_scenario_metrics(
+                    scenario_id,
+                    &run_id,
+                    replay_start_time,
+                    replay_finish_time,
+                    "FIXED_1000MS",
+                );
+                store.save_capital_scenario(&scenario_record).await?;
+                for evt in sched.events() {
+                    store
+                        .save_capital_event(
+                            &evt.event_id,
+                            &run_id,
+                            &evt.episode_id,
+                            &evt.amount_in.0.to_string(),
+                            evt.selected_at_ms,
+                            evt.release_at_ms,
+                            &usdc.0,
+                            scenario_id,
+                        )
+                        .await?;
+                }
+            }
+
+            let episodes_count = store.count_episodes(&run_id).await?;
+            let windows_count = store.count_opportunity_windows(&run_id).await?;
+            let capital_summary = store
+                .get_capital_summary(Some(&run_id), Some(&usdc.0), None)
+                .await?;
+
+            let sample_curves = if let Some(first_win) = ordered_window_ids.first() {
                 store
-                    .get_curves(&window_episode_id, None, Some(10), Some(0))
+                    .get_curves(&format!("ep-{}-rep", first_win), None, Some(12), Some(0))
                     .await
                     .unwrap_or_default()
             } else {
@@ -960,19 +1067,19 @@ async fn run(cli: Cli) -> Result<()> {
                 "coverage": coverage_list,
                 "observed_seconds": 10,
                 "target_seconds": 604800,
-                "message": format!("Replay complete: 1 opportunity window, {} quote samples, {} representative episode, {} curve points. live_pnl=null.", quote_samples_count, episodes_count, points_count),
-                "opportunity_windows_count": 1,
+                "message": format!("Replay complete: {} opportunity windows, {} quote samples, {} representative episodes, {} curve points. live_pnl=null.", windows_count, quote_samples_count, episodes_count, points_count),
+                "opportunity_windows_count": windows_count,
                 "quote_samples_count": quote_samples_count,
                 "episodes_count": episodes_count,
                 "curve_points_count": points_count,
-                "capital": cap_report,
+                "capital": capital_summary,
             });
 
             store.set_dashboard(&dashboard_snapshot).await?;
 
             println!(
-                "Replay finished: 1 window, {} quote samples, {} episode, {} curve points. Scheduled turnover: {:?}. live_pnl=null.",
-                quote_samples_count, episodes_count, points_count, cap_report.scheduled_turnover
+                "Replay finished: {} windows, {} quote samples, {} episodes, {} curve points. live_pnl=null.",
+                windows_count, quote_samples_count, episodes_count, points_count
             );
         }
 

@@ -581,6 +581,16 @@ impl SwapHop {
         self
     }
 
+    /// Returns the liquidity conflict identity for this hop.
+    ///
+    /// # Liquidity Domain Contract:
+    /// - If `conflict_id` is explicitly set, it overrides `pool_address`. Hops, proxies, or aliases
+    ///   that share the same underlying liquidity domain MUST explicitly provide the same `conflict_id`
+    ///   so that cycle route validation detects duplicate pool collisions (`CYCLE_CONTAINS_DUPLICATE_POOL`)
+    ///   and canonical route hashing identifies domain equivalence.
+    /// - If `conflict_id` is `None`, this defaults to `&self.pool_address`. Distinct pool addresses are
+    ///   strictly treated as separate liquidity domains; the system never pretends different pool addresses
+    ///   are the same domain without an explicit `conflict_id`.
     pub fn conflict_identity(&self) -> &str {
         self.conflict_id.as_deref().unwrap_or(&self.pool_address)
     }
@@ -621,11 +631,11 @@ impl CycleRoute {
     pub fn route_hash(&self) -> String {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
+        hasher.update(b"ats-canonical-route/v2");
         for hop in &self.hops {
-            hasher.update(hop.venue.as_bytes());
-            hasher.update(hop.conflict_identity().to_lowercase().as_bytes());
-            hasher.update(hop.token_in.0.as_bytes());
-            hasher.update(hop.token_out.0.as_bytes());
+            hasher.update(hop.conflict_identity().to_ascii_lowercase().as_bytes());
+            hasher.update(hop.token_in.0.to_ascii_lowercase().as_bytes());
+            hasher.update(hop.token_out.0.to_ascii_lowercase().as_bytes());
             hasher.update(hop.fee.to_be_bytes());
         }
         hex::encode(hasher.finalize())

@@ -6,7 +6,8 @@
     "schema_version",
     "base_token",
     "capital_amount",
-    "scheduled_turnover",
+    "turnover_total",
+    "turnover_per_day",
     "time_to_flat_ms",
     "idle_fraction",
     "status"
@@ -15,9 +16,30 @@
     "schema_version": { "const": "ats-capital/1.1" },
     "base_token": { "type": "string" },
     "capital_amount": { "type": "string" },
-    "scheduled_turnover": { "type": ["string", "number", "null"] },
+    "turnover_total": { "type": ["number", "null"] },
+    "turnover_per_day": { "type": ["number", "null"] },
+    "capital_utilization_amount_time": { "type": ["number", "null"] },
+    "time_idle_no_position_ms": { "type": ["integer", "null"] },
+    "unfinished_count": { "type": ["integer", "null"] },
     "time_to_flat_ms": { "type": ["integer", "null"] },
     "idle_fraction": { "type": ["number", "null"] },
-    "status": { "type": "string" }
+    "status": { "type": "string" },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scenario_id", "initial_capital_raw", "turnover_total", "turnover_per_day", "capital_utilization_amount_time", "unfinished_count"],
+        "properties": {
+          "scenario_id": { "type": "string" },
+          "initial_capital_raw": { "type": "string" },
+          "turnover_total": { "type": "number" },
+          "turnover_per_day": { "type": "number" },
+          "capital_utilization_amount_time": { "type": "number" },
+          "time_idle_no_position_ms": { "type": "integer" },
+          "unfinished_count": { "type": "integer" },
+          "unfinished_amount_raw": { "type": "string" }
+        }
+      }
+    }
   }
 }

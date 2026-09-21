@@ -15,7 +15,7 @@
 
 ## 交付状态
 
-**本地离线引擎已编译测试，正式市场采集/真实 Nitro/真实四品牌/168h 未运行或未实现。** 绝非 FULL_IMPLEMENTATION。本地已就绪 Rust 1.98.1 工具链，全部 85 项 Rust 单元、契约与审计回归测试（1项 store 单元 + 35项 ATS 审计回归 + 35项契约 + 14项引擎集成）、41 项离线契约与模式测试均已通过。正式外部依赖、真实多源 Nitro Feed、四品牌 AMM 链上合约部署及 168 小时连续观测未运行或未实现，非 DEMO profile 的 CLI 命令严格拒绝并退出非 0。已有 Python 离线验证见 `PACKAGE_VALIDATION.json`。
+**本地离线引擎已编译测试，正式市场采集/真实 Nitro/真实四品牌/168h 未运行或未实现。** 绝非 FULL_IMPLEMENTATION。本地已就绪 Rust 1.98.1 工具链，全部 113 项 Rust 单元、契约与审计回归测试（1项 store 单元 + 63项 ATS 与 V2 审计回归 + 35项契约 + 14项引擎集成）、41 项离线契约与模式测试均已通过。正式外部依赖、真实多源 Nitro Feed、四品牌 AMM 链上合约部署及 168 小时连续观测未运行或未实现，非 DEMO profile 的 CLI 命令严格拒绝并退出非 0。已有 Python 离线验证见 `PACKAGE_VALIDATION.json`。
 
 ## 快速预览与构建
 

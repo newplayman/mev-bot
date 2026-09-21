@@ -2,8 +2,54 @@
   "schema_version": "ats-capital/1.1",
   "base_token": "0x1111111111111111111111111111111111111111",
   "capital_amount": "500000000",
-  "scheduled_turnover": "12.50",
+  "turnover_total": 87.50,
+  "turnover_per_day": 12.50,
+  "capital_utilization_amount_time": 0.85,
+  "time_idle_no_position_ms": 150,
+  "unfinished_count": 0,
   "time_to_flat_ms": 250,
   "idle_fraction": 0.15,
-  "status": "DEMO_SYNTHETIC"
+  "status": "DEMO_SYNTHETIC",
+  "scenarios": [
+    {
+      "scenario_id": "demo:0x1111111111111111111111111111111111111111:100U:1000ms",
+      "initial_capital_raw": "100000000",
+      "turnover_total": 14.0,
+      "turnover_per_day": 2.0,
+      "capital_utilization_amount_time": 0.25,
+      "time_idle_no_position_ms": 500000,
+      "unfinished_count": 0,
+      "unfinished_amount_raw": "0"
+    },
+    {
+      "scenario_id": "demo:0x1111111111111111111111111111111111111111:300U:1000ms",
+      "initial_capital_raw": "300000000",
+      "turnover_total": 28.0,
+      "turnover_per_day": 4.0,
+      "capital_utilization_amount_time": 0.45,
+      "time_idle_no_position_ms": 300000,
+      "unfinished_count": 0,
+      "unfinished_amount_raw": "0"
+    },
+    {
+      "scenario_id": "demo:0x1111111111111111111111111111111111111111:500U:1000ms",
+      "initial_capital_raw": "500000000",
+      "turnover_total": 42.0,
+      "turnover_per_day": 6.0,
+      "capital_utilization_amount_time": 0.65,
+      "time_idle_no_position_ms": 200000,
+      "unfinished_count": 0,
+      "unfinished_amount_raw": "0"
+    },
+    {
+      "scenario_id": "demo:0x1111111111111111111111111111111111111111:1000U:1000ms",
+      "initial_capital_raw": "1000000000",
+      "turnover_total": 70.0,
+      "turnover_per_day": 10.0,
+      "capital_utilization_amount_time": 0.85,
+      "time_idle_no_position_ms": 100000,
+      "unfinished_count": 0,
+      "unfinished_amount_raw": "0"
+    }
+  ]
 }

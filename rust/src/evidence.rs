@@ -69,6 +69,8 @@ pub struct CurvePoint {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_time_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual_state_time_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub knowledge_ready_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timing_uncertainty_ms: Option<u64>,
@@ -137,17 +139,20 @@ pub fn build_dual_curves(
     let mut r_continuous_alive = true;
     let mut r_continuous_max = 0;
 
+    // Freeze R/C episode origins once per episode
+    let r_t0 = feed_received_ms;
+    let c_t0 = base_knowledge.causal_ready_ms();
+
     for &h in &HORIZONS_MS {
         // --- 1. Retrospective (R) curve evaluation ---
+        let r_target = r_t0.saturating_add(h);
         let r_match = canonical_profits_at_horizons
             .iter()
             .find(|p| p.horizon_ms == h);
         let r_point_k = r_match.and_then(|p| p.knowledge.as_ref());
         let r_k = r_point_k.unwrap_or(base_knowledge);
-        let r_state_time = r_point_k
-            .map(|k| k.received_at_ms)
-            .unwrap_or(feed_received_ms);
-        let r_target_time = r_state_time.saturating_add(h);
+        let r_actual_state_time = r_k.received_at_ms;
+        let r_ready = r_k.causal_ready_ms();
 
         let (r_status, r_reason, r_val, r_raw) = if r_k.anchor.validate().is_err() {
             (
@@ -184,6 +189,13 @@ pub fn build_dual_curves(
             (
                 "UNKNOWN".to_string(),
                 Some("CLOCK_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if r_ready > r_target {
+            (
+                "UNKNOWN".to_string(),
+                Some("FUTURE_KNOWLEDGE".to_string()),
                 None,
                 None,
             )
@@ -233,25 +245,26 @@ pub fn build_dual_curves(
             status: r_status,
             reason: r_reason,
             anchor_hash: Some(r_k.anchor.block_hash.clone()),
-            state_time_ms: Some(r_state_time),
-            knowledge_ready_ms: Some(r_k.causal_ready_ms()),
-            timing_uncertainty_ms: Some(r_k.causal_ready_ms().saturating_sub(r_state_time)),
+            state_time_ms: Some(r_actual_state_time),
+            actual_state_time_ms: Some(r_actual_state_time),
+            knowledge_ready_ms: Some(r_ready),
+            timing_uncertainty_ms: Some(r_ready.saturating_sub(r_actual_state_time)),
             source_resolution: Some("INDEPENDENT_OBSERVATION_RPC".into()),
             evidence_grade: Some("UNSUPPORTED".into()),
-            target_time_ms: Some(r_target_time),
+            target_time_ms: Some(r_target),
             selected_anchor_id: Some(r_k.anchor.anchor_id()),
             boot_id: Some(r_k.boot_id.clone()),
         });
 
         // --- 2. Causal (C) curve evaluation ---
+        let c_target = c_t0.saturating_add(h);
         let c_match = causal_profits_at_horizons
             .iter()
             .find(|p| p.horizon_ms == h);
-        let c_k = c_match
-            .and_then(|p| p.knowledge.as_ref())
-            .unwrap_or(base_knowledge);
-        let c_causal_t0 = c_k.causal_ready_ms();
-        let c_target_time = c_causal_t0.saturating_add(h);
+        let c_point_k = c_match.and_then(|p| p.knowledge.as_ref());
+        let c_k = c_point_k.unwrap_or(base_knowledge);
+        let c_actual_state_time = c_k.received_at_ms;
+        let c_ready = c_k.causal_ready_ms();
 
         let (c_status, c_reason, c_val, c_raw) = if c_k.anchor.validate().is_err() {
             (
@@ -274,13 +287,6 @@ pub fn build_dual_curves(
                 None,
                 None,
             )
-        } else if c_k.causal_ready_ms() > c_target_time {
-            (
-                "UNKNOWN".to_string(),
-                Some("STATE_NOT_READY".to_string()),
-                None,
-                None,
-            )
         } else if c_k.boot_id != base_knowledge.boot_id {
             (
                 "UNKNOWN".to_string(),
@@ -295,6 +301,13 @@ pub fn build_dual_curves(
             (
                 "UNKNOWN".to_string(),
                 Some("CLOCK_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if c_ready > c_target {
+            (
+                "UNKNOWN".to_string(),
+                Some("FUTURE_KNOWLEDGE".to_string()),
                 None,
                 None,
             )
@@ -328,12 +341,13 @@ pub fn build_dual_curves(
             status: c_status,
             reason: c_reason,
             anchor_hash: Some(c_k.anchor.block_hash.clone()),
-            state_time_ms: Some(c_causal_t0),
-            knowledge_ready_ms: Some(c_k.causal_ready_ms()),
-            timing_uncertainty_ms: Some(c_k.causal_ready_ms().saturating_sub(feed_received_ms)),
+            state_time_ms: Some(c_actual_state_time),
+            actual_state_time_ms: Some(c_actual_state_time),
+            knowledge_ready_ms: Some(c_ready),
+            timing_uncertainty_ms: Some(c_ready.saturating_sub(feed_received_ms)),
             source_resolution: Some("INDEPENDENT_OBSERVATION_RPC".into()),
             evidence_grade: Some("UNSUPPORTED".into()),
-            target_time_ms: Some(c_target_time),
+            target_time_ms: Some(c_target),
             selected_anchor_id: Some(c_k.anchor.anchor_id()),
             boot_id: Some(c_k.boot_id.clone()),
         });

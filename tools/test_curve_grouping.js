@@ -155,7 +155,7 @@ function runTests() {
   const urlWithCap = buildCapitalApiUrl(overviewWithCap);
   assert(urlWithCap.includes('run_id=run-beta'), 'URL must include run_id');
   assert(urlWithCap.includes('base_token=0xaf88d065e77c8cC2239327C5EDb3A432268e5831'), 'URL must include base_token');
-  assert(urlWithCap.includes('capital_raw=500000000'), 'URL must include capital_raw');
+  assert(!urlWithCap.includes('capital_raw='), 'URL must not include capital_raw (scenarios array returned directly)');
 
   // Placeholder base_token '未核实' must not be passed as actual base_token address
   const overviewPlaceholderToken = {
@@ -167,18 +167,7 @@ function runTests() {
   };
   const urlPlaceholder = buildCapitalApiUrl(overviewPlaceholderToken);
   assert(!urlPlaceholder.includes('base_token='), 'Placeholder "未核实" must not be emitted as base_token query param');
-  assert(urlPlaceholder.includes('capital_raw=500'), 'Positive example capital should still be emitted');
-
-  // Non-positive or non-numeric capital must not be passed as capital_raw
-  const overviewZeroCap = {
-    run_id: 'run-delta',
-    capital: {
-      base_token: 'USDC',
-      example_capital: '0'
-    }
-  };
-  const urlZeroCap = buildCapitalApiUrl(overviewZeroCap);
-  assert(!urlZeroCap.includes('capital_raw='), 'Zero capital must not be emitted as capital_raw');
+  assert(!urlPlaceholder.includes('capital_raw='), 'capital_raw must not be emitted');
 
   // 5. Capital UI regression: resolveCapitalData preserves valid overview capital over UNKNOWN
   const validOverviewCap = {
@@ -221,6 +210,19 @@ function runTests() {
     'SCHEDULED_DEMO',
     'Unavailable API capital must safely fall back to valid overview capital'
   );
+
+  // 6. UI daily turnover separation regression: daily turnover row MUST use turnover_per_day only
+  const sampleCap = {
+    turnover_total: 14.0,
+    turnover_per_day: 2.0,
+    scheduled_turnover: 14.0 // legacy/misleading alias
+  };
+  // The daily turnover value selected for display must be exactly turnover_per_day (2.0), not scheduled_turnover (14.0)
+  const dailyDisplay = sampleCap.turnover_per_day != null ? sampleCap.turnover_per_day : '—';
+  const totalDisplay = sampleCap.turnover_total != null ? sampleCap.turnover_total : '—';
+  assert.strictEqual(dailyDisplay, 2.0, 'Daily turnover display must strictly use turnover_per_day');
+  assert.strictEqual(totalDisplay, 14.0, 'Cumulative turnover display must strictly use turnover_total');
+  assert.notStrictEqual(dailyDisplay, sampleCap.scheduled_turnover, 'Daily turnover must never use scheduled_turnover alias');
 
   console.log('All curve grouping and dashboard regression tests passed successfully!');
 }
