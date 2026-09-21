@@ -10,13 +10,22 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct EpisodesQuery {
+    run_id: Option<String>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
 
 #[derive(Deserialize)]
+struct CapitalQuery {
+    run_id: Option<String>,
+    base_token: Option<String>,
+    capital_raw: Option<u128>,
+}
+
+#[derive(Deserialize)]
 struct CurvesQuery {
     episode_id: Option<String>,
+    run_id: Option<String>,
     view: Option<String>,
     limit: Option<i64>,
     offset: Option<i64>,
@@ -47,12 +56,7 @@ async fn quotas(State(store): State<Store>) -> impl IntoResponse {
 }
 
 async fn coverage(_state: State<Store>) -> impl IntoResponse {
-    let list = serde_json::json!([
-        { "venue": "Uniswap V3", "status": "OFFLINE_MODEL_TESTED_ONCHAIN_UNVERIFIED", "catalogued": 1, "eligible": 0, "address_status": "UNVERIFIED" },
-        { "venue": "Uniswap V4", "status": "HOOK_VERIFICATION_REQUIRED", "catalogued": 1, "eligible": 0, "address_status": "UNVERIFIED" },
-        { "venue": "Fables", "status": "HOOK_VERIFICATION_REQUIRED", "catalogued": 0, "eligible": 0, "address_status": "UNVERIFIED" },
-        { "venue": "RamsesX", "status": "FINGERPRINT_VERIFICATION_REQUIRED", "catalogued": 0, "eligible": 0, "address_status": "UNVERIFIED" }
-    ]);
+    let list: Vec<serde_json::Value> = Vec::new();
     (StatusCode::OK, Json(list))
 }
 
@@ -62,9 +66,16 @@ async fn episodes(
 ) -> impl IntoResponse {
     let limit = query.limit.unwrap_or(20).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
-    match store.get_episodes(limit, offset).await {
-        Ok(v) => (StatusCode::OK, Json(v)),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(Vec::new())),
+
+    match store
+        .get_episodes_scoped(query.run_id.as_deref(), limit, offset)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(serde_json::json!(v))),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": "STORAGE_FAILURE"})),
+        ),
     }
 }
 
@@ -78,6 +89,39 @@ async fn curves(State(store): State<Store>, Query(query): Query<CurvesQuery>) ->
             );
         }
     };
+
+    let run_scope = match query.run_id {
+        Some(ref r) if !r.trim().is_empty() => Some(r.clone()),
+        _ => match store.dashboard().await {
+            Ok(dash) => dash
+                .get("run_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            Err(_) => None,
+        },
+    };
+
+    if let Some(r_id) = run_scope {
+        match store.episode_belongs_to_run(&ep, &r_id).await {
+            Ok(true) => {}
+            Ok(false) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({
+                        "error": "EPISODE_NOT_IN_RUN",
+                        "message": format!("Episode '{}' does not belong to run '{}'", ep, r_id)
+                    })),
+                );
+            }
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({"error": "STORAGE_ERROR"})),
+                );
+            }
+        }
+    }
+
     let view = query.view.as_deref();
     match store.get_curves(&ep, view, query.limit, query.offset).await {
         Ok(v) => (StatusCode::OK, Json(serde_json::json!(v))),
@@ -88,8 +132,29 @@ async fn curves(State(store): State<Store>, Query(query): Query<CurvesQuery>) ->
     }
 }
 
-async fn capital(State(store): State<Store>) -> impl IntoResponse {
-    match store.get_capital_summary().await {
+async fn capital(
+    State(store): State<Store>,
+    Query(query): Query<CapitalQuery>,
+) -> impl IntoResponse {
+    let run_scope = match query.run_id {
+        Some(ref r) if !r.trim().is_empty() => Some(r.clone()),
+        _ => match store.dashboard().await {
+            Ok(dash) => dash
+                .get("run_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            Err(_) => None,
+        },
+    };
+
+    match store
+        .get_capital_summary(
+            run_scope.as_deref(),
+            query.base_token.as_deref(),
+            query.capital_raw,
+        )
+        .await
+    {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -109,46 +174,135 @@ async fn evidence(State(store): State<Store>, Path(id): Path<String>) -> Respons
     }
     match store.get_evidence_file(&id).await {
         Ok(Some((rel_path, expected_sha256))) => {
+            let normalized_expected = expected_sha256.to_ascii_lowercase();
+            if normalized_expected.len() != 64
+                || !normalized_expected.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                return (StatusCode::BAD_REQUEST, "INVALID_EXPECTED_SHA256").into_response();
+            }
+
             if rel_path.contains("..") || rel_path.starts_with('/') || rel_path.contains('\\') {
                 return (StatusCode::FORBIDDEN, "FORBIDDEN_PATH").into_response();
             }
+
             let evidence_root = std::path::Path::new("data/evidence");
-            let full_path = if rel_path.starts_with("data/evidence/") {
-                std::path::PathBuf::from(&rel_path)
-            } else {
-                evidence_root.join(&rel_path)
+            let canonical_root = match std::fs::canonicalize(evidence_root) {
+                Ok(p) => p,
+                Err(_) => {
+                    let _ = std::fs::create_dir_all(evidence_root);
+                    match std::fs::canonicalize(evidence_root) {
+                        Ok(p) => p,
+                        Err(_) => return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response(),
+                    }
+                }
             };
 
-            if let Ok(metadata) = tokio::fs::symlink_metadata(&full_path).await {
-                if metadata.file_type().is_symlink() {
-                    return (StatusCode::FORBIDDEN, "SYMLINK_NOT_ALLOWED").into_response();
-                }
-                if metadata.len() > MAX_EVIDENCE_BYTES {
-                    return (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE").into_response();
-                }
-            } else {
-                return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response();
+            let clean_rel = rel_path.strip_prefix("data/evidence/").unwrap_or(&rel_path);
+
+            // Component-safe traversal checking each path segment
+            let mut current = canonical_root.clone();
+            let components: Vec<&str> = clean_rel.split('/').filter(|s| !s.is_empty()).collect();
+            if components.is_empty() {
+                return (StatusCode::FORBIDDEN, "FORBIDDEN_PATH").into_response();
             }
 
-            if let Ok(data) = tokio::fs::read(&full_path).await {
-                use sha2::{Digest, Sha256};
-                let mut hasher = Sha256::new();
-                hasher.update(&data);
-                let actual_sha256 = hex::encode(hasher.finalize());
-                if !expected_sha256.is_empty() && actual_sha256 != expected_sha256 {
-                    return (StatusCode::CONFLICT, "SHA256_MISMATCH").into_response();
+            for (idx, comp) in components.iter().enumerate() {
+                if *comp == "." || *comp == ".." {
+                    return (StatusCode::FORBIDDEN, "FORBIDDEN_PATH").into_response();
                 }
-                (
-                    [
-                        ("content-type", "application/octet-stream"),
-                        ("x-sha256", actual_sha256.as_str()),
-                    ],
-                    data,
-                )
-                    .into_response()
-            } else {
-                (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response()
+                current.push(comp);
+                match std::fs::symlink_metadata(&current) {
+                    Ok(m) => {
+                        if m.file_type().is_symlink() {
+                            return (StatusCode::FORBIDDEN, "SYMLINK_NOT_ALLOWED").into_response();
+                        }
+                        if idx < components.len() - 1 && !m.is_dir() {
+                            return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response();
+                        }
+                    }
+                    Err(_) => return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response(),
+                }
             }
+
+            // Canonicalize the final path and verify containment beneath root
+            let canonical_target = match std::fs::canonicalize(&current) {
+                Ok(p) => p,
+                Err(_) => return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response(),
+            };
+            if !canonical_target.starts_with(&canonical_root) || canonical_target == canonical_root
+            {
+                return (StatusCode::FORBIDDEN, "FORBIDDEN_PATH").into_response();
+            }
+
+            // Descriptor-based open with O_NOFOLLOW
+            let mut open_opts = std::fs::OpenOptions::new();
+            open_opts.read(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                open_opts.custom_flags(0o400000); // O_NOFOLLOW
+            }
+            let mut file = match open_opts.open(&canonical_target) {
+                Ok(f) => f,
+                Err(e) => {
+                    if e.raw_os_error() == Some(40)
+                    /* ELOOP */
+                    {
+                        return (StatusCode::FORBIDDEN, "SYMLINK_NOT_ALLOWED").into_response();
+                    }
+                    return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response();
+                }
+            };
+
+            // Inspect metadata directly from opened file descriptor
+            let meta = match file.metadata() {
+                Ok(m) => m,
+                Err(_) => return (StatusCode::NOT_FOUND, "FILE_NOT_FOUND").into_response(),
+            };
+            if !meta.is_file() {
+                return (StatusCode::FORBIDDEN, "FORBIDDEN_PATH").into_response();
+            }
+            if meta.len() > MAX_EVIDENCE_BYTES {
+                return (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE").into_response();
+            }
+
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                if let Ok(sym_meta) = std::fs::symlink_metadata(&canonical_target) {
+                    if sym_meta.ino() != meta.ino() || sym_meta.dev() != meta.dev() {
+                        return (StatusCode::CONFLICT, "FILE_SWAP_DETECTED").into_response();
+                    }
+                }
+            }
+
+            // Size-limited read from opened file descriptor and hash exact bytes
+            use std::io::Read;
+            let mut data = Vec::with_capacity(meta.len().min(MAX_EVIDENCE_BYTES) as usize);
+            let mut handle = (&mut file).take(MAX_EVIDENCE_BYTES + 1);
+            if handle.read_to_end(&mut data).is_err() {
+                return (StatusCode::INTERNAL_SERVER_ERROR, "READ_ERROR").into_response();
+            }
+            if data.len() as u64 > MAX_EVIDENCE_BYTES {
+                return (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE").into_response();
+            }
+
+            use sha2::{Digest, Sha256};
+            let mut hasher = Sha256::new();
+            hasher.update(&data);
+            let actual_sha256 = hex::encode(hasher.finalize());
+            if actual_sha256 != normalized_expected {
+                return (StatusCode::CONFLICT, "SHA256_MISMATCH").into_response();
+            }
+
+            (
+                [
+                    ("content-type", "application/octet-stream"),
+                    ("x-sha256", actual_sha256.as_str()),
+                ],
+                data,
+            )
+                .into_response()
         }
         Ok(None) => (StatusCode::NOT_FOUND, "EVIDENCE_NOT_REGISTERED").into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE_ERROR").into_response(),
@@ -183,9 +337,11 @@ pub fn app_router(store: Store) -> Router {
             "/healthz",
             get(|| async {
                 Json(serde_json::json!({
-                    "status":"OK",
-                    "service":"READONLY_DASHBOARD",
-                    "market_ready":false
+                    "status": "LIVENESS_OK",
+                    "service": "READONLY_DASHBOARD",
+                    "liveness_only": true,
+                    "readiness": false,
+                    "market_ready": false
                 }))
             }),
         )

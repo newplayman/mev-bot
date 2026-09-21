@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { groupCurvePoints, formatEpisodeRow } = require(path.join(__dirname, '../ui/app.js'));
+const { groupCurvePoints, formatEpisodeRow, buildCapitalApiUrl, resolveCapitalData } = require(path.join(__dirname, '../ui/app.js'));
 
 function runTests() {
   console.log('Running curve grouping and dashboard regression tests...');
@@ -94,6 +94,8 @@ function runTests() {
   const indexHtml = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
   assert(indexHtml.includes('<th>Amount Out Raw</th>'), 'ui/index.html must have <th>Amount Out Raw</th> header');
   assert(!indexHtml.includes('<th>Gross Profit</th>'), 'ui/index.html must not mislead by titling amount out as Gross Profit');
+  assert(indexHtml.includes('<th>末次延迟</th>'), 'ui/index.html must have <th>末次延迟</th> header');
+  assert(!indexHtml.includes('<th>P95</th>'), 'ui/index.html must not retain <th>P95</th> header');
 
   // Verify headers extracted from HTML match row column count and position
   const headerMatch = indexHtml.match(/<thead><tr>(<th>Episode ID<\/th>.*?)<\/tr><\/thead>\s*<tbody id="episodes">/);
@@ -133,6 +135,92 @@ function runTests() {
   const nullOutRow = formatEpisodeRow(nullOutEp);
   assert.strictEqual(nullOutRow[4], '—', 'Missing amount_out_raw must display "—" and not fallback to gross_profit_raw');
   assert.strictEqual(nullOutRow[5], '—', 'Missing evidence_grade must display "—"');
+
+  // 4. Capital UI regression: URL builder derives base_token and positive capital_raw
+  assert.strictEqual(buildCapitalApiUrl(null), '/api/capital', 'null overview should return base /api/capital');
+  assert.strictEqual(buildCapitalApiUrl({}), '/api/capital', 'empty overview should return base /api/capital');
+  assert.strictEqual(
+    buildCapitalApiUrl({ run_id: 'run-alpha' }),
+    '/api/capital?run_id=run-alpha',
+    'Overview with only run_id should return /api/capital?run_id=...'
+  );
+
+  const overviewWithCap = {
+    run_id: 'run-beta',
+    capital: {
+      base_token: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+      example_capital: '500000000'
+    }
+  };
+  const urlWithCap = buildCapitalApiUrl(overviewWithCap);
+  assert(urlWithCap.includes('run_id=run-beta'), 'URL must include run_id');
+  assert(urlWithCap.includes('base_token=0xaf88d065e77c8cC2239327C5EDb3A432268e5831'), 'URL must include base_token');
+  assert(urlWithCap.includes('capital_raw=500000000'), 'URL must include capital_raw');
+
+  // Placeholder base_token '未核实' must not be passed as actual base_token address
+  const overviewPlaceholderToken = {
+    run_id: 'run-gamma',
+    capital: {
+      base_token: '未核实',
+      example_capital: '500'
+    }
+  };
+  const urlPlaceholder = buildCapitalApiUrl(overviewPlaceholderToken);
+  assert(!urlPlaceholder.includes('base_token='), 'Placeholder "未核实" must not be emitted as base_token query param');
+  assert(urlPlaceholder.includes('capital_raw=500'), 'Positive example capital should still be emitted');
+
+  // Non-positive or non-numeric capital must not be passed as capital_raw
+  const overviewZeroCap = {
+    run_id: 'run-delta',
+    capital: {
+      base_token: 'USDC',
+      example_capital: '0'
+    }
+  };
+  const urlZeroCap = buildCapitalApiUrl(overviewZeroCap);
+  assert(!urlZeroCap.includes('capital_raw='), 'Zero capital must not be emitted as capital_raw');
+
+  // 5. Capital UI regression: resolveCapitalData preserves valid overview capital over UNKNOWN
+  const validOverviewCap = {
+    base_token: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    example_capital: '500000000',
+    scheduled_turnover: 0.0,
+    status: 'SCHEDULED_DEMO'
+  };
+  const unknownApiCap = {
+    status: 'UNKNOWN',
+    reason: 'CAPITAL_RAW_REQUIRED_POSITIVE',
+    live_pnl: null,
+    scheduled_turnover: null,
+    idle_fraction: null
+  };
+  const resolvedCap = resolveCapitalData(validOverviewCap, unknownApiCap);
+  assert.strictEqual(
+    resolvedCap.status,
+    'SCHEDULED_DEMO',
+    'Valid overview capital must NOT be overwritten with UNKNOWN from /api/capital'
+  );
+  assert.strictEqual(resolvedCap.scheduled_turnover, 0.0, 'Overview scheduled turnover must be preserved');
+
+  // When API capital returns valid data (e.g. status !== UNKNOWN), it takes precedence
+  const activeApiCap = {
+    status: 'ACTIVE_OBSERVATION',
+    base_token: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    capital_amount: '500000000',
+    scheduled_turnover: 1.85
+  };
+  assert.strictEqual(
+    resolveCapitalData(validOverviewCap, activeApiCap).status,
+    'ACTIVE_OBSERVATION',
+    'Valid API capital data should be used when status is not UNKNOWN'
+  );
+
+  // When API capital is unavailable/null, overview capital is safely returned
+  assert.strictEqual(
+    resolveCapitalData(validOverviewCap, null).status,
+    'SCHEDULED_DEMO',
+    'Unavailable API capital must safely fall back to valid overview capital'
+  );
 
   console.log('All curve grouping and dashboard regression tests passed successfully!');
 }

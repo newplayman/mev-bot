@@ -59,7 +59,46 @@ class PackageTests(unittest.TestCase):
             c=tomllib.loads((ROOT/'config'/n).read_text());qs={q['id'] for q in c['quotas']};rs={r['id'] for r in c['rates']}
             for p in c['providers']:self.assertIn(p['quota_id'],qs);self.assertIn(p['rate_id'],rs)
     def test_12_sql_migration(self):
-        c=db();self.assertEqual(c.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0],11)
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "test_migration.sqlite"
+            c = sqlite3.connect(db_path)
+            c.execute("PRAGMA foreign_keys = ON")
+            # Step 1: Migration 0001
+            c.executescript((ROOT/'rust/migrations/0001_initial.sql').read_text())
+            t1 = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            self.assertEqual(len(t1), 11)
+
+            # Step 2: Migration 0002
+            c.executescript((ROOT/'rust/migrations/0002_curve_point_anchors.sql').read_text())
+            cols_cp = {r[1] for r in c.execute("PRAGMA table_info(curve_points)").fetchall()}
+            self.assertIn("selected_anchor_id", cols_cp)
+            self.assertIn("target_time_ms", cols_cp)
+
+            # Step 3: Migration 0003
+            c.executescript((ROOT/'rust/migrations/0003_opportunity_windows_and_mode.sql').read_text())
+            t3 = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            self.assertEqual(len(t3), 14)
+            self.assertIn("opportunity_windows", t3)
+            self.assertIn("scoped_dashboard_snapshots", t3)
+            self.assertIn("database_metadata", t3)
+            cols_ce = {r[1] for r in c.execute("PRAGMA table_info(capital_events)").fetchall()}
+            self.assertIn("base_token_address", cols_ce)
+
+            # Step 4: Migration 0004
+            c.executescript((ROOT/'rust/migrations/0004_opportunity_quote_samples.sql').read_text())
+            t4 = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            self.assertEqual(len(t4), 15)
+            self.assertIn("opportunity_quote_samples", t4)
+            cols_oqs = {r[1] for r in c.execute("PRAGMA table_info(opportunity_quote_samples)").fetchall()}
+            self.assertIn("sample_id", cols_oqs)
+            self.assertIn("window_id", cols_oqs)
+            self.assertIn("net_profit_raw", cols_oqs)
+            self.assertIn("cost_micro_units", cols_oqs)
+
+            # Check integrity
+            self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            c.close()
     def test_13_sql_negative_budget_rejected(self):
         c=db()
         with self.assertRaises(sqlite3.IntegrityError):c.execute("INSERT INTO quota_accounts VALUES('a','p','CU',-1,0)")
@@ -118,6 +157,10 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(s1.count('#[test]') + s1.count('#[tokio::test]'), 35)
         s2 = (ROOT/'rust/tests/engine_tests.rs').read_text()
         self.assertEqual(s2.count('#[test]') + s2.count('#[tokio::test]'), 14)
+        s3 = (ROOT/'rust/tests/audit_regressions.rs').read_text()
+        self.assertEqual(s3.count('#[test]') + s3.count('#[tokio::test]'), 35)
+        s4 = (ROOT/'rust/src/store.rs').read_text()
+        self.assertEqual(s4.count('#[test]') + s4.count('#[tokio::test]'), 1)
     def test_38_wal_gate_is_in_source(self):
         self.assertIn('(3,51,3)',(ROOT/'rust/src/store.rs').read_text());self.assertIn('sqlite_version()',(ROOT/'rust/src/store.rs').read_text())
     def test_39_curve_grouping_regression(self):
@@ -132,11 +175,15 @@ class PackageTests(unittest.TestCase):
         js = (ROOT/'ui/app.js').read_text()
         self.assertIn('amount_out_raw', js)
         self.assertNotIn('gross_profit_raw', js)
+    def test_41_no_p95_alias_and_honest_latency(self):
+        for p in [ROOT/'fixtures/dashboard.demo.json', ROOT/'ui/index.html', ROOT/'ui/demo.html', ROOT/'ui/app.js']:
+            self.assertNotIn('p95_ms', p.read_text())
+            self.assertNotIn('p95', p.read_text().lower())
 if __name__=='__main__':
     suite=unittest.defaultTestLoader.loadTestsFromTestCase(PackageTests);res=unittest.TextTestRunner(stream=sys.stderr,verbosity=2).run(suite)
     cargo_bin = shutil.which('cargo')
     rust_compile = 'NOT_RUN_TOOLCHAIN_UNAVAILABLE'
-    rust_tests_provided = 50
+    rust_tests_provided = 85
     rust_tests_executed = 0
     if cargo_bin:
         try:

@@ -38,6 +38,80 @@ impl SemanticEpisodeKey {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct OpportunityWindowKey {
+    pub run_id: String,
+    pub route_hash: String,
+    pub start_block: u64,
+    pub end_block: u64,
+}
+
+impl PartialEq for OpportunityWindowKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.run_id == other.run_id && self.route_hash == other.route_hash
+    }
+}
+
+impl Eq for OpportunityWindowKey {}
+
+impl std::hash::Hash for OpportunityWindowKey {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.run_id.hash(state);
+        self.route_hash.hash(state);
+    }
+}
+
+impl PartialOrd for OpportunityWindowKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for OpportunityWindowKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.run_id
+            .cmp(&other.run_id)
+            .then_with(|| self.route_hash.cmp(&other.route_hash))
+    }
+}
+
+impl OpportunityWindowKey {
+    pub fn new(run_id: &str, route_hash: &str, start_block: u64, end_block: u64) -> Self {
+        Self {
+            run_id: run_id.to_string(),
+            route_hash: route_hash.to_string(),
+            start_block,
+            end_block,
+        }
+    }
+
+    pub fn to_key_string(&self) -> String {
+        format!("{}:{}", self.run_id, self.route_hash)
+    }
+}
+
+pub fn compute_locked_duration_union(intervals: &[(u64, u64)]) -> u64 {
+    if intervals.is_empty() {
+        return 0;
+    }
+    let mut sorted: Vec<(u64, u64)> = intervals.to_vec();
+    sorted.sort_by_key(|(s, _)| *s);
+    let mut total_locked: u64 = 0;
+    let mut cur_start = sorted[0].0;
+    let mut cur_end = sorted[0].1;
+
+    for (s, e) in sorted.into_iter().skip(1) {
+        if s <= cur_end {
+            cur_end = cur_end.max(e);
+        } else {
+            total_locked = total_locked.saturating_add(cur_end.saturating_sub(cur_start));
+            cur_start = s;
+            cur_end = e;
+        }
+    }
+    total_locked.saturating_add(cur_end.saturating_sub(cur_start))
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScheduledEvent {
     pub event_id: String,
     pub episode_id: String,
@@ -72,6 +146,8 @@ pub struct CapitalScheduler {
     pub scheduled_input: U256,
     pub selected: u64,
     total_locked_ms: u64,
+    intervals: Vec<(u64, u64)>,
+    seen_windows: BTreeSet<OpportunityWindowKey>,
     events: Vec<ScheduledEvent>,
     conflict_count: u64,
     last_lock_duration_ms: u64,
@@ -92,10 +168,41 @@ impl CapitalScheduler {
             scheduled_input: U256::ZERO,
             selected: 0,
             total_locked_ms: 0,
+            intervals: Vec::new(),
+            seen_windows: BTreeSet::new(),
             events: Vec::new(),
             conflict_count: 0,
             last_lock_duration_ms: 0,
         }
+    }
+
+    pub fn dedupe_opportunity_window(&mut self, key: &OpportunityWindowKey) -> bool {
+        self.seen_windows.insert(key.clone())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_select_candidate(
+        &mut self,
+        episode: &str,
+        amount: &Amount,
+        cost_known: bool,
+        net_profit: Option<i128>,
+        now_ms: u64,
+        release_delay_ms: u64,
+        pools: &[String],
+    ) -> Result<bool> {
+        if !cost_known {
+            return Err(AtsError::Unsupported("COST_UNKNOWN"));
+        }
+        match net_profit {
+            Some(profit) if profit > 0 => {}
+            Some(_) => return Err(AtsError::Unsupported("NON_POSITIVE_NET_PROFIT")),
+            None => return Err(AtsError::Unsupported("PROFIT_UNKNOWN")),
+        }
+        if amount.0 == U256::ZERO {
+            return Err(AtsError::Config("NON_POSITIVE_AMOUNT"));
+        }
+        self.try_select_with_pools(episode, amount, now_ms, release_delay_ms, pools)
     }
 
     pub fn try_select(
@@ -119,7 +226,10 @@ impl CapitalScheduler {
         if episode.is_empty() || release_delay_ms == 0 {
             return Err(AtsError::Config("EPISODE_AND_NONZERO_LOCK_REQUIRED"));
         }
-        if amount.0 == U256::ZERO || amount.0 > self.capital || self.episodes.contains(episode) {
+        if amount.0 == U256::ZERO {
+            return Err(AtsError::Config("NON_POSITIVE_AMOUNT"));
+        }
+        if amount.0 > self.capital || self.episodes.contains(episode) {
             return Ok(false);
         }
 
@@ -157,6 +267,7 @@ impl CapitalScheduler {
         self.selected += 1;
         self.last_lock_duration_ms = release_delay_ms;
         self.total_locked_ms = self.total_locked_ms.saturating_add(release_delay_ms);
+        self.intervals.push((now_ms, release));
 
         self.events.push(ScheduledEvent {
             event_id: format!("cap-{}", self.events.len() + 1),
@@ -193,7 +304,7 @@ impl CapitalScheduler {
         if total_wall_ms == 0 {
             return None;
         }
-        let locked = self.total_locked_ms.min(total_wall_ms);
+        let locked = compute_locked_duration_union(&self.intervals).min(total_wall_ms);
         let idle = total_wall_ms.saturating_sub(locked);
         Some(idle as f64 / total_wall_ms as f64)
     }

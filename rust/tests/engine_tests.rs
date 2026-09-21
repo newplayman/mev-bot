@@ -118,11 +118,11 @@ fn test_sta06_uniswap_v4_hook_governance() {
         tick_spacing: 10,
         hooks: "0x0000000000000000000000000000000000000000".into(),
     };
-    let plain_pool = UniswapV4Pool::new(plain_key, v3_pool.clone(), false);
+    let plain_pool = UniswapV4Pool::new("0xmanager", plain_key, v3_pool.clone()).unwrap();
     let quote_res = plain_pool.quote(&t0, &Amount::parse("100000").unwrap());
     assert!(quote_res.is_ok());
 
-    // Unverified hook pool must be rejected with HOOK_UNMODELED
+    // Nonzero hook pool must always be rejected with HOOK_UNMODELED
     let hook_key = PoolKey {
         currency0: t0.clone(),
         currency1: t1,
@@ -130,7 +130,7 @@ fn test_sta06_uniswap_v4_hook_governance() {
         tick_spacing: 10,
         hooks: "0x3333333333333333333333333333333333333333".into(),
     };
-    let hook_pool = UniswapV4Pool::new(hook_key, v3_pool, false);
+    let hook_pool = UniswapV4Pool::new("0xmanager", hook_key, v3_pool).unwrap();
     match hook_pool.quote(&t0, &Amount::parse("100000").unwrap()) {
         Err(AtsError::Unsupported(msg)) => assert_eq!(msg, "HOOK_UNMODELED"),
         other => panic!("Expected HOOK_UNMODELED, got {:?}", other),
@@ -198,13 +198,10 @@ fn test_tim_dual_curves_and_survival() {
         (1000, Some(-1_000), None),
     ];
 
-    let report = build_dual_curves(
-        "ep-test-1",
-        &knowledge,
-        1000,
-        &canonical_profits,
-        &causal_profits,
-    );
+    let canonical_eval = canonical_profits.map(Into::into);
+    let causal_eval = causal_profits.map(Into::into);
+
+    let report = build_dual_curves("ep-test-1", &knowledge, 1000, &canonical_eval, &causal_eval);
     assert_eq!(report.r_curve.len(), HORIZONS_MS.len());
     assert_eq!(report.c_curve.len(), HORIZONS_MS.len());
 
@@ -248,6 +245,7 @@ fn test_cycle_route_validation() {
                 token_in: usdc.clone(),
                 token_out: weth.clone(),
                 fee: 500,
+                conflict_id: None,
             },
             SwapHop {
                 pool_address: "0xpool2".into(),
@@ -255,6 +253,7 @@ fn test_cycle_route_validation() {
                 token_in: weth.clone(),
                 token_out: arb.clone(),
                 fee: 3000,
+                conflict_id: None,
             },
             SwapHop {
                 pool_address: "0xpool3".into(),
@@ -262,6 +261,7 @@ fn test_cycle_route_validation() {
                 token_in: arb.clone(),
                 token_out: usdc.clone(),
                 fee: 500,
+                conflict_id: None,
             },
         ],
         base_token: usdc.clone(),
@@ -277,6 +277,7 @@ fn test_cycle_route_validation() {
                 token_in: usdc.clone(),
                 token_out: weth.clone(),
                 fee: 500,
+                conflict_id: None,
             },
             SwapHop {
                 pool_address: "0xpool2".into(),
@@ -284,6 +285,7 @@ fn test_cycle_route_validation() {
                 token_in: arb.clone(),
                 token_out: usdc.clone(),
                 fee: 3000,
+                conflict_id: None,
             },
         ],
         base_token: usdc.clone(),
@@ -299,6 +301,7 @@ fn test_cycle_route_validation() {
                 token_in: usdc.clone(),
                 token_out: weth.clone(),
                 fee: 500,
+                conflict_id: None,
             },
             SwapHop {
                 pool_address: "0xpool1".into(),
@@ -306,6 +309,7 @@ fn test_cycle_route_validation() {
                 token_in: weth.clone(),
                 token_out: usdc.clone(),
                 fee: 500,
+                conflict_id: None,
             },
         ],
         base_token: usdc,
@@ -353,6 +357,7 @@ async fn test_full_sqlite_and_rest_api() {
         .await
         .unwrap();
 
+    let anchor_id = anchor.anchor_id();
     store
         .save_curve_point(
             episode_id,
@@ -362,6 +367,11 @@ async fn test_full_sqlite_and_rest_api() {
             None,
             Some("1000000"),
             Some("1000000"),
+            Some(&anchor_id),
+            Some(1000),
+            Some(1020),
+            Some("test-boot"),
+            Some("TEST_AGREEMENT"),
         )
         .await
         .unwrap();
@@ -374,12 +384,25 @@ async fn test_full_sqlite_and_rest_api() {
             Some("STATE_NOT_READY"),
             None,
             None,
+            Some(&anchor_id),
+            Some(1020),
+            Some(1020),
+            Some("test-boot"),
+            Some("TEST_AGREEMENT"),
         )
         .await
         .unwrap();
 
     store
-        .save_capital_event("cap-1", run_id, episode_id, "500000000", 1000, 2000)
+        .save_capital_event(
+            "cap-1",
+            run_id,
+            episode_id,
+            "500000000",
+            1000,
+            2000,
+            Some("USDC"),
+        )
         .await
         .unwrap();
 
@@ -417,10 +440,22 @@ async fn test_full_sqlite_and_rest_api() {
     assert!(resp_str.contains("200 OK"));
     assert!(resp_str.contains("ep-1"));
 
-    // Test /api/capital
+    // Test /api/capital without scope returns UNKNOWN (RUN_SCOPE_REQUIRED)
     let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
     stream
         .write_all(b"GET /api/capital HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut resp = Vec::new();
+    stream.read_to_end(&mut resp).await.unwrap();
+    let resp_str = String::from_utf8_lossy(&resp);
+    assert!(resp_str.contains("200 OK"));
+    assert!(resp_str.contains("RUN_SCOPE_REQUIRED"));
+
+    // Test /api/capital with explicit run_id scope
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    stream
+        .write_all(b"GET /api/capital?run_id=test-run-1 HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
         .await
         .unwrap();
     let mut resp = Vec::new();
@@ -604,14 +639,73 @@ async fn test_cli_replay_persistence_complete() {
     assert_eq!(run["data_kind"], "DEMO_SYNTHETIC");
     assert!(run["live_pnl"].is_null());
 
-    // Verify episodes persistence and evidence_grade semantics (Q with reason DEMO_SYNTHETIC)
-    let episodes = store.get_episodes(100, 0).await.expect("query episodes");
-    assert_eq!(episodes.len(), 15, "Replay should produce 15 episodes");
-    for ep in &episodes {
-        assert_eq!(ep["run_id"], unique_run_id);
-        assert_eq!(ep["evidence_grade"], "Q");
-        assert_eq!(ep["reason"], "DEMO_SYNTHETIC");
-    }
+    // Verify ATS-08 storage separation in SQLite directly
+    let pool = store.pool();
+    let windows_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM opportunity_windows WHERE run_id = ?")
+            .bind(&unique_run_id)
+            .fetch_one(pool)
+            .await
+            .expect("count windows");
+    assert_eq!(windows_count, 1, "Must have exactly 1 opportunity window");
+
+    let quote_samples_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM opportunity_quote_samples WHERE run_id = ?")
+            .bind(&unique_run_id)
+            .fetch_one(pool)
+            .await
+            .expect("count quote samples");
+    assert_eq!(
+        quote_samples_count, 15,
+        "Must have exactly 15 quote samples"
+    );
+
+    let episodes_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM episodes WHERE run_id = ?")
+        .bind(&unique_run_id)
+        .fetch_one(pool)
+        .await
+        .expect("count episodes");
+    assert!(
+        episodes_count <= 1,
+        "Must have at most 1 representative episode, got {}",
+        episodes_count
+    );
+    assert_eq!(
+        episodes_count, 1,
+        "Replay with positive candidate produces 1 representative episode"
+    );
+
+    let block_size_episodes: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM episodes WHERE episode_id LIKE '%:20%:%' OR episode_id LIKE 'ep-replay-20%-%'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("count block size episodes");
+    assert_eq!(
+        block_size_episodes, 0,
+        "Episodes must not use block/size subordinate IDs"
+    );
+
+    let curve_points_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM curve_points")
+        .fetch_one(pool)
+        .await
+        .expect("count curve points");
+    assert_eq!(
+        curve_points_count, 12,
+        "Must persist only the representative 12 curve points, not 180"
+    );
+
+    let capital_events_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM capital_events WHERE run_id = ?")
+            .bind(&unique_run_id)
+            .fetch_one(pool)
+            .await
+            .expect("count capital events");
+    assert!(
+        capital_events_count <= 1,
+        "Capital events must be <= 1, got {}",
+        capital_events_count
+    );
 
     // Clean up temporary test artifacts
     drop(store);

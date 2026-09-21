@@ -22,7 +22,12 @@ impl Knowledge {
 
     pub fn usable_at(&self, t: u64) -> Result<()> {
         self.anchor.validate()?;
-        if self.gap || self.boot_id.is_empty() || self.causal_ready_ms() > t {
+        if self.gap
+            || self.boot_id.is_empty()
+            || self.validated_at_ms < self.received_at_ms
+            || self.computed_at_ms < self.validated_at_ms
+            || self.causal_ready_ms() > t
+        {
             return Err(AtsError::StateMismatch);
         }
         Ok(())
@@ -71,6 +76,12 @@ pub struct CurvePoint {
     pub source_resolution: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence_grade: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_time_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected_anchor_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boot_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -82,130 +93,250 @@ pub struct DualCurveReport {
     pub continuous_survival_ms: u64,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PointEvaluation {
+    pub horizon_ms: u64,
+    pub profit: Option<i128>,
+    pub reason: Option<String>,
+    pub knowledge: Option<Knowledge>,
+}
+
+impl From<(u64, Option<i128>, Option<&str>)> for PointEvaluation {
+    fn from(t: (u64, Option<i128>, Option<&str>)) -> Self {
+        Self {
+            horizon_ms: t.0,
+            profit: t.1,
+            reason: t.2.map(|s| s.to_string()),
+            knowledge: None,
+        }
+    }
+}
+
+impl From<(u64, Option<i128>, Option<&str>, Option<Knowledge>)> for PointEvaluation {
+    fn from(t: (u64, Option<i128>, Option<&str>, Option<Knowledge>)) -> Self {
+        Self {
+            horizon_ms: t.0,
+            profit: t.1,
+            reason: t.2.map(|s| s.to_string()),
+            knowledge: t.3,
+        }
+    }
+}
+
 pub fn build_dual_curves(
     episode_id: &str,
-    knowledge: &Knowledge,
+    base_knowledge: &Knowledge,
     feed_received_ms: u64,
-    canonical_profits_at_horizons: &[(u64, Option<i128>, Option<&str>)], // (horizon_ms, profit, error_reason)
-    causal_profits_at_horizons: &[(u64, Option<i128>, Option<&str>)],
+    canonical_profits_at_horizons: &[PointEvaluation],
+    causal_profits_at_horizons: &[PointEvaluation],
 ) -> DualCurveReport {
     let mut r_points = Vec::new();
     let mut c_points = Vec::new();
-
-    let causal_t0 = knowledge.causal_ready_ms();
 
     let mut r_survives_pointwise = 0;
     let mut r_continuous_alive = true;
     let mut r_continuous_max = 0;
 
-    let make_pt = |h: u64,
-                   val: Option<f64>,
-                   raw: Option<String>,
-                   st: &str,
-                   re: Option<String>|
-     -> CurvePoint {
-        CurvePoint {
-            horizon_ms: h,
-            value: val,
-            profit_raw: raw,
-            status: st.into(),
-            reason: re,
-            anchor_hash: Some(knowledge.anchor.block_hash.clone()),
-            state_time_ms: Some(feed_received_ms),
-            knowledge_ready_ms: Some(causal_t0),
-            timing_uncertainty_ms: Some(causal_t0.saturating_sub(feed_received_ms)),
-            source_resolution: Some("INDEPENDENT_OBSERVATION_RPC".into()),
-            evidence_grade: Some("UNSUPPORTED".into()),
-        }
-    };
-
     for &h in &HORIZONS_MS {
-        // Find retrospective point
+        // --- 1. Retrospective (R) curve evaluation ---
         let r_match = canonical_profits_at_horizons
             .iter()
-            .find(|(hz, _, _)| *hz == h);
-        if let Some((_, profit_opt, reason_opt)) = r_match {
-            if let Some(profit) = profit_opt {
-                if knowledge.gap {
-                    r_points.push(make_pt(h, None, None, "UNKNOWN", Some("STATE_GAP".into())));
-                    r_continuous_alive = false;
-                } else {
-                    let val = *profit as f64 / 1_000_000.0;
-                    r_points.push(make_pt(h, Some(val), Some(profit.to_string()), "OK", None));
-                    if *profit > 0 {
-                        r_survives_pointwise = h;
-                        if r_continuous_alive {
-                            r_continuous_max = h;
-                        }
-                    } else {
-                        r_continuous_alive = false;
-                    }
-                }
+            .find(|p| p.horizon_ms == h);
+        let r_point_k = r_match.and_then(|p| p.knowledge.as_ref());
+        let r_k = r_point_k.unwrap_or(base_knowledge);
+        let r_state_time = r_point_k
+            .map(|k| k.received_at_ms)
+            .unwrap_or(feed_received_ms);
+        let r_target_time = r_state_time.saturating_add(h);
+
+        let (r_status, r_reason, r_val, r_raw) = if r_k.anchor.validate().is_err() {
+            (
+                "UNKNOWN".to_string(),
+                Some("INVALID_ANCHOR".to_string()),
+                None,
+                None,
+            )
+        } else if r_k.boot_id.is_empty() {
+            (
+                "UNKNOWN".to_string(),
+                Some("EMPTY_BOOT_ID".to_string()),
+                None,
+                None,
+            )
+        } else if r_k.gap {
+            (
+                "UNKNOWN".to_string(),
+                Some("STATE_GAP".to_string()),
+                None,
+                None,
+            )
+        } else if r_k.boot_id != base_knowledge.boot_id {
+            (
+                "UNKNOWN".to_string(),
+                Some("BOOT_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if r_k.received_at_ms < feed_received_ms
+            || r_k.validated_at_ms < r_k.received_at_ms
+            || r_k.computed_at_ms < r_k.validated_at_ms
+        {
+            (
+                "UNKNOWN".to_string(),
+                Some("CLOCK_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if let Some(p) = r_match {
+            if let Some(reason) = &p.reason {
+                ("UNKNOWN".to_string(), Some(reason.clone()), None, None)
+            } else if let Some(profit) = p.profit {
+                let val = profit as f64 / 1_000_000.0;
+                ("OK".to_string(), None, Some(val), Some(profit.to_string()))
             } else {
-                r_points.push(make_pt(
-                    h,
+                (
+                    "UNKNOWN".to_string(),
+                    Some("INSUFFICIENT_TIME_RESOLUTION".to_string()),
                     None,
                     None,
-                    "UNKNOWN",
-                    Some((*reason_opt).unwrap_or("STATE_GAP").to_string()),
-                ));
-                r_continuous_alive = false;
+                )
             }
         } else {
-            r_points.push(make_pt(
-                h,
+            (
+                "UNKNOWN".to_string(),
+                Some("INSUFFICIENT_TIME_RESOLUTION".to_string()),
                 None,
                 None,
-                "UNKNOWN",
-                Some("INSUFFICIENT_TIME_RESOLUTION".into()),
-            ));
+            )
+        };
+
+        if r_status == "OK" {
+            if let Some(raw) = &r_raw {
+                let p_num: i128 = raw.parse().unwrap_or(0);
+                if p_num > 0 {
+                    r_survives_pointwise = h;
+                    if r_continuous_alive {
+                        r_continuous_max = h;
+                    }
+                } else {
+                    r_continuous_alive = false;
+                }
+            }
+        } else {
             r_continuous_alive = false;
         }
 
-        // Find causal point
-        let target_causal_time = feed_received_ms.saturating_add(h);
-        if causal_t0 > target_causal_time {
-            // Knowledge was not available until after this horizon
-            c_points.push(make_pt(
-                h,
+        r_points.push(CurvePoint {
+            horizon_ms: h,
+            value: r_val,
+            profit_raw: r_raw,
+            status: r_status,
+            reason: r_reason,
+            anchor_hash: Some(r_k.anchor.block_hash.clone()),
+            state_time_ms: Some(r_state_time),
+            knowledge_ready_ms: Some(r_k.causal_ready_ms()),
+            timing_uncertainty_ms: Some(r_k.causal_ready_ms().saturating_sub(r_state_time)),
+            source_resolution: Some("INDEPENDENT_OBSERVATION_RPC".into()),
+            evidence_grade: Some("UNSUPPORTED".into()),
+            target_time_ms: Some(r_target_time),
+            selected_anchor_id: Some(r_k.anchor.anchor_id()),
+            boot_id: Some(r_k.boot_id.clone()),
+        });
+
+        // --- 2. Causal (C) curve evaluation ---
+        let c_match = causal_profits_at_horizons
+            .iter()
+            .find(|p| p.horizon_ms == h);
+        let c_k = c_match
+            .and_then(|p| p.knowledge.as_ref())
+            .unwrap_or(base_knowledge);
+        let c_causal_t0 = c_k.causal_ready_ms();
+        let c_target_time = c_causal_t0.saturating_add(h);
+
+        let (c_status, c_reason, c_val, c_raw) = if c_k.anchor.validate().is_err() {
+            (
+                "UNKNOWN".to_string(),
+                Some("INVALID_ANCHOR".to_string()),
                 None,
                 None,
-                "UNKNOWN",
-                Some("STATE_NOT_READY".into()),
-            ));
-        } else if knowledge.gap {
-            c_points.push(make_pt(h, None, None, "UNKNOWN", Some("STATE_GAP".into())));
-        } else {
-            let c_match = causal_profits_at_horizons
-                .iter()
-                .find(|(hz, _, _)| *hz == h);
-            if let Some((_, profit_opt, reason_opt)) = c_match {
-                if let Some(profit) = profit_opt {
-                    let val = *profit as f64 / 1_000_000.0;
-                    c_points.push(make_pt(h, Some(val), Some(profit.to_string()), "OK", None));
-                } else {
-                    c_points.push(make_pt(
-                        h,
-                        None,
-                        None,
-                        "UNKNOWN",
-                        Some(
-                            (*reason_opt)
-                                .unwrap_or("INSUFFICIENT_TIME_RESOLUTION")
-                                .to_string(),
-                        ),
-                    ));
-                }
+            )
+        } else if c_k.boot_id.is_empty() {
+            (
+                "UNKNOWN".to_string(),
+                Some("EMPTY_BOOT_ID".to_string()),
+                None,
+                None,
+            )
+        } else if c_k.gap {
+            (
+                "UNKNOWN".to_string(),
+                Some("STATE_GAP".to_string()),
+                None,
+                None,
+            )
+        } else if c_k.causal_ready_ms() > c_target_time {
+            (
+                "UNKNOWN".to_string(),
+                Some("STATE_NOT_READY".to_string()),
+                None,
+                None,
+            )
+        } else if c_k.boot_id != base_knowledge.boot_id {
+            (
+                "UNKNOWN".to_string(),
+                Some("BOOT_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if c_k.received_at_ms < feed_received_ms
+            || c_k.validated_at_ms < c_k.received_at_ms
+            || c_k.computed_at_ms < c_k.validated_at_ms
+        {
+            (
+                "UNKNOWN".to_string(),
+                Some("CLOCK_COHERENCE_MISMATCH".to_string()),
+                None,
+                None,
+            )
+        } else if let Some(p) = c_match {
+            if let Some(reason) = &p.reason {
+                ("UNKNOWN".to_string(), Some(reason.clone()), None, None)
+            } else if let Some(profit) = p.profit {
+                let val = profit as f64 / 1_000_000.0;
+                ("OK".to_string(), None, Some(val), Some(profit.to_string()))
             } else {
-                c_points.push(make_pt(
-                    h,
+                (
+                    "UNKNOWN".to_string(),
+                    Some("INSUFFICIENT_TIME_RESOLUTION".to_string()),
                     None,
                     None,
-                    "UNKNOWN",
-                    Some("INSUFFICIENT_TIME_RESOLUTION".into()),
-                ));
+                )
             }
-        }
+        } else {
+            (
+                "UNKNOWN".to_string(),
+                Some("INSUFFICIENT_TIME_RESOLUTION".to_string()),
+                None,
+                None,
+            )
+        };
+
+        c_points.push(CurvePoint {
+            horizon_ms: h,
+            value: c_val,
+            profit_raw: c_raw,
+            status: c_status,
+            reason: c_reason,
+            anchor_hash: Some(c_k.anchor.block_hash.clone()),
+            state_time_ms: Some(c_causal_t0),
+            knowledge_ready_ms: Some(c_k.causal_ready_ms()),
+            timing_uncertainty_ms: Some(c_k.causal_ready_ms().saturating_sub(feed_received_ms)),
+            source_resolution: Some("INDEPENDENT_OBSERVATION_RPC".into()),
+            evidence_grade: Some("UNSUPPORTED".into()),
+            target_time_ms: Some(c_target_time),
+            selected_anchor_id: Some(c_k.anchor.anchor_id()),
+            boot_id: Some(c_k.boot_id.clone()),
+        });
     }
 
     DualCurveReport {

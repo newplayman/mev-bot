@@ -201,9 +201,9 @@ function render(data, providersList, quotasList, coverageList, episodesList, cap
     const role = p.role || (p.is_active ? 'ACTIVE' : 'STANDBY');
     const acct = p.account || p.quota_id || '—';
     const state = p.state || p.capability_status || 'UNKNOWN';
-    const p95 = p.p95_ms == null ? '未知' : p.p95_ms + 'ms';
+    const latency = p.last_latency_ms == null ? '未知' : p.last_latency_ms + 'ms';
     const domain = p.failure_domain || '—';
-    [id, role, acct, state, p95, domain].forEach(v => tr.append(text('td', v)));
+    [id, role, acct, state, latency, domain].forEach(v => tr.append(text('td', v)));
     $('providers').append(tr);
   });
 
@@ -241,7 +241,7 @@ function render(data, providersList, quotasList, coverageList, episodesList, cap
     $('coverage').append(row('覆盖分母', 'UNKNOWN / NOT_RUN'));
   }
 
-  const cap = capitalData || data.capital || {};
+  const cap = resolveCapitalData(data.capital, capitalData);
   clear($('capital'));
   $('capital').append(
     row('工作资产', cap.base_token || '未核实'),
@@ -272,6 +272,43 @@ function render(data, providersList, quotasList, coverageList, episodesList, cap
   $('footer').textContent = 'run: ' + (data.run_id || 'NOT_RUN') + ' · chain: ' + (data.chain_id || 4663) + ' · 数据仅来自本地快照；页面刷新不调用外部RPC。';
 }
 
+function resolveCapitalData(overviewCapital, apiCapital) {
+  const isApiValid = apiCapital && apiCapital.status && apiCapital.status !== 'UNKNOWN';
+  if (isApiValid) {
+    return apiCapital;
+  }
+  const isOverviewValid = overviewCapital && overviewCapital.status && overviewCapital.status !== 'UNKNOWN';
+  if (isOverviewValid) {
+    return overviewCapital;
+  }
+  return apiCapital || overviewCapital || {};
+}
+
+function buildCapitalApiUrl(overview) {
+  if (!overview) return '/api/capital';
+  const params = [];
+  if (overview.run_id) {
+    params.push(`run_id=${encodeURIComponent(overview.run_id)}`);
+  }
+  const cap = overview.capital || {};
+  const baseToken = cap.base_token || overview.base_token;
+  if (baseToken && baseToken !== '未核实' && typeof baseToken === 'string' && baseToken.trim().length > 0) {
+    params.push(`base_token=${encodeURIComponent(baseToken.trim())}`);
+  }
+  const rawCapital = cap.capital_raw != null ? cap.capital_raw : (cap.example_capital != null ? cap.example_capital : (overview.configured_capital != null ? overview.configured_capital : overview.capital_raw));
+  if (rawCapital != null) {
+    const rawStr = String(rawCapital).trim();
+    if (/^\d+$/.test(rawStr)) {
+      try {
+        if (BigInt(rawStr) > 0n) {
+          params.push(`capital_raw=${encodeURIComponent(rawStr)}`);
+        }
+      } catch (_) {}
+    }
+  }
+  return '/api/capital' + (params.length > 0 ? '?' + params.join('&') : '');
+}
+
 async function fetchSafe(url) {
   try {
     const r = await fetch(url, { cache: 'no-store' });
@@ -289,19 +326,22 @@ async function refresh() {
       $('banner').textContent = '本地 API 未连接：没有数据可展示。不会回退为演示数据。';
       return;
     }
+    const runId = overview.run_id ? encodeURIComponent(overview.run_id) : '';
+    const runParam = runId ? `&run_id=${runId}` : '';
+    const capitalUrl = buildCapitalApiUrl(overview);
     const [providers, quotas, coverage, episodes, capital] = await Promise.all([
       fetchSafe('/api/providers'),
       fetchSafe('/api/quotas'),
       fetchSafe('/api/coverage'),
-      fetchSafe('/api/episodes?limit=10'),
-      fetchSafe('/api/capital')
+      fetchSafe(`/api/episodes?limit=10${runParam}`),
+      fetchSafe(capitalUrl)
     ]);
 
     let curvesList = [];
     const boundedEpisodes = Array.isArray(episodes) ? episodes.slice(0, MAX_CURVE_EPISODES) : [];
     if (boundedEpisodes.length > 0) {
       const curveResults = await Promise.all(
-        boundedEpisodes.map(ep => fetchSafe(`/api/curves?episode_id=${encodeURIComponent(ep.episode_id)}`))
+        boundedEpisodes.map(ep => fetchSafe(`/api/curves?episode_id=${encodeURIComponent(ep.episode_id)}${runParam}`))
       );
       const flatPoints = [];
       for (const cr of curveResults) {
@@ -319,7 +359,7 @@ async function refresh() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { groupCurvePoints, formatEpisodeRow };
+  module.exports = { groupCurvePoints, formatEpisodeRow, buildCapitalApiUrl, resolveCapitalData };
 }
 
 if (typeof window !== 'undefined') {

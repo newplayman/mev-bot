@@ -24,7 +24,7 @@
       "account": "alchemy-account-1",
       "role": "ARCHIVE · 待实测",
       "state": "UNVERIFIED",
-      "p95_ms": null,
+      "last_latency_ms": null,
       "failure_domain": "未知上游",
       "quota": "ALCHEMY_CU"
     },
@@ -33,7 +33,7 @@
       "account": "alchemy-account-1",
       "role": "同账户备用，不增配额",
       "state": "DISABLED",
-      "p95_ms": null,
+      "last_latency_ms": null,
       "failure_domain": "同账户/未独立",
       "quota": "ALCHEMY_CU"
     },
@@ -42,7 +42,7 @@
       "account": "drpc-account-1",
       "role": "LOGS · 待实测",
       "state": "UNVERIFIED",
-      "p95_ms": null,
+      "last_latency_ms": null,
       "failure_domain": "未知上游",
       "quota": "DRPC_CU"
     },
@@ -51,7 +51,7 @@
       "account": "quicknode-account-1",
       "role": "WS · 待实测",
       "state": "UNVERIFIED",
-      "p95_ms": null,
+      "last_latency_ms": null,
       "failure_domain": "未知上游",
       "quota": "CREDIT_UNVERIFIED"
     }

@@ -332,38 +332,19 @@ impl UniswapV3Pool {
                 current_tick = if zero_for_one {
                     next_tick - 1
                 } else {
-                    next_tick + 1
+                    next_tick
                 };
                 continue;
             }
 
             if current_liquidity == 0 {
+                // Zero-liquidity crossing: advance price to next_sqrt_price and cross the tick
                 current_sqrt_price = next_sqrt_price;
-                current_tick = next_tick;
-                continue;
-            }
-
-            // Step swap with current liquidity
-            let (next_price, step_in, step_out) = compute_swap_step(
-                current_sqrt_price,
-                next_sqrt_price,
-                current_liquidity,
-                amount_remaining,
-                self.fee,
-                zero_for_one,
-                q96,
-            )?;
-
-            amount_remaining = amount_remaining
-                .checked_sub(step_in)
-                .ok_or(AtsError::Budget)?;
-            amount_out_total = amount_out_total
-                .checked_add(step_out)
-                .ok_or(AtsError::Budget)?;
-            current_sqrt_price = next_price;
-
-            if current_sqrt_price == next_sqrt_price {
-                // Crossed tick
+                if (zero_for_one && next_tick <= self.min_tick)
+                    || (!zero_for_one && next_tick >= self.max_tick)
+                {
+                    return Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE"));
+                }
                 if let Some(tick_info) = self.ticks.get(&next_tick) {
                     if zero_for_one {
                         current_liquidity = if tick_info.liquidity_net < 0 {
@@ -389,7 +370,68 @@ impl UniswapV3Pool {
                         current_tick = next_tick;
                     }
                 } else {
-                    current_tick = next_tick;
+                    return Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE"));
+                }
+                continue;
+            }
+
+            // Step swap with current liquidity
+            let (next_price, step_in, step_out) = compute_swap_step(
+                current_sqrt_price,
+                next_sqrt_price,
+                current_liquidity,
+                amount_remaining,
+                self.fee,
+                zero_for_one,
+                q96,
+            )?;
+
+            amount_remaining = amount_remaining
+                .checked_sub(step_in)
+                .ok_or(AtsError::Budget)?;
+            amount_out_total = amount_out_total
+                .checked_add(step_out)
+                .ok_or(AtsError::Budget)?;
+            current_sqrt_price = next_price;
+
+            if current_sqrt_price == next_sqrt_price {
+                // Crossed tick
+                if ((zero_for_one && next_tick <= self.min_tick)
+                    || (!zero_for_one && next_tick >= self.max_tick))
+                    && amount_remaining > U256::ZERO
+                {
+                    return Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE"));
+                }
+                if let Some(tick_info) = self.ticks.get(&next_tick) {
+                    if zero_for_one {
+                        current_liquidity = if tick_info.liquidity_net < 0 {
+                            current_liquidity
+                                .checked_add((-tick_info.liquidity_net) as u128)
+                                .ok_or(AtsError::Budget)?
+                        } else {
+                            current_liquidity
+                                .checked_sub(tick_info.liquidity_net as u128)
+                                .ok_or(AtsError::Budget)?
+                        };
+                        current_tick = next_tick - 1;
+                    } else {
+                        current_liquidity = if tick_info.liquidity_net >= 0 {
+                            current_liquidity
+                                .checked_add(tick_info.liquidity_net as u128)
+                                .ok_or(AtsError::Budget)?
+                        } else {
+                            current_liquidity
+                                .checked_sub((-tick_info.liquidity_net) as u128)
+                                .ok_or(AtsError::Budget)?
+                        };
+                        current_tick = next_tick;
+                    }
+                } else {
+                    current_tick = if zero_for_one {
+                        next_tick - 1
+                    } else {
+                        next_tick
+                    };
                 }
             } else {
                 current_tick = get_tick_at_sqrt_ratio(current_sqrt_price)?;
@@ -411,25 +453,71 @@ pub struct PoolKey {
     pub hooks: String, // 20-byte hex address
 }
 
+impl PoolKey {
+    pub fn compute_pool_id(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let material = format!(
+            "{}:{}:{}:{}:{}",
+            self.currency0.0.to_lowercase(),
+            self.currency1.0.to_lowercase(),
+            self.fee,
+            self.tick_spacing,
+            self.hooks.to_lowercase()
+        );
+        format!("0x{}", hex::encode(Sha256::digest(material.as_bytes())))
+    }
+
+    pub fn is_plain(&self) -> bool {
+        self.hooks.to_lowercase() == "0x0000000000000000000000000000000000000000"
+            || self.hooks == "0x"
+            || self.hooks.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UniswapV4Pool {
+    pub manager: String,
+    pub pool_id: String,
     pub key: PoolKey,
     pub pool: UniswapV3Pool,
-    pub verified_hooks: bool,
 }
 
 impl UniswapV4Pool {
-    pub fn new(key: PoolKey, pool: UniswapV3Pool, verified_hooks: bool) -> Self {
-        Self {
+    pub fn new(manager: &str, key: PoolKey, pool: UniswapV3Pool) -> Result<Self> {
+        // Strongly validate PoolKey token/fee/tick_spacing against the inner model
+        if key.currency0 != pool.token0
+            || key.currency1 != pool.token1
+            || key.fee != pool.fee
+            || key.tick_spacing != pool.tick_spacing
+        {
+            return Err(AtsError::Config("POOL_KEY_MODEL_MISMATCH"));
+        }
+        let pool_id = key.compute_pool_id();
+        Ok(Self {
+            manager: manager.to_string(),
+            pool_id,
             key,
             pool,
-            verified_hooks,
-        }
+        })
+    }
+
+    pub fn is_plain(&self) -> bool {
+        self.key.is_plain()
+    }
+
+    pub fn conflict_identity(&self) -> String {
+        format!(
+            "{}:{}",
+            self.manager.to_lowercase(),
+            self.pool_id.to_lowercase()
+        )
     }
 
     pub fn quote(&self, token_in: &TokenId, amount_in: &Amount) -> Result<Amount> {
-        let is_plain = self.key.hooks == "0x0000000000000000000000000000000000000000";
-        if !is_plain && !self.verified_hooks {
+        let is_plain =
+            self.key.hooks.to_lowercase() == "0x0000000000000000000000000000000000000000";
+        if !is_plain {
+            // Strictly reject all nonzero hooks: no authorization bypass boolean exists
             return Err(AtsError::Unsupported("HOOK_UNMODELED"));
         }
         self.pool.quote(token_in, amount_in)
@@ -466,6 +554,36 @@ pub struct SwapHop {
     pub token_in: TokenId,
     pub token_out: TokenId,
     pub fee: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflict_id: Option<String>,
+}
+
+impl SwapHop {
+    pub fn new(
+        pool_address: impl Into<String>,
+        venue: impl Into<String>,
+        token_in: TokenId,
+        token_out: TokenId,
+        fee: u32,
+    ) -> Self {
+        Self {
+            pool_address: pool_address.into(),
+            venue: venue.into(),
+            token_in,
+            token_out,
+            fee,
+            conflict_id: None,
+        }
+    }
+
+    pub fn with_conflict_id(mut self, conflict_id: impl Into<String>) -> Self {
+        self.conflict_id = Some(conflict_id.into());
+        self
+    }
+
+    pub fn conflict_identity(&self) -> &str {
+        self.conflict_id.as_deref().unwrap_or(&self.pool_address)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -490,10 +608,10 @@ impl CycleRoute {
                 return Err(AtsError::Config("CYCLE_TOKEN_CONTINUITY_BROKEN"));
             }
         }
-        // Liquidity domain collision check: no repeated pool address
+        // Liquidity domain collision check: no repeated conflict identity
         let mut pools = std::collections::BTreeSet::new();
         for hop in &self.hops {
-            if !pools.insert(hop.pool_address.to_lowercase()) {
+            if !pools.insert(hop.conflict_identity().to_lowercase()) {
                 return Err(AtsError::Config("CYCLE_CONTAINS_DUPLICATE_POOL"));
             }
         }
@@ -505,7 +623,7 @@ impl CycleRoute {
         let mut hasher = Sha256::new();
         for hop in &self.hops {
             hasher.update(hop.venue.as_bytes());
-            hasher.update(hop.pool_address.to_lowercase().as_bytes());
+            hasher.update(hop.conflict_identity().to_lowercase().as_bytes());
             hasher.update(hop.token_in.0.as_bytes());
             hasher.update(hop.token_out.0.as_bytes());
             hasher.update(hop.fee.to_be_bytes());
@@ -537,7 +655,7 @@ pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256> {
     }
     let abs_tick = tick.unsigned_abs();
     let mut ratio = if (abs_tick & 0x1) != 0 {
-        U256::from_str_radix("fffcb933bd6fad37aa23a22367d0b70b", 16).unwrap()
+        U256::from_str_radix("fffcb933bd6fad37aa2d162d1a594001", 16).unwrap()
     } else {
         U256::from(1) << 128
     };
@@ -545,7 +663,7 @@ pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256> {
     if (abs_tick & 0x2) != 0 {
         ratio = mul_shift(
             ratio,
-            U256::from_str_radix("fff97272373d413259a46990572e243a", 16).unwrap(),
+            U256::from_str_radix("fff97272373d413259a46990580e213a", 16).unwrap(),
         )?;
     }
     if (abs_tick & 0x4) != 0 {
@@ -599,7 +717,7 @@ pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256> {
     if (abs_tick & 0x400) != 0 {
         ratio = mul_shift(
             ratio,
-            U256::from_str_radix("f3392b0845737537cad3e5044e956cb4", 16).unwrap(),
+            U256::from_str_radix("f3392b0822b70005940c7a398e4b70f3", 16).unwrap(),
         )?;
     }
     if (abs_tick & 0x800) != 0 {
@@ -629,7 +747,7 @@ pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256> {
     if (abs_tick & 0x8000) != 0 {
         ratio = mul_shift(
             ratio,
-            U256::from_str_radix("31be135b97d08fd981231505542fcfa6", 16).unwrap(),
+            U256::from_str_radix("31be135f97d08fd981231505542fcfa6", 16).unwrap(),
         )?;
     }
     if (abs_tick & 0x10000) != 0 {
@@ -705,7 +823,7 @@ pub fn get_tick_at_sqrt_ratio(sqrt_price_x96: U256) -> Result<i32> {
     Ok(low)
 }
 
-fn compute_swap_step(
+pub fn compute_swap_step(
     sqrt_price_current_x96: U256,
     sqrt_price_target_x96: U256,
     liquidity: u128,
@@ -754,10 +872,14 @@ fn compute_swap_step(
                 q96,
             )?
         };
-        // Fee on amount_in_to_target
-        let fee_512 = (U512::from(amount_in_to_target) * U512::from(fee_pips))
-            / U512::from(1_000_000 - fee_pips)
-            + U512::from(1);
+        // Fee on amount_in_to_target with ceiling division
+        let num = U512::from(amount_in_to_target) * U512::from(fee_pips);
+        let den = U512::from(1_000_000 - fee_pips);
+        let fee_512 = if num == U512::ZERO {
+            U512::ZERO
+        } else {
+            (num + den - U512::from(1)) / den
+        };
         let fee_amount = u512_to_u256(fee_512)?;
         let amount_in_used = amount_in_to_target
             .checked_add(fee_amount)

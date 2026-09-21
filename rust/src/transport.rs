@@ -1,5 +1,19 @@
 use crate::{AtsError, Result, config::Provider, request::ReadRequest};
 use serde_json::{Value, json};
+use std::sync::OnceLock;
+
+static SHARED_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+fn get_shared_client() -> Result<&'static reqwest::Client> {
+    Ok(SHARED_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(5))
+            .pool_idle_timeout(std::time::Duration::from_secs(30))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    }))
+}
 
 pub(crate) async fn send(
     provider: &Provider,
@@ -9,13 +23,25 @@ pub(crate) async fn send(
 ) -> Result<(Value, usize)> {
     if provider.kind == "mock" {
         let result = match request.method() {
-            "eth_chainId" => json!("0x1237"),
+            "eth_chainId" => {
+                if provider.id.ends_with("-wrong-chain") || provider.id.contains("wrong_chain") {
+                    json!("0x1")
+                } else if provider.id.ends_with("-fail") || provider.id.contains("failure") {
+                    return Err(AtsError::Transport {
+                        code: "MOCK_TRANSPORT_FAILURE",
+                        retry_after_ms: 5000,
+                    });
+                } else {
+                    json!("0x1237")
+                }
+            }
             "eth_blockNumber" => json!("0x64"),
             "eth_getBlockByHash" => {
                 let a = request.anchor.as_ref().ok_or(AtsError::StateMismatch)?;
                 json!({"hash": a.block_hash, "number": format!("0x{:x}", a.block_number), "transactions": []})
             }
             "eth_getLogs" => {
+                let filter = request.params.get(0).and_then(Value::as_object);
                 if let Some(a) = &request.anchor {
                     if a.block_hash.starts_with("0xfa117") {
                         json!([{
@@ -23,7 +49,9 @@ pub(crate) async fn send(
                             "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
                             "blockNumber": "0xc9",
                             "data": "0x",
-                            "logIndex": "0x0"
+                            "logIndex": "0x0",
+                            "topics": [],
+                            "removed": false
                         }])
                     } else {
                         json!([{
@@ -31,8 +59,35 @@ pub(crate) async fn send(
                             "blockHash": a.block_hash,
                             "blockNumber": format!("0x{:x}", a.block_number),
                             "data": "0x",
-                            "logIndex": "0x0"
+                            "logIndex": "0x0",
+                            "topics": [],
+                            "removed": false
                         }])
+                    }
+                } else if let Some(f) = filter {
+                    if let (Some(from_str), Some(to_str)) = (
+                        f.get("fromBlock").and_then(Value::as_str),
+                        f.get("toBlock").and_then(Value::as_str),
+                    ) {
+                        let from_b =
+                            u64::from_str_radix(from_str.trim_start_matches("0x"), 16).unwrap_or(0);
+                        let to_b =
+                            u64::from_str_radix(to_str.trim_start_matches("0x"), 16).unwrap_or(0);
+                        let mut logs = Vec::new();
+                        for b in from_b..=to_b {
+                            logs.push(json!({
+                                "address": "0x1111111111111111111111111111111111111111",
+                                "blockHash": format!("0x{:064x}", b),
+                                "blockNumber": format!("0x{:x}", b),
+                                "data": "0x",
+                                "logIndex": "0x0",
+                                "topics": [],
+                                "removed": false
+                            }));
+                        }
+                        Value::Array(logs)
+                    } else {
+                        json!([])
                     }
                 } else {
                     json!([])
@@ -64,15 +119,8 @@ pub(crate) async fn send(
         return Err(AtsError::Safety("ENDPOINT_HOST_OR_SCHEME"));
     }
 
+    let client = get_shared_client()?;
     let result = tokio::time::timeout(std::time::Duration::from_secs(6), async {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(std::time::Duration::from_secs(5))
-            .build()
-            .map_err(|_| AtsError::Transport {
-                code: "CLIENT",
-                retry_after_ms: 1000,
-            })?;
         let mut response = client
             .post(url)
             .json(&request.payload())

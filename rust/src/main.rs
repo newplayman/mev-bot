@@ -8,15 +8,27 @@ use rh_ats::{
     models::{Amount, CycleRoute, SIZE_GRID, SwapHop, TokenId, UniswapV3Pool},
     request::{Anchor, ReadRequest},
     router::RpcPool,
-    scheduler::{CapitalScheduler, SemanticEpisodeKey},
+    scheduler::{CapitalScheduler, OpportunityWindowKey},
     store::Store,
 };
 use ruint::aliases::U256;
-use serde_json::json;
+use serde_json::{Value, json};
+use sha2::Digest;
 use std::path::PathBuf;
 
 // Required by package verification: explicit unimplemented marker
 pub const FORMAL_MARKET_PIPELINE_NOT_IMPLEMENTED: &str = "FORMAL_MARKET_PIPELINE_NOT_IMPLEMENTED";
+
+struct WindowCandidate {
+    _sample_id: String,
+    amount_in: Amount,
+    amount_in_raw: String,
+    amount_out_raw: String,
+    net_profit: i128,
+    received_at_ms: u64,
+    anchor: Anchor,
+    gap: bool,
+}
 
 #[derive(Parser)]
 #[command(
@@ -105,7 +117,7 @@ async fn run(cli: Cli) -> Result<()> {
             if c.profile != "DEMO" {
                 return Err(AtsError::Safety("DEMO_CONFIG_REQUIRED"));
             }
-            let store = Store::open(&c.database, false).await?;
+            let store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
             let mut pool = RpcPool::new(c.clone(), store.clone()).await?;
             let a = Anchor {
                 chain_id: 4663,
@@ -142,7 +154,14 @@ async fn run(cli: Cli) -> Result<()> {
 
         Command::Serve { config } => {
             let c = Config::load(&config)?;
-            let store = Store::open(&c.database, false).await?;
+            let expected_mode = if c.profile == "DEMO" {
+                Some("DEMO_SYNTHETIC")
+            } else if c.profile == "READONLY_PREFLIGHT" {
+                Some("OBSERVATION")
+            } else {
+                None
+            };
+            let store = Store::open_with_mode(&c.database, false, expected_mode).await?;
             println!(
                 "Read-only dashboard on {}. No collector is started.",
                 c.listen
@@ -160,17 +179,23 @@ async fn run(cli: Cli) -> Result<()> {
                 return Err(AtsError::Safety("EXPLICIT_NETWORK_PREFLIGHT_AUTH_REQUIRED"));
             }
 
-            let store = Store::open(&c.database, false).await?;
+            let store = Store::open_with_mode(&c.database, false, Some("OBSERVATION")).await?;
             let mut pool = RpcPool::new(c.clone(), store.clone()).await?;
 
             println!("Running preflight checks for profile: {}...", c.profile);
             let mut probed_providers = Vec::new();
+            let mut successful_network_probes = 0;
+            let mut verified_chain_ids: Vec<String> = Vec::new();
+
             for p in &c.providers {
                 if !p.enabled {
+                    store
+                        .update_provider_capability_status(&p.id, "NOT_RUN")
+                        .await?;
                     probed_providers.push(json!({
                         "id": p.id,
                         "account": p.quota_id,
-                        "status": "DISABLED_BY_CONFIG",
+                        "status": "NOT_RUN",
                         "failure_domain": p.failure_domain,
                         "capabilities": {
                             "eth_chainId": "NOT_RUN",
@@ -183,28 +208,61 @@ async fn run(cli: Cli) -> Result<()> {
                 }
                 if allow_network {
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                    match pool.read(ReadRequest::identity(), None, true).await {
+                    match pool
+                        .read_exact_provider(&p.id, ReadRequest::identity(), true)
+                        .await
+                    {
                         Ok(receipt) => {
-                            probed_providers.push(json!({
-                                "id": p.id,
-                                "account": p.quota_id,
-                                "status": "CHAIN_ID_OBSERVED_4663",
-                                "failure_domain": p.failure_domain,
-                                "verified_by": receipt.provider_id,
-                                "capabilities": {
-                                    "eth_chainId": "PROBED_OK",
-                                    "eth_getBlockByHash": "NOT_RUN",
-                                    "eth_call": "NOT_RUN",
-                                    "eth_getLogs": "NOT_RUN"
-                                }
-                            }));
+                            let verified_hex = receipt.value.as_str().unwrap_or("unknown");
+                            if verified_hex == "0x1237" {
+                                successful_network_probes += 1;
+                                verified_chain_ids.push(verified_hex.to_string());
+                                store
+                                    .update_provider_capability_status(&p.id, "SUCCESS")
+                                    .await?;
+                                probed_providers.push(json!({
+                                    "id": p.id,
+                                    "account": p.quota_id,
+                                    "status": "SUCCESS",
+                                    "verified_chain_id": verified_hex,
+                                    "failure_domain": p.failure_domain,
+                                    "receipt_provider_id": receipt.provider_id,
+                                    "capabilities": {
+                                        "eth_chainId": "SUCCESS",
+                                        "eth_getBlockByHash": "NOT_RUN",
+                                        "eth_call": "NOT_RUN",
+                                        "eth_getLogs": "NOT_RUN"
+                                    }
+                                }));
+                            } else {
+                                store
+                                    .update_provider_capability_status(&p.id, "FAILED")
+                                    .await?;
+                                probed_providers.push(json!({
+                                    "id": p.id,
+                                    "account": p.quota_id,
+                                    "status": "FAILED",
+                                    "verified_chain_id": verified_hex,
+                                    "failure_domain": p.failure_domain,
+                                    "error": "WRONG_CHAIN_ID",
+                                    "capabilities": {
+                                        "eth_chainId": "FAILED",
+                                        "eth_getBlockByHash": "NOT_RUN",
+                                        "eth_call": "NOT_RUN",
+                                        "eth_getLogs": "NOT_RUN"
+                                    }
+                                }));
+                            }
                         }
                         Err(e) => {
                             eprintln!("Preflight probe failed for {}: {:?}", p.id, e);
+                            store
+                                .update_provider_capability_status(&p.id, "FAILED")
+                                .await?;
                             probed_providers.push(json!({
                                 "id": p.id,
                                 "account": p.quota_id,
-                                "status": "PROBE_FAILED",
+                                "status": "FAILED",
                                 "failure_domain": p.failure_domain,
                                 "error": format!("{:?}", e),
                                 "capabilities": {
@@ -217,30 +275,90 @@ async fn run(cli: Cli) -> Result<()> {
                         }
                     }
                 } else {
-                    let receipt = pool.read(ReadRequest::identity(), None, false).await?;
-                    probed_providers.push(json!({
-                        "id": p.id,
-                        "account": p.quota_id,
-                        "status": "OFFLINE_MOCK_PROBED",
-                        "failure_domain": p.failure_domain,
-                        "receipt": receipt.provider_id,
-                        "capabilities": {
-                            "eth_chainId": "OFFLINE_MOCK_ONLY",
-                            "eth_getBlockByHash": "NOT_RUN",
-                            "eth_call": "NOT_RUN",
-                            "eth_getLogs": "NOT_RUN"
+                    // Offline preflight:
+                    // Only mock providers can be probed offline with mock transport;
+                    // enabled non-mock providers remain NOT_RUN, not FAILED.
+                    if p.kind == "mock" {
+                        match pool
+                            .read_exact_provider(&p.id, ReadRequest::identity(), false)
+                            .await
+                        {
+                            Ok(receipt) => {
+                                store
+                                    .update_provider_capability_status(&p.id, "OFFLINE_MOCK_ONLY")
+                                    .await?;
+                                probed_providers.push(json!({
+                                    "id": p.id,
+                                    "account": p.quota_id,
+                                    "status": "OFFLINE_MOCK_ONLY",
+                                    "verified_chain_id": receipt.value.as_str().unwrap_or("unknown"),
+                                    "failure_domain": p.failure_domain,
+                                    "receipt_provider_id": receipt.provider_id,
+                                    "capabilities": {
+                                        "eth_chainId": "OFFLINE_MOCK_ONLY",
+                                        "eth_getBlockByHash": "NOT_RUN",
+                                        "eth_call": "NOT_RUN",
+                                        "eth_getLogs": "NOT_RUN"
+                                    }
+                                }));
+                            }
+                            Err(e) => {
+                                store
+                                    .update_provider_capability_status(&p.id, "FAILED")
+                                    .await?;
+                                probed_providers.push(json!({
+                                    "id": p.id,
+                                    "account": p.quota_id,
+                                    "status": "FAILED",
+                                    "failure_domain": p.failure_domain,
+                                    "error": format!("{:?}", e),
+                                    "capabilities": {
+                                        "eth_chainId": "FAILED",
+                                        "eth_getBlockByHash": "NOT_RUN",
+                                        "eth_call": "NOT_RUN",
+                                        "eth_getLogs": "NOT_RUN"
+                                    }
+                                }));
+                            }
                         }
-                    }));
+                    } else {
+                        store
+                            .update_provider_capability_status(&p.id, "NOT_RUN")
+                            .await?;
+                        probed_providers.push(json!({
+                            "id": p.id,
+                            "account": p.quota_id,
+                            "status": "NOT_RUN",
+                            "failure_domain": p.failure_domain,
+                            "capabilities": {
+                                "eth_chainId": "NOT_RUN",
+                                "eth_getBlockByHash": "NOT_RUN",
+                                "eth_call": "NOT_RUN",
+                                "eth_getLogs": "NOT_RUN"
+                            }
+                        }));
+                    }
                 }
+            }
+
+            if allow_network && successful_network_probes == 0 {
+                return Err(AtsError::Config("PREFLIGHT_ALL_FAILED"));
             }
 
             // Generate reports/local preflight artifacts
             tokio::fs::create_dir_all("reports/local").await?;
 
+            // verified_chain_id_hex must be derived only from actual successful exact-provider network receipts
+            let verified_chain_id_hex = if allow_network && !verified_chain_ids.is_empty() {
+                serde_json::Value::String(verified_chain_ids[0].clone())
+            } else {
+                serde_json::Value::Null
+            };
+
             let chain_manifest = json!({
                 "chain_id": 4663,
                 "chain_name": "Robinhood Chain",
-                "verified_chain_id_hex": "0x1237",
+                "verified_chain_id_hex": verified_chain_id_hex,
                 "network_authorized": c.safety.network_authorized && allow_network,
                 "signing_enabled": c.safety.signing_enabled,
                 "broadcast_enabled": c.safety.broadcast_enabled,
@@ -252,8 +370,23 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await?;
 
+            let eth_chain_id_cap = if allow_network {
+                if successful_network_probes > 0 {
+                    "PROBED_OK"
+                } else {
+                    "FAILED"
+                }
+            } else if probed_providers
+                .iter()
+                .any(|p| p.get("status").and_then(Value::as_str) == Some("OFFLINE_MOCK_ONLY"))
+            {
+                "OFFLINE_MOCK_ONLY"
+            } else {
+                "NOT_RUN"
+            };
+
             let capabilities = json!({
-                "eth_chainId": if allow_network { "PROBED_OK" } else { "OFFLINE_MOCK_ONLY" },
+                "eth_chainId": eth_chain_id_cap,
                 "eth_getBlockByHash": "NOT_RUN",
                 "eth_call": "NOT_RUN",
                 "eth_getLogs": "NOT_RUN",
@@ -302,9 +435,28 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await?;
 
+            let run_id = format!("preflight-{}", uuid::Uuid::new_v4());
+            let started_ms = rh_ats::wall_ms();
+            let config_hash = format!(
+                "0x{}",
+                hex::encode(sha2::Sha256::digest(serde_json::to_string(&c)?.as_bytes()))
+            );
+            let run_status = if allow_network {
+                "PREFLIGHT_OBSERVATION_RUN"
+            } else {
+                "PREFLIGHT_NOT_RUN_OFFLINE"
+            };
+            store
+                .record_run(&run_id, "OBSERVATION", "RUNNING", started_ms, &config_hash)
+                .await?;
+            store
+                .finish_run(&run_id, run_status, rh_ats::wall_ms())
+                .await?;
+
             let result = json!({
-                "data_kind": if allow_network { "OBSERVATION" } else { "NOT_RUN" },
-                "status": if allow_network { "PREFLIGHT_OBSERVATION_RUN" } else { "PREFLIGHT_NOT_RUN_OFFLINE" },
+                "run_id": run_id,
+                "data_kind": "OBSERVATION",
+                "status": run_status,
                 "chain_id": 4663,
                 "live_pnl": null,
                 "market_ready": false,
@@ -333,7 +485,7 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 std::process::exit(1);
             }
-            let _store = Store::open(&c.database, false).await?;
+            let _store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
 
             if let Some(p) = out.parent() {
                 tokio::fs::create_dir_all(p).await?;
@@ -399,7 +551,7 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 std::process::exit(1);
             }
-            let store = Store::open(&c.database, false).await?;
+            let store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
 
             let start_time = rh_ats::wall_ms();
             store
@@ -486,6 +638,7 @@ async fn run(cli: Cli) -> Result<()> {
                         token_in: usdc.clone(),
                         token_out: weth.clone(),
                         fee: 500,
+                        conflict_id: None,
                     },
                     SwapHop {
                         pool_address: pool2.address.clone(),
@@ -493,6 +646,7 @@ async fn run(cli: Cli) -> Result<()> {
                         token_in: weth.clone(),
                         token_out: token_b.clone(),
                         fee: 3000,
+                        conflict_id: None,
                     },
                     SwapHop {
                         pool_address: pool3.address.clone(),
@@ -500,6 +654,7 @@ async fn run(cli: Cli) -> Result<()> {
                         token_in: token_b.clone(),
                         token_out: usdc.clone(),
                         fee: 500,
+                        conflict_id: None,
                     },
                 ],
                 base_token: usdc.clone(),
@@ -511,9 +666,14 @@ async fn run(cli: Cli) -> Result<()> {
             let mut scheduler = CapitalScheduler::new(Amount::parse("500000000")?); // 500 USDC
             let decoder = NitroFeedDecoder::new();
 
-            let mut episodes_count = 0;
+            let mut quote_samples_count = 0;
             let mut points_count = 0;
-            let mut first_episode_id = String::new();
+            let mut best_candidate_for_window: Option<WindowCandidate> = None;
+
+            // One open opportunity window keyed by (run_id, full route_hash)
+            let window_key = OpportunityWindowKey::new(&run_id, &route_hash, 201, 205);
+            let opportunity_window_id = window_key.to_key_string();
+            scheduler.dedupe_opportunity_window(&window_key);
 
             // Replay across synthetic feed frames
             for step in 1..=5 {
@@ -551,6 +711,19 @@ async fn run(cli: Cli) -> Result<()> {
                     )
                     .await?;
 
+                // Persist the open opportunity window span across blocks
+                store
+                    .save_opportunity_window(
+                        &opportunity_window_id,
+                        &run_id,
+                        &route_hash,
+                        201,
+                        feed_block_number,
+                        start_time,
+                        batch.received_at_ms,
+                    )
+                    .await?;
+
                 // Evaluate size grid for the cycle
                 for &size_units in &SIZE_GRID[..3] {
                     let amount_in_raw = (size_units * 1_000_000).to_string();
@@ -563,120 +736,193 @@ async fn run(cli: Cli) -> Result<()> {
                     // Quote hop 3
                     let q3 = pool3.quote(&cycle.hops[2].token_in, &q2)?;
 
-                    let gross_profit = q3.0.to_string();
-                    let sem_key = SemanticEpisodeKey::new(
-                        &run_id,
-                        batch.header.l2_block_number,
-                        &route_hash,
-                        size_units,
-                    );
-                    let episode_id = sem_key.to_key_string();
-                    if first_episode_id.is_empty() {
-                        first_episode_id = episode_id.clone();
-                    }
+                    // Gross output is not profit: net = output - input - explicit known demo cost
+                    let input_micro: u128 = (size_units as u128) * 1_000_000;
+                    let output_micro: u128 = q3.0.to_string().parse::<u128>().unwrap_or(0);
+                    let explicit_demo_cost_micro: u128 = 50_000; // 0.05 USDC known demo execution cost
+                    let net_profit: i128 = (output_micro as i128)
+                        - (input_micro as i128)
+                        - (explicit_demo_cost_micro as i128);
+                    let net_profit_raw = net_profit.to_string();
 
+                    // Subordinate quote sample ID within the opportunity window
+                    let sample_id = format!(
+                        "{}:{}:{}",
+                        opportunity_window_id, batch.header.l2_block_number, size_units
+                    );
+
+                    // Persist size/block observation only to opportunity_quote_samples, never to episodes
                     store
-                        .save_episode(
-                            &episode_id,
+                        .save_quote_sample(
+                            &sample_id,
+                            &opportunity_window_id,
                             &run_id,
                             &route_hash,
-                            &usdc.0,
+                            feed_block_number,
                             &amount_in_raw,
-                            "Q",
-                            Some(&gross_profit),
-                            Some("DEMO_SYNTHETIC"),
+                            &q3.0.to_string(),
+                            Some(explicit_demo_cost_micro as u64),
+                            Some(&net_profit_raw),
+                            Some(&step_anchor.anchor_id()),
+                            Some(&step_anchor.block_hash),
+                            Some(feed_time),
+                            "DEMO_SYNTHETIC",
+                            batch.received_at_ms,
                         )
                         .await?;
-                    episodes_count += 1;
+                    quote_samples_count += 1;
 
-                    // Build 6-point dual curve with exact matching step_anchor
-                    let knowledge = Knowledge {
-                        anchor: step_anchor.clone(),
-                        received_at_ms: batch.received_at_ms,
-                        validated_at_ms: batch.received_at_ms + 15,
-                        computed_at_ms: batch.received_at_ms + 35,
-                        boot_id: "replay-boot-1".into(),
-                        gap: tracker.gap,
-                    };
-
-                    let profits = [
-                        (0, Some(120_000), None),
-                        (50, Some(108_000), None),
-                        (100, Some(89_000), None),
-                        (250, Some(42_000), None),
-                        (500, None, Some("STATE_GAP")),
-                        (1000, Some(-4_000), None),
-                    ];
-                    let causal_profits = [
-                        (0, None, Some("STATE_NOT_READY")),
-                        (50, None, Some("INSUFFICIENT_TIME_RESOLUTION")),
-                        (100, Some(38_000), None),
-                        (250, Some(14_000), None),
-                        (500, None, Some("STALE_KNOWLEDGE")),
-                        (1000, Some(-8_000), None),
-                    ];
-
-                    let report = build_dual_curves(
-                        &episode_id,
-                        &knowledge,
-                        batch.received_at_ms,
-                        &profits,
-                        &causal_profits,
-                    );
-
-                    for pt in &report.r_curve {
-                        store
-                            .save_curve_point(
-                                &episode_id,
-                                "R",
-                                pt.horizon_ms,
-                                &pt.status,
-                                pt.reason.as_deref(),
-                                pt.profit_raw.as_deref(),
-                                pt.profit_raw.as_deref(),
-                            )
-                            .await?;
-                        points_count += 1;
+                    // Track the best-net representative across the window (may be nonpositive)
+                    match &best_candidate_for_window {
+                        Some(best) if net_profit <= best.net_profit => {}
+                        _ => {
+                            best_candidate_for_window = Some(WindowCandidate {
+                                _sample_id: sample_id.clone(),
+                                amount_in: amount_in.clone(),
+                                amount_in_raw: amount_in_raw.clone(),
+                                amount_out_raw: q3.0.to_string(),
+                                net_profit,
+                                received_at_ms: batch.received_at_ms,
+                                anchor: step_anchor.clone(),
+                                gap: tracker.gap,
+                            });
+                        }
                     }
-                    for pt in &report.c_curve {
-                        store
-                            .save_curve_point(
-                                &episode_id,
-                                "C",
-                                pt.horizon_ms,
-                                &pt.status,
-                                pt.reason.as_deref(),
-                                pt.profit_raw.as_deref(),
-                                pt.profit_raw.as_deref(),
-                            )
-                            .await?;
-                        points_count += 1;
-                    }
+                }
+            }
 
-                    // Single-capital schedule with pool conflict awareness
+            // Persist at most ONE episode for the one (run_id, full route_hash) window,
+            // using episode_id derived from the window identity.
+            let window_episode_id = format!("ep-{}", opportunity_window_id);
+            let mut episodes_count: u64 = 0;
+
+            if let Some(candidate) = best_candidate_for_window {
+                let is_positive = candidate.net_profit > 0;
+                let eligibility_reason = if is_positive {
+                    "DEMO_REPRESENTATIVE_POSITIVE"
+                } else {
+                    "NOT_ELIGIBLE_NON_POSITIVE_NET"
+                };
+
+                // Persist representative episode derived from window identity
+                store
+                    .save_episode(
+                        &window_episode_id,
+                        &run_id,
+                        &route_hash,
+                        &usdc.0,
+                        &candidate.amount_in_raw,
+                        "UNSUPPORTED",
+                        Some(&candidate.amount_out_raw),
+                        Some(eligibility_reason),
+                    )
+                    .await?;
+                episodes_count = 1;
+
+                // Candidate scheduling occurs only after known cost + positive net profit through try_select_candidate
+                if is_positive {
                     let pool_addrs = vec![
                         pool1.address.clone(),
                         pool2.address.clone(),
                         pool3.address.clone(),
                     ];
-                    if scheduler.try_select_with_pools(
-                        &episode_id,
-                        &amount_in,
-                        batch.received_at_ms,
+                    if scheduler.try_select_candidate(
+                        &opportunity_window_id,
+                        &candidate.amount_in,
+                        true, // cost is known
+                        Some(candidate.net_profit),
+                        candidate.received_at_ms,
                         1000,
                         &pool_addrs,
                     )? {
                         store
                             .save_capital_event(
-                                &format!("cap-{}", episode_id),
+                                &format!("cap-{}", opportunity_window_id),
                                 &run_id,
-                                &episode_id,
-                                &amount_in_raw,
-                                batch.received_at_ms,
-                                batch.received_at_ms + 1000,
+                                &window_episode_id,
+                                &candidate.amount_in.0.to_string(),
+                                candidate.received_at_ms,
+                                candidate.received_at_ms + 1000,
+                                Some(&usdc.0),
                             )
                             .await?;
                     }
+                }
+
+                // Persist only that one episode/window representative curve set in the existing curve_points FK model (12 points)
+                let knowledge = Knowledge {
+                    anchor: candidate.anchor,
+                    received_at_ms: candidate.received_at_ms,
+                    validated_at_ms: candidate.received_at_ms + 15,
+                    computed_at_ms: candidate.received_at_ms + 35,
+                    boot_id: "replay-boot-1".into(),
+                    gap: candidate.gap,
+                };
+
+                let profits = [
+                    (0, Some(120_000), None),
+                    (50, Some(108_000), None),
+                    (100, Some(89_000), None),
+                    (250, Some(42_000), None),
+                    (500, None, Some("STATE_GAP")),
+                    (1000, Some(-4_000), None),
+                ];
+                let causal_profits = [
+                    (0, None, Some("STATE_NOT_READY")),
+                    (50, None, Some("INSUFFICIENT_TIME_RESOLUTION")),
+                    (100, Some(38_000), None),
+                    (250, Some(14_000), None),
+                    (500, None, Some("STALE_KNOWLEDGE")),
+                    (1000, Some(-8_000), None),
+                ];
+                let c_eval = profits.map(Into::into);
+                let causal_eval = causal_profits.map(Into::into);
+
+                let report = build_dual_curves(
+                    &window_episode_id,
+                    &knowledge,
+                    candidate.received_at_ms,
+                    &c_eval,
+                    &causal_eval,
+                );
+
+                for pt in &report.r_curve {
+                    store
+                        .save_curve_point(
+                            &window_episode_id,
+                            "R",
+                            pt.horizon_ms,
+                            &pt.status,
+                            pt.reason.as_deref(),
+                            pt.profit_raw.as_deref(),
+                            pt.profit_raw.as_deref(),
+                            pt.selected_anchor_id.as_deref(),
+                            pt.target_time_ms,
+                            pt.knowledge_ready_ms,
+                            pt.boot_id.as_deref(),
+                            pt.source_resolution.as_deref(),
+                        )
+                        .await?;
+                    points_count += 1;
+                }
+                for pt in &report.c_curve {
+                    store
+                        .save_curve_point(
+                            &window_episode_id,
+                            "C",
+                            pt.horizon_ms,
+                            &pt.status,
+                            pt.reason.as_deref(),
+                            pt.profit_raw.as_deref(),
+                            pt.profit_raw.as_deref(),
+                            pt.selected_anchor_id.as_deref(),
+                            pt.target_time_ms,
+                            pt.knowledge_ready_ms,
+                            pt.boot_id.as_deref(),
+                            pt.source_resolution.as_deref(),
+                        )
+                        .await?;
+                    points_count += 1;
                 }
             }
 
@@ -684,9 +930,9 @@ async fn run(cli: Cli) -> Result<()> {
             let finish_time = rh_ats::wall_ms();
             store.finish_run(&run_id, "COMPLETE", finish_time).await?;
 
-            let sample_curves = if !first_episode_id.is_empty() {
+            let sample_curves = if episodes_count > 0 {
                 store
-                    .get_curves(&first_episode_id, None, Some(10), Some(0))
+                    .get_curves(&window_episode_id, None, Some(10), Some(0))
                     .await
                     .unwrap_or_default()
             } else {
@@ -714,7 +960,9 @@ async fn run(cli: Cli) -> Result<()> {
                 "coverage": coverage_list,
                 "observed_seconds": 10,
                 "target_seconds": 604800,
-                "message": format!("Replay complete: {} episodes, {} curve points generated. live_pnl=null.", episodes_count, points_count),
+                "message": format!("Replay complete: 1 opportunity window, {} quote samples, {} representative episode, {} curve points. live_pnl=null.", quote_samples_count, episodes_count, points_count),
+                "opportunity_windows_count": 1,
+                "quote_samples_count": quote_samples_count,
                 "episodes_count": episodes_count,
                 "curve_points_count": points_count,
                 "capital": cap_report,
@@ -723,8 +971,8 @@ async fn run(cli: Cli) -> Result<()> {
             store.set_dashboard(&dashboard_snapshot).await?;
 
             println!(
-                "Replay finished: {} episodes, {} curve points. Scheduled turnover: {:?}. live_pnl=null.",
-                episodes_count, points_count, cap_report.scheduled_turnover
+                "Replay finished: 1 window, {} quote samples, {} episode, {} curve points. Scheduled turnover: {:?}. live_pnl=null.",
+                quote_samples_count, episodes_count, points_count, cap_report.scheduled_turnover
             );
         }
 
@@ -740,7 +988,8 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 std::process::exit(1);
             }
-            let store = Store::open(&c.database, false).await?;
+            let store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
+            let _ = store.recover_in_flight_attempts().await?;
 
             let start = rh_ats::wall_ms();
             let run_id = format!("collect-offline-{}", start);

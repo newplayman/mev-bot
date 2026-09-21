@@ -19,12 +19,21 @@ impl Anchor {
         }
         Ok(())
     }
+
+    pub fn anchor_id(&self) -> String {
+        let hash_prefix = if self.block_hash.len() >= 10 {
+            &self.block_hash[..10]
+        } else {
+            &self.block_hash
+        };
+        format!("{}:{}:{}", self.chain_id, self.block_number, hash_prefix)
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct ReadRequest {
-    method: &'static str,
-    params: Value,
+    pub method: &'static str,
+    pub params: Value,
     pub anchor: Option<Anchor>,
     pub capability: &'static str,
     pub verification: bool,
@@ -95,8 +104,39 @@ impl ReadRequest {
         })
     }
 
-    pub fn logs_at(
+    pub fn logs_by_hash(
         anchor: Anchor,
+        address: Option<&str>,
+        topics: &[String],
+        verification: bool,
+    ) -> Result<Self> {
+        anchor.validate()?;
+        let mut filter = serde_json::Map::new();
+        filter.insert("blockHash".into(), json!(anchor.block_hash.to_lowercase()));
+        if let Some(addr) = address {
+            if !hex_bytes(addr, 20) {
+                return Err(AtsError::Config("INVALID_LOG_ADDRESS"));
+            }
+            filter.insert("address".into(), json!(addr));
+        }
+        if !topics.is_empty() {
+            for t in topics {
+                if !hex_bytes(t, 32) {
+                    return Err(AtsError::Config("INVALID_LOG_TOPIC"));
+                }
+            }
+            filter.insert("topics".into(), json!(topics));
+        }
+        Ok(Self {
+            method: "eth_getLogs",
+            params: json!([filter]),
+            anchor: Some(anchor),
+            capability: "logs",
+            verification,
+        })
+    }
+
+    pub fn logs_range(
         from_block: u64,
         to_block: u64,
         address: Option<&str>,
@@ -104,7 +144,6 @@ impl ReadRequest {
         max_blocks: u64,
         verification: bool,
     ) -> Result<Self> {
-        anchor.validate()?;
         if to_block < from_block {
             return Err(AtsError::Config("LOG_WINDOW_REVERSED"));
         }
@@ -122,15 +161,46 @@ impl ReadRequest {
             filter.insert("address".into(), json!(addr));
         }
         if !topics.is_empty() {
+            for t in topics {
+                if !hex_bytes(t, 32) {
+                    return Err(AtsError::Config("INVALID_LOG_TOPIC"));
+                }
+            }
             filter.insert("topics".into(), json!(topics));
         }
         Ok(Self {
             method: "eth_getLogs",
             params: json!([filter]),
-            anchor: Some(anchor),
+            anchor: None,
             capability: "logs",
             verification,
         })
+    }
+
+    pub fn logs_at(
+        anchor: Anchor,
+        from_block: u64,
+        to_block: u64,
+        address: Option<&str>,
+        topics: &[String],
+        max_blocks: u64,
+        verification: bool,
+    ) -> Result<Self> {
+        anchor.validate()?;
+        if from_block == to_block && anchor.block_number == from_block {
+            Self::logs_by_hash(anchor, address, topics, verification)
+        } else {
+            // Multi-block range must not retain single-block anchor Some.
+            // Delegate directly to logs_range.
+            Self::logs_range(
+                from_block,
+                to_block,
+                address,
+                topics,
+                max_blocks,
+                verification,
+            )
+        }
     }
 
     pub fn method(&self) -> &'static str {
@@ -142,9 +212,10 @@ impl ReadRequest {
     }
 
     pub fn key(&self) -> Result<String> {
-        let a = self.anchor.as_ref().ok_or(AtsError::StateMismatch)?;
+        let Some(a) = &self.anchor else {
+            return Err(AtsError::Config("IMMUTABLE_CACHE_REQUIRES_ANCHOR"));
+        };
         a.validate()?;
-        // BTree-backed serde_json maps + recursively constructed parameters are deterministic.
         let material = json!([
             a.chain_id,
             a.block_hash.to_lowercase(),
