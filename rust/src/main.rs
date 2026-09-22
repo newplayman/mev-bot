@@ -82,6 +82,8 @@ enum Command {
         out_dir: PathBuf,
         #[arg(long)]
         run_id: Option<String>,
+        #[arg(long, default_value_t = false)]
+        resume_from_manifest: bool,
     },
 }
 
@@ -763,6 +765,7 @@ async fn run(cli: Cli) -> Result<()> {
             max_raw_bytes,
             out_dir,
             run_id,
+            resume_from_manifest,
         } => {
             let run_id = run_id.unwrap_or_else(|| format!("capture-{}", rh_ats::wall_ms()));
             let report = rh_ats::capture::run_capture(rh_ats::capture::CaptureOptions {
@@ -773,6 +776,7 @@ async fn run(cli: Cli) -> Result<()> {
                 max_raw_bytes,
                 out_dir,
                 run_id,
+                resume_from_manifest,
             })
             .await?;
             println!("{}", serde_json::to_string_pretty(&report)?);

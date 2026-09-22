@@ -1,0 +1,54 @@
+{
+  "run_id": "smoke-15s",
+  "sample_count": 6,
+  "samples": [
+    {
+      "bytes": 43,
+      "hash": "0x75ea0f516604d743a7a785da0919b7b26debc20e260ff9d0a045c6cfa40f876f",
+      "offset": 0,
+      "segment": "segment_000001",
+      "seq": 17,
+      "type": "eth_chainId"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x14ff0aef38c5786ace88cde1ad043c95076cf511162acb7a8bbbc288c3d29e93",
+      "offset": 678,
+      "segment": "segment_000001",
+      "seq": 18,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 92544,
+      "hash": "0x72fa838dc2e068ef2fd10e8dc2c411b76b56e809220781f89cc5e8802c734850",
+      "offset": 1379,
+      "segment": "segment_000001",
+      "seq": 19,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xceec3b4cc3356bc8af10ddf8468fc8f37ac9f72ba93b7fcba9e829560d4399c1",
+      "offset": 217941,
+      "segment": "segment_000001",
+      "seq": 20,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 70648,
+      "hash": "0xa7b2bfbbbf172ba85319fca98be10d5320fb30e55cc2fa9dce229d812aea9329",
+      "offset": 218646,
+      "segment": "segment_000001",
+      "seq": 21,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x3301258b457627b0f3a4330625ce1f9f3f1cda034397cf063ceeb00cb47b53a8",
+      "offset": 384122,
+      "segment": "segment_000001",
+      "seq": 22,
+      "type": "eth_blockNumber"
+    }
+  ]
+}

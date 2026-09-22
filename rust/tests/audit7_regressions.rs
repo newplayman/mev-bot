@@ -37,6 +37,7 @@ async fn audit7_mock_capture_rejected() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: "test-mock-capture".to_string(),
+        resume_from_manifest: false,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -71,6 +72,7 @@ async fn audit7_wrong_profile_rejected() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: "test-wrong-profile".to_string(),
+        resume_from_manifest: false,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -110,6 +112,7 @@ async fn audit7_collision_prevention() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id,
+        resume_from_manifest: false,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -126,7 +129,7 @@ async fn audit7_collision_prevention() {
 fn audit7_segment_manager_security_and_sealed_reopen() {
     let temp_dir = tempfile::tempdir().unwrap();
     let raw_capture_dir = temp_dir.path().join("raw_mgr_test");
-    let mut mgr = SegmentManager::new(raw_capture_dir).unwrap();
+    let mut mgr = SegmentManager::new(raw_capture_dir, false).unwrap();
 
     let payload = br#"{"jsonrpc":"2.0","id":1,"result":"0x1237"}"#;
     let rec = RawRecord {
@@ -331,6 +334,7 @@ async fn audit7_non_array_logs_response_rejected_and_cursor_not_advanced() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
+        resume_from_manifest: false,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -424,6 +428,7 @@ async fn audit7_valid_empty_logs_array_advances_cursor() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
+        resume_from_manifest: false,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -519,6 +524,7 @@ async fn audit7_rate_limit_cooldown_stops_when_exceeding_duration() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
+        resume_from_manifest: false,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -611,6 +617,7 @@ async fn audit7_backlog_blocks_yields_partial_capture() {
         allow_network: true,
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
+        resume_from_manifest: false,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();

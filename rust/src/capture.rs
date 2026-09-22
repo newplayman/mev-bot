@@ -1,4 +1,4 @@
-use crate::{AtsError, Result, config::Config, request::ReadRequest};
+use crate::{AtsError, Result, config::Config, request::ReadRequest, store::Store};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{File, OpenOptions},
@@ -17,7 +17,28 @@ pub struct CaptureOptions {
     pub max_raw_bytes: usize,
     pub out_dir: PathBuf,
     pub run_id: String,
+    pub resume_from_manifest: bool,
 }
+
+pub const PROVISIONAL_TOP_POOLS: &[&str] = &[
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+    "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+    "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+    "0x7a35168956f129c032ec035cc47383a605a71df0",
+    "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+    "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+    "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3",
+    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+    "0x6a2c2ef14dcff6849e7bdf559dfbb4ee64273842",
+    "0x0ebc82110c3b012903e1e9389f41b9d4df8573fc",
+];
+
+pub const SWAP_TOPICS: &[&str] = &[
+    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+    "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+    "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
+    "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",
+];
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RawRecord {
@@ -188,15 +209,52 @@ pub struct SegmentManager {
 }
 
 impl SegmentManager {
-    pub fn new(base_dir: PathBuf) -> Result<Self> {
-        std::fs::create_dir_all(&base_dir)?;
+    pub fn new(base_dir: PathBuf, resume_from_manifest: bool) -> Result<Self> {
+        let mut sealed_segments = Vec::new();
+        if base_dir.exists() {
+            let mut has_existing_data = false;
+            let manifest_path = base_dir.join("MANIFEST.json");
+            for entry in std::fs::read_dir(&base_dir)? {
+                let entry = entry?;
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if (name_str.starts_with("segment_") && name_str.ends_with(".jsonl"))
+                    || name_str == "MANIFEST.json"
+                {
+                    has_existing_data = true;
+                    break;
+                }
+            }
+
+            if has_existing_data {
+                if !resume_from_manifest {
+                    return Err(AtsError::Safety("EXISTING_SEGMENT_DIRECTORY_REFUSED"));
+                }
+                if manifest_path.exists() {
+                    let content = std::fs::read_to_string(&manifest_path)?;
+                    if let Ok(segs) = serde_json::from_str::<Vec<SegmentInfo>>(&content) {
+                        sealed_segments = segs;
+                    } else if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                        if let Some(segs) = val.get("segments").and_then(|s| {
+                            serde_json::from_value::<Vec<SegmentInfo>>(s.clone()).ok()
+                        }) {
+                            sealed_segments = segs;
+                        }
+                    }
+                }
+            }
+        } else {
+            std::fs::create_dir_all(&base_dir)?;
+        }
+
+        let current_segment_idx = sealed_segments.len();
         Ok(Self {
             base_dir,
-            current_segment_idx: 0,
+            current_segment_idx,
             current_file: None,
             current_segment_records: 0,
             current_segment_bytes: 0,
-            sealed_segments: Vec::new(),
+            sealed_segments,
         })
     }
 
@@ -224,12 +282,11 @@ impl SegmentManager {
 
         if self.current_file.is_none() {
             let f = OpenOptions::new()
-                .create(true)
-                .append(true)
-                .read(true)
+                .write(true)
+                .create_new(true)
                 .open(&segment_path)?;
             self.current_file = Some(f);
-            self.current_segment_bytes = segment_path.metadata()?.len() as usize;
+            self.current_segment_bytes = 0;
         }
 
         let file = self.current_file.as_mut().unwrap();
@@ -284,8 +341,16 @@ impl SegmentManager {
 
             self.current_segment_records = 0;
             self.current_segment_bytes = 0;
+
+            let manifest_path = self.base_dir.join("MANIFEST.json");
+            let manifest_data = serde_json::to_string_pretty(&self.sealed_segments)?;
+            std::fs::write(&manifest_path, manifest_data)?;
         }
         Ok(())
+    }
+
+    pub fn sealed_segments(&self) -> &[SegmentInfo] {
+        &self.sealed_segments
     }
 
     pub fn segments(&self) -> &[SegmentInfo] {
@@ -490,7 +555,9 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             Ok(mut entries) => entries.next().is_some(),
             Err(_) => false,
         };
-        if has_files || run_report_dir.join("RUN_MANIFEST.json").exists() {
+        if (has_files || run_report_dir.join("RUN_MANIFEST.json").exists())
+            && !options.resume_from_manifest
+        {
             return Err(AtsError::Safety("COLLISION_PREVENTED"));
         }
     }
@@ -503,6 +570,37 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     if cfg.providers.iter().any(|p| p.kind == "mock") {
         return Err(AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED"));
     }
+
+    let store = if !cfg.database.is_empty() {
+        let expected_mode = if cfg.profile == "DEMO" {
+            Some("DEMO_SYNTHETIC")
+        } else if cfg.profile == "READONLY_CAPTURE" {
+            Some("OBSERVATION")
+        } else {
+            None
+        };
+        let s = Store::open_with_mode(&cfg.database, false, expected_mode).await.ok();
+        if let Some(ref s) = s {
+            let _ = s.recover_in_flight_attempts().await;
+            for q in &cfg.quotas {
+                let _ = s.register_quota(q).await;
+            }
+            for prov in &cfg.providers {
+                let _ = s
+                    .register_provider(
+                        &prov.id,
+                        &prov.quota_id,
+                        &prov.rate_id,
+                        &prov.failure_domain,
+                        "NOT_RUN",
+                    )
+                    .await;
+            }
+        }
+        s
+    } else {
+        None
+    };
 
     let config_hash = format!(
         "0x{}",
@@ -759,6 +857,33 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             message: "Bytes budget reached before preflight".into(),
         });
     }
+    let min_interval = cfg
+        .rates
+        .iter()
+        .find(|r| r.id == p.rate_id)
+        .map(|r| r.minimum_interval_ms)
+        .unwrap_or(1000);
+    let throttle_dur = std::time::Duration::from_millis(min_interval);
+    let mut last_request_instant: Option<Instant> = None;
+
+    if let Some(last) = last_request_instant {
+        if last.elapsed() < throttle_dur {
+            tokio::time::sleep(throttle_dur - last.elapsed()).await;
+        }
+    }
+    last_request_instant = Some(Instant::now());
+
+    let preflight_cost = p.method_micro_units.get("eth_chainId").copied().unwrap_or(0);
+    let preflight_attempt = if let (Some(s), Some(q)) =
+        (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
+    {
+        s.reserve(q, &p.id, "eth_chainId", preflight_cost, crate::wall_ms())
+            .await
+            .ok()
+    } else {
+        None
+    };
+
     let preflight_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
 
     // Perform preflight probe: eth_chainId
@@ -771,6 +896,17 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         options.allow_network,
     )
     .await;
+
+    if let (Some(s), Some(att_id)) = (&store, &preflight_attempt) {
+        let (is_ok, err_c, bytes_len) = match &preflight_res {
+            Ok(env) => match &env.parsed_result {
+                Ok(_) => (true, None, env.bytes.len()),
+                Err(e) => (false, Some(format!("{:?}", e)), env.bytes.len()),
+            },
+            Err(e) => (false, Some(format!("{:?}", e)), 0),
+        };
+        let _ = s.finish(att_id, is_ok, err_c.as_deref(), bytes_len).await;
+    }
 
     let preflight_env = match preflight_res {
         Ok(env) => {
@@ -1220,13 +1356,22 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
 
     // Preflight succeeded! Initialize SegmentManager in data/raw_capture/<run_id>
     let raw_capture_dir = PathBuf::from("data/raw_capture").join(&run_id);
-    let mut segment_mgr = SegmentManager::new(raw_capture_dir)?;
+    let mut segment_mgr = SegmentManager::new(raw_capture_dir, options.resume_from_manifest)?;
 
-    let mut local_seq = 1u64;
+    let mut local_seq = if options.resume_from_manifest {
+        segment_mgr
+            .sealed_segments()
+            .iter()
+            .map(|s| s.record_count)
+            .sum::<u64>()
+            + 1
+    } else {
+        1u64
+    };
     let mut start_block: Option<u64> = None;
     let mut end_block: Option<u64> = None;
 
-    // Record preflight response as record sequence 1
+    // Record preflight response
     let chain_id_hash = format!("0x{}", hex::encode(Sha256::digest(&chain_id_bytes)));
     let initial_rec = RawRecord {
         run_id: run_id.clone(),
@@ -1239,7 +1384,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         payload_type: "eth_chainId".to_string(),
         byte_length: chain_id_bytes.len(),
         payload_hash: chain_id_hash,
-        segment_id: "segment_000000".to_string(),
+        segment_id: format!("segment_{:06}", segment_mgr.sealed_segments().len()),
         offset: 0,
         parse_status: "SUCCESS".to_string(),
         payload_json: serde_json::from_slice(&chain_id_bytes).ok(),
@@ -1271,18 +1416,12 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let mut next_block: Option<u64> = None;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
 
-    let min_interval = cfg
-        .rates
+    let mut p = p;
+    let p_sec = cfg
+        .providers
         .iter()
-        .find(|r| r.id == p.rate_id)
-        .map(|r| r.minimum_interval_ms)
-        .unwrap_or(1000);
-    let throttle_dur = std::time::Duration::from_millis(min_interval);
-
-    // Throttle after preflight
-    if throttle_dur > std::time::Duration::ZERO {
-        tokio::time::sleep(throttle_dur).await;
-    }
+        .find(|prov| prov.enabled && prov.id != p.id)
+        .cloned();
 
     // Main capture loop
     while start_instant.elapsed().as_secs() < options.duration_secs {
@@ -1297,12 +1436,65 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         }
         let bn_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
 
+        let min_interval = cfg
+            .rates
+            .iter()
+            .find(|r| r.id == p.rate_id)
+            .map(|r| r.minimum_interval_ms)
+            .unwrap_or(1000);
+        let throttle_dur = std::time::Duration::from_millis(min_interval);
+
+        if let Some(last) = last_request_instant {
+            if last.elapsed() < throttle_dur {
+                tokio::time::sleep(throttle_dur - last.elapsed()).await;
+            }
+        }
+        last_request_instant = Some(Instant::now());
+
+        let bn_cost = p.method_micro_units.get("eth_blockNumber").copied().unwrap_or(0);
+        let bn_attempt = if let (Some(s), Some(q)) =
+            (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
+        {
+            s.reserve(q, &p.id, "eth_blockNumber", bn_cost, crate::wall_ms())
+                .await
+                .ok()
+        } else {
+            None
+        };
+
         // 1. Fetch block number
         let bn_req = ReadRequest::block_number();
         rpc_requests_count += 1;
         bn_attempts += 1;
         let bn_res =
             crate::transport::send_raw_envelope(&p, &bn_req, bn_cap, options.allow_network).await;
+
+        if let (Some(s), Some(att_id)) = (&store, &bn_attempt) {
+            let (is_ok, err_c, bytes_len) = match &bn_res {
+                Ok(env) => match &env.parsed_result {
+                    Ok(val) => {
+                        let is_valid = val
+                            .as_str()
+                            .and_then(|str_val| {
+                                u64::from_str_radix(str_val.trim_start_matches("0x"), 16).ok()
+                            })
+                            .is_some();
+                        (
+                            is_valid,
+                            if is_valid {
+                                None
+                            } else {
+                                Some("MISSING_BLOCK_NUMBER".to_string())
+                            },
+                            env.bytes.len(),
+                        )
+                    }
+                    Err(e) => (false, Some(format!("{:?}", e)), env.bytes.len()),
+                },
+                Err(e) => (false, Some(format!("{:?}", e)), 0),
+            };
+            let _ = s.finish(att_id, is_ok, err_c.as_deref(), bytes_len).await;
+        }
 
         let block_head = match bn_res {
             Ok(env) => {
@@ -1445,16 +1637,30 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             }
 
             if curr_next <= b {
-                let to_b = std::cmp::min(
-                    b,
-                    curr_next.saturating_add(p.max_logs_blocks.saturating_sub(1)),
-                );
                 let from_b = curr_next;
+                let backlog = b.saturating_sub(curr_next);
+                let window_span = std::cmp::min(p.max_logs_blocks, std::cmp::max(1, backlog));
+                let to_b =
+                    std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1)));
+                let addresses: Vec<String> =
+                    PROVISIONAL_TOP_POOLS.iter().map(|s| s.to_string()).collect();
+                let topics: Vec<String> = SWAP_TOPICS.iter().map(|s| s.to_string()).collect();
 
-                // Throttle between requests
-                if throttle_dur > std::time::Duration::ZERO {
-                    tokio::time::sleep(throttle_dur).await;
+                // Throttling before logs request
+                let min_interval = cfg
+                    .rates
+                    .iter()
+                    .find(|r| r.id == p.rate_id)
+                    .map(|r| r.minimum_interval_ms)
+                    .unwrap_or(1000);
+                let throttle_dur = std::time::Duration::from_millis(min_interval);
+
+                if let Some(last) = last_request_instant {
+                    if last.elapsed() < throttle_dur {
+                        tokio::time::sleep(throttle_dur - last.elapsed()).await;
+                    }
                 }
+                last_request_instant = Some(Instant::now());
 
                 // Check budget before logs request
                 if start_instant.elapsed().as_secs() >= options.duration_secs {
@@ -1472,9 +1678,25 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 }
                 let logs_cap = std::cmp::min(cfg.safety.max_response_bytes, rem_bytes);
 
-                if let Ok(l_req) =
-                    ReadRequest::logs_range(from_b, to_b, None, &[], p.max_logs_blocks, false)
+                let logs_cost = p.method_micro_units.get("eth_getLogs").copied().unwrap_or(0);
+                let logs_attempt = if let (Some(s), Some(q)) =
+                    (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
                 {
+                    s.reserve(q, &p.id, "eth_getLogs", logs_cost, crate::wall_ms())
+                        .await
+                        .ok()
+                } else {
+                    None
+                };
+
+                if let Ok(l_req) = ReadRequest::logs_range_filtered(
+                    from_b,
+                    to_b,
+                    &addresses,
+                    &topics,
+                    p.max_logs_blocks,
+                    false,
+                ) {
                     logs_attempts += 1;
                     rpc_requests_count += 1;
                     let logs_res = crate::transport::send_raw_envelope(
@@ -1484,6 +1706,30 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                         options.allow_network,
                     )
                     .await;
+
+                    if let (Some(s), Some(att_id)) = (&store, &logs_attempt) {
+                        let (is_ok, err_c, bytes_len) = match &logs_res {
+                            Ok(env) => match &env.parsed_result {
+                                Ok(val) => {
+                                    let is_valid = val
+                                        .as_array()
+                                        .is_some_and(|arr| arr.iter().all(|item| item.is_object()));
+                                    (
+                                        is_valid,
+                                        if is_valid {
+                                            None
+                                        } else {
+                                            Some("NON_ARRAY_LOGS_RESULT".to_string())
+                                        },
+                                        env.bytes.len(),
+                                    )
+                                }
+                                Err(e) => (false, Some(format!("{:?}", e)), env.bytes.len()),
+                            },
+                            Err(e) => (false, Some(format!("{:?}", e)), 0),
+                        };
+                        let _ = s.finish(att_id, is_ok, err_c.as_deref(), bytes_len).await;
+                    }
 
                     match logs_res {
                         Ok(l_env) => {
@@ -1606,7 +1852,53 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                     if *code == "HTTP_429" {
                                         let cooldown_dur =
                                             std::time::Duration::from_millis(*retry_after_ms);
-                                        if start_instant.elapsed() + cooldown_dur
+                                        if let Some(ref sec) = p_sec {
+                                            if p.id != sec.id {
+                                                if sec.id == "robinhood-rpc-secondary"
+                                                    && curr_next < b.saturating_sub(3600)
+                                                {
+                                                    gaps_events.push(serde_json::json!({
+                                                        "timestamp_utc": iso8601_utc(),
+                                                        "event_type": "FAILOVER_DEPTH_INSUFFICIENT",
+                                                        "details": format!(
+                                                            "Secondary provider {} cannot serve blocks older than 3600 from head (target: {}, head: {})",
+                                                            sec.id, curr_next, b
+                                                        )
+                                                    }));
+                                                    if start_instant.elapsed() + cooldown_dur
+                                                        >= std::time::Duration::from_secs(
+                                                            options.duration_secs,
+                                                        )
+                                                    {
+                                                        stop_reason =
+                                                            "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                                        break;
+                                                    } else {
+                                                        tokio::time::sleep(cooldown_dur).await;
+                                                    }
+                                                } else {
+                                                    gaps_events.push(serde_json::json!({
+                                                        "timestamp_utc": iso8601_utc(),
+                                                        "event_type": "FAILOVER_SWITCH",
+                                                        "details": format!(
+                                                            "Switched provider from {} to {}",
+                                                            p.id, sec.id
+                                                        )
+                                                    }));
+                                                    p = sec.clone();
+                                                }
+                                            } else if start_instant.elapsed() + cooldown_dur
+                                                >= std::time::Duration::from_secs(
+                                                    options.duration_secs,
+                                                )
+                                            {
+                                                stop_reason =
+                                                    "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                                break;
+                                            } else {
+                                                tokio::time::sleep(cooldown_dur).await;
+                                            }
+                                        } else if start_instant.elapsed() + cooldown_dur
                                             >= std::time::Duration::from_secs(options.duration_secs)
                                         {
                                             stop_reason =
@@ -1626,14 +1918,36 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                 "event_type": "LOGS_TRANSPORT_ERROR",
                                 "details": format!("{:?}", e)
                             }));
+                            if let Some(ref sec) = p_sec {
+                                if p.id != sec.id {
+                                    if sec.id == "robinhood-rpc-secondary"
+                                        && curr_next < b.saturating_sub(3600)
+                                    {
+                                        gaps_events.push(serde_json::json!({
+                                            "timestamp_utc": iso8601_utc(),
+                                            "event_type": "FAILOVER_DEPTH_INSUFFICIENT",
+                                            "details": format!(
+                                                "Secondary provider {} cannot serve blocks older than 3600 from head (target: {}, head: {})",
+                                                sec.id, curr_next, b
+                                            )
+                                        }));
+                                    } else {
+                                        gaps_events.push(serde_json::json!({
+                                            "timestamp_utc": iso8601_utc(),
+                                            "event_type": "FAILOVER_SWITCH",
+                                            "details": format!(
+                                                "Switched provider from {} to {}",
+                                                p.id, sec.id
+                                            )
+                                        }));
+                                        p = sec.clone();
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-
-        if throttle_dur > std::time::Duration::ZERO {
-            tokio::time::sleep(throttle_dur).await;
         }
     }
 

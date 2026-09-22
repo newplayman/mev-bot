@@ -1,0 +1,23 @@
+{
+  "run_id": "smoke-15s",
+  "segments": [
+    {
+      "byte_size": 1066726,
+      "file_name": "segment_000000.jsonl",
+      "file_path": "data/raw_capture/smoke-15s/segment_000000.jsonl",
+      "record_count": 16,
+      "sealed": true,
+      "segment_id": "segment_000000",
+      "sha256": "0x9fefed0f0f0f47e050445b73998ce0f21950df7e08c70fc6a55bd5270b274dcd"
+    },
+    {
+      "byte_size": 384827,
+      "file_name": "segment_000001.jsonl",
+      "file_path": "data/raw_capture/smoke-15s/segment_000001.jsonl",
+      "record_count": 6,
+      "sealed": true,
+      "segment_id": "segment_000001",
+      "sha256": "0x9f6d70dea939d67658ac84edc1cf6a0537e292cd42e4e90f7e93fc7610612206"
+    }
+  ]
+}

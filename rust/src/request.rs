@@ -177,6 +177,54 @@ impl ReadRequest {
         })
     }
 
+    pub fn logs_range_filtered(
+        from_block: u64,
+        to_block: u64,
+        addresses: &[String],
+        topics_or: &[String],
+        max_blocks: u64,
+        verification: bool,
+    ) -> Result<Self> {
+        if to_block < from_block {
+            return Err(AtsError::Config("LOG_WINDOW_REVERSED"));
+        }
+        let span = to_block - from_block + 1;
+        if span > max_blocks || span == 0 {
+            return Err(AtsError::Config("LOG_WINDOW_TOO_LARGE"));
+        }
+        let mut filter = serde_json::Map::new();
+        filter.insert("fromBlock".into(), json!(format!("0x{:x}", from_block)));
+        filter.insert("toBlock".into(), json!(format!("0x{:x}", to_block)));
+        if !addresses.is_empty() {
+            for a in addresses {
+                if !hex_bytes(a, 20) {
+                    return Err(AtsError::Config("INVALID_LOG_ADDRESS"));
+                }
+            }
+            if addresses.len() == 1 {
+                filter.insert("address".into(), json!(addresses[0]));
+            } else {
+                filter.insert("address".into(), json!(addresses));
+            }
+        }
+        if !topics_or.is_empty() {
+            for t in topics_or {
+                if !hex_bytes(t, 32) {
+                    return Err(AtsError::Config("INVALID_LOG_TOPIC"));
+                }
+            }
+            filter.insert("topics".into(), json!([topics_or]));
+        }
+        Ok(Self {
+            method: "eth_getLogs",
+            params: json!([filter]),
+            anchor: None,
+            capability: "logs",
+            verification,
+        })
+    }
+
+
     pub fn logs_at(
         anchor: Anchor,
         from_block: u64,
