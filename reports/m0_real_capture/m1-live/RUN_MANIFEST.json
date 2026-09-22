@@ -1,0 +1,19 @@
+{
+  "run_id": "smoke-m1-test",
+  "chain_id": 4663,
+  "boot_id": "b5248470-3708-40f3-a297-16068abb2403",
+  "started_utc": "2026-09-22T16:39:58.043Z",
+  "finished_utc": "2026-09-22T16:40:08.945Z",
+  "duration_secs": 10,
+  "target_seconds": 10,
+  "status": "STOP_REASON_DURATION_REACHED",
+  "stop_reason": "STOP_REASON_DURATION_REACHED",
+  "total_records": 9,
+  "total_bytes": 167529,
+  "segments_count": 1,
+  "profile": "READONLY_CAPTURE",
+  "requested_start_block": 69805003,
+  "last_durable_block": 69805078,
+  "last_observed_head": 69805078,
+  "allow_network": true
+}

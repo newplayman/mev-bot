@@ -1,0 +1,59 @@
+{
+  "run_id": "smoke-m1-test",
+  "status": "STOP_REASON_DURATION_REACHED",
+  "stop_reason": "STOP_REASON_DURATION_REACHED",
+  "records_captured": 9,
+  "bytes_captured": 167529,
+  "segments_created": 1,
+  "last_segment_id": "segment_000000",
+  "start_block": 69805003,
+  "end_block": 69805078,
+  "last_durable_block": 69805078,
+  "last_observed_head": 69805078,
+  "pending_backlog_blocks": 0,
+  "rpc_requests_count": 9,
+  "http_429_count": 0,
+  "duration_secs": 10,
+  "coverage_status": "ADDRESS_FILTERED_M1",
+  "message": "M1 Live Address-Filtered Capture: 9 records, 163.6 KB, blocks 69805003..69805078 across 4 target pools.",
+  "providers": [
+    {
+      "id": "robinhood-rpc-primary",
+      "account": "rh-free-quota-1",
+      "role": "PRIMARY_RPC · 主网官方端点",
+      "state": "PROBED_OK",
+      "last_latency_ms": 770.2,
+      "failure_domain": "rh-rpc-backend-1",
+      "quota": "RPC_REQUEST"
+    },
+    {
+      "id": "robinhood-rpc-secondary",
+      "account": "rh-free-quota-2",
+      "role": "SECONDARY_RPC · PublicNode 备用端点",
+      "state": "PROBED_OK",
+      "last_latency_ms": 561.6,
+      "failure_domain": "rh-rpc-backend-2",
+      "quota": "RPC_REQUEST"
+    }
+  ],
+  "quotas": [
+    {
+      "account": "rh-free-quota-1",
+      "unit": "RPC_REQUEST",
+      "cap": "1000",
+      "used": "10",
+      "reserved": "0",
+      "fraction": 0.01,
+      "status": "ACTIVE · 真实主网请求用量"
+    },
+    {
+      "account": "rh-free-quota-2",
+      "unit": "RPC_REQUEST",
+      "cap": "1000",
+      "used": "1",
+      "reserved": "0",
+      "fraction": 0.001,
+      "status": "ACTIVE · 真实主网请求用量"
+    }
+  ]
+}

@@ -12,8 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-def sync_dashboard(run_id="continuous-smoke-900s"):
-    report_dir = ROOT / f"reports/m0_real_capture/{run_id}"
+def sync_dashboard(run_id="continuous-smoke-900s", report_dir=None):
+    if report_dir is not None:
+        report_dir = Path(report_dir)
+    else:
+        report_dir = ROOT / f"reports/m0_real_capture/{run_id}"
     capture_summary_file = report_dir / "CAPTURE_SUMMARY.json"
     run_manifest_file = report_dir / "RUN_MANIFEST.json"
     budget_usage_file = report_dir / "BUDGET_USAGE.json"
@@ -24,32 +27,37 @@ def sync_dashboard(run_id="continuous-smoke-900s"):
     budget_usage = json.loads(budget_usage_file.read_text()) if budget_usage_file.exists() else {}
     m1_quotes = json.loads(m1_quotes_file.read_text()) if m1_quotes_file.exists() else {}
 
-    observed_sec = run_manifest.get("duration_secs", 911)
-    records = capture_summary.get("records_captured", 299)
-    bytes_captured = capture_summary.get("bytes_captured", 26287039)
-    start_b = capture_summary.get("start_block", 69754271)
-    end_b = capture_summary.get("end_block", 69763197)
-    last_durable = capture_summary.get("last_durable_block", 69754771)
-    backlog = capture_summary.get("pending_backlog_blocks", 8426)
-    swaps_decoded = m1_quotes.get("total_swaps_decoded", 651)
-    spread_evals = m1_quotes.get("same_block_spread_opportunities_evaluated", 47)
+    observed_sec = run_manifest.get("duration_secs", capture_summary.get("duration_secs", 0))
+    records = capture_summary.get("records_captured", 0)
+    bytes_captured = capture_summary.get("bytes_captured", 0)
+    start_b = capture_summary.get("start_block", 0)
+    end_b = capture_summary.get("end_block", 0)
+    last_durable = capture_summary.get("last_durable_block", end_b)
+    backlog = capture_summary.get("pending_backlog_blocks", 0)
+    swaps_decoded = m1_quotes.get("total_swaps_decoded", 0)
+    spread_evals = m1_quotes.get("same_block_spread_opportunities_evaluated", 0)
+    last_segment_id = capture_summary.get("last_segment_id", "segment_000000")
 
     now_ms = int(time.time() * 1000)
+
+    summary_msg = capture_summary.get("message")
+    if not summary_msg:
+        summary_msg = f"主网采集已验收：{records} 条记录，{bytes_captured / (1024*1024):.2f} MB 正文，推进 {max(0, end_b - start_b)} 块，已核验 WETH/USDG 核心活跃池，M1 解析出 {swaps_decoded} 笔真实 Swap 与 {spread_evals} 次同块价差评估。"
 
     # Build the real observation overview payload
     overview_payload = {
         "schema_version": "ats-dashboard/1.1",
         "data_kind": "OBSERVATION",
-        "status": "PARTIAL_CAPTURE",
+        "status": capture_summary.get("status", "PARTIAL_CAPTURE"),
         "run_id": run_id,
-        "segment_id": "segment_000003",
+        "segment_id": last_segment_id,
         "chain_id": 4663,
         "collector": "Robinhood Mainnet (Chain 4663) · 真实主网持续观测",
         "market_ready": False,
         "live_pnl": None,
         "observed_seconds": observed_sec,
-        "target_seconds": 900,
-        "message": f"主网 900 秒真实采集已验收：{records} 条记录，26.3 MB 正文，510 块推进，已核验 WETH/USDG 核心活跃池，M1 解析出 {swaps_decoded} 笔真实 Swap 与 {spread_evals} 次同块价差评估。",
+        "target_seconds": run_manifest.get("target_seconds", 900),
+        "message": summary_msg,
         "safety": {
             "signing": False,
             "broadcast": False,
@@ -57,7 +65,7 @@ def sync_dashboard(run_id="continuous-smoke-900s"):
             "write_count": 0,
             "count_source": "OBSERVATION_LIVE_CHAIN"
         },
-        "providers": [
+        "providers": capture_summary.get("providers") or [
             {
                 "id": "robinhood-rpc-primary",
                 "account": "rh-free-quota-1",
@@ -77,14 +85,14 @@ def sync_dashboard(run_id="continuous-smoke-900s"):
                 "quota": "RPC_REQUEST"
             }
         ],
-        "quotas": [
+        "quotas": capture_summary.get("quotas") or [
             {
                 "account": "rh-free-quota-1",
                 "unit": "RPC_REQUEST",
                 "cap": "1000",
-                "used": "494",
+                "used": str(capture_summary.get("rpc_requests_count", 494)),
                 "reserved": "0",
-                "fraction": 0.494,
+                "fraction": round(min(1.0, capture_summary.get("rpc_requests_count", 494) / 1000.0), 3),
                 "status": "ACTIVE · 真实主网请求用量"
             },
             {
@@ -183,4 +191,9 @@ def sync_dashboard(run_id="continuous-smoke-900s"):
         print(f"Synced observation snapshot to {db_path} (kind={current_kind})")
 
 if __name__ == "__main__":
-    sync_dashboard()
+    import argparse
+    parser = argparse.ArgumentParser(description="Sync Observation Dashboard")
+    parser.add_argument("--run-id", default="continuous-smoke-900s", help="Run identifier")
+    parser.add_argument("--report-dir", default=None, help="Directory containing capture and quote reports")
+    args = parser.parse_args()
+    sync_dashboard(run_id=args.run_id, report_dir=args.report_dir)

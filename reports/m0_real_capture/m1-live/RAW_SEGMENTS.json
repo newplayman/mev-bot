@@ -1,0 +1,11 @@
+[
+  {
+    "segment_id": "segment_000000",
+    "file_name": "segment_000000.jsonl",
+    "file_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+    "record_count": 9,
+    "byte_size": 205369,
+    "sha256": "0xc2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df",
+    "sealed": true
+  }
+]

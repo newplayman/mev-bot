@@ -1,0 +1,11 @@
+{
+  "duration_secs_limit": 10,
+  "duration_secs_used": 10,
+  "rpc_requests_limit": 20,
+  "rpc_requests_used": 9,
+  "raw_bytes_limit": 67108864,
+  "raw_bytes_used": 167529,
+  "http_429_count": 0,
+  "budget_exhausted": true,
+  "stop_condition_met": "STOP_REASON_DURATION_REACHED"
+}

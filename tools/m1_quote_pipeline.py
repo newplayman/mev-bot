@@ -71,12 +71,20 @@ TARGET_POOLS = {
 
 SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
 
-def run_m1_pipeline(run_id="continuous-smoke-900s"):
-    segment_pattern = str(ROOT / f"data/raw_capture/{run_id}/segment_*.jsonl")
+def run_m1_pipeline(run_id="continuous-smoke-900s", segments_dir=None, out_dir=None):
+    if segments_dir is not None:
+        segment_pattern = str(Path(segments_dir) / "segment_*.jsonl")
+    else:
+        cand1 = str(ROOT / f"data/raw_capture/{run_id}/segment_*.jsonl")
+        if glob.glob(cand1):
+            segment_pattern = cand1
+        else:
+            segment_pattern = str(ROOT / f"reports/m0_real_capture/{run_id}/segment_*.jsonl")
+
     segments = sorted(glob.glob(segment_pattern))
     if not segments:
-        print(f"No segments found for run {run_id}")
-        return
+        print(f"No segments found for run {run_id} at pattern {segment_pattern}")
+        return None
 
     decoded_swaps = []
     pool_state_by_block = {}
@@ -194,7 +202,10 @@ def run_m1_pipeline(run_id="continuous-smoke-900s"):
                 "tx_b": pools[pool_b]["tx_hash"]
             })
 
-    output_dir = ROOT / f"reports/m0_real_capture/{run_id}"
+    if out_dir is not None:
+        output_dir = Path(out_dir)
+    else:
+        output_dir = ROOT / f"reports/m0_real_capture/{run_id}"
     output_dir.mkdir(parents=True, exist_ok=True)
     m1_quotes_path = output_dir / "M1_QUOTE_SAMPLES.json"
 
@@ -217,6 +228,7 @@ def run_m1_pipeline(run_id="continuous-smoke-900s"):
 
     print(f"M1 pipeline complete: {len(decoded_swaps)} swaps decoded, {len(spread_samples)} cross-pool spread opportunities evaluated.")
     print(f"Artifact written to {m1_quotes_path}")
+    return quote_report
 
     # Also update VENUE_REGISTRY.json in reports/local
     registry_dir = ROOT / "reports/local"
