@@ -7,7 +7,7 @@
 <main><section class="metrics" id="summary"></section>
 <section class="panel"><div class="heading"><h2>RPC 健康与账户分组</h2><span>来源能力须预检；Key ≠ 独立配额</span></div><div class="table-wrap"><table><thead><tr><th>接入别名</th><th>角色</th><th>账户</th><th>状态</th><th>末次延迟</th><th>故障域</th></tr></thead><tbody id="providers"></tbody></table></div></section>
 <section class="panel"><div class="heading"><h2>原生配额账本</h2><span>不同服务商单位不可相加</span></div><div class="quotas" id="quotas"></div></section>
-<section class="panel"><div class="heading"><h2>同块跨池套利机会检验 (M1 实时核验)</h2><span>真实 Swap 解码与同块两腿对齐；负净利不展示为虚假获利</span></div><div class="table-wrap"><table><thead><tr><th>区块</th><th>交易对</th><th>腿 A 池 (价格)</th><th>腿 B 池 (价格)</th><th>毛价差</th><th>双边池费</th><th>净价差</th><th>获利检验</th></tr></thead><tbody id="spreads"></tbody></table></div></section>
+<section class="panel"><div class="heading"><h2>同块跨池中间价错位检验 (Q0 离散度 · 非可执行机会)</h2><span>真实 Swap 解码与同块两腿对齐；Q0 中间价错位非可执行套利净收益</span></div><div class="table-wrap"><table><thead><tr><th>区块</th><th>交易对</th><th>腿 A 池 (价格)</th><th>腿 B 池 (价格)</th><th>毛价差</th><th>双边池费</th><th>净价差</th><th>价差属性</th></tr></thead><tbody id="spreads"></tbody></table></div></section>
 <div id="curves" class="two-col"></div>
 <div class="two-col"><section class="panel"><h2>覆盖与证据等级</h2><div id="coverage"></div></section><section class="panel"><h2>同一资金 · 周转与缺口</h2><div id="capital"></div><p class="note">只读情景不是实盘收益；等待时间与互斥冲突必须计入。</p></section></div>
 <section class="panel"><h2>当前阻塞项</h2><div id="blockers"></div></section>
@@ -27,17 +27,30 @@ function drawChart(curve){
  const reasons=h.map((ms,i)=>values[i]==null?ms+'ms: '+((curve.reasons||[])[i]||'UNKNOWN'):null).filter(Boolean);section.append(text('div',reasons.join(' · ')||'本图无缺失点','nulls'));return section;
 }
 function render(data){
- const demo=data.data_kind==='DEMO_SYNTHETIC';$('banner').textContent=(demo?'DEMO_SYNTHETIC · 合成演示，非市场结果。 ':'只读观测 · ')+(data.message||data.status||'UNKNOWN');
+ const proto=data.data_kind==='PROTOTYPE_NOT_EVIDENCE';
+ const demo=data.data_kind==='DEMO_SYNTHETIC';
+ if(proto){
+  $('banner').textContent='[PROTOTYPE_NOT_EVIDENCE] 当前展示为 Python 原型探索数据，尚未接入 Rust 确定性状态机，不作为可执行套利证据。Q=0, E=0, A=0';
+  $('banner').style.background='#451a1a';
+  $('banner').style.color='#ffb4b4';
+  $('banner').style.borderColor='#8b2e2e';
+ }else{
+  $('banner').textContent=(demo?'DEMO_SYNTHETIC · 合成演示，非市场结果。 ':'只读观测 · ')+(data.message||data.status||'UNKNOWN');
+  $('banner').style.background='';
+  $('banner').style.color='';
+  $('banner').style.borderColor='';
+ }
  const fn=data.funnel||{};
  clear($('summary'));[
-  ['研究状态',demo?'演示':data.status,'不是七日研究验收'],
+  ['研究状态',proto?'原型降级隔离 (非证据)':(demo?'演示':data.status),'不是七日研究验收'],
   ['真实市场观测',data.observed_seconds==null?'—':data.observed_seconds+' 秒','目标 168 小时'],
   ['解码 Swap 候选',fn.candidates!=null?fn.candidates+' 笔':'—','真实 DEX 成交事件'],
-  ['同块比价窗口 (Q)',fn.Q!=null?fn.Q+' 次':'—','同块跨池两腿对齐'],
-  ['净可执行机会 (E)',fn.E!=null?fn.E+' 笔':'0 笔','实测净价差为负/未达门槛'],
+  ['Q0 离散度检验',data.q0_midprice_dislocation_evals!=null?data.q0_midprice_dislocation_evals+' 次':'0 次','同块跨池中间价错位'],
+  ['同块比价窗口 (Q)',(fn.Q!=null&&fn.Q>0)?fn.Q+' 次':'—','Rust 确定性状态机未接入 (Q=0)'],
+  ['净可执行机会 (E)',(fn.E!=null&&fn.E>0)?fn.E+' 笔':'0 笔','实测净价差为负/未达门槛 (E=0)'],
   ['实盘收益','—','NOT_APPLICABLE / live_pnl=null']
  ].forEach(([a,b,c])=>{const e=text('div','', 'metric');e.append(text('span',a),text('strong',b),text('em',c));$('summary').append(e);});
- clear($('providers'));(data.providers||[]).forEach(p=>{const tr=document.createElement('tr');[p.id,p.role,p.account,p.state,p.last_latency_ms==null?'未知':p.last_latency_ms+'ms',p.failure_domain].forEach(v=>tr.append(text('td',v)));$('providers').append(tr);});
+ clear($('providers'));(data.providers||[]).forEach(p=>{const tr=document.createElement('tr');const lat=p.last_latency_ms==null?(p.reason?'未知 ('+p.reason+')':'未知'):p.last_latency_ms+'ms';[p.id,p.role,p.account,p.state,lat,p.failure_domain].forEach(v=>tr.append(text('td',v)));$('providers').append(tr);});
  clear($('quotas'));(data.quotas||[]).forEach(q=>{const box=text('div','', 'quota');box.append(text('b',q.account),text('small',q.unit));const bar=text('div','', 'bar'),fill=text('div','', 'fill');fill.style.width=(q.fraction==null?0:Math.max(0,Math.min(1,q.fraction))*100)+'%';bar.append(fill);box.append(bar,text('small',q.used==null?'用量 / 额度均未知':q.used+' 已用 + '+q.reserved+' 预留 / '+q.cap),text('small',q.status));$('quotas').append(box);});
  clear($('spreads'));const spreads=data.spread_evaluations||[];
  if(spreads.length===0){
@@ -48,7 +61,7 @@ function render(data){
    const gross=s.gross_spread_bps!=null?(s.gross_spread_bps>0?'+':'')+s.gross_spread_bps.toFixed(3)+' bps':'—';
    const fee=s.total_fee_bps!=null?s.total_fee_bps.toFixed(2)+' bps':'—';
    const net=s.net_spread_bps!=null?(s.net_spread_bps>0?'+':'')+s.net_spread_bps.toFixed(3)+' bps':'—';
-   const verdict=s.net_spread_bps>0?'净正获利':'净负价差 · 不足以抵扣手续费';
+   const verdict=s.net_spread_bps>0?'中间价错位净正 (非执行机会)':'净负价差 · 不足以抵扣手续费';
    [
     String(s.block_number),
     s.pair||'WETH/USDG',
@@ -60,7 +73,7 @@ function render(data){
   });
  }
  clear($('curves'));(data.curves||[]).forEach(c=>$('curves').append(drawChart(c)));
- clear($('coverage'));(data.coverage||[]).forEach(c=>$('coverage').append(row(c.venue,c.status)));if(!data.coverage)$('coverage').append(row('覆盖分母','UNKNOWN'));
+ clear($('coverage'));(data.coverage||[]).forEach(c=>$('coverage').append(row(c.venue,c.status+(c.reason?' ('+c.reason+')':''))));if(!data.coverage||data.coverage.length===0)$('coverage').append(row('覆盖分母',data.quality&&data.quality.status==='MISSING_FILE'?'未知 (FILE_MISSING)':'UNKNOWN'));
  clear($('capital'));const cap=data.capital||{};$('capital').append(row('工作资产',cap.base_token||'未核实'),row('示例本金（非当前资金）',cap.example_capital||'—'),row('累计周转倍数',cap.turnover_total!=null?cap.turnover_total:'—'),row('日均周转倍数',cap.turnover_per_day!=null?cap.turnover_per_day:'—'),row('资金时间利用率',cap.capital_utilization_amount_time!=null?cap.capital_utilization_amount_time:'—'),row('完全空仓闲置时间',cap.time_idle_no_position_ms!=null?cap.time_idle_no_position_ms+'ms':(cap.idle_fraction!=null?cap.idle_fraction:'—')),row('未结/截尾笔数',cap.unfinished_count!=null?String(cap.unfinished_count):'0'),row('资本调度状态',cap.status||'NOT_EVALUATED'));
  clear($('blockers'));(data.blockers||[]).forEach(v=>$('blockers').append(text('div',v,'blocked')));$('footer').textContent='run: '+(data.run_id||'NOT_RUN')+' · chain: '+(data.chain_id||4663)+' · 数据仅来自本地快照；页面刷新不调用外部RPC。';
 }

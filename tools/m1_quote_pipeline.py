@@ -209,27 +209,6 @@ def run_m1_pipeline(run_id="continuous-smoke-900s", segments_dir=None, out_dir=N
     output_dir.mkdir(parents=True, exist_ok=True)
     m1_quotes_path = output_dir / "M1_QUOTE_SAMPLES.json"
 
-    quote_report = {
-        "run_id": run_id,
-        "chain_id": 4663,
-        "status": "M1_SAMPLES_GENERATED",
-        "market_ready": False,
-        "live_pnl": None,
-        "target_pools_tracked": len(TARGET_POOLS),
-        "total_swaps_decoded": len(decoded_swaps),
-        "same_block_spread_opportunities_evaluated": len(spread_samples),
-        "target_pools": TARGET_POOLS,
-        "sample_quotes": decoded_swaps[:50],
-        "spread_evaluations": spread_samples
-    }
-
-    with open(m1_quotes_path, "w") as f:
-        json.dump(quote_report, f, indent=2, ensure_ascii=False)
-
-    print(f"M1 pipeline complete: {len(decoded_swaps)} swaps decoded, {len(spread_samples)} cross-pool spread opportunities evaluated.")
-    print(f"Artifact written to {m1_quotes_path}")
-    return quote_report
-
     # Also update VENUE_REGISTRY.json in reports/local
     registry_dir = ROOT / "reports/local"
     registry_dir.mkdir(parents=True, exist_ok=True)
@@ -250,7 +229,7 @@ def run_m1_pipeline(run_id="continuous-smoke-900s", segments_dir=None, out_dir=N
                 ]
             },
             {
-                "name": "Alt DEX",
+                "name": "RamsesX V3 (UNMODELED_ADAPTER)",
                 "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
                 "status": "VERIFIED",
                 "pools": [
@@ -267,6 +246,29 @@ def run_m1_pipeline(run_id="continuous-smoke-900s", segments_dir=None, out_dir=N
     with open(registry_path, "w") as f:
         json.dump(registry_data, f, indent=2, ensure_ascii=False)
     print(f"VENUE_REGISTRY.json updated at {registry_path}")
+
+    quote_report = {
+        "run_id": run_id,
+        "chain_id": 4663,
+        "evidence_grade": "Q0_MIDPRICE_DISLOCATION",
+        "not_an_opportunity": True,
+        "status": "M1_SAMPLES_GENERATED",
+        "market_ready": False,
+        "live_pnl": None,
+        "target_pools_tracked": len(TARGET_POOLS),
+        "total_swaps_decoded": len(decoded_swaps),
+        "same_block_spread_opportunities_evaluated": len(spread_samples),
+        "target_pools": TARGET_POOLS,
+        "sample_quotes": decoded_swaps[:50],
+        "spread_evaluations": spread_samples
+    }
+
+    with open(m1_quotes_path, "w") as f:
+        json.dump(quote_report, f, indent=2, ensure_ascii=False)
+
+    print(f"M1 pipeline complete: {len(decoded_swaps)} swaps decoded, {len(spread_samples)} cross-pool spread opportunities evaluated.")
+    print(f"Artifact written to {m1_quotes_path}")
+    return quote_report
 
 if __name__ == "__main__":
     run_m1_pipeline()

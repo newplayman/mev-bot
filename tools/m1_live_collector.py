@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-M1 Live Collector:
+M1 Live Collector (FROZEN / BLOCKED in WP0):
 High-density address-filtered real-time RPC capture and live dashboard updating
 for Robinhood Chain (chain ID 4663).
+
+Safety & Freeze Note (Audit 8 WP0):
+- Bypasses Rust governor; cursor advances on RPC error.
+- Prohibited from running until WP1 completes.
+- Requires ATS_ALLOW_PROTOTYPE_COLLECTOR=1 environment variable to force execution.
 
 Safety:
 - Read-only capture (eth_chainId, eth_blockNumber, eth_getLogs).
@@ -545,6 +550,11 @@ class M1LiveCollector:
         return len(logs_list)
 
 def main():
+    if os.environ.get("ATS_ALLOW_PROTOTYPE_COLLECTOR") != "1":
+        print("ERROR: bypasses Rust governor; cursor advances on RPC error.", file=sys.stderr)
+        print("Prototype collector is blocked until WP1 completes. To force run, set ATS_ALLOW_PROTOTYPE_COLLECTOR=1", file=sys.stderr)
+        sys.exit(1)
+
     parser = argparse.ArgumentParser(description="M1 Live DEX Collector for Robinhood Chain (4663)")
     parser.add_argument("--duration", type=int, default=60, help="Run duration in seconds (default: 60)")
     parser.add_argument("--interval", type=float, default=1.0, help="Polling interval in seconds (default: 1.0)")
