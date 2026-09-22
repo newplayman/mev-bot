@@ -156,6 +156,7 @@ def sync_dashboard(run_id="continuous-smoke-900s", report_dir=None):
             "A": 0,
             "scheduled": 0
         },
+        "spread_evaluations": m1_quotes.get("spread_evaluations", [])[:10],
         "blockers": [
             "全链无过滤采集正在收敛为 WETH/USDG 核心池地址过滤 (M1)",
             "同块池状态 (slot0, liquidity) 初始快照正接入本地 Quoter",
