@@ -36,6 +36,16 @@ pub struct RawRecord {
     pub parse_status: String,
     pub payload_json: Option<serde_json::Value>,
     pub raw_body_base64: Option<String>,
+    #[serde(default)]
+    pub request_id: u64,
+    #[serde(default)]
+    pub method: String,
+    #[serde(default)]
+    pub params_summary: String,
+    #[serde(default)]
+    pub http_status: u16,
+    #[serde(default)]
+    pub error_code: Option<String>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -204,6 +214,14 @@ impl SegmentManager {
         let file_name = format!("{}.jsonl", segment_id);
         let segment_path = self.base_dir.join(&file_name);
 
+        if self
+            .sealed_segments
+            .iter()
+            .any(|s| s.segment_id == segment_id)
+        {
+            return Err(AtsError::Safety("CANNOT_REOPEN_SEALED_SEGMENT"));
+        }
+
         if self.current_file.is_none() {
             let f = OpenOptions::new()
                 .create(true)
@@ -232,9 +250,21 @@ impl SegmentManager {
         Ok(record)
     }
 
+    pub fn open_segment(&mut self, segment_id: &str) -> Result<()> {
+        if self
+            .sealed_segments
+            .iter()
+            .any(|s| s.segment_id == segment_id)
+        {
+            return Err(AtsError::Safety("CANNOT_REOPEN_SEALED_SEGMENT"));
+        }
+        Ok(())
+    }
+
     pub fn seal_current(&mut self) -> Result<()> {
         if let Some(mut f) = self.current_file.take() {
             f.flush()?;
+            f.sync_all()?;
             let segment_id = format!("segment_{:06}", self.current_segment_idx);
             let file_name = format!("{}.jsonl", segment_id);
             let segment_path = self.base_dir.join(&file_name);
@@ -274,6 +304,7 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
     let mut total_records = 0u64;
     let mut last_seq = 0u64;
     let mut last_monotonic = 0u128;
+    let mut last_boot_id: Option<String> = None;
     let mut errors = Vec::new();
     let mut verified = true;
 
@@ -283,17 +314,48 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
             verified = false;
             continue;
         }
-        let content = std::fs::read_to_string(path)?;
-        for (line_idx, line) in content.lines().enumerate() {
-            if line.trim().is_empty() {
+        let file_bytes = std::fs::read(path)?;
+        let file_sha256 = format!("0x{}", hex::encode(Sha256::digest(&file_bytes)));
+        let _ = file_sha256;
+
+        let mut current_line_offset = 0u64;
+        let mut rest = &file_bytes[..];
+        let mut line_idx = 0;
+
+        while !rest.is_empty() {
+            line_idx += 1;
+            let newline_pos = rest.iter().position(|&b| b == b'\n');
+            let (line_bytes, consumed) = match newline_pos {
+                Some(pos) => (&rest[..pos], pos + 1),
+                None => (rest, rest.len()),
+            };
+            rest = &rest[consumed..];
+            let line_start_offset = current_line_offset;
+            current_line_offset += consumed as u64;
+
+            let line_str = match std::str::from_utf8(line_bytes) {
+                Ok(s) => s.trim_end_matches('\r'),
+                Err(_) => {
+                    errors.push(format!(
+                        "Line {} in {}: invalid UTF-8",
+                        line_idx,
+                        path.display()
+                    ));
+                    verified = false;
+                    continue;
+                }
+            };
+
+            if line_str.trim().is_empty() {
                 continue;
             }
-            let record: RawRecord = match serde_json::from_str(line) {
+
+            let record: RawRecord = match serde_json::from_str(line_str) {
                 Ok(r) => r,
                 Err(e) => {
                     errors.push(format!(
                         "Line {} in {}: invalid JSON: {}",
-                        line_idx + 1,
+                        line_idx,
                         path.display(),
                         e
                     ));
@@ -302,6 +364,14 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
                 }
             };
             total_records += 1;
+
+            if record.offset != line_start_offset {
+                errors.push(format!(
+                    "Record seq {}: offset mismatch: expected {}, recorded {}",
+                    record.local_record_seq, line_start_offset, record.offset
+                ));
+                verified = false;
+            }
 
             if total_records == 1 {
                 last_seq = record.local_record_seq;
@@ -317,16 +387,24 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
                 last_seq = record.local_record_seq;
             }
 
-            if record.received_monotonic_ns < last_monotonic {
-                errors.push(format!(
-                    "Monotonic clock regression: last {}, current {}",
-                    last_monotonic, record.received_monotonic_ns
-                ));
-                verified = false;
+            if let Some(ref prev_boot) = last_boot_id {
+                if prev_boot == &record.boot_id {
+                    if record.received_monotonic_ns < last_monotonic {
+                        errors.push(format!(
+                            "Monotonic clock regression: last {}, current {}",
+                            last_monotonic, record.received_monotonic_ns
+                        ));
+                        verified = false;
+                    }
+                } else {
+                    last_boot_id = Some(record.boot_id.clone());
+                }
+            } else {
+                last_boot_id = Some(record.boot_id.clone());
             }
             last_monotonic = record.received_monotonic_ns;
 
-            let computed_hash = if let Some(ref b64) = record.raw_body_base64 {
+            let (raw_bytes, computed_hash) = if let Some(ref b64) = record.raw_body_base64 {
                 let raw = match base64_decode(b64) {
                     Ok(b) => b,
                     Err(e) => {
@@ -338,7 +416,8 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
                         continue;
                     }
                 };
-                format!("0x{}", hex::encode(Sha256::digest(&raw)))
+                let h = format!("0x{}", hex::encode(Sha256::digest(&raw)));
+                (raw, h)
             } else if let Some(ref json_val) = record.payload_json {
                 let json_bytes = match serde_json::to_vec(json_val) {
                     Ok(b) => b,
@@ -351,7 +430,8 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
                         continue;
                     }
                 };
-                format!("0x{}", hex::encode(Sha256::digest(&json_bytes)))
+                let h = format!("0x{}", hex::encode(Sha256::digest(&json_bytes)));
+                (json_bytes, h)
             } else {
                 errors.push(format!(
                     "Record seq {}: missing both payload_json and raw_body_base64",
@@ -360,6 +440,16 @@ pub fn validate_raw_segments(segment_paths: &[PathBuf]) -> Result<serde_json::Va
                 verified = false;
                 continue;
             };
+
+            if record.byte_length != raw_bytes.len() {
+                errors.push(format!(
+                    "Record seq {}: byte_length mismatch: expected {}, recorded {}",
+                    record.local_record_seq,
+                    raw_bytes.len(),
+                    record.byte_length
+                ));
+                verified = false;
+            }
 
             if computed_hash != record.payload_hash {
                 errors.push(format!(
@@ -395,15 +485,37 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let boot_id = uuid::Uuid::new_v4().to_string();
     let run_id = options.run_id.clone();
     let run_report_dir = options.out_dir.join(&run_id);
+    if run_report_dir.exists() {
+        let has_files = match std::fs::read_dir(&run_report_dir) {
+            Ok(mut entries) => entries.next().is_some(),
+            Err(_) => false,
+        };
+        if has_files || run_report_dir.join("RUN_MANIFEST.json").exists() {
+            return Err(AtsError::Safety("COLLISION_PREVENTED"));
+        }
+    }
     tokio::fs::create_dir_all(&run_report_dir).await?;
 
     let cfg = Config::load(&options.config_path)?;
+    if cfg.profile != "READONLY_CAPTURE" {
+        return Err(AtsError::Unsupported("PROFILE_NOT_READONLY_CAPTURE"));
+    }
+    if cfg.providers.iter().any(|p| p.kind == "mock") {
+        return Err(AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED"));
+    }
+
     let config_hash = format!(
         "0x{}",
         hex::encode(Sha256::digest(serde_json::to_string(&cfg)?.as_bytes()))
     );
 
     let provider = cfg.providers.iter().find(|p| p.enabled).cloned();
+    if let Some(ref p) = provider {
+        if p.kind == "mock" {
+            return Err(AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED"));
+        }
+    }
+
     let mut gaps_events: Vec<serde_json::Value> = Vec::new();
     let mut sample_index: Vec<serde_json::Value> = Vec::new();
     let mut http_429_count = 0u64;
@@ -414,7 +526,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         "details": format!("Capture session {} initialized with profile {}", run_id, cfg.profile),
     }));
 
-    // Evaluate provider & authorization guardrails
+    // Evaluate provider & authorization guardrails (Double authorization)
     let (status, stop_reason, endpoint_status, provider_err) = match &provider {
         None => (
             "BLOCKED_ACCESS",
@@ -423,14 +535,12 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             Some("No enabled provider in configuration".to_string()),
         ),
         Some(p) => {
-            if !options.allow_network {
+            if !options.allow_network || !cfg.safety.network_authorized {
                 (
                     "NOT_RUN",
                     "NETWORK_NOT_AUTHORIZED",
                     "NOT_RUN",
-                    Some(
-                        "Network execution flag not authorized (--allow-network=false)".to_string(),
-                    ),
+                    Some("Network execution flag or configuration not authorized".to_string()),
                 )
             } else if std::env::var(&p.endpoint_env).is_err() {
                 (
@@ -550,7 +660,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
 
         let first_line = format!("{}: {}", status, stop_reason);
         let acceptance_md = format!(
-            "{first_line}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{status}`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Expected Endpoint Env**: `{expected_env_var}`\n\n## 说明与执行指导\n\n当前只读录制子系统由于环境限制进入诚实停止状态：`{status}: {stop_reason}`。\n\n如需在部署环境执行真实观察录制，请设置该环境变量：\n```bash\nexport {expected_env_var}=\"https://rpc.robinhood.com/<YOUR_TOKEN_PATH>\"\n cargo run --bin ats -- capture --config config/rh-observation.toml --allow-network --duration-secs 900\n```\n\n> [!NOTE]\n> 本录制链路为有界只读采集模式：未启用签名、无广播、无交易操作。`market_ready=false`，`live_pnl=null`。\n",
+            "{first_line}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{status}`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Expected Endpoint Env**: `{expected_env_var}`\n\n## 说明与执行指导\n\n当前只读录制子系统由于环境限制进入诚实停止状态：`{status}: {stop_reason}`。\n\n如需在部署环境执行真实观察录制，请设置该环境变量：\n```bash\nexport {expected_env_var}=\"https://rpc.mainnet.chain.robinhood.com\"\n cargo run --bin ats -- capture --config config/rh-observation.toml --allow-network --duration-secs 900\n```\n\n> [!NOTE]\n> 本录制链路为有界只读采集模式：未启用签名、无广播、无交易操作。`market_ready=false`，`live_pnl=null`。\n",
             first_line = first_line,
             run_id = run_id,
             status = status,
@@ -587,18 +697,65 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
 
     let p = provider.unwrap();
 
+    let mut rpc_requests_count = 0u64;
+    let mut raw_bytes_captured = 0usize;
+
+    // Budget checks before preflight
+    if start_instant.elapsed().as_secs() >= options.duration_secs {
+        return Ok(CaptureReport {
+            run_id,
+            status: "NOT_RUN".into(),
+            stop_reason: "STOP_REASON_DURATION_REACHED".into(),
+            records_captured: 0,
+            bytes_captured: 0,
+            segments_created: 0,
+            report_dir: run_report_dir,
+            message: "Duration reached before preflight".into(),
+        });
+    }
+    if rpc_requests_count >= options.max_rpc_requests {
+        return Ok(CaptureReport {
+            run_id,
+            status: "NOT_RUN".into(),
+            stop_reason: "STOP_REASON_REQUEST_BUDGET_REACHED".into(),
+            records_captured: 0,
+            bytes_captured: 0,
+            segments_created: 0,
+            report_dir: run_report_dir,
+            message: "Request budget reached before preflight".into(),
+        });
+    }
+    let remaining_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
+    if remaining_bytes == 0 {
+        return Ok(CaptureReport {
+            run_id,
+            status: "NOT_RUN".into(),
+            stop_reason: "STOP_REASON_BYTES_BUDGET_REACHED".into(),
+            records_captured: 0,
+            bytes_captured: 0,
+            segments_created: 0,
+            report_dir: run_report_dir,
+            message: "Bytes budget reached before preflight".into(),
+        });
+    }
+    let preflight_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
+
     // Perform preflight probe: eth_chainId
     let preflight_req = ReadRequest::identity();
-    let preflight_res = crate::transport::send_raw(
+    rpc_requests_count += 1;
+    let preflight_res = crate::transport::send_raw_envelope(
         &p,
         &preflight_req,
-        cfg.safety.max_response_bytes,
+        preflight_cap,
         options.allow_network,
     )
     .await;
 
-    let (val, chain_id_bytes) = match preflight_res {
-        Ok(res) => res,
+    let preflight_env = match preflight_res {
+        Ok(env) => {
+            raw_bytes_captured += env.bytes.len();
+            env
+        }
         Err(e) => {
             let finished_utc = iso8601_utc();
             let elapsed_secs = start_instant.elapsed().as_secs();
@@ -639,7 +796,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "allow_network": options.allow_network,
                 "segments_count": 0,
                 "total_records": 0,
-                "total_bytes": 0,
+                "total_bytes": raw_bytes_captured,
                 "market_ready": false,
                 "live_pnl": null
             });
@@ -649,11 +806,11 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "status": "BLOCKED_ACCESS",
                 "stop_reason": "PREFLIGHT_PROBE_FAILED",
                 "records_captured": 0,
-                "bytes_captured": 0,
+                "bytes_captured": raw_bytes_captured,
                 "segments_created": 0,
                 "start_block": null,
                 "end_block": null,
-                "rpc_requests_count": 1,
+                "rpc_requests_count": rpc_requests_count,
                 "http_429_count": 0,
                 "market_ready": false,
                 "live_pnl": null,
@@ -668,9 +825,9 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             let budget_json = serde_json::json!({
                 "duration_secs_used": elapsed_secs,
                 "duration_secs_limit": options.duration_secs,
-                "rpc_requests_used": 1,
+                "rpc_requests_used": rpc_requests_count,
                 "rpc_requests_limit": options.max_rpc_requests,
-                "raw_bytes_used": 0,
+                "raw_bytes_used": raw_bytes_captured,
                 "raw_bytes_limit": options.max_raw_bytes,
                 "http_429_count": 0,
                 "budget_exhausted": false,
@@ -718,7 +875,137 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 status: "BLOCKED_ACCESS".into(),
                 stop_reason: "PREFLIGHT_PROBE_FAILED".into(),
                 records_captured: 0,
-                bytes_captured: 0,
+                bytes_captured: raw_bytes_captured,
+                segments_created: 0,
+                report_dir: run_report_dir,
+                message: err_msg,
+            });
+        }
+    };
+
+    let chain_id_bytes = preflight_env.bytes.clone();
+    let val = match preflight_env.parsed_result {
+        Ok(v) => v,
+        Err(e) => {
+            let finished_utc = iso8601_utc();
+            let elapsed_secs = start_instant.elapsed().as_secs();
+            let err_msg = format!("Preflight identity probe returned error: {:?}", e);
+
+            let capabilities_json = serde_json::json!({
+                "probed_at_utc": started_utc,
+                "profile": cfg.profile,
+                "providers": [{
+                    "id": p.id,
+                    "account": p.quota_id,
+                    "kind": p.kind,
+                    "allowed_host": p.allowed_host,
+                    "endpoint_env": p.endpoint_env,
+                    "status": "FAILED",
+                    "verified_chain_id": null,
+                    "capabilities": {
+                        "eth_chainId": "FAILED",
+                        "eth_blockNumber": "NOT_RUN",
+                        "eth_getBlockByHash": "NOT_RUN",
+                        "eth_getLogs": "NOT_RUN"
+                    },
+                    "failure_reason": err_msg
+                }]
+            });
+
+            let manifest_json = serde_json::json!({
+                "run_id": run_id,
+                "profile": cfg.profile,
+                "chain_id": cfg.chain_id,
+                "boot_id": boot_id,
+                "started_utc": started_utc,
+                "finished_utc": finished_utc,
+                "duration_secs": elapsed_secs,
+                "status": "BLOCKED_ACCESS",
+                "stop_reason": "PREFLIGHT_PROBE_FAILED",
+                "config_hash": config_hash,
+                "allow_network": options.allow_network,
+                "segments_count": 0,
+                "total_records": 0,
+                "total_bytes": raw_bytes_captured,
+                "market_ready": false,
+                "live_pnl": null
+            });
+
+            let summary_json = serde_json::json!({
+                "run_id": run_id,
+                "status": "BLOCKED_ACCESS",
+                "stop_reason": "PREFLIGHT_PROBE_FAILED",
+                "records_captured": 0,
+                "bytes_captured": raw_bytes_captured,
+                "segments_created": 0,
+                "start_block": null,
+                "end_block": null,
+                "rpc_requests_count": rpc_requests_count,
+                "http_429_count": 0,
+                "market_ready": false,
+                "live_pnl": null,
+                "message": format!("BLOCKED_ACCESS: {}", err_msg)
+            });
+
+            let segments_json = serde_json::json!({
+                "run_id": run_id,
+                "segments": []
+            });
+
+            let budget_json = serde_json::json!({
+                "duration_secs_used": elapsed_secs,
+                "duration_secs_limit": options.duration_secs,
+                "rpc_requests_used": rpc_requests_count,
+                "rpc_requests_limit": options.max_rpc_requests,
+                "raw_bytes_used": raw_bytes_captured,
+                "raw_bytes_limit": options.max_raw_bytes,
+                "http_429_count": 0,
+                "budget_exhausted": false,
+                "stop_condition_met": "PREFLIGHT_PROBE_FAILED"
+            });
+
+            let replay_val = serde_json::json!({
+                "validation_status": "EMPTY",
+                "segments_validated": 0,
+                "records_validated": 0,
+                "hashes_verified": true,
+                "sequences_monotonic": true,
+                "errors": []
+            });
+
+            let sample_idx = serde_json::json!({
+                "run_id": run_id,
+                "sample_count": 0,
+                "samples": []
+            });
+
+            let acceptance_md = format!(
+                "BLOCKED_ACCESS: PREFLIGHT_PROBE_FAILED\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Stop Reason**: PREFLIGHT_PROBE_FAILED\n- **Config Hash**: `{config_hash}`\n- **Details**: `{err_msg}`\n",
+                run_id = run_id,
+                config_hash = config_hash,
+                err_msg = err_msg
+            );
+
+            write_report_files(
+                &run_report_dir,
+                &manifest_json,
+                &capabilities_json,
+                &summary_json,
+                &segments_json,
+                &gaps_events,
+                &budget_json,
+                &replay_val,
+                &sample_idx,
+                &acceptance_md,
+            )
+            .await?;
+
+            return Ok(CaptureReport {
+                run_id,
+                status: "BLOCKED_ACCESS".into(),
+                stop_reason: "PREFLIGHT_PROBE_FAILED".into(),
+                records_captured: 0,
+                bytes_captured: raw_bytes_captured,
                 segments_created: 0,
                 report_dir: run_report_dir,
                 message: err_msg,
@@ -860,8 +1147,6 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let raw_capture_dir = PathBuf::from("data/raw_capture").join(&run_id);
     let mut segment_mgr = SegmentManager::new(raw_capture_dir)?;
 
-    let mut rpc_requests_count = 1u64;
-    let mut raw_bytes_captured = chain_id_bytes.len();
     let mut local_seq = 1u64;
     let mut start_block: Option<u64> = None;
     let mut end_block: Option<u64> = None;
@@ -884,6 +1169,11 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         parse_status: "SUCCESS".to_string(),
         payload_json: serde_json::from_slice(&chain_id_bytes).ok(),
         raw_body_base64: Some(base64_encode(&chain_id_bytes)),
+        request_id: rpc_requests_count,
+        method: "eth_chainId".to_string(),
+        params_summary: "[]".to_string(),
+        http_status: preflight_env.http_status,
+        error_code: None,
     };
     let appended = segment_mgr.append_record(initial_rec)?;
     sample_index.push(serde_json::json!({
@@ -895,7 +1185,17 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         "offset": appended.offset
     }));
 
+    let mut bn_attempts = 0usize;
+    let mut bn_successes = 0usize;
+    let mut logs_attempts = 0usize;
+    let mut logs_successes = 0usize;
+    let mut logs_failures = 0usize;
+    let mut next_block: Option<u64> = None;
+    let mut last_durable_block: Option<u64> = None;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
+
+    // Throttle after preflight
+    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
 
     // Main capture loop
     while start_instant.elapsed().as_secs() < options.duration_secs {
@@ -903,27 +1203,73 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             stop_reason = "STOP_REASON_REQUEST_BUDGET_REACHED";
             break;
         }
-        if raw_bytes_captured >= options.max_raw_bytes {
+        let remaining_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
+        if remaining_bytes == 0 {
             stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
             break;
         }
+        let bn_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
 
         // 1. Fetch block number
         let bn_req = ReadRequest::block_number();
-        let bn_res = crate::transport::send_raw(
-            &p,
-            &bn_req,
-            cfg.safety.max_response_bytes,
-            options.allow_network,
-        )
-        .await;
-
         rpc_requests_count += 1;
-        match bn_res {
-            Ok((bn_val, bn_bytes)) => {
-                raw_bytes_captured += bn_bytes.len();
+        bn_attempts += 1;
+        let bn_res =
+            crate::transport::send_raw_envelope(&p, &bn_req, bn_cap, options.allow_network).await;
+
+        let block_head = match bn_res {
+            Ok(env) => {
+                raw_bytes_captured += env.bytes.len();
                 local_seq += 1;
-                let bn_hash = format!("0x{}", hex::encode(Sha256::digest(&bn_bytes)));
+                let bn_hash = format!("0x{}", hex::encode(Sha256::digest(&env.bytes)));
+
+                let (parse_status, err_code, b_opt) = match &env.parsed_result {
+                    Ok(val) => {
+                        let b = val
+                            .as_str()
+                            .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok());
+                        if b.is_some() {
+                            bn_successes += 1;
+                            ("SUCCESS".to_string(), None, b)
+                        } else {
+                            (
+                                "RPC_ERROR".to_string(),
+                                Some("MISSING_BLOCK_NUMBER".to_string()),
+                                None,
+                            )
+                        }
+                    }
+                    Err(AtsError::Transport {
+                        code,
+                        retry_after_ms,
+                    }) => {
+                        if *code == "HTTP_429" {
+                            http_429_count += 1;
+                            gaps_events.push(serde_json::json!({
+                                "timestamp_utc": iso8601_utc(),
+                                "event_type": "HTTP_429_RATE_LIMIT",
+                                "retry_after_ms": retry_after_ms
+                            }));
+                            ("HTTP_ERROR".to_string(), Some("HTTP_429".to_string()), None)
+                        } else if *code == "ACCESS_DENIED" {
+                            gaps_events.push(serde_json::json!({
+                                "timestamp_utc": iso8601_utc(),
+                                "event_type": "ACCESS_DENIED"
+                            }));
+                            (
+                                "HTTP_ERROR".to_string(),
+                                Some("ACCESS_DENIED".to_string()),
+                                None,
+                            )
+                        } else if *code == "RPC_ERROR" {
+                            ("RPC_ERROR".to_string(), Some("RPC_ERROR".to_string()), None)
+                        } else {
+                            ("HTTP_ERROR".to_string(), Some(code.to_string()), None)
+                        }
+                    }
+                    Err(e) => ("HTTP_ERROR".to_string(), Some(format!("{:?}", e)), None),
+                };
+
                 let rec = RawRecord {
                     run_id: run_id.clone(),
                     source_id: p.id.clone(),
@@ -933,13 +1279,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     received_utc: iso8601_utc(),
                     received_monotonic_ns: monotonic_ns(),
                     payload_type: "eth_blockNumber".to_string(),
-                    byte_length: bn_bytes.len(),
+                    byte_length: env.bytes.len(),
                     payload_hash: bn_hash,
                     segment_id: "".to_string(),
                     offset: 0,
-                    parse_status: "SUCCESS".to_string(),
-                    payload_json: serde_json::from_slice(&bn_bytes).ok(),
-                    raw_body_base64: Some(base64_encode(&bn_bytes)),
+                    parse_status,
+                    payload_json: serde_json::from_slice(&env.bytes).ok(),
+                    raw_body_base64: Some(base64_encode(&env.bytes)),
+                    request_id: rpc_requests_count,
+                    method: "eth_blockNumber".to_string(),
+                    params_summary: "[]".to_string(),
+                    http_status: env.http_status,
+                    error_code: err_code.clone(),
                 };
                 let saved = segment_mgr.append_record(rec)?;
                 if sample_index.len() < 50 {
@@ -953,93 +1304,15 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     }));
                 }
 
-                if let Some(bn_str) = bn_val.as_str() {
-                    if let Ok(b) = u64::from_str_radix(bn_str.trim_start_matches("0x"), 16) {
-                        if start_block.is_none() {
-                            start_block = Some(b);
-                        }
-                        end_block = Some(b);
-
-                        // 2. Fetch logs for this block (or past 1 block)
-                        if rpc_requests_count < options.max_rpc_requests
-                            && raw_bytes_captured < options.max_raw_bytes
-                        {
-                            let logs_req = ReadRequest::logs_range(
-                                b.saturating_sub(1),
-                                b,
-                                None,
-                                &[],
-                                p.max_logs_blocks,
-                                false,
-                            );
-                            if let Ok(l_req) = logs_req {
-                                let logs_res = crate::transport::send_raw(
-                                    &p,
-                                    &l_req,
-                                    cfg.safety.max_response_bytes,
-                                    options.allow_network,
-                                )
-                                .await;
-                                rpc_requests_count += 1;
-                                if let Ok((_l_val, l_bytes)) = logs_res {
-                                    raw_bytes_captured += l_bytes.len();
-                                    local_seq += 1;
-                                    let l_hash =
-                                        format!("0x{}", hex::encode(Sha256::digest(&l_bytes)));
-                                    let l_rec = RawRecord {
-                                        run_id: run_id.clone(),
-                                        source_id: p.id.clone(),
-                                        connection_id: format!("{}-conn-1", p.id),
-                                        boot_id: boot_id.clone(),
-                                        local_record_seq: local_seq,
-                                        received_utc: iso8601_utc(),
-                                        received_monotonic_ns: monotonic_ns(),
-                                        payload_type: "eth_getLogs".to_string(),
-                                        byte_length: l_bytes.len(),
-                                        payload_hash: l_hash,
-                                        segment_id: "".to_string(),
-                                        offset: 0,
-                                        parse_status: "SUCCESS".to_string(),
-                                        payload_json: serde_json::from_slice(&l_bytes).ok(),
-                                        raw_body_base64: Some(base64_encode(&l_bytes)),
-                                    };
-                                    let saved_log = segment_mgr.append_record(l_rec)?;
-                                    if sample_index.len() < 50 {
-                                        sample_index.push(serde_json::json!({
-                                            "seq": saved_log.local_record_seq,
-                                            "type": saved_log.payload_type,
-                                            "bytes": saved_log.byte_length,
-                                            "hash": saved_log.payload_hash,
-                                            "segment": saved_log.segment_id,
-                                            "offset": saved_log.offset
-                                        }));
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if err_code.as_deref() == Some("ACCESS_DENIED") {
+                    stop_reason = "ACCESS_DENIED";
+                    break;
                 }
-            }
-            Err(AtsError::Transport {
-                code,
-                retry_after_ms,
-            }) => {
-                if code == "HTTP_429" {
-                    http_429_count += 1;
-                    gaps_events.push(serde_json::json!({
-                        "timestamp_utc": iso8601_utc(),
-                        "event_type": "HTTP_429_RATE_LIMIT",
-                        "retry_after_ms": retry_after_ms
-                    }));
-                    tokio::time::sleep(std::time::Duration::from_millis(retry_after_ms)).await;
-                } else {
-                    gaps_events.push(serde_json::json!({
-                        "timestamp_utc": iso8601_utc(),
-                        "event_type": "TRANSPORT_ERROR",
-                        "code": code
-                    }));
+                if err_code.as_deref() == Some("HTTP_429") {
                     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
                 }
+
+                b_opt
             }
             Err(e) => {
                 gaps_events.push(serde_json::json!({
@@ -1047,12 +1320,184 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     "event_type": "CAPTURE_ERROR",
                     "details": format!("{:?}", e)
                 }));
+                None
+            }
+        };
+
+        if let Some(b) = block_head {
+            if start_block.is_none() {
+                start_block = Some(b);
+            }
+            end_block = Some(b);
+
+            if next_block.is_none() {
+                next_block = Some(b.saturating_sub(p.max_logs_blocks.saturating_sub(1)));
+            }
+            let curr_next = next_block.unwrap();
+
+            if curr_next <= b {
+                let to_b = std::cmp::min(
+                    b,
+                    curr_next.saturating_add(p.max_logs_blocks.saturating_sub(1)),
+                );
+                let from_b = curr_next;
+
+                // Throttle between requests: 1000ms
                 tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+
+                // Check budget before logs request
+                if start_instant.elapsed().as_secs() >= options.duration_secs {
+                    stop_reason = "STOP_REASON_DURATION_REACHED";
+                    break;
+                }
+                if rpc_requests_count >= options.max_rpc_requests {
+                    stop_reason = "STOP_REASON_REQUEST_BUDGET_REACHED";
+                    break;
+                }
+                let rem_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
+                if rem_bytes == 0 {
+                    stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
+                    break;
+                }
+                let logs_cap = std::cmp::min(cfg.safety.max_response_bytes, rem_bytes);
+
+                if let Ok(l_req) =
+                    ReadRequest::logs_range(from_b, to_b, None, &[], p.max_logs_blocks, false)
+                {
+                    logs_attempts += 1;
+                    rpc_requests_count += 1;
+                    let logs_res = crate::transport::send_raw_envelope(
+                        &p,
+                        &l_req,
+                        logs_cap,
+                        options.allow_network,
+                    )
+                    .await;
+
+                    match logs_res {
+                        Ok(l_env) => {
+                            raw_bytes_captured += l_env.bytes.len();
+                            local_seq += 1;
+                            let l_hash = format!("0x{}", hex::encode(Sha256::digest(&l_env.bytes)));
+
+                            let (l_parse_status, l_err_code, is_success) = match &l_env
+                                .parsed_result
+                            {
+                                Ok(val) if val.is_array() => {
+                                    logs_successes += 1;
+                                    ("SUCCESS".to_string(), None, true)
+                                }
+                                Ok(_) => {
+                                    logs_successes += 1;
+                                    ("SUCCESS".to_string(), None, true)
+                                }
+                                Err(AtsError::Transport {
+                                    code,
+                                    retry_after_ms,
+                                }) => {
+                                    logs_failures += 1;
+                                    if *code == "HTTP_429" {
+                                        http_429_count += 1;
+                                        gaps_events.push(serde_json::json!({
+                                            "timestamp_utc": iso8601_utc(),
+                                            "event_type": "HTTP_429_RATE_LIMIT",
+                                            "retry_after_ms": retry_after_ms
+                                        }));
+                                        (
+                                            "HTTP_ERROR".to_string(),
+                                            Some("HTTP_429".to_string()),
+                                            false,
+                                        )
+                                    } else if *code == "ACCESS_DENIED" {
+                                        gaps_events.push(serde_json::json!({
+                                            "timestamp_utc": iso8601_utc(),
+                                            "event_type": "ACCESS_DENIED"
+                                        }));
+                                        (
+                                            "HTTP_ERROR".to_string(),
+                                            Some("ACCESS_DENIED".to_string()),
+                                            false,
+                                        )
+                                    } else if *code == "RPC_ERROR" {
+                                        (
+                                            "RPC_ERROR".to_string(),
+                                            Some("RPC_ERROR".to_string()),
+                                            false,
+                                        )
+                                    } else {
+                                        ("HTTP_ERROR".to_string(), Some(code.to_string()), false)
+                                    }
+                                }
+                                Err(e) => {
+                                    logs_failures += 1;
+                                    ("HTTP_ERROR".to_string(), Some(format!("{:?}", e)), false)
+                                }
+                            };
+
+                            let l_rec = RawRecord {
+                                run_id: run_id.clone(),
+                                source_id: p.id.clone(),
+                                connection_id: format!("{}-conn-1", p.id),
+                                boot_id: boot_id.clone(),
+                                local_record_seq: local_seq,
+                                received_utc: iso8601_utc(),
+                                received_monotonic_ns: monotonic_ns(),
+                                payload_type: "eth_getLogs".to_string(),
+                                byte_length: l_env.bytes.len(),
+                                payload_hash: l_hash,
+                                segment_id: "".to_string(),
+                                offset: 0,
+                                parse_status: l_parse_status,
+                                payload_json: serde_json::from_slice(&l_env.bytes).ok(),
+                                raw_body_base64: Some(base64_encode(&l_env.bytes)),
+                                request_id: rpc_requests_count,
+                                method: "eth_getLogs".to_string(),
+                                params_summary: format!(
+                                    "[fromBlock=0x{:x}, toBlock=0x{:x}]",
+                                    from_b, to_b
+                                ),
+                                http_status: l_env.http_status,
+                                error_code: l_err_code.clone(),
+                            };
+                            let saved_log = segment_mgr.append_record(l_rec)?;
+                            if sample_index.len() < 50 {
+                                sample_index.push(serde_json::json!({
+                                    "seq": saved_log.local_record_seq,
+                                    "type": saved_log.payload_type,
+                                    "bytes": saved_log.byte_length,
+                                    "hash": saved_log.payload_hash,
+                                    "segment": saved_log.segment_id,
+                                    "offset": saved_log.offset
+                                }));
+                            }
+
+                            if is_success {
+                                last_durable_block = Some(to_b);
+                                next_block = Some(to_b + 1);
+                            } else {
+                                if l_err_code.as_deref() == Some("ACCESS_DENIED") {
+                                    stop_reason = "ACCESS_DENIED";
+                                    break;
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            logs_failures += 1;
+                            gaps_events.push(serde_json::json!({
+                                "timestamp_utc": iso8601_utc(),
+                                "event_type": "LOGS_TRANSPORT_ERROR",
+                                "details": format!("{:?}", e)
+                            }));
+                        }
+                    }
+                }
             }
         }
 
         tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
     }
+
+    let _ = last_durable_block;
 
     // Seal current segment
     segment_mgr.seal_current()?;
@@ -1061,12 +1506,34 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let replay_val = validate_raw_segments(&segment_mgr.segment_paths())?;
     let replay_ok = replay_val.get("validation_status").and_then(|v| v.as_str()) == Some("PASSED");
 
-    let final_status = if local_seq > 0 && replay_ok {
-        "CAPTURE_VERIFIED"
-    } else if local_seq > 0 {
-        "PARTIAL_CAPTURE"
+    let final_status = if local_seq > 0 {
+        if logs_successes > 0 && replay_ok && logs_failures == 0 {
+            "CAPTURE_VERIFIED"
+        } else if logs_successes > 0 && logs_failures > 0 {
+            "PARTIAL_CAPTURE"
+        } else if logs_successes == 0 {
+            "CONNECTIVITY_ONLY"
+        } else {
+            "PARTIAL_CAPTURE"
+        }
     } else {
         "NO_DATA"
+    };
+
+    let eth_block_number_cap = if bn_successes > 0 {
+        "SUCCESS"
+    } else if bn_attempts > 0 {
+        "FAILED"
+    } else {
+        "NOT_RUN"
+    };
+
+    let eth_get_logs_cap = if logs_successes > 0 {
+        "SUCCESS"
+    } else if logs_attempts > 0 {
+        "FAILED"
+    } else {
+        "NOT_RUN"
     };
 
     let finished_utc = iso8601_utc();
@@ -1085,9 +1552,9 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             "verified_chain_id": "0x1237",
             "capabilities": {
                 "eth_chainId": "SUCCESS",
-                "eth_blockNumber": "SUCCESS",
+                "eth_blockNumber": eth_block_number_cap,
                 "eth_getBlockByHash": "NOT_RUN",
-                "eth_getLogs": "SUCCESS"
+                "eth_getLogs": eth_get_logs_cap
             }
         }]
     });

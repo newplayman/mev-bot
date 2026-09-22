@@ -29,7 +29,7 @@ kind = "https"
 enabled = true
 paid = false
 endpoint_env = "ATS_ROBINHOOD_RPC_HTTP"
-allowed_host = "rpc.robinhood.com"
+allowed_host = "rpc.mainnet.chain.robinhood.com"
 quota_id = "rh-free-quota-1"
 rate_id = "rh-rpc-rate"
 failure_domain = "rh-rpc-backend-1"
@@ -40,3 +40,22 @@ eth_chainId = 0
 eth_blockNumber = 1000
 eth_getBlockByHash = 2000
 eth_getLogs = 5000
+
+[[providers]]
+id = "robinhood-rpc-secondary"
+kind = "https"
+enabled = false
+paid = false
+endpoint_env = "ATS_ROBINHOOD_RPC_PUBLICNODE"
+allowed_host = "robinhood-rpc.publicnode.com"
+quota_id = "rh-free-quota-1"
+rate_id = "rh-rpc-rate"
+failure_domain = "rh-rpc-backend-2"
+capabilities = ["identity", "block_number", "block_by_hash", "logs"]
+max_logs_blocks = 10
+[providers.method_micro_units]
+eth_chainId = 0
+eth_blockNumber = 1000
+eth_getBlockByHash = 2000
+eth_getLogs = 5000
+

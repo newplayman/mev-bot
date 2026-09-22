@@ -37,6 +37,18 @@ fn config_demo_is_safe() {
     cfg().validate().unwrap();
 }
 #[test]
+fn config_readonly_capture_rejects_mock() {
+    let mut c = cfg();
+    c.profile = "READONLY_CAPTURE".into();
+    c.database = "data/observation/ats.sqlite".into();
+    // cfg() has mock providers by default for DEMO profile
+    assert!(c.validate().is_err());
+    match c.validate() {
+        Err(rh_ats::AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED")) => {}
+        other => panic!("expected MOCK_CAPTURE_NOT_ALLOWED, got {:?}", other),
+    }
+}
+#[test]
 fn config_cannot_enable_broadcast() {
     let mut c = cfg();
     c.safety.broadcast_enabled = true;

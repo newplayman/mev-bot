@@ -157,19 +157,18 @@ async fn audit6_capture_honors_missing_endpoint_env() {
     // In Rust 2024 edition under `#![forbid(unsafe_code)]`, `std::env::remove_var` is an unsafe function.
     // If ATS_ROBINHOOD_RPC_HTTP was set in the environment, fallback to writing a temp config pointing
     // to a definitely-missing environment variable name.
-    let config_path = if std::env::var("ATS_ROBINHOOD_RPC_HTTP").is_ok() {
-        let content = std::fs::read_to_string(&obs_config_path).unwrap();
-        let modified = content.replace(
+    let content = std::fs::read_to_string(&obs_config_path).unwrap();
+    let mut modified = content.replace("network_authorized = false", "network_authorized = true");
+    if std::env::var("ATS_ROBINHOOD_RPC_HTTP").is_ok() {
+        modified = modified.replace(
             "ATS_ROBINHOOD_RPC_HTTP",
             "ATS_ROBINHOOD_RPC_HTTP_DEFINITELY_UNSET_12345",
         );
-        let temp_cfg = out_dir.join("rh-observation.toml");
-        std::fs::create_dir_all(&out_dir).unwrap();
-        std::fs::write(&temp_cfg, modified).unwrap();
-        temp_cfg
-    } else {
-        obs_config_path
-    };
+    }
+    let temp_cfg = out_dir.join("rh-observation.toml");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    std::fs::write(&temp_cfg, modified).unwrap();
+    let config_path = temp_cfg;
 
     let options = rh_ats::capture::CaptureOptions {
         config_path,
@@ -241,7 +240,15 @@ fn audit6_capture_offline_segment_replay_validation() {
         parse_status: "SUCCESS".to_string(),
         payload_json: serde_json::from_slice(payload1).ok(),
         raw_body_base64: Some(rh_ats::capture::base64_encode(payload1)),
+        request_id: 1,
+        method: "eth_chainId".to_string(),
+        params_summary: "[]".to_string(),
+        http_status: 200,
+        error_code: None,
     };
+
+    let line1 = serde_json::to_string(&rec1).unwrap();
+    let offset2 = (line1.len() + 1) as u64;
 
     let payload2 = br#"{"jsonrpc":"2.0","id":2,"result":"0x100"}"#;
     let hash2 = format!("0x{}", hex::encode(Sha256::digest(payload2)));
@@ -257,13 +264,17 @@ fn audit6_capture_offline_segment_replay_validation() {
         byte_length: payload2.len(),
         payload_hash: hash2,
         segment_id: "segment_000000".to_string(),
-        offset: 0,
+        offset: offset2,
         parse_status: "SUCCESS".to_string(),
         payload_json: serde_json::from_slice(payload2).ok(),
         raw_body_base64: Some(rh_ats::capture::base64_encode(payload2)),
+        request_id: 2,
+        method: "eth_blockNumber".to_string(),
+        params_summary: "[]".to_string(),
+        http_status: 200,
+        error_code: None,
     };
 
-    let line1 = serde_json::to_string(&rec1).unwrap();
     let line2 = serde_json::to_string(&rec2).unwrap();
     std::fs::write(&segment_path, format!("{line1}\n{line2}\n")).unwrap();
 

@@ -1,20 +1,20 @@
-BLOCKED_ACCESS: MISSING_ENDPOINT_ENV
+NOT_RUN: NETWORK_NOT_AUTHORIZED
 
 # M0 Real Capture 验收报告
 
 - **Run ID**: `m0-real-capture-pilot`
-- **Status**: `BLOCKED_ACCESS`
-- **Stop Reason**: `MISSING_ENDPOINT_ENV`
-- **Config Hash**: `0xf9cb50735142937868b1f13a55f4e62f097c515e6d9e57cc2d4dacd9fe1cda06`
+- **Status**: `NOT_RUN`
+- **Stop Reason**: `NETWORK_NOT_AUTHORIZED`
+- **Config Hash**: `0xdb8a6a439e804ddf3dd8bac4337f4599ef3069e57ba4dc7158781749b5b78de4`
 - **Expected Endpoint Env**: `ATS_ROBINHOOD_RPC_HTTP`
 
 ## 说明与执行指导
 
-当前只读录制子系统由于环境限制进入诚实停止状态：`BLOCKED_ACCESS: MISSING_ENDPOINT_ENV`。
+当前只读录制子系统由于环境限制进入诚实停止状态：`NOT_RUN: NETWORK_NOT_AUTHORIZED`。
 
 如需在部署环境执行真实观察录制，请设置该环境变量：
 ```bash
-export ATS_ROBINHOOD_RPC_HTTP="https://rpc.robinhood.com/<YOUR_TOKEN_PATH>"
+export ATS_ROBINHOOD_RPC_HTTP="https://rpc.mainnet.chain.robinhood.com"
  cargo run --bin ats -- capture --config config/rh-observation.toml --allow-network --duration-secs 900
 ```
 

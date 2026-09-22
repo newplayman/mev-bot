@@ -104,6 +104,9 @@ impl Config {
         {
             return Err(AtsError::Safety("DEMO_MUST_BE_OFFLINE_AND_SEPARATE"));
         }
+        if self.profile == "READONLY_CAPTURE" && self.providers.iter().any(|p| p.kind == "mock") {
+            return Err(AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED"));
+        }
         let mut ids = BTreeSet::new();
         for q in &self.quotas {
             if !safe_id(&q.id)

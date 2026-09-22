@@ -4,12 +4,12 @@
   "http_429_count": 0,
   "live_pnl": null,
   "market_ready": false,
-  "message": "BLOCKED_ACCESS: MISSING_ENDPOINT_ENV",
+  "message": "NOT_RUN: NETWORK_NOT_AUTHORIZED",
   "records_captured": 0,
   "rpc_requests_count": 0,
   "run_id": "m0-real-capture-pilot",
   "segments_created": 0,
   "start_block": null,
-  "status": "BLOCKED_ACCESS",
-  "stop_reason": "MISSING_ENDPOINT_ENV"
+  "status": "NOT_RUN",
+  "stop_reason": "NETWORK_NOT_AUTHORIZED"
 }

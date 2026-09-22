@@ -7,5 +7,5 @@
   "raw_bytes_used": 0,
   "rpc_requests_limit": 1000,
   "rpc_requests_used": 0,
-  "stop_condition_met": "MISSING_ENDPOINT_ENV"
+  "stop_condition_met": "NETWORK_NOT_AUTHORIZED"
 }
