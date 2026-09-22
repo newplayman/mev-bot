@@ -19,6 +19,13 @@ unit_label = "RPC_REQUEST"
 hard_cap_micro_units = 1000000000
 evidence_status = "OBSERVATION_RAW"
 
+[[quotas]]
+id = "rh-free-quota-2"
+period_id = "CAPTURE_PILOT_PERIOD"
+unit_label = "RPC_REQUEST"
+hard_cap_micro_units = 1000000000
+evidence_status = "OBSERVATION_RAW"
+
 [[rates]]
 id = "rh-rpc-rate"
 minimum_interval_ms = 1000
@@ -44,11 +51,11 @@ eth_getLogs = 5000
 [[providers]]
 id = "robinhood-rpc-secondary"
 kind = "https"
-enabled = false
+enabled = true
 paid = false
 endpoint_env = "ATS_ROBINHOOD_RPC_PUBLICNODE"
 allowed_host = "robinhood-rpc.publicnode.com"
-quota_id = "rh-free-quota-1"
+quota_id = "rh-free-quota-2"
 rate_id = "rh-rpc-rate"
 failure_domain = "rh-rpc-backend-2"
 capabilities = ["identity", "block_number", "block_by_hash", "logs"]

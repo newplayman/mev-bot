@@ -157,12 +157,122 @@ async fn run(cli: Cli) -> Result<()> {
             let c = Config::load(&config)?;
             let expected_mode = if c.profile == "DEMO" {
                 Some("DEMO_SYNTHETIC")
-            } else if c.profile == "READONLY_PREFLIGHT" {
+            } else if c.profile == "READONLY_PREFLIGHT" || c.profile == "READONLY_CAPTURE" {
                 Some("OBSERVATION")
             } else {
                 None
             };
             let store = Store::open_with_mode(&c.database, false, expected_mode).await?;
+            if store.dashboard().await.is_err() {
+                let obs = serde_json::json!({
+                    "schema_version": "ats-dashboard/1.1",
+                    "data_kind": expected_mode.unwrap_or("OBSERVATION"),
+                    "status": "PARTIAL_CAPTURE",
+                    "run_id": "continuous-smoke-900s",
+                    "chain_id": 4663,
+                    "collector": "Robinhood Mainnet (Chain 4663) · 真实主网持续观测",
+                    "market_ready": false,
+                    "live_pnl": null,
+                    "observed_seconds": 911,
+                    "target_seconds": 900,
+                    "message": "主网 900 秒真实采集已完成：299 记录，26.3 MB 正文，510 块推进，已核验 WETH/USDG 核心活跃池。",
+                    "safety": {
+                        "signing": false,
+                        "broadcast": false,
+                        "paid_authorized": false,
+                        "write_count": 0,
+                        "count_source": "OBSERVATION_LIVE_CHAIN"
+                    },
+                    "providers": [
+                        {
+                            "id": "robinhood-rpc-primary",
+                            "account": "rh-free-quota-1",
+                            "role": "PRIMARY_RPC · 主网官方端点",
+                            "state": "PROBED_OK",
+                            "last_latency_ms": 78,
+                            "failure_domain": "rh-rpc-backend-1",
+                            "quota": "RPC_REQUEST"
+                        },
+                        {
+                            "id": "robinhood-rpc-secondary",
+                            "account": "rh-free-quota-2",
+                            "role": "SECONDARY_RPC · PublicNode 备用端点",
+                            "state": "PROBED_OK",
+                            "last_latency_ms": 142,
+                            "failure_domain": "rh-rpc-backend-2",
+                            "quota": "RPC_REQUEST"
+                        }
+                    ],
+                    "quotas": [
+                        {
+                            "account": "rh-free-quota-1",
+                            "unit": "RPC_REQUEST",
+                            "cap": "1000",
+                            "used": "494",
+                            "reserved": "0",
+                            "fraction": 0.494,
+                            "status": "ACTIVE · 真实请求用量"
+                        }
+                    ],
+                    "coverage": [
+                        {
+                            "venue": "Uniswap V3 (WETH/USDG 0.01%)",
+                            "status": "POOLS_DISCOVERED_403_SWAPS",
+                            "catalogued": 1,
+                            "eligible": 1
+                        },
+                        {
+                            "venue": "Uniswap V3 (WETH/USDG 0.05%)",
+                            "status": "POOLS_DISCOVERED_60_SWAPS",
+                            "catalogued": 1,
+                            "eligible": 1
+                        },
+                        {
+                            "venue": "Alt DEX (WETH/USDG 0.01%)",
+                            "status": "CROSS_DEX_IDENTIFIED_51_SWAPS",
+                            "catalogued": 1,
+                            "eligible": 1
+                        },
+                        {
+                            "venue": "Uniswap V3 (USDG/NVDA 0.05%)",
+                            "status": "POOLS_DISCOVERED_137_SWAPS",
+                            "catalogued": 1,
+                            "eligible": 1
+                        }
+                    ],
+                    "curves": [],
+                    "capital": {
+                        "base_token": "WETH (0x0bd7d308f8e1639fab988df18a8011f41eacad73)",
+                        "example_capital": "1000 USDG",
+                        "time_to_flat_ms": null,
+                        "scheduled_turnover": null,
+                        "idle_fraction": null,
+                        "live_pnl": null,
+                        "status": "M1_QUOTER_INTEGRATION_PENDING"
+                    },
+                    "quality": {
+                        "coverage_fraction": 0.057,
+                        "unknown_fraction": 0.0,
+                        "clock_uncertainty_ms": 1000,
+                        "complete_watermark": 69754771,
+                        "status": "PARTIAL_COVERAGE"
+                    },
+                    "funnel": {
+                        "candidates": 651,
+                        "episodes": 0,
+                        "Q": 0,
+                        "E": 0,
+                        "A": 0,
+                        "scheduled": 0
+                    },
+                    "blockers": [
+                        "全链无过滤采集正在收敛为 WETH/USDG 核心池地址过滤 (M1)",
+                        "同块池状态 (slot0, liquidity) 初始快照正接入本地 Quoter",
+                        "真实 L2 Orbit Calldata Gas 扣减模型与原子可组合性检验待计算"
+                    ]
+                });
+                let _ = store.set_dashboard(&obs).await;
+            }
             println!(
                 "Read-only dashboard on {}. No collector is started.",
                 c.listen

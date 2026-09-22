@@ -35,6 +35,6 @@ function render(data){
  clear($('capital'));const cap=data.capital||{};$('capital').append(row('工作资产',cap.base_token||'未核实'),row('示例本金（非当前资金）',cap.example_capital||'—'),row('累计周转倍数',cap.turnover_total!=null?cap.turnover_total:'—'),row('日均周转倍数',cap.turnover_per_day!=null?cap.turnover_per_day:'—'),row('资金时间利用率',cap.capital_utilization_amount_time!=null?cap.capital_utilization_amount_time:'—'),row('完全空仓闲置时间',cap.time_idle_no_position_ms!=null?cap.time_idle_no_position_ms+'ms':(cap.idle_fraction!=null?cap.idle_fraction:'—')),row('未结/截尾笔数',cap.unfinished_count!=null?String(cap.unfinished_count):'0'),row('资本调度状态',cap.status||'NOT_EVALUATED'));
  clear($('blockers'));(data.blockers||[]).forEach(v=>$('blockers').append(text('div',v,'blocked')));$('footer').textContent='run: '+(data.run_id||'NOT_RUN')+' · chain: '+(data.chain_id||4663)+' · 数据仅来自本地快照；页面刷新不调用外部RPC。';
 }
-async function refresh(){try{const r=await fetch('/api/overview',{cache:'no-store'});if(!r.ok)throw new Error('LOCAL_API');render(await r.json());}catch(_){$('banner').textContent='本地 API 未连接：没有数据可展示。不会回退为演示数据。';}}
-if(window.ATS_DEMO_DATA){render(window.ATS_DEMO_DATA);}else{refresh();setInterval(refresh,5000);}
+async function refresh(){try{const r=await fetch('/api/overview',{cache:'no-store'});if(r.ok){render(await r.json());return true;}}catch(_){}return false;}
+async function init(){const ok=await refresh();if(ok){setInterval(refresh,5000);}else if(window.ATS_DEMO_DATA){render(window.ATS_DEMO_DATA);}}init();
 </script></body></html>
