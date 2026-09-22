@@ -1,6 +1,6 @@
-# RH ATOMIC_TURNOVER_SHADOW：验收规格 v1.1
+# RH ATOMIC_TURNOVER_SHADOW：验收规格 v1.2
 
-日期：2026-09-21。配套开发规格中的 MUST 具有同等效力。以下阈值均为本次工程/研究设计，不是市场事实。
+日期：2026-09-23。配套开发规格中的 MUST 具有同等效力。以下阈值均为本次工程/研究设计，不是市场事实。依据八审任务书（AUDIT8_EVIDENCE_PIPELINE）与设计审查修订建议全面升级。
 
 ## A. 验收原则
 
@@ -77,6 +77,7 @@
 | TIM-08 | 价差负后又正 | pointwise survival 与 continuous survival 数值不同且说明删失。 |
 | TIM-09 | RPC补历史 | 只更新economic history，不改写原始knowledge time。 |
 | TIM-10 | source lag | RTT、Feed传播、RPC索引滞后、计算延迟、假设发送延迟分别记录。 |
+| TIM-11 | 禁止同块双成交采样偏差 | 以含完整水位的沿用状态为主口径；"同块双成交"子集只能作为对照，并报告两者的差异。禁止系统性漏掉单侧成交引起的停滞错位（依据八审 D-06）。 |
 
 t0基线和5个延迟horizon必须全部出现在报告schema中，但 `null+reason` 是合法且必要的结果。未知比例高意味着该目标未被验证，不能通过“成功生成图片”验收。
 
@@ -110,6 +111,7 @@ t0基线和5个延迟horizon必须全部出现在报告schema中，但 `null+rea
 - 重放相同输入，规范化经济输出hash一致。运行耗时/报告生成时间等非确定性字段从hash中排除并保留原记录。
 - 无OOM、无因无界队列造成的静默丢失；磁盘剩余<20%预警、<10%停止扩展、<5%封存退出。
 - 被覆盖与未覆盖的池、时间、adapter、费用项均有显式分母。
+- **G-THR 追链速硬门槛**：持续采集吞吐 ≥ 目标范围产生速率 × 1.3，并在 15 分钟窗口内证明积压不增长；否则该范围不得启动 24h 或 7 天运行（依据八审 D-10）。
 
 正式修复或变更池范围创建新segment，最后报告不能将分段拼为一个全程冻结实验。7日未结束或提前停止时报告PARTIAL，不自动补足或延长。
 
@@ -140,6 +142,8 @@ t0基线和5个延迟horizon必须全部出现在报告schema中，但 `null+rea
 | CONDITIONAL_CANDIDATE | 固定范围内完整模拟与真实可见性合格，值得独立执行研究；无纳入保证 |
 
 本研究不会输出 `LIVE_PROFIT_VERIFIED`。即使所有工程项PASS且条件价差很高，也不自动解锁LIVE。
+
+- **I-RESIDUAL 残余机会外推**：必须报告残余机会（`residual_after_incumbent` = 影子机会 − 在位者捕获，按时延分位），否则最高经济结论只能评为 `STRUCTURAL_EDGE_ONLY`（依据八审 D-03）。新增预注册决策门判定（`NO_ROOM_FOR_NEW_ENTRANT` / `NOT_REACHABLE`）。
 
 ## J. 最终验收表与交付
 
@@ -217,5 +221,6 @@ t0基线和5个延迟horizon必须全部出现在报告schema中，但 `null+rea
 | PKG-01 | 骨架交付边界 | 实施矩阵与文件一致；Rust未编译必须标NOT_RUN |
 | PKG-02 | 离线校验 | JSON/YAML/TOML、SQL约束、预算工具、引用路径、JS语法可检查 |
 | PKG-03 | 7天边界 | Demo和预检不占正式168h，退出状态不冒充MARKET_7D_COMPLETE |
+| PKG-04 | 外部请求与旁路禁止 | 仓库内 tools/ 脚本禁止绕过 Rust transport 与 store；若出现 urlopen/requests 等且写入 data/observation 即判 FAIL（依据八审 D-09）。 |
 
 注意：本包附带的Rust测试是实现片段验证，不覆盖全部上述验收。P0只有链身份检查不能满足PRE-01至08；完整正式采集必须另行实现。Rust构建未执行时，不得标ENG-01=PASS。

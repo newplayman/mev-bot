@@ -1,3 +1,29 @@
+# v1.2 变更记录（依据八审执行任务书与设计审查）
+
+日期：2026-09-23｜基线：`codex/audit-9fc5044-fixes@2f83a4c`｜任务名：`AUDIT8_EVIDENCE_PIPELINE`
+
+依据：《MEV_BOT_八审执行任务书_2f83a4c_CN.md》、《RH_ATS_设计审查与v1.2修订建议_CN.md》、《RH_ATS_代码审计与覆盖率及MEV可行性评估_2f83a4c_CN.md》。
+
+## 显式修改（逐条依据八审 D-xx）
+
+- **D-01（全链事件驱动目录与双口径分母）**：废除“4 品牌 / 4–12 池”的局限范围。新增 §7.0 事件驱动目录，从区块 0 无缝枚举 Uniswap V4 `Initialize`、Uniswap V3 `PoolCreated`、Ramses V3 `PoolCreated` 与 Pancake V3 `PoolCreated`；§7.4 确立“已创建池累计分母”（V3 ≥288,853, V4 ≥5,013）与“24h 活跃池分母”（≥4,538）双口径；精测池 Top-N 由实测吞吐预算推算，并报告其全链 swap 事件占比。
+- **D-02（节点投入回报测算与硬件事实）**：在 §4.1 与 §18 明确当前承载主机 U26D（8 核 / 15 GB 内存 / 可用 159 GB）不满足官方 Nitro 节点要求（官方要求 8+ 核、64–128 GB 内存、TB 级 NVMe 与父链 L1 RPC + Beacon）；将自建节点决策前置至 P1 结束后的决策门，以在位者日净利 × 可争夺份额 vs 节点月成本（~$450/月）进行硬性判定。
+- **D-03（在位者已实现套利基线 REALIZED_ARB）**：新增 §12.1 与验收项 I-RESIDUAL。以链上他人已完成的闭环套利为物理下界与时延基准，统计毛利/gas/净利分布、同块回跑比例与块内 index 间隔；影子机会必须扣减在位者已捕获量，产出残余机会。
+- **D-04（FCFS 执行地理与对照线）**：§4.2 明确成都主机仅用于离线/研究采集，执行热路径时延必须在美东等候选执行位置实测（实测成都相对美东握手慢约 400ms / 4 块）；C 曲线增加在位者反应时间分位（`incumbent_reaction_ms`）对照线。
+- **D-05（Q0 中间价错位层级）**：§12 增设 `Q0_MIDPRICE_DISLOCATION`，明确浮点中间价差仅为价格离散度指标，绝非套利机会，禁止计入候选漏斗、episode 计数或面板机会字段。
+- **D-06（禁止同块双成交采样偏差）**：§10.1 与新增验收项 TIM-11 严令禁止“只在两池同一区块都有成交时才比较”的错误采样；以含完整水位的沿用状态为主口径。
+- **D-07（公共 RPC 历史状态不可达显式降级）**：实测官方公共 RPC 对历史状态返回 `historical state is not available`；公共端点方案下 E 级完整模拟显式标为 `CAPABILITY_MISSING`，经济结论上限定为 Q。
+- **D-08（公共端点两维预算与 PublicNode 限深）**：§3.1 与 §19 增加请求数与字节数两维预算；实测 PublicNode 超过约 60 块即返回 HTTP 403，failover 规则增加历史深度校验，超限时禁止切换。
+- **D-09（唯一证据路径条款与旁路检查）**：§20 与新增验收项 PKG-04 确立唯一证据路径：凡不经 Rust `transport` 与 `store` 的产物一律标 `PROTOTYPE_NOT_EVIDENCE`，禁止写入 observation 库；`tools/` 脚本中出现 `urlopen/requests` 且写入 `data/observation` 即判 FAIL。
+- **D-10（追链速硬门槛 G-THR）**：新增验收项 G-THR，持续采集吞吐必须 ≥ 目标范围产生速率 × 1.3，并在 15 分钟窗口内证明积压不增长，否则不得启动长跑。
+- **D-11（V4 原生 ETH 与 Wrap 腿）**：§7.1/§7.3 将原生 ETH 作为独立资产，WETH 转换显式计算 wrap gas；带 hooks 和动态费池计入目录但标 `HOOK_UNMODELED`。
+- **D-12（试探失败成本模型）**：§14 EV 公式增加 `attempts_per_success × failed_attempt_gas` 项，以在位者试探交易（约 32 万次/天）为先验。
+- **D-14（研究节奏快速门禁）**：§16 将节奏划分为 P0（1h）→ P1（24h）→ 决策门（`DECISION_GATE.json`）→ 7 天长跑/节点评估。
+- **D-15（Sequencer Feed 实时唯一主入口）**：§19.1 增设 `LIVE_TXSTREAM` 官方 Feed 为实时主入口；轮询 RPC 降为研究备用。
+- **D-16（官方部署地址核对）**：RamsesX 恢复官方 Factory 命名，未识别工厂标 `UNIDENTIFIED`，只进目录不参与经济计算。
+
+---
+
 # v1.1 变更记录
 
 基线：用户提供的`RH_ATOMIC_TURNOVER_SHADOW_开发与验收规格_v1.0_CN.md`。

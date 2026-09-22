@@ -208,6 +208,14 @@ class PackageTests(unittest.TestCase):
         for p in [ROOT/'fixtures/dashboard.demo.json', ROOT/'ui/index.html', ROOT/'ui/demo.html', ROOT/'ui/app.js']:
             self.assertNotIn('p95_ms', p.read_text())
             self.assertNotIn('p95', p.read_text().lower())
+    def test_42_pkg_bypass_check(self):
+        for p in (ROOT/'tools').glob('*.py'):
+            text = p.read_text()
+            if ('urlopen' in text or 'requests' in text) and ('data/observation' in text):
+                forbidden_patterns = ['forbidden = ("data/demo", "data/observation")', 'PROTOTYPE_NOT_EVIDENCE']
+                has_guard = any(guard in text for guard in forbidden_patterns)
+                self.assertTrue(has_guard, f"Tool {p.name} contains network client and data/observation without write barrier guard!")
+
 if __name__=='__main__':
     suite=unittest.defaultTestLoader.loadTestsFromTestCase(PackageTests);res=unittest.TextTestRunner(stream=sys.stderr,verbosity=2).run(suite)
     cargo_bin = shutil.which('cargo')

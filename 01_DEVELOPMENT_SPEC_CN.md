@@ -1,10 +1,10 @@
-# RH ATOMIC_TURNOVER_SHADOW：开发规格 v1.1
+# RH ATOMIC_TURNOVER_SHADOW：开发规格 v1.2
 
-**文档日期：2026-09-21｜研究链：Robinhood Chain mainnet，chainId 4663｜观察期：连续 168 小时。**
+**文档日期：2026-09-23｜研究链：Robinhood Chain mainnet，chainId 4663｜观察期：连续 168 小时。**
 
 **交付性质：更新后的开发/验收规格与 Rust 代码骨架；骨架未在本交付环境编译，不是完整探测器、已启动任务或收益报告。**
 
-**版本范围：以用户提供的 v1.0 原件为基线，保留经济目标及证据门禁；本版新增多 RPC、Rust 技术规范、数据库和只读面板。原件保存在 `baseline/v1.0_original_CN.md`，差异见 `CHANGELOG_CN.md`。**
+**版本范围：以用户提供的 v1.0 原件为基线，保留经济目标及证据门禁；v1.2 依据八审（AUDIT8_EVIDENCE_PIPELINE）与设计审查修订建议全面升级，引入全链事件驱动目录、在位者套利基线（REALIZED_ARB）、Sequencer Feed 实时主入口与预注册决策门。原件保存在 `baseline/v1.0_original_CN.md`，差异见 `CHANGELOG_CN.md`。**
 
 ## 阅读顺序与实施状态
 
@@ -18,15 +18,17 @@
 
 目标是用尽量少的基础设施投入，判断 RH 是否存在适合小资金反复使用的、**同一笔 EVM 交易中回到同一种工作资产**的兑换闭环。研究对象包括 Uniswap V3/V4、Fables、RamsesX 的已核实且可组合池，不做长期 LP、不等待方向性反弹、不做跨链/交易所对冲，不把闪电贷和返佣当作默认收益。
 
-上一轮“免费 RPC + 全链所有池 + 毫秒级真实可执行利润曲线”的描述条件不足。本规格将其纠正为三个独立目标：
+上一轮“免费 RPC + 全链所有池 + 毫秒级真实可执行利润曲线”的描述条件不足。本规格将其纠正为五个独立目标（依据八审 D-01、D-03、D-04、D-15）：
 
-1. **目录覆盖目标**：对四个指定协议/品牌查清实际部署和池身份；能证明全量才报告全量。
-2. **经济状态回放目标**：对已验证模型、状态连续的池，计算固定路径与固定投入额在不同后续状态的剩余价差。
-3. **实时可用性目标**：记录成都运行环境实际拿到完整状态的时间，不把后来补到的数据提前用于决策，不把回放利润当成实盘收入。
+1. **全链事件驱动目录与活跃分母目标**：对 Uniswap V4、Uniswap V3、Ramses V3、Pancake V3 等通过创建事件（Initialize / PoolCreated）与 24h 抽样查清全链池身份，提供“已创建池”与“24h 活跃池”双口径分母；Top-N 精测池由预算推算并明确其全链 swap 覆盖占比。
+2. **经济状态回放目标**：对已验证模型、状态连续的池，计算固定路径与固定投入额在不同后续状态的剩余价差（Q0 中间价错位指标与 Q 闭环精确网格报价）。
+3. **实时可用性目标**：以 Sequencer Feed 为实时主入口，记录运行环境实际拿到完整状态的时间，不把后来补到的数据提前用于决策，不把回放利润当成实盘收入。
+4. **在位者已实现套利基线目标（REALIZED_ARB）**：以链上他人已完成的原子套利作为真实市场下界与时延基准，分析执行者分布、日收益与块内领先距离。
+5. **执行位置时延目标**：实测候选执行位置（美东 VPS vs 成都主机）到排序器 Feed 与 RPC 的相对时延，判定在 FCFS 规则下的物理可达性。
 
 免费方案先验证可行性和有限范围，不承诺全覆盖。完整 7 日目标需要在 P0 后由数据量、RPC 产品限制和预算共同决定。**降采样、缩小池范围或改用付费数据源，必须显式记录范围变化；不得仍称“全 RH 覆盖”。**
 
-系统工程通过与策略经济性通过分别验收。正确得出 `NO_EDGE_IN_OBSERVED_SCOPE` 或 `INSUFFICIENT_EVIDENCE`，也是有效研究结果。
+系统工程通过与策略经济性通过分别验收。正确得出 `NO_EDGE_IN_OBSERVED_SCOPE`、`NO_ROOM_FOR_NEW_ENTRANT` 或 `INSUFFICIENT_EVIDENCE`，也是有效研究结果。
 
 ## 1. 已核实事实、工程设计和待实测事项
 
@@ -208,12 +210,21 @@ P0 的合法出口：`READY_FREE_SCOPED`、`READY_AUTHORIZED_CAPPED_REPLAY`、`B
 
 ## 7. 部署与资产注册表
 
+### 7.0 事件驱动全链目录（依据八审 D-01、D-16）
+
+放弃以模糊网页品牌为锚，改为从创世区块（Block 0）到最新高度（Head）由链上建池事件无缝驱动的全链自动发现与枚举：
+1. **Uniswap V4 单例**：PoolManager (`0x8366a39cc670b4001a1121b8f6a443a643e40951`) 的 `Initialize(PoolId indexed id, Currency indexed currency0, Currency indexed currency1, uint24 fee, int24 tickSpacing, IHooks hooks)` 事件（topic0: `0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438`）。
+2. **Uniswap V3 Factory**：`0x1f7d7550b1b028f7571e69a784071f0205fd2efa` 的 `PoolCreated` 事件（topic0: `0x783cca1c04124a23a8e62a1d9809772451f7d1be250a0036b0fb717ec05c4f27`）。
+3. **Ramses V3 Factory**：`0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8` 的 `PoolCreated` 事件（确认为官方部署，非匿名 Alt DEX）。
+4. **PancakeSwap V3 Factory**：`0x0bfbcf9f749b5c54114250d0d36585d423809ecf` 的 `PoolCreated` 事件。
+5. **反查与未识别合约**：由 swap 事件的来源 factory 进行反查；未核对官方文档的 factory 统一标为 `UNIDENTIFIED`，其池仅记录目录，禁止直接套用数学模型参与经济计算。
+
 ### 7.1 协议身份不是网页品牌
 
 每个 pool 使用唯一的底层身份：
 
 - V3：`chainId + pool_address`，并绑定 factory、token0/1、fee/tickSpacing、codehash。
-- V4：`chainId + PoolManager + poolId`，完整保存 PoolKey 的两币、fee、tickSpacing、hooks。
+- V4：`chainId + PoolManager + poolId`，完整保存 PoolKey 的两币、fee、tickSpacing、hooks。原生 ETH（`address(0)`）作为独立资产，WETH 兑换作为显式 wrap 腿（计算 gas，依据八审 D-11）。
 - Ramses：按实际版本的地址/池键定义；未经验证不能套标准 Uniswap 数学。
 - Fables：先证明 Hook、PoolManager、PoolKey 的关系，再归到对应 V4 pool。品牌可多标签，但同一 liquidity domain 只计一次。
 
@@ -233,9 +244,12 @@ TokenId=`4663:lowercase_contract_address`；native ETH 单独类型。symbol 仅
 
 Stock Token 必须核实发行人、registry、单位/乘数及相关变更；oracle 只用于异常检测或资产标价，不能充当卖出腿。税币、rebase、未知转账规则、hook 依赖不全，先从可执行集合剔除。
 
-### 7.4 覆盖范围
+### 7.4 覆盖范围与双口径分母（依据八审 D-01）
 
-分别报告 `catalogued`、`deployment_verified`、`model_supported`、`state_complete`、`quote_verified`、`atomic_call_verified` 的池数和按协议的分母。
+分母从单一数量升级为**双口径真实分母**：
+1. **已创建池累计分母**（`created_pools_cumulative`）：由建池事件完整枚举得出（V3 ≥288,853，V4 初始枚举 ≥5,013）。
+2. **24h 活跃池分母**（`active_pools_24h`）：由 12,000 块以上抽样中实际产生 swap 事件的去重池集合得出（实测 ≥4,538）。
+3. **Top-N 精测集覆盖率**：由实测吞吐预算反推精测池数量 N，并如实计算与报告该集合占全链 swap 事件的比例（实测 Top-10 池约占全链 40% 的 swap 份额）。
 
 若全目录分母未知，报告 unknown，不得输出 100%。目录/新池发现可以较慢；精测池范围必须在正式 run 前冻结。正式 run 内新池进入独立 new-pool cohort，完成快照后才有研究资格，不回填成自发现时就可交易。
 
@@ -277,6 +291,8 @@ Alchemy 的初始吞吐可保守设为 200 throughput CU/s，且不得超过实�
 
 不能组合 A池最新数据、B池2秒前数据、C池下一块回填数据来制造价差。
 
+**硬性采样禁令（TIM-11，依据八审 D-06）**：状态沿用以含完整水位的真实前缀为主口径；严格禁止“只在两池同一区块都有成交时才比较”。这种同块双成交采样会系统性漏掉一侧成交、另一侧价格停滞的典型套利错位，造成严重的下偏估计。同块双成交仅可作为对照子集列出，并报告两者差异。
+
 ### 10.2 V3
 
 保存 sqrtPriceX96、tick、active liquidity、fee/tickSpacing、所需 tick bitmap 与初始化 tick 的 liquidityGross/liquidityNet。快照固定同一个 blockHash，边读边来的日志先缓冲，快照完成后按 `(blockNumber, transactionIndex, logIndex)` 顺序应用。
@@ -313,17 +329,32 @@ Unknown adapter 仍参与目录统计，但经济结论为 null，而不是 fee=
 
 若 quote 依赖 msg.sender、tx.origin、hookData、router、权限或临时存储，传入实际拟用路径上下文；直接 EOA 报价成功不能证明任意执行合约也能成功。
 
-## 12. 三级经济证据
+## 12. 四级经济证据（依据八审 D-05）
 
-- **Q：数学报价**。精确池模型得出的闭环价差，尚未证明完整调用可执行。
+- **Q0：中间价错位指标**。仅为两池/多池即时中间价差（整数/Fraction 计算），不考虑冲击规模、价格穿档与 gas。Q0 仅作为市场价格离散度监控，**绝非套利机会，不得计入候选漏斗、episode 计数或面板机会字段**。
+- **Q：数学精确报价**。精确池模型（考虑 tick crossing 与流动性档位）在固定规模网格得出的闭环净价差，尚未证明完整调用可执行。越出已加载 tick 范围时返回 `STATE_RANGE_INCOMPLETE`。
 - **E：完整调用模拟**。在固定前置状态中模拟全部腿、回调、资金流，起终资产闭合；不是只把几份 quoter 输出拼接。
 - **A：条件可执行研究样本**。在 E 基础上，t0 信息实际可用、成本有界、范围与时序合格；仍没有主网纳入证明。
 
-任何等级都不是 live fill。仅 Q 不得进入“可执行机会数”，仅 A 不得进入“已获利金额”。
+任何等级都不是 live fill。仅 Q0/Q 不得进入“可执行机会数”，仅 A 不得进入“已获利金额”。
 
 完整调用模拟可用固定状态的 provider 模拟能力或本地 fork/harness；所有测试均无真实签名/广播。本地 EVM 对 RH 预编译、ArbOS、L1 数据费或特殊合约语义不等价时明确列出，不能把 Anvil 成功自动等同 RH 成功。
 
 本轮不要求部署套利合约。拟用执行代码只存在本地测试/支持的 state-override 调用中；provider 不支持该验证时，样本最高为 Q，并记录 `ATOMIC_EXECUTION_UNVERIFIED`。
+
+### 12.1 REALIZED_ARB_BASELINE：在位者已实现套利基线（依据八审 D-03）
+
+链上他人已完成的闭环套利是真实成交、真实利润、真实 gas 的直接下界证据：
+1. **分类器准则**：
+   - 必须纳入 `tx.value`（原生 ETH 借方），避免将用户买币交易误判为套利；
+   - 追踪 WETH Deposit/Withdrawal 及所有 ERC-20 Transfer 净额；
+   - `tx.to == 0x4337084d9e255ff0702461cf8895ce9e3b5ff108` 标为 `ERC4337_BUNDLE`；
+   - Swap 事件超过 50 个标为 `BATCH_OVER_50_LEGS`；
+   - 闭环套利必须满足：受益方在交易内既付出又收回工作资产，且没有任何代币为负。
+2. **时延与残余统计**：
+   - 统计执行者分布、日次数、毛利/gas/净利分位（n<10 标 DEGENERATE）；
+   - 统计与触发交易的块内 index 间隔（同块回跑比例）；
+   - 影子机会必须扣除在位者已吃掉部分，产出 `residual_after_incumbent`。
 
 ## 13. 两套利润衰减曲线，严禁混合
 
@@ -342,6 +373,8 @@ Unknown adapter 仍参与目录统计，但经济结论为 null，而不是 fee=
 `t0 = max(必要数据实际收到, 快照/日志验证完成, 计算完成)`。必要数据还没收到就不得产生 A 级候选。每个 horizon 只能使用该时点前已经可用的完整状态；若仍只有陈旧状态、存在未知前缀，结果是 null/不可判定，而不是把旧利润平移过去。
 
 若要评价按该时点发送后的经济结果，另列 `arrival/inclusion scenario`，用明确的发送与排序假设评估。HTTP ping/read RTT 不是交易纳入延迟，不得转成“实测成功率”。
+
+**在位者对照线（依据八审 D-04）**：C 曲线必须引入在位者反应时间分位（`incumbent_reaction_ms`）作为物理对照线；若影子机会存活中位数小于在位者反应时间，判定为不可争夺。
 
 ### 13.3 每个 horizon 的必需字段
 
@@ -363,7 +396,9 @@ Unknown adapter 仍参与目录统计，但经济结论为 null，而不是 fee=
 
 如果完整模拟已包含各 swap fee，不能再次减 swap fee。Gas 用 ETH 单独计，并按当时有来源且保守的 ETH/B 兑换口径转换。
 
-`conditional_net_B = gross_B - total_gas_B - external_execution_cost_B`。
+`conditional_net_B = gross_B - total_gas_B - external_execution_cost_B - failed_attempt_cost_B`。
+
+在位者数据表明链上存在大量试探交易（如 `RouteTrialResult` 约 32 万次/天）。期望收益（EV）模型必须增加试探失败成本项：`attempts_per_success × failed_attempt_gas`（依据八审 D-12）。
 
 `total_gas_B` 必须说明是“RH RPC 已含 L1 数据费的总估计”，还是“本地 L2 执行 + 独立 L1 数据费估计”；两种口径不能叠加。[S09]
 
@@ -415,7 +450,13 @@ episode 关闭后只有经真实新状态/已预注册重置条件才能重新�
 - 条件净利润与成本，按日/venue/资产/episode 分组。
 - ROI 以完整观察壁钟时长衡量，包含没机会时的等待；不能只除以 EVM 执行的几毫秒制造天文年化。
 
-## 16. 7 日运行计划与有限任务边界
+## 16. 研究节奏与门禁计划（依据八审 D-14）
+
+研究节奏分为四个阶段，不再以盲目 168 小时为前置：
+1. **P0（1h）**：事件驱动全链目录枚举、双口径分母建档、公共端点限流阈值与历史深度实测、Sequencer Feed 探针。
+2. **P1（24h）**：Top-N 精测池 Q0 中间价与 Q 闭环精确报价样本采集，叠加在位者已实现套利（REALIZED_ARB）基线与时延分布。
+3. **决策门（Pre-registered Decision Gate）**：依据 `DECISION_GATE.json` 进行硬性经济性与物理可达性判定（见 §18）。
+4. **决策分流**：若触发 `NO_ROOM_FOR_NEW_ENTRANT` 或 `NOT_REACHABLE`，直接以科学有效结论结项，不启动 168 小时长跑；仅当两项均不触发时，才输出 `RECOMMEND_NODE_FEASIBILITY_STUDY` 或启动长跑。
 
 P0、开发测试、限额校准不算进正式168小时。正式 run 开始写入 immutable manifest：开始 UTC、截止 UTC、collector 地点、账户资源配置摘要、代码/配置/ABI/源数据哈希、池范围、规模网格、阈值、随机种子。
 
@@ -439,6 +480,7 @@ reports/<run_id>/
   STATE_AUDIT.jsonl / SIMULATION_AUDIT.jsonl
   EPISODES.parquet / CURVES.parquet
   CAPITAL_SCHEDULE.parquet
+  DECISION_GATE.json
   SUMMARY_CN.md
   FINAL_VERDICT.json
   SHA256SUMS
@@ -448,21 +490,17 @@ reports/<run_id>/
 
 本版要求只读网页 Dashboard，但文件证据仍是权威来源。面板必须包括四类图表：R/C 分开的利润曲线、unknown/覆盖率、容量—净价差、单资本时序。实际图不得使用本规格中的假设算例代替观测。
 
-## 18. 是否值得自建节点的决策
+## 18. 节点投入回报测算与决策门（依据八审 D-02）
 
-7 日不是稳定盈利证明。升级方向必须由缺口决定：
+将节点决策前置至 P1 结束后的决策门，以真实数据作为输入，计算：
+`net_entrant_daily = realized_daily_net_profit_usd × contestable_share - node_daily_cost_usd`
 
-- 状态价差本来就不存在：不因接入慢而购买节点。
-- 只有历史理想状态存在，实时入口明显太迟：优先小范围更及时状态源实测；不能直接把理想利润当节点收入。
-- 费用/Hook/权限破坏闭环：修机制模型或停止该池，不升级硬件。
-- 已有合格机会但 RPC 费用/调用量成为主要瓶颈：比较当期 provider 费用与节点电费、盘折旧、L1接入、维护、网络及同步费用。
-- 主要问题为成都网络：节点在成都不会消除跨境传播，需独立验证执行位置或热路径位置。
-
-`RECOMMEND_NODE_FEASIBILITY_STUDY` 只表示值得进一步评估，不自动部署、不交易。本探测器的最后一句应能明确回答：**我们观察到什么、当时能知道什么、完整闭环验证到哪一级、付出了多少、还缺什么。**
-
+硬性判定规则（预注册于 `DECISION_GATE.json`）：
+- **`NO_ROOM_FOR_NEW_ENTRANT`**：REALIZED_ARB 的日净利合计 × 可争夺份额（ASSUMED，默认取 10% 和 30% 两档）< 节点月成本 / 30（节点月成本约 $300–$800/月，取 $450/月基准，折合 $15/天）。
+- **`NOT_REACHABLE`**：残余机会存活中位数 ≤ 我方可达时延对应的块数（如成都到排序器滞后约 4.5 块 / 450ms，而在位者套利同块回跑中位数在 1–4 index，存活 0 块）。
+- 两者都不成立时，才输出 **`RECOMMEND_NODE_FEASIBILITY_STUDY`**。
 
 ---
-
 
 ## 19. 多 RPC 池：按能力、配额和状态一致性调度
 
@@ -472,6 +510,7 @@ reports/<run_id>/
 
 | 任务角色 | 候选来源 | 启用前必须证明 | 不能假定 |
 |---|---|---|---|
+| LIVE_TXSTREAM | 官方 RH Sequencer Feed | 实时唯一主入口；带序号连续性与消息解码（依据八审 D-15） | 轮询 RPC 可作为实时入口（实测 RPC 滞后 7–20 块） |
 | FEED_TIMING | 官方 RH Sequencer Feed | 格式/序号/L2 映射/本机时间 | 它提供完整池状态或未排序订单 |
 | ARCHIVE_STATE | Alchemy，或实测可用的其他提供商 | 所需历史深度、合约非零状态、固定哈希调用 | 免费支持所有 debug/trace |
 | BULK_LOGS | dRPC，或其他通过预检者 | 块跨度、结果上限、分页/超时、完整范围 | 大 CU 等于大日志请求必成功 |
@@ -492,6 +531,11 @@ reports/<run_id>/
 ### 19.3 能力不是一个布尔值
 
 每条能力保存：`method / chain_id / block_depth / context / result_limit / verified_at / expires_at / evidence_id / status`。例如 `eth_call_latest`、`eth_call_historical`、`eip1898_blockhash`、`state_override`、`getLogs_10blocks`、`filtered_ws_logs`、`debug_traceCall` 是不同能力。
+
+**端点能力实测维度（依据八审 D-07、D-08）**：
+- `historical_state_depth_blocks`：实测历史状态可读深度（官方公共 RPC 对历史状态返回 `historical state is not available`，仅支持最近块固定哈希读取；公共端点方案下 E 级完整模拟显式降级为 `CAPABILITY_MISSING`）；
+- `logs_history_depth_blocks`：历史日志可读深度（官方 RPC 支持从区块 0 到 Head 的全历史日志；PublicNode 仅支持约 50–60 块以内的近期日志，更早区间直接返回 HTTP 403 "Archive requests require a personal token"；因此断线补洞超 1 小时时禁止 failover 到 PublicNode）；
+- `rate_limit_429_threshold`：公共端点阶梯测速得到的 429 阈值（官方 RPC 持续阈值约为 0.25 请求/秒，即每 4 秒 1 次）。
 
 P0 只做小额、合法的探针：链身份；一个已知有非零状态的历史合约读取；同块两源对照；小窗口日志核对；精确过滤订阅与重连。不能凭请求返回200就算支持：`0x`、空日志、被忽略的 block 参数都可能是假成功。探针调用必须计费，未知能力 `UNKNOWN` 默认不可用于经济证据。
 
@@ -562,6 +606,8 @@ provider ablation 只比较实际取得的数据/时间。自建节点尚未测�
 ## 20. 技术栈与运行标准
 
 新系统固定为 **Rust 2024 + Tokio + Axum + SQLx + 本地 SQLite WAL**。选 SQLite 是本次单机、有界实验的运维选择，不是宣称它适合无限规模；无需先部署 PostgreSQL/Redis/Kafka。证据批量归档为 NDJSON.zst，长期分析可转Parquet；骨架暂未实现这两个格式的导出，见实施矩阵。
+
+**唯一证据路径条款（依据八审 D-09）**：凡不经 Rust `transport` 与 `store` 的产物，一律标 `PROTOTYPE_NOT_EVIDENCE`，不得写入 observation 库，也不得出现在面板的真实视图中。`tools/` 脚本中出现 `urlopen/requests` 且写入 `data/observation` 视为违反隔离规则（PKG-04）。
 
 面板只读本地库/本地快照，不直接调用 RPC，不因刷新页面放大CU。Axum提供只读HTTP，静态HTML/CSS/JS不依赖CDN。默认127.0.0.1；远程观看通过已有可信隧道或经配置鉴权的反向代理，不能直接暴露到公网。
 
