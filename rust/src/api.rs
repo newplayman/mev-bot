@@ -345,6 +345,14 @@ pub fn app_router(store: Store) -> Router {
             get(|| async { Html(include_str!("../../ui/index.html")) }),
         )
         .route(
+            "/index.html",
+            get(|| async { Html(include_str!("../../ui/index.html")) }),
+        )
+        .route(
+            "/demo.html",
+            get(|| async { Html(include_str!("../../ui/demo.html")) }),
+        )
+        .route(
             "/app.js",
             get(|| async {
                 (
