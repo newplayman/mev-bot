@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  verify:
+    name: Build, Lint, Test & Semantic Property Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Rust toolchain (pinned 1.98.1)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+          components: rustfmt, clippy
+
+      - name: Cargo fmt check
+        run: cargo fmt --all -- --check
+        working-directory: rust
+
+      - name: Cargo check
+        run: cargo check --all-targets --locked
+        working-directory: rust
+
+      - name: Cargo clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: rust
+
+      - name: Cargo test (All targets)
+        run: cargo test --all-targets --locked
+        working-directory: rust
+
+      - name: Semantic Property Verification (Work Packages A/B/C/D)
+        run: |
+          echo "=== Executing Semantic Property Verifications ==="
+          # 1. R/C time causality & honest provenance (probe_f1_1, probe_f1_2, counterexamples 1-5, 8)
+          cargo test --test audit_probe --locked -- probe_f1_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_1_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_4_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_5_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_8_ --nocapture
+
+          # 2. UNKNOWN contract: NULL profit + controlled gap_code + reason + provenance (probe_c5, counterexample 12, luna 3 bypasses)
+          cargo test --test audit_probe --locked -- probe_c5_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_12 --nocapture
+          cargo test --test audit_probe --locked -- test_luna_round3_ --nocapture
+
+          # 3. Migration 0005 hash integrity & v5->v6 preservation fail-closed API (counterexample 9)
+          cargo test --test audit_probe --locked -- test_counterexample_9 --nocapture
+
+          # 4. Full 7-size grid (25, 50, 100, 200, 300, 500, 1000) / 35 quote samples & 4 scenarios / 140 decisions (probe_c1, probe_c7)
+          cargo test --test audit_probe --locked -- probe_c1_ --nocapture
+          cargo test --test audit_probe --locked -- probe_c7_ --nocapture
+
+          # 5. Prefix invariance (probe_f3_1, probe_c3, counterexample 6)
+          cargo test --test audit_probe --locked -- probe_f3_1 --nocapture
+          cargo test --test audit_probe --locked -- probe_c3_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_6 --nocapture
+
+          # 6. Knowledge ready gate & order monotonicity (probe_c4, counterexample 3)
+          cargo test --test audit_probe --locked -- probe_c4_ --nocapture
+          cargo test --test audit_probe --locked -- test_counterexample_3 --nocapture
+
+          # 7. Immutable decision ledger, quote/event binding, and adversarial rejections (probe_c6, probe_c8, probe_c9)
+          cargo test --test audit_probe --locked -- probe_c6_ --nocapture
+          cargo test --test audit_probe --locked -- probe_c8_ --nocapture
+          cargo test --test audit_probe --locked -- probe_c9_ --nocapture
+        working-directory: rust
+
+      - name: Offline package contracts & structure validation
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/validate_package.py

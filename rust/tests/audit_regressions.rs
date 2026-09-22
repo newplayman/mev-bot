@@ -1,6 +1,8 @@
 use rh_ats::config::{Config, Provider, Quota};
 use rh_ats::error::AtsError;
-use rh_ats::evidence::{Knowledge, PointEvaluation, build_dual_curves};
+use rh_ats::evidence::{
+    BoundaryProof, HorizonStateObservation, HorizonStateSelector, Knowledge, build_dual_curves,
+};
 use rh_ats::models::{
     Amount, CycleRoute, MAX_SQRT_RATIO, MAX_TICK, MIN_SQRT_RATIO, MIN_TICK, PoolKey, SwapHop,
     TokenId, UniswapV3Pool, UniswapV4Pool, compute_swap_step, get_sqrt_ratio_at_tick,
@@ -303,22 +305,36 @@ async fn audit_old_curve_anchor_is_immutable_when_new_state_arrives() {
         .await
         .unwrap();
 
+    let proof_a = rh_ats::evidence::BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: format!("0x{}", "11".repeat(32)),
+        complete_prefix: true,
+        covered_through_ms: 1000,
+        source_agreement: "INDEPENDENT_RPC".into(),
+    };
+
     // Point saved referencing anchor A
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("100000"),
             Some("100000"),
             Some(&anchor_a.anchor_id()),
             Some(1000),
             Some(1000),
             Some(1000),
+            Some(1000),
+            Some(1000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("INDEPENDENT_RPC"),
+            Some(&proof_a),
         )
         .await
         .unwrap();
@@ -399,42 +415,69 @@ async fn audit_per_horizon_different_anchors() {
         .await
         .unwrap();
 
+    let proof_a = rh_ats::evidence::BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: format!("0x{}", "aa".repeat(32)),
+        complete_prefix: true,
+        covered_through_ms: 1000,
+        source_agreement: "INDEPENDENT_RPC".into(),
+    };
+    let proof_b = rh_ats::evidence::BoundaryProof {
+        feed_block_number: 105,
+        feed_block_hash: format!("0x{}", "bb".repeat(32)),
+        complete_prefix: true,
+        covered_through_ms: 1050,
+        source_agreement: "INDEPENDENT_RPC".into(),
+    };
+
     // Horizon 0 bound to anchor A
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("100000"),
             Some("100000"),
             Some(&anchor_a.anchor_id()),
             Some(1000),
             Some(1000),
             Some(1000),
+            Some(1000),
+            Some(1000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("INDEPENDENT_RPC"),
+            Some(&proof_a),
         )
         .await
         .unwrap();
 
     // Horizon 50 bound to anchor B
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             50,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("90000"),
             Some("90000"),
             Some(&anchor_b.anchor_id()),
             Some(1050),
             Some(1050),
             Some(1050),
+            Some(1050),
+            Some(1050),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("INDEPENDENT_RPC"),
+            Some(&proof_b),
         )
         .await
         .unwrap();
@@ -486,20 +529,26 @@ async fn audit_curve_point_missing_anchor_is_rejected_or_unknown() {
 
     // Saving status OK without anchor MUST be rejected
     let res = store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("100000"),
             Some("100000"),
             None, // No anchor
             Some(1000),
             Some(1000),
+            Some(1000),
             Some(1020),
+            Some(1020),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("INDEPENDENT_RPC"),
+            None,
         )
         .await;
     assert!(
@@ -507,14 +556,20 @@ async fn audit_curve_point_missing_anchor_is_rejected_or_unknown() {
         "Saving OK curve point without anchor must fail"
     );
 
-    // Saving point with missing anchor/timing is rejected by DB trigger
+    // Saving point with missing gap_code/timing is rejected
     let unk_missing_anchor = store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "UNKNOWN",
             Some("NO_DATA"),
+            None,
+            "INDEPENDENT_RPC",
+            None,
+            None,
+            None,
+            None,
             None,
             None,
             None,
@@ -530,22 +585,28 @@ async fn audit_curve_point_missing_anchor_is_rejected_or_unknown() {
         "Saving curve point with missing anchor and timing must be rejected by DB trigger"
     );
 
-    // Saving UNKNOWN point with complete evidence metadata and non-empty reason succeeds
+    // Saving UNKNOWN point with complete evidence metadata and valid gap_code succeeds
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "UNKNOWN",
             Some("FUTURE_KNOWLEDGE"),
+            Some("FUTURE_KNOWLEDGE"),
+            "INDEPENDENT_RPC",
             None,
             None,
             Some(&anchor.anchor_id()),
             Some(1000),
             Some(950),
+            Some(950),
             Some(1050),
+            Some(1050),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("INDEPENDENT_RPC"),
+            None,
         )
         .await
         .unwrap();
@@ -575,8 +636,8 @@ fn audit_c_curve_uses_knowledge_ready_origin() {
         block_hash: format!("0x{}", "33".repeat(32)),
         complete_prefix: true,
     };
-    let knowledge = Knowledge {
-        anchor,
+    let base_knowledge = Knowledge {
+        anchor: anchor.clone(),
         received_at_ms: 1000,
         validated_at_ms: 1200,
         computed_at_ms: 1300, // Causal origin t0 = max(1000, 1200, 1300) = 1300
@@ -584,21 +645,41 @@ fn audit_c_curve_uses_knowledge_ready_origin() {
         gap: false,
     };
 
-    let canonical_profits = [(0, Some(50_000), None), (50, Some(40_000), None)];
-    let causal_profits = [(0, Some(50_000), None), (50, Some(40_000), None)];
-    let c_eval = canonical_profits.map(Into::into);
-    let causal_eval = causal_profits.map(Into::into);
+    let proof = BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 2000,
+        source_agreement: "DEMO".into(),
+    };
 
-    let report = build_dual_curves("ep-causal-origin", &knowledge, 1000, &c_eval, &causal_eval);
+    let mut selector = HorizonStateSelector::new();
+    selector.add_observation(HorizonStateObservation {
+        anchor: anchor.clone(),
+        state_time_ms: 1000,
+        received_at_ms: 1000,
+        validated_at_ms: 1200,
+        computed_at_ms: 1300,
+        reconstructed_at_ms: Some(1300),
+        boot_id: "boot-test".into(),
+        gap: false,
+        boundary_proof: Some(proof),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    let report = build_dual_curves("ep-causal-origin", &base_knowledge, 1000, &selector);
 
     // C curve at horizon 50:
     // C origin is 1300. Target time is 1300 + 50 = 1350 (NOT 1000 + 50 = 1050!).
-    // In old code, target was 1050 < causal_t0 (1300), so horizon 50 was erroneously marked STATE_NOT_READY.
-    // In repaired code, target is 1350 >= 1300, and profit is available, so status is OK!
+    // Observation at state_time 1000 has ready = 1300 <= 1350, so status is OK!
     let c_50 = report.c_curve.iter().find(|p| p.horizon_ms == 50).unwrap();
     assert_eq!(c_50.status, "OK");
     assert_eq!(c_50.target_time_ms, Some(1350));
-    assert_eq!(c_50.state_time_ms, Some(1000)); // State time is actual_state_time_ms
+    assert_eq!(c_50.state_time_ms, Some(1000));
     assert_eq!(c_50.actual_state_time_ms, Some(1000));
     assert_eq!(c_50.knowledge_ready_ms, Some(1300));
 
@@ -607,8 +688,14 @@ fn audit_c_curve_uses_knowledge_ready_origin() {
     assert_eq!(r_50.target_time_ms, Some(1050));
     assert_eq!(r_50.state_time_ms, Some(1000));
 
-    // Missing observation (e.g. horizon 100) must NOT be fabricated; remains UNKNOWN
-    let c_100 = report.c_curve.iter().find(|p| p.horizon_ms == 100).unwrap();
+    // Missing observation (empty selector) remains UNKNOWN
+    let empty_selector = HorizonStateSelector::new();
+    let empty_report = build_dual_curves("ep-empty", &base_knowledge, 1000, &empty_selector);
+    let c_100 = empty_report
+        .c_curve
+        .iter()
+        .find(|p| p.horizon_ms == 100)
+        .unwrap();
     assert_eq!(c_100.status, "UNKNOWN");
     assert_eq!(
         c_100.reason.as_deref(),
@@ -1286,8 +1373,44 @@ async fn audit_ats08_capital_and_opportunity_semantics() {
     };
     store.save_capital_scenario(&sc_a).await.unwrap();
 
+    let anchor_a = Anchor {
+        chain_id: 4663,
+        block_number: 100,
+        block_hash: format!("0x{}", "11".repeat(32)),
+        complete_prefix: true,
+    };
     store
-        .save_capital_event(
+        .save_state_anchor(&anchor_a, "DEMO_SYNTHETIC_REPLAY", 1000, 1000)
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-A",
+            None,
+            "run-A",
+            "0xroute1",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor_a.anchor_id()),
+            Some(&anchor_a.block_hash),
+            Some(1000),
+            "DEMO_SYNTHETIC",
+            1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC_REPLAY",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_capital_event_v6(
             "ev-A",
             "run-A",
             "ep-A",
@@ -1296,6 +1419,8 @@ async fn audit_ats08_capital_and_opportunity_semantics() {
             2000,
             "USDC",
             &sc_a.scenario_id,
+            "qs-A",
+            Some(1000),
         )
         .await
         .unwrap();
@@ -1340,8 +1465,44 @@ async fn audit_ats08_capital_and_opportunity_semantics() {
     };
     store.save_capital_scenario(&sc_b).await.unwrap();
 
+    let anchor_b = Anchor {
+        chain_id: 4663,
+        block_number: 200,
+        block_hash: format!("0x{}", "22".repeat(32)),
+        complete_prefix: true,
+    };
     store
-        .save_capital_event(
+        .save_state_anchor(&anchor_b, "DEMO_SYNTHETIC_REPLAY", 2000, 2000)
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-B",
+            None,
+            "run-B",
+            "0xrouteB",
+            200,
+            "200000000",
+            "202000000",
+            Some(0),
+            Some("2000000"),
+            Some(&anchor_b.anchor_id()),
+            Some(&anchor_b.block_hash),
+            Some(2000),
+            "DEMO_SYNTHETIC",
+            2000,
+            2000,
+            2000,
+            "DEMO_SYNTHETIC_REPLAY",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_capital_event_v6(
             "ev-B",
             "run-B",
             "ep-B",
@@ -1350,6 +1511,8 @@ async fn audit_ats08_capital_and_opportunity_semantics() {
             3000,
             "USDC",
             &sc_b.scenario_id,
+            "qs-B",
+            Some(2000),
         )
         .await
         .unwrap();
@@ -1749,27 +1912,39 @@ async fn audit_ats08_opportunity_window_100_blocks_and_capital_isolation() {
 
     for bn in 1000..1100 {
         let block_time = 10_000 + (bn - 1000) * 1000;
+        let anc_id = format!("anchor-{}", bn);
+        let blk_hash = format!("hash-{}", bn);
+        sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES (?, 4663, ?, ?, 'DEMO_SYNTHETIC', 1, ?, ?)")
+            .bind(&anc_id)
+            .bind(bn as i64)
+            .bind(&blk_hash)
+            .bind(block_time as i64)
+            .bind(block_time as i64)
+            .execute(store.pool())
+            .await
+            .unwrap();
+
         let ev = [
             rh_ats::store::OpportunityObservationEvidence::new(
                 Some("1000"),
                 true,
                 true,
-                Some("anchor-1"),
-                Some("hash-1"),
+                Some(&anc_id),
+                Some(&blk_hash),
             ),
             rh_ats::store::OpportunityObservationEvidence::new(
                 Some("2000"),
                 true,
                 true,
-                Some("anchor-1"),
-                Some("hash-1"),
+                Some(&anc_id),
+                Some(&blk_hash),
             ),
             rh_ats::store::OpportunityObservationEvidence::new(
                 Some("3000"),
                 true,
                 true,
-                Some("anchor-1"),
-                Some("hash-1"),
+                Some(&anc_id),
+                Some(&blk_hash),
             ),
         ];
         let _win_id = store
@@ -1802,8 +1977,34 @@ async fn audit_ats08_opportunity_window_100_blocks_and_capital_isolation() {
                 .unwrap()
             {
                 scheduled_events += 1;
+                let qs_id = format!("qs-{}", episode_id);
                 store
-                    .save_capital_event(
+                    .save_quote_sample(
+                        &qs_id,
+                        None,
+                        run_id,
+                        route_hash,
+                        bn,
+                        &size.to_string(),
+                        &size.to_string(),
+                        Some(0),
+                        Some("0"),
+                        Some(&anc_id),
+                        Some(&blk_hash),
+                        Some(block_time),
+                        "DEMO_SYNTHETIC",
+                        block_time,
+                        block_time,
+                        block_time,
+                        "DEMO_SYNTHETIC",
+                        "12ms_BLOCK_TICK",
+                        Some(0),
+                    )
+                    .await
+                    .unwrap();
+
+                store
+                    .save_capital_event_v6(
                         &format!("cap-{}", episode_id),
                         run_id,
                         &episode_id,
@@ -1812,6 +2013,8 @@ async fn audit_ats08_opportunity_window_100_blocks_and_capital_isolation() {
                         block_time + 2000,
                         "USDC",
                         &sc.scenario_id,
+                        &qs_id,
+                        Some(block_time),
                     )
                     .await
                     .unwrap();
@@ -2008,9 +2211,120 @@ async fn audit_ats08_capital_summary_cross_token_and_clamping() {
     let sc_100_id = format!("{}:USDC:100U", run_id);
     let sc_weth_id = format!("{}:WETH:1000U", run_id);
 
+    let anchor_cap = Anchor {
+        chain_id: 4663,
+        block_number: 100,
+        block_hash: format!("0x{}", "33".repeat(32)),
+        complete_prefix: true,
+    };
+    store
+        .save_state_anchor(&anchor_cap, "DEMO_SYNTHETIC", 5000, 5000)
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-u1",
+            None,
+            run_id,
+            "0xroute1",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor_cap.anchor_id()),
+            Some(&anchor_cap.block_hash),
+            Some(5000),
+            "DEMO_SYNTHETIC",
+            12000,
+            12000,
+            12000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-u2",
+            None,
+            run_id,
+            "0xroute2",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor_cap.anchor_id()),
+            Some(&anchor_cap.block_hash),
+            Some(5000),
+            "DEMO_SYNTHETIC",
+            28000,
+            28000,
+            28000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-u3",
+            None,
+            run_id,
+            "0xroute3",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor_cap.anchor_id()),
+            Some(&anchor_cap.block_hash),
+            Some(5000),
+            "DEMO_SYNTHETIC",
+            5000,
+            5000,
+            5000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-w1",
+            None,
+            run_id,
+            "0xroute4",
+            100,
+            "2000000000000000000",
+            "2020000000000000000",
+            Some(0),
+            Some("20000000000000000"),
+            Some(&anchor_cap.anchor_id()),
+            Some(&anchor_cap.block_hash),
+            Some(5000),
+            "DEMO_SYNTHETIC",
+            14000,
+            14000,
+            14000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
     // Event 1: USDC [12000, 16000] (fully inside run, dur = 4000)
     store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-u1",
             run_id,
             "ep-1",
@@ -2019,13 +2333,15 @@ async fn audit_ats08_capital_summary_cross_token_and_clamping() {
             16000,
             "USDC",
             &sc_100_id,
+            "qs-u1",
+            Some(12000),
         )
         .await
         .unwrap();
 
     // Event 2: USDC [28000, 35000] (crosses stop_at_ms of 30000 -> must clamp to [28000, 30000], dur = 2000)
     store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-u2",
             run_id,
             "ep-2",
@@ -2034,13 +2350,15 @@ async fn audit_ats08_capital_summary_cross_token_and_clamping() {
             35000,
             "USDC",
             &sc_100_id,
+            "qs-u2",
+            Some(28000),
         )
         .await
         .unwrap();
 
     // Event 3: USDC [5000, 11000] (crosses started_at_ms of 10000 -> must clamp to [10000, 11000], dur = 1000)
     store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-u3",
             run_id,
             "ep-3",
@@ -2049,13 +2367,15 @@ async fn audit_ats08_capital_summary_cross_token_and_clamping() {
             11000,
             "USDC",
             &sc_100_id,
+            "qs-u3",
+            Some(5000),
         )
         .await
         .unwrap();
 
     // Event 4: WETH [14000, 20000] (different token -> MUST NOT be counted in USDC summary)
     store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-w1",
             run_id,
             "ep-4",
@@ -2064,6 +2384,8 @@ async fn audit_ats08_capital_summary_cross_token_and_clamping() {
             20000,
             "WETH",
             &sc_weth_id,
+            "qs-w1",
+            Some(14000),
         )
         .await
         .unwrap();
@@ -2154,21 +2476,34 @@ async fn audit_ats09_two_runs_api_isolation_and_curves_validation() {
         )
         .await
         .unwrap();
+    let proof1 = BoundaryProof {
+        feed_block_number: anchor1.block_number,
+        feed_block_hash: anchor1.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 1000,
+        source_agreement: "INDEPENDENT_RPC".into(),
+    };
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             "ep-1",
             "R",
             0,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("100"),
             Some("100"),
             Some(&anchor1.anchor_id()),
             Some(1000),
             Some(1000),
             Some(1000),
+            Some(1000),
+            Some(1000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("b1"),
-            Some("AGREE"),
+            Some(&proof1),
         )
         .await
         .unwrap();
@@ -2198,21 +2533,34 @@ async fn audit_ats09_two_runs_api_isolation_and_curves_validation() {
         )
         .await
         .unwrap();
+    let proof2 = BoundaryProof {
+        feed_block_number: anchor2.block_number,
+        feed_block_hash: anchor2.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 2000,
+        source_agreement: "INDEPENDENT_RPC".into(),
+    };
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             "ep-2",
             "R",
             0,
             "OK",
             None,
+            None,
+            "INDEPENDENT_RPC",
             Some("200"),
             Some("200"),
             Some(&anchor2.anchor_id()),
             Some(2000),
             Some(2000),
             Some(2000),
+            Some(2000),
+            Some(2000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("b2"),
-            Some("AGREE"),
+            Some(&proof2),
         )
         .await
         .unwrap();
@@ -2439,7 +2787,7 @@ fn audit_ats04_real_point_construction_enforces_usable_at_and_coherence() {
         complete_prefix: false,
     };
     let mut k_bad_anchor = base_k.clone();
-    k_bad_anchor.anchor = invalid_anchor;
+    k_bad_anchor.anchor = invalid_anchor.clone();
 
     // 2. Empty boot_id must produce UNKNOWN / EMPTY_BOOT_ID
     let mut k_empty_boot = base_k.clone();
@@ -2468,54 +2816,153 @@ fn audit_ats04_real_point_construction_enforces_usable_at_and_coherence() {
     let mut k_anchor_201 = base_k.clone();
     k_anchor_201.anchor = anchor_201.clone();
 
-    let canonical_eval = vec![
-        PointEvaluation {
-            horizon_ms: 0,
-            profit: Some(50_000),
-            reason: None,
-            knowledge: Some(k_bad_anchor),
-        },
-        PointEvaluation {
-            horizon_ms: 50,
-            profit: Some(50_000),
-            reason: None,
-            knowledge: Some(k_empty_boot),
-        },
-        PointEvaluation {
-            horizon_ms: 100,
-            profit: Some(50_000),
-            reason: None,
-            knowledge: Some(k_gap),
-        },
-        PointEvaluation {
-            horizon_ms: 250,
-            profit: Some(50_000),
-            reason: None,
-            knowledge: Some(k_cross_boot),
-        },
-        PointEvaluation {
-            horizon_ms: 500,
-            profit: Some(50_000),
-            reason: None,
-            knowledge: Some(k_bad_clock),
-        },
-        PointEvaluation {
-            horizon_ms: 1000,
-            profit: Some(70_000),
-            reason: None,
-            knowledge: Some(k_anchor_201.clone()),
-        },
-    ];
+    let mut selector = HorizonStateSelector::new();
 
-    let causal_eval = canonical_eval.clone();
+    // 0ms: invalid anchor
+    selector.add_observation(HorizonStateObservation {
+        anchor: invalid_anchor,
+        state_time_ms: 1000,
+        received_at_ms: 1000,
+        validated_at_ms: 1010,
+        computed_at_ms: 1020,
+        reconstructed_at_ms: Some(1020),
+        boot_id: "boot-primary".into(),
+        gap: false,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 200,
+            feed_block_hash: "0x1234".into(),
+            complete_prefix: false,
+            covered_through_ms: 1000,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
 
-    let report = build_dual_curves(
-        "ep-test-ats04",
-        &base_k,
-        1000,
-        &canonical_eval,
-        &causal_eval,
-    );
+    // 50ms: empty boot_id
+    selector.add_observation(HorizonStateObservation {
+        anchor: base_anchor.clone(),
+        state_time_ms: 1050,
+        received_at_ms: 1050,
+        validated_at_ms: 1050,
+        computed_at_ms: 1050,
+        reconstructed_at_ms: Some(1050),
+        boot_id: "".into(),
+        gap: false,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 100,
+            feed_block_hash: base_anchor.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: 1050,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    // 100ms: gap
+    selector.add_observation(HorizonStateObservation {
+        anchor: base_anchor.clone(),
+        state_time_ms: 1100,
+        received_at_ms: 1100,
+        validated_at_ms: 1100,
+        computed_at_ms: 1100,
+        reconstructed_at_ms: Some(1100),
+        boot_id: "boot-primary".into(),
+        gap: true,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 100,
+            feed_block_hash: base_anchor.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: 1100,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    // 250ms: boot coherence mismatch
+    selector.add_observation(HorizonStateObservation {
+        anchor: base_anchor.clone(),
+        state_time_ms: 1250,
+        received_at_ms: 1250,
+        validated_at_ms: 1250,
+        computed_at_ms: 1250,
+        reconstructed_at_ms: Some(1250),
+        boot_id: "boot-other".into(),
+        gap: false,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 100,
+            feed_block_hash: base_anchor.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: 1250,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    // 500ms: clock coherence mismatch
+    selector.add_observation(HorizonStateObservation {
+        anchor: base_anchor.clone(),
+        state_time_ms: 1500,
+        received_at_ms: 1550,
+        validated_at_ms: 1550,
+        computed_at_ms: 1510,
+        reconstructed_at_ms: Some(1510),
+        boot_id: "boot-primary".into(),
+        gap: false,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 100,
+            feed_block_hash: base_anchor.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: 1500,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    // 1000ms: valid anchor 201
+    selector.add_observation(HorizonStateObservation {
+        anchor: anchor_201.clone(),
+        state_time_ms: 2000,
+        received_at_ms: 2000,
+        validated_at_ms: 2000,
+        computed_at_ms: 2000,
+        reconstructed_at_ms: Some(2000),
+        boot_id: "boot-primary".into(),
+        gap: false,
+        boundary_proof: Some(BoundaryProof {
+            feed_block_number: 201,
+            feed_block_hash: anchor_201.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: 3000,
+            source_agreement: "DEMO".into(),
+        }),
+        net_profit: Some(70_000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    let report = build_dual_curves("ep-test-ats04", &base_k, 1000, &selector);
 
     // R curve assertions
     let r_0 = report.r_curve.iter().find(|p| p.horizon_ms == 0).unwrap();
@@ -2917,16 +3364,19 @@ async fn audit_ats08_cli_replay_storage_separation_and_quote_samples() {
             .unwrap();
     assert_eq!(windows, 2, "Replay must produce 2 opportunity windows");
 
-    // 2. opportunity_quote_samples count == 15
+    // 2. opportunity_quote_samples count == 35 (5 blocks * 7 sizes)
     let quote_samples: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM opportunity_quote_samples WHERE run_id = ?")
             .bind(&unique_run_id)
             .fetch_one(pool)
             .await
             .unwrap();
-    assert_eq!(quote_samples, 15, "Must have exactly 15 quote samples");
+    assert_eq!(
+        quote_samples, 35,
+        "Must have exactly 35 quote samples (5 blocks * 7 sizes)"
+    );
 
-    // 3. episodes count == 2 (one representative episode per positive window, NOT 15!)
+    // 3. episodes count == 2 (one representative episode per positive window, NOT 35!)
     let episodes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM episodes WHERE run_id = ?")
         .bind(&unique_run_id)
         .fetch_one(pool)
@@ -2934,7 +3384,7 @@ async fn audit_ats08_cli_replay_storage_separation_and_quote_samples() {
         .unwrap();
     assert_eq!(
         episodes, 2,
-        "Storage separation must hold: exactly 2 representative episodes, never 15 raw quote samples"
+        "Storage separation must hold: exactly 2 representative episodes, never 35 raw quote samples"
     );
 
     // 4. No block/size IDs in episodes
@@ -3089,8 +3539,8 @@ fn audit_ats04_clock_coherence_and_per_point_state_time() {
     };
     assert!(k_invalid_val.usable_at(210).is_err());
 
-    let pts = [PointEvaluation::from((0, Some(100000), None))];
-    let report_invalid_val = build_dual_curves("ep-1", &k_invalid_val, 200, &pts, &pts);
+    let selector_empty = HorizonStateSelector::new();
+    let report_invalid_val = build_dual_curves("ep-1", &k_invalid_val, 200, &selector_empty);
     assert_eq!(report_invalid_val.r_curve[0].status, "UNKNOWN");
     assert_eq!(
         report_invalid_val.r_curve[0].reason.as_deref(),
@@ -3113,7 +3563,7 @@ fn audit_ats04_clock_coherence_and_per_point_state_time() {
     };
     assert!(k_invalid_comp.usable_at(210).is_err());
 
-    let report_invalid_comp = build_dual_curves("ep-2", &k_invalid_comp, 200, &pts, &pts);
+    let report_invalid_comp = build_dual_curves("ep-2", &k_invalid_comp, 200, &selector_empty);
     assert_eq!(report_invalid_comp.r_curve[0].status, "UNKNOWN");
     assert_eq!(
         report_invalid_comp.r_curve[0].reason.as_deref(),
@@ -3125,7 +3575,7 @@ fn audit_ats04_clock_coherence_and_per_point_state_time() {
         Some("CLOCK_COHERENCE_MISMATCH")
     );
 
-    // 3. For R points with PointEvaluation.knowledge, state_time_ms corresponds to that point knowledge, not feed_received_ms
+    // 3. For R points, state_time_ms corresponds to observation state_time_ms, not feed_received_ms
     let base_k = Knowledge {
         anchor: valid_anchor.clone(),
         received_at_ms: 100,
@@ -3134,32 +3584,69 @@ fn audit_ats04_clock_coherence_and_per_point_state_time() {
         boot_id: "boot-1".into(),
         gap: false,
     };
-    let point_k = Knowledge {
+
+    let mut selector = HorizonStateSelector::new();
+    let proof0 = BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: valid_anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 100,
+        source_agreement: "DEMO".into(),
+    };
+    selector.add_observation(HorizonStateObservation {
         anchor: valid_anchor.clone(),
-        received_at_ms: 150, // Distinct state time
-        validated_at_ms: 151,
-        computed_at_ms: 152,
+        state_time_ms: 100,
+        received_at_ms: 100,
+        validated_at_ms: 101,
+        computed_at_ms: 102,
+        reconstructed_at_ms: Some(102),
         boot_id: "boot-1".into(),
         gap: false,
-    };
+        boundary_proof: Some(proof0),
+        net_profit: Some(50000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
 
-    let r_evals = [
-        PointEvaluation::from((0, Some(50000), None)), // uses base_k
-        PointEvaluation::from((50, Some(60000), None, Some(point_k))), // uses point_k
-    ];
-    let report = build_dual_curves("ep-3", &base_k, 100, &r_evals, &[]);
+    let proof50 = BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: valid_anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 150,
+        source_agreement: "DEMO".into(),
+    };
+    selector.add_observation(HorizonStateObservation {
+        anchor: valid_anchor.clone(),
+        state_time_ms: 150,
+        received_at_ms: 150,
+        validated_at_ms: 151,
+        computed_at_ms: 152,
+        reconstructed_at_ms: Some(152),
+        boot_id: "boot-1".into(),
+        gap: false,
+        boundary_proof: Some(proof50),
+        net_profit: Some(60000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    let report = build_dual_curves("ep-3", &base_k, 100, &selector);
     let p0 = report.r_curve.iter().find(|p| p.horizon_ms == 0).unwrap();
     let p50 = report.r_curve.iter().find(|p| p.horizon_ms == 50).unwrap();
 
     assert_eq!(
         p0.state_time_ms,
         Some(100),
-        "Base knowledge point should use feed_received_ms"
+        "Base observation point should use state_time_ms 100"
     );
     assert_eq!(
         p50.state_time_ms,
         Some(150),
-        "Point with explicit knowledge must use point knowledge received_at_ms, not global feed_received_ms"
+        "Observation point must use its own state_time_ms 150"
     );
 }
 
@@ -3428,33 +3915,37 @@ fn audit_v2_p1_fixed_rc_origins_and_future_knowledge_counterexample() {
         gap: false,
     };
 
+    let proof = BoundaryProof {
+        feed_block_number: anchor.block_number,
+        feed_block_hash: anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 1050,
+        source_agreement: "DEMO".into(),
+    };
+
     // Candidate point for C curve at h = 50:
     // Episode C origin is fixed at c_t0 = 1000, target(50) = 1050.
     // Candidate has causal_ready_ms = 1200 > target(1050).
     // MUST be rejected with UNKNOWN / FUTURE_KNOWLEDGE, profit null!
-    let future_candidate_knowledge = Knowledge {
+    let mut sel_future = HorizonStateSelector::new();
+    sel_future.add_observation(HorizonStateObservation {
         anchor: anchor.clone(),
+        state_time_ms: 1000,
         received_at_ms: 1000,
         validated_at_ms: 1100,
         computed_at_ms: 1200, // Ready at 1200 > 1050
+        reconstructed_at_ms: Some(1200),
         boot_id: "boot-v2".into(),
         gap: false,
-    };
+        boundary_proof: Some(proof.clone()),
+        net_profit: Some(50_000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
 
-    let causal_eval = vec![PointEvaluation {
-        horizon_ms: 50,
-        profit: Some(50_000),
-        reason: None,
-        knowledge: Some(future_candidate_knowledge),
-    }];
-
-    let report = build_dual_curves(
-        "ep-v2-origin-test",
-        &base_knowledge,
-        1000,
-        &[],
-        &causal_eval,
-    );
+    let report = build_dual_curves("ep-v2-origin-test", &base_knowledge, 1000, &sel_future);
 
     let c_50 = report
         .c_curve
@@ -3477,27 +3968,25 @@ fn audit_v2_p1_fixed_rc_origins_and_future_knowledge_counterexample() {
     assert_eq!(c_50.knowledge_ready_ms, Some(1200));
 
     // Valid candidate ready at 1040 <= 1050 is OK
-    let valid_candidate = Knowledge {
+    let mut sel_valid = HorizonStateSelector::new();
+    sel_valid.add_observation(HorizonStateObservation {
         anchor: anchor.clone(),
+        state_time_ms: 1000,
         received_at_ms: 1000,
         validated_at_ms: 1020,
         computed_at_ms: 1040, // 1040 <= 1050
+        reconstructed_at_ms: Some(1040),
         boot_id: "boot-v2".into(),
         gap: false,
-    };
-    let causal_eval_valid = vec![PointEvaluation {
-        horizon_ms: 50,
-        profit: Some(40_000),
-        reason: None,
-        knowledge: Some(valid_candidate),
-    }];
-    let report_valid = build_dual_curves(
-        "ep-v2-origin-valid",
-        &base_knowledge,
-        1000,
-        &[],
-        &causal_eval_valid,
-    );
+        boundary_proof: Some(proof.clone()),
+        net_profit: Some(40_000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    let report_valid = build_dual_curves("ep-v2-origin-valid", &base_knowledge, 1000, &sel_valid);
     let c_50_valid = report_valid
         .c_curve
         .iter()
@@ -3508,42 +3997,55 @@ fn audit_v2_p1_fixed_rc_origins_and_future_knowledge_counterexample() {
 
     // Candidate point for R curve at h = 50:
     // Episode R origin is fixed at r_t0 = feed_received_ms = 1000, target(50) = 1050.
-    // Candidate has actual_state_time_ms = 1000 <= target(1050), but knowledge_ready_ms = 1100 > target(1050).
-    // Gating on r_ready > r_target MUST produce UNKNOWN / FUTURE_KNOWLEDGE, with actual_state_time_ms preserved!
-    let r_future_ready_candidate = Knowledge {
+    // Candidate has actual_state_time_ms = 1000 <= target(1050).
+    // Under RetrospectiveFeedAligned (R), historical reconstruction after target (ready = 1100 > 1050)
+    // is permitted when the boundary is proven complete.
+    // Under CausalAvailableInformation (C), ready > target strictly produces UNKNOWN / FUTURE_KNOWLEDGE.
+    let mut sel_r_future = HorizonStateSelector::new();
+    sel_r_future.add_observation(HorizonStateObservation {
         anchor: anchor.clone(),
-        received_at_ms: 1000, // actual_state_time <= target
+        state_time_ms: 1000, // actual_state_time <= target
+        received_at_ms: 1000,
         validated_at_ms: 1020,
         computed_at_ms: 1100, // ready > target (1100 > 1050)
+        reconstructed_at_ms: Some(1100),
         boot_id: "boot-v2".into(),
         gap: false,
-    };
-    let canonical_eval_r_future = vec![PointEvaluation {
-        horizon_ms: 50,
-        profit: Some(60_000),
-        reason: None,
-        knowledge: Some(r_future_ready_candidate),
-    }];
-    let report_r_future = build_dual_curves(
-        "ep-v2-r-future-test",
-        &base_knowledge,
-        1000,
-        &canonical_eval_r_future,
-        &[],
-    );
+        boundary_proof: Some(proof),
+        net_profit: Some(60_000),
+        explicit_reason: None,
+        source_provenance: Some("DEMO".into()),
+        source_resolution: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+
+    let report_r_future =
+        build_dual_curves("ep-v2-r-future-test", &base_knowledge, 1000, &sel_r_future);
     let r_50 = report_r_future
         .r_curve
         .iter()
         .find(|p| p.horizon_ms == 50)
         .expect("r_50");
     assert_eq!(
-        r_50.status, "UNKNOWN",
-        "R point with ready > target must be UNKNOWN"
+        r_50.status, "OK",
+        "R point with proven boundary permits reconstruction after target"
     );
-    assert_eq!(r_50.reason.as_deref(), Some("FUTURE_KNOWLEDGE"));
-    assert!(r_50.profit_raw.is_none());
+    assert_eq!(r_50.profit_raw.as_deref(), Some("60000"));
     assert_eq!(r_50.target_time_ms, Some(1050));
     assert_eq!(r_50.actual_state_time_ms, Some(1000));
+    assert_eq!(r_50.knowledge_ready_ms, Some(1100));
+
+    let c_50 = report_r_future
+        .c_curve
+        .iter()
+        .find(|p| p.horizon_ms == 50)
+        .expect("c_50");
+    assert_eq!(
+        c_50.status, "UNKNOWN",
+        "C point with ready > target must be UNKNOWN / FUTURE_KNOWLEDGE"
+    );
+    assert_eq!(c_50.reason.as_deref(), Some("FUTURE_KNOWLEDGE"));
+    assert!(c_50.profit_raw.is_none());
     assert_eq!(r_50.knowledge_ready_ms, Some(1100));
 }
 
@@ -3560,32 +4062,74 @@ async fn audit_v2_p1_opportunity_window_lifecycle_and_reopen() {
         .unwrap();
     let route = "0xcycle_v2_lifecycle";
 
-    sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES (?, 4663, ?, ?, 'DEMO_SYNTHETIC', 1, 1000, 1000)")
-        .bind("anchor-1")
-        .bind(100i64)
-        .bind("hash-1")
-        .execute(store.pool())
-        .await
-        .unwrap();
+    for (bn, t) in [
+        (100, 1000),
+        (101, 1200),
+        (102, 1400),
+        (103, 1600),
+        (104, 1800),
+    ] {
+        sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES (?, 4663, ?, ?, 'DEMO_SYNTHETIC', 1, ?, ?)")
+            .bind(format!("anchor-{}", bn))
+            .bind(bn as i64)
+            .bind(format!("hash-{}", bn))
+            .bind(t as i64)
+            .bind(t as i64)
+            .execute(store.pool())
+            .await
+            .unwrap();
+    }
 
-    let pos_ev = [rh_ats::store::OpportunityObservationEvidence::new(
+    let a100 = "anchor-100";
+    let h100 = "hash-100";
+    let a101 = "anchor-101";
+    let h101 = "hash-101";
+    let a102 = "anchor-102";
+    let h102 = "hash-102";
+    let a103 = "anchor-103";
+    let h103 = "hash-103";
+    let a104 = "anchor-104";
+    let h104 = "hash-104";
+
+    let pos_100 = [rh_ats::store::OpportunityObservationEvidence::new(
         Some("50000"),
         true,
         true,
-        Some("anchor-1"),
-        Some("hash-1"),
+        Some(a100),
+        Some(h100),
     )];
-    let neg_ev = [rh_ats::store::OpportunityObservationEvidence::new(
+    let pos_101 = [rh_ats::store::OpportunityObservationEvidence::new(
+        Some("50000"),
+        true,
+        true,
+        Some(a101),
+        Some(h101),
+    )];
+    let neg_102 = [rh_ats::store::OpportunityObservationEvidence::new(
         Some("-500"),
         true,
         true,
-        Some("anchor-1"),
-        Some("hash-1"),
+        Some(a102),
+        Some(h102),
+    )];
+    let neg_103 = [rh_ats::store::OpportunityObservationEvidence::new(
+        Some("-500"),
+        true,
+        true,
+        Some(a103),
+        Some(h103),
+    )];
+    let pos_104 = [rh_ats::store::OpportunityObservationEvidence::new(
+        Some("50000"),
+        true,
+        true,
+        Some(a104),
+        Some(h104),
     )];
 
     // Block 1: Positive => Opens window seq 1 (OPEN)
     let w1 = store
-        .process_opportunity_observation(run_id, route, 100, 1000, &pos_ev)
+        .process_opportunity_observation(run_id, route, 100, 1000, &pos_100)
         .await
         .unwrap();
     assert!(w1.is_some());
@@ -3593,14 +4137,14 @@ async fn audit_v2_p1_opportunity_window_lifecycle_and_reopen() {
 
     // Block 2: Positive => Extends window seq 1 (still OPEN)
     let w2 = store
-        .process_opportunity_observation(run_id, route, 101, 1200, &pos_ev)
+        .process_opportunity_observation(run_id, route, 101, 1200, &pos_101)
         .await
         .unwrap();
     assert_eq!(w2.as_ref(), Some(&w1_id));
 
     // Block 3: Complete nonpositive => Closes window seq 1 (CLOSED) and returns None (not attached to positive window)
     let w3 = store
-        .process_opportunity_observation(run_id, route, 102, 1400, &neg_ev)
+        .process_opportunity_observation(run_id, route, 102, 1400, &neg_102)
         .await
         .unwrap();
     assert!(
@@ -3610,14 +4154,14 @@ async fn audit_v2_p1_opportunity_window_lifecycle_and_reopen() {
 
     // Block 4: Complete nonpositive => Does NOT open window (None)
     let w4 = store
-        .process_opportunity_observation(run_id, route, 103, 1600, &neg_ev)
+        .process_opportunity_observation(run_id, route, 103, 1600, &neg_103)
         .await
         .unwrap();
     assert!(w4.is_none());
 
     // Block 5: Positive => Opens new window seq 2 (OPEN)
     let w5 = store
-        .process_opportunity_observation(run_id, route, 104, 1800, &pos_ev)
+        .process_opportunity_observation(run_id, route, 104, 1800, &pos_104)
         .await
         .unwrap();
     assert!(w5.is_some());
@@ -3924,9 +4468,14 @@ async fn audit_v2_p2_append_only_economic_evidence_and_conflict_detection() {
             Some("0"),
             Some("anc-qs-1"),
             Some("0xhash-qs-1"),
-            None,
+            Some(1000),
             "Q",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await
         .unwrap();
@@ -3943,9 +4492,14 @@ async fn audit_v2_p2_append_only_economic_evidence_and_conflict_detection() {
             Some("99999"),
             Some("anc-qs-1"),
             Some("0xhash-qs-1"),
-            None,
+            Some(1000),
             "Q",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(qs_conflict.is_err());
@@ -4201,8 +4755,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 1. Missing anchor => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', NULL, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', NULL, 1010, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .execute(pool)
@@ -4214,8 +4768,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 2. Missing target_time_ms => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', ?, NULL, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', ?, NULL, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4228,8 +4782,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 3. Status OK with null profit => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'OK', NULL, NULL, '1000', ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'OK', NULL, NULL, '1000', ?, 1010, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4240,8 +4794,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 4. Status OK with non-null reason => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'OK', 'SOME_REASON', '1000', '1000', ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'OK', 'SOME_REASON', '1000', '1000', ?, 1010, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4252,8 +4806,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 5. Status UNKNOWN with null reason => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'UNKNOWN', NULL, NULL, NULL, ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, gap_code, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'UNKNOWN', NULL, 'STATE_NOT_READY', NULL, NULL, ?, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4264,8 +4818,8 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 6. Status UNKNOWN with profit bounds => rejected
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'UNKNOWN', 'FUTURE_KNOWLEDGE', '1000', NULL, ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, gap_code, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'R', 0, 'UNKNOWN', 'STATE_NOT_READY', 'STATE_NOT_READY', '1000', NULL, ?, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4276,19 +4830,20 @@ async fn audit_v2_curve_evidence_db_triggers() {
 
     // 7. Valid OK point succeeds
     let res_ok = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version, boundary_block_number, boundary_block_hash, boundary_complete_prefix, boundary_covered_through_ms, boundary_source_agreement)
+         VALUES(?, 'R', 0, 'OK', NULL, '1000', '1000', ?, 1010, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6', 100, ?, 1, 1010, 'DEMO_SYNTHETIC')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
+    .bind(&anchor.block_hash)
     .execute(pool)
     .await;
     assert!(res_ok.is_ok());
 
     // 8. Valid UNKNOWN point succeeds
     let res_unk = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution)
-         VALUES(?, 'C', 0, 'UNKNOWN', 'STATE_NOT_READY', NULL, NULL, ?, 1000, 1000, 1000, 'boot1', 'RPC')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, gap_code, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES(?, 'C', 0, 'UNKNOWN', 'STATE_NOT_READY', 'STATE_NOT_READY', NULL, NULL, ?, 1010, 1010, 1010, 'boot1', '12ms_BLOCK_TICK', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(episode_id)
     .bind(anchor.anchor_id())
@@ -4383,7 +4938,7 @@ async fn audit_v2_multi_window_replay() {
             complete_prefix: true,
         };
         store
-            .save_state_anchor(&anchor, "DEMO_SYNTHETIC", block_time, block_time + 10)
+            .save_state_anchor(&anchor, "DEMO_SYNTHETIC", block_time, block_time)
             .await
             .unwrap();
 
@@ -4426,7 +4981,7 @@ async fn audit_v2_multi_window_replay() {
     assert_eq!(ordered_windows.len(), 2);
 
     // Persist representative episodes and dual curves for each window
-    let dummy_eval = [
+    let dummy_eval: [(u64, Option<i128>, Option<&str>); 6] = [
         (0, Some(100_000), None),
         (50, Some(80_000), None),
         (100, Some(60_000), None),
@@ -4434,7 +4989,6 @@ async fn audit_v2_multi_window_replay() {
         (500, Some(20_000), None),
         (1000, Some(5_000), None),
     ];
-    let d_eval = dummy_eval.map(Into::into);
 
     let dummy_pools = vec!["0xpool1".to_string(), "0xpool2".to_string()];
 
@@ -4475,43 +5029,82 @@ async fn audit_v2_multi_window_replay() {
             boot_id: "test-boot".into(),
             gap: false,
         };
-        let rep = build_dual_curves(&ep_id, &k, *recv_time, &d_eval, &d_eval);
+        let mut selector = HorizonStateSelector::new();
+        for (h, p, _) in dummy_eval {
+            let t = *recv_time + h;
+            let proof = BoundaryProof {
+                feed_block_number: anchor.block_number,
+                feed_block_hash: anchor.block_hash.clone(),
+                complete_prefix: true,
+                covered_through_ms: *recv_time + 10_000,
+                source_agreement: "DEMO_SYNTHETIC".into(),
+            };
+            selector.add_observation(HorizonStateObservation {
+                anchor: anchor.clone(),
+                state_time_ms: t,
+                received_at_ms: t,
+                validated_at_ms: t,
+                computed_at_ms: t,
+                reconstructed_at_ms: Some(t),
+                boot_id: "test-boot".into(),
+                gap: false,
+                boundary_proof: Some(proof),
+                net_profit: p,
+                explicit_reason: None,
+                source_resolution: Some("DEMO_SYNTHETIC".into()),
+                source_provenance: Some("DEMO_SYNTHETIC".into()),
+                timing_uncertainty_ms: None,
+            });
+        }
+        let rep = build_dual_curves(&ep_id, &k, *recv_time, &selector);
         for pt in &rep.r_curve {
             store
-                .save_curve_point(
+                .save_curve_point_v6(
                     &ep_id,
                     "R",
                     pt.horizon_ms,
                     &pt.status,
                     pt.reason.as_deref(),
+                    pt.gap_code.as_deref(),
+                    pt.source_provenance.as_deref().unwrap_or("DEMO_SYNTHETIC"),
                     pt.profit_raw.as_deref(),
                     pt.profit_raw.as_deref(),
                     pt.selected_anchor_id.as_deref(),
                     pt.target_time_ms,
                     pt.actual_state_time_ms,
+                    pt.received_at_ms,
                     pt.knowledge_ready_ms,
-                    pt.boot_id.as_deref(),
+                    pt.reconstructed_at_ms,
+                    pt.timing_uncertainty_ms,
                     pt.source_resolution.as_deref(),
+                    pt.boot_id.as_deref(),
+                    pt.boundary_proof.as_ref(),
                 )
                 .await
                 .unwrap();
         }
         for pt in &rep.c_curve {
             store
-                .save_curve_point(
+                .save_curve_point_v6(
                     &ep_id,
                     "C",
                     pt.horizon_ms,
                     &pt.status,
                     pt.reason.as_deref(),
+                    pt.gap_code.as_deref(),
+                    pt.source_provenance.as_deref().unwrap_or("DEMO_SYNTHETIC"),
                     pt.profit_raw.as_deref(),
                     pt.profit_raw.as_deref(),
                     pt.selected_anchor_id.as_deref(),
                     pt.target_time_ms,
                     pt.actual_state_time_ms,
+                    pt.received_at_ms,
                     pt.knowledge_ready_ms,
-                    pt.boot_id.as_deref(),
+                    pt.reconstructed_at_ms,
+                    pt.timing_uncertainty_ms,
                     pt.source_resolution.as_deref(),
+                    pt.boot_id.as_deref(),
+                    pt.boundary_proof.as_ref(),
                 )
                 .await
                 .unwrap();
@@ -4645,8 +5238,8 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
     let stdout_str = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout_str
-            .contains("Replay finished: 2 windows, 15 quote samples, 2 episodes, 24 curve points"),
-        "Stdout must report 2 windows, 15 quote samples, 2 episodes, 24 curve points; got: {}",
+            .contains("Replay finished: 2 windows, 35 quote samples, 2 episodes, 24 curve points"),
+        "Stdout must report 2 windows, 35 quote samples, 2 episodes, 24 curve points; got: {}",
         stdout_str
     );
 
@@ -4690,14 +5283,14 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
         Some("OPPORTUNITY_EXPIRED_NON_POSITIVE")
     );
 
-    // Verify 15 quote samples: 6 in win1, 3 unassigned (203), 3 in win2 (204), 3 unassigned (205)
+    // Verify 35 quote samples: 14 in win1, 14 unassigned (203, 205), 7 in win2 (204)
     let quote_samples: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM opportunity_quote_samples WHERE run_id = ?")
             .bind(&unique_run_id)
             .fetch_one(pool)
             .await
             .unwrap();
-    assert_eq!(quote_samples, 15);
+    assert_eq!(quote_samples, 35);
 
     let win1_quotes: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM opportunity_quote_samples WHERE run_id = ? AND window_id = ?",
@@ -4708,8 +5301,8 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
     .await
     .unwrap();
     assert_eq!(
-        win1_quotes, 6,
-        "Window 1 must have 6 quote samples (2 blocks * 3 sizes)"
+        win1_quotes, 14,
+        "Window 1 must have 14 quote samples (2 blocks * 7 sizes)"
     );
 
     let win2_quotes: i64 = sqlx::query_scalar(
@@ -4721,8 +5314,8 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
     .await
     .unwrap();
     assert_eq!(
-        win2_quotes, 3,
-        "Window 2 must have 3 quote samples (1 block * 3 sizes)"
+        win2_quotes, 7,
+        "Window 2 must have 7 quote samples (1 block * 7 sizes)"
     );
 
     let unassigned_quotes: i64 = sqlx::query_scalar(
@@ -4733,7 +5326,7 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
     .await
     .unwrap();
     assert_eq!(
-        unassigned_quotes, 6,
+        unassigned_quotes, 14,
         "Blocks 203 and 205 must be unassigned nonpositive quote samples"
     );
 
@@ -4830,7 +5423,7 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
             .fetch_one(pool2)
             .await
             .unwrap();
-    assert_eq!(rerun_quotes, 15);
+    assert_eq!(rerun_quotes, 35);
 
     let rerun_episodes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM episodes WHERE run_id = ?")
         .bind(&unique_run_id)
@@ -4887,6 +5480,11 @@ async fn audit_v2_cli_replay_lifecycle_idempotency_and_scenario_events() {
             Some(1700000201000),
             "DEMO_SYNTHETIC",
             1700000201000,
+            1700000201000,
+            1700000201000,
+            "DEMO_SYNTHETIC_REPLAY",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(conflict_res.is_err(), "Conflict must be rejected");
@@ -5193,8 +5791,8 @@ async fn audit_v2_direct_sql_curve_points_status_check() {
     // Attempt direct SQL insert with BOGUS status
     let anchor_id = anchor.anchor_id();
     let res = sqlx::query(
-        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution)
-         VALUES ('ep-curve-status', 'R', 100, 'BOGUS', NULL, '100', '200', 1100, 1000, 1100, ?, 'b1', 'EXACT')"
+        "INSERT INTO curve_points(episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution, source_provenance, evidence_version)
+         VALUES ('ep-curve-status', 'R', 100, 'BOGUS', NULL, '100', '200', 1100, 1000, 1100, ?, 'b1', 'EXACT', 'DEMO_SYNTHETIC', 'v6')"
     )
     .bind(&anchor_id)
     .execute(store.pool())
@@ -5237,13 +5835,18 @@ async fn audit_v2_quote_sample_window_match_integrity() {
         .await
         .unwrap();
 
-    let ev = [rh_ats::store::OpportunityObservationEvidence::new(
-        Some("50000"),
-        true,
-        true,
-        Some("anchor-1"),
-        Some("hash-1"),
-    )];
+    let ev = [
+        rh_ats::store::OpportunityObservationEvidence::with_provenance(
+            Some("50000"),
+            true,
+            true,
+            Some("anchor-1"),
+            Some("hash-1"),
+            Some(100),
+            Some(true),
+            Some("DEMO_SYNTHETIC"),
+        ),
+    ];
     let win_id = store
         .process_opportunity_observation(run_1, route_1, 100, 1000, &ev)
         .await
@@ -5267,6 +5870,11 @@ async fn audit_v2_quote_sample_window_match_integrity() {
             Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(matches!(
@@ -5280,8 +5888,9 @@ async fn audit_v2_quote_sample_window_match_integrity() {
             sample_id, window_id, run_id, route_hash, block_number,
             input_amount_raw, output_amount_raw, cost_micro_units,
             net_profit_raw, anchor_id, anchor_hash, state_time_ms,
-            evidence_status, created_at_ms
-        ) VALUES ('sample-direct-mismatch', ?, ?, ?, 100, '100', '105', 10, '5', 'anchor-1', 'hash-1', 1000, 'DEMO_SYNTHETIC', 1000)"
+            evidence_status, created_at_ms, received_at_ms, knowledge_ready_at_ms,
+            source_provenance, source_resolution, timing_uncertainty_ms, evidence_version
+        ) VALUES ('sample-direct-mismatch', ?, ?, ?, 100, '100', '105', 10, '5', 'anchor-1', 'hash-1', 1000, 'DEMO_SYNTHETIC', 1000, 1000, 1000, 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6')"
     )
     .bind(&win_id)
     .bind(run_2)
@@ -5395,9 +6004,45 @@ async fn audit_v2_capital_event_scenario_match_integrity() {
     };
     store.save_capital_scenario(&sc).await.unwrap();
 
+    let anchor = Anchor {
+        chain_id: 4663,
+        block_number: 100,
+        block_hash: format!("0x{}", "11".repeat(32)),
+        complete_prefix: true,
+    };
+    store
+        .save_state_anchor(&anchor, "DEMO_SYNTHETIC", 1000, 1000)
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-event-test",
+            None,
+            run_id,
+            "0xrt",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor.anchor_id()),
+            Some(&anchor.block_hash),
+            Some(1000),
+            "DEMO_SYNTHETIC",
+            1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
     // 1. Store validation negative test: mismatched token "WETH" with scenario "sc-event-test" (USDC)
     let res_store = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-cap-mismatch-1",
             run_id,
             "ep-event-sc",
@@ -5406,6 +6051,8 @@ async fn audit_v2_capital_event_scenario_match_integrity() {
             2000,
             "WETH",
             "sc-event-test",
+            "qs-event-test",
+            Some(1000),
         )
         .await;
     assert!(matches!(
@@ -5415,16 +6062,17 @@ async fn audit_v2_capital_event_scenario_match_integrity() {
 
     // 2. Direct-SQL negative test: mismatched run_id in capital_events
     let res_sql = sqlx::query(
-        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id)
-         VALUES ('ev-cap-sql-mismatch', 'other-run', 'ep-event-sc', '100000000', 1000, 2000, 1, 'USDC', 'sc-event-test')"
+        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version)
+         VALUES ('ev-cap-sql-mismatch', 'other-run', 'ep-event-sc', '100000000', 1000, 2000, 1, 'USDC', 'sc-event-test', 'qs-event-test', 1000, 'v6')"
     )
     .execute(store.pool())
     .await;
     assert!(res_sql.is_err());
     let sql_err = res_sql.unwrap_err().to_string();
     assert!(
-        sql_err.contains("CAPITAL_EVENT_SCENARIO_MISMATCH"),
-        "Expected CAPITAL_EVENT_SCENARIO_MISMATCH trigger rejection, got: {}",
+        sql_err.contains("CAPITAL_EVENT_SCENARIO_MISMATCH")
+            || sql_err.contains("CAPITAL_EVENT_RUN_MISMATCH"),
+        "Expected CAPITAL_EVENT_SCENARIO_MISMATCH or CAPITAL_EVENT_RUN_MISMATCH trigger rejection, got: {}",
         sql_err
     );
 }
@@ -5460,11 +6108,10 @@ async fn audit_v2_observation_evidence_eligibility_and_idempotency() {
     )];
     let res1 = store
         .process_opportunity_observation(run_id, route, 97, 970, &inc_missing_cost)
-        .await
-        .unwrap();
+        .await;
     assert!(
-        res1.is_none(),
-        "Incomplete evidence (missing cost) must not open window"
+        matches!(res1, Err(AtsError::Unsupported("CROSS_BLOCK_ANCHOR"))),
+        "Citing block 100 anchor on block 97 must fail CROSS_BLOCK_ANCHOR"
     );
     assert_eq!(store.count_opportunity_windows(run_id).await.unwrap(), 0);
 
@@ -5477,11 +6124,10 @@ async fn audit_v2_observation_evidence_eligibility_and_idempotency() {
     )];
     let res2 = store
         .process_opportunity_observation(run_id, route, 98, 980, &inc_missing_state)
-        .await
-        .unwrap();
+        .await;
     assert!(
-        res2.is_none(),
-        "Incomplete evidence (missing state) must not open window"
+        matches!(res2, Err(AtsError::Unsupported("CROSS_BLOCK_ANCHOR"))),
+        "Citing block 100 anchor on block 98 must fail CROSS_BLOCK_ANCHOR"
     );
     assert_eq!(store.count_opportunity_windows(run_id).await.unwrap(), 0);
 
@@ -5553,8 +6199,22 @@ async fn audit_v2_observation_evidence_eligibility_and_idempotency() {
     ));
 
     // 5. Incomplete evidence while OPEN neither advances nor closes
+    sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES (?, 4663, ?, ?, 'SRC', 1, 1100, 1100)")
+        .bind("anc-101")
+        .bind(101i64)
+        .bind("0x101")
+        .execute(store.pool())
+        .await
+        .unwrap();
+    let inc_missing_cost_101 = [rh_ats::store::OpportunityObservationEvidence::new(
+        Some("50000"),
+        false, // cost incomplete
+        true,
+        Some("anc-101"),
+        Some("0x101"),
+    )];
     let res_inc_open = store
-        .process_opportunity_observation(run_id, route, 101, 1100, &inc_missing_cost)
+        .process_opportunity_observation(run_id, route, 101, 1100, &inc_missing_cost_101)
         .await
         .unwrap();
     assert!(res_inc_open.is_none());
@@ -5570,12 +6230,19 @@ async fn audit_v2_observation_evidence_eligibility_and_idempotency() {
     );
 
     // 6. Complete nonpositive observation closes window
+    sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES (?, 4663, ?, ?, 'SRC', 1, 1200, 1200)")
+        .bind("anc-102")
+        .bind(102i64)
+        .bind("0x102")
+        .execute(store.pool())
+        .await
+        .unwrap();
     let complete_nonpos = [rh_ats::store::OpportunityObservationEvidence::new(
         Some("-100"),
         true,
         true,
-        Some("anc-1"),
-        Some("0x11"),
+        Some("anc-102"),
+        Some("0x102"),
     )];
     let win_close = store
         .process_opportunity_observation(run_id, route, 102, 1200, &complete_nonpos)
@@ -5870,19 +6537,24 @@ async fn audit_v2_p1_closed_lifecycle_replay_conflicts_and_ledger() {
     );
 
     // 7. Order-invariant canonical digest: semantically identical evidence in different array order
+    sqlx::query("INSERT INTO state_anchors (anchor_id, chain_id, block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms) VALUES ('anc-105', 4663, 105, '0x11', 'DEMO_SYNTHETIC', 1, 1500, 1500)")
+        .execute(store.pool())
+        .await
+        .unwrap();
+
     let ev_item_a = rh_ats::store::OpportunityObservationEvidence::new(
         Some("10000"),
         true,
         true,
-        Some("anc-1"),
+        Some("anc-105"),
         Some("0x11"),
     );
     let ev_item_b = rh_ats::store::OpportunityObservationEvidence::new(
         Some("20000"),
         true,
         true,
-        Some("anc-2"),
-        Some("0x22"),
+        Some("anc-105"),
+        Some("0x11"),
     );
     let order_1 = [ev_item_a.clone(), ev_item_b.clone()];
     let order_2 = [ev_item_b, ev_item_a];
@@ -6052,6 +6724,42 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
     sc_b_usdc.run_id = run_b.into();
     store.save_capital_scenario(&sc_b_usdc).await.unwrap();
 
+    let anchor_iso = Anchor {
+        chain_id: 4663,
+        block_number: 100,
+        block_hash: format!("0x{}", "11".repeat(32)),
+        complete_prefix: true,
+    };
+    store
+        .save_state_anchor(&anchor_iso, "DEMO_SYNTHETIC", 1000, 1000)
+        .await
+        .unwrap();
+
+    store
+        .save_quote_sample(
+            "qs-iso-a",
+            None,
+            run_a,
+            "0xroute1",
+            100,
+            "100000000",
+            "101000000",
+            Some(0),
+            Some("1000000"),
+            Some(&anchor_iso.anchor_id()),
+            Some(&anchor_iso.block_hash),
+            Some(1000),
+            "DEMO_SYNTHETIC",
+            1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
     // 1. Noncanonical scenario amount rejected
     let mut sc_bad_amt = sc_a_usdc.clone();
     sc_bad_amt.scenario_id = "sc-bad-amt".into();
@@ -6066,7 +6774,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 3. Store: Cross-run episode rejected (event in run_a, episode in run_b)
     let err_cross_run_ep = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-cross-run-ep",
             run_a,
             "ep-b-usdc",
@@ -6075,6 +6783,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(matches!(
@@ -6084,7 +6794,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 4. Store: Cross-token episode rejected (event USDC, episode WETH)
     let err_cross_tok_ep = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-cross-tok-ep",
             run_a,
             "ep-a-weth",
@@ -6093,6 +6803,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(matches!(
@@ -6102,7 +6814,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 5. Store: Cross-scenario run rejected (event in run_a, scenario in run_b)
     let err_cross_sc_run = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-cross-sc-run",
             run_a,
             "ep-a-usdc",
@@ -6111,6 +6823,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_b_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(matches!(
@@ -6120,8 +6834,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 6. Direct SQL Trigger: Reject cross-run episode
     let res_sql_run = sqlx::query(
-        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id)
-         VALUES ('ev-sql-cross-run', 'run-event-scope-a', 'ep-b-usdc', '100000000', 1000, 2000, 1, 'USDC', 'sc-a-usdc-100')"
+        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version)
+         VALUES ('ev-sql-cross-run', 'run-event-scope-a', 'ep-b-usdc', '100000000', 1000, 2000, 1, 'USDC', 'sc-a-usdc-100', 'qs-iso-a', 1000, 'v6')"
     )
     .execute(store.pool())
     .await;
@@ -6135,8 +6849,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 7. Direct SQL Trigger: Reject cross-token episode
     let res_sql_tok = sqlx::query(
-        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id)
-         VALUES ('ev-sql-cross-tok', 'run-event-scope-a', 'ep-a-weth', '100000000', 1000, 2000, 1, 'USDC', 'sc-a-usdc-100')"
+        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version)
+         VALUES ('ev-sql-cross-tok', 'run-event-scope-a', 'ep-a-weth', '100000000', 1000, 2000, 1, 'USDC', 'sc-a-usdc-100', 'qs-iso-a', 1000, 'v6')"
     )
     .execute(store.pool())
     .await;
@@ -6150,8 +6864,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 8. Direct SQL Trigger: Reject NULL base_token_address
     let res_sql_null_tok = sqlx::query(
-        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id)
-         VALUES ('ev-sql-null-tok', 'run-event-scope-a', 'ep-a-usdc', '100000000', 1000, 2000, 1, NULL, 'sc-a-usdc-100')"
+        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version)
+         VALUES ('ev-sql-null-tok', 'run-event-scope-a', 'ep-a-usdc', '100000000', 1000, 2000, 1, NULL, 'sc-a-usdc-100', 'qs-iso-a', 1000, 'v6')"
     )
     .execute(store.pool())
     .await;
@@ -6165,8 +6879,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 9. Direct SQL Trigger: Reject NULL scenario_id
     let res_sql_null_sc = sqlx::query(
-        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id)
-         VALUES ('ev-sql-null-sc', 'run-event-scope-a', 'ep-a-usdc', '100000000', 1000, 2000, 1, 'USDC', NULL)"
+        "INSERT INTO capital_events (event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version)
+         VALUES ('ev-sql-null-sc', 'run-event-scope-a', 'ep-a-usdc', '100000000', 1000, 2000, 1, 'USDC', NULL, 'qs-iso-a', 1000, 'v6')"
     )
     .execute(store.pool())
     .await;
@@ -6180,7 +6894,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 10. Valid event persistence
     store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-valid-1",
             run_a,
             "ep-a-usdc",
@@ -6189,13 +6903,15 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await
         .unwrap();
 
     // 11. Exact idempotent repeat succeeds without error
     let repeat_res = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-valid-1",
             run_a,
             "ep-a-usdc",
@@ -6204,6 +6920,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(
@@ -6213,7 +6931,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 12. Conflicting repeat fails with EVIDENCE_CONFLICT
     let conf_repeat = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-valid-1",
             run_a,
             "ep-a-usdc",
@@ -6222,6 +6940,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(
@@ -6231,7 +6951,7 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
 
     // 13. Noncanonical amount rejected
     let bad_amt = store
-        .save_capital_event(
+        .save_capital_event_v6(
             "ev-bad-amt",
             run_a,
             "ep-a-usdc",
@@ -6240,6 +6960,8 @@ async fn audit_v2_p1_capital_event_scope_and_idempotency_adversarial() {
             2000,
             "USDC",
             &sc_a_usdc.scenario_id,
+            "qs-iso-a",
+            Some(1000),
         )
         .await;
     assert!(matches!(bad_amt, Err(AtsError::Config("RAW_AMOUNT"))));
@@ -6451,22 +7173,36 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
         .await
         .unwrap();
 
-    // 1. Store negative test: OK curve point with ready > target rejected with FUTURE_KNOWLEDGE_OK_POINT
+    let proof_fk = BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: "0xhashfk".into(),
+        complete_prefix: true,
+        covered_through_ms: 2000,
+        source_agreement: "DEMO_SYNTHETIC".into(),
+    };
+
+    // 1. Store negative test: C OK curve point with ready > target rejected with FUTURE_KNOWLEDGE_OK_POINT
     let store_fk_res = store
-        .save_curve_point(
+        .save_curve_point_v6(
             ep_id,
-            "R",
+            "C",
             100,
             "OK",
             None,
+            None,
+            "DEMO_SYNTHETIC",
             Some("1000"),
             Some("2000"),
             Some("anc-fk"),
             Some(1000), // target_time_ms
             Some(1000), // actual_state_time_ms
+            Some(1000), // received_at_ms
             Some(1001), // knowledge_ready_at_ms > target_time_ms
+            Some(1001), // reconstructed_at_ms
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("SOURCE"),
+            Some(&proof_fk),
         )
         .await;
     assert!(
@@ -6474,21 +7210,21 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
             store_fk_res,
             Err(AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT"))
         ),
-        "Store must reject OK curve point with ready > target with FUTURE_KNOWLEDGE_OK_POINT, got: {:?}",
+        "Store must reject C OK curve point with ready > target with FUTURE_KNOWLEDGE_OK_POINT, got: {:?}",
         store_fk_res
     );
 
-    // 2. Direct-SQL negative test: trigger rejects OK point with ready > target
+    // 2. Direct-SQL negative test: trigger rejects C OK point with ready > target
     let sql_fk_res = sqlx::query(
-        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution)
-         VALUES (?, 'R', 100, 'OK', NULL, '1000', '2000', 1000, 1000, 1001, 'anc-fk', 'boot-1', 'SOURCE')"
+        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, reconstructed_at_ms, selected_anchor_id, boot_id, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version)
+         VALUES (?, 'C', 100, 'OK', NULL, '1000', '2000', 1000, 1000, 1000, 1001, 1001, 'anc-fk', 'boot-1', 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6')"
     )
     .bind(ep_id)
     .execute(pool)
     .await;
     assert!(
         sql_fk_res.is_err(),
-        "DB trigger must reject direct SQL insert of OK curve point with ready > target"
+        "DB trigger must reject direct SQL insert of C OK curve point with ready > target"
     );
     assert!(
         sql_fk_res
@@ -6498,33 +7234,68 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
         "DB trigger error must contain FUTURE_KNOWLEDGE_OK_POINT"
     );
 
-    // 3. Equality-boundary positive test: ready == target with OK status succeeds in Store and direct SQL
-    let store_eq_res = store
-        .save_curve_point(
+    // 3. View R permits ready > target when state <= target (RetrospectiveFeedAligned)
+    let store_r_res = store
+        .save_curve_point_v6(
             ep_id,
             "R",
             100,
             "OK",
             None,
+            None,
+            "DEMO_SYNTHETIC",
+            Some("1000"),
+            Some("2000"),
+            Some("anc-fk"),
+            Some(1000), // target_time_ms
+            Some(1000), // actual_state_time_ms <= target
+            Some(1000),
+            Some(1001), // ready > target
+            Some(1001),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
+            Some("boot-1"),
+            Some(&proof_fk),
+        )
+        .await;
+    assert!(
+        store_r_res.is_ok(),
+        "Store must accept R OK curve point where state <= target and ready > target"
+    );
+
+    // 4. Equality-boundary positive test: C ready == target with OK status succeeds in Store and direct SQL
+    let store_eq_res = store
+        .save_curve_point_v6(
+            ep_id,
+            "C",
+            50,
+            "OK",
+            None,
+            None,
+            "DEMO_SYNTHETIC",
             Some("1000"),
             Some("2000"),
             Some("anc-fk"),
             Some(1000), // target_time_ms
             Some(1000), // actual_state_time_ms
+            Some(1000), // received_at_ms
             Some(1000), // knowledge_ready_at_ms == target_time_ms
+            Some(1000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("SOURCE"),
+            Some(&proof_fk),
         )
         .await;
     assert!(
         store_eq_res.is_ok(),
-        "Store must accept OK curve point where ready == target"
+        "Store must accept C OK curve point where ready == target"
     );
 
     // Direct SQL with ready == target on different horizon succeeds
     let sql_eq_res = sqlx::query(
-        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution)
-         VALUES (?, 'R', 250, 'OK', NULL, '1000', '2000', 1000, 1000, 1000, 'anc-fk', 'boot-1', 'SOURCE')"
+        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, reconstructed_at_ms, selected_anchor_id, boot_id, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version, boundary_block_number, boundary_block_hash, boundary_complete_prefix, boundary_covered_through_ms, boundary_source_agreement)
+         VALUES (?, 'C', 250, 'OK', NULL, '1000', '2000', 1000, 1000, 1000, 1000, 1000, 'anc-fk', 'boot-1', 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6', 100, '0xhashfk', 1, 2000, 'DEMO_SYNTHETIC')"
     )
     .bind(ep_id)
     .execute(pool)
@@ -6534,22 +7305,28 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
         "DB trigger must permit OK curve point where ready == target"
     );
 
-    // 4. UNKNOWN/FUTURE_KNOWLEDGE valid representation: null profit bounds succeeds in Store and direct SQL
+    // 5. UNKNOWN/FUTURE_KNOWLEDGE valid representation: null profit bounds succeeds in Store and direct SQL
     let store_unk_res = store
-        .save_curve_point(
+        .save_curve_point_v6(
             ep_id,
             "C",
-            100,
+            500,
             "UNKNOWN",
             Some("FUTURE_KNOWLEDGE"),
+            Some("FUTURE_KNOWLEDGE"),
+            "DEMO_SYNTHETIC",
             None,
             None,
             Some("anc-fk"),
             Some(1000),
             Some(1000),
+            Some(1000),
             Some(1005),
+            Some(1005),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("boot-1"),
-            Some("SOURCE"),
+            None,
         )
         .await;
     assert!(
@@ -6558,8 +7335,8 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
     );
 
     let sql_unk_res = sqlx::query(
-        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution)
-         VALUES (?, 'C', 250, 'UNKNOWN', 'FUTURE_KNOWLEDGE', NULL, NULL, 1000, 1000, 1005, 'anc-fk', 'boot-1', 'SOURCE')"
+        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, gap_code, source_provenance, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, reconstructed_at_ms, selected_anchor_id, boot_id, source_resolution, evidence_version)
+         VALUES (?, 'C', 1000, 'UNKNOWN', 'FUTURE_KNOWLEDGE', 'FUTURE_KNOWLEDGE', 'SOURCE', NULL, NULL, 1000, 1000, 1000, 1005, 1005, 'anc-fk', 'boot-1', 'SOURCE', 'v6')"
     )
     .bind(ep_id)
     .execute(pool)
@@ -6571,8 +7348,8 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
 
     // Direct SQL UNKNOWN with non-null profit bounds is rejected
     let sql_unk_bad = sqlx::query(
-        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, selected_anchor_id, boot_id, source_resolution)
-         VALUES (?, 'C', 500, 'UNKNOWN', 'FUTURE_KNOWLEDGE', '100', NULL, 1000, 1000, 1005, 'anc-fk', 'boot-1', 'SOURCE')"
+        "INSERT INTO curve_points (episode_id, view, horizon_ms, status, reason, gap_code, source_provenance, profit_lower_raw, profit_upper_raw, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, reconstructed_at_ms, selected_anchor_id, boot_id, source_resolution, evidence_version)
+         VALUES (?, 'C', 1500, 'UNKNOWN', 'FUTURE_KNOWLEDGE', 'FUTURE_KNOWLEDGE', 'SOURCE', '100', NULL, 1000, 1000, 1000, 1005, 1005, 'anc-fk', 'boot-1', 'SOURCE', 'v6')"
     )
     .bind(ep_id)
     .execute(pool)
@@ -6582,7 +7359,7 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
         "UNKNOWN with non-null profit bounds must be rejected"
     );
 
-    // 5. Verify R and C builder intact behavior
+    // 6. Verify R and C builder intact behavior
     let base_knowledge = Knowledge {
         anchor: Anchor {
             chain_id: 4663,
@@ -6596,31 +7373,44 @@ async fn audit_v2_p1_future_knowledge_at_persistence_boundary() {
         boot_id: "test-boot".into(),
         gap: false,
     };
-    let future_candidate = Knowledge {
-        anchor: Anchor {
-            chain_id: 4663,
-            block_number: 101,
-            block_hash: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890".into(),
-            complete_prefix: true,
-        },
+    let future_anchor = Anchor {
+        chain_id: 4663,
+        block_number: 101,
+        block_hash: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890".into(),
+        complete_prefix: true,
+    };
+    let proof = BoundaryProof {
+        feed_block_number: 101,
+        feed_block_hash: future_anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 1050,
+        source_agreement: "DEMO".into(),
+    };
+    let mut sel = HorizonStateSelector::new();
+    sel.add_observation(HorizonStateObservation {
+        anchor: future_anchor,
+        state_time_ms: 1000,
         received_at_ms: 1000,
-        validated_at_ms: 1100, // ready > target (1000 + 50 = 1050)
-        computed_at_ms: 1100,
+        validated_at_ms: 1100,
+        computed_at_ms: 1100, // ready 1100 > target 1050
+        reconstructed_at_ms: Some(1100),
         boot_id: "test-boot".into(),
         gap: false,
-    };
-    let eval = vec![PointEvaluation {
-        horizon_ms: 50,
-        profit: Some(50000),
-        reason: None,
-        knowledge: Some(future_candidate),
-    }];
-    let report = build_dual_curves("ep-fk-builder", &base_knowledge, 1000, &eval, &eval);
+        boundary_proof: Some(proof),
+        net_profit: Some(50000),
+        explicit_reason: None,
+        source_resolution: Some("DEMO".into()),
+        source_provenance: Some("DEMO".into()),
+        timing_uncertainty_ms: None,
+    });
+    let report = build_dual_curves("ep-fk-builder", &base_knowledge, 1000, &sel);
     let r_pt = report.r_curve.iter().find(|p| p.horizon_ms == 50).unwrap();
-    assert_eq!(r_pt.status, "UNKNOWN");
-    assert_eq!(r_pt.reason.as_deref(), Some("FUTURE_KNOWLEDGE"));
-    assert!(r_pt.profit_raw.is_none());
+    // Under RetrospectiveFeedAligned (R), candidate with state_time <= target (1000 <= 1050)
+    // and proven boundary is calculable even if reconstruction finished at 1100 > 1050.
+    assert_eq!(r_pt.status, "OK");
+    assert_eq!(r_pt.profit_raw.as_deref(), Some("50000"));
 
+    // Under CausalAvailableInformation (C), knowledge_ready_ms = 1100 > 1050 strictly produces FUTURE_KNOWLEDGE.
     let c_pt = report.c_curve.iter().find(|p| p.horizon_ms == 50).unwrap();
     assert_eq!(c_pt.status, "UNKNOWN");
     assert_eq!(c_pt.reason.as_deref(), Some("FUTURE_KNOWLEDGE"));
@@ -6662,9 +7452,14 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some("0"),
             None,
             Some("0xhashvalid"),
-            None,
+            Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(matches!(
@@ -6686,9 +7481,14 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some("0"),
             Some("anc-valid"),
             None,
-            None,
+            Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(matches!(
@@ -6710,9 +7510,14 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some("0"),
             Some("anc-nonexistent"),
             Some("0xhashvalid"),
-            None,
+            Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(matches!(
@@ -6734,9 +7539,14 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some("0"),
             Some("anc-valid"),
             Some("0xhashWRONG"),
-            None,
+            Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(matches!(
@@ -6746,8 +7556,8 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
 
     // 6. Direct-SQL negative tests: DB trigger enforces anchor existence and block_hash match
     let sql_null_aid = sqlx::query(
-        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms)
-         VALUES ('sql-null-aid', ?, '0xrt', 100, '100', '105', NULL, '0xhashvalid', 'DEMO_SYNTHETIC', 1000)"
+        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms, received_at_ms, knowledge_ready_at_ms, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version)
+         VALUES ('sql-null-aid', ?, '0xrt', 100, '100', '105', NULL, '0xhashvalid', 'DEMO_SYNTHETIC', 1000, 1000, 1000, 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6')"
     )
     .bind(run_id)
     .execute(pool)
@@ -6761,8 +7571,8 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
     );
 
     let sql_unk_aid = sqlx::query(
-        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms)
-         VALUES ('sql-unk-aid', ?, '0xrt', 100, '100', '105', 'anc-ghost', '0xhashvalid', 'DEMO_SYNTHETIC', 1000)"
+        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms, received_at_ms, knowledge_ready_at_ms, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version)
+         VALUES ('sql-unk-aid', ?, '0xrt', 100, '100', '105', 'anc-ghost', '0xhashvalid', 'DEMO_SYNTHETIC', 1000, 1000, 1000, 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6')"
     )
     .bind(run_id)
     .execute(pool)
@@ -6776,8 +7586,8 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
     );
 
     let sql_mismatch = sqlx::query(
-        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms)
-         VALUES ('sql-mismatch', ?, '0xrt', 100, '100', '105', 'anc-valid', '0xhashWRONG', 'DEMO_SYNTHETIC', 1000)"
+        "INSERT INTO opportunity_quote_samples (sample_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, anchor_id, anchor_hash, evidence_status, created_at_ms, received_at_ms, knowledge_ready_at_ms, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version)
+         VALUES ('sql-mismatch', ?, '0xrt', 100, '100', '105', 'anc-valid', '0xhashWRONG', 'DEMO_SYNTHETIC', 1000, 1000, 1000, 'DEMO_SYNTHETIC', '12ms_BLOCK_TICK', 0, 'v6')"
     )
     .bind(run_id)
     .execute(pool)
@@ -6807,6 +7617,11 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(res_valid.is_ok());
@@ -6828,6 +7643,11 @@ async fn audit_v2_p2_quote_anchor_integrity_and_idempotency() {
             Some(1000),
             "DEMO_SYNTHETIC",
             1000,
+            1000,
+            1000,
+            "DEMO_SYNTHETIC",
+            "12ms_BLOCK_TICK",
+            Some(0),
         )
         .await;
     assert!(

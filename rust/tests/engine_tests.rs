@@ -1,6 +1,9 @@
 use rh_ats::{
     AtsError,
-    evidence::{HORIZONS_MS, Knowledge, build_dual_curves, independent_agreement},
+    evidence::{
+        BoundaryProof, HORIZONS_MS, HorizonStateObservation, HorizonStateSelector, Knowledge,
+        build_dual_curves, independent_agreement,
+    },
     feed::NitroFeedDecoder,
     models::{
         Amount, CycleRoute, MAX_TICK, MIN_TICK, PoolKey, RamsesAdapter, SwapHop, TokenId,
@@ -173,8 +176,8 @@ fn test_tim_dual_curves_and_survival() {
         block_hash: format!("0x{}", "bb".repeat(32)),
         complete_prefix: true,
     };
-    let knowledge = Knowledge {
-        anchor,
+    let base_knowledge = Knowledge {
+        anchor: anchor.clone(),
         received_at_ms: 1000,
         validated_at_ms: 1000,
         computed_at_ms: 1000,
@@ -182,27 +185,44 @@ fn test_tim_dual_curves_and_survival() {
         gap: false,
     };
 
-    let canonical_profits = [
-        (0, Some(50_000), None),
-        (50, Some(45_000), None),
-        (100, Some(30_000), None),
-        (250, Some(10_000), None),
-        (500, Some(-5_000), None),
-        (1000, Some(2_000), None),
-    ];
-    let causal_profits = [
-        (0, None, Some("STATE_NOT_READY")),
-        (50, Some(40_000), None),
-        (100, Some(25_000), None),
-        (250, Some(5_000), None),
-        (500, None, Some("STATE_GAP")),
-        (1000, Some(-1_000), None),
+    let mut selector = HorizonStateSelector::new();
+    let profits = [
+        (0u64, 50_000i128, 1030u64), // ready 1030 > target 1000
+        (50u64, 45_000i128, 1050u64),
+        (100u64, 30_000i128, 1100u64),
+        (250u64, 10_000i128, 1250u64),
+        (500u64, -5_000i128, 1500u64),
+        (1000u64, 2_000i128, 2000u64),
     ];
 
-    let canonical_eval = canonical_profits.map(Into::into);
-    let causal_eval = causal_profits.map(Into::into);
+    for (h, p, ready) in profits {
+        let t = 1000 + h;
+        let proof = BoundaryProof {
+            feed_block_number: 100,
+            feed_block_hash: anchor.block_hash.clone(),
+            complete_prefix: true,
+            covered_through_ms: t,
+            source_agreement: "DEMO".into(),
+        };
+        selector.add_observation(HorizonStateObservation {
+            anchor: anchor.clone(),
+            state_time_ms: t,
+            received_at_ms: t,
+            validated_at_ms: ready.min(t),
+            computed_at_ms: ready,
+            reconstructed_at_ms: Some(ready),
+            boot_id: "test-boot".into(),
+            gap: false,
+            boundary_proof: Some(proof),
+            net_profit: Some(p),
+            explicit_reason: None,
+            source_provenance: Some("DEMO".into()),
+            source_resolution: Some("DEMO".into()),
+            timing_uncertainty_ms: None,
+        });
+    }
 
-    let report = build_dual_curves("ep-test-1", &knowledge, 1000, &canonical_eval, &causal_eval);
+    let report = build_dual_curves("ep-test-1", &base_knowledge, 1000, &selector);
     assert_eq!(report.r_curve.len(), HORIZONS_MS.len());
     assert_eq!(report.c_curve.len(), HORIZONS_MS.len());
 
@@ -211,9 +231,12 @@ fn test_tim_dual_curves_and_survival() {
     // Pointwise survival at 1000ms was positive (2_000)
     assert_eq!(report.pointwise_survival_ms, 1000);
 
-    // C curve at 0ms must be marked STATE_NOT_READY because knowledge was computed at 1030
+    // C curve at 0ms must be marked UNKNOWN/FUTURE_KNOWLEDGE because knowledge was computed at 1030 > 1000
     assert_eq!(report.c_curve[0].status, "UNKNOWN");
-    assert_eq!(report.c_curve[0].reason.as_deref(), Some("STATE_NOT_READY"));
+    assert_eq!(
+        report.c_curve[0].reason.as_deref(),
+        Some("FUTURE_KNOWLEDGE")
+    );
 }
 
 #[test]
@@ -360,39 +383,58 @@ async fn test_full_sqlite_and_rest_api() {
         .unwrap();
 
     let anchor_id = anchor.anchor_id();
+    let proof = rh_ats::evidence::BoundaryProof {
+        feed_block_number: 100,
+        feed_block_hash: anchor.block_hash.clone(),
+        complete_prefix: true,
+        covered_through_ms: 1000,
+        source_agreement: "TEST_AGREEMENT".into(),
+    };
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "R",
             0,
             "OK",
             None,
+            None,
+            "TEST_AGREEMENT",
             Some("1000000"),
             Some("1000000"),
             Some(&anchor_id),
             Some(1000),
             Some(1000),
             Some(1000),
+            Some(1000),
+            Some(1000),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("test-boot"),
-            Some("TEST_AGREEMENT"),
+            Some(&proof),
         )
         .await
         .unwrap();
     store
-        .save_curve_point(
+        .save_curve_point_v6(
             episode_id,
             "C",
             0,
             "UNKNOWN",
-            Some("STATE_NOT_READY"),
+            Some("BOUNDARY_UNPROVEN"),
+            Some("BOUNDARY_UNPROVEN"),
+            "TEST_AGREEMENT",
             None,
             None,
             Some(&anchor_id),
             Some(1020),
             Some(1020),
             Some(1020),
+            Some(1020),
+            Some(1020),
+            Some(0),
+            Some("12ms_BLOCK_TICK"),
             Some("test-boot"),
-            Some("TEST_AGREEMENT"),
+            None,
         )
         .await
         .unwrap();
@@ -419,8 +461,34 @@ async fn test_full_sqlite_and_rest_api() {
     };
     store.save_capital_scenario(&sc).await.unwrap();
 
+    let qs_id = "qs-engine-cap-1";
     store
-        .save_capital_event(
+        .save_quote_sample(
+            qs_id,
+            None,
+            run_id,
+            "0xroute",
+            100,
+            "500000000",
+            "500000000",
+            Some(0),
+            Some("0"),
+            Some(&anchor_id),
+            Some(&anchor.block_hash),
+            Some(1000),
+            "DEMO_SYNTHETIC",
+            1000,
+            1000,
+            1000,
+            "TEST_AGREEMENT",
+            "12ms_BLOCK_TICK",
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+    store
+        .save_capital_event_v6(
             "cap-1",
             run_id,
             episode_id,
@@ -429,6 +497,8 @@ async fn test_full_sqlite_and_rest_api() {
             2000,
             "0xbase",
             &sc.scenario_id,
+            qs_id,
+            Some(1000),
         )
         .await
         .unwrap();
@@ -603,16 +673,9 @@ async fn test_sqlite_wal_version_gate_formal_and_demo() {
 async fn test_cli_replay_persistence_complete() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir.parent().expect("workspace root");
-    let target_dir = root.join("target");
-    let _ = tokio::fs::create_dir_all(&target_dir).await;
-    let test_db_path = target_dir.join("test_demo_cli_replay_regression.db");
-    let test_cfg_path = target_dir.join("test_demo_cli_replay_regression.toml");
-
-    // Clean up any stale artifacts before starting
-    let _ = tokio::fs::remove_file(&test_db_path).await;
-    let _ = tokio::fs::remove_file(format!("{}-shm", test_db_path.display())).await;
-    let _ = tokio::fs::remove_file(format!("{}-wal", test_db_path.display())).await;
-    let _ = tokio::fs::remove_file(&test_cfg_path).await;
+    let temp = tempfile::tempdir().unwrap();
+    let test_db_path = temp.path().join("test_demo_cli_replay_regression.db");
+    let test_cfg_path = temp.path().join("test_demo_cli_replay_regression.toml");
 
     // Build isolated config pointing to target/test_cli_replay_regression.db
     let demo_cfg_path = root.join("config/demo.toml");
@@ -683,8 +746,19 @@ async fn test_cli_replay_persistence_complete() {
             .await
             .expect("count quote samples");
     assert_eq!(
-        quote_samples_count, 15,
-        "Must have exactly 15 quote samples"
+        quote_samples_count, 35,
+        "Must have exactly 35 quote samples (5 blocks * 7 sizes)"
+    );
+
+    let decisions_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM capital_decision_ledger WHERE run_id = ?")
+            .bind(&unique_run_id)
+            .fetch_one(pool)
+            .await
+            .expect("count capital decisions");
+    assert_eq!(
+        decisions_count, 140,
+        "Must persist 140 decisions (35 quotes * 4 scenarios)"
     );
 
     let episodes_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM episodes WHERE run_id = ?")
@@ -717,8 +791,162 @@ async fn test_cli_replay_persistence_complete() {
         "Must persist 4 capital scenarios"
     );
 
-    // Clean up temporary test artifacts
+    // Verify each of the 4 scenarios has exactly 35 decisions
+    let scenario_counts: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT scenario_id, COUNT(*) FROM capital_decision_ledger WHERE run_id = ? GROUP BY scenario_id ORDER BY scenario_id",
+    )
+    .bind(&unique_run_id)
+    .fetch_all(pool)
+    .await
+    .expect("group decisions by scenario");
+    assert_eq!(
+        scenario_counts.len(),
+        4,
+        "Must have decisions for all 4 scenarios"
+    );
+    for (sc_id, cnt) in &scenario_counts {
+        assert_eq!(
+            *cnt, 35,
+            "Scenario {} must have exactly 35 decisions",
+            sc_id
+        );
+    }
+
+    // Verify observable differences in selected quote/amount across 4 scenarios
+    let sc_100_selected: Vec<(String, String)> = sqlx::query_as(
+        "SELECT quote_sample_id, amount_in_raw FROM capital_decision_ledger WHERE run_id = ? AND scenario_id LIKE '%:100U:%' AND decision = 'SELECTED' ORDER BY block_number, amount_in_raw",
+    )
+    .bind(&unique_run_id)
+    .fetch_all(pool)
+    .await
+    .expect("selected for 100u");
+
+    let sc_300_selected: Vec<(String, String)> = sqlx::query_as(
+        "SELECT quote_sample_id, amount_in_raw FROM capital_decision_ledger WHERE run_id = ? AND scenario_id LIKE '%:300U:%' AND decision = 'SELECTED' ORDER BY block_number, amount_in_raw",
+    )
+    .bind(&unique_run_id)
+    .fetch_all(pool)
+    .await
+    .expect("selected for 300u");
+
+    let sc_500_selected: Vec<(String, String)> = sqlx::query_as(
+        "SELECT quote_sample_id, amount_in_raw FROM capital_decision_ledger WHERE run_id = ? AND scenario_id LIKE '%:500U:%' AND decision = 'SELECTED' ORDER BY block_number, amount_in_raw",
+    )
+    .bind(&unique_run_id)
+    .fetch_all(pool)
+    .await
+    .expect("selected for 500u");
+
+    let sc_1000_selected: Vec<(String, String)> = sqlx::query_as(
+        "SELECT quote_sample_id, amount_in_raw FROM capital_decision_ledger WHERE run_id = ? AND scenario_id LIKE '%:1000U:%' AND decision = 'SELECTED' ORDER BY block_number, amount_in_raw",
+    )
+    .bind(&unique_run_id)
+    .fetch_all(pool)
+    .await
+    .expect("selected for 1000u");
+
+    assert!(!sc_100_selected.is_empty(), "100u has selected decisions");
+    assert!(!sc_300_selected.is_empty(), "300u has selected decisions");
+    assert!(!sc_500_selected.is_empty(), "500u has selected decisions");
+    assert!(!sc_1000_selected.is_empty(), "1000u has selected decisions");
+
+    assert_ne!(
+        sc_100_selected, sc_300_selected,
+        "Observable difference between 100u and 300u"
+    );
+    assert_ne!(
+        sc_300_selected, sc_500_selected,
+        "Observable difference between 300u and 500u"
+    );
+    assert_ne!(
+        sc_500_selected, sc_1000_selected,
+        "Observable difference between 500u and 1000u"
+    );
+
+    let max_amt_100 = sc_100_selected
+        .iter()
+        .map(|(_, a)| a.parse::<u128>().unwrap())
+        .max()
+        .unwrap();
+    let max_amt_1000 = sc_1000_selected
+        .iter()
+        .map(|(_, a)| a.parse::<u128>().unwrap())
+        .max()
+        .unwrap();
+    assert!(
+        max_amt_1000 > max_amt_100,
+        "1000u scenario selects larger amounts than 100u"
+    );
+
+    // Verify zero orphan events in capital_events
+    let orphan_events_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM capital_events ce
+         LEFT JOIN capital_decision_ledger cdl
+           ON ce.event_id = cdl.event_id
+           AND ce.scenario_id = cdl.scenario_id
+           AND ce.quote_sample_id = cdl.quote_sample_id
+           AND ce.run_id = cdl.run_id
+         WHERE cdl.decision_id IS NULL OR cdl.decision != 'SELECTED'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("count orphan events");
+    assert_eq!(
+        orphan_events_count, 0,
+        "No orphan events permitted in capital_events"
+    );
+
+    // Verify recovery / repeat CLI replay idempotency
     drop(store);
+    let output2 = std::process::Command::new(ats_bin)
+        .current_dir(root)
+        .arg("replay")
+        .arg("--config")
+        .arg(&test_cfg_path)
+        .arg("--run-id")
+        .arg(&unique_run_id)
+        .output()
+        .expect("execute ats replay repeat recovery");
+    assert!(
+        output2.status.success(),
+        "Repeat CLI replay must succeed: stderr={}",
+        String::from_utf8_lossy(&output2.stderr)
+    );
+
+    let store2 = Store::open(test_db_path.to_str().unwrap(), false)
+        .await
+        .expect("reopen store after repeat replay");
+    let pool2 = store2.pool();
+
+    let decisions_count2: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM capital_decision_ledger WHERE run_id = ?")
+            .bind(&unique_run_id)
+            .fetch_one(pool2)
+            .await
+            .expect("count capital decisions after repeat");
+    assert_eq!(
+        decisions_count2, 140,
+        "Repeat replay must preserve 140 decisions"
+    );
+
+    let orphan_after: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM capital_events ce
+         LEFT JOIN capital_decision_ledger cdl
+           ON ce.event_id = cdl.event_id
+           AND ce.scenario_id = cdl.scenario_id
+           AND ce.quote_sample_id = cdl.quote_sample_id
+           AND ce.run_id = cdl.run_id
+         WHERE cdl.decision_id IS NULL OR cdl.decision != 'SELECTED'",
+    )
+    .fetch_one(pool2)
+    .await
+    .expect("count orphan events after repeat");
+    assert_eq!(
+        orphan_after, 0,
+        "No orphan events after recovery/repeat replay"
+    );
+
+    drop(store2);
     let _ = tokio::fs::remove_file(&test_db_path).await;
     let _ = tokio::fs::remove_file(format!("{}-shm", test_db_path.display())).await;
     let _ = tokio::fs::remove_file(format!("{}-wal", test_db_path.display())).await;

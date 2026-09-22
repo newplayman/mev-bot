@@ -19,6 +19,9 @@ pub struct OpportunityObservationEvidence<'a> {
     pub state_complete: bool,
     pub anchor_id: Option<&'a str>,
     pub anchor_hash: Option<&'a str>,
+    pub block_number: Option<u64>,
+    pub complete_prefix: Option<bool>,
+    pub source_provenance: Option<&'a str>,
 }
 
 impl<'a> OpportunityObservationEvidence<'a> {
@@ -35,6 +38,32 @@ impl<'a> OpportunityObservationEvidence<'a> {
             state_complete,
             anchor_id,
             anchor_hash,
+            block_number: None,
+            complete_prefix: None,
+            source_provenance: None,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_provenance(
+        net_profit_raw: Option<&'a str>,
+        cost_complete: bool,
+        state_complete: bool,
+        anchor_id: Option<&'a str>,
+        anchor_hash: Option<&'a str>,
+        block_number: Option<u64>,
+        complete_prefix: Option<bool>,
+        source_provenance: Option<&'a str>,
+    ) -> Self {
+        Self {
+            net_profit_raw,
+            cost_complete,
+            state_complete,
+            anchor_id,
+            anchor_hash,
+            block_number,
+            complete_prefix,
+            source_provenance,
         }
     }
 
@@ -50,6 +79,12 @@ impl<'a> OpportunityObservationEvidence<'a> {
                 .map(|s| !s.trim().is_empty())
                 .unwrap_or(false)
             && self.net_profit_raw.is_some()
+            && self.complete_prefix.unwrap_or(true)
+            && self
+                .source_provenance
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(true)
+            && self.block_number.map(|b| b > 0).unwrap_or(true)
     }
 
     pub fn parsed_profit(&self) -> Option<i128> {
@@ -61,25 +96,76 @@ impl<'a> OpportunityObservationEvidence<'a> {
     }
 }
 
-fn canonical_evidence_item(ev: &OpportunityObservationEvidence<'_>) -> String {
+fn canonical_evidence_item(
+    ev: &OpportunityObservationEvidence<'_>,
+    derived_block_number: Option<u64>,
+    derived_complete_prefix: Option<bool>,
+    derived_source_provenance: Option<&str>,
+) -> String {
+    let bn = ev
+        .block_number
+        .or(derived_block_number)
+        .map(|b| b.to_string())
+        .unwrap_or_default();
+    let cp = ev
+        .complete_prefix
+        .or(derived_complete_prefix)
+        .map(|c| if c { "1".to_string() } else { "0".to_string() })
+        .unwrap_or_default();
+    let sp = ev
+        .source_provenance
+        .or(derived_source_provenance)
+        .unwrap_or("");
     format!(
-        "anchor_hash={}|anchor_id={}|cost_complete={}|net_profit={}|state_complete={}",
+        "anchor_hash={}|anchor_id={}|block_number={}|complete_prefix={}|cost_complete={}|net_profit={}|source_provenance={}|state_complete={}",
         ev.anchor_hash.unwrap_or(""),
         ev.anchor_id.unwrap_or(""),
+        bn,
+        cp,
         ev.cost_complete,
         ev.net_profit_raw.unwrap_or(""),
+        sp,
         ev.state_complete,
     )
 }
 
-fn canonical_evidence_digest(evidences: &[OpportunityObservationEvidence<'_>]) -> String {
-    let mut items: Vec<String> = evidences.iter().map(canonical_evidence_item).collect();
+fn canonical_evidence_digest(
+    evidences: &[OpportunityObservationEvidence<'_>],
+    derived_block_number: Option<u64>,
+    derived_complete_prefix: Option<bool>,
+    derived_source_provenance: Option<&str>,
+) -> String {
+    let mut items: Vec<String> = evidences
+        .iter()
+        .map(|ev| {
+            canonical_evidence_item(
+                ev,
+                derived_block_number,
+                derived_complete_prefix,
+                derived_source_provenance,
+            )
+        })
+        .collect();
     items.sort();
     let payload = items.join("||");
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(payload.as_bytes());
     format!("{:x}", hasher.finalize())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CapitalEventRecord<'a> {
+    pub event_id: &'a str,
+    pub run_id: &'a str,
+    pub episode_id: &'a str,
+    pub amount_in_raw: &'a str,
+    pub selected_at_ms: u64,
+    pub release_at_ms: u64,
+    pub base_token_address: &'a str,
+    pub scenario_id: &'a str,
+    pub quote_sample_id: &'a str,
+    pub knowledge_ready_at_ms: Option<u64>,
 }
 
 impl Store {
@@ -498,30 +584,12 @@ impl Store {
         observed_at_ms: u64,
         evidences: &[OpportunityObservationEvidence<'_>],
     ) -> Result<Option<String>> {
-        let block_i64 = i64::try_from(block_number).unwrap_or(0);
-        let obs_ms_i64 = i64::try_from(observed_at_ms).unwrap_or(0);
+        let block_i64 =
+            i64::try_from(block_number).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let obs_ms_i64 =
+            i64::try_from(observed_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
 
         let mut tx = self.pool.begin().await?;
-
-        // Opportunity evidence completeness: verify anchor_id exists in state_anchors with matching full block_hash before transition
-        for ev in evidences {
-            if ev.is_complete() {
-                let aid = ev.anchor_id.unwrap();
-                let ahash = ev.anchor_hash.unwrap();
-                let db_hash: Option<String> =
-                    sqlx::query_scalar("SELECT block_hash FROM state_anchors WHERE anchor_id = ?")
-                        .bind(aid)
-                        .fetch_optional(&mut *tx)
-                        .await?;
-
-                match db_hash {
-                    Some(ref h) if h.eq_ignore_ascii_case(ahash) => {}
-                    _ => {
-                        return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
-                    }
-                }
-            }
-        }
 
         // Deterministic eligibility calculation:
         // - Incomplete evidence neither opens nor closes a window.
@@ -530,7 +598,7 @@ impl Store {
         //   with at least one evidence present.
         let is_positive = evidences
             .iter()
-            .any(|e| e.parsed_profit().map(|p| p > 0).unwrap_or(false));
+            .any(|e| e.is_complete() && e.parsed_profit().map(|p| p > 0).unwrap_or(false));
 
         let is_complete_nonpositive = !evidences.is_empty()
             && evidences.iter().all(|e| e.is_complete())
@@ -546,11 +614,14 @@ impl Store {
             "INCOMPLETE"
         };
 
-        let current_digest = canonical_evidence_digest(evidences);
+        let mut canonical_anchor_id: Option<String> = None;
+        let mut canonical_block_hash: Option<String> = None;
+        let mut canonical_complete_prefix: Option<i64> = None;
+        let mut canonical_source_provenance: Option<String> = None;
 
-        // Check the durable append-only opportunity observation ledger
-        let ledger_row = sqlx::query(
-            "SELECT observed_at_ms, classification, evidence_digest FROM opportunity_observation_ledger WHERE run_id = ? AND route_hash = ? AND block_number = ?",
+        // Check if an immutable ledger record or closed window already exists for this block
+        let existing_ledger = sqlx::query(
+            "SELECT observed_at_ms, classification, evidence_digest, anchor_id, block_hash, complete_prefix, source_provenance, evidence_version FROM opportunity_observation_ledger WHERE run_id = ? AND route_hash = ? AND block_number = ?",
         )
         .bind(run_id)
         .bind(route_hash)
@@ -558,19 +629,212 @@ impl Store {
         .fetch_optional(&mut *tx)
         .await?;
 
+        let has_prior_record = existing_ledger.is_some()
+            || {
+                let max_closed: Option<(Option<i64>, Option<i64>)> = sqlx::query_as(
+                "SELECT MAX(CASE WHEN close_block IS NOT NULL THEN close_block ELSE end_block END), MAX(CASE WHEN closed_at_ms IS NOT NULL THEN closed_at_ms ELSE last_seen_at_ms END) FROM opportunity_windows WHERE run_id = ? AND route_hash = ?",
+            )
+            .bind(run_id)
+            .bind(route_hash)
+            .fetch_optional(&mut *tx)
+            .await?;
+                max_closed
+                    .and_then(|(b, _)| b)
+                    .map(|mb| block_i64 <= mb)
+                    .unwrap_or(false)
+            };
+
+        // Opportunity evidence completeness: verify anchor_id exists in state_anchors with matching full block_hash, matching block_number, complete_prefix=1, and source provenance
+        for ev in evidences {
+            if let Some(false) = ev.complete_prefix {
+                if has_prior_record {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+                return Err(AtsError::Unsupported("INCOMPLETE_PREFIX"));
+            }
+            if let Some(aid) = ev.anchor_id {
+                let ahash = ev.anchor_hash.unwrap_or("");
+                let anchor_row: Option<(i64, String, i64, String)> = sqlx::query_as(
+                    "SELECT block_number, block_hash, complete_prefix, source_agreement FROM state_anchors WHERE anchor_id = ?"
+                )
+                .bind(aid)
+                .fetch_optional(&mut *tx)
+                .await?;
+
+                let (anc_bn, anc_hash, anc_cp, anc_source) = match anchor_row {
+                    Some(row) => row,
+                    None => {
+                        if has_prior_record {
+                            return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                        }
+                        return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+                    }
+                };
+
+                if !anc_hash.eq_ignore_ascii_case(ahash) {
+                    if has_prior_record {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                    return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+                }
+                if anc_bn as u64 != block_number {
+                    if has_prior_record {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                    return Err(AtsError::Unsupported("CROSS_BLOCK_ANCHOR"));
+                }
+                if anc_cp != 1 {
+                    if has_prior_record {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                    return Err(AtsError::Unsupported("INCOMPLETE_PREFIX"));
+                }
+                if anc_source.trim().is_empty() {
+                    if has_prior_record {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                    return Err(AtsError::Unsupported("SOURCE_PROVENANCE_REQUIRED"));
+                }
+
+                if let Some(b) = ev.block_number {
+                    if b != anc_bn as u64 {
+                        if has_prior_record {
+                            return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                        }
+                        return Err(AtsError::Unsupported("CROSS_BLOCK_ANCHOR"));
+                    }
+                }
+                if let Some(cp) = ev.complete_prefix {
+                    if !cp || anc_cp != 1 {
+                        if has_prior_record {
+                            return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                        }
+                        return Err(AtsError::Unsupported("INCOMPLETE_PREFIX"));
+                    }
+                }
+                if let Some(sp) = ev.source_provenance {
+                    if !sp.eq_ignore_ascii_case(&anc_source) {
+                        if has_prior_record {
+                            return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                        }
+                        return Err(AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH"));
+                    }
+                }
+
+                // All evidences providing anchors in the batch must agree on anchor_id, block_hash, complete_prefix, and source_provenance
+                if let Some(ref cur_aid) = canonical_anchor_id {
+                    if cur_aid != aid {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                } else {
+                    canonical_anchor_id = Some(aid.to_string());
+                }
+
+                if let Some(ref cur_hash) = canonical_block_hash {
+                    if !cur_hash.eq_ignore_ascii_case(&anc_hash) {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                } else {
+                    canonical_block_hash = Some(anc_hash);
+                }
+
+                if let Some(ref cur_cp) = canonical_complete_prefix {
+                    if *cur_cp != anc_cp {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                } else {
+                    canonical_complete_prefix = Some(anc_cp);
+                }
+
+                if let Some(ref cur_src) = canonical_source_provenance {
+                    if !cur_src.eq_ignore_ascii_case(&anc_source) {
+                        return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                    }
+                } else {
+                    canonical_source_provenance = Some(anc_source);
+                }
+            }
+        }
+
+        if is_positive || is_complete_nonpositive {
+            if canonical_anchor_id.is_none() {
+                if has_prior_record {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+                return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+            }
+            if canonical_block_hash.is_none() {
+                if has_prior_record {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+                return Err(AtsError::Unsupported("BOUNDARY_HASH_MISMATCH"));
+            }
+            if canonical_complete_prefix != Some(1) {
+                if has_prior_record {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+                return Err(AtsError::Unsupported("INCOMPLETE_PREFIX"));
+            }
+            if canonical_source_provenance
+                .as_deref()
+                .map(|s| s.trim().is_empty())
+                .unwrap_or(true)
+            {
+                if has_prior_record {
+                    return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+                }
+                return Err(AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH"));
+            }
+        }
+
+        let current_digest = canonical_evidence_digest(
+            evidences,
+            canonical_anchor_id
+                .as_deref()
+                .is_some()
+                .then_some(block_number),
+            canonical_complete_prefix.map(|c| c == 1),
+            canonical_source_provenance.as_deref(),
+        );
+
+        // Check the durable append-only opportunity observation ledger first
+        let ledger_row = existing_ledger;
+
         if let Some(r) = ledger_row {
             let ex_ms: i64 = r.get("observed_at_ms");
             let ex_cls: String = r.get("classification");
             let ex_dig: String = r.get("evidence_digest");
+            let ex_aid: Option<String> = r.get("anchor_id");
+            let ex_hash: Option<String> = r.get("block_hash");
+            let ex_cp: Option<i64> = r.get("complete_prefix");
+            let ex_src: Option<String> = r.get("source_provenance");
 
-            if ex_ms != obs_ms_i64 || ex_cls != classification_str || ex_dig != current_digest {
+            let hash_eq = match (&ex_hash, &canonical_block_hash) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                (None, None) => true,
+                _ => false,
+            };
+            let src_eq = match (&ex_src, &canonical_source_provenance) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                (None, None) => true,
+                _ => false,
+            };
+
+            if ex_ms != obs_ms_i64
+                || ex_cls != classification_str
+                || ex_dig != current_digest
+                || ex_aid != canonical_anchor_id
+                || !hash_eq
+                || ex_cp != canonical_complete_prefix
+                || !src_eq
+            {
                 return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
             }
 
             // On exact repeat: no-op / idempotent
             if is_positive {
                 let win_id: Option<String> = sqlx::query_scalar(
-                    "SELECT window_id FROM opportunity_windows WHERE run_id = ? AND route_hash = ? AND ? >= start_block AND ? <= end_block",
+                    "SELECT window_id FROM opportunity_windows WHERE run_id = ? AND route_hash = ? AND ? >= start_block AND ? <= (CASE WHEN close_block IS NOT NULL THEN close_block ELSE end_block END)",
                 )
                 .bind(run_id)
                 .bind(route_hash)
@@ -578,8 +842,10 @@ impl Store {
                 .bind(block_i64)
                 .fetch_optional(&mut *tx)
                 .await?;
+                tx.commit().await?;
                 return Ok(win_id);
             } else {
+                tx.commit().await?;
                 return Ok(None);
             }
         }
@@ -686,7 +952,11 @@ impl Store {
 
         // Record in the durable append-only opportunity observation ledger
         sqlx::query(
-            "INSERT INTO opportunity_observation_ledger (run_id, route_hash, block_number, observed_at_ms, classification, evidence_digest) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO opportunity_observation_ledger (
+                run_id, route_hash, block_number, observed_at_ms,
+                classification, evidence_digest,
+                anchor_id, block_hash, complete_prefix, source_provenance, evidence_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'v6')",
         )
         .bind(run_id)
         .bind(route_hash)
@@ -694,6 +964,10 @@ impl Store {
         .bind(obs_ms_i64)
         .bind(classification_str)
         .bind(&current_digest)
+        .bind(canonical_anchor_id)
+        .bind(canonical_block_hash)
+        .bind(canonical_complete_prefix)
+        .bind(canonical_source_provenance)
         .execute(&mut *tx)
         .await?;
 
@@ -718,6 +992,11 @@ impl Store {
         state_time_ms: Option<u64>,
         evidence_status: &str,
         created_at_ms: u64,
+        received_at_ms: u64,
+        knowledge_ready_at_ms: u64,
+        source_provenance: &str,
+        source_resolution: &str,
+        timing_uncertainty_ms: Option<u64>,
     ) -> Result<bool> {
         let aid = match anchor_id {
             Some(a) if !a.trim().is_empty() => a,
@@ -728,25 +1007,42 @@ impl Store {
             _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
         };
 
-        // Store verification: anchor must exist in state_anchors and block_hash must match
-        let anchor_row: Option<String> =
-            sqlx::query_scalar("SELECT block_hash FROM state_anchors WHERE anchor_id = ?")
-                .bind(aid)
-                .fetch_optional(&self.pool)
-                .await?;
-
-        match anchor_row {
-            Some(ref bh) if bh == ahash => {}
-            _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+        if source_provenance.trim().is_empty() || source_resolution.trim().is_empty() {
+            return Err(AtsError::Unsupported("MISSING_MANDATORY_QUOTE_EVIDENCE"));
         }
 
-        let block_i64 = i64::try_from(block_number).unwrap_or(0);
-        let cost_i64 = cost_micro_units.map(|c| i64::try_from(c).unwrap_or(0));
-        let state_time_i64 = state_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
-        let created_i64 = i64::try_from(created_at_ms).unwrap_or(0);
+        let block_i64 =
+            i64::try_from(block_number).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let cost_i64 = match cost_micro_units {
+            Some(c) => Some(i64::try_from(c).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let state_time_i64 = match state_time_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let created_i64 =
+            i64::try_from(created_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let recv_i64 =
+            i64::try_from(received_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let ready_i64 = i64::try_from(knowledge_ready_at_ms)
+            .map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let unc_i64 = match timing_uncertainty_ms {
+            Some(u) => Some(i64::try_from(u).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+
+        if let Some(st) = state_time_ms {
+            if st > received_at_ms {
+                return Err(AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH"));
+            }
+        }
+        if received_at_ms > knowledge_ready_at_ms {
+            return Err(AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH"));
+        }
 
         let existing = sqlx::query(
-            "SELECT window_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, cost_micro_units, net_profit_raw, anchor_id, anchor_hash, state_time_ms, evidence_status, created_at_ms FROM opportunity_quote_samples WHERE sample_id = ?",
+            "SELECT window_id, run_id, route_hash, block_number, input_amount_raw, output_amount_raw, cost_micro_units, net_profit_raw, anchor_id, anchor_hash, state_time_ms, evidence_status, created_at_ms, received_at_ms, knowledge_ready_at_ms, source_provenance, source_resolution, timing_uncertainty_ms, evidence_version FROM opportunity_quote_samples WHERE sample_id = ?",
         )
         .bind(sample_id)
         .fetch_optional(&self.pool)
@@ -766,6 +1062,12 @@ impl Store {
             let ex_state_time: Option<i64> = r.get("state_time_ms");
             let ex_status: String = r.get("evidence_status");
             let ex_created: i64 = r.get("created_at_ms");
+            let ex_recv: Option<i64> = r.get("received_at_ms");
+            let ex_ready: Option<i64> = r.get("knowledge_ready_at_ms");
+            let ex_prov: Option<String> = r.get("source_provenance");
+            let ex_res: Option<String> = r.get("source_resolution");
+            let ex_unc: Option<i64> = r.get("timing_uncertainty_ms");
+            let ex_ev: Option<String> = r.get("evidence_version");
 
             if ex_win.as_deref() == window_id
                 && ex_run == run_id
@@ -775,16 +1077,51 @@ impl Store {
                 && ex_out == output_amount_raw
                 && ex_cost == cost_i64
                 && ex_net.as_deref() == net_profit_raw
-                && ex_anchor_id.as_deref() == anchor_id
-                && ex_anchor_hash.as_deref() == anchor_hash
+                && ex_anchor_id.as_deref() == Some(aid)
+                && ex_anchor_hash.as_deref() == Some(ahash)
                 && ex_state_time == state_time_i64
                 && ex_status == evidence_status
                 && ex_created == created_i64
+                && ex_recv == Some(recv_i64)
+                && ex_ready == Some(ready_i64)
+                && ex_prov.as_deref() == Some(source_provenance)
+                && ex_res.as_deref() == Some(source_resolution)
+                && ex_unc == unc_i64
+                && ex_ev.as_deref() == Some("v6")
             {
                 return Ok(true);
             } else {
                 return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
             }
+        }
+
+        // Store verification: anchor must exist in state_anchors and block_hash, block_number, complete_prefix, timing, and source agreement must match
+        let anchor_row: Option<(i64, String, String, i64, i64, i64)> = sqlx::query_as(
+            "SELECT block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms FROM state_anchors WHERE anchor_id = ?"
+        )
+        .bind(aid)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        let (anc_bn, anc_hash, anc_source, anc_cp, anc_recv, anc_ready) = match anchor_row {
+            Some(row) => row,
+            None => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+        };
+
+        if !anc_hash.eq_ignore_ascii_case(ahash) {
+            return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+        }
+        if anc_bn != block_i64 {
+            return Err(AtsError::Unsupported("CROSS_BLOCK_ANCHOR"));
+        }
+        if anc_cp != 1 {
+            return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR"));
+        }
+        if recv_i64 < anc_recv || ready_i64 < anc_ready {
+            return Err(AtsError::Unsupported("QUOTE_EARLIER_THAN_ANCHOR"));
+        }
+        if !anc_source.eq_ignore_ascii_case(source_provenance) {
+            return Err(AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH"));
         }
 
         // Store validation: enforce (window_id, run_id, route_hash) consistency for new samples
@@ -808,8 +1145,11 @@ impl Store {
                 sample_id, window_id, run_id, route_hash, block_number,
                 input_amount_raw, output_amount_raw, cost_micro_units,
                 net_profit_raw, anchor_id, anchor_hash, state_time_ms,
-                evidence_status, created_at_ms
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                evidence_status, created_at_ms,
+                received_at_ms, knowledge_ready_at_ms,
+                source_provenance, source_resolution, timing_uncertainty_ms,
+                evidence_version
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'v6')",
         )
         .bind(sample_id)
         .bind(window_id)
@@ -820,11 +1160,16 @@ impl Store {
         .bind(output_amount_raw)
         .bind(cost_i64)
         .bind(net_profit_raw)
-        .bind(anchor_id)
-        .bind(anchor_hash)
+        .bind(aid)
+        .bind(ahash)
         .bind(state_time_i64)
         .bind(evidence_status)
         .bind(created_i64)
+        .bind(recv_i64)
+        .bind(ready_i64)
+        .bind(source_provenance)
+        .bind(source_resolution)
+        .bind(unc_i64)
         .execute(&self.pool)
         .await
         .map_err(|e| {
@@ -835,6 +1180,27 @@ impl Store {
                 }
                 if msg.contains("UNVERIFIED_STATE_ANCHOR") {
                     return AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR");
+                }
+                if msg.contains("INCOMPLETE_PREFIX") {
+                    return AtsError::Unsupported("INCOMPLETE_PREFIX");
+                }
+                if msg.contains("QUOTE_ANCHOR_BLOCK_MISMATCH") {
+                    return AtsError::Unsupported("QUOTE_ANCHOR_BLOCK_MISMATCH");
+                }
+                if msg.contains("CLOCK_COHERENCE_MISMATCH") {
+                    return AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH");
+                }
+                if msg.contains("SOURCE_AGREEMENT_MISMATCH") {
+                    return AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH");
+                }
+                if msg.contains("QUOTE_EARLIER_THAN_ANCHOR") {
+                    return AtsError::Unsupported("QUOTE_EARLIER_THAN_ANCHOR");
+                }
+                if msg.contains("INVALID_EVIDENCE_VERSION") {
+                    return AtsError::Unsupported("INVALID_EVIDENCE_VERSION");
+                }
+                if msg.contains("MISSING_MANDATORY_QUOTE_EVIDENCE") {
+                    return AtsError::Unsupported("MISSING_MANDATORY_QUOTE_EVIDENCE");
                 }
             }
             AtsError::from(e)
@@ -870,7 +1236,21 @@ impl Store {
     }
 
     pub async fn finish_run(&self, run_id: &str, status: &str, stop_at_ms: u64) -> Result<()> {
-        let stop_i64 = i64::try_from(stop_at_ms).unwrap_or(0);
+        let stop_i64 =
+            i64::try_from(stop_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        if status == "COMPLETE" {
+            let incomplete_scenarios: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM capital_scenarios WHERE run_id = ? AND status = 'INCOMPLETE'",
+            )
+            .bind(run_id)
+            .fetch_one(&self.pool)
+            .await?;
+            if incomplete_scenarios > 0 {
+                return Err(AtsError::Safety(
+                    "INCOMPLETE_SCENARIOS_PREVENT_COMPLETE_RUN",
+                ));
+            }
+        }
         sqlx::query("UPDATE runs SET status=?, stop_at_ms=? WHERE run_id=?")
             .bind(status)
             .bind(stop_i64)
@@ -909,10 +1289,14 @@ impl Store {
     ) -> Result<()> {
         anchor.validate()?;
         let anchor_id = anchor.anchor_id();
-        let chain_id = i64::try_from(anchor.chain_id).unwrap_or(4663);
-        let block_num = i64::try_from(anchor.block_number).unwrap_or(0);
-        let recv = i64::try_from(received_at_ms).unwrap_or(0);
-        let ready = i64::try_from(knowledge_ready_at_ms).unwrap_or(0);
+        let chain_id =
+            i64::try_from(anchor.chain_id).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let block_num =
+            i64::try_from(anchor.block_number).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let recv =
+            i64::try_from(received_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let ready = i64::try_from(knowledge_ready_at_ms)
+            .map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
         let complete = if anchor.complete_prefix { 1 } else { 0 };
 
         let existing = sqlx::query(
@@ -1013,55 +1397,171 @@ impl Store {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub async fn save_curve_point(
+    pub async fn save_curve_point_v6(
         &self,
         episode_id: &str,
         view: &str,
         horizon_ms: u64,
         status: &str,
         reason: Option<&str>,
+        gap_code: Option<&str>,
+        source_provenance: &str,
         profit_lower_raw: Option<&str>,
         profit_upper_raw: Option<&str>,
         selected_anchor_id: Option<&str>,
         target_time_ms: Option<u64>,
         actual_state_time_ms: Option<u64>,
+        received_at_ms: Option<u64>,
         knowledge_ready_at_ms: Option<u64>,
-        boot_id: Option<&str>,
+        reconstructed_at_ms: Option<u64>,
+        timing_uncertainty_ms: Option<u64>,
         source_resolution: Option<&str>,
+        boot_id: Option<&str>,
+        boundary_proof: Option<&crate::evidence::BoundaryProof>,
     ) -> Result<()> {
+        if status != "OK" && status != "UNKNOWN" {
+            return Err(AtsError::Unsupported("INVALID_CURVE_POINT_STATUS"));
+        }
+
+        let h_i64 = i64::try_from(horizon_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let target_i64 = match target_time_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let actual_state_i64 = match actual_state_time_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let recv_i64 = match received_at_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let ready_i64 = match knowledge_ready_at_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let recon_i64 = match reconstructed_at_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+        let unc_i64 = match timing_uncertainty_ms {
+            Some(t) => Some(i64::try_from(t).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?),
+            None => None,
+        };
+
         if status == "OK" {
-            if selected_anchor_id.is_none()
+            if selected_anchor_id.is_none_or(|s| s.trim().is_empty())
                 || target_time_ms.is_none()
                 || actual_state_time_ms.is_none()
+                || received_at_ms.is_none()
                 || knowledge_ready_at_ms.is_none()
-                || boot_id.is_none_or(|s| s.is_empty())
-                || source_resolution.is_none_or(|s| s.is_empty())
+                || boot_id.is_none_or(|s| s.trim().is_empty())
+                || source_provenance.trim().is_empty()
+                || source_resolution.is_none_or(|s| s.trim().is_empty())
                 || profit_lower_raw.is_none()
+                || profit_upper_raw.is_none()
+                || reason.is_some()
+                || gap_code.is_some()
             {
-                return Err(AtsError::Unsupported("INVALID_CURVE_POINT_OK_EVIDENCE"));
+                return Err(AtsError::Unsupported(
+                    "MISSING_MANDATORY_POINT_TIMING_AND_EVIDENCE",
+                ));
             }
-            if let (Some(ready), Some(target)) = (knowledge_ready_at_ms, target_time_ms) {
-                if ready > target {
+
+            let state_t = actual_state_time_ms.unwrap();
+            let target_t = target_time_ms.unwrap();
+            let recv_t = received_at_ms.unwrap();
+            let ready_t = knowledge_ready_at_ms.unwrap();
+            let anchor_id = selected_anchor_id.unwrap();
+
+            if state_t > target_t {
+                return Err(AtsError::Unsupported("FUTURE_STATE_OK_POINT"));
+            }
+
+            if state_t > recv_t || recv_t > ready_t {
+                return Err(AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH"));
+            }
+
+            if let Some(recon_t) = reconstructed_at_ms {
+                if recon_t < ready_t {
+                    return Err(AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH"));
+                }
+            }
+
+            // Verify anchor existence, full hash, block number, complete prefix in state_anchors
+            let anchor_info: Option<(i64, String, String, i64, i64, i64)> = sqlx::query_as(
+                "SELECT block_number, block_hash, source_agreement, complete_prefix, received_at_ms, knowledge_ready_at_ms FROM state_anchors WHERE anchor_id = ?",
+            )
+            .bind(anchor_id)
+            .fetch_optional(&self.pool)
+            .await?;
+
+            let (anc_bn, anc_hash, anc_source, _anc_cp, anc_recv, anc_ready) = match anchor_info {
+                Some((bn, h, s, cp, rcv, rdy)) if cp == 1 => (bn as u64, h, s, cp, rcv, rdy),
+                _ => return Err(AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR")),
+            };
+
+            if (recv_t as i64) < anc_recv || (ready_t as i64) < anc_ready {
+                return Err(AtsError::Unsupported("ANCHOR_TIMING_MISMATCH"));
+            }
+
+            if view == "C" {
+                if ready_t > target_t {
+                    return Err(AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT"));
+                }
+                if reconstructed_at_ms.is_some_and(|r| r > target_t) {
                     return Err(AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT"));
                 }
             }
-        } else if status == "UNKNOWN"
-            && (reason.is_none_or(|s| s.is_empty())
-                || profit_lower_raw.is_some()
-                || profit_upper_raw.is_some())
-        {
-            return Err(AtsError::Unsupported(
-                "INVALID_CURVE_POINT_UNKNOWN_EVIDENCE",
-            ));
+
+            let proof = boundary_proof.ok_or(AtsError::Unsupported("BOUNDARY_UNPROVEN"))?;
+            if !proof.complete_prefix {
+                return Err(AtsError::Unsupported("INCOMPLETE_PREFIX"));
+            }
+            if proof.covered_through_ms < target_t || proof.covered_through_ms < state_t {
+                return Err(AtsError::Unsupported("BOUNDARY_COVERAGE_INSUFFICIENT"));
+            }
+            if proof.feed_block_number != anc_bn {
+                return Err(AtsError::Unsupported("BOUNDARY_BLOCK_MISMATCH"));
+            }
+            if !proof.feed_block_hash.eq_ignore_ascii_case(&anc_hash) {
+                return Err(AtsError::Unsupported("BOUNDARY_HASH_MISMATCH"));
+            }
+            if !proof.source_agreement.eq_ignore_ascii_case(&anc_source) {
+                return Err(AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH"));
+            }
+            if !proof
+                .source_agreement
+                .eq_ignore_ascii_case(source_provenance)
+            {
+                return Err(AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH"));
+            }
+        } else if status == "UNKNOWN" {
+            if profit_lower_raw.is_some()
+                || profit_upper_raw.is_some()
+                || target_time_ms.is_none()
+                || reason.is_none_or(|s| s.trim().is_empty())
+                || gap_code.is_none_or(|s| s.trim().is_empty())
+                || source_provenance.trim().is_empty()
+            {
+                return Err(AtsError::Unsupported(
+                    "INVALID_UNKNOWN_CURVE_POINT_EVIDENCE",
+                ));
+            }
+            let gc = gap_code.unwrap();
+            if !crate::evidence::is_valid_gap_code(gc) {
+                return Err(AtsError::Unsupported("INVALID_UNKNOWN_GAP_CODE"));
+            }
         }
 
-        let h_i64 = i64::try_from(horizon_ms).unwrap_or(0);
-        let target_i64 = target_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
-        let actual_state_i64 = actual_state_time_ms.map(|t| i64::try_from(t).unwrap_or(0));
-        let ready_i64 = knowledge_ready_at_ms.map(|t| i64::try_from(t).unwrap_or(0));
+        let proof_bn = boundary_proof.map(|p| p.feed_block_number as i64);
+        let proof_hash = boundary_proof.map(|p| p.feed_block_hash.as_str());
+        let proof_cp = boundary_proof.map(|p| if p.complete_prefix { 1i64 } else { 0i64 });
+        let proof_covered = boundary_proof.map(|p| p.covered_through_ms as i64);
+        let proof_source = boundary_proof.map(|p| p.source_agreement.as_str());
 
         let existing = sqlx::query(
-            "SELECT status, reason, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, knowledge_ready_at_ms, boot_id, source_resolution FROM curve_points WHERE episode_id = ? AND view = ? AND horizon_ms = ?",
+            "SELECT status, reason, gap_code, source_provenance, profit_lower_raw, profit_upper_raw, selected_anchor_id, target_time_ms, actual_state_time_ms, received_at_ms, knowledge_ready_at_ms, reconstructed_at_ms, timing_uncertainty_ms, source_resolution, boot_id, boundary_block_number, boundary_block_hash, boundary_complete_prefix, boundary_covered_through_ms, boundary_source_agreement, evidence_version FROM curve_points WHERE episode_id = ? AND view = ? AND horizon_ms = ?",
         )
         .bind(episode_id)
         .bind(view)
@@ -1072,25 +1572,47 @@ impl Store {
         if let Some(r) = existing {
             let ex_stat: String = r.get("status");
             let ex_reas: Option<String> = r.get("reason");
+            let ex_gap: Option<String> = r.get("gap_code");
+            let ex_prov: Option<String> = r.get("source_provenance");
             let ex_lower: Option<String> = r.get("profit_lower_raw");
             let ex_upper: Option<String> = r.get("profit_upper_raw");
             let ex_anchor: Option<String> = r.get("selected_anchor_id");
             let ex_target: Option<i64> = r.get("target_time_ms");
             let ex_state: Option<i64> = r.get("actual_state_time_ms");
+            let ex_recv: Option<i64> = r.get("received_at_ms");
             let ex_ready: Option<i64> = r.get("knowledge_ready_at_ms");
-            let ex_boot: Option<String> = r.get("boot_id");
+            let ex_recon: Option<i64> = r.get("reconstructed_at_ms");
+            let ex_unc: Option<i64> = r.get("timing_uncertainty_ms");
             let ex_res: Option<String> = r.get("source_resolution");
+            let ex_boot: Option<String> = r.get("boot_id");
+            let ex_proof_bn: Option<i64> = r.get("boundary_block_number");
+            let ex_proof_hash: Option<String> = r.get("boundary_block_hash");
+            let ex_proof_cp: Option<i64> = r.get("boundary_complete_prefix");
+            let ex_proof_covered: Option<i64> = r.get("boundary_covered_through_ms");
+            let ex_proof_source: Option<String> = r.get("boundary_source_agreement");
+            let ex_ev: Option<String> = r.get("evidence_version");
 
             if ex_stat == status
                 && ex_reas.as_deref() == reason
+                && ex_gap.as_deref() == gap_code
+                && ex_prov.as_deref() == Some(source_provenance)
                 && ex_lower.as_deref() == profit_lower_raw
                 && ex_upper.as_deref() == profit_upper_raw
                 && ex_anchor.as_deref() == selected_anchor_id
                 && ex_target == target_i64
                 && ex_state == actual_state_i64
+                && ex_recv == recv_i64
                 && ex_ready == ready_i64
-                && ex_boot.as_deref() == boot_id
+                && ex_recon == recon_i64
+                && ex_unc == unc_i64
                 && ex_res.as_deref() == source_resolution
+                && ex_boot.as_deref() == boot_id
+                && ex_proof_bn == proof_bn
+                && ex_proof_hash.as_deref() == proof_hash
+                && ex_proof_cp == proof_cp
+                && ex_proof_covered == proof_covered
+                && ex_proof_source.as_deref() == proof_source
+                && ex_ev.as_deref() == Some("v6")
             {
                 return Ok(());
             } else {
@@ -1099,21 +1621,39 @@ impl Store {
         }
 
         sqlx::query(
-            "INSERT INTO curve_points(episode_id,view,horizon_ms,status,reason,profit_lower_raw,profit_upper_raw,selected_anchor_id,target_time_ms,actual_state_time_ms,knowledge_ready_at_ms,boot_id,source_resolution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO curve_points(
+                episode_id, view, horizon_ms, status, reason, gap_code, source_provenance,
+                profit_lower_raw, profit_upper_raw, selected_anchor_id,
+                target_time_ms, actual_state_time_ms, received_at_ms,
+                knowledge_ready_at_ms, reconstructed_at_ms, timing_uncertainty_ms,
+                source_resolution, boot_id,
+                boundary_block_number, boundary_block_hash, boundary_complete_prefix,
+                boundary_covered_through_ms, boundary_source_agreement, evidence_version
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'v6')",
         )
         .bind(episode_id)
         .bind(view)
         .bind(h_i64)
         .bind(status)
         .bind(reason)
+        .bind(gap_code)
+        .bind(source_provenance)
         .bind(profit_lower_raw)
         .bind(profit_upper_raw)
         .bind(selected_anchor_id)
         .bind(target_i64)
         .bind(actual_state_i64)
+        .bind(recv_i64)
         .bind(ready_i64)
-        .bind(boot_id)
+        .bind(recon_i64)
+        .bind(unc_i64)
         .bind(source_resolution)
+        .bind(boot_id)
+        .bind(proof_bn)
+        .bind(proof_hash)
+        .bind(proof_cp)
+        .bind(proof_covered)
+        .bind(proof_source)
         .execute(&self.pool)
         .await
         .map_err(|e| {
@@ -1122,80 +1662,94 @@ impl Store {
                 if msg.contains("FUTURE_KNOWLEDGE_OK_POINT") {
                     return AtsError::Unsupported("FUTURE_KNOWLEDGE_OK_POINT");
                 }
+                if msg.contains("FUTURE_STATE_OK_POINT") {
+                    return AtsError::Unsupported("FUTURE_STATE_OK_POINT");
+                }
+                if msg.contains("CLOCK_COHERENCE_MISMATCH") {
+                    return AtsError::Unsupported("CLOCK_COHERENCE_MISMATCH");
+                }
+                if msg.contains("ANCHOR_TIMING_MISMATCH") {
+                    return AtsError::Unsupported("ANCHOR_TIMING_MISMATCH");
+                }
+                if msg.contains("MISSING_MANDATORY_POINT_TIMING_AND_EVIDENCE") {
+                    return AtsError::Unsupported("MISSING_MANDATORY_POINT_TIMING_AND_EVIDENCE");
+                }
+                if msg.contains("INVALID_OK_CURVE_POINT_EVIDENCE") {
+                    return AtsError::Unsupported("MISSING_MANDATORY_POINT_TIMING_AND_EVIDENCE");
+                }
+                if msg.contains("INVALID_UNKNOWN_CURVE_POINT_EVIDENCE") {
+                    return AtsError::Unsupported("INVALID_UNKNOWN_CURVE_POINT_EVIDENCE");
+                }
+                if msg.contains("INVALID_UNKNOWN_GAP_CODE") {
+                    return AtsError::Unsupported("INVALID_UNKNOWN_GAP_CODE");
+                }
+                if msg.contains("INVALID_CURVE_POINT_STATUS") {
+                    return AtsError::Unsupported("INVALID_CURVE_POINT_STATUS");
+                }
+                if msg.contains("UNVERIFIED_STATE_ANCHOR") {
+                    return AtsError::Unsupported("UNVERIFIED_STATE_ANCHOR");
+                }
+                if msg.contains("BOUNDARY_UNPROVEN") {
+                    return AtsError::Unsupported("BOUNDARY_UNPROVEN");
+                }
+                if msg.contains("INCOMPLETE_PREFIX") {
+                    return AtsError::Unsupported("INCOMPLETE_PREFIX");
+                }
+                if msg.contains("BOUNDARY_COVERAGE_INSUFFICIENT") {
+                    return AtsError::Unsupported("BOUNDARY_COVERAGE_INSUFFICIENT");
+                }
+                if msg.contains("BOUNDARY_BLOCK_MISMATCH") {
+                    return AtsError::Unsupported("BOUNDARY_BLOCK_MISMATCH");
+                }
+                if msg.contains("BOUNDARY_HASH_MISMATCH") {
+                    return AtsError::Unsupported("BOUNDARY_HASH_MISMATCH");
+                }
+                if msg.contains("SOURCE_AGREEMENT_MISMATCH") {
+                    return AtsError::Unsupported("SOURCE_AGREEMENT_MISMATCH");
+                }
+                if msg.contains("SOURCE_PROVENANCE_REQUIRED") {
+                    return AtsError::Unsupported("SOURCE_PROVENANCE_REQUIRED");
+                }
+                if msg.contains("SOURCE_RESOLUTION_REQUIRED") {
+                    return AtsError::Unsupported("SOURCE_RESOLUTION_REQUIRED");
+                }
+                if msg.contains("INVALID_EVIDENCE_VERSION") {
+                    return AtsError::Unsupported("INVALID_EVIDENCE_VERSION");
+                }
             }
             AtsError::from(e)
         })?;
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub async fn save_capital_event(
-        &self,
-        event_id: &str,
-        run_id: &str,
-        episode_id: &str,
-        amount_in_raw: &str,
-        selected_at_ms: u64,
-        release_at_ms: u64,
-        base_token_address: &str,
-        scenario_id: &str,
+    async fn save_capital_event_v6_tx(
+        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        event: &CapitalEventRecord<'_>,
     ) -> Result<()> {
-        if event_id.trim().is_empty()
-            || run_id.trim().is_empty()
-            || episode_id.trim().is_empty()
-            || base_token_address.trim().is_empty()
-            || scenario_id.trim().is_empty()
+        if event.event_id.trim().is_empty()
+            || event.run_id.trim().is_empty()
+            || event.episode_id.trim().is_empty()
+            || event.base_token_address.trim().is_empty()
+            || event.scenario_id.trim().is_empty()
+            || event.quote_sample_id.trim().is_empty()
         {
             return Err(AtsError::Config("EMPTY_MANDATORY_FIELD"));
         }
 
         // Validate canonical amount
-        crate::models::Amount::parse(amount_in_raw)?;
+        crate::models::Amount::parse(event.amount_in_raw)?;
 
-        let sel = i64::try_from(selected_at_ms).unwrap_or(0);
-        let rel = i64::try_from(release_at_ms).unwrap_or(1);
+        let sel = i64::try_from(event.selected_at_ms)
+            .map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
+        let rel =
+            i64::try_from(event.release_at_ms).map_err(|_| AtsError::Config("INTEGER_OVERFLOW"))?;
 
-        let mut tx = self.pool.begin().await?;
-
-        // 1. Enforce scenario consistency: scenario exists, scenario.run_id == run_id, scenario.base_token == base_token
-        let sc_row = sqlx::query(
-            "SELECT run_id, base_token_address FROM capital_scenarios WHERE scenario_id = ?",
-        )
-        .bind(scenario_id)
-        .fetch_optional(&mut *tx)
-        .await?;
-
-        let (sc_run, sc_tok): (String, String) = match sc_row {
-            Some(sc) => (sc.get("run_id"), sc.get("base_token_address")),
-            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
-        };
-
-        if sc_run != run_id || !sc_tok.eq_ignore_ascii_case(base_token_address) {
-            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
-        }
-
-        // 2. Enforce episode consistency: episode exists, episode.run_id == run_id, episode.base_token == base_token
-        let ep_row =
-            sqlx::query("SELECT run_id, base_token_address FROM episodes WHERE episode_id = ?")
-                .bind(episode_id)
-                .fetch_optional(&mut *tx)
-                .await?;
-
-        let (ep_run, ep_tok): (String, String) = match ep_row {
-            Some(ep) => (ep.get("run_id"), ep.get("base_token_address")),
-            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
-        };
-
-        if ep_run != run_id || !ep_tok.eq_ignore_ascii_case(base_token_address) {
-            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
-        }
-
-        // 3. Existing capital event idempotency and conflict check
+        // 1. Existing capital event idempotency and conflict check
         let existing = sqlx::query(
-            "SELECT run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, base_token_address, scenario_id FROM capital_events WHERE event_id = ?",
+            "SELECT run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version FROM capital_events WHERE event_id = ?",
         )
-        .bind(event_id)
-        .fetch_optional(&mut *tx)
+        .bind(event.event_id)
+        .fetch_optional(&mut **tx)
         .await?;
 
         if let Some(r) = existing {
@@ -1206,14 +1760,21 @@ impl Store {
             let ex_rel: i64 = r.get("release_at_ms");
             let ex_tok: String = r.get("base_token_address");
             let ex_sc: Option<String> = r.get("scenario_id");
+            let ex_qs: Option<String> = r.get("quote_sample_id");
+            let ex_ready: Option<i64> = r.get("knowledge_ready_at_ms");
+            let ex_ev: Option<String> = r.get("evidence_version");
 
-            if ex_run == run_id
-                && ex_ep == episode_id
-                && ex_amt == amount_in_raw
+            if ex_run == event.run_id
+                && ex_ep == event.episode_id
+                && ex_amt == event.amount_in_raw
                 && ex_sel == sel
                 && ex_rel == rel
-                && ex_tok.eq_ignore_ascii_case(base_token_address)
-                && ex_sc.as_deref() == Some(scenario_id)
+                && ex_tok.eq_ignore_ascii_case(event.base_token_address)
+                && ex_sc.as_deref() == Some(event.scenario_id)
+                && ex_qs.as_deref() == Some(event.quote_sample_id)
+                && (event.knowledge_ready_at_ms.is_none()
+                    || ex_ready == event.knowledge_ready_at_ms.map(|k| k as i64))
+                && ex_ev.as_deref() == Some("v6")
             {
                 return Ok(());
             } else {
@@ -1221,18 +1782,96 @@ impl Store {
             }
         }
 
-        sqlx::query(
-            "INSERT INTO capital_events(event_id,run_id,episode_id,amount_in_raw,selected_at_ms,release_at_ms,scenario_only,base_token_address,scenario_id) VALUES(?,?,?,?,?,?,1,?,?)",
+        // 2. Query referenced quote sample: must be v6, must match run_id, amount_in_raw
+        let qs_row: Option<(String, String, Option<i64>, Option<String>)> = sqlx::query_as(
+            "SELECT run_id, input_amount_raw, knowledge_ready_at_ms, evidence_version FROM opportunity_quote_samples WHERE sample_id = ?"
         )
-        .bind(event_id)
-        .bind(run_id)
-        .bind(episode_id)
-        .bind(amount_in_raw)
+        .bind(event.quote_sample_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        let (qs_run, qs_amt, qs_ready_opt, qs_ev) = match qs_row {
+            Some(row) => row,
+            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_QUOTE_REQUIRED")),
+        };
+
+        if qs_ev.as_deref() != Some("v6") || qs_ready_opt.is_none() {
+            return Err(AtsError::Unsupported("LEGACY_QUOTE_SAMPLE_REJECTED"));
+        }
+
+        if qs_run != event.run_id {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_RUN_MISMATCH"));
+        }
+
+        if qs_amt != event.amount_in_raw {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_AMOUNT_MISMATCH"));
+        }
+
+        let derived_ready_i64 = qs_ready_opt.unwrap();
+        let derived_ready_u64 = derived_ready_i64 as u64;
+
+        if let Some(caller_ready) = event.knowledge_ready_at_ms {
+            if caller_ready != derived_ready_u64 {
+                return Err(AtsError::Unsupported("CAPITAL_EVENT_READY_MISMATCH"));
+            }
+        }
+
+        if event.selected_at_ms < derived_ready_u64 {
+            return Err(AtsError::Unsupported(
+                "CAPITAL_SELECTED_BEFORE_KNOWLEDGE_READY",
+            ));
+        }
+
+        // 3. Enforce scenario consistency: scenario exists, scenario.run_id == run_id, scenario.base_token == base_token
+        let sc_row = sqlx::query(
+            "SELECT run_id, base_token_address FROM capital_scenarios WHERE scenario_id = ?",
+        )
+        .bind(event.scenario_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        let (sc_run, sc_tok): (String, String) = match sc_row {
+            Some(sc) => (sc.get("run_id"), sc.get("base_token_address")),
+            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
+        };
+
+        if sc_run != event.run_id || !sc_tok.eq_ignore_ascii_case(event.base_token_address) {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
+        }
+
+        // 4. Enforce episode consistency: episode exists, episode.run_id == run_id, episode.base_token == base_token
+        let ep_row =
+            sqlx::query("SELECT run_id, base_token_address FROM episodes WHERE episode_id = ?")
+                .bind(event.episode_id)
+                .fetch_optional(&mut **tx)
+                .await?;
+
+        let (ep_run, ep_tok): (String, String) = match ep_row {
+            Some(ep) => (ep.get("run_id"), ep.get("base_token_address")),
+            None => return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH")),
+        };
+
+        if ep_run != event.run_id || !ep_tok.eq_ignore_ascii_case(event.base_token_address) {
+            return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
+        }
+
+        sqlx::query(
+            "INSERT INTO capital_events(
+                event_id, run_id, episode_id, amount_in_raw, selected_at_ms, release_at_ms,
+                scenario_only, base_token_address, scenario_id, quote_sample_id, knowledge_ready_at_ms, evidence_version
+            ) VALUES(?,?,?,?,?,?,1,?,?,?,?,'v6')",
+        )
+        .bind(event.event_id)
+        .bind(event.run_id)
+        .bind(event.episode_id)
+        .bind(event.amount_in_raw)
         .bind(sel)
         .bind(rel)
-        .bind(base_token_address)
-        .bind(scenario_id)
-        .execute(&mut *tx)
+        .bind(event.base_token_address)
+        .bind(event.scenario_id)
+        .bind(event.quote_sample_id)
+        .bind(derived_ready_i64)
+        .execute(&mut **tx)
         .await
         .map_err(|e| {
             if let sqlx::Error::Database(ref db_err) = e {
@@ -1242,16 +1881,39 @@ impl Store {
                 {
                     return AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH");
                 }
+                if msg.contains("CAPITAL_SELECTED_BEFORE_KNOWLEDGE_READY") {
+                    return AtsError::Unsupported("CAPITAL_SELECTED_BEFORE_KNOWLEDGE_READY");
+                }
+                if msg.contains("CAPITAL_EVENT_KNOWLEDGE_READY_REQUIRED") {
+                    return AtsError::Unsupported("CAPITAL_EVENT_KNOWLEDGE_READY_REQUIRED");
+                }
+                if msg.contains("CAPITAL_EVENT_QUOTE_REQUIRED") {
+                    return AtsError::Unsupported("CAPITAL_EVENT_QUOTE_REQUIRED");
+                }
+                if msg.contains("CAPITAL_EVENT_READY_MISMATCH") {
+                    return AtsError::Unsupported("CAPITAL_EVENT_READY_MISMATCH");
+                }
+                if msg.contains("CAPITAL_EVENT_RUN_MISMATCH") {
+                    return AtsError::Unsupported("CAPITAL_EVENT_RUN_MISMATCH");
+                }
+                if msg.contains("CAPITAL_EVENT_AMOUNT_MISMATCH") {
+                    return AtsError::Unsupported("CAPITAL_EVENT_AMOUNT_MISMATCH");
+                }
+                if msg.contains("LEGACY_QUOTE_SAMPLE_REJECTED") {
+                    return AtsError::Unsupported("LEGACY_QUOTE_SAMPLE_REJECTED");
+                }
+                if msg.contains("INVALID_EVIDENCE_VERSION") {
+                    return AtsError::Unsupported("INVALID_EVIDENCE_VERSION");
+                }
             }
             AtsError::from(e)
         })?;
 
-        tx.commit().await?;
         Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub async fn save_capital_event_with_scenario(
+    pub async fn save_capital_event_v6(
         &self,
         event_id: &str,
         run_id: &str,
@@ -1261,8 +1923,11 @@ impl Store {
         release_at_ms: u64,
         base_token_address: &str,
         scenario_id: &str,
+        quote_sample_id: &str,
+        knowledge_ready_at_ms: Option<u64>,
     ) -> Result<()> {
-        self.save_capital_event(
+        let mut tx = self.pool.begin().await?;
+        let rec = CapitalEventRecord {
             event_id,
             run_id,
             episode_id,
@@ -1271,8 +1936,12 @@ impl Store {
             release_at_ms,
             base_token_address,
             scenario_id,
-        )
-        .await
+            quote_sample_id,
+            knowledge_ready_at_ms,
+        };
+        Self::save_capital_event_v6_tx(&mut tx, &rec).await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn save_capital_scenario(
@@ -1314,6 +1983,50 @@ impl Store {
             let ex_token: String = r.get("base_token_address");
             let ex_cap: String = r.get("initial_capital_raw");
             let ex_model: String = r.get("lock_model");
+            let ex_status: String = r.get("status");
+
+            if ex_run != scenario.run_id
+                || ex_token != scenario.base_token_address
+                || ex_cap != scenario.initial_capital_raw
+                || ex_model != scenario.lock_model
+            {
+                return Err(AtsError::Unsupported("EVIDENCE_CONFLICT"));
+            }
+
+            // If scenario in DB is already finalized and caller is providing the initial INCOMPLETE placeholder, no-op
+            if ex_status != "INCOMPLETE" && scenario.status == "INCOMPLETE" {
+                return Ok(());
+            }
+
+            if ex_status == "INCOMPLETE" && scenario.status != "INCOMPLETE" {
+                sqlx::query(
+                    "UPDATE capital_scenarios SET
+                        turnover_total = ?, turnover_per_day = ?,
+                        capital_utilization_amount_time = ?, time_idle_no_position_ms = ?,
+                        scheduled_count = ?, completed_count = ?, unfinished_count = ?,
+                        right_censored_count = ?, unfinished_amount_raw = ?, completed_input_raw = ?,
+                        conflict_count = ?, observed_ms = ?, status = ?
+                     WHERE scenario_id = ?"
+                )
+                .bind(scenario.turnover_total)
+                .bind(scenario.turnover_per_day)
+                .bind(scenario.capital_utilization_amount_time)
+                .bind(scenario.time_idle_no_position_ms.map(|t| t as i64))
+                .bind(scenario.scheduled_count as i64)
+                .bind(scenario.completed_count as i64)
+                .bind(scenario.unfinished_count as i64)
+                .bind(scenario.right_censored_count as i64)
+                .bind(&scenario.unfinished_amount_raw)
+                .bind(&scenario.completed_input_raw)
+                .bind(scenario.conflict_count as i64)
+                .bind(scenario.observed_ms as i64)
+                .bind(&scenario.status)
+                .bind(&scenario.scenario_id)
+                .execute(&self.pool)
+                .await?;
+                return Ok(());
+            }
+
             let ex_turn_tot: Option<f64> = r.get("turnover_total");
             let ex_turn_day: Option<f64> = r.get("turnover_per_day");
             let ex_util: Option<f64> = r.get("capital_utilization_amount_time");
@@ -1326,7 +2039,6 @@ impl Store {
             let ex_comp_amt: Option<String> = r.get("completed_input_raw");
             let ex_conf: i64 = r.get("conflict_count");
             let ex_obs: i64 = r.get("observed_ms");
-            let ex_status: String = r.get("status");
 
             let float_match = |a: Option<f64>, b: Option<f64>| match (a, b) {
                 (Some(x), Some(y)) => (x - y).abs() < 1e-9,
@@ -1334,11 +2046,7 @@ impl Store {
                 _ => false,
             };
 
-            if ex_run == scenario.run_id
-                && ex_token == scenario.base_token_address
-                && ex_cap == scenario.initial_capital_raw
-                && ex_model == scenario.lock_model
-                && float_match(ex_turn_tot, scenario.turnover_total)
+            if float_match(ex_turn_tot, scenario.turnover_total)
                 && float_match(ex_turn_day, scenario.turnover_per_day)
                 && float_match(ex_util, scenario.capital_utilization_amount_time)
                 && ex_idle == scenario.time_idle_no_position_ms.map(|t| t as i64)
@@ -1611,7 +2319,7 @@ impl Store {
             .map(|r| r.get::<String, _>("evidence_grade"));
 
         let rows = if let Some(v) = view {
-            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? AND cp.view=? ORDER BY cp.horizon_ms ASC LIMIT ? OFFSET ?")
+            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.gap_code, cp.source_provenance, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.received_at_ms, cp.knowledge_ready_at_ms, cp.reconstructed_at_ms, cp.timing_uncertainty_ms, cp.source_resolution, cp.boot_id, cp.boundary_block_number, cp.boundary_block_hash, cp.boundary_complete_prefix, cp.boundary_covered_through_ms, cp.boundary_source_agreement, cp.evidence_version, a.block_hash, a.source_agreement AS anchor_source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? AND cp.view=? ORDER BY cp.horizon_ms ASC LIMIT ? OFFSET ?")
                 .bind(episode_id)
                 .bind(v)
                 .bind(lim)
@@ -1619,7 +2327,7 @@ impl Store {
                 .fetch_all(&self.pool)
                 .await?
         } else {
-            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.knowledge_ready_at_ms, cp.boot_id, cp.source_resolution, a.block_hash, a.received_at_ms, a.knowledge_ready_at_ms AS anchor_ready_ms, a.source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? ORDER BY cp.view ASC, cp.horizon_ms ASC LIMIT ? OFFSET ?")
+            sqlx::query("SELECT cp.episode_id, cp.view, cp.horizon_ms, cp.status, cp.reason, cp.gap_code, cp.source_provenance, cp.profit_lower_raw, cp.profit_upper_raw, cp.selected_anchor_id, cp.target_time_ms, cp.actual_state_time_ms, cp.received_at_ms, cp.knowledge_ready_at_ms, cp.reconstructed_at_ms, cp.timing_uncertainty_ms, cp.source_resolution, cp.boot_id, cp.boundary_block_number, cp.boundary_block_hash, cp.boundary_complete_prefix, cp.boundary_covered_through_ms, cp.boundary_source_agreement, cp.evidence_version, a.block_hash, a.source_agreement AS anchor_source_agreement FROM curve_points cp LEFT JOIN state_anchors a ON cp.selected_anchor_id = a.anchor_id WHERE cp.episode_id=? ORDER BY cp.view ASC, cp.horizon_ms ASC LIMIT ? OFFSET ?")
                 .bind(episode_id)
                 .bind(lim)
                 .bind(off)
@@ -1629,57 +2337,104 @@ impl Store {
 
         let mut list = Vec::new();
         for r in rows {
-            let original_status: String = r.get("status");
-            let original_reason: Option<String> = r.get("reason");
+            let stored_raw_status: String = r.get("status");
+            let stored_raw_reason: Option<String> = r.get("reason");
+            let stored_raw_gap_code: Option<String> = r.get("gap_code");
+            let stored_raw_profit_lower: Option<String> = r.get("profit_lower_raw");
+            let stored_raw_profit_upper: Option<String> = r.get("profit_upper_raw");
+            let source_provenance: Option<String> = r.get("source_provenance");
+            let selected_anchor_id: Option<String> = r.get("selected_anchor_id");
             let anchor_hash: Option<String> = r.get("block_hash");
-            let recv_opt: Option<i64> = r.get("received_at_ms");
-            let anchor_ready_opt: Option<i64> = r.get("anchor_ready_ms");
+            let anchor_agreement: Option<String> = r.get("anchor_source_agreement");
             let pt_target_opt: Option<i64> = r.get("target_time_ms");
             let pt_actual_state_opt: Option<i64> = r.get("actual_state_time_ms");
+            let recv_opt: Option<i64> = r.get("received_at_ms");
             let pt_ready_opt: Option<i64> = r.get("knowledge_ready_at_ms");
-            let pt_boot_id: Option<String> = r.get("boot_id");
+            let recon_opt: Option<i64> = r.get("reconstructed_at_ms");
+            let pt_unc_opt: Option<i64> = r.get("timing_uncertainty_ms");
             let pt_source_res: Option<String> = r.get("source_resolution");
-            let anchor_agreement: Option<String> = r.get("source_agreement");
+            let pt_boot_id: Option<String> = r.get("boot_id");
+            let pt_proof_bn: Option<i64> = r.get("boundary_block_number");
+            let pt_proof_hash: Option<String> = r.get("boundary_block_hash");
+            let pt_proof_cp: Option<i64> = r.get("boundary_complete_prefix");
+            let pt_proof_covered: Option<i64> = r.get("boundary_covered_through_ms");
+            let pt_proof_source: Option<String> = r.get("boundary_source_agreement");
+            let ev_opt: Option<String> = r.get("evidence_version");
 
-            let has_anchor = anchor_hash.is_some();
-            let (status, reason) = if !has_anchor && original_status == "OK" {
+            let is_legacy = ev_opt.as_deref() != Some("v6");
+
+            let (
+                effective_status,
+                effective_reason,
+                effective_gap_code,
+                effective_profit_lower,
+                effective_profit_upper,
+            ) = if is_legacy {
                 (
                     "UNKNOWN".to_string(),
-                    Some(
-                        original_reason
-                            .unwrap_or_else(|| "MISSING_STATE_ANCHOR_BINDING".to_string()),
-                    ),
+                    Some("LEGACY_UNVERIFIED".to_string()),
+                    Some("LEGACY_UNVERIFIED".to_string()),
+                    None,
+                    None,
                 )
             } else {
-                (original_status, original_reason)
+                let has_anchor = anchor_hash.is_some();
+                if !has_anchor && stored_raw_status == "OK" {
+                    (
+                        "UNKNOWN".to_string(),
+                        Some(
+                            stored_raw_reason
+                                .clone()
+                                .unwrap_or_else(|| "MISSING_STATE_ANCHOR_BINDING".to_string()),
+                        ),
+                        Some("SOURCE_UNAVAILABLE".to_string()),
+                        None,
+                        None,
+                    )
+                } else {
+                    (
+                        stored_raw_status.clone(),
+                        stored_raw_reason.clone(),
+                        stored_raw_gap_code.clone(),
+                        stored_raw_profit_lower.clone(),
+                        stored_raw_profit_upper.clone(),
+                    )
+                }
             };
-
-            let actual_state_time_ms = pt_actual_state_opt.map(|t| t as u64);
-            let state_time_ms = actual_state_time_ms.or(recv_opt.map(|t| t as u64));
-
-            let ready_ms = pt_ready_opt.or(anchor_ready_opt).map(|t| t as u64);
-            let uncertainty = match (ready_ms, state_time_ms) {
-                (Some(ready), Some(st)) => Some(ready.saturating_sub(st)),
-                _ => None,
-            };
-
-            let source_res = pt_source_res.or(anchor_agreement);
 
             list.push(json!({
                 "episode_id": r.get::<String, _>("episode_id"),
                 "view": r.get::<String, _>("view"),
                 "horizon_ms": r.get::<i64, _>("horizon_ms"),
-                "status": status,
-                "reason": reason,
-                "profit_lower_raw": r.get::<Option<String>, _>("profit_lower_raw"),
-                "profit_upper_raw": r.get::<Option<String>, _>("profit_upper_raw"),
+                "status": effective_status,
+                "reason": effective_reason,
+                "gap_code": effective_gap_code,
+                "profit_lower_raw": effective_profit_lower,
+                "profit_upper_raw": effective_profit_upper,
+                "stored_raw_status": stored_raw_status,
+                "stored_raw_reason": stored_raw_reason,
+                "stored_raw_profit_lower": stored_raw_profit_lower,
+                "stored_raw_profit_upper": stored_raw_profit_upper,
+                "selected_anchor_id": selected_anchor_id,
                 "anchor_hash": anchor_hash,
-                "state_time_ms": state_time_ms,
-                "actual_state_time_ms": actual_state_time_ms,
+                "anchor_source_agreement": anchor_agreement,
+                "source_provenance": source_provenance,
+                "source_resolution": pt_source_res,
+                "state_time_ms": pt_actual_state_opt.map(|t| t as u64),
+                "actual_state_time_ms": pt_actual_state_opt.map(|t| t as u64),
+                "received_at_ms": recv_opt.map(|t| t as u64),
                 "target_time_ms": pt_target_opt.map(|t| t as u64),
-                "knowledge_ready_ms": ready_ms,
-                "timing_uncertainty_ms": uncertainty,
-                "source_resolution": source_res,
+                "knowledge_ready_ms": pt_ready_opt.map(|t| t as u64),
+                "knowledge_ready_at_ms": pt_ready_opt.map(|t| t as u64),
+                "reconstructed_at_ms": recon_opt.map(|t| t as u64),
+                "timing_uncertainty_ms": pt_unc_opt.map(|t| t as u64),
+                "boundary_block_number": pt_proof_bn.map(|n| n as u64),
+                "boundary_block_hash": pt_proof_hash,
+                "boundary_complete_prefix": pt_proof_cp.map(|c| c == 1),
+                "boundary_covered_through_ms": pt_proof_covered.map(|c| c as u64),
+                "boundary_source_agreement": pt_proof_source,
+                "evidence_version": ev_opt,
+                "is_legacy_unverified": is_legacy,
                 "evidence_grade": evidence_grade.clone(),
                 "boot_id": pt_boot_id,
             }));
@@ -1906,6 +2661,279 @@ impl Store {
                 .fetch_one(&self.pool)
                 .await?;
         Ok(count > 0)
+    }
+
+    async fn save_capital_decision_tx(
+        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        decision: &crate::scheduler::CapitalDecisionRecord,
+    ) -> Result<()> {
+        let block_i64 = i64::try_from(decision.block_number)
+            .map_err(|_| AtsError::Unsupported("CLOCK_OVERFLOW"))?;
+        let ready_i64 = i64::try_from(decision.knowledge_ready_at_ms)
+            .map_err(|_| AtsError::Unsupported("CLOCK_OVERFLOW"))?;
+        let dec_at_i64 = i64::try_from(decision.decision_at_ms)
+            .map_err(|_| AtsError::Unsupported("CLOCK_OVERFLOW"))?;
+        let created_i64 = i64::try_from(decision.created_at_ms)
+            .map_err(|_| AtsError::Unsupported("CLOCK_OVERFLOW"))?;
+
+        if decision.decision == "SELECTED"
+            && decision.decision_at_ms < decision.knowledge_ready_at_ms
+        {
+            return Err(AtsError::Unsupported("DECISION_BEFORE_KNOWLEDGE_READY"));
+        }
+        if decision.decision_at_ms < decision.knowledge_ready_at_ms
+            && decision.reason != "KNOWLEDGE_NOT_READY"
+        {
+            return Err(AtsError::Unsupported("DECISION_BEFORE_KNOWLEDGE_READY"));
+        }
+
+        let existing = sqlx::query(
+            "SELECT decision_id, run_id, scenario_id, quote_sample_id, block_number, amount_in_raw, net_profit_raw, knowledge_ready_at_ms, decision_at_ms, decision, reason, event_id, evidence_version, created_at_ms FROM capital_decision_ledger WHERE scenario_id = ? AND quote_sample_id = ?"
+        )
+        .bind(&decision.scenario_id)
+        .bind(&decision.quote_sample_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        if let Some(r) = existing {
+            let ex_dec_id: String = r.get("decision_id");
+            let ex_run: String = r.get("run_id");
+            let ex_sc: String = r.get("scenario_id");
+            let ex_quote: String = r.get("quote_sample_id");
+            let ex_block: i64 = r.get("block_number");
+            let ex_amt: String = r.get("amount_in_raw");
+            let ex_profit: Option<String> = r.get("net_profit_raw");
+            let ex_ready: i64 = r.get("knowledge_ready_at_ms");
+            let ex_dec_at: i64 = r.get("decision_at_ms");
+            let ex_dec: String = r.get("decision");
+            let ex_reason: String = r.get("reason");
+            let ex_event: Option<String> = r.get("event_id");
+            let ex_ev: String = r.get("evidence_version");
+            let ex_created: i64 = r.get("created_at_ms");
+
+            if ex_dec_id == decision.decision_id
+                && ex_run == decision.run_id
+                && ex_sc == decision.scenario_id
+                && ex_quote == decision.quote_sample_id
+                && ex_block == block_i64
+                && ex_amt == decision.amount_in_raw
+                && ex_profit == decision.net_profit_raw
+                && ex_ready == ready_i64
+                && ex_dec_at == dec_at_i64
+                && ex_dec == decision.decision
+                && ex_reason == decision.reason
+                && ex_event == decision.event_id
+                && ex_ev == decision.evidence_version
+                && ex_created == created_i64
+            {
+                return Ok(());
+            } else {
+                return Err(AtsError::Unsupported("DECISION_LEDGER_CONFLICT"));
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO capital_decision_ledger (
+                decision_id, run_id, scenario_id, quote_sample_id, block_number,
+                amount_in_raw, net_profit_raw, knowledge_ready_at_ms, decision_at_ms,
+                decision, reason, event_id, evidence_version, created_at_ms
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&decision.decision_id)
+        .bind(&decision.run_id)
+        .bind(&decision.scenario_id)
+        .bind(&decision.quote_sample_id)
+        .bind(block_i64)
+        .bind(&decision.amount_in_raw)
+        .bind(&decision.net_profit_raw)
+        .bind(ready_i64)
+        .bind(dec_at_i64)
+        .bind(&decision.decision)
+        .bind(&decision.reason)
+        .bind(&decision.event_id)
+        .bind(&decision.evidence_version)
+        .bind(created_i64)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                let msg = db_err.message();
+                if msg.contains("CAPITAL_DECISION_LEDGER_IMMUTABLE") {
+                    return AtsError::Unsupported("CAPITAL_DECISION_LEDGER_IMMUTABLE");
+                }
+                if msg.contains("INVALID_EVIDENCE_VERSION") {
+                    return AtsError::Unsupported("INVALID_EVIDENCE_VERSION");
+                }
+                if msg.contains("INVALID_QUOTE_EVIDENCE") {
+                    return AtsError::Unsupported("INVALID_QUOTE_EVIDENCE");
+                }
+                if msg.contains("DECISION_RUN_MISMATCH") {
+                    return AtsError::Unsupported("DECISION_RUN_MISMATCH");
+                }
+                if msg.contains("DECISION_BLOCK_MISMATCH") {
+                    return AtsError::Unsupported("DECISION_BLOCK_MISMATCH");
+                }
+                if msg.contains("DECISION_AMOUNT_MISMATCH") {
+                    return AtsError::Unsupported("DECISION_AMOUNT_MISMATCH");
+                }
+                if msg.contains("DECISION_PROFIT_MISMATCH") {
+                    return AtsError::Unsupported("DECISION_PROFIT_MISMATCH");
+                }
+                if msg.contains("DECISION_READY_MISMATCH") {
+                    return AtsError::Unsupported("DECISION_READY_MISMATCH");
+                }
+                if msg.contains("DECISION_BEFORE_KNOWLEDGE_READY") {
+                    return AtsError::Unsupported("DECISION_BEFORE_KNOWLEDGE_READY");
+                }
+                if msg.contains("INVALID_DECISION") {
+                    return AtsError::Unsupported("INVALID_DECISION");
+                }
+                if msg.contains("INVALID_DECISION_REASON") {
+                    return AtsError::Unsupported("INVALID_DECISION_REASON");
+                }
+                if msg.contains("SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT") {
+                    return AtsError::Unsupported("SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT");
+                }
+                if msg.contains("REJECTED_DECISION_MUST_NOT_HAVE_EVENT") {
+                    return AtsError::Unsupported("REJECTED_DECISION_MUST_NOT_HAVE_EVENT");
+                }
+                if msg.contains("UNIQUE constraint failed") {
+                    return AtsError::Unsupported("DECISION_LEDGER_CONFLICT");
+                }
+            }
+            AtsError::from(e)
+        })?;
+        Ok(())
+    }
+
+    pub async fn save_capital_decision(
+        &self,
+        decision: &crate::scheduler::CapitalDecisionRecord,
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        Self::save_capital_decision_tx(&mut tx, decision).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn save_capital_decision_with_event(
+        &self,
+        decision: &crate::scheduler::CapitalDecisionRecord,
+        event: Option<&CapitalEventRecord<'_>>,
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        if let Some(evt) = event {
+            Self::save_capital_event_v6_tx(&mut tx, evt).await?;
+        }
+        Self::save_capital_decision_tx(&mut tx, decision).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn get_capital_decisions(
+        &self,
+        scenario_id: Option<&str>,
+        quote_sample_id: Option<&str>,
+    ) -> Result<Vec<Value>> {
+        let mut q = "SELECT decision_id, run_id, scenario_id, quote_sample_id, block_number,
+                            amount_in_raw, net_profit_raw, knowledge_ready_at_ms, decision_at_ms,
+                            decision, reason, event_id, evidence_version, created_at_ms
+                     FROM capital_decision_ledger WHERE 1=1"
+            .to_string();
+        if scenario_id.is_some() {
+            q.push_str(" AND scenario_id = ?");
+        }
+        if quote_sample_id.is_some() {
+            q.push_str(" AND quote_sample_id = ?");
+        }
+        q.push_str(" ORDER BY decision_at_ms ASC, quote_sample_id ASC");
+
+        let mut query = sqlx::query(&q);
+        if let Some(s) = scenario_id {
+            query = query.bind(s);
+        }
+        if let Some(qs) = quote_sample_id {
+            query = query.bind(qs);
+        }
+
+        let rows = query.fetch_all(&self.pool).await?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(json!({
+                "decision_id": r.get::<String, _>("decision_id"),
+                "run_id": r.get::<String, _>("run_id"),
+                "scenario_id": r.get::<String, _>("scenario_id"),
+                "quote_sample_id": r.get::<String, _>("quote_sample_id"),
+                "block_number": r.get::<i64, _>("block_number") as u64,
+                "amount_in_raw": r.get::<String, _>("amount_in_raw"),
+                "net_profit_raw": r.get::<Option<String>, _>("net_profit_raw"),
+                "knowledge_ready_at_ms": r.get::<i64, _>("knowledge_ready_at_ms") as u64,
+                "decision_at_ms": r.get::<i64, _>("decision_at_ms") as u64,
+                "decision": r.get::<String, _>("decision"),
+                "reason": r.get::<String, _>("reason"),
+                "event_id": r.get::<Option<String>, _>("event_id"),
+                "evidence_version": r.get::<String, _>("evidence_version"),
+                "created_at_ms": r.get::<i64, _>("created_at_ms") as u64,
+            }));
+        }
+        Ok(list)
+    }
+
+    pub async fn get_capital_event_with_quote(&self, event_id: &str) -> Result<Option<Value>> {
+        let row = sqlx::query(
+            "SELECT e.event_id, e.run_id, e.scenario_id, e.quote_sample_id,
+                    e.amount_in_raw, e.selected_at_ms, e.release_at_ms, e.knowledge_ready_at_ms,
+                    q.block_number, q.input_amount_raw, q.net_profit_raw, q.anchor_id,
+                    q.evidence_version as quote_evidence_version
+             FROM capital_events e
+             JOIN opportunity_quote_samples q ON e.quote_sample_id = q.sample_id
+             WHERE e.event_id = ?",
+        )
+        .bind(event_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        match row {
+            Some(r) => Ok(Some(json!({
+                "event_id": r.get::<String, _>("event_id"),
+                "run_id": r.get::<String, _>("run_id"),
+                "scenario_id": r.get::<Option<String>, _>("scenario_id"),
+                "quote_sample_id": r.get::<Option<String>, _>("quote_sample_id"),
+                "amount_in_raw": r.get::<String, _>("amount_in_raw"),
+                "selected_at_ms": r.get::<i64, _>("selected_at_ms") as u64,
+                "release_at_ms": r.get::<i64, _>("release_at_ms") as u64,
+                "knowledge_ready_at_ms": r.get::<Option<i64>, _>("knowledge_ready_at_ms").map(|t| t as u64),
+                "block_number": r.get::<i64, _>("block_number") as u64,
+                "quote_input_amount_raw": r.get::<String, _>("input_amount_raw"),
+                "quote_net_profit_raw": r.get::<Option<String>, _>("net_profit_raw"),
+                "quote_anchor_id": r.get::<Option<String>, _>("anchor_id"),
+                "quote_evidence_version": r.get::<Option<String>, _>("quote_evidence_version"),
+            }))),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn count_capital_decisions(
+        &self,
+        run_id: Option<&str>,
+        scenario_id: Option<&str>,
+    ) -> Result<i64> {
+        let mut q = "SELECT COUNT(*) FROM capital_decision_ledger WHERE 1=1".to_string();
+        if run_id.is_some() {
+            q.push_str(" AND run_id = ?");
+        }
+        if scenario_id.is_some() {
+            q.push_str(" AND scenario_id = ?");
+        }
+        let mut query = sqlx::query_scalar(&q);
+        if let Some(r) = run_id {
+            query = query.bind(r);
+        }
+        if let Some(s) = scenario_id {
+            query = query.bind(s);
+        }
+        query.fetch_one(&self.pool).await.map_err(AtsError::Storage)
     }
 }
 

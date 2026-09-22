@@ -2,7 +2,7 @@
 """Offline structure/SQL/contract checks. NOT a Rust compiler or RH integration test."""
 from __future__ import annotations
 from pathlib import Path
-import importlib.util,json,os,re,shutil,sqlite3,subprocess,sys,tomllib,unittest
+import hashlib,importlib.util,json,os,re,shutil,sqlite3,subprocess,sys,tomllib,unittest
 import yaml,jsonschema
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -97,7 +97,10 @@ class PackageTests(unittest.TestCase):
             self.assertIn("cost_micro_units", cols_oqs)
 
             # Step 5: Migration 0005
-            c.executescript((ROOT/'rust/migrations/0005_lifecycle_scenarios_and_evidence_integrity.sql').read_text())
+            sql_0005 = (ROOT/'rust/migrations/0005_lifecycle_scenarios_and_evidence_integrity.sql').read_bytes()
+            hash_0005 = hashlib.sha256(sql_0005).hexdigest()
+            self.assertEqual(hash_0005, "d737e7c0331d2794fb7896d12548aa4e195fff3a44a353c511c030b1ecf87160")
+            c.executescript(sql_0005.decode('utf-8'))
             t5 = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             self.assertEqual(len(t5), 17)
             self.assertIn("capital_scenarios", t5)
@@ -110,6 +113,15 @@ class PackageTests(unittest.TestCase):
             self.assertIn("close_reason", cols_ow5)
             cols_ce5 = {r[1] for r in c.execute("PRAGMA table_info(capital_events)").fetchall()}
             self.assertIn("scenario_id", cols_ce5)
+
+            # Step 6: Migration 0006
+            sql_0006 = (ROOT/'rust/migrations/0006_view_aware_curves_and_source_evidence_integrity.sql').read_text()
+            c.executescript(sql_0006)
+            cols_cp6 = {r[1] for r in c.execute("PRAGMA table_info(curve_points)").fetchall()}
+            self.assertIn("received_at_ms", cols_cp6)
+            self.assertIn("reconstructed_at_ms", cols_cp6)
+            cols_ce6 = {r[1] for r in c.execute("PRAGMA table_info(capital_events)").fetchall()}
+            self.assertIn("knowledge_ready_at_ms", cols_ce6)
 
             # Check integrity
             self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
