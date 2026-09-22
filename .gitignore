@@ -10,3 +10,5 @@ rust/target/
 *.sqlite-shm
 *.pem
 *.key
+__pycache__/
+*.py[cod]

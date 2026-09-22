@@ -1,0 +1,41 @@
+{
+  "run_id": "continuous-smoke-900s",
+  "segments": [
+    {
+      "byte_size": 17251891,
+      "file_name": "segment_000000.jsonl",
+      "file_path": "data/raw_capture/continuous-smoke-900s/segment_000000.jsonl",
+      "record_count": 31,
+      "sealed": true,
+      "segment_id": "segment_000000",
+      "sha256": "0x16af1f29e04c264675703ee8cefd0410acde98ab7a278bf4825eaa39f4efa462"
+    },
+    {
+      "byte_size": 17330182,
+      "file_name": "segment_000001.jsonl",
+      "file_path": "data/raw_capture/continuous-smoke-900s/segment_000001.jsonl",
+      "record_count": 28,
+      "sealed": true,
+      "segment_id": "segment_000001",
+      "sha256": "0xa406855026a381da88a607080cd3c9451bfea241751f183e118c426e324af958"
+    },
+    {
+      "byte_size": 17115803,
+      "file_name": "segment_000002.jsonl",
+      "file_path": "data/raw_capture/continuous-smoke-900s/segment_000002.jsonl",
+      "record_count": 26,
+      "sealed": true,
+      "segment_id": "segment_000002",
+      "sha256": "0x134287b3eb2c6eca72dbcd3834a7067cf1afb12e2d6ae600f65afec690ec45cc"
+    },
+    {
+      "byte_size": 9823984,
+      "file_name": "segment_000003.jsonl",
+      "file_path": "data/raw_capture/continuous-smoke-900s/segment_000003.jsonl",
+      "record_count": 214,
+      "sealed": true,
+      "segment_id": "segment_000003",
+      "sha256": "0x948a0c56059392d6e9d4e878963143eab9e36309c580b7c3a83d96272f819922"
+    }
+  ]
+}

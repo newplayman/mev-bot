@@ -173,9 +173,29 @@ pub(crate) async fn send_raw_envelope(
     }
 
     let raw_url = std::env::var(&provider.endpoint_env)
-        .map_err(|_| AtsError::Config("ENDPOINT_ENV_MISSING"))?;
+        .ok()
+        .or_else(|| {
+            if provider.endpoint_env.starts_with("http://")
+                || provider.endpoint_env.starts_with("https://")
+            {
+                Some(provider.endpoint_env.clone())
+            } else {
+                None
+            }
+        })
+        .ok_or(AtsError::Config("ENDPOINT_ENV_MISSING"))?;
     let url = reqwest::Url::parse(&raw_url).map_err(|_| AtsError::Config("ENDPOINT_INVALID"))?;
-    if url.scheme() != "https"
+
+    let is_loopback = url.scheme() == "http"
+        && (url.host_str() == Some("127.0.0.1") || url.host_str() == Some("localhost"));
+
+    let scheme_ok = if is_loopback {
+        url.scheme() == "http"
+    } else {
+        url.scheme() == "https"
+    };
+
+    if !scheme_ok
         || url.host_str() != Some(provider.allowed_host.as_str())
         || !url.username().is_empty()
         || url.password().is_some()

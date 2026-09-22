@@ -542,7 +542,10 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     "NOT_RUN",
                     Some("Network execution flag or configuration not authorized".to_string()),
                 )
-            } else if std::env::var(&p.endpoint_env).is_err() {
+            } else if std::env::var(&p.endpoint_env).is_err()
+                && !p.endpoint_env.starts_with("http://")
+                && !p.endpoint_env.starts_with("https://")
+            {
                 (
                     "BLOCKED_ACCESS",
                     "MISSING_ENDPOINT_ENV",
@@ -600,12 +603,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             "finished_utc": finished_utc,
             "duration_secs": elapsed_secs,
             "status": status,
+            "coverage_status": "CONNECTIVITY_ONLY",
             "stop_reason": stop_reason,
             "config_hash": config_hash,
             "allow_network": options.allow_network,
             "segments_count": 0,
             "total_records": 0,
             "total_bytes": 0,
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
             "market_ready": false,
             "live_pnl": null
         });
@@ -613,12 +622,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         let summary_json = serde_json::json!({
             "run_id": run_id,
             "status": status,
+            "coverage_status": "CONNECTIVITY_ONLY",
             "stop_reason": stop_reason,
             "records_captured": 0,
             "bytes_captured": 0,
             "segments_created": 0,
             "start_block": null,
             "end_block": null,
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
             "rpc_requests_count": 0,
             "http_429_count": 0,
             "market_ready": false,
@@ -640,7 +655,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             "raw_bytes_limit": options.max_raw_bytes,
             "http_429_count": 0,
             "budget_exhausted": false,
-            "stop_condition_met": stop_reason
+            "stop_condition_met": stop_reason,
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
+            "coverage_status": "CONNECTIVITY_ONLY"
         });
 
         let replay_val = serde_json::json!({
@@ -660,7 +681,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
 
         let first_line = format!("{}: {}", status, stop_reason);
         let acceptance_md = format!(
-            "{first_line}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{status}`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Expected Endpoint Env**: `{expected_env_var}`\n\n## 说明与执行指导\n\n当前只读录制子系统由于环境限制进入诚实停止状态：`{status}: {stop_reason}`。\n\n如需在部署环境执行真实观察录制，请设置该环境变量：\n```bash\nexport {expected_env_var}=\"https://rpc.mainnet.chain.robinhood.com\"\n cargo run --bin ats -- capture --config config/rh-observation.toml --allow-network --duration-secs 900\n```\n\n> [!NOTE]\n> 本录制链路为有界只读采集模式：未启用签名、无广播、无交易操作。`market_ready=false`，`live_pnl=null`。\n",
+            "{first_line}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{status}`\n- **Coverage Status**: `CONNECTIVITY_ONLY`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Expected Endpoint Env**: `{expected_env_var}`\n- **Requested Start Block**: `null`\n- **Last Observed Head**: `null`\n- **Last Durable Block**: `null`\n- **Next Block**: `null`\n- **Pending Backlog Blocks**: `0`\n\n## 说明与执行指导\n\n当前只读录制子系统由于环境限制进入诚实停止状态：`{status}: {stop_reason}`。\n\n如需在部署环境执行真实观察录制，请设置该环境变量：\n```bash\nexport {expected_env_var}=\"https://rpc.mainnet.chain.robinhood.com\"\n cargo run --bin ats -- capture --config config/rh-observation.toml --allow-network --duration-secs 900\n```\n\n> [!NOTE]\n> 本录制链路为有界只读采集模式：未启用签名、无广播、无交易操作。`market_ready=false`，`live_pnl=null`。\n",
             first_line = first_line,
             run_id = run_id,
             status = status,
@@ -791,12 +812,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "finished_utc": finished_utc,
                 "duration_secs": elapsed_secs,
                 "status": "BLOCKED_ACCESS",
+                "coverage_status": "CONNECTIVITY_ONLY",
                 "stop_reason": "PREFLIGHT_PROBE_FAILED",
                 "config_hash": config_hash,
                 "allow_network": options.allow_network,
                 "segments_count": 0,
                 "total_records": 0,
                 "total_bytes": raw_bytes_captured,
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
                 "market_ready": false,
                 "live_pnl": null
             });
@@ -804,12 +831,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             let summary_json = serde_json::json!({
                 "run_id": run_id,
                 "status": "BLOCKED_ACCESS",
+                "coverage_status": "CONNECTIVITY_ONLY",
                 "stop_reason": "PREFLIGHT_PROBE_FAILED",
                 "records_captured": 0,
                 "bytes_captured": raw_bytes_captured,
                 "segments_created": 0,
                 "start_block": null,
                 "end_block": null,
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
                 "rpc_requests_count": rpc_requests_count,
                 "http_429_count": 0,
                 "market_ready": false,
@@ -831,7 +864,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "raw_bytes_limit": options.max_raw_bytes,
                 "http_429_count": 0,
                 "budget_exhausted": false,
-                "stop_condition_met": "PREFLIGHT_PROBE_FAILED"
+                "stop_condition_met": "PREFLIGHT_PROBE_FAILED",
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
+                "coverage_status": "CONNECTIVITY_ONLY"
             });
 
             let replay_val = serde_json::json!({
@@ -850,7 +889,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             });
 
             let acceptance_md = format!(
-                "BLOCKED_ACCESS: PREFLIGHT_PROBE_FAILED\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Stop Reason**: PREFLIGHT_PROBE_FAILED\n- **Config Hash**: `{config_hash}`\n- **Details**: `{err_msg}`\n",
+                "BLOCKED_ACCESS: PREFLIGHT_PROBE_FAILED\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Coverage Status**: `CONNECTIVITY_ONLY`\n- **Stop Reason**: PREFLIGHT_PROBE_FAILED\n- **Config Hash**: `{config_hash}`\n- **Details**: `{err_msg}`\n- **Requested Start Block**: `null`\n- **Last Observed Head**: `null`\n- **Last Durable Block**: `null`\n- **Next Block**: `null`\n- **Pending Backlog Blocks**: `0`\n",
                 run_id = run_id,
                 config_hash = config_hash,
                 err_msg = err_msg
@@ -921,12 +960,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "finished_utc": finished_utc,
                 "duration_secs": elapsed_secs,
                 "status": "BLOCKED_ACCESS",
+                "coverage_status": "CONNECTIVITY_ONLY",
                 "stop_reason": "PREFLIGHT_PROBE_FAILED",
                 "config_hash": config_hash,
                 "allow_network": options.allow_network,
                 "segments_count": 0,
                 "total_records": 0,
                 "total_bytes": raw_bytes_captured,
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
                 "market_ready": false,
                 "live_pnl": null
             });
@@ -934,12 +979,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             let summary_json = serde_json::json!({
                 "run_id": run_id,
                 "status": "BLOCKED_ACCESS",
+                "coverage_status": "CONNECTIVITY_ONLY",
                 "stop_reason": "PREFLIGHT_PROBE_FAILED",
                 "records_captured": 0,
                 "bytes_captured": raw_bytes_captured,
                 "segments_created": 0,
                 "start_block": null,
                 "end_block": null,
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
                 "rpc_requests_count": rpc_requests_count,
                 "http_429_count": 0,
                 "market_ready": false,
@@ -961,7 +1012,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 "raw_bytes_limit": options.max_raw_bytes,
                 "http_429_count": 0,
                 "budget_exhausted": false,
-                "stop_condition_met": "PREFLIGHT_PROBE_FAILED"
+                "stop_condition_met": "PREFLIGHT_PROBE_FAILED",
+                "requested_start_block": null,
+                "last_observed_head": null,
+                "last_durable_block": null,
+                "next_block": null,
+                "pending_backlog_blocks": 0,
+                "coverage_status": "CONNECTIVITY_ONLY"
             });
 
             let replay_val = serde_json::json!({
@@ -980,7 +1037,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             });
 
             let acceptance_md = format!(
-                "BLOCKED_ACCESS: PREFLIGHT_PROBE_FAILED\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Stop Reason**: PREFLIGHT_PROBE_FAILED\n- **Config Hash**: `{config_hash}`\n- **Details**: `{err_msg}`\n",
+                "BLOCKED_ACCESS: PREFLIGHT_PROBE_FAILED\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Coverage Status**: `CONNECTIVITY_ONLY`\n- **Stop Reason**: PREFLIGHT_PROBE_FAILED\n- **Config Hash**: `{config_hash}`\n- **Details**: `{err_msg}`\n- **Requested Start Block**: `null`\n- **Last Observed Head**: `null`\n- **Last Durable Block**: `null`\n- **Next Block**: `null`\n- **Pending Backlog Blocks**: `0`\n",
                 run_id = run_id,
                 config_hash = config_hash,
                 err_msg = err_msg
@@ -1052,12 +1109,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             "finished_utc": finished_utc,
             "duration_secs": elapsed_secs,
             "status": "BLOCKED_ACCESS",
+            "coverage_status": "CONNECTIVITY_ONLY",
             "stop_reason": "WRONG_CHAIN_ID",
             "config_hash": config_hash,
             "allow_network": options.allow_network,
             "segments_count": 0,
             "total_records": 0,
             "total_bytes": chain_id_bytes.len(),
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
             "market_ready": false,
             "live_pnl": null
         });
@@ -1065,12 +1128,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         let summary_json = serde_json::json!({
             "run_id": run_id,
             "status": "BLOCKED_ACCESS",
+            "coverage_status": "CONNECTIVITY_ONLY",
             "stop_reason": "WRONG_CHAIN_ID",
             "records_captured": 0,
             "bytes_captured": chain_id_bytes.len(),
             "segments_created": 0,
             "start_block": null,
             "end_block": null,
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
             "rpc_requests_count": 1,
             "http_429_count": 0,
             "market_ready": false,
@@ -1092,7 +1161,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             "raw_bytes_limit": options.max_raw_bytes,
             "http_429_count": 0,
             "budget_exhausted": false,
-            "stop_condition_met": "WRONG_CHAIN_ID"
+            "stop_condition_met": "WRONG_CHAIN_ID",
+            "requested_start_block": null,
+            "last_observed_head": null,
+            "last_durable_block": null,
+            "next_block": null,
+            "pending_backlog_blocks": 0,
+            "coverage_status": "CONNECTIVITY_ONLY"
         });
 
         let replay_val = serde_json::json!({
@@ -1111,7 +1186,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         });
 
         let acceptance_md = format!(
-            "BLOCKED_ACCESS: WRONG_CHAIN_ID\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Stop Reason**: WRONG_CHAIN_ID\n- **Config Hash**: `{config_hash}`\n- **Observed Chain ID**: `{chain_id_hex}`\n",
+            "BLOCKED_ACCESS: WRONG_CHAIN_ID\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: BLOCKED_ACCESS\n- **Coverage Status**: `CONNECTIVITY_ONLY`\n- **Stop Reason**: WRONG_CHAIN_ID\n- **Config Hash**: `{config_hash}`\n- **Observed Chain ID**: `{chain_id_hex}`\n- **Requested Start Block**: `null`\n- **Last Observed Head**: `null`\n- **Last Durable Block**: `null`\n- **Next Block**: `null`\n- **Pending Backlog Blocks**: `0`\n",
             run_id = run_id,
             config_hash = config_hash,
             chain_id_hex = chain_id_hex
@@ -1190,12 +1265,24 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let mut logs_attempts = 0usize;
     let mut logs_successes = 0usize;
     let mut logs_failures = 0usize;
-    let mut next_block: Option<u64> = None;
+    let mut requested_start_block: Option<u64> = None;
+    let mut last_observed_head: Option<u64> = None;
     let mut last_durable_block: Option<u64> = None;
+    let mut next_block: Option<u64> = None;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
 
+    let min_interval = cfg
+        .rates
+        .iter()
+        .find(|r| r.id == p.rate_id)
+        .map(|r| r.minimum_interval_ms)
+        .unwrap_or(1000);
+    let throttle_dur = std::time::Duration::from_millis(min_interval);
+
     // Throttle after preflight
-    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+    if throttle_dur > std::time::Duration::ZERO {
+        tokio::time::sleep(throttle_dur).await;
+    }
 
     // Main capture loop
     while start_instant.elapsed().as_secs() < options.duration_secs {
@@ -1308,8 +1395,22 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     stop_reason = "ACCESS_DENIED";
                     break;
                 }
-                if err_code.as_deref() == Some("HTTP_429") {
-                    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+                if let Err(AtsError::Transport {
+                    code,
+                    retry_after_ms,
+                }) = &env.parsed_result
+                {
+                    if *code == "HTTP_429" {
+                        let cooldown_dur = std::time::Duration::from_millis(*retry_after_ms);
+                        if start_instant.elapsed() + cooldown_dur
+                            >= std::time::Duration::from_secs(options.duration_secs)
+                        {
+                            stop_reason = "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                            break;
+                        } else {
+                            tokio::time::sleep(cooldown_dur).await;
+                        }
+                    }
                 }
 
                 b_opt
@@ -1325,15 +1426,23 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         };
 
         if let Some(b) = block_head {
+            last_observed_head = Some(b);
             if start_block.is_none() {
                 start_block = Some(b);
             }
             end_block = Some(b);
 
             if next_block.is_none() {
-                next_block = Some(b.saturating_sub(p.max_logs_blocks.saturating_sub(1)));
+                let init_b = b.saturating_sub(p.max_logs_blocks.saturating_sub(1));
+                next_block = Some(init_b);
+                if requested_start_block.is_none() {
+                    requested_start_block = Some(init_b);
+                }
             }
             let curr_next = next_block.unwrap();
+            if requested_start_block.is_none() {
+                requested_start_block = Some(curr_next);
+            }
 
             if curr_next <= b {
                 let to_b = std::cmp::min(
@@ -1342,8 +1451,10 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 );
                 let from_b = curr_next;
 
-                // Throttle between requests: 1000ms
-                tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+                // Throttle between requests
+                if throttle_dur > std::time::Duration::ZERO {
+                    tokio::time::sleep(throttle_dur).await;
+                }
 
                 // Check budget before logs request
                 if start_instant.elapsed().as_secs() >= options.duration_secs {
@@ -1383,13 +1494,21 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                             let (l_parse_status, l_err_code, is_success) = match &l_env
                                 .parsed_result
                             {
-                                Ok(val) if val.is_array() => {
-                                    logs_successes += 1;
-                                    ("SUCCESS".to_string(), None, true)
-                                }
-                                Ok(_) => {
-                                    logs_successes += 1;
-                                    ("SUCCESS".to_string(), None, true)
+                                Ok(val) => {
+                                    let is_valid_array = val
+                                        .as_array()
+                                        .is_some_and(|arr| arr.iter().all(|item| item.is_object()));
+                                    if is_valid_array {
+                                        logs_successes += 1;
+                                        ("SUCCESS".to_string(), None, true)
+                                    } else {
+                                        logs_failures += 1;
+                                        (
+                                            "INVALID_PAYLOAD_STRUCTURE".to_string(),
+                                            Some("NON_ARRAY_LOGS_RESULT".to_string()),
+                                            false,
+                                        )
+                                    }
                                 }
                                 Err(AtsError::Transport {
                                     code,
@@ -1479,6 +1598,25 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                     stop_reason = "ACCESS_DENIED";
                                     break;
                                 }
+                                if let Err(AtsError::Transport {
+                                    code,
+                                    retry_after_ms,
+                                }) = &l_env.parsed_result
+                                {
+                                    if *code == "HTTP_429" {
+                                        let cooldown_dur =
+                                            std::time::Duration::from_millis(*retry_after_ms);
+                                        if start_instant.elapsed() + cooldown_dur
+                                            >= std::time::Duration::from_secs(options.duration_secs)
+                                        {
+                                            stop_reason =
+                                                "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                            break;
+                                        } else {
+                                            tokio::time::sleep(cooldown_dur).await;
+                                        }
+                                    }
+                                }
                             }
                         }
                         Err(e) => {
@@ -1494,10 +1632,10 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             }
         }
 
-        tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        if throttle_dur > std::time::Duration::ZERO {
+            tokio::time::sleep(throttle_dur).await;
+        }
     }
-
-    let _ = last_durable_block;
 
     // Seal current segment
     segment_mgr.seal_current()?;
@@ -1506,15 +1644,29 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let replay_val = validate_raw_segments(&segment_mgr.segment_paths())?;
     let replay_ok = replay_val.get("validation_status").and_then(|v| v.as_str()) == Some("PASSED");
 
+    if requested_start_block.is_none() {
+        requested_start_block = last_observed_head;
+    }
+
+    let pending_backlog_blocks: u64 = last_observed_head
+        .unwrap_or(0)
+        .saturating_sub(last_durable_block.unwrap_or(0));
+
+    let coverage_status = if logs_successes == 0 {
+        "CONNECTIVITY_ONLY"
+    } else if pending_backlog_blocks == 0 && logs_failures == 0 {
+        "COVERAGE_COMPLETED"
+    } else {
+        "PARTIAL_COVERAGE"
+    };
+
     let final_status = if local_seq > 0 {
-        if logs_successes > 0 && replay_ok && logs_failures == 0 {
+        if logs_successes > 0 && coverage_status == "COVERAGE_COMPLETED" && replay_ok {
             "CAPTURE_VERIFIED"
-        } else if logs_successes > 0 && logs_failures > 0 {
+        } else if logs_successes > 0 {
             "PARTIAL_CAPTURE"
-        } else if logs_successes == 0 {
-            "CONNECTIVITY_ONLY"
         } else {
-            "PARTIAL_CAPTURE"
+            "CONNECTIVITY_ONLY"
         }
     } else {
         "NO_DATA"
@@ -1568,12 +1720,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         "finished_utc": finished_utc,
         "duration_secs": elapsed_secs,
         "status": final_status,
+        "coverage_status": coverage_status,
         "stop_reason": stop_reason,
         "config_hash": config_hash,
         "allow_network": options.allow_network,
         "segments_count": segment_mgr.segments().len(),
         "total_records": local_seq,
         "total_bytes": raw_bytes_captured,
+        "requested_start_block": requested_start_block,
+        "last_observed_head": last_observed_head,
+        "last_durable_block": last_durable_block,
+        "next_block": next_block,
+        "pending_backlog_blocks": pending_backlog_blocks,
         "market_ready": false,
         "live_pnl": null
     });
@@ -1581,12 +1739,18 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let summary_json = serde_json::json!({
         "run_id": run_id,
         "status": final_status,
+        "coverage_status": coverage_status,
         "stop_reason": stop_reason,
         "records_captured": local_seq,
         "bytes_captured": raw_bytes_captured,
         "segments_created": segment_mgr.segments().len(),
         "start_block": start_block,
         "end_block": end_block,
+        "requested_start_block": requested_start_block,
+        "last_observed_head": last_observed_head,
+        "last_durable_block": last_durable_block,
+        "next_block": next_block,
+        "pending_backlog_blocks": pending_backlog_blocks,
         "rpc_requests_count": rpc_requests_count,
         "http_429_count": http_429_count,
         "market_ready": false,
@@ -1608,7 +1772,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         "raw_bytes_limit": options.max_raw_bytes,
         "http_429_count": http_429_count,
         "budget_exhausted": stop_reason != "STOP_REASON_DURATION_REACHED",
-        "stop_condition_met": stop_reason
+        "stop_condition_met": stop_reason,
+        "requested_start_block": requested_start_block,
+        "last_observed_head": last_observed_head,
+        "last_durable_block": last_durable_block,
+        "next_block": next_block,
+        "pending_backlog_blocks": pending_backlog_blocks,
+        "coverage_status": coverage_status
     });
 
     let sample_idx = serde_json::json!({
@@ -1618,8 +1788,9 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     });
 
     let acceptance_md = format!(
-        "{final_status}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{final_status}`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Total Records Captured**: `{records}`\n- **Total Bytes Captured**: `{bytes}`\n- **Segments Count**: `{segments}`\n- **Start Block**: `{start_b}`\n- **End Block**: `{end_b}`\n- **Replay Validation**: `{replay_status}`\n\n## 安全与经济边界声明\n\n- 本录制为纯只读载荷落盘；**未签名、未广播、无交易执行**。\n- `market_ready=false`，`live_pnl=null`。\n- 离线回放验证核验了载荷 SHA256 哈希与序号严格自增单调性。\n",
+        "{final_status}\n\n# M0 Real Capture 验收报告\n\n- **Run ID**: `{run_id}`\n- **Status**: `{final_status}`\n- **Coverage Status**: `{coverage_status}`\n- **Stop Reason**: `{stop_reason}`\n- **Config Hash**: `{config_hash}`\n- **Total Records Captured**: `{records}`\n- **Total Bytes Captured**: `{bytes}`\n- **Segments Count**: `{segments}`\n- **Start Block**: `{start_b}`\n- **End Block**: `{end_b}`\n- **Requested Start Block**: `{req_start_b}`\n- **Last Observed Head**: `{last_head}`\n- **Last Durable Block**: `{last_durable}`\n- **Next Block**: `{next_b}`\n- **Pending Backlog Blocks**: `{backlog}`\n- **Replay Validation**: `{replay_status}`\n\n## 安全与经济边界声明\n\n- 本录制为纯只读载荷落盘；**未签名、未广播、无交易执行**。\n- `market_ready=false`，`live_pnl=null`。\n- 离线回放验证核验了载荷 SHA256 哈希与序号严格自增单调性。\n",
         final_status = final_status,
+        coverage_status = coverage_status,
         run_id = run_id,
         stop_reason = stop_reason,
         config_hash = config_hash,
@@ -1632,6 +1803,19 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         end_b = end_block
             .map(|b| b.to_string())
             .unwrap_or_else(|| "null".into()),
+        req_start_b = requested_start_block
+            .map(|b| b.to_string())
+            .unwrap_or_else(|| "null".into()),
+        last_head = last_observed_head
+            .map(|b| b.to_string())
+            .unwrap_or_else(|| "null".into()),
+        last_durable = last_durable_block
+            .map(|b| b.to_string())
+            .unwrap_or_else(|| "null".into()),
+        next_b = next_block
+            .map(|b| b.to_string())
+            .unwrap_or_else(|| "null".into()),
+        backlog = pending_backlog_blocks,
         replay_status = replay_val
             .get("validation_status")
             .and_then(|v| v.as_str())

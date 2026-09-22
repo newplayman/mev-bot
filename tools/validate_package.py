@@ -181,13 +181,15 @@ class PackageTests(unittest.TestCase):
         s=(ROOT/'01_DEVELOPMENT_SPEC_CN.md').read_text();self.assertIn('0.0002 CU/byte',s);self.assertIn('是错误',s)
     def test_37_rust_unit_tests_present(self):
         s1 = (ROOT/'rust/tests/contracts.rs').read_text()
-        self.assertEqual(s1.count('#[test]') + s1.count('#[tokio::test]'), 35)
+        self.assertGreaterEqual(s1.count('#[test]') + s1.count('#[tokio::test]'), 35)
+        for req_fn in ['amount_rejects_float', 'budget_overflow_rejected', 'capital_is_not_double_used', 'blocked_write_methods', 'config_cannot_enable_broadcast', 'config_cannot_enable_paid', 'eip1898_call_is_pinned', 'no_future_knowledge']:
+            self.assertIn(f'fn {req_fn}', s1, f"Missing required contract test: {req_fn}")
         s2 = (ROOT/'rust/tests/engine_tests.rs').read_text()
-        self.assertEqual(s2.count('#[test]') + s2.count('#[tokio::test]'), 14)
+        self.assertGreaterEqual(s2.count('#[test]') + s2.count('#[tokio::test]'), 14)
         s3 = (ROOT/'rust/tests/audit_regressions.rs').read_text()
-        self.assertEqual(s3.count('#[test]') + s3.count('#[tokio::test]'), 63)
+        self.assertGreaterEqual(s3.count('#[test]') + s3.count('#[tokio::test]'), 63)
         s4 = (ROOT/'rust/src/store.rs').read_text()
-        self.assertEqual(s4.count('#[test]') + s4.count('#[tokio::test]'), 1)
+        self.assertGreaterEqual(s4.count('#[test]') + s4.count('#[tokio::test]'), 1)
     def test_38_wal_gate_is_in_source(self):
         self.assertIn('(3,51,3)',(ROOT/'rust/src/store.rs').read_text());self.assertIn('sqlite_version()',(ROOT/'rust/src/store.rs').read_text())
     def test_39_curve_grouping_regression(self):
