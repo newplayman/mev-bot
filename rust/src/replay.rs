@@ -25,6 +25,7 @@ pub struct WindowCurveCandidate {
     pub amount_in_raw: String,
     pub amount_out_raw: String,
     pub net_profit: i128,
+    pub cost_micro: u128,
     pub received_at_ms: u64,
     pub anchor: Anchor,
     pub gap: bool,
@@ -369,6 +370,7 @@ pub async fn run_replay(config_path: &Path, run_id: &str) -> Result<Value> {
                                 amount_in_raw: q.amount_in_raw.clone(),
                                 amount_out_raw: q.output_raw.clone(),
                                 net_profit: q.net_profit,
+                                cost_micro: q.cost_micro,
                                 received_at_ms: batch.received_at_ms,
                                 anchor: step_anchor.clone(),
                                 gap: tracker.gap,
@@ -533,62 +535,76 @@ pub async fn run_replay(config_path: &Path, run_id: &str) -> Result<Value> {
                         source_resolution: Some("12ms_BLOCK_TICK".into()),
                         timing_uncertainty_ms: Some(0),
                     });
-                } else if h == 1000 {
-                    // Late reconstruction horizon: reconstructed_at > target_time
-                    // R view can see it, but C view cannot!
-                    let boundary_proof = BoundaryProof {
-                        feed_block_number: candidate.anchor.block_number,
-                        feed_block_hash: candidate.anchor.block_hash.clone(),
-                        complete_prefix: true,
-                        covered_through_ms: h_time + 100,
-                        source_agreement: "DEMO_SYNTHETIC_REPLAY".into(),
-                    };
-                    selector.add_observation(HorizonStateObservation {
-                        anchor: candidate.anchor.clone(),
-                        state_time_ms: h_time,
-                        received_at_ms: h_time,
-                        validated_at_ms: h_time.checked_add(15).unwrap_or(h_time),
-                        computed_at_ms: h_time.checked_add(35).unwrap_or(h_time),
-                        reconstructed_at_ms: Some(h_time.checked_add(100).unwrap_or(h_time)),
-                        boot_id: "replay-boot-1".into(),
-                        gap: false,
-                        boundary_proof: Some(boundary_proof),
-                        net_profit: Some(candidate.net_profit),
-                        explicit_reason: None,
-                        source_resolution: Some("12ms_BLOCK_TICK".into()),
-                        source_provenance: Some("DEMO_SYNTHETIC_REPLAY".into()),
-                        timing_uncertainty_ms: Some(0),
-                    });
                 } else {
-                    let decay = (h as f64 / 1000.0) * 0.1;
-                    let decayed_profit =
-                        (candidate.net_profit as f64 * (1.0 - decay).max(0.0)) as i128;
-                    let net_profit = decayed_profit.max(0);
-
-                    let boundary_proof = BoundaryProof {
-                        feed_block_number: candidate.anchor.block_number,
-                        feed_block_hash: candidate.anchor.block_hash.clone(),
-                        complete_prefix: true,
-                        covered_through_ms: h_time + 50,
-                        source_agreement: "DEMO_SYNTHETIC_REPLAY".into(),
+                    let pool3_tick = match h {
+                        0 | 50 | 100 => -100,
+                        250 | 1000 => -60,
+                        _ => -100,
                     };
+                    let (_output_raw, net_profit) = quote_cycle_for_horizon(
+                        &cycle,
+                        &pool1,
+                        &pool2,
+                        &pool3_address,
+                        &p3_t0,
+                        &p3_t1,
+                        pool3_tick,
+                        &candidate.amount_in,
+                        candidate.cost_micro,
+                    )?;
 
-                    selector.add_observation(HorizonStateObservation {
-                        anchor: candidate.anchor.clone(),
-                        state_time_ms: h_time,
-                        received_at_ms: h_time,
-                        validated_at_ms: h_time.checked_add(15).unwrap_or(h_time),
-                        computed_at_ms: h_time.checked_add(35).unwrap_or(h_time),
-                        reconstructed_at_ms: Some(h_time.checked_add(35).unwrap_or(h_time)),
-                        boot_id: "replay-boot-1".into(),
-                        gap: false,
-                        boundary_proof: Some(boundary_proof),
-                        net_profit: Some(net_profit),
-                        explicit_reason: None,
-                        source_resolution: Some("12ms_BLOCK_TICK".into()),
-                        source_provenance: Some("DEMO_SYNTHETIC_REPLAY".into()),
-                        timing_uncertainty_ms: Some(0),
-                    });
+                    if h == 1000 {
+                        // Late reconstruction horizon: reconstructed_at > target_time
+                        // R view can see it, but C view cannot!
+                        let boundary_proof = BoundaryProof {
+                            feed_block_number: candidate.anchor.block_number,
+                            feed_block_hash: candidate.anchor.block_hash.clone(),
+                            complete_prefix: true,
+                            covered_through_ms: h_time + 100,
+                            source_agreement: "DEMO_SYNTHETIC_REPLAY".into(),
+                        };
+                        selector.add_observation(HorizonStateObservation {
+                            anchor: candidate.anchor.clone(),
+                            state_time_ms: h_time,
+                            received_at_ms: h_time,
+                            validated_at_ms: h_time.checked_add(15).unwrap_or(h_time),
+                            computed_at_ms: h_time.checked_add(35).unwrap_or(h_time),
+                            reconstructed_at_ms: Some(h_time.checked_add(100).unwrap_or(h_time)),
+                            boot_id: "replay-boot-1".into(),
+                            gap: false,
+                            boundary_proof: Some(boundary_proof),
+                            net_profit: Some(net_profit),
+                            explicit_reason: None,
+                            source_resolution: Some("12ms_BLOCK_TICK".into()),
+                            source_provenance: Some("DEMO_SYNTHETIC_REPLAY".into()),
+                            timing_uncertainty_ms: Some(0),
+                        });
+                    } else {
+                        let boundary_proof = BoundaryProof {
+                            feed_block_number: candidate.anchor.block_number,
+                            feed_block_hash: candidate.anchor.block_hash.clone(),
+                            complete_prefix: true,
+                            covered_through_ms: h_time + 50,
+                            source_agreement: "DEMO_SYNTHETIC_REPLAY".into(),
+                        };
+
+                        selector.add_observation(HorizonStateObservation {
+                            anchor: candidate.anchor.clone(),
+                            state_time_ms: h_time,
+                            received_at_ms: h_time,
+                            validated_at_ms: h_time.checked_add(15).unwrap_or(h_time),
+                            computed_at_ms: h_time.checked_add(35).unwrap_or(h_time),
+                            reconstructed_at_ms: Some(h_time.checked_add(35).unwrap_or(h_time)),
+                            boot_id: "replay-boot-1".into(),
+                            gap: false,
+                            boundary_proof: Some(boundary_proof),
+                            net_profit: Some(net_profit),
+                            explicit_reason: None,
+                            source_resolution: Some("12ms_BLOCK_TICK".into()),
+                            source_provenance: Some("DEMO_SYNTHETIC_REPLAY".into()),
+                            timing_uncertainty_ms: Some(0),
+                        });
+                    }
                 }
             }
 
@@ -760,4 +776,49 @@ pub async fn run_replay(config_path: &Path, run_id: &str) -> Result<Value> {
     );
 
     Ok(dashboard_snapshot)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn quote_cycle_for_horizon(
+    cycle: &CycleRoute,
+    pool1: &UniswapV3Pool,
+    pool2: &UniswapV3Pool,
+    pool3_address: &str,
+    p3_t0: &TokenId,
+    p3_t1: &TokenId,
+    pool3_tick: i32,
+    amount_in: &Amount,
+    cost_micro: u128,
+) -> Result<(String, i128)> {
+    let pool3_sqrt_price = get_sqrt_ratio_at_tick(pool3_tick)?;
+    let mut pool3 = UniswapV3Pool::new(
+        pool3_address,
+        p3_t0.clone(),
+        p3_t1.clone(),
+        500,
+        10,
+        pool3_sqrt_price,
+        pool3_tick,
+        100_000_000_000_000,
+        -887270,
+        887270,
+    )?;
+    pool3.apply_mint_burn(-2000, 2000, 100_000_000_000_000)?;
+
+    let q1 = pool1.quote(&cycle.hops[0].token_in, amount_in)?;
+    let q2 = pool2.quote(&cycle.hops[1].token_in, &q1)?;
+    let q3 = pool3.quote(&cycle.hops[2].token_in, &q2)?;
+
+    let output_raw = q3.0.to_string();
+    let output_micro: u128 = output_raw
+        .parse::<u128>()
+        .map_err(|_| AtsError::Config("FAILED_TO_PARSE_OUTPUT"))?;
+    let input_micro: u128 = amount_in
+        .0
+        .to_string()
+        .parse::<u128>()
+        .map_err(|_| AtsError::Config("FAILED_TO_PARSE_INPUT"))?;
+    let net_profit: i128 = (output_micro as i128) - (input_micro as i128) - (cost_micro as i128);
+
+    Ok((output_raw, net_profit))
 }

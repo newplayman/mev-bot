@@ -366,108 +366,53 @@ impl HorizonStateSelector {
             };
         }
 
-        // Find latest ELIGIBLE observation for R:
-        // Must have valid anchor, matching boot_id, no gap, clock coherence,
-        // valid boundary proof covering target, source resolution present, and non-negative net profit.
-        let eligible = candidates.iter().rev().find(|obs| {
-            if obs.anchor.validate().is_err() {
-                return false;
-            }
-            if obs.boot_id.is_empty() || obs.boot_id != base_boot_id {
-                return false;
-            }
-            if obs.gap {
-                return false;
-            }
-            let ready = obs.derived_knowledge_ready_ms();
-            if obs.state_time_ms > obs.received_at_ms
-                || obs.validated_at_ms < obs.received_at_ms
-                || obs.computed_at_ms < obs.validated_at_ms
-            {
-                return false;
-            }
-            if let Some(recon) = obs.reconstructed_at_ms {
-                if recon < ready {
-                    return false;
-                }
-            }
-            let Some(ref proof) = obs.boundary_proof else {
-                return false;
-            };
-            if proof
-                .validate_with_source(
-                    &obs.anchor,
-                    target_time_ms,
-                    obs.state_time_ms,
-                    obs.source_provenance.as_deref(),
-                )
-                .is_err()
-            {
-                return false;
-            }
-            if obs
-                .source_resolution
-                .as_ref()
-                .is_none_or(|s| s.trim().is_empty())
-            {
-                return false;
-            }
-            if obs
-                .source_provenance
-                .as_ref()
-                .is_none_or(|s| s.trim().is_empty())
-            {
-                return false;
-            }
-            if obs.explicit_reason.is_some() {
-                return false;
-            }
-            obs.net_profit.is_some()
-        });
+        let latest = candidates.last().unwrap();
+        let ready = latest.derived_knowledge_ready_ms();
 
-        if let Some(obs) = eligible {
-            let ready = obs.derived_knowledge_ready_ms();
-            let p = obs.net_profit.unwrap();
-            let val = p as f64 / 1_000_000.0;
+        // If latest has a gap or explicit reason, coverage cannot cross this gap.
+        if latest.gap || latest.explicit_reason.is_some() {
+            let reason = latest
+                .explicit_reason
+                .clone()
+                .unwrap_or_else(|| "STATE_GAP".into());
             return SelectedHorizonPoint {
                 horizon_ms,
                 target_time_ms,
-                status: "OK".into(),
-                reason: None,
-                gap_code: None,
-                source_provenance: obs.source_provenance.clone(),
-                profit: Some(p),
-                profit_raw: Some(p.to_string()),
-                value: Some(val),
-                anchor: Some(obs.anchor.clone()),
-                actual_state_time_ms: Some(obs.state_time_ms),
-                received_at_ms: Some(obs.received_at_ms),
+                status: "UNKNOWN".into(),
+                reason: Some(reason.clone()),
+                gap_code: Some(reason),
+                source_provenance: latest
+                    .source_provenance
+                    .clone()
+                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+                profit: None,
+                profit_raw: None,
+                value: None,
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
                 knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: obs.reconstructed_at_ms,
-                timing_uncertainty_ms: obs.timing_uncertainty_ms,
-                source_resolution: obs.source_resolution.clone(),
-                boot_id: Some(obs.boot_id.clone()),
-                boundary_proof: obs.boundary_proof.clone(),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
             };
         }
 
-        // No eligible candidate: return UNKNOWN with honest failure reason from latest candidate
-        let latest = candidates.last().unwrap();
-        let ready = latest.derived_knowledge_ready_ms();
+        // Evaluate latest against Retrospective criteria:
         let reason = if latest.anchor.validate().is_err() {
-            "INVALID_ANCHOR"
+            Some("INVALID_ANCHOR")
         } else if latest.boot_id.is_empty() {
-            "EMPTY_BOOT_ID"
+            Some("EMPTY_BOOT_ID")
         } else if latest.boot_id != base_boot_id {
-            "BOOT_COHERENCE_MISMATCH"
-        } else if latest.gap {
-            "STATE_GAP"
+            Some("BOOT_COHERENCE_MISMATCH")
         } else if latest.state_time_ms > latest.received_at_ms
             || latest.validated_at_ms < latest.received_at_ms
             || latest.computed_at_ms < latest.validated_at_ms
             || latest.reconstructed_at_ms.is_some_and(|r| r < ready)
         {
-            "CLOCK_COHERENCE_MISMATCH"
+            Some("CLOCK_COHERENCE_MISMATCH")
         } else if let Some(ref proof) = latest.boundary_proof {
             if let Err(e) = proof.validate_with_source(
                 &latest.anchor,
@@ -475,44 +420,75 @@ impl HorizonStateSelector {
                 latest.state_time_ms,
                 latest.source_provenance.as_deref(),
             ) {
-                e
+                Some(e)
             } else if latest
                 .source_resolution
                 .as_ref()
                 .is_none_or(|s| s.trim().is_empty())
             {
-                "MISSING_SOURCE_RESOLUTION"
-            } else if let Some(ref r) = latest.explicit_reason {
-                r.as_str()
+                Some("MISSING_SOURCE_RESOLUTION")
+            } else if latest
+                .source_provenance
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                Some("SOURCE_AGREEMENT_MISMATCH")
+            } else if latest.net_profit.is_none() {
+                Some("INSUFFICIENT_TIME_RESOLUTION")
             } else {
-                "INSUFFICIENT_TIME_RESOLUTION"
+                None
             }
         } else {
-            "BOUNDARY_UNPROVEN"
+            Some("BOUNDARY_UNPROVEN")
         };
 
-        SelectedHorizonPoint {
-            horizon_ms,
-            target_time_ms,
-            status: "UNKNOWN".into(),
-            reason: Some(reason.into()),
-            gap_code: Some(reason.into()),
-            source_provenance: latest
-                .source_provenance
-                .clone()
-                .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
-            profit: None,
-            profit_raw: None,
-            value: None,
-            anchor: Some(latest.anchor.clone()),
-            actual_state_time_ms: Some(latest.state_time_ms),
-            received_at_ms: Some(latest.received_at_ms),
-            knowledge_ready_ms: Some(ready),
-            reconstructed_at_ms: latest.reconstructed_at_ms,
-            timing_uncertainty_ms: latest.timing_uncertainty_ms,
-            source_resolution: latest.source_resolution.clone(),
-            boot_id: Some(latest.boot_id.clone()),
-            boundary_proof: latest.boundary_proof.clone(),
+        if let Some(err_code) = reason {
+            SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "UNKNOWN".into(),
+                reason: Some(err_code.into()),
+                gap_code: Some(err_code.into()),
+                source_provenance: latest
+                    .source_provenance
+                    .clone()
+                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+                profit: None,
+                profit_raw: None,
+                value: None,
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
+            }
+        } else {
+            let p = latest.net_profit.unwrap();
+            let val = p as f64 / 1_000_000.0;
+            SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "OK".into(),
+                reason: None,
+                gap_code: None,
+                source_provenance: latest.source_provenance.clone(),
+                profit: Some(p),
+                profit_raw: Some(p.to_string()),
+                value: Some(val),
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
+            }
         }
     }
 
@@ -552,119 +528,59 @@ impl HorizonStateSelector {
             };
         }
 
-        // Find latest ELIGIBLE observation for C:
-        // Must satisfy derived knowledge_ready <= target_time_ms,
-        // reconstructed_at <= target_time_ms (if present),
-        // valid anchor, matching boot_id, no gap, clock coherence,
-        // valid boundary proof covering target, and positive net profit.
-        let eligible = candidates.iter().rev().find(|obs| {
-            let ready = obs.derived_knowledge_ready_ms();
-            if ready > target_time_ms {
-                return false;
-            }
-            if let Some(recon) = obs.reconstructed_at_ms {
-                if recon > target_time_ms || recon < ready {
-                    return false;
-                }
-            }
-            if obs.state_time_ms > obs.received_at_ms
-                || obs.validated_at_ms < obs.received_at_ms
-                || obs.computed_at_ms < obs.validated_at_ms
-            {
-                return false;
-            }
-            if obs.anchor.validate().is_err() {
-                return false;
-            }
-            if obs.boot_id.is_empty() || obs.boot_id != base_boot_id {
-                return false;
-            }
-            if obs.gap {
-                return false;
-            }
-            let Some(ref proof) = obs.boundary_proof else {
-                return false;
-            };
-            if proof
-                .validate_with_source(
-                    &obs.anchor,
-                    target_time_ms,
-                    obs.state_time_ms,
-                    obs.source_provenance.as_deref(),
-                )
-                .is_err()
-            {
-                return false;
-            }
-            if obs
-                .source_resolution
-                .as_ref()
-                .is_none_or(|s| s.trim().is_empty())
-            {
-                return false;
-            }
-            if obs
-                .source_provenance
-                .as_ref()
-                .is_none_or(|s| s.trim().is_empty())
-            {
-                return false;
-            }
-            if obs.explicit_reason.is_some() {
-                return false;
-            }
-            obs.net_profit.is_some()
-        });
+        let latest = candidates.last().unwrap();
+        let ready = latest.derived_knowledge_ready_ms();
 
-        if let Some(obs) = eligible {
-            let ready = obs.derived_knowledge_ready_ms();
-            let p = obs.net_profit.unwrap();
-            let val = p as f64 / 1_000_000.0;
+        // If latest has a gap or explicit reason, coverage cannot cross this gap.
+        if latest.gap || latest.explicit_reason.is_some() {
+            let reason = latest
+                .explicit_reason
+                .clone()
+                .unwrap_or_else(|| "STATE_GAP".into());
             return SelectedHorizonPoint {
                 horizon_ms,
                 target_time_ms,
-                status: "OK".into(),
-                reason: None,
-                gap_code: None,
-                source_provenance: obs.source_provenance.clone(),
-                profit: Some(p),
-                profit_raw: Some(p.to_string()),
-                value: Some(val),
-                anchor: Some(obs.anchor.clone()),
-                actual_state_time_ms: Some(obs.state_time_ms),
-                received_at_ms: Some(obs.received_at_ms),
+                status: "UNKNOWN".into(),
+                reason: Some(reason.clone()),
+                gap_code: Some(reason),
+                source_provenance: latest
+                    .source_provenance
+                    .clone()
+                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+                profit: None,
+                profit_raw: None,
+                value: None,
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
                 knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: obs.reconstructed_at_ms,
-                timing_uncertainty_ms: obs.timing_uncertainty_ms,
-                source_resolution: obs.source_resolution.clone(),
-                boot_id: Some(obs.boot_id.clone()),
-                boundary_proof: obs.boundary_proof.clone(),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
             };
         }
 
-        // No eligible candidate: return UNKNOWN with honest failure reason from latest candidate
-        let latest = candidates.last().unwrap();
-        let ready = latest.derived_knowledge_ready_ms();
+        // Evaluate latest against Causal criteria:
         let reason = if ready > target_time_ms
             || latest
                 .reconstructed_at_ms
                 .is_some_and(|r| r > target_time_ms)
         {
-            "FUTURE_KNOWLEDGE"
+            Some("FUTURE_KNOWLEDGE")
         } else if latest.state_time_ms > latest.received_at_ms
             || latest.validated_at_ms < latest.received_at_ms
             || latest.computed_at_ms < latest.validated_at_ms
             || latest.reconstructed_at_ms.is_some_and(|r| r < ready)
         {
-            "CLOCK_COHERENCE_MISMATCH"
+            Some("CLOCK_COHERENCE_MISMATCH")
         } else if latest.anchor.validate().is_err() {
-            "INVALID_ANCHOR"
+            Some("INVALID_ANCHOR")
         } else if latest.boot_id.is_empty() {
-            "EMPTY_BOOT_ID"
+            Some("EMPTY_BOOT_ID")
         } else if latest.boot_id != base_boot_id {
-            "BOOT_COHERENCE_MISMATCH"
-        } else if latest.gap {
-            "STATE_GAP"
+            Some("BOOT_COHERENCE_MISMATCH")
         } else if let Some(ref proof) = latest.boundary_proof {
             if let Err(e) = proof.validate_with_source(
                 &latest.anchor,
@@ -672,44 +588,75 @@ impl HorizonStateSelector {
                 latest.state_time_ms,
                 latest.source_provenance.as_deref(),
             ) {
-                e
+                Some(e)
             } else if latest
                 .source_resolution
                 .as_ref()
                 .is_none_or(|s| s.trim().is_empty())
             {
-                "MISSING_SOURCE_RESOLUTION"
-            } else if let Some(ref r) = latest.explicit_reason {
-                r.as_str()
+                Some("MISSING_SOURCE_RESOLUTION")
+            } else if latest
+                .source_provenance
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                Some("SOURCE_AGREEMENT_MISMATCH")
+            } else if latest.net_profit.is_none() {
+                Some("INSUFFICIENT_TIME_RESOLUTION")
             } else {
-                "INSUFFICIENT_TIME_RESOLUTION"
+                None
             }
         } else {
-            "BOUNDARY_UNPROVEN"
+            Some("BOUNDARY_UNPROVEN")
         };
 
-        SelectedHorizonPoint {
-            horizon_ms,
-            target_time_ms,
-            status: "UNKNOWN".into(),
-            reason: Some(reason.into()),
-            gap_code: Some(reason.into()),
-            source_provenance: latest
-                .source_provenance
-                .clone()
-                .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
-            profit: None,
-            profit_raw: None,
-            value: None,
-            anchor: Some(latest.anchor.clone()),
-            actual_state_time_ms: Some(latest.state_time_ms),
-            received_at_ms: Some(latest.received_at_ms),
-            knowledge_ready_ms: Some(ready),
-            reconstructed_at_ms: latest.reconstructed_at_ms,
-            timing_uncertainty_ms: latest.timing_uncertainty_ms,
-            source_resolution: latest.source_resolution.clone(),
-            boot_id: Some(latest.boot_id.clone()),
-            boundary_proof: latest.boundary_proof.clone(),
+        if let Some(err_code) = reason {
+            SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "UNKNOWN".into(),
+                reason: Some(err_code.into()),
+                gap_code: Some(err_code.into()),
+                source_provenance: latest
+                    .source_provenance
+                    .clone()
+                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+                profit: None,
+                profit_raw: None,
+                value: None,
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
+            }
+        } else {
+            let p = latest.net_profit.unwrap();
+            let val = p as f64 / 1_000_000.0;
+            SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "OK".into(),
+                reason: None,
+                gap_code: None,
+                source_provenance: latest.source_provenance.clone(),
+                profit: Some(p),
+                profit_raw: Some(p.to_string()),
+                value: Some(val),
+                anchor: Some(latest.anchor.clone()),
+                actual_state_time_ms: Some(latest.state_time_ms),
+                received_at_ms: Some(latest.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: latest.reconstructed_at_ms,
+                timing_uncertainty_ms: latest.timing_uncertainty_ms,
+                source_resolution: latest.source_resolution.clone(),
+                boot_id: Some(latest.boot_id.clone()),
+                boundary_proof: latest.boundary_proof.clone(),
+            }
         }
     }
 }

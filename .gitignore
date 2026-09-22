@@ -3,6 +3,7 @@
 !.env.example
 data/
 reports/local/
+rust/reports/
 rust/target/
 *.sqlite
 *.sqlite-wal

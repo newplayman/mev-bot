@@ -22,6 +22,10 @@ impl Amount {
             .map_err(|_| AtsError::Config("AMOUNT_EXCEEDS_U256"))
     }
 
+    pub fn new(v: U256) -> Result<Self> {
+        Ok(Self(v))
+    }
+
     pub fn from_u64(v: u64) -> Self {
         Self(U256::from(v))
     }

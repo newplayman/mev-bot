@@ -1250,6 +1250,69 @@ impl Store {
                     "INCOMPLETE_SCENARIOS_PREVENT_COMPLETE_RUN",
                 ));
             }
+
+            let rejected_with_event: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM capital_decision_ledger WHERE run_id = ? AND decision = 'REJECTED' AND event_id IS NOT NULL",
+            )
+            .bind(run_id)
+            .fetch_one(&self.pool)
+            .await?;
+            if rejected_with_event > 0 {
+                return Err(AtsError::Safety("REJECTED_DECISION_MUST_NOT_HAVE_EVENT"));
+            }
+
+            let unmatched_selected: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM capital_decision_ledger d
+                 WHERE d.run_id = ? AND d.decision = 'SELECTED'
+                   AND (
+                     d.event_id IS NULL
+                     OR (
+                       SELECT COUNT(*) FROM capital_events e
+                       WHERE e.run_id = d.run_id
+                         AND e.event_id = d.event_id
+                         AND e.scenario_id = d.scenario_id
+                         AND e.quote_sample_id = d.quote_sample_id
+                         AND e.amount_in_raw = d.amount_in_raw
+                         AND e.knowledge_ready_at_ms = d.knowledge_ready_at_ms
+                         AND e.selected_at_ms = d.decision_at_ms
+                     ) != 1
+                   )",
+            )
+            .bind(run_id)
+            .fetch_one(&self.pool)
+            .await?;
+            if unmatched_selected > 0 {
+                return Err(AtsError::Safety(
+                    "SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT",
+                ));
+            }
+
+            let unmatched_events: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM capital_events e
+                 WHERE e.run_id = ?
+                   AND (
+                     e.selected_at_ms < e.knowledge_ready_at_ms
+                     OR (
+                       SELECT COUNT(*) FROM capital_decision_ledger d
+                       WHERE d.run_id = e.run_id
+                         AND d.event_id = e.event_id
+                         AND d.decision = 'SELECTED'
+                         AND d.scenario_id = e.scenario_id
+                         AND d.quote_sample_id = e.quote_sample_id
+                         AND d.amount_in_raw = e.amount_in_raw
+                         AND d.knowledge_ready_at_ms = e.knowledge_ready_at_ms
+                         AND d.decision_at_ms = e.selected_at_ms
+                     ) != 1
+                   )",
+            )
+            .bind(run_id)
+            .fetch_one(&self.pool)
+            .await?;
+            if unmatched_events > 0 {
+                return Err(AtsError::Safety(
+                    "ORPHAN_CAPITAL_EVENT_PREVENTS_COMPLETE_RUN",
+                ));
+            }
         }
         sqlx::query("UPDATE runs SET status=?, stop_at_ms=? WHERE run_id=?")
             .bind(status)
@@ -2821,6 +2884,63 @@ impl Store {
         decision: &crate::scheduler::CapitalDecisionRecord,
         event: Option<&CapitalEventRecord<'_>>,
     ) -> Result<()> {
+        match decision.decision.as_str() {
+            "REJECTED" => {
+                if event.is_some() || decision.event_id.is_some() {
+                    return Err(AtsError::Unsupported(
+                        "REJECTED_DECISION_MUST_NOT_HAVE_EVENT",
+                    ));
+                }
+                if decision.decision_at_ms < decision.knowledge_ready_at_ms
+                    && decision.reason != "KNOWLEDGE_NOT_READY"
+                {
+                    return Err(AtsError::Unsupported("DECISION_BEFORE_KNOWLEDGE_READY"));
+                }
+            }
+            "SELECTED" => {
+                let evt = event.ok_or(AtsError::Unsupported(
+                    "SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT",
+                ))?;
+                let dec_event_id = decision.event_id.as_deref().ok_or(AtsError::Unsupported(
+                    "SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT",
+                ))?;
+
+                if dec_event_id != evt.event_id {
+                    return Err(AtsError::Unsupported(
+                        "SELECTED_DECISION_MISSING_OR_MISMATCHED_EVENT",
+                    ));
+                }
+                if evt.run_id != decision.run_id {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_RUN_MISMATCH"));
+                }
+                if evt.scenario_id != decision.scenario_id {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_SCENARIO_MISMATCH"));
+                }
+                if evt.quote_sample_id != decision.quote_sample_id {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_QUOTE_MISMATCH"));
+                }
+                if evt.amount_in_raw != decision.amount_in_raw {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_AMOUNT_MISMATCH"));
+                }
+                if evt.knowledge_ready_at_ms != Some(decision.knowledge_ready_at_ms) {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_READY_MISMATCH"));
+                }
+                if evt.selected_at_ms != decision.decision_at_ms {
+                    return Err(AtsError::Unsupported("CAPITAL_EVENT_TIMING_MISMATCH"));
+                }
+                if evt.selected_at_ms < decision.knowledge_ready_at_ms
+                    || decision.decision_at_ms < decision.knowledge_ready_at_ms
+                {
+                    return Err(AtsError::Unsupported(
+                        "CAPITAL_SELECTED_BEFORE_KNOWLEDGE_READY",
+                    ));
+                }
+            }
+            _ => {
+                return Err(AtsError::Unsupported("INVALID_DECISION"));
+            }
+        }
+
         let mut tx = self.pool.begin().await?;
         if let Some(evt) = event {
             Self::save_capital_event_v6_tx(&mut tx, evt).await?;
