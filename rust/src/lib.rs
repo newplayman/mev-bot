@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 pub mod api;
 pub mod budget;
+pub mod capture;
 pub mod config;
 pub mod error;
 pub mod evidence;

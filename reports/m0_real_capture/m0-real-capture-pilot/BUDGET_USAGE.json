@@ -1,0 +1,11 @@
+{
+  "budget_exhausted": false,
+  "duration_secs_limit": 900,
+  "duration_secs_used": 0,
+  "http_429_count": 0,
+  "raw_bytes_limit": 67108864,
+  "raw_bytes_used": 0,
+  "rpc_requests_limit": 1000,
+  "rpc_requests_used": 0,
+  "stop_condition_met": "MISSING_ENDPOINT_ENV"
+}

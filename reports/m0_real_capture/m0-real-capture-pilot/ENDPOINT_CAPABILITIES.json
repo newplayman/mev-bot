@@ -1,0 +1,22 @@
+{
+  "probed_at_utc": "2026-09-22T13:33:46.391Z",
+  "profile": "READONLY_CAPTURE",
+  "providers": [
+    {
+      "account": "rh-free-quota-1",
+      "allowed_host": "rpc.robinhood.com",
+      "capabilities": {
+        "eth_blockNumber": "NOT_RUN",
+        "eth_chainId": "NOT_RUN",
+        "eth_getBlockByHash": "NOT_RUN",
+        "eth_getLogs": "NOT_RUN"
+      },
+      "endpoint_env": "ATS_ROBINHOOD_RPC_HTTP",
+      "failure_reason": "Environment variable 'ATS_ROBINHOOD_RPC_HTTP' is missing or not set",
+      "id": "robinhood-rpc-primary",
+      "kind": "https",
+      "status": "BLOCKED_ACCESS",
+      "verified_chain_id": null
+    }
+  ]
+}

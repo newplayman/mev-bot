@@ -73,7 +73,7 @@ impl Config {
         if self.schema_version != "ats-runtime/1.1" || self.chain_id != 4663 {
             return Err(AtsError::Config("SCHEMA_OR_CHAIN"));
         }
-        if !["DEMO", "READONLY_PREFLIGHT"].contains(&self.profile.as_str()) {
+        if !["DEMO", "READONLY_PREFLIGHT", "READONLY_CAPTURE"].contains(&self.profile.as_str()) {
             return Err(AtsError::Unsupported("FORMAL_COLLECTOR_NOT_IMPLEMENTED"));
         }
         if self.safety.signing_enabled

@@ -67,6 +67,22 @@ enum Command {
         #[arg(long, default_value = "reports/local/VENUE_REGISTRY.json")]
         out: PathBuf,
     },
+    Capture {
+        #[arg(long, default_value = "config/rh-observation.toml")]
+        config: PathBuf,
+        #[arg(long, default_value_t = false)]
+        allow_network: bool,
+        #[arg(long, default_value_t = 900)]
+        duration_secs: u64,
+        #[arg(long, default_value_t = 1000)]
+        max_rpc_requests: u64,
+        #[arg(long, default_value_t = 67108864)]
+        max_raw_bytes: usize,
+        #[arg(long, default_value = "reports/m0_real_capture")]
+        out_dir: PathBuf,
+        #[arg(long)]
+        run_id: Option<String>,
+    },
 }
 
 #[tokio::main]
@@ -627,6 +643,29 @@ async fn run(cli: Cli) -> Result<()> {
             });
             store.set_dashboard(&summary).await?;
             println!("{}", serde_json::to_string_pretty(&summary)?);
+        }
+
+        Command::Capture {
+            config,
+            allow_network,
+            duration_secs,
+            max_rpc_requests,
+            max_raw_bytes,
+            out_dir,
+            run_id,
+        } => {
+            let run_id = run_id.unwrap_or_else(|| format!("capture-{}", rh_ats::wall_ms()));
+            let report = rh_ats::capture::run_capture(rh_ats::capture::CaptureOptions {
+                config_path: config,
+                allow_network,
+                duration_secs,
+                max_rpc_requests,
+                max_raw_bytes,
+                out_dir,
+                run_id,
+            })
+            .await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
 

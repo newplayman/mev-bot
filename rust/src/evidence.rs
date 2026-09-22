@@ -366,11 +366,19 @@ impl HorizonStateSelector {
             };
         }
 
-        let latest = candidates.last().unwrap();
-        let ready = latest.derived_knowledge_ready_ms();
+        let max_state_time = candidates.iter().map(|o| o.state_time_ms).max().unwrap();
+        let latest_state_obs: Vec<&HorizonStateObservation> = candidates
+            .iter()
+            .copied()
+            .filter(|o| o.state_time_ms == max_state_time)
+            .collect();
 
-        // If latest has a gap or explicit reason, coverage cannot cross this gap.
-        if latest.gap || latest.explicit_reason.is_some() {
+        // If any observation of this latest state marks a gap or explicit error, coverage is broken:
+        if latest_state_obs
+            .iter()
+            .any(|o| o.gap || o.explicit_reason.is_some())
+        {
+            let latest = latest_state_obs.last().unwrap();
             let reason = latest
                 .explicit_reason
                 .clone()
@@ -391,7 +399,7 @@ impl HorizonStateSelector {
                 anchor: Some(latest.anchor.clone()),
                 actual_state_time_ms: Some(latest.state_time_ms),
                 received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
+                knowledge_ready_ms: Some(latest.derived_knowledge_ready_ms()),
                 reconstructed_at_ms: latest.reconstructed_at_ms,
                 timing_uncertainty_ms: latest.timing_uncertainty_ms,
                 source_resolution: latest.source_resolution.clone(),
@@ -399,6 +407,88 @@ impl HorizonStateSelector {
                 boundary_proof: latest.boundary_proof.clone(),
             };
         }
+
+        // Find if there is an observation of this latest state that meets retrospective criteria:
+        let eligible = latest_state_obs.iter().rev().find(|obs| {
+            let ready = obs.derived_knowledge_ready_ms();
+            if let Some(recon) = obs.reconstructed_at_ms {
+                if recon < ready {
+                    return false;
+                }
+            }
+            if obs.state_time_ms > obs.received_at_ms
+                || obs.validated_at_ms < obs.received_at_ms
+                || obs.computed_at_ms < obs.validated_at_ms
+            {
+                return false;
+            }
+            if obs.anchor.validate().is_err() {
+                return false;
+            }
+            if obs.boot_id.is_empty() || obs.boot_id != base_boot_id {
+                return false;
+            }
+            let Some(ref proof) = obs.boundary_proof else {
+                return false;
+            };
+            if proof
+                .validate_with_source(
+                    &obs.anchor,
+                    target_time_ms,
+                    obs.state_time_ms,
+                    obs.source_provenance.as_deref(),
+                )
+                .is_err()
+            {
+                return false;
+            }
+            if obs
+                .source_resolution
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                return false;
+            }
+            if obs
+                .source_provenance
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                return false;
+            }
+            obs.net_profit.is_some()
+        });
+
+        if let Some(obs) = eligible {
+            let ready = obs.derived_knowledge_ready_ms();
+            let p = obs.net_profit.unwrap();
+            let val = p as f64 / 1_000_000.0;
+            return SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "OK".into(),
+                reason: None,
+                gap_code: None,
+                source_provenance: obs.source_provenance.clone(),
+                profit: Some(p),
+                profit_raw: Some(p.to_string()),
+                value: Some(val),
+                anchor: Some(obs.anchor.clone()),
+                actual_state_time_ms: Some(obs.state_time_ms),
+                received_at_ms: Some(obs.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: obs.reconstructed_at_ms,
+                timing_uncertainty_ms: obs.timing_uncertainty_ms,
+                source_resolution: obs.source_resolution.clone(),
+                boot_id: Some(obs.boot_id.clone()),
+                boundary_proof: obs.boundary_proof.clone(),
+            };
+        }
+
+        // No eligible observation for this latest state: return UNKNOWN with honest failure reason from latest observation
+        // (DO NOT fall back to older states with state_time_ms < max_state_time)
+        let latest = latest_state_obs.last().unwrap();
+        let ready = latest.derived_knowledge_ready_ms();
 
         // Evaluate latest against Retrospective criteria:
         let reason = if latest.anchor.validate().is_err() {
@@ -442,53 +532,29 @@ impl HorizonStateSelector {
             Some("BOUNDARY_UNPROVEN")
         };
 
-        if let Some(err_code) = reason {
-            SelectedHorizonPoint {
-                horizon_ms,
-                target_time_ms,
-                status: "UNKNOWN".into(),
-                reason: Some(err_code.into()),
-                gap_code: Some(err_code.into()),
-                source_provenance: latest
-                    .source_provenance
-                    .clone()
-                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
-                profit: None,
-                profit_raw: None,
-                value: None,
-                anchor: Some(latest.anchor.clone()),
-                actual_state_time_ms: Some(latest.state_time_ms),
-                received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: latest.reconstructed_at_ms,
-                timing_uncertainty_ms: latest.timing_uncertainty_ms,
-                source_resolution: latest.source_resolution.clone(),
-                boot_id: Some(latest.boot_id.clone()),
-                boundary_proof: latest.boundary_proof.clone(),
-            }
-        } else {
-            let p = latest.net_profit.unwrap();
-            let val = p as f64 / 1_000_000.0;
-            SelectedHorizonPoint {
-                horizon_ms,
-                target_time_ms,
-                status: "OK".into(),
-                reason: None,
-                gap_code: None,
-                source_provenance: latest.source_provenance.clone(),
-                profit: Some(p),
-                profit_raw: Some(p.to_string()),
-                value: Some(val),
-                anchor: Some(latest.anchor.clone()),
-                actual_state_time_ms: Some(latest.state_time_ms),
-                received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: latest.reconstructed_at_ms,
-                timing_uncertainty_ms: latest.timing_uncertainty_ms,
-                source_resolution: latest.source_resolution.clone(),
-                boot_id: Some(latest.boot_id.clone()),
-                boundary_proof: latest.boundary_proof.clone(),
-            }
+        let err_code = reason.unwrap_or("STATE_NOT_READY");
+        SelectedHorizonPoint {
+            horizon_ms,
+            target_time_ms,
+            status: "UNKNOWN".into(),
+            reason: Some(err_code.into()),
+            gap_code: Some(err_code.into()),
+            source_provenance: latest
+                .source_provenance
+                .clone()
+                .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+            profit: None,
+            profit_raw: None,
+            value: None,
+            anchor: Some(latest.anchor.clone()),
+            actual_state_time_ms: Some(latest.state_time_ms),
+            received_at_ms: Some(latest.received_at_ms),
+            knowledge_ready_ms: Some(ready),
+            reconstructed_at_ms: latest.reconstructed_at_ms,
+            timing_uncertainty_ms: latest.timing_uncertainty_ms,
+            source_resolution: latest.source_resolution.clone(),
+            boot_id: Some(latest.boot_id.clone()),
+            boundary_proof: latest.boundary_proof.clone(),
         }
     }
 
@@ -528,11 +594,19 @@ impl HorizonStateSelector {
             };
         }
 
-        let latest = candidates.last().unwrap();
-        let ready = latest.derived_knowledge_ready_ms();
+        let max_state_time = candidates.iter().map(|o| o.state_time_ms).max().unwrap();
+        let latest_state_obs: Vec<&HorizonStateObservation> = candidates
+            .iter()
+            .copied()
+            .filter(|o| o.state_time_ms == max_state_time)
+            .collect();
 
-        // If latest has a gap or explicit reason, coverage cannot cross this gap.
-        if latest.gap || latest.explicit_reason.is_some() {
+        // If any observation of this latest state marks a gap or explicit error, coverage is broken:
+        if latest_state_obs
+            .iter()
+            .any(|o| o.gap || o.explicit_reason.is_some())
+        {
+            let latest = latest_state_obs.last().unwrap();
             let reason = latest
                 .explicit_reason
                 .clone()
@@ -553,7 +627,7 @@ impl HorizonStateSelector {
                 anchor: Some(latest.anchor.clone()),
                 actual_state_time_ms: Some(latest.state_time_ms),
                 received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
+                knowledge_ready_ms: Some(latest.derived_knowledge_ready_ms()),
                 reconstructed_at_ms: latest.reconstructed_at_ms,
                 timing_uncertainty_ms: latest.timing_uncertainty_ms,
                 source_resolution: latest.source_resolution.clone(),
@@ -561,6 +635,91 @@ impl HorizonStateSelector {
                 boundary_proof: latest.boundary_proof.clone(),
             };
         }
+
+        // Find if there is an observation of this latest state that was already causal-available at target_time_ms:
+        let eligible = latest_state_obs.iter().rev().find(|obs| {
+            let ready = obs.derived_knowledge_ready_ms();
+            if ready > target_time_ms {
+                return false;
+            }
+            if let Some(recon) = obs.reconstructed_at_ms {
+                if recon > target_time_ms || recon < ready {
+                    return false;
+                }
+            }
+            if obs.state_time_ms > obs.received_at_ms
+                || obs.validated_at_ms < obs.received_at_ms
+                || obs.computed_at_ms < obs.validated_at_ms
+            {
+                return false;
+            }
+            if obs.anchor.validate().is_err() {
+                return false;
+            }
+            if obs.boot_id.is_empty() || obs.boot_id != base_boot_id {
+                return false;
+            }
+            let Some(ref proof) = obs.boundary_proof else {
+                return false;
+            };
+            if proof
+                .validate_with_source(
+                    &obs.anchor,
+                    target_time_ms,
+                    obs.state_time_ms,
+                    obs.source_provenance.as_deref(),
+                )
+                .is_err()
+            {
+                return false;
+            }
+            if obs
+                .source_resolution
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                return false;
+            }
+            if obs
+                .source_provenance
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                return false;
+            }
+            obs.net_profit.is_some()
+        });
+
+        if let Some(obs) = eligible {
+            let ready = obs.derived_knowledge_ready_ms();
+            let p = obs.net_profit.unwrap();
+            let val = p as f64 / 1_000_000.0;
+            return SelectedHorizonPoint {
+                horizon_ms,
+                target_time_ms,
+                status: "OK".into(),
+                reason: None,
+                gap_code: None,
+                source_provenance: obs.source_provenance.clone(),
+                profit: Some(p),
+                profit_raw: Some(p.to_string()),
+                value: Some(val),
+                anchor: Some(obs.anchor.clone()),
+                actual_state_time_ms: Some(obs.state_time_ms),
+                received_at_ms: Some(obs.received_at_ms),
+                knowledge_ready_ms: Some(ready),
+                reconstructed_at_ms: obs.reconstructed_at_ms,
+                timing_uncertainty_ms: obs.timing_uncertainty_ms,
+                source_resolution: obs.source_resolution.clone(),
+                boot_id: Some(obs.boot_id.clone()),
+                boundary_proof: obs.boundary_proof.clone(),
+            };
+        }
+
+        // No eligible observation for this latest state: return UNKNOWN with honest failure reason from latest observation
+        // (DO NOT fall back to older states with state_time_ms < max_state_time)
+        let latest = latest_state_obs.last().unwrap();
+        let ready = latest.derived_knowledge_ready_ms();
 
         // Evaluate latest against Causal criteria:
         let reason = if ready > target_time_ms
@@ -610,53 +769,29 @@ impl HorizonStateSelector {
             Some("BOUNDARY_UNPROVEN")
         };
 
-        if let Some(err_code) = reason {
-            SelectedHorizonPoint {
-                horizon_ms,
-                target_time_ms,
-                status: "UNKNOWN".into(),
-                reason: Some(err_code.into()),
-                gap_code: Some(err_code.into()),
-                source_provenance: latest
-                    .source_provenance
-                    .clone()
-                    .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
-                profit: None,
-                profit_raw: None,
-                value: None,
-                anchor: Some(latest.anchor.clone()),
-                actual_state_time_ms: Some(latest.state_time_ms),
-                received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: latest.reconstructed_at_ms,
-                timing_uncertainty_ms: latest.timing_uncertainty_ms,
-                source_resolution: latest.source_resolution.clone(),
-                boot_id: Some(latest.boot_id.clone()),
-                boundary_proof: latest.boundary_proof.clone(),
-            }
-        } else {
-            let p = latest.net_profit.unwrap();
-            let val = p as f64 / 1_000_000.0;
-            SelectedHorizonPoint {
-                horizon_ms,
-                target_time_ms,
-                status: "OK".into(),
-                reason: None,
-                gap_code: None,
-                source_provenance: latest.source_provenance.clone(),
-                profit: Some(p),
-                profit_raw: Some(p.to_string()),
-                value: Some(val),
-                anchor: Some(latest.anchor.clone()),
-                actual_state_time_ms: Some(latest.state_time_ms),
-                received_at_ms: Some(latest.received_at_ms),
-                knowledge_ready_ms: Some(ready),
-                reconstructed_at_ms: latest.reconstructed_at_ms,
-                timing_uncertainty_ms: latest.timing_uncertainty_ms,
-                source_resolution: latest.source_resolution.clone(),
-                boot_id: Some(latest.boot_id.clone()),
-                boundary_proof: latest.boundary_proof.clone(),
-            }
+        let err_code = reason.unwrap_or("FUTURE_KNOWLEDGE");
+        SelectedHorizonPoint {
+            horizon_ms,
+            target_time_ms,
+            status: "UNKNOWN".into(),
+            reason: Some(err_code.into()),
+            gap_code: Some(err_code.into()),
+            source_provenance: latest
+                .source_provenance
+                .clone()
+                .or_else(|| Some("SOURCE_UNAVAILABLE".into())),
+            profit: None,
+            profit_raw: None,
+            value: None,
+            anchor: Some(latest.anchor.clone()),
+            actual_state_time_ms: Some(latest.state_time_ms),
+            received_at_ms: Some(latest.received_at_ms),
+            knowledge_ready_ms: Some(ready),
+            reconstructed_at_ms: latest.reconstructed_at_ms,
+            timing_uncertainty_ms: latest.timing_uncertainty_ms,
+            source_resolution: latest.source_resolution.clone(),
+            boot_id: Some(latest.boot_id.clone()),
+            boundary_proof: latest.boundary_proof.clone(),
         }
     }
 }

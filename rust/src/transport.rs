@@ -21,6 +21,16 @@ pub(crate) async fn send(
     max_bytes: usize,
     allow_network: bool,
 ) -> Result<(Value, usize)> {
+    let (value, bytes) = send_raw(provider, request, max_bytes, allow_network).await?;
+    Ok((value, bytes.len()))
+}
+
+pub(crate) async fn send_raw(
+    provider: &Provider,
+    request: &ReadRequest,
+    max_bytes: usize,
+    allow_network: bool,
+) -> Result<(Value, Vec<u8>)> {
     if provider.kind == "mock" {
         let result = match request.method() {
             "eth_chainId" => {
@@ -99,7 +109,7 @@ pub(crate) async fn send(
             }
             _ => return Err(AtsError::Unsupported("MOCK_METHOD_UNSUPPORTED")),
         };
-        let bytes = serde_json::to_vec(&result)?.len();
+        let bytes = serde_json::to_vec(&result)?;
         return Ok((result, bytes));
     }
 
@@ -184,7 +194,7 @@ pub(crate) async fn send(
             code: "MISSING_RESULT",
             retry_after_ms: 1000,
         })?;
-        Ok((value, bytes.len()))
+        Ok((value, bytes))
     })
     .await;
     result.map_err(|_| AtsError::Transport {
