@@ -28,7 +28,7 @@ evidence_status = "OBSERVATION_RAW"
 
 [[rates]]
 id = "rh-rpc-rate"
-minimum_interval_ms = 1000
+minimum_interval_ms = 4000
 
 [[providers]]
 id = "robinhood-rpc-primary"

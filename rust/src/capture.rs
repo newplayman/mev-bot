@@ -1416,6 +1416,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let mut next_block: Option<u64> = None;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
 
+    let p_primary = p.clone();
     let mut p = p;
     let p_sec = cfg
         .providers
@@ -1584,6 +1585,16 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 }
 
                 if err_code.as_deref() == Some("ACCESS_DENIED") {
+                    if p.id != p_primary.id {
+                        gaps_events.push(serde_json::json!({
+                            "timestamp_utc": iso8601_utc(),
+                            "event_type": "SECONDARY_ACCESS_DENIED",
+                            "details": format!("Provider {} returned ACCESS_DENIED on block_number; reverting to primary", p.id)
+                        }));
+                        p = p_primary.clone();
+                        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+                        continue;
+                    }
                     stop_reason = "ACCESS_DENIED";
                     break;
                 }
@@ -1841,6 +1852,16 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                 next_block = Some(to_b + 1);
                             } else {
                                 if l_err_code.as_deref() == Some("ACCESS_DENIED") {
+                                    if p.id != p_primary.id {
+                                        gaps_events.push(serde_json::json!({
+                                            "timestamp_utc": iso8601_utc(),
+                                            "event_type": "SECONDARY_ACCESS_DENIED",
+                                            "details": format!("Provider {} returned ACCESS_DENIED on logs; reverting to primary", p.id)
+                                        }));
+                                        p = p_primary.clone();
+                                        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+                                        continue;
+                                    }
                                     stop_reason = "ACCESS_DENIED";
                                     break;
                                 }
@@ -1855,13 +1876,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                         if let Some(ref sec) = p_sec {
                                             if p.id != sec.id {
                                                 if sec.id == "robinhood-rpc-secondary"
-                                                    && curr_next < b.saturating_sub(3600)
+                                                    && curr_next < b.saturating_sub(60)
                                                 {
                                                     gaps_events.push(serde_json::json!({
                                                         "timestamp_utc": iso8601_utc(),
                                                         "event_type": "FAILOVER_DEPTH_INSUFFICIENT",
                                                         "details": format!(
-                                                            "Secondary provider {} cannot serve blocks older than 3600 from head (target: {}, head: {})",
+                                                            "Secondary provider {} cannot serve blocks older than 60 from head (target: {}, head: {})",
                                                             sec.id, curr_next, b
                                                         )
                                                     }));

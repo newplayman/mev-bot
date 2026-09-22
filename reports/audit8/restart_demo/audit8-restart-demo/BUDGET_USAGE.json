@@ -1,0 +1,17 @@
+{
+  "budget_exhausted": false,
+  "coverage_status": "CONNECTIVITY_ONLY",
+  "duration_secs_limit": 5,
+  "duration_secs_used": 0,
+  "http_429_count": 0,
+  "last_durable_block": null,
+  "last_observed_head": null,
+  "next_block": null,
+  "pending_backlog_blocks": 0,
+  "raw_bytes_limit": 67108864,
+  "raw_bytes_used": 0,
+  "requested_start_block": null,
+  "rpc_requests_limit": 1000,
+  "rpc_requests_used": 0,
+  "stop_condition_met": "NETWORK_NOT_AUTHORIZED"
+}

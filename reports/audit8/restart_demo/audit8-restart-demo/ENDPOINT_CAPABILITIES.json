@@ -1,0 +1,22 @@
+{
+  "probed_at_utc": "2026-09-22T19:31:42.332Z",
+  "profile": "READONLY_CAPTURE",
+  "providers": [
+    {
+      "account": "rh-free-quota-1",
+      "allowed_host": "rpc.mainnet.chain.robinhood.com",
+      "capabilities": {
+        "eth_blockNumber": "NOT_RUN",
+        "eth_chainId": "NOT_RUN",
+        "eth_getBlockByHash": "NOT_RUN",
+        "eth_getLogs": "NOT_RUN"
+      },
+      "endpoint_env": "ATS_ROBINHOOD_RPC_HTTP",
+      "failure_reason": "Network execution flag or configuration not authorized",
+      "id": "robinhood-rpc-primary",
+      "kind": "https",
+      "status": "NOT_RUN",
+      "verified_chain_id": null
+    }
+  ]
+}

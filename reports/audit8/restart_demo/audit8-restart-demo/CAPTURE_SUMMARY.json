@@ -1,0 +1,21 @@
+{
+  "bytes_captured": 0,
+  "coverage_status": "CONNECTIVITY_ONLY",
+  "end_block": null,
+  "http_429_count": 0,
+  "last_durable_block": null,
+  "last_observed_head": null,
+  "live_pnl": null,
+  "market_ready": false,
+  "message": "NOT_RUN: NETWORK_NOT_AUTHORIZED",
+  "next_block": null,
+  "pending_backlog_blocks": 0,
+  "records_captured": 0,
+  "requested_start_block": null,
+  "rpc_requests_count": 0,
+  "run_id": "audit8-restart-demo",
+  "segments_created": 0,
+  "start_block": null,
+  "status": "NOT_RUN",
+  "stop_reason": "NETWORK_NOT_AUTHORIZED"
+}

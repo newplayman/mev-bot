@@ -1,0 +1,14 @@
+{
+  "run_id": "smoke-60s",
+  "segments": [
+    {
+      "byte_size": 4189962,
+      "file_name": "segment_000000.jsonl",
+      "file_path": "data/raw_capture/smoke-60s/segment_000000.jsonl",
+      "record_count": 16,
+      "sealed": true,
+      "segment_id": "segment_000000",
+      "sha256": "0x070e3126755840d6b4d237c8698aac787e73821662cc11ea519f3b6d3ad00d32"
+    }
+  ]
+}

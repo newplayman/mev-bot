@@ -1,0 +1,17 @@
+{
+  "budget_exhausted": false,
+  "coverage_status": "PARTIAL_COVERAGE",
+  "duration_secs_limit": 60,
+  "duration_secs_used": 65,
+  "http_429_count": 0,
+  "last_durable_block": 69911259,
+  "last_observed_head": 69911517,
+  "next_block": 69911260,
+  "pending_backlog_blocks": 258,
+  "raw_bytes_limit": 67108864,
+  "raw_bytes_used": 1791501,
+  "requested_start_block": 69910911,
+  "rpc_requests_limit": 1000,
+  "rpc_requests_used": 16,
+  "stop_condition_met": "STOP_REASON_DURATION_REACHED"
+}
