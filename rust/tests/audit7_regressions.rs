@@ -333,6 +333,7 @@ async fn audit7_non_array_logs_response_rejected_and_cursor_not_advanced() {
     let endpoint_url = format!("http://127.0.0.1:{}", addr.port());
     let cfg_path = create_test_config(temp_dir.path(), &endpoint_url, 1);
     let run_id = "test-audit7-non-array".to_string();
+    let _ = std::fs::remove_dir_all(std::path::PathBuf::from("data/raw_capture").join(&run_id));
 
     let options = CaptureOptions {
         config_path: cfg_path,
@@ -429,6 +430,7 @@ async fn audit7_valid_empty_logs_array_advances_cursor() {
     let endpoint_url = format!("http://127.0.0.1:{}", addr.port());
     let cfg_path = create_test_config(temp_dir.path(), &endpoint_url, 1);
     let run_id = "test-audit7-empty-array".to_string();
+    let _ = std::fs::remove_dir_all(std::path::PathBuf::from("data/raw_capture").join(&run_id));
 
     let options = CaptureOptions {
         config_path: cfg_path,
@@ -618,6 +620,7 @@ async fn audit7_backlog_blocks_yields_partial_capture() {
     let endpoint_url = format!("http://127.0.0.1:{}", addr.port());
     let cfg_path = create_test_config(temp_dir.path(), &endpoint_url, 1);
     let run_id = "test-audit7-backlog-partial".to_string();
+    let _ = std::fs::remove_dir_all(std::path::PathBuf::from("data/raw_capture").join(&run_id));
 
     // 4 requests total:
     // 1: eth_chainId

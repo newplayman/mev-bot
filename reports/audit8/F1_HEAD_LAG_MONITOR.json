@@ -1,0 +1,1089 @@
+{
+  "schema_version": "ats-head-lag-monitor/1.0",
+  "created_at_utc": "2026-09-23T13:21:54.401887+00:00",
+  "last_updated_utc": "2026-09-23T14:22:17.563471+00:00",
+  "target_max_lag_blocks": 600,
+  "current_status": "CATCHING_UP",
+  "metrics_summary": {
+    "total_samples": 118,
+    "min_lag_blocks": 75,
+    "max_lag_blocks": 86135,
+    "current_lag_blocks": 4104,
+    "current_lag_seconds": 410.4,
+    "samples_within_target": 7,
+    "target_compliance_ratio": 0.0593
+  },
+  "time_series": [
+    {
+      "timestamp_utc": "2026-09-23T13:21:54.401946+00:00",
+      "chain_head": 70545000,
+      "durable_block": 70469178,
+      "durable_source": "overnight-w0011",
+      "lag_blocks": 75822,
+      "lag_seconds": 7582.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:22:29.299614+00:00",
+      "chain_head": 70545344,
+      "durable_block": 70469178,
+      "durable_source": "overnight-w0011",
+      "lag_blocks": 76166,
+      "lag_seconds": 7616.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:23:14.728959+00:00",
+      "chain_head": 70545784,
+      "durable_block": 70474128,
+      "durable_source": "overnight-w0012/segment_000002.jsonl",
+      "lag_blocks": 71656,
+      "lag_seconds": 7165.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:23:20.365528+00:00",
+      "chain_head": 70545839,
+      "durable_block": 70469178,
+      "durable_source": "overnight-w0011",
+      "lag_blocks": 76661,
+      "lag_seconds": 7666.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:23:36.706860+00:00",
+      "chain_head": 70545999,
+      "durable_block": 70476628,
+      "durable_source": "overnight-w0012/segment_000004.jsonl",
+      "lag_blocks": 69371,
+      "lag_seconds": 6937.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:24:07.570134+00:00",
+      "chain_head": 70546316,
+      "durable_block": 70480128,
+      "durable_source": "overnight-w0012/segment_000005.jsonl",
+      "lag_blocks": 66188,
+      "lag_seconds": 6618.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:24:38.501482+00:00",
+      "chain_head": 70546627,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 63999,
+      "lag_seconds": 6399.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:25:09.344714+00:00",
+      "chain_head": 70546931,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 64303,
+      "lag_seconds": 6430.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:25:40.182617+00:00",
+      "chain_head": 70547238,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 64610,
+      "lag_seconds": 6461.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:26:11.029072+00:00",
+      "chain_head": 70547544,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 64916,
+      "lag_seconds": 6491.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:26:41.812566+00:00",
+      "chain_head": 70547850,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 65222,
+      "lag_seconds": 6522.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:27:13.064895+00:00",
+      "chain_head": 70548160,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 65532,
+      "lag_seconds": 6553.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:27:43.875144+00:00",
+      "chain_head": 70548465,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 65837,
+      "lag_seconds": 6583.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:28:14.758161+00:00",
+      "chain_head": 70548768,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 66140,
+      "lag_seconds": 6614.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:28:45.649468+00:00",
+      "chain_head": 70549078,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 66450,
+      "lag_seconds": 6645.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:29:16.537339+00:00",
+      "chain_head": 70549384,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 66756,
+      "lag_seconds": 6675.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:29:47.419366+00:00",
+      "chain_head": 70549690,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 67062,
+      "lag_seconds": 6706.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:30:18.259230+00:00",
+      "chain_head": 70549994,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 67366,
+      "lag_seconds": 6736.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:30:49.163365+00:00",
+      "chain_head": 70550314,
+      "durable_block": 70483128,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 67186,
+      "lag_seconds": 6718.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:31:20.002955+00:00",
+      "chain_head": 70550620,
+      "durable_block": 70482878,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 67742,
+      "lag_seconds": 6774.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:31:50.844326+00:00",
+      "chain_head": 70550927,
+      "durable_block": 70482878,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 68049,
+      "lag_seconds": 6804.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:32:21.750864+00:00",
+      "chain_head": 70551233,
+      "durable_block": 70482878,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 68355,
+      "lag_seconds": 6835.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:32:52.612412+00:00",
+      "chain_head": 70551539,
+      "durable_block": 70469928,
+      "durable_source": "overnight-w0012/segment_000000.jsonl",
+      "lag_blocks": 81611,
+      "lag_seconds": 8161.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:33:23.428795+00:00",
+      "chain_head": 70551834,
+      "durable_block": 70473128,
+      "durable_source": "overnight-w0012/segment_000001.jsonl",
+      "lag_blocks": 78706,
+      "lag_seconds": 7870.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:33:54.398398+00:00",
+      "chain_head": 70552140,
+      "durable_block": 70476128,
+      "durable_source": "overnight-w0012/segment_000003.jsonl",
+      "lag_blocks": 76012,
+      "lag_seconds": 7601.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:34:25.278357+00:00",
+      "chain_head": 70552452,
+      "durable_block": 70479628,
+      "durable_source": "overnight-w0012/segment_000005.jsonl",
+      "lag_blocks": 72824,
+      "lag_seconds": 7282.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:34:56.208625+00:00",
+      "chain_head": 70552757,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 70129,
+      "lag_seconds": 7012.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:35:27.139340+00:00",
+      "chain_head": 70553064,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 70436,
+      "lag_seconds": 7043.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:35:57.965090+00:00",
+      "chain_head": 70553370,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 70742,
+      "lag_seconds": 7074.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:36:29.118584+00:00",
+      "chain_head": 70553679,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 71051,
+      "lag_seconds": 7105.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:36:59.944740+00:00",
+      "chain_head": 70554002,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 71374,
+      "lag_seconds": 7137.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:37:31.079195+00:00",
+      "chain_head": 70554301,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 71673,
+      "lag_seconds": 7167.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:38:01.910981+00:00",
+      "chain_head": 70554616,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 71988,
+      "lag_seconds": 7198.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:38:32.766898+00:00",
+      "chain_head": 70554922,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 72294,
+      "lag_seconds": 7229.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:39:03.682136+00:00",
+      "chain_head": 70555228,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 72600,
+      "lag_seconds": 7260.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:39:34.527259+00:00",
+      "chain_head": 70555535,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 72907,
+      "lag_seconds": 7290.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:40:05.699076+00:00",
+      "chain_head": 70555845,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 73217,
+      "lag_seconds": 7321.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:40:36.549601+00:00",
+      "chain_head": 70556152,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 73524,
+      "lag_seconds": 7352.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:41:07.399847+00:00",
+      "chain_head": 70556459,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 73831,
+      "lag_seconds": 7383.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:41:38.253172+00:00",
+      "chain_head": 70556765,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 74137,
+      "lag_seconds": 7413.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:42:09.118509+00:00",
+      "chain_head": 70557070,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 74442,
+      "lag_seconds": 7444.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:42:39.976055+00:00",
+      "chain_head": 70557374,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 74746,
+      "lag_seconds": 7474.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:43:10.780827+00:00",
+      "chain_head": 70557693,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 75065,
+      "lag_seconds": 7506.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:43:41.643982+00:00",
+      "chain_head": 70557998,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 75370,
+      "lag_seconds": 7537.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:44:12.433979+00:00",
+      "chain_head": 70558306,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 75678,
+      "lag_seconds": 7567.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:44:43.289757+00:00",
+      "chain_head": 70558612,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 75984,
+      "lag_seconds": 7598.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:45:14.146791+00:00",
+      "chain_head": 70558917,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 76289,
+      "lag_seconds": 7628.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:45:44.968977+00:00",
+      "chain_head": 70559225,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 76597,
+      "lag_seconds": 7659.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:46:15.798847+00:00",
+      "chain_head": 70559531,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 76903,
+      "lag_seconds": 7690.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:46:46.753335+00:00",
+      "chain_head": 70559837,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 77209,
+      "lag_seconds": 7720.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:47:17.623977+00:00",
+      "chain_head": 70560144,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 77516,
+      "lag_seconds": 7751.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:47:48.470421+00:00",
+      "chain_head": 70560454,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 77826,
+      "lag_seconds": 7782.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:48:19.322900+00:00",
+      "chain_head": 70560760,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 78132,
+      "lag_seconds": 7813.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:48:50.142173+00:00",
+      "chain_head": 70561066,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 78438,
+      "lag_seconds": 7843.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:49:21.167679+00:00",
+      "chain_head": 70561374,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012/segment_000007.jsonl",
+      "lag_blocks": 78746,
+      "lag_seconds": 7874.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:49:51.992348+00:00",
+      "chain_head": 70561697,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012",
+      "lag_blocks": 79069,
+      "lag_seconds": 7906.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:50:22.718496+00:00",
+      "chain_head": 70562002,
+      "durable_block": 70483530,
+      "durable_source": "overnight-w0013/segment_000001.jsonl",
+      "lag_blocks": 78472,
+      "lag_seconds": 7847.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:50:53.617476+00:00",
+      "chain_head": 70562308,
+      "durable_block": 70487530,
+      "durable_source": "overnight-w0013/segment_000003.jsonl",
+      "lag_blocks": 74778,
+      "lag_seconds": 7477.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:51:24.495591+00:00",
+      "chain_head": 70562614,
+      "durable_block": 70490530,
+      "durable_source": "overnight-w0013/segment_000005.jsonl",
+      "lag_blocks": 72084,
+      "lag_seconds": 7208.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:51:55.473317+00:00",
+      "chain_head": 70562920,
+      "durable_block": 70494030,
+      "durable_source": "overnight-w0013/segment_000008.jsonl",
+      "lag_blocks": 68890,
+      "lag_seconds": 6889.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:52:26.275578+00:00",
+      "chain_head": 70563226,
+      "durable_block": 70497030,
+      "durable_source": "overnight-w0013/segment_000009.jsonl",
+      "lag_blocks": 66196,
+      "lag_seconds": 6619.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:52:57.216257+00:00",
+      "chain_head": 70563535,
+      "durable_block": 70500530,
+      "durable_source": "overnight-w0013/segment_000012.jsonl",
+      "lag_blocks": 63005,
+      "lag_seconds": 6300.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:53:28.068609+00:00",
+      "chain_head": null,
+      "durable_block": 70504030,
+      "durable_source": "overnight-w0013/segment_000014.jsonl",
+      "lag_blocks": null,
+      "lag_seconds": null,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:53:58.947617+00:00",
+      "chain_head": 70564136,
+      "durable_block": 70507530,
+      "durable_source": "overnight-w0013/segment_000016.jsonl",
+      "lag_blocks": 56606,
+      "lag_seconds": 5660.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:54:29.818624+00:00",
+      "chain_head": 70564446,
+      "durable_block": 70510530,
+      "durable_source": "overnight-w0013/segment_000019.jsonl",
+      "lag_blocks": 53916,
+      "lag_seconds": 5391.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:55:00.660679+00:00",
+      "chain_head": 70564752,
+      "durable_block": 70514030,
+      "durable_source": "overnight-w0013/segment_000021.jsonl",
+      "lag_blocks": 50722,
+      "lag_seconds": 5072.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:55:31.495723+00:00",
+      "chain_head": 70565058,
+      "durable_block": 70517530,
+      "durable_source": "overnight-w0013/segment_000023.jsonl",
+      "lag_blocks": 47528,
+      "lag_seconds": 4752.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:56:02.379201+00:00",
+      "chain_head": 70565362,
+      "durable_block": 70521030,
+      "durable_source": "overnight-w0013/segment_000026.jsonl",
+      "lag_blocks": 44332,
+      "lag_seconds": 4433.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:56:33.167166+00:00",
+      "chain_head": 70565652,
+      "durable_block": 70524530,
+      "durable_source": "overnight-w0013/segment_000028.jsonl",
+      "lag_blocks": 41122,
+      "lag_seconds": 4112.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:57:04.093380+00:00",
+      "chain_head": 70565994,
+      "durable_block": 70528030,
+      "durable_source": "overnight-w0013/segment_000030.jsonl",
+      "lag_blocks": 37964,
+      "lag_seconds": 3796.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:57:34.848155+00:00",
+      "chain_head": 70566299,
+      "durable_block": 70531530,
+      "durable_source": "overnight-w0013/segment_000032.jsonl",
+      "lag_blocks": 34769,
+      "lag_seconds": 3476.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:58:05.744711+00:00",
+      "chain_head": 70566605,
+      "durable_block": 70534530,
+      "durable_source": "overnight-w0013/segment_000034.jsonl",
+      "lag_blocks": 32075,
+      "lag_seconds": 3207.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:58:36.605351+00:00",
+      "chain_head": 70566909,
+      "durable_block": 70538030,
+      "durable_source": "overnight-w0013/segment_000036.jsonl",
+      "lag_blocks": 28879,
+      "lag_seconds": 2887.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:59:08.827645+00:00",
+      "chain_head": 70567230,
+      "durable_block": 70541530,
+      "durable_source": "overnight-w0013/segment_000039.jsonl",
+      "lag_blocks": 25700,
+      "lag_seconds": 2570.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T13:59:39.657097+00:00",
+      "chain_head": 70567536,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012",
+      "lag_blocks": 84908,
+      "lag_seconds": 8490.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:00:10.392366+00:00",
+      "chain_head": 70567841,
+      "durable_block": 70548030,
+      "durable_source": "overnight-w0013/segment_000044.jsonl",
+      "lag_blocks": 19811,
+      "lag_seconds": 1981.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:00:41.302499+00:00",
+      "chain_head": 70568152,
+      "durable_block": 70551030,
+      "durable_source": "overnight-w0013/segment_000047.jsonl",
+      "lag_blocks": 17122,
+      "lag_seconds": 1712.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:01:12.185647+00:00",
+      "chain_head": 70568457,
+      "durable_block": 70550780,
+      "durable_source": "overnight-w0013/segment_000047.jsonl",
+      "lag_blocks": 17677,
+      "lag_seconds": 1767.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:01:43.123360+00:00",
+      "chain_head": 70568763,
+      "durable_block": 70482628,
+      "durable_source": "overnight-w0012",
+      "lag_blocks": 86135,
+      "lag_seconds": 8613.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:02:13.945265+00:00",
+      "chain_head": 70569070,
+      "durable_block": 70555780,
+      "durable_source": "overnight-w0013/segment_000053.jsonl",
+      "lag_blocks": 13290,
+      "lag_seconds": 1329.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:02:44.651787+00:00",
+      "chain_head": 70569391,
+      "durable_block": 70555830,
+      "durable_source": "overnight-w0013/segment_000053.jsonl",
+      "lag_blocks": 13561,
+      "lag_seconds": 1356.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:03:15.501480+00:00",
+      "chain_head": 70569698,
+      "durable_block": 70559030,
+      "durable_source": "overnight-w0013/segment_000056.jsonl",
+      "lag_blocks": 10668,
+      "lag_seconds": 1066.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:03:46.419807+00:00",
+      "chain_head": 70569996,
+      "durable_block": 70562030,
+      "durable_source": "overnight-w0013/segment_000059.jsonl",
+      "lag_blocks": 7966,
+      "lag_seconds": 796.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:04:17.353264+00:00",
+      "chain_head": 70570301,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 5771,
+      "lag_seconds": 577.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:04:48.199206+00:00",
+      "chain_head": 70570607,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 6077,
+      "lag_seconds": 607.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:05:19.059842+00:00",
+      "chain_head": 70570913,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 6383,
+      "lag_seconds": 638.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:05:49.920350+00:00",
+      "chain_head": 70571219,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 6689,
+      "lag_seconds": 668.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:06:20.785677+00:00",
+      "chain_head": 70571525,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 6995,
+      "lag_seconds": 699.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:06:51.584197+00:00",
+      "chain_head": 70571836,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 7306,
+      "lag_seconds": 730.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:07:22.434181+00:00",
+      "chain_head": 70572142,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 7612,
+      "lag_seconds": 761.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:07:53.288797+00:00",
+      "chain_head": 70572447,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 7917,
+      "lag_seconds": 791.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:08:24.133925+00:00",
+      "chain_head": 70572752,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 8222,
+      "lag_seconds": 822.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:08:55.031362+00:00",
+      "chain_head": 70573079,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 8549,
+      "lag_seconds": 854.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:09:25.924363+00:00",
+      "chain_head": 70573378,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 8848,
+      "lag_seconds": 884.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:09:56.783818+00:00",
+      "chain_head": 70573682,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 9152,
+      "lag_seconds": 915.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:10:27.651746+00:00",
+      "chain_head": 70573987,
+      "durable_block": 70564530,
+      "durable_source": "overnight-w0013/segment_000062.jsonl",
+      "lag_blocks": 9457,
+      "lag_seconds": 945.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:10:58.517946+00:00",
+      "chain_head": 70574264,
+      "durable_block": 70564980,
+      "durable_source": "overnight-w0014/segment_000000.jsonl",
+      "lag_blocks": 9284,
+      "lag_seconds": 928.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:11:29.359330+00:00",
+      "chain_head": 70574569,
+      "durable_block": 70567980,
+      "durable_source": "overnight-w0014/segment_000002.jsonl",
+      "lag_blocks": 6589,
+      "lag_seconds": 658.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:12:00.241942+00:00",
+      "chain_head": 70574880,
+      "durable_block": 70570980,
+      "durable_source": "overnight-w0014/segment_000005.jsonl",
+      "lag_blocks": 3900,
+      "lag_seconds": 390.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:12:31.230873+00:00",
+      "chain_head": 70575181,
+      "durable_block": 70573980,
+      "durable_source": "overnight-w0014/segment_000008.jsonl",
+      "lag_blocks": 1201,
+      "lag_seconds": 120.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:13:02.107065+00:00",
+      "chain_head": 70575485,
+      "durable_block": 70575361,
+      "durable_source": "overnight-w0014/segment_000010.jsonl",
+      "lag_blocks": 124,
+      "lag_seconds": 12.4,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:13:32.956679+00:00",
+      "chain_head": 70575763,
+      "durable_block": 70575688,
+      "durable_source": "overnight-w0014/segment_000011.jsonl",
+      "lag_blocks": 75,
+      "lag_seconds": 7.5,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:14:03.779802+00:00",
+      "chain_head": 70576056,
+      "durable_block": 70575924,
+      "durable_source": "overnight-w0014/segment_000011.jsonl",
+      "lag_blocks": 132,
+      "lag_seconds": 13.2,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:14:34.640525+00:00",
+      "chain_head": 70576362,
+      "durable_block": 70576271,
+      "durable_source": "overnight-w0014/segment_000012.jsonl",
+      "lag_blocks": 91,
+      "lag_seconds": 9.1,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:15:05.431318+00:00",
+      "chain_head": 70576669,
+      "durable_block": 70576507,
+      "durable_source": "overnight-w0014/segment_000012.jsonl",
+      "lag_blocks": 162,
+      "lag_seconds": 16.2,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:15:36.311240+00:00",
+      "chain_head": 70576988,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 106,
+      "lag_seconds": 10.6,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:16:07.153895+00:00",
+      "chain_head": 70577293,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 411,
+      "lag_seconds": 41.1,
+      "target_met": true
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:16:37.983469+00:00",
+      "chain_head": 70577599,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 717,
+      "lag_seconds": 71.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:17:08.812666+00:00",
+      "chain_head": 70577906,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 1024,
+      "lag_seconds": 102.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:17:39.633952+00:00",
+      "chain_head": 70578212,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 1330,
+      "lag_seconds": 133.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:18:10.427812+00:00",
+      "chain_head": 70578519,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 1637,
+      "lag_seconds": 163.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:18:41.254756+00:00",
+      "chain_head": 70578824,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 1942,
+      "lag_seconds": 194.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:19:12.045324+00:00",
+      "chain_head": 70579128,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 2246,
+      "lag_seconds": 224.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:19:42.916075+00:00",
+      "chain_head": 70579434,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 2552,
+      "lag_seconds": 255.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:20:13.737139+00:00",
+      "chain_head": 70579740,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 2858,
+      "lag_seconds": 285.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:20:45.059439+00:00",
+      "chain_head": 70580050,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 3168,
+      "lag_seconds": 316.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:21:15.911298+00:00",
+      "chain_head": 70580355,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 3473,
+      "lag_seconds": 347.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:21:46.744169+00:00",
+      "chain_head": 70580683,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 3801,
+      "lag_seconds": 380.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T14:22:17.563471+00:00",
+      "chain_head": 70580986,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 4104,
+      "lag_seconds": 410.4,
+      "target_met": false
+    }
+  ]
+}

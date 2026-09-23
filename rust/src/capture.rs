@@ -1910,7 +1910,12 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     break;
                 }
                 let rem_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
-                if rem_bytes < 4 * 1024 * 1024 {
+                let headroom = if options.max_raw_bytes >= 8 * 1024 * 1024 {
+                    4 * 1024 * 1024
+                } else {
+                    0
+                };
+                if rem_bytes <= headroom {
                     stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
                     break;
                 }
