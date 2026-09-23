@@ -1,0 +1,18 @@
+{
+  "schema_version": "ats-stock-arb-hourly/2.0",
+  "timestamp_utc": "2026-09-23T23:48:47.026245+00:00",
+  "files_processed_count": 4,
+  "processed_segments": [
+    "overnight-w0075/segment_000000.jsonl",
+    "overnight-w0075/segment_000001.jsonl",
+    "overnight-w0076/segment_000000.jsonl",
+    "overnight-w0076/segment_000001.jsonl"
+  ],
+  "max_block_seen": 70895438,
+  "newly_detected_episodes": 62,
+  "quoted_episodes_count": 62,
+  "net_positive_episodes_count": 3,
+  "total_hourly_positive_profit_usdg": 0.6418,
+  "cu_consumed": 5008,
+  "cu_limit": 5000
+}

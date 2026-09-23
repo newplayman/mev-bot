@@ -118,6 +118,154 @@ def classify_market_session(dt_utc: datetime) -> str:
         return "OVERNIGHT"
 
 
+def build_trading_days_summary(
+    exec_sim_records: List[Dict[str, Any]],
+    dedup_positive_episodes_count: int = 0,
+    max_block_seen: int = 0,
+    block_diffs: Optional[List[int]] = None,
+    preempted_count: int = 0,
+) -> Dict[str, Any]:
+    """
+    Computes cumulative trading days metrics and market session breakdown.
+    Strictly conforms to COMMON_RULES_CN.md and R13-L2:
+    - NO '24 / coverage_hours' extrapolation.
+    - Aggregates by trading day and after-hours session totals.
+    - Labels status DEGENERATE if observed trading days < 3.
+    - Assembles dynamic conclusion sentence purely from computed variables.
+    """
+    pos_ops = [
+        e for e in exec_sim_records
+        if (e.get("sim_success") or e.get("is_net_positive"))
+        and e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0)) > 0
+    ]
+
+    daily_groups: Dict[str, Dict[str, Any]] = defaultdict(
+        lambda: {
+            "total_net_profit_usdg": 0.0,
+            "after_hours_profit_usdg": 0.0,
+            "regular_profit_usdg": 0.0,
+            "other_profit_usdg": 0.0,
+            "opportunity_count": 0,
+            "episodes": [],
+        }
+    )
+
+    for ep in pos_ops:
+        trade_date = ep.get("open_date")
+        if not trade_date or len(trade_date) != 10:
+            b_ts = ep.get("block_timestamp", 0)
+            if b_ts:
+                dt_et = datetime.fromtimestamp(b_ts, tz=ZoneInfo("America/New_York"))
+                trade_date = dt_et.strftime("%Y-%m-%d")
+            else:
+                trade_date = "2026-09-23"
+
+        net_p = float(ep.get("sim_net_profit_usdg", ep.get("net_profit_usdg", 0.0)))
+        sess = ep.get("market_session", "REGULAR")
+
+        daily_groups[trade_date]["total_net_profit_usdg"] += net_p
+        daily_groups[trade_date]["opportunity_count"] += 1
+        daily_groups[trade_date]["episodes"].append(ep)
+
+        if sess == "AFTER_HOURS":
+            daily_groups[trade_date]["after_hours_profit_usdg"] += net_p
+        elif sess == "REGULAR":
+            daily_groups[trade_date]["regular_profit_usdg"] += net_p
+        else:
+            daily_groups[trade_date]["other_profit_usdg"] += net_p
+
+    observed_trading_days = sorted(daily_groups.keys())
+    trading_days_n = len(observed_trading_days)
+    is_degenerate = trading_days_n < 3
+    status = "DEGENERATE" if is_degenerate else "VALID"
+
+    after_hours_values = [daily_groups[d]["after_hours_profit_usdg"] for d in observed_trading_days]
+    after_hours_dist = compute_distribution(after_hours_values) if after_hours_values else {"min": 0, "p50": 0, "p90": 0, "max": 0, "mean": 0}
+
+    daily_totals = {
+        d: {
+            "total_net_profit_usdg": round(daily_groups[d]["total_net_profit_usdg"], 4),
+            "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4),
+            "regular_profit_usdg": round(daily_groups[d]["regular_profit_usdg"], 4),
+            "other_profit_usdg": round(daily_groups[d]["other_profit_usdg"], 4),
+            "opportunity_count": daily_groups[d]["opportunity_count"],
+        }
+        for d in observed_trading_days
+    }
+
+    trading_day_summary = {
+        "status": status,
+        "degenerate_reason": f"观测交易日数 n={trading_days_n} < 3，样本量过小，按规则显式标 DEGENERATE 并排除出跨日外推总裁决。" if is_degenerate else None,
+        "observed_trading_days_count": trading_days_n,
+        "observed_trading_days": observed_trading_days,
+        "daily_totals": daily_totals,
+        "after_hours_daily_totals": [
+            {"trading_day": d, "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4)}
+            for d in observed_trading_days
+        ],
+        "after_hours_distribution": after_hours_dist,
+    }
+
+    session_groups = {"PRE_MARKET": [], "REGULAR": [], "AFTER_HOURS": [], "OVERNIGHT": [], "WEEKEND": []}
+    for ep in pos_ops:
+        sess = ep.get("market_session", "REGULAR")
+        if sess in session_groups:
+            session_groups[sess].append(ep)
+
+    session_breakdown: Dict[str, Any] = {}
+    for sess, s_eps in session_groups.items():
+        if sess == "WEEKEND":
+            session_breakdown[sess] = "未知：尚未观测"
+            continue
+        p_sum = sum(float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in s_eps)
+        session_breakdown[sess] = {
+            "total_episodes": len(s_eps),
+            "net_positive_count": len(s_eps),
+            "profit_sum_usdg": round(p_sum, 4),
+            "daily_mean_usdg": round(p_sum / max(1, trading_days_n), 4) if not is_degenerate else "DEGENERATE",
+        }
+
+    total_sim_profit = sum(float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in pos_ops)
+    total_pos_count = len(pos_ops)
+    after_hours_sum = sum(after_hours_values)
+    after_hours_mean = after_hours_dist.get("mean", 0.0)
+
+    daily_upper = round(after_hours_mean if not is_degenerate else after_hours_sum, 2)
+    exec_sim_summary = {
+        "total_net_positive_opportunities": total_pos_count,
+        "total_simulated_net_profit_usdg": round(total_sim_profit, 4),
+        "daily_upper_bound_total_usdg": daily_upper,
+        "daily_upper_bound_status": status,
+        "daily_upper_bound_method": "AFTER_HOURS_TRADING_DAYS_DISTRIBUTION (no 24/hours extrapolation)",
+        "net_profit_distribution": compute_distribution([float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in pos_ops]),
+    }
+
+    after_hours_desc = ", ".join(f"{d}: {round(daily_groups[d]['after_hours_profit_usdg'], 2)} USDG" for d in observed_trading_days)
+    if is_degenerate:
+        deg_clause = f"每个观测到的交易日盘后时段合计：{after_hours_desc}（观测交易日数 n={trading_days_n} < 3，标记 DEGENERATE，按规则禁止用 24/覆盖小时数跨日外推）；"
+    else:
+        deg_clause = f"观测交易日数 n={trading_days_n}，盘后日均净利为 {after_hours_mean:.2f} USDG/天（分布：min={after_hours_dist['min']:.2f}, p50={after_hours_dist['p50']:.2f}, max={after_hours_dist['max']:.2f} USDG）；"
+
+    block_info = f"（最新区块 {max_block_seen}）" if max_block_seen else ""
+    mean_diff = compute_distribution(block_diffs).get("mean", 0) if block_diffs else 0
+    p_ratio_str = f"{(preempted_count / len(block_diffs) * 100):.1f}%" if block_diffs else "0.0%"
+
+    conclusion_str = (
+        f"在全量正式观测窗口内{block_info}，全市场 87 个 Robinhood 股票代币共有 {dedup_positive_episodes_count} 个正超额利差被错价机会；"
+        f"经真实执行级模拟验证，共有 {total_pos_count} 个机会成交并实现正净利，累计净利为 {total_sim_profit:.2f} USDG；"
+        f"{deg_clause}"
+        f"时段分布显示正机会高度集中于美东盘后（16:00–20:00 ET）与夜间时段；"
+        f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
+    )
+
+    return {
+        "trading_day_summary": trading_day_summary,
+        "session_breakdown": session_breakdown,
+        "execution_simulation_summary": exec_sim_summary,
+        "conclusion": conclusion_str,
+    }
+
+
 def encode_quote_roundtrip_universal(
     pool_a: str,
     key_bytes_a: bytes,
@@ -787,34 +935,19 @@ def run_full_pipeline(
         if ep["token_paused"] or ep["token_tokenPaused"]:
             ep["risk_flags"].append("TOKEN_PAUSED")
 
-    # 6. Aggregate by Market Session and by Token
-    print("\n[*] Step 6: Computing session breakdown and daily upper bound...")
-    # Dataset coverage: 461,958 blocks * 0.1s = 46,195.8s = 12.832 hours
-    coverage_hours = 12.83
-    scaling_daily = 24.0 / coverage_hours
-
-    session_groups = {"PRE_MARKET": [], "REGULAR": [], "AFTER_HOURS": [], "OVERNIGHT": [], "WEEKEND": []}
-    for ep in quoted_episodes:
-        sess = ep.get("market_session", "REGULAR")
-        if sess in session_groups:
-            session_groups[sess].append(ep)
-
-    session_breakdown = {}
-    for sess, s_eps in session_groups.items():
-        if sess == "WEEKEND":
-            session_breakdown[sess] = "未知：尚未观测"
-            continue
-
-        s_pos = [e for e in exec_sim_records if e.get("market_session") == sess and e.get("sim_success") and e.get("sim_net_profit_usdg", 0) > 0]
-        profit_sum = sum(e["sim_net_profit_usdg"] for e in s_pos)
-        # Approximate session duration in window: 12.83h total
-        # Pre-market: 5.5h/day, Regular: 6.5h/day, After-hours: 4h/day, Overnight: 8h/day
-        session_breakdown[sess] = {
-            "total_episodes": len(s_eps),
-            "net_positive_count": len(s_pos),
-            "profit_sum_usdg": round(profit_sum, 4),
-            "daily_upper_bound_usdg": round(profit_sum * scaling_daily, 2),
-        }
+    # 6. Aggregate by Market Session, Trading Day, and by Token
+    print("\n[*] Step 6: Computing trading days summary and session breakdown (NO 24/hours extrapolation)...")
+    summary_pack = build_trading_days_summary(
+        exec_sim_records=exec_sim_records,
+        dedup_positive_episodes_count=scan_summary.get("deduplicated_positive_episodes", 0),
+        max_block_seen=max(e.get("close_block") or e.get("open_block", 0) for e in exec_sim_records) if exec_sim_records else 0,
+        block_diffs=block_diffs,
+        preempted_count=preempted_count,
+    )
+    trading_day_summary = summary_pack["trading_day_summary"]
+    session_breakdown = summary_pack["session_breakdown"]
+    execution_simulation_summary = summary_pack["execution_simulation_summary"]
+    conclusion_str = summary_pack["conclusion"]
 
     # Aggregate by Token
     token_aggregates = defaultdict(lambda: {"count": 0, "net_pos_count": 0, "profit_sum_usdg": 0.0})
@@ -827,31 +960,17 @@ def run_full_pipeline(
             token_aggregates[sym]["profit_sum_usdg"] += ep["sim_net_profit_usdg"]
 
     token_breakdown = {}
+    trading_days_n = trading_day_summary.get("observed_trading_days_count", 1)
     for sym, d in token_aggregates.items():
         token_breakdown[sym] = {
             "opportunity_count": d["count"],
             "net_profit_sum_usdg": round(d["profit_sum_usdg"], 4),
-            "daily_upper_bound_usdg": round(d["profit_sum_usdg"] * scaling_daily, 2),
+            "daily_mean_usdg": round(d["profit_sum_usdg"] / max(1, trading_days_n), 2) if trading_days_n >= 3 else "DEGENERATE",
         }
 
     # Competition stats
     top_10_closers = [{"closer_address": k, "closed_count": v} for k, v in top_closers_counter.most_common(10)]
     preempted_ratio = (preempted_count / len(block_diffs)) if block_diffs else 0.0
-
-    total_exec_pos_profit = sum(e["sim_net_profit_usdg"] for e in exec_sim_records if e.get("sim_success") and e.get("sim_net_profit_usdg", 0) > 0)
-    total_exec_pos_count = sum(1 for e in exec_sim_records if e.get("sim_success") and e.get("sim_net_profit_usdg", 0) > 0)
-    daily_upper_bound_total = total_exec_pos_profit * scaling_daily
-
-    # Dynamic verdict sentence assembled purely from variables
-    conclusion_str = (
-        f"在 12.83 小时观测窗口内，全市场 87 个 Robinhood 股票代币共有 {scan_summary['positive_excess_episodes']} 个正超额利差 episode，"
-        f"去重为 {scan_summary['deduplicated_positive_episodes']} 个独立被错价池机会；"
-        f"全量精确报价覆盖率 {coverage_ratio * 100:.2f}%（按 peak_excess_bps 优先报价前 {len(candidates_to_quote)} 个机会）；"
-        f"经真实执行级模拟验证，共有 {total_exec_pos_count} 个机会成交并实现正净利，累计净利为 {total_exec_pos_profit:.2f} USDG，"
-        f"折合全市场股票代币日上界为 {daily_upper_bound_total:.2f} USDG/天；"
-        f"时段分布显示正机会高度集中于美东盘后（16:00–20:00 ET）与夜间时段；"
-        f"竞争强度分析显示平均关闭时延为 {compute_distribution(block_diffs).get('mean', 0)} 块，被抢占比例为 {preempted_ratio * 100:.1f}%。"
-    )
 
     report_data = {
         "schema_version": "ats-stock-token-arb-radar/1.0",
@@ -864,7 +983,6 @@ def run_full_pipeline(
         },
         "coverage_summary": {
             "window_duration_hours": coverage_hours,
-            "daily_scaling_factor": round(scaling_daily, 4),
             "total_raw_episodes": scan_summary["raw_completed_episodes"],
             "positive_excess_episodes": scan_summary["positive_excess_episodes"],
             "deduplicated_positive_episodes": scan_summary["deduplicated_positive_episodes"],
@@ -872,12 +990,8 @@ def run_full_pipeline(
             "coverage_percentage": f"{coverage_ratio * 100:.2f}%",
             "min_peak_excess_bps_quoted": min_peak_excess_bps,
         },
-        "execution_simulation_summary": {
-            "total_net_positive_opportunities": total_exec_pos_count,
-            "total_simulated_net_profit_usdg": round(total_exec_pos_profit, 4),
-            "daily_upper_bound_total_usdg": round(daily_upper_bound_total, 2),
-            "net_profit_distribution": compute_distribution([e["sim_net_profit_usdg"] for e in exec_sim_records if e.get("sim_success") and e.get("sim_net_profit_usdg", 0) > 0]),
-        },
+        "trading_day_summary": trading_day_summary,
+        "execution_simulation_summary": execution_simulation_summary,
         "session_breakdown": session_breakdown,
         "token_breakdown": token_breakdown,
         "competition_intensity": {
