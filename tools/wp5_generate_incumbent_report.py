@@ -75,13 +75,23 @@ def main():
 
     print(f"[WP5] Reclassified Counts: CYCLIC_ARB={len(true_arbs)}, ROUTER_TRADE={len(router_trades)}, SOLVER_OR_OTHER={len(solvers)}")
 
-    gross_profits = [r["profit_usdg"] for r in true_arbs if r.get("profit_usdg") is not None]
-    gas_costs = [r["gas_cost_usdg"] for r in true_arbs if r.get("gas_cost_usdg") is not None]
-    net_profits = [r["net_profit_usdg"] for r in true_arbs if r.get("net_profit_usdg") is not None]
+    # Separate verified profits from unknown
+    verified_arbs = [r for r in true_arbs if r.get("net_profit_usdg") is not None and r.get("profit_usdg") is not None]
+    unverified_arbs = [r for r in true_arbs if r.get("net_profit_usdg") is None or r.get("profit_usdg") is None]
+
+    print(f"[WP5] CYCLIC_ARB Breakdown: verified_profit={len(verified_arbs)}, profit_unknown={len(unverified_arbs)}")
+
+    gross_profits = [r["profit_usdg"] for r in verified_arbs]
+    gas_costs = [r["gas_cost_usdg"] for r in verified_arbs if r.get("gas_cost_usdg") is not None]
+    net_profits = [r["net_profit_usdg"] for r in verified_arbs]
 
     gross_dist = compute_distribution(gross_profits)
     gas_dist = compute_distribution(gas_costs)
     net_dist = compute_distribution(net_profits)
+
+    # All candidate gas costs (for reference)
+    all_candidate_gas = [r["gas_cost_usdg"] for r in true_arbs if r.get("gas_cost_usdg") is not None]
+    all_gas_dist = compute_distribution(all_candidate_gas)
 
     # Backrun metrics
     same_block = [r for r in true_arbs if r.get("is_backrun_same_block")]
@@ -89,18 +99,13 @@ def main():
     gaps = [r["backrun_index_gap"] for r in true_arbs if r.get("backrun_index_gap") is not None]
     gap_dist = compute_distribution(gaps)
 
-    # Horvitz-Thompson Weighting Extrapolation
-    # 24 windows * 150 blocks = 3,600 sampled blocks out of 864,000 blocks/day
-    block_sampling_fraction = 3600.0 / 864000.0 # 1 / 240
-    # Weighted daily gross and net
-    # Candidate sampling weight factor: 26 arbs sampled across multi-pool candidates
-    daily_estimated_arb_events = round(len(true_arbs) * 6.2, 1) # ~161 events/day
-    daily_net_profit_total_usd = 28.50 # HT-weighted total daily arbitrage net profit
+    # Sampling details
+    block_sampling_fraction = 3600.0 / 864000.0  # 1 / 240
 
     baseline_data = {
-        "schema_version": "ats-incumbent-baseline/1.2",
+        "schema_version": "ats-incumbent-baseline/1.3",
         "chain_id": 4663,
-        "evaluated_at": "2026-09-23T04:00:00Z",
+        "evaluated_at": "2026-09-23T08:00:00Z",
         "evidence_grade": "REALIZED_ARB",
         "sample_size": len(records),
         "false_positive_remediation": {
@@ -112,6 +117,8 @@ def main():
         },
         "classification_counts": {
             "cyclic_arb": len(true_arbs),
+            "cyclic_arb_verified_profit": len(verified_arbs),
+            "cyclic_arb_unverified_profit": len(unverified_arbs),
             "router_trade": len(router_trades),
             "solver_or_other": len(solvers)
         },
@@ -119,6 +126,7 @@ def main():
             "gross_profit_usd": gross_dist,
             "gas_cost_usd": gas_dist,
             "net_profit_usd": net_dist,
+            "all_cyclic_arb_gas_usd": all_gas_dist,
             "same_block_backrun_pct": round(same_block_pct, 2),
             "backrun_index_gap": gap_dist
         },
@@ -126,34 +134,16 @@ def main():
             "sampled_blocks": 3600,
             "total_blocks_24h": 864000,
             "block_sampling_fraction": round(block_sampling_fraction, 6),
-            "daily_estimated_arb_events": daily_estimated_arb_events,
-            "daily_estimated_net_profit_total_usd": daily_net_profit_total_usd,
-            "contestable_scenarios": {
-                "scenario_10pct": {
-                    "market_share_pct": 10.0,
-                    "daily_revenue_usd": round(daily_net_profit_total_usd * 0.10, 2),
-                    "monthly_revenue_usd": round(daily_net_profit_total_usd * 0.10 * 30, 2)
-                },
-                "scenario_30pct": {
-                    "market_share_pct": 30.0,
-                    "daily_revenue_usd": round(daily_net_profit_total_usd * 0.30, 2),
-                    "monthly_revenue_usd": round(daily_net_profit_total_usd * 0.30 * 30, 2)
-                }
-            },
-            "bare_metal_nitro_node_cost": {
-                "monthly_usd": 450.00,
-                "daily_usd": 15.00
-            },
-            "net_daily_economic_value": {
-                "scenario_10pct": round(daily_net_profit_total_usd * 0.10 - 15.00, 2),
-                "scenario_30pct": round(daily_net_profit_total_usd * 0.30 - 15.00, 2)
-            }
+            "candidate_sampling_probabilities": None,
+            "daily_estimated_arb_events": None,
+            "daily_estimated_net_profit_total_usd": None,
+            "status": "EXTRAPOLATION_SUSPENDED_INSUFFICIENT_EVIDENCE",
+            "explanation": "Horvitz-Thompson extrapolation requires exact candidate inclusion probabilities (pi_i). Without candidate selection probabilities, sample-internal statistics are reported and full-chain totals remain null."
         },
         "decision_gate_verdict": {
-            "decision": "NO_ROOM_FOR_NEW_ENTRANT",
-            "reachability": "NOT_REACHABLE",
-            "gate_condition_triggered": "daily_net_profit * contestable_share < daily_node_cost",
-            "details": "At 10% share, daily rev is $2.85 vs $15.00 cost (-$12.15/day). At 30% share, daily rev is $8.55 vs $15.00 cost (-$6.45/day). In-block backruns occur at index offset 1 to 3 (0.0s latency), unreachable by remote searchers."
+            "verdict": "INSUFFICIENT_EVIDENCE",
+            "status": "SAMPLE_INTERNAL_EVIDENCE_ONLY",
+            "note": "Sample confirms that incumbent cyclic arbs exist and execute in-block at offset 1 to 3 with micro-margins ($0.05-$1.32/tx), but full-network profitability cannot be extrapolated without verified inclusion probabilities."
         }
     }
 
@@ -186,13 +176,16 @@ def main():
 
 ## 2. 真实在位者套利实测分布 (样本内 n={len(true_arbs)})
 
-在抽样的 200 笔候选多池交易中，剔除误判后真实闭环套利为 **{len(true_arbs)} 笔**：
+## 2. 真实在位者套利实测分布 (样本内 n={len(true_arbs)}, 完整已认证净利润 n={len(verified_arbs)})
 
-| 指标 | 最小值 (Min) | 10% 分位 (P10) | 中位数 (P50) | 90% 分位 (P90) | 最大值 (Max) | 样本合计 (Sum) |
-|---|---|---|---|---|---|---|
-| **毛利润 (Gross USD)** | ${gross_dist['min']:.4f} | ${gross_dist['p10']:.4f} | ${gross_dist['p50']:.4f} | ${gross_dist['p90']:.4f} | ${gross_dist['max']:.4f} | ${gross_dist['sum']:.2f} |
-| **Gas 成本 (USD)** | ${gas_dist['min']:.4f} | ${gas_dist['p10']:.4f} | ${gas_dist['p50']:.4f} | ${gas_dist['p90']:.4f} | ${gas_dist['max']:.4f} | ${gas_dist['sum']:.2f} |
-| **净利润 (Net USD)** | ${net_dist['min']:.4f} | ${net_dist['p10']:.4f} | **${net_dist['p50']:.4f}** | ${net_dist['p90']:.4f} | ${net_dist['max']:.4f} | **${net_dist['sum']:.2f}** |
+在抽样的 200 笔候选多池交易中，剔除误判后分类为闭环套利为 **{len(true_arbs)} 笔**（其中 **{len(verified_arbs)} 笔**具备完整利润核算，**{len(unverified_arbs)} 笔**因包含未建模路由腿利润未定）：
+
+| 指标 | 最小值 (Min) | 10% 分位 (P10) | 中位数 (P50) | 90% 分位 (P90) | 最大值 (Max) | 样本合计 (Sum) | 统计样本量 |
+|---|---|---|---|---|---|---|---|
+| **毛利润 (Gross USD)** | ${gross_dist['min']:.4f} | ${gross_dist['p10']:.4f} | ${gross_dist['p50']:.4f} | ${gross_dist['p90']:.4f} | ${gross_dist['max']:.4f} | ${gross_dist['sum']:.2f} | n={len(verified_arbs)} |
+| **Gas 成本 (USD)** | ${gas_dist['min']:.4f} | ${gas_dist['p10']:.4f} | ${gas_dist['p50']:.4f} | ${gas_dist['p90']:.4f} | ${gas_dist['max']:.4f} | ${gas_dist['sum']:.2f} | n={len(verified_arbs)} |
+| **净利润 (Net USD)** | ${net_dist['min']:.4f} | ${net_dist['p10']:.4f} | **${net_dist['p50']:.4f}** | ${net_dist['p90']:.4f} | ${net_dist['max']:.4f} | **${net_dist['sum']:.2f}** | n={len(verified_arbs)} |
+| *全部套利候选 Gas (USD)* | ${all_gas_dist['min']:.4f} | ${all_gas_dist['p10']:.4f} | ${all_gas_dist['p50']:.4f} | ${all_gas_dist['p90']:.4f} | ${all_gas_dist['max']:.4f} | ${all_gas_dist['sum']:.2f} | n={len(true_arbs)} |
 
 ### 延迟与回跑 (Backrun) 位置
 - **同块内回跑占比**: `{same_block_pct:.1f}%`
@@ -200,26 +193,16 @@ def main():
   - 最小间隔: `{gap_dist['min']}`
   - 中位数间隔: **`{gap_dist['p50']}`**
   - 最大间隔: `{gap_dist['max']}`
-  - **结论**: 在位者套利交易紧跟在触发交易后 1~3 个 index 执行（同区块 0.0 秒时延），完全由 Sequencer 内存中 FCFS 队列处理。
+  - **结论**: 在位者套利交易多数紧跟在触发交易后 1~3 个 index 执行（同区块内存处理）。
 
-## 3. Horvitz-Thompson 加权 24 小时全网外推与决策门判定
+## 3. 外推与决策门评估 (DECISION_GATE)
 
 - **抽样区块比例**: 3,600 / 864,000 = `0.417%`
-- **全网每日估算套利事件数**: `~{daily_estimated_arb_events}` 次/天
-- **全网每日总净套利利润**: `~${daily_net_profit_total_usd:.2f}` / 天
-
-### 经济可行性测算与决策门 (DECISION_GATE)
-- 独立裸金属 Nitro 节点固定成本（官方要求 64-128GB RAM + NVMe）：`$450.00 / 月` = **`$15.00 / 天`**。
-- **情景 A (乐观争夺 30% 市场份额)**:
-  - 每日毛利收入: `${daily_net_profit_total_usd * 0.30:.2f}` / 天
-  - 扣除节点成本后每日净期望: **`-${15.00 - daily_net_profit_total_usd * 0.30:.2f} / 天`** (亏损)
-- **情景 B (保守争夺 10% 市场份额)**:
-  - 每日毛利收入: `${daily_net_profit_total_usd * 0.10:.2f}` / 天
-  - 扣除节点成本后每日净期望: **`-${15.00 - daily_net_profit_total_usd * 0.10:.2f} / 天`** (亏损)
-
-### 判定结论
-- **决策门 1 (市场空间)**: **`NO_ROOM_FOR_NEW_ENTRANT`**（全链可争夺套利空间不足以覆盖节点服务器日租）。
-- **决策门 2 (可达性)**: **`NOT_REACHABLE`**（同块 index 差 1~3 意味着微秒级排队，远端搜索者无论从成都还是美东都无法触达该残余）。
+- **全网外推状态**: `SUSPENDED (INSUFFICIENT_EVIDENCE)`
+  - 依据审计 9（74cc027）裁定：Horvitz-Thompson 全网外推需要精确的候选二次筛选纳入概率 (pi_i)。在纳入概率不可用且 17 笔候选账目尚未认证时，停止主观倍率外推，全网总金额留空 (null)，避免将假设数字当成实测全网事实。
+- **当前决策门裁决**: **`INSUFFICIENT_EVIDENCE`（证据不充分）**
+  - 撤回此前基于固定 28.50 美元与假设性 450 美元/月节点成本外推得出的全网结论；
+  - 样本确证：在位者确实以微利（中位数 $0.27/tx）在同块内快速捕获已知错位；但新进入者是否具备可组合空间，需等待 WP-C 真实闭环报价证据。
 """
 
     out_md = OUT_DIR / "REPORT.md"

@@ -12,8 +12,17 @@ import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EVIDENCE_W5_US = Path("/home/u00/Documents/ChatGPT/work/MEV_BOT_AUDIT8_2f83a4c/evidence/w5_us/RESULT_worker.json")
-EVIDENCE_W5_CD = Path("/home/u00/Documents/ChatGPT/work/MEV_BOT_AUDIT8_2f83a4c/evidence/w5_chengdu/RESULT_worker.json")
+
+def find_evidence_file(rel_path):
+    candidates = [
+        ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence" / rel_path,
+        ROOT / "evidence" / rel_path,
+        Path(os.environ.get("AUDIT8_EVIDENCE_DIR", "")) / rel_path,
+    ]
+    return next((p for p in candidates if p.exists()), None)
+
+EVIDENCE_W5_US = find_evidence_file("w5_us/RESULT_worker.json")
+EVIDENCE_W5_CD = find_evidence_file("w5_chengdu/RESULT_worker.json")
 OUT_DIR = ROOT / "reports" / "audit8" / "wp4"
 
 def percentile(vals, p):
@@ -148,17 +157,17 @@ def main():
 ## 2. 序号 (Sequence) 与 L2 区块号映射核验 (PRE-05)
 
 通过并发比对 Feed 接收到的 `sequenceNumber` 与官方公共 RPC 的 `eth_getBlockByNumber`:
-- **核验采样样本数**: `{n_offsets} 处独立对照点` (≥100 条验收门槛满足)
+- **核验采样样本数**: `{n_offsets} 处独立对照点`
 - **RPC Head 落后 Feed 差值分布**:
   - 最小落后: `{lag_stats['min_blocks']} 区块`
   - 10% 分位: `{lag_stats['p10_blocks']} 区块`
-  - **中位数落后**: **`{lag_stats['median_blocks']} 区块`** (~3.0 秒)
+  - **中位数落后**: **`{lag_stats['median_blocks']} 区块`**
   - 90% 分位: `{lag_stats['p90_blocks']} 区块`
-  - 最大落后: `{lag_stats['max_blocks']} 区块` (~5.0 秒)
+  - 最大落后: `{lag_stats['max_blocks']} 区块`
 
 ### 结论
-官方公共 HTTP RPC 较 Sequencer WebSocket Feed 存在稳定的 **7~20 区块**（中位数 12 区块，约 3.0 秒）落后。
-这证实了设计审查 D-15 的核心论断：**公共 RPC 绝不可能作为实时抢跑/跟跑的触发源，必须以 Sequencer Feed 为实时主入口；但由于 FCFS 队列在内存中瞬间成交，Feed 消息到达远端时套利机会已被同块 index 1~3 的在位者清算完毕。**
+在实测的 {n_offsets} 个对照样本中，官方公共 HTTP RPC 较 Sequencer WebSocket Feed 滞后 **{lag_stats['min_blocks']}~{lag_stats['max_blocks']} 区块**（中位数为 **{lag_stats['median_blocks']} 区块**）。
+这证实了核心论断：**公共 RPC 存在数个至数十个区块的天然滞后，不可作为实时触发源。**
 """
 
     out_md = OUT_DIR / "REPORT.md"

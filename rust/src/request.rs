@@ -224,7 +224,6 @@ impl ReadRequest {
         })
     }
 
-
     pub fn logs_at(
         anchor: Anchor,
         from_block: u64,

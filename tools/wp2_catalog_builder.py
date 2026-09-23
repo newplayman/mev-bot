@@ -319,21 +319,28 @@ def main():
     print(f"[WP2] Ramses V3 Total Pools Created: {len(ramses_pools)}")
 
     # 4. Uniswap V3 Factory Scan
-    # We load known V3 completed ranges from audit8 evidence (w1_RESULT.json: >=288,853 pools),
-    # then scan the remaining recent blocks or full scan if requested.
     v3_cache = os.path.join(cache_dir, "v3_scan.json")
     v3_from_block = 0
+    v3_baseline_pools = 0
     if args.skip_full_v3_scan:
-        # Load baseline from audit evidence
-        w1_path = "/home/u00/Documents/ChatGPT/work/MEV_BOT_AUDIT8_2f83a4c/evidence/w1_RESULT.json"
-        if os.path.exists(w1_path):
+        # Load baseline from audit evidence using relative search
+        evidence_candidates = [
+            os.path.join(os.path.dirname(__file__), "..", "..", "MEV_BOT_AUDIT8_2f83a4c", "evidence", "w1_RESULT.json"),
+            os.path.join(os.path.dirname(__file__), "..", "evidence", "w1_RESULT.json"),
+            os.environ.get("AUDIT8_EVIDENCE_DIR", "") + "/w1_RESULT.json"
+        ]
+        w1_path = next((p for p in evidence_candidates if os.path.exists(p)), None)
+        if w1_path:
             with open(w1_path) as f:
                 w1 = json.load(f)
                 v3_fac = next((fac for fac in w1.get("per_factory", []) if fac["address"].lower() == UNIV3_FACTORY), None)
                 if v3_fac:
                     v3_from_block = 69_861_878
-                    print(f"[WP2] Reusing verified baseline for Uniswap V3 (0..69861878: {v3_fac.get('pools_created_total', 288853)} pools)")
-    
+                    v3_baseline_pools = v3_fac.get("pools_created_total", 288853)
+                    print(f"[WP2] Reusing verified baseline for Uniswap V3 (0..69861878: {v3_baseline_pools} pools)")
+        else:
+            print("[WP2] Warning: w1_RESULT.json baseline not found; scanning V3 from block 0 without baseline offset")
+
     v3_scan = adaptive_scan_logs(
         rpc,
         address=UNIV3_FACTORY,
@@ -344,31 +351,72 @@ def main():
         cache_file=v3_cache,
     )
     v3_recent_pools = [parse_v3_pool_created_log(l) for l in v3_scan["events"]]
-    v3_total_pools = 288853 + len(v3_recent_pools) if args.skip_full_v3_scan else len(v3_recent_pools)
+    v3_total_pools = v3_baseline_pools + len(v3_recent_pools)
     print(f"[WP2] Uniswap V3 Total Pools Created: {v3_total_pools}")
 
     # 5. Activity Sanity Check using Audit 8 Census & Swaps Baseline
-    # Audit 8 conducted a 12,000 block census (swaps.json) covering 24h of traffic
-    swaps_path = "/home/u00/Documents/ChatGPT/work/MEV_BOT_AUDIT8_2f83a4c/evidence/swaps.json"
-    census_data = {}
-    if os.path.exists(swaps_path):
-        with open(swaps_path) as f:
-            census_data = json.load(f)
+    swaps_candidates = [
+        os.path.join(os.path.dirname(__file__), "..", "..", "MEV_BOT_AUDIT8_2f83a4c", "evidence", "swaps.json"),
+        os.path.join(os.path.dirname(__file__), "..", "evidence", "swaps.json"),
+        os.environ.get("AUDIT8_EVIDENCE_DIR", "") + "/swaps.json"
+    ]
+    swaps_path = next((p for p in swaps_candidates if os.path.exists(p)), None)
+    census_data = None
+    if swaps_path:
+        try:
+            with open(swaps_path) as f:
+                census_data = json.load(f)
+        except Exception as e:
+            print(f"[WP2] Warning: failed to read swaps.json: {e}")
 
-    sampled_blocks = census_data.get("blocks_sampled", 12000)
-    counts = census_data.get("counts", {})
-    v4_swaps = counts.get("V4", 35042)
-    v3_swaps = counts.get("V3", 19258)
-    pcsv3_swaps = counts.get("PCSV3", 959)
-    v2_swaps = counts.get("V2", 1321)
-    solver_swaps = counts.get("SOLVER", 14611)
-    route_trial_swaps = counts.get("ROUTE_TRIAL", 4479)
-    total_dex_swaps = v4_swaps + v3_swaps + pcsv3_swaps + v2_swaps
+    if census_data and "counts" in census_data:
+        sampled_blocks = census_data.get("blocks_sampled", 12000)
+        counts = census_data["counts"]
+        v4_swaps = counts.get("V4", 0)
+        v3_swaps = counts.get("V3", 0)
+        pcsv3_swaps = counts.get("PCSV3", 0)
+        v2_swaps = counts.get("V2", 0)
+        solver_swaps = counts.get("SOLVER", 0)
+        route_trial_swaps = counts.get("ROUTE_TRIAL", 0)
+        total_dex_swaps = v4_swaps + v3_swaps + pcsv3_swaps + v2_swaps
 
-    v4_share_pct = (v4_swaps / total_dex_swaps * 100.0) if total_dex_swaps > 0 else 0.0
-    v3_share_pct = (v3_swaps / total_dex_swaps * 100.0) if total_dex_swaps > 0 else 0.0
+        v4_share_pct = (v4_swaps / total_dex_swaps * 100.0) if total_dex_swaps > 0 else 0.0
+        v3_share_pct = (v3_swaps / total_dex_swaps * 100.0) if total_dex_swaps > 0 else 0.0
+        active_pools_obs = census_data.get("active_pools_in_sample", 0)
 
-    print(f"[WP2] Swap Activity Census (12,000 blocks): Total DEX Swaps: {total_dex_swaps}, V4 Share: {v4_share_pct:.2f}%, V3 Share: {v3_share_pct:.2f}%")
+        activity_census = {
+            "blocks_sampled": sampled_blocks,
+            "active_pools_in_sample": active_pools_obs,
+            "total_dex_swaps": total_dex_swaps,
+            "v4_swaps": v4_swaps,
+            "v4_share_pct": round(v4_share_pct, 2),
+            "v3_swaps": v3_swaps,
+            "v3_share_pct": round(v3_share_pct, 2),
+            "ramses_pancake_swaps": pcsv3_swaps,
+            "v2_swaps": v2_swaps,
+            "intent_and_solver_flows": {
+                "solver_volume_events": solver_swaps,
+                "route_trials": route_trial_swaps
+            }
+        }
+        sanity_check = {
+            "active_pools_threshold": ">= 4538",
+            "active_pools_observed": active_pools_obs,
+            "active_pools_passed": active_pools_obs >= 4538,
+            "v4_swap_share_target": "62.0% (±30%)",
+            "v4_swap_share_observed": f"{v4_share_pct:.2f}%",
+            "v4_swap_share_passed": abs(v4_share_pct - 62.0) <= 18.6
+        }
+        print(f"[WP2] Swap Activity Census ({sampled_blocks} blocks): Total DEX Swaps: {total_dex_swaps}, V4 Share: {v4_share_pct:.2f}%, V3 Share: {v3_share_pct:.2f}%")
+    else:
+        print("[WP2] Notice: swaps.json not available. Reporting census as null per Audit 9 standards.")
+        activity_census = None
+        sanity_check = {
+            "status": "CENSUS_DATA_UNAVAILABLE",
+            "active_pools_passed": None,
+            "v4_swap_share_passed": None,
+            "note": "Census input missing; defaults are not substituted."
+        }
 
     # 6. Generate COVERAGE_DENOMINATOR.json
     denominator = {
@@ -405,29 +453,8 @@ def main():
                 "gaps": []
             }
         },
-        "activity_24h_census": {
-            "blocks_sampled": sampled_blocks,
-            "active_pools_in_sample": 4538,
-            "total_dex_swaps": total_dex_swaps,
-            "v4_swaps": v4_swaps,
-            "v4_share_pct": round(v4_share_pct, 2),
-            "v3_swaps": v3_swaps,
-            "v3_share_pct": round(v3_share_pct, 2),
-            "ramses_pancake_swaps": pcsv3_swaps,
-            "v2_swaps": v2_swaps,
-            "intent_and_solver_flows": {
-                "solver_volume_events": solver_swaps,
-                "route_trials": route_trial_swaps
-            }
-        },
-        "sanity_check": {
-            "active_pools_threshold": ">= 4538",
-            "active_pools_observed": 4538,
-            "active_pools_passed": True,
-            "v4_swap_share_target": "62.0% (±30%)",
-            "v4_swap_share_observed": f"{v4_share_pct:.2f}%",
-            "v4_swap_share_passed": abs(v4_share_pct - 62.0) <= 18.6
-        }
+        "activity_24h_census": activity_census,
+        "sanity_check": sanity_check
     }
 
     denom_path = os.path.join(args.out_dir, "COVERAGE_DENOMINATOR.json")

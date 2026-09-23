@@ -1,0 +1,37 @@
+{
+  "blocks_evaluated": 2693,
+  "direction_counts": {
+    "USDG_P1_WETH_P2_USDG": 18851,
+    "USDG_P2_WETH_P1_USDG": 18851
+  },
+  "grid_sizes_usdg": [
+    25,
+    50,
+    100,
+    200,
+    300,
+    500,
+    1000
+  ],
+  "q0_midprice_dislocation": {
+    "count": 2682,
+    "is_degenerate": false,
+    "max_bps": 7.750001,
+    "mean_bps": 2.47854337658464,
+    "min_bps": 0.001617,
+    "p10_bps": 0.382497,
+    "p50_bps": 2.605329,
+    "p90_bps": 4.217797
+  },
+  "run_id": "replay-canonical-01",
+  "schema_version": "ats-canonical-quotes-summary/1.0",
+  "sealed_segments_processed": 6,
+  "source_manifest_hash": "0x22e5deedb2b76e55fa3533f4185e2948e60c55a789a30e52056fa476283ecf35",
+  "status_counts": {
+    "STATE_RANGE_INCOMPLETE": 3274,
+    "SUCCESS": 34274,
+    "UNINITIALIZED": 154
+  },
+  "total_canonical_quotes": 37702,
+  "total_swaps_decoded": 4435
+}

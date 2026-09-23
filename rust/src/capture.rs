@@ -579,25 +579,22 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         } else {
             None
         };
-        let s = Store::open_with_mode(&cfg.database, false, expected_mode).await.ok();
-        if let Some(ref s) = s {
-            let _ = s.recover_in_flight_attempts().await;
-            for q in &cfg.quotas {
-                let _ = s.register_quota(q).await;
-            }
-            for prov in &cfg.providers {
-                let _ = s
-                    .register_provider(
-                        &prov.id,
-                        &prov.quota_id,
-                        &prov.rate_id,
-                        &prov.failure_domain,
-                        "NOT_RUN",
-                    )
-                    .await;
-            }
+        let s = Store::open_with_mode(&cfg.database, false, expected_mode).await?;
+        s.recover_in_flight_attempts().await?;
+        for q in &cfg.quotas {
+            s.register_quota(q).await?;
         }
-        s
+        for prov in &cfg.providers {
+            s.register_provider(
+                &prov.id,
+                &prov.quota_id,
+                &prov.rate_id,
+                &prov.failure_domain,
+                "NOT_RUN",
+            )
+            .await?;
+        }
+        Some(s)
     } else {
         None
     };
@@ -873,16 +870,34 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     }
     last_request_instant = Some(Instant::now());
 
-    let preflight_cost = p.method_micro_units.get("eth_chainId").copied().unwrap_or(0);
-    let preflight_attempt = if let (Some(s), Some(q)) =
-        (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
-    {
-        s.reserve(q, &p.id, "eth_chainId", preflight_cost, crate::wall_ms())
-            .await
-            .ok()
-    } else {
-        None
-    };
+    let preflight_cost = p
+        .method_micro_units
+        .get("eth_chainId")
+        .copied()
+        .unwrap_or(1);
+    let preflight_attempt =
+        if let (Some(s), Some(q)) = (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id)) {
+            match s
+                .reserve(q, &p.id, "eth_chainId", preflight_cost, crate::wall_ms())
+                .await
+            {
+                Ok(att) => Some(att),
+                Err(e) => {
+                    return Ok(CaptureReport {
+                        run_id,
+                        status: "NOT_RUN".into(),
+                        stop_reason: "STOP_REASON_RESERVATION_FAILED".into(),
+                        records_captured: 0,
+                        bytes_captured: 0,
+                        segments_created: 0,
+                        report_dir: run_report_dir,
+                        message: format!("Preflight reservation failed: {:?}", e),
+                    });
+                }
+            }
+        } else {
+            None
+        };
 
     let preflight_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
 
@@ -1452,16 +1467,26 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         }
         last_request_instant = Some(Instant::now());
 
-        let bn_cost = p.method_micro_units.get("eth_blockNumber").copied().unwrap_or(0);
-        let bn_attempt = if let (Some(s), Some(q)) =
-            (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
-        {
-            s.reserve(q, &p.id, "eth_blockNumber", bn_cost, crate::wall_ms())
-                .await
-                .ok()
-        } else {
-            None
-        };
+        let bn_cost = p
+            .method_micro_units
+            .get("eth_blockNumber")
+            .copied()
+            .unwrap_or(1);
+        let bn_attempt =
+            if let (Some(s), Some(q)) = (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id)) {
+                match s
+                    .reserve(q, &p.id, "eth_blockNumber", bn_cost, crate::wall_ms())
+                    .await
+                {
+                    Ok(att) => Some(att),
+                    Err(_) => {
+                        stop_reason = "STOP_REASON_RESERVATION_FAILED";
+                        break;
+                    }
+                }
+            } else {
+                None
+            };
 
         // 1. Fetch block number
         let bn_req = ReadRequest::block_number();
@@ -1653,8 +1678,10 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 let window_span = std::cmp::min(p.max_logs_blocks, std::cmp::max(1, backlog));
                 let to_b =
                     std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1)));
-                let addresses: Vec<String> =
-                    PROVISIONAL_TOP_POOLS.iter().map(|s| s.to_string()).collect();
+                let addresses: Vec<String> = PROVISIONAL_TOP_POOLS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect();
                 let topics: Vec<String> = SWAP_TOPICS.iter().map(|s| s.to_string()).collect();
 
                 // Throttling before logs request
@@ -1689,13 +1716,24 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 }
                 let logs_cap = std::cmp::min(cfg.safety.max_response_bytes, rem_bytes);
 
-                let logs_cost = p.method_micro_units.get("eth_getLogs").copied().unwrap_or(0);
+                let logs_cost = p
+                    .method_micro_units
+                    .get("eth_getLogs")
+                    .copied()
+                    .unwrap_or(1);
                 let logs_attempt = if let (Some(s), Some(q)) =
                     (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
                 {
-                    s.reserve(q, &p.id, "eth_getLogs", logs_cost, crate::wall_ms())
+                    match s
+                        .reserve(q, &p.id, "eth_getLogs", logs_cost, crate::wall_ms())
                         .await
-                        .ok()
+                    {
+                        Ok(att) => Some(att),
+                        Err(_) => {
+                            stop_reason = "STOP_REASON_RESERVATION_FAILED";
+                            break;
+                        }
+                    }
                 } else {
                     None
                 };
@@ -1859,7 +1897,8 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                             "details": format!("Provider {} returned ACCESS_DENIED on logs; reverting to primary", p.id)
                                         }));
                                         p = p_primary.clone();
-                                        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+                                        tokio::time::sleep(std::time::Duration::from_millis(5000))
+                                            .await;
                                         continue;
                                     }
                                     stop_reason = "ACCESS_DENIED";
@@ -1891,8 +1930,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                                             options.duration_secs,
                                                         )
                                                     {
-                                                        stop_reason =
-                                                            "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                                        stop_reason = "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
                                                         break;
                                                     } else {
                                                         tokio::time::sleep(cooldown_dur).await;
@@ -1913,8 +1951,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                                     options.duration_secs,
                                                 )
                                             {
-                                                stop_reason =
-                                                    "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                                stop_reason = "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
                                                 break;
                                             } else {
                                                 tokio::time::sleep(cooldown_dur).await;

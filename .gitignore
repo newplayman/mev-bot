@@ -13,3 +13,6 @@ rust/target/
 __pycache__/
 *.py[cod]
 reports/**/cache/
+logs/
+reports/audit8/overnight/
+

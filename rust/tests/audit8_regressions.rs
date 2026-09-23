@@ -1,5 +1,5 @@
 use rh_ats::capture::{
-    CaptureOptions, RawRecord, SegmentManager, base64_encode, PROVISIONAL_TOP_POOLS, SWAP_TOPICS,
+    CaptureOptions, PROVISIONAL_TOP_POOLS, RawRecord, SWAP_TOPICS, SegmentManager, base64_encode,
 };
 use rh_ats::error::AtsError;
 use rh_ats::request::ReadRequest;
@@ -64,13 +64,19 @@ fn audit8_segment_manager_refuses_existing_dir_without_resume() {
     // 3. Reopening existing directory with resume_from_manifest = true must SUCCEED
     let mgr_resumed = SegmentManager::new(raw_capture_dir, true).unwrap();
     assert_eq!(mgr_resumed.sealed_segments().len(), 1);
-    assert_eq!(mgr_resumed.sealed_segments()[0].segment_id, "segment_000000");
+    assert_eq!(
+        mgr_resumed.sealed_segments()[0].segment_id,
+        "segment_000000"
+    );
 }
 
 #[test]
 fn audit8_logs_range_filtered_validation_and_json_structure() {
     let pool_single = vec!["0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca".to_string()];
-    let pools_multi: Vec<String> = PROVISIONAL_TOP_POOLS.iter().map(|s| s.to_string()).collect();
+    let pools_multi: Vec<String> = PROVISIONAL_TOP_POOLS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let topics: Vec<String> = SWAP_TOPICS.iter().map(|s| s.to_string()).collect();
 
     // 1. Reversed window
@@ -97,14 +103,16 @@ fn audit8_logs_range_filtered_validation_and_json_structure() {
 
     // 4. Invalid topic
     let bad_topics = vec!["0x1234".to_string()];
-    let res_bad_topic = ReadRequest::logs_range_filtered(100, 110, &pool_single, &bad_topics, 50, false);
+    let res_bad_topic =
+        ReadRequest::logs_range_filtered(100, 110, &pool_single, &bad_topics, 50, false);
     match res_bad_topic {
         Err(AtsError::Config("INVALID_LOG_TOPIC")) => (),
         other => panic!("Expected INVALID_LOG_TOPIC, got: {:?}", other),
     }
 
     // 5. Valid single address formatting
-    let req_single = ReadRequest::logs_range_filtered(100, 110, &pool_single, &topics, 50, false).unwrap();
+    let req_single =
+        ReadRequest::logs_range_filtered(100, 110, &pool_single, &topics, 50, false).unwrap();
     assert_eq!(req_single.method, "eth_getLogs");
     let filter_single = &req_single.params.as_array().unwrap()[0];
     assert_eq!(filter_single["fromBlock"], "0x64");
@@ -120,7 +128,8 @@ fn audit8_logs_range_filtered_validation_and_json_structure() {
     assert_eq!(topic0_or.len(), 4);
 
     // 6. Valid multi address formatting
-    let req_multi = ReadRequest::logs_range_filtered(100, 110, &pools_multi, &topics, 50, false).unwrap();
+    let req_multi =
+        ReadRequest::logs_range_filtered(100, 110, &pools_multi, &topics, 50, false).unwrap();
     let filter_multi = &req_multi.params.as_array().unwrap()[0];
     let addr_arr = filter_multi["address"].as_array().unwrap();
     assert_eq!(addr_arr.len(), PROVISIONAL_TOP_POOLS.len());
@@ -157,8 +166,14 @@ fn create_failover_test_config(
             "id = \"robinhood-rpc-secondary\"\nkind = \"https\"\nenabled = false",
             "id = \"robinhood-rpc-secondary\"\nkind = \"https\"\nenabled = true",
         )
-        .replace("max_logs_blocks = 10", &format!("max_logs_blocks = {}", max_logs_blocks))
-        .replace("max_logs_blocks = 50", &format!("max_logs_blocks = {}", max_logs_blocks));
+        .replace(
+            "max_logs_blocks = 10",
+            &format!("max_logs_blocks = {}", max_logs_blocks),
+        )
+        .replace(
+            "max_logs_blocks = 50",
+            &format!("max_logs_blocks = {}", max_logs_blocks),
+        );
     let cfg_path = temp_dir.join("test-failover-config.toml");
     std::fs::write(&cfg_path, modified).unwrap();
     cfg_path
@@ -238,7 +253,8 @@ async fn audit8_failover_depth_insufficient_blocks_switch_to_secondary() {
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
-    let gaps_raw = std::fs::read_to_string(report.report_dir.join("GAPS_AND_RECONNECTS.jsonl")).unwrap();
+    let gaps_raw =
+        std::fs::read_to_string(report.report_dir.join("GAPS_AND_RECONNECTS.jsonl")).unwrap();
     assert!(
         gaps_raw.contains("FAILOVER_DEPTH_INSUFFICIENT"),
         "Gaps events must record FAILOVER_DEPTH_INSUFFICIENT"
@@ -272,10 +288,16 @@ async fn audit8_bounded_live_capture_real_public_endpoint() {
     let report_res = rh_ats::capture::run_capture(options).await;
     match report_res {
         Ok(rep) => {
-            println!("Bounded live test finished: status={}, stop_reason={}", rep.status, rep.stop_reason);
+            println!(
+                "Bounded live test finished: status={}, stop_reason={}",
+                rep.status, rep.stop_reason
+            );
         }
         Err(e) => {
-            println!("Bounded live test error (expected if network unavailable): {:?}", e);
+            println!(
+                "Bounded live test error (expected if network unavailable): {:?}",
+                e
+            );
         }
     }
     let _ = std::fs::remove_dir_all(PathBuf::from("data/raw_capture").join(&run_id));

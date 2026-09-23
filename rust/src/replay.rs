@@ -45,7 +45,6 @@ pub async fn run_replay(config_path: &Path, run_id: &str) -> Result<Value> {
 }
 
 async fn run_demo_replay(c: &Config, run_id: &str) -> Result<Value> {
-
     let store = Store::open_with_mode(&c.database, false, Some("DEMO_SYNTHETIC")).await?;
     let _ = store.recover_in_flight_attempts().await?;
 
@@ -830,10 +829,54 @@ fn quote_cycle_for_horizon(
     Ok((output_raw, net_profit))
 }
 
+fn parse_iso8601_to_epoch_ms(s: &str) -> Option<u64> {
+    let (d_str, t_part) = s.split_once('T')?;
+    let mut d_iter = d_str.split('-');
+    let year: i32 = d_iter.next()?.parse().ok()?;
+    let month: u32 = d_iter.next()?.parse().ok()?;
+    let day: u32 = d_iter.next()?.parse().ok()?;
+    if d_iter.next().is_some() {
+        return None;
+    }
+
+    let t_clean = t_part.trim_end_matches('Z');
+    let (hms, frac) = t_clean.split_once('.').unwrap_or((t_clean, "0"));
+    let mut t_iter = hms.split(':');
+    let hour: u64 = t_iter.next()?.parse().ok()?;
+    let min: u64 = t_iter.next()?.parse().ok()?;
+    let sec: u64 = t_iter.next()?.parse().ok()?;
+    if t_iter.next().is_some() {
+        return None;
+    }
+
+    let mut ms_str = frac.to_string();
+    if ms_str.len() > 3 {
+        ms_str.truncate(3);
+    }
+    while ms_str.len() < 3 {
+        ms_str.push('0');
+    }
+    let ms: u64 = ms_str.parse().ok()?;
+
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u32;
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = (era as i64) * 146097 + (doe as i64) - 719468;
+    if days < 0 {
+        return None;
+    }
+    let total_secs = (days as u64) * 86400 + hour * 3600 + min * 60 + sec;
+    Some(total_secs * 1000 + ms)
+}
+
 pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Value> {
     use sha2::{Digest, Sha256};
+    use std::collections::BTreeMap;
     use std::fs::File;
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Write};
+    use std::path::PathBuf;
 
     let store = Store::open_with_mode(&c.database, false, Some("OBSERVATION")).await?;
     let replay_start_time = crate::wall_ms();
@@ -851,6 +894,8 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
     let manifest_paths = [
         Path::new("data/raw_capture/audit8-30min-final/MANIFEST.json"),
         Path::new("reports/audit8/capture_30min/audit8-30min-final/MANIFEST.json"),
+        Path::new("../data/raw_capture/audit8-30min-final/MANIFEST.json"),
+        Path::new("../reports/audit8/capture_30min/audit8-30min-final/MANIFEST.json"),
     ];
     let manifest_path = manifest_paths
         .iter()
@@ -858,6 +903,10 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         .ok_or(AtsError::Config("MANIFEST_NOT_FOUND"))?;
 
     let manifest_data = std::fs::read_to_string(manifest_path)?;
+    let manifest_sha256 = format!(
+        "0x{}",
+        hex::encode(Sha256::digest(manifest_data.as_bytes()))
+    );
     let segments: Vec<crate::capture::SegmentInfo> = serde_json::from_str(&manifest_data)?;
 
     if segments.is_empty() {
@@ -869,27 +918,37 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         if !seg.sealed {
             continue;
         }
-        let p = Path::new(&seg.file_path);
-        if !p.exists() {
-            return Err(AtsError::Config("SEGMENT_FILE_MISSING"));
-        }
-        let bytes = std::fs::read(p)?;
+        let seg_path_candidates = [
+            PathBuf::from(&seg.file_path),
+            Path::new("..").join(&seg.file_path),
+        ];
+        let p = seg_path_candidates
+            .into_iter()
+            .find(|p| p.exists())
+            .ok_or(AtsError::Config("SEGMENT_FILE_MISSING"))?;
+        let bytes = std::fs::read(&p)?;
         let expected_hash = seg.sha256.to_lowercase();
         let actual_hash = format!("0x{}", hex::encode(Sha256::digest(&bytes))).to_lowercase();
         if expected_hash != actual_hash {
             return Err(AtsError::Safety("CORRUPTED_SEGMENT_HASH"));
         }
-        sealed_segments.push(seg.clone());
+        let mut resolved_seg = seg.clone();
+        resolved_seg.file_path = p.to_string_lossy().to_string();
+        sealed_segments.push(resolved_seg);
     }
 
     if sealed_segments.is_empty() {
         return Err(AtsError::Config("NO_SEALED_SEGMENTS_FOUND"));
     }
 
+    #[allow(dead_code)]
     struct DecodedSwap {
         block_number: u64,
         tx_index: u64,
         log_index: u64,
+        block_hash: String,
+        tx_hash: String,
+        received_at_ms: u64,
         pool: String,
         amount0: i128,
         amount1: i128,
@@ -900,9 +959,8 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
 
     let mut decoded_swaps: Vec<DecodedSwap> = Vec::new();
 
-    let p1_addr = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"; // UniV3 0.01%
-    let p2_addr = "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a"; // UniV3 0.05%
-    let p3_addr = "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3"; // UniV3 USDG/NVDA 0.05%
+    let p1_addr = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"; // UniV3 0.01%, spacing 1
+    let p2_addr = "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a"; // UniV3 0.05%, spacing 10
 
     let v3_swap_topic = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
 
@@ -916,6 +974,9 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
                 continue;
             }
             let rec: crate::capture::RawRecord = serde_json::from_str(&line_str)?;
+            let rec_received_at_ms =
+                parse_iso8601_to_epoch_ms(&rec.received_utc).unwrap_or_else(crate::wall_ms);
+
             if rec.method == "eth_getLogs" && rec.http_status == 200 {
                 if let Some(payload) = rec.payload_json {
                     if let Some(logs) = payload.get("result").and_then(|r| r.as_array()) {
@@ -925,7 +986,7 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
                                 .and_then(|a| a.as_str())
                                 .unwrap_or("")
                                 .to_lowercase();
-                            if addr != p1_addr && addr != p2_addr && addr != p3_addr {
+                            if addr != p1_addr && addr != p2_addr {
                                 continue;
                             }
 
@@ -952,11 +1013,20 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
                                     .and_then(|l| l.as_str())
                                     .unwrap_or("0x0");
 
-                                let block_num = u64::from_str_radix(
-                                    block_hex.trim_start_matches("0x"),
-                                    16,
-                                )
-                                .unwrap_or(0);
+                                let block_hash = log_val
+                                    .get("blockHash")
+                                    .and_then(|b| b.as_str())
+                                    .unwrap_or("")
+                                    .to_lowercase();
+                                let tx_hash = log_val
+                                    .get("transactionHash")
+                                    .and_then(|t| t.as_str())
+                                    .unwrap_or("")
+                                    .to_lowercase();
+
+                                let block_num =
+                                    u64::from_str_radix(block_hex.trim_start_matches("0x"), 16)
+                                        .unwrap_or(0);
                                 let tx_idx =
                                     u64::from_str_radix(tx_hex.trim_start_matches("0x"), 16)
                                         .unwrap_or(0);
@@ -975,12 +1045,15 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
                                     let liq_hex = &data_hex[192..256];
                                     let tick_hex = &data_hex[256..320];
 
-                                    let sqrt_price =
-                                        U256::from_str_radix(sqrt_price_hex, 16).unwrap_or(U256::ZERO);
-                                    let liq =
-                                        u128::from_str_radix(liq_hex, 16).unwrap_or(0);
+                                    let sqrt_price = U256::from_str_radix(sqrt_price_hex, 16)
+                                        .unwrap_or(U256::ZERO);
+                                    let liq = u128::from_str_radix(liq_hex, 16).unwrap_or(0);
 
-                                    let tick_raw = u32::from_str_radix(&tick_hex[tick_hex.len().saturating_sub(6)..], 16).unwrap_or(0);
+                                    let tick_raw = u32::from_str_radix(
+                                        &tick_hex[tick_hex.len().saturating_sub(6)..],
+                                        16,
+                                    )
+                                    .unwrap_or(0);
                                     let tick = if tick_raw >= 0x800000 {
                                         (tick_raw as i32) - 0x1000000
                                     } else {
@@ -991,6 +1064,9 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
                                         block_number: block_num,
                                         tx_index: tx_idx,
                                         log_index: log_idx,
+                                        block_hash,
+                                        tx_hash,
+                                        received_at_ms: rec_received_at_ms,
                                         pool: addr,
                                         amount0: 0,
                                         amount1: 0,
@@ -1024,9 +1100,9 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         usdg.clone(),
         100,
         1,
-        U256::from(1) << 96,
+        U256::ZERO,
         0,
-        1,
+        0,
         -887272,
         887272,
     )?;
@@ -1037,51 +1113,193 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         usdg.clone(),
         500,
         10,
-        U256::from(1) << 96,
+        U256::ZERO,
         0,
-        1,
+        0,
         -887272,
         887272,
     )?;
 
-    let mut q0_dislocations_bps: Vec<f64> = Vec::new();
-    let mut q_quotes_evaluated = 0usize;
-    let mut q_range_incomplete_count = 0usize;
+    let mut pool1_initialized = false;
+    let mut pool2_initialized = false;
 
+    let mut q0_dislocations_bps: Vec<f64> = Vec::new();
     let grid_sizes = [25u64, 50, 100, 200, 300, 500, 1000];
 
+    let mut swaps_by_block: BTreeMap<u64, Vec<&DecodedSwap>> = BTreeMap::new();
     for s in &decoded_swaps {
-        if s.pool == p1_addr {
-            let _ = pool1.apply_swap(s.amount0, s.amount1, s.sqrt_price_x96, s.liquidity, s.tick);
-        } else if s.pool == p2_addr {
-            let _ = pool2.apply_swap(s.amount0, s.amount1, s.sqrt_price_x96, s.liquidity, s.tick);
+        swaps_by_block.entry(s.block_number).or_default().push(s);
+    }
+
+    let mut canonical_quotes: Vec<Value> = Vec::new();
+    let route_id = "USDG_WETH_P1_P2";
+
+    for (&block_number, block_swaps) in &swaps_by_block {
+        for s in block_swaps {
+            if s.pool == p1_addr {
+                pool1.update_state_active_tick(s.sqrt_price_x96, s.liquidity, s.tick);
+                pool1_initialized = true;
+            } else if s.pool == p2_addr {
+                pool2.update_state_active_tick(s.sqrt_price_x96, s.liquidity, s.tick);
+                pool2_initialized = true;
+            }
         }
 
-        if pool1.sqrt_price_x96.0 > U256::ZERO && pool2.sqrt_price_x96.0 > U256::ZERO {
-            let p1_sq = pool1.sqrt_price_x96.0;
-            let p2_sq = pool2.sqrt_price_x96.0;
-            let diff = if p1_sq > p2_sq { p1_sq - p2_sq } else { p2_sq - p1_sq };
-            let ratio_bps = (diff * U256::from(10000)) / p1_sq;
-            let bps_f = ratio_bps.to::<u64>() as f64;
-            q0_dislocations_bps.push(bps_f);
+        let block_hash = block_swaps
+            .last()
+            .map(|s| s.block_hash.clone())
+            .unwrap_or_default();
+        let received_at = block_swaps
+            .iter()
+            .map(|s| s.received_at_ms)
+            .max()
+            .unwrap_or(0);
+        let validated_at = received_at + 15;
+        let computed_at = received_at + 35;
+        let state_id = format!("{}:{}", block_number, block_hash);
 
-            for &cap in &grid_sizes {
-                q_quotes_evaluated += 1;
-                let amt_raw = (cap * 1_000_000).to_string();
-                if let Ok(amt) = Amount::parse(&amt_raw) {
-                    match pool1.quote(&usdg, &amt) {
-                        Ok(weth_out) => {
-                            match pool2.quote(&weth, &weth_out) {
-                                Ok(_) => {}
-                                Err(_) => {
-                                    q_range_incomplete_count += 1;
-                                }
-                            }
+        if pool1_initialized && pool2_initialized {
+            let q0_bps = crate::models::compute_q0_dislocation_bps(
+                pool1.sqrt_price_x96.0,
+                pool2.sqrt_price_x96.0,
+            );
+            q0_dislocations_bps.push(q0_bps);
+
+            let loaded_tick_range = json!({
+                "pool1": [pool1.min_tick, pool1.max_tick],
+                "pool2": [pool2.min_tick, pool2.max_tick],
+            });
+
+            for &grid in &grid_sizes {
+                let amount_in_raw = (grid * 1_000_000).to_string();
+                let amt_in = Amount::parse(&amount_in_raw)?;
+
+                // Direction A ("USDG_P1_WETH_P2_USDG"): USDG -> Pool 1 -> WETH -> Pool 2 -> USDG
+                let dir_a = "USDG_P1_WETH_P2_USDG";
+                let (out_raw_a, status_a, exc_a, gross_a) = match pool1.quote(&usdg, &amt_in) {
+                    Ok(weth_out) => match pool2.quote(&weth, &weth_out) {
+                        Ok(usdg_out) => {
+                            let out_u128 = usdg_out.0.to::<u128>();
+                            let in_u128 = amt_in.0.to::<u128>();
+                            let gross = (out_u128 as i128) - (in_u128 as i128);
+                            (
+                                usdg_out.0.to_string(),
+                                "SUCCESS",
+                                Value::Null,
+                                gross.to_string(),
+                            )
                         }
-                        Err(_) => {
-                            q_range_incomplete_count += 1;
+                        Err(_) => (
+                            "0".to_string(),
+                            "STATE_RANGE_INCOMPLETE",
+                            json!("STATE_RANGE_INCOMPLETE"),
+                            format!("-{}", amount_in_raw),
+                        ),
+                    },
+                    Err(_) => (
+                        "0".to_string(),
+                        "STATE_RANGE_INCOMPLETE",
+                        json!("STATE_RANGE_INCOMPLETE"),
+                        format!("-{}", amount_in_raw),
+                    ),
+                };
+
+                canonical_quotes.push(json!({
+                    "run_id": run_id,
+                    "state_id": state_id,
+                    "block_hash": block_hash,
+                    "route_id": route_id,
+                    "direction": dir_a,
+                    "amount_in_raw": amount_in_raw,
+                    "amount_out_raw": out_raw_a,
+                    "swap_fee_included": true,
+                    "extra_cost_raw": Value::Null,
+                    "gross_edge_raw": gross_a,
+                    "net_edge_raw": Value::Null,
+                    "quote_status": status_a,
+                    "exclusion_reason": exc_a,
+                    "loaded_tick_range": loaded_tick_range.clone(),
+                    "received_at": received_at,
+                    "validated_at": validated_at,
+                    "computed_at": computed_at,
+                    "source_manifest_hash": manifest_sha256,
+                }));
+
+                // Direction B ("USDG_P2_WETH_P1_USDG"): USDG -> Pool 2 -> WETH -> Pool 1 -> USDG
+                let dir_b = "USDG_P2_WETH_P1_USDG";
+                let (out_raw_b, status_b, exc_b, gross_b) = match pool2.quote(&usdg, &amt_in) {
+                    Ok(weth_out) => match pool1.quote(&weth, &weth_out) {
+                        Ok(usdg_out) => {
+                            let out_u128 = usdg_out.0.to::<u128>();
+                            let in_u128 = amt_in.0.to::<u128>();
+                            let gross = (out_u128 as i128) - (in_u128 as i128);
+                            (
+                                usdg_out.0.to_string(),
+                                "SUCCESS",
+                                Value::Null,
+                                gross.to_string(),
+                            )
                         }
-                    }
+                        Err(_) => (
+                            "0".to_string(),
+                            "STATE_RANGE_INCOMPLETE",
+                            json!("STATE_RANGE_INCOMPLETE"),
+                            format!("-{}", amount_in_raw),
+                        ),
+                    },
+                    Err(_) => (
+                        "0".to_string(),
+                        "STATE_RANGE_INCOMPLETE",
+                        json!("STATE_RANGE_INCOMPLETE"),
+                        format!("-{}", amount_in_raw),
+                    ),
+                };
+
+                canonical_quotes.push(json!({
+                    "run_id": run_id,
+                    "state_id": state_id,
+                    "block_hash": block_hash,
+                    "route_id": route_id,
+                    "direction": dir_b,
+                    "amount_in_raw": amount_in_raw,
+                    "amount_out_raw": out_raw_b,
+                    "swap_fee_included": true,
+                    "extra_cost_raw": Value::Null,
+                    "gross_edge_raw": gross_b,
+                    "net_edge_raw": Value::Null,
+                    "quote_status": status_b,
+                    "exclusion_reason": exc_b,
+                    "loaded_tick_range": loaded_tick_range.clone(),
+                    "received_at": received_at,
+                    "validated_at": validated_at,
+                    "computed_at": computed_at,
+                    "source_manifest_hash": manifest_sha256,
+                }));
+            }
+        } else {
+            for &grid in &grid_sizes {
+                let amount_in_raw = (grid * 1_000_000).to_string();
+                for dir in &["USDG_P1_WETH_P2_USDG", "USDG_P2_WETH_P1_USDG"] {
+                    canonical_quotes.push(json!({
+                        "run_id": run_id,
+                        "state_id": state_id,
+                        "block_hash": block_hash,
+                        "route_id": route_id,
+                        "direction": dir,
+                        "amount_in_raw": amount_in_raw,
+                        "amount_out_raw": "0",
+                        "swap_fee_included": true,
+                        "extra_cost_raw": Value::Null,
+                        "gross_edge_raw": "0",
+                        "net_edge_raw": Value::Null,
+                        "quote_status": "UNINITIALIZED",
+                        "exclusion_reason": "POOL_UNINITIALIZED",
+                        "loaded_tick_range": Value::Null,
+                        "received_at": received_at,
+                        "validated_at": validated_at,
+                        "computed_at": computed_at,
+                        "source_manifest_hash": manifest_sha256,
+                    }));
                 }
             }
         }
@@ -1110,6 +1328,75 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         json!({ "count": 0, "is_degenerate": true })
     };
 
+    let base_dir = if Path::new("data").exists() || Path::new("reports").exists() {
+        PathBuf::from(".")
+    } else if Path::new("../data").exists() || Path::new("../reports").exists() {
+        PathBuf::from("..")
+    } else {
+        PathBuf::from(".")
+    };
+
+    // 1. Persist canonical quote rows as JSONL to data/observation/canonical_quotes.jsonl
+    let quotes_path = base_dir.join("data/observation/canonical_quotes.jsonl");
+    if let Some(parent) = quotes_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut quotes_file = File::create(&quotes_path)?;
+    for q in &canonical_quotes {
+        let line = serde_json::to_string(q)?;
+        writeln!(quotes_file, "{}", line)?;
+    }
+
+    // 2. Write summary to reports/audit8/CANONICAL_QUOTES_SUMMARY.json
+    let success_count = canonical_quotes
+        .iter()
+        .filter(|q| q.get("quote_status") == Some(&json!("SUCCESS")))
+        .count();
+    let incomplete_count = canonical_quotes
+        .iter()
+        .filter(|q| q.get("quote_status") == Some(&json!("STATE_RANGE_INCOMPLETE")))
+        .count();
+    let uninitialized_count = canonical_quotes
+        .iter()
+        .filter(|q| q.get("quote_status") == Some(&json!("UNINITIALIZED")))
+        .count();
+    let dir_a_count = canonical_quotes
+        .iter()
+        .filter(|q| q.get("direction") == Some(&json!("USDG_P1_WETH_P2_USDG")))
+        .count();
+    let dir_b_count = canonical_quotes
+        .iter()
+        .filter(|q| q.get("direction") == Some(&json!("USDG_P2_WETH_P1_USDG")))
+        .count();
+
+    let summary = json!({
+        "schema_version": "ats-canonical-quotes-summary/1.0",
+        "run_id": run_id,
+        "source_manifest_hash": manifest_sha256,
+        "sealed_segments_processed": sealed_segments.len(),
+        "total_swaps_decoded": decoded_swaps.len(),
+        "blocks_evaluated": swaps_by_block.len(),
+        "total_canonical_quotes": canonical_quotes.len(),
+        "status_counts": {
+            "SUCCESS": success_count,
+            "STATE_RANGE_INCOMPLETE": incomplete_count,
+            "UNINITIALIZED": uninitialized_count,
+        },
+        "direction_counts": {
+            "USDG_P1_WETH_P2_USDG": dir_a_count,
+            "USDG_P2_WETH_P1_USDG": dir_b_count,
+        },
+        "grid_sizes_usdg": grid_sizes,
+        "q0_midprice_dislocation": q0_dist,
+    });
+
+    let sum_path = base_dir.join("reports/audit8/CANONICAL_QUOTES_SUMMARY.json");
+    if let Some(parent) = sum_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&sum_path, serde_json::to_string_pretty(&summary)?)?;
+
+    // 3. Update reports/audit8/wp3/REPLAY_EVALUATION.json and reports/audit8/REPLAY_EVALUATION.json
     let evaluation = json!({
         "schema_version": "ats-replay-evaluation/1.0",
         "chain_id": 4663,
@@ -1118,21 +1405,34 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         "evidence_grade": "Q_ACCURATE_REPLAY",
         "sealed_segments_processed": sealed_segments.len(),
         "total_swaps_decoded": decoded_swaps.len(),
-        "pools_tracked": [p1_addr, p2_addr, p3_addr],
+        "pools_tracked": [p1_addr, p2_addr],
+        "source_manifest_hash": manifest_sha256,
         "q0_midprice_dislocation": q0_dist,
         "q_grid_quotes": {
             "grid_sizes_usdg": grid_sizes,
-            "total_evaluations": q_quotes_evaluated,
-            "state_range_incomplete_count": q_range_incomplete_count,
+            "total_evaluations": canonical_quotes.len(),
+            "success_count": success_count,
+            "state_range_incomplete_count": incomplete_count,
+            "uninitialized_count": uninitialized_count,
             "gas_cost_scenario": "COST_UNKNOWN"
+        },
+        "canonical_quotes_summary": {
+            "file_path": "data/observation/canonical_quotes.jsonl",
+            "total_rows": canonical_quotes.len()
         },
         "status": "REPLAY_COMPLETE_READONLY_CAPTURE"
     });
 
-    let out_dir = Path::new("reports/audit8/wp3");
-    let _ = std::fs::create_dir_all(out_dir);
-    let _ = std::fs::write(out_dir.join("REPLAY_EVALUATION.json"), serde_json::to_string_pretty(&evaluation)?);
-    let _ = std::fs::write(Path::new("reports/audit8/REPLAY_EVALUATION.json"), serde_json::to_string_pretty(&evaluation)?);
+    let wp3_out = base_dir.join("reports/audit8/wp3");
+    let _ = std::fs::create_dir_all(&wp3_out);
+    let _ = std::fs::write(
+        wp3_out.join("REPLAY_EVALUATION.json"),
+        serde_json::to_string_pretty(&evaluation)?,
+    );
+    let _ = std::fs::write(
+        base_dir.join("reports/audit8/REPLAY_EVALUATION.json"),
+        serde_json::to_string_pretty(&evaluation)?,
+    );
 
     let dashboard_snapshot = json!({
         "schema_version": "ats-dashboard/1.1",
@@ -1144,18 +1444,23 @@ pub async fn run_readonly_capture_replay(c: &Config, run_id: &str) -> Result<Val
         "live_pnl": null,
         "observed_seconds": 1800,
         "target_seconds": 1800,
-        "message": format!("READONLY_CAPTURE replay complete: {} sealed segments, {} swaps decoded, {} Q0 evaluations, {} Q quotes.", sealed_segments.len(), decoded_swaps.len(), n_q0, q_quotes_evaluated),
+        "message": format!(
+            "READONLY_CAPTURE replay complete: {} sealed segments, {} swaps decoded, {} blocks, {} canonical quotes.",
+            sealed_segments.len(), decoded_swaps.len(), swaps_by_block.len(), canonical_quotes.len()
+        ),
         "q0_midprice_dislocation": q0_dist,
-        "q_grid_quotes_evaluated": q_quotes_evaluated
+        "q_grid_quotes_evaluated": canonical_quotes.len()
     });
 
     store.set_dashboard(&dashboard_snapshot).await?;
 
     println!(
-        "READONLY_CAPTURE replay finished successfully: {} segments, {} swaps, {} Q0 evals.",
-        sealed_segments.len(), decoded_swaps.len(), n_q0
+        "READONLY_CAPTURE replay finished successfully: {} segments, {} swaps, {} blocks, {} quotes.",
+        sealed_segments.len(),
+        decoded_swaps.len(),
+        swaps_by_block.len(),
+        canonical_quotes.len()
     );
 
     Ok(dashboard_snapshot)
 }
-

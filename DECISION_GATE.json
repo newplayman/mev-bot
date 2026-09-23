@@ -1,72 +1,60 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Robinhood MEV Entry Feasibility Decision Gate",
-  "version": "1.2.0",
-  "evaluated_at_utc": "2026-09-23T03:48:00Z",
+  "version": "1.3.0",
+  "schema_version": "ats-decision-proposal/1.0",
+  "implementation_status": "SUPERSEDED_INSUFFICIENT_EVIDENCE",
+  "evaluated_at_utc": "2026-09-23T08:00:00Z",
   "baseline": "codex/audit-9fc5044-fixes",
-  "parameters": {
+  "research_scope": {
+    "chain_id": 4663,
+    "atomic_same_base_asset": true,
+    "scope_manifest_hash": null
+  },
+  "data_state": {
+    "raw_capture": "PARTIAL_CAPTURE_REPORTED_IN_REPOSITORY",
+    "deployment_process_liveness": "NOT_CHECKED_ON_DEPLOYMENT_HOST",
+    "exact_route_quotes": "PENDING_REAL_BOOTSTRAP_AND_CLOSED_LOOP",
+    "incumbent_profit_verification": "INCOMPLETE"
+  },
+  "hypothetical_parameters_not_observed": {
     "node_monthly_cost_usd": 450.0,
     "node_daily_cost_usd": 15.0,
     "contestable_shares": [0.10, 0.30],
     "our_reachable_delay_ms": 450.0,
     "our_reachable_delay_blocks": 4.5,
-    "l2_block_interval_ms": 100.4
+    "l2_block_interval_ms": 100.4,
+    "note": "These values are hypothetical scenario parameters for sensitivity modeling only, NOT observed or verified market facts."
   },
-  "gates": [
-    {
-      "gate_id": "GATE_01_NO_ROOM_FOR_NEW_ENTRANT",
-      "formula": "realized_daily_net_profit_usd * contestable_share < (node_monthly_cost_usd / 30.0)",
-      "condition": "If under both 10% and 30% contestable share scenarios, the entrant daily net share is below daily node operating cost ($15/day), the opportunity space cannot justify node capex/opex.",
-      "verdict_if_true": "NO_ROOM_FOR_NEW_ENTRANT"
-    },
-    {
-      "gate_id": "GATE_02_NOT_REACHABLE",
-      "formula": "residual_opportunity_survival_median_blocks <= our_reachable_delay_blocks",
-      "condition": "If the median survival lifetime of atomic discrepancies is shorter than our roundtrip arrival time to the sequencer (4.5 blocks / ~450ms from Chengdu), trades cannot execute before being consumed.",
-      "verdict_if_true": "NOT_REACHABLE"
-    },
-    {
-      "gate_id": "GATE_03_RECOMMEND_NODE_FEASIBILITY",
-      "formula": "!GATE_01 && !GATE_02",
-      "condition": "Only if both net margin exceeds node cost and latency margin allows positive fill probability can a hardware node feasibility study be recommended.",
-      "verdict_if_true": "RECOMMEND_NODE_FEASIBILITY_STUDY"
-    }
-  ],
-  "inputs": {
-    "incumbent_samples_count": 9,
+  "observed_sample_facts": {
+    "candidate_samples_count": 200,
+    "classified_cyclic_arb_count": 26,
+    "verified_profit_samples_count": 9,
+    "unverified_profit_samples_count": 17,
     "incumbent_gross_profit_per_tx_range_usd": [0.10, 1.54],
     "incumbent_gas_cost_per_tx_range_usd": [0.05, 0.22],
     "incumbent_net_profit_per_tx_range_usd": [0.05, 1.32],
-    "incumbent_same_block_backrun_ratio": 0.333,
+    "incumbent_same_block_backrun_ratio": 0.231,
     "incumbent_index_lag_median": 2.0,
-    "estimated_daily_realized_net_profit_usd": 28.50,
-    "residual_opportunity_survival_median_blocks": 0.0,
-    "notes": "Audited incumbent arbs show micro-margins ($0.05-$1.32/tx) captured within 1-4 indices inside the same block (0.0s lag). Entrants querying from remote endpoints (400-545ms lag) have zero reachability without co-located infrastructure."
+    "daily_market_net_profit_usd": null,
+    "residual_opportunity_survival_median_blocks": null,
+    "sampling_inclusion_probabilities": null,
+    "notes": "Sample shows incumbent micro-margins ($0.05-$1.32/tx) and frequent in-block backruns. However, full-chain daily extrapolation is null because candidate sampling inclusion probabilities and complete accounting are unavailable for unverified candidates."
   },
-  "evaluation": {
-    "scenario_10_percent": {
-      "share": 0.10,
-      "daily_net_profit_usd": 2.85,
-      "daily_node_cost_usd": 15.0,
-      "passed": false,
-      "status": "DEFICIT"
-    },
-    "scenario_30_percent": {
-      "share": 0.30,
-      "daily_net_profit_usd": 8.55,
-      "daily_node_cost_usd": 15.0,
-      "passed": false,
-      "status": "DEFICIT"
-    },
-    "reachability_evaluation": {
-      "our_delay_blocks": 4.5,
-      "incumbent_reaction_blocks": 0.0,
-      "residual_survival_median_blocks": 0.0,
-      "reachable": false,
-      "status": "NOT_REACHABLE"
-    },
-    "final_verdict": "NO_ROOM_FOR_NEW_ENTRANT",
-    "secondary_verdict": "NOT_REACHABLE",
-    "rationale": "Incumbent searchers already capture micro-spreads in-block with zero block latency (FCFS). Entrants running via remote endpoints face a 4.5-block (~450ms) lag, during which 100% of verified atomic arbs are already consumed. Furthermore, even assuming 30% contestable share of all realized arbs ($8.55/day), gross returns fall far short of bare-metal Nitro node cost ($15.00/day)."
-  }
+  "verdict": "INSUFFICIENT_EVIDENCE",
+  "historical_superseded_verdict": {
+    "status": "SUPERSEDED",
+    "prior_economic_verdict": "NO_ROOM_FOR_NEW_ENTRANT",
+    "prior_reachability_verdict": "NOT_REACHABLE",
+    "reason": "Prior verdicts were based on unverified extrapolation (fixed $28.50/day and 6.2x multiplier) and assumed $450/mo hardware node baseline, rather than complete empirical state survival. Per Audit 9 (74cc027), macro conclusions are suspended until closed-loop route quotes and proper inclusion probabilities are measured."
+  },
+  "permitted_next_step": "BOUNDED_RAW_CAPTURE_AND_ONE_REAL_ROUTE_CALIBRATION",
+  "not_authorized": [
+    "signing",
+    "broadcasting",
+    "deployment",
+    "automatic_paid_service",
+    "node_purchase"
+  ],
+  "rule": "Missing measurements stay null; scenario assumptions cannot be substituted for observed results."
 }

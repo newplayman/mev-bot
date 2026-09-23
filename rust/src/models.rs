@@ -253,6 +253,19 @@ impl UniswapV3Pool {
         Ok(())
     }
 
+    /// Updates pool state from an on-chain event and narrows the verified loaded tick range
+    /// to the single active tick interval [lower, upper] where active liquidity is guaranteed constant.
+    pub fn update_state_active_tick(&mut self, sqrt_price_x96: U256, liquidity: u128, tick: i32) {
+        self.sqrt_price_x96 = Amount(sqrt_price_x96);
+        self.liquidity = liquidity;
+        self.tick = tick;
+        let ts = self.tick_spacing;
+        let lower = tick.div_euclid(ts) * ts;
+        let upper = lower + ts;
+        self.min_tick = lower;
+        self.max_tick = upper;
+    }
+
     pub fn quote(&self, token_in: &TokenId, amount_in: &Amount) -> Result<Amount> {
         let zero_for_one = if token_in == &self.token0 {
             true
@@ -835,6 +848,22 @@ pub fn get_tick_at_sqrt_ratio(sqrt_price_x96: U256) -> Result<i32> {
         }
     }
     Ok(low)
+}
+
+/// Compute Q0 relative price difference in basis points between two pool sqrt prices.
+/// Uses exact squared price arithmetic: |P1 - P2| / P1 = |s1^2 - s2^2| / s1^2.
+/// Returns floating-point bps with micro-bps precision, avoiding premature truncation to integer bps.
+pub fn compute_q0_dislocation_bps(s1: U256, s2: U256) -> f64 {
+    if s1 == U256::ZERO {
+        return 0.0;
+    }
+    let s1_512 = U512::from(s1);
+    let s2_512 = U512::from(s2);
+    let p1 = s1_512 * s1_512;
+    let p2 = s2_512 * s2_512;
+    let diff = if p1 > p2 { p1 - p2 } else { p2 - p1 };
+    let micro_bps = (diff * U512::from(10_000_000_000u64)) / p1;
+    micro_bps.to::<u128>() as f64 / 1_000_000.0
 }
 
 pub fn compute_swap_step(
