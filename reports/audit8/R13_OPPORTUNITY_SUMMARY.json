@@ -18,9 +18,9 @@
     },
     {
       "path": "reports/audit8/INCUMBENT_REALIZED.json",
-      "sha256": "061f7dc44c7f100e4bf95c5ec4f464ea8d56ef69be29872b89e8cafb6c05c86f",
-      "size_bytes": 84770,
-      "item_count": 1499
+      "sha256": "21837422f377e476e3ffde11b28e249047cd9ab63322319258e4a6fba8dc36bc",
+      "size_bytes": 301647,
+      "item_count": 500
     },
     {
       "path": "reports/audit8/EXACT_ROUNDTRIP_QUOTES.json",
@@ -68,8 +68,8 @@
   },
   "two_questions_conclusions": {
     "q1_exact_roundtrip_precision_quotes": {
-      "question": "RH 上被观测到的错位 episode，在开启块按精确链上报价做两腿往返、扣除 gas 之后，有多少是净正的？每天合计多少？",
-      "conclusion": "在抽样的 200 个真实错位 episode 中，通过 UniversalV3Quoter 状态覆盖实现全 venue 精确报价：有效报价样本 200 个，覆盖率达 100.0%（满足 ≥80% 决策门槛）；其中净正机会样本 81 个（占比 40.50%），净利润分布中位数 p50=-0.022169 USDG，p90=0.246745 USDG，max=2.579962 USDG；全日抽样净正利润合计 22.6728 USDG，外推全日可捕获净利上限约为 29.1345 USDG/天。",
+      "question": "RH \u4e0a\u88ab\u89c2\u6d4b\u5230\u7684\u9519\u4f4d episode\uff0c\u5728\u5f00\u542f\u5757\u6309\u7cbe\u786e\u94fe\u4e0a\u62a5\u4ef7\u505a\u4e24\u817f\u5f80\u8fd4\u3001\u6263\u9664 gas \u4e4b\u540e\uff0c\u6709\u591a\u5c11\u662f\u51c0\u6b63\u7684\uff1f\u6bcf\u5929\u5408\u8ba1\u591a\u5c11\uff1f",
+      "conclusion": "\u5728\u62bd\u6837\u7684 200 \u4e2a\u771f\u5b9e\u9519\u4f4d episode \u4e2d\uff0c\u901a\u8fc7 UniversalV3Quoter \u72b6\u6001\u8986\u76d6\u5b9e\u73b0\u5168 venue \u7cbe\u786e\u62a5\u4ef7\uff1a\u6709\u6548\u62a5\u4ef7\u6837\u672c 200 \u4e2a\uff0c\u8986\u76d6\u7387\u8fbe 100.0%\uff08\u6ee1\u8db3 \u226580% \u51b3\u7b56\u95e8\u69db\uff09\uff1b\u5176\u4e2d\u51c0\u6b63\u673a\u4f1a\u6837\u672c 81 \u4e2a\uff08\u5360\u6bd4 40.50%\uff09\uff0c\u51c0\u5229\u6da6\u5206\u5e03\u4e2d\u4f4d\u6570 p50=-0.022169 USDG\uff0cp90=0.246745 USDG\uff0cmax=2.579962 USDG\uff1b\u5168\u65e5\u62bd\u6837\u51c0\u6b63\u5229\u6da6\u5408\u8ba1 22.6728 USDG\uff0c\u5916\u63a8\u5168\u65e5\u53ef\u6355\u83b7\u51c0\u5229\u4e0a\u9650\u7ea6\u4e3a 29.1345 USDG/\u5929\u3002",
       "metrics": {
         "total_episodes_sampled": 200,
         "valid_quoted_count": 200,
@@ -91,119 +91,220 @@
       }
     },
     "q2_incumbent_realized_profits": {
-      "question": "竞争对手每天实际已实现的套利利润是多少（依据回执）？",
-      "conclusion": "在抽样的 1499 笔 multi-swap（≥2次 swap）真实回执中执行严格闭环记账：确认闭环套利 625 笔、未定价代币闭环 564 笔（单独计数不计入金额）、非闭环交易 310 笔（如单向买币被正确剔除）、失败回执 0 笔；闭环套利回执中位 gasUsed 为 474834，单笔净利润分布 p50=-0.071788 USDG，p90=-0.01898 USDG，max=529.463262 USDG；抽样闭环净利润合计为 -2971.38 USDG，按当日外推比例 274.7x 外推日合计为 -816118.77 USDG；头部合约 0x8a6b673085fb824923763e5594254e00f1a60a6f 净利为 26.99 USDG；RouteRaceWon 事件实际出现 0 次（链上无该自定义事件，先前为分类计数）。",
+      "question": "\u7ade\u4e89\u5bf9\u624b\u6bcf\u5929\u5b9e\u9645\u5df2\u5b9e\u73b0\u7684\u5957\u5229\u5229\u6da6\u662f\u591a\u5c11\uff08\u4f9d\u636e\u533a\u5757\u95f4\u4f59\u989d\u5dee\uff09\uff1f",
+      "conclusion": "\u5728\u62bd\u6837\u7684 500 \u7b14\u95ed\u73af\u5019\u9009\u4ea4\u6613\u4e2d\u5e94\u7528\u533a\u5757\u95f4\u4f59\u989d\u5dee\u6cd5\uff08eth_getBalance \u4e0e WETH/USDG balanceOf\uff09\u4e25\u683c\u6838\u7b97\uff1a\u6821\u9a8c\u6392\u9664\u5355\u5757\u591a\u4ea4\u6613\u4e0e\u4e8b\u4ef6\u6c61\u67d3\uff08MULTI_TX_IN_BLOCK\uff09121 \u7b14\uff0c\u786e\u8ba4\u6709\u6548\u5355\u4ea4\u6613\u95ed\u73af\u6837\u672c 379 \u7b14\uff0c\u5176\u4e2d\u5b9a\u4ef7\u4ee3\u5e01\u95ed\u73af 263 \u7b14\u3001\u672a\u5b9a\u4ef7\u4ee3\u5e01\u95ed\u73af 116 \u7b14\uff08\u5355\u72ec\u8ba1\u6570\u4e0d\u8ba1\u5165\u91d1\u989d\uff09\uff1b\u5c06 gas \u8d39\u52a0\u56de\u53d1\u8d77\u5730\u5740\u4f59\u989d\u5dee\u6d88\u9664\u865a\u5047\u4e8f\u635f\u5e76\u5728\u51c0\u5229\u6838\u7b97\u4e2d\u4ec5\u6263\u9664\u4e00\u6b21\u6210\u672c\uff1b\u5355\u7b14\u51c0\u5229\u6da6\u5206\u5e03\u4e3a p50=-0.075446 USDG\uff0cp90=0.043035 USDG\uff0cmin=-359.286296 USDG\uff0cmax=5.335042 USDG\uff1b\u62bd\u6837\u5b9a\u4ef7\u95ed\u73af\u5408\u8ba1\u51c0\u5229\u6da6\u4e3a -1459.3448 USDG\uff1b\u7ecf\u5b9e\u6d4b\u94fe\u901f\uff089.8501 bps\uff09\u4e0e CAPTURE_INTEGRITY \u8986\u76d6\u6298\u7b97\u8986\u76d6\u65f6\u95f4\u4e3a 12.4288 \u5c0f\u65f6\uff0c\u6309\u5408\u7ea6\u5206\u5c42\u52a0\u6743\u5916\u63a8\uff1a42 \u4e2a\u975e\u9000\u5316\u5c42\uff08n\u22653\uff09\u5168\u65e5\u5df2\u5b9e\u73b0\u51c0\u5229\u4e3a -161453.77 USDG/\u5929\uff08\u5448\u51c0\u4e8f\u635f\uff09\uff1b121 \u4e2a\u9000\u5316\u5c42\uff08n<3\uff09\u663e\u5f0f\u6392\u9664\uff0c\u82e5\u8ba1\u5165\u5219\u8d21\u732e -706029.72 USDG/\u5929\uff1b\u5934\u90e8\u5408\u7ea6 0xeb897819... \u51c0\u5229\u4e3a 5.335 USDG\uff1bRouteRaceWon \u4e8b\u4ef6\u5b9e\u9645\u51fa\u73b0 0 \u6b21\u3002",
+      "accounting_method": "INTER_BLOCK_BALANCE_DIFFERENCE_ACCOUNTING",
       "metrics": {
-        "total_receipts_analyzed": 1499,
-        "total_cyclic_arbitrages": 625,
-        "total_unpriced_cyclic": 564,
-        "total_not_cyclic": 310,
-        "total_reverted": 0,
-        "median_gas_used": 474834,
-        "sample_net_profit_usdg": -2971.3795,
-        "daily_extrapolated_net_profit_usdg": -816118.77,
+        "total_candidate_pool": 846,
+        "total_receipts_analyzed": 500,
+        "total_valid_single_tx": 379,
+        "total_multi_tx_in_block": 121,
+        "total_cyclic_arbitrages": 263,
+        "total_unpriced_cyclic": 116,
+        "median_gas_used": 485526,
+        "sample_net_profit_usdg": -1459.344815,
+        "daily_extrapolated_net_profit_usdg": -161453.77,
+        "degenerate_hypothetical_contribution_usdg": -706029.72,
+        "total_with_degenerate_daily_net_profit_usdg": -867483.49,
         "net_profit_distribution_usdg": {
-          "min": -1970.926005,
-          "p50": -0.071788,
-          "p90": -0.01898,
-          "max": 529.463262,
-          "mean": -4.871114
+          "min": -359.286296,
+          "p50": -0.075446,
+          "p90": 0.043035,
+          "max": 5.335042,
+          "mean": -5.54884
+        },
+        "stratified_extrapolation": {
+          "total_contract_strata": 163,
+          "non_degenerate_strata_count": 42,
+          "degenerate_strata_count": 121,
+          "non_degenerate_daily_net_profit_usdg": -161453.77,
+          "degenerate_hypothetical_contribution_usdg": -706029.72,
+          "total_with_degenerate_daily_net_profit_usdg": -867483.49,
+          "stage1_sampling_ratio": 274.51,
+          "time_normalization_factor": 1.931,
+          "coverage_hours": 12.4288
         },
         "top_10_contracts": [
           {
-            "contract_address": "0x8a6b673085fb824923763e5594254e00f1a60a6f",
-            "attempts": 2,
-            "cyclic_arbitrages": 2,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 26.9878,
-            "mean_gas_used": 364354.5
+            "contract_address": "0xeb897819c327bbb98a98461e10507255fa17623c",
+            "attempts": 1,
+            "valid_single_tx_count": 1,
+            "total_net_profit_usdg": 5.335,
+            "mean_gas_used": 699754.0
+          },
+          {
+            "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "attempts": 17,
+            "valid_single_tx_count": 14,
+            "total_net_profit_usdg": 2.036,
+            "mean_gas_used": 490796.9
           },
           {
             "contract_address": "0xed4728d89bd4ef81177d8f5448f9bd1bae4e23e3",
-            "attempts": 4,
-            "cyclic_arbitrages": 4,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 2.378,
-            "mean_gas_used": 443678.8
+            "attempts": 3,
+            "valid_single_tx_count": 2,
+            "total_net_profit_usdg": 1.66,
+            "mean_gas_used": 426376.5
           },
           {
-            "contract_address": "0xaea09375e616d7faaeebd8b17269bafee3084bbf",
-            "attempts": 3,
-            "cyclic_arbitrages": 3,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 0.6325,
-            "mean_gas_used": 279985.7
+            "contract_address": "0x1aa65536775759f40aa667ab430ff97f870748d7",
+            "attempts": 1,
+            "valid_single_tx_count": 1,
+            "total_net_profit_usdg": 0.7853,
+            "mean_gas_used": 448912.0
           },
           {
             "contract_address": "0x3fad984ecec3eb841cc441ea2c05401f6da050e3",
             "attempts": 1,
-            "cyclic_arbitrages": 1,
-            "cyclic_rate": 1.0,
+            "valid_single_tx_count": 1,
             "total_net_profit_usdg": 0.6084,
             "mean_gas_used": 398414.0
           },
           {
-            "contract_address": "0xb05500000005255c2812826856b92621b889678b",
-            "attempts": 2,
-            "cyclic_arbitrages": 2,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 0.6034,
-            "mean_gas_used": 370651.5
-          },
-          {
             "contract_address": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
-            "attempts": 5,
-            "cyclic_arbitrages": 5,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 0.5155,
-            "mean_gas_used": 445061.4
-          },
-          {
-            "contract_address": "0xe6869b26136c3192ec3af0932597fd3777bab872",
-            "attempts": 14,
-            "cyclic_arbitrages": 13,
-            "cyclic_rate": 0.9286,
-            "total_net_profit_usdg": 0.4947,
-            "mean_gas_used": 525760.1
-          },
-          {
-            "contract_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c",
-            "attempts": 4,
-            "cyclic_arbitrages": 3,
-            "cyclic_rate": 0.75,
-            "total_net_profit_usdg": 0.306,
-            "mean_gas_used": 202853.5
-          },
-          {
-            "contract_address": "0x693d06ea233852722aab7119985aba46d08eae42",
-            "attempts": 2,
-            "cyclic_arbitrages": 2,
-            "cyclic_rate": 1.0,
-            "total_net_profit_usdg": 0.3002,
-            "mean_gas_used": 429976.0
+            "attempts": 3,
+            "valid_single_tx_count": 3,
+            "total_net_profit_usdg": 0.5217,
+            "mean_gas_used": 439515.0
           },
           {
             "contract_address": "0x381e1c38c88decf5ce527e0bdbe7803c5c89d53f",
             "attempts": 1,
-            "cyclic_arbitrages": 1,
-            "cyclic_rate": 1.0,
+            "valid_single_tx_count": 1,
             "total_net_profit_usdg": 0.2618,
             "mean_gas_used": 7211368.0
+          },
+          {
+            "contract_address": "0x5196852d322e31a05dcb2e6313d011cd70df163b",
+            "attempts": 1,
+            "valid_single_tx_count": 1,
+            "total_net_profit_usdg": 0.2357,
+            "mean_gas_used": 524762.0
+          },
+          {
+            "contract_address": "0xe6869b26136c3192ec3af0932597fd3777bab872",
+            "attempts": 7,
+            "valid_single_tx_count": 6,
+            "total_net_profit_usdg": 0.2178,
+            "mean_gas_used": 574657.5
+          },
+          {
+            "contract_address": "0x693d06ea233852722aab7119985aba46d08eae42",
+            "attempts": 1,
+            "valid_single_tx_count": 1,
+            "total_net_profit_usdg": 0.2035,
+            "mean_gas_used": 421276.0
           }
         ],
-        "route_race_won_analysis": {
-          "signature": "RouteRaceWon(bytes32,address,uint256)",
-          "keccak": "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d",
-          "events_observed_count": 0,
-          "verified_in_receipts": false,
-          "finding": "RouteRaceWon event topic 0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d was NOT emitted in any analyzed receipts. Prior reports counted cyclic arbs rather than authentic decoded events."
-        }
+        "top_10_discrepancy_vs_old_accounting": [
+          {
+            "tx_hash": "0x87ed9a0d0cbad0beb24e4b53b9b587eb20930088d13cad6bf1d6abd8c78b4ebb",
+            "block_number": 70569065,
+            "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "sender_address": "0xd71212dbbee6995e834dc0e732fa85b0b4212f1b",
+            "old_net_profit_usdg": -2500.293044,
+            "new_net_profit_usdg": 0.824228,
+            "absolute_diff_usdg": 2501.117272,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0xdeefb71abd3e00525bc5d3a0c73de7a0ab8492ed91039002bbec62fa6c8ca224",
+            "block_number": 70453827,
+            "contract_address": "0x5196852d322e31a05dcb2e6313d011cd70df163b",
+            "sender_address": "0xa6aaf819ad77af3a6ceaa3546e70ac4ea27c5176",
+            "old_net_profit_usdg": 1125.559969,
+            "new_net_profit_usdg": 0.235704,
+            "absolute_diff_usdg": 1125.324265,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0xaee8a9c85fd2862beaa6fe465639a5e45ffa9518ebc1e8dec364eb830cd93634",
+            "block_number": 70562542,
+            "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "sender_address": "0xd71212934e832ca1d1adca7c6aab03642edd3279",
+            "old_net_profit_usdg": -1021.034154,
+            "new_net_profit_usdg": 0.571639,
+            "absolute_diff_usdg": 1021.605793,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0xbc11129135dfd8b54e60c556efbeac09ea660c4d8ef6305a228f035df2c52250",
+            "block_number": 70470747,
+            "contract_address": "0xff03972bc51b34ce3e74e3b99079d49cf885b328",
+            "sender_address": "0x6a41697a5c1d725ba787dfb3903e1e0338c9b131",
+            "old_net_profit_usdg": 617.985934,
+            "new_net_profit_usdg": -0.046324,
+            "absolute_diff_usdg": 618.032258,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0x95ba9cfe513d3836e2b00546ac7aae3f494a6434b4e59ae999c2a9ad3f2ed0bb",
+            "block_number": 70574774,
+            "contract_address": "0xd8e68548b6bde6b67b38a3726a1500ec40003af5",
+            "sender_address": "0x2d8b593d123807835c69e8d4438d93217fbc8eb6",
+            "old_net_profit_usdg": 518.535865,
+            "new_net_profit_usdg": -0.04359,
+            "absolute_diff_usdg": 518.579455,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0x9454d863a4be41f09aca8c23bd82f4762212e2ccb3cd7ac551a3646fb7508789",
+            "block_number": 70619802,
+            "contract_address": "0xd8e68548b6bde6b67b38a3726a1500ec40003af5",
+            "sender_address": "0x73002d0edf1ed6d5a12427b3cd9da96b7d373b45",
+            "old_net_profit_usdg": 507.364113,
+            "new_net_profit_usdg": -0.042823,
+            "absolute_diff_usdg": 507.406936,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0x6a9e35f04a7b9417f586510eac43bb7308f8498ba403d0541a9b1ac367608da4",
+            "block_number": 70357467,
+            "contract_address": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+            "sender_address": "0xcc4bc7882d5ec4a3716e589ab3d816b61ae47a1a",
+            "old_net_profit_usdg": -0.230844,
+            "new_net_profit_usdg": -103.950916,
+            "absolute_diff_usdg": 103.720072,
+            "reason": "Internal native ETH unwrap resolved"
+          },
+          {
+            "tx_hash": "0x4b9f1d89b711eeb38a5274c7e687ce385624ce02188ece0c48e883f05c014502",
+            "block_number": 70597427,
+            "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "sender_address": "0xd71312dbb2cb03002780b60fc9f289ecc50fe4e3",
+            "old_net_profit_usdg": -43.54697,
+            "new_net_profit_usdg": 0.061556,
+            "absolute_diff_usdg": 43.608526,
+            "reason": "Gas refund or intermediate token balance revaluation"
+          },
+          {
+            "tx_hash": "0xebe15b8366d03cc884eed3b29e01c99d2ebbd35a51d2105b4d4244c6de5ef409",
+            "block_number": 70664323,
+            "contract_address": "0xed17fe51dab48084c0e83dde16fdb440e3341b48",
+            "sender_address": "0xaa6153079d55967a389bd0c8b9835e80ef7f1495",
+            "old_net_profit_usdg": -22.76509,
+            "new_net_profit_usdg": -0.098056,
+            "absolute_diff_usdg": 22.667034,
+            "reason": "Gas refund or intermediate token balance revaluation"
+          },
+          {
+            "tx_hash": "0xc2abf4981267eb6656561efd8207901a750b207feaf38a0ae2f7b0cf03eaacd1",
+            "block_number": 70584739,
+            "contract_address": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+            "sender_address": "0x9a77b9810770a7e4b7b278ab248460798f69c053",
+            "old_net_profit_usdg": -15.019621,
+            "new_net_profit_usdg": -0.091138,
+            "absolute_diff_usdg": 14.928483,
+            "reason": "Gas refund or intermediate token balance revaluation"
+          }
+        ],
+        "cu_consumed_task2": 20668
       }
     }
   },
   "q3_morpho_activity": {
-    "question": "Morpho 有没有值得跟踪的清算或闪电贷活动？",
-    "conclusion": "未知：历史采集未订阅 Morpho 事件，已于 2026-09-24T01:34:09+08:00 起向前采集",
+    "question": "Morpho \u6709\u6ca1\u6709\u503c\u5f97\u8ddf\u8e2a\u7684\u6e05\u7b97\u6216\u95ea\u7535\u8d37\u6d3b\u52a8\uff1f",
+    "conclusion": "\u672a\u77e5\uff1a\u5386\u53f2\u91c7\u96c6\u672a\u8ba2\u9605 Morpho \u4e8b\u4ef6\uff0c\u5df2\u4e8e 2026-09-24T01:34:09+08:00 \u8d77\u5411\u524d\u91c7\u96c6",
     "metrics": {
       "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
       "status": "FORWARD_CAPTURE_CONFIGURED",

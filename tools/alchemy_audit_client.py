@@ -28,31 +28,54 @@ RPC_RAW_DIR = ROOT / "data" / "rpc_raw"
 # Alchemy Compute Unit weights per method
 CU_WEIGHTS: Dict[str, int] = {
     "eth_call": 26,
+    "eth_getBalance": 19,
     "eth_getTransactionReceipt": 20,
+    "eth_getTransactionByHash": 20,
     "eth_getBlockByNumber": 20,
     "eth_blockNumber": 10,
     "eth_getLogs": 60,
     "eth_chainId": 10,
+    "debug_traceTransaction": 300,
 }
 
 # Limits
 MONTHLY_CU_TOTAL = 30_000_000
 MONTHLY_MAX_ALLOWANCE = 18_000_000  # 60% of monthly quota
-LANE_CU_HARD_CAP = 1_000_000        # R13-D hard cap
+LANE_CU_HARD_CAP = 200_000          # R13-I2 hard cap (200,000 CU)
 RATE_LIMIT_INTERVAL_SEC = 0.52      # <= 2 req/sec with safety margin
 
 
 class AlchemyAuditClient:
-    def __init__(self, key: Optional[str] = None):
+    def __init__(self, key: Optional[str] = None, lane_cu_cap: int = LANE_CU_HARD_CAP):
         self.key = key or self._load_key()
+        self.lane_cu_cap = lane_cu_cap
         self.url = f"https://robinhood-mainnet.g.alchemy.com/v2/{self.key}"
         self.last_call_time = 0.0
         self.req_counter = 0
         self.lane_cu_consumed = 0
         self._block_cache: Dict[str, Dict[str, Any]] = {}
         self._receipt_cache: Dict[str, Dict[str, Any]] = {}
+        self._tx_cache: Dict[str, Dict[str, Any]] = {}
         AUDIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         RPC_RAW_DIR.mkdir(parents=True, exist_ok=True)
+        self._init_disk_cache()
+
+    def _init_disk_cache(self) -> None:
+        """Indexes cached receipts and transactions already stored in data/rpc_raw."""
+        if not RPC_RAW_DIR.exists():
+            return
+        for f in RPC_RAW_DIR.glob("*.json"):
+            try:
+                with open(f, "r", encoding="utf-8") as fp:
+                    d = json.load(fp)
+                    r = d.get("result")
+                    if isinstance(r, dict):
+                        if "hash" in r and "value" in r:
+                            self._tx_cache[r["hash"].lower()] = r
+                        if "transactionHash" in r and "gasUsed" in r:
+                            self._receipt_cache[r["transactionHash"].lower()] = r
+            except Exception:
+                pass
 
     def _load_key(self) -> str:
         # Load from secrets.env if present
@@ -101,8 +124,8 @@ class AlchemyAuditClient:
         cu_cost = CU_WEIGHTS.get(method, 26)
 
         # Budget checks
-        if self.lane_cu_consumed + cu_cost > LANE_CU_HARD_CAP:
-            raise RuntimeError(f"LANE_CU_HARD_CAP_EXCEEDED: {self.lane_cu_consumed} + {cu_cost} > {LANE_CU_HARD_CAP}")
+        if self.lane_cu_consumed + cu_cost > self.lane_cu_cap:
+            raise RuntimeError(f"LANE_CU_HARD_CAP_EXCEEDED: {self.lane_cu_consumed} + {cu_cost} > {self.lane_cu_cap}")
 
         monthly_used = self.get_monthly_cu_used()
         if monthly_used + cu_cost > MONTHLY_MAX_ALLOWANCE:
@@ -171,7 +194,7 @@ class AlchemyAuditClient:
 
             # Storage handling for audit entry
             raw_path_rel = None
-            if len(raw_bytes) > 8192:
+            if (len(raw_bytes) > 256 and result_data is not None) or len(raw_bytes) > 8192:
                 raw_file = RPC_RAW_DIR / f"{resp_sha256}.json"
                 if not raw_file.exists():
                     with open(raw_file, "wb") as rf:
@@ -210,14 +233,46 @@ class AlchemyAuditClient:
                 "cu_cost": cu_cost,
             }
 
-    def get_block_by_number(self, block_num: int) -> Optional[Dict[str, Any]]:
+    def get_block_by_number(self, block_num: int, full_tx: bool = False) -> Optional[Dict[str, Any]]:
         hex_b = hex(block_num)
-        if hex_b in self._block_cache:
-            return self._block_cache[hex_b]
-        res = self.call_raw("eth_getBlockByNumber", [hex_b, False])
+        cache_key = f"{hex_b}_{full_tx}"
+        if cache_key in self._block_cache:
+            return self._block_cache[cache_key]
+        res = self.call_raw("eth_getBlockByNumber", [hex_b, full_tx])
         if res.get("ok") and res.get("result"):
-            self._block_cache[hex_b] = res["result"]
+            self._block_cache[cache_key] = res["result"]
             return res["result"]
+        return None
+
+    def get_balance(self, address: str, block_ref: Any) -> Optional[int]:
+        b_ref = hex(block_ref) if isinstance(block_ref, int) else str(block_ref)
+        cache_key = f"bal_{address.lower()}_{b_ref}"
+        if hasattr(self, "_balance_cache") and cache_key in self._balance_cache:
+            return self._balance_cache[cache_key]
+        if not hasattr(self, "_balance_cache"):
+            self._balance_cache = {}
+        res = self.call_raw("eth_getBalance", [address.lower(), b_ref])
+        if res.get("ok") and res.get("result") is not None:
+            val = int(res["result"], 16)
+            self._balance_cache[cache_key] = val
+            return val
+        return None
+
+    def get_token_balance(self, token_addr: str, account_addr: str, block_ref: Any) -> Optional[int]:
+        b_ref = hex(block_ref) if isinstance(block_ref, int) else str(block_ref)
+        clean_acc = (account_addr[2:] if account_addr.startswith("0x") else account_addr).lower()
+        call_data = "0x70a08231" + clean_acc.zfill(64)
+        cache_key = f"tokbal_{token_addr.lower()}_{clean_acc}_{b_ref}"
+        if hasattr(self, "_balance_cache") and cache_key in self._balance_cache:
+            return self._balance_cache[cache_key]
+        if not hasattr(self, "_balance_cache"):
+            self._balance_cache = {}
+        res = self.eth_call(token_addr.lower(), call_data, b_ref)
+        if res.get("ok") and res.get("result") is not None:
+            val_hex = res["result"]
+            val = 0 if (val_hex == "0x" or not val_hex) else int(val_hex, 16)
+            self._balance_cache[cache_key] = val
+            return val
         return None
 
     def get_transaction_receipt(self, tx_hash: str) -> Optional[Dict[str, Any]]:
@@ -227,6 +282,16 @@ class AlchemyAuditClient:
         res = self.call_raw("eth_getTransactionReceipt", [tx_h])
         if res.get("ok") and res.get("result"):
             self._receipt_cache[tx_h] = res["result"]
+            return res["result"]
+        return None
+
+    def get_transaction_by_hash(self, tx_hash: str) -> Optional[Dict[str, Any]]:
+        tx_h = tx_hash.lower()
+        if tx_h in self._tx_cache:
+            return self._tx_cache[tx_h]
+        res = self.call_raw("eth_getTransactionByHash", [tx_h])
+        if res.get("ok") and res.get("result"):
+            self._tx_cache[tx_h] = res["result"]
             return res["result"]
         return None
 
