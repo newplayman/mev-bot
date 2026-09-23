@@ -38,6 +38,13 @@ ramses_factory = { address = "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", sourc
 # PancakeSwap V3 Factory deployment on Robinhood Chain
 pancake_factory = { address = "0x0bfbcf9f749b5c54114250d0d36585d423809ecf", source = "PancakeSwap V3 Factory deployment" }
 
+# Factory for thin pool 0xc5a01c57 analyzed in R13-H4
+factory_e51960f1 = { address = "0xe51960f1b45f1c9fb6d166e6a884f866fc70433b", source = "Factory for pool 0xc5a01c57 analyzed in R13-H4" }
+
+# Robinhood Token Beacon and Implementation contracts analyzed in R13-H4
+beacon_e10b6f6b = { address = "0xe10b6f6b275de231345c20d14ab812db62151b00", source = "Robinhood Token Beacon analyzed in R13-H4" }
+impl_b35490d6 = { address = "0xb35490d6f9163de4f80d88dc75c3516eb64c5ae2", source = "Robinhood Token Implementation analyzed in R13-H4" }
+
 # Minimal Flash Arbitrage Contract (local simulation state override target)
 minimal_flash_arb = { address = "0xdeadbeef00000000000000000000000000000001", source = "Local state-override target address in tools/flash_simulation.py" }
 
@@ -49,6 +56,10 @@ zero_address = { address = "0x0000000000000000000000000000000000000000", source 
 
 # EVM int256 sign bit mask (32 bytes)
 int256_sign_mask = { hash = "0x8000000000000000000000000000000000000000000000000000000000000000", source = "EVM int256 sign bit constant in multicall3.py" }
+
+# ERC-1967 standard storage slots
+erc1967_impl_slot = { hash = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc", source = "ERC-1967 implementation storage slot keccak256('eip1967.proxy.implementation') - 1" }
+erc1967_beacon_slot = { hash = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50", source = "ERC-1967 beacon storage slot keccak256('eip1967.proxy.beacon') - 1" }
 
 [tokens]
 # Canonical WETH token on Robinhood Chain (ID: 4663)
@@ -65,6 +76,11 @@ usdc_alt = { address = "0x0b2c639c533813f4aa9d7837caf62653d097ff85", source = "U
 
 # Canonical tokenized NVDA stock token contract on Robinhood Chain
 token_nvda = { address = "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", source = "NVDA token contract on Robinhood Chain" }
+
+# Verified target tokens analyzed in R13-H4
+token_qqq_d5f3 = { address = "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68", source = "Invesco QQQ Robinhood Token analyzed in R13-H4" }
+token_net_116f = { address = "0x116f00968269b7bfbad4109ce591d6e74c0601d4", source = "Cloudflare Class A common stock Robinhood Token analyzed in R13-H4" }
+token_harmonic_dee5 = { address = "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5", source = "Harmonic Agent Token analyzed in R13-H4" }
 
 [pools]
 # Canonical Uniswap V3 WETH/USDG 0.01% pool
@@ -91,6 +107,14 @@ pool_registered_11 = { address = "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269", s
 pool_registered_12 = { address = "0x64984de2ce51ad56b909475856c2471315857b58", source = "Registered active pool WBTC/USDG in compute_lp_metrics" }
 pool_registered_13 = { address = "0xaf69d9d9d0dbeaaa2e03eddbd7971d5b536627ba", source = "Registered active pool SOL/USDG in compute_lp_metrics" }
 pool_registered_14 = { address = "0xe2b46c905e12ab8e2f864e4821a4325884c1b126", source = "Registered active pool LINK/USDG in compute_lp_metrics" }
+pool_c5a01c57 = { address = "0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8", source = "Thin liquidity WETH/USDG pool analyzed in R13-H4" }
+pool_ebd78dcf = { address = "0xebd78dcfc8a6b3a696f1e191ad1ff321f9579f79", source = "USDG/QQQ pool analyzed in R13-H4" }
+pool_d60a5d14 = { address = "0xd60a5d14db690b7afad71f76b108071d7175597d", source = "USDG/QQQ pool analyzed in R13-H4" }
+pool_e4242b33 = { address = "0xe4242b3350b1a8b74e864ec38ec6cd0ea13d7dde", source = "NET/USDG pool analyzed in R13-H4" }
+pool_a9caebb1 = { address = "0xa9caebb1b2fb2b954f192572b309aef1caf6a330", source = "NET/USDG pool analyzed in R13-H4" }
+pool_7bcbe0b3 = { address = "0x7bcbe0b3fbb2029c38289a7c0c22d79742957a0b", source = "WETH/HARMONIC pool analyzed in R13-H4" }
+pool_cf22be23 = { address = "0xcf22be23060e10f278b76f0d4c9a625b6a349411", source = "WETH/HARMONIC pool analyzed in R13-H4" }
+pool_f4d0171f = { address = "0xf4d0171f995d576b972aa982080eaf4da456cf9e", source = "WETH/USDG pool analyzed in R13-H4" }
 
 [topics]
 # Event topic signatures strictly sourced from config/topics.toml or official ABI keccaks

@@ -2,7 +2,7 @@
   "schema_version": "ats-radar-full-coverage/1.2",
   "generated_at_utc": "2026-09-23T21:51:35Z",
   "status": "COMPUTED_OFFLINE_AND_ONCHAIN",
-  "conclusion": "RH \u5168\u5e02\u573a\u53ef\u5b9a\u4ef7\u6c60\u8986\u76d6\u7387 56.73%\uff08\u542b V4 \u771f\u5b9e\u89e3\u6790\uff09\uff1b\u5168\u5e02\u573a\u5171\u8bc6\u522b 151233 \u4e2a\u9519\u4f4d episode\uff08\u539f\u59cb\u5019\u9009 1096139 \u4e2a\uff0c\u53bb\u91cd\u538b\u7f29\u6bd4 7.25x\uff0c\u6392\u9664 20119807 \u4e2a\u8fc7\u671f\u4ea4\u6613\u5bf9\u624b\uff09\uff1b\u6309\u5cf0\u503c\u8d85\u989d\u5e45\u5ea6\u5206\u5c42\u7cbe\u786e\u62a5\u4ef7 800 \u7ec4\uff0c\u51c0\u6b63\u7387\u4e3a 3.25%\uff0826/800\uff0c\u53e6\u6709 0 \u7ec4 V4 \u6c60\u6807\u8bb0\u4e3a V4_QUOTE_UNSUPPORTED\uff09\uff1b\u5c3e\u5c42 500 \u4e2a\u5019\u9009\u5168\u90e8\u7cbe\u786e\u62a5\u4ef7\uff0c\u5176\u4e2d\u51c0\u6b63 25 \u4e2a\uff0c\u6837\u672c\u6b63\u51c0\u5229\u548c 516.7669 USDG\uff08\u8d21\u732e\u65e5\u4e0a\u754c 966.51 USDG\uff09\uff1b\u6309 Neyman \u5206\u5c42\u52a0\u6743\u5916\u63a8\u540e\u4f30\u7b97\u6bcf\u65e5\u53ef\u6355\u83b7\u51c0\u5229\u7406\u8bba\u4e0a\u754c\u4e3a 1015.08 USDG\u3002",
+  "conclusion": "RH \u5168\u5e02\u573a\u53ef\u5b9a\u4ef7\u6c60\u8986\u76d6\u7387 56.73%\uff08\u542b V4 \u771f\u5b9e\u89e3\u6790\uff09\uff1b\u5168\u5e02\u573a\u5171\u8bc6\u522b 151233 \u4e2a\u9519\u4f4d episode\uff08\u539f\u59cb\u5019\u9009 1096139 \u4e2a\uff0c\u53bb\u91cd\u538b\u7f29\u6bd4 7.25x\uff0c\u6392\u9664 20119807 \u4e2a\u8fc7\u671f\u4ea4\u6613\u5bf9\u624b\uff09\uff1b\u6309\u5cf0\u503c\u8d85\u989d\u5e45\u5ea6\u5206\u5c42\u7cbe\u786e\u62a5\u4ef7 800 \u7ec4\uff1b\u7ecf\u540c\u5757\u540c\u4ea4\u6613\u5bf9\u53bb\u91cd\u540e\uff0c\u6b63\u51c0\u5229\u673a\u4f1a\u5171 9 \u4e2a\uff08\u53bb\u91cd\u540e\u6837\u672c\u51c0\u5229\u548c\u4e3a 341.00 USDG\uff0c\u4fee\u6b63\u6d88\u9664 H3 \u91cd\u590d\u8ba1\u6570\uff09\uff1b\u6267\u884c\u7ea7\u6a21\u62df\uff08\u771f\u5b9e\u4ee3\u5e01\u8f6c\u8d26\u4e0e\u56de\u8c03\u7ed3\u7b97\uff09\u9a8c\u8bc1\uff1a9/9 \u673a\u4f1a\u5728\u5f00\u542f\u5757\u72b6\u6001\u8986\u76d6\u6ce8\u5165\u540e\u5168\u989d\u6210\u4ea4\uff08\u6a21\u62df\u4e0e\u62a5\u4ef7\u5dee\u503c 0.0000 USDG\uff09\uff1b\u4ee3\u5e01\u98ce\u9669\u6838\u9a8c\u663e\u793a\uff1a5 \u4e2a\u673a\u4f1a\u5c5e\u4e8e CLEAN \u7ec4\u4ee3\u5e01\uff08WETH/USDG \u53ca HARMONIC\uff09\uff0c\u5408\u8ba1\u51c0\u5229 21.34 USDG\uff0c\u6298\u5408\u771f\u5b9e\u57fa\u51c6\u65e5\u4e0a\u754c\u4e3a 39.92 USDG/\u5929\uff08\u7eaf WETH/USDG \u4e3a 36.83 USDG/\u5929\uff0c\u4e0e E \u8def 30\u201360/\u5929\u533a\u95f4\u4e00\u81f4\uff09\uff1b\u5176\u4f59 4 \u4e2a\u673a\u4f1a\uff08319.66 USDG\uff0c\u5360\u53bb\u91cd\u51c0\u5229 93.7%\uff09\u6765\u81ea Robinhood \u80a1\u7968\u4ee3\u5e01\uff08QQQ/NET\uff09\uff0c\u56e0\u5177\u6709 pause/tokenPaused/adminBurn/access-control \u7b49\u7279\u5f81\u5f52\u5165 TRANSFER_RESTRICTED \u7ec4\u5e76\u81ea\u57fa\u51c6\u65e5\u4e0a\u754c\u6392\u9664\u3002",
   "market_coverage": {
     "total_swap_events": 2210840,
     "resolvable_swap_events": 1254148,
@@ -32359,5 +32359,257 @@
       "net_profit_usdg": -0.068186,
       "is_net_positive": false
     }
-  ]
+  ],
+  "exec_verified_summary": {
+    "deduplicated_tail_positive_count": 9,
+    "exec_sim_positive_count": 9,
+    "exec_sim_positive_profit_sum_usdg": 341.00212,
+    "simulation_vs_quoter_delta_sum_usdg": 0.0,
+    "clean_group": {
+      "count": 5,
+      "profit_sum_usdg": 21.339706,
+      "pure_weth_usdg_profit_sum_usdg": 19.687753,
+      "daily_upper_bound_clean_usdg": 39.92,
+      "daily_upper_bound_pure_weth_usdg": 36.83
+    },
+    "restricted_group": {
+      "count": 4,
+      "profit_sum_usdg": 319.662414,
+      "profit_share_pct": "93.74%",
+      "daily_upper_bound_usdg": 597.97
+    },
+    "coverage_duration_hours": 12.83,
+    "daily_scaling_factor": 1.8706,
+    "token_risk_verdicts": {
+      "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68": "TRANSFER_RESTRICTED",
+      "0x116f00968269b7bfbad4109ce591d6e74c0601d4": "TRANSFER_RESTRICTED",
+      "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5": "CLEAN"
+    },
+    "pool_c5a01c57_observation": {
+      "pool_address": "0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8",
+      "factory": "0xe51960f1b45f1c9fb6d166e6a884f866fc70433b",
+      "pair": "WETH/USDG",
+      "fee_tier_bps": 30.0,
+      "fee_tier_raw": 3000,
+      "active_liquidity_raw": "116408277215947",
+      "reserve_weth": 2.318485,
+      "reserve_usdg": 6218.95,
+      "pool_price_usdg_per_eth": 2691.7,
+      "total_tvl_usdg": 12459.6,
+      "swaps_observed_in_capture": 152,
+      "observed_block_span": 511908,
+      "observed_time_hours": 71.1,
+      "swap_frequency_per_hour": 2.14,
+      "mispricing_cause": "Pool 0xc5a01c57 has exceptionally thin liquidity (TVL ~$12.5k, liquidity 1.16e14) and a high fee tier of 30 bps (vs canonical 1 bps). Trades infrequently (~2.1 swaps/hour). Due to high fees and thin depth, external arbs require large price divergences (>30 bps) to become profitable, leaving the pool resting in a persistent 5-9% stale/mispriced state."
+    },
+    "verified_opportunities": [
+      {
+        "episode_id": "ep-cp-69914654-166",
+        "open_block": 69914654,
+        "block_hash": "0x7647fb53ed73e5038064b4c06a5444c42ce747e7ff92f065d97e71acaa8fe40f",
+        "pair": "WETH/USDG",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "CLEAN",
+        "optimal_trade_size_usdg": 1000,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 0.120066,
+        "quoter_net_profit_usdg": 0.051683,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x00000000000000000000000000000000000000000000000005091daad208bf31",
+        "sim_final_out_raw": "0x000000000000000000000000000000000000000000000000000000003b9c9f02",
+        "sim_gross_profit_usdg": 0.120066,
+        "gas_cost_usdg": 0.068383,
+        "sim_net_profit_usdg": 0.051683,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70351642-1969",
+        "open_block": 70351642,
+        "block_hash": "0x1513ff8786123553497c3f8514bdfbd9d3bb256415d19e1f3a95e2cf28cb1784",
+        "pair": "WETH/USDG",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "CLEAN",
+        "optimal_trade_size_usdg": 300,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 10.246716,
+        "quoter_net_profit_usdg": 10.175731,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000000000191bd47e563c407",
+        "sim_final_out_raw": "0x00000000000000000000000000000000000000000000000000000000127dfd3c",
+        "sim_gross_profit_usdg": 10.246716,
+        "gas_cost_usdg": 0.070985,
+        "sim_net_profit_usdg": 10.175731,
+        "diff_sim_vs_quote_usdg": -0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70606008-86161",
+        "open_block": 70606008,
+        "block_hash": "0x851d00802938838b466aafcba6b7411ef2b3324857f9d4ab1ecbcc1c79fc72cd",
+        "pair": "WETH/USDG",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "CLEAN",
+        "optimal_trade_size_usdg": 300,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 6.070246,
+        "quoter_net_profit_usdg": 6.00613,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x000000000000000000000000000000000000000000000000019665c80219d7c6",
+        "sim_final_out_raw": "0x00000000000000000000000000000000000000000000000000000000123e42e6",
+        "sim_gross_profit_usdg": 6.070246,
+        "gas_cost_usdg": 0.064116,
+        "sim_net_profit_usdg": 6.00613,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70642083-104579",
+        "open_block": 70642083,
+        "block_hash": "0x0c6515d8effad0a7891a3b54bbd546e04977efa46559575e7b8139df22c1adba",
+        "pair": "WETH/0xdee5...fbe5",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5"
+        ],
+        "token_risk_group": "CLEAN",
+        "optimal_trade_size_usdg": 25.0,
+        "direction": 2,
+        "quoter_gross_profit_usdg": 1.716705,
+        "quoter_net_profit_usdg": 1.651953,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000005aee63f182aa0a10c70",
+        "sim_final_out_raw": "0x0000000000000000000000000000000000000000000000000023c70b36b8d6de",
+        "sim_gross_profit_usdg": 1.716705,
+        "gas_cost_usdg": 0.064752,
+        "sim_net_profit_usdg": 1.651953,
+        "diff_sim_vs_quote_usdg": -0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70809143-147341",
+        "open_block": 70809143,
+        "block_hash": "0x9ee7848446f9670dd6fb6ef21efa865dca9f3d4c7330b731980c4cd6f5c1c5b9",
+        "pair": "USDG/0xd5f3...de68",
+        "tokens": [
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68"
+        ],
+        "token_risk_group": "RESTRICTED",
+        "optimal_trade_size_usdg": 1000,
+        "direction": 2,
+        "quoter_gross_profit_usdg": 219.031356,
+        "quoter_net_profit_usdg": 218.960928,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x00000000000000000000000000000000000000000000000012afe16cc2d9aa7b",
+        "sim_final_out_raw": "0x0000000000000000000000000000000000000000000000000000000048a8f13c",
+        "sim_gross_profit_usdg": 219.031356,
+        "gas_cost_usdg": 0.070428,
+        "sim_net_profit_usdg": 218.960928,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70815072-148401",
+        "open_block": 70815072,
+        "block_hash": "0x3992688123623d0688fff86f09de3f9b64ddfc318c4a9f0891f5dc21680294d7",
+        "pair": "0x116f...01d4/USDG",
+        "tokens": [
+          "0x116f00968269b7bfbad4109ce591d6e74c0601d4",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "RESTRICTED",
+        "optimal_trade_size_usdg": 1000,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 12.690115,
+        "quoter_net_profit_usdg": 12.624482,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000000002633b7d362c1de79",
+        "sim_final_out_raw": "0x000000000000000000000000000000000000000000000000000000003c5c6cc3",
+        "sim_gross_profit_usdg": 12.690115,
+        "gas_cost_usdg": 0.065633,
+        "sim_net_profit_usdg": 12.624482,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70815089-148415",
+        "open_block": 70815089,
+        "block_hash": "0xb213045738980eda25a6d76011b051640837b8b6c88763fae765bccb49f99707",
+        "pair": "0x116f...01d4/USDG",
+        "tokens": [
+          "0x116f00968269b7bfbad4109ce591d6e74c0601d4",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "RESTRICTED",
+        "optimal_trade_size_usdg": 300,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 33.577843,
+        "quoter_net_profit_usdg": 33.511859,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000000000b57a27d24162671",
+        "sim_final_out_raw": "0x0000000000000000000000000000000000000000000000000000000013e1fe73",
+        "sim_gross_profit_usdg": 33.577843,
+        "gas_cost_usdg": 0.065984,
+        "sim_net_profit_usdg": 33.511859,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70815247-148453",
+        "open_block": 70815247,
+        "block_hash": "0xa35162a08e36f427c1c00a94d18156d2c8181facc5eb3b96684de58a9abc170e",
+        "pair": "0x116f...01d4/USDG",
+        "tokens": [
+          "0x116f00968269b7bfbad4109ce591d6e74c0601d4",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "RESTRICTED",
+        "optimal_trade_size_usdg": 300,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 54.630545,
+        "quoter_net_profit_usdg": 54.565145,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000000000b5d86f36993027f",
+        "sim_final_out_raw": "0x0000000000000000000000000000000000000000000000000000000015233b91",
+        "sim_gross_profit_usdg": 54.630545,
+        "gas_cost_usdg": 0.0654,
+        "sim_net_profit_usdg": 54.565145,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      },
+      {
+        "episode_id": "ep-cp-70816744-148574",
+        "open_block": 70816744,
+        "block_hash": "0x959ae6f0127db80380a43a03a33da9bc3b8831c3496bf4674226b5a7bbe3f8c7",
+        "pair": "WETH/USDG",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "token_risk_group": "CLEAN",
+        "optimal_trade_size_usdg": 100,
+        "direction": 1,
+        "quoter_gross_profit_usdg": 3.520133,
+        "quoter_net_profit_usdg": 3.454209,
+        "sim_success": true,
+        "sim_intermediate_raw": "0x0000000000000000000000000000000000000000000000000089a62a4f6844ea",
+        "sim_final_out_raw": "0x00000000000000000000000000000000000000000000000000000000062b9785",
+        "sim_gross_profit_usdg": 3.520133,
+        "gas_cost_usdg": 0.065924,
+        "sim_net_profit_usdg": 3.454209,
+        "diff_sim_vs_quote_usdg": 0.0,
+        "revert_reason": null
+      }
+    ]
+  }
 }
