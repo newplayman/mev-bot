@@ -2,12 +2,25 @@
   "page_id": "03_rpc_budget",
   "title": "RPC \u4e0e\u9884\u7b97",
   "schema_version": "ats-panel-rpc-budget/1.0",
-  "data_window": null,
-  "sample_count_n": 0,
-  "generated_at": "2026-09-23T16:54:56.691316+00:00",
-  "input_manifest": "75806738",
+  "data_window": {
+    "start": "2026-09-23T15:31:00.434487+00:00",
+    "end": "2026-09-23T17:57:06.341462+00:00"
+  },
+  "sample_count_n": 1582,
+  "generated_at": "2026-09-23T19:35:38.514556+00:00",
+  "input_manifest": "aae5eec9",
   "evidence_badge": "MEASURED",
   "budget_policy": "ISOLATED_ROLES_NO_CROSS_ACCOUNT_AGGREGATION",
-  "providers": null,
-  "capabilities": null
+  "endpoints": [
+    {
+      "endpoint_alias": "alchemy-rh-key1",
+      "account": "alchemy_account_key1",
+      "budget_unit": "COMPUTE_UNITS",
+      "monthly_hard_cap": 30000000,
+      "request_count": 1582,
+      "http_429_count": 0,
+      "cu_consumed": 39242,
+      "cu_usage_ratio": 0.001308
+    }
+  ]
 }

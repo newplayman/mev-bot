@@ -189,6 +189,15 @@ function createValSpan(val, missingReason = null) {
     span.textContent = val.toLocaleString();
     return span;
   }
+  if (typeof val === 'string' && (val.startsWith('http:') || val.startsWith('https:'))) {
+    const a = document.createElement('a');
+    a.href = val;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = 'val-link';
+    a.textContent = val.length > 40 ? val.substring(0, 37) + '...' : val;
+    return a;
+  }
   span.className = 'val-text';
   span.textContent = String(val);
   return span;

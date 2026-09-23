@@ -1,0 +1,11 @@
+[Unit]
+Description=RH ATS Read-Only Panel Periodic Data Refresh
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/u00/Documents/ChatGPT/work/ATS_R13G_wt
+ExecStart=/usr/bin/python3 tools/update_runtime_status.py
+ExecStart=/usr/bin/python3 tools/generate_panel_data.py
+StandardOutput=journal
+StandardError=journal

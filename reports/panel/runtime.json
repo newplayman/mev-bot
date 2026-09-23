@@ -1,0 +1,49 @@
+{
+  "schema_version": "ats-panel-runtime-status/1.0",
+  "generated_at": "2026-09-23T19:35:38.435279+00:00",
+  "git": {
+    "sha": "8e4f1f2c2198c53852d8ca22aca2dd7e0c6f64a9",
+    "branch": "r13/panel"
+  },
+  "ci_verdict": "\u672a\u77e5\uff1aU26D \u65e0 gh",
+  "capture_service": {
+    "service_name": "ats-capture.service",
+    "is_active": "active",
+    "active_enter_timestamp": "Thu 2026-09-24 03:20:00 CST",
+    "exec_main_pid": 1036437
+  },
+  "safety_invariants": {
+    "signing_count": 0,
+    "broadcast_count": 0,
+    "deploy_count": 0,
+    "paid_rpc_cost_usd": 0.0,
+    "status": "ALL_INVARIANTS_HELD"
+  },
+  "disk": {
+    "total_gb": 195.8,
+    "free_gb": 145.43,
+    "used_pct": 25.7,
+    "watermark_status": "HEALTHY"
+  },
+  "recent_capture_summary": {
+    "bytes_captured": 39922866,
+    "coverage_status": "PARTIAL_COVERAGE",
+    "end_block": 69929654,
+    "http_429_count": 0,
+    "last_durable_block": 69922932,
+    "last_observed_head": 69929654,
+    "live_pnl": null,
+    "market_ready": false,
+    "message": "PARTIAL_CAPTURE: 450 records captured across 6 segment(s)",
+    "next_block": 69922933,
+    "pending_backlog_blocks": 6722,
+    "records_captured": 450,
+    "requested_start_block": 69911734,
+    "rpc_requests_count": 450,
+    "run_id": "audit8-30min-final",
+    "segments_created": 6,
+    "start_block": 69911783,
+    "status": "PARTIAL_CAPTURE",
+    "stop_reason": "STOP_REASON_DURATION_REACHED"
+  }
+}

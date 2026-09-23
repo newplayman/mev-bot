@@ -2,30 +2,499 @@
   "page_id": "02_capture_health",
   "title": "\u91c7\u96c6\u5065\u5eb7\uff08F1\uff09",
   "schema_version": "ats-panel-capture/1.0",
-  "data_window": null,
-  "sample_count_n": 0,
-  "generated_at": "2026-09-23T16:54:56.689492+00:00",
-  "input_manifest": "12d2f14b",
+  "data_window": {
+    "created_at_utc": "2026-09-23T13:21:54.401887+00:00",
+    "last_updated_utc": "2026-09-23T16:11:46.037179+00:00"
+  },
+  "sample_count_n": 331,
+  "generated_at": "2026-09-23T19:35:38.499261+00:00",
+  "input_manifest": "9a64e106",
   "evidence_badge": "MEASURED",
-  "verdict": "UNKNOWN",
-  "head_lag": null,
-  "throughput": null,
-  "gaps_and_backfill": null,
+  "target_max_lag_blocks": 600,
+  "current_status": "CATCHING_UP",
+  "metrics_summary": {
+    "total_samples": 331,
+    "min_lag_blocks": 75,
+    "max_lag_blocks": 86135,
+    "current_lag_blocks": 69480,
+    "current_lag_seconds": 6948.0,
+    "samples_within_target": 7,
+    "target_compliance_ratio": 0.0211
+  },
+  "head_lag_series": [
+    {
+      "timestamp_utc": "2026-09-23T15:46:35.858356+00:00",
+      "chain_head": 70631326,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 54444,
+      "lag_seconds": 5444.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:47:06.648440+00:00",
+      "chain_head": 70631632,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 54750,
+      "lag_seconds": 5475.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:47:37.435698+00:00",
+      "chain_head": 70631936,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 55054,
+      "lag_seconds": 5505.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:48:08.283610+00:00",
+      "chain_head": 70632244,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 55362,
+      "lag_seconds": 5536.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:48:39.091427+00:00",
+      "chain_head": 70632549,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 55667,
+      "lag_seconds": 5566.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:49:09.938770+00:00",
+      "chain_head": 70632855,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 55973,
+      "lag_seconds": 5597.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:49:40.757372+00:00",
+      "chain_head": 70633160,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 56278,
+      "lag_seconds": 5627.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:50:11.565767+00:00",
+      "chain_head": 70633465,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 56583,
+      "lag_seconds": 5658.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:50:42.368845+00:00",
+      "chain_head": 70633772,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 56890,
+      "lag_seconds": 5689.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:51:13.191621+00:00",
+      "chain_head": 70634095,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 57213,
+      "lag_seconds": 5721.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:51:43.983648+00:00",
+      "chain_head": 70634396,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 57514,
+      "lag_seconds": 5751.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:52:14.826765+00:00",
+      "chain_head": 70634702,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 57820,
+      "lag_seconds": 5782.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:52:45.647656+00:00",
+      "chain_head": 70635009,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 58127,
+      "lag_seconds": 5812.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:53:16.450409+00:00",
+      "chain_head": 70635314,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 58432,
+      "lag_seconds": 5843.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:53:47.281698+00:00",
+      "chain_head": 70635620,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 58738,
+      "lag_seconds": 5873.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:54:18.098107+00:00",
+      "chain_head": 70635931,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 59049,
+      "lag_seconds": 5904.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:54:49.001713+00:00",
+      "chain_head": 70636237,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 59355,
+      "lag_seconds": 5935.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:55:19.838942+00:00",
+      "chain_head": 70636544,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 59662,
+      "lag_seconds": 5966.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:55:50.618363+00:00",
+      "chain_head": 70636848,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 59966,
+      "lag_seconds": 5996.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:56:21.424654+00:00",
+      "chain_head": 70637153,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 60271,
+      "lag_seconds": 6027.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:56:52.232845+00:00",
+      "chain_head": 70637448,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 60566,
+      "lag_seconds": 6056.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:57:23.069018+00:00",
+      "chain_head": 70637753,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 60871,
+      "lag_seconds": 6087.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:57:53.854881+00:00",
+      "chain_head": 70638074,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 61192,
+      "lag_seconds": 6119.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:58:24.668115+00:00",
+      "chain_head": 70638379,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 61497,
+      "lag_seconds": 6149.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:58:55.519389+00:00",
+      "chain_head": 70638685,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 61803,
+      "lag_seconds": 6180.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:59:26.334231+00:00",
+      "chain_head": 70638990,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 62108,
+      "lag_seconds": 6210.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T15:59:57.111883+00:00",
+      "chain_head": 70639296,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 62414,
+      "lag_seconds": 6241.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:00:27.878457+00:00",
+      "chain_head": 70639601,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 62719,
+      "lag_seconds": 6271.9,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:00:58.724693+00:00",
+      "chain_head": 70639908,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 63026,
+      "lag_seconds": 6302.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:01:29.567001+00:00",
+      "chain_head": 70640206,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 63324,
+      "lag_seconds": 6332.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:02:00.414278+00:00",
+      "chain_head": 70640510,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 63628,
+      "lag_seconds": 6362.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:02:31.288867+00:00",
+      "chain_head": 70640817,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 63935,
+      "lag_seconds": 6393.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:03:02.119433+00:00",
+      "chain_head": 70641122,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 64240,
+      "lag_seconds": 6424.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:03:32.946249+00:00",
+      "chain_head": 70641433,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 64551,
+      "lag_seconds": 6455.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:04:03.766645+00:00",
+      "chain_head": 70641739,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 64857,
+      "lag_seconds": 6485.7,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:04:34.602610+00:00",
+      "chain_head": 70642044,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 65162,
+      "lag_seconds": 6516.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:05:05.429266+00:00",
+      "chain_head": 70642365,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 65483,
+      "lag_seconds": 6548.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:05:36.229037+00:00",
+      "chain_head": 70642672,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 65790,
+      "lag_seconds": 6579.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:06:07.136605+00:00",
+      "chain_head": 70642978,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 66096,
+      "lag_seconds": 6609.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:06:37.919533+00:00",
+      "chain_head": 70643275,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 66393,
+      "lag_seconds": 6639.3,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:07:08.714059+00:00",
+      "chain_head": 70643572,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 66690,
+      "lag_seconds": 6669.0,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:07:39.545198+00:00",
+      "chain_head": 70643878,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 66996,
+      "lag_seconds": 6699.6,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:08:10.374842+00:00",
+      "chain_head": 70644184,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 67302,
+      "lag_seconds": 6730.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:08:41.170789+00:00",
+      "chain_head": 70644490,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 67608,
+      "lag_seconds": 6760.8,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:09:11.997635+00:00",
+      "chain_head": 70644797,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 67915,
+      "lag_seconds": 6791.5,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:09:42.857784+00:00",
+      "chain_head": 70645103,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 68221,
+      "lag_seconds": 6822.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:10:13.674108+00:00",
+      "chain_head": 70645413,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 68531,
+      "lag_seconds": 6853.1,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:10:44.475381+00:00",
+      "chain_head": 70645746,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 68864,
+      "lag_seconds": 6886.4,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:11:15.272933+00:00",
+      "chain_head": 70646054,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 69172,
+      "lag_seconds": 6917.2,
+      "target_met": false
+    },
+    {
+      "timestamp_utc": "2026-09-23T16:11:46.037179+00:00",
+      "chain_head": 70646362,
+      "durable_block": 70576882,
+      "durable_source": "overnight-w0014/segment_000013.jsonl",
+      "lag_blocks": 69480,
+      "lag_seconds": 6948.0,
+      "target_met": false
+    }
+  ],
+  "chain_generation_rate_bps": {
+    "sample_count": 43,
+    "mean_bps": 9.8501,
+    "min_bps": 8.2514,
+    "p50_bps": 9.9068,
+    "max_bps": 11.411
+  },
   "topic_byte_distribution": {
     "bytes_by_category": {
-      "uniswap_v3_swap": 158824198,
-      "uniswap_v4_swap": 0,
-      "pool_initialize": 0,
-      "liquidity_mint_burn": 0,
-      "other_topics": 520590540
+      "swaps": 627460671,
+      "liquidity": 34338322,
+      "pools": 17615745,
+      "other_topics": 0
     },
     "percentage_by_category": {
-      "uniswap_v3_swap": 23.38,
-      "uniswap_v4_swap": 0.0,
-      "pool_initialize": 0.0,
-      "liquidity_mint_burn": 0.0,
-      "other_topics": 76.62
+      "swaps": 92.353,
+      "liquidity": 5.054,
+      "pools": 2.593,
+      "other_topics": 0.0
     },
-    "dominant_topic": "uniswap_v3_swap"
-  }
+    "total_attributed_bytes": 679414738
+  },
+  "integrity_gaps": null,
+  "integrity_gaps_reason": "\u2014\uff08\u672a\u77e5\uff1aF \u8def\u5c1a\u672a\u4ea4\u4ed8\uff09"
 }

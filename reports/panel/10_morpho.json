@@ -2,13 +2,54 @@
   "page_id": "10_morpho",
   "title": "Morpho \u4e0e\u6e05\u7b97\uff08F5\uff09",
   "schema_version": "ats-panel-morpho/1.0",
-  "data_window": null,
-  "sample_count_n": 0,
-  "generated_at": "2026-09-23T16:54:56.697121+00:00",
-  "input_manifest": "UNKNOWN",
-  "evidence_badge": "UNKNOWN",
-  "missing_reason": "\u2014\uff08\u672a\u77e5\uff1aMORPHO_MARKETS.json \u5df2\u79fb\u5165 R12 \u9694\u79bb\u533a\uff08\u89c1 reports/quarantine_r12/README.md\uff09\uff09",
-  "census_status": "UNKNOWN",
-  "verdict": "UNKNOWN",
-  "markets": []
+  "data_window": {
+    "forward_capture_start": "2026-09-24T01:34:09+08:00"
+  },
+  "sample_count_n": 25,
+  "generated_at": "2026-09-23T19:35:38.520719+00:00",
+  "input_manifest": "d992a4a1",
+  "evidence_badge": "MEASURED",
+  "status": "FORWARD_CAPTURE_CONFIGURED",
+  "conclusion": "\u672a\u77e5\uff1a\u5386\u53f2\u91c7\u96c6\u672a\u8ba2\u9605 Morpho \u4e8b\u4ef6\uff0c\u5df2\u4e8e 2026-09-24T01:34:09+08:00 \u8d77\u5411\u524d\u91c7\u96c6",
+  "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+  "forward_capture_start_time": "2026-09-24T01:34:09+08:00",
+  "observed_events_count": 25,
+  "event_signatures": {
+    "CreateMarket": {
+      "signature": "CreateMarket(bytes32,(address,address,address,address,uint256))",
+      "topic_hash": "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac"
+    },
+    "Supply": {
+      "signature": "Supply(bytes32,address,address,uint256,uint256)",
+      "topic_hash": "0xedf8870433c83823eb071d3df1caa8d008f12f6440918c20d75a3602cda30fe0"
+    },
+    "Withdraw": {
+      "signature": "Withdraw(bytes32,address,address,address,uint256,uint256)",
+      "topic_hash": "0xa56fc0ad5702ec05ce63666221f796fb62437c32db1aa1aa075fc6484cf58fbf"
+    },
+    "Borrow": {
+      "signature": "Borrow(bytes32,address,address,address,uint256,uint256)",
+      "topic_hash": "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43"
+    },
+    "Repay": {
+      "signature": "Repay(bytes32,address,address,uint256,uint256)",
+      "topic_hash": "0x52acb05cebbd3cd39715469f22afbf5a17496295ef3bc9bb5944056c63ccaa09"
+    },
+    "SupplyCollateral": {
+      "signature": "SupplyCollateral(bytes32,address,address,uint256)",
+      "topic_hash": "0xa3b9472a1399e17e123f3c2e6586c23e504184d504de59cdaa2b375e880c6184"
+    },
+    "WithdrawCollateral": {
+      "signature": "WithdrawCollateral(bytes32,address,address,address,uint256)",
+      "topic_hash": "0xe80ebd7cc9223d7382aab2e0d1d6155c65651f83d53c8b9b06901d167e321142"
+    },
+    "Liquidate": {
+      "signature": "Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)",
+      "topic_hash": "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    },
+    "FlashLoan": {
+      "signature": "FlashLoan(address,address,uint256)",
+      "topic_hash": "0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12"
+    }
+  }
 }

@@ -274,6 +274,13 @@ html, body {
   font-size: 0.85rem;
 }
 
+.val-link {
+  color: var(--accent-cyan);
+  text-decoration: underline;
+  word-break: break-all;
+  font-size: 0.82rem;
+}
+
 .kv-group {
   grid-column: span 1;
   background: rgba(0, 0, 0, 0.12);

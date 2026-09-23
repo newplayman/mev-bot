@@ -2,11 +2,9 @@
   "page_id": "14_bsc_radar",
   "title": "BSC MEV \u96f7\u8fbe\uff08P-C\uff09",
   "schema_version": "ats-panel-bsc/1.0",
-  "data_window": {
-    "phase": "Phase 0 (\u524d\u7f6e\u7acb\u9879\u4e0e\u63a2\u9488\u90e8\u7f72)"
-  },
+  "data_window": null,
   "sample_count_n": 0,
-  "generated_at": "2026-09-23T16:54:56.700937+00:00",
+  "generated_at": "2026-09-23T19:35:38.522475+00:00",
   "input_manifest": "UNKNOWN",
   "evidence_badge": "UNKNOWN",
   "missing_reason": "\u2014\uff08\u672a\u77e5\uff1aBSC_PREFLIGHT_REPORT.json \u6587\u4ef6\u4e0d\u5b58\u5728\uff09",

@@ -3,38 +3,22 @@
   "title": "\u8fd0\u884c\u4e0e\u5b89\u5168",
   "schema_version": "ats-panel-runtime/1.0",
   "data_window": {
-    "start": "2026-09-22T00:00:00Z",
-    "end": "2026-09-23T16:54:56.683849+00:00"
+    "status_timestamp": "2026-09-23T19:35:38.435279+00:00"
   },
   "sample_count_n": 1,
-  "generated_at": "2026-09-23T16:54:56.683930+00:00",
-  "input_manifest": "fea54b23",
+  "generated_at": "2026-09-23T19:35:38.497167+00:00",
+  "input_manifest": "cb9a190b",
   "evidence_badge": "MEASURED",
   "git": {
-    "sha": "fea54b23488ab9776ceb4519e10bc91e2516946d",
-    "branch": "codex/audit-9fc5044-fixes"
+    "sha": "8e4f1f2c2198c53852d8ca22aca2dd7e0c6f64a9",
+    "branch": "r13/panel"
   },
-  "processes": {
-    "capture_service": {
-      "status": "ACTIVE",
-      "role": "F1 \u5b9e\u65f6\u65e5\u5fd7\u91c7\u96c6"
-    },
-    "feed_receiver": {
-      "status": "STANDBY",
-      "role": "T2 WebSocket Feed \u63a5\u6536"
-    },
-    "radar_scheduler": {
-      "status": "STANDBY",
-      "role": "F2/F3 \u673a\u4f1a\u4e0e\u6a21\u62df\u91cd\u653e"
-    },
-    "head_lag_monitor": {
-      "status": "ACTIVE",
-      "role": "\u5ef6\u8fdf\u6c34\u4f4d\u76d1\u6d4b"
-    },
-    "dashboard_service": {
-      "status": "ACTIVE",
-      "role": "Axum \u53ea\u8bfb\u670d\u52a1"
-    }
+  "ci_verdict": "\u672a\u77e5\uff1aU26D \u65e0 gh",
+  "capture_service": {
+    "service_name": "ats-capture.service",
+    "is_active": "active",
+    "active_enter_timestamp": "Thu 2026-09-24 03:20:00 CST",
+    "exec_main_pid": 1036437
   },
   "safety_invariants": {
     "signing_count": 0,
@@ -45,8 +29,29 @@
   },
   "disk": {
     "total_gb": 195.8,
-    "free_gb": 152.89,
-    "used_pct": 21.9,
+    "free_gb": 145.43,
+    "used_pct": 25.7,
     "watermark_status": "HEALTHY"
+  },
+  "recent_capture_summary": {
+    "bytes_captured": 39922866,
+    "coverage_status": "PARTIAL_COVERAGE",
+    "end_block": 69929654,
+    "http_429_count": 0,
+    "last_durable_block": 69922932,
+    "last_observed_head": 69929654,
+    "live_pnl": null,
+    "market_ready": false,
+    "message": "PARTIAL_CAPTURE: 450 records captured across 6 segment(s)",
+    "next_block": 69922933,
+    "pending_backlog_blocks": 6722,
+    "records_captured": 450,
+    "requested_start_block": 69911734,
+    "rpc_requests_count": 450,
+    "run_id": "audit8-30min-final",
+    "segments_created": 6,
+    "start_block": 69911783,
+    "status": "PARTIAL_CAPTURE",
+    "stop_reason": "STOP_REASON_DURATION_REACHED"
   }
 }

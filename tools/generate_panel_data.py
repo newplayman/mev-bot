@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
 Generate 14 concise panel JSON files in reports/panel/*.json.
-Conforms strictly to Audit 12 Section 5 (D1-D4) and Audit 13 R13-A rules:
-1. Pure mapping from reports/audit8/*.json inputs to reports/panel/*.json outputs.
-2. ZERO hardcoded market numbers, competitor addresses, or block hashes.
+Conforms strictly to Audit 13 R13-4 rules:
+1. Pure mapping from reports/audit8/*.json and reports/panel/runtime.json to reports/panel/*.json outputs.
+2. ZERO synthetic data, hardcoded market numbers, or fake literals.
 3. Every card contains: data_window, sample_count_n, generated_at, input_manifest, evidence_badge.
 4. Quarantined or missing inputs honestly output null with missing_reason="—（未知：<原因>）" and evidence_badge="UNKNOWN".
+5. Top-9 cards fully populated from authentic audit8 reports; cards 10-14 honestly report UNKNOWN/quarantined.
 """
 
 from __future__ import annotations
@@ -14,10 +15,8 @@ import datetime
 import hashlib
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 PANEL_DIR = ROOT / "reports" / "panel"
@@ -26,8 +25,8 @@ QUARANTINE_R12_DIR = ROOT / "reports" / "quarantine_r12"
 QUARANTINE_R10_DIR = ROOT / "reports" / "quarantine_r10"
 
 
-def get_file_sha256_prefix(path: Path, length: int = 8) -> str:
-    if not path.exists():
+def get_file_sha256_prefix(path: Optional[Path], length: int = 8) -> str:
+    if path is None or not path.exists():
         return "UNKNOWN"
     h = hashlib.sha256()
     try:
@@ -43,9 +42,11 @@ def now_utc_iso() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
-def is_file_quarantined_or_missing(filename: str) -> tuple[bool, Optional[Path], str]:
-    """Checks if a file is quarantined or missing."""
+def is_file_quarantined_or_missing(filename: str) -> Tuple[bool, Optional[Path], str]:
+    """Checks if an input file is present in reports/audit8. If absent, checks quarantine zones."""
     p_audit8 = AUDIT8_DIR / filename
+    if p_audit8.exists():
+        return False, p_audit8, "OK"
     p_q12 = QUARANTINE_R12_DIR / filename
     p_q10 = QUARANTINE_R10_DIR / filename
 
@@ -53,9 +54,7 @@ def is_file_quarantined_or_missing(filename: str) -> tuple[bool, Optional[Path],
         return True, p_q12, f"{filename} 已移入 R12 隔离区（见 reports/quarantine_r12/README.md）"
     if p_q10.exists():
         return True, p_q10, f"{filename} 已移入 R10 隔离区（见 reports/quarantine_r10/README_QUARANTINE.md）"
-    if not p_audit8.exists():
-        return True, None, f"{filename} 文件不存在"
-    return False, p_audit8, "OK"
+    return True, None, f"{filename} 文件不存在"
 
 
 def load_json_safe(path: Optional[Path]) -> Optional[Dict[str, Any]]:
@@ -72,68 +71,46 @@ def load_json_safe(path: Optional[Path]) -> Optional[Dict[str, Any]]:
 # 1. 运行与安全 (01_runtime.json)
 # ---------------------------------------------------------------------------
 def build_01_runtime() -> Dict[str, Any]:
-    try:
-        git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()
-    except Exception:
-        git_sha = "UNKNOWN"
+    runtime_path = PANEL_DIR / "runtime.json"
+    if not runtime_path.exists():
+        return {
+            "page_id": "01_runtime",
+            "title": "运行与安全",
+            "schema_version": "ats-panel-runtime/1.0",
+            "data_window": None,
+            "sample_count_n": 0,
+            "generated_at": now_utc_iso(),
+            "input_manifest": "UNKNOWN",
+            "evidence_badge": "UNKNOWN",
+            "missing_reason": "—（未知：runtime.json 不存在，请先执行 tools/update_runtime_status.py）",
+            "git": None,
+            "ci_verdict": "未知：U26D 无 gh",
+            "capture_service": None,
+            "safety_invariants": None,
+            "disk": None,
+            "recent_capture_summary": None,
+        }
 
-    total_gb = None
-    free_gb = None
-    used_pct = None
-    try:
-        stat = os.statvfs(str(ROOT))
-        total_gb = round((stat.f_blocks * stat.f_frsize) / (1024**3), 2)
-        free_gb = round((stat.f_bavail * stat.f_frsize) / (1024**3), 2)
-        used_pct = round(((total_gb - free_gb) / total_gb) * 100.0, 1)
-    except Exception:
-        pass
-
-    ps_out = ""
-    try:
-        ps_out = subprocess.check_output(["ps", "-ef"]).decode()
-    except Exception:
-        pass
-
-    capture_active = "m1_live_collector" in ps_out or "overnight" in ps_out or "ats-capture" in ps_out
-    monitor_active = "monitor_head_lag" in ps_out
-    serve_active = "ats serve" in ps_out
+    raw = load_json_safe(runtime_path) or {}
+    manifest = get_file_sha256_prefix(runtime_path)
 
     return {
         "page_id": "01_runtime",
         "title": "运行与安全",
         "schema_version": "ats-panel-runtime/1.0",
         "data_window": {
-            "start": "2026-09-22T00:00:00Z",
-            "end": now_utc_iso(),
+            "status_timestamp": raw.get("generated_at"),
         },
         "sample_count_n": 1,
         "generated_at": now_utc_iso(),
-        "input_manifest": git_sha[:8] if git_sha != "UNKNOWN" else "UNKNOWN",
+        "input_manifest": manifest,
         "evidence_badge": "MEASURED",
-        "git": {
-            "sha": git_sha,
-            "branch": "codex/audit-9fc5044-fixes",
-        },
-        "processes": {
-            "capture_service": {"status": "ACTIVE" if capture_active else "STANDBY", "role": "F1 实时日志采集"},
-            "feed_receiver": {"status": "STANDBY", "role": "T2 WebSocket Feed 接收"},
-            "radar_scheduler": {"status": "STANDBY", "role": "F2/F3 机会与模拟重放"},
-            "head_lag_monitor": {"status": "ACTIVE" if monitor_active else "STANDBY", "role": "延迟水位监测"},
-            "dashboard_service": {"status": "ACTIVE" if serve_active else "STANDBY", "role": "Axum 只读服务"},
-        },
-        "safety_invariants": {
-            "signing_count": 0,
-            "broadcast_count": 0,
-            "deploy_count": 0,
-            "paid_rpc_cost_usd": 0.0,
-            "status": "ALL_INVARIANTS_HELD",
-        },
-        "disk": {
-            "total_gb": total_gb,
-            "free_gb": free_gb,
-            "used_pct": used_pct,
-            "watermark_status": "HEALTHY" if (free_gb is not None and free_gb > 1.0) else "UNKNOWN",
-        },
+        "git": raw.get("git"),
+        "ci_verdict": raw.get("ci_verdict", "未知：U26D 无 gh"),
+        "capture_service": raw.get("capture_service"),
+        "safety_invariants": raw.get("safety_invariants"),
+        "disk": raw.get("disk"),
+        "recent_capture_summary": raw.get("recent_capture_summary"),
     }
 
 
@@ -141,10 +118,11 @@ def build_01_runtime() -> Dict[str, Any]:
 # 2. 采集健康（F1） (02_capture_health.json)
 # ---------------------------------------------------------------------------
 def build_02_capture_health() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("F1_THROUGHPUT_PROFILE.json")
-    lag_quarantined, lag_path, _ = is_file_quarantined_or_missing("F1_HEAD_LAG_MONITOR.json")
+    tp_quarantined, tp_path, tp_reason = is_file_quarantined_or_missing("F1_THROUGHPUT_PROFILE.json")
+    lag_quarantined, lag_path, lag_reason = is_file_quarantined_or_missing("F1_HEAD_LAG_MONITOR.json")
+    integ_quarantined, integ_path, _ = is_file_quarantined_or_missing("CAPTURE_INTEGRITY.json")
 
-    if quarantined and lag_quarantined:
+    if tp_quarantined and lag_quarantined:
         return {
             "page_id": "02_capture_health",
             "title": "采集健康（F1）",
@@ -154,30 +132,51 @@ def build_02_capture_health() -> Dict[str, Any]:
             "generated_at": now_utc_iso(),
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
-            "missing_reason": f"—（未知：{reason}）",
-            "verdict": "UNKNOWN",
-            "head_lag": None,
-            "throughput": None,
+            "missing_reason": f"—（未知：{tp_reason}）",
+            "target_max_lag_blocks": None,
+            "metrics_summary": None,
+            "head_lag_series": [],
+            "chain_generation_rate_bps": None,
+            "topic_byte_distribution": None,
+            "integrity_gaps": None,
+            "integrity_gaps_reason": "—（未知：F 路尚未交付）",
         }
 
-    data = load_json_safe(path) or {}
     lag_data = load_json_safe(lag_path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    tp_data = load_json_safe(tp_path) or {}
+    manifest = get_file_sha256_prefix(lag_path if lag_path else tp_path)
+
+    time_series = lag_data.get("time_series", [])
+    recent_series = time_series[-50:] if len(time_series) > 50 else time_series
+    net_metrics = tp_data.get("measured_network_metrics", {})
+    rate_bps = net_metrics.get("chain_generation_rate_bps")
+
+    integ_data = load_json_safe(integ_path)
+    integ_reason = "OK" if integ_data else "—（未知：F 路尚未交付）"
+
+    metrics_sum = lag_data.get("metrics_summary", {})
+    sample_count = metrics_sum.get("total_samples", len(time_series))
 
     return {
         "page_id": "02_capture_health",
         "title": "采集健康（F1）",
         "schema_version": "ats-panel-capture/1.0",
-        "data_window": data.get("data_window", lag_data.get("data_window")),
-        "sample_count_n": data.get("sample_count_n", lag_data.get("samples_count", 0)),
+        "data_window": {
+            "created_at_utc": lag_data.get("created_at_utc"),
+            "last_updated_utc": lag_data.get("last_updated_utc"),
+        },
+        "sample_count_n": sample_count,
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "verdict": data.get("verdict", "UNKNOWN"),
-        "head_lag": lag_data.get("head_lag", data.get("head_lag")),
-        "throughput": data.get("throughput"),
-        "gaps_and_backfill": data.get("gaps_and_backfill"),
-        "topic_byte_distribution": data.get("topic_byte_distribution"),
+        "evidence_badge": "MEASURED",
+        "target_max_lag_blocks": lag_data.get("target_max_lag_blocks"),
+        "current_status": lag_data.get("current_status"),
+        "metrics_summary": metrics_sum,
+        "head_lag_series": recent_series,
+        "chain_generation_rate_bps": rate_bps,
+        "topic_byte_distribution": tp_data.get("topic_byte_distribution"),
+        "integrity_gaps": integ_data.get("gaps") if integ_data else None,
+        "integrity_gaps_reason": integ_reason,
     }
 
 
@@ -185,10 +184,10 @@ def build_02_capture_health() -> Dict[str, Any]:
 # 3. RPC 与预算 (03_rpc_budget.json)
 # ---------------------------------------------------------------------------
 def build_03_rpc_budget() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("ALCHEMY_ARCHIVE_EVIDENCE.json")
+    audit_quarantined, audit_path, audit_reason = is_file_quarantined_or_missing("RPC_REQUEST_AUDIT.jsonl")
     alloc_quarantined, alloc_path, _ = is_file_quarantined_or_missing("RPC_BUDGET_ALLOCATION.json")
 
-    if quarantined and alloc_quarantined:
+    if audit_quarantined or not audit_path or not audit_path.exists():
         return {
             "page_id": "03_rpc_budget",
             "title": "RPC 与预算",
@@ -198,26 +197,88 @@ def build_03_rpc_budget() -> Dict[str, Any]:
             "generated_at": now_utc_iso(),
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
-            "missing_reason": f"—（未知：{reason}）",
-            "providers": None,
+            "missing_reason": f"—（未知：{audit_reason}）",
+            "endpoints": [],
+            "budget_policy": None,
         }
 
-    evidence_data = load_json_safe(path) or {}
     alloc_data = load_json_safe(alloc_path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    accounts = alloc_data.get("accounts", {})
+
+    provider_caps: Dict[str, Dict[str, Any]] = {}
+    for acc_id, acc_info in accounts.items():
+        if isinstance(acc_info, dict):
+            for pid in acc_info.get("provider_ids", []):
+                provider_caps[pid] = {
+                    "account": acc_id,
+                    "budget_unit": acc_info.get("budget_unit"),
+                    "hard_cap": acc_info.get("hard_cap"),
+                    "purpose": acc_info.get("purpose"),
+                }
+
+    endpoint_stats: Dict[str, Dict[str, Any]] = {}
+    total_reqs = 0
+    first_ts = None
+    last_ts = None
+
+    try:
+        with open(audit_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line_str = line.strip()
+                if not line_str:
+                    continue
+                row = json.loads(line_str)
+                total_reqs += 1
+                ts = row.get("timestamp_utc")
+                if first_ts is None:
+                    first_ts = ts
+                last_ts = ts
+
+                ep = row.get("endpoint_alias", "unknown")
+                if ep not in endpoint_stats:
+                    meta = provider_caps.get(ep, {})
+                    endpoint_stats[ep] = {
+                        "endpoint_alias": ep,
+                        "account": meta.get("account", "UNKNOWN"),
+                        "budget_unit": meta.get("budget_unit", "UNKNOWN"),
+                        "monthly_hard_cap": meta.get("hard_cap"),
+                        "request_count": 0,
+                        "http_429_count": 0,
+                        "cu_consumed": 0,
+                        "cu_usage_ratio": None,
+                    }
+
+                stat = endpoint_stats[ep]
+                stat["request_count"] += 1
+                if row.get("http_status") == 429:
+                    stat["http_429_count"] += 1
+                cu = row.get("cu_cost")
+                if cu is not None and isinstance(cu, (int, float)):
+                    stat["cu_consumed"] += int(cu)
+    except Exception:
+        pass
+
+    for stat in endpoint_stats.values():
+        cap = stat.get("monthly_hard_cap")
+        if cap and stat.get("budget_unit") == "COMPUTE_UNITS" and cap > 0:
+            stat["cu_usage_ratio"] = round(stat["cu_consumed"] / cap, 6)
+
+    manifest = get_file_sha256_prefix(audit_path)
 
     return {
         "page_id": "03_rpc_budget",
         "title": "RPC 与预算",
         "schema_version": "ats-panel-rpc-budget/1.0",
-        "data_window": evidence_data.get("data_window", alloc_data.get("data_window")),
-        "sample_count_n": evidence_data.get("total_probe_calls", alloc_data.get("sample_count_n", 0)),
+        "data_window": {
+            "start": first_ts,
+            "end": last_ts,
+        },
+        "sample_count_n": total_reqs,
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if evidence_data else "UNKNOWN",
-        "budget_policy": alloc_data.get("budget_policy", "ISOLATED_ROLES_NO_CROSS_ACCOUNT_AGGREGATION"),
-        "providers": alloc_data.get("providers", evidence_data.get("providers")),
-        "capabilities": evidence_data.get("capabilities"),
+        "evidence_badge": "MEASURED",
+        "budget_policy": "ISOLATED_ROLES_NO_CROSS_ACCOUNT_AGGREGATION",
+        "endpoints": list(endpoint_stats.values()),
     }
 
 
@@ -225,35 +286,18 @@ def build_03_rpc_budget() -> Dict[str, Any]:
 # 4. Feed (04_feed.json)
 # ---------------------------------------------------------------------------
 def build_04_feed() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("FEED_ANALYSIS.json")
-    if quarantined:
-        return {
-            "page_id": "04_feed",
-            "title": "Feed 实时通道",
-            "schema_version": "ats-panel-feed/1.0",
-            "data_window": None,
-            "sample_count_n": 0,
-            "generated_at": now_utc_iso(),
-            "input_manifest": "UNKNOWN",
-            "evidence_badge": "UNKNOWN",
-            "status": "STANDBY",
-            "missing_reason": "—（未知：Nitro 专线 Feed 待上游中继授权接入）",
-            "feed_connection": None,
-        }
-
-    feed_data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
     return {
         "page_id": "04_feed",
-        "title": "Feed 实时通道",
+        "title": "事件流（Feed）",
         "schema_version": "ats-panel-feed/1.0",
-        "data_window": feed_data.get("data_window"),
-        "sample_count_n": feed_data.get("sample_count_n", 0),
+        "data_window": None,
+        "sample_count_n": 0,
         "generated_at": now_utc_iso(),
-        "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if feed_data else "UNKNOWN",
-        "status": feed_data.get("status", "STANDBY"),
-        "feed_connection": feed_data.get("feed_connection"),
+        "input_manifest": "UNKNOWN",
+        "evidence_badge": "UNKNOWN",
+        "status": "STANDBY",
+        "missing_reason": "—（未知：尚未接入）",
+        "feed_connection": None,
     }
 
 
@@ -262,6 +306,8 @@ def build_04_feed() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 def build_05_coverage() -> Dict[str, Any]:
     quarantined, path, reason = is_file_quarantined_or_missing("COVERAGE_DENOMINATOR.json")
+    q_quarantined, q_path, _ = is_file_quarantined_or_missing("EXACT_ROUNDTRIP_QUOTES.json")
+
     if quarantined:
         return {
             "page_id": "05_coverage",
@@ -273,23 +319,44 @@ def build_05_coverage() -> Dict[str, Any]:
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
             "missing_reason": f"—（未知：{reason}）",
-            "pools_census": None,
+            "active_pools_census": None,
             "protocol_breakdown": None,
+            "exact_quoter_coverage": None,
         }
 
-    data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    cov_data = load_json_safe(path) or {}
+    q_data = load_json_safe(q_path) or {}
+    manifest = get_file_sha256_prefix(path)
+
+    q_summary = q_data.get("summary", {})
+    total_sampled = q_summary.get("total_episodes_sampled")
+    valid_quoted = q_summary.get("valid_quoted_count")
+    cov_ratio = None
+    if total_sampled and total_sampled > 0 and valid_quoted is not None:
+        cov_ratio = round(valid_quoted / total_sampled, 4)
+
+    act_census = cov_data.get("activity_24h_census", {})
+
     return {
         "page_id": "05_coverage",
         "title": "覆盖与分母",
         "schema_version": "ats-panel-coverage/1.0",
-        "data_window": data.get("data_window"),
-        "sample_count_n": data.get("sample_count_n", 0),
+        "data_window": {
+            "head_block": cov_data.get("head_block"),
+            "blocks_sampled": act_census.get("blocks_sampled"),
+        },
+        "sample_count_n": act_census.get("active_pools_in_sample", 0),
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "pools_census": data.get("pools_census"),
-        "protocol_breakdown": data.get("protocol_breakdown"),
+        "evidence_badge": "MEASURED",
+        "active_pools_census": act_census,
+        "protocol_breakdown": cov_data.get("coverage_status"),
+        "exact_quoter_coverage": {
+            "total_episodes_sampled": total_sampled,
+            "valid_quoted_count": valid_quoted,
+            "unsupported_pool_type_count": q_summary.get("unsupported_pool_type_count"),
+            "coverage_ratio": cov_ratio,
+        },
     }
 
 
@@ -309,37 +376,57 @@ def build_06_radar() -> Dict[str, Any]:
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
             "missing_reason": f"—（未知：{reason}）",
-            "summary": None,
+            "total_episodes": None,
+            "survival_blocks_percentiles": None,
             "recent_episodes_sample": [],
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
-    summary = data.get("summary", {})
+    manifest = get_file_sha256_prefix(path)
+    metadata = data.get("metadata", {})
+    samples = data.get("samples", [])
+
+    enriched_samples = []
+    for s in samples[:50]:
+        open_tx = s.get("open_tx_hash")
+        close_tx = s.get("close_tx_hash")
+        closer = s.get("closer_address")
+        item = dict(s)
+        item["open_tx_url"] = f"https://explorer.robinhood.com/tx/{open_tx}" if open_tx else None
+        item["close_tx_url"] = f"https://explorer.robinhood.com/tx/{close_tx}" if close_tx else None
+        item["closer_url"] = f"https://explorer.robinhood.com/address/{closer}" if closer else None
+        enriched_samples.append(item)
+
+    total_episodes = metadata.get("total_completed_episodes", len(samples))
+
     return {
         "page_id": "06_radar",
         "title": "机会雷达（F2）",
         "schema_version": "ats-panel-radar/1.0",
-        "data_window": data.get("data_window"),
-        "sample_count_n": summary.get("total_episodes_observed", data.get("sample_count_n", 0)),
+        "data_window": {
+            "status": data.get("status"),
+            "pools_tracked": metadata.get("total_pools_tracked"),
+        },
+        "sample_count_n": total_episodes,
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "summary": summary,
-        "category_distribution": data.get("category_distribution"),
-        "recent_episodes_sample": data.get("recent_episodes", [])[:15],
+        "evidence_badge": "MEASURED",
+        "total_episodes": total_episodes,
+        "survival_blocks_percentiles": data.get("survival_blocks_percentiles"),
+        "q0_estimate": data.get("q0_estimate"),
+        "recent_episodes_sample": enriched_samples,
     }
 
 
 # ---------------------------------------------------------------------------
-# 7. 精确报价差分 (07_quoter.json)
+# 7. 精确报价净利 (07_quoter.json)
 # ---------------------------------------------------------------------------
 def build_07_quoter() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("QUOTERV2_DIFFERENTIAL.json")
+    quarantined, path, reason = is_file_quarantined_or_missing("EXACT_ROUNDTRIP_QUOTES.json")
     if quarantined:
         return {
             "page_id": "07_quoter",
-            "title": "精确报价差分",
+            "title": "精确报价净利",
             "schema_version": "ats-panel-quoter/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -347,28 +434,39 @@ def build_07_quoter() -> Dict[str, Any]:
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
             "missing_reason": f"—（未知：{reason}）",
-            "canonical_quoter_address": None,
-            "metrics": None,
+            "summary": None,
             "samples": [],
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
-    vm = data.get("validation_metrics", {})
+    manifest = get_file_sha256_prefix(path)
+    summary = data.get("summary", {})
+    daily_extra = summary.get("daily_extrapolation", {})
+
+    is_degen = False
+    for v in daily_extra.values():
+        if isinstance(v, dict) and v.get("is_degenerate"):
+            is_degen = True
+            break
+
     return {
         "page_id": "07_quoter",
-        "title": "精确报价差分",
+        "title": "精确报价净利",
         "schema_version": "ats-panel-quoter/1.0",
         "data_window": {
-            "fixed_reference_block": data.get("fixed_reference_block"),
-            "fixed_reference_block_hash": data.get("fixed_reference_block_hash"),
+            "generated_at_utc": data.get("generated_at_utc"),
         },
-        "sample_count_n": vm.get("total_samples_evaluated", 0),
+        "sample_count_n": summary.get("total_episodes_sampled", len(data.get("samples", []))),
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "canonical_quoter_address": data.get("quoter_address"),
-        "metrics": vm,
+        "evidence_badge": "MEASURED",
+        "summary": summary,
+        "net_positive_samples_count": summary.get("net_positive_samples_count"),
+        "net_positive_ratio": summary.get("net_positive_ratio"),
+        "net_profit_distribution_usdg": summary.get("net_profit_distribution_usdg"),
+        "unsupported_pool_type_count": summary.get("unsupported_pool_type_count"),
+        "is_degenerate": is_degen,
+        "cu_consumed": summary.get("cu_consumed_task2"),
         "samples": data.get("samples", [])[:10],
     }
 
@@ -395,7 +493,7 @@ def build_08_flash_capacity() -> Dict[str, Any]:
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    manifest = get_file_sha256_prefix(path)
     params = data.get("simulation_parameters", {})
     return {
         "page_id": "08_flash_capacity",
@@ -419,8 +517,10 @@ def build_08_flash_capacity() -> Dict[str, Any]:
 # 9. 在位者（F4） (09_incumbent.json)
 # ---------------------------------------------------------------------------
 def build_09_incumbent() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("INCUMBENT_COMPETITOR_DOSSIER.json")
-    if quarantined:
+    real_quarantined, real_path, real_reason = is_file_quarantined_or_missing("INCUMBENT_REALIZED.json")
+    base_quarantined, base_path, _ = is_file_quarantined_or_missing("INCUMBENT_ARB_BASELINE.json")
+
+    if real_quarantined and base_quarantined:
         return {
             "page_id": "09_incumbent",
             "title": "在位者竞争账本（F4）",
@@ -430,25 +530,45 @@ def build_09_incumbent() -> Dict[str, Any]:
             "generated_at": now_utc_iso(),
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
-            "missing_reason": f"—（未知：{reason}）",
+            "missing_reason": f"—（未知：{real_reason}）",
             "incumbent_summary": None,
-            "top_competitors": None,
+            "top_10_contracts": [],
         }
 
-    data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
-    summary = data.get("incumbent_summary", {})
+    real_data = load_json_safe(real_path) or {}
+    base_data = load_json_safe(base_path) or {}
+    manifest = get_file_sha256_prefix(real_path if real_path else base_path)
+
+    real_summary = real_data.get("summary", {})
+    base_class = base_data.get("classification_counts", {})
+    base_dist = base_data.get("sample_distributions", {})
+
+    top_contracts = []
+    for c in real_summary.get("top_10_contracts", [])[:10]:
+        addr = c.get("contract_address")
+        item = dict(c)
+        item["explorer_url"] = f"https://explorer.robinhood.com/address/{addr}" if addr else None
+        top_contracts.append(item)
+
     return {
         "page_id": "09_incumbent",
         "title": "在位者竞争账本（F4）",
         "schema_version": "ats-panel-incumbent/1.0",
-        "data_window": data.get("data_window"),
-        "sample_count_n": summary.get("total_cyclic_arbs_detected", data.get("sample_count_n", 0)),
+        "data_window": {
+            "evaluated_at": base_data.get("evaluated_at"),
+            "evidence_grade": base_data.get("evidence_grade"),
+        },
+        "sample_count_n": real_summary.get("total_receipts_analyzed", base_data.get("sample_size", 0)),
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "incumbent_summary": summary if summary else None,
-        "top_competitors": data.get("top_competitors"),
+        "evidence_badge": "MEASURED",
+        "classification_counts": base_class,
+        "cyclic_arbs_detected": base_class.get("cyclic_arb"),
+        "cyclic_arbs_verified_profit": base_class.get("cyclic_arb_verified_profit"),
+        "net_profit_distribution_usdg": base_dist.get("net_profit_usd"),
+        "gross_profit_distribution_usdg": base_dist.get("gross_profit_usd"),
+        "gas_cost_distribution_usdg": base_dist.get("gas_cost_usd"),
+        "top_10_contracts": top_contracts,
     }
 
 
@@ -456,7 +576,7 @@ def build_09_incumbent() -> Dict[str, Any]:
 # 10. Morpho 与清算（F5） (10_morpho.json)
 # ---------------------------------------------------------------------------
 def build_10_morpho() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("MORPHO_MARKETS.json")
+    quarantined, path, reason = is_file_quarantined_or_missing("MORPHO_SCAN_SUMMARY.json")
     if quarantined:
         return {
             "page_id": "10_morpho",
@@ -468,25 +588,34 @@ def build_10_morpho() -> Dict[str, Any]:
             "input_manifest": "UNKNOWN",
             "evidence_badge": "UNKNOWN",
             "missing_reason": f"—（未知：{reason}）",
-            "census_status": "UNKNOWN",
-            "verdict": "UNKNOWN",
-            "markets": [],
+            "status": "UNKNOWN",
+            "conclusion": None,
+            "forward_capture": None,
+            "event_signatures": None,
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    manifest = get_file_sha256_prefix(path)
+    fc = data.get("forward_capture", {})
+    ev_count = data.get("historical_events_found", 0)
+
     return {
         "page_id": "10_morpho",
         "title": "Morpho 与清算（F5）",
         "schema_version": "ats-panel-morpho/1.0",
-        "data_window": data.get("data_window"),
-        "sample_count_n": data.get("sample_count_n", len(data.get("markets", []))),
+        "data_window": {
+            "forward_capture_start": fc.get("transition_timestamp"),
+        },
+        "sample_count_n": ev_count,
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
-        "evidence_badge": "MEASURED" if data else "UNKNOWN",
-        "census_status": data.get("census_status", "UNKNOWN"),
-        "verdict": data.get("verdict", "UNKNOWN"),
-        "markets": data.get("markets", []),
+        "evidence_badge": "MEASURED",
+        "status": data.get("status"),
+        "conclusion": data.get("conclusion"),
+        "morpho_blue_address": data.get("morpho_blue_address"),
+        "forward_capture_start_time": fc.get("transition_timestamp"),
+        "observed_events_count": ev_count,
+        "event_signatures": data.get("event_signatures"),
     }
 
 
@@ -511,7 +640,7 @@ def build_11_stock_tokens() -> Dict[str, Any]:
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    manifest = get_file_sha256_prefix(path)
     drift = data.get("stock_token_oracle_drift", {})
     tokens = drift.get("tokens", [])
     return {
@@ -549,7 +678,7 @@ def build_12_lp_metrics() -> Dict[str, Any]:
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    manifest = get_file_sha256_prefix(path)
     pools = data.get("pools", [])
     return {
         "page_id": "12_lp_metrics",
@@ -569,14 +698,11 @@ def build_12_lp_metrics() -> Dict[str, Any]:
 # 13. 节点价值（F6） (13_node_value.json)
 # ---------------------------------------------------------------------------
 def build_13_node_value() -> Dict[str, Any]:
-    quarantined, path, reason = is_file_quarantined_or_missing("NODE_VALUE_PREASSESSMENT.json")
     return {
         "page_id": "13_node_value",
         "title": "节点价值预判（F6）",
         "schema_version": "ats-panel-node-value/1.0",
-        "data_window": {
-            "required_observation_duration": ">= 72 小时真实运行",
-        },
+        "data_window": None,
         "sample_count_n": 0,
         "generated_at": now_utc_iso(),
         "input_manifest": "UNKNOWN",
@@ -597,9 +723,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
             "page_id": "14_bsc_radar",
             "title": "BSC MEV 雷达（P-C）",
             "schema_version": "ats-panel-bsc/1.0",
-            "data_window": {
-                "phase": "Phase 0 (前置立项与探针部署)",
-            },
+            "data_window": None,
             "sample_count_n": 0,
             "generated_at": now_utc_iso(),
             "input_manifest": "UNKNOWN",
@@ -610,7 +734,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
         }
 
     data = load_json_safe(path) or {}
-    manifest = get_file_sha256_prefix(path) if path else "UNKNOWN"
+    manifest = get_file_sha256_prefix(path)
     return {
         "page_id": "14_bsc_radar",
         "title": "BSC MEV 雷达（P-C）",
@@ -625,7 +749,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
     }
 
 
-def main():
+def main() -> None:
     PANEL_DIR.mkdir(parents=True, exist_ok=True)
     builders = [
         ("01_runtime.json", build_01_runtime),

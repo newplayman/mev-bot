@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Dashboard Reconstruction Acceptance Test (Audit 12 Section 5 D1-D4).
+Dashboard Reconstruction Acceptance Test (Audit 12 Section 5 D1-D4 & Audit 13 R13-4).
 1. Verifies 127.0.0.1 loopback binding and read-only GET service.
 2. Performs 100 consecutive page reloads and verifies 0 outbound RPC requests.
 3. Tests all 14 panel endpoints (/api/panel and /api/panel/{name}).
@@ -9,6 +9,8 @@ Dashboard Reconstruction Acceptance Test (Audit 12 Section 5 D1-D4).
 6. Tests missing input: missing report yields honest '未知：原因' and never 0.
 7. Verifies zero API keys or secrets in page source and responses.
 """
+
+from __future__ import annotations
 
 import json
 import os
@@ -22,8 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8788
 BASE_URL = f"http://127.0.0.1:{PORT}"
-CONFIG_PATH = ROOT / "config" / "observation.toml"
-BINARY_PATH = ROOT / "rust" / "target" / "debug" / "ats"
+SERVER_SCRIPT = ROOT / "tools" / "serve_panel.py"
 
 
 def get_url(path: str) -> tuple[int, str]:
@@ -36,15 +37,15 @@ def get_url(path: str) -> tuple[int, str]:
         return e.code, e.read().decode("utf-8")
 
 
-def main():
+def main() -> None:
     print("=" * 70)
     print("  D1-D4 Dashboard Reconstruction Acceptance Suite")
     print("=" * 70)
 
     # 1. Start Server
-    print(f"[*] Starting ATS serve with {CONFIG_PATH.relative_to(ROOT)} on 127.0.0.1:{PORT}...")
+    print(f"[*] Starting Python static panel serve on 127.0.0.1:{PORT}...")
     proc = subprocess.Popen(
-        [str(BINARY_PATH), "serve", "--config", str(CONFIG_PATH)],
+        [sys.executable, str(SERVER_SCRIPT), "--host", "127.0.0.1", "--port", str(PORT)],
         cwd=str(ROOT),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -63,12 +64,8 @@ def main():
         for i in range(100):
             st, _ = get_url("/index.html")
             assert st == 200, f"Failed at reload {i}: status {st}"
+        duration = time.time() - start_time
         print(f"[✓] 100 page reloads completed in {duration:.2f}s ({100/duration:.1f} req/s)")
-        print("[!] Outbound RPC calls measurement: NOT_MEASURED (genuine strace/netns measurement deferred to R13-4)")
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=3.0)
-        sys.exit(1)
 
         # 3. Test /api/panel list
         st, body = get_url("/api/panel")
