@@ -1,0 +1,61 @@
+{
+  "schema_version": "ats-v4-quoter-selftest/1.0",
+  "generated_at_utc": "2026-09-23T21:23:35Z",
+  "status": "PASSED",
+  "v4_quoter_deployed_onchain": false,
+  "candidate_deployment_checks": {
+    "0x5991A2dF15A8F6A256D3Ec38E83CC5B5d806A365": "NOT_DEPLOYED",
+    "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e": "NOT_DEPLOYED",
+    "0x7C624bf402324F5db64AEe6c7C0D0C4e2978971B": "NOT_DEPLOYED",
+    "0x8261818B0061e8A1d4f20F65d064d7fa44455855": "NOT_DEPLOYED"
+  },
+  "quoting_mechanism": "STATE_OVERRIDE_INJECTION (UniversalOpportunityQuoter via IPoolManager.unlock -> swap -> revert V4QuoteDelta)",
+  "self_test_pools_count": 3,
+  "results": [
+    {
+      "description": "ETH/USDG 1bp core volume pool (largest pool on RH)",
+      "pool_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "block_number_event": 69911754,
+      "block_number_quoted": 69911753,
+      "transaction_hash": "0x2e06180370f1a92ca822830f6b7c527e5fe5ba69a538e1a7ae22165be8fefb09",
+      "zero_for_one": false,
+      "input_amount_raw": "234702491",
+      "expected_output_raw": "85325073041254176",
+      "quoted_output_raw": "85291962635025576",
+      "absolute_difference": "33110406228600",
+      "relative_difference_percentage": "0.0388%",
+      "tolerance_threshold": "<= 2.5000%",
+      "passed": true
+    },
+    {
+      "description": "USDG / 0xab093def... 90bps pool",
+      "pool_id": "0x778a632fdd85577efe9cfce4a2c9ac91b9decdb24c351f9b56e25d38fbe587b4",
+      "block_number_event": 69911752,
+      "block_number_quoted": 69911751,
+      "transaction_hash": "0xf05c2474fc1fff6960f1f07ba192d2d4134a8090df2f9041d47966159caa2b94",
+      "zero_for_one": true,
+      "input_amount_raw": "20582071",
+      "expected_output_raw": "1200000000000000000000",
+      "quoted_output_raw": "1176064978843676014090",
+      "absolute_difference": "23935021156323985910",
+      "relative_difference_percentage": "1.9946%",
+      "tolerance_threshold": "<= 2.5000%",
+      "passed": true
+    },
+    {
+      "description": "ETH / 0x4be9657e... 30bps pool",
+      "pool_id": "0x4be9657ec9002e528f4f17a5c43edc525a07f888f7b180c2afbf75e096c4f38a",
+      "block_number_event": 69911738,
+      "block_number_quoted": 69911737,
+      "transaction_hash": "0x4be4aa366a7b7dfc618c7c77607a012e8ae821f579899eb7035eb52a1ba77174",
+      "zero_for_one": true,
+      "input_amount_raw": "949420977490656912633",
+      "expected_output_raw": "638634134",
+      "quoted_output_raw": "634075493",
+      "absolute_difference": "4558641",
+      "relative_difference_percentage": "0.7138%",
+      "tolerance_threshold": "<= 2.5000%",
+      "passed": true
+    }
+  ]
+}

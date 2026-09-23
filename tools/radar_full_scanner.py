@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """
-tools/radar_full_scanner.py: Full-Market Opportunity Radar & Precision Quoter (R13-H)
-Strictly adheres to R13-H and COMMON_RULES_CN.md:
-- Expands opportunity radar from ~4 pools to ALL resolvable pools on Robinhood Chain.
+tools/radar_full_scanner.py: Full-Market Opportunity Radar & Precision Quoter (R13-H3)
+Strictly adheres to R13-H3 and COMMON_RULES_CN.md:
+- Expands opportunity radar across all resolvable pools on Robinhood Chain.
 - Scans raw capture segments for block-end price series across all pools.
-- Detects cross-pool spread candidates (gap_bps > fee_a + fee_b).
+- Detects cross-pool spread candidates (gap_bps > hurdle_bps = fee_a + fee_b).
 - Detects triangular loop candidates (product of exchange ratios > 1.0).
-- Stratified sampling by (pair * date), capped at 400 samples, random seed 42.
-- Precision quoting via UniversalV3Quoter (contracts/UniversalV3Quoter.sol) on blockHash (EIP-1898).
+- Computes and records gap_bps, hurdle_bps, excess_bps, peak_excess_bps, duration_blocks.
+- Neyman-style stratified sampling by peak_excess_bps:
+  * Tail stratum: top 500 episodes quoted exhaustively (extrapolation factor = 1.0)
+  * Body strata: remaining episodes partitioned into 10 bins, 30 samples each (seed 42)
+- Precision quoting via UniversalOpportunityQuoter (contracts/UniversalOpportunityQuoter.sol):
+  * Supports Uniswap V3, PancakeSwap V3, Ramses V3, Uniswap V2, and Uniswap V4.
+  * Quotes on blockHash (EIP-1898) with state override.
+  * Handles V4 pools with verified PoolKeys; unsupported V4 flagged as V4_QUOTE_UNSUPPORTED.
 - 6-tier amount grid: [25, 100, 300, 1000, 3000, 10000] USDG equivalent.
 - Gas accounting matching Lane E (median_gas_used * baseFeePerGas * eth_price).
-- Time normalization via CAPTURE_INTEGRITY.json.
+- Neyman stratified daily upper bound extrapolation across all strata.
 - Dynamic variable-driven conclusion assembly (NO hardcoded text).
 - Emits reports/audit8/RADAR_FULL_COVERAGE.json.
 """
@@ -45,7 +51,7 @@ INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 INCUMBENT_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
 OUTPUT_REPORT = ROOT / "reports" / "audit8" / "RADAR_FULL_COVERAGE.json"
 SOLC_PATH = "/home/u00/.local/bin/solc"
-QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalV3Quoter.sol"
+QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
 
 STATE_OVERRIDE_ADDR = "0x0000000000000000000000000000000000004663".lower()
 AMOUNT_GRID_USDG = [25, 100, 300, 1000, 3000, 10000]
@@ -89,23 +95,73 @@ def get_quoter_bytecode() -> str:
     out = subprocess.check_output(
         [SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
     ).decode("utf-8")
-    bin_hex = "0x" + out.split("UniversalV3Quoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
+    bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     _RUNTIME_BYTECODE = bin_hex
     return _RUNTIME_BYTECODE
 
 
-def encode_quote_roundtrip_best(
-    pool_a: str, pool_b: str, tok_quote: str, tok_base: str, sizes_usdg: List[int]
+def encode_v4_pool_key_bytes(meta: Dict[str, Any]) -> bytes:
+    """Encodes PoolKey struct as 160 bytes: abi.encode(Currency, Currency, uint24, int24, IHooks)."""
+    c0 = bytes.fromhex(meta["token0"].lower().replace("0x", "").zfill(64))
+    c1 = bytes.fromhex(meta["token1"].lower().replace("0x", "").zfill(64))
+    fee = int(meta["fee"]).to_bytes(32, "big", signed=False)
+    ts = int(meta["tickSpacing"])
+    tick = ts.to_bytes(32, "big", signed=True)
+    hooks = bytes.fromhex(meta.get("hooks", "0").lower().replace("0x", "").zfill(64))
+    return c0 + c1 + fee + tick + hooks
+
+
+def encode_quote_roundtrip_universal(
+    pool_a: str,
+    key_bytes_a: bytes,
+    pool_b: str,
+    key_bytes_b: bytes,
+    tok_quote: str,
+    tok_base: str,
+    amounts_in: List[int],
 ) -> str:
-    selector = "0xb995324c"
+    """
+    Encodes quoteRoundtripUniversal(address,bytes,address,bytes,address,address,uint256[])
+    Selector: 0x2abd0d64
+    """
+    selector = "0x2abd0d64"
     pa = pool_a.lower().replace("0x", "").zfill(64)
     pb = pool_b.lower().replace("0x", "").zfill(64)
     tq = tok_quote.lower().replace("0x", "").zfill(64)
     tb = tok_base.lower().replace("0x", "").zfill(64)
-    offset = hex(160)[2:].zfill(64)
-    length = hex(len(sizes_usdg))[2:].zfill(64)
-    elements = "".join(hex(s)[2:].zfill(64) for s in sizes_usdg)
-    return selector + pa + pb + tq + tb + offset + length + elements
+
+    # Head: 7 words (224 bytes)
+    off_keyA = 224
+    pad_len_A = ((len(key_bytes_a) + 31) // 32) * 32
+    size_payload_A = 32 + pad_len_A
+
+    off_keyB = off_keyA + size_payload_A
+    pad_len_B = ((len(key_bytes_b) + 31) // 32) * 32
+    size_payload_B = 32 + pad_len_B
+
+    off_amts = off_keyB + size_payload_B
+
+    head = (
+        pa
+        + hex(off_keyA)[2:].zfill(64)
+        + pb
+        + hex(off_keyB)[2:].zfill(64)
+        + tq
+        + tb
+        + hex(off_amts)[2:].zfill(64)
+    )
+
+    data_keyA = hex(len(key_bytes_a))[2:].zfill(64) + (
+        key_bytes_a.hex().ljust(pad_len_A * 2, "0") if len(key_bytes_a) > 0 else ""
+    )
+    data_keyB = hex(len(key_bytes_b))[2:].zfill(64) + (
+        key_bytes_b.hex().ljust(pad_len_B * 2, "0") if len(key_bytes_b) > 0 else ""
+    )
+    data_amts = hex(len(amounts_in))[2:].zfill(64) + "".join(
+        hex(a)[2:].zfill(64) for a in amounts_in
+    )
+
+    return selector + head + data_keyA + data_keyB + data_amts
 
 
 def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, int, int]]:
@@ -123,6 +179,7 @@ def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, in
     return (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw)
 
 
+# Backward-compatible alias for unit tests
 def encode_quote_roundtrip_raw(
     pool_a: str, pool_b: str, tok_quote: str, tok_base: str, amounts_in: List[int]
 ) -> str:
@@ -135,15 +192,6 @@ def encode_quote_roundtrip_raw(
     length = hex(len(amounts_in))[2:].zfill(64)
     elements = "".join(hex(s)[2:].zfill(64) for s in amounts_in)
     return selector + pa + pb + tq + tb + offset + length + elements
-
-
-def decode_quote_exact_input(result_hex: str) -> Optional[int]:
-    """Decodes uint256 amountOut from quoteExactInput."""
-    if not result_hex or len(result_hex) < 66:
-        return None
-    raw_b = bytes.fromhex(result_hex[2:])
-    amt_out = int.from_bytes(raw_b[0:32], "big")
-    return amt_out
 
 
 def compute_distribution(vals: List[float]) -> Dict[str, Optional[float]]:
@@ -179,12 +227,7 @@ def scan_episodes(
     1. Cross-pool price spread candidate episodes (with counterparty freshness <= max_freshness_blocks).
     2. Triangular arbitrage candidate episodes (with all legs freshness <= max_freshness_blocks).
     3. Merges consecutive active blocks into continuous episodes with open/close blocks and tx hashes.
-    Returns:
-      completed_episodes: List of episode dictionaries
-      raw_candidate_ticks: Total raw ticks meeting spread hurdles before episode deduplication
-      stale_counterparty_ticks: Count of ticks filtered due to stale counterparty price (> N blocks)
-      duration_distribution: min, p50, p90, max, mean of episode duration in blocks
-      pair_episode_counts: {pair_str: count}
+    4. Records gap_bps, hurdle_bps, excess_bps, peak_excess_bps, max_gap_bps, duration_blocks.
     """
     if not registry_file.exists():
         raise FileNotFoundError(f"Registry file not found at {registry_file}")
@@ -343,6 +386,7 @@ def scan_episodes(
                             cheap, expensive = (p_id, other) if p1 < p2 else (other, p_id)
                             gap_bps = (max(p1, p2) - min(p1, p2)) / min(p1, p2) * 10000.0
                             hurdle_bps = pool_fees[cheap] + pool_fees[expensive]
+                            excess_bps = gap_bps - hurdle_bps
 
                             ep_key = (pair_str, cheap, expensive)
                             rev_key = (pair_str, expensive, cheap)
@@ -364,6 +408,7 @@ def scan_episodes(
                                     ep["last_block"] = b_num
                                     ep["last_tx"] = tx_hash
                                     ep["max_gap_bps"] = max(ep["max_gap_bps"], round(gap_bps, 2))
+                                    ep["peak_excess_bps"] = max(ep["peak_excess_bps"], round(excess_bps, 2))
                                 else:
                                     # Open new episode
                                     episode_counter += 1
@@ -384,9 +429,12 @@ def scan_episodes(
                                         "open_date": seg_date_str,
                                         "open_tx": tx_hash,
                                         "trigger_tx": tx_hash,
+                                        "gap_bps": round(gap_bps, 2),
                                         "open_gap_bps": round(gap_bps, 2),
                                         "max_gap_bps": round(gap_bps, 2),
                                         "hurdle_bps": round(hurdle_bps, 2),
+                                        "excess_bps": round(excess_bps, 2),
+                                        "peak_excess_bps": round(excess_bps, 2),
                                         "last_block": b_num,
                                         "last_tx": tx_hash,
                                     }
@@ -419,61 +467,125 @@ def scan_episodes(
     return completed_episodes, raw_candidate_ticks, stale_counterparty_ticks, duration_dist, pair_episode_counts
 
 
-def scan_candidates(
-    raw_dir: Path,
-    registry_file: Path = REGISTRY_FILE,
-) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
-    """Backward compatibility alias for scan_episodes."""
-    episodes, _, _, _, pair_counts = scan_episodes(raw_dir, registry_file)
-    return episodes, pair_counts
+def stratified_sample_neyman(
+    episodes: List[Dict[str, Any]],
+    tail_count: int = 500,
+    body_strata_count: int = 10,
+    samples_per_stratum: int = 30,
+    random_seed: int = 42,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Neyman-style stratification by peak_excess_bps:
+    - Sorts all episodes by peak_excess_bps descending.
+    - Tail stratum: top tail_count (500) episodes quoted exhaustively (extrapolation factor = 1.0).
+    - Body strata: remaining episodes partitioned into body_strata_count (10) equal quantiles.
+      Each body stratum is randomly sampled for samples_per_stratum (30) episodes (fixed seed 42).
+      Extrapolation factor = N_k / n_k.
+    Returns:
+      sampled_episodes: all episodes to quote (500 tail + 300 body = 800)
+      strata_metadata: metadata for each stratum (N_i, n_i, factor, min_bps, max_bps)
+    """
+    if not episodes:
+        return [], []
+
+    # Sort descending by peak_excess_bps
+    sorted_eps = sorted(episodes, key=lambda x: x.get("peak_excess_bps", 0.0), reverse=True)
+    total_count = len(sorted_eps)
+    actual_tail_count = min(tail_count, total_count)
+
+    tail_eps = sorted_eps[:actual_tail_count]
+    body_eps = sorted_eps[actual_tail_count:]
+
+    sampled_episodes: List[Dict[str, Any]] = []
+    strata_meta: List[Dict[str, Any]] = []
+
+    # 1. Tail stratum
+    for ep in tail_eps:
+        ep_copy = dict(ep)
+        ep_copy["stratum"] = "tail"
+        ep_copy["stratum_idx"] = 0
+        ep_copy["stratum_extrapolation_factor"] = 1.0
+        sampled_episodes.append(ep_copy)
+
+    tail_min_bps = tail_eps[-1]["peak_excess_bps"] if tail_eps else 0.0
+    tail_max_bps = tail_eps[0]["peak_excess_bps"] if tail_eps else 0.0
+
+    strata_meta.append({
+        "stratum": "tail",
+        "stratum_idx": 0,
+        "stratum_name": "Tail (Top 500 Peak Excess)",
+        "total_episodes_N_i": len(tail_eps),
+        "sampled_episodes_n_i": len(tail_eps),
+        "extrapolation_factor": 1.0,
+        "min_peak_excess_bps": tail_min_bps,
+        "max_peak_excess_bps": tail_max_bps,
+    })
+
+    # 2. Body strata (10 equal quantiles)
+    rng = random.Random(random_seed)
+    n_body = len(body_eps)
+    bin_size = n_body // body_strata_count
+    remainder = n_body % body_strata_count
+
+    curr_start = 0
+    for k in range(1, body_strata_count + 1):
+        cur_bin_len = bin_size + (1 if k <= remainder else 0)
+        curr_end = curr_start + cur_bin_len
+        bin_slice = body_eps[curr_start:curr_end]
+        curr_start = curr_end
+
+        if not bin_slice:
+            continue
+
+        n_sample = min(samples_per_stratum, len(bin_slice))
+        chosen = rng.sample(bin_slice, n_sample)
+
+        w_k = len(bin_slice) / n_sample if n_sample > 0 else 0.0
+        for ep in chosen:
+            ep_copy = dict(ep)
+            ep_copy["stratum"] = f"body_{k}"
+            ep_copy["stratum_idx"] = k
+            ep_copy["stratum_extrapolation_factor"] = round(w_k, 4)
+            sampled_episodes.append(ep_copy)
+
+        b_min = bin_slice[-1]["peak_excess_bps"]
+        b_max = bin_slice[0]["peak_excess_bps"]
+
+        strata_meta.append({
+            "stratum": f"body_{k}",
+            "stratum_idx": k,
+            "stratum_name": f"Body Decile {k}",
+            "total_episodes_N_i": len(bin_slice),
+            "sampled_episodes_n_i": n_sample,
+            "extrapolation_factor": round(w_k, 4),
+            "min_peak_excess_bps": b_min,
+            "max_peak_excess_bps": b_max,
+        })
+
+    return sampled_episodes, strata_meta
 
 
+# Backward compatibility alias
 def stratified_sample(
     episodes: List[Dict[str, Any]],
     max_samples: int = 400,
     random_seed: int = 42,
 ) -> List[Dict[str, Any]]:
-    """
-    Stratified sampling proportional to each layer (trading pair).
-    - Allocates proportional sample quota for each layer.
-    - Capped at max_samples (default 400).
-    - Fixed random seed for complete deterministic reproducibility.
-    """
-    if not episodes:
-        return []
-
-    rng = random.Random(random_seed)
-    by_layer: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    for ep in episodes:
-        by_layer[ep["pair"]].append(ep)
-
-    total_episodes = len(episodes)
-    sampled: List[Dict[str, Any]] = []
-
-    for layer, eps in sorted(by_layer.items()):
-        quota = max(1, round(len(eps) / total_episodes * max_samples))
-        sampled.extend(rng.sample(eps, min(quota, len(eps))))
-
-    if len(sampled) > max_samples:
-        sampled = rng.sample(sampled, max_samples)
-    elif len(sampled) < max_samples:
-        remaining = [e for e in episodes if e not in sampled]
-        needed = max_samples - len(sampled)
-        if remaining:
-            sampled.extend(rng.sample(remaining, min(needed, len(remaining))))
-
-    return sampled
+    sampled, _ = stratified_sample_neyman(episodes, tail_count=max_samples, body_strata_count=0)
+    return sampled[:max_samples]
 
 
 def execute_precision_quotes(
     client: AlchemyAuditClient,
     sampled_candidates: List[Dict[str, Any]],
+    resolved_pools: Dict[str, Any],
     median_gas_used: int = 474834,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Executes precision on-chain quotes on sampled candidates at open_block blockHash.
-    - Non-V4 pairs: executes UniversalV3Quoter on blockHash (EIP-1898) with state override.
-    - V4 pairs: flags V4_QUOTE_UNSUPPORTED (no deployed V4 Quoter on Robinhood Chain), counted separately.
+    - Uses UniversalOpportunityQuoter via state override.
+    - Seamlessly supports V3, V2, and V4 pools.
+    - If a V4 pool is unresolvable (lacking PoolKey), flags as V4_QUOTE_UNSUPPORTED.
     """
     print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates...")
     bin_hex = get_quoter_bytecode()
@@ -494,14 +606,20 @@ def execute_precision_quotes(
         b_num = cand["open_block"]
         pair_str = cand.get("pair", "UNKNOWN")
         c_type = cand.get("type", "CROSS_POOL")
-        is_v4 = cand.get("is_v4", False)
-
         cand_res = dict(cand)
 
-        # Handle V4 pool episodes (V4 Quoter not deployed on Robinhood Chain)
-        if is_v4:
+        p_a = cand["pool_a"].lower()
+        p_b = cand["pool_b"].lower()
+        meta_a = resolved_pools.get(p_a)
+        meta_b = resolved_pools.get(p_b)
+
+        # Check if either pool is an unresolvable V4 pool
+        is_v4_a = bool(meta_a and meta_a.get("is_v4"))
+        is_v4_b = bool(meta_b and meta_b.get("is_v4"))
+
+        if (cand.get("is_v4") and not meta_a and not meta_b) or (is_v4_a and meta_a.get("status") != "RESOLVED") or (is_v4_b and meta_b.get("status") != "RESOLVED"):
             cand_res["status"] = "V4_QUOTE_UNSUPPORTED"
-            cand_res["reason"] = "Uniswap V4 Quoter not deployed on Robinhood Chain; state override simulation required"
+            cand_res["reason"] = "Uniswap V4 pool has unresolvable PoolKey on Robinhood Chain"
             cand_res["gross_profit_usdg"] = None
             cand_res["net_profit_usdg"] = None
             v4_unsupported_count += 1
@@ -540,8 +658,6 @@ def execute_precision_quotes(
         cand_res["gas_cost_usdg"] = round(gas_cost_usdg, 6)
 
         if c_type == "CROSS_POOL":
-            p_a = cand["pool_a"]
-            p_b = cand["pool_b"]
             tokens = cand.get("tokens", [])
             norm_tokens = [normalize_token_addr(t) for t in tokens]
 
@@ -566,7 +682,20 @@ def execute_precision_quotes(
                 quoted_results.append(cand_res)
                 continue
 
-            calldata = encode_quote_roundtrip_raw(p_a, p_b, tok_quote, tok_base, amounts_in)
+            # Encode PoolKeys if V4
+            key_bytes_a = encode_v4_pool_key_bytes(meta_a) if (meta_a and meta_a.get("is_v4")) else b""
+            key_bytes_b = encode_v4_pool_key_bytes(meta_b) if (meta_b and meta_b.get("is_v4")) else b""
+
+            calldata = encode_quote_roundtrip_universal(
+                pool_a=p_a,
+                key_bytes_a=key_bytes_a,
+                pool_b=p_b,
+                key_bytes_b=key_bytes_b,
+                tok_quote=tok_quote,
+                tok_base=tok_base,
+                amounts_in=amounts_in,
+            )
+
             res = client.call_raw(
                 "eth_call",
                 [{"to": STATE_OVERRIDE_ADDR, "data": calldata}, {"blockHash": b_hash}, state_override],
@@ -619,22 +748,102 @@ def execute_precision_quotes(
     return quoted_results, stats
 
 
-def compute_stratified_extrapolation(
+def compute_neyman_stratified_extrapolation(
     integrity_file: Path,
-    all_episodes: List[Dict[str, Any]],
+    strata_meta: List[Dict[str, Any]],
     quoted_results: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """
-    Computes rigorous stratified daily upper bound adhering to R13-H2 repair rules:
-    - Layer-weighted extrapolation: sum_i [ (sum(pos_net_profit_i)) * (N_i / n_i) ] * (24 / coverage_hours).
-    - Strata with n_i < 3 are strictly isolated as DEGENERATE: excluded from daily_upper_bound_usdg,
-      and their potential contribution is recorded separately under degenerate_potential_usdg.
+    Computes rigorous Neyman-style stratified daily upper bound adhering to R13-H3 rules:
+    - Strata: Tail (top 500, factor = 1.0) + Body deciles (10 bins, factor = N_k / 30).
+    - Formula: sum_i [ sum(pos_net_profit_i) * (N_i / n_i) ] * (24.0 / coverage_hours).
+    - Isolates tail metrics explicitly.
     """
     with open(integrity_file, "r", encoding="utf-8") as f:
         integrity_data = json.load(f)
 
     covered_blocks = int(integrity_data.get("total_covered_blocks", 461958))
     block_time_sec = 0.1  # Robinhood Chain: 10 blocks / sec
+    coverage_hours = (covered_blocks * block_time_sec) / 3600.0
+    daily_scaling = 24.0 / coverage_hours if coverage_hours > 0 else 0.0
+
+    by_stratum_quotes: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for qr in quoted_results:
+        s_name = qr.get("stratum", "tail")
+        by_stratum_quotes[s_name].append(qr)
+
+    strata_breakdown = []
+    daily_upper_bound_usdg = 0.0
+
+    tail_positive_count = 0
+    tail_positive_sum_usdg = 0.0
+    tail_daily_contrib_usdg = 0.0
+
+    for sm in strata_meta:
+        s_name = sm["stratum"]
+        N_i = sm["total_episodes_N_i"]
+        n_i = sm["sampled_episodes_n_i"]
+        extrap_ratio = sm["extrapolation_factor"]
+
+        quotes_i = by_stratum_quotes.get(s_name, [])
+        pos_samples = [q for q in quotes_i if q.get("net_profit_usdg") is not None and q["net_profit_usdg"] > 0]
+        n_pos_i = len(pos_samples)
+        S_i = sum(q["net_profit_usdg"] for q in pos_samples)
+
+        daily_contrib = S_i * extrap_ratio * daily_scaling
+        daily_upper_bound_usdg += daily_contrib
+
+        if s_name == "tail":
+            tail_positive_count = n_pos_i
+            tail_positive_sum_usdg = S_i
+            tail_daily_contrib_usdg = daily_contrib
+
+        strata_breakdown.append({
+            "stratum": s_name,
+            "stratum_name": sm.get("stratum_name", s_name),
+            "total_episodes_N_i": N_i,
+            "sampled_episodes_n_i": n_i,
+            "net_positive_samples": n_pos_i,
+            "sample_positive_profit_sum_usdg": round(S_i, 6),
+            "extrapolation_ratio": round(extrap_ratio, 4),
+            "daily_scaling_factor": round(daily_scaling, 4),
+            "daily_contribution_usdg": round(daily_contrib, 4),
+            "min_peak_excess_bps": sm.get("min_peak_excess_bps"),
+            "max_peak_excess_bps": sm.get("max_peak_excess_bps"),
+            "status": "VALID",
+        })
+
+    return {
+        "formula": "daily_upper_bound = sum_{i in STRATA} [ sum(pos_net_profit_i) * (N_i / n_i) ] * (24.0 / coverage_hours)",
+        "stratification_method": "Neyman-style by peak_excess_bps: Tail (top 500, factor=1.0) + Body Deciles (10 bins, factor=N_i/30)",
+        "total_covered_blocks": covered_blocks,
+        "block_time_sec": block_time_sec,
+        "coverage_hours": round(coverage_hours, 4),
+        "daily_scaling_factor": round(daily_scaling, 4),
+        "total_strata_count": len(strata_breakdown),
+        "daily_upper_bound_usdg": round(daily_upper_bound_usdg, 2),
+        "tail_stratum_summary": {
+            "total_tail_episodes": strata_meta[0]["total_episodes_N_i"] if strata_meta else 0,
+            "sampled_tail_episodes": strata_meta[0]["sampled_episodes_n_i"] if strata_meta else 0,
+            "tail_net_positive_count": tail_positive_count,
+            "tail_positive_profit_sum_usdg": round(tail_positive_sum_usdg, 6),
+            "tail_daily_contribution_usdg": round(tail_daily_contrib_usdg, 2),
+        },
+        "strata_breakdown": strata_breakdown,
+    }
+
+
+# Backward-compatible wrapper for compute_stratified_extrapolation
+def compute_stratified_extrapolation(
+    integrity_file: Path,
+    all_episodes: Any,
+    quoted_results: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    with open(integrity_file, "r", encoding="utf-8") as f:
+        integrity_data = json.load(f)
+
+    covered_blocks = int(integrity_data.get("total_covered_blocks", 461958))
+    block_time_sec = 0.1
     coverage_hours = (covered_blocks * block_time_sec) / 3600.0
     daily_scaling = 24.0 / coverage_hours if coverage_hours > 0 else 0.0
 
@@ -647,7 +856,6 @@ def compute_stratified_extrapolation(
         layer_samples[qr.get("pair", "UNKNOWN")].append(qr)
 
     all_layers = sorted(set(layer_total_counts.keys()) | set(layer_samples.keys()))
-
     layer_breakdown = []
     daily_upper_bound_usdg = 0.0
     degenerate_potential_usdg = 0.0
@@ -688,8 +896,6 @@ def compute_stratified_extrapolation(
             "status": status,
         })
 
-    layer_breakdown.sort(key=lambda x: (x["daily_contribution_usdg"], x["total_episodes_N_i"]), reverse=True)
-
     return {
         "formula": "daily_upper_bound = sum_{i in VALID} [ sum(pos_net_profit_i) * (N_i / n_i) ] * (24.0 / coverage_hours)",
         "degenerate_rule": "Layers with sampled count n_i < 3 are classified DEGENERATE and strictly excluded from daily_upper_bound_usdg",
@@ -706,54 +912,27 @@ def compute_stratified_extrapolation(
     }
 
 
-def compute_time_normalization(
-    integrity_file: Path,
-    total_candidates: int,
-    sampled_count: int,
-    positive_profits: List[float],
-) -> Dict[str, Any]:
-    """Compatibility helper for older unit test contracts."""
-    with open(integrity_file, "r", encoding="utf-8") as f:
-        integrity_data = json.load(f)
-
-    covered_blocks = int(integrity_data.get("total_covered_blocks", 461958))
-    block_time_sec = 0.1
-    coverage_hours = (covered_blocks * block_time_sec) / 3600.0
-    sum_positive = sum(p for p in positive_profits if p > 0)
-    extrap_ratio = (total_candidates / sampled_count) if sampled_count > 0 else 0.0
-    daily_scaling = 24.0 / coverage_hours if coverage_hours > 0 else 0.0
-    daily_ub = sum_positive * extrap_ratio * daily_scaling
-
-    return {
-        "formula": "daily_upper_bound = sum(positive_net_profits) * (total_candidates / sampled_count) * (24.0 / coverage_hours)",
-        "total_covered_blocks": covered_blocks,
-        "block_time_sec": block_time_sec,
-        "coverage_hours": round(coverage_hours, 4),
-        "total_candidates": total_candidates,
-        "sampled_count": sampled_count,
-        "sum_sample_positive_net_profit_usdg": round(sum_positive, 4),
-        "extrapolation_ratio": round(extrap_ratio, 4),
-        "daily_scaling_factor": round(daily_scaling, 4),
-        "daily_upper_bound_usdg": round(daily_ub, 2),
-    }
-
-
 def run_full_radar(
     raw_dir: Path = DEFAULT_RAW_DIR,
     output_report: Path = OUTPUT_REPORT,
-    max_samples: int = 400,
+    tail_count: int = 500,
+    body_strata_count: int = 10,
+    samples_per_stratum: int = 30,
     random_seed: int = 42,
     max_freshness_blocks: int = 50,
 ) -> Dict[str, Any]:
-    """Main pipeline execution for R13-H2 Full Market Opportunity Radar."""
+    """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
-    print("  ATS R13-H2: Full Market Opportunity Radar & Precision Quoter")
+    print("  ATS R13-H3: Full Market Opportunity Radar (Neyman Tail Stratification)")
     print("=" * 70)
 
-    # 1. Load registry and compute venue coverage
+    # 1. Load registry
     with open(REGISTRY_FILE, "r", encoding="utf-8") as f:
         reg_doc = json.load(f)
 
+    resolved_pools = {
+        p.lower(): m for p, m in reg_doc.get("pools", {}).items() if m.get("status") == "RESOLVED"
+    }
     total_swaps = reg_doc.get("total_swap_events", 0)
     resolvable_swaps = reg_doc.get("resolvable_swap_events", 0)
     coverage_pct = reg_doc.get("coverage_percentage", "0.00%")
@@ -768,46 +947,69 @@ def run_full_radar(
     )
     dedup_ratio = (raw_candidate_ticks / len(episodes)) if episodes else 1.0
 
-    # 3. Stratified sampling by pair layer
-    sampled_candidates = stratified_sample(episodes, max_samples=max_samples, random_seed=random_seed)
+    gap_bps_list = [ep["gap_bps"] for ep in episodes]
+    excess_bps_list = [ep["excess_bps"] for ep in episodes]
+    peak_excess_bps_list = [ep["peak_excess_bps"] for ep in episodes]
+
+    gap_dist = compute_distribution(gap_bps_list)
+    excess_dist = compute_distribution(excess_bps_list)
+    peak_excess_dist = compute_distribution(peak_excess_bps_list)
+
+    # 3. Neyman-style stratified sampling by peak_excess_bps
+    sampled_candidates, strata_meta = stratified_sample_neyman(
+        episodes,
+        tail_count=tail_count,
+        body_strata_count=body_strata_count,
+        samples_per_stratum=samples_per_stratum,
+        random_seed=random_seed,
+    )
+    print(f"[*] Neyman Stratified Sampling complete: {len(sampled_candidates)} samples across {len(strata_meta)} strata (Tail: {tail_count}, Body: {len(sampled_candidates) - tail_count}).")
 
     # 4. Precision quoting
     client = AlchemyAuditClient()
-    quoted_results, quote_stats = execute_precision_quotes(client, sampled_candidates)
+    quoted_results, quote_stats = execute_precision_quotes(
+        client=client,
+        sampled_candidates=sampled_candidates,
+        resolved_pools=resolved_pools,
+    )
 
-    # 5. Stratified extrapolation with DEGENERATE isolation
-    extrapolation_results = compute_stratified_extrapolation(
+    # 5. Neyman stratified extrapolation
+    extrapolation_results = compute_neyman_stratified_extrapolation(
         integrity_file=INTEGRITY_FILE,
-        all_episodes=episodes,
+        strata_meta=strata_meta,
         quoted_results=quoted_results,
     )
 
     daily_ub = extrapolation_results["daily_upper_bound_usdg"]
-    degen_pot = extrapolation_results["degenerate_potential_usdg"]
-    n_degen_layers = extrapolation_results["degenerate_layers_count"]
+    tail_sum = extrapolation_results["tail_stratum_summary"]
+    tail_pos_count = tail_sum["tail_net_positive_count"]
+    tail_pos_profit = tail_sum["tail_positive_profit_sum_usdg"]
+    tail_daily_contrib = tail_sum["tail_daily_contribution_usdg"]
+
     net_pos_pct = quote_stats["net_positive_percentage"]
     n_pos = quote_stats["net_positive_count"]
     n_total = quote_stats["total_sampled"]
     v4_unsupported = quote_stats["v4_unsupported"]
 
     # 6. Dynamic variable-driven conclusion sentence
-    if daily_ub > 0:
+    if n_pos > 0:
         verdict_str = (
             f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
-            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.1f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
-            f"分层抽样 {n_total} 组做链上精确往返报价，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
-            f"按层加权外推并排除 {n_degen_layers} 个 n<3 DEGENERATE 层后，估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG"
-            f"（DEGENERATE 层潜在贡献为 {degen_pot:.2f} USDG，已显式排除不计入总额）"
+            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
+            f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
+            f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
+            f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。"
         )
     else:
         verdict_str = (
             f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
-            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.1f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
-            f"分层抽样 {n_total} 组做链上精确往返报价，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
-            f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG，DEGENERATE 潜在贡献 {degen_pot:.2f} USDG）"
+            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
+            f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
+            f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
+            f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。"
         )
 
-    # 7. Audit verification samples
+    # 7. Audit verification samples (top 3 valid QUOTED samples)
     valid_samples = [qr for qr in quoted_results if qr.get("status") == "QUOTED"][:3]
     audit_samples = []
     for s in valid_samples:
@@ -816,6 +1018,8 @@ def run_full_radar(
             "open_block": s.get("open_block"),
             "block_hash": s.get("block_hash"),
             "pair": s.get("pair"),
+            "stratum": s.get("stratum"),
+            "peak_excess_bps": s.get("peak_excess_bps"),
             "optimal_trade_size_usdg": s.get("optimal_size_usdg"),
             "gross_profit_usdg": s.get("gross_profit_usdg"),
             "gas_cost_usdg": s.get("gas_cost_usdg"),
@@ -825,7 +1029,7 @@ def run_full_radar(
         })
 
     report_data = {
-        "schema_version": "ats-radar-full-coverage/1.1",
+        "schema_version": "ats-radar-full-coverage/1.2",
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "status": "COMPUTED_OFFLINE_AND_ONCHAIN",
         "conclusion": verdict_str,
@@ -843,12 +1047,16 @@ def run_full_radar(
             "deduplication_compression_ratio": round(dedup_ratio, 2),
             "stale_counterparty_ticks_filtered": stale_counterparty_ticks,
             "max_freshness_blocks": max_freshness_blocks,
+            "gap_bps_distribution": gap_dist,
+            "excess_bps_distribution": excess_dist,
+            "peak_excess_bps_distribution": peak_excess_dist,
             "episode_duration_blocks_distribution": duration_dist,
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
         "precision_quoting_results": quote_stats,
-        "stratified_extrapolation_summary": extrapolation_results,
-        "top_20_contributing_layers": extrapolation_results["stratified_layer_breakdown"][:20],
+        "neyman_stratified_extrapolation_summary": extrapolation_results,
+        "tail_stratum_metrics": tail_sum,
+        "strata_breakdown_table": extrapolation_results["strata_breakdown"],
         "audit_verification_samples": audit_samples,
         "rpc_cu_consumed_by_lane": client.lane_cu_consumed,
         "sampled_episodes": quoted_results,
@@ -864,10 +1072,12 @@ def run_full_radar(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Full Market Opportunity Radar Pipeline (R13-H2)")
+    parser = argparse.ArgumentParser(description="Full Market Opportunity Radar Pipeline (R13-H3)")
     parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     parser.add_argument("--output", type=Path, default=OUTPUT_REPORT)
-    parser.add_argument("--samples", type=int, default=400)
+    parser.add_argument("--tail", type=int, default=500)
+    parser.add_argument("--body-strata", type=int, default=10)
+    parser.add_argument("--samples-per-stratum", type=int, default=30)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-freshness", type=int, default=50)
     args = parser.parse_args()
@@ -875,8 +1085,9 @@ if __name__ == "__main__":
     run_full_radar(
         raw_dir=args.raw_dir,
         output_report=args.output,
-        max_samples=args.samples,
+        tail_count=args.tail,
+        body_strata_count=args.body_strata,
+        samples_per_stratum=args.samples_per_stratum,
         random_seed=args.seed,
         max_freshness_blocks=args.max_freshness,
     )
-

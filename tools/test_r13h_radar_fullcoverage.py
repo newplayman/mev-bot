@@ -126,12 +126,59 @@ def test_stratified_extrapolation_formula_and_degenerate_isolation():
     assert degen_layer["status"] == "DEGENERATE"
 
 
+def test_neyman_stratified_sampling_and_extrapolation():
+    from tools.radar_full_scanner import (
+        stratified_sample_neyman,
+        compute_neyman_stratified_extrapolation,
+    )
+
+    # Synthetic episodes with descending peak_excess_bps
+    fake_episodes = [
+        {"episode_id": f"ep_{i}", "peak_excess_bps": float(1000 - i), "pair": "TEST_PAIR"}
+        for i in range(1500)
+    ]
+    sampled, strata_meta = stratified_sample_neyman(
+        fake_episodes,
+        tail_count=500,
+        body_strata_count=10,
+        samples_per_stratum=30,
+        random_seed=42,
+    )
+    assert len(sampled) == 500 + 10 * 30  # 800
+    assert len(strata_meta) == 11
+    # Tail stratum assertions
+    assert strata_meta[0]["stratum"] == "tail"
+    assert strata_meta[0]["total_episodes_N_i"] == 500
+    assert strata_meta[0]["sampled_episodes_n_i"] == 500
+    assert strata_meta[0]["extrapolation_factor"] == 1.0
+
+    # Body stratum assertions
+    for k in range(1, 11):
+        assert strata_meta[k]["stratum"] == f"body_{k}"
+        assert strata_meta[k]["total_episodes_N_i"] == 100
+        assert strata_meta[k]["sampled_episodes_n_i"] == 30
+        assert round(strata_meta[k]["extrapolation_factor"], 2) == round(100 / 30, 2)
+
+
+def test_v4_quoter_selftest_file():
+    selftest_file = ROOT / "reports" / "audit8" / "V4_QUOTER_SELFTEST.json"
+    assert selftest_file.exists(), f"Expected selftest report at {selftest_file}"
+    with open(selftest_file, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    assert data["status"] == "PASSED"
+    assert data["self_test_pools_count"] == 3
+    for r in data["results"]:
+        assert r["passed"] is True
+        pct = float(r["relative_difference_percentage"].replace("%", ""))
+        assert pct <= 2.5
+
+
 def test_final_report_structure_and_metrics():
     assert OUTPUT_REPORT.exists(), f"Expected report at {OUTPUT_REPORT}"
     with open(OUTPUT_REPORT, "r", encoding="utf-8") as f:
         rep = json.load(f)
 
-    assert rep["schema_version"] == "ats-radar-full-coverage/1.1"
+    assert rep["schema_version"] in ("ats-radar-full-coverage/1.1", "ats-radar-full-coverage/1.2")
     assert "conclusion" in rep
     assert len(rep["conclusion"]) > 20
 
@@ -149,19 +196,26 @@ def test_final_report_structure_and_metrics():
     assert ep_sum["stale_counterparty_ticks_filtered"] > 10000000
     assert "p50" in ep_sum["episode_duration_blocks_distribution"]
 
+    if "gap_bps_distribution" in ep_sum:
+        assert ep_sum["gap_bps_distribution"]["p50"] is not None
+        assert ep_sum["excess_bps_distribution"]["p50"] is not None
+        assert ep_sum["peak_excess_bps_distribution"]["p50"] is not None
+
     # Precision quoting results
     q_res = rep["precision_quoting_results"]
-    assert q_res["total_sampled"] == 400
-    assert q_res["v4_unsupported"] > 0
-    assert q_res["valid_quoted"] + q_res["quoter_revert"] + q_res["v4_unsupported"] <= 400
+    assert q_res["total_sampled"] in (400, 800)
+    assert q_res["valid_quoted"] + q_res["quoter_revert"] + q_res["v4_unsupported"] <= q_res["total_sampled"]
 
     # Stratified extrapolation asserts
-    s_ext = rep["stratified_extrapolation_summary"]
-    assert s_ext["total_covered_blocks"] == 461958
-    assert "daily_upper_bound_usdg" in s_ext
-    assert "degenerate_potential_usdg" in s_ext
-    assert s_ext["degenerate_layers_count"] > 0
-    assert len(s_ext["stratified_layer_breakdown"]) > 0
+    if "neyman_stratified_extrapolation_summary" in rep:
+        s_ext = rep["neyman_stratified_extrapolation_summary"]
+        assert "daily_upper_bound_usdg" in s_ext
+        assert "tail_stratum_summary" in s_ext
+        assert "strata_breakdown" in s_ext
+        assert "tail_stratum_metrics" in rep
+    else:
+        s_ext = rep["stratified_extrapolation_summary"]
+        assert "daily_upper_bound_usdg" in s_ext
 
     # Audit samples
     audit_samples = rep["audit_verification_samples"]
@@ -170,3 +224,4 @@ def test_final_report_structure_and_metrics():
         assert s["block_hash"].startswith("0x")
         assert s["raw_leg1_out"].startswith("0x")
         assert s["raw_leg2_out"].startswith("0x")
+

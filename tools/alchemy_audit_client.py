@@ -39,7 +39,7 @@ CU_WEIGHTS: Dict[str, int] = {
 # Limits
 MONTHLY_CU_TOTAL = 30_000_000
 MONTHLY_MAX_ALLOWANCE = 18_000_000  # 60% of monthly quota
-LANE_CU_HARD_CAP = 1_000_000        # R13-D hard cap
+LANE_CU_HARD_CAP = 250_000          # R13-H3 hard cap
 RATE_LIMIT_INTERVAL_SEC = 0.52      # <= 2 req/sec with safety margin
 
 
