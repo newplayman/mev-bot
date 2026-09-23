@@ -1,0 +1,22 @@
+# Secrets and environment variables
+*.env
+*.env.*
+secrets*
+*.secrets
+*.key
+*.pem
+
+# Python & Node
+__pycache__/
+*.py[cod]
+node_modules/
+.pytest_cache/
+
+# Runtime and local outputs
+data/
+logs/
+reports/local/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+scratch/
