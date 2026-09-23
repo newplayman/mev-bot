@@ -1,0 +1,181 @@
+{
+  "schema_version": "v1.0.0",
+  "chain_id": 467,
+  "lane": "R13-D",
+  "generated_at_utc": "2026-09-23T17:59:05.729242+00:00",
+  "input_manifest": [
+    {
+      "path": "data/observation/episodes.jsonl",
+      "sha256": "b991736320f807fa46dd38fe36fa22a58e21315324e1dad90adc81b1035b1eaf",
+      "size_bytes": 169659,
+      "item_count": 257
+    },
+    {
+      "path": "reports/audit8/OPPORTUNITY_RADAR.json",
+      "sha256": "5527da3f78343169f762c109920246c838878c551bb9e0bdc44ee97c5839f866",
+      "size_bytes": 39580,
+      "item_count": 50
+    },
+    {
+      "path": "reports/audit8/INCUMBENT_REALIZED.json",
+      "sha256": "547b3a7833a43afad00ac32ef29dcb3ce6ae8e25e0938fea6a262d9427a0f34c",
+      "size_bytes": 35073,
+      "item_count": 253
+    },
+    {
+      "path": "reports/audit8/EXACT_ROUNDTRIP_QUOTES.json",
+      "sha256": "e01883fe3a2e2601eacb389e3c75dd614a1897243c92af1eb07769b16d55803d",
+      "size_bytes": 43409,
+      "item_count": 200
+    },
+    {
+      "path": "reports/audit8/MORPHO_SCAN_SUMMARY.json",
+      "sha256": "d992a4a17113e14acec089d369f7251409c9969198199424c61485578d733774",
+      "size_bytes": 2362,
+      "item_count": 9
+    },
+    {
+      "path": "config/topics.toml",
+      "sha256": "45ef3010c3dad4e5521a12bc7e4373fc60ce6b55dcb9b901b73d85bc941e2634",
+      "size_bytes": 6873,
+      "item_count": 9
+    }
+  ],
+  "rpc_audit_accounting": {
+    "audit_log_path": "reports/audit8/RPC_REQUEST_AUDIT.jsonl",
+    "r13d_line_range": [
+      27,
+      1582
+    ],
+    "total_requests_r13d": 1556,
+    "total_cu_consumed_r13d": 38632,
+    "cu_cap_limit": 1000000,
+    "monthly_budget_cap": 18000000,
+    "cu_budget_consumed_ratio_pct": 3.86,
+    "cu_consumed_by_method": {
+      "eth_getTransactionReceipt": 5060,
+      "eth_call": 32552,
+      "eth_getBlockByNumber": 1020
+    }
+  },
+  "three_questions_conclusions": {
+    "q1_exact_roundtrip_precision_quotes": {
+      "question": "RH 上被观测到的错位 episode，在开启块按精确链上报价做两腿往返、扣除 gas 之后，有多少是净正的？每天合计多少？",
+      "conclusion": "在抽样的 200 个真实错位 episode 中，191 个为非 Uniswap V3 Factory 池（Ramses/Pancake 等 QuoterV2 不支持，单独标记未计入 0 利润），有效链上报价 9 个；其中净正样本 5 个（占比 55.56%），样本总净正利润 1.0585 USDG，按全日外推上界约为 1.3601 USDG/天；由于有效报价样本数 n=9 < 10，依据通用规则显式标定为 DEGENERATE（退化样本）。",
+      "metrics": {
+        "total_episodes_sampled": 200,
+        "unsupported_pool_type_count": 191,
+        "valid_quoted_count": 9,
+        "net_positive_samples_count": 5,
+        "net_positive_ratio": 0.5556,
+        "sample_net_positive_profit_usdg": 1.058469,
+        "daily_extrapolated_upper_bound_usdg": 1.3601,
+        "distribution_usdg": {
+          "min": -0.052071,
+          "p50": 0.05988,
+          "p90": 0.282623,
+          "max": 0.366444,
+          "mean": 0.096126
+        },
+        "is_degenerate": true,
+        "degeneracy_reason": "有效报价样本量 n=9 小于 10 判定阈值"
+      }
+    },
+    "q2_incumbent_realized_profits": {
+      "question": "竞争对手每天实际已实现的套利利润是多少（依据回执）？",
+      "conclusion": "在核验的 253 笔在位者回执中（成功率 100.0%，中位 gasUsed=281386），全量回执累计已实现净利润为 -3677.87 USDG（其中头部套利合约实现正利如 0x51b83f8e3bc0d2e2ecd7755cc0c5e01a1c86bd62 获利 2467.12 USDG，但全量扣除 gas 后总体为负）；RouteRaceWon 事件在链上回执中实际出现 0 次（先前报告统计的 3,265 次为循环套利分类计数，并非链上真实事件）。",
+      "metrics": {
+        "total_receipts_analyzed": 253,
+        "successful_txs": 253,
+        "median_gas_used": 281386,
+        "total_net_profit_usdg": -3677.8666,
+        "top_profitable_contract": "0x51b83f8e3bc0d2e2ecd7755cc0c5e01a1c86bd62",
+        "top_contract_net_profit_usdg": 2467.1241,
+        "route_race_won_analysis": {
+          "signature": "RouteRaceWon(bytes32,address,uint256)",
+          "keccak": "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d",
+          "events_observed_count": 0,
+          "verified_in_receipts": false,
+          "finding": "RouteRaceWon event topic 0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d was NOT emitted in any analyzed receipts. Prior reports counted cyclic arbs rather than authentic decoded events."
+        }
+      }
+    },
+    "q3_morpho_activity": {
+      "question": "Morpho 有没有值得跟踪的清算或闪电贷活动？",
+      "conclusion": "未知：历史采集未订阅 Morpho 事件，已于 2026-09-24T01:34:09+08:00 起向前采集",
+      "metrics": {
+        "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+        "status": "FORWARD_CAPTURE_CONFIGURED",
+        "historical_events_found": 25,
+        "forward_capture_topics_count": 9,
+        "transition_timestamp": "2026-09-24T01:34:09+08:00",
+        "config_file": "config/topics.toml"
+      }
+    }
+  },
+  "verification_samples_for_auditor": [
+    {
+      "sample_index": 3,
+      "episode_id": "ep-69917378-0x52e65b17fb",
+      "open_block": 69917378,
+      "block_hash": "0xad7ffe38932f3f5b4aa4bdb7e2cb7f2aa141af1dcd5c751fbca7b5a13e5a37fc",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.301945,
+      "gas_cost_usdg": 0.040277,
+      "net_profit_usdg": 0.261668,
+      "is_net_positive": true,
+      "leg1_call": {
+        "audit_log_line": 1449,
+        "response_sha256": "621c009063df948337204cf4259de2490b0df3c5bc844abad4a50b38f2a24f8a",
+        "quoter_raw_return_hex": "0x0000000000000000000000000000000000000000000000000f23301c2e6304b6000000000000000000000000000000000000000000036fd2dd562f1c4b2b5bbf00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000016556"
+      },
+      "leg2_call": {
+        "audit_log_line": 1450,
+        "response_sha256": "bc3b9e05d800536be4a195454fc06ebd6cf2205bb3d50bd336cc46d6ea1d957f",
+        "quoter_raw_return_hex": "0x00000000000000000000000000000000000000000000000000000000b2d4f97900000000000000000000000000000000000000000003701978378cb49cfad4590000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000001a90f"
+      }
+    },
+    {
+      "sample_index": 5,
+      "episode_id": "ep-70579515-0x52e65b17fb",
+      "open_block": 70579515,
+      "block_hash": "0x1621d844d1ca9db7ac313e04b267294b631af66de42cc2472b53ca2fe8ffd1ab",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.213432,
+      "gas_cost_usdg": 0.039495,
+      "net_profit_usdg": 0.173937,
+      "is_net_positive": true,
+      "leg1_call": {
+        "audit_log_line": 1501,
+        "response_sha256": "3b7a7b20589909843a65981b37d28321f7056a0f6774ebe903d653d197a95d21",
+        "quoter_raw_return_hex": "0x0000000000000000000000000000000000000000000000000faccf6e9633b15b00000000000000000000000000000000000000000003609add0d7e846b4224610000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001656a"
+      },
+      "leg2_call": {
+        "audit_log_line": 1502,
+        "response_sha256": "e4a053e30f6be63593aa42f64cc3a82992fccabcd1fd36b27620ad16ba1b4b57",
+        "quoter_raw_return_hex": "0x00000000000000000000000000000000000000000000000000000000b2d39fb80000000000000000000000000000000000000000000360d74f591b2b71af0d8400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000019403"
+      }
+    },
+    {
+      "sample_index": 8,
+      "episode_id": "ep-70326096-0x52e65b17fb",
+      "open_block": 70326096,
+      "block_hash": "0x2b86583851b35a3a0c3513db59a2b2f71984ca342e47161dae4bcd93a01dbd46",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.408591,
+      "gas_cost_usdg": 0.042147,
+      "net_profit_usdg": 0.366444,
+      "is_net_positive": true,
+      "leg1_call": {
+        "audit_log_line": 1579,
+        "response_sha256": "d3c9c05d1626da35f4f028263521127487defaf13a7657056f7cc4f083ab9cfb",
+        "quoter_raw_return_hex": "0x0000000000000000000000000000000000000000000000000f255d37a080cf31000000000000000000000000000000000000000000036f935712ba1c46f6d1a300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016536"
+      },
+      "leg2_call": {
+        "audit_log_line": 1580,
+        "response_sha256": "1da38bd5a6fa4dde75aafa06606310b305902e1722fd3ea373392f7f4e777d57",
+        "quoter_raw_return_hex": "0x00000000000000000000000000000000000000000000000000000000b2d69a0f000000000000000000000000000000000000000000036fdf37f2eb9abd695a4e000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000193ad"
+      }
+    }
+  ]
+}

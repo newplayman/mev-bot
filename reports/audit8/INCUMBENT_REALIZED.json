@@ -1,0 +1,936 @@
+{
+  "schema_version": "ats-incumbent-realized-profit/1.0",
+  "chain_id": 4663,
+  "status": "INCUMBENT_REALIZED_PROFIT_COMPUTED",
+  "generated_at_utc": "2026-09-23T17:42:43.347811+00:00",
+  "summary": {
+    "total_receipts_analyzed": 253,
+    "successful_txs": 253,
+    "failed_txs": 0,
+    "median_gas_used": 281386,
+    "daily_breakdown": {
+      "2026-09-23": {
+        "tx_count": 253,
+        "success_count": 253,
+        "total_profit_usdg": -3677.8666,
+        "is_degenerate": false
+      }
+    },
+    "top_10_contracts": [
+      {
+        "contract_address": "0x51b83f8e3bc0d2e2ecd7755cc0c5e01a1c86bd62",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 2467.1241,
+        "mean_gas_used": 469821.5
+      },
+      {
+        "contract_address": "0xc828e5038d09865872fc99fe76ae499f60c4ae9b",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 1951.2916,
+        "mean_gas_used": 282174.0
+      },
+      {
+        "contract_address": "0xc49663f88f1cfb448fa8730f960829ca3a470c13",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 773.4118,
+        "mean_gas_used": 323638.0
+      },
+      {
+        "contract_address": "0x957ebd5c280a5409f25a71086617b935838671db",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 122.8519,
+        "mean_gas_used": 220833.0
+      },
+      {
+        "contract_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+        "attempts": 5,
+        "successful_attempts": 5,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 86.9188,
+        "mean_gas_used": 1154896.4
+      },
+      {
+        "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+        "attempts": 27,
+        "successful_attempts": 27,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 3.8101,
+        "mean_gas_used": 165047.0
+      },
+      {
+        "contract_address": "0xed4728d89bd4ef81177d8f5448f9bd1bae4e23e3",
+        "attempts": 3,
+        "successful_attempts": 3,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 0.897,
+        "mean_gas_used": 548808.3
+      },
+      {
+        "contract_address": "0xe6869b26136c3192ec3af0932597fd3777bab872",
+        "attempts": 7,
+        "successful_attempts": 7,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 0.7997,
+        "mean_gas_used": 426891.0
+      },
+      {
+        "contract_address": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+        "attempts": 4,
+        "successful_attempts": 4,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 0.527,
+        "mean_gas_used": 330998.0
+      },
+      {
+        "contract_address": "0xa8f21417999f79de5062dc4a275004b5780b77a0",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "success_rate": 1.0,
+        "total_net_profit_usdg": 0.3292,
+        "mean_gas_used": 338164.0
+      }
+    ],
+    "route_race_won_analysis": {
+      "signature": "RouteRaceWon(bytes32,address,uint256)",
+      "keccak": "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d",
+      "events_observed_count": 0,
+      "verified_in_receipts": false,
+      "finding": "RouteRaceWon event topic 0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d was NOT emitted in any analyzed receipts. Prior reports counted cyclic arbs rather than authentic decoded events."
+    },
+    "cu_consumed_task3": 11222
+  },
+  "samples": [
+    {
+      "tx_hash": "0x2f7865752b9de0b91d03e4e9819d3b6dfde7f40591991424d1c11abc912fdd4e",
+      "block_number": 69754375,
+      "date": "2026-09-23",
+      "contract_address": "0x524a5114848c5cba631998d89771f1f13b3265d9",
+      "sender_address": "0x170c025b622060ec23d2b8120f1a082aa8726858",
+      "status": "SUCCESS",
+      "gas_used": 276832,
+      "effective_gas_price_wei": 50266000,
+      "gas_cost_usdg": 0.038224,
+      "gross_profit_usdg": 0.041871,
+      "net_profit_usdg": 0.003647,
+      "eth_price_usd": 2746.93,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 15242956986035
+      }
+    },
+    {
+      "tx_hash": "0xe22dde60d9f609fc0195d8833f992307acd7a41db2df1640ef81686a413ce73d",
+      "block_number": 69907609,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 116184,
+      "effective_gas_price_wei": 52738000,
+      "gas_cost_usdg": 0.016907,
+      "gross_profit_usdg": -0.412363,
+      "net_profit_usdg": -0.42927,
+      "eth_price_usd": 2759.34,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 5763518435,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -2088881333333699052
+      }
+    },
+    {
+      "tx_hash": "0xba0f22a4382a0687ca9f4806e8235630ae0b3c2c9d25818de6475aeca61c380f",
+      "block_number": 69907609,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0x96dcdec755aa8bdbe22278e631879e3addc1a24c",
+      "status": "SUCCESS",
+      "gas_used": 163983,
+      "effective_gas_price_wei": 52738000,
+      "gas_cost_usdg": 0.023863,
+      "gross_profit_usdg": -0.00023,
+      "net_profit_usdg": -0.024093,
+      "eth_price_usd": 2759.34,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 209646112,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -75977027896660954
+      }
+    },
+    {
+      "tx_hash": "0x57b7e53da2a4dc339465920bf33dd77e15bb2d541ff623fd4d45a0b883724770",
+      "block_number": 69907610,
+      "date": "2026-09-23",
+      "contract_address": "0x9a7285c542e46c91da2acbf016a680b8c6d8ca90",
+      "sender_address": "0xc2bc99c291765df9cc3beff01c5b0bfe66929e39",
+      "status": "SUCCESS",
+      "gas_used": 233133,
+      "effective_gas_price_wei": 52784000,
+      "gas_cost_usdg": 0.033954,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.033954,
+      "eth_price_usd": 2759.17,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x834fa65ce375481642b1638789a52c26d513dffed0fbea8ebb97e64d7bea9392",
+      "block_number": 69907612,
+      "date": "2026-09-23",
+      "contract_address": "0x7e9c97c3abc5bce23b182b05bbe5833ce0588894",
+      "sender_address": "0xef0be7f3e21637e9ee62488b9c35d569d6814f85",
+      "status": "SUCCESS",
+      "gas_used": 238203,
+      "effective_gas_price_wei": 51676000,
+      "gas_cost_usdg": 0.033963,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.033963,
+      "eth_price_usd": 2759.08,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x1e825220c7520bc519ca2b654349146d6e0ae2dafcfc2ff07926dcb6953187ea",
+      "block_number": 69908571,
+      "date": "2026-09-23",
+      "contract_address": "0x7ab338fde039feb0da5a38d90d1a08fff1c31af0",
+      "sender_address": "0xc991eb871ad263d1eab1672b6011db35326cf2e4",
+      "status": "SUCCESS",
+      "gas_used": 1267677,
+      "effective_gas_price_wei": 52168000,
+      "gas_cost_usdg": 0.182354,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.182354,
+      "eth_price_usd": 2757.42,
+      "token_deltas_raw": {
+        "0x82ef09793c78f7cb6a2b6696fcdca8e1c3581e18": -588373287486826746275821
+      }
+    },
+    {
+      "tx_hash": "0xb8835788fcd67aa101dd729ad5c4d003229f8300dbf5a18f225b1f6ecf2b376a",
+      "block_number": 69908668,
+      "date": "2026-09-23",
+      "contract_address": "0xed1c3dea98faeb5ffd953ae255e53897bd068d94",
+      "sender_address": "0xf6c6ab419b0d8a07349a6b010c4770f21187ce7f",
+      "status": "SUCCESS",
+      "gas_used": 887791,
+      "effective_gas_price_wei": 52030000,
+      "gas_cost_usdg": 0.127313,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.127313,
+      "eth_price_usd": 2756.18,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x71e34f1075e29c7de1ee886a73466187c655aaeffe6e9e90c56c3d8ee205ce64",
+      "block_number": 69908668,
+      "date": "2026-09-23",
+      "contract_address": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "sender_address": "0xada5bb90d0de0bd1b6f3938708f49295a8d1f7cb",
+      "status": "SUCCESS",
+      "gas_used": 2209569,
+      "effective_gas_price_wei": 52920000,
+      "gas_cost_usdg": 0.322281,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.322281,
+      "eth_price_usd": 2756.18,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x78d802837a4bca858fa70f2e39d0fd4fdc87721d9ca0c8d290c1524a093c21ea",
+      "block_number": 69908669,
+      "date": "2026-09-23",
+      "contract_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "sender_address": "0x330af12276d8ee69151507d4ae2e248aea944819",
+      "status": "SUCCESS",
+      "gas_used": 138631,
+      "effective_gas_price_wei": 52106000,
+      "gas_cost_usdg": 0.019917,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.019917,
+      "eth_price_usd": 2757.2,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xa622d6acb72f73066cf709eff704477707451a0863ab66ebce6233684a2e2f63",
+      "block_number": 69910917,
+      "date": "2026-09-23",
+      "contract_address": "0x55c20f86d1aac3282782ab7646e704cdbaf36599",
+      "sender_address": "0x846fa6055e391d011d2a504142b0577ccf40881e",
+      "status": "SUCCESS",
+      "gas_used": 313956,
+      "effective_gas_price_wei": 51988000,
+      "gas_cost_usdg": 0.044967,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.044967,
+      "eth_price_usd": 2754.98,
+      "token_deltas_raw": {
+        "0xdb238cd89c8d9d88e4f3de144297902b3ba4f3e3": -3137099213606725510683888
+      }
+    },
+    {
+      "tx_hash": "0x30ed45acc9fcadfcccc16ca1a506268bf038d05d221c27650de22c5c24647428",
+      "block_number": 69910945,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0x96dcdec755aa8bdbe22278e631879e3addc1a24c",
+      "status": "SUCCESS",
+      "gas_used": 187572,
+      "effective_gas_price_wei": 51902000,
+      "gas_cost_usdg": 0.026821,
+      "gross_profit_usdg": -0.003825,
+      "net_profit_usdg": -0.030646,
+      "eth_price_usd": 2754.99,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 190639576,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -69199195002203283
+      }
+    },
+    {
+      "tx_hash": "0xc5db2316ddb336a48f0777472ba2412318420d4c3c08f84e1ac9e43dd9d5e0e6",
+      "block_number": 69910953,
+      "date": "2026-09-23",
+      "contract_address": "0x204faca1764b154221e35c0d20abb3c525710498",
+      "sender_address": "0x6a0189873adc4deba368dcd9ea16d998bb0655ec",
+      "status": "SUCCESS",
+      "gas_used": 275823,
+      "effective_gas_price_wei": 52198000,
+      "gas_cost_usdg": 0.039664,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.039664,
+      "eth_price_usd": 2754.97,
+      "token_deltas_raw": {
+        "0xc0d6457c16cc70d6790dd43521c899c87ce02f35": 1115752045841462959
+      }
+    },
+    {
+      "tx_hash": "0xee33708fc8ec1e7e79ae5753bc25c197973af26504aa8920c3782162a62c3c76",
+      "block_number": 69910953,
+      "date": "2026-09-23",
+      "contract_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+      "sender_address": "0x22a1f7fb6c6b58231ea893dab498be45d57a116c",
+      "status": "SUCCESS",
+      "gas_used": 573609,
+      "effective_gas_price_wei": 52540000,
+      "gas_cost_usdg": 0.083028,
+      "gross_profit_usdg": -5.0,
+      "net_profit_usdg": -5.083028,
+      "eth_price_usd": 2754.97,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -5000000,
+        "0x302dacc52492095fb054937112a5aac4617ecfb3": 99336845828018843694570
+      }
+    },
+    {
+      "tx_hash": "0x3b1318b723ef282fa79963569734dcd89a0a12cc620262171da60fbec9ce693f",
+      "block_number": 69911778,
+      "date": "2026-09-23",
+      "contract_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "sender_address": "0x3d8f0c85b118a1238c54df859a8968039ae6be43",
+      "status": "SUCCESS",
+      "gas_used": 133180,
+      "effective_gas_price_wei": 52066000,
+      "gas_cost_usdg": 0.019073,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.019073,
+      "eth_price_usd": 2750.56,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xaf9990473bee7d84a2825bb346f38e22bf42437946fc3dac46347c32dd77dbeb",
+      "block_number": 69911780,
+      "date": "2026-09-23",
+      "contract_address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "sender_address": "0x43375ce534ea8d3b6b8876186084044f03578826",
+      "status": "SUCCESS",
+      "gas_used": 1785859,
+      "effective_gas_price_wei": 51676000,
+      "gas_cost_usdg": 0.25381,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.25381,
+      "eth_price_usd": 2750.25,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x536ded16c8fa776eb69ea15094b82e53b3ef75c1b738a877cf4e61e57986319a",
+      "block_number": 69911780,
+      "date": "2026-09-23",
+      "contract_address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "sender_address": "0xd67f494aad41cf54845925edf2950a12ead78c83",
+      "status": "SUCCESS",
+      "gas_used": 246435,
+      "effective_gas_price_wei": 51676000,
+      "gas_cost_usdg": 0.035024,
+      "gross_profit_usdg": -0.027875,
+      "net_profit_usdg": -0.062899,
+      "eth_price_usd": 2750.25,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 277859052,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -101040648237191004
+      }
+    },
+    {
+      "tx_hash": "0xd24391a9f782bf0318000d0ed8e4606b5191ba57249488b8a3be2c7bf77280ec",
+      "block_number": 69912054,
+      "date": "2026-09-23",
+      "contract_address": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "sender_address": "0x5c0836451b26edf2744061cbf2271257e1bcfdb1",
+      "status": "SUCCESS",
+      "gas_used": 123287,
+      "effective_gas_price_wei": 51984000,
+      "gas_cost_usdg": 0.017646,
+      "gross_profit_usdg": -0.122724,
+      "net_profit_usdg": -0.14037,
+      "eth_price_usd": 2753.35,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 476179435502973892,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -1311210741
+      }
+    },
+    {
+      "tx_hash": "0x3d5ef066a56f0c354532b8cdfe767dcb0a35be866facbe3ad1df1139db010843",
+      "block_number": 69912108,
+      "date": "2026-09-23",
+      "contract_address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "sender_address": "0x4337002c5702ce424cb62a56ca038e31e1d4a93d",
+      "status": "SUCCESS",
+      "gas_used": 534936,
+      "effective_gas_price_wei": 51676000,
+      "gas_cost_usdg": 0.07611,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.07611,
+      "eth_price_usd": 2753.29,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x86535ced62dda94d11f00efb353b841529d8ca874e3cb1240ed686eada01b817",
+      "block_number": 69914656,
+      "date": "2026-09-23",
+      "contract_address": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "sender_address": "0x6085932878d587332419ac976fc13d98eba6fdab",
+      "status": "SUCCESS",
+      "gas_used": 1778110,
+      "effective_gas_price_wei": 51656000,
+      "gas_cost_usdg": 0.252954,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.252954,
+      "eth_price_usd": 2753.99,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x516282e154b974586f2976c976adbd19b624dfdf6fe89186a42aac9889c42968",
+      "block_number": 69917379,
+      "date": "2026-09-23",
+      "contract_address": "0xd8e68548b6bde6b67b38a3726a1500ec40003af5",
+      "sender_address": "0xac9fa99703b79472fd672062bc80749bed981d6c",
+      "status": "SUCCESS",
+      "gas_used": 411014,
+      "effective_gas_price_wei": 51640000,
+      "gas_cost_usdg": 0.058382,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.058382,
+      "eth_price_usd": 2750.64,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xf74916352c893257ef6099f5945859ab476559c4684a100464041a2b519c84b7",
+      "block_number": 69917786,
+      "date": "2026-09-23",
+      "contract_address": "0xaea09375e616d7faaeebd8b17269bafee3084bbf",
+      "sender_address": "0xebf7c07850edb40b63ec2a4c75388eff98275609",
+      "status": "SUCCESS",
+      "gas_used": 295995,
+      "effective_gas_price_wei": 51706000,
+      "gas_cost_usdg": 0.042128,
+      "gross_profit_usdg": 0.111412,
+      "net_profit_usdg": 0.069284,
+      "eth_price_usd": 2752.64,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 111412
+      }
+    },
+    {
+      "tx_hash": "0x39fcb1b31159d0a016638df663485b73e9b99c460d44c2e75c131bb33042fd3e",
+      "block_number": 69918687,
+      "date": "2026-09-23",
+      "contract_address": "0x9231e007941a7eefd3218663024c9c7ecfdfcb0a",
+      "sender_address": "0x25b5968af91d85e2eeb9c75bbbfd662b656e7793",
+      "status": "SUCCESS",
+      "gas_used": 306499,
+      "effective_gas_price_wei": 51640000,
+      "gas_cost_usdg": 0.043528,
+      "gross_profit_usdg": 0.1207,
+      "net_profit_usdg": 0.077173,
+      "eth_price_usd": 2750.11,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 43889261568549
+      }
+    },
+    {
+      "tx_hash": "0xbed623e72c7f9fe36cec4f434ab74becb1ecec895552b88e670cae9dc05f4b97",
+      "block_number": 70318067,
+      "date": "2026-09-23",
+      "contract_address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "sender_address": "0x43375ce21e2c538a13bd3b46dd5c6001ca7c9b7c",
+      "status": "SUCCESS",
+      "gas_used": 1388934,
+      "effective_gas_price_wei": 55192000,
+      "gas_cost_usdg": 0.21106,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.21106,
+      "eth_price_usd": 2753.27,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xff91329f404d67a72930c334e1681fc13a21c015a3d7420fa67adaff676808ad",
+      "block_number": 70318873,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 117006,
+      "effective_gas_price_wei": 54758000,
+      "gas_cost_usdg": 0.017632,
+      "gross_profit_usdg": -0.120855,
+      "net_profit_usdg": -0.138487,
+      "eth_price_usd": 2751.97,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 469296906572602992,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -1291611193
+      }
+    },
+    {
+      "tx_hash": "0xa2a62deca17e71486d4b521d0b7554515c09ff9bb512d6c1933fd671e4152158",
+      "block_number": 70318883,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0x96dcdec755aa8bdbe22278e631879e3addc1a24c",
+      "status": "SUCCESS",
+      "gas_used": 198452,
+      "effective_gas_price_wei": 55066000,
+      "gas_cost_usdg": 0.030076,
+      "gross_profit_usdg": 0.027894,
+      "net_profit_usdg": -0.002182,
+      "eth_price_usd": 2752.21,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 147948574019131891,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -407158278
+      }
+    },
+    {
+      "tx_hash": "0x10710b09ef7efe9f0bf6e8d5beddf39749c4e4c62ec287b7da877c5bd4376bb2",
+      "block_number": 70319167,
+      "date": "2026-09-23",
+      "contract_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "sender_address": "0x28371b5899296204991033a9bfc4e1cf07411443",
+      "status": "SUCCESS",
+      "gas_used": 133187,
+      "effective_gas_price_wei": 55530000,
+      "gas_cost_usdg": 0.020345,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.020345,
+      "eth_price_usd": 2750.82,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xecba6739665fda849a7139b082aecf02b8828e81a6767f32b851c863c58ec62f",
+      "block_number": 70319167,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xb32e91ca4c6f18fe31b9caae15020a1dd6d98071",
+      "status": "SUCCESS",
+      "gas_used": 255820,
+      "effective_gas_price_wei": 55530000,
+      "gas_cost_usdg": 0.039077,
+      "gross_profit_usdg": 0.095157,
+      "net_profit_usdg": 0.056079,
+      "eth_price_usd": 2750.82,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 494745201,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -179818970544049364
+      }
+    },
+    {
+      "tx_hash": "0x0b20eaa88bdc0a0772cd5e9071992e7dada4c244e34f90fc4626d37d2ee0b0af",
+      "block_number": 70319169,
+      "date": "2026-09-23",
+      "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+      "sender_address": "0xd712127dfa03f4b4d592d419119f09811ff70df6",
+      "status": "SUCCESS",
+      "gas_used": 507448,
+      "effective_gas_price_wei": 56360000,
+      "gas_cost_usdg": 0.078668,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.078668,
+      "eth_price_usd": 2750.65,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xf4af541c5792bf3c34a6213f1f91a50243b8154ec76efdfef4aef44f23030d56",
+      "block_number": 70321561,
+      "date": "2026-09-23",
+      "contract_address": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "sender_address": "0x6085932878d587332419ac976fc13d98eba6fdab",
+      "status": "SUCCESS",
+      "gas_used": 696929,
+      "effective_gas_price_wei": 54954000,
+      "gas_cost_usdg": 0.105272,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.105272,
+      "eth_price_usd": 2748.69,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xc8997fa0781159ca9bd9289f1d89da6fb242471656b3f3e74d4866669749dfa8",
+      "block_number": 70321573,
+      "date": "2026-09-23",
+      "contract_address": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+      "sender_address": "0x9e274c3fbcc7997152ce41d0364dfd797ed9218b",
+      "status": "SUCCESS",
+      "gas_used": 1210167,
+      "effective_gas_price_wei": 55088000,
+      "gas_cost_usdg": 0.183245,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.183245,
+      "eth_price_usd": 2748.71,
+      "token_deltas_raw": {
+        "0x776cb954304d16cff68f41cb592d4ee90a921e18": -7014985782755564235501618
+      }
+    },
+    {
+      "tx_hash": "0x83cd3c319bce5a79b52c5f9e5b7ddafc8586e3acc6e84eea027b0d2150fd6cee",
+      "block_number": 70321948,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 115684,
+      "effective_gas_price_wei": 54780000,
+      "gas_cost_usdg": 0.017416,
+      "gross_profit_usdg": -0.125148,
+      "net_profit_usdg": -0.142564,
+      "eth_price_usd": 2748.28,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 490832021707050306,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -1349068346
+      }
+    },
+    {
+      "tx_hash": "0xa6dd4eb2f3b67c3ecc4f4d95da05aa2bbc609fe6512b810a9101c25d075b6a22",
+      "block_number": 70326097,
+      "date": "2026-09-23",
+      "contract_address": "0xa65b61d054457d002e0a258b5bd03e79b8012b7b",
+      "sender_address": "0xa65b61d054457d002e0a258b5bd03e79b8012b7b",
+      "status": "SUCCESS",
+      "gas_used": 273759,
+      "effective_gas_price_wei": 54540000,
+      "gas_cost_usdg": 0.041041,
+      "gross_profit_usdg": 0.191486,
+      "net_profit_usdg": 0.150444,
+      "eth_price_usd": 2748.77,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 69662337189234
+      }
+    },
+    {
+      "tx_hash": "0xfc6bc9cf8635b229e053daba5037c30449b8105785fd123d7cbfb3c1f38111f3",
+      "block_number": 70326238,
+      "date": "2026-09-23",
+      "contract_address": "0x6338379336d6bd0a41cd7b6c96ebce02bdf25413",
+      "sender_address": "0x2171a1b6c8753920330a3b58d9305b277057dd3f",
+      "status": "SUCCESS",
+      "gas_used": 1261173,
+      "effective_gas_price_wei": 55044000,
+      "gas_cost_usdg": 0.190789,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.190789,
+      "eth_price_usd": 2748.32,
+      "token_deltas_raw": {
+        "0x6609efb4ef2870e290e1efb3b6d4f9dc0b01d000": 783233779987
+      }
+    },
+    {
+      "tx_hash": "0xd806ca3b22905160e390a5e06118fc34e6dbe0e8d476ca6f7c65c4037210b5cb",
+      "block_number": 70327661,
+      "date": "2026-09-23",
+      "contract_address": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "sender_address": "0x26518093c74f6a4f49900d267acb8db04c409614",
+      "status": "SUCCESS",
+      "gas_used": 124062,
+      "effective_gas_price_wei": 54750000,
+      "gas_cost_usdg": 0.018676,
+      "gross_profit_usdg": -0.041263,
+      "net_profit_usdg": -0.059939,
+      "eth_price_usd": 2749.57,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 152410537343866736,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -419104184
+      }
+    },
+    {
+      "tx_hash": "0xf2e5b0180a42ba5964ca37ff919d9c8daf8aeec99267737a7fa844600ba7f933",
+      "block_number": 70339618,
+      "date": "2026-09-23",
+      "contract_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "sender_address": "0x0ffa1e637b201a5d6eceee79d32e8cdb8d8634b9",
+      "status": "SUCCESS",
+      "gas_used": 170936,
+      "effective_gas_price_wei": 55452000,
+      "gas_cost_usdg": 0.025991,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.025991,
+      "eth_price_usd": 2742.0,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x786243a7e817bc204c82ae1939f20fcb49541a2dc24991a4fb397db869462a76",
+      "block_number": 70341738,
+      "date": "2026-09-23",
+      "contract_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c",
+      "sender_address": "0x6f0ce13ee94c372f90a300e471688574d5bbf06d",
+      "status": "SUCCESS",
+      "gas_used": 204065,
+      "effective_gas_price_wei": 55470000,
+      "gas_cost_usdg": 0.031011,
+      "gross_profit_usdg": 0.112199,
+      "net_profit_usdg": 0.081187,
+      "eth_price_usd": 2739.65,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 40953588191157
+      }
+    },
+    {
+      "tx_hash": "0x3fbafc37229df92c55ed8c1fa4967db6733b6e04b6998d0ab6df67af461d5839",
+      "block_number": 70344204,
+      "date": "2026-09-23",
+      "contract_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "sender_address": "0x3d8f0c85b118a1238c54df859a8968039ae6be43",
+      "status": "SUCCESS",
+      "gas_used": 260469,
+      "effective_gas_price_wei": 54426000,
+      "gas_cost_usdg": 0.038837,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.038837,
+      "eth_price_usd": 2739.59,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x2b2960c9ab220bcd1cbfbdd12eab36350b43086d50853c9f265bc9b0cb307f68",
+      "block_number": 70344204,
+      "date": "2026-09-23",
+      "contract_address": "0xe9dc572d46974dc80eb301d06d7d3861df27a50c",
+      "sender_address": "0xd96137328bf6639ddf7fc66622670809d3b7a422",
+      "status": "SUCCESS",
+      "gas_used": 340026,
+      "effective_gas_price_wei": 54426000,
+      "gas_cost_usdg": 0.0507,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.0507,
+      "eth_price_usd": 2739.59,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x52bd6961cff67653b4e8ab9050965b67a26f122f7e5c08a291a6582cb371ae62",
+      "block_number": 70344388,
+      "date": "2026-09-23",
+      "contract_address": "0xe6869b26136c3192ec3af0932597fd3777bab872",
+      "sender_address": "0x66cbc7e161c4683e48decd13ee1f4495ea848e18",
+      "status": "SUCCESS",
+      "gas_used": 395955,
+      "effective_gas_price_wei": 54932000,
+      "gas_cost_usdg": 0.059537,
+      "gross_profit_usdg": 0.053044,
+      "net_profit_usdg": -0.006494,
+      "eth_price_usd": 2737.26,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 19378298780227
+      }
+    },
+    {
+      "tx_hash": "0xfd09b2224d5ad17b27c4bf9cbd90e04123ebef761e75a465bc067069ed9f7d41",
+      "block_number": 70344409,
+      "date": "2026-09-23",
+      "contract_address": "0x9a7285c542e46c91da2acbf016a680b8c6d8ca90",
+      "sender_address": "0xc2bc99c291765df9cc3beff01c5b0bfe66929e39",
+      "status": "SUCCESS",
+      "gas_used": 231439,
+      "effective_gas_price_wei": 54170000,
+      "gas_cost_usdg": 0.034309,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.034309,
+      "eth_price_usd": 2736.6,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x6fd02c2ad613cb08bb30905503c8804cfb0e5f9a616e29c2e55e171c63871ef3",
+      "block_number": 70344513,
+      "date": "2026-09-23",
+      "contract_address": "0xff03972bc51b34ce3e74e3b99079d49cf885b328",
+      "sender_address": "0x6a41697a5c1d725ba787dfb3903e1e0338c9b131",
+      "status": "SUCCESS",
+      "gas_used": 274067,
+      "effective_gas_price_wei": 54910000,
+      "gas_cost_usdg": 0.041169,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.041169,
+      "eth_price_usd": 2735.66,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0x8775e8a54b9a9aa15dc5fb73b17b984707321b0d7cc93deca72a12a4a6b042c0",
+      "block_number": 70344516,
+      "date": "2026-09-23",
+      "contract_address": "0xcd4888064b89181dd3a1866646794d67230d80dc",
+      "sender_address": "0xafcfc21b901d16c96fa6f1fba665a5d981bbc7bc",
+      "status": "SUCCESS",
+      "gas_used": 253758,
+      "effective_gas_price_wei": 54106000,
+      "gas_cost_usdg": 0.037557,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.037557,
+      "eth_price_usd": 2735.43,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xe186aa80eb3a6f5fd8cf5e3a7a4d4d6cf17200031baf15c8d4c4c2ad31c11001",
+      "block_number": 70344561,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 116263,
+      "effective_gas_price_wei": 54312000,
+      "gas_cost_usdg": 0.017288,
+      "gross_profit_usdg": -0.400014,
+      "net_profit_usdg": -0.417302,
+      "eth_price_usd": 2737.78,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 1935980207630986750,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -5300679234
+      }
+    },
+    {
+      "tx_hash": "0x0aee26150d233c23082a390deba8caec984b5182c5d505214bbe708bb4ff5fb2",
+      "block_number": 70345512,
+      "date": "2026-09-23",
+      "contract_address": "0xef0954e178802288524e7b2e13697793d7ad3961",
+      "sender_address": "0xf185946e62f0b36ecdcdbb0bce3297195e73fdaa",
+      "status": "SUCCESS",
+      "gas_used": 127333,
+      "effective_gas_price_wei": 54958000,
+      "gas_cost_usdg": 0.019181,
+      "gross_profit_usdg": 0.0,
+      "net_profit_usdg": -0.019181,
+      "eth_price_usd": 2740.93,
+      "token_deltas_raw": {}
+    },
+    {
+      "tx_hash": "0xf5b5693a81c7572a57d65f24a6ac52bf093e63ca64ca83fa49c0fb96bf6a27f1",
+      "block_number": 70347014,
+      "date": "2026-09-23",
+      "contract_address": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "sender_address": "0x069acec9f42bc99e681c506619242cb11ef2a5ee",
+      "status": "SUCCESS",
+      "gas_used": 313505,
+      "effective_gas_price_wei": 54052000,
+      "gas_cost_usdg": 0.046463,
+      "gross_profit_usdg": 0.169922,
+      "net_profit_usdg": 0.123459,
+      "eth_price_usd": 2741.9,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 169922
+      }
+    },
+    {
+      "tx_hash": "0xad58f8bafdc5029598be398a6504245f45ad630bc68be2fe14c421ccb414977b",
+      "block_number": 70354852,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 116154,
+      "effective_gas_price_wei": 54026000,
+      "gas_cost_usdg": 0.01724,
+      "gross_profit_usdg": -0.318334,
+      "net_profit_usdg": -0.335574,
+      "eth_price_usd": 2747.27,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 3860083861,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -1405176981023568208
+      }
+    },
+    {
+      "tx_hash": "0x7288b93852c1ef1394774c256bbaf09f27d7cad4f8b45d0842edc6152764bf47",
+      "block_number": 70360343,
+      "date": "2026-09-23",
+      "contract_address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "sender_address": "0x7f3ae27bf4ec47d9906ba6b2073295fc46fa10ee",
+      "status": "SUCCESS",
+      "gas_used": 134490,
+      "effective_gas_price_wei": 54362000,
+      "gas_cost_usdg": 0.020068,
+      "gross_profit_usdg": -0.260237,
+      "net_profit_usdg": -0.280306,
+      "eth_price_usd": 2744.91,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 1087832832983922715,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -2986262441
+      }
+    },
+    {
+      "tx_hash": "0x88acfc078e5bb69c281f09d60c1c1075ccecd56c6ed5b817a65b60c0f5667823",
+      "block_number": 70363434,
+      "date": "2026-09-23",
+      "contract_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+      "sender_address": "0xaa8e8709dd3b227631a0ee08c305fe3210d253c6",
+      "status": "SUCCESS",
+      "gas_used": 267589,
+      "effective_gas_price_wei": 53834000,
+      "gas_cost_usdg": 0.039546,
+      "gross_profit_usdg": -0.032497,
+      "net_profit_usdg": -0.072043,
+      "eth_price_usd": 2745.21,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -10764000000000000,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 29516920
+      }
+    },
+    {
+      "tx_hash": "0x423213d9a8677dd884d18531007bda2f56f6824b5dadcb959ec9853a4e3a1bdc",
+      "block_number": 70365652,
+      "date": "2026-09-23",
+      "contract_address": "0x9231e007941a7eefd3218663024c9c7ecfdfcb0a",
+      "sender_address": "0xdf69694c21d3925e6fc025c7812b0edd37c1182a",
+      "status": "SUCCESS",
+      "gas_used": 303841,
+      "effective_gas_price_wei": 53668000,
+      "gas_cost_usdg": 0.044813,
+      "gross_profit_usdg": 0.049406,
+      "net_profit_usdg": 0.004593,
+      "eth_price_usd": 2748.17,
+      "token_deltas_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 17977854744472
+      }
+    },
+    {
+      "tx_hash": "0xe0598e24f90db0ce8819313afa2933755eddf2c4e0c6ba28ec71b83d50a5b450",
+      "block_number": 70366472,
+      "date": "2026-09-23",
+      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "sender_address": "0xf04a2505afb967a1b4f43304e17994e94bdc13a1",
+      "status": "SUCCESS",
+      "gas_used": 115262,
+      "effective_gas_price_wei": 54158000,
+      "gas_cost_usdg": 0.017166,
+      "gross_profit_usdg": -0.265721,
+      "net_profit_usdg": -0.282887,
+      "eth_price_usd": 2749.93,
+      "token_deltas_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 3148846250,
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": -1145162127491491092
+      }
+    }
+  ]
+}

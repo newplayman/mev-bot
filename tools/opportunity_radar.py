@@ -509,17 +509,41 @@ def run_pipeline(
                     )
             tracker.finalize_block(block)
     else:
-        # Ingest directly from F1 raw segments in data/raw_capture
+        # Ingest directly from all sealed F1 raw segments in data/raw_capture
         seg_dir = segments_dir or (ROOT / "data" / "raw_capture")
-        all_segments = sorted(seg_dir.glob("overnight-*/segment_*.jsonl"))
-        if not all_segments:
-            all_segments = sorted(seg_dir.glob("segment_*.jsonl"))
+        all_raw_segs = list(seg_dir.rglob("segment_*.jsonl"))
 
-        print(f"[T3] Ingesting authentic F1 raw swap events from {len(all_segments)} sealed segments...")
+        # Inspect initial block number and received timestamp for each segment
+        seg_metas = []
+        for s_path in all_raw_segs:
+            first_b = None
+            date_str = None
+            with open(s_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        continue
+                    if rec.get("payload_type") == "eth_getLogs":
+                        r_utc = rec.get("received_utc")
+                        if r_utc and not date_str:
+                            date_str = r_utc[:10]
+                        logs = rec.get("payload_json", {}).get("result", [])
+                        if logs and first_b is None:
+                            first_b = int(logs[0].get("blockNumber", "0x0"), 16)
+                        if first_b is not None and date_str is not None:
+                            break
+            if first_b is not None:
+                seg_metas.append((first_b, date_str or "2026-09-23", s_path))
+
+        seg_metas.sort(key=lambda x: x[0])
+        print(f"[T3] Ingesting authentic F1 raw swap events from {len(seg_metas)} sealed segments (sorted by block)...")
         last_block = 0
         total_swaps = 0
 
-        for seg_path in all_segments:
+        for first_b, seg_date, seg_path in seg_metas:
             with open(seg_path, "r", encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
