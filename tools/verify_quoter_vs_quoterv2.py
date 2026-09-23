@@ -1,6 +1,6 @@
+#!/usr/bin/env python3
 import os
 import shutil
-#!/usr/bin/env python3
 """
 Verification Script: UniversalV3Quoter vs QuoterV2 Byte-for-Byte Comparison
 Requirement 1: Verify on 5 canonical Uniswap V3 pools that UniversalV3Quoter
