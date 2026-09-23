@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-ATS Capture Resident Supervisor Loop (R13 Remediated)
-Enforces Audit 13 Task R13-B:
+ATS Capture Resident Supervisor Loop (R13 Remediated - B2)
+Enforces Audit 13 Task R13-B & R13-B2:
 1. Sequential execution cursor continuity:
    - Reads `next_block` from previous run's CAPTURE_SUMMARY.json / BUDGET_USAGE.json.
+   - Refuses to start without a trusted `next_block` (HALTED_CURSOR_LOST).
    - Generates next run-id `overnight-wNNNN` (auto-incrementing, non-overwriting).
-2. Strict RPC rate constraint:
+2. Strict RPC rate constraint & pacing:
    - Official Robinhood RPC total exit rate <= 0.25 req/s.
-   - monitor_head_lag.py consumes ~0.033 req/s (1 req / 30s).
    - Capture minimum request interval configured to >= 5.0 seconds (5000 ms, 0.20 req/s).
-   - Enforced via config [[rates]] table (Rate.minimum_interval_ms in rust/src/config.rs:41).
+   - Mandatory inter-round wait of max(min_interval_ms/1000, 10) seconds.
+   - Exponential backoff on failure (60s, 120s, 240s, 480s, capped at 900s).
+   - Halts after 5 consecutive failures with exit 0 (HALTED_CONSECUTIVE_FAILURES).
 3. Safety & operational boundaries:
    - Non-destructive, read-only capture.
-   - Halts if available disk space < 20 GB.
+   - Halts if available disk space < 20 GB with exit 0 (DISK_WATERMARK_EXCEEDED).
    - Appends run execution metrics to logs/capture_supervisor.jsonl.
    - Provides --dry-run mode for preflight verification without subprocess launch.
 """
@@ -145,8 +147,6 @@ def ensure_capture_config(
     with open(base_p, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # Replace minimum_interval_ms for rh-rpc-rate or update config
-    # Ensure minimum_interval_ms = 5000 under [[rates]]
     lines = content.splitlines()
     new_lines = []
     in_rh_rate = False
@@ -168,7 +168,6 @@ def ensure_capture_config(
             new_lines.append(line)
 
     if not interval_updated:
-        # If rate table wasn't replaced line-by-line, append or modify regex
         content_mod = re.sub(
             r'(id\s*=\s*"rh-rpc-rate"[\s\S]*?minimum_interval_ms\s*=\s*)\d+',
             rf'\g<1>{min_interval_ms}',
@@ -178,7 +177,6 @@ def ensure_capture_config(
     else:
         final_content = "\n".join(new_lines) + "\n"
 
-    # Write target config
     target_cfg.parent.mkdir(parents=True, exist_ok=True)
     with open(target_cfg, "w", encoding="utf-8") as f:
         f.write(final_content)
@@ -196,15 +194,36 @@ def check_disk_watermark(path: Path, min_free_gb: float = 20.0) -> Tuple[bool, f
     return is_safe, free_gb
 
 
+def calculate_backoff_seconds(consecutive_failures: int) -> float:
+    """
+    Exponential backoff: 60s, 120s, 240s, 480s, capped at 900s.
+    """
+    if consecutive_failures <= 0:
+        return 0.0
+    return float(min(60 * (2 ** (consecutive_failures - 1)), 900))
+
+
+def calculate_inter_round_wait(min_interval_ms: int) -> float:
+    """
+    Ensures safe gap between consecutive ats runs: max(min_interval_ms / 1000, 10) seconds.
+    """
+    return float(max(min_interval_ms / 1000.0, 10.0))
+
+
 def build_capture_command(
     ats_bin: Path,
     config_path: Path,
     reports_dir: Path,
     topics_path: Path,
     run_id: str,
-    start_block: Optional[int],
+    start_block: int,
     duration_secs: int = 300,
 ) -> List[str]:
+    """
+    Builds ats capture command. Strictly refuses to construct a command without a trusted start_block.
+    """
+    if start_block is None or not isinstance(start_block, int) or start_block <= 0:
+        raise ValueError(f"CRITICAL: Refusing to build capture command without trusted start_block (got {start_block}).")
     cmd = [
         str(ats_bin),
         "capture",
@@ -214,9 +233,8 @@ def build_capture_command(
         "--out-dir", str(reports_dir),
         "--run-id", run_id,
         "--topics", str(topics_path),
+        "--start-block", str(start_block),
     ]
-    if start_block is not None:
-        cmd.extend(["--start-block", str(start_block)])
     return cmd
 
 
@@ -228,17 +246,21 @@ def append_supervisor_log(
     stop_reason: Optional[str],
     duration_seconds: float,
     status: str,
+    prev_run_id: Optional[str] = None,
+    **extra: Any,
 ):
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    rec = {
+    rec: Dict[str, Any] = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "run_id": run_id,
+        "prev_run_id": prev_run_id,
         "start_block": start_block,
         "exit_code": exit_code,
         "stop_reason": stop_reason,
         "duration_seconds": round(duration_seconds, 2),
         "status": status,
     }
+    rec.update(extra)
     with open(log_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(rec) + "\n")
 
@@ -275,35 +297,38 @@ def run_supervisor(
     # Read previous run cursor
     prev_run_id, next_block = get_previous_cursor(reports_dir)
     print(f"    - Previous Run:   {prev_run_id or 'None'}")
-    print(f"    - Cursor Block:   {next_block if next_block is not None else 'Unset (will query chain head)'}")
+    print(f"    - Cursor Block:   {next_block if next_block is not None else 'UNSET / UNTRUSTED'}")
 
     # Next run identifier
     next_run_id = get_next_run_id(reports_dir, raw_dir)
     print(f"    - Next Run ID:    {next_run_id}")
 
-    # Build planned command
-    cmd = build_capture_command(
-        ats_bin=ats_bin,
-        config_path=config_file,
-        reports_dir=reports_dir,
-        topics_path=topics_file,
-        run_id=next_run_id,
-        start_block=next_block,
-        duration_secs=duration_secs,
-    )
-
     # Disk watermark check
     disk_safe, free_gb = check_disk_watermark(raw_dir if raw_dir.exists() else ws, min_free_gb=min_disk_free_gb)
     print(f"    - Disk Free:      {free_gb:.2f} GB (Watermark: {min_disk_free_gb} GB -> {'SAFE' if disk_safe else 'INSUFFICIENT'})")
 
+    cursor_valid = isinstance(next_block, int) and next_block > 0
+
     if dry_run:
         print("\n[+] === DRY-RUN MODE: PREFLIGHT EXECUTION PLAN ===")
+        if not cursor_valid:
+            print(f"[!] Cursor Continuity Check: FAIL (no trusted start_block from previous run '{prev_run_id}')")
+            print("[!] HALTED_CURSOR_LOST: Capture supervisor refuses to start without explicit start-block.")
+            return 0
+        cmd = build_capture_command(
+            ats_bin=ats_bin,
+            config_path=config_file,
+            reports_dir=reports_dir,
+            topics_path=topics_file,
+            run_id=next_run_id,
+            start_block=next_block,
+            duration_secs=duration_secs,
+        )
         print(f"Target Subprocess Command:\n  {' '.join(cmd)}")
         print("Subprocess Environment:")
         print("  ATS_ROBINHOOD_RPC_HTTP=https://rpc.mainnet.chain.robinhood.com")
         print("  ATS_ROBINHOOD_RPC_PUBLICNODE=https://robinhood-rpc.publicnode.com")
-        if next_block:
-            print(f"  ATS_START_BLOCK={next_block}")
+        print(f"  ATS_START_BLOCK={next_block}")
         print(f"Rate Throttling Check: {effective_interval}ms >= 5000ms -> PASS")
         print(f"Cursor Continuity Check: start_block={next_block} from {prev_run_id} -> PASS")
         print(f"Run-ID Non-Overwrite Check: {next_run_id} -> PASS")
@@ -318,17 +343,35 @@ def run_supervisor(
             log_path=supervisor_log,
             run_id=next_run_id,
             start_block=next_block,
-            exit_code=1,
+            exit_code=0,
             stop_reason="DISK_WATERMARK_EXCEEDED",
             duration_seconds=0.0,
             status="HALTED",
+            prev_run_id=prev_run_id,
         )
-        return 1
+        return 0
+
+    if not cursor_valid:
+        err_msg = f"HALTED_CURSOR_LOST: Cannot determine trusted start_block from previous run ({prev_run_id}). Refusing unanchored capture."
+        print(f"[!] {err_msg}", file=sys.stderr)
+        append_supervisor_log(
+            log_path=supervisor_log,
+            run_id=next_run_id,
+            start_block=None,
+            exit_code=0,
+            stop_reason="HALTED_CURSOR_LOST",
+            duration_seconds=0.0,
+            status="HALTED",
+            prev_run_id=prev_run_id,
+        )
+        return 0
 
     # Main capture execution loop
     runs_completed = 0
+    consecutive_failures = 0
     current_run_id = next_run_id
     current_start_block = next_block
+    last_completed_run_id = prev_run_id
 
     env = os.environ.copy()
     env["ATS_ROBINHOOD_RPC_HTTP"] = "https://rpc.mainnet.chain.robinhood.com"
@@ -347,12 +390,28 @@ def run_supervisor(
                 log_path=supervisor_log,
                 run_id=current_run_id,
                 start_block=current_start_block,
-                exit_code=1,
+                exit_code=0,
                 stop_reason="DISK_WATERMARK_EXCEEDED",
                 duration_seconds=0.0,
                 status="HALTED",
+                prev_run_id=last_completed_run_id,
             )
-            break
+            return 0
+
+        # Cursor check
+        if current_start_block is None or not isinstance(current_start_block, int) or current_start_block <= 0:
+            print(f"[!] HALTED_CURSOR_LOST: start_block is missing/invalid. Halting supervisor loop.")
+            append_supervisor_log(
+                log_path=supervisor_log,
+                run_id=current_run_id,
+                start_block=None,
+                exit_code=0,
+                stop_reason="HALTED_CURSOR_LOST",
+                duration_seconds=0.0,
+                status="HALTED",
+                prev_run_id=last_completed_run_id,
+            )
+            return 0
 
         cmd = build_capture_command(
             ats_bin=ats_bin,
@@ -391,32 +450,125 @@ def run_supervisor(
 
         elapsed = time.time() - t_start
 
-        # Inspect summary for stop_reason and next_block
+        # Inspect summary
         run_summary_path = reports_dir / current_run_id / "CAPTURE_SUMMARY.json"
+        summary_loaded = False
+        reported_next_block = None
+
         if run_summary_path.exists():
             try:
                 with open(run_summary_path, "r", encoding="utf-8") as f:
                     s_data = json.load(f)
                     stop_reason = s_data.get("stop_reason", "STOP_REASON_NOT_REPORTED")
-                    current_start_block = s_data.get("next_block")
-            except Exception:
-                pass
+                    reported_next_block = s_data.get("next_block")
+                    summary_loaded = True
+            except Exception as e:
+                stop_reason = f"SUMMARY_PARSE_ERROR: {str(e)}"
+        else:
+            if ret_code == 0:
+                stop_reason = "SUMMARY_MISSING"
 
+        # Evaluate run outcome: failure if exit code != 0 OR summary cannot be read
+        is_failure = (ret_code != 0) or (not summary_loaded)
+
+        if is_failure:
+            consecutive_failures += 1
+            append_supervisor_log(
+                log_path=supervisor_log,
+                run_id=current_run_id,
+                start_block=current_start_block,
+                exit_code=ret_code,
+                stop_reason=stop_reason,
+                duration_seconds=elapsed,
+                status="FAILED",
+                prev_run_id=last_completed_run_id,
+                consecutive_failures=consecutive_failures,
+            )
+            runs_completed += 1
+            print(f"[<<<] Run {current_run_id} FAILED (code {ret_code}, reason: {stop_reason}). Consecutive failures: {consecutive_failures}/5")
+
+            if consecutive_failures >= 5:
+                print(f"[!] HALTED_CONSECUTIVE_FAILURES: Reached {consecutive_failures} consecutive failures. Halting supervisor with exit 0.")
+                append_supervisor_log(
+                    log_path=supervisor_log,
+                    run_id=current_run_id,
+                    start_block=current_start_block,
+                    exit_code=0,
+                    stop_reason="HALTED_CONSECUTIVE_FAILURES",
+                    duration_seconds=0.0,
+                    status="HALTED",
+                    prev_run_id=last_completed_run_id,
+                    consecutive_failures=consecutive_failures,
+                )
+                return 0
+
+            # Exponential backoff: 60s, 120s, 240s, 480s, ... max 900s
+            backoff_s = calculate_backoff_seconds(consecutive_failures)
+            print(f"[*] Exponential backoff: sleeping for {backoff_s:.1f}s before retry...")
+            if max_runs is not None and runs_completed >= max_runs:
+                print(f"[*] Reached configured max_runs ({max_runs}). Exiting supervisor loop.")
+                break
+            time.sleep(backoff_s)
+
+            # Retry with next non-overwriting run_id, retaining same start_block
+            current_run_id = get_next_run_id(reports_dir, raw_dir)
+            continue
+
+        # If not failure, check next_block cursor
+        if reported_next_block is None or not isinstance(reported_next_block, int) or reported_next_block <= 0:
+            # Summary exists and ret_code == 0, but next_block is lost/untrusted
+            append_supervisor_log(
+                log_path=supervisor_log,
+                run_id=current_run_id,
+                start_block=current_start_block,
+                exit_code=0,
+                stop_reason=stop_reason,
+                duration_seconds=elapsed,
+                status="SUCCESS",
+                prev_run_id=last_completed_run_id,
+            )
+            runs_completed += 1
+            print(f"[!] HALTED_CURSOR_LOST: Run {current_run_id} finished but reported untrusted next_block ({reported_next_block}). Halting supervisor with exit 0.")
+            append_supervisor_log(
+                log_path=supervisor_log,
+                run_id=get_next_run_id(reports_dir, raw_dir),
+                start_block=None,
+                exit_code=0,
+                stop_reason="HALTED_CURSOR_LOST",
+                duration_seconds=0.0,
+                status="HALTED",
+                prev_run_id=current_run_id,
+            )
+            return 0
+
+        # Successful run with valid next_block
+        consecutive_failures = 0
         append_supervisor_log(
             log_path=supervisor_log,
             run_id=current_run_id,
             start_block=current_start_block,
-            exit_code=ret_code,
+            exit_code=0,
             stop_reason=stop_reason,
             duration_seconds=elapsed,
-            status="SUCCESS" if ret_code == 0 else "FAILED",
+            status="SUCCESS",
+            prev_run_id=last_completed_run_id,
         )
-
         runs_completed += 1
-        print(f"[<<<] Run {current_run_id} finished in {elapsed:.1f}s with code {ret_code} (reason: {stop_reason})")
+        print(f"[<<<] Run {current_run_id} finished successfully in {elapsed:.1f}s (stop_reason: {stop_reason}, next_block: {reported_next_block})")
 
-        # Prepare next run
+        # Advance cursor and run ID
+        last_completed_run_id = current_run_id
+        current_start_block = reported_next_block
         current_run_id = get_next_run_id(reports_dir, raw_dir)
+
+        if max_runs is not None and runs_completed >= max_runs:
+            print(f"[*] Reached configured max_runs ({max_runs}). Exiting supervisor loop.")
+            break
+
+        # Inter-round pacing wait
+        wait_s = calculate_inter_round_wait(min_interval_ms)
+        print(f"[*] Inter-round pacing: waiting {wait_s:.1f}s before starting {current_run_id}...")
+        time.sleep(wait_s)
 
     return 0
 

@@ -9,8 +9,8 @@
 
 - **工作目录**：`/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1`
 - **启动程序**：`/usr/bin/python3 tools/capture_supervisor.py`
-- **自动拉起**：`Restart=always`，`RestartSec=30`
-- **速率约束**：内置校验官方 RPC 最小间隔 $\ge 5.0$ 秒（$\le 0.20$ req/s），配合 `monitor_head_lag.py`（$0.033$ req/s）确保出口 $\le 0.233$ req/s $\le 0.25$ req/s 硬限。
+- **自动拉起机制**：`Restart=on-failure`，`RestartSec=30`。主动停机（磁盘低于 20GB 水位、连续 5 次失败、游标丢失）一律以 exit 0 退出，服务停下后不会被 systemd 重新拉起；仅在进程异常崩溃（非 0 退出码）时才由 systemd 在 30 秒后重启恢复。
+- **速率约束**：内置校验官方 RPC 最小间隔 $\ge 5.0$ 秒（$\le 0.20$ req/s），配合 `monitor_head_lag.py`（$0.033$ req/s）确保出口 $\le 0.233$ req/s $\le 0.25$ req/s 硬限；轮次间强制等待 $\ge \max(\text{min\_interval\_ms}/1000, 10)$ 秒，失败指数退避（60s..900s）。
 - **环境文件**：`EnvironmentFile=-%h/.config/ats/secrets.env`（前缀 `-` 表示文件不存在不阻断启动，官方公链 RPC 无需 API Key）。
 
 ## 2. 安装与启动命令（仅供主审审核后执行）
