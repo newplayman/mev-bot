@@ -1,7 +1,7 @@
-import re
 #!/usr/bin/env python3
 """Offline structure/SQL/contract checks. NOT a Rust compiler or RH integration test."""
 from __future__ import annotations
+import re
 from pathlib import Path
 import hashlib,importlib.util,json,os,re,shutil,sqlite3,subprocess,sys,tomllib,unittest
 import yaml,jsonschema
