@@ -42,33 +42,18 @@ def compute_sha256(file_path: Path) -> str:
     return "0x" + h.hexdigest()
 
 
+from tools.topic_categories import load_topics_and_categories
+
+
 def load_topics_config(topics_path: Path) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
     """
-    Loads config/topics.toml and maps each topic hash (lowercase) to its category.
+    Loads config/topics.toml and maps each topic hash (lowercase) to its category
+    via authoritative tools.topic_categories module.
     Returns:
-      topic_to_category: { '0x...': 'swaps', ... }
+      topic_to_category: { '0x...': 'swaps', '0x...': 'reserves', ... }
       categories: { 'swaps': ['univ3_swap', ...], ... }
     """
-    if not topics_path.exists():
-        raise FileNotFoundError(f"Topics config not found at: {topics_path}")
-
-    with open(topics_path, "rb") as f:
-        data = tomllib.load(f)
-
-    topic_to_category: Dict[str, str] = {}
-    categories: Dict[str, List[str]] = {}
-
-    for cat_name, entries in data.items():
-        if not isinstance(entries, dict):
-            continue
-        categories[cat_name] = []
-        for key_name, topic_hex in entries.items():
-            if isinstance(topic_hex, str) and topic_hex.startswith("0x"):
-                norm_hex = topic_hex.strip().lower()
-                topic_to_category[norm_hex] = cat_name
-                categories[cat_name].append(key_name)
-
-    return topic_to_category, categories
+    return load_topics_and_categories(topics_path)
 
 
 def parse_block_span_from_summary(summary: Any) -> Optional[int]:

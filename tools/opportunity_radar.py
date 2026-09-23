@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 CHAIN_ID = 4663
 DEFAULT_TOPICS_PATH = ROOT / "config" / "topics.toml"
+from tools.topic_categories import load_topics_and_categories, get_category_for_topic_hash
 DEFAULT_RADAR_REPORT = ROOT / "reports" / "audit8" / "OPPORTUNITY_RADAR.json"
 DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_VENUE_REGISTRY = ROOT / "reports" / "audit8" / "VENUE_REGISTRY.json"

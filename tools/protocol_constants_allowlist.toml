@@ -95,11 +95,12 @@ pons_curve_buy = { hash = "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455
 pons_curve_sell = { hash = "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d", source = "topics.toml: pons_curve_sell" }
 univ3_mint = { hash = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde", source = "topics.toml: univ3_mint" }
 univ3_burn = { hash = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c", source = "topics.toml: univ3_burn" }
-univ4_modify_liquidity = { hash = "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183", source = "topics.toml: univ4_modify_liquidity" }
-univ3_pool_created = { hash = "0x783cca1c04124a23a8e62a1d9809772451f7d1be250a0036b0fb717ec05c4f27", source = "topics.toml: univ3_pool_created" }
-univ4_initialize = { hash = "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92", source = "topics.toml: univ4_initialize" }
+univ4_modify_liquidity = { hash = "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec", source = "topics.toml: univ4_modify_liquidity" }
+univ3_pool_created = { hash = "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118", source = "topics.toml: univ3_pool_created" }
+univ4_initialize = { hash = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438", source = "topics.toml: univ4_initialize" }
 univ4_pool_initialize_alt = { hash = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438", source = "keccak256(Initialize(bytes32,address,address,uint24,int24,address))" }
 univ2_pair_created = { hash = "0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9", source = "keccak256(PairCreated(address,address,address,uint256))" }
+univ2_sync = { hash = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1", source = "topics.toml: univ2_sync (Sync(uint112,uint112))" }
 
 # Morpho Blue canonical event topics
 morpho_create_market = { hash = "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac", source = "Morpho Blue CreateMarket keccak" }

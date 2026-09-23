@@ -17,70 +17,117 @@ fn audit10_topics_toml_structure_and_parsing() {
     let cfg = TopicsConfig::load_from_file(&topics_path)
         .expect("TopicsConfig must parse config/topics.toml");
 
-    // 1. Swaps group
-    assert_eq!(cfg.swaps.len(), 7, "Must contain exactly 7 swap topics");
+    // 1. Swaps group (active verified swaps only: unverified pancake_infinity & pons removed)
+    assert_eq!(cfg.swaps.len(), 4, "Must contain exactly 4 verified active swap topics");
+    // Signature: Swap(address,address,int256,int256,uint160,uint128,int24)
     assert_eq!(
         cfg.swaps.get("univ3_swap").unwrap(),
         "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
     );
+    // Signature: Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)
     assert_eq!(
         cfg.swaps.get("univ4_swap").unwrap(),
         "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
     );
+    // Signature: Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)
     assert_eq!(
         cfg.swaps.get("pancake_v3_swap").unwrap(),
         "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
     );
-    assert_eq!(
-        cfg.swaps.get("pancake_infinity_swap").unwrap(),
-        "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
-    );
+    // Signature: Swap(address,uint256,uint256,uint256,uint256,address)
     assert_eq!(
         cfg.swaps.get("univ2_swap").unwrap(),
         "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
     );
-    assert_eq!(
-        cfg.swaps.get("pons_curve_buy").unwrap(),
-        "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91"
-    );
-    assert_eq!(
-        cfg.swaps.get("pons_curve_sell").unwrap(),
-        "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
-    );
 
-    // 2. Liquidity group
+    // 2. Liquidity group (includes univ2_sync for deployed Rust binary compatibility)
     assert_eq!(
         cfg.liquidity.len(),
-        3,
-        "Must contain exactly 3 liquidity topics"
+        4,
+        "Must contain exactly 4 liquidity topics (including univ2_sync)"
     );
+    // Signature: Mint(address,address,int24,int24,uint128,uint256,uint256)
     assert_eq!(
         cfg.liquidity.get("univ3_mint").unwrap(),
         "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
     );
+    // Signature: Burn(address,int24,int24,uint128,uint256,uint256)
     assert_eq!(
         cfg.liquidity.get("univ3_burn").unwrap(),
         "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
     );
+    // Signature: ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)
     assert_eq!(
         cfg.liquidity.get("univ4_modify_liquidity").unwrap(),
-        "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183"
+        "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+    );
+    // Signature: Sync(uint112,uint112)
+    assert_eq!(
+        cfg.liquidity.get("univ2_sync").unwrap(),
+        "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
     );
 
-    // 3. Pools group
-    assert_eq!(cfg.pools.len(), 2, "Must contain exactly 2 pool topics");
+    // 3. Pools group (includes 2 AMM pool initializers + 9 Morpho Blue event topics)
+    assert_eq!(cfg.pools.len(), 11, "Must contain exactly 11 pool topics (2 AMM + 9 Morpho)");
+    // Signature: PoolCreated(address,address,uint24,int24,address)
     assert_eq!(
         cfg.pools.get("univ3_pool_created").unwrap(),
-        "0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076"
+        "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118"
     );
+    // Signature: Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)
     assert_eq!(
         cfg.pools.get("univ4_initialize").unwrap(),
-        "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"
+        "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438"
+    );
+    // Signature: CreateMarket(bytes32,(address,address,address,address,uint256))
+    assert_eq!(
+        cfg.pools.get("morpho_create_market").unwrap(),
+        "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac"
+    );
+    // Signature: Borrow(bytes32,address,address,address,uint256,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_borrow").unwrap(),
+        "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43"
+    );
+    // Signature: Repay(bytes32,address,address,uint256,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_repay").unwrap(),
+        "0x52acb05cebbd3cd39715469f22afbf5a17496295ef3bc9bb5944056c63ccaa09"
+    );
+    // Signature: Supply(bytes32,address,address,uint256,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_supply").unwrap(),
+        "0xedf8870433c83823eb071d3df1caa8d008f12f6440918c20d75a3602cda30fe0"
+    );
+    // Signature: Withdraw(bytes32,address,address,address,uint256,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_withdraw").unwrap(),
+        "0xa56fc0ad5702ec05ce63666221f796fb62437c32db1aa1aa075fc6484cf58fbf"
+    );
+    // Signature: SupplyCollateral(bytes32,address,address,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_supply_collateral").unwrap(),
+        "0xa3b9472a1399e17e123f3c2e6586c23e504184d504de59cdaa2b375e880c6184"
+    );
+    // Signature: WithdrawCollateral(bytes32,address,address,address,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_withdraw_collateral").unwrap(),
+        "0xe80ebd7cc9223d7382aab2e0d1d6155c65651f83d53c8b9b06901d167e321142"
+    );
+    // Signature: Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_liquidate").unwrap(),
+        "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    );
+    // Signature: FlashLoan(address,address,uint256)
+    assert_eq!(
+        cfg.pools.get("morpho_flash_loan").unwrap(),
+        "0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12"
     );
 
     // 4. Combined topics
     let all = cfg.all_topics();
-    assert_eq!(all.len(), 12);
+    assert_eq!(all.len(), 19, "Must contain exactly 19 active topics across swaps, liquidity, pools");
 }
 
 #[test]

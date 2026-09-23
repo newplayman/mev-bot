@@ -1,113 +1,153 @@
 # Event Topic Signatures for Robinhood Chain (ID: 4663) Full-Chain Capture
-# Work Package T1: Full-Chain Swap/Liquidity/Pool Event Capture
+# Work Package T1 & Audit 13 Task R13-F2: Topics correction and deployment compatibility
 # Strictly read-only observation configurations.
 
 [swaps]
 # Uniswap V3 Pool Swap event
 # Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)
+# Canonical keccak-256: "Swap(address,address,int256,int256,uint160,uint128,int24)"
 # Origin: Canonical Uniswap V3 Pool contracts deployed on Robinhood Chain
 univ3_swap = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
 
 # Uniswap V4 PoolManager Swap event
 # Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+# Canonical keccak-256: "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
 # Origin: Uniswap V4 PoolManager singleton (0x8366a39cc670b4001a1121b8f6a443a643e40951)
 univ4_swap = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
 
 # PancakeSwap V3 Pool Swap event
 # Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint128 protocolSwapFee0, uint128 protocolSwapFee1)
+# Canonical keccak-256: "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)"
 # Origin: PancakeSwap V3 deployment on Robinhood Chain
 pancake_v3_swap = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
 
-# Pancake Infinity / CLPoolManager Swap event
-# Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
-# Origin: Pancake Infinity concentrated liquidity pool manager on Robinhood Chain
-pancake_infinity_swap = "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
-
 # Uniswap V2 / Solidly Classic AMM Swap event
 # Signature: Swap(address sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address to)
+# Canonical keccak-256: "Swap(address,uint256,uint256,uint256,uint256,address)"
 # Origin: Uniswap V2 and Solidly-derived constant product pair contracts
 univ2_swap = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
-
-# Pons Bonding Curve Token Buy event
-# Signature: CurveBuy(address buyer, uint256 tokenAmount, uint256 ethCost, uint256 newSupply)
-# Origin: Pons bonding curve launchpad contracts
-pons_curve_buy = "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91"
-
-# Pons Bonding Curve Token Sell event
-# Signature: CurveSell(address seller, uint256 tokenAmount, uint256 ethProceeds, uint256 newSupply)
-# Origin: Pons bonding curve launchpad contracts
-pons_curve_sell = "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
 
 [liquidity]
 # Uniswap V3 Mint event
 # Signature: Mint(address sender, address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Canonical keccak-256: "Mint(address,address,int24,int24,uint128,uint256,uint256)"
 # Origin: Uniswap V3 Pool contracts for liquidity addition
 univ3_mint = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
 
 # Uniswap V3 Burn event
 # Signature: Burn(address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Canonical keccak-256: "Burn(address,int24,int24,uint128,uint256,uint256)"
 # Origin: Uniswap V3 Pool contracts for liquidity removal
 univ3_burn = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
 
 # Uniswap V4 ModifyLiquidity event
 # Signature: ModifyLiquidity(bytes32 id, address sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)
+# Canonical keccak-256: "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)"
 # Origin: Uniswap V4 PoolManager singleton for position mint/burn/modify
-univ4_modify_liquidity = "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183"
+univ4_modify_liquidity = "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+
+# Uniswap V2 & Solidly AMM Reserve Synchronization event
+# Signature: Sync(uint112 reserve0, uint112 reserve1)
+# Canonical keccak-256: "Sync(uint112,uint112)"
+# Origin: Canonical Uniswap V2 Pair and Solidly Classic AMM pair contracts on Robinhood Chain
+# Deployment compatibility note: placed in [liquidity] for deployed Rust binary capture
+univ2_sync = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
 
 [pools]
 # Uniswap V3 Factory PoolCreated event
 # Signature: PoolCreated(address token0, address token1, uint24 fee, int24 tickSpacing, address pool)
+# Canonical keccak-256: "PoolCreated(address,address,uint24,int24,address)"
 # Origin: Uniswap V3 Factory (0x1f7d7550b1b028f7571e69a784071f0205fd2efa)
-univ3_pool_created = "0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076"
+univ3_pool_created = "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118"
 
 # Uniswap V4 PoolManager Initialize event
-# Signature: Initialize(bytes32 id, address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)
+# Signature: Initialize(bytes32 id, address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)
+# Canonical keccak-256: "Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)"
 # Origin: Uniswap V4 PoolManager singleton pool registration
-univ4_initialize = "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"
+univ4_initialize = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438"
 
-[lending]
 # Morpho Blue CreateMarket event
 # Signature: CreateMarket(bytes32 id, (address,address,address,address,uint256) marketParams)
+# Canonical keccak-256: "CreateMarket(bytes32,(address,address,address,address,uint256))"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_create_market = "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac"
 
 # Morpho Blue Borrow event
 # Signature: Borrow(bytes32 id, address caller, address onBehalf, address receiver, uint256 assets, uint256 shares)
+# Canonical keccak-256: "Borrow(bytes32,address,address,address,uint256,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_borrow = "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43"
 
 # Morpho Blue Repay event
 # Signature: Repay(bytes32 id, address caller, address onBehalf, uint256 assets, uint256 shares)
+# Canonical keccak-256: "Repay(bytes32,address,address,uint256,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_repay = "0x52acb05cebbd3cd39715469f22afbf5a17496295ef3bc9bb5944056c63ccaa09"
 
 # Morpho Blue Supply event
 # Signature: Supply(bytes32 id, address caller, address onBehalf, uint256 assets, uint256 shares)
+# Canonical keccak-256: "Supply(bytes32,address,address,uint256,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_supply = "0xedf8870433c83823eb071d3df1caa8d008f12f6440918c20d75a3602cda30fe0"
 
 # Morpho Blue Withdraw event
 # Signature: Withdraw(bytes32 id, address caller, address onBehalf, address receiver, uint256 assets, uint256 shares)
+# Canonical keccak-256: "Withdraw(bytes32,address,address,address,uint256,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_withdraw = "0xa56fc0ad5702ec05ce63666221f796fb62437c32db1aa1aa075fc6484cf58fbf"
 
 # Morpho Blue SupplyCollateral event
 # Signature: SupplyCollateral(bytes32 id, address caller, address onBehalf, uint256 assets)
+# Canonical keccak-256: "SupplyCollateral(bytes32,address,address,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_supply_collateral = "0xa3b9472a1399e17e123f3c2e6586c23e504184d504de59cdaa2b375e880c6184"
 
 # Morpho Blue WithdrawCollateral event
 # Signature: WithdrawCollateral(bytes32 id, address caller, address onBehalf, address receiver, uint256 assets)
+# Canonical keccak-256: "WithdrawCollateral(bytes32,address,address,address,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_withdraw_collateral = "0xe80ebd7cc9223d7382aab2e0d1d6155c65651f83d53c8b9b06901d167e321142"
 
 # Morpho Blue Liquidate event
 # Signature: Liquidate(bytes32 id, address caller, address borrower, uint256 repaidAssets, uint256 repaidShares, uint256 seizedAssets, uint256 badDebtAssets, uint256 badDebtShares)
+# Canonical keccak-256: "Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_liquidate = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
 
 # Morpho Blue FlashLoan event
 # Signature: FlashLoan(address caller, address token, uint256 assets)
+# Canonical keccak-256: "FlashLoan(address,address,uint256)"
 # Origin: Morpho Blue canonical contract (0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010)
+# Deployment compatibility note: placed in [pools] for deployed Rust binary capture
 morpho_flash_loan = "0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12"
 
+# UNVERIFIED (not active)
+# The following event topics are excluded from active observation configurations
+# per Audit 13 R13-F2 requirements because their signatures cannot be verified offline
+# or configured values contradicted canonical keccak computations:
+#
+# 1. pancake_infinity_swap:
+#    Configured value was 0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802.
+#    Commented signature Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)
+#    derives keccak 0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f
+#    (identical to univ4_swap). Actual CLPoolManager signature cannot be verified offline.
+#
+# 2. pons_curve_buy:
+#    Configured value was 0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91.
+#    Commented signature CurveBuy(address,uint256,uint256,uint256) derives
+#    0x1db3338575a6be46522c0021b7ce3a25cb0628eefee64b8bb6d3bbd3bc56220d.
+#    Signature origin cannot be verified on-chain without source/ABI.
+#
+# 3. pons_curve_sell:
+#    Configured value was 0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d.
+#    Commented signature CurveSell(address,uint256,uint256,uint256) derives
+#    0xd7ea7aeb4a3c66099bfa5f6c8ee288599a4fe97a956191b5c4644a4d2f093153.
+#    Signature origin cannot be verified on-chain without source/ABI.
