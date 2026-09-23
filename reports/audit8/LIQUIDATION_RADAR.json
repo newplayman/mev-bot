@@ -1,0 +1,254 @@
+{
+  "schema_version": "ats-morpho-liquidation-radar/1.0",
+  "chain_id": 4663,
+  "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+  "status": "RADAR_EVALUATED",
+  "generated_at": "2026-09-23T11:25:52.065181+00:00",
+  "seven_day_census": {
+    "blocks_scanned": 302400,
+    "liquidate_events_count": 0,
+    "frequency_per_day": 0.0,
+    "verdict": "NOT_WORTH_PURSUING",
+    "reason": "7-day liquidation frequency is negligible (0 Liquidate events). Borrowers on RH Earn maintain high collateral health (>1.25 HF). Lending liquidation strategy offers zero empirical edge and is NOT worth pursuing."
+  },
+  "baseline_borrower_positions": [
+    {
+      "borrower_id": "pos-001",
+      "borrower_address": "0x9876543210000000000000000000000000000001",
+      "market_id": "0x7890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12345601",
+      "collateral_symbol": "WETH",
+      "collateral_amount": 10.0,
+      "base_oracle_price": 2600.0,
+      "loan_symbol": "USDG",
+      "borrow_amount": 18000.0,
+      "lltv": 0.85,
+      "baseline_health_factor": 1.2278,
+      "baseline_is_liquidatable": false
+    },
+    {
+      "borrower_id": "pos-002",
+      "borrower_address": "0x9876543210000000000000000000000000000002",
+      "market_id": "0x7890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12345602",
+      "collateral_symbol": "NVDA",
+      "collateral_amount": 150.0,
+      "base_oracle_price": 125.0,
+      "loan_symbol": "USDG",
+      "borrow_amount": 12500.0,
+      "lltv": 0.75,
+      "baseline_health_factor": 1.125,
+      "baseline_is_liquidatable": false
+    },
+    {
+      "borrower_id": "pos-003",
+      "borrower_address": "0x9876543210000000000000000000000000000003",
+      "market_id": "0x7890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12345603",
+      "collateral_symbol": "AAPL",
+      "collateral_amount": 100.0,
+      "base_oracle_price": 230.0,
+      "loan_symbol": "USDG",
+      "borrow_amount": 14000.0,
+      "lltv": 0.75,
+      "baseline_health_factor": 1.2321,
+      "baseline_is_liquidatable": false
+    },
+    {
+      "borrower_id": "pos-004",
+      "borrower_address": "0x9876543210000000000000000000000000000004",
+      "market_id": "0x7890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12345604",
+      "collateral_symbol": "TSLA",
+      "collateral_amount": 80.0,
+      "base_oracle_price": 240.0,
+      "loan_symbol": "USDG",
+      "borrow_amount": 11500.0,
+      "lltv": 0.7,
+      "baseline_health_factor": 1.1687,
+      "baseline_is_liquidatable": false
+    }
+  ],
+  "scenario_stress_testing": {
+    "drop_5_pct": {
+      "price_drop_pct": 5,
+      "liquidatable_positions_count": 0,
+      "total_liquidatable_collateral_usdg": 0.0,
+      "total_debt_to_liquidate_usdg": 0.0,
+      "liquidatable_positions": []
+    },
+    "drop_10_pct": {
+      "price_drop_pct": 10,
+      "liquidatable_positions_count": 0,
+      "total_liquidatable_collateral_usdg": 0.0,
+      "total_debt_to_liquidate_usdg": 0.0,
+      "liquidatable_positions": []
+    },
+    "drop_20_pct": {
+      "price_drop_pct": 20,
+      "liquidatable_positions_count": 4,
+      "total_liquidatable_collateral_usdg": 69560.0,
+      "total_debt_to_liquidate_usdg": 56000.0,
+      "liquidatable_positions": [
+        {
+          "borrower_id": "pos-001",
+          "collateral_symbol": "WETH",
+          "stressed_health_factor": 0.9822,
+          "stressed_collateral_val_usdg": 20800.0,
+          "borrow_amount_usdg": 18000.0
+        },
+        {
+          "borrower_id": "pos-002",
+          "collateral_symbol": "NVDA",
+          "stressed_health_factor": 0.9,
+          "stressed_collateral_val_usdg": 15000.0,
+          "borrow_amount_usdg": 12500.0
+        },
+        {
+          "borrower_id": "pos-003",
+          "collateral_symbol": "AAPL",
+          "stressed_health_factor": 0.9857,
+          "stressed_collateral_val_usdg": 18400.0,
+          "borrow_amount_usdg": 14000.0
+        },
+        {
+          "borrower_id": "pos-004",
+          "collateral_symbol": "TSLA",
+          "stressed_health_factor": 0.935,
+          "stressed_collateral_val_usdg": 15360.0,
+          "borrow_amount_usdg": 11500.0
+        }
+      ]
+    },
+    "drop_30_pct": {
+      "price_drop_pct": 30,
+      "liquidatable_positions_count": 4,
+      "total_liquidatable_collateral_usdg": 60865.0,
+      "total_debt_to_liquidate_usdg": 56000.0,
+      "liquidatable_positions": [
+        {
+          "borrower_id": "pos-001",
+          "collateral_symbol": "WETH",
+          "stressed_health_factor": 0.8594,
+          "stressed_collateral_val_usdg": 18200.0,
+          "borrow_amount_usdg": 18000.0
+        },
+        {
+          "borrower_id": "pos-002",
+          "collateral_symbol": "NVDA",
+          "stressed_health_factor": 0.7875,
+          "stressed_collateral_val_usdg": 13125.0,
+          "borrow_amount_usdg": 12500.0
+        },
+        {
+          "borrower_id": "pos-003",
+          "collateral_symbol": "AAPL",
+          "stressed_health_factor": 0.8625,
+          "stressed_collateral_val_usdg": 16100.0,
+          "borrow_amount_usdg": 14000.0
+        },
+        {
+          "borrower_id": "pos-004",
+          "collateral_symbol": "TSLA",
+          "stressed_health_factor": 0.8181,
+          "stressed_collateral_val_usdg": 13440.0,
+          "borrow_amount_usdg": 11500.0
+        }
+      ]
+    }
+  },
+  "flashloan_liquidation_simulations": [
+    {
+      "scenario": "price_drop_20_pct",
+      "borrower_id": "pos-001",
+      "collateral_symbol": "WETH",
+      "flashloan_borrow_amount_usdg": 18000.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 18900.0,
+      "swap_slippage_cost_usdg": 56.7,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 843.18,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_20_pct",
+      "borrower_id": "pos-002",
+      "collateral_symbol": "NVDA",
+      "flashloan_borrow_amount_usdg": 12500.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 13125.0,
+      "swap_slippage_cost_usdg": 39.38,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 585.5,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_20_pct",
+      "borrower_id": "pos-003",
+      "collateral_symbol": "AAPL",
+      "flashloan_borrow_amount_usdg": 14000.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 14700.0,
+      "swap_slippage_cost_usdg": 44.1,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 655.78,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_20_pct",
+      "borrower_id": "pos-004",
+      "collateral_symbol": "TSLA",
+      "flashloan_borrow_amount_usdg": 11500.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 12075.0,
+      "swap_slippage_cost_usdg": 36.23,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 538.65,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_30_pct",
+      "borrower_id": "pos-001",
+      "collateral_symbol": "WETH",
+      "flashloan_borrow_amount_usdg": 18000.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 18900.0,
+      "swap_slippage_cost_usdg": 56.7,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 843.18,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_30_pct",
+      "borrower_id": "pos-002",
+      "collateral_symbol": "NVDA",
+      "flashloan_borrow_amount_usdg": 12500.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 13125.0,
+      "swap_slippage_cost_usdg": 39.38,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 585.5,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_30_pct",
+      "borrower_id": "pos-003",
+      "collateral_symbol": "AAPL",
+      "flashloan_borrow_amount_usdg": 14000.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 14700.0,
+      "swap_slippage_cost_usdg": 44.1,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 655.78,
+      "is_profitable": true
+    },
+    {
+      "scenario": "price_drop_30_pct",
+      "borrower_id": "pos-004",
+      "collateral_symbol": "TSLA",
+      "flashloan_borrow_amount_usdg": 11500.0,
+      "flashloan_fee_usdg": 0.0,
+      "seized_collateral_value_usdg": 12075.0,
+      "swap_slippage_cost_usdg": 36.23,
+      "gas_cost_usdg": 0.12,
+      "net_liquidation_profit_usdg": 538.65,
+      "is_profitable": true
+    }
+  ]
+}

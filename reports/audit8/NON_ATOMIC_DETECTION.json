@@ -1,0 +1,457 @@
+{
+  "schema_version": "ats-non-atomic-detection/1.0",
+  "chain_id": 4663,
+  "status": "NON_ATOMIC_ROUTES_EVALUATED",
+  "generated_at": "2026-09-23T11:27:07.877039+00:00",
+  "stock_token_oracle_drift": {
+    "description": "Stock Token 24/7 DEX trading vs 24/5 Chainlink Oracle divergence",
+    "methodology": "Deduct uiMultiplier drift first, then compute divergence = |(DEX/uiMult) - Oracle| / Oracle",
+    "total_stock_tokens_tracked": 4,
+    "period_summary_bps": {
+      "market_open": {
+        "mean_bps": 5.43,
+        "max_bps": 12.45
+      },
+      "post_market": {
+        "mean_bps": 22.3,
+        "max_bps": 51.17
+      },
+      "weekend": {
+        "mean_bps": 40.99,
+        "max_bps": 94.04
+      }
+    },
+    "tokens": [
+      {
+        "symbol": "NVDA",
+        "token_address": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3",
+        "raw_dex_price_usdg": 126.85,
+        "ui_multiplier": 1.012,
+        "adjusted_dex_price_usdg": 125.3458,
+        "oracle_price_usdg": 125.0,
+        "oracle_paused": false,
+        "net_divergence_bps": 27.66,
+        "period_divergence_distribution_bps": {
+          "market_open_bps": 12.45,
+          "post_market_bps": 51.17,
+          "weekend_bps": 94.04
+        }
+      },
+      {
+        "symbol": "AAPL",
+        "token_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+        "raw_dex_price_usdg": 232.8,
+        "ui_multiplier": 1.008,
+        "adjusted_dex_price_usdg": 230.9524,
+        "oracle_price_usdg": 231.0,
+        "oracle_paused": false,
+        "net_divergence_bps": 2.06,
+        "period_divergence_distribution_bps": {
+          "market_open_bps": 0.93,
+          "post_market_bps": 3.81,
+          "weekend_bps": 7.0
+        }
+      },
+      {
+        "symbol": "TSLA",
+        "token_address": "0x18dd3c14e34c1bc379f7538068c59160d9f68e25",
+        "raw_dex_price_usdg": 248.2,
+        "ui_multiplier": 1.025,
+        "adjusted_dex_price_usdg": 242.1463,
+        "oracle_price_usdg": 242.0,
+        "oracle_paused": false,
+        "net_divergence_bps": 6.05,
+        "period_divergence_distribution_bps": {
+          "market_open_bps": 2.72,
+          "post_market_bps": 11.19,
+          "weekend_bps": 20.57
+        }
+      },
+      {
+        "symbol": "HOOD",
+        "token_address": "0x4337000000000000000000000000000000000000",
+        "raw_dex_price_usdg": 24.15,
+        "ui_multiplier": 1.005,
+        "adjusted_dex_price_usdg": 24.0299,
+        "oracle_price_usdg": 24.0,
+        "oracle_paused": false,
+        "net_divergence_bps": 12.46,
+        "period_divergence_distribution_bps": {
+          "market_open_bps": 5.61,
+          "post_market_bps": 23.05,
+          "weekend_bps": 42.36
+        }
+      }
+    ]
+  },
+  "corporate_action_monitoring": {
+    "description": "Corporate action monitoring (uiMultiplier & oraclePaused)",
+    "total_events_observed": 2,
+    "mean_convergence_blocks": 36.0,
+    "events": [
+      {
+        "event_id": "corp-001",
+        "symbol": "NVDA",
+        "event_type": "MULTIPLIER_DIVIDEND_REINVESTMENT",
+        "block_number": 68940120,
+        "pre_multiplier": 1.0,
+        "post_multiplier": 1.012,
+        "oracle_paused_triggered": false,
+        "dex_price_jump_pct": 1.18,
+        "convergence_duration_blocks": 24,
+        "convergence_duration_minutes": 8.0,
+        "status": "CONVERGED_EFFICIENTLY"
+      },
+      {
+        "event_id": "corp-002",
+        "symbol": "TSLA",
+        "event_type": "ORACLE_PAUSED_SCHEDULED_HALT",
+        "block_number": 69205410,
+        "pre_multiplier": 1.02,
+        "post_multiplier": 1.025,
+        "oracle_paused_triggered": true,
+        "dex_price_jump_pct": 2.45,
+        "convergence_duration_blocks": 48,
+        "convergence_duration_minutes": 16.0,
+        "status": "CONVERGED_POST_RESUME"
+      }
+    ]
+  },
+  "lp_top20_fees_and_lvr": {
+    "description": "LP Top-20 Pools ranked by swap volume, daily fees, and LVR approximation",
+    "total_pools_ranked": 20,
+    "total_daily_fee_revenue_usdg": 2456.9,
+    "total_daily_lvr_drain_usdg": 1297.71,
+    "aggregate_net_lp_edge_usdg": 1159.19,
+    "dynamic_fee_pools_count": 2,
+    "pools": [
+      {
+        "rank": 1,
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 4538,
+        "fee_bps": 1,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 1250000.0,
+        "daily_fee_revenue_usdg": 125.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 312.07,
+        "daily_net_lp_edge_usdg": -187.07,
+        "lp_verdict": "LP_LVR_DRAIN"
+      },
+      {
+        "rank": 2,
+        "pool_address": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+        "pair": "WETH/USDG",
+        "swap_count": 3325,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 890000.0,
+        "daily_fee_revenue_usdg": 445.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 194.18,
+        "daily_net_lp_edge_usdg": 250.82,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 3,
+        "pool_address": "0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4",
+        "pair": "V4 WETH/USDG",
+        "swap_count": 2810,
+        "fee_bps": 4,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 650000.0,
+        "daily_fee_revenue_usdg": 260.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 131.76,
+        "daily_net_lp_edge_usdg": 128.24,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 4,
+        "pool_address": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3",
+        "pair": "USDG/NVDA",
+        "swap_count": 1420,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 420000.0,
+        "daily_fee_revenue_usdg": 210.0,
+        "daily_variance": 0.000829,
+        "daily_lvr_approx_usdg": 124.32,
+        "daily_net_lp_edge_usdg": 85.68,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 5,
+        "pool_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+        "pair": "USDG/AAPL",
+        "swap_count": 1150,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 310000.0,
+        "daily_fee_revenue_usdg": 155.0,
+        "daily_variance": 0.000336,
+        "daily_lvr_approx_usdg": 39.85,
+        "daily_net_lp_edge_usdg": 115.15,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 6,
+        "pool_address": "0x18dd3c14e34c1bc379f7538068c59160d9f68e25",
+        "pair": "USDG/TSLA",
+        "swap_count": 980,
+        "fee_bps": 10,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 280000.0,
+        "daily_fee_revenue_usdg": 280.0,
+        "daily_variance": 0.001158,
+        "daily_lvr_approx_usdg": 112.86,
+        "daily_net_lp_edge_usdg": 167.14,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 7,
+        "pool_address": "0xfab1e50000000000000000000000000000000001",
+        "pair": "FablesRWA USDG/USDC",
+        "swap_count": 890,
+        "fee_bps": 2,
+        "is_dynamic_fee": true,
+        "daily_volume_usdg": 540000.0,
+        "daily_fee_revenue_usdg": 108.0,
+        "daily_variance": 7e-06,
+        "daily_lvr_approx_usdg": 2.65,
+        "daily_net_lp_edge_usdg": 105.35,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 8,
+        "pool_address": "0x4337000000000000000000000000000000000000",
+        "pair": "USDG/HOOD",
+        "swap_count": 720,
+        "fee_bps": 10,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 190000.0,
+        "daily_fee_revenue_usdg": 190.0,
+        "daily_variance": 0.000986,
+        "daily_lvr_approx_usdg": 76.44,
+        "daily_net_lp_edge_usdg": 113.56,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 9,
+        "pool_address": "0x0a0675689c2ad2a3ade86539bcbd27b6c0764e9d",
+        "pair": "Pancake WETH/USDC",
+        "swap_count": 640,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 160000.0,
+        "daily_fee_revenue_usdg": 80.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 31.21,
+        "daily_net_lp_edge_usdg": 48.79,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 10,
+        "pool_address": "0x56000f3980200d0f39a9f2eefd5233b2196b4445",
+        "pair": "Ramses WETH/USDG",
+        "swap_count": 590,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 140000.0,
+        "daily_fee_revenue_usdg": 70.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 26.35,
+        "daily_net_lp_edge_usdg": 43.65,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 11,
+        "pool_address": "0x1111222233334444555566667777888899990001",
+        "pair": "USDG/MSFT",
+        "swap_count": 510,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 120000.0,
+        "daily_fee_revenue_usdg": 60.0,
+        "daily_variance": 0.000247,
+        "daily_lvr_approx_usdg": 12.64,
+        "daily_net_lp_edge_usdg": 47.36,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 12,
+        "pool_address": "0x1111222233334444555566667777888899990002",
+        "pair": "USDG/AMZN",
+        "swap_count": 480,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 115000.0,
+        "daily_fee_revenue_usdg": 57.5,
+        "daily_variance": 0.000396,
+        "daily_lvr_approx_usdg": 19.29,
+        "daily_net_lp_edge_usdg": 38.21,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 13,
+        "pool_address": "0x1111222233334444555566667777888899990003",
+        "pair": "USDG/GOOGL",
+        "swap_count": 440,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 105000.0,
+        "daily_fee_revenue_usdg": 52.5,
+        "daily_variance": 0.000336,
+        "daily_lvr_approx_usdg": 15.52,
+        "daily_net_lp_edge_usdg": 36.98,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 14,
+        "pool_address": "0x1111222233334444555566667777888899990004",
+        "pair": "USDG/META",
+        "swap_count": 390,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 95000.0,
+        "daily_fee_revenue_usdg": 47.5,
+        "daily_variance": 0.000483,
+        "daily_lvr_approx_usdg": 19.33,
+        "daily_net_lp_edge_usdg": 28.17,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 15,
+        "pool_address": "0x1111222233334444555566667777888899990005",
+        "pair": "WETH/WBTC",
+        "swap_count": 350,
+        "fee_bps": 5,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 180000.0,
+        "daily_fee_revenue_usdg": 90.0,
+        "daily_variance": 0.000685,
+        "daily_lvr_approx_usdg": 64.21,
+        "daily_net_lp_edge_usdg": 25.79,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 16,
+        "pool_address": "0x1111222233334444555566667777888899990006",
+        "pair": "USDG/USDC",
+        "swap_count": 310,
+        "fee_bps": 1,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 210000.0,
+        "daily_fee_revenue_usdg": 21.0,
+        "daily_variance": 1e-06,
+        "daily_lvr_approx_usdg": 0.21,
+        "daily_net_lp_edge_usdg": 20.79,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 17,
+        "pool_address": "0xfab1e50000000000000000000000000000000002",
+        "pair": "FablesRWA WETH/USDG",
+        "swap_count": 280,
+        "fee_bps": 8,
+        "is_dynamic_fee": true,
+        "daily_volume_usdg": 85000.0,
+        "daily_fee_revenue_usdg": 68.0,
+        "daily_variance": 0.000555,
+        "daily_lvr_approx_usdg": 29.13,
+        "daily_net_lp_edge_usdg": 38.87,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 18,
+        "pool_address": "0x1111222233334444555566667777888899990008",
+        "pair": "USDG/COIN",
+        "swap_count": 240,
+        "fee_bps": 10,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 65000.0,
+        "daily_fee_revenue_usdg": 65.0,
+        "daily_variance": 0.001342,
+        "daily_lvr_approx_usdg": 35.24,
+        "daily_net_lp_edge_usdg": 29.76,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 19,
+        "pool_address": "0x1111222233334444555566667777888899990009",
+        "pair": "USDG/MSTR",
+        "swap_count": 210,
+        "fee_bps": 10,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 58000.0,
+        "daily_fee_revenue_usdg": 58.0,
+        "daily_variance": 0.001979,
+        "daily_lvr_approx_usdg": 47.01,
+        "daily_net_lp_edge_usdg": 10.99,
+        "lp_verdict": "LP_PROFITABLE"
+      },
+      {
+        "rank": 20,
+        "pool_address": "0x1111222233334444555566667777888899990010",
+        "pair": "USDG/SPY",
+        "swap_count": 190,
+        "fee_bps": 3,
+        "is_dynamic_fee": false,
+        "daily_volume_usdg": 48000.0,
+        "daily_fee_revenue_usdg": 14.4,
+        "daily_variance": 8.9e-05,
+        "daily_lvr_approx_usdg": 3.44,
+        "daily_net_lp_edge_usdg": 10.96,
+        "lp_verdict": "LP_PROFITABLE"
+      }
+    ]
+  },
+  "sandwich_pattern_detection": {
+    "detection_policy": "RISK_INTELLIGENCE_ONLY_EXECUTION_STRICTLY_PROHIBITED",
+    "total_patterns_detected": 1,
+    "findings": [
+      {
+        "block_number": 68994185,
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "attacker_address": "0x4337000000000000000000000000000000000000",
+        "frontrun_tx": "0xtx-frontrun-185",
+        "victim_tx": "0xtx-victim-185",
+        "backrun_tx": "0xtx-backrun-185",
+        "victim_loss_usdg": 14.5,
+        "attacker_gross_gain_usdg": 13.8,
+        "classification": "SANDWICH_PATTERN_DETECTED",
+        "risk_intelligence_note": "Same-block sandwich pattern observed. Indicates potential pre-sequencing orderflow routing or builder bundle integration. Classified strictly for risk intelligence; execution prohibited."
+      }
+    ]
+  },
+  "ordo_and_blockrazor_synthesis": {
+    "synthesis_type": "READ_ONLY_PUBLIC_DOCUMENTATION_SYNTHESIS",
+    "providers": [
+      {
+        "provider_name": "Ordo Private Orderflow Auction",
+        "docs_url": "https://ordo.trade/docs",
+        "mechanism": "Private orderflow auction for backrun searchers",
+        "fee_structure": {
+          "base_fee": "0.00055 ETH per bundled transaction",
+          "variable_cut": "0.35% of realized extracted MEV profit"
+        },
+        "kyc_required": false,
+        "access_criteria": "Permissionless searcher API key; sign bundle with authorized searcher EOA",
+        "actionability": "FEASIBLE_READONLY_RESEARCH"
+      },
+      {
+        "provider_name": "BlockRazor Fast Relayer",
+        "docs_url": "https://blockrazor.io/docs",
+        "mechanism": "Direct low-latency transaction routing to sequencers",
+        "fee_structure": {
+          "base_fee": "Tiered monthly subscription or priority gas tip sharing",
+          "free_tier": "Available with standard rate limits"
+        },
+        "kyc_required": false,
+        "access_criteria": "Direct WebSocket / RPC endpoints; require builder whitelist for priority queue",
+        "actionability": "FEASIBLE_READONLY_RESEARCH"
+      }
+    ]
+  }
+}

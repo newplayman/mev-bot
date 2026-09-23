@@ -1,0 +1,1455 @@
+{
+  "schema_version": "ats-incumbent-competitor-dossier/1.0",
+  "chain_id": 4663,
+  "status": "INCUMBENT_CLASSIFIED_AND_CORRELATED",
+  "generated_at": "2026-09-23T11:24:51.094378+00:00",
+  "classification_summary": {
+    "total_transactions_analyzed": 200,
+    "certified_cyclic_arbs_count": 26,
+    "router_trades_count": 24,
+    "solver_or_other_count": 150,
+    "uncertified_evidence_count": 0,
+    "native_eth_accounting_incorporated": true,
+    "zero_external_absolute_paths_verified": true
+  },
+  "competitor_profiling": {
+    "total_competitor_contracts_tracked": 43,
+    "total_competitor_txs_analyzed": 176,
+    "competitor_contracts": [
+      {
+        "contract_address": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 50,
+        "successful_attempts": 50,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 50,
+          "min": 340096,
+          "p10": 419884.8,
+          "p50": 611278.0,
+          "p90": 2034875.0,
+          "max": 5580414,
+          "mean": 1030449.26,
+          "is_degenerate": false
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 50,
+          "min": 0.0532,
+          "p10": 0.0665,
+          "p50": 0.0946,
+          "p90": 0.3168,
+          "max": 0.8719,
+          "mean": 0.1614,
+          "is_degenerate": false
+        }
+      },
+      {
+        "contract_address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 38,
+        "successful_attempts": 38,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 38,
+          "min": 388576,
+          "p10": 460925.9,
+          "p50": 1191145.5,
+          "p90": 3814463.7,
+          "max": 4701371,
+          "mean": 1683668.5526,
+          "is_degenerate": false
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 38,
+          "min": 0.0633,
+          "p10": 0.0727,
+          "p50": 0.1849,
+          "p90": 0.6061,
+          "max": 0.7415,
+          "mean": 0.2648,
+          "is_degenerate": false
+        }
+      },
+      {
+        "contract_address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 10,
+        "successful_attempts": 10,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 10,
+          "min": 455827,
+          "p10": 663118.6,
+          "p50": 998235.5,
+          "p90": 1723637.9,
+          "max": 3061460,
+          "mean": 1165412.5,
+          "is_degenerate": false
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 10,
+          "min": 0.0695,
+          "p10": 0.1048,
+          "p50": 0.1512,
+          "p90": 0.2442,
+          "max": 0.4353,
+          "mean": 0.1724,
+          "is_degenerate": false
+        }
+      },
+      {
+        "contract_address": "0x204faca1764b154221e35c0d20abb3c525710498",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 7,
+        "successful_attempts": 7,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 7,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 7,
+          "min": 354393,
+          "p10": 438348.6,
+          "p50": 800107.0,
+          "p90": 920054.0,
+          "max": 1070963,
+          "mean": 700111.7143,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 7,
+          "min": 0.0532,
+          "p10": 0.0684,
+          "p50": 0.1138,
+          "p90": 0.1387,
+          "max": 0.1555,
+          "mean": 0.1059,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xca11bde05977b3631167028862be2a173976ca11",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 5,
+        "successful_attempts": 5,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 5,
+          "min": 425393,
+          "p10": 429443.8,
+          "p50": 471829.0,
+          "p90": 547966.8,
+          "max": 568504,
+          "mean": 483681.4,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 5,
+          "min": 0.069,
+          "p10": 0.0697,
+          "p50": 0.0729,
+          "p90": 0.0873,
+          "max": 0.0917,
+          "mean": 0.077,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x7ddbd3952d9fd58cc7d344ad0931d08db072114a",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 5,
+        "successful_attempts": 5,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 5,
+          "min": 793799,
+          "p10": 848413.0,
+          "p50": 974684.0,
+          "p90": 1332097.4,
+          "max": 1543725,
+          "mean": 1051439.6,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 5,
+          "min": 0.1151,
+          "p10": 0.1202,
+          "p50": 0.1404,
+          "p90": 0.1826,
+          "max": 0.2105,
+          "mean": 0.1469,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+        "label": "BOT_SOLVER",
+        "attempts": 4,
+        "successful_attempts": 4,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 4
+        },
+        "gas_used_distribution": {
+          "count": 4,
+          "min": 64997,
+          "p10": 107456.9,
+          "p50": 221271.5,
+          "p90": 312797.4,
+          "max": 345705,
+          "mean": 213311.25,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 4,
+          "min": 0.01,
+          "p10": 0.0166,
+          "p50": 0.0339,
+          "p90": 0.0477,
+          "max": 0.0527,
+          "mean": 0.0326,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x8876789976decbfcbbbe364623c63652db8c0904",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 4,
+        "successful_attempts": 4,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 4,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 4,
+          "min": 6939526,
+          "p10": 6945387.1,
+          "p50": 7294897.5,
+          "p90": 7917240.6,
+          "max": 8040030,
+          "mean": 7392337.75,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 4,
+          "min": 1.0385,
+          "p10": 1.0387,
+          "p50": 1.0632,
+          "p90": 1.2389,
+          "max": 1.3038,
+          "mean": 1.1172,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 4,
+        "successful_attempts": 4,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 4,
+          "min": 689982,
+          "p10": 693349.8,
+          "p50": 722510.0,
+          "p90": 977370.5,
+          "max": 1077467,
+          "mean": 803117.25,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 4,
+          "min": 0.0961,
+          "p10": 0.0963,
+          "p50": 0.1092,
+          "p90": 0.142,
+          "max": 0.1507,
+          "mean": 0.1163,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 4,
+        "successful_attempts": 4,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 4,
+          "min": 523929,
+          "p10": 534862.2,
+          "p50": 564885.0,
+          "p90": 992857.1,
+          "max": 1174340,
+          "mean": 707009.75,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 4,
+          "min": 0.0815,
+          "p10": 0.0834,
+          "p50": 0.0902,
+          "p90": 0.1567,
+          "max": 0.1842,
+          "mean": 0.1115,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x0019d4af214145bdc5e8b69faad0179d90f65485",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 3,
+        "successful_attempts": 3,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 3,
+          "min": 916381,
+          "p10": 930024.2,
+          "p50": 984597.0,
+          "p90": 1014073.0,
+          "max": 1021442,
+          "mean": 974140.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 3,
+          "min": 0.1443,
+          "p10": 0.1456,
+          "p50": 0.1509,
+          "p90": 0.1554,
+          "max": 0.1565,
+          "mean": 0.1506,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xa9b807a327ffa06e62125a0c36d75951fecfdf22",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 3,
+        "successful_attempts": 3,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 3,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 3,
+          "min": 580670,
+          "p10": 583020.2,
+          "p50": 592421.0,
+          "p90": 628561.0,
+          "max": 637596,
+          "mean": 603562.3333,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 3,
+          "min": 0.0929,
+          "p10": 0.0929,
+          "p50": 0.0932,
+          "p90": 0.0965,
+          "max": 0.0974,
+          "mean": 0.0945,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 1385874,
+          "p10": 1385917.6,
+          "p50": 1386092.0,
+          "p90": 1386266.4,
+          "max": 1386310,
+          "mean": 1386092.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.2131,
+          "p10": 0.2135,
+          "p50": 0.2151,
+          "p90": 0.2166,
+          "max": 0.217,
+          "mean": 0.2151,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xb300000b72deaeb607a12d5f54773d1c19c7028d",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 694151,
+          "p10": 761779.6,
+          "p50": 1032294.0,
+          "p90": 1302808.4,
+          "max": 1370437,
+          "mean": 1032294.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.0953,
+          "p10": 0.108,
+          "p50": 0.1586,
+          "p90": 0.2091,
+          "max": 0.2218,
+          "mean": 0.1586,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x7ae9e74632ebb0fe15cd0a043a876ffb84ac76f6",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 2,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 1101277,
+          "p10": 1133137.7,
+          "p50": 1260580.5,
+          "p90": 1388023.3,
+          "max": 1419884,
+          "mean": 1260580.5,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.1567,
+          "p10": 0.1631,
+          "p50": 0.1888,
+          "p90": 0.2145,
+          "max": 0.2209,
+          "mean": 0.1888,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x0000000000001ff3684f28c67538d4d072c22734",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 980199,
+          "p10": 996788.9,
+          "p50": 1063148.5,
+          "p90": 1129508.1,
+          "max": 1146098,
+          "mean": 1063148.5,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.1598,
+          "p10": 0.161,
+          "p50": 0.1654,
+          "p90": 0.1698,
+          "max": 0.1709,
+          "mean": 0.1654,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xac15bd1a08bc6af4efe83bd59532e93ab39e10c6",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 369679,
+          "p10": 373069.3,
+          "p50": 386630.5,
+          "p90": 400191.7,
+          "max": 403582,
+          "mean": 386630.5,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.0581,
+          "p10": 0.0583,
+          "p50": 0.0593,
+          "p90": 0.0603,
+          "max": 0.0605,
+          "mean": 0.0593,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 594962,
+          "p10": 595033.0,
+          "p50": 595317.0,
+          "p90": 595601.0,
+          "max": 595672,
+          "mean": 595317.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.0936,
+          "p10": 0.0936,
+          "p50": 0.0938,
+          "p90": 0.094,
+          "max": 0.094,
+          "mean": 0.0938,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x7d08e83b9df840848f9d83aa1d0dea33a59438d2",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 299689,
+          "p10": 309420.2,
+          "p50": 348345.0,
+          "p90": 387269.8,
+          "max": 397001,
+          "mean": 348345.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.0417,
+          "p10": 0.0431,
+          "p50": 0.0489,
+          "p90": 0.0547,
+          "max": 0.0561,
+          "mean": 0.0489,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 2,
+        "successful_attempts": 2,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 2,
+          "min": 467147,
+          "p10": 472529.7,
+          "p50": 494060.5,
+          "p90": 515591.3,
+          "max": 520974,
+          "mean": 494060.5,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 2,
+          "min": 0.0723,
+          "p10": 0.0735,
+          "p50": 0.0783,
+          "p90": 0.0831,
+          "max": 0.0843,
+          "mean": 0.0783,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x66a3a9c9a2c1ac9ca3ed2b96f9a5c3c0bd2078ab",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 2461543,
+          "p10": 2461543.0,
+          "p50": 2461543.0,
+          "p90": 2461543.0,
+          "max": 2461543,
+          "mean": 2461543.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.3496,
+          "p10": 0.3496,
+          "p50": 0.3496,
+          "p90": 0.3496,
+          "max": 0.3496,
+          "mean": 0.3496,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 3359342,
+          "p10": 3359342.0,
+          "p50": 3359342.0,
+          "p90": 3359342.0,
+          "max": 3359342,
+          "mean": 3359342.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.5059,
+          "p10": 0.5059,
+          "p50": 0.5059,
+          "p90": 0.5059,
+          "max": 0.5059,
+          "mean": 0.5059,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x663dc15d3c1ac63ff12e45ab68fea3f0a883c251",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 928042,
+          "p10": 928042.0,
+          "p50": 928042.0,
+          "p90": 928042.0,
+          "max": 928042,
+          "mean": 928042.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1333,
+          "p10": 0.1333,
+          "p50": 0.1333,
+          "p90": 0.1333,
+          "max": 0.1333,
+          "mean": 0.1333,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xfba10c17e5610363787c5e9821f4034370365283",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 687199,
+          "p10": 687199.0,
+          "p50": 687199.0,
+          "p90": 687199.0,
+          "max": 687199,
+          "mean": 687199.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1096,
+          "p10": 0.1096,
+          "p50": 0.1096,
+          "p90": 0.1096,
+          "max": 0.1096,
+          "mean": 0.1096,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 2353807,
+          "p10": 2353807.0,
+          "p50": 2353807.0,
+          "p90": 2353807.0,
+          "max": 2353807,
+          "mean": 2353807.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.3275,
+          "p10": 0.3275,
+          "p50": 0.3275,
+          "p90": 0.3275,
+          "max": 0.3275,
+          "mean": 0.3275,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x58daec3116aae6d93017baaea7749052e8a04fa7",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 1398595,
+          "p10": 1398595.0,
+          "p50": 1398595.0,
+          "p90": 1398595.0,
+          "max": 1398595,
+          "mean": 1398595.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.2263,
+          "p10": 0.2263,
+          "p50": 0.2263,
+          "p90": 0.2263,
+          "max": 0.2263,
+          "mean": 0.2263,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x5399d94d2cab7c252a6034042e1917a0e5e17a18",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 982963,
+          "p10": 982963.0,
+          "p50": 982963.0,
+          "p90": 982963.0,
+          "max": 982963,
+          "mean": 982963.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1582,
+          "p10": 0.1582,
+          "p50": 0.1582,
+          "p90": 0.1582,
+          "max": 0.1582,
+          "mean": 0.1582,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xdab026429f1cdb564c2868dcb3eb3385ddbebbf6",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 2412209,
+          "p10": 2412209.0,
+          "p50": 2412209.0,
+          "p90": 2412209.0,
+          "max": 2412209,
+          "mean": 2412209.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.3332,
+          "p10": 0.3332,
+          "p50": 0.3332,
+          "p90": 0.3332,
+          "max": 0.3332,
+          "mean": 0.3332,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xc388e730807c6f69b959443ed497c731b8d138f9",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 762753,
+          "p10": 762753.0,
+          "p50": 762753.0,
+          "p90": 762753.0,
+          "max": 762753,
+          "mean": 762753.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1066,
+          "p10": 0.1066,
+          "p50": 0.1066,
+          "p90": 0.1066,
+          "max": 0.1066,
+          "mean": 0.1066,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xc23a70b2784b0af0df4dddf1703785a74ba2e702",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 290901,
+          "p10": 290901.0,
+          "p50": 290901.0,
+          "p90": 290901.0,
+          "max": 290901,
+          "mean": 290901.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0452,
+          "p10": 0.0452,
+          "p50": 0.0452,
+          "p90": 0.0452,
+          "max": 0.0452,
+          "mean": 0.0452,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x8d541f1a680f9231bb5cb6784595cd9d3285b182",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 849024,
+          "p10": 849024.0,
+          "p50": 849024.0,
+          "p90": 849024.0,
+          "max": 849024,
+          "mean": 849024.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1294,
+          "p10": 0.1294,
+          "p50": 0.1294,
+          "p90": 0.1294,
+          "max": 0.1294,
+          "mean": 0.1294,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x6da432f6f7ec0eab9f6b619a7099bec60140c4e9",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 820391,
+          "p10": 820391.0,
+          "p50": 820391.0,
+          "p90": 820391.0,
+          "max": 820391,
+          "mean": 820391.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1284,
+          "p10": 0.1284,
+          "p50": 0.1284,
+          "p90": 0.1284,
+          "max": 0.1284,
+          "mean": 0.1284,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x9689992f5b5c09447f15906d8d11214944488341",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 1220760,
+          "p10": 1220760.0,
+          "p50": 1220760.0,
+          "p90": 1220760.0,
+          "max": 1220760,
+          "mean": 1220760.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.1973,
+          "p10": 0.1973,
+          "p50": 0.1973,
+          "p90": 0.1973,
+          "max": 0.1973,
+          "mean": 0.1973,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x5d7fce8a6b12776bc39bb3e2b425810441a8db5e",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 1367446,
+          "p10": 1367446.0,
+          "p50": 1367446.0,
+          "p90": 1367446.0,
+          "max": 1367446,
+          "mean": 1367446.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.2251,
+          "p10": 0.2251,
+          "p50": 0.2251,
+          "p90": 0.2251,
+          "max": 0.2251,
+          "mean": 0.2251,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 369864,
+          "p10": 369864.0,
+          "p50": 369864.0,
+          "p90": 369864.0,
+          "max": 369864,
+          "mean": 369864.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.061,
+          "p10": 0.061,
+          "p50": 0.061,
+          "p90": 0.061,
+          "max": 0.061,
+          "mean": 0.061,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xb2a07338c2fd94c5a99b7d967f19c3cfdc68c869",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 469750,
+          "p10": 469750.0,
+          "p50": 469750.0,
+          "p90": 469750.0,
+          "max": 469750,
+          "mean": 469750.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0737,
+          "p10": 0.0737,
+          "p50": 0.0737,
+          "p90": 0.0737,
+          "max": 0.0737,
+          "mean": 0.0737,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xf5307745c61de69bf033edfe6a8771256275a323",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 633419,
+          "p10": 633419.0,
+          "p50": 633419.0,
+          "p90": 633419.0,
+          "max": 633419,
+          "mean": 633419.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0871,
+          "p10": 0.0871,
+          "p50": 0.0871,
+          "p90": 0.0871,
+          "max": 0.0871,
+          "mean": 0.0871,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x1d9d7ff427a787c3612b57561e312170d2621db5",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 420581,
+          "p10": 420581.0,
+          "p50": 420581.0,
+          "p90": 420581.0,
+          "max": 420581,
+          "mean": 420581.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0592,
+          "p10": 0.0592,
+          "p50": 0.0592,
+          "p90": 0.0592,
+          "max": 0.0592,
+          "mean": 0.0592,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xd8e68548b6bde6b67b38a3726a1500ec40003af5",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 481177,
+          "p10": 481177.0,
+          "p50": 481177.0,
+          "p90": 481177.0,
+          "max": 481177,
+          "mean": 481177.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0676,
+          "p10": 0.0676,
+          "p50": 0.0676,
+          "p90": 0.0676,
+          "max": 0.0676,
+          "mean": 0.0676,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0x636d3380a2742b090670a1a3160f6c30637b3d78",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 1068962,
+          "p10": 1068962.0,
+          "p50": 1068962.0,
+          "p90": 1068962.0,
+          "max": 1068962,
+          "mean": 1068962.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.151,
+          "p10": 0.151,
+          "p50": 0.151,
+          "p90": 0.151,
+          "max": 0.151,
+          "mean": 0.151,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xbd071a4ba75bfc08ab980c4fc39f3c141b360dc1",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 247701,
+          "p10": 247701.0,
+          "p50": 247701.0,
+          "p90": 247701.0,
+          "max": 247701,
+          "mean": 247701.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.038,
+          "p10": 0.038,
+          "p50": 0.038,
+          "p90": 0.038,
+          "max": 0.038,
+          "mean": 0.038,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xed4728d89bd4ef81177d8f5448f9bd1bae4e23e3",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 1,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 510816,
+          "p10": 510816.0,
+          "p50": 510816.0,
+          "p90": 510816.0,
+          "max": 510816,
+          "mean": 510816.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0782,
+          "p10": 0.0782,
+          "p50": 0.0782,
+          "p90": 0.0782,
+          "max": 0.0782,
+          "mean": 0.0782,
+          "is_degenerate": true
+        }
+      },
+      {
+        "contract_address": "0xdae2656c5b757f53677ddc5ab7f9dc0e17386863",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 1,
+        "successful_attempts": 1,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 0,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 1,
+          "min": 185929,
+          "p10": 185929.0,
+          "p50": 185929.0,
+          "p90": 185929.0,
+          "max": 185929,
+          "mean": 185929.0,
+          "is_degenerate": true
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 1,
+          "min": 0.0286,
+          "p10": 0.0286,
+          "p50": 0.0286,
+          "p90": 0.0286,
+          "max": 0.0286,
+          "mean": 0.0286,
+          "is_degenerate": true
+        }
+      }
+    ]
+  },
+  "episode_correlation": {
+    "correlated_episodes_count": 37,
+    "block_difference_distribution": {
+      "metric": "b_close - b_open (blocks)",
+      "min_blocks": 12.0,
+      "p10_blocks": 12.0,
+      "p50_blocks": 12.0,
+      "p90_blocks": 12.0,
+      "max_blocks": 575888.0,
+      "mean_blocks": 20249.5946,
+      "is_degenerate": false,
+      "rule": "STRICT_BLOCK_DIFFERENCE_ONLY_NO_ARTIFICIAL_MILLISECONDS"
+    },
+    "samples": []
+  }
+}
