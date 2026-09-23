@@ -1,0 +1,13 @@
+{
+  "schema_version": "ats-stock-arb-hourly/1.0",
+  "timestamp_utc": "2026-09-23T23:21:36.319450+00:00",
+  "files_processed_count": 20,
+  "last_processed_file": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/test-smoke-2/segment_000000.jsonl",
+  "max_block_seen": 70902267,
+  "newly_detected_episodes": 313,
+  "quoted_episodes_count": 16,
+  "net_positive_episodes_count": 1,
+  "total_hourly_positive_profit_usdg": 0.0899,
+  "cu_consumed": 868,
+  "cu_limit": 5000
+}
