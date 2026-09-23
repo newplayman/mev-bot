@@ -395,7 +395,10 @@ def run_supervisor(
     min_disk_free_gb: float = 20.0,
     inspection_interval_rounds: int = 6,
     max_gapfill_lag: int = 5000,
+    gapfill_duration_secs: int = 20,
 ) -> int:
+    if inspect_capture_integrity is None:
+        print("[!] capture_integrity unavailable: gap inspection and auto-gapfill are DISABLED", file=sys.stderr, flush=True)
     ws = get_workspace_root(workspace_root)
     reports_dir = ws / "reports" / "audit8" / "overnight"
     raw_dir = ws / "data" / "raw_capture"
@@ -478,7 +481,7 @@ def run_supervisor(
             topics_path=topics_file,
             run_id=planned_run_id,
             start_block=planned_start_b,
-            duration_secs=duration_secs,
+            duration_secs=gapfill_duration_secs if is_gapfill else duration_secs,
         )
         print(f"\nTarget Subprocess Command:\n  {' '.join(cmd)}")
         print("\nSubprocess Environment:")
@@ -606,7 +609,8 @@ def run_supervisor(
             topics_path=topics_file,
             run_id=cur_run_id,
             start_block=cur_start_b,
-            duration_secs=duration_secs,
+            # Short gapfill rounds keep the head lag within the F1 target while backfilling.
+            duration_secs=gapfill_duration_secs if is_gapfill else duration_secs,
         )
 
         run_env = env_base.copy()
@@ -797,6 +801,7 @@ if __name__ == "__main__":
     parser.add_argument("--min-disk-free-gb", type=float, default=20.0, help="Minimum free disk watermark in GB")
     parser.add_argument("--inspection-interval-rounds", type=int, default=6, help="Rounds between gap inspections (default: 6)")
     parser.add_argument("--max-gapfill-lag", type=int, default=5000, help="Max chain head lag before pausing gapfill (default: 5000)")
+    parser.add_argument("--gapfill-duration-secs", type=int, default=20, help="Duration seconds per gapfill round (default: 20)")
     args = parser.parse_args()
 
     sys.exit(run_supervisor(
@@ -808,4 +813,5 @@ if __name__ == "__main__":
         min_disk_free_gb=args.min_disk_free_gb,
         inspection_interval_rounds=args.inspection_interval_rounds,
         max_gapfill_lag=args.max_gapfill_lag,
+        gapfill_duration_secs=args.gapfill_duration_secs,
     ))

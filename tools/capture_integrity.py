@@ -26,7 +26,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from tools.topic_categories import load_topics_and_categories, classify_topic_key
+try:
+    from tools.topic_categories import load_topics_and_categories, classify_topic_key
+except ImportError:  # executed as a script / imported with tools/ on sys.path
+    from topic_categories import load_topics_and_categories, classify_topic_key
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOCAL_RAW = ROOT / "data" / "raw_capture"
