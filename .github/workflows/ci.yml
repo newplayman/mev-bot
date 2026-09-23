@@ -66,6 +66,9 @@ jobs:
         run: cargo test --all-targets --locked
         working-directory: rust
 
+      - name: Python Unit & Regression Tests
+        run: python3 -m pytest tools/
+
       - name: Semantic Property Verification (Work Packages A/B/C/D)
         run: |
           echo "=== Executing Semantic Property Verifications ==="

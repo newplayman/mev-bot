@@ -38,6 +38,7 @@ async fn audit7_mock_capture_rejected() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: "test-mock-capture".to_string(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -73,6 +74,7 @@ async fn audit7_wrong_profile_rejected() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: "test-wrong-profile".to_string(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -113,6 +115,7 @@ async fn audit7_collision_prevention() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id,
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -335,6 +338,7 @@ async fn audit7_non_array_logs_response_rejected_and_cursor_not_advanced() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -429,6 +433,7 @@ async fn audit7_valid_empty_logs_array_advances_cursor() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -515,6 +520,7 @@ async fn audit7_rate_limit_cooldown_stops_when_exceeding_duration() {
     let endpoint_url = format!("http://127.0.0.1:{}", addr.port());
     let cfg_path = create_test_config(temp_dir.path(), &endpoint_url, 1);
     let run_id = "test-audit7-cooldown-stop".to_string();
+    let _ = std::fs::remove_dir_all(std::path::PathBuf::from("data/raw_capture").join(&run_id));
 
     let options = CaptureOptions {
         config_path: cfg_path,
@@ -525,9 +531,11 @@ async fn audit7_rate_limit_cooldown_stops_when_exceeding_duration() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
+    let _ = std::fs::remove_dir_all(std::path::PathBuf::from("data/raw_capture").join(&run_id));
     assert_eq!(
         report.stop_reason,
         "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION"
@@ -618,6 +626,7 @@ async fn audit7_backlog_blocks_yields_partial_capture() {
         out_dir: temp_dir.path().to_path_buf(),
         run_id: run_id.clone(),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();

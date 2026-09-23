@@ -52,24 +52,46 @@ fn test_uninitialized_pool_no_quote() {
     // Uninitialized pool with zero liquidity cannot produce positive swap output
     match quote_res {
         Ok(out) => assert_eq!(out.0, U256::ZERO),
-        Err(_) => (),
+        Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE")) => (),
+        Err(e) => panic!("Expected STATE_RANGE_INCOMPLETE, got {:?}", e),
     }
 
-    // In replay logic: if !pool1_initialized || !pool2_initialized, status must be UNINITIALIZED
-    let pool1_initialized = false;
-    let pool2_initialized = false;
-    let quote_status = if pool1_initialized && pool2_initialized {
-        "SUCCESS"
-    } else {
-        "UNINITIALIZED"
-    };
-    let exclusion_reason = if quote_status == "UNINITIALIZED" {
-        "POOL_UNINITIALIZED"
-    } else {
-        "NONE"
-    };
-    assert_eq!(quote_status, "UNINITIALIZED");
-    assert_eq!(exclusion_reason, "POOL_UNINITIALIZED");
+    // Verify uninitialized pool 2 (e.g. tick_spacing 10, fee 500) behaves identically
+    let pool2 = UniswapV3Pool::new(
+        "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+        weth.clone(),
+        usdg.clone(),
+        500,
+        10,
+        U256::ZERO,
+        0,
+        0,
+        -887272,
+        887272,
+    )
+    .unwrap();
+
+    let quote2_res = pool2.quote(&weth, &amt);
+    match quote2_res {
+        Ok(out) => assert_eq!(out.0, U256::ZERO),
+        Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE")) => (),
+        Err(e) => panic!("Expected STATE_RANGE_INCOMPLETE, got {:?}", e),
+    }
+
+    // Two-leg cycle routing USDG -> pool1 -> WETH -> pool2 -> USDG
+    // When either pool is uninitialized, the full cycle quote cannot succeed with positive output.
+    let cycle_res = pool.quote(&usdg, &amt).and_then(|weth_out| {
+        if weth_out.0 == U256::ZERO {
+            Ok(Amount(U256::ZERO))
+        } else {
+            pool2.quote(&weth, &weth_out)
+        }
+    });
+    match cycle_res {
+        Ok(out) => assert_eq!(out.0, U256::ZERO),
+        Err(AtsError::Unsupported("STATE_RANGE_INCOMPLETE")) => (),
+        Err(e) => panic!("Expected STATE_RANGE_INCOMPLETE, got {:?}", e),
+    }
 }
 
 #[test]

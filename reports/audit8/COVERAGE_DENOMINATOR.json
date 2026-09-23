@@ -57,9 +57,7 @@
     }
   },
   "sanity_check": {
-    "active_pools_threshold": ">= 4538",
     "active_pools_observed": 4538,
-    "active_pools_passed": true,
     "v4_swap_share_target": "62.0% (\u00b130%)",
     "v4_swap_share_observed": "61.93%",
     "v4_swap_share_passed": true

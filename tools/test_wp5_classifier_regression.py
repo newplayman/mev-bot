@@ -12,8 +12,16 @@ import unittest
 import sys
 from pathlib import Path
 
-# Add evidence tools directory to sys.path
-EVIDENCE_TOOLS = Path("/home/u00/Documents/ChatGPT/work/MEV_BOT_AUDIT8_2f83a4c/evidence/tools")
+ROOT = Path(__file__).resolve().parent.parent
+
+# Resolve EVIDENCE_DIR relative to ROOT / "evidence" (falling back to parent directory evidence if present)
+evidence_candidates = [
+    ROOT / "evidence",
+    ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence",
+    ROOT.parent / "evidence",
+]
+EVIDENCE_DIR = next((p for p in evidence_candidates if (p / "tools" / "rh_w2b_incumbent_arb.py").exists()), ROOT / "evidence")
+EVIDENCE_TOOLS = EVIDENCE_DIR / "tools"
 sys.path.insert(0, str(EVIDENCE_TOOLS))
 
 from rh_w2b_incumbent_arb import classify_transaction, ERC4337_ENTRYPOINT, NATIVE_ETH_ADDR, WETH_ADDR, USDG_ADDR

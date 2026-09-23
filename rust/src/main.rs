@@ -84,6 +84,8 @@ enum Command {
         run_id: Option<String>,
         #[arg(long, default_value_t = false)]
         resume_from_manifest: bool,
+        #[arg(long)]
+        start_block: Option<u64>,
     },
 }
 
@@ -766,6 +768,7 @@ async fn run(cli: Cli) -> Result<()> {
             out_dir,
             run_id,
             resume_from_manifest,
+            start_block,
         } => {
             let run_id = run_id.unwrap_or_else(|| format!("capture-{}", rh_ats::wall_ms()));
             let report = rh_ats::capture::run_capture(rh_ats::capture::CaptureOptions {
@@ -777,6 +780,7 @@ async fn run(cli: Cli) -> Result<()> {
                 out_dir,
                 run_id,
                 resume_from_manifest,
+                start_block,
             })
             .await?;
             println!("{}", serde_json::to_string_pretty(&report)?);

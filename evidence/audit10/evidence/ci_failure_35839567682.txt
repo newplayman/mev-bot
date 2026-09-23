@@ -1,0 +1,31 @@
+
+X codex/audit-9fc5044-fixes CI · 35839567682
+Triggered via push about 28 minutes ago
+
+JOBS
+X Build, Lint, Test & Semantic Property Verification in 1m58s (ID 107111126160)
+  ✓ Set up job
+  ✓ Checkout repository
+  ✓ Set up Python 3.11
+  ✓ Install Python dependencies
+  ✓ Set up Node.js
+  ✓ Install Rust toolchain (pinned 1.98.1)
+  ✓ Cargo fmt check
+  ✓ Cargo check
+  X Cargo clippy
+  - Cargo test (All targets)
+  - Semantic Property Verification (Work Packages A/B/C/D)
+  - Offline package contracts & structure validation
+  - Post Set up Node.js
+  - Post Set up Python 3.11
+  ✓ Post Checkout repository
+  ✓ Complete job
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.6968418Z ^[[1m^[[91merror^[[0m^[[1m: you seem to be trying to use `match` for destructuring a single pattern. Consider using `if let`^[[0m
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.6986994Z   ^[[1m^[[94m--> ^[[0mtests/audit9_regressions.rs:53:5
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.7108462Z    ^[[1m^[[94m= ^[[0m^[[1mhelp^[[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#single_match
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.7111621Z    ^[[1m^[[94m= ^[[0m^[[1mhelp^[[0m: to override `-D warnings` add `#[allow(clippy::single_match)]`
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.7113746Z ^[[1m^[[91merror^[[0m: could not compile `rh-ats` (test "audit9_regressions") due to 1 previous error
+Build, Lint, Test & Semantic Property Verification	Cargo clippy	2026-09-23T08:54:02.9680390Z ##[error]Process completed with exit code 101.
+completed	failure	feat(overnight): update pipeline for audit 9 decision gate and skip e…	CI	codex/audit-9fc5044-fixes	push	35839567682	2m3s	2026-09-23T08:52:02Z
+completed	failure	feat(audit9): complete ATS_EVIDENCE_TO_QUOTE_V1 remediation and close…	CI	codex/audit-9fc5044-fixes	push	35839197183	2m0s	2026-09-23T08:48:10Z
+completed	failure	feat(audit8): complete WP1-WP6 empirical pipeline and decision eviden…	CI	codex/audit-9fc5044-fixes	push	35829293860	29s	2026-09-23T06:58:20Z

@@ -114,6 +114,7 @@ async fn audit6_capture_honors_network_not_authorized() {
         out_dir,
         run_id: format!("test-capture-not-run-{}", rh_ats::wall_ms()),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -180,6 +181,7 @@ async fn audit6_capture_honors_missing_endpoint_env() {
         out_dir,
         run_id: format!("test-capture-missing-env-{}", rh_ats::wall_ms()),
         resume_from_manifest: false,
+        start_block: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();

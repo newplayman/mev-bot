@@ -18,6 +18,7 @@ pub struct CaptureOptions {
     pub out_dir: PathBuf,
     pub run_id: String,
     pub resume_from_manifest: bool,
+    pub start_block: Option<u64>,
 }
 
 pub const PROVISIONAL_TOP_POOLS: &[&str] = &[
@@ -1425,10 +1426,15 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let mut logs_attempts = 0usize;
     let mut logs_successes = 0usize;
     let mut logs_failures = 0usize;
-    let mut requested_start_block: Option<u64> = None;
+    let configured_start_block: Option<u64> = options.start_block.or_else(|| {
+        std::env::var("ATS_START_BLOCK")
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+    });
+    let mut requested_start_block: Option<u64> = configured_start_block;
     let mut last_observed_head: Option<u64> = None;
     let mut last_durable_block: Option<u64> = None;
-    let mut next_block: Option<u64> = None;
+    let mut next_block: Option<u64> = configured_start_block;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
 
     let p_primary = p.clone();
@@ -1656,12 +1662,13 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
         if let Some(b) = block_head {
             last_observed_head = Some(b);
             if start_block.is_none() {
-                start_block = Some(b);
+                start_block = Some(configured_start_block.unwrap_or(b));
             }
             end_block = Some(b);
 
             if next_block.is_none() {
-                let init_b = b.saturating_sub(p.max_logs_blocks.saturating_sub(1));
+                let init_b = configured_start_block
+                    .unwrap_or_else(|| b.saturating_sub(p.max_logs_blocks.saturating_sub(1)));
                 next_block = Some(init_b);
                 if requested_start_block.is_none() {
                     requested_start_block = Some(init_b);

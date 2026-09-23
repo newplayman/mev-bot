@@ -23,25 +23,101 @@ class TestAudit9Regression(unittest.TestCase):
         self.assertNotIn("daily_net_profit_total_usd = 28.50", content)
         self.assertNotIn("daily_net_profit_total_usd = 28.5", content)
 
-        # Check INCUMBENT_ARB_BASELINE.json
+        def verify_extrap_null(doc):
+            extrap = (
+                doc.get("extrapolation_24h_horvitz_thompson")
+                or doc.get("extrapolation_and_decision_gate")
+            )
+            self.assertIsNotNone(extrap, "Extrapolation section must exist")
+            self.assertIn("daily_estimated_net_profit_total_usd", extrap)
+            self.assertIsNone(
+                extrap.get("daily_estimated_net_profit_total_usd"),
+                "daily_estimated_net_profit_total_usd should be null",
+            )
+            if "daily_estimated_arb_events" in extrap:
+                self.assertIsNone(
+                    extrap.get("daily_estimated_arb_events"),
+                    "daily_estimated_arb_events should be null",
+                )
+
+        # Check INCUMBENT_ARB_BASELINE.json in both locations
+        checked = 0
         for path in [
             ROOT / "reports" / "audit8" / "INCUMBENT_ARB_BASELINE.json",
             ROOT / "reports" / "audit8" / "wp5" / "INCUMBENT_ARB_BASELINE.json",
         ]:
             if path.exists():
                 data = json.loads(path.read_text(encoding="utf-8"))
-                extrap = data.get("extrapolation_and_decision_gate", {})
-                self.assertIsNone(
-                    extrap.get("daily_estimated_net_profit_total_usd"),
-                    f"daily_estimated_net_profit_total_usd should be null in {path}",
-                )
+                verify_extrap_null(data)
+                checked += 1
+        self.assertGreater(checked, 0, "At least one INCUMBENT_ARB_BASELINE.json must exist")
+
+        # Mutation test: verify test detects when non-null is present
+        mutated = {
+            "extrapolation_24h_horvitz_thompson": {
+                "daily_estimated_net_profit_total_usd": 28.50,
+            }
+        }
+        with self.assertRaises(AssertionError):
+            verify_extrap_null(mutated)
 
     def test_02_wp2_no_fallback_4538(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "tools"))
+        from wp2_catalog_builder import build_census_and_sanity_check, generate_wp2_markdown
+
+        # Verify source code eliminates hardcoded 4538
         wp2_script = ROOT / "tools" / "wp2_catalog_builder.py"
         self.assertTrue(wp2_script.exists())
         content = wp2_script.read_text(encoding="utf-8")
+        self.assertNotIn("4538", content, "wp2_catalog_builder.py must not contain 4538")
+        self.assertNotIn(">= 4538", content)
         self.assertNotIn('"active_pools_in_sample": 4538', content)
         self.assertNotIn('"active_pools_observed": 4538', content)
+
+        # (a) When census data is absent, output status is CENSUS_DATA_UNAVAILABLE or INCOMPLETE
+        activity_census, sanity_check = build_census_and_sanity_check(None)
+        self.assertIsNone(activity_census)
+        self.assertIn(sanity_check.get("status"), ["CENSUS_DATA_UNAVAILABLE", "INCOMPLETE"])
+        self.assertIsNone(sanity_check.get("active_pools_observed"))
+        self.assertIsNone(sanity_check.get("census_data"))
+
+        # Inspect generated markdown when census data is absent
+        md_absent = generate_wp2_markdown(
+            head_block=43600000,
+            rpc_request_count=10,
+            rpc_http_429_count=0,
+            v4_pools_count=100,
+            v4_plain_count=80,
+            v4_hooked_count=20,
+            v4_dynamic_count=5,
+            v3_total_pools=50,
+            ramses_pools_count=10,
+            activity_census=None,
+        )
+        self.assertTrue(
+            "CENSUS_DATA_UNAVAILABLE" in md_absent or "INCOMPLETE" in md_absent,
+            "Markdown report must reflect CENSUS_DATA_UNAVAILABLE or INCOMPLETE when census is absent",
+        )
+        self.assertNotIn("4538", md_absent, "4538 must not appear when census data is absent")
+
+        # (b) The string "4538" does not appear as a fallback count or pass threshold
+        for report_path in [
+            ROOT / "reports" / "audit8" / "WP2_DENOMINATOR_REPORT.md",
+        ]:
+            if report_path.exists():
+                md_text = report_path.read_text(encoding="utf-8")
+                self.assertNotIn(">= 4538", md_text)
+                self.assertNotIn("≥4,538", md_text)
+
+        for json_path in [
+            ROOT / "reports" / "audit8" / "COVERAGE_DENOMINATOR.json",
+        ]:
+            if json_path.exists():
+                json_data = json.loads(json_path.read_text(encoding="utf-8"))
+                sanity = json_data.get("sanity_check", {})
+                self.assertNotIn("active_pools_threshold", sanity)
+                self.assertNotIn("active_pools_passed", sanity)
 
     def test_03_wp4_narrative_matches_json(self):
         json_path = ROOT / "reports" / "audit8" / "FEED_ANALYSIS.json"

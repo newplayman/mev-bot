@@ -1,0 +1,14 @@
+# 2026-09-23 ~09:10 UTC. curl -I, 5 samples each, time_connect/time_appconnect (s). HEAD only; no JSON-RPC body sent to sequencer.
+[vps104 104.234.174.75]
+ sequencer.mainnet.chain.robinhood.com [3.142.9.34]  0.229/0.462 0.232/0.467 0.228/0.459 0.235/0.474 0.227/0.459
+ feed.mainnet.chain.robinhood.com [2606:4700:10::ac42:9346 cloudflare]  0.003/0.036 0.003/0.031 0.003/0.027 0.003/0.028 0.003/0.031
+ rpc.mainnet.chain.robinhood.com [cloudflare]  0.003/0.030 0.003/0.029 0.003/0.028 0.004/0.028 0.003/0.028
+[research13 / d3-13, Chengdu LAN]
+ sequencer [3.141.111.43]  0.204/0.737 0.206/0.729 0.201/0.729 0.204/0.764 0.201/0.729
+ feed [104.20.46.209]  0.002/0.428 0.002/0.424 0.002/0.445 0.003/0.427 0.002/0.424   (2 ms TCP => local proxy intercept)
+ rpc  [104.20.46.209]  0.001/0.400 0.002/0.418 0.002/0.392 0.001/0.402 0.003/0.405
+[U26D, Chengdu, DNS fake-IP 198.18.x => local proxy/TUN]
+ sequencer [198.18.21.150]  0.004/1.594 0.005/0.737 0.004/0.740 0.005/0.705 0.004/0.744
+ feed [198.18.21.159]  0.003/0.699 0.004/0.410 0.005/0.395 0.005/0.430 0.005/0.409
+ rpc  [198.18.12.32]   0.004/0.544 0.005/0.416 0.005/0.407 0.005/0.400 0.004/0.416
+# AWS ip-ranges.json lookup: 3.142.9.34 -> us-east-2 (AMAZON, EC2); 3.141.111.43 -> us-east-2 (AMAZON, EC2)
