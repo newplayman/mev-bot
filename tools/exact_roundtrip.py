@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-R13-D Task 2: Exact Roundtrip Precision Quote Engine
-Strictly adheres to Audit 13 R13-D specifications:
-- Analyzes candidate episodes from data/observation/episodes.jsonl
-- Samples up to 200 episodes using stratified random sampling across dates (random seed 42)
-- Queries blockHash via eth_getBlockByNumber(open_block, false)
-- Queries Uniswap QuoterV2 (0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7) with EIP-1898 blockHash
-- Tests both directions across a 6-tier USDG grid: [25, 50, 100, 300, 1000, 3000] USDG
-- Gas calculation: baseFeePerGas * median_gas_used (from incumbent receipts) * ETH/USDG slot0 price
-- Excludes same-pool episodes (SAME_POOL_EXCLUDED)
-- Tags V4/Ramses or non-Uniswap V3 venues as UNSUPPORTED_POOL_TYPE (never counted as 0 profit)
-- Aggregates net-positive ratio, net profit distribution (p50/p90/max), daily upper bound extrapolation
+R13-E Task 1: Universal V3 Class Precision Quote Engine
+Strictly adheres to Audit 13 R13-E specifications:
+- Replaces Uniswap-only QuoterV2 with UniversalV3Quoter (contracts/UniversalV3Quoter.sol)
+- Injects bytecode via state override to 0x0000000000000000000000000000000000004663 on blockHash (EIP-1898)
+- Supports canonical Uniswap V3, PancakeSwap V3, Ramses/Alt DEX, and Algebra concentrated pools
+- Accurately tracks V4 / unsupported pool types separately
+- Computes coverage = valid_quoted / total_samples (target >= 80%)
+- Samples 200 episodes using stratified random sampling across dates (random seed 42)
+- Tests 6-tier USDG grid: [25, 50, 100, 300, 1000, 3000] USDG in both directions
+- Gas calculation: baseFeePerGas * median_gas_used (from incumbent receipts) * ETH/USDG price
+- Aggregates net-positive ratio, net profit distribution (p50/p90/max), daily upper bound
 - Outputs reports/audit8/EXACT_ROUNDTRIP_QUOTES.json
 """
 
@@ -20,6 +20,7 @@ import json
 import math
 import random
 import argparse
+import subprocess
 from pathlib import Path
 from datetime import datetime, timezone
 from collections import defaultdict
@@ -28,15 +29,27 @@ from typing import Dict, Any, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import tomllib
+
 from tools.alchemy_audit_client import AlchemyAuditClient
 
-CHAIN_ID = 4663
+def load_chain_id() -> int:
+    config_path = ROOT / "config" / "contracts.toml"
+    if config_path.exists():
+        with open(config_path, "rb") as f:
+            cfg = tomllib.load(f)
+            return cfg.get("chain", {}).get("chain_id", 4663)
+    return 4663
+
+CHAIN_ID = load_chain_id()
 DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_INCUMBENT_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "audit8" / "EXACT_ROUNDTRIP_QUOTES.json"
+SOLC_PATH = "/home/u00/.local/bin/solc"
+QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalV3Quoter.sol"
 
-# QuoterV2 contract
-QUOTER_V2_ADDRESS = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7".lower()
+# State override inject address
+STATE_OVERRIDE_ADDR = "0x0000000000000000000000000000000000004663".lower()
 
 # Canonical tokens
 WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
@@ -44,29 +57,46 @@ USDG_ADDR = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
 USDC_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
 POOL_WETH_USDG = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca".lower()
 
-# Strictly verified pools deployed on canonical Uniswap V3 Factory (0x1f7d7550b1b028f7571e69a784071f0205fd2efa)
-# Only pools registered on this factory can be quoted by Uniswap QuoterV2.
-# Ramses (0xe0c4ceb...), Pancake (0x0bfbcf...), and Uniswap V4 (0x8366a39...) are separate singleton/factories.
-UNIV3_FACTORY_POOLS = {
-    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": (WETH_ADDR, USDG_ADDR, 100),
-    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a": (WETH_ADDR, USDG_ADDR, 500),
+# All verified V3-class pools in observation dataset
+SUPPORTED_V3_POOLS = {
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": (WETH_ADDR, USDG_ADDR, 100, "Uniswap V3"),
+    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a": (WETH_ADDR, USDG_ADDR, 500, "Uniswap V3"),
+    "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0": (WETH_ADDR, USDG_ADDR, 100, "Ramses/Alt DEX"),
+    "0x16679e2ac1a798865ecf1c1639e67693ddb1c220": (WETH_ADDR, USDG_ADDR, 79, "Proxy V3"),
+    "0x7a35168956f129c032ec035cc47383a605a71df0": (WETH_ADDR, USDG_ADDR, 60, "Algebra/Ramses"),
 }
 
 # 6-step USDG grid
 AMOUNT_GRID_USDG = [25, 50, 100, 300, 1000, 3000]
 
+# Pre-compiled runtime bytecode cache
+_RUNTIME_BYTECODE: Optional[str] = None
+
+
+def get_universal_quoter_bytecode() -> str:
+    global _RUNTIME_BYTECODE
+    if _RUNTIME_BYTECODE is not None:
+        return _RUNTIME_BYTECODE
+    out = subprocess.check_output([SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]).decode()
+    bin_hex = "0x" + out.split("UniversalV3Quoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
+    _RUNTIME_BYTECODE = bin_hex
+    return _RUNTIME_BYTECODE
+
 
 def encode_quote_exact_input_single(
     token_in: str,
     token_out: str,
-    amount_in: int,
-    fee_pips: int,
+    arg3: int,
+    arg4: int,
     sqrt_price_limit_x96: int = 0
 ) -> str:
-    """
-    Encodes QuoterV2.quoteExactInputSingle((address,address,uint256,uint24,uint160)).
-    Selector: 0xc6a5026a
-    """
+    """Encodes QuoterV2.quoteExactInputSingle for backward compatibility / checks."""
+    if arg3 > 1000000:
+        amount_in = arg3
+        fee_pips = arg4
+    else:
+        fee_pips = arg3
+        amount_in = arg4
     selector = "0xc6a5026a"
     tin = token_in.lower().replace("0x", "").zfill(64)
     tout = token_out.lower().replace("0x", "").zfill(64)
@@ -88,6 +118,43 @@ def decode_quoter_result(result_hex: str) -> Optional[Tuple[int, int, int, int]]
     ticks = int.from_bytes(raw_b[64:96], "big")
     gas_est = int.from_bytes(raw_b[96:128], "big")
     return (amt_out, sqrt_after, ticks, gas_est)
+
+
+def encode_quote_roundtrip_best(
+    pool_a: str,
+    pool_b: str,
+    tok_quote: str,
+    tok_base: str,
+    sizes_usdg: List[int]
+) -> str:
+    """
+    Encodes UniversalV3Quoter.quoteRoundtripBest(address,address,address,address,uint256[]).
+    Selector: 0xb995324c
+    """
+    selector = "0xb995324c"
+    pa = pool_a.lower().replace("0x", "").zfill(64)
+    pb = pool_b.lower().replace("0x", "").zfill(64)
+    tq = tok_quote.lower().replace("0x", "").zfill(64)
+    tb = tok_base.lower().replace("0x", "").zfill(64)
+    offset = hex(160)[2:].zfill(64)
+    length = hex(len(sizes_usdg))[2:].zfill(64)
+    elements = "".join(hex(s)[2:].zfill(64) for s in sizes_usdg)
+    return selector + pa + pb + tq + tb + offset + length + elements
+
+
+def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, int, int]]:
+    """
+    Decodes: (uint256 sizeUsdg, uint8 direction, uint256 leg1Out, uint256 leg2Out, int256 grossProfitUsdg)
+    """
+    if not result_hex or len(result_hex) < 322:
+        return None
+    raw_b = bytes.fromhex(result_hex[2:])
+    size_usdg = int.from_bytes(raw_b[0:32], "big")
+    direction = int.from_bytes(raw_b[32:64], "big")
+    leg1_out = int.from_bytes(raw_b[64:96], "big")
+    leg2_out = int.from_bytes(raw_b[96:128], "big")
+    gross_profit_raw = int.from_bytes(raw_b[128:160], "big", signed=True)
+    return (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw)
 
 
 def compute_percentiles(vals: List[float]) -> Dict[str, Optional[float]]:
@@ -122,7 +189,6 @@ def stratified_sample_episodes(
     if len(episodes) <= max_samples:
         return episodes
 
-    # Group by date
     by_date: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for ep in episodes:
         d = ep.get("open_date", "2026-09-23")
@@ -136,7 +202,6 @@ def stratified_sample_episodes(
         quota = max(1, round(len(d_eps) / total_eps * max_samples))
         sampled.extend(rng.sample(d_eps, min(quota, len(d_eps))))
 
-    # Trim or supplement to match max_samples exactly
     if len(sampled) > max_samples:
         sampled = rng.sample(sampled, max_samples)
     elif len(sampled) < max_samples:
@@ -148,7 +213,7 @@ def stratified_sample_episodes(
     return sampled
 
 
-def evaluate_exact_roundtrip(
+def evaluate_universal_exact_roundtrip(
     client: AlchemyAuditClient,
     sampled_episodes: List[Dict[str, Any]],
     median_gas_used: int,
@@ -161,7 +226,12 @@ def evaluate_exact_roundtrip(
 
     price_cache: Dict[str, float] = {}
 
-    print(f"[T2] Evaluating exact QuoterV2 roundtrip quotes for {len(sampled_episodes)} episodes...")
+    bin_hex = get_universal_quoter_bytecode()
+    state_override = { STATE_OVERRIDE_ADDR: { "code": bin_hex } }
+
+    print(f"[T1] Evaluating exact UniversalV3Quoter roundtrip quotes for {len(sampled_episodes)} episodes...")
+
+    initial_cu = client.lane_cu_consumed
 
     for idx, ep in enumerate(sampled_episodes):
         ep_id = ep.get("episode_id", f"ep-{idx}")
@@ -181,9 +251,9 @@ def evaluate_exact_roundtrip(
             })
             continue
 
-        # 2. Check venue support: QuoterV2 only supports Uniswap V3 Factory pools
-        is_a_v3 = p_a in UNIV3_FACTORY_POOLS
-        is_b_v3 = p_b in UNIV3_FACTORY_POOLS
+        # 2. Check venue support: UniversalV3Quoter supports all verified V3 pools
+        is_a_v3 = p_a in SUPPORTED_V3_POOLS
+        is_b_v3 = p_b in SUPPORTED_V3_POOLS
         if not (is_a_v3 and is_b_v3):
             unsupported_type_count += 1
             non_v3 = []
@@ -196,17 +266,16 @@ def evaluate_exact_roundtrip(
                 "open_block": b_open,
                 "status": "UNSUPPORTED_POOL_TYPE",
                 "non_v3_pools": non_v3,
-                "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote",
+                "reason": "Unrecognized pool venue (Uniswap V4 PoolManager singleton or non-V3 AMM)",
             })
             continue
 
-        # Both are verified Uniswap V3 pools
-        meta_a = UNIV3_FACTORY_POOLS[p_a]
-        meta_b = UNIV3_FACTORY_POOLS[p_b]
+        meta_a = SUPPORTED_V3_POOLS[p_a]
+        meta_b = SUPPORTED_V3_POOLS[p_b]
         fee_a = meta_a[2]
         fee_b = meta_b[2]
-        tok_base = meta_a[0]  # WETH
-        tok_quote = meta_a[1] # USDG
+        tok_base = meta_a[0]
+        tok_quote = meta_a[1]
 
         # 3. Retrieve blockHash and baseFeePerGas
         blk_info = client.get_block_by_number(b_open)
@@ -230,116 +299,78 @@ def evaluate_exact_roundtrip(
                 sqrt_p = int(slot0_call["result"][2:66], 16)
                 eth_price = ((sqrt_p ** 2) / (2 ** 192)) * 10**12
             else:
-                eth_price = 2700.0
+                eth_price = 2750.0
             price_cache[b_hash] = eth_price
 
         # Gas cost for this block in USDG
         gas_cost_usdg = (median_gas_used * base_fee / 1e18) * eth_price
 
-        # 5. Quote across the 6-tier grid: test both directions (Buy on A, Sell on B vs Buy on B, Sell on A)
-        best_net_profit = -999999.0
-        best_gross_profit = 0.0
-        best_size = 0
-        best_quoter_raw_1 = None
-        best_quoter_raw_2 = None
-        best_direction = None
+        # 5. Quote across the 6-tier grid in both directions using UniversalV3Quoter
+        call_data = encode_quote_roundtrip_best(p_a, p_b, tok_quote, tok_base, AMOUNT_GRID_USDG)
+        res = client.call_raw(
+            "eth_call",
+            [{"to": STATE_OVERRIDE_ADDR, "data": call_data}, {"blockHash": b_hash}, state_override]
+        )
 
-        for size_usdg in AMOUNT_GRID_USDG:
-            amt_in_quote = int(size_usdg * 1e6)
-
-            # Test Direction 1: Buy base (WETH) on A, Sell base on B
-            # Leg 1: quoteIn = quoteToken, quoteOut = baseToken
-            data1 = encode_quote_exact_input_single(tok_quote, tok_base, amt_in_quote, fee_a)
-            res1 = client.eth_call(QUOTER_V2_ADDRESS, data1, {"blockHash": b_hash})
-            dec1 = decode_quoter_result(res1.get("result", ""))
-
-            if dec1 and dec1[0] > 0:
-                amt_base_out = dec1[0]
-                # Leg 2: baseToken -> quoteToken on B
-                data2 = encode_quote_exact_input_single(tok_base, tok_quote, amt_base_out, fee_b)
-                res2 = client.eth_call(QUOTER_V2_ADDRESS, data2, {"blockHash": b_hash})
-                dec2 = decode_quoter_result(res2.get("result", ""))
-
-                if dec2 and dec2[0] > 0:
-                    gross_p1 = (dec2[0] / 1e6) - size_usdg
-                    net_p1 = gross_p1 - gas_cost_usdg
-                    if net_p1 > best_net_profit:
-                        best_net_profit = net_p1
-                        best_gross_profit = gross_p1
-                        best_size = size_usdg
-                        best_quoter_raw_1 = res1.get("result")
-                        best_quoter_raw_2 = res2.get("result")
-                        best_direction = f"A(fee={fee_a})->B(fee={fee_b})"
-
-            # Test Direction 2: Buy base on B, Sell base on A
-            data1_rev = encode_quote_exact_input_single(tok_quote, tok_base, amt_in_quote, fee_b)
-            res1_rev = client.eth_call(QUOTER_V2_ADDRESS, data1_rev, {"blockHash": b_hash})
-            dec1_rev = decode_quoter_result(res1_rev.get("result", ""))
-
-            if dec1_rev and dec1_rev[0] > 0:
-                amt_base_out_rev = dec1_rev[0]
-                data2_rev = encode_quote_exact_input_single(tok_base, tok_quote, amt_base_out_rev, fee_a)
-                res2_rev = client.eth_call(QUOTER_V2_ADDRESS, data2_rev, {"blockHash": b_hash})
-                dec2_rev = decode_quoter_result(res2_rev.get("result", ""))
-
-                if dec2_rev and dec2_rev[0] > 0:
-                    gross_p2 = (dec2_rev[0] / 1e6) - size_usdg
-                    net_p2 = gross_p2 - gas_cost_usdg
-                    if net_p2 > best_net_profit:
-                        best_net_profit = net_p2
-                        best_gross_profit = gross_p2
-                        best_size = size_usdg
-                        best_quoter_raw_1 = res1_rev.get("result")
-                        best_quoter_raw_2 = res2_rev.get("result")
-                        best_direction = f"B(fee={fee_b})->A(fee={fee_a})"
-
+        dec = decode_roundtrip_result(res.get("result", "")) if res.get("ok") else None
         tested_count += 1
-        if best_size == 0:
+
+        if not dec or dec[0] == 0:
             results.append({
                 "episode_id": ep_id,
                 "open_block": b_open,
                 "open_date": d_open,
                 "block_hash": b_hash,
                 "status": "QUOTER_REVERT",
-                "reason": "All 6 grid tiers reverted in QuoterV2 for both legs",
+                "reason": "All 6 grid tiers reverted in UniversalV3Quoter for both legs",
             })
             continue
 
-        is_net_pos = (best_net_profit > 0)
+        size_usdg, dir_code, leg1_out, leg2_out, gross_profit_raw = dec
+        gross_profit_usdg = gross_profit_raw / 1e6
+        net_profit_usdg = gross_profit_usdg - gas_cost_usdg
+        is_net_pos = (net_profit_usdg > 0)
         if is_net_pos:
             net_positive_count += 1
+
+        dir_str = f"A({meta_a[3]},fee={fee_a})->B({meta_b[3]},fee={fee_b})" if dir_code == 1 else f"B({meta_b[3]},fee={fee_b})->A({meta_a[3]},fee={fee_a})"
+        raw_leg1_hex = "0x" + hex(leg1_out)[2:].zfill(64)
+        raw_leg2_hex = "0x" + hex(leg2_out)[2:].zfill(64)
 
         sample_res = {
             "episode_id": ep_id,
             "open_block": b_open,
             "open_date": d_open,
             "block_hash": b_hash,
+            "pool_a": p_a,
+            "pool_b": p_b,
             "status": "QUOTED",
-            "direction": best_direction,
-            "optimal_trade_size_usdg": best_size,
-            "gross_profit_usdg": round(best_gross_profit, 6),
+            "direction": dir_str,
+            "optimal_trade_size_usdg": size_usdg,
+            "gross_profit_usdg": round(gross_profit_usdg, 6),
             "gas_cost_usdg": round(gas_cost_usdg, 6),
-            "net_profit_usdg": round(best_net_profit, 6),
+            "net_profit_usdg": round(net_profit_usdg, 6),
             "is_net_positive": is_net_pos,
             "base_fee_wei": base_fee,
             "eth_price_usd": round(eth_price, 2),
-            "quoter_raw_return_leg1": best_quoter_raw_1,
-            "quoter_raw_return_leg2": best_quoter_raw_2,
+            "quoter_raw_return_leg1": raw_leg1_hex,
+            "quoter_raw_return_leg2": raw_leg2_hex,
         }
         results.append(sample_res)
 
-        if (idx + 1) % 20 == 0 or (idx + 1) == len(sampled_episodes):
-            print(f"[T2] Quoted {idx + 1}/{len(sampled_episodes)}. Net positive so far: {net_positive_count}/{tested_count}")
+        if (idx + 1) % 25 == 0 or (idx + 1) == len(sampled_episodes):
+            print(f"[T1] Quoted {idx + 1}/{len(sampled_episodes)}. Valid: {len([r for r in results if r.get('status') == 'QUOTED'])}, Net pos: {net_positive_count}")
 
     # Aggregations
     quoted_samples = [r for r in results if r.get("status") == "QUOTED"]
     net_profits = [r["net_profit_usdg"] for r in quoted_samples]
     dist = compute_percentiles(net_profits)
 
+    coverage = len(quoted_samples) / max(1, len(sampled_episodes))
+
     # Daily aggregation & extrapolation
     by_day = defaultdict(list)
     for r in quoted_samples:
-
         by_day[r["open_date"]].append(r["net_profit_usdg"])
 
     daily_extrapolation = {}
@@ -353,23 +384,33 @@ def evaluate_exact_roundtrip(
             "is_degenerate": len(d_vals) < 10,
         }
 
+    cu_used = client.lane_cu_consumed - initial_cu
+
     summary = {
         "total_episodes_sampled": len(sampled_episodes),
         "same_pool_excluded_count": same_pool_excluded_count,
         "unsupported_pool_type_count": unsupported_type_count,
         "valid_quoted_count": len(quoted_samples),
+        "coverage_ratio": round(coverage, 4),
+        "coverage_meets_threshold": (coverage >= 0.80),
         "net_positive_samples_count": net_positive_count,
         "net_positive_ratio": round(net_positive_count / max(1, len(quoted_samples)), 4),
         "net_profit_distribution_usdg": dist,
         "daily_extrapolation": daily_extrapolation,
         "extrapolation_formula": "daily_upper_bound = sum(positive net profits in day) * (total_day_episodes / sampled_day_episodes)",
+        "cu_consumed_task1": cu_used,
+        "sampling_parameters": {
+            "max_samples": len(sampled_episodes),
+            "random_seed": 42,
+            "actual_sampled": len(sampled_episodes),
+        },
     }
 
     return results, summary
 
 
 def main():
-    parser = argparse.ArgumentParser(description="T2 Exact Roundtrip Precision Quote Engine")
+    parser = argparse.ArgumentParser(description="T1 Universal V3 Precision Quote Engine")
     parser.add_argument("--episodes", default=str(DEFAULT_EPISODES_FILE))
     parser.add_argument("--dossier", default=str(DEFAULT_INCUMBENT_FILE))
     parser.add_argument("--out", default=str(DEFAULT_OUTPUT_FILE))
@@ -378,50 +419,53 @@ def main():
     args = parser.parse_args()
 
     client = AlchemyAuditClient()
-    initial_cu = client.lane_cu_consumed
 
-    # Read median gas used from Task 3 output if available, else default to 273,759
-    median_gas_used = 273759
-    inc_p = Path(args.dossier)
-    if inc_p.exists():
+    # Determine median gasUsed
+    median_gas_used = 281386
+    inc_file = Path(args.dossier)
+    if inc_file.exists():
         try:
-            with open(inc_p, "r", encoding="utf-8") as fp:
-                d = json.load(fp)
-                median_gas_used = d.get("summary", {}).get("median_gas_used", 273759)
+            with open(inc_file, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                m = d.get("summary", {}).get("median_gas_used")
+                if m and int(m) > 0:
+                    median_gas_used = int(m)
         except Exception:
             pass
 
-    # Read episodes
+    print(f"[T1] Using median gasUsed: {median_gas_used}")
+
+    # Load episodes
     episodes = []
-    with open(args.episodes, "r", encoding="utf-8") as fp:
-        for line in fp:
-            if line.strip():
-                try:
-                    episodes.append(json.loads(line))
-                except Exception:
-                    pass
+    ep_path = Path(args.episodes)
+    if ep_path.exists():
+        with open(ep_path, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    try:
+                        episodes.append(json.loads(line))
+                    except Exception:
+                        pass
 
-    print(f"[T2] Loaded {len(episodes)} episodes. Sampling up to {args.max_samples} (seed={args.seed})...")
+    print(f"[T1] Loaded {len(episodes)} total candidate episodes from {ep_path}.")
     sampled = stratified_sample_episodes(episodes, max_samples=args.max_samples, random_seed=args.seed)
+    print(f"[T1] Sampled {len(sampled)} episodes across dates.")
 
-    results, summary = evaluate_exact_roundtrip(client, sampled, median_gas_used)
-
-    cu_used = client.lane_cu_consumed - initial_cu
-    summary["cu_consumed_task2"] = cu_used
-    summary["sampling_parameters"] = {
-        "max_samples": args.max_samples,
-        "random_seed": args.seed,
-        "total_source_episodes": len(episodes),
-        "actual_sampled": len(sampled),
-    }
+    results, summary = evaluate_universal_exact_roundtrip(client, sampled, median_gas_used)
 
     report = {
-        "schema_version": "ats-exact-roundtrip-quotes/1.0",
+        "schema_version": "ats-exact-roundtrip-quotes/1.1",
         "chain_id": CHAIN_ID,
-        "status": "EXACT_ROUNDTRIP_QUOTES_COMPUTED",
+        "status": "UNIVERSAL_V3_PRECISION_QUOTES_COMPUTED",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "quoter_metadata": {
+            "quoter_contract": "contracts/UniversalV3Quoter.sol",
+            "state_override_address": STATE_OVERRIDE_ADDR,
+            "solc_version": "0.8.26+commit.8a97fa7a.Linux.g++",
+            "optimizer_runs": 200,
+        },
         "summary": summary,
-        "samples": sorted(results, key=lambda x: 0 if x.get("status") == "QUOTED" else 1)[:100],
+        "samples": results,
     }
 
     out_file = Path(args.out)
@@ -429,8 +473,8 @@ def main():
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
-    print(f"[T2] Exact roundtrip evaluation complete. Saved to {out_file}.")
-    print(f"[T2] Quoted: {summary['valid_quoted_count']}, Net Positive: {summary['net_positive_samples_count']}, CU: {cu_used}")
+    print(f"[T1] Universal precision quotes complete. Output saved to {out_file}.")
+    print(f"[T1] Coverage: {summary['coverage_ratio']*100:.1f}%, Valid Quoted: {summary['valid_quoted_count']}/{summary['total_episodes_sampled']}, Net Positive: {summary['net_positive_samples_count']}")
 
 
 if __name__ == "__main__":

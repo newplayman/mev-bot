@@ -60,7 +60,9 @@ def test_morpho_blue_and_route_race_won_signatures():
     assert rrw_keccak == "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d"
 
 def test_summary_report_and_accounting_integrity():
-    summary_path = AUDIT8_DIR / "R13_OPPORTUNITY_SUMMARY.json"
+    summary_path = AUDIT8_DIR / "R13D_OPPORTUNITY_SUMMARY.json"
+    if not summary_path.exists():
+        summary_path = AUDIT8_DIR / "R13_OPPORTUNITY_SUMMARY.json"
     assert summary_path.exists(), "Summary file missing"
     
     with open(summary_path, "r", encoding="utf-8") as f:
@@ -96,7 +98,7 @@ def test_audit_log_authentic_slices():
     with open(audit_path, "r", encoding="utf-8") as f:
         lines = [json.loads(line) for line in f if line.strip()]
         
-    r13d_lines = lines[26:]
+    r13d_lines = lines[26:1582]
     assert len(r13d_lines) == 1556
     
     total_cu = sum(entry["cu_cost"] for entry in r13d_lines)
