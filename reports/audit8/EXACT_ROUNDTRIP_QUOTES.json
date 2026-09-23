@@ -1,0 +1,1023 @@
+{
+  "schema_version": "ats-exact-roundtrip-quotes/1.0",
+  "chain_id": 4663,
+  "status": "EXACT_ROUNDTRIP_QUOTES_COMPUTED",
+  "generated_at_utc": "2026-09-23T17:57:06.342484+00:00",
+  "summary": {
+    "total_episodes_sampled": 200,
+    "same_pool_excluded_count": 0,
+    "unsupported_pool_type_count": 191,
+    "valid_quoted_count": 9,
+    "net_positive_samples_count": 5,
+    "net_positive_ratio": 0.5556,
+    "net_profit_distribution_usdg": {
+      "min": -0.052071,
+      "p50": 0.05988,
+      "p90": 0.282623,
+      "max": 0.366444,
+      "mean": 0.096126
+    },
+    "daily_extrapolation": {
+      "2026-09-23": {
+        "sample_count": 9,
+        "net_positive_count": 5,
+        "mean_net_profit_usdg": 0.096126,
+        "total_positive_profit_usdg": 1.058469,
+        "is_degenerate": true
+      }
+    },
+    "extrapolation_formula": "daily_upper_bound = sum(positive net profits in day) * (total_day_episodes / sampled_day_episodes)",
+    "cu_consumed_task2": 6030,
+    "sampling_parameters": {
+      "max_samples": 200,
+      "random_seed": 42,
+      "total_source_episodes": 257,
+      "actual_sampled": 200
+    }
+  },
+  "samples": [
+    {
+      "episode_id": "ep-70318057-0x52e65b17fb",
+      "open_block": 70318057,
+      "open_date": "2026-09-23",
+      "block_hash": "0x1c459859da0541a3615e288ce8f19e91b53265b40d2e27e2403788dd14fb5525",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 25,
+      "gross_profit_usdg": -0.005208,
+      "gas_cost_usdg": 0.042609,
+      "net_profit_usdg": -0.047817,
+      "is_net_positive": false,
+      "base_fee_wei": 54998000,
+      "eth_price_usd": 2753.27,
+      "quoter_raw_return_leg1": "0x0000000000000000000000000000000000000000000000000020417db1bf703f000000000000000000000000000000000000000000037053d33d0b7b988f7ad3000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000165b4",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000017d63e800000000000000000000000000000000000000000003707feb97a5c37e39ec41000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000183b6"
+    },
+    {
+      "episode_id": "ep-69908558-0x52e65b17fb",
+      "open_block": 69908558,
+      "open_date": "2026-09-23",
+      "block_hash": "0x51ceeb2af89a4a88ed94036d53f6ea2ae5c538723ce46c9ef0d242a57993fc6f",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 25,
+      "gross_profit_usdg": -0.006572,
+      "gas_cost_usdg": 0.040345,
+      "net_profit_usdg": -0.046917,
+      "is_net_positive": false,
+      "base_fee_wei": 51998000,
+      "eth_price_usd": 2757.41,
+      "quoter_raw_return_leg1": "0x00000000000000000000000000000000000000000000000000203513a05dc6820000000000000000000000000000000000000000000370fd6c9e3e34f1f7741c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000161d0",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000017d5e9400000000000000000000000000000000000000000003712363ffd939fdbaa385000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000188be"
+    },
+    {
+      "episode_id": "ep-69910912-0x52e65b17fb",
+      "open_block": 69910912,
+      "open_date": "2026-09-23",
+      "block_hash": "0x4bae7c99a8303e446c37ebcae5828a5f392db2afef72801a539f1dd9799b7c3c",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 25,
+      "gross_profit_usdg": -0.005488,
+      "gas_cost_usdg": 0.04104,
+      "net_profit_usdg": -0.046528,
+      "is_net_positive": false,
+      "base_fee_wei": 52940000,
+      "eth_price_usd": 2754.98,
+      "quoter_raw_return_leg1": "0x00000000000000000000000000000000000000000000000000203c5b5ebcc30a000000000000000000000000000000000000000000037099eb54f0b22654d0d300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016598",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000017d62d00000000000000000000000000000000000000000000370c4c22b733dc528508400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000018503"
+    },
+    {
+      "episode_id": "ep-69917378-0x52e65b17fb",
+      "open_block": 69917378,
+      "open_date": "2026-09-23",
+      "block_hash": "0xad7ffe38932f3f5b4aa4bdb7e2cb7f2aa141af1dcd5c751fbca7b5a13e5a37fc",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.301945,
+      "gas_cost_usdg": 0.040277,
+      "net_profit_usdg": 0.261668,
+      "is_net_positive": true,
+      "base_fee_wei": 52050000,
+      "eth_price_usd": 2750.04,
+      "quoter_raw_return_leg1": "0x0000000000000000000000000000000000000000000000000f23301c2e6304b6000000000000000000000000000000000000000000036fd2dd562f1c4b2b5bbf00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000016556",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000b2d4f97900000000000000000000000000000000000000000003701978378cb49cfad4590000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000001a90f"
+    },
+    {
+      "episode_id": "ep-69911738-0x52e65b17fb",
+      "open_block": 69911738,
+      "open_date": "2026-09-23",
+      "block_hash": "0xf60e79895e4e0243e7c12c9e5f3a4323ec9772665223eed76bd2c3cd3e32393a",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 25,
+      "gross_profit_usdg": -0.011426,
+      "gas_cost_usdg": 0.040645,
+      "net_profit_usdg": -0.052071,
+      "is_net_positive": false,
+      "base_fee_wei": 52504000,
+      "eth_price_usd": 2751.13,
+      "quoter_raw_return_leg1": "0x000000000000000000000000000000000000000000000000002047ec2a9c9e6f000000000000000000000000000000000000000000036ffc1cee5e117da4056000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000016538",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000017d4b9e00000000000000000000000000000000000000000003700c27e703a722182ca5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000188b3"
+    },
+    {
+      "episode_id": "ep-70579515-0x52e65b17fb",
+      "open_block": 70579515,
+      "open_date": "2026-09-23",
+      "block_hash": "0x1621d844d1ca9db7ac313e04b267294b631af66de42cc2472b53ca2fe8ffd1ab",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.213432,
+      "gas_cost_usdg": 0.039495,
+      "net_profit_usdg": 0.173937,
+      "is_net_positive": true,
+      "base_fee_wei": 52852000,
+      "eth_price_usd": 2655.73,
+      "quoter_raw_return_leg1": "0x0000000000000000000000000000000000000000000000000faccf6e9633b15b00000000000000000000000000000000000000000003609add0d7e846b4224610000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001656a",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000b2d39fb80000000000000000000000000000000000000000000360d74f591b2b71af0d8400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000019403"
+    },
+    {
+      "episode_id": "ep-70572827-0x52e65b17fb",
+      "open_block": 70572827,
+      "open_date": "2026-09-23",
+      "block_hash": "0x7b1848be176abbcb640a600a5b09d89b9006b6f0217eafe2cf048a3854b85421",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.234573,
+      "gas_cost_usdg": 0.038033,
+      "net_profit_usdg": 0.19654,
+      "is_net_positive": true,
+      "base_fee_wei": 50010000,
+      "eth_price_usd": 2702.73,
+      "quoter_raw_return_leg1": "0x0000000000000000000000000000000000000000000000000f670826925d16db0000000000000000000000000000000000000000000368389b11a09a491c679400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016572",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000b2d3f24d00000000000000000000000000000000000000000003687c5d14e52138239fe10000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000001aae8"
+    },
+    {
+      "episode_id": "ep-70581819-0x52e65b17fb",
+      "open_block": 70581819,
+      "open_date": "2026-09-23",
+      "block_hash": "0x4e48a49b4c99f44a439a27fd0eb40ec2a77160e65c42568f3f78c65d569febc4",
+      "status": "QUOTED",
+      "direction": "B(fee=500)->A(fee=100)",
+      "optimal_trade_size_usdg": 1000,
+      "gross_profit_usdg": 0.097461,
+      "gas_cost_usdg": 0.037581,
+      "net_profit_usdg": 0.05988,
+      "is_net_positive": true,
+      "base_fee_wei": 50346000,
+      "eth_price_usd": 2652.75,
+      "quoter_raw_return_leg1": "0x000000000000000000000000000000000000000000000000053b8762711a84d6000000000000000000000000000000000000000000035fd1f57d9d57c1d9e2b00000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000001659d",
+      "quoter_raw_return_leg2": "0x000000000000000000000000000000000000000000000000000000003b9c46b500000000000000000000000000000000000000000003601a8453b4bdbd89a60f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000188d0"
+    },
+    {
+      "episode_id": "ep-70326096-0x52e65b17fb",
+      "open_block": 70326096,
+      "open_date": "2026-09-23",
+      "block_hash": "0x2b86583851b35a3a0c3513db59a2b2f71984ca342e47161dae4bcd93a01dbd46",
+      "status": "QUOTED",
+      "direction": "A(fee=100)->B(fee=500)",
+      "optimal_trade_size_usdg": 3000,
+      "gross_profit_usdg": 0.408591,
+      "gas_cost_usdg": 0.042147,
+      "net_profit_usdg": 0.366444,
+      "is_net_positive": true,
+      "base_fee_wei": 54496000,
+      "eth_price_usd": 2748.5,
+      "quoter_raw_return_leg1": "0x0000000000000000000000000000000000000000000000000f255d37a080cf31000000000000000000000000000000000000000000036f935712ba1c46f6d1a300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016536",
+      "quoter_raw_return_leg2": "0x00000000000000000000000000000000000000000000000000000000b2d69a0f000000000000000000000000000000000000000000036fdf37f2eb9abd695a4e000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000193ad"
+    },
+    {
+      "episode_id": "ep-70385729-0x16679e2ac1",
+      "open_block": 70385729,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69910916-0x16679e2ac1",
+      "open_block": 69910916,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70577466-0x16679e2ac1",
+      "open_block": 70577466,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70454079-0x16679e2ac1",
+      "open_block": 70454079,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70418471-0x16679e2ac1",
+      "open_block": 70418471,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70631687-0x16679e2ac1",
+      "open_block": 70631687,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70339617-0x16679e2ac1",
+      "open_block": 70339617,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70577411-0x16679e2ac1",
+      "open_block": 70577411,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575773-0x16679e2ac1",
+      "open_block": 70575773,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70629139-0x16679e2ac1",
+      "open_block": 70629139,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70585965-0x16679e2ac1",
+      "open_block": 70585965,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70574988-0x16679e2ac1",
+      "open_block": 70574988,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69918686-0x16679e2ac1",
+      "open_block": 69918686,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575533-0x7a35168956",
+      "open_block": 70575533,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70572688-0x7a35168956",
+      "open_block": 70572688,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69908668-0x16679e2ac1",
+      "open_block": 69908668,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69908571-0x16679e2ac1",
+      "open_block": 69908571,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70318057-0x16679e2ac1",
+      "open_block": 70318057,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70383727-0x16679e2ac1",
+      "open_block": 70383727,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70399957-0x16679e2ac1",
+      "open_block": 70399957,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70574192-0x7a35168956",
+      "open_block": 70574192,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575542-0x7a35168956",
+      "open_block": 70575542,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575262-0x16679e2ac1",
+      "open_block": 70575262,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70366471-0x16679e2ac1",
+      "open_block": 70366471,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70576449-0x16679e2ac1",
+      "open_block": 70576449,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575634-0x16679e2ac1",
+      "open_block": 70575634,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70576042-0x16679e2ac1",
+      "open_block": 70576042,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70604998-0x16679e2ac1",
+      "open_block": 70604998,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70563215-0x16679e2ac1",
+      "open_block": 70563215,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70384436-0x16679e2ac1",
+      "open_block": 70384436,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70573145-0x7a35168956",
+      "open_block": 70573145,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575532-0x16679e2ac1",
+      "open_block": 70575532,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70454802-0x16679e2ac1",
+      "open_block": 70454802,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70580970-0x7a35168956",
+      "open_block": 70580970,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69907602-0x16679e2ac1",
+      "open_block": 69907602,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70577833-0x16679e2ac1",
+      "open_block": 70577833,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70580970-0x16679e2ac1",
+      "open_block": 70580970,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70344408-0x16679e2ac1",
+      "open_block": 70344408,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575849-0x7a35168956",
+      "open_block": 70575849,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70598596-0x16679e2ac1",
+      "open_block": 70598596,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70506646-0x16679e2ac1",
+      "open_block": 70506646,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70584862-0x16679e2ac1",
+      "open_block": 70584862,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70344386-0x16679e2ac1",
+      "open_block": 70344386,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70592564-0x16679e2ac1",
+      "open_block": 70592564,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70578568-0x16679e2ac1",
+      "open_block": 70578568,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70506646-0x16679e2ac1",
+      "open_block": 70506646,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70606875-0x16679e2ac1",
+      "open_block": 70606875,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70595883-0x7a35168956",
+      "open_block": 70595883,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70534997-0x16679e2ac1",
+      "open_block": 70534997,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70318841-0x16679e2ac1",
+      "open_block": 70318841,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70508584-0x16679e2ac1",
+      "open_block": 70508584,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70506797-0x16679e2ac1",
+      "open_block": 70506797,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70590152-0x16679e2ac1",
+      "open_block": 70590152,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70436103-0x16679e2ac1",
+      "open_block": 70436103,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70577396-0x16679e2ac1",
+      "open_block": 70577396,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70573197-0x7a35168956",
+      "open_block": 70573197,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70574477-0x16679e2ac1",
+      "open_block": 70574477,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70321947-0x16679e2ac1",
+      "open_block": 70321947,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70530756-0x16679e2ac1",
+      "open_block": 70530756,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575018-0x16679e2ac1",
+      "open_block": 70575018,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70466525-0x16679e2ac1",
+      "open_block": 70466525,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575583-0x16679e2ac1",
+      "open_block": 70575583,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575566-0x7a35168956",
+      "open_block": 70575566,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70512330-0x16679e2ac1",
+      "open_block": 70512330,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575514-0x16679e2ac1",
+      "open_block": 70575514,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70365651-0x16679e2ac1",
+      "open_block": 70365651,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70576088-0x16679e2ac1",
+      "open_block": 70576088,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69912101-0x16679e2ac1",
+      "open_block": 69912101,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70579847-0x16679e2ac1",
+      "open_block": 70579847,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575681-0x16679e2ac1",
+      "open_block": 70575681,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70391249-0x16679e2ac1",
+      "open_block": 70391249,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70463238-0x16679e2ac1",
+      "open_block": 70463238,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70584423-0x16679e2ac1",
+      "open_block": 70584423,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70590263-0x16679e2ac1",
+      "open_block": 70590263,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70318069-0x7a35168956",
+      "open_block": 70318069,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70584423-0x16679e2ac1",
+      "open_block": 70584423,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70581819-0x16679e2ac1",
+      "open_block": 70581819,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70573197-0x16679e2ac1",
+      "open_block": 70573197,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575600-0x16679e2ac1",
+      "open_block": 70575600,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70512330-0x16679e2ac1",
+      "open_block": 70512330,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70344512-0x16679e2ac1",
+      "open_block": 70344512,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70515426-0x16679e2ac1",
+      "open_block": 70515426,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70506799-0x16679e2ac1",
+      "open_block": 70506799,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70381830-0x16679e2ac1",
+      "open_block": 70381830,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70445167-0x16679e2ac1",
+      "open_block": 70445167,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575621-0x16679e2ac1",
+      "open_block": 70575621,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-69914655-0x16679e2ac1",
+      "open_block": 69914655,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575543-0x16679e2ac1",
+      "open_block": 70575543,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70575828-0x16679e2ac1",
+      "open_block": 70575828,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70344560-0x16679e2ac1",
+      "open_block": 70344560,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    },
+    {
+      "episode_id": "ep-70574387-0x16679e2ac1",
+      "open_block": 70574387,
+      "status": "UNSUPPORTED_POOL_TYPE",
+      "non_v3_pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+      ],
+      "reason": "QuoterV2 only supports canonical Uniswap V3 factory pools; non-V3 venue (Ramses/Pancake/V4) excluded from quote"
+    }
+  ]
+}

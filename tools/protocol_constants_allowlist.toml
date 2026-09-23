@@ -105,12 +105,17 @@ univ2_sync = { hash = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a
 # Morpho Blue canonical event topics
 morpho_create_market = { hash = "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac", source = "Morpho Blue CreateMarket keccak" }
 morpho_borrow = { hash = "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43", source = "Morpho Blue Borrow keccak" }
+morpho_supply = { hash = "0xedf8870433c83823eb071d3df1caa8d008f12f6440918c20d75a3602cda30fe0", source = "Morpho Blue Supply keccak" }
+morpho_withdraw = { hash = "0xa56fc0ad5702ec05ce63666221f796fb62437c32db1aa1aa075fc6484cf58fbf", source = "Morpho Blue Withdraw keccak" }
 morpho_supply_collateral = { hash = "0xa3b9472a1399e17e123f3c2e6586c23e504184d504de59cdaa2b375e880c6184", source = "Morpho Blue SupplyCollateral keccak" }
 morpho_repay = { hash = "0x52acb05cebbd3cd39715469f22afbf5a17496295ef3bc9bb5944056c63ccaa09", source = "Morpho Blue Repay keccak" }
 morpho_withdraw_collateral = { hash = "0xe80ebd7cc9223d7382aab2e0d1d6155c65651f83d53c8b9b06901d167e321142", source = "Morpho Blue WithdrawCollateral keccak" }
+morpho_liquidate_actual = { hash = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41", source = "Morpho Blue Liquidate keccak in EventsLib.sol" }
 morpho_liquidate = { hash = "0x2a956e32ed8787cac03e680198b6ce3dcfb819aad578b3a5658f2c110a7d7c55", source = "Morpho Blue Liquidate keccak" }
+morpho_flash_loan = { hash = "0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12", source = "Morpho Blue FlashLoan keccak" }
 
 # Incumbent / Route trial and solver event topics
+erc20_transfer = { hash = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", source = "ERC20 Transfer event keccak: Transfer(address,address,uint256)" }
 topic_route_race_won = { hash = "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d", source = "RouteRaceWon keccak in tools/rh_incumbent_ledger.py" }
 topic_route_trial = { hash = "0x12d17f84e6133abf305523c41f394084a62469cdaf0d5a850d24c514347464b9", source = "RouteTrial keccak in tools/rh_incumbent_ledger.py" }
 topic_solver_call = { hash = "0x93485dcd31a905e3ffd7b012abe3438fa8fa77f98ddc9f50e879d3fa7ccdc324", source = "SolverCall keccak in tools/rh_incumbent_ledger.py" }
