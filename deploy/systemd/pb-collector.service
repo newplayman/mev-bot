@@ -4,7 +4,6 @@ After=network.target
 
 [Service]
 Type=simple
-User=u00
 WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_NONATOMIC_RADAR
 ExecStart=/usr/bin/python3 -u tools/pb_collector.py --config config/non_atomic.toml
 Restart=on-failure
@@ -18,4 +17,4 @@ TimeoutStopSec=30
 NoNewPrivileges=true
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target
