@@ -205,7 +205,7 @@ pub(crate) async fn send_raw_envelope(
     }
 
     let client = get_shared_client()?;
-    let result = tokio::time::timeout(std::time::Duration::from_secs(6), async {
+    let result = tokio::time::timeout(std::time::Duration::from_secs(25), async {
         let mut response = client
             .post(url)
             .json(&request.payload())

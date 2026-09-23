@@ -2213,6 +2213,7 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                                 sec.id, curr_next, b
                                             )
                                         }));
+                                        p = p_primary.clone();
                                     } else {
                                         gaps_events.push(serde_json::json!({
                                             "timestamp_utc": iso8601_utc(),
@@ -2224,6 +2225,8 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                                         }));
                                         p = sec.clone();
                                     }
+                                } else {
+                                    p = p_primary.clone();
                                 }
                             }
                         }
