@@ -7,7 +7,7 @@
     "end": "2026-09-23T17:57:06.341462+00:00"
   },
   "sample_count_n": 1582,
-  "generated_at": "2026-09-23T19:34:36.261112+00:00",
+  "generated_at": "2026-09-23T19:35:38.514556+00:00",
   "input_manifest": "aae5eec9",
   "evidence_badge": "MEASURED",
   "budget_policy": "ISOLATED_ROLES_NO_CROSS_ACCOUNT_AGGREGATION",
