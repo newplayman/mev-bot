@@ -1,0 +1,35 @@
+name: RH Non-Atomic Radar CI
+
+on:
+  push:
+    branches: [ master, main, "rh-nonatomic/*" ]
+  pull_request:
+    branches: [ master, main, "rh-nonatomic/*" ]
+
+jobs:
+  secret-scan:
+    name: Secret & Key Leak Prevention Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run Secret Scanning Gate
+        run: |
+          python3 tools/check_secrets.py
+
+  test-offline:
+    name: Zero-Network Unit Tests
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run Offline Unit Tests
+        run: |
+          python3 -m unittest discover -s tools -p "test_*.py"

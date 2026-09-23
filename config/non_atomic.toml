@@ -1,0 +1,20 @@
+schema_version = "ats-non-atomic/1.0"
+project = "RH_NONATOMIC_RADAR"
+mode = "READONLY_RESEARCH"
+
+[sources]
+hyperliquid_info_url = "https://api.hyperliquid.xyz/info"
+perpetra_api_url = "https://api.perpetra.xyz/v1"
+stargate_quote_url = "https://api.stargate.finance/v1/quote"
+across_suggested_fees_url = "https://across.to/api/suggested-fees"
+
+[sampling]
+interval_seconds = 60
+raw_storage_dir = "data/raw_market_snapshots"
+provenance_verification = true
+
+[safety]
+trading_enabled = false
+signing_enabled = false
+broadcast_enabled = false
+max_requests_per_second = 0.5
