@@ -1,0 +1,11 @@
+[Unit]
+Description=RH ATS Panel Periodic Data Refresh Timer (Every 5 Minutes)
+Requires=ats-panel-refresh.service
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
