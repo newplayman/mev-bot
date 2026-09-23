@@ -9,6 +9,9 @@ univ3_factory = { address = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa", source
 # Uniswap V4 PoolManager singleton on Robinhood Chain (ID: 4663)
 univ4_pool_manager = { address = "0x8366a39cc670b4001a1121b8f6a443a643e40951", source = "Uniswap V4 PoolManager singleton on Robinhood Chain" }
 
+# Uniswap Universal Router on Robinhood Chain (ID: 4663)
+univ4_universal_router = { address = "0x8876789976decbfcbbbe364623c63652db8c0904", source = "Universal Router deployment on Robinhood Chain" }
+
 # Uniswap QuoterV2 canonical deployment on Robinhood Chain (ID: 4663)
 univ3_quoterv2 = { address = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7", source = "Uniswap QuoterV2 canonical deployment on Robinhood Chain" }
 

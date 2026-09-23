@@ -29,6 +29,7 @@ RPC_RAW_DIR = ROOT / "data" / "rpc_raw"
 CU_WEIGHTS: Dict[str, int] = {
     "eth_call": 26,
     "eth_getTransactionReceipt": 20,
+    "eth_getTransactionByHash": 20,
     "eth_getBlockByNumber": 20,
     "eth_blockNumber": 10,
     "eth_getLogs": 60,
@@ -51,6 +52,7 @@ class AlchemyAuditClient:
         self.lane_cu_consumed = 0
         self._block_cache: Dict[str, Dict[str, Any]] = {}
         self._receipt_cache: Dict[str, Dict[str, Any]] = {}
+        self._tx_cache: Dict[str, Dict[str, Any]] = {}
         AUDIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         RPC_RAW_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -227,6 +229,16 @@ class AlchemyAuditClient:
         res = self.call_raw("eth_getTransactionReceipt", [tx_h])
         if res.get("ok") and res.get("result"):
             self._receipt_cache[tx_h] = res["result"]
+            return res["result"]
+        return None
+
+    def get_transaction_by_hash(self, tx_hash: str) -> Optional[Dict[str, Any]]:
+        tx_h = tx_hash.lower()
+        if tx_h in self._tx_cache:
+            return self._tx_cache[tx_h]
+        res = self.call_raw("eth_getTransactionByHash", [tx_h])
+        if res.get("ok") and res.get("result"):
+            self._tx_cache[tx_h] = res["result"]
             return res["result"]
         return None
 

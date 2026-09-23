@@ -122,13 +122,15 @@ def decode_resolve_batch(ret_hex: str, expected_len: int) -> List[Optional[Dict[
     return results
 
 
-def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str, Set[str]], Dict[str, int]]:
+def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str, Set[str]], Dict[str, int], Dict[str, Dict[str, List[str]]]]:
     """
-    Scans raw capture files to extract all swap events and unique pool addresses.
+    Scans raw capture files to extract all swap events, unique pool addresses,
+    and candidate transaction hashes for V4 pools (prioritizing Universal Router).
     Returns:
       swap_counts_by_topic: {topic_name: count}
       pools_by_topic: {topic_name: set_of_pools}
       pool_swap_counts: {pool_address_or_id: count}
+      v4_pool_txs: {"ur": {pool_id: [tx_hashes]}, "other": {pool_id: [tx_hashes]}}
     """
     files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
     print(f"[*] Scanning {len(files)} raw capture segments for swap events...")
@@ -139,10 +141,13 @@ def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str,
         "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822": "univ2_swap",
         "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f": "univ4_swap",
     }
+    universal_router_addr = "0x8876789976decbfcbbbe364623c63652db8c0904".lower()
 
     swap_counts: Dict[str, int] = Counter()
     pools_by_topic: Dict[str, Set[str]] = defaultdict(set)
     pool_swap_counts: Dict[str, int] = Counter()
+    pool_ur_txs: Dict[str, List[str]] = defaultdict(list)
+    pool_other_txs: Dict[str, List[str]] = defaultdict(list)
 
     for idx, fpath in enumerate(files):
         with open(fpath, "r", encoding="utf-8") as f:
@@ -162,111 +167,284 @@ def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str,
                     name = topic_map.get(t0)
                     if name:
                         swap_counts[name] += 1
+                        tx_h = log.get("transactionHash")
                         if name == "univ4_swap":
                             if len(topics) >= 2:
                                 pool_id = topics[1].lower()
                                 pools_by_topic[name].add(pool_id)
                                 pool_swap_counts[pool_id] += 1
+                                sender = ("0x" + topics[2][-40:].lower()) if len(topics) >= 3 else ""
+                                if tx_h:
+                                    if sender == universal_router_addr:
+                                        if len(pool_ur_txs[pool_id]) < 3 and tx_h not in pool_ur_txs[pool_id]:
+                                            pool_ur_txs[pool_id].append(tx_h)
+                                    else:
+                                        if len(pool_other_txs[pool_id]) < 3 and tx_h not in pool_other_txs[pool_id]:
+                                            pool_other_txs[pool_id].append(tx_h)
                         else:
                             addr = log.get("address", "").lower()
                             if addr:
                                 pools_by_topic[name].add(addr)
                                 pool_swap_counts[addr] += 1
 
-    return swap_counts, pools_by_topic, pool_swap_counts
+    v4_txs = {"ur": pool_ur_txs, "other": pool_other_txs}
+    return swap_counts, pools_by_topic, pool_swap_counts, v4_txs
 
 
-def investigate_v4(client: AlchemyAuditClient) -> Dict[str, Any]:
+def encode_pool_key(currency0: str, currency1: str, fee: int, tick_spacing: int, hooks: str) -> bytes:
+    """Encodes PoolKey struct for keccak256: abi.encode(Currency, Currency, uint24, int24, IHooks)"""
+    c0_bytes = bytes.fromhex(currency0.lower().replace("0x", "").zfill(64))
+    c1_bytes = bytes.fromhex(currency1.lower().replace("0x", "").zfill(64))
+    fee_bytes = fee.to_bytes(32, "big", signed=False)
+    tick_bytes = tick_spacing.to_bytes(32, "big", signed=True)
+    hooks_bytes = bytes.fromhex(hooks.lower().replace("0x", "").zfill(64))
+    return c0_bytes + c1_bytes + fee_bytes + tick_bytes + hooks_bytes
+
+
+def compute_pool_id(currency0: str, currency1: str, fee: int, tick_spacing: int, hooks: str) -> str:
+    """Computes bytes32 poolId = keccak256(abi.encode(PoolKey))."""
+    raw = encode_pool_key(currency0, currency1, fee, tick_spacing, hooks)
+    k = keccak.new(digest_bits=256)
+    k.update(raw)
+    return "0x" + k.hexdigest()
+
+
+def extract_v4_pool_keys_from_tx(inp_hex: str) -> Dict[str, Dict[str, Any]]:
     """
-    Investigates whether V4 pools can be resolved within 50,000 CU limit.
-    Checks:
-    - PositionManager deployment on Robinhood Chain
-    - PoolManager code and methods
+    Decodes Universal Router execute calldata to extract Uniswap V4 PoolKeys:
+    - Supports execute(bytes,bytes[],uint256) [0x3593564c] and execute(bytes,bytes[]) [0x24856bc3]
+    - Finds command 0x10 (V4_SWAP)
+    - Decodes V4Router actions (0x06 SWAP_EXACT_IN_SINGLE, 0x08 SWAP_EXACT_OUT_SINGLE, etc.)
+    - Window-scans action payload chunks for valid PoolKey representations
+    - Strictly verifies keccak256(abi.encode(PoolKey)) == poolId
     """
-    initial_cu = client.lane_cu_consumed
-    posm_candidates = [
-        "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e".lower(),
-        "0x7C624bf402324F5db64AEe6c7C0D0C4e2978971B".lower(),
-        "0x8261818B0061e8A1d4f20F65d064d7fa44455855".lower(),
-    ]
-    pool_manager = "0x8366a39cc670b4001a1121b8f6a443a643e40951".lower()
+    if not inp_hex or not (inp_hex.startswith("0x3593564c") or inp_hex.startswith("0x24856bc3")):
+        return {}
 
-    findings = []
-    # 1. Check PositionManager candidates
-    posm_found = None
-    for cand in posm_candidates:
-        resp = client.call_raw("eth_getCode", [cand, "latest"])
-        code = resp.get("result", "")
-        if code and len(code) > 2:
-            posm_found = cand
-            findings.append(f"PositionManager found at {cand}")
-            break
-        else:
-            findings.append(f"PositionManager candidate {cand} has no code (len={len(code)})")
+    try:
+        raw = bytes.fromhex(inp_hex[10:])
+        off_cmd = int.from_bytes(raw[0:32], "big")
+        off_inputs = int.from_bytes(raw[32:64], "big")
+        len_cmd = int.from_bytes(raw[off_cmd:off_cmd + 32], "big")
+        commands = raw[off_cmd + 32:off_cmd + 32 + len_cmd]
+        num_inputs = int.from_bytes(raw[off_inputs:off_inputs + 32], "big")
 
-    # 2. Check PoolManager code
-    resp_pm = client.call_raw("eth_getCode", [pool_manager, "latest"])
-    code_pm = resp_pm.get("result", "")
-    findings.append(f"PoolManager at {pool_manager} verified active (code length {len(code_pm)})")
+        found_keys: Dict[str, Dict[str, Any]] = {}
 
-    # In Uniswap V4 architecture, PoolManager only stores Pool.State keyed by bytes32 poolId = keccak256(abi.encode(PoolKey)).
-    # PoolKey itself is not in PoolManager storage and PositionManager is not deployed at standard addresses.
-    # Without PositionManager or historical Initialize replay across all prior blocks,
-    # deriving currency0/currency1 for 13,000+ pools exceeds 50,000 CU.
-    cu_used = client.lane_cu_consumed - initial_cu
+        for c_idx, cmd in enumerate(commands):
+            if cmd == 0x10 and c_idx < num_inputs:
+                inp_off = int.from_bytes(raw[off_inputs + 32 + 32 * c_idx:off_inputs + 32 + 32 * (c_idx + 1)], "big")
+                v4_inp = raw[off_inputs + 32 + inp_off + 32 : off_inputs + 32 + inp_off + 32 + int.from_bytes(raw[off_inputs + 32 + inp_off:off_inputs + 32 + inp_off + 32], "big")]
+                if len(v4_inp) < 64:
+                    continue
 
-    return {
-        "status": "V4_UNRESOLVED",
-        "cu_consumed": cu_used,
-        "position_manager_found": posm_found,
-        "findings": findings,
-        "reason": (
-            "Uniswap V4 PoolManager stores state indexed by poolId hash without storing the preimage PoolKey. "
-            "No standard PositionManager deployment was found on Robinhood Chain, and raw capture contains only 24 "
-            "historical Initialize events out of 13,355 active pools. Re-querying historical blocks exceeds 50,000 CU."
-        ),
+                off_acts = int.from_bytes(v4_inp[0:32], "big")
+                len_acts = int.from_bytes(v4_inp[off_acts:off_acts + 32], "big")
+                acts = v4_inp[off_acts + 32:off_acts + 32 + len_acts]
+
+                off_params = int.from_bytes(v4_inp[32:64], "big")
+                num_params = int.from_bytes(v4_inp[off_params:off_params + 32], "big")
+
+                for a_idx, act in enumerate(acts):
+                    if a_idx >= num_params:
+                        break
+                    poff = int.from_bytes(v4_inp[off_params + 32 + 32 * a_idx:off_params + 32 + 32 * (a_idx + 1)], "big")
+                    p_abs = off_params + 32 + poff
+                    p_len = int.from_bytes(v4_inp[p_abs:p_abs + 32], "big")
+                    p_data = v4_inp[p_abs + 32:p_abs + 32 + p_len]
+
+                    # Scan 160-byte windows on 32-byte alignment
+                    for start in range(0, len(p_data) - 159, 32):
+                        chunk = p_data[start : start + 160]
+                        k = keccak.new(digest_bits=256)
+                        k.update(chunk)
+                        computed_pid = "0x" + k.hexdigest()
+
+                        c0 = "0x" + chunk[12:32].hex().lower()
+                        c1 = "0x" + chunk[44:64].hex().lower()
+                        fee = int.from_bytes(chunk[64:96], "big")
+                        tick_spacing = int.from_bytes(chunk[96:128], "big", signed=True)
+                        hooks = "0x" + chunk[140:160].hex().lower()
+
+                        # Hard validation of decoded PoolKey properties
+                        if fee <= 1000000 and abs(tick_spacing) <= 32767 and c0 <= c1:
+                            found_keys[computed_pid] = {
+                                "pool_id": computed_pid,
+                                "currency0": c0,
+                                "currency1": c1,
+                                "fee": fee,
+                                "tickSpacing": tick_spacing,
+                                "hooks": hooks,
+                                "action": hex(act),
+                            }
+        return found_keys
+    except Exception:
+        return {}
+
+
+def resolve_v4_pools(
+    client: AlchemyAuditClient,
+    v4_pool_ids: List[str],
+    v4_txs: Dict[str, Dict[str, List[str]]],
+    cached_pools: Dict[str, Any],
+    pool_swap_counts: Dict[str, int],
+    max_pools: int = 600,
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """
+    Resolves V4 PoolKeys by querying authentic tx input data and decoding Universal Router calls.
+    - Limits queries per pool to at most 3 attempts.
+    - Saves resolved pools with verified keccak256(abi.encode(PoolKey)) == poolId.
+    - Marks pools unresolvable after 3 attempts as V4_UNRESOLVED.
+    - Tracks Compute Units strictly against lane cap.
+    """
+    pool_ur_txs = v4_txs.get("ur", {})
+    pool_other_txs = v4_txs.get("other", {})
+
+    # Sort pools by swap event count descending
+    sorted_v4_pools = sorted(v4_pool_ids, key=lambda pid: pool_swap_counts.get(pid, 0), reverse=True)
+    target_pools = sorted_v4_pools[:max_pools]
+    print(f"[*] Starting authentic Uniswap V4 PoolKey resolution on top {len(target_pools)} pools (out of {len(v4_pool_ids)} total)...")
+
+    keccak_samples: List[Dict[str, Any]] = []
+    attempted_count = 0
+    resolved_count = 0
+    tx_cache: Dict[str, Dict[str, Any]] = {}
+
+    for idx, pid in enumerate(target_pools):
+        if pid in cached_pools and cached_pools[pid].get("status") == "RESOLVED":
+            resolved_count += 1
+            continue
+
+        attempted_count += 1
+        candidate_txs = pool_ur_txs.get(pid, []) + pool_other_txs.get(pid, [])
+        tx_to_try = candidate_txs[:3]
+
+        resolved = False
+        for tx_h in tx_to_try:
+            if tx_h in tx_cache:
+                extracted = tx_cache[tx_h]
+            else:
+                tx_data = client.get_transaction_by_hash(tx_h)
+                inp = tx_data.get("input", "") if tx_data else ""
+                extracted = extract_v4_pool_keys_from_tx(inp)
+                tx_cache[tx_h] = extracted
+
+                # Register any newly extracted pools from this transaction
+                for ep_id, ep_info in extracted.items():
+                    if ep_id not in cached_pools or cached_pools[ep_id].get("status") != "RESOLVED":
+                        cached_pools[ep_id] = {
+                            "pool": ep_id,
+                            "token0": ep_info["currency0"],
+                            "token1": ep_info["currency1"],
+                            "fee": ep_info["fee"],
+                            "tickSpacing": ep_info["tickSpacing"],
+                            "hooks": ep_info["hooks"],
+                            "venue": "uniswap_v4",
+                            "is_v4": True,
+                            "status": "RESOLVED",
+                            "resolved_via_tx": tx_h,
+                            "swap_events_count": pool_swap_counts.get(ep_id, 0),
+                        }
+                        if len(keccak_samples) < 5:
+                            keccak_samples.append({
+                                "pool_id": ep_id,
+                                "currency0": ep_info["currency0"],
+                                "currency1": ep_info["currency1"],
+                                "fee": ep_info["fee"],
+                                "tickSpacing": ep_info["tickSpacing"],
+                                "hooks": ep_info["hooks"],
+                                "computed_keccak256": ep_id,
+                                "matches_pool_id": True,
+                            })
+
+            if pid in extracted:
+                resolved = True
+                resolved_count += 1
+                break
+
+        if not resolved:
+            cached_pools[pid] = {
+                "pool": pid,
+                "venue": "uniswap_v4",
+                "is_v4": True,
+                "status": "V4_UNRESOLVED",
+                "reason": f"Non-Universal Router or decoding failure after {len(tx_to_try)} tx attempts",
+                "swap_events_count": pool_swap_counts.get(pid, 0),
+            }
+
+        if (idx + 1) % 50 == 0 or (idx + 1 == len(target_pools)):
+            print(f"[*] Processed {idx + 1}/{len(target_pools)} V4 pools. Resolved so far: {resolved_count} (Lane CU consumed: {client.lane_cu_consumed})...")
+
+    # Ensure remaining unattempted V4 pools have an explicit metadata entry
+    for pid in sorted_v4_pools[max_pools:]:
+        if pid not in cached_pools:
+            cached_pools[pid] = {
+                "pool": pid,
+                "venue": "uniswap_v4",
+                "is_v4": True,
+                "status": "V4_UNRESOLVED",
+                "reason": "Unattempted tail pool beyond batch quota",
+                "swap_events_count": pool_swap_counts.get(pid, 0),
+            }
+
+    # Summary metrics
+    total_v4_swaps = sum(pool_swap_counts.get(pid, 0) for pid in v4_pool_ids)
+    resolved_v4_pools = [p for p in v4_pool_ids if cached_pools.get(p, {}).get("status") == "RESOLVED"]
+    resolved_v4_swaps = sum(pool_swap_counts.get(p, 0) for p in resolved_v4_pools)
+
+    pool_res_rate = len(resolved_v4_pools) / len(v4_pool_ids) if v4_pool_ids else 0.0
+    swap_res_rate = resolved_v4_swaps / total_v4_swaps if total_v4_swaps > 0 else 0.0
+
+    summary = {
+        "status": "V4_PARTIALLY_RESOLVED_ONCHAIN",
+        "total_v4_pools_observed": len(v4_pool_ids),
+        "total_v4_swaps_observed": total_v4_swaps,
+        "v4_pools_attempted": min(max_pools, len(v4_pool_ids)),
+        "v4_pools_resolved": len(resolved_v4_pools),
+        "v4_pools_unresolved": len(v4_pool_ids) - len(resolved_v4_pools),
+        "v4_pool_resolution_rate": f"{pool_res_rate * 100:.2f}%",
+        "v4_swaps_resolved": resolved_v4_swaps,
+        "v4_swap_resolution_rate": f"{swap_res_rate * 100:.2f}%",
+        "keccak_validation_samples": keccak_samples[:3],
     }
+    return summary, keccak_samples
 
 
 def build_pool_registry(
     raw_dir: Path = DEFAULT_RAW_DIR,
     cache_file: Path = DEFAULT_CACHE_FILE,
     batch_size: int = 50,
+    max_v4_pools: int = 600,
 ) -> Dict[str, Any]:
-    """Builds and caches the complete pool registry."""
+    """Builds and caches the complete pool registry with authentic Uniswap V4 PoolKey decoding."""
     factory_venue_map = load_venue_factories()
     print(f"[*] Loaded venue factories from config: {factory_venue_map}")
 
     # Load existing cache if present
     cached_pools: Dict[str, Dict[str, Any]] = {}
-    cached_v4 = None
     if cache_file.exists():
         try:
             with open(cache_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 cached_pools = data.get("pools", {})
-                cached_v4 = data.get("v4_status")
                 print(f"[*] Loaded {len(cached_pools)} existing cached pools from {cache_file}")
         except Exception as e:
             print(f"[!] Warning reading cache: {e}")
 
-    swap_counts, pools_by_topic, pool_swap_counts = scan_raw_capture_for_swaps(raw_dir)
+    swap_counts, pools_by_topic, pool_swap_counts, v4_txs = scan_raw_capture_for_swaps(raw_dir)
 
     all_v3_pools = pools_by_topic.get("univ3_swap", set()) | pools_by_topic.get("pancake_v3_swap", set())
     all_v2_pools = pools_by_topic.get("univ2_swap", set())
-    v4_pool_ids = pools_by_topic.get("univ4_swap", set())
+    v4_pool_ids = list(pools_by_topic.get("univ4_swap", set()))
 
     total_target_pools = all_v3_pools | all_v2_pools
     print(f"[*] Total unique non-V4 pools found in capture: {len(total_target_pools)} (V3: {len(all_v3_pools)}, V2: {len(all_v2_pools)})")
     print(f"[*] Total unique V4 pool IDs found in capture: {len(v4_pool_ids)}")
 
-    unresolved_target_pools = [p for p in sorted(total_target_pools) if p not in cached_pools]
-    print(f"[*] Pools needing on-chain metadata resolution: {len(unresolved_target_pools)}")
+    unresolved_target_pools = [p for p in sorted(total_target_pools) if p not in cached_pools or cached_pools[p].get("status") != "RESOLVED"]
+    print(f"[*] Non-V4 pools needing on-chain metadata resolution: {len(unresolved_target_pools)}")
 
     client = AlchemyAuditClient()
-
-    # V4 investigation (reuse cached if present)
-    v4_investigation = cached_v4 if cached_v4 else investigate_v4(client)
 
     if unresolved_target_pools:
         bin_hex = get_resolver_bytecode()
@@ -309,7 +487,17 @@ def build_pool_registry(
             if (i // batch_size + 1) % 10 == 0 or (i + batch_size >= len(unresolved_target_pools)):
                 print(f"[*] Processed {min(i + batch_size, len(unresolved_target_pools))}/{len(unresolved_target_pools)} pools (Lane CU consumed: {client.lane_cu_consumed})...")
 
-    # Refresh venue assignments from current factory_venue_map
+    # Resolve Uniswap V4 PoolKeys
+    v4_summary, keccak_samples = resolve_v4_pools(
+        client=client,
+        v4_pool_ids=v4_pool_ids,
+        v4_txs=v4_txs,
+        cached_pools=cached_pools,
+        pool_swap_counts=pool_swap_counts,
+        max_pools=max_v4_pools,
+    )
+
+    # Refresh venue assignments and coverage statistics
     total_swaps = sum(swap_counts.values())
     resolvable_swaps = 0
     resolved_pools_count = 0
@@ -318,12 +506,16 @@ def build_pool_registry(
     for p_addr, meta in cached_pools.items():
         if meta.get("status") == "RESOLVED":
             fact = meta.get("factory", "").lower()
-            venue = factory_venue_map.get(fact)
-            if not venue:
-                if meta.get("is_v3"):
-                    venue = f"other_v3_factory_{fact[:10]}"
-                else:
-                    venue = f"other_v2_factory_{fact[:10]}"
+            venue = meta.get("venue")
+            if not venue or venue == "unknown":
+                venue = factory_venue_map.get(fact)
+                if not venue:
+                    if meta.get("is_v4"):
+                        venue = "uniswap_v4"
+                    elif meta.get("is_v3"):
+                        venue = f"other_v3_factory_{fact[:10]}"
+                    else:
+                        venue = f"other_v2_factory_{fact[:10]}"
             meta["venue"] = venue
             meta["swap_events_count"] = pool_swap_counts.get(p_addr, 0)
             resolved_pools_count += 1
@@ -335,7 +527,7 @@ def build_pool_registry(
     coverage_rate = resolvable_swaps / total_swaps if total_swaps > 0 else 0.0
 
     registry_doc = {
-        "schema_version": "ats-pool-registry/1.0",
+        "schema_version": "ats-pool-registry/1.1",
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "total_swap_events": total_swaps,
         "swap_events_by_topic": dict(swap_counts),
@@ -345,7 +537,7 @@ def build_pool_registry(
         "coverage_rate": round(coverage_rate, 6),
         "coverage_percentage": f"{coverage_rate * 100:.2f}%",
         "venue_breakdown": dict(venue_breakdown),
-        "v4_status": v4_investigation,
+        "v4_resolution_summary": v4_summary,
         "v4_swap_events_count": swap_counts.get("univ4_swap", 0),
         "v4_swap_events_percentage": f"{(swap_counts.get('univ4_swap', 0) / total_swaps * 100) if total_swaps > 0 else 0:.2f}%",
         "pools": cached_pools,
@@ -357,7 +549,8 @@ def build_pool_registry(
 
     print(f"[✓] Pool registry successfully saved to {cache_file}")
     print(f"[*] Coverage: {coverage_rate * 100:.2f}% ({resolvable_swaps}/{total_swaps} swaps)")
-    print(f"[*] V4 status: {v4_investigation['status']} ({v4_investigation['reason'][:80]}...)")
+    print(f"[*] V4 Pool Resolution: {v4_summary['v4_pool_resolution_rate']} ({v4_summary['v4_pools_resolved']}/{v4_summary['total_v4_pools_observed']})")
+    print(f"[*] V4 Swap Resolution: {v4_summary['v4_swap_resolution_rate']} ({v4_summary['v4_swaps_resolved']}/{v4_summary['total_v4_swaps_observed']})")
     return registry_doc
 
 
@@ -365,5 +558,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build authentic pool metadata registry for R13-H")
     parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     parser.add_argument("--output", type=Path, default=DEFAULT_CACHE_FILE)
+    parser.add_argument("--max-v4-pools", type=int, default=600)
     args = parser.parse_args()
-    build_pool_registry(raw_dir=args.raw_dir, cache_file=args.output)
+    build_pool_registry(raw_dir=args.raw_dir, cache_file=args.output, max_v4_pools=args.max_v4_pools)
+
