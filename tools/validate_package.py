@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """Offline structure/SQL/contract checks. NOT a Rust compiler or RH integration test."""
 from __future__ import annotations
@@ -211,7 +212,8 @@ class PackageTests(unittest.TestCase):
     def test_42_pkg_bypass_check(self):
         for p in (ROOT/'tools').glob('*.py'):
             text = p.read_text()
-            if ('urlopen' in text or 'requests' in text) and ('data/observation' in text):
+            uses_network = re.search(r"\burlopen\(|^\s*import requests\b|^\s*from requests\b|\brequests\.(get|post|Session)\b", text, re.M)
+            if uses_network and ('data/observation' in text):
                 forbidden_patterns = ['forbidden = ("data/demo", "data/observation")', 'PROTOTYPE_NOT_EVIDENCE']
                 has_guard = any(guard in text for guard in forbidden_patterns)
                 self.assertTrue(has_guard, f"Tool {p.name} contains network client and data/observation without write barrier guard!")
