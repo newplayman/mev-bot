@@ -1,0 +1,141 @@
+{
+  "schema_version": "bsc-incumbent-census/1.0",
+  "generated_at_utc": "2026-09-23T17:26:43.058640+00:00",
+  "input_manifest": {
+    "inputs": [],
+    "rpc_audit_log": "reports/RPC_REQUEST_AUDIT.jsonl",
+    "rpc_audit_line_range": [
+      615,
+      817
+    ],
+    "total_requests_in_run": 203
+  },
+  "observation_window": {
+    "start_block": 123602045,
+    "start_block_hash": "0xb0123001c0a3e5672f06790d517b3ca993f0429d92fded2e9c6c205f5077650d",
+    "end_block": 123604044,
+    "end_block_hash": "0xebfb11ff56de67a634387e25de55534b0449d7591070b2086dd49e5c6367f151",
+    "total_consecutive_blocks": 2000,
+    "total_swap_and_liq_logs_observed": 28451
+  },
+  "classification_rules": {
+    "cyclic_arbitrage": "Same transaction containing >= 2 swap events where initial input token matches final output token",
+    "sandwich": "Same block where the same address executes opposite swaps on the same pool strictly before and after an intervening victim swap",
+    "liquidation": "Venus Protocol LiquidateBorrow event emitted on borrow repayments"
+  },
+  "categories": {
+    "cyclic_arbitrage": {
+      "status": "ACTIVE",
+      "event_count": 3656,
+      "top_10_actors": [
+        {
+          "address": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+          "count": 986
+        },
+        {
+          "address": "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0",
+          "count": 216
+        },
+        {
+          "address": "0x70398354b91bb2a537ad6eebe8718c4a9ab628fe",
+          "count": 210
+        },
+        {
+          "address": "0x29be31e7ef434a74d69da1cb6b51ad65c83e9a7b",
+          "count": 150
+        },
+        {
+          "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+          "count": 102
+        },
+        {
+          "address": "0xa96a96669295e85af046026bf714a26e84096889",
+          "count": 99
+        },
+        {
+          "address": "0x9999b0cdd35d7f3b281ba02efc0d228486940515",
+          "count": 80
+        },
+        {
+          "address": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+          "count": 76
+        },
+        {
+          "address": "0x8086c0d903ed072cd7362b79b314347c57a3c77d",
+          "count": 75
+        },
+        {
+          "address": "0xb585639ff3d61de1187d960cc18924d033f2768f",
+          "count": 67
+        }
+      ],
+      "gross_profit_distribution": {
+        "count_calculable": 746,
+        "pricing_basis": "Direct difference between final swap output and initial swap input for identical token in log amounts (native token unit: BNB/1e18)",
+        "p50": 0.08912685251244651,
+        "p95": 18581248.15997347,
+        "min": -70568908.74266098,
+        "max": 2639511206.420248
+      }
+    },
+    "sandwich": {
+      "status": "ACTIVE",
+      "event_count": 16,
+      "top_10_actors": [
+        {
+          "address": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+          "count": 3
+        },
+        {
+          "address": "0xf19e835a7527eb1c02f3e5d7ca54a2a05fc98938",
+          "count": 3
+        },
+        {
+          "address": "0x77310d43ba200e5405b8a35c88eaae8126b9771a",
+          "count": 3
+        },
+        {
+          "address": "0xd9c500dff816a1da21a48a732d3498bf09dc9aeb",
+          "count": 2
+        },
+        {
+          "address": "0x9999b0cdd35d7f3b281ba02efc0d228486940515",
+          "count": 2
+        },
+        {
+          "address": "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+          "count": 1
+        },
+        {
+          "address": "0x24bb08b30f50b43992ffd53c6f22053283c95a58",
+          "count": 1
+        },
+        {
+          "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+          "count": 1
+        }
+      ],
+      "gross_profit_distribution": {
+        "count_calculable": 2,
+        "pricing_basis": "Direct difference between backrun output and frontrun input for identical token in log amounts (native token unit: BNB/1e18)",
+        "p50": 0.7839348672901156,
+        "p95": 801.6063397773942,
+        "min": 0.7839348672901156,
+        "max": 801.6063397773942
+      }
+    },
+    "liquidation": {
+      "status": "DEGENERATE",
+      "event_count": 0,
+      "top_10_actors": [],
+      "gross_profit_distribution": {
+        "count_calculable": 0,
+        "pricing_basis": "Collateral valuation requires oracle pricing not present in log; per Rule 40 strictly recorded as null",
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      }
+    }
+  }
+}

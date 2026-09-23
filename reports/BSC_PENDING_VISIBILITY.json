@@ -1,0 +1,39 @@
+{
+  "schema_version": "bsc-pending-visibility/1.0",
+  "generated_at_utc": "2026-09-23T17:20:47.241987+00:00",
+  "input_manifest": {
+    "inputs": [],
+    "rpc_audit_log": "reports/RPC_REQUEST_AUDIT.jsonl",
+    "rpc_audit_line_range": [
+      582,
+      614
+    ],
+    "total_requests_in_run": 33
+  },
+  "observation_window": {
+    "start_block": 123602565,
+    "subscription_end_block": 123603900,
+    "buffer_end_block": 123603920,
+    "total_blocks_analyzed": 1356,
+    "duration_seconds": 600.0
+  },
+  "by_endpoint": {
+    "bsc-rpc.publicnode.com": {
+      "subscription_duration_sec": 600.0,
+      "pending_hashes_received_total": 97522,
+      "mined_hashes_in_window_total": 114879,
+      "seen_and_subsequently_mined_count": 74593,
+      "seen_but_unmined_count": 22929,
+      "visibility_ratio": 0.649318,
+      "visibility_percentage": 64.93,
+      "sample_size_mined_n": 114879,
+      "sample_size_pending_n": 97522
+    }
+  },
+  "aggregate": {
+    "overall_visibility_ratio": 0.649318,
+    "overall_visibility_percentage": 64.93,
+    "total_pending_seen": 97522,
+    "total_mined_transactions": 114879
+  }
+}

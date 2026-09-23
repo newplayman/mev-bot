@@ -1,0 +1,81 @@
+{
+  "schema_version": "bsc-latency/1.0",
+  "generated_at_utc": "2026-09-23T17:09:26.693485+00:00",
+  "input_manifest": {
+    "inputs": [],
+    "rpc_audit_log": "reports/RPC_REQUEST_AUDIT.jsonl",
+    "rpc_audit_line_range": [
+      60,
+      581
+    ],
+    "total_requests_in_run": 522
+  },
+  "rtt_distribution_by_endpoint": {
+    "bsc-dataseed1.bnbchain.org": {
+      "sample_count": 100,
+      "p50_ms": 692.05,
+      "p95_ms": 901.77,
+      "p99_ms": 959.25,
+      "mean_ms": 718.31,
+      "min_ms": 651.13,
+      "max_ms": 1774.6
+    },
+    "bsc-dataseed2.bnbchain.org": {
+      "sample_count": 100,
+      "p50_ms": 693.2,
+      "p95_ms": 855.66,
+      "p99_ms": 960.03,
+      "mean_ms": 705.48,
+      "min_ms": 651.74,
+      "max_ms": 1069.24
+    },
+    "bsc-dataseed3.bnbchain.org": {
+      "sample_count": 100,
+      "p50_ms": 686.84,
+      "p95_ms": 861.93,
+      "p99_ms": 965.13,
+      "mean_ms": 711.23,
+      "min_ms": 651.44,
+      "max_ms": 1678.39
+    },
+    "bsc-rpc.publicnode.com": {
+      "sample_count": 100,
+      "p50_ms": 550.85,
+      "p95_ms": 578.55,
+      "p99_ms": 589.24,
+      "mean_ms": 551.39,
+      "min_ms": 515.76,
+      "max_ms": 674.57
+    },
+    "bsc-dataseed1.defibit.io": {
+      "sample_count": 100,
+      "p50_ms": 682.82,
+      "p95_ms": 731.32,
+      "p99_ms": 839.02,
+      "mean_ms": 688.8,
+      "min_ms": 639.71,
+      "max_ms": 841.03
+    }
+  },
+  "cross_endpoint_head_difference": {
+    "rounds_analyzed": 100,
+    "p50_head_spread_blocks": 6,
+    "p95_head_spread_blocks": 7,
+    "max_head_spread_blocks": 8,
+    "mean_head_spread_blocks": 5.95
+  },
+  "block_interval_distribution": {
+    "blocks_analyzed": 1001,
+    "block_range": {
+      "start_block": 123601390,
+      "end_block": 123602390
+    },
+    "timestamp_unit": "seconds (BSC block headers record unix epoch timestamp in seconds)",
+    "p50_interval_sec": 0.0,
+    "p95_interval_sec": 1.0,
+    "p99_interval_sec": 1.0,
+    "mean_interval_sec": 0.452,
+    "min_interval_sec": 0.0,
+    "max_interval_sec": 2.0
+  }
+}

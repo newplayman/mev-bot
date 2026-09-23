@@ -1,0 +1,447 @@
+{
+  "schema_version": "bsc-endpoint-capability/1.0",
+  "generated_at_utc": "2026-09-23T17:02:38.761102+00:00",
+  "input_manifest": {
+    "inputs": [],
+    "rpc_audit_log": "reports/RPC_REQUEST_AUDIT.jsonl",
+    "rpc_audit_line_range": [
+      1,
+      59
+    ],
+    "total_requests_in_run": 59
+  },
+  "summary": {
+    "endpoints_probed": 5,
+    "total_429_errors": 0,
+    "endpoints_supporting_eip1898": 5,
+    "endpoints_supporting_ws_pending": 1
+  },
+  "endpoints": {
+    "bsc-dataseed1.bnbchain.org": {
+      "endpoint_alias": "bsc-dataseed1.bnbchain.org",
+      "http_url": "https://bsc-dataseed1.bnbchain.org",
+      "ws_url": null,
+      "429_count": 0,
+      "chain_id": 56,
+      "chain_id_match_bsc56": true,
+      "chain_id_error": null,
+      "head_block": 123601414,
+      "eth_getLogs_capability": {
+        "wildcard": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": false,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        },
+        "filtered_by_address": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": true,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        }
+      },
+      "historical_state_depth": {
+        "head-128": {
+          "target_block": 123601286,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-10k": {
+          "target_block": 123591414,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-100k": {
+          "target_block": 123501414,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-1M": {
+          "target_block": 122601414,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        }
+      },
+      "eip_1898_supported": true,
+      "eip_1898_details": {
+        "tested_block_hash": "0x69da306e962261e60998f72bccda4e08cd5b7b24b2befb205045d741a48edeea",
+        "call_ok": true,
+        "raw_error": null,
+        "response_sha256": "a7c78b4fc2c012c015da30ed32565ef7c232e2bdcaea2b75edde165d8b3c68af"
+      },
+      "websocket_capability": {
+        "ws_supported": false,
+        "pending_subscribe_ok": false,
+        "error": "No public WebSocket URL published for this dataseed endpoint"
+      }
+    },
+    "bsc-dataseed2.bnbchain.org": {
+      "endpoint_alias": "bsc-dataseed2.bnbchain.org",
+      "http_url": "https://bsc-dataseed2.bnbchain.org",
+      "ws_url": null,
+      "429_count": 0,
+      "chain_id": 56,
+      "chain_id_match_bsc56": true,
+      "chain_id_error": null,
+      "head_block": 123601450,
+      "eth_getLogs_capability": {
+        "wildcard": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": false,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        },
+        "filtered_by_address": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": true,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        }
+      },
+      "historical_state_depth": {
+        "head-128": {
+          "target_block": 123601322,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-10k": {
+          "target_block": 123591450,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-100k": {
+          "target_block": 123501450,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-1M": {
+          "target_block": 122601450,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        }
+      },
+      "eip_1898_supported": true,
+      "eip_1898_details": {
+        "tested_block_hash": "0x9d0fc0033aaa44cdc52b70fefa7bcadd6e4b2c8d6f060eb5598fdfcdda1143ac",
+        "call_ok": true,
+        "raw_error": null,
+        "response_sha256": "69f36a5af62d91733757ffa764f91efcb8aa9730cd4176ec08e1bf588b42bb70"
+      },
+      "websocket_capability": {
+        "ws_supported": false,
+        "pending_subscribe_ok": false,
+        "error": "No public WebSocket URL published for this dataseed endpoint"
+      }
+    },
+    "bsc-dataseed3.bnbchain.org": {
+      "endpoint_alias": "bsc-dataseed3.bnbchain.org",
+      "http_url": "https://bsc-dataseed3.bnbchain.org",
+      "ws_url": null,
+      "429_count": 0,
+      "chain_id": 56,
+      "chain_id_match_bsc56": true,
+      "chain_id_error": null,
+      "head_block": 123601487,
+      "eth_getLogs_capability": {
+        "wildcard": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": false,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        },
+        "filtered_by_address": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": true,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        }
+      },
+      "historical_state_depth": {
+        "head-128": {
+          "target_block": 123601359,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-10k": {
+          "target_block": 123591487,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-100k": {
+          "target_block": 123501487,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-1M": {
+          "target_block": 122601487,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        }
+      },
+      "eip_1898_supported": true,
+      "eip_1898_details": {
+        "tested_block_hash": "0xa51765d4737c9c2976560da4c098038b66f78a4c6b3d1a2e16c018ccdd0e961b",
+        "call_ok": true,
+        "raw_error": null,
+        "response_sha256": "b0df55204784492f2a665fd54f898eb4588f42870fbe77bc1655a7776cd7d5d6"
+      },
+      "websocket_capability": {
+        "ws_supported": false,
+        "pending_subscribe_ok": false,
+        "error": "No public WebSocket URL published for this dataseed endpoint"
+      }
+    },
+    "bsc-rpc.publicnode.com": {
+      "endpoint_alias": "bsc-rpc.publicnode.com",
+      "http_url": "https://bsc-rpc.publicnode.com",
+      "ws_url": "wss://bsc-rpc.publicnode.com",
+      "429_count": 0,
+      "chain_id": 56,
+      "chain_id_match_bsc56": true,
+      "chain_id_error": null,
+      "head_block": 123601523,
+      "eth_getLogs_capability": {
+        "wildcard": {
+          "max_block_span": 0,
+          "status": "SUPPORTED",
+          "tested_with_address": false,
+          "raw_error_at_boundary": {
+            "code": -32701,
+            "message": "Please specify an address in your request or, to remove restrictions, order a dedicated full node here: https://www.allnodes.com/bnb/host"
+          }
+        },
+        "filtered_by_address": {
+          "max_block_span": 5000,
+          "status": "SUPPORTED",
+          "tested_with_address": true,
+          "raw_error_at_boundary": null
+        }
+      },
+      "historical_state_depth": {
+        "head-128": {
+          "target_block": 123601395,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": 403,
+            "message": "HTTP Error 403: Forbidden"
+          },
+          "response_sha256": "9a9c4cad7278f824736e3f2579d619b818ecf0c17cab024fb739e1cb63fe82e8"
+        },
+        "head-10k": {
+          "target_block": 123591523,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": 403,
+            "message": "HTTP Error 403: Forbidden"
+          },
+          "response_sha256": "9a9c4cad7278f824736e3f2579d619b818ecf0c17cab024fb739e1cb63fe82e8"
+        },
+        "head-100k": {
+          "target_block": 123501523,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": 403,
+            "message": "HTTP Error 403: Forbidden"
+          },
+          "response_sha256": "9a9c4cad7278f824736e3f2579d619b818ecf0c17cab024fb739e1cb63fe82e8"
+        },
+        "head-1M": {
+          "target_block": 122601523,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": 403,
+            "message": "HTTP Error 403: Forbidden"
+          },
+          "response_sha256": "9a9c4cad7278f824736e3f2579d619b818ecf0c17cab024fb739e1cb63fe82e8"
+        }
+      },
+      "eip_1898_supported": true,
+      "eip_1898_details": {
+        "tested_block_hash": "0x32823b1bea408f05ee1b59d4fc8e0c3331e30fc238e0a4e303ed5f2b12b9a143",
+        "call_ok": true,
+        "raw_error": null,
+        "response_sha256": "9c33ef4d45d99326184961b790e4a5347cc618c4ae396d633de78e518bb34a50"
+      },
+      "websocket_capability": {
+        "ws_supported": true,
+        "pending_subscribe_ok": true,
+        "subscription_id": "0x746b7b8a4f3c741bdfcd08e362688a95",
+        "error": null
+      }
+    },
+    "bsc-dataseed1.defibit.io": {
+      "endpoint_alias": "bsc-dataseed1.defibit.io",
+      "http_url": "https://bsc-dataseed1.defibit.io",
+      "ws_url": null,
+      "429_count": 0,
+      "chain_id": 56,
+      "chain_id_match_bsc56": true,
+      "chain_id_error": null,
+      "head_block": 123601592,
+      "eth_getLogs_capability": {
+        "wildcard": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": false,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        },
+        "filtered_by_address": {
+          "max_block_span": null,
+          "status": "UNSUPPORTED",
+          "tested_with_address": true,
+          "raw_error": {
+            "code": -32005,
+            "message": "limit exceeded"
+          },
+          "response_sha256": "476dab1766a8444a77c9f4ba57b68b322e94a491b717bdda6602e930e9ae64dd"
+        }
+      },
+      "historical_state_depth": {
+        "head-128": {
+          "target_block": 123601464,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-10k": {
+          "target_block": 123591592,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-100k": {
+          "target_block": 123501592,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        },
+        "head-1M": {
+          "target_block": 122601592,
+          "supported": false,
+          "raw_result": null,
+          "raw_error": {
+            "code": -32000,
+            "message": "missing trie node"
+          },
+          "response_sha256": "9d40e719cf3d56ef4cfed35e92d21221da875c527cc9cd5a4cbb577b22c76b1a"
+        }
+      },
+      "eip_1898_supported": true,
+      "eip_1898_details": {
+        "tested_block_hash": "0x616822e08900678d9143293803bfc2e4a401bf316ed6c148a7b1e0772411d872",
+        "call_ok": true,
+        "raw_error": null,
+        "response_sha256": "34f12396a8dff0efaecca0c057f542780b324cc94b4e3b4262e74d53fea53ffb"
+      },
+      "websocket_capability": {
+        "ws_supported": false,
+        "pending_subscribe_ok": false,
+        "error": "No public WebSocket URL published for this dataseed endpoint"
+      }
+    }
+  }
+}
