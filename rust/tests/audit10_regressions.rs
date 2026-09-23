@@ -78,9 +78,16 @@ fn audit10_topics_toml_structure_and_parsing() {
         "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"
     );
 
-    // 4. Combined topics
+    // 4. Reserves group
+    assert_eq!(cfg.reserves.len(), 1, "Must contain exactly 1 reserve topic");
+    assert_eq!(
+        cfg.reserves.get("univ2_sync").unwrap(),
+        "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+    );
+
+    // 5. Combined topics
     let all = cfg.all_topics();
-    assert_eq!(all.len(), 12);
+    assert_eq!(all.len(), 13);
 }
 
 #[test]

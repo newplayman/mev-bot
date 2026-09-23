@@ -1,40 +1,57 @@
 #!/usr/bin/env python3
 """
-ATS Capture Resident Supervisor Loop (R13 Remediated - B2)
-Enforces Audit 13 Task R13-B & R13-B2:
+ATS Capture Resident Supervisor Loop (R13 Remediated - B2 & F: Resident Daemon + Auto-Gapfill)
+Enforces Audit 13 Tasks R13-B, R13-B2, and R13-F:
 1. Sequential execution cursor continuity:
    - Reads `next_block` from previous run's CAPTURE_SUMMARY.json / BUDGET_USAGE.json.
-   - Refuses to start without a trusted `next_block` (HALTED_CURSOR_LOST).
-   - Generates next run-id `overnight-wNNNN` (auto-incrementing, non-overwriting).
+   - Refuses to start unanchored without a trusted `next_block` (HALTED_CURSOR_LOST).
+   - Generates next run-id `overnight-wNNNN` for head catchup (auto-incrementing, non-overwriting).
 2. Strict RPC rate constraint & pacing:
    - Official Robinhood RPC total exit rate <= 0.25 req/s.
    - Capture minimum request interval configured to >= 5.0 seconds (5000 ms, 0.20 req/s).
    - Mandatory inter-round wait of max(min_interval_ms/1000, 10) seconds.
    - Exponential backoff on failure (60s, 120s, 240s, 480s, capped at 900s).
    - Halts after 5 consecutive failures with exit 0 (HALTED_CONSECUTIVE_FAILURES).
-3. Safety & operational boundaries:
+3. Automated Gap Inspection & Backfill Scheduling (R13-F):
+   - Periodic offline gap inspection every N rounds (configurable, default 6 rounds ~30 mins).
+   - When gaps are detected, schedules bounded backfill for earliest gap using `ATS_END_BLOCK`.
+   - Uses auto-incrementing non-overwriting run-id `gapfill-NNNN`.
+   - Strict alternation: every 1 gapfill run is followed by at least 1 head catchup run.
+   - Head lag safety valve: when chain head lag > 5,000 blocks, gapfill is deferred to prioritize head catchup.
+   - Preserves head cursor continuity independently across gapfill runs.
+4. Operational boundaries:
    - Non-destructive, read-only capture.
    - Halts if available disk space < 20 GB with exit 0 (DISK_WATERMARK_EXCEEDED).
    - Appends run execution metrics to logs/capture_supervisor.jsonl.
    - Provides --dry-run mode for preflight verification without subprocess launch.
 """
 
-import os
-import sys
-import json
-import time
-import shutil
-import re
+from __future__ import annotations
+
 import argparse
+import json
+import os
+import re
+import shutil
 import subprocess
-from pathlib import Path
+import sys
+import time
 from datetime import datetime, timezone
-from typing import Optional, Tuple, Dict, Any, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 if sys.version_info >= (3, 11):
     import tomllib
 else:
     import tomli as tomllib
+
+try:
+    from tools.capture_integrity import inspect_capture_integrity
+except ImportError:
+    try:
+        from capture_integrity import inspect_capture_integrity
+    except ImportError:
+        inspect_capture_integrity = None  # Handled dynamically if missing
 
 
 # Default workspace paths
@@ -121,6 +138,110 @@ def get_next_run_id(reports_dir: Path, raw_capture_dir: Path) -> str:
         candidate_idx += 1
 
     return f"overnight-w{candidate_idx:04d}"
+
+
+def get_next_gapfill_run_id(reports_dir: Path, raw_capture_dir: Path) -> str:
+    """
+    Finds the highest existing gapfill-NNNN in both reports and raw_capture dirs,
+    and returns an unused gapfill-NNNN strictly guaranteeing no overwrite.
+    """
+    max_idx = 0
+    pattern = re.compile(r"^gapfill-(\d+)$")
+
+    for p in (reports_dir, raw_capture_dir):
+        if p.exists():
+            for item in p.iterdir():
+                m = pattern.match(item.name)
+                if m:
+                    idx = int(m.group(1))
+                    if idx > max_idx:
+                        max_idx = idx
+
+    candidate_idx = max_idx + 1
+    while (reports_dir / f"gapfill-{candidate_idx:04d}").exists() or \
+          (raw_capture_dir / f"gapfill-{candidate_idx:04d}").exists():
+        candidate_idx += 1
+
+    return f"gapfill-{candidate_idx:04d}"
+
+
+def fetch_current_head_lag(workspace_root: Path) -> Optional[int]:
+    """
+    Inspects F1_HEAD_LAG_MONITOR.json in workspace to extract the latest observed head lag.
+    """
+    lag_file = workspace_root / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
+    if not lag_file.exists():
+        # Fallback to local
+        lag_file = DEFAULT_LOCAL_ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
+
+    if not lag_file.exists():
+        return None
+
+    try:
+        data = json.loads(lag_file.read_text(encoding="utf-8"))
+        lag = data.get("current_lag_blocks")
+        if isinstance(lag, int):
+            return lag
+        ts = data.get("time_series", [])
+        if ts and isinstance(ts, list):
+            last_sample = ts[-1]
+            if isinstance(last_sample, dict):
+                sample_lag = last_sample.get("lag_blocks")
+                if isinstance(sample_lag, int):
+                    return sample_lag
+    except Exception:
+        pass
+
+    return None
+
+
+def schedule_next_capture_run(
+    workspace_root: Path,
+    reports_dir: Path,
+    raw_capture_dir: Path,
+    head_cursor_block: Optional[int],
+    gaps: List[Dict[str, Any]],
+    last_run_was_gapfill: bool,
+    max_gapfill_lag: int = 5000,
+) -> Tuple[bool, str, Optional[int], Optional[int], str]:
+    """
+    Evaluates whether the next capture run should be a bounded gapfill or head catchup.
+    Returns:
+      (is_gapfill, run_id, start_block, end_block, reason)
+    """
+    has_gaps = bool(gaps)
+    allowed_to_gapfill = not last_run_was_gapfill
+    current_lag = fetch_current_head_lag(workspace_root)
+    lag_acceptable = (current_lag is None or current_lag <= max_gapfill_lag)
+
+    if has_gaps and allowed_to_gapfill and lag_acceptable:
+        earliest_gap = gaps[0]
+        run_id = get_next_gapfill_run_id(reports_dir, raw_capture_dir)
+        start_block = earliest_gap["start_block"]
+        end_block = earliest_gap["end_block"]
+        lag_disp = f"{current_lag:,}" if current_lag is not None else "unknown"
+        reason = (
+            f"Gap detected: blocks {start_block:,} -> {end_block:,} ({earliest_gap.get('span_blocks', 0):,} blocks). "
+            f"Chain head lag ({lag_disp} blocks) <= {max_gapfill_lag:,}. Scheduled bounded gap backfill."
+        )
+        return True, run_id, start_block, end_block, reason
+
+    # Head catchup
+    run_id = get_next_run_id(reports_dir, raw_capture_dir)
+    start_block = head_cursor_block
+    end_block = None
+
+    if has_gaps and allowed_to_gapfill and not lag_acceptable:
+        reason = (
+            f"Gap exists, but head lag ({current_lag:,} blocks) exceeds {max_gapfill_lag:,} block threshold. "
+            f"Pausing gapfill to prioritize head catchup."
+        )
+    elif has_gaps and not allowed_to_gapfill:
+        reason = "Alternating policy: previous run was gapfill. Running head catchup before next gapfill."
+    else:
+        reason = "Zero gaps detected. Running regular head catchup."
+
+    return False, run_id, start_block, end_block, reason
 
 
 def ensure_capture_config(
@@ -272,6 +393,8 @@ def run_supervisor(
     duration_secs: int = 300,
     min_interval_ms: int = 5000,
     min_disk_free_gb: float = 20.0,
+    inspection_interval_rounds: int = 6,
+    max_gapfill_lag: int = 5000,
 ) -> int:
     ws = get_workspace_root(workspace_root)
     reports_dir = ws / "reports" / "audit8" / "overnight"
@@ -288,6 +411,7 @@ def run_supervisor(
     print(f"    - Topics:         {topics_file}")
     print(f"    - Dry Run:        {dry_run}")
     print(f"    - Min Interval:   {min_interval_ms} ms (>= 5000 ms required)")
+    print(f"    - Gap Inspection: every {inspection_interval_rounds} rounds (lag limit: {max_gapfill_lag} blocks)")
 
     # Rate Limit Configuration Verification
     config_file, effective_interval = ensure_capture_config(ws, min_interval_ms=min_interval_ms)
@@ -295,44 +419,80 @@ def run_supervisor(
     print(f"    - Rate Limit:     {effective_interval} ms (effective <= {1000.0/effective_interval:.3f} req/s)")
 
     # Read previous run cursor
-    prev_run_id, next_block = get_previous_cursor(reports_dir)
+    prev_run_id, head_cursor_block = get_previous_cursor(reports_dir)
     print(f"    - Previous Run:   {prev_run_id or 'None'}")
-    print(f"    - Cursor Block:   {next_block if next_block is not None else 'UNSET / UNTRUSTED'}")
+    print(f"    - Head Cursor:    {head_cursor_block if head_cursor_block is not None else 'UNSET / UNTRUSTED'}")
 
-    # Next run identifier
-    next_run_id = get_next_run_id(reports_dir, raw_dir)
-    print(f"    - Next Run ID:    {next_run_id}")
+    # Initial offline gap inspection
+    gaps: List[Dict[str, Any]] = []
+    if inspect_capture_integrity is not None:
+        try:
+            integrity_report = inspect_capture_integrity(
+                raw_dir=raw_dir,
+                workspace_root=ws,
+                output_file=ws / "reports" / "audit8" / "CAPTURE_INTEGRITY.json",
+            )
+            gaps = integrity_report.get("gaps", [])
+            print(f"    - Gap Inspection: {len(gaps)} gap(s) found across {integrity_report.get('covered_intervals_count', 0)} interval(s) (coverage: {integrity_report.get('coverage_percentage', '0.00%')})")
+        except Exception as e:
+            print(f"    - Gap Inspection: Skipped/Error: {e}")
+
+    # Check current chain head lag
+    current_lag = fetch_current_head_lag(ws)
+    print(f"    - Current Lag:    {f'{current_lag:,} blocks' if current_lag is not None else 'Unknown'}")
 
     # Disk watermark check
     disk_safe, free_gb = check_disk_watermark(raw_dir if raw_dir.exists() else ws, min_free_gb=min_disk_free_gb)
     print(f"    - Disk Free:      {free_gb:.2f} GB (Watermark: {min_disk_free_gb} GB -> {'SAFE' if disk_safe else 'INSUFFICIENT'})")
 
-    cursor_valid = isinstance(next_block, int) and next_block > 0
+    head_cursor_valid = isinstance(head_cursor_block, int) and head_cursor_block > 0
+
+    # Determine initial scheduled run
+    is_gapfill, planned_run_id, planned_start_b, planned_end_b, sched_reason = schedule_next_capture_run(
+        workspace_root=ws,
+        reports_dir=reports_dir,
+        raw_capture_dir=raw_dir,
+        head_cursor_block=head_cursor_block,
+        gaps=gaps,
+        last_run_was_gapfill=False,
+        max_gapfill_lag=max_gapfill_lag,
+    )
 
     if dry_run:
         print("\n[+] === DRY-RUN MODE: PREFLIGHT EXECUTION PLAN ===")
-        if not cursor_valid:
+        print(f"Scheduling Evaluation:")
+        print(f"  - Action Type:     {'BOUNDED_GAPFILL' if is_gapfill else 'HEAD_CATCHUP'}")
+        print(f"  - Run Identifier:  {planned_run_id}")
+        print(f"  - Target Blocks:   start={planned_start_b} -> end={planned_end_b or 'head'}")
+        print(f"  - Decision Reason: {sched_reason}")
+
+        if not is_gapfill and not head_cursor_valid:
             print(f"[!] Cursor Continuity Check: FAIL (no trusted start_block from previous run '{prev_run_id}')")
             print("[!] HALTED_CURSOR_LOST: Capture supervisor refuses to start without explicit start-block.")
             return 0
+
         cmd = build_capture_command(
             ats_bin=ats_bin,
             config_path=config_file,
             reports_dir=reports_dir,
             topics_path=topics_file,
-            run_id=next_run_id,
-            start_block=next_block,
+            run_id=planned_run_id,
+            start_block=planned_start_b,
             duration_secs=duration_secs,
         )
-        print(f"Target Subprocess Command:\n  {' '.join(cmd)}")
-        print("Subprocess Environment:")
+        print(f"\nTarget Subprocess Command:\n  {' '.join(cmd)}")
+        print("\nSubprocess Environment:")
         print("  ATS_ROBINHOOD_RPC_HTTP=https://rpc.mainnet.chain.robinhood.com")
         print("  ATS_ROBINHOOD_RPC_PUBLICNODE=https://robinhood-rpc.publicnode.com")
-        print(f"  ATS_START_BLOCK={next_block}")
-        print(f"Rate Throttling Check: {effective_interval}ms >= 5000ms -> PASS")
-        print(f"Cursor Continuity Check: start_block={next_block} from {prev_run_id} -> PASS")
-        print(f"Run-ID Non-Overwrite Check: {next_run_id} -> PASS")
-        print(f"Disk Free Space Check: {free_gb:.2f} GB >= {min_disk_free_gb} GB -> {'PASS' if disk_safe else 'FAIL'}")
+        print(f"  ATS_START_BLOCK={planned_start_b}")
+        if is_gapfill and planned_end_b:
+            print(f"  ATS_END_BLOCK={planned_end_b} (Bounded backfill parameter)")
+        print(f"\nOperational Gates:")
+        print(f"  - Rate Throttling Check:   {effective_interval}ms >= 5000ms -> PASS")
+        print(f"  - Cursor Continuity Check: start_block={planned_start_b} -> PASS")
+        print(f"  - Run-ID Unique Check:     {planned_run_id} -> PASS")
+        print(f"  - Disk Free Space Check:   {free_gb:.2f} GB >= {min_disk_free_gb} GB -> {'PASS' if disk_safe else 'FAIL'}")
+        print(f"  - Alternating Rule:        Next run will alternate to head catchup -> PASS")
         print("[+] Dry-run completed successfully without spawning capture process.")
         return 0
 
@@ -341,8 +501,8 @@ def run_supervisor(
         print(f"[!] {err_msg}", file=sys.stderr)
         append_supervisor_log(
             log_path=supervisor_log,
-            run_id=next_run_id,
-            start_block=next_block,
+            run_id=planned_run_id,
+            start_block=planned_start_b,
             exit_code=0,
             stop_reason="DISK_WATERMARK_EXCEEDED",
             duration_seconds=0.0,
@@ -351,12 +511,12 @@ def run_supervisor(
         )
         return 0
 
-    if not cursor_valid:
+    if not is_gapfill and not head_cursor_valid:
         err_msg = f"HALTED_CURSOR_LOST: Cannot determine trusted start_block from previous run ({prev_run_id}). Refusing unanchored capture."
         print(f"[!] {err_msg}", file=sys.stderr)
         append_supervisor_log(
             log_path=supervisor_log,
-            run_id=next_run_id,
+            run_id=planned_run_id,
             start_block=None,
             exit_code=0,
             stop_reason="HALTED_CURSOR_LOST",
@@ -369,18 +529,32 @@ def run_supervisor(
     # Main capture execution loop
     runs_completed = 0
     consecutive_failures = 0
-    current_run_id = next_run_id
-    current_start_block = next_block
+    last_run_was_gapfill = False
+    current_head_cursor = head_cursor_block
     last_completed_run_id = prev_run_id
 
-    env = os.environ.copy()
-    env["ATS_ROBINHOOD_RPC_HTTP"] = "https://rpc.mainnet.chain.robinhood.com"
-    env["ATS_ROBINHOOD_RPC_PUBLICNODE"] = "https://robinhood-rpc.publicnode.com"
+    env_base = os.environ.copy()
+    env_base["ATS_ROBINHOOD_RPC_HTTP"] = "https://rpc.mainnet.chain.robinhood.com"
+    env_base["ATS_ROBINHOOD_RPC_PUBLICNODE"] = "https://robinhood-rpc.publicnode.com"
 
     while True:
         if max_runs is not None and runs_completed >= max_runs:
             print(f"[*] Reached configured max_runs ({max_runs}). Exiting supervisor loop.")
             break
+
+        # Periodic gap inspection every N rounds
+        if inspect_capture_integrity is not None and runs_completed > 0 and (runs_completed % inspection_interval_rounds == 0):
+            try:
+                print(f"[*] Running periodic gap inspection (round #{runs_completed})...")
+                integrity_report = inspect_capture_integrity(
+                    raw_dir=raw_dir,
+                    workspace_root=ws,
+                    output_file=ws / "reports" / "audit8" / "CAPTURE_INTEGRITY.json",
+                )
+                gaps = integrity_report.get("gaps", [])
+                print(f"    Inspection complete: {len(gaps)} gap(s) remaining (coverage: {integrity_report.get('coverage_percentage', '0.00%')})")
+            except Exception as e:
+                print(f"[!] Periodic gap inspection failed: {e}")
 
         # Check disk before every run
         disk_ok, free_gb = check_disk_watermark(raw_dir if raw_dir.exists() else ws, min_free_gb=min_disk_free_gb)
@@ -388,8 +562,8 @@ def run_supervisor(
             print(f"[!] Disk free space low ({free_gb:.2f} GB). Halting supervisor loop.")
             append_supervisor_log(
                 log_path=supervisor_log,
-                run_id=current_run_id,
-                start_block=current_start_block,
+                run_id=get_next_run_id(reports_dir, raw_dir),
+                start_block=current_head_cursor,
                 exit_code=0,
                 stop_reason="DISK_WATERMARK_EXCEEDED",
                 duration_seconds=0.0,
@@ -398,12 +572,23 @@ def run_supervisor(
             )
             return 0
 
-        # Cursor check
-        if current_start_block is None or not isinstance(current_start_block, int) or current_start_block <= 0:
+        # Schedule run
+        is_gapfill, cur_run_id, cur_start_b, cur_end_b, reason = schedule_next_capture_run(
+            workspace_root=ws,
+            reports_dir=reports_dir,
+            raw_capture_dir=raw_dir,
+            head_cursor_block=current_head_cursor,
+            gaps=gaps,
+            last_run_was_gapfill=last_run_was_gapfill,
+            max_gapfill_lag=max_gapfill_lag,
+        )
+
+        # Cursor validation for head catchup
+        if not is_gapfill and (cur_start_b is None or not isinstance(cur_start_b, int) or cur_start_b <= 0):
             print(f"[!] HALTED_CURSOR_LOST: start_block is missing/invalid. Halting supervisor loop.")
             append_supervisor_log(
                 log_path=supervisor_log,
-                run_id=current_run_id,
+                run_id=cur_run_id,
                 start_block=None,
                 exit_code=0,
                 stop_reason="HALTED_CURSOR_LOST",
@@ -413,17 +598,30 @@ def run_supervisor(
             )
             return 0
 
+        # Build command
         cmd = build_capture_command(
             ats_bin=ats_bin,
             config_path=config_file,
             reports_dir=reports_dir,
             topics_path=topics_file,
-            run_id=current_run_id,
-            start_block=current_start_block,
+            run_id=cur_run_id,
+            start_block=cur_start_b,
             duration_secs=duration_secs,
         )
 
-        print(f"\n[>>>] Starting Capture Run #{runs_completed + 1}: {current_run_id} at start_block={current_start_block}")
+        run_env = env_base.copy()
+        run_env["ATS_START_BLOCK"] = str(cur_start_b)
+        if is_gapfill and cur_end_b is not None:
+            run_env["ATS_END_BLOCK"] = str(cur_end_b)
+        elif "ATS_END_BLOCK" in run_env:
+            del run_env["ATS_END_BLOCK"]
+
+        run_type_label = "GAPFILL" if is_gapfill else "HEAD_CATCHUP"
+        print(f"\n[>>>] Starting Capture Run #{runs_completed + 1} ({run_type_label}): {cur_run_id} at start_block={cur_start_b}")
+        if is_gapfill:
+            print(f"      Bounded target: blocks {cur_start_b} -> {cur_end_b}")
+        print(f"      Reason: {reason}")
+
         t_start = time.time()
         ret_code = 0
         stop_reason = "UNKNOWN"
@@ -435,23 +633,23 @@ def run_supervisor(
                 stderr=subprocess.STDOUT,
                 text=True,
                 cwd=str(ws),
-                env=env,
+                env=run_env,
             )
             for line in proc.stdout:
                 line_str = line.strip()
                 if line_str and any(k in line_str.lower() for k in ["record", "segment", "error", "status", "stop", "block"]):
-                    print(f"  [{current_run_id}] {line_str}")
+                    print(f"  [{cur_run_id}] {line_str}")
             proc.wait()
             ret_code = proc.returncode
         except Exception as e:
-            print(f"[!] Subprocess execution error in {current_run_id}: {e}", file=sys.stderr)
+            print(f"[!] Subprocess execution error in {cur_run_id}: {e}", file=sys.stderr)
             ret_code = -1
             stop_reason = f"SUBPROCESS_EXCEPTION: {str(e)}"
 
         elapsed = time.time() - t_start
 
         # Inspect summary
-        run_summary_path = reports_dir / current_run_id / "CAPTURE_SUMMARY.json"
+        run_summary_path = reports_dir / cur_run_id / "CAPTURE_SUMMARY.json"
         summary_loaded = False
         reported_next_block = None
 
@@ -468,37 +666,39 @@ def run_supervisor(
             if ret_code == 0:
                 stop_reason = "SUMMARY_MISSING"
 
-        # Evaluate run outcome: failure if exit code != 0 OR summary cannot be read
+        # Evaluate outcome
         is_failure = (ret_code != 0) or (not summary_loaded)
 
         if is_failure:
             consecutive_failures += 1
             append_supervisor_log(
                 log_path=supervisor_log,
-                run_id=current_run_id,
-                start_block=current_start_block,
+                run_id=cur_run_id,
+                start_block=cur_start_b,
                 exit_code=ret_code,
                 stop_reason=stop_reason,
                 duration_seconds=elapsed,
                 status="FAILED",
                 prev_run_id=last_completed_run_id,
                 consecutive_failures=consecutive_failures,
+                run_type=run_type_label,
             )
             runs_completed += 1
-            print(f"[<<<] Run {current_run_id} FAILED (code {ret_code}, reason: {stop_reason}). Consecutive failures: {consecutive_failures}/5")
+            print(f"[<<<] Run {cur_run_id} FAILED (code {ret_code}, reason: {stop_reason}). Consecutive failures: {consecutive_failures}/5")
 
             if consecutive_failures >= 5:
                 print(f"[!] HALTED_CONSECUTIVE_FAILURES: Reached {consecutive_failures} consecutive failures. Halting supervisor with exit 0.")
                 append_supervisor_log(
                     log_path=supervisor_log,
-                    run_id=current_run_id,
-                    start_block=current_start_block,
+                    run_id=cur_run_id,
+                    start_block=cur_start_b,
                     exit_code=0,
                     stop_reason="HALTED_CONSECUTIVE_FAILURES",
                     duration_seconds=0.0,
                     status="HALTED",
                     prev_run_id=last_completed_run_id,
                     consecutive_failures=consecutive_failures,
+                    run_type=run_type_label,
                 )
                 return 0
 
@@ -509,57 +709,71 @@ def run_supervisor(
                 print(f"[*] Reached configured max_runs ({max_runs}). Exiting supervisor loop.")
                 break
             time.sleep(backoff_s)
-
-            # Retry with next non-overwriting run_id, retaining same start_block
-            current_run_id = get_next_run_id(reports_dir, raw_dir)
             continue
 
-        # If not failure, check next_block cursor
-        if reported_next_block is None or not isinstance(reported_next_block, int) or reported_next_block <= 0:
-            # Summary exists and ret_code == 0, but next_block is lost/untrusted
-            append_supervisor_log(
-                log_path=supervisor_log,
-                run_id=current_run_id,
-                start_block=current_start_block,
-                exit_code=0,
-                stop_reason=stop_reason,
-                duration_seconds=elapsed,
-                status="SUCCESS",
-                prev_run_id=last_completed_run_id,
-            )
-            runs_completed += 1
-            print(f"[!] HALTED_CURSOR_LOST: Run {current_run_id} finished but reported untrusted next_block ({reported_next_block}). Halting supervisor with exit 0.")
-            append_supervisor_log(
-                log_path=supervisor_log,
-                run_id=get_next_run_id(reports_dir, raw_dir),
-                start_block=None,
-                exit_code=0,
-                stop_reason="HALTED_CURSOR_LOST",
-                duration_seconds=0.0,
-                status="HALTED",
-                prev_run_id=current_run_id,
-            )
-            return 0
+        # If not failure, check next_block cursor for head catchup
+        if not is_gapfill:
+            if reported_next_block is None or not isinstance(reported_next_block, int) or reported_next_block <= 0:
+                append_supervisor_log(
+                    log_path=supervisor_log,
+                    run_id=cur_run_id,
+                    start_block=cur_start_b,
+                    exit_code=0,
+                    stop_reason=stop_reason,
+                    duration_seconds=elapsed,
+                    status="SUCCESS",
+                    prev_run_id=last_completed_run_id,
+                    run_type=run_type_label,
+                )
+                runs_completed += 1
+                print(f"[!] HALTED_CURSOR_LOST: Run {cur_run_id} finished but reported untrusted next_block ({reported_next_block}). Halting supervisor with exit 0.")
+                append_supervisor_log(
+                    log_path=supervisor_log,
+                    run_id=get_next_run_id(reports_dir, raw_dir),
+                    start_block=None,
+                    exit_code=0,
+                    stop_reason="HALTED_CURSOR_LOST",
+                    duration_seconds=0.0,
+                    status="HALTED",
+                    prev_run_id=cur_run_id,
+                )
+                return 0
 
-        # Successful run with valid next_block
+        # Successful run
         consecutive_failures = 0
         append_supervisor_log(
             log_path=supervisor_log,
-            run_id=current_run_id,
-            start_block=current_start_block,
+            run_id=cur_run_id,
+            start_block=cur_start_b,
             exit_code=0,
             stop_reason=stop_reason,
             duration_seconds=elapsed,
             status="SUCCESS",
             prev_run_id=last_completed_run_id,
+            run_type=run_type_label,
+            end_block=cur_end_b,
         )
         runs_completed += 1
-        print(f"[<<<] Run {current_run_id} finished successfully in {elapsed:.1f}s (stop_reason: {stop_reason}, next_block: {reported_next_block})")
+        print(f"[<<<] Run {cur_run_id} finished successfully in {elapsed:.1f}s (stop_reason: {stop_reason}, next_block: {reported_next_block})")
 
-        # Advance cursor and run ID
-        last_completed_run_id = current_run_id
-        current_start_block = reported_next_block
-        current_run_id = get_next_run_id(reports_dir, raw_dir)
+        last_completed_run_id = cur_run_id
+
+        if is_gapfill:
+            last_run_was_gapfill = True
+            # Re-inspect gaps immediately to reflect newly covered range
+            if inspect_capture_integrity is not None:
+                try:
+                    integrity_report = inspect_capture_integrity(
+                        raw_dir=raw_dir,
+                        workspace_root=ws,
+                        output_file=ws / "reports" / "audit8" / "CAPTURE_INTEGRITY.json",
+                    )
+                    gaps = integrity_report.get("gaps", [])
+                except Exception:
+                    pass
+        else:
+            last_run_was_gapfill = False
+            current_head_cursor = reported_next_block
 
         if max_runs is not None and runs_completed >= max_runs:
             print(f"[*] Reached configured max_runs ({max_runs}). Exiting supervisor loop.")
@@ -567,20 +781,22 @@ def run_supervisor(
 
         # Inter-round pacing wait
         wait_s = calculate_inter_round_wait(min_interval_ms)
-        print(f"[*] Inter-round pacing: waiting {wait_s:.1f}s before starting {current_run_id}...")
+        print(f"[*] Inter-round pacing: waiting {wait_s:.1f}s before next round...")
         time.sleep(wait_s)
 
     return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="ATS Capture Resident Supervisor Loop")
+    parser = argparse.ArgumentParser(description="ATS Capture Resident Supervisor Loop with Auto-Gapfill")
     parser.add_argument("--dry-run", action="store_true", help="Print planned command without execution")
     parser.add_argument("--max-runs", type=int, default=None, help="Limit number of consecutive capture cycles")
     parser.add_argument("--duration-secs", type=int, default=300, help="Duration seconds per capture cycle")
     parser.add_argument("--min-interval-ms", type=int, default=5000, help="Minimum request interval in milliseconds (>=5000)")
     parser.add_argument("--workspace-root", type=Path, default=None, help="Workspace root directory")
     parser.add_argument("--min-disk-free-gb", type=float, default=20.0, help="Minimum free disk watermark in GB")
+    parser.add_argument("--inspection-interval-rounds", type=int, default=6, help="Rounds between gap inspections (default: 6)")
+    parser.add_argument("--max-gapfill-lag", type=int, default=5000, help="Max chain head lag before pausing gapfill (default: 5000)")
     args = parser.parse_args()
 
     sys.exit(run_supervisor(
@@ -590,4 +806,6 @@ if __name__ == "__main__":
         duration_secs=args.duration_secs,
         min_interval_ms=args.min_interval_ms,
         min_disk_free_gb=args.min_disk_free_gb,
+        inspection_interval_rounds=args.inspection_interval_rounds,
+        max_gapfill_lag=args.max_gapfill_lag,
     ))

@@ -1,66 +1,116 @@
 # Event Topic Signatures for Robinhood Chain (ID: 4663) Full-Chain Capture
-# Work Package T1: Full-Chain Swap/Liquidity/Pool Event Capture
+# Work Package T1 & Audit 13 Task R13-F: Full-Chain Swap/Liquidity/Pool/Reserves Event Capture
 # Strictly read-only observation configurations.
 
 [swaps]
 # Uniswap V3 Pool Swap event
 # Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)
+# Canonical keccak-256: "Swap(address,address,int256,int256,uint160,uint128,int24)"
 # Origin: Canonical Uniswap V3 Pool contracts deployed on Robinhood Chain
 univ3_swap = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
 
 # Uniswap V4 PoolManager Swap event
 # Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+# Canonical keccak-256: "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
 # Origin: Uniswap V4 PoolManager singleton (0x8366a39cc670b4001a1121b8f6a443a643e40951)
 univ4_swap = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
 
 # PancakeSwap V3 Pool Swap event
 # Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint128 protocolSwapFee0, uint128 protocolSwapFee1)
-# Origin: PancakeSwap V3 deployment on Robinhood Chain
+# Canonical keccak-256: "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)"
+# Origin: PancakeSwap V3 deployment on Robinhood Chain (different parameter signature with protocolSwapFee0/1)
 pancake_v3_swap = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
 
 # Pancake Infinity / CLPoolManager Swap event
 # Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+# Canonical keccak-256: "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
 # Origin: Pancake Infinity concentrated liquidity pool manager on Robinhood Chain
 pancake_infinity_swap = "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
 
 # Uniswap V2 / Solidly Classic AMM Swap event
 # Signature: Swap(address sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address to)
+# Canonical keccak-256: "Swap(address,uint256,uint256,uint256,uint256,address)"
 # Origin: Uniswap V2 and Solidly-derived constant product pair contracts
 univ2_swap = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
 
 # Pons Bonding Curve Token Buy event
 # Signature: CurveBuy(address buyer, uint256 tokenAmount, uint256 ethCost, uint256 newSupply)
+# Canonical keccak-256: "CurveBuy(address,uint256,uint256,uint256)"
 # Origin: Pons bonding curve launchpad contracts
 pons_curve_buy = "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91"
 
 # Pons Bonding Curve Token Sell event
 # Signature: CurveSell(address seller, uint256 tokenAmount, uint256 ethProceeds, uint256 newSupply)
+# Canonical keccak-256: "CurveSell(address,uint256,uint256,uint256)"
 # Origin: Pons bonding curve launchpad contracts
 pons_curve_sell = "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
+
+# Note on Ramses V3 Pool Swap:
+# Ramses on Arbitrum/other chains uses Algebra Concentrated Liquidity (Swap with 8 params).
+# On Robinhood Chain, Ramses factory (0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8) has 0 emitted events
+# across all captured history, and no verified source/ABI exists on-chain.
+# Per R13 rules: "无法核实时写入 open_issues，不得猜测". Not added as unverified speculation.
 
 [liquidity]
 # Uniswap V3 Mint event
 # Signature: Mint(address sender, address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Canonical keccak-256: "Mint(address,address,int24,int24,uint128,uint256,uint256)"
 # Origin: Uniswap V3 Pool contracts for liquidity addition
 univ3_mint = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
 
 # Uniswap V3 Burn event
 # Signature: Burn(address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Canonical keccak-256: "Burn(address,int24,int24,uint128,uint256,uint256)"
 # Origin: Uniswap V3 Pool contracts for liquidity removal
 univ3_burn = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
 
 # Uniswap V4 ModifyLiquidity event
 # Signature: ModifyLiquidity(bytes32 id, address sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)
+# Canonical keccak-256: "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)"
 # Origin: Uniswap V4 PoolManager singleton for position mint/burn/modify
 univ4_modify_liquidity = "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183"
+
+# Verification note for PancakeSwap V3 Mint & Burn:
+# Verified interface: IPancakeV3PoolEvents.sol
+# - Mint: event Mint(address sender, address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+#   -> Canonical signature: "Mint(address,address,int24,int24,uint128,uint256,uint256)"
+#   -> Keccak: 0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde (Identical to univ3_mint)
+# - Burn: event Burn(address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+#   -> Canonical signature: "Burn(address,int24,int24,uint128,uint256,uint256)"
+#   -> Keccak: 0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c (Identical to univ3_burn)
+# Per R13-F instructions: "如果签名与 Uniswap V3 相同就不重复添加，并在注释中说明".
+#
+# Verification note for Ramses V3 Mint & Burn:
+# No verified source/ABI on RH Chain; 0 events captured. Unverified, recorded in open_issues without guessing.
 
 [pools]
 # Uniswap V3 Factory PoolCreated event
 # Signature: PoolCreated(address token0, address token1, uint24 fee, int24 tickSpacing, address pool)
+# Canonical keccak-256: "PoolCreated(address,address,uint24,int24,address)"
 # Origin: Uniswap V3 Factory (0x1f7d7550b1b028f7571e69a784071f0205fd2efa)
 univ3_pool_created = "0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076"
 
 # Uniswap V4 PoolManager Initialize event
 # Signature: Initialize(bytes32 id, address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)
+# Canonical keccak-256: "Initialize(bytes32,address,address,uint24,int24,address)"
 # Origin: Uniswap V4 PoolManager singleton pool registration
 univ4_initialize = "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"
+
+# Verification note for PancakeSwap V3 Factory PoolCreated:
+# Verified interface: IPancakeV3Factory.sol
+# - PoolCreated: event PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)
+#   -> Canonical signature: "PoolCreated(address,address,uint24,int24,address)"
+#   -> Keccak: 0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076 (Identical to univ3_pool_created)
+# Per R13-F instructions: identical signature not duplicated; documented in comments.
+#
+# Verification note for Ramses Factory PoolCreated:
+# Ramses V3 factory deployment on RH chain (0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8) has 0 events and
+# no verified ABI in repository/local data. Recorded in open_issues without guessing.
+
+[reserves]
+# Uniswap V2 & Solidly AMM Reserve Synchronization event
+# Signature: Sync(uint112 reserve0, uint112 reserve1)
+# Canonical keccak-256: "Sync(uint112,uint112)"
+# Origin: Canonical Uniswap V2 Pair and Solidly Classic AMM pair contracts on Robinhood Chain
+# Calculated on the fly: 0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1
+univ2_sync = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"

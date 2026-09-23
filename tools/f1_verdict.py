@@ -196,7 +196,7 @@ def evaluate_f1_verdict(
 
     # Resolve supervisor log path
     resolved_log_path: Optional[Path] = None
-    if supervisor_log_path and supervisor_log_path.exists():
+    if supervisor_log_path is not None:
         resolved_log_path = supervisor_log_path
     elif DEFAULT_LOCAL_LOG.exists():
         resolved_log_path = DEFAULT_LOCAL_LOG
