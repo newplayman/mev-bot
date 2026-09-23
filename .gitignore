@@ -20,3 +20,6 @@ logs/
 reports/audit8/overnight/
 reports/radar/
 scratch/
+
+# generated every 5 min by ats-panel-refresh.timer
+reports/panel/*.json
