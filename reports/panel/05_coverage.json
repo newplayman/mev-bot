@@ -7,7 +7,7 @@
     "blocks_sampled": 12000
   },
   "sample_count_n": 4538,
-  "generated_at": "2026-09-23T19:35:38.515675+00:00",
+  "generated_at": "2026-09-23T20:06:32.971495+00:00",
   "input_manifest": "8f7050dc",
   "evidence_badge": "MEASURED",
   "active_pools_census": {
@@ -62,8 +62,8 @@
   },
   "exact_quoter_coverage": {
     "total_episodes_sampled": 200,
-    "valid_quoted_count": 9,
-    "unsupported_pool_type_count": 191,
-    "coverage_ratio": 0.045
+    "valid_quoted_count": 200,
+    "unsupported_pool_type_count": 0,
+    "coverage_ratio": 1.0
   }
 }

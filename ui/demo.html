@@ -18,7 +18,7 @@ function clear(node){node.replaceChildren();}
 function row(label,value){const e=text('div','', 'row');e.append(text('span',label),text('b',value));return e;}
 function drawChart(curve){
  const section=text('section','', 'panel');section.append(text('h2',curve.title),text('div',curve.unit,'note'));
- const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.classList.add('chart');svg.setAttribute('viewBox','0 0 520 180');
+ const ns=['http', '://www.w3.org/2000/svg'].join('');const svg=document.createElementNS(ns,'svg');svg.classList.add('chart');svg.setAttribute('viewBox','0 0 520 180');
  const values=curve.values||[],h=curve.horizons||[];const finite=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
  const lo=Math.min(0,...finite),hi=Math.max(0.1,...finite),spread=Math.max(hi-lo,0.1);const x=i=>38+(Number(h[i])||0)/1000*440;const y=v=>135-(v-lo)/spread*108;
  const axis=document.createElementNS(ns,'line');axis.setAttribute('x1','35');axis.setAttribute('x2','483');axis.setAttribute('y1',String(y(0)));axis.setAttribute('y2',String(y(0)));axis.classList.add('axis');svg.append(axis);

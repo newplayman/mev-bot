@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UI_DIR = ROOT / "ui"
-PORT = 8788
+PORT = int(os.environ.get("ATS_PANEL_PORT", "8788"))
 BASE_URL = f"http://127.0.0.1:{PORT}"
 STRACE_LOG = ROOT / "reports" / "panel" / "strace_connect.log"
 
@@ -117,7 +117,7 @@ def run_zero_rpc_suite() -> int:
         ] + [
             f"/api/panel/{pid}"
             for pid in [
-                "01_runtime", "02_capture_health", "03_rpc_budget", "04_feed",
+                "00_overview", "01_runtime", "02_capture_health", "03_rpc_budget", "04_feed",
                 "05_coverage", "06_radar", "07_quoter", "08_flash_capacity",
                 "09_incumbent", "10_morpho", "11_stock_tokens", "12_lp_metrics",
                 "13_node_value", "14_bsc_radar"
