@@ -45,6 +45,14 @@ quoter_v2_code_hash = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
 pool_manager = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
 source_url = "https://docs.uniswap.org/contracts/v4/reference/deployments"
 
+[protocols.pancakeswap_v3]
+factory = "0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865"
+source = "PancakeSwap V3 Factory on Robinhood Chain"
+
+[protocols.ramses_v3]
+factory = "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8"
+source = "Ramses V3 Factory on Robinhood Chain"
+
 [protocols.morpho_blue]
 morpho_blue = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
 source_url = "https://docs.morpho.org/morpho-blue/addresses"

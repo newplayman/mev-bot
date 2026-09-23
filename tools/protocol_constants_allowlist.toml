@@ -12,6 +12,11 @@ univ4_pool_manager = { address = "0x8366a39cc670b4001a1121b8f6a443a643e40951", s
 # Uniswap QuoterV2 canonical deployment on Robinhood Chain (ID: 4663)
 univ3_quoterv2 = { address = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7", source = "Uniswap QuoterV2 canonical deployment on Robinhood Chain" }
 
+# Uniswap V4 PositionManager candidates on EVM tested in pool_registry.py
+v4_posm_cand_1 = { address = "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e", source = "Uniswap V4 PositionManager candidate" }
+v4_posm_cand_2 = { address = "0x7C624bf402324F5db64AEe6c7C0D0C4e2978971B", source = "Uniswap V4 PositionManager candidate" }
+v4_posm_cand_3 = { address = "0x8261818B0061e8A1d4f20F65d064d7fa44455855", source = "Uniswap V4 PositionManager candidate" }
+
 # QuoterV2 official mainnet documented address (in documentation/comments)
 univ3_quoterv2_doc = { address = "0x600f7ffbeee0f5e0d37e6fd6e4663806aa225ff1", source = "QuoterV2 official mainnet address documented in docstring" }
 
