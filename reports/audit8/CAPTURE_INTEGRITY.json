@@ -1,16 +1,16 @@
 {
   "schema_version": "ats-capture-integrity/1.0",
-  "generated_at_utc": "2026-09-23T18:55:14.528912+00:00",
+  "generated_at_utc": "2026-09-23T18:59:18.858426+00:00",
   "raw_capture_dir": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture",
   "status": "VERIFIED_OFFLINE",
-  "files_scanned_count": 360,
-  "eth_getlogs_records_count": 2828,
+  "files_scanned_count": 363,
+  "eth_getlogs_records_count": 2856,
   "earliest_block": 69754044,
-  "latest_durable_block": 70743909,
-  "total_span_blocks": 989866,
-  "total_covered_blocks": 438357,
-  "coverage_rate": 0.44284479,
-  "coverage_percentage": "44.2845%",
+  "latest_durable_block": 70746280,
+  "total_span_blocks": 992237,
+  "total_covered_blocks": 440728,
+  "coverage_rate": 0.44417614,
+  "coverage_percentage": "44.4176%",
   "covered_intervals_count": 9,
   "covered_intervals": [
     {
@@ -55,8 +55,8 @@
     },
     {
       "start_block": 70318841,
-      "end_block": 70743909,
-      "span_blocks": 425069
+      "end_block": 70746280,
+      "span_blocks": 427440
     }
   ],
   "gaps_count": 8,
@@ -3293,9 +3293,36 @@
       "file_path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0032/segment_000002.jsonl",
       "run_id": "overnight-w0032",
       "file_name": "segment_000002.jsonl",
-      "byte_size": 16869,
-      "sha256": "0x97bc7f983541b8ca63eedc473bba7299e4aed6ef852e525ab9bc04e0a2c9b862",
-      "record_count": 1,
+      "byte_size": 17055609,
+      "sha256": "0x8d23a5956898511a2a833369b407c113c2b794431affff1a5c8b73ae525f94a3",
+      "record_count": 15,
+      "eth_getlogs_count": 10
+    },
+    {
+      "file_path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0032/segment_000003.jsonl",
+      "run_id": "overnight-w0032",
+      "file_name": "segment_000003.jsonl",
+      "byte_size": 12813234,
+      "sha256": "0xa518fe88e442f3965318119af4ce8ea9f9378059e6fa60714cfe500c8d2f217c",
+      "record_count": 17,
+      "eth_getlogs_count": 11
+    },
+    {
+      "file_path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0033/segment_000000.jsonl",
+      "run_id": "overnight-w0033",
+      "file_name": "segment_000000.jsonl",
+      "byte_size": 20703827,
+      "sha256": "0xc0e13fb3c74f98d2b7026bad6c090cd3408c229dc2a5384e09cc1faf4b318013",
+      "record_count": 11,
+      "eth_getlogs_count": 7
+    },
+    {
+      "file_path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0033/segment_000001.jsonl",
+      "run_id": "overnight-w0033",
+      "file_name": "segment_000001.jsonl",
+      "byte_size": 8313,
+      "sha256": "0x0b4045d4265c1679893107d8af1cefa49fbe2c68da3fe7120420779758a8f9b6",
+      "record_count": 2,
       "eth_getlogs_count": 1
     },
     {
