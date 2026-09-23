@@ -159,7 +159,9 @@ fn test_t5_dossier_block_difference_no_artificial_milliseconds() {
         Path::new("reports/audit8/INCUMBENT_COMPETITOR_DOSSIER.json")
     };
     if !actual_path.exists() {
-        eprintln!("INCUMBENT_COMPETITOR_DOSSIER.json quarantined per Audit 11 Section 1.2; skipping");
+        eprintln!(
+            "INCUMBENT_COMPETITOR_DOSSIER.json quarantined per Audit 11 Section 1.2; skipping"
+        );
         return;
     }
 

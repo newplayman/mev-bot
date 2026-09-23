@@ -1561,6 +1561,9 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             .ok()
             .and_then(|s| s.parse::<u64>().ok())
     });
+    let configured_end_block: Option<u64> = std::env::var("ATS_END_BLOCK")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok());
     let mut requested_start_block: Option<u64> = configured_start_block;
     let mut last_observed_head: Option<u64> = None;
     let mut last_durable_block: Option<u64> = None;
@@ -1854,13 +1857,26 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 requested_start_block = Some(curr_next);
             }
 
+            if let Some(target_end) = configured_end_block {
+                if curr_next > target_end {
+                    stop_reason = "STOP_REASON_TARGET_BLOCK_REACHED";
+                    break;
+                }
+            }
+
             if curr_next <= b {
                 let from_b = curr_next;
                 let backlog = b.saturating_sub(curr_next);
                 let window_span =
                     std::cmp::min(adaptive_window.current_window, std::cmp::max(1, backlog));
-                let to_b =
-                    std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1)));
+                let to_b = if let Some(target_end) = configured_end_block {
+                    std::cmp::min(
+                        target_end,
+                        std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1))),
+                    )
+                } else {
+                    std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1)))
+                };
                 let addresses = capture_addresses.clone();
                 let topics = capture_topics.clone();
 

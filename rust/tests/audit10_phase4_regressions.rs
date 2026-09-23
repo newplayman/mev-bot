@@ -279,7 +279,9 @@ fn test_t6_node_value_preassessment_markdown_report_sync() {
         Path::new("reports/audit8/NODE_VALUE_PREASSESSMENT_REPORT.md")
     };
     if !actual_path.exists() {
-        eprintln!("NODE_VALUE_PREASSESSMENT_REPORT.md quarantined per Audit 11 Section 1.2; skipping");
+        eprintln!(
+            "NODE_VALUE_PREASSESSMENT_REPORT.md quarantined per Audit 11 Section 1.2; skipping"
+        );
         return;
     }
 
