@@ -114,18 +114,23 @@ fn test_t4_differential_report_json_schema_and_zero_mismatch() {
         assert!(panel_path.exists(), "07_quoter.json panel card must exist");
         let panel_content = fs::read_to_string(panel_path).unwrap();
         let panel_val: Value = serde_json::from_str(&panel_content).unwrap();
-        assert_eq!(
-            panel_val["evidence_badge"].as_str().unwrap(),
-            "UNKNOWN",
-            "Quarantined QuoterV2 must yield UNKNOWN badge"
-        );
+        // Panel 07 is now sourced from EXACT_ROUNDTRIP_QUOTES.json (R13-E); it must never
+        // cite the quarantined QuoterV2 differential or its fabricated verdict.
         assert!(
-            panel_val["missing_reason"]
-                .as_str()
-                .unwrap()
-                .contains("隔离区"),
-            "Missing reason must cite quarantine"
+            !panel_content.contains("QUOTERV2_DIFFERENTIAL")
+                && !panel_content.contains("EXACT_DIFFERENTIAL_VERIFIED"),
+            "Panel 07 must not reference the quarantined QuoterV2 differential"
         );
+        match panel_val["evidence_badge"].as_str().unwrap() {
+            "MEASURED" => assert!(
+                panel_val["sample_count_n"].as_u64().unwrap_or(0) > 0,
+                "MEASURED quoter panel must carry a positive sample count"
+            ),
+            badge => assert_eq!(
+                badge, "UNKNOWN",
+                "Quoter panel badge must be MEASURED or UNKNOWN"
+            ),
+        }
         return;
     }
 
