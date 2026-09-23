@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/ATS_R13G_wt
+WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
 ExecStart=/usr/bin/python3 tools/update_runtime_status.py
 ExecStart=/usr/bin/python3 tools/generate_panel_data.py
 StandardOutput=journal

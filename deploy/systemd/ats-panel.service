@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/ATS_R13G_wt
+WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
 ExecStart=/usr/bin/python3 tools/serve_panel.py --host 127.0.0.1 --port 8788
 Restart=always
 RestartSec=3
@@ -12,7 +12,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/u00/Documents/ChatGPT/work/ATS_R13G_wt/reports/panel
+ReadWritePaths=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/panel
 StandardOutput=journal
 StandardError=journal
 
