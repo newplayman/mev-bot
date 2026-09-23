@@ -1,65 +1,100 @@
 {
-  "schema_version": "ats-rpc-capabilities/1.1",
-  "chain_id": 4663,
-  "status": "HEALTHY",
-  "generated_at": "2026-09-23T11:00:51.358886+00:00",
-  "providers": {
-    "robinhood_official_rpc": {
-      "provider_id": "robinhood-official-rpc",
-      "endpoint": "https://rpc.mainnet.chain.robinhood.com",
-      "status": "HEALTHY",
+  "schema_version": "ats-provider-capability/1.0",
+  "updated_utc": "2026-09-23T13:16:25.062871+00:00",
+  "providers": [
+    {
+      "id": "robinhood-rpc-primary",
+      "chain_id": 4663,
+      "host": "rpc.mainnet.chain.robinhood.com",
+      "role": "BULK_LOGS_HARVEST",
+      "cost_tier": "FREE_OFFICIAL",
       "capabilities": {
-        "identity": "PASS",
-        "block_by_hash": "PASS",
-        "logs": "PASS",
-        "eth_call_state_override": "PASS",
-        "multicall3_deployed": "PASS"
+        "eth_chainId": "VERIFIED_SUPPORTED",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_getBlockByHash": "VERIFIED_SUPPORTED",
+        "eth_getLogs": "VERIFIED_SUPPORTED_UP_TO_500_BLOCKS",
+        "eth_call": "UNTESTED_FOR_SIMULATION",
+        "state_override": "UNSUPPORTED"
       },
-      "limits": {
-        "max_log_block_range": 500,
-        "max_response_bytes": 16777216,
-        "safe_rate_limit_rps": 0.25,
-        "enforced_min_interval_seconds": 4.0
-      },
-      "probing_notes": "Official RPC enforces strict 429 throttling beyond 0.25 req/s sustained. Full 5-field state override supported."
+      "pacing_min_ms": 4000
     },
-    "publicnode_secondary": {
-      "provider_id": "publicnode-robinhood-free",
-      "endpoint": "https://robinhood.publicnode.com",
-      "status": "HEALTHY",
+    {
+      "id": "robinhood-rpc-secondary",
+      "chain_id": 4663,
+      "host": "robinhood-rpc.publicnode.com",
+      "role": "BULK_LOGS_HARVEST_BACKUP",
+      "cost_tier": "FREE_COMMUNITY",
       "capabilities": {
-        "identity": "PASS",
-        "block_by_hash": "PASS",
-        "logs": "PASS",
-        "eth_call_state_override": "PASS",
-        "multicall3_deployed": "PASS"
+        "eth_chainId": "VERIFIED_SUPPORTED",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_getBlockByHash": "VERIFIED_SUPPORTED",
+        "eth_getLogs": "VERIFIED_SUPPORTED_UP_TO_500_BLOCKS",
+        "state_override": "UNSUPPORTED"
       },
-      "limits": {
-        "max_log_block_range": 100,
-        "max_response_bytes": 8388608,
-        "safe_rate_limit_rps": 0.5,
-        "enforced_min_interval_seconds": 2.0
-      },
-      "probing_notes": "Public free endpoint with smaller log range (100 blocks). State override supported."
+      "pacing_min_ms": 4000
     },
-    "alchemy_free_tier": {
-      "provider_id": "alchemy-free-tier",
-      "endpoint": "https://arb-mainnet.g.alchemy.com/v2/[REDACTED]",
-      "status": "SPEC_PROBED",
+    {
+      "id": "alchemy-rh-key1",
+      "chain_id": 4663,
+      "host": "robinhood-mainnet.g.alchemy.com",
+      "role": "ONLINE_CALL_AND_SIMULATION",
+      "cost_tier": "FREE_TIER",
       "capabilities": {
-        "identity": "PASS",
-        "block_by_hash": "PASS",
-        "logs": "PASS",
-        "eth_call_state_override": "UNKNOWN",
-        "multicall3_deployed": "PASS"
+        "eth_chainId": "VERIFIED_SUPPORTED",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_call": "VERIFIED_SUPPORTED",
+        "state_override": "VERIFIED_SUPPORTED",
+        "archive_depth": "VERIFIED_DEEP_ARCHIVE",
+        "eth_getLogs": "CONSTRAINED_TO_10_BLOCKS"
       },
-      "limits": {
-        "max_log_block_range": 2000,
-        "max_response_bytes": 10485760,
-        "safe_rate_limit_rps": 0.33,
-        "enforced_min_interval_seconds": 3.0
+      "pacing_min_ms": 500
+    },
+    {
+      "id": "alchemy-rh-key2",
+      "chain_id": 4663,
+      "host": "robinhood-mainnet.g.alchemy.com",
+      "role": "ONLINE_CALL_AND_SIMULATION",
+      "cost_tier": "FREE_TIER",
+      "capabilities": {
+        "eth_chainId": "VERIFIED_SUPPORTED",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_call": "VERIFIED_SUPPORTED",
+        "state_override": "VERIFIED_SUPPORTED",
+        "archive_depth": "VERIFIED_DEEP_ARCHIVE",
+        "eth_getLogs": "CONSTRAINED_TO_10_BLOCKS"
       },
-      "probing_notes": "Alchemy free tier tier-limited at 300 CU/s. Unconfigured in production without user credentials."
+      "pacing_min_ms": 500
+    },
+    {
+      "id": "alchemy-rh-key3",
+      "chain_id": 4663,
+      "host": "robinhood-mainnet.g.alchemy.com",
+      "role": "ONLINE_CALL_AND_SIMULATION",
+      "cost_tier": "FREE_TIER",
+      "capabilities": {
+        "eth_chainId": "VERIFIED_SUPPORTED",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_call": "VERIFIED_SUPPORTED",
+        "state_override": "VERIFIED_SUPPORTED",
+        "archive_depth": "VERIFIED_DEEP_ARCHIVE",
+        "eth_getLogs": "CONSTRAINED_TO_10_BLOCKS"
+      },
+      "pacing_min_ms": 500
+    },
+    {
+      "id": "alchemy-bsc-keys-1-to-3",
+      "chain_id": 56,
+      "host": "bnb-mainnet.g.alchemy.com",
+      "role": "BSC_MEV_RADAR",
+      "cost_tier": "FREE_TIER",
+      "capabilities": {
+        "eth_chainId": "VERIFIED_SUPPORTED (0x38)",
+        "eth_blockNumber": "VERIFIED_SUPPORTED",
+        "eth_call": "VERIFIED_SUPPORTED",
+        "state_override": "VERIFIED_SUPPORTED",
+        "eth_getLogs": "CONSTRAINED_TO_10_BLOCKS"
+      },
+      "pacing_min_ms": 500
     }
-  }
+  ]
 }

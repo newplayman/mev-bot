@@ -1,48 +1,55 @@
 {
-  "schema_version": "ats-rpc-budget-allocation/1.0",
-  "chain_id": 4663,
-  "status": "ALLOCATED_ENFORCED",
-  "global_rate_limit_rps": 0.25,
-  "global_min_interval_seconds": 4.0,
-  "max_daily_requests_ceiling": 21600,
-  "budget_allocations_by_role": [
-    {
-      "role": "CHAIN_HEAD_MONITOR",
-      "description": "L2 blockNumber and latest sequencer sync check",
-      "allocated_rps": 0.05,
-      "poll_interval_seconds": 20.0,
-      "daily_request_quota": 4320,
-      "priority": "HIGH"
+  "schema_version": "ats-rpc-budget/1.0",
+  "updated_utc": "2026-09-23T13:16:25.062871+00:00",
+  "allocation_strategy": "STRICT_SEPARATION_OF_DOMAINS",
+  "accounts": {
+    "robinhood_official": {
+      "provider_ids": [
+        "robinhood-rpc-primary",
+        "robinhood-rpc-secondary"
+      ],
+      "period": "CAPTURE_PILOT_PERIOD",
+      "budget_unit": "RPC_REQUEST",
+      "hard_cap": 1000000,
+      "min_interval_ms": 4000,
+      "daily_requests_max": 21600,
+      "purpose": "F1 Block Log Streams & Continuous Head Synchronization"
     },
-    {
-      "role": "T1_EVENT_CATCHUP",
-      "description": "Adaptive window swap/liquidity/pool event log scan",
-      "allocated_rps": 0.12,
-      "poll_interval_seconds": 8.33,
-      "daily_request_quota": 10368,
-      "priority": "HIGH"
+    "alchemy_account_key1": {
+      "provider_ids": [
+        "alchemy-rh-key1",
+        "alchemy-bsc-key1"
+      ],
+      "period": "FREE_MONTHLY_TIER",
+      "budget_unit": "COMPUTE_UNITS",
+      "hard_cap": 30000000,
+      "min_interval_ms": 500,
+      "burst_rate_hz": 2.0,
+      "purpose": "Primary Online QuoterV2 differential & BSC Radar Primary"
     },
-    {
-      "role": "MULTICALL3_STATE_READER",
-      "description": "Multicall3 batched pool slot0, liquidity, and oracle reads",
-      "allocated_rps": 0.05,
-      "poll_interval_seconds": 20.0,
-      "daily_request_quota": 4320,
-      "priority": "MEDIUM"
+    "alchemy_account_key2": {
+      "provider_ids": [
+        "alchemy-rh-key2",
+        "alchemy-bsc-key2"
+      ],
+      "period": "FREE_MONTHLY_TIER",
+      "budget_unit": "COMPUTE_UNITS",
+      "hard_cap": 30000000,
+      "min_interval_ms": 500,
+      "burst_rate_hz": 2.0,
+      "purpose": "Secondary Online QuoterV2 differential & BSC Radar Fallback"
     },
-    {
-      "role": "DIAGNOSTIC_AND_BURST_RESERVE",
-      "description": "Health checks, RPC capability verification, and recovery margin",
-      "allocated_rps": 0.03,
-      "poll_interval_seconds": 33.33,
-      "daily_request_quota": 2592,
-      "priority": "LOW"
+    "alchemy_account_key3": {
+      "provider_ids": [
+        "alchemy-rh-key3",
+        "alchemy-bsc-key3"
+      ],
+      "period": "FREE_MONTHLY_TIER",
+      "budget_unit": "COMPUTE_UNITS",
+      "hard_cap": 30000000,
+      "min_interval_ms": 500,
+      "burst_rate_hz": 2.0,
+      "purpose": "Tertiary Online QuoterV2 differential & BSC Radar Secondary"
     }
-  ],
-  "circuit_breaker_policy": {
-    "on_429_action": "RESPECT_RETRY_AFTER_OR_SLEEP_45S",
-    "consecutive_429_halt_threshold": 3,
-    "on_halt_action": "SUSPEND_ALL_NEW_CALLS_AND_FLUSH_DURABLE_STORAGE",
-    "cross_process_coordination": "Single persistent token bucket via file lock / SQLite WAL"
   }
 }

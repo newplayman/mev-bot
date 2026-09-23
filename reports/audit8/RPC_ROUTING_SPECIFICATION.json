@@ -1,0 +1,70 @@
+{
+  "schema_version": "ats-rpc-routing-spec/1.0",
+  "updated_utc": "2026-09-23T13:16:25.062871+00:00",
+  "chain_targets": {
+    "robinhood_mainnet": {
+      "chain_id": 4663,
+      "architecture": "DUAL_TIER_HYBRID",
+      "tier_1_bulk_logs": {
+        "role": "BULK_LOGS_HARVEST",
+        "providers": [
+          "robinhood-rpc-primary",
+          "robinhood-rpc-secondary"
+        ],
+        "allowed_hosts": [
+          "rpc.mainnet.chain.robinhood.com",
+          "robinhood-rpc.publicnode.com"
+        ],
+        "rate_limit_policy": "STRICT_THROTTLE",
+        "minimum_interval_ms": 4000,
+        "target_rate_hz": 0.25,
+        "max_blocks_per_query": 500,
+        "notes": "Dedicated to F1 historical gap backfill and continuous block log ingestion."
+      },
+      "tier_2_call_simulation": {
+        "role": "ONLINE_CALL_AND_SIMULATION",
+        "providers": [
+          "alchemy-rh-key1",
+          "alchemy-rh-key2",
+          "alchemy-rh-key3"
+        ],
+        "allowed_host": "robinhood-mainnet.g.alchemy.com",
+        "rate_limit_policy": "ROUND_ROBIN_BURST_SAFE",
+        "minimum_interval_ms_per_key": 500,
+        "aggregate_capacity_hz": 6.0,
+        "capabilities": [
+          "identity",
+          "block_number",
+          "call",
+          "state_override"
+        ],
+        "max_blocks_per_query": 10,
+        "notes": "Dedicated to F2 online QuoterV2 pricing, differential radar, and atomic simulation."
+      }
+    },
+    "bnb_smart_chain": {
+      "chain_id": 56,
+      "architecture": "ROUND_ROBIN_PARALLEL",
+      "tier_1_mev_radar": {
+        "role": "BSC_MEV_RADAR",
+        "providers": [
+          "alchemy-bsc-key1",
+          "alchemy-bsc-key2",
+          "alchemy-bsc-key3"
+        ],
+        "allowed_host": "bnb-mainnet.g.alchemy.com",
+        "minimum_interval_ms_per_key": 500,
+        "aggregate_capacity_hz": 6.0,
+        "capabilities": [
+          "identity",
+          "block_number",
+          "call",
+          "logs",
+          "state_override"
+        ],
+        "max_blocks_per_query": 10,
+        "notes": "Dedicated to BSC MEV Radar (Pancakeswap V3 / Uniswap V3 arbitrage observation)."
+      }
+    }
+  }
+}

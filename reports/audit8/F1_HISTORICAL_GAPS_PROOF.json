@@ -1,0 +1,67 @@
+{
+  "schema_version": "ats-f1-gaps-proof/1.0",
+  "verified_utc": "2026-09-23T13:20:40.826223+00:00",
+  "audit_target": "Audit 11 Section 2 F1 (Item 3 Historical Backfill)",
+  "all_gaps_complete": true,
+  "total_gaps_count": 4,
+  "total_span_blocks_covered": 40143,
+  "total_records_captured": 118,
+  "total_bytes_captured": 142346511,
+  "total_rpc_requests": 118,
+  "total_http_429_count": 0,
+  "rate_limiting_respected": true,
+  "gaps": [
+    {
+      "gap_id": "gap-01",
+      "target_start_block": 70329340,
+      "target_end_block": 70336852,
+      "last_durable_block": 70336852,
+      "span_blocks": 7513,
+      "coverage_complete": true,
+      "records_captured": 22,
+      "bytes_captured": 42704496,
+      "rpc_requests": 22,
+      "http_429_count": 0,
+      "segments_count": 5
+    },
+    {
+      "gap_id": "gap-02",
+      "target_start_block": 70348052,
+      "target_end_block": 70354905,
+      "last_durable_block": 70354905,
+      "span_blocks": 6854,
+      "coverage_complete": true,
+      "records_captured": 20,
+      "bytes_captured": 37497300,
+      "rpc_requests": 20,
+      "http_429_count": 0,
+      "segments_count": 5
+    },
+    {
+      "gap_id": "gap-03",
+      "target_start_block": 70366105,
+      "target_end_block": 70385086,
+      "last_durable_block": 70385086,
+      "span_blocks": 18982,
+      "coverage_complete": true,
+      "records_captured": 56,
+      "bytes_captured": 32990037,
+      "rpc_requests": 56,
+      "http_429_count": 0,
+      "segments_count": 12
+    },
+    {
+      "gap_id": "gap-04",
+      "target_start_block": 70396286,
+      "target_end_block": 70403079,
+      "last_durable_block": 70403079,
+      "span_blocks": 6794,
+      "coverage_complete": true,
+      "records_captured": 20,
+      "bytes_captured": 29154678,
+      "rpc_requests": 20,
+      "http_429_count": 0,
+      "segments_count": 4
+    }
+  ]
+}
