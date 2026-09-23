@@ -86,6 +86,8 @@ enum Command {
         resume_from_manifest: bool,
         #[arg(long)]
         start_block: Option<u64>,
+        #[arg(long)]
+        topics: Option<PathBuf>,
     },
 }
 
@@ -769,6 +771,7 @@ async fn run(cli: Cli) -> Result<()> {
             run_id,
             resume_from_manifest,
             start_block,
+            topics,
         } => {
             let run_id = run_id.unwrap_or_else(|| format!("capture-{}", rh_ats::wall_ms()));
             let report = rh_ats::capture::run_capture(rh_ats::capture::CaptureOptions {
@@ -781,6 +784,14 @@ async fn run(cli: Cli) -> Result<()> {
                 run_id,
                 resume_from_manifest,
                 start_block,
+                topics_path: topics.or_else(|| {
+                    let default_tp = PathBuf::from("config/topics.toml");
+                    if default_tp.exists() {
+                        Some(default_tp)
+                    } else {
+                        None
+                    }
+                }),
             })
             .await?;
             println!("{}", serde_json::to_string_pretty(&report)?);

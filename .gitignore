@@ -15,4 +15,4 @@ __pycache__/
 reports/**/cache/
 logs/
 reports/audit8/overnight/
-
+reports/radar/

@@ -251,6 +251,7 @@ async fn audit8_failover_depth_insufficient_blocks_switch_to_secondary() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -285,6 +286,7 @@ async fn audit8_bounded_live_capture_real_public_endpoint() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let report_res = rh_ats::capture::run_capture(options).await;

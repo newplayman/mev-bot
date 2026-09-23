@@ -85,7 +85,7 @@ impl Config {
             ));
         }
         if !(1..=3).contains(&self.safety.max_attempts)
-            || !(1024..=8_388_608).contains(&self.safety.max_response_bytes)
+            || !(1024..=16_777_216).contains(&self.safety.max_response_bytes)
         {
             return Err(AtsError::Config("RESOURCE_LIMITS"));
         }

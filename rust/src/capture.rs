@@ -19,6 +19,136 @@ pub struct CaptureOptions {
     pub run_id: String,
     pub resume_from_manifest: bool,
     pub start_block: Option<u64>,
+    pub topics_path: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
+pub struct TopicsConfig {
+    #[serde(default)]
+    pub swaps: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub liquidity: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub pools: std::collections::BTreeMap<String, String>,
+}
+
+impl TopicsConfig {
+    pub fn load_from_file<P: AsRef<Path>>(path: P) -> Result<Self> {
+        let content = std::fs::read_to_string(path)?;
+        let cfg: Self =
+            toml::from_str(&content).map_err(|_| AtsError::Config("TOPICS_TOML_PARSE_FAILED"))?;
+        Ok(cfg)
+    }
+
+    pub fn all_topics(&self) -> Vec<String> {
+        let mut list = Vec::new();
+        for v in self.swaps.values() {
+            list.push(v.clone());
+        }
+        for v in self.liquidity.values() {
+            list.push(v.clone());
+        }
+        for v in self.pools.values() {
+            list.push(v.clone());
+        }
+        list
+    }
+
+    pub fn swap_topics(&self) -> Vec<String> {
+        self.swaps.values().cloned().collect()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CapturedLogIdentity {
+    pub block_number: u64,
+    pub block_hash: String,
+    pub tx_hash: String,
+    pub tx_index: u64,
+    pub log_index: u64,
+    pub removed: bool,
+    pub arrival_time: String,
+    pub arrival_monotonic_ns: u128,
+}
+
+pub fn parse_log_identity(
+    log_val: &serde_json::Value,
+    arrival_time: &str,
+    arrival_monotonic_ns: u128,
+) -> Option<CapturedLogIdentity> {
+    let obj = log_val.as_object()?;
+    let block_number = match obj.get("blockNumber")? {
+        serde_json::Value::String(s) => u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()?,
+        serde_json::Value::Number(n) => n.as_u64()?,
+        _ => return None,
+    };
+    let block_hash = obj.get("blockHash").and_then(|v| v.as_str())?.to_string();
+    let tx_hash = obj
+        .get("transactionHash")
+        .or_else(|| obj.get("txHash"))
+        .and_then(|v| v.as_str())?
+        .to_string();
+    let tx_index = match obj.get("transactionIndex").or_else(|| obj.get("txIndex"))? {
+        serde_json::Value::String(s) => u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()?,
+        serde_json::Value::Number(n) => n.as_u64()?,
+        _ => return None,
+    };
+    let log_index = match obj.get("logIndex")? {
+        serde_json::Value::String(s) => u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()?,
+        serde_json::Value::Number(n) => n.as_u64()?,
+        _ => return None,
+    };
+    let removed = obj
+        .get("removed")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    Some(CapturedLogIdentity {
+        block_number,
+        block_hash,
+        tx_hash,
+        tx_index,
+        log_index,
+        removed,
+        arrival_time: arrival_time.to_string(),
+        arrival_monotonic_ns,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdaptiveWindow {
+    pub current_window: u64,
+    pub min_window: u64,
+    pub max_window: u64,
+    pub half_max_response_bytes: usize,
+}
+
+impl AdaptiveWindow {
+    pub fn new() -> Self {
+        Self {
+            current_window: 200,
+            min_window: 10,
+            max_window: 500,
+            half_max_response_bytes: 8 * 1024 * 1024, // 8 MiB (half of 16 MiB max)
+        }
+    }
+
+    pub fn on_success(&mut self, response_bytes: usize) {
+        if response_bytes < self.half_max_response_bytes {
+            self.current_window =
+                std::cmp::min(self.max_window, self.current_window.saturating_add(50));
+        }
+    }
+
+    pub fn on_error(&mut self) {
+        self.current_window = std::cmp::max(self.min_window, self.current_window / 2);
+    }
+}
+
+impl Default for AdaptiveWindow {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 pub const PROVISIONAL_TOP_POOLS: &[&str] = &[
@@ -1437,6 +1567,33 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
     let mut next_block: Option<u64> = configured_start_block;
     let mut stop_reason = "STOP_REASON_DURATION_REACHED";
 
+    let topics_cfg = if let Some(ref tp) = options.topics_path {
+        TopicsConfig::load_from_file(tp).ok()
+    } else {
+        let default_tp = Path::new("config/topics.toml");
+        if default_tp.exists() {
+            TopicsConfig::load_from_file(default_tp).ok()
+        } else {
+            None
+        }
+    };
+
+    let (capture_addresses, capture_topics) = if let Some(ref tc) = topics_cfg {
+        // Topic-based capture: unrestricted addresses
+        (Vec::<String>::new(), tc.all_topics())
+    } else {
+        (
+            PROVISIONAL_TOP_POOLS
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            SWAP_TOPICS.iter().map(|s| s.to_string()).collect(),
+        )
+    };
+
+    let mut adaptive_window = AdaptiveWindow::new();
+    let mut last_bn_poll_time: Option<Instant> = None;
+
     let p_primary = p.clone();
     let mut p = p;
     let p_sec = cfg
@@ -1447,39 +1604,52 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
 
     // Main capture loop
     while start_instant.elapsed().as_secs() < options.duration_secs {
-        if rpc_requests_count >= options.max_rpc_requests {
-            stop_reason = "STOP_REASON_REQUEST_BUDGET_REACHED";
-            break;
-        }
-        let remaining_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
-        if remaining_bytes == 0 {
-            stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
-            break;
-        }
-        let bn_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
+        let should_poll_bn = last_observed_head.is_none()
+            || last_bn_poll_time.is_none()
+            || last_bn_poll_time
+                .as_ref()
+                .is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(30))
+            || next_block.is_some_and(|nb| nb > last_observed_head.unwrap_or(0));
 
-        let min_interval = cfg
-            .rates
-            .iter()
-            .find(|r| r.id == p.rate_id)
-            .map(|r| r.minimum_interval_ms)
-            .unwrap_or(1000);
-        let throttle_dur = std::time::Duration::from_millis(min_interval);
-
-        if let Some(last) = last_request_instant {
-            if last.elapsed() < throttle_dur {
-                tokio::time::sleep(throttle_dur - last.elapsed()).await;
+        let block_head = if should_poll_bn {
+            if rpc_requests_count >= options.max_rpc_requests {
+                stop_reason = "STOP_REASON_REQUEST_BUDGET_REACHED";
+                break;
             }
-        }
-        last_request_instant = Some(Instant::now());
+            let remaining_bytes = options.max_raw_bytes.saturating_sub(raw_bytes_captured);
+            if remaining_bytes == 0 {
+                stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
+                break;
+            }
+            let bn_cap = std::cmp::min(cfg.safety.max_response_bytes, remaining_bytes);
 
-        let bn_cost = p
-            .method_micro_units
-            .get("eth_blockNumber")
-            .copied()
-            .unwrap_or(1);
-        let bn_attempt =
-            if let (Some(s), Some(q)) = (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id)) {
+            let is_official_rh_rpc = p.allowed_host == "rpc.mainnet.chain.robinhood.com";
+            let mut min_interval = cfg
+                .rates
+                .iter()
+                .find(|r| r.id == p.rate_id)
+                .map(|r| r.minimum_interval_ms)
+                .unwrap_or(1000);
+            if is_official_rh_rpc {
+                min_interval = std::cmp::max(min_interval, 4000);
+            }
+            let throttle_dur = std::time::Duration::from_millis(min_interval);
+
+            if let Some(last) = last_request_instant {
+                if last.elapsed() < throttle_dur {
+                    tokio::time::sleep(throttle_dur - last.elapsed()).await;
+                }
+            }
+            last_request_instant = Some(Instant::now());
+
+            let bn_cost = p
+                .method_micro_units
+                .get("eth_blockNumber")
+                .copied()
+                .unwrap_or(1);
+            let bn_attempt = if let (Some(s), Some(q)) =
+                (&store, cfg.quotas.iter().find(|q| q.id == p.quota_id))
+            {
                 match s
                     .reserve(q, &p.id, "eth_blockNumber", bn_cost, crate::wall_ms())
                     .await
@@ -1494,169 +1664,174 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                 None
             };
 
-        // 1. Fetch block number
-        let bn_req = ReadRequest::block_number();
-        rpc_requests_count += 1;
-        bn_attempts += 1;
-        let bn_res =
-            crate::transport::send_raw_envelope(&p, &bn_req, bn_cap, options.allow_network).await;
+            // 1. Fetch block number
+            let bn_req = ReadRequest::block_number();
+            rpc_requests_count += 1;
+            bn_attempts += 1;
+            let bn_res =
+                crate::transport::send_raw_envelope(&p, &bn_req, bn_cap, options.allow_network)
+                    .await;
 
-        if let (Some(s), Some(att_id)) = (&store, &bn_attempt) {
-            let (is_ok, err_c, bytes_len) = match &bn_res {
-                Ok(env) => match &env.parsed_result {
-                    Ok(val) => {
-                        let is_valid = val
-                            .as_str()
-                            .and_then(|str_val| {
-                                u64::from_str_radix(str_val.trim_start_matches("0x"), 16).ok()
-                            })
-                            .is_some();
-                        (
-                            is_valid,
-                            if is_valid {
-                                None
-                            } else {
-                                Some("MISSING_BLOCK_NUMBER".to_string())
-                            },
-                            env.bytes.len(),
-                        )
-                    }
-                    Err(e) => (false, Some(format!("{:?}", e)), env.bytes.len()),
-                },
-                Err(e) => (false, Some(format!("{:?}", e)), 0),
-            };
-            let _ = s.finish(att_id, is_ok, err_c.as_deref(), bytes_len).await;
-        }
-
-        let block_head = match bn_res {
-            Ok(env) => {
-                raw_bytes_captured += env.bytes.len();
-                local_seq += 1;
-                let bn_hash = format!("0x{}", hex::encode(Sha256::digest(&env.bytes)));
-
-                let (parse_status, err_code, b_opt) = match &env.parsed_result {
-                    Ok(val) => {
-                        let b = val
-                            .as_str()
-                            .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok());
-                        if b.is_some() {
-                            bn_successes += 1;
-                            ("SUCCESS".to_string(), None, b)
-                        } else {
+            if let (Some(s), Some(att_id)) = (&store, &bn_attempt) {
+                let (is_ok, err_c, bytes_len) = match &bn_res {
+                    Ok(env) => match &env.parsed_result {
+                        Ok(val) => {
+                            let is_valid = val
+                                .as_str()
+                                .and_then(|str_val| {
+                                    u64::from_str_radix(str_val.trim_start_matches("0x"), 16).ok()
+                                })
+                                .is_some();
                             (
-                                "RPC_ERROR".to_string(),
-                                Some("MISSING_BLOCK_NUMBER".to_string()),
-                                None,
+                                is_valid,
+                                if is_valid {
+                                    None
+                                } else {
+                                    Some("MISSING_BLOCK_NUMBER".to_string())
+                                },
+                                env.bytes.len(),
                             )
                         }
+                        Err(e) => (false, Some(format!("{:?}", e)), env.bytes.len()),
+                    },
+                    Err(e) => (false, Some(format!("{:?}", e)), 0),
+                };
+                let _ = s.finish(att_id, is_ok, err_c.as_deref(), bytes_len).await;
+            }
+
+            match bn_res {
+                Ok(env) => {
+                    raw_bytes_captured += env.bytes.len();
+                    local_seq += 1;
+                    let bn_hash = format!("0x{}", hex::encode(Sha256::digest(&env.bytes)));
+
+                    let (parse_status, err_code, b_opt) = match &env.parsed_result {
+                        Ok(val) => {
+                            let b = val.as_str().and_then(|s| {
+                                u64::from_str_radix(s.trim_start_matches("0x"), 16).ok()
+                            });
+                            if b.is_some() {
+                                bn_successes += 1;
+                                last_bn_poll_time = Some(Instant::now());
+                                ("SUCCESS".to_string(), None, b)
+                            } else {
+                                (
+                                    "RPC_ERROR".to_string(),
+                                    Some("MISSING_BLOCK_NUMBER".to_string()),
+                                    None,
+                                )
+                            }
+                        }
+                        Err(AtsError::Transport {
+                            code,
+                            retry_after_ms,
+                        }) => {
+                            if *code == "HTTP_429" {
+                                http_429_count += 1;
+                                gaps_events.push(serde_json::json!({
+                                    "timestamp_utc": iso8601_utc(),
+                                    "event_type": "HTTP_429_RATE_LIMIT",
+                                    "retry_after_ms": retry_after_ms
+                                }));
+                                ("HTTP_ERROR".to_string(), Some("HTTP_429".to_string()), None)
+                            } else if *code == "ACCESS_DENIED" {
+                                gaps_events.push(serde_json::json!({
+                                    "timestamp_utc": iso8601_utc(),
+                                    "event_type": "ACCESS_DENIED"
+                                }));
+                                (
+                                    "HTTP_ERROR".to_string(),
+                                    Some("ACCESS_DENIED".to_string()),
+                                    None,
+                                )
+                            } else if *code == "RPC_ERROR" {
+                                ("RPC_ERROR".to_string(), Some("RPC_ERROR".to_string()), None)
+                            } else {
+                                ("HTTP_ERROR".to_string(), Some(code.to_string()), None)
+                            }
+                        }
+                        Err(e) => ("HTTP_ERROR".to_string(), Some(format!("{:?}", e)), None),
+                    };
+
+                    let rec = RawRecord {
+                        run_id: run_id.clone(),
+                        source_id: p.id.clone(),
+                        connection_id: format!("{}-conn-1", p.id),
+                        boot_id: boot_id.clone(),
+                        local_record_seq: local_seq,
+                        received_utc: iso8601_utc(),
+                        received_monotonic_ns: monotonic_ns(),
+                        payload_type: "eth_blockNumber".to_string(),
+                        byte_length: env.bytes.len(),
+                        payload_hash: bn_hash,
+                        segment_id: "".to_string(),
+                        offset: 0,
+                        parse_status,
+                        payload_json: serde_json::from_slice(&env.bytes).ok(),
+                        raw_body_base64: Some(base64_encode(&env.bytes)),
+                        request_id: rpc_requests_count,
+                        method: "eth_blockNumber".to_string(),
+                        params_summary: "[]".to_string(),
+                        http_status: env.http_status,
+                        error_code: err_code.clone(),
+                    };
+                    let saved = segment_mgr.append_record(rec)?;
+                    if sample_index.len() < 50 {
+                        sample_index.push(serde_json::json!({
+                            "seq": saved.local_record_seq,
+                            "type": saved.payload_type,
+                            "bytes": saved.byte_length,
+                            "hash": saved.payload_hash,
+                            "segment": saved.segment_id,
+                            "offset": saved.offset
+                        }));
                     }
-                    Err(AtsError::Transport {
+
+                    if err_code.as_deref() == Some("ACCESS_DENIED") {
+                        if p.id != p_primary.id {
+                            gaps_events.push(serde_json::json!({
+                                "timestamp_utc": iso8601_utc(),
+                                "event_type": "SECONDARY_ACCESS_DENIED",
+                                "details": format!("Provider {} returned ACCESS_DENIED on block_number; reverting to primary", p.id)
+                            }));
+                            p = p_primary.clone();
+                            tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+                            continue;
+                        }
+                        stop_reason = "ACCESS_DENIED";
+                        break;
+                    }
+                    if let Err(AtsError::Transport {
                         code,
                         retry_after_ms,
-                    }) => {
+                    }) = &env.parsed_result
+                    {
                         if *code == "HTTP_429" {
-                            http_429_count += 1;
-                            gaps_events.push(serde_json::json!({
-                                "timestamp_utc": iso8601_utc(),
-                                "event_type": "HTTP_429_RATE_LIMIT",
-                                "retry_after_ms": retry_after_ms
-                            }));
-                            ("HTTP_ERROR".to_string(), Some("HTTP_429".to_string()), None)
-                        } else if *code == "ACCESS_DENIED" {
-                            gaps_events.push(serde_json::json!({
-                                "timestamp_utc": iso8601_utc(),
-                                "event_type": "ACCESS_DENIED"
-                            }));
-                            (
-                                "HTTP_ERROR".to_string(),
-                                Some("ACCESS_DENIED".to_string()),
-                                None,
-                            )
-                        } else if *code == "RPC_ERROR" {
-                            ("RPC_ERROR".to_string(), Some("RPC_ERROR".to_string()), None)
-                        } else {
-                            ("HTTP_ERROR".to_string(), Some(code.to_string()), None)
+                            let cooldown_dur = std::time::Duration::from_millis(*retry_after_ms);
+                            if start_instant.elapsed() + cooldown_dur
+                                >= std::time::Duration::from_secs(options.duration_secs)
+                            {
+                                stop_reason = "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
+                                break;
+                            } else {
+                                tokio::time::sleep(cooldown_dur).await;
+                            }
                         }
                     }
-                    Err(e) => ("HTTP_ERROR".to_string(), Some(format!("{:?}", e)), None),
-                };
 
-                let rec = RawRecord {
-                    run_id: run_id.clone(),
-                    source_id: p.id.clone(),
-                    connection_id: format!("{}-conn-1", p.id),
-                    boot_id: boot_id.clone(),
-                    local_record_seq: local_seq,
-                    received_utc: iso8601_utc(),
-                    received_monotonic_ns: monotonic_ns(),
-                    payload_type: "eth_blockNumber".to_string(),
-                    byte_length: env.bytes.len(),
-                    payload_hash: bn_hash,
-                    segment_id: "".to_string(),
-                    offset: 0,
-                    parse_status,
-                    payload_json: serde_json::from_slice(&env.bytes).ok(),
-                    raw_body_base64: Some(base64_encode(&env.bytes)),
-                    request_id: rpc_requests_count,
-                    method: "eth_blockNumber".to_string(),
-                    params_summary: "[]".to_string(),
-                    http_status: env.http_status,
-                    error_code: err_code.clone(),
-                };
-                let saved = segment_mgr.append_record(rec)?;
-                if sample_index.len() < 50 {
-                    sample_index.push(serde_json::json!({
-                        "seq": saved.local_record_seq,
-                        "type": saved.payload_type,
-                        "bytes": saved.byte_length,
-                        "hash": saved.payload_hash,
-                        "segment": saved.segment_id,
-                        "offset": saved.offset
+                    b_opt
+                }
+                Err(e) => {
+                    gaps_events.push(serde_json::json!({
+                        "timestamp_utc": iso8601_utc(),
+                        "event_type": "CAPTURE_ERROR",
+                        "details": format!("{:?}", e)
                     }));
+                    None
                 }
-
-                if err_code.as_deref() == Some("ACCESS_DENIED") {
-                    if p.id != p_primary.id {
-                        gaps_events.push(serde_json::json!({
-                            "timestamp_utc": iso8601_utc(),
-                            "event_type": "SECONDARY_ACCESS_DENIED",
-                            "details": format!("Provider {} returned ACCESS_DENIED on block_number; reverting to primary", p.id)
-                        }));
-                        p = p_primary.clone();
-                        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
-                        continue;
-                    }
-                    stop_reason = "ACCESS_DENIED";
-                    break;
-                }
-                if let Err(AtsError::Transport {
-                    code,
-                    retry_after_ms,
-                }) = &env.parsed_result
-                {
-                    if *code == "HTTP_429" {
-                        let cooldown_dur = std::time::Duration::from_millis(*retry_after_ms);
-                        if start_instant.elapsed() + cooldown_dur
-                            >= std::time::Duration::from_secs(options.duration_secs)
-                        {
-                            stop_reason = "STOP_REASON_RATE_LIMIT_COOLDOWN_EXCEEDS_DURATION";
-                            break;
-                        } else {
-                            tokio::time::sleep(cooldown_dur).await;
-                        }
-                    }
-                }
-
-                b_opt
             }
-            Err(e) => {
-                gaps_events.push(serde_json::json!({
-                    "timestamp_utc": iso8601_utc(),
-                    "event_type": "CAPTURE_ERROR",
-                    "details": format!("{:?}", e)
-                }));
-                None
-            }
+        } else {
+            last_observed_head
         };
 
         if let Some(b) = block_head {
@@ -1682,22 +1857,24 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
             if curr_next <= b {
                 let from_b = curr_next;
                 let backlog = b.saturating_sub(curr_next);
-                let window_span = std::cmp::min(p.max_logs_blocks, std::cmp::max(1, backlog));
+                let window_span =
+                    std::cmp::min(adaptive_window.current_window, std::cmp::max(1, backlog));
                 let to_b =
                     std::cmp::min(b, curr_next.saturating_add(window_span.saturating_sub(1)));
-                let addresses: Vec<String> = PROVISIONAL_TOP_POOLS
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect();
-                let topics: Vec<String> = SWAP_TOPICS.iter().map(|s| s.to_string()).collect();
+                let addresses = capture_addresses.clone();
+                let topics = capture_topics.clone();
 
                 // Throttling before logs request
-                let min_interval = cfg
+                let is_official_rh_rpc = p.allowed_host == "rpc.mainnet.chain.robinhood.com";
+                let mut min_interval = cfg
                     .rates
                     .iter()
                     .find(|r| r.id == p.rate_id)
                     .map(|r| r.minimum_interval_ms)
                     .unwrap_or(1000);
+                if is_official_rh_rpc {
+                    min_interval = std::cmp::max(min_interval, 4000);
+                }
                 let throttle_dur = std::time::Duration::from_millis(min_interval);
 
                 if let Some(last) = last_request_instant {
@@ -1721,7 +1898,8 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     stop_reason = "STOP_REASON_BYTES_BUDGET_REACHED";
                     break;
                 }
-                let logs_cap = std::cmp::min(cfg.safety.max_response_bytes, rem_bytes);
+                let single_max = std::cmp::max(cfg.safety.max_response_bytes, 16 * 1024 * 1024);
+                let logs_cap = std::cmp::min(single_max, rem_bytes);
 
                 let logs_cost = p
                     .method_micro_units
@@ -1745,12 +1923,14 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                     None
                 };
 
+                let max_allowed_blocks =
+                    std::cmp::max(adaptive_window.max_window, p.max_logs_blocks);
                 if let Ok(l_req) = ReadRequest::logs_range_filtered(
                     from_b,
                     to_b,
                     &addresses,
                     &topics,
-                    p.max_logs_blocks,
+                    max_allowed_blocks,
                     false,
                 ) {
                     logs_attempts += 1;
@@ -1895,7 +2075,28 @@ pub async fn run_capture(options: CaptureOptions) -> Result<CaptureReport> {
                             if is_success {
                                 last_durable_block = Some(to_b);
                                 next_block = Some(to_b + 1);
+                                adaptive_window.on_success(l_env.bytes.len());
+
+                                if let Ok(ref val) = l_env.parsed_result {
+                                    if let Some(arr) = val.as_array() {
+                                        for item in arr {
+                                            if let Some(log_id) = parse_log_identity(
+                                                item,
+                                                &saved_log.received_utc,
+                                                saved_log.received_monotonic_ns,
+                                            ) {
+                                                if let Some(h) = last_observed_head {
+                                                    if log_id.block_number > h {
+                                                        last_observed_head =
+                                                            Some(log_id.block_number);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             } else {
+                                adaptive_window.on_error();
                                 if l_err_code.as_deref() == Some("ACCESS_DENIED") {
                                     if p.id != p_primary.id {
                                         gaps_events.push(serde_json::json!({

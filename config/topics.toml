@@ -1,0 +1,66 @@
+# Event Topic Signatures for Robinhood Chain (ID: 4663) Full-Chain Capture
+# Work Package T1: Full-Chain Swap/Liquidity/Pool Event Capture
+# Strictly read-only observation configurations.
+
+[swaps]
+# Uniswap V3 Pool Swap event
+# Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)
+# Origin: Canonical Uniswap V3 Pool contracts deployed on Robinhood Chain
+univ3_swap = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+
+# Uniswap V4 PoolManager Swap event
+# Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+# Origin: Uniswap V4 PoolManager singleton (0x8366a39cc670b4001a1121b8f6a443a643e40951)
+univ4_swap = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+
+# PancakeSwap V3 Pool Swap event
+# Signature: Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint128 protocolSwapFee0, uint128 protocolSwapFee1)
+# Origin: PancakeSwap V3 deployment on Robinhood Chain
+pancake_v3_swap = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+
+# Pancake Infinity / CLPoolManager Swap event
+# Signature: Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+# Origin: Pancake Infinity concentrated liquidity pool manager on Robinhood Chain
+pancake_infinity_swap = "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
+
+# Uniswap V2 / Solidly Classic AMM Swap event
+# Signature: Swap(address sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address to)
+# Origin: Uniswap V2 and Solidly-derived constant product pair contracts
+univ2_swap = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
+
+# Pons Bonding Curve Token Buy event
+# Signature: CurveBuy(address buyer, uint256 tokenAmount, uint256 ethCost, uint256 newSupply)
+# Origin: Pons bonding curve launchpad contracts
+pons_curve_buy = "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91"
+
+# Pons Bonding Curve Token Sell event
+# Signature: CurveSell(address seller, uint256 tokenAmount, uint256 ethProceeds, uint256 newSupply)
+# Origin: Pons bonding curve launchpad contracts
+pons_curve_sell = "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
+
+[liquidity]
+# Uniswap V3 Mint event
+# Signature: Mint(address sender, address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Origin: Uniswap V3 Pool contracts for liquidity addition
+univ3_mint = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
+
+# Uniswap V3 Burn event
+# Signature: Burn(address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+# Origin: Uniswap V3 Pool contracts for liquidity removal
+univ3_burn = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
+
+# Uniswap V4 ModifyLiquidity event
+# Signature: ModifyLiquidity(bytes32 id, address sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)
+# Origin: Uniswap V4 PoolManager singleton for position mint/burn/modify
+univ4_modify_liquidity = "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183"
+
+[pools]
+# Uniswap V3 Factory PoolCreated event
+# Signature: PoolCreated(address token0, address token1, uint24 fee, int24 tickSpacing, address pool)
+# Origin: Uniswap V3 Factory (0x1f7d7550b1b028f7571e69a784071f0205fd2efa)
+univ3_pool_created = "0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076"
+
+# Uniswap V4 PoolManager Initialize event
+# Signature: Initialize(bytes32 id, address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)
+# Origin: Uniswap V4 PoolManager singleton pool registration
+univ4_initialize = "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"

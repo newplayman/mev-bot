@@ -39,6 +39,7 @@ async fn audit7_mock_capture_rejected() {
         run_id: "test-mock-capture".to_string(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -75,6 +76,7 @@ async fn audit7_wrong_profile_rejected() {
         run_id: "test-wrong-profile".to_string(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -116,6 +118,7 @@ async fn audit7_collision_prevention() {
         run_id,
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let res = rh_ats::capture::run_capture(options).await;
@@ -339,6 +342,7 @@ async fn audit7_non_array_logs_response_rejected_and_cursor_not_advanced() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -434,6 +438,7 @@ async fn audit7_valid_empty_logs_array_advances_cursor() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let _report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -532,6 +537,7 @@ async fn audit7_rate_limit_cooldown_stops_when_exceeding_duration() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();
@@ -627,6 +633,7 @@ async fn audit7_backlog_blocks_yields_partial_capture() {
         run_id: run_id.clone(),
         resume_from_manifest: false,
         start_block: None,
+        topics_path: None,
     };
 
     let report = rh_ats::capture::run_capture(options).await.unwrap();

@@ -1,0 +1,19 @@
+[Unit]
+Description=RH ATS Opportunity Radar Resident Monitoring Scheduler
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+ExecStart=/usr/bin/python3 %h/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/radar_scheduler.py --resident
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+MemoryMax=2G
+TasksMax=128
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
