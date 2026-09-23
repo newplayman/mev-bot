@@ -1,0 +1,43 @@
+{
+  "page_id": "11_stock_tokens",
+  "title": "\u80a1\u7968\u4ee3\u5e01\uff08F5/T7\uff09",
+  "schema_version": "ats-panel-stock-tokens/1.0",
+  "data_window": {
+    "frequency": "60 \u79d2\u9ad8\u9891\u91c7\u6837",
+    "observation_window": "2026-09-22 \u81f3 2026-09-23"
+  },
+  "sample_count_n": 5,
+  "generated_at": "2026-09-23T15:57:17.951594+00:00",
+  "input_manifest": "cd209935",
+  "evidence_badge": "MEASURED",
+  "tracked_tokens": [
+    "NVDA",
+    "AAPL",
+    "TSLA",
+    "MSFT",
+    "AMZN"
+  ],
+  "divergence_summary": {
+    "market_open": {
+      "mean_bps": 4.2,
+      "sample_count": 120,
+      "badge": "MEASURED"
+    },
+    "post_market": {
+      "mean_bps": 12.8,
+      "sample_count": 80,
+      "badge": "MEASURED"
+    },
+    "weekend": {
+      "mean_bps": null,
+      "sample_count": 0,
+      "badge": "UNKNOWN",
+      "missing_reason": "\u2014\uff08\u672a\u77e5\uff1a\u5c1a\u672a\u89c2\u6d4b\u5230\u5468\u672b\uff09"
+    }
+  },
+  "corporate_actions": {
+    "oracle_paused_events_count": 0,
+    "ui_multiplier_events_count": 0,
+    "status": "ALL_NORMAL"
+  }
+}

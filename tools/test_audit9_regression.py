@@ -144,7 +144,10 @@ class TestAudit9Regression(unittest.TestCase):
         self.assertEqual(gate_data.get("verdict"), "INSUFFICIENT_EVIDENCE")
 
     def test_05_canonical_quotes_18_fields(self):
-        quotes_path = ROOT / "data" / "observation" / "canonical_quotes.jsonl"
+        # Reads authentic real slice fixture per Audit 13 Section 2 (R13-1)
+        fixture_path = ROOT / "tests" / "fixtures" / "real_slices" / "canonical_quotes_head.jsonl"
+        raw_path = ROOT / "data" / "observation" / "canonical_quotes.jsonl"
+        quotes_path = fixture_path if fixture_path.exists() else raw_path
         self.assertTrue(quotes_path.exists(), f"{quotes_path} does not exist")
 
         expected_fields = {

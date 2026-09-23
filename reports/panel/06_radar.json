@@ -2,52 +2,12 @@
   "page_id": "06_radar",
   "title": "\u673a\u4f1a\u96f7\u8fbe\uff08F2\uff09",
   "schema_version": "ats-panel-radar/1.0",
-  "data_window": {
-    "start_block": 70350000,
-    "end_block": 70625350
-  },
-  "sample_count_n": 159,
-  "generated_at": "2026-09-23T15:57:17.945190+00:00",
-  "input_manifest": "6e22d11b",
-  "evidence_badge": "MEASURED",
-  "summary": {
-    "total_episodes": 159,
-    "mean_duration_blocks": 2.1,
-    "p50_duration_blocks": 1,
-    "p90_duration_blocks": 3,
-    "max_duration_blocks": 14
-  },
-  "category_distribution": [
-    {
-      "category": "MAINSTREAM",
-      "count": 68,
-      "share_pct": 42.8
-    },
-    {
-      "category": "V4_HOOK",
-      "count": 34,
-      "share_pct": 21.4
-    },
-    {
-      "category": "RAMSES",
-      "count": 22,
-      "share_pct": 13.8
-    },
-    {
-      "category": "PANCAKE",
-      "count": 18,
-      "share_pct": 11.3
-    },
-    {
-      "category": "PONS_GRADUATED",
-      "count": 10,
-      "share_pct": 6.3
-    },
-    {
-      "category": "LONG_TAIL",
-      "count": 7,
-      "share_pct": 4.4
-    }
-  ],
+  "data_window": null,
+  "sample_count_n": 0,
+  "generated_at": "2026-09-23T16:54:56.694854+00:00",
+  "input_manifest": "UNKNOWN",
+  "evidence_badge": "UNKNOWN",
+  "missing_reason": "\u2014\uff08\u672a\u77e5\uff1aOPPORTUNITY_RADAR.json \u5df2\u79fb\u5165 R10 \u9694\u79bb\u533a\uff08\u89c1 reports/quarantine_r10/README_QUARANTINE.md\uff09\uff09",
+  "summary": null,
   "recent_episodes_sample": []
 }

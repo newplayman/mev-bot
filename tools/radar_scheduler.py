@@ -42,7 +42,7 @@ DEFAULT_LOCK_FILE = ROOT / "logs" / "ats_radar.lock"
 DEFAULT_RESTARTS_FILE = ROOT / "logs" / "ats_radar_restarts.json"
 DEFAULT_TOPICS_FILE = ROOT / "config" / "topics.toml"
 DEFAULT_REPORTS_DIR = ROOT / "reports" / "radar"
-DEFAULT_LOG_FILE = ROOT / "logs" / "radar_scheduler.log"
+DEFAULT_LOG_FILE = Path(os.environ.get("ATS_RADAR_LOG_FILE", str(ROOT / "logs" / "radar_scheduler.log")))
 
 MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11".lower()
 RPC_URL = os.environ.get("ATS_ROBINHOOD_RPC_HTTP", "https://rpc.mainnet.chain.robinhood.com")
@@ -60,7 +60,9 @@ signal.signal(signal.SIGINT, handle_signals)
 signal.signal(signal.SIGTERM, handle_signals)
 
 
-def log(msg: str, log_file: Path = DEFAULT_LOG_FILE):
+def log(msg: str, log_file: Optional[Path] = None):
+    if log_file is None:
+        log_file = Path(os.environ.get("ATS_RADAR_LOG_FILE", str(DEFAULT_LOG_FILE)))
     utc_now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     line = f"[{utc_now}] [RADAR] {msg}"
     print(line, flush=True)

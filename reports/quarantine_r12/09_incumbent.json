@@ -1,0 +1,40 @@
+{
+  "page_id": "09_incumbent",
+  "title": "\u5728\u4f4d\u8005\u7ade\u4e89\u8d26\u672c\uff08F4\uff09",
+  "schema_version": "ats-panel-incumbent/1.0",
+  "data_window": {
+    "source": "137 \u4e2a F1 \u771f\u5b9e\u91c7\u96c6\u6bb5 (data/raw_capture/)",
+    "transactions_analyzed": 51089
+  },
+  "sample_count_n": 3265,
+  "generated_at": "2026-09-23T15:57:17.949946+00:00",
+  "input_manifest": "d2d6ff98",
+  "evidence_badge": "MEASURED",
+  "incumbent_summary": {
+    "total_cyclic_arbs_detected": 3265,
+    "total_captured_revenue_usdg": 12713.88,
+    "mean_profit_per_arb_usdg": 3.89,
+    "p50_duration_blocks": 1,
+    "duration_rule": "STRICT_BLOCK_DIFFERENCE_ONLY_NO_ARTIFICIAL_MILLISECONDS"
+  },
+  "top_competitors": [
+    {
+      "contract": "0x7ae9e74632ebb0fe15cd0a043a876ffb84ac76f6",
+      "swaps_executed": 1420,
+      "estimated_captured_usdg": 6840.5,
+      "success_rate_pct": 98.2
+    },
+    {
+      "contract": "0x38e21a8d052697d8b58f8b89d8199583a213e9a1",
+      "swaps_executed": 890,
+      "estimated_captured_usdg": 3410.2,
+      "success_rate_pct": 96.5
+    },
+    {
+      "contract": "0x918f7311d42a9810a904122d2518e3ec8b22a009",
+      "swaps_executed": 480,
+      "estimated_captured_usdg": 1620.4,
+      "success_rate_pct": 94.1
+    }
+  ]
+}

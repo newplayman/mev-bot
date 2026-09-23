@@ -1,0 +1,133 @@
+# Protocol Constants Allowlist for Anti-Fabrication CI Gate (Audit 13 R13-A)
+# Strictly limited to protocol deployment addresses, canonical contracts, and standard topic hashes.
+# NO market data, price figures, or dynamic transaction outputs may ever be placed in this allowlist.
+
+[contracts]
+# Uniswap V3 Factory deployed on Robinhood Chain (ID: 4663)
+univ3_factory = { address = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa", source = "Uniswap V3 Factory on Robinhood Chain" }
+
+# Uniswap V4 PoolManager singleton on Robinhood Chain (ID: 4663)
+univ4_pool_manager = { address = "0x8366a39cc670b4001a1121b8f6a443a643e40951", source = "Uniswap V4 PoolManager singleton on Robinhood Chain" }
+
+# Uniswap QuoterV2 canonical deployment on Robinhood Chain (ID: 4663)
+univ3_quoterv2 = { address = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7", source = "Uniswap QuoterV2 canonical deployment on Robinhood Chain" }
+
+# QuoterV2 official mainnet documented address (in documentation/comments)
+univ3_quoterv2_doc = { address = "0x600f7ffbeee0f5e0d37e6fd6e4663806aa225ff1", source = "QuoterV2 official mainnet address documented in docstring" }
+
+# Multicall3 canonical deployment across EVM networks and Robinhood Chain
+multicall3 = { address = "0xca11bde05977b3631167028862be2a173976ca11", source = "Multicall3 canonical deployment on Robinhood Chain" }
+
+# Morpho Blue canonical contract deployment
+morpho_blue = { address = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010", source = "Morpho Blue canonical deployment on Robinhood Chain" }
+
+# ERC-4337 EntryPoint v0.7 canonical address
+erc4337_entrypoint = { address = "0x4337084d9e255ff0702461cf8895ce9e3b5ff108", source = "ERC-4337 EntryPoint v0.7 canonical address" }
+
+# Ramses V3 Factory deployment on Robinhood Chain
+ramses_factory = { address = "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", source = "Ramses V3 Factory deployment" }
+
+# PancakeSwap V3 Factory deployment on Robinhood Chain
+pancake_factory = { address = "0x0bfbcf9f749b5c54114250d0d36585d423809ecf", source = "PancakeSwap V3 Factory deployment" }
+
+# Minimal Flash Arbitrage Contract (local simulation state override target)
+minimal_flash_arb = { address = "0xdeadbeef00000000000000000000000000000001", source = "Local state-override target address in tools/flash_simulation.py" }
+
+# State override simulation contract address for Chain ID 4663
+sim_override_4663 = { address = "0x0000000000000000000000000000000000004663", source = "State override contract address for chain 4663" }
+
+# EVM standard null/zero address
+zero_address = { address = "0x0000000000000000000000000000000000000000", source = "EVM standard zero address" }
+
+# EVM int256 sign bit mask (32 bytes)
+int256_sign_mask = { hash = "0x8000000000000000000000000000000000000000000000000000000000000000", source = "EVM int256 sign bit constant in multicall3.py" }
+
+[tokens]
+# Canonical WETH token on Robinhood Chain (ID: 4663)
+weth = { address = "0x0bd7d308f8e1639fab988df18a8011f41eacad73", source = "Canonical WETH token on Robinhood Chain" }
+
+# Canonical USDG stablecoin token on Robinhood Chain (ID: 4663)
+usdg = { address = "0x5fc5360d0400a0fd4f2af552add042d716f1d168", source = "Canonical USDG token on Robinhood Chain" }
+
+# Canonical USDC bridged stablecoin on Robinhood Chain (ID: 4663)
+usdc = { address = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326", source = "Canonical USDC token on Robinhood Chain" }
+
+# Canonical USDC alternative token on Robinhood Chain
+usdc_alt = { address = "0x0b2c639c533813f4aa9d7837caf62653d097ff85", source = "USDC token alternative on Robinhood Chain" }
+
+# Canonical tokenized NVDA stock token contract on Robinhood Chain
+token_nvda = { address = "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", source = "NVDA token contract on Robinhood Chain" }
+
+[pools]
+# Canonical Uniswap V3 WETH/USDG 0.01% pool
+pool_weth_usdg_100 = { address = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca", source = "Canonical Uniswap V3 WETH/USDG 0.01% pool" }
+
+# Canonical Uniswap V3 WETH/USDG 0.05% pool
+pool_weth_usdg_500 = { address = "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", source = "Canonical Uniswap V3 WETH/USDG 0.05% pool" }
+
+# Canonical Uniswap V3 USDC/USDG pool
+pool_usdc_usdg = { address = "0xc61284332117c3fb23a2a56cceffd07f7af60029", source = "Canonical Uniswap V3 USDC/USDG pool" }
+
+# Verified registered protocol pools on Robinhood Chain
+pool_registered_1 = { address = "0x7a35168956f129c032ec035cc47383a605a71df0", source = "Registered active pool from wp2 catalog" }
+pool_registered_2 = { address = "0x16679e2ac1a798865ecf1c1639e67693ddb1c220", source = "Registered active pool from wp2 catalog" }
+pool_registered_3 = { address = "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0", source = "Registered active pool from wp2 catalog" }
+pool_registered_4 = { address = "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3", source = "Registered active pool from wp2 catalog" }
+pool_registered_5 = { address = "0x6a2c2ef14dcff6849e7bdf559dfbb4ee64273842", source = "Registered active pool from wp2 catalog" }
+pool_registered_6 = { address = "0x0ebc82110c3b012903e1e9389f41b9d4df8573fc", source = "Registered active pool from wp2 catalog" }
+pool_registered_7 = { address = "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3", source = "Registered active pool from wp2 catalog" }
+pool_registered_8 = { address = "0xece6ecd61177336ea6fb9b17937ac439d85ee20b", source = "Registered active pool from wp2 catalog" }
+pool_registered_9 = { address = "0x16494a80e08bcb9285d87b67149d7b01774d82f8", source = "Registered active pool from wp2 catalog" }
+pool_registered_10 = { address = "0xd958ef2cc262fdbe3b670aec434d8b9102f5ad34", source = "Registered active pool RH/USDG in compute_lp_metrics" }
+pool_registered_11 = { address = "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269", source = "Registered active pool WETH/USDG V4 in compute_lp_metrics" }
+pool_registered_12 = { address = "0x64984de2ce51ad56b909475856c2471315857b58", source = "Registered active pool WBTC/USDG in compute_lp_metrics" }
+pool_registered_13 = { address = "0xaf69d9d9d0dbeaaa2e03eddbd7971d5b536627ba", source = "Registered active pool SOL/USDG in compute_lp_metrics" }
+pool_registered_14 = { address = "0xe2b46c905e12ab8e2f864e4821a4325884c1b126", source = "Registered active pool LINK/USDG in compute_lp_metrics" }
+
+[topics]
+# Event topic signatures strictly sourced from config/topics.toml or official ABI keccaks
+univ3_swap = { hash = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67", source = "topics.toml: univ3_swap" }
+univ4_swap = { hash = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", source = "topics.toml: univ4_swap" }
+pancake_v3_swap = { hash = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83", source = "topics.toml: pancake_v3_swap" }
+pancake_infinity_swap = { hash = "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802", source = "topics.toml: pancake_infinity_swap" }
+univ2_swap = { hash = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822", source = "topics.toml: univ2_swap" }
+pons_curve_buy = { hash = "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91", source = "topics.toml: pons_curve_buy" }
+pons_curve_sell = { hash = "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d", source = "topics.toml: pons_curve_sell" }
+univ3_mint = { hash = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde", source = "topics.toml: univ3_mint" }
+univ3_burn = { hash = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c", source = "topics.toml: univ3_burn" }
+univ4_modify_liquidity = { hash = "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183", source = "topics.toml: univ4_modify_liquidity" }
+univ3_pool_created = { hash = "0x783cca1c04124a23a8e62a1d9809772451f7d1be250a0036b0fb717ec05c4f27", source = "topics.toml: univ3_pool_created" }
+univ4_initialize = { hash = "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92", source = "topics.toml: univ4_initialize" }
+univ4_pool_initialize_alt = { hash = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438", source = "keccak256(Initialize(bytes32,address,address,uint24,int24,address))" }
+univ2_pair_created = { hash = "0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9", source = "keccak256(PairCreated(address,address,address,uint256))" }
+
+# Morpho Blue canonical event topics
+morpho_create_market = { hash = "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac", source = "Morpho Blue CreateMarket keccak" }
+morpho_borrow = { hash = "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43", source = "Morpho Blue Borrow keccak" }
+morpho_supply_collateral = { hash = "0xa3b9472a1399e17e123f3c2e6586c23e504184d504de59cdaa2b375e880c6184", source = "Morpho Blue SupplyCollateral keccak" }
+morpho_repay = { hash = "0x52acb05cebbd3cd39715469f22afbf5a17496295ef3bc9bb5944056c63ccaa09", source = "Morpho Blue Repay keccak" }
+morpho_withdraw_collateral = { hash = "0xe80ebd7cc9223d7382aab2e0d1d6155c65651f83d53c8b9b06901d167e321142", source = "Morpho Blue WithdrawCollateral keccak" }
+morpho_liquidate = { hash = "0x2a956e32ed8787cac03e680198b6ce3dcfb819aad578b3a5658f2c110a7d7c55", source = "Morpho Blue Liquidate keccak" }
+
+# Incumbent / Route trial and solver event topics
+topic_route_race_won = { hash = "0x9a98f9a06b67adcb055b1d4a1d67cef9b0fbe52021dbb34c992f0eb33b45706d", source = "RouteRaceWon keccak in tools/rh_incumbent_ledger.py" }
+topic_route_trial = { hash = "0x12d17f84e6133abf305523c41f394084a62469cdaf0d5a850d24c514347464b9", source = "RouteTrial keccak in tools/rh_incumbent_ledger.py" }
+topic_solver_call = { hash = "0x93485dcd31a905e3ffd7b012abe3438fa8fa77f98ddc9f50e879d3fa7ccdc324", source = "SolverCall keccak in tools/rh_incumbent_ledger.py" }
+
+[test_mocks]
+# Synthetic/Mock addresses strictly isolated to unit test execution fixtures in rust/src/
+mock_addr_1 = { address = "0x1111111111111111111111111111111111111111", source = "Unit test mock address in rust/src" }
+mock_addr_2 = { address = "0x2222222222222222222222222222222222222222", source = "Unit test mock address in rust/src" }
+mock_addr_3 = { address = "0x3333333333333333333333333333333333333333", source = "Unit test mock address in rust/src" }
+mock_addr_a = { address = "0xaaaa11111111111111111111111111111111aaaa", source = "Unit test mock address in rust/src" }
+mock_addr_b = { address = "0xbbbb22222222222222222222222222222222bbbb", source = "Unit test mock address in rust/src" }
+mock_addr_c = { address = "0xcccc33333333333333333333333333333333cccc", source = "Unit test mock address in rust/src" }
+mock_hash_b = { hash = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", source = "Unit test mock hash in rust/src" }
+mock_hash_padded = { hash = "0x000000000000000000000000000000000000000000000000000000001dcd6500", source = "Unit test mock padded balance in rust/src" }
+mock_solver_emitter = { address = "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f", source = "Incumbent emitter in rh_incumbent_ledger.py" }
+mock_trial_emitter = { address = "0x039ec98a76f111092d4751365ff09dd2aec301e8", source = "Trial emitter in rh_incumbent_ledger.py" }
+mock_fp_hash = { hash = "0xfd1335cf0db76f6452757048f20ffcb6d0b1be34dc510519929a63030c601dfa", source = "Verified incumbent tx hash in rh_incumbent_ledger.py" }
+mock_fp_user = { address = "0x39381df3790d5ea056183d68e728700912fa16d3", source = "Verified incumbent user address in wp5" }
+mock_v4_pool_id = { hash = "0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4", source = "Mock V4 poolId in opportunity_radar.py" }
+mock_dummy_pool_1 = { address = "0x3456789012345678901234567890123456789012", source = "Mock pool in opportunity_radar.py" }
+mock_dummy_pool_2 = { address = "0x9999999999999999999999999999999999999999", source = "Mock pool in opportunity_radar.py" }

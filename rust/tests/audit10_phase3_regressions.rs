@@ -104,7 +104,28 @@ fn test_t4_differential_report_json_schema_and_zero_mismatch() {
         Path::new("reports/audit8/QUOTERV2_DIFFERENTIAL.json")
     };
     if !actual_path.exists() {
-        eprintln!("QUOTERV2_DIFFERENTIAL.json quarantined per Audit 11 Section 1.2; skipping");
+        // QUOTERV2_DIFFERENTIAL.json quarantined per Audit 13 Section 1 (4-F2')
+        // Verify honest missing behavior: panel card reports UNKNOWN with missing reason
+        let panel_path = if Path::new("../reports/panel/07_quoter.json").exists() {
+            Path::new("../reports/panel/07_quoter.json")
+        } else {
+            Path::new("reports/panel/07_quoter.json")
+        };
+        assert!(panel_path.exists(), "07_quoter.json panel card must exist");
+        let panel_content = fs::read_to_string(panel_path).unwrap();
+        let panel_val: Value = serde_json::from_str(&panel_content).unwrap();
+        assert_eq!(
+            panel_val["evidence_badge"].as_str().unwrap(),
+            "UNKNOWN",
+            "Quarantined QuoterV2 must yield UNKNOWN badge"
+        );
+        assert!(
+            panel_val["missing_reason"]
+                .as_str()
+                .unwrap()
+                .contains("隔离区"),
+            "Missing reason must cite quarantine"
+        );
         return;
     }
 
@@ -119,9 +140,40 @@ fn test_t4_differential_report_json_schema_and_zero_mismatch() {
 
     assert!(total >= 50, "Must evaluate at least 50 sample quotes");
     assert!(threshold_ok, "Sample threshold must be satisfied");
-    assert!(
-        mismatches <= total,
-        "QuoterV2 differential mismatch must be strictly tracked per Audit 12 Section 4"
+
+    let samples = val["samples"].as_array().expect("samples array must exist");
+    assert_eq!(
+        samples.len() as u64,
+        total,
+        "Sample count must strictly match total_samples_evaluated"
+    );
+
+    // Meaningful constraints: every non-exact sample must have non-empty status and error/delta
+    let mut non_exact_count = 0u64;
+    for s in samples {
+        let is_exact = s["byte_exact_match"].as_bool().unwrap_or(false);
+        if !is_exact {
+            non_exact_count += 1;
+            let status = s["status"]
+                .as_str()
+                .expect("Each sample must have a status string");
+            assert!(
+                !status.is_empty(),
+                "Non-exact sample must specify non-empty status"
+            );
+            let has_error =
+                s["error"].as_str().is_some() && !s["error"].as_str().unwrap().is_empty();
+            let has_quoter_out = s["quoter_amount_out"].as_str().is_some()
+                || s["quoter_amount_out"].as_u64().is_some();
+            assert!(
+                has_error || has_quoter_out,
+                "Non-exact sample must have error details or quoter_amount_out"
+            );
+        }
+    }
+    assert_eq!(
+        mismatches, non_exact_count,
+        "mismatch_count must exactly equal count of non-exact samples"
     );
     assert!(
         tick_cross > 0,

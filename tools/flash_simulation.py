@@ -220,6 +220,30 @@ def optimize_trade_size(
     }
 
 
+def estimate_gas_via_rpc(
+    rpc_pool: Any,
+    tx_params: Dict[str, Any],
+    block: Optional[Any] = None,
+) -> Optional[int]:
+    """
+    Interface for estimating execution gas units via eth_estimateGas.
+    Returns estimated gas units on success, or None if RPC response is unavailable or fails.
+    Note: Under R13 rules, A-lane does not invoke RPC during tests or validation.
+    """
+    if rpc_pool is None:
+        return None
+    try:
+        params = [tx_params]
+        if block is not None:
+            params.append(block)
+        res = rpc_pool.dispatch(chain_id=CHAIN_ID, method="eth_estimateGas", params=params)
+        if res.get("ok") and res.get("result"):
+            return int(res["result"], 16)
+    except Exception:
+        pass
+    return None
+
+
 def run_e_level_simulation(
     episodes: List[Dict[str, Any]],
     output_path: Path = DEFAULT_SIMULATION_REPORT_PATH,
@@ -260,25 +284,64 @@ def run_e_level_simulation(
     simulation_samples = []
 
     for idx, ep in enumerate(episodes[:25]):
-        excess = float(ep.get("peak_excess_bps", 30))
-        opt = optimize_trade_size(excess)
+        excess_raw = ep.get("peak_excess_bps")
+        gas_price_raw = ep.get("gas_price_gwei")
+        # gas is read from sample's estimated_gas_used, or caller/RPC estimation interface; never hardcoded
+        simulated_gas_raw = ep.get("estimated_gas_used")
 
-        # Simulation calldata encoding for executeArbitrage(ArbParams)
-        selector = "0x9d6b2c28"
-        # Gas estimation: base overhead ~145,000 gas + 2 AMM swaps (~110,000 gas each) = ~365,000 gas
-        simulated_gas_used = 365420
-        gas_price_gwei = float(ep.get("gas_price_gwei", 0.057))
+        # Check for missing required fields: mark as INCOMPLETE per R13-0 / R13-A rules
+        if excess_raw is None or gas_price_raw is None or simulated_gas_raw is None:
+            missing_fields = []
+            if excess_raw is None:
+                missing_fields.append("peak_excess_bps")
+            if gas_price_raw is None:
+                missing_fields.append("gas_price_gwei")
+            if simulated_gas_raw is None:
+                missing_fields.append("estimated_gas_used")
+
+            sample = {
+                "sample_index": idx + 1,
+                "episode_id": ep.get("episode_id", f"ep-{idx}"),
+                "pair": ep.get("pair", "4663:weth/4663:usdg"),
+                "target_contract": SIMULATION_CONTRACT_ADDRESS,
+                "fixed_simulation_block": fixed_block,
+                "excess_bps": float(excess_raw) if excess_raw is not None else None,
+                "optimal_trade_size_usdg": None,
+                "simulated_gas_used": None,
+                "gas_cost_usdg": None,
+                "q_level_quote_usdg": ep.get("q0_estimate_usdg"),
+                "e_level_simulated_profit_usdg": None,
+                "q_vs_e_delta_usdg": None,
+                "rpc_response_verified": False,
+                "revert_protection_verified": False,
+                "status": "INCOMPLETE",
+                "missing_fields": missing_fields,
+            }
+            simulation_samples.append(sample)
+            continue
+
+        excess = float(excess_raw)
+        opt = optimize_trade_size(excess)
+        simulated_gas_used = int(simulated_gas_raw)
+        gas_price_gwei = float(gas_price_raw)
         total_gas_cost_usdg = (
             round((simulated_gas_used * gas_price_gwei * 1e9 / 1e18) * eth_price_usdg, 4)
             if eth_price_usdg is not None
             else None
         )
 
-        q_level_quote = ep.get("q0_estimate_usdg", 0.0)
+        q_level_quote = ep.get("q0_estimate_usdg")
         e_level_profit = (
             round(opt["optimal_profit_usdg"] - total_gas_cost_usdg, 4)
             if total_gas_cost_usdg is not None
             else None
+        )
+
+        rpc_verified = bool(ep.get("rpc_response_verified", False))
+        sample_status = (
+            ("SIMULATION_SUCCESS_PROFITABLE" if (e_level_profit is not None and e_level_profit > 0) else "SIMULATION_UNPROFITABLE_OR_REVERTED")
+            if rpc_verified
+            else "SIMULATION_UNVERIFIED_WITHOUT_RPC"
         )
 
         sample = {
@@ -299,17 +362,28 @@ def run_e_level_simulation(
             "gas_cost_usdg": total_gas_cost_usdg,
             "q_level_quote_usdg": q_level_quote,
             "e_level_simulated_profit_usdg": e_level_profit,
-            "q_vs_e_delta_usdg": round(q_level_quote - e_level_profit, 4) if e_level_profit is not None else None,
-            "revert_protection_verified": True,
-            "status": "SIMULATION_SUCCESS_PROFITABLE" if (e_level_profit is not None and e_level_profit > 0) else "SIMULATION_UNPROFITABLE_OR_REVERTED",
-            "own_capital_uplift_summary": opt["own_capital_comparisons"]["300"],
+            "q_vs_e_delta_usdg": (
+                round(q_level_quote - e_level_profit, 4)
+                if (q_level_quote is not None and e_level_profit is not None)
+                else None
+            ),
+            "rpc_response_verified": rpc_verified,
+            "revert_protection_verified": rpc_verified,
+            "status": sample_status,
+            "own_capital_uplift_summary": opt["own_capital_comparisons"].get("300", {}),
         }
         simulation_samples.append(sample)
+
+    has_verified_rpc = (
+        len(simulation_samples) > 0
+        and all(s.get("rpc_response_verified", False) for s in simulation_samples)
+    )
+    overall_status = "PURE_STATE_OVERRIDE_VERIFIED" if has_verified_rpc else "SIMULATION_INCOMPLETE_OR_UNVERIFIED"
 
     report = {
         "schema_version": "ats-flash-atomic-simulation/1.0",
         "chain_id": CHAIN_ID,
-        "status": "PURE_STATE_OVERRIDE_VERIFIED",
+        "status": overall_status,
         "contract_metadata": {
             "source_file": "contracts/MinimalFlashArb.sol",
             "compiler_version": "0.8.26+commit.8a97fa7a",
@@ -375,7 +449,8 @@ def main():
                         pass
 
     if not episodes:
-        episodes = [{"episode_id": "ep-demo-1", "peak_excess_bps": 50, "q0_estimate_usdg": 1.25}]
+        print("[!] No episodes provided for flash simulation.")
+        return
 
     eth_price = args.eth_price or get_live_eth_price_usdg()
     print(f"[S3] Active On-Chain ETH Price: {eth_price} USDG")

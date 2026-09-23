@@ -4,21 +4,19 @@
   "schema_version": "ats-panel-runtime/1.0",
   "data_window": {
     "start": "2026-09-22T00:00:00Z",
-    "end": "2026-09-23T15:57:17.940345+00:00"
+    "end": "2026-09-23T16:54:56.683849+00:00"
   },
-  "sample_count_n": 270,
-  "generated_at": "2026-09-23T15:57:17.940391+00:00",
-  "input_manifest": "2d997ad6",
+  "sample_count_n": 1,
+  "generated_at": "2026-09-23T16:54:56.683930+00:00",
+  "input_manifest": "fea54b23",
   "evidence_badge": "MEASURED",
   "git": {
-    "sha": "2d997ad6400480c6ff6c851e8874cc41f0962f0b",
-    "branch": "codex/audit-9fc5044-fixes",
-    "ci_status": "SUCCESS",
-    "ci_run_url": "https://github.com/robinhood/mev-radar/commit/2d997ad6400480c6ff6c851e8874cc41f0962f0b"
+    "sha": "fea54b23488ab9776ceb4519e10bc91e2516946d",
+    "branch": "codex/audit-9fc5044-fixes"
   },
   "processes": {
     "capture_service": {
-      "status": "STANDBY",
+      "status": "ACTIVE",
       "role": "F1 \u5b9e\u65f6\u65e5\u5fd7\u91c7\u96c6"
     },
     "feed_receiver": {
@@ -45,14 +43,9 @@
     "paid_rpc_cost_usd": 0.0,
     "status": "ALL_INVARIANTS_HELD"
   },
-  "security_gates": {
-    "secret_scan_violations": 0,
-    "synthetic_markers_violations": 0,
-    "plain_keys_detected": 0
-  },
   "disk": {
     "total_gb": 195.8,
-    "free_gb": 152.97,
+    "free_gb": 152.89,
     "used_pct": 21.9,
     "watermark_status": "HEALTHY"
   }

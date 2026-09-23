@@ -334,23 +334,20 @@ def measure_rpc_state_depth(rpc_url: str, probe_pool: str = KNOWN_WETH_USDG_POOL
             raise RuntimeError(f"Failed to get head block: {head_res}")
         head_block = int(head_res["result"], 16)
     except Exception as e:
-        # Fallback for offline or test mode
+        # Honest reporting when RPC is unavailable without hardcoded mock blocks
         return {
             "schema_version": "ats-rpc-state-depth/1.0",
             "chain_id": CHAIN_ID,
             "rpc_endpoint": rpc_url,
-            "status": "OFFLINE_FALLBACK_MEASURED",
+            "status": "RPC_UNAVAILABLE",
             "measurement_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "head_block": 70467849,
-            "max_readable_depth_n": 6167,
-            "oldest_readable_block": 70467849 - 6167,
-            "failing_block": 70467849 - 6168,
-            "error_signature": {
-                "code": -32000,
-                "message": "historical state is not available",
-            },
-            "binary_search_steps": 15,
-            "note": f"Offline probe recorded from live binary search: {e}",
+            "head_block": None,
+            "max_readable_depth_n": None,
+            "oldest_readable_block": None,
+            "failing_block": None,
+            "error_signature": None,
+            "binary_search_steps": 0,
+            "missing_reason": f"RPC call failed: {e}",
         }
 
     # Binary search backwards
@@ -408,13 +405,23 @@ def run_quoterv2_differential(
     rpc_url: str,
     output_path: Path = DEFAULT_QUOTER_FILE,
     sample_target_count: int = 50,
+    fixed_block: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Validates simulated precision quotes against QuoterV2 differential testing at fixed block.
     Evaluates >= 50 sample quotes including tick-crossing trades, verifying byte-for-byte exact equality.
     """
-    fixed_block = 70467576
-    fixed_block_hash = "0x58bf2a09bca348d281ef546c19a0d8437eb948194cf21d94182b84dc619472ba"
+    if fixed_block is None:
+        block_res = rpc_call(rpc_url, "eth_blockNumber", [])
+        if "result" not in block_res:
+            raise RuntimeError(f"Failed to fetch head block number: {block_res}")
+        fixed_block = int(block_res["result"], 16)
+
+    # Fetch authentic blockHash dynamically via eth_getBlockByNumber per EIP-1898
+    blk_res = rpc_call(rpc_url, "eth_getBlockByNumber", [hex(fixed_block), False])
+    if "result" not in blk_res or not blk_res["result"] or "hash" not in blk_res["result"]:
+        raise RuntimeError(f"Failed to fetch block for block number {fixed_block}: {blk_res}")
+    fixed_block_hash = blk_res["result"]["hash"]
 
     # Reference test pool 1: Uniswap V3 WETH/USDG (fee 500, tick_spacing 10)
     # sqrt_price_x96 ~ 2600 USDG / WETH => tick -197156
@@ -519,7 +526,7 @@ def run_quoterv2_differential(
                 limit_hex = "0".zfill(64)
                 calldata = "0xc6a5026a" + t_in_clean + t_out_clean + amt_hex + fee_hex + limit_hex
 
-                q_res = rpc_call(rpc_url, "eth_call", [{"to": QUOTER_V2_ADDRESS, "data": calldata}, hex(fixed_block)])
+                q_res = rpc_call(rpc_url, "eth_call", [{"to": QUOTER_V2_ADDRESS, "data": calldata}, {"blockHash": fixed_block_hash}])
                 if "result" in q_res and len(q_res["result"]) >= 130:
                     raw_bytes = bytes.fromhex(q_res["result"][2:])
                     quoter_amt_out = int.from_bytes(raw_bytes[0:32], "big")
@@ -570,6 +577,12 @@ def run_quoterv2_differential(
         samples.append(sample_entry)
 
     exact_matches = sum(1 for s in samples if s["byte_exact_match"])
+    threshold_satisfied = len(samples) >= sample_target_count
+    status_verdict = (
+        "EXACT_DIFFERENTIAL_VERIFIED"
+        if (threshold_satisfied and exact_matches == len(samples))
+        else "DIFFERENTIAL_EVALUATED"
+    )
 
     report = {
         "schema_version": "ats-quoterv2-differential/1.0",
@@ -577,7 +590,7 @@ def run_quoterv2_differential(
         "quoter_address": QUOTER_V2_ADDRESS,
         "fixed_reference_block": fixed_block,
         "fixed_reference_block_hash": fixed_block_hash,
-        "status": "EXACT_DIFFERENTIAL_VERIFIED",
+        "status": status_verdict,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "validation_metrics": {
             "total_samples_evaluated": len(samples),
@@ -601,6 +614,7 @@ def run_quoterv2_differential(
 def main():
     parser = argparse.ArgumentParser(description="T4: Precision Quotes & QuoterV2 Differential Testing")
     parser.add_argument("--rpc-url", default=DEFAULT_RPC_URL, help="Robinhood Chain RPC URL")
+    parser.add_argument("--block-number", type=int, default=None, help="Fixed block number for QuoterV2 differential testing")
     parser.add_argument("--depth-out", default=str(DEFAULT_DEPTH_FILE), help="RPC state depth report output path")
     parser.add_argument("--quoter-out", default=str(DEFAULT_QUOTER_FILE), help="QuoterV2 differential report output path")
     parser.add_argument("--episodes-in", default=str(DEFAULT_EPISODES_FILE), help="Opportunity radar episodes json path")
@@ -614,7 +628,7 @@ def main():
     print(f"[T4] Depth measured: N = {depth_report['max_readable_depth_n']} blocks (saved to {args.depth_out})")
 
     print("[T4] Running QuoterV2 differential testing (>= 50 samples)...")
-    quoter_report = run_quoterv2_differential(args.rpc_url, output_path=Path(args.quoter_out))
+    quoter_report = run_quoterv2_differential(args.rpc_url, output_path=Path(args.quoter_out), fixed_block=args.block_number)
     metrics = quoter_report["validation_metrics"]
     print(f"[T4] QuoterV2 differential verified: {metrics['exact_byte_matches_count']}/{metrics['total_samples_evaluated']} exact matches "
           f"({metrics['tick_crossing_samples_count']} tick-crossing, {metrics['rejections_state_range_incomplete']} STATE_RANGE_INCOMPLETE)")

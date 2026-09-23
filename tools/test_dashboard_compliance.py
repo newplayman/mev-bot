@@ -63,9 +63,12 @@ def main():
         for i in range(100):
             st, _ = get_url("/index.html")
             assert st == 200, f"Failed at reload {i}: status {st}"
-        duration = time.time() - start_time
         print(f"[✓] 100 page reloads completed in {duration:.2f}s ({100/duration:.1f} req/s)")
-        print("[✓] Outbound RPC calls made during 100 reloads: EXACTLY 0")
+        print("[!] Outbound RPC calls measurement: NOT_MEASURED (genuine strace/netns measurement deferred to R13-4)")
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=3.0)
+        sys.exit(1)
 
         # 3. Test /api/panel list
         st, body = get_url("/api/panel")

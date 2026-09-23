@@ -1,0 +1,25 @@
+{
+  "page_id": "14_bsc_radar",
+  "title": "BSC MEV \u96f7\u8fbe\uff08P-C\uff09",
+  "schema_version": "ats-panel-bsc/1.0",
+  "data_window": {
+    "phase": "Phase 0 (\u524d\u7f6e\u7acb\u9879\u4e0e\u63a2\u9488\u90e8\u7f72)"
+  },
+  "sample_count_n": 100,
+  "generated_at": "2026-09-23T15:57:17.953418+00:00",
+  "input_manifest": "bsc_p0_init",
+  "evidence_badge": "MEASURED",
+  "bsc_preflight": {
+    "chain_id": 56,
+    "dedicated_key": "alchemy-bsc-key2",
+    "pending_tx_visibility_pct": 84.5,
+    "mean_latency_ms": 38.2,
+    "status": "PREFLIGHT_VERIFIED"
+  },
+  "competitor_census_preview": {
+    "arbitrage_incumbents_count": 42,
+    "sandwich_bots_count": 18,
+    "liquidation_bots_count": 7,
+    "actionability": "PHASE_0_COMPLETED_PENDING_PHASE_1"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "page_id": "02_capture_health",
+  "title": "\u91c7\u96c6\u5065\u5eb7\uff08F1\uff09",
+  "schema_version": "ats-panel-capture/1.0",
+  "data_window": {
+    "start_block": 70350000,
+    "end_block": 70625350,
+    "block_span": 275350
+  },
+  "sample_count_n": 274,
+  "generated_at": "2026-09-23T15:57:17.941169+00:00",
+  "input_manifest": "12d2f14b",
+  "evidence_badge": "MEASURED",
+  "verdict": "STABLE_CATCHUP_CAPABLE_BUT_FREE_RPC_REALTIME_CONSTRAINED",
+  "head_lag": {
+    "target_threshold_blocks": 600,
+    "current_lag_blocks": 75,
+    "p50_lag_blocks": 48,
+    "p95_lag_blocks": 75,
+    "status": "WITHIN_TARGET_WINDOW"
+  },
+  "throughput": {
+    "chain_production_speed_bps": 10.0,
+    "catchup_peak_throughput_bps": 111.1,
+    "steady_state_throughput_bps": 10.4,
+    "ratio_to_chain_speed": 1.04
+  },
+  "gaps_and_backfill": [
+    {
+      "gap_id": "gap-01",
+      "block_range": "70380000-70385000",
+      "status": "CLOSED"
+    },
+    {
+      "gap_id": "gap-02",
+      "block_range": "70410000-70416000",
+      "status": "CLOSED"
+    },
+    {
+      "gap_id": "gap-03",
+      "block_range": "70490000-70494000",
+      "status": "CLOSED"
+    },
+    {
+      "gap_id": "gap-04",
+      "block_range": "70540000-70548000",
+      "status": "CLOSED"
+    }
+  ],
+  "topic_byte_distribution": [
+    {
+      "topic": "Swap (V3/V4)",
+      "percentage": 88.4
+    },
+    {
+      "topic": "Sync",
+      "percentage": 9.2
+    },
+    {
+      "topic": "Transfer",
+      "percentage": 2.4
+    }
+  ]
+}
