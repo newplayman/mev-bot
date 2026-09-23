@@ -26,6 +26,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from tools.topic_categories import load_topics_and_categories, classify_topic_key
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOCAL_RAW = ROOT / "data" / "raw_capture"
 DEFAULT_WORKSPACE_RAW = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")

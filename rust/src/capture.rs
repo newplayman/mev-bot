@@ -32,6 +32,8 @@ pub struct TopicsConfig {
     pub pools: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub reserves: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub lending: std::collections::BTreeMap<String, String>,
 }
 
 impl TopicsConfig {
@@ -54,6 +56,9 @@ impl TopicsConfig {
             list.push(v.clone());
         }
         for v in self.reserves.values() {
+            list.push(v.clone());
+        }
+        for v in self.lending.values() {
             list.push(v.clone());
         }
         list

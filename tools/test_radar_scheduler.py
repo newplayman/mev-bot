@@ -158,25 +158,26 @@ class TestTopicsConfig:
         assert "pools" in cfg
 
         swaps = cfg["swaps"]
-        assert len(swaps) == 7
+        assert len(swaps) == 4
         assert swaps["univ3_swap"] == "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
         assert swaps["univ4_swap"] == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
         assert swaps["pancake_v3_swap"] == "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
-        assert swaps["pancake_infinity_swap"] == "0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
         assert swaps["univ2_swap"] == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
-        assert swaps["pons_curve_buy"] == "0xafbab204e8271965231d37baed9b1abca8725b7409c70314455f68bc89142b91"
-        assert swaps["pons_curve_sell"] == "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
 
         liquidity = cfg["liquidity"]
-        assert len(liquidity) == 3
+        assert len(liquidity) == 4
         assert liquidity["univ3_mint"] == "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
         assert liquidity["univ3_burn"] == "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
-        assert liquidity["univ4_modify_liquidity"] == "0x1d9f7b5e406d8c887155e1a78e070d2d41c5d0444dab8b21612f846835c27183"
+        assert liquidity["univ4_modify_liquidity"] == "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+        assert liquidity["univ2_sync"] == "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
 
         pools = cfg["pools"]
-        assert len(pools) == 2
-        assert pools["univ3_pool_created"] == "0x783cca1c04124a23a8e3ac0325046832276b60e5d59d21c6023682971ff4d076"
-        assert pools["univ4_initialize"] == "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92"
+        assert len(pools) == 11
+        assert pools["univ3_pool_created"] == "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118"
+        assert pools["univ4_initialize"] == "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438"
+        assert pools["morpho_create_market"] == "0xac4b2400f169220b0c0afdde7a0b32e775ba727ea1cb30b35f935cdaab8683ac"
+        assert pools["morpho_borrow"] == "0x570954540bed6b1304a87dfe815a5eda4a648f7097a16240dcd85c9b5fd42a43"
+        assert pools["morpho_flash_loan"] == "0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12"
 
     def test_missing_topics_file_raises_error(self, tmp_path):
         with pytest.raises(FileNotFoundError):

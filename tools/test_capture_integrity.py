@@ -33,6 +33,7 @@ from tools.capture_integrity import (
     merge_intervals,
     parse_block_value,
 )
+from tools.topic_categories import classify_topic_key
 from tools.capture_supervisor import (
     get_next_gapfill_run_id,
     run_supervisor,
@@ -185,8 +186,11 @@ def test_topics_keccak_verification():
         # [liquidity]
         "univ3_mint": "Mint(address,address,int24,int24,uint128,uint256,uint256)",
         "univ3_burn": "Burn(address,int24,int24,uint128,uint256,uint256)",
-        # [reserves] - R13-F primary new addition
+        "univ4_modify_liquidity": "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)",
         "univ2_sync": "Sync(uint112,uint112)",
+        # [pools]
+        "univ3_pool_created": "PoolCreated(address,address,uint24,int24,address)",
+        "univ4_initialize": "Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)",
     }
 
     # Verify every canonical signature recalculates to exactly match its entry in topics.toml
@@ -203,12 +207,12 @@ def test_topics_keccak_verification():
                 break
         assert found, f"Key {key} not found in any group in topics.toml"
 
-    # Explicit check for Sync(uint112,uint112) in [reserves]
-    assert "reserves" in data, "[reserves] group must exist in topics.toml"
-    assert "univ2_sync" in data["reserves"]
+    # Explicit check for Sync(uint112,uint112) in [liquidity] table with semantic category 'reserves'
+    assert "univ2_sync" in data["liquidity"]
     sync_hash = "0x" + keccak("Sync(uint112,uint112)".encode("utf-8")).hex()
-    assert data["reserves"]["univ2_sync"].lower() == sync_hash.lower()
+    assert data["liquidity"]["univ2_sync"].lower() == sync_hash.lower()
     assert sync_hash.lower() == "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+    assert classify_topic_key("univ2_sync") == "reserves"
 
     # Explicit check confirming Pancake V3 Mint and Burn identity to Uniswap V3
     pancake_mint_sig = "Mint(address,address,int24,int24,uint128,uint256,uint256)"
@@ -309,7 +313,7 @@ def test_supervisor_execution_loop_alternation(tmp_path: Path, monkeypatch):
     """
     cfg_dir = tmp_path / "config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
-    (cfg_dir / "topics.toml").write_text("[swaps]\n[reserves]\n")
+    (cfg_dir / "topics.toml").write_text("[swaps]\n[liquidity]\n[pools]\n")
     (cfg_dir / "rh-observation.live.toml").write_text(
         'schema_version = "ats-runtime/1.1"\n'
         'profile = "READONLY_CAPTURE"\n'
