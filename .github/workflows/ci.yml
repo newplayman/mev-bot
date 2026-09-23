@@ -72,6 +72,9 @@ jobs:
       - name: Anti-Fabrication & Synthetic Data Gate (Audit 11 Section 1.1)
         run: PYTHONDONTWRITEBYTECODE=1 python3 tools/check_no_synthetic.py
 
+      - name: Secret & API Key Leak Prevention Gate (Audit 12 Section 1.1)
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/check_secrets.py
+
       - name: Semantic Property Verification (Work Packages A/B/C/D)
         run: |
           echo "=== Executing Semantic Property Verifications ==="

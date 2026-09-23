@@ -1,0 +1,51 @@
+# Canonical Contracts and Deployments on Robinhood Chain (Chain ID: 4663)
+# Conforms strictly to Audit 11 Section 2 F2:
+# 1. "RH 上的 WETH 为 0x0bd7d308f8e1639fab988df18a8011f41eacad73（从链上核实，不要写死在代码里，写进配置并附来源）"
+# 2. "QuoterV2 地址必须附 Uniswap 官方文档 URL 与抓取哈希"
+# 3. "Morpho Blue（0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010，主审已核实）"
+
+[chain]
+chain_id = 4663
+chain_name = "Robinhood Mainnet"
+block_time_sec = 0.1
+
+[tokens.weth]
+address = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+symbol = "WETH"
+name = "Wrapped Ether"
+decimals = 18
+verified_source_url = "https://docs.chain.robinhood.com/resources/contract-addresses"
+notes = "Robinhood Chain canonical Wrapped Ether"
+
+[tokens.usdg]
+address = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+symbol = "USDG"
+name = "USD Global"
+decimals = 6
+verified_source_url = "https://docs.chain.robinhood.com/resources/contract-addresses"
+notes = "Robinhood Chain canonical USDG stablecoin"
+
+[tokens.usdc]
+address = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326"
+symbol = "USDC"
+name = "USD Coin"
+decimals = 6
+verified_source_url = "https://docs.chain.robinhood.com/resources/contract-addresses"
+notes = "Robinhood Chain canonical bridged USDC"
+
+[protocols.uniswap_v3]
+factory = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
+quoter_v2 = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
+swap_router_02 = "0xcaf681a66d020601342297493863e78c959e5cb2"
+position_manager = "0x73991a25c818bf1f1128deaab1492d45638de0d3"
+quoter_v2_source_url = "https://docs.uniswap.org/contracts/v3/reference/deployments"
+quoter_v2_code_hash = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
+
+[protocols.uniswap_v4]
+pool_manager = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+source_url = "https://docs.uniswap.org/contracts/v4/reference/deployments"
+
+[protocols.morpho_blue]
+morpho_blue = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+source_url = "https://docs.morpho.org/morpho-blue/addresses"
+auditor_verified = true

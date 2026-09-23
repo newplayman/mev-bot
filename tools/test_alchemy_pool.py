@@ -1,116 +1,99 @@
 #!/usr/bin/env python3
 """
-Test Alchemy Keys for RH (Chain ID 4663) and BSC (Chain ID 56).
-Validates connectivity, chainId, blockNumber, and eth_call state override capabilities.
+Unit tests for RPC pool role partitioning and secret hygiene.
+Audit 12 Section 1.1 Compliance:
+- Uses ATS_TEST_FAKE_KEY placeholders.
+- Emits 0 external network requests during test runs.
+- Asserts zero key leakage in status dumps and URL representations.
 """
 
-import json
-import time
-import urllib.request
-import urllib.error
+import os
+import pytest
+from unittest.mock import patch
+from tools.rpc_pool import (
+    RPCPool,
+    ProviderEndpoint,
+    get_alchemy_key,
+    redact_url,
+)
 
-KEYS = {
-    "key1": "alch_G0nA8s77Uw-FNgihrAKvf",
-    "key2": "alch_B-tEqf4cVmVUi-Zp9_DjS",
-    "key3": "WykEMBsfv6eBq0DDEYyBi",
-}
 
-NETWORKS = {
-    "RH": {
-        "expected_chain_id": 4663,
-        "url_template": "https://robinhood-mainnet.g.alchemy.com/v2/{key}",
-        "call_contract": "0x4200000000000000000000000000000000000006", # WETH on RH/OP-stack
-    },
-    "BSC": {
-        "expected_chain_id": 56,
-        "url_template": "https://bnb-mainnet.g.alchemy.com/v2/{key}",
-        "call_contract": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", # WBNB on BSC
-    },
-}
+def test_get_alchemy_key_fails_closed_without_env():
+    # When fake keys are disabled and env vars are absent, must fail closed
+    with patch.dict(os.environ, {}, clear=True):
+        with pytest.raises(RuntimeError) as exc_info:
+            get_alchemy_key("key1", allow_fake_in_test=False)
+        assert "Missing required environment variable" in str(exc_info.value)
+        assert "Audit 12 Section 1.1" in str(exc_info.value)
 
-def rpc_call(url: str, method: str, params: list, req_id: int = 1) -> dict:
-    payload = json.dumps({
-        "jsonrpc": "2.0",
-        "id": req_id,
-        "method": method,
-        "params": params,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json", "User-Agent": "ATS-RPC-Tester/1.0"}
-    )
-    t0 = time.time()
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            latency = (time.time() - t0) * 1000
-            data = json.loads(resp.read().decode("utf-8"))
-            return {"status": "ok", "latency_ms": latency, "result": data.get("result"), "error": data.get("error")}
-    except urllib.error.HTTPError as e:
-        latency = (time.time() - t0) * 1000
-        err_msg = e.read().decode("utf-8", errors="replace")
-        return {"status": f"HTTP {e.code}", "latency_ms": latency, "error": err_msg}
-    except Exception as e:
-        latency = (time.time() - t0) * 1000
-        return {"status": "error", "latency_ms": latency, "error": str(e)}
 
-def test_key(key_name: str, key_val: str):
-    print(f"\n==========================================")
-    print(f"Testing {key_name} (token: ...{key_val[-6:]})")
-    print(f"==========================================")
-    results = {}
-    for net_name, net_info in NETWORKS.items():
-        url = net_info["url_template"].format(key=key_val)
-        print(f"  [{net_name}] URL: {url.split('/v2/')[0]}/v2/...{key_val[-6:]}")
-        
-        # 1. eth_chainId
-        chain_res = rpc_call(url, "eth_chainId", [])
-        if chain_res["status"] == "ok" and chain_res["result"]:
-            chain_id = int(chain_res["result"], 16)
-            chain_match = (chain_id == net_info["expected_chain_id"])
-            print(f"    - eth_chainId: {chain_id} (Expected {net_info['expected_chain_id']}) -> {'PASS' if chain_match else 'MISMATCH'}")
-        else:
-            chain_match = False
-            print(f"    - eth_chainId: FAIL -> {chain_res}")
+def test_get_alchemy_key_uses_env_when_provided():
+    fake_secret = "test_custom_token_12345"
+    with patch.dict(os.environ, {"ATS_ALCHEMY_KEY1": fake_secret}):
+        key = get_alchemy_key("key1", allow_fake_in_test=False)
+        assert key == fake_secret
 
-        # 2. eth_blockNumber
-        block_res = rpc_call(url, "eth_blockNumber", [])
-        if block_res["status"] == "ok" and block_res["result"]:
-            block_num = int(block_res["result"], 16)
-            print(f"    - eth_blockNumber: {block_num:,} (Latency: {block_res['latency_ms']:.1f}ms)")
-        else:
-            block_num = None
-            print(f"    - eth_blockNumber: FAIL -> {block_res}")
 
-        # 3. eth_call (totalSupply 0x18160ddd)
-        call_res = rpc_call(url, "eth_call", [{"to": net_info["call_contract"], "data": "0x18160ddd"}, "latest"])
-        if call_res["status"] == "ok" and call_res["result"]:
-            print(f"    - eth_call (totalSupply): SUCCESS (Latency: {call_res['latency_ms']:.1f}ms)")
-        else:
-            print(f"    - eth_call: FAIL -> {call_res}")
+def test_get_alchemy_key_returns_fake_in_test_mode():
+    with patch.dict(os.environ, {}, clear=True):
+        key = get_alchemy_key("key1", allow_fake_in_test=True)
+        assert key == "ATS_TEST_FAKE_KEY_KEY1"
 
-        # 4. eth_call with State Override
-        override_res = rpc_call(url, "eth_call", [
-            {"to": "0x0000000000000000000000000000000000000000", "data": "0x"},
-            "latest",
-            {"0x0000000000000000000000000000000000000000": {"balance": "0xde0b6b3a7640000"}}
-        ])
-        state_override_ok = (override_res["status"] == "ok" and override_res.get("error") is None)
-        print(f"    - eth_call (State Override): {'SUPPORTED' if state_override_ok else 'UNSUPPORTED'} (Latency: {override_res['latency_ms']:.1f}ms)")
 
-        results[net_name] = {
-            "chain_match": chain_match,
-            "block_number": block_num,
-            "call_ok": call_res.get("status") == "ok",
-            "state_override": state_override_ok,
-            "latency_ms": round(block_res.get("latency_ms", 0), 1),
-        }
-    return results
+def test_redact_url():
+    raw_url = "https://robinhood-mainnet.g.alchemy.com/v2/ATS_TEST_FAKE_KEY_TOKEN"
+    clean = redact_url(raw_url)
+    assert "ATS_TEST_FAKE_KEY_TOKEN" not in clean
+    assert clean == "https://robinhood-mainnet.g.alchemy.com/v2/[REDACTED_KEY]"
 
-if __name__ == "__main__":
-    summary = {}
-    for name, key in KEYS.items():
-        summary[name] = test_key(name, key)
-    
-    print("\n\n================ FINAL SUMMARY ================")
-    print(json.dumps(summary, indent=2))
+    public_url = "https://rpc.mainnet.chain.robinhood.com"
+    assert redact_url(public_url) == public_url
+
+
+def test_rpc_pool_role_partitioning():
+    # Audit 12 Section 1.2:
+    # Key 1 -> RH Online Call and Simulation
+    # Key 2 -> BSC MEV Radar
+    # Key 3 -> Cold Standby
+    pool = RPCPool(allow_fake_in_test=True)
+
+    assert "robinhood-rpc-primary" in pool.providers
+    assert "robinhood-rpc-secondary" in pool.providers
+    assert "alchemy-rh-key1" in pool.providers
+    assert "alchemy-bsc-key2" in pool.providers
+    assert "alchemy-standby-key3" in pool.providers
+
+    rh_key1 = pool.providers["alchemy-rh-key1"]
+    assert rh_key1.chain_id == 4663
+    assert rh_key1.role == "ONLINE_CALL_AND_SIMULATION"
+
+    bsc_key2 = pool.providers["alchemy-bsc-key2"]
+    assert bsc_key2.chain_id == 56
+    assert bsc_key2.role == "BSC_MEV_RADAR"
+
+    standby_key3 = pool.providers["alchemy-standby-key3"]
+    assert standby_key3.chain_id == 4663
+    assert standby_key3.role == "COLD_STANDBY"
+
+
+def test_rpc_pool_status_redaction():
+    pool = RPCPool(allow_fake_in_test=True)
+    status = pool.dump_status()
+
+    # Ensure no plain tokens or keys in status dump
+    raw_dump = str(status)
+    assert "SUPER_SECRET" not in raw_dump
+    for prov in status["providers"]:
+        assert "/v2/" not in prov["endpoint_alias"] or "[REDACTED_KEY]" in prov["endpoint_alias"]
+
+
+def test_dispatch_excludes_cold_standby_by_default():
+    pool = RPCPool(allow_fake_in_test=True)
+    # Mock call method on all providers
+    for p in pool.providers.values():
+        p.call = lambda method, params, prov_id=p.provider_id: {"ok": True, "provider": prov_id}
+
+    # Dispatch to RH
+    res = pool.dispatch(chain_id=4663, method="eth_call", params=[], preferred_role="ONLINE_CALL_AND_SIMULATION")
+    assert res["ok"] is True
+    assert res["provider"] == "alchemy-rh-key1"

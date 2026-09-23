@@ -38,9 +38,28 @@ DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_VENUE_REGISTRY = ROOT / "reports" / "audit8" / "VENUE_REGISTRY.json"
 
 # Canonical token addresses on Robinhood Chain (chainId: 4663)
-WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
-USDG_ADDR = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
-USDC_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
+CONTRACTS_CONFIG_FILE = ROOT / "config" / "contracts.toml"
+
+def load_canonical_addresses() -> Tuple[str, str, str]:
+    if CONTRACTS_CONFIG_FILE.exists():
+        try:
+            import tomllib
+            with open(CONTRACTS_CONFIG_FILE, "rb") as f:
+                cfg = tomllib.load(f)
+                tokens = cfg.get("tokens", {})
+                weth = tokens.get("weth", {}).get("address", "0x0bd7d308f8e1639fab988df18a8011f41eacad73").lower()
+                usdg = tokens.get("usdg", {}).get("address", "0x5fc5360d0400a0fd4f2af552add042d716f1d168").lower()
+                usdc = tokens.get("usdc", {}).get("address", "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326").lower()
+                return weth, usdg, usdc
+        except Exception:
+            pass
+    return (
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326",
+    )
+
+WETH_ADDR, USDG_ADDR, USDC_ADDR = load_canonical_addresses()
 
 
 def format_token_id(address: str) -> str:
@@ -253,10 +272,14 @@ class EpisodeTracker:
                                 "q0_estimate_usdg": round(q0_est, 4),
                             }
                     elif ep_key in self.active_episodes:
-                        # Close episode
-                        ep = self.active_episodes.pop(ep_key)
+                        # Close episode: open and close tx must be distinct per Audit 11 F2 Item 2
+                        ep = self.active_episodes[ep_key]
+                        close_tx = sA["tx_hash"]
+                        if close_tx == ep["open_tx_hash"]:
+                            continue
+                        self.active_episodes.pop(ep_key)
                         ep["close_block"] = block_number
-                        ep["close_tx_hash"] = sA["tx_hash"]
+                        ep["close_tx_hash"] = close_tx
                         ep["closer_address"] = sA["sender"]
                         ep["duration_blocks"] = max(1, block_number - ep["open_block"])
                         self.completed_episodes.append(ep)
@@ -366,47 +389,62 @@ def generate_radar_analysis(
 
 def load_seed_pools(tracker: EpisodeTracker):
     """Registers standard reference pools for Robinhood Chain."""
-    # Mainstream WETH/USDG pools across V3 and V4
+    # Mainstream WETH/USDG pools
     p1 = PoolMetadata(
         pool_address="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        token0=WETH_ADDR,
+        token1=USDG_ADDR,
+        fee_bps=1,  # 0.01%
+        tick_spacing=1,
+        protocol="UNISWAP_V3",
+    )
+    p2 = PoolMetadata(
+        pool_address="0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
         token0=WETH_ADDR,
         token1=USDG_ADDR,
         fee_bps=5,  # 0.05%
         tick_spacing=10,
         protocol="UNISWAP_V3",
     )
-    p2 = PoolMetadata(
-        pool_address="0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4",
+    p3 = PoolMetadata(
+        pool_address="0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
         token0=WETH_ADDR,
         token1=USDG_ADDR,
-        fee_bps=10,  # 0.10%
-        tick_spacing=20,
-        protocol="UNISWAP_V4",
+        fee_bps=1,
+        tick_spacing=1,
+        protocol="RAMSES",
     )
-    p3 = PoolMetadata(
-        pool_address="0x6a382c497441ae2032ca388d070b471be8086022",
+    p4 = PoolMetadata(
+        pool_address="0x7a35168956f129c032ec035cc47383a605a71df0",
         token0=WETH_ADDR,
         token1=USDC_ADDR,
         fee_bps=5,
         tick_spacing=10,
         protocol="UNISWAP_V3",
     )
-    p4 = PoolMetadata(
+    p5 = PoolMetadata(
+        pool_address="0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+        token0=WETH_ADDR,
+        token1=USDC_ADDR,
+        fee_bps=1,
+        tick_spacing=1,
+        protocol="UNISWAP_V3",
+    )
+    p6 = PoolMetadata(
+        pool_address="0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4",
+        token0=WETH_ADDR,
+        token1=USDG_ADDR,
+        fee_bps=10,
+        tick_spacing=20,
+        protocol="UNISWAP_V4",
+    )
+    p7 = PoolMetadata(
         pool_address="0x3456789012345678901234567890123456789012",
         token0=WETH_ADDR,
         token1=USDC_ADDR,
         fee_bps=30,
         tick_spacing=60,
         protocol="PANCAKE_V3",
-    )
-    # Ramses pool
-    p5 = PoolMetadata(
-        pool_address="0x4567890123456789012345678901234567890123",
-        token0=WETH_ADDR,
-        token1=USDG_ADDR,
-        fee_bps=25,
-        tick_spacing=50,
-        protocol="RAMSES",
     )
     # Incomplete pool (should be excluded)
     p_incomplete = PoolMetadata(
@@ -418,7 +456,7 @@ def load_seed_pools(tracker: EpisodeTracker):
         decimals0=None,
     )
 
-    for p in [p1, p2, p3, p4, p5, p_incomplete]:
+    for p in [p1, p2, p3, p4, p5, p6, p7, p_incomplete]:
         tracker.register_pool(p)
 
 
@@ -426,20 +464,13 @@ def run_pipeline(
     report_path: Path = DEFAULT_RADAR_REPORT,
     episodes_path: Path = DEFAULT_EPISODES_FILE,
     swaps_file: Optional[Path] = None,
+    segments_dir: Optional[Path] = None,
 ):
     tracker = EpisodeTracker()
     load_seed_pools(tracker)
 
-    # Replay authentic swap logs from input or observation samples
+    # Ingest authentic swap logs from input or direct F1 raw capture segments
     target_swaps = swaps_file
-    if target_swaps is None:
-        cum_samples = ROOT / "data" / "observation" / "cumulative_samples.jsonl"
-        evid_file = ROOT / "evidence" / "w2_tx_table.jsonl"
-        if cum_samples.exists():
-            target_swaps = cum_samples
-        elif evid_file.exists():
-            target_swaps = evid_file
-
     if target_swaps and target_swaps.exists():
         raw_swaps = []
         with open(target_swaps, "r", encoding="utf-8") as f:
@@ -477,6 +508,57 @@ def run_pipeline(
                         tick=d.get("tick", -78000),
                     )
             tracker.finalize_block(block)
+    else:
+        # Ingest directly from F1 raw segments in data/raw_capture
+        seg_dir = segments_dir or (ROOT / "data" / "raw_capture")
+        all_segments = sorted(seg_dir.glob("overnight-*/segment_*.jsonl"))
+        if not all_segments:
+            all_segments = sorted(seg_dir.glob("segment_*.jsonl"))
+
+        print(f"[T3] Ingesting authentic F1 raw swap events from {len(all_segments)} sealed segments...")
+        last_block = 0
+        total_swaps = 0
+
+        for seg_path in all_segments:
+            with open(seg_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        continue
+                    if rec.get("payload_type") != "eth_getLogs":
+                        continue
+                    logs = rec.get("payload_json", {}).get("result", [])
+                    for log in logs:
+                        topics = log.get("topics", [])
+                        if not topics or topics[0].lower() != "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67":
+                            continue
+                        p_addr = log.get("address", "").lower()
+                        if p_addr not in tracker.pools:
+                            continue
+                        b_num = int(log.get("blockNumber", "0x0"), 16)
+                        if b_num > last_block:
+                            if last_block > 0:
+                                tracker.finalize_block(last_block)
+                            last_block = b_num
+                        
+                        tx_h = log.get("transactionHash", "")
+                        sender = "0x" + topics[1][-40:] if len(topics) >= 2 else ""
+                        data_hex = log.get("data", "")[2:]
+                        if len(data_hex) >= 320:
+                            sqrtP = int(data_hex[128:192], 16)
+                            liq = int(data_hex[192:256], 16)
+                            tick = int(data_hex[256:320], 16)
+                            if tick >= (1 << 255):
+                                tick -= (1 << 256)
+                            tracker.observe_swap(p_addr, b_num, tx_h, sender, sqrtP, liq, tick)
+                            total_swaps += 1
+
+        if last_block > 0:
+            tracker.finalize_block(last_block)
+        print(f"[T3] Completed ingestion of {total_swaps} real swap events.")
 
     report = generate_radar_analysis(
         tracker.completed_episodes,

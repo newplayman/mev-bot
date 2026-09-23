@@ -1,5 +1,8 @@
 .env
 .env.*
+*.env
+secrets*
+*.secrets
 !.env.example
 data/
 reports/local/

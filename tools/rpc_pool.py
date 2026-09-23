@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """
-ATS Multi-Tier RPC Polling Pool & Dispatcher
-Partitioned Quotas, Roles, and Frequencies for Robinhood Chain (4663) & BSC (56).
+Multi-Tier RPC Connection Pool & Role Partitioning
 
-Strictly enforces:
-- Audit 11 / Supreme Commander constraints:
-  - Official RH RPC rate limit: >= 4.0s interval (0.25 req/s) for bulk logs.
-  - Alchemy free tier: 10-block log limit -> dedicated to eth_call, state override, QuoterV2, and head tracking.
-  - Alchemy rate limit: >= 0.5s interval (2 req/s per key, aggregated 6 req/s).
-  - Quotas: Independent budget tracking per provider account.
-  - BSC Radar: Round-robin across Alchemy keys on BNB Smart Chain (Chain 56).
+Audit 12 Section 1.1 & 1.2 Compliance:
+- Zero plaintext API keys in source code.
+- Keys must be injected via environment variables (e.g. from ~/.config/ats/secrets.env).
+- If environment variables are missing, fails closed with RuntimeError (no default keys).
+- Strict Role Assignment per Audit 12 Section 1.2:
+    Key 1: RH Online Call and Simulation (Chain 4663)
+    Key 2: BSC MEV Radar (Chain 56)
+    Key 3: Cold Standby (manual failover only)
+- Endpoints only display sanitized provider aliases; keys and sensitive query paths are redacted.
 """
 
 import os
@@ -24,26 +25,49 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Provider credentials (can also be overridden by env vars)
-ALCHEMY_KEYS = {
-    "key1": os.environ.get("ATS_ALCHEMY_KEY1", "alch_G0nA8s77Uw-FNgihrAKvf"),
-    "key2": os.environ.get("ATS_ALCHEMY_KEY2", "alch_B-tEqf4cVmVUi-Zp9_DjS"),
-    "key3": os.environ.get("ATS_ALCHEMY_KEY3", "WykEMBsfv6eBq0DDEYyBi"),
-}
-
 OFFICIAL_RH_URL = os.environ.get("ATS_ROBINHOOD_RPC_HTTP", "https://rpc.mainnet.chain.robinhood.com")
 PUBLICNODE_RH_URL = os.environ.get("ATS_ROBINHOOD_RPC_PUBLICNODE", "https://robinhood-rpc.publicnode.com")
 
-# Export environment variables for child processes (Rust ats binary, gap_backfill, etc.)
+
+def get_alchemy_key(key_name: str, allow_fake_in_test: bool = True) -> str:
+    """
+    Retrieves Alchemy key from environment variables.
+    Fails closed if missing unless in test mode where fake test keys are explicitly permitted.
+    """
+    env_name = f"ATS_ALCHEMY_{key_name.upper()}"
+    val = os.environ.get(env_name)
+    if val and val.strip():
+        return val.strip()
+
+    # Also support ATS_ALCHEMY_KEY1, ATS_ALCHEMY_KEY2, ATS_ALCHEMY_KEY3 aliases
+    if key_name.lower() in ("key1", "key2", "key3"):
+        val = os.environ.get(f"ATS_ALCHEMY_{key_name.upper()}")
+        if val and val.strip():
+            return val.strip()
+
+    if allow_fake_in_test and (os.environ.get("ATS_TEST_MODE") == "1" or "pytest" in sys.modules):
+        return f"ATS_TEST_FAKE_KEY_{key_name.upper()}"
+
+    raise RuntimeError(
+        f"Missing required environment variable {env_name}. "
+        "Plaintext default keys are strictly prohibited per Audit 12 Section 1.1. "
+        "Please inject keys via ~/.config/ats/secrets.env or set ATS_TEST_MODE=1 for offline tests."
+    )
+
+
+def redact_url(url: str) -> str:
+    """Strips secret key tokens from URLs for display and logging."""
+    if "/v2/" in url:
+        base = url.split("/v2/")[0]
+        return f"{base}/v2/[REDACTED_KEY]"
+    return url
+
+
 def export_env_variables():
+    """Exports non-sensitive sanitized environment variables for child processes."""
     os.environ["ATS_ROBINHOOD_RPC_HTTP"] = OFFICIAL_RH_URL
     os.environ["ATS_ROBINHOOD_RPC_PUBLICNODE"] = PUBLICNODE_RH_URL
-    os.environ["ATS_ALCHEMY_RH_HTTP_KEY1"] = f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key1']}"
-    os.environ["ATS_ALCHEMY_RH_HTTP_KEY2"] = f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key2']}"
-    os.environ["ATS_ALCHEMY_RH_HTTP_KEY3"] = f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key3']}"
-    os.environ["ATS_ALCHEMY_BSC_HTTP_KEY1"] = f"https://bnb-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key1']}"
-    os.environ["ATS_ALCHEMY_BSC_HTTP_KEY2"] = f"https://bnb-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key2']}"
-    os.environ["ATS_ALCHEMY_BSC_HTTP_KEY3"] = f"https://bnb-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key3']}"
+
 
 export_env_variables()
 
@@ -68,7 +92,7 @@ class ProviderEndpoint:
         self.quota_hard_cap = quota_hard_cap
         self.capabilities = capabilities
         self.max_logs_blocks = max_logs_blocks
-        
+
         # State tracking
         self.last_call_time = 0.0
         self.total_requests = 0
@@ -142,6 +166,7 @@ class ProviderEndpoint:
             "provider_id": self.provider_id,
             "chain_id": self.chain_id,
             "role": self.role,
+            "endpoint_alias": redact_url(self.url),
             "min_interval_ms": int(self.min_interval_s * 1000),
             "max_logs_blocks": self.max_logs_blocks,
             "capabilities": self.capabilities,
@@ -155,8 +180,9 @@ class ProviderEndpoint:
 
 
 class RPCPool:
-    def __init__(self):
+    def __init__(self, allow_fake_in_test: bool = True):
         self.providers: Dict[str, ProviderEndpoint] = {}
+        self.allow_fake = allow_fake_in_test
         self._init_rh_pool()
         self._init_bsc_pool()
         self._rr_counters: Dict[str, int] = {}
@@ -184,34 +210,25 @@ class RPCPool:
             capabilities=["identity", "block_number", "block_by_hash", "logs"],
             max_logs_blocks=500,
         )
-        # 3. Alchemy RH Key 1: eth_call, state override, 500ms
+        # 3. Alchemy RH Key 1 (Dedicated to RH Online Call & Simulation per Audit 12 Section 1.2)
+        key1 = get_alchemy_key("key1", allow_fake_in_test=self.allow_fake)
         self.providers["alchemy-rh-key1"] = ProviderEndpoint(
             provider_id="alchemy-rh-key1",
             chain_id=4663,
-            url=f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key1']}",
+            url=f"https://robinhood-mainnet.g.alchemy.com/v2/{key1}",
             role="ONLINE_CALL_AND_SIMULATION",
             min_interval_ms=500,
             quota_hard_cap=330_000,
             capabilities=["identity", "block_number", "call"],
             max_logs_blocks=10,
         )
-        # 4. Alchemy RH Key 2: eth_call, state override, 500ms
-        self.providers["alchemy-rh-key2"] = ProviderEndpoint(
-            provider_id="alchemy-rh-key2",
+        # 4. Alchemy Cold Standby Key 3 (Only manual failover per Audit 12 Section 1.2)
+        key3 = get_alchemy_key("key3", allow_fake_in_test=self.allow_fake)
+        self.providers["alchemy-standby-key3"] = ProviderEndpoint(
+            provider_id="alchemy-standby-key3",
             chain_id=4663,
-            url=f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key2']}",
-            role="ONLINE_CALL_AND_SIMULATION",
-            min_interval_ms=500,
-            quota_hard_cap=330_000,
-            capabilities=["identity", "block_number", "call"],
-            max_logs_blocks=10,
-        )
-        # 5. Alchemy RH Key 3: eth_call, state override, 500ms
-        self.providers["alchemy-rh-key3"] = ProviderEndpoint(
-            provider_id="alchemy-rh-key3",
-            chain_id=4663,
-            url=f"https://robinhood-mainnet.g.alchemy.com/v2/{ALCHEMY_KEYS['key3']}",
-            role="ONLINE_CALL_AND_SIMULATION",
+            url=f"https://robinhood-mainnet.g.alchemy.com/v2/{key3}",
+            role="COLD_STANDBY",
             min_interval_ms=500,
             quota_hard_cap=330_000,
             capabilities=["identity", "block_number", "call"],
@@ -219,28 +236,26 @@ class RPCPool:
         )
 
     def _init_bsc_pool(self):
-        # Alchemy BSC Keys 1, 2, 3
-        for k_name, k_val in ALCHEMY_KEYS.items():
-            pid = f"alchemy-bsc-{k_name}"
-            self.providers[pid] = ProviderEndpoint(
-                provider_id=pid,
-                chain_id=56,
-                url=f"https://bnb-mainnet.g.alchemy.com/v2/{k_val}",
-                role="BSC_MEV_RADAR",
-                min_interval_ms=500,
-                quota_hard_cap=330_000,
-                capabilities=["identity", "block_number", "call", "logs"],
-                max_logs_blocks=10,
-            )
+        # Alchemy BSC Key 2 (Dedicated to BSC MEV Radar per Audit 12 Section 1.2)
+        key2 = get_alchemy_key("key2", allow_fake_in_test=self.allow_fake)
+        self.providers["alchemy-bsc-key2"] = ProviderEndpoint(
+            provider_id="alchemy-bsc-key2",
+            chain_id=56,
+            url=f"https://bnb-mainnet.g.alchemy.com/v2/{key2}",
+            role="BSC_MEV_RADAR",
+            min_interval_ms=500,
+            quota_hard_cap=330_000,
+            capabilities=["identity", "block_number", "call", "logs"],
+            max_logs_blocks=10,
+        )
 
     def dispatch(self, chain_id: int, method: str, params: list, preferred_role: Optional[str] = None) -> Dict[str, Any]:
         """
-        Dispatches an RPC call to an appropriate provider in round-robin fashion,
-        strictly respecting capability, rate interval, and failure fallback.
+        Dispatches an RPC call to an appropriate provider respecting role, capability, and rate interval.
         """
         candidates = [
             p for p in self.providers.values()
-            if p.chain_id == chain_id and p.can_handle(method)
+            if p.chain_id == chain_id and p.can_handle(method) and p.role != "COLD_STANDBY"
         ]
         if preferred_role:
             role_filtered = [p for p in candidates if p.role == preferred_role]
@@ -254,7 +269,6 @@ class RPCPool:
         idx = self._rr_counters.get(rr_key, 0) % len(candidates)
         self._rr_counters[rr_key] = idx + 1
 
-        # Attempt starting with chosen candidate, fall back if error
         ordered_candidates = candidates[idx:] + candidates[:idx]
         last_resp = None
         for prov in ordered_candidates:
@@ -274,30 +288,20 @@ class RPCPool:
         }
 
 
-# Global Singleton
-GLOBAL_POOL = RPCPool()
+_GLOBAL_POOL: Optional[RPCPool] = None
 
-def get_rpc_pool() -> RPCPool:
-    return GLOBAL_POOL
+
+def get_rpc_pool(allow_fake: bool = True) -> RPCPool:
+    global _GLOBAL_POOL
+    if _GLOBAL_POOL is None:
+        _GLOBAL_POOL = RPCPool(allow_fake_in_test=allow_fake)
+    return _GLOBAL_POOL
 
 
 if __name__ == "__main__":
-    pool = get_rpc_pool()
+    pool = get_rpc_pool(allow_fake=False)
     print("==================================================")
-    print("ATS MULTI-TIER RPC POLLING POOL STATUS")
+    print("ATS MULTI-TIER RPC POOL STATUS (Audit 12 Compliant)")
     print("==================================================")
     status = pool.dump_status()
     print(json.dumps(status, indent=2))
-
-    # Run quick dispatch test across partitioned roles
-    print("\n--- Testing Dispatch: RH Identity (Round-Robin Alchemy) ---")
-    r1 = pool.dispatch(chain_id=4663, method="eth_chainId", params=[], preferred_role="ONLINE_CALL_AND_SIMULATION")
-    print(f"Result: provider={r1.get('provider')}, latency={r1.get('latency_ms', 0):.1f}ms, chainId={int(r1.get('result', '0x0'), 16)}")
-
-    print("\n--- Testing Dispatch: RH Bulk Logs Capability (Official RH RPC) ---")
-    r2 = pool.dispatch(chain_id=4663, method="eth_blockNumber", params=[], preferred_role="BULK_LOGS_HARVEST")
-    print(f"Result: provider={r2.get('provider')}, latency={r2.get('latency_ms', 0):.1f}ms, block={int(r2.get('result', '0x0'), 16):,}")
-
-    print("\n--- Testing Dispatch: BSC Radar (Round-Robin Alchemy BSC) ---")
-    r3 = pool.dispatch(chain_id=56, method="eth_blockNumber", params=[])
-    print(f"Result: provider={r3.get('provider')}, latency={r3.get('latency_ms', 0):.1f}ms, bsc_block={int(r3.get('result', '0x0'), 16):,}")
