@@ -18,7 +18,11 @@ fn audit10_topics_toml_structure_and_parsing() {
         .expect("TopicsConfig must parse config/topics.toml");
 
     // 1. Swaps group (active verified swaps only: unverified pancake_infinity & pons removed)
-    assert_eq!(cfg.swaps.len(), 4, "Must contain exactly 4 verified active swap topics");
+    assert_eq!(
+        cfg.swaps.len(),
+        4,
+        "Must contain exactly 4 verified active swap topics"
+    );
     // Signature: Swap(address,address,int256,int256,uint160,uint128,int24)
     assert_eq!(
         cfg.swaps.get("univ3_swap").unwrap(),
@@ -68,7 +72,11 @@ fn audit10_topics_toml_structure_and_parsing() {
     );
 
     // 3. Pools group (includes 2 AMM pool initializers + 9 Morpho Blue event topics)
-    assert_eq!(cfg.pools.len(), 11, "Must contain exactly 11 pool topics (2 AMM + 9 Morpho)");
+    assert_eq!(
+        cfg.pools.len(),
+        11,
+        "Must contain exactly 11 pool topics (2 AMM + 9 Morpho)"
+    );
     // Signature: PoolCreated(address,address,uint24,int24,address)
     assert_eq!(
         cfg.pools.get("univ3_pool_created").unwrap(),
@@ -127,7 +135,11 @@ fn audit10_topics_toml_structure_and_parsing() {
 
     // 4. Combined topics
     let all = cfg.all_topics();
-    assert_eq!(all.len(), 19, "Must contain exactly 19 active topics across swaps, liquidity, pools");
+    assert_eq!(
+        all.len(),
+        19,
+        "Must contain exactly 19 active topics across swaps, liquidity, pools"
+    );
 }
 
 #[test]
