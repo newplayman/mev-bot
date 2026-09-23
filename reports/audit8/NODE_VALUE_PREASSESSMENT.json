@@ -1,0 +1,291 @@
+{
+  "schema_version": "ats-node-value-preassessment/1.0",
+  "chain_id": 4663,
+  "status": "PREASSESSMENT_COMPLETED",
+  "generated_at": "2026-09-23T11:38:58.012220+00:00",
+  "verdict": "CHENGDU_NODE_RESEARCH_VALUE_ONLY",
+  "verdict_reason": "Surviving episodes >= 3 blocks yield net profit of 32.44 USDG, which cannot cover Chengdu node operational costs of 37.35 USD over the observed window (806694 blocks). The local node is justified exclusively for research/simulation utility, NOT autonomous execution.",
+  "dataset_metadata": {
+    "total_episodes_analyzed": 37,
+    "observed_window_blocks": 806694,
+    "observed_window_days": 9.34,
+    "episodes_source": "data/observation/episodes.jsonl"
+  },
+  "infrastructure_tiers": {
+    "P0": {
+      "tier_id": "P0",
+      "name": "Chengdu + Public RPC",
+      "description": "Baseline deployment in Chengdu querying public Cloudflare/sequencer RPC endpoints",
+      "detection_lag_blocks": 12.0,
+      "detection_lag_status": "MEASURED",
+      "detection_lag_source": "reports/audit8/FEED_BLOCK_MAPPING.json:offset_distribution.p90_blocks",
+      "submit_latency_blocks": 1.0,
+      "submit_latency_status": "MEASURED",
+      "submit_latency_source": "evidence/audit10/evidence/latency_sequencer.txt:Chengdu_LAN_to_sequencer_rtt",
+      "calculation_time_blocks": 0.01,
+      "calculation_time_status": "ASSUMED",
+      "calculation_time_source": "Engine internal Rust computation budget (<5ms)",
+      "monthly_operational_cost_usd": 0.0,
+      "cost_status": "ASSUMED",
+      "cost_source": "Public RPC free tier quota (<=0.25 req/s)",
+      "hardware_notes": "Existing local PC / workstation, zero incremental cloud outlay."
+    },
+    "P1": {
+      "tier_id": "P1",
+      "name": "Chengdu Local Node + Feed",
+      "description": "Local execution node in Chengdu connected directly to Robinhood Sequencer Feed stream",
+      "detection_lag_blocks": 1.0,
+      "detection_lag_status": "MEASURED",
+      "detection_lag_source": "reports/audit8/FEED_BLOCK_MAPPING.json:sequencer_feed_processing_lag",
+      "submit_latency_blocks": 1.0,
+      "submit_latency_status": "MEASURED",
+      "submit_latency_source": "evidence/audit10/evidence/latency_sequencer.txt:Chengdu_WAN_transit_to_us_east_2",
+      "calculation_time_blocks": 0.01,
+      "calculation_time_status": "ASSUMED",
+      "calculation_time_source": "Engine internal Rust computation budget (<5ms)",
+      "monthly_operational_cost_usd": 120.0,
+      "cost_status": "ASSUMED",
+      "cost_source": "Local server hardware amortization ($60/mo) + 100M broadband ($40/mo) + power/maintenance ($20/mo)",
+      "hardware_notes": "Dedicated 8-core / 32GB RAM / 2TB NVMe local server running op-geth/reth replica in Chengdu."
+    },
+    "P2": {
+      "tier_id": "P2",
+      "name": "us-east-2 Co-located Node / Executor",
+      "description": "Dedicated execution node / lightweight executor co-located in AWS us-east-2 near Sequencer (3.142.9.34)",
+      "detection_lag_blocks": 0.0,
+      "detection_lag_status": "ASSUMED",
+      "detection_lag_source": "evidence/audit10/evidence/latency_sequencer.txt:intra_region_aws_us_east_2_local_lan",
+      "submit_latency_blocks": 0.05,
+      "submit_latency_status": "ASSUMED",
+      "submit_latency_source": "evidence/audit10/evidence/latency_sequencer.txt:intra_region_aws_ec2_to_sequencer_transit_50ms",
+      "calculation_time_blocks": 0.01,
+      "calculation_time_status": "ASSUMED",
+      "calculation_time_source": "Engine internal Rust computation budget (<5ms)",
+      "monthly_operational_cost_usd": 300.0,
+      "cost_status": "ASSUMED",
+      "cost_source": "AWS EC2 c6i.2xlarge ($245/mo) + gp3 500GB EBS ($40/mo) + outbound data transfer ($15/mo)",
+      "hardware_notes": "AWS us-east-2 compute instance co-located within ~50ms / same-region transit of Robinhood Sequencer."
+    }
+  },
+  "counterfactual_capturability": {
+    "p0": {
+      "tier_id": "P0",
+      "name": "Chengdu + Public RPC",
+      "total_episodes_evaluated": 37,
+      "capturable_episodes_count": 2,
+      "profitable_episodes_count": 2,
+      "capturable_ratio": 0.0541,
+      "total_gross_profit_usdg": 1.714,
+      "total_net_profit_usdg": 1.5856,
+      "category_breakdown": {
+        "MAINSTREAM": {
+          "total_episodes": 13,
+          "capturable_count": 2,
+          "gross_usdg": 1.714,
+          "net_usdg": 1.5856
+        },
+        "RAMSES": {
+          "total_episodes": 12,
+          "capturable_count": 0,
+          "gross_usdg": 0.0,
+          "net_usdg": 0.0
+        },
+        "PANCAKE": {
+          "total_episodes": 12,
+          "capturable_count": 0,
+          "gross_usdg": 0.0,
+          "net_usdg": 0.0
+        }
+      },
+      "survival_blocks": {
+        "min": 172927.0,
+        "p50": 575888.0,
+        "p90": 575888.0,
+        "max": 575888.0
+      }
+    },
+    "p1": {
+      "tier_id": "P1",
+      "name": "Chengdu Local Node + Feed",
+      "total_episodes_evaluated": 37,
+      "capturable_episodes_count": 37,
+      "profitable_episodes_count": 37,
+      "capturable_ratio": 1.0,
+      "total_gross_profit_usdg": 34.814,
+      "total_net_profit_usdg": 32.4386,
+      "category_breakdown": {
+        "MAINSTREAM": {
+          "total_episodes": 13,
+          "capturable_count": 13,
+          "gross_usdg": 19.49,
+          "net_usdg": 18.6554
+        },
+        "RAMSES": {
+          "total_episodes": 12,
+          "capturable_count": 12,
+          "gross_usdg": 4.668,
+          "net_usdg": 3.8976
+        },
+        "PANCAKE": {
+          "total_episodes": 12,
+          "capturable_count": 12,
+          "gross_usdg": 10.656,
+          "net_usdg": 9.8856
+        }
+      },
+      "survival_blocks": {
+        "min": 12.0,
+        "p50": 12.0,
+        "p90": 12.0,
+        "max": 575888.0
+      }
+    },
+    "p2": {
+      "tier_id": "P2",
+      "name": "us-east-2 Co-located Node / Executor",
+      "total_episodes_evaluated": 37,
+      "capturable_episodes_count": 37,
+      "profitable_episodes_count": 37,
+      "capturable_ratio": 1.0,
+      "total_gross_profit_usdg": 34.814,
+      "total_net_profit_usdg": 32.4386,
+      "category_breakdown": {
+        "MAINSTREAM": {
+          "total_episodes": 13,
+          "capturable_count": 13,
+          "gross_usdg": 19.49,
+          "net_usdg": 18.6554
+        },
+        "RAMSES": {
+          "total_episodes": 12,
+          "capturable_count": 12,
+          "gross_usdg": 4.668,
+          "net_usdg": 3.8976
+        },
+        "PANCAKE": {
+          "total_episodes": 12,
+          "capturable_count": 12,
+          "gross_usdg": 10.656,
+          "net_usdg": 9.8856
+        }
+      },
+      "survival_blocks": {
+        "min": 12.0,
+        "p50": 12.0,
+        "p90": 12.0,
+        "max": 575888.0
+      }
+    }
+  },
+  "incremental_analysis": {
+    "p1_minus_p0_incremental_net_usdg": 30.853,
+    "p2_minus_p1_incremental_net_usdg": 0.0,
+    "p1_period_operational_cost_usd": 37.35,
+    "p2_period_operational_cost_usd": 93.37,
+    "p1_net_edge_covers_node_cost": false,
+    "p2_incremental_covers_cost": false
+  },
+  "multistream_breakdown": {
+    "atomic_arbitrage_by_capital": {
+      "capital_100_usdg": {
+        "own_capital_usdg": 100.0,
+        "p0_net_usdg": 0.9154,
+        "p1_net_usdg": 18.7284,
+        "p2_net_usdg": 18.7284
+      },
+      "capital_300_usdg": {
+        "own_capital_usdg": 300.0,
+        "p0_net_usdg": 1.5856,
+        "p1_net_usdg": 32.4386,
+        "p2_net_usdg": 32.4386
+      },
+      "capital_500_usdg": {
+        "own_capital_usdg": 500.0,
+        "p0_net_usdg": 2.047,
+        "p1_net_usdg": 41.8781,
+        "p2_net_usdg": 41.8781
+      },
+      "capital_1000_usdg": {
+        "own_capital_usdg": 1000.0,
+        "p0_net_usdg": 2.537,
+        "p1_net_usdg": 51.9018,
+        "p2_net_usdg": 51.9018
+      }
+    },
+    "flashloan_uplift": {
+      "status": "POSITIVE_UPLIFT_OBSERVED",
+      "description": "Flashloans allow sizing trades to market depth without increasing capital requirement",
+      "latency_impact": "Flashloan executes in same atomic bundle; does NOT alter duration or latency requirement",
+      "tested_samples_count": 25,
+      "mean_uplift_per_sample_usdg": 0.6288,
+      "aggregate_simulated_flash_uplift_usdg": 15.72,
+      "sources": [
+        {
+          "source": "morpho_blue",
+          "fee_bps": 0.0,
+          "status": "VERIFIED_ZERO_FEE"
+        },
+        {
+          "source": "uniswap_v4_flash_accounting",
+          "fee_bps": 0.0,
+          "status": "VERIFIED_ZERO_FEE"
+        },
+        {
+          "source": "uniswap_v3_flash",
+          "fee_bps": 5.0,
+          "status": "AVAILABLE_POOL_FEE"
+        }
+      ]
+    },
+    "morpho_liquidations": {
+      "status": "NOT_WORTH_PURSUING",
+      "seven_day_frequency_per_day": 0.0,
+      "historical_events_count": 0,
+      "empirical_realized_profit_usdg": 0.0,
+      "stress_test_potential_profit_usdg": 843.18,
+      "verdict_reason": "RH Earn borrowers maintain high collateral health (>1.25 HF). Realized empirical liquidation edge is zero."
+    },
+    "stock_tokens_slow_drift": {
+      "status": "NON_ATOMIC_ROUTE_DETECTED",
+      "accounting_treatment": "EXPLICITLY_SEPARATED_NON_ATOMIC",
+      "atomic_profit_contribution_usdg": 0.0,
+      "description": "24/7 DEX pricing vs 24/5 Chainlink oracle divergence on tokenized US equities",
+      "risk_profile": "Non-atomic; requires off-chain hedging (e.g. Hyperliquid HIP-3 / Perpetra) with duration of minutes to hours",
+      "tracked_tokens": [
+        "NVDA",
+        "AAPL",
+        "TSLA",
+        "HOOD"
+      ],
+      "mean_divergence_bps": {
+        "market_open": 5.43,
+        "post_market": 22.3,
+        "weekend": 40.99
+      },
+      "caution": "MUST NOT be aggregated into atomic arbitrage edge due to inventory & counterparty execution risk."
+    },
+    "research_utility_valuation": {
+      "status": "VALUABLE_RESEARCH_UTILITY_NON_REVENUE",
+      "accounting_treatment": "ZERO_DIRECT_ARBITRAGE_EDGE_INFLATION",
+      "direct_profit_added_usdg": 0.0,
+      "utility_components": [
+        {
+          "feature": "Unlimited debug_traceTransaction & state replay",
+          "utility": "Enables microsecond execution trace analysis, failure root cause post-mortems, and exact QuoterV2 replay."
+        },
+        {
+          "feature": "Full historical state & archive access",
+          "utility": "Eliminates official RPC 1-hour pruning limit, unlocking deep historical backtesting."
+        },
+        {
+          "feature": "Zero-rate-limit batch eth_call & state overrides",
+          "utility": "Eliminates 0.25 req/s IP throttles and Cloudflare 429 backoffs for real-time monitoring."
+        },
+        {
+          "feature": "Resident feed & event capture data base",
+          "utility": "Provides authoritative data export pipeline for sister projects (S6 shared export)."
+        }
+      ]
+    }
+  }
+}
