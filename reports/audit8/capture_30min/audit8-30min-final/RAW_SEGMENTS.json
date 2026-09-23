@@ -1,0 +1,59 @@
+{
+  "run_id": "audit8-30min-final",
+  "segments": [
+    {
+      "byte_size": 16998710,
+      "file_name": "segment_000000.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000000.jsonl",
+      "record_count": 75,
+      "sealed": true,
+      "segment_id": "segment_000000",
+      "sha256": "0x2c6182cc5ade4e1b6c1c11911715faa0fd80cc00a47660101426bda5e8cbd313"
+    },
+    {
+      "byte_size": 16891734,
+      "file_name": "segment_000001.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000001.jsonl",
+      "record_count": 92,
+      "sealed": true,
+      "segment_id": "segment_000001",
+      "sha256": "0x77b2bfe4f7283cbad95c18c99641b3ad3fdb6414efadaca2f06f12a8d22989fb"
+    },
+    {
+      "byte_size": 16791867,
+      "file_name": "segment_000002.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000002.jsonl",
+      "record_count": 90,
+      "sealed": true,
+      "segment_id": "segment_000002",
+      "sha256": "0xbc3ad28bdb66e9ed8203049a1619c2cc9c9d719a1b1cb3f6444082ccde6dd7c3"
+    },
+    {
+      "byte_size": 16828575,
+      "file_name": "segment_000003.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000003.jsonl",
+      "record_count": 60,
+      "sealed": true,
+      "segment_id": "segment_000003",
+      "sha256": "0x464bf64a92e2cef7956ba70bb076f08d134e5a33370d0e7eb81fae69856431bd"
+    },
+    {
+      "byte_size": 17128653,
+      "file_name": "segment_000004.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000004.jsonl",
+      "record_count": 88,
+      "sealed": true,
+      "segment_id": "segment_000004",
+      "sha256": "0x1b8e99953469a366d4f8c5c1bd4794f695ea47a0e873816e65da952367ef4d23"
+    },
+    {
+      "byte_size": 8796810,
+      "file_name": "segment_000005.jsonl",
+      "file_path": "data/raw_capture/audit8-30min-final/segment_000005.jsonl",
+      "record_count": 45,
+      "sealed": true,
+      "segment_id": "segment_000005",
+      "sha256": "0xe54f871b57dacba04684a05406f1a35f1224c5b337758358e5b49f3f18bf31c2"
+    }
+  ]
+}

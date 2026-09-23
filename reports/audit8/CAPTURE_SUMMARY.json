@@ -1,0 +1,21 @@
+{
+  "bytes_captured": 39922866,
+  "coverage_status": "PARTIAL_COVERAGE",
+  "end_block": 69929654,
+  "http_429_count": 0,
+  "last_durable_block": 69922932,
+  "last_observed_head": 69929654,
+  "live_pnl": null,
+  "market_ready": false,
+  "message": "PARTIAL_CAPTURE: 450 records captured across 6 segment(s)",
+  "next_block": 69922933,
+  "pending_backlog_blocks": 6722,
+  "records_captured": 450,
+  "requested_start_block": 69911734,
+  "rpc_requests_count": 450,
+  "run_id": "audit8-30min-final",
+  "segments_created": 6,
+  "start_block": 69911783,
+  "status": "PARTIAL_CAPTURE",
+  "stop_reason": "STOP_REASON_DURATION_REACHED"
+}

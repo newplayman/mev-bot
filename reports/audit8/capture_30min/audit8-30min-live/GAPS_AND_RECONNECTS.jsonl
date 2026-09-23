@@ -1,0 +1,4 @@
+{"details":"Capture session audit8-30min-live initialized with profile READONLY_CAPTURE","event_type":"SESSION_INIT","timestamp_utc":"2026-09-22T19:33:23.855Z"}
+{"event_type":"HTTP_429_RATE_LIMIT","retry_after_ms":30000,"timestamp_utc":"2026-09-22T19:34:52.342Z"}
+{"details":"Switched provider from robinhood-rpc-primary to robinhood-rpc-secondary","event_type":"FAILOVER_SWITCH","timestamp_utc":"2026-09-22T19:34:52.342Z"}
+{"event_type":"ACCESS_DENIED","timestamp_utc":"2026-09-22T19:34:57.200Z"}

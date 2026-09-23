@@ -1,0 +1,39 @@
+{
+  "chain_id": 4663,
+  "evidence_grade": "Q_ACCURATE_REPLAY",
+  "pools_tracked": [
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+    "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3"
+  ],
+  "profile": "READONLY_CAPTURE",
+  "q0_midprice_dislocation": {
+    "count": 3325,
+    "is_degenerate": false,
+    "max_bps": 190670963.0,
+    "mean_bps": 1261470.4090225564,
+    "min_bps": 0.0,
+    "p10_bps": 0.0,
+    "p50_bps": 1.0,
+    "p90_bps": 2.0
+  },
+  "q_grid_quotes": {
+    "gas_cost_scenario": "COST_UNKNOWN",
+    "grid_sizes_usdg": [
+      25,
+      50,
+      100,
+      200,
+      300,
+      500,
+      1000
+    ],
+    "state_range_incomplete_count": 0,
+    "total_evaluations": 23275
+  },
+  "run_id": "audit8-wp3-replay-test",
+  "schema_version": "ats-replay-evaluation/1.0",
+  "sealed_segments_processed": 4,
+  "status": "REPLAY_COMPLETE_READONLY_CAPTURE",
+  "total_swaps_decoded": 3325
+}

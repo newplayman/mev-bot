@@ -1,0 +1,21 @@
+{
+  "probed_at_utc": "2026-09-22T19:38:40.338Z",
+  "profile": "READONLY_CAPTURE",
+  "providers": [
+    {
+      "account": "rh-free-quota-1",
+      "allowed_host": "rpc.mainnet.chain.robinhood.com",
+      "capabilities": {
+        "eth_blockNumber": "SUCCESS",
+        "eth_chainId": "SUCCESS",
+        "eth_getBlockByHash": "NOT_RUN",
+        "eth_getLogs": "SUCCESS"
+      },
+      "endpoint_env": "ATS_ROBINHOOD_RPC_HTTP",
+      "id": "robinhood-rpc-primary",
+      "kind": "https",
+      "status": "SUCCESS",
+      "verified_chain_id": "0x1237"
+    }
+  ]
+}

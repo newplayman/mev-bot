@@ -1,0 +1,406 @@
+{
+  "run_id": "audit8-30min-final",
+  "sample_count": 50,
+  "samples": [
+    {
+      "bytes": 43,
+      "hash": "0x75ea0f516604d743a7a785da0919b7b26debc20e260ff9d0a045c6cfa40f876f",
+      "offset": 0,
+      "segment": "segment_000000",
+      "seq": 1,
+      "type": "eth_chainId"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xc98cda282c68d1660c78e7581d1d9c4949334a323e2f4c483e318af27abccb47",
+      "offset": 686,
+      "segment": "segment_000000",
+      "seq": 2,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 175092,
+      "hash": "0x1d05f6b851bbe3e58027faa401223083b1ea192915e737ec3edbc2742108576b",
+      "offset": 1396,
+      "segment": "segment_000000",
+      "seq": 3,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x61f6bb3d99f7ecc15a36473e86f911607e72f6b65068a3eb3d66f8b98f0e9e5f",
+      "offset": 410579,
+      "segment": "segment_000000",
+      "seq": 4,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 356131,
+      "hash": "0x999f24deeaf8c46906563b9302c9ed62819a37a001bef6857f585970cf1b97e2",
+      "offset": 411293,
+      "segment": "segment_000000",
+      "seq": 5,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x9c1072506c027ef0401303802bfaf74bb7c893dc571da914475a8f6e2acb04d5",
+      "offset": 1242906,
+      "segment": "segment_000000",
+      "seq": 6,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 173303,
+      "hash": "0xce44c05ce58a57dc3fa2342fac7a1b7bb1b95768afd406b8d3f863d25727b631",
+      "offset": 1243621,
+      "segment": "segment_000000",
+      "seq": 7,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x509f37d3a15023d109e654915ac62e7e03f79441be0e03651561fd94ea998b3c",
+      "offset": 1648635,
+      "segment": "segment_000000",
+      "seq": 8,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 174763,
+      "hash": "0xaad62e4c3d44e87f7d1c56f6921e358d9a28f765dfed6432ab9bf50484307962",
+      "offset": 1649350,
+      "segment": "segment_000000",
+      "seq": 9,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x0414290f7290d455b7a555b648acda8cdac2b5af63e37d5552fab409b8a5b3a0",
+      "offset": 2057772,
+      "segment": "segment_000000",
+      "seq": 10,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 164726,
+      "hash": "0x8cd86aba118eaa3277ef911faae7fb95d7602226c9fe602a310b8c19ee479010",
+      "offset": 2058489,
+      "segment": "segment_000000",
+      "seq": 11,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x53fd484185af85eeaec011efe3a4dea6669f5d09d27c2917156edd3ccc2a2e75",
+      "offset": 2443492,
+      "segment": "segment_000000",
+      "seq": 12,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 404527,
+      "hash": "0x8915565812bca1b3341d83666cc0f91bfbe2ecce85dc615b8c1c3de103e382d5",
+      "offset": 2444209,
+      "segment": "segment_000000",
+      "seq": 13,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xbbf09b9c1486ac21bc92e71961e6d5926876767ea3df1434f3a53c49809d80fe",
+      "offset": 3388749,
+      "segment": "segment_000000",
+      "seq": 14,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 308956,
+      "hash": "0x6e9cbd115fd68d45c78c3b644fe0e5910a85ff6469af487d0591542206be8f47",
+      "offset": 3389466,
+      "segment": "segment_000000",
+      "seq": 15,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x936e406a98453d5527782b3395c12a8016ddf748904dd1dd0a7de62326e0d4a0",
+      "offset": 4111007,
+      "segment": "segment_000000",
+      "seq": 16,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 240485,
+      "hash": "0x3899aa86d5b5767cc31a42868798db7ea6e24975595cd688d2617d9a69d66d8f",
+      "offset": 4111724,
+      "segment": "segment_000000",
+      "seq": 17,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x153c149c5fdf24c06a55f9398192fad6c06e6b28be67784bec7ca33a5d39f3d8",
+      "offset": 4673498,
+      "segment": "segment_000000",
+      "seq": 18,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 374898,
+      "hash": "0x97ef5537dba27d0c68c0ae0efa3f880ad32380d37fc7142fcf860fd339828dac",
+      "offset": 4674215,
+      "segment": "segment_000000",
+      "seq": 19,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xe7d87445e65b1fd15d406d3ea1165f2c70310fd50e9922fbf166c5138d2fd165",
+      "offset": 5549618,
+      "segment": "segment_000000",
+      "seq": 20,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 177911,
+      "hash": "0xc3715968a51722ee0d4817dd0f1cefb379e03d070cd4071f3d8bd36ddd881004",
+      "offset": 5550335,
+      "segment": "segment_000000",
+      "seq": 21,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xfb7a8fa5783becfef6c830ea47b35a1d7b7948d42bf4d78924885b3eaf4ba79e",
+      "offset": 5966103,
+      "segment": "segment_000000",
+      "seq": 22,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 185048,
+      "hash": "0xa92a20e2dc34f2a5a00891f8f3e8dc713c2a644a70d07aad49459ea9ae34f9f2",
+      "offset": 5966820,
+      "segment": "segment_000000",
+      "seq": 23,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x37df3f31a71d711908eb4c6061c392318e458e1c3a4d50add41b16599046c582",
+      "offset": 6399241,
+      "segment": "segment_000000",
+      "seq": 24,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 205731,
+      "hash": "0x061938071da19212ac548d9add88ee8a6098d15ce3acf71c522a63c1864b340d",
+      "offset": 6399958,
+      "segment": "segment_000000",
+      "seq": 25,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xaac411587b7dd222599362db8a62072ab37a7610d19b3a112257f4041cea692b",
+      "offset": 6880638,
+      "segment": "segment_000000",
+      "seq": 26,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 250247,
+      "hash": "0xb29f2c745e6d41d73f391a1ab5d24f5bb0bfbc5f703adb53b71b0356e6b0d541",
+      "offset": 6881355,
+      "segment": "segment_000000",
+      "seq": 27,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xb3667fa69a4a089d6785a0286d5de098020ead86faa2a51acbe78d7dd4424b32",
+      "offset": 7465908,
+      "segment": "segment_000000",
+      "seq": 28,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 284747,
+      "hash": "0x5af3aae00acfc19248cd1a2b95ac9eb50e5fde3330c548f473d096c0bb7d3166",
+      "offset": 7466626,
+      "segment": "segment_000000",
+      "seq": 29,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x7b130d9e8d3b6f9844021c3b41f5400a4071d01ad9471cd882f15c555f57008d",
+      "offset": 8131679,
+      "segment": "segment_000000",
+      "seq": 30,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 490404,
+      "hash": "0x898fff61dcd62e654bf078eccff6470529eeea9c8d4ec1e245f14607d5da53ac",
+      "offset": 8132397,
+      "segment": "segment_000000",
+      "seq": 31,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x03a666a6850753a833c5b2b37f39825e7d8e1cab3adb9aaf58c271f951767ca5",
+      "offset": 9277315,
+      "segment": "segment_000000",
+      "seq": 32,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 208020,
+      "hash": "0xcd88e8de033aa1fb9289e65ea86e030a862f6404be77bfbede666090450a8a8c",
+      "offset": 9278033,
+      "segment": "segment_000000",
+      "seq": 33,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x548d17e8b4fe63372e37e83793b3634c777a14466a44dde49843a7c398ab5dd9",
+      "offset": 9764055,
+      "segment": "segment_000000",
+      "seq": 34,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 118648,
+      "hash": "0x413d78c6049960a661f5dba0494807b202bfc765930af3c9937824a91ed845ac",
+      "offset": 9764773,
+      "segment": "segment_000000",
+      "seq": 35,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xa29f41903d97915e8ceffa8b3bb32b28b37b4396b091f08eb923691e043b1369",
+      "offset": 10042263,
+      "segment": "segment_000000",
+      "seq": 36,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 124712,
+      "hash": "0xb90c8433dcf2b5d1426ee42ccf8d80b47ded033b9dcb73496e4c7ae3535c27dd",
+      "offset": 10042982,
+      "segment": "segment_000000",
+      "seq": 37,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x1d8964d5464d9653e96ea0d980e451546fcab63b4651973c8907981d1850692e",
+      "offset": 10334621,
+      "segment": "segment_000000",
+      "seq": 38,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 93657,
+      "hash": "0xe974e26207530b55e811c906aec1c8359e6d28280625e79a4aee534af43adb85",
+      "offset": 10335340,
+      "segment": "segment_000000",
+      "seq": 39,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x57c3c6b953056e7473327cd00f0957ce293a57c1534894df0543155b91013aeb",
+      "offset": 10554515,
+      "segment": "segment_000000",
+      "seq": 40,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 172102,
+      "hash": "0x8675a34aafb6fd7d1bb7c3b91dbcb3de601cb48b613fddd74cf4dab30b3627fd",
+      "offset": 10555234,
+      "segment": "segment_000000",
+      "seq": 41,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x4066355b551275f5cad729081901e4b8aeac3fd999652207fc433a309a2fd3ff",
+      "offset": 10957451,
+      "segment": "segment_000000",
+      "seq": 42,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 359415,
+      "hash": "0x44e3cd8eaf58970048640f082c2a30bf173725f8c3cc55bfa4eb2d18838ddb86",
+      "offset": 10958170,
+      "segment": "segment_000000",
+      "seq": 43,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x22bbf34755ec10a2d29b9f2bff2d1b84773329de28e6a7fd95d09a8b058534e4",
+      "offset": 11797448,
+      "segment": "segment_000000",
+      "seq": 44,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 149569,
+      "hash": "0x5601091d0ced81b4840634dcc30d47343fdd748fec7760897ee792f3c0cf8e12",
+      "offset": 11798167,
+      "segment": "segment_000000",
+      "seq": 45,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0x96a227840cf331726c56236a2011c8f35e4fbecceed57415e3c1f33fd9969fa0",
+      "offset": 12147807,
+      "segment": "segment_000000",
+      "seq": 46,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 138533,
+      "hash": "0x4b73230e311215c288159d23964437d23377f9a1f82b98d6ca3c5a900fc6b15b",
+      "offset": 12148526,
+      "segment": "segment_000000",
+      "seq": 47,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xe052474c83ac3a4f2d63596df69fcf8bad0e2388eaa033988cb11dde52a4d559",
+      "offset": 12472414,
+      "segment": "segment_000000",
+      "seq": 48,
+      "type": "eth_blockNumber"
+    },
+    {
+      "bytes": 129697,
+      "hash": "0xc54b2ad21bea37706162c38125c23f0819afe59ee9908fc495e72cea41e26a2f",
+      "offset": 12473133,
+      "segment": "segment_000000",
+      "seq": 49,
+      "type": "eth_getLogs"
+    },
+    {
+      "bytes": 46,
+      "hash": "0xd4602a3197de1e46d6451fdab955fd4e8fcd713919b21041538b882af404068d",
+      "offset": 12776405,
+      "segment": "segment_000000",
+      "seq": 50,
+      "type": "eth_blockNumber"
+    }
+  ]
+}

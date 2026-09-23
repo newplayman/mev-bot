@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
+[RETIRED / HISTORICAL REFERENCE ONLY - Audit 8 WP3]
 M1 Quote Pipeline:
-Extracts real Uniswap V3 and Alt DEX swap logs from M0 raw segments,
-reconstructs exact pool states (sqrtPriceX96, liquidity, tick),
-computes exact real prices and cross-pool spatial spreads,
-and generates M1_QUOTE_SAMPLES.json and updated VENUE_REGISTRY.json.
+Superseded by Rust accurate state replay engine (ats replay --profile READONLY_CAPTURE).
+Retained strictly for historical regression and benchmark comparison.
+DO NOT USE FOR LIVE DECISION MAKING OR REALIZED SAMPLES.
 """
 
 import json

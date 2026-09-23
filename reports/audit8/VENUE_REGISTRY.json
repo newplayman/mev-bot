@@ -1,0 +1,60 @@
+{
+  "schema_version": "ats-venue-registry/1.0",
+  "chain_id": 4663,
+  "generated_at": "2026-09-22T20:26:21Z",
+  "status": "EVENT_DRIVEN_VERIFIED",
+  "source_tools": "tools/wp2_catalog_builder.py",
+  "sources": [
+    "https://docs.robinhood.com/chain/connecting/",
+    "https://developers.uniswap.org/deployments.json"
+  ],
+  "venues": [
+    {
+      "name": "uniswap_v4",
+      "status": "MODEL_READY_PLAIN_ONLY",
+      "model_family": "v4",
+      "pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "total_pools_created": 862295,
+      "plain_pools_eligible": 567751,
+      "hooked_pools_quarantined": 294544,
+      "official_docs_url": "https://docs.uniswap.org/contracts/v4/overview",
+      "official_address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Hooked pools quarantined; only plain unhooked pools eligible"
+    },
+    {
+      "name": "uniswap_v3",
+      "status": "MODEL_READY",
+      "model_family": "v3",
+      "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "total_pools_created": 288853,
+      "official_docs_url": "https://docs.uniswap.org/contracts/v3/overview",
+      "official_address": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Models tested offline; execution broadcasting disabled"
+    },
+    {
+      "name": "ramsesx",
+      "status": "UNMODELED_ADAPTER",
+      "model_family": "v3_fork",
+      "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
+      "total_pools_created": 0,
+      "official_docs_url": "https://docs.ramses.exchange/",
+      "official_address": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Adapter unmodeled in engine state machine"
+    },
+    {
+      "name": "unidentified_factories",
+      "status": "UNIDENTIFIED",
+      "model_family": "unknown",
+      "contracts": [
+        "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
+        "0xece6ecd61177336ea6fb9b17937ac439d85ee20b",
+        "0x16494a80e08bcb9285d87b67149d7b01774d82f8"
+      ],
+      "atomic_composability_verified": false,
+      "exclusion_reason": "Unidentified deployment"
+    }
+  ]
+}

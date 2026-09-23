@@ -12,3 +12,4 @@ rust/target/
 *.key
 __pycache__/
 *.py[cod]
+reports/**/cache/

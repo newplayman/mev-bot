@@ -1,0 +1,276 @@
+{
+  "schema_version": "ats-feed-analysis/1.0",
+  "chain_id": 4663,
+  "feed_endpoint": "wss://feed.mainnet.chain.robinhood.com",
+  "protocol_version": "Arbitrum-Feed-Client-Version: 2",
+  "server_headers_handling": "Duplicate server-timing headers merged (RFC 7230 compliant)",
+  "status": "EMPIRICAL_VERIFIED",
+  "us_vps_session": {
+    "duration_sec": 600.268,
+    "messages_received": 6004,
+    "bytes_received": 171768082,
+    "avg_bytes_per_sec": 286152.47,
+    "avg_messages_per_sec": 10.0,
+    "avg_txs_per_sec": 243.02,
+    "txs_per_message_mean": 24.3,
+    "sequence_range": [
+      69865346,
+      69871349
+    ],
+    "gaps": 0,
+    "duplicates": 0,
+    "reconnects": 0,
+    "daily_bandwidth_gb": 24.72
+  },
+  "chengdu_session": {
+    "duration_sec": 600.268,
+    "messages_received": 6001,
+    "bytes_received": 171718906,
+    "avg_bytes_per_sec": 286070.22,
+    "avg_messages_per_sec": 10.0,
+    "sequence_range": [
+      69865343,
+      69871343
+    ],
+    "gaps": 0,
+    "duplicates": 0
+  },
+  "audit_baseline_deviations": {
+    "bandwidth_bps": {
+      "target": 286864,
+      "observed": 286152.47,
+      "deviation_pct": 0.25,
+      "passed": true
+    },
+    "messages_per_sec": {
+      "target": 10.03,
+      "observed": 10.0,
+      "deviation_pct": 0.3,
+      "passed": true
+    },
+    "txs_per_message": {
+      "target": 24.55,
+      "observed": 24.3,
+      "deviation_pct": 1.01,
+      "passed": true
+    }
+  },
+  "rpc_head_lag_vs_feed": {
+    "n_samples": 26,
+    "min_blocks": 7,
+    "p10_blocks": 8.0,
+    "median_blocks": 10.0,
+    "p90_blocks": 12.5,
+    "max_blocks": 17
+  },
+  "sample_verified_offsets": [
+    {
+      "sample_utc_ns": 1790101282043850280,
+      "l2_block_number": 69865532,
+      "l2_timestamp": 1790101280,
+      "l2_tx_count": 28,
+      "latest_sequence_number": 69865545,
+      "seq_to_l2_offset": 13
+    },
+    {
+      "sample_utc_ns": 1790101302614768034,
+      "l2_block_number": 69865739,
+      "l2_timestamp": 1790101301,
+      "l2_tx_count": 27,
+      "latest_sequence_number": 69865749,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101323229918481,
+      "l2_block_number": 69865945,
+      "l2_timestamp": 1790101321,
+      "l2_tx_count": 30,
+      "latest_sequence_number": 69865954,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101343830395152,
+      "l2_block_number": 69866151,
+      "l2_timestamp": 1790101342,
+      "l2_tx_count": 30,
+      "latest_sequence_number": 69866160,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101390022954999,
+      "l2_block_number": 69866608,
+      "l2_timestamp": 1790101388,
+      "l2_tx_count": 25,
+      "latest_sequence_number": 69866619,
+      "seq_to_l2_offset": 11
+    },
+    {
+      "sample_utc_ns": 1790101410584352135,
+      "l2_block_number": 69866815,
+      "l2_timestamp": 1790101409,
+      "l2_tx_count": 32,
+      "latest_sequence_number": 69866825,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101431167273626,
+      "l2_block_number": 69867007,
+      "l2_timestamp": 1790101430,
+      "l2_tx_count": 30,
+      "latest_sequence_number": 69867016,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101451778705241,
+      "l2_block_number": 69867209,
+      "l2_timestamp": 1790101450,
+      "l2_tx_count": 26,
+      "latest_sequence_number": 69867220,
+      "seq_to_l2_offset": 11
+    },
+    {
+      "sample_utc_ns": 1790101472371969379,
+      "l2_block_number": 69867415,
+      "l2_timestamp": 1790101471,
+      "l2_tx_count": 29,
+      "latest_sequence_number": 69867425,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101492958349344,
+      "l2_block_number": 69867641,
+      "l2_timestamp": 1790101490,
+      "l2_tx_count": 25,
+      "latest_sequence_number": 69867658,
+      "seq_to_l2_offset": 17
+    },
+    {
+      "sample_utc_ns": 1790101513572252342,
+      "l2_block_number": 69867855,
+      "l2_timestamp": 1790101512,
+      "l2_tx_count": 28,
+      "latest_sequence_number": 69867863,
+      "seq_to_l2_offset": 8
+    },
+    {
+      "sample_utc_ns": 1790101534167650665,
+      "l2_block_number": 69868050,
+      "l2_timestamp": 1790101532,
+      "l2_tx_count": 26,
+      "latest_sequence_number": 69868066,
+      "seq_to_l2_offset": 16
+    },
+    {
+      "sample_utc_ns": 1790101554752275903,
+      "l2_block_number": 69868261,
+      "l2_timestamp": 1790101553,
+      "l2_tx_count": 22,
+      "latest_sequence_number": 69868271,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101600614655363,
+      "l2_block_number": 69868718,
+      "l2_timestamp": 1790101599,
+      "l2_tx_count": 21,
+      "latest_sequence_number": 69868727,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101621198274872,
+      "l2_block_number": 69868924,
+      "l2_timestamp": 1790101620,
+      "l2_tx_count": 26,
+      "latest_sequence_number": 69868932,
+      "seq_to_l2_offset": 8
+    },
+    {
+      "sample_utc_ns": 1790101641786863370,
+      "l2_block_number": 69869125,
+      "l2_timestamp": 1790101640,
+      "l2_tx_count": 28,
+      "latest_sequence_number": 69869137,
+      "seq_to_l2_offset": 12
+    },
+    {
+      "sample_utc_ns": 1790101662380448259,
+      "l2_block_number": 69869331,
+      "l2_timestamp": 1790101661,
+      "l2_tx_count": 20,
+      "latest_sequence_number": 69869341,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101682984216263,
+      "l2_block_number": 69869537,
+      "l2_timestamp": 1790101681,
+      "l2_tx_count": 16,
+      "latest_sequence_number": 69869546,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101703588215193,
+      "l2_block_number": 69869741,
+      "l2_timestamp": 1790101702,
+      "l2_tx_count": 35,
+      "latest_sequence_number": 69869748,
+      "seq_to_l2_offset": 7
+    },
+    {
+      "sample_utc_ns": 1790101724164988417,
+      "l2_block_number": 69869942,
+      "l2_timestamp": 1790101722,
+      "l2_tx_count": 23,
+      "latest_sequence_number": 69869953,
+      "seq_to_l2_offset": 11
+    },
+    {
+      "sample_utc_ns": 1790101744756526430,
+      "l2_block_number": 69870148,
+      "l2_timestamp": 1790101743,
+      "l2_tx_count": 14,
+      "latest_sequence_number": 69870158,
+      "seq_to_l2_offset": 10
+    },
+    {
+      "sample_utc_ns": 1790101765337387264,
+      "l2_block_number": 69870354,
+      "l2_timestamp": 1790101764,
+      "l2_tx_count": 12,
+      "latest_sequence_number": 69870363,
+      "seq_to_l2_offset": 9
+    },
+    {
+      "sample_utc_ns": 1790101785931322576,
+      "l2_block_number": 69870560,
+      "l2_timestamp": 1790101784,
+      "l2_tx_count": 13,
+      "latest_sequence_number": 69870568,
+      "seq_to_l2_offset": 8
+    },
+    {
+      "sample_utc_ns": 1790101806518777376,
+      "l2_block_number": 69870761,
+      "l2_timestamp": 1790101805,
+      "l2_tx_count": 6,
+      "latest_sequence_number": 69870773,
+      "seq_to_l2_offset": 12
+    },
+    {
+      "sample_utc_ns": 1790101827119034466,
+      "l2_block_number": 69870967,
+      "l2_timestamp": 1790101825,
+      "l2_tx_count": 14,
+      "latest_sequence_number": 69870978,
+      "seq_to_l2_offset": 11
+    },
+    {
+      "sample_utc_ns": 1790101847700399582,
+      "l2_block_number": 69871173,
+      "l2_timestamp": 1790101846,
+      "l2_tx_count": 6,
+      "latest_sequence_number": 69871180,
+      "seq_to_l2_offset": 7
+    }
+  ]
+}

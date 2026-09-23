@@ -1,0 +1,67 @@
+{
+  "schema_version": "ats-coverage-denominator/1.0",
+  "chain_id": 4663,
+  "head_block": 69934218,
+  "generated_at_utc": "2026-09-22T20:26:21Z",
+  "source_tools": "tools/wp2_catalog_builder.py",
+  "requests_used": 115,
+  "http_429_count": 2,
+  "coverage_status": {
+    "uniswap_v4": {
+      "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "coverage_of_history": "COMPLETE",
+      "total_pools_created": 862295,
+      "plain_pools": 567751,
+      "hooked_pools": 294544,
+      "dynamic_fee_pools": 192620,
+      "scanned_range": [
+        0,
+        69934218
+      ],
+      "gaps": []
+    },
+    "uniswap_v3": {
+      "address": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "coverage_of_history": "COMPLETE",
+      "total_pools_created": 288853,
+      "scanned_range": [
+        0,
+        69934218
+      ],
+      "gaps": []
+    },
+    "ramses_v3": {
+      "address": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
+      "coverage_of_history": "COMPLETE",
+      "total_pools_created": 0,
+      "scanned_range": [
+        0,
+        69934218
+      ],
+      "gaps": []
+    }
+  },
+  "activity_24h_census": {
+    "blocks_sampled": 12000,
+    "active_pools_in_sample": 4538,
+    "total_dex_swaps": 56580,
+    "v4_swaps": 35042,
+    "v4_share_pct": 61.93,
+    "v3_swaps": 19258,
+    "v3_share_pct": 34.04,
+    "ramses_pancake_swaps": 959,
+    "v2_swaps": 1321,
+    "intent_and_solver_flows": {
+      "solver_volume_events": 14611,
+      "route_trials": 4479
+    }
+  },
+  "sanity_check": {
+    "active_pools_threshold": ">= 4538",
+    "active_pools_observed": 4538,
+    "active_pools_passed": true,
+    "v4_swap_share_target": "62.0% (\u00b130%)",
+    "v4_swap_share_observed": "61.93%",
+    "v4_swap_share_passed": true
+  }
+}

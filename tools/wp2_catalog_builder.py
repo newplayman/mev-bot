@@ -38,7 +38,7 @@ TOPIC_V4_SWAP = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad71
 TOPIC_V3_SWAP = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
 
 class SafeRpcClient:
-    def __init__(self, url: str, min_interval_s: float = 3.5):
+    def __init__(self, url: str, min_interval_s: float = 4.0):
         self.url = url
         self.min_interval_s = min_interval_s
         self.last_call_time = 0.0
@@ -81,8 +81,10 @@ class SafeRpcClient:
                 if e.code == 429:
                     self.http_429_count += 1
                     retry_after = float(e.headers.get("Retry-After", 45.0))
-                    print(f"[RPC] HTTP 429 received. Cooldown {retry_after}s (attempt {attempt+1}/{max_retries})...", flush=True)
-                    time.sleep(retry_after)
+                    self.min_interval_s = max(self.min_interval_s, 4.25)
+                    cooldown = retry_after + 2.0
+                    print(f"[RPC] HTTP 429 received. Increasing interval to {self.min_interval_s}s. Cooldown {cooldown}s (attempt {attempt+1}/{max_retries})...", flush=True)
+                    time.sleep(cooldown)
                     continue
                 else:
                     raw_err = e.read().decode("utf-8", errors="ignore")
@@ -119,7 +121,7 @@ def adaptive_scan_logs(
         try:
             with open(cache_file, "r") as f:
                 cached = json.load(f)
-                if cached.get("address", "").lower() == address.lower() and cached.get("to_block", 0) <= to_block:
+                if cached.get("address", "").lower() == address.lower():
                     completed_ranges = cached.get("completed_ranges", [])
                     events = cached.get("events", [])
                     if completed_ranges:
@@ -163,18 +165,19 @@ def adaptive_scan_logs(
                 raise RuntimeError(f"Scan aborted at {curr}: {err}")
 
         logs = res.get("result") or []
-        events.extend(logs)
+        trimmed_logs = [{"topics": l.get("topics", []), "data": l.get("data", "")} for l in logs]
+        events.extend(trimmed_logs)
         completed_ranges.append({"from": curr, "to": end_b, "count": len(logs)})
         print(f"[SCAN] [{curr}..{end_b}] (span {end_b - curr + 1}): {len(logs)} logs (total: {len(events)})", flush=True)
 
-        # Adaptive expansion
-        if len(logs) < 100 and span < max_span:
+        # Adaptive expansion: double span if safely below 10,000 log limit
+        if len(logs) < 3500 and span < max_span:
             span = min(max_span, span * 2)
 
         curr = end_b + 1
 
         # Periodically flush cache
-        if cache_file and len(completed_ranges) % 5 == 0:
+        if cache_file and len(completed_ranges) % 10 == 0:
             with open(cache_file, "w") as f:
                 json.dump({
                     "address": address,

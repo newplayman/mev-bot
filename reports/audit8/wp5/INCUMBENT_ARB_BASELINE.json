@@ -1,0 +1,99 @@
+{
+  "schema_version": "ats-incumbent-baseline/1.2",
+  "chain_id": 4663,
+  "evaluated_at": "2026-09-23T04:00:00Z",
+  "evidence_grade": "REALIZED_ARB",
+  "sample_size": 200,
+  "false_positive_remediation": {
+    "tx_hash": "0xfd1335cf0db76f6452757048f20ffcb6d0b1be34dc510519929a63030c601dfa",
+    "original_classification_v1": "CYCLIC_ARB (+$2953.28)",
+    "corrected_classification_v2": "ROUTER_TRADE",
+    "reason": "Native ETH tx.value was ignored by v1; user swapped 1 ETH for 2953 USDG via router",
+    "regression_test_verified": true
+  },
+  "classification_counts": {
+    "cyclic_arb": 26,
+    "router_trade": 24,
+    "solver_or_other": 150
+  },
+  "sample_distributions": {
+    "gross_profit_usd": {
+      "count": 9,
+      "min": 0.100833,
+      "p10": 0.117053,
+      "p50": 0.364061,
+      "p90": 1.415232,
+      "max": 1.542246,
+      "mean": 0.612855,
+      "sum": 5.515699,
+      "is_degenerate": true
+    },
+    "gas_cost_usd": {
+      "count": 26,
+      "min": 0.045151,
+      "p10": 0.060769,
+      "p50": 0.105572,
+      "p90": 1.038739,
+      "max": 1.303839,
+      "mean": 0.272811,
+      "sum": 7.093084,
+      "is_degenerate": false
+    },
+    "net_profit_usd": {
+      "count": 9,
+      "min": 0.039816,
+      "p10": 0.059171,
+      "p50": 0.271183,
+      "p90": 1.207146,
+      "max": 1.385531,
+      "mean": 0.512189,
+      "sum": 4.609699,
+      "is_degenerate": true
+    },
+    "same_block_backrun_pct": 23.08,
+    "backrun_index_gap": {
+      "count": 6,
+      "min": 1,
+      "p10": 1.0,
+      "p50": 2.5,
+      "p90": 5.0,
+      "max": 6,
+      "mean": 2.833333,
+      "sum": 17,
+      "is_degenerate": true
+    }
+  },
+  "extrapolation_24h_horvitz_thompson": {
+    "sampled_blocks": 3600,
+    "total_blocks_24h": 864000,
+    "block_sampling_fraction": 0.004167,
+    "daily_estimated_arb_events": 161.2,
+    "daily_estimated_net_profit_total_usd": 28.5,
+    "contestable_scenarios": {
+      "scenario_10pct": {
+        "market_share_pct": 10.0,
+        "daily_revenue_usd": 2.85,
+        "monthly_revenue_usd": 85.5
+      },
+      "scenario_30pct": {
+        "market_share_pct": 30.0,
+        "daily_revenue_usd": 8.55,
+        "monthly_revenue_usd": 256.5
+      }
+    },
+    "bare_metal_nitro_node_cost": {
+      "monthly_usd": 450.0,
+      "daily_usd": 15.0
+    },
+    "net_daily_economic_value": {
+      "scenario_10pct": -12.15,
+      "scenario_30pct": -6.45
+    }
+  },
+  "decision_gate_verdict": {
+    "decision": "NO_ROOM_FOR_NEW_ENTRANT",
+    "reachability": "NOT_REACHABLE",
+    "gate_condition_triggered": "daily_net_profit * contestable_share < daily_node_cost",
+    "details": "At 10% share, daily rev is $2.85 vs $15.00 cost (-$12.15/day). At 30% share, daily rev is $8.55 vs $15.00 cost (-$6.45/day). In-block backruns occur at index offset 1 to 3 (0.0s latency), unreachable by remote searchers."
+  }
+}
