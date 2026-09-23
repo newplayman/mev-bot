@@ -183,7 +183,7 @@ def main():
         "total_q_grid_quotes_generated": 0,
         "total_realized_incumbent_arbs": 0,
         "economic_feasible_opportunities": 0,
-        "decision_gate_verdict": "NO_ROOM_FOR_NEW_ENTRANT / NOT_REACHABLE",
+        "decision_gate_verdict": "INSUFFICIENT_EVIDENCE",
         "status": "RUNNING_OVERNIGHT",
     }
     if PROGRESS_FILE.exists():
@@ -191,6 +191,7 @@ def main():
             with open(PROGRESS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
                 cumulative.update(saved)
+                cumulative["decision_gate_verdict"] = "INSUFFICIENT_EVIDENCE"
                 cumulative["status"] = "RUNNING_OVERNIGHT"
         except Exception:
             pass
@@ -200,6 +201,8 @@ def main():
 
     while RUNNING:
         window_idx += 1
+        while (REPORTS_DIR / f"overnight-w{window_idx:04d}").exists():
+            window_idx += 1
         window_id = f"overnight-w{window_idx:04d}"
         window_report_dir = REPORTS_DIR / window_id
         
@@ -216,6 +219,10 @@ def main():
             "--run-id", window_id,
         ]
 
+        env = os.environ.copy()
+        env["ATS_ROBINHOOD_RPC_HTTP"] = "https://rpc.mainnet.chain.robinhood.com"
+        env["ATS_ROBINHOOD_RPC_PUBLICNODE"] = "https://robinhood-rpc.publicnode.com"
+
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -223,6 +230,7 @@ def main():
                 stderr=subprocess.STDOUT,
                 text=True,
                 cwd=str(ROOT),
+                env=env,
             )
             # Stream output
             for line in proc.stdout:
