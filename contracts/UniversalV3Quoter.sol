@@ -112,7 +112,31 @@ contract UniversalV3Quoter {
     ) public returns (uint256 amountOut, int256 amount0, int256 amount1) {
         address t0 = IUniswapV3Pool(pool).token0();
         bool zeroForOne = (tokenIn == t0);
-        return quote(pool, zeroForOne, int256(amountIn), sqrtPriceLimitX96);
+        try this.quote(pool, zeroForOne, int256(amountIn), sqrtPriceLimitX96) returns (uint256 outV3, int256 a0, int256 a1) {
+            return (outV3, a0, a1);
+        } catch {
+            (bool okRes, bytes memory dRes) = pool.staticcall(hex"0902f1ac");
+            if (okRes && dRes.length >= 64) {
+                (uint112 r0, uint112 r1) = abi.decode(dRes, (uint112, uint112));
+                uint256 reserveIn = zeroForOne ? uint256(r0) : uint256(r1);
+                uint256 reserveOut = zeroForOne ? uint256(r1) : uint256(r0);
+                if (reserveIn > 0 && reserveOut > 0 && amountIn > 0) {
+                    uint256 amountInWithFee = amountIn * 997;
+                    uint256 numerator = amountInWithFee * reserveOut;
+                    uint256 denominator = (reserveIn * 1000) + amountInWithFee;
+                    amountOut = numerator / denominator;
+                    if (zeroForOne) {
+                        amount0 = int256(amountIn);
+                        amount1 = -int256(amountOut);
+                    } else {
+                        amount0 = -int256(amountOut);
+                        amount1 = int256(amountIn);
+                    }
+                    return (amountOut, amount0, amount1);
+                }
+            }
+            revert("QUOTE_FAILED");
+        }
     }
 
     struct RoundtripResult {
@@ -162,6 +186,51 @@ contract UniversalV3Quoter {
                             int256 gp = int256(outA2) - int256(amtIn);
                             if (gp > best.grossProfitUsdg) {
                                 best.sizeUsdg = s;
+                                best.direction = 2;
+                                best.leg1Out = outB2;
+                                best.leg2Out = outA2;
+                                best.grossProfitUsdg = gp;
+                            }
+                        }
+                    } catch {}
+                }
+            } catch {}
+        }
+    }
+
+    function quoteRoundtripRaw(
+        address poolA,
+        address poolB,
+        address tokQuote,
+        address tokBase,
+        uint256[] calldata amountsIn
+    ) external returns (RoundtripResult memory best) {
+        best.grossProfitUsdg = -999999999999999999;
+        for (uint256 i = 0; i < amountsIn.length; i++) {
+            uint256 amtIn = amountsIn[i];
+            try this.quoteExactInput(poolA, tokQuote, amtIn, 0) returns (uint256 outA, int256, int256) {
+                if (outA > 0) {
+                    try this.quoteExactInput(poolB, tokBase, outA, 0) returns (uint256 outB, int256, int256) {
+                        if (outB > 0) {
+                            int256 gp = int256(outB) - int256(amtIn);
+                            if (gp > best.grossProfitUsdg) {
+                                best.sizeUsdg = amtIn;
+                                best.direction = 1;
+                                best.leg1Out = outA;
+                                best.leg2Out = outB;
+                                best.grossProfitUsdg = gp;
+                            }
+                        }
+                    } catch {}
+                }
+            } catch {}
+            try this.quoteExactInput(poolB, tokQuote, amtIn, 0) returns (uint256 outB2, int256, int256) {
+                if (outB2 > 0) {
+                    try this.quoteExactInput(poolA, tokBase, outB2, 0) returns (uint256 outA2, int256, int256) {
+                        if (outA2 > 0) {
+                            int256 gp = int256(outA2) - int256(amtIn);
+                            if (gp > best.grossProfitUsdg) {
+                                best.sizeUsdg = amtIn;
                                 best.direction = 2;
                                 best.leg1Out = outB2;
                                 best.leg2Out = outA2;
