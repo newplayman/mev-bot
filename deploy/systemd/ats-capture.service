@@ -1,0 +1,22 @@
+[Unit]
+Description=ATS Real Capture Resident Supervisor Daemon (Robinhood Chain ID 4663)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+EnvironmentFile=-%h/.config/ats/secrets.env
+ExecStart=/usr/bin/python3 tools/capture_supervisor.py
+Restart=always
+RestartSec=30
+KillMode=process
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ats-capture
+
+# Resource and sandbox hygiene
+LimitNOFILE=65535
+
+[Install]
+WantedBy=default.target
