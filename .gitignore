@@ -11,7 +11,8 @@ __pycache__/
 .coverage
 
 # Data & SQLite
-data/
+data/*
+!data/market_verification/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

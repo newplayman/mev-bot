@@ -1,0 +1,520 @@
+{
+  "AAPL": {
+    "currency": "USD",
+    "symbol": "AAPL",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 345479400,
+    "regularMarketTime": 1790193601,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 337.02,
+    "regularMarketChangePercent": -0.804,
+    "fulldayPrice": 336.95,
+    "fulldayChange": -2.8,
+    "fulldayChangePercent": -0.824,
+    "fiftyTwoWeekHigh": 345.34,
+    "fiftyTwoWeekLow": 243.42,
+    "regularMarketDayHigh": 341.8,
+    "regularMarketDayLow": 335.61,
+    "regularMarketVolume": 31482942,
+    "longName": "Apple Inc.",
+    "shortName": "Apple Inc.",
+    "chartPreviousClose": 339.75,
+    "previousClose": 339.75,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "NVDA": {
+    "currency": "USD",
+    "symbol": "NVDA",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 917015400,
+    "regularMarketTime": 1790193600,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 225.51,
+    "regularMarketChangePercent": -1.468,
+    "fulldayPrice": 225.148,
+    "fulldayChange": -3.77,
+    "fulldayChangePercent": -1.647,
+    "fiftyTwoWeekHigh": 236.54,
+    "fiftyTwoWeekLow": 164.27,
+    "regularMarketDayHigh": 228.95,
+    "regularMarketDayLow": 224.02,
+    "regularMarketVolume": 86851377,
+    "longName": "NVIDIA Corporation",
+    "shortName": "NVIDIA Corporation",
+    "chartPreviousClose": 228.87,
+    "previousClose": 228.87,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "TSLA": {
+    "currency": "USD",
+    "symbol": "TSLA",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 1277818200,
+    "regularMarketTime": 1790193600,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 380.12,
+    "regularMarketChangePercent": 0.322,
+    "fulldayPrice": 379.75,
+    "fulldayChange": 0.93,
+    "fulldayChangePercent": 0.245,
+    "fiftyTwoWeekHigh": 498.83,
+    "fiftyTwoWeekLow": 297.38,
+    "regularMarketDayHigh": 386.7,
+    "regularMarketDayLow": 377.575,
+    "regularMarketVolume": 32914670,
+    "longName": "Tesla, Inc.",
+    "shortName": "Tesla, Inc.",
+    "chartPreviousClose": 378.9,
+    "previousClose": 378.9,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "GOOGL": {
+    "currency": "USD",
+    "symbol": "GOOGL",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 1092922200,
+    "regularMarketTime": 1790193601,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 337.83,
+    "regularMarketChangePercent": -3.796,
+    "fulldayPrice": 338.899,
+    "fulldayChange": -12.261,
+    "fulldayChangePercent": -3.492,
+    "fiftyTwoWeekHigh": 408.61,
+    "fiftyTwoWeekLow": 235.84,
+    "regularMarketDayHigh": 350.0,
+    "regularMarketDayLow": 337.45,
+    "regularMarketVolume": 35324218,
+    "longName": "Alphabet Inc.",
+    "shortName": "Alphabet Inc.",
+    "chartPreviousClose": 351.16,
+    "previousClose": 351.16,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "AMZN": {
+    "currency": "USD",
+    "symbol": "AMZN",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 863703000,
+    "regularMarketTime": 1790193601,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 249.27,
+    "regularMarketChangePercent": -2.239,
+    "fulldayPrice": 249.41,
+    "fulldayChange": -5.594,
+    "fulldayChangePercent": -2.194,
+    "fiftyTwoWeekHigh": 287.2,
+    "fiftyTwoWeekLow": 196.0,
+    "regularMarketDayHigh": 253.81,
+    "regularMarketDayLow": 247.76,
+    "regularMarketVolume": 43691413,
+    "longName": "Amazon.com, Inc.",
+    "shortName": "Amazon.com, Inc.",
+    "chartPreviousClose": 254.98,
+    "previousClose": 254.98,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "MSFT": {
+    "currency": "USD",
+    "symbol": "MSFT",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 511108200,
+    "regularMarketTime": 1790193601,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 500.59,
+    "regularMarketChangePercent": 0.52,
+    "fulldayPrice": 499.82,
+    "fulldayChange": 2.59,
+    "fulldayChangePercent": 0.52,
+    "fiftyTwoWeekHigh": 553.72,
+    "fiftyTwoWeekLow": 349.2,
+    "regularMarketDayHigh": 509.44,
+    "regularMarketDayLow": 495.9,
+    "regularMarketVolume": 19296597,
+    "longName": "Microsoft Corporation",
+    "shortName": "Microsoft Corporation",
+    "chartPreviousClose": 498.0,
+    "previousClose": 498.0,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "end": 1790170200,
+        "start": 1790150400,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "end": 1790193600,
+        "start": 1790170200,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "end": 1790208000,
+        "start": 1790193600,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "end": 1790193600,
+          "start": 1790170200,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  },
+  "META": {
+    "currency": "USD",
+    "symbol": "META",
+    "exchangeName": "NMS",
+    "fullExchangeName": "NasdaqGS",
+    "instrumentType": "EQUITY",
+    "firstTradeDate": 1337347800,
+    "regularMarketTime": 1790193601,
+    "hasPrePostMarketData": true,
+    "gmtoffset": -14400,
+    "timezone": "EDT",
+    "exchangeTimezoneName": "America/New_York",
+    "regularMarketPrice": 744.1,
+    "regularMarketChangePercent": 1.019,
+    "fulldayPrice": 746.861,
+    "fulldayChange": 10.266,
+    "fulldayChangePercent": 1.394,
+    "fiftyTwoWeekHigh": 763.9,
+    "fiftyTwoWeekLow": 520.26,
+    "regularMarketDayHigh": 763.9,
+    "regularMarketDayLow": 739.51,
+    "regularMarketVolume": 30241497,
+    "longName": "Meta Platforms, Inc.",
+    "shortName": "Meta Platforms, Inc.",
+    "chartPreviousClose": 736.595,
+    "previousClose": 736.595,
+    "scale": 3,
+    "priceHint": 2,
+    "currentTradingPeriod": {
+      "pre": {
+        "timezone": "EDT",
+        "start": 1790150400,
+        "end": 1790170200,
+        "gmtoffset": -14400
+      },
+      "regular": {
+        "timezone": "EDT",
+        "start": 1790170200,
+        "end": 1790193600,
+        "gmtoffset": -14400
+      },
+      "post": {
+        "timezone": "EDT",
+        "start": 1790193600,
+        "end": 1790208000,
+        "gmtoffset": -14400
+      }
+    },
+    "tradingPeriods": [
+      [
+        {
+          "timezone": "EDT",
+          "start": 1790170200,
+          "end": 1790193600,
+          "gmtoffset": -14400
+        }
+      ]
+    ],
+    "dataGranularity": "1m",
+    "range": "1d",
+    "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+    ]
+  }
+}

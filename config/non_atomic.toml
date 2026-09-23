@@ -4,17 +4,29 @@ mode = "READONLY_RESEARCH"
 
 [sources]
 hyperliquid_info_url = "https://api.hyperliquid.xyz/info"
+hyperliquid_dex = "xyz"
+lighter_orderbook_url = "https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails"
+lighter_funding_url = "https://mainnet.zklighter.elliot.ai/api/v1/funding-rates"
 perpetra_api_url = "https://api.perpetra.xyz/v1"
 stargate_quote_url = "https://api.stargate.finance/v1/quote"
-across_suggested_fees_url = "https://across.to/api/suggested-fees"
+across_suggested_fees_url = "https://across.to/api/suggested-fees?inputToken=0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2&outputToken=0x82aF49447D8a07e3bd95BD0d56f35241523fBab1&originChainId=1&destinationChainId=42161&amount=1000000000000000000"
+relay_quote_url = "https://api.relay.link/quote"
+yahoo_chart_url = "https://query1.finance.yahoo.com/v8/finance/chart"
+shared_exports_dir = "/home/u00/Documents/ChatGPT/work/shared_exports/rh"
 
 [sampling]
 interval_seconds = 60
-raw_storage_dir = "data/raw_market_snapshots"
+bridge_interval_seconds = 600
+raw_storage_dir = "data/raw"
+gaps_file = "data/gaps.jsonl"
 provenance_verification = true
+min_disk_free_gb = 20.0
 
 [safety]
 trading_enabled = false
 signing_enabled = false
 broadcast_enabled = false
 max_requests_per_second = 0.5
+hyperliquid_max_rps = 0.2
+lighter_max_rps = 0.1
+bridge_max_rps = 1.0

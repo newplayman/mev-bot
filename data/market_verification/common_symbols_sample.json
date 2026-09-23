@@ -1,0 +1,962 @@
+[
+  {
+    "symbol": "AAOI",
+    "hyperliquid": {
+      "coin": "xyz:AAOI",
+      "mark_px": "101.64",
+      "oracle_px": "101.64",
+      "funding": "0.00000625",
+      "open_interest": "19113.0"
+    },
+    "lighter": {
+      "symbol": "AAOI",
+      "mark_px": "101.57",
+      "index_px": "101.57",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "AAPL",
+    "hyperliquid": {
+      "coin": "xyz:AAPL",
+      "mark_px": "336.94",
+      "oracle_px": "336.93",
+      "funding": "0.00000625",
+      "open_interest": "109865.42"
+    },
+    "lighter": {
+      "symbol": "AAPL",
+      "mark_px": "336.968",
+      "index_px": "336.930",
+      "open_interest": 2516.295
+    }
+  },
+  {
+    "symbol": "AMD",
+    "hyperliquid": {
+      "coin": "xyz:AMD",
+      "mark_px": "614.6",
+      "oracle_px": "614.45",
+      "funding": "0.00000625",
+      "open_interest": "30276.734"
+    },
+    "lighter": {
+      "symbol": "AMD",
+      "mark_px": "615.33",
+      "index_px": "614.44",
+      "open_interest": 1865.0366
+    }
+  },
+  {
+    "symbol": "AMZN",
+    "hyperliquid": {
+      "coin": "xyz:AMZN",
+      "mark_px": "249.47",
+      "oracle_px": "249.39",
+      "funding": "0.0000063917",
+      "open_interest": "112457.068"
+    },
+    "lighter": {
+      "symbol": "AMZN",
+      "mark_px": "249.646",
+      "index_px": "249.395",
+      "open_interest": 2650.418
+    }
+  },
+  {
+    "symbol": "ARM",
+    "hyperliquid": {
+      "coin": "xyz:ARM",
+      "mark_px": "332.03",
+      "oracle_px": "331.79",
+      "funding": "0.0000080093",
+      "open_interest": "21908.46"
+    },
+    "lighter": {
+      "symbol": "ARM",
+      "mark_px": "331.78",
+      "index_px": "331.78",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "ASML",
+    "hyperliquid": {
+      "coin": "xyz:ASML",
+      "mark_px": "1741.2",
+      "oracle_px": "1742.0",
+      "funding": "0.0000053907",
+      "open_interest": "1504.006"
+    },
+    "lighter": {
+      "symbol": "ASML",
+      "mark_px": "1745.4",
+      "index_px": "1742.0",
+      "open_interest": 31.99288
+    }
+  },
+  {
+    "symbol": "AVGO",
+    "hyperliquid": {
+      "coin": "xyz:AVGO",
+      "mark_px": "355.08",
+      "oracle_px": "354.95",
+      "funding": "0.0000176003",
+      "open_interest": "67363.68"
+    },
+    "lighter": {
+      "symbol": "AVGO",
+      "mark_px": "354.93",
+      "index_px": "354.93",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "BABA",
+    "hyperliquid": {
+      "coin": "xyz:BABA",
+      "mark_px": "111.05",
+      "oracle_px": "110.95",
+      "funding": "0.0000129676",
+      "open_interest": "118339.02"
+    },
+    "lighter": {
+      "symbol": "BABA",
+      "mark_px": "111.13",
+      "index_px": "110.95",
+      "open_interest": 3231.0078
+    }
+  },
+  {
+    "symbol": "BB",
+    "hyperliquid": {
+      "coin": "xyz:BB",
+      "mark_px": "8.4716",
+      "oracle_px": "8.47",
+      "funding": "0.00000625",
+      "open_interest": "1614793.2"
+    },
+    "lighter": {
+      "symbol": "BB",
+      "mark_px": "8.4973",
+      "index_px": "8.4699",
+      "open_interest": 37931.97
+    }
+  },
+  {
+    "symbol": "BE",
+    "hyperliquid": {
+      "coin": "xyz:BE",
+      "mark_px": "274.73",
+      "oracle_px": "274.64",
+      "funding": "0.0000230474",
+      "open_interest": "27828.6"
+    },
+    "lighter": {
+      "symbol": "BE",
+      "mark_px": "274.63",
+      "index_px": "274.63",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "BMNR",
+    "hyperliquid": {
+      "coin": "xyz:BMNR",
+      "mark_px": "27.585",
+      "oracle_px": "27.525",
+      "funding": "0.000060617",
+      "open_interest": "114412.46"
+    },
+    "lighter": {
+      "symbol": "BMNR",
+      "mark_px": "27.610",
+      "index_px": "27.524",
+      "open_interest": 13415.41
+    }
+  },
+  {
+    "symbol": "BOT",
+    "hyperliquid": {
+      "coin": "xyz:BOT",
+      "mark_px": "28.257",
+      "oracle_px": "27.979",
+      "funding": "0.00000625",
+      "open_interest": "101259.28"
+    },
+    "lighter": {
+      "symbol": "BOT",
+      "mark_px": "28.430",
+      "index_px": "28.430",
+      "open_interest": 2309.62
+    }
+  },
+  {
+    "symbol": "BRENTOIL",
+    "hyperliquid": {
+      "coin": "xyz:BRENTOIL",
+      "mark_px": "98.472",
+      "oracle_px": "98.469",
+      "funding": "0.0000117728",
+      "open_interest": "1614405.9800000002"
+    },
+    "lighter": {
+      "symbol": "BRENTOIL",
+      "mark_px": "98.45",
+      "index_px": "98.45",
+      "open_interest": 36180.214
+    }
+  },
+  {
+    "symbol": "CBRS",
+    "hyperliquid": {
+      "coin": "xyz:CBRS",
+      "mark_px": "204.73",
+      "oracle_px": "204.88",
+      "funding": "-0.0000181749",
+      "open_interest": "207075.22"
+    },
+    "lighter": {
+      "symbol": "CBRS",
+      "mark_px": "204.83",
+      "index_px": "204.84",
+      "open_interest": 1079.1791
+    }
+  },
+  {
+    "symbol": "COIN",
+    "hyperliquid": {
+      "coin": "xyz:COIN",
+      "mark_px": "197.88",
+      "oracle_px": "197.73",
+      "funding": "0.0000221526",
+      "open_interest": "62613.118"
+    },
+    "lighter": {
+      "symbol": "COIN",
+      "mark_px": "197.966",
+      "index_px": "197.725",
+      "open_interest": 1438.191
+    }
+  },
+  {
+    "symbol": "CRCL",
+    "hyperliquid": {
+      "coin": "xyz:CRCL",
+      "mark_px": "91.863",
+      "oracle_px": "91.666",
+      "funding": "0.0000776212",
+      "open_interest": "944299.0579999998"
+    },
+    "lighter": {
+      "symbol": "CRCL",
+      "mark_px": "91.875",
+      "index_px": "91.720",
+      "open_interest": 14056.932
+    }
+  },
+  {
+    "symbol": "CRWV",
+    "hyperliquid": {
+      "coin": "xyz:CRWV",
+      "mark_px": "86.92",
+      "oracle_px": "86.831",
+      "funding": "0.0000285085",
+      "open_interest": "121651.58"
+    },
+    "lighter": {
+      "symbol": "CRWV",
+      "mark_px": "87.14",
+      "index_px": "86.83",
+      "open_interest": 4169.52
+    }
+  },
+  {
+    "symbol": "CXMT",
+    "hyperliquid": {
+      "coin": "xyz:CXMT",
+      "mark_px": "8.7043",
+      "oracle_px": "8.7007",
+      "funding": "-0.0000275493",
+      "open_interest": "6393242.1999999993"
+    },
+    "lighter": {
+      "symbol": "CXMT",
+      "mark_px": "8.6954",
+      "index_px": "8.6959",
+      "open_interest": 11635.32
+    }
+  },
+  {
+    "symbol": "DELL",
+    "hyperliquid": {
+      "coin": "xyz:DELL",
+      "mark_px": "549.13",
+      "oracle_px": "549.32",
+      "funding": "0.00000625",
+      "open_interest": "13151.1"
+    },
+    "lighter": {
+      "symbol": "DELL",
+      "mark_px": "549.64",
+      "index_px": "549.32",
+      "open_interest": 64.33
+    }
+  },
+  {
+    "symbol": "DRAM",
+    "hyperliquid": {
+      "coin": "xyz:DRAM",
+      "mark_px": "61.951",
+      "oracle_px": "61.924",
+      "funding": "0.0000085123",
+      "open_interest": "1274213.3999999994"
+    },
+    "lighter": {
+      "symbol": "DRAM",
+      "mark_px": "61.960",
+      "index_px": "61.924",
+      "open_interest": 14174.329
+    }
+  },
+  {
+    "symbol": "EWY",
+    "hyperliquid": {
+      "coin": "xyz:EWY",
+      "mark_px": "186.01",
+      "oracle_px": "185.91",
+      "funding": "0.00000625",
+      "open_interest": "37980.576"
+    },
+    "lighter": {
+      "symbol": "EWY",
+      "mark_px": "185.98",
+      "index_px": "185.91",
+      "open_interest": 1953.0422
+    }
+  },
+  {
+    "symbol": "GEV",
+    "hyperliquid": {
+      "coin": "xyz:GEV",
+      "mark_px": "950.77",
+      "oracle_px": "950.76",
+      "funding": "-0.0000121754",
+      "open_interest": "594.048"
+    },
+    "lighter": {
+      "symbol": "GEV",
+      "mark_px": "953.1",
+      "index_px": "950.7",
+      "open_interest": 2.59933
+    }
+  },
+  {
+    "symbol": "GME",
+    "hyperliquid": {
+      "coin": "xyz:GME",
+      "mark_px": "24.217",
+      "oracle_px": "24.186",
+      "funding": "0.0000344004",
+      "open_interest": "166279.12"
+    },
+    "lighter": {
+      "symbol": "GME",
+      "mark_px": "24.185",
+      "index_px": "24.185",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "GOOGL",
+    "hyperliquid": {
+      "coin": "xyz:GOOGL",
+      "mark_px": "339.0",
+      "oracle_px": "338.9",
+      "funding": "0.0000095326",
+      "open_interest": "297717.614"
+    },
+    "lighter": {
+      "symbol": "GOOGL",
+      "mark_px": "339.11",
+      "index_px": "338.89",
+      "open_interest": 7784.6269
+    }
+  },
+  {
+    "symbol": "H100",
+    "hyperliquid": {
+      "coin": "xyz:H100",
+      "mark_px": "2.6",
+      "oracle_px": "2.6",
+      "funding": "0.0",
+      "open_interest": "0.0"
+    },
+    "lighter": {
+      "symbol": "H100",
+      "mark_px": "2.9144",
+      "index_px": "2.8999",
+      "open_interest": 1217.68
+    }
+  },
+  {
+    "symbol": "HOOD",
+    "hyperliquid": {
+      "coin": "xyz:HOOD",
+      "mark_px": "122.71",
+      "oracle_px": "122.63",
+      "funding": "0.00000625",
+      "open_interest": "364445.208"
+    },
+    "lighter": {
+      "symbol": "HOOD",
+      "mark_px": "122.633",
+      "index_px": "122.625",
+      "open_interest": 17443.802
+    }
+  },
+  {
+    "symbol": "IBM",
+    "hyperliquid": {
+      "coin": "xyz:IBM",
+      "mark_px": "232.89",
+      "oracle_px": "232.94",
+      "funding": "0.00000625",
+      "open_interest": "6940.64"
+    },
+    "lighter": {
+      "symbol": "IBM",
+      "mark_px": "232.98",
+      "index_px": "232.84",
+      "open_interest": 238.7695
+    }
+  },
+  {
+    "symbol": "INTC",
+    "hyperliquid": {
+      "coin": "xyz:INTC",
+      "mark_px": "122.41",
+      "oracle_px": "122.35",
+      "funding": "0.0000190068",
+      "open_interest": "1178697.6200000001"
+    },
+    "lighter": {
+      "symbol": "INTC",
+      "mark_px": "122.477",
+      "index_px": "122.349",
+      "open_interest": 19329.943
+    }
+  },
+  {
+    "symbol": "KIOXIA",
+    "hyperliquid": {
+      "coin": "xyz:KIOXIA",
+      "mark_px": "375.59",
+      "oracle_px": "375.23",
+      "funding": "0.0000294767",
+      "open_interest": "28328.506"
+    },
+    "lighter": {
+      "symbol": "KIOXIA",
+      "mark_px": "342.91",
+      "index_px": "342.91",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "KORU",
+    "hyperliquid": {
+      "coin": "xyz:KORU",
+      "mark_px": "21.407",
+      "oracle_px": "21.411",
+      "funding": "-0.0000063701",
+      "open_interest": "152925.4"
+    },
+    "lighter": {
+      "symbol": "KORU",
+      "mark_px": "21.419",
+      "index_px": "21.419",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "LITE",
+    "hyperliquid": {
+      "coin": "xyz:LITE",
+      "mark_px": "938.03",
+      "oracle_px": "936.7",
+      "funding": "0.0000603082",
+      "open_interest": "11650.502"
+    },
+    "lighter": {
+      "symbol": "LITE",
+      "mark_px": "937.81",
+      "index_px": "936.69",
+      "open_interest": 34.2518
+    }
+  },
+  {
+    "symbol": "META",
+    "hyperliquid": {
+      "coin": "xyz:META",
+      "mark_px": "747.16",
+      "oracle_px": "746.82",
+      "funding": "0.0000181058",
+      "open_interest": "147269.376"
+    },
+    "lighter": {
+      "symbol": "META",
+      "mark_px": "747.58",
+      "index_px": "746.82",
+      "open_interest": 3348.6821
+    }
+  },
+  {
+    "symbol": "MINIMAX",
+    "hyperliquid": {
+      "coin": "xyz:MINIMAX",
+      "mark_px": "34.414",
+      "oracle_px": "34.312",
+      "funding": "0.0000101638",
+      "open_interest": "122429.44"
+    },
+    "lighter": {
+      "symbol": "MINIMAX",
+      "mark_px": "34.447",
+      "index_px": "34.347",
+      "open_interest": 1135.36
+    }
+  },
+  {
+    "symbol": "MRNA",
+    "hyperliquid": {
+      "coin": "xyz:MRNA",
+      "mark_px": "181.97",
+      "oracle_px": "181.92",
+      "funding": "0.00000625",
+      "open_interest": "12112.3"
+    },
+    "lighter": {
+      "symbol": "MRNA",
+      "mark_px": "181.62",
+      "index_px": "181.88",
+      "open_interest": 551.2768
+    }
+  },
+  {
+    "symbol": "MRVL",
+    "hyperliquid": {
+      "coin": "xyz:MRVL",
+      "mark_px": "260.28",
+      "oracle_px": "260.26",
+      "funding": "0.0000058615",
+      "open_interest": "53487.22"
+    },
+    "lighter": {
+      "symbol": "MRVL",
+      "mark_px": "260.40",
+      "index_px": "260.27",
+      "open_interest": 464.0778
+    }
+  },
+  {
+    "symbol": "MSFT",
+    "hyperliquid": {
+      "coin": "xyz:MSFT",
+      "mark_px": "499.63",
+      "oracle_px": "499.84",
+      "funding": "0.00000625",
+      "open_interest": "44556.224"
+    },
+    "lighter": {
+      "symbol": "MSFT",
+      "mark_px": "500.21",
+      "index_px": "499.83",
+      "open_interest": 2268.3819
+    }
+  },
+  {
+    "symbol": "MSTR",
+    "hyperliquid": {
+      "coin": "xyz:MSTR",
+      "mark_px": "162.2",
+      "oracle_px": "162.19",
+      "funding": "0.0000454761",
+      "open_interest": "321684.144"
+    },
+    "lighter": {
+      "symbol": "MSTR",
+      "mark_px": "162.33",
+      "index_px": "162.11",
+      "open_interest": 21484.4217
+    }
+  },
+  {
+    "symbol": "MU",
+    "hyperliquid": {
+      "coin": "xyz:MU",
+      "mark_px": "1073.3",
+      "oracle_px": "1072.6",
+      "funding": "0.00000625",
+      "open_interest": "164284.758"
+    },
+    "lighter": {
+      "symbol": "MU",
+      "mark_px": "1073.35",
+      "index_px": "1072.62",
+      "open_interest": 881.4314
+    }
+  },
+  {
+    "symbol": "NATGAS",
+    "hyperliquid": {
+      "coin": "xyz:NATGAS",
+      "mark_px": "3.1678",
+      "oracle_px": "3.1678",
+      "funding": "-0.0000528284",
+      "open_interest": "2115111.2000000002"
+    },
+    "lighter": {
+      "symbol": "NATGAS",
+      "mark_px": "3.1650",
+      "index_px": "3.1681",
+      "open_interest": 208003.68
+    }
+  },
+  {
+    "symbol": "NBIS",
+    "hyperliquid": {
+      "coin": "xyz:NBIS",
+      "mark_px": "228.47",
+      "oracle_px": "228.21",
+      "funding": "0.0000234501",
+      "open_interest": "195066.16"
+    },
+    "lighter": {
+      "symbol": "NBIS",
+      "mark_px": "228.50",
+      "index_px": "228.22",
+      "open_interest": 3845.9679
+    }
+  },
+  {
+    "symbol": "NOK",
+    "hyperliquid": {
+      "coin": "xyz:NOK",
+      "mark_px": "10.543",
+      "oracle_px": "10.537",
+      "funding": "0.0000083819",
+      "open_interest": "180049.06"
+    },
+    "lighter": {
+      "symbol": "NOK",
+      "mark_px": "10.530",
+      "index_px": "10.530",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "NOW",
+    "hyperliquid": {
+      "coin": "xyz:NOW",
+      "mark_px": "140.52",
+      "oracle_px": "140.42",
+      "funding": "0.00000625",
+      "open_interest": "14760.1"
+    },
+    "lighter": {
+      "symbol": "NOW",
+      "mark_px": "140.52",
+      "index_px": "140.42",
+      "open_interest": 34.4671
+    }
+  },
+  {
+    "symbol": "NVDA",
+    "hyperliquid": {
+      "coin": "xyz:NVDA",
+      "mark_px": "225.13",
+      "oracle_px": "225.09",
+      "funding": "0.00000625",
+      "open_interest": "629223.264"
+    },
+    "lighter": {
+      "symbol": "NVDA",
+      "mark_px": "225.252",
+      "index_px": "225.089",
+      "open_interest": 8679.276
+    }
+  },
+  {
+    "symbol": "ORCL",
+    "hyperliquid": {
+      "coin": "xyz:ORCL",
+      "mark_px": "144.5",
+      "oracle_px": "144.46",
+      "funding": "0.00000625",
+      "open_interest": "136537.846"
+    },
+    "lighter": {
+      "symbol": "ORCL",
+      "mark_px": "144.69",
+      "index_px": "144.45",
+      "open_interest": 3218.9215
+    }
+  },
+  {
+    "symbol": "OURA",
+    "hyperliquid": {
+      "coin": "xyz:OURA",
+      "mark_px": "51.354",
+      "oracle_px": "51.354",
+      "funding": "-0.0000015634",
+      "open_interest": "4238.0"
+    },
+    "lighter": {
+      "symbol": "OURA",
+      "mark_px": "52.395",
+      "index_px": "52.659",
+      "open_interest": 51.524
+    }
+  },
+  {
+    "symbol": "PLTR",
+    "hyperliquid": {
+      "coin": "xyz:PLTR",
+      "mark_px": "191.01",
+      "oracle_px": "191.09",
+      "funding": "-0.0000043302",
+      "open_interest": "81858.446"
+    },
+    "lighter": {
+      "symbol": "PLTR",
+      "mark_px": "191.090",
+      "index_px": "191.090",
+      "open_interest": 1038.687
+    }
+  },
+  {
+    "symbol": "QCOM",
+    "hyperliquid": {
+      "coin": "xyz:QCOM",
+      "mark_px": "197.44",
+      "oracle_px": "197.3",
+      "funding": "0.00000625",
+      "open_interest": "40681.24"
+    },
+    "lighter": {
+      "symbol": "QCOM",
+      "mark_px": "197.29",
+      "index_px": "197.29",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "QNT",
+    "hyperliquid": {
+      "coin": "xyz:QNT",
+      "mark_px": "50.47",
+      "oracle_px": "50.5",
+      "funding": "0.00000625",
+      "open_interest": "24375.96"
+    },
+    "lighter": {
+      "symbol": "QNT",
+      "mark_px": "50.874",
+      "index_px": "50.874",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "RKLB",
+    "hyperliquid": {
+      "coin": "xyz:RKLB",
+      "mark_px": "70.559",
+      "oracle_px": "70.51",
+      "funding": "0.00000625",
+      "open_interest": "156612.46"
+    },
+    "lighter": {
+      "symbol": "RKLB",
+      "mark_px": "70.71",
+      "index_px": "70.54",
+      "open_interest": 2882.3212
+    }
+  },
+  {
+    "symbol": "SHEIN",
+    "hyperliquid": {
+      "coin": "xyz:SHEIN",
+      "mark_px": "4.8536",
+      "oracle_px": "4.849",
+      "funding": "-0.0000238836",
+      "open_interest": "149230.6"
+    },
+    "lighter": {
+      "symbol": "SHEIN",
+      "mark_px": "4.8460",
+      "index_px": "4.8475",
+      "open_interest": 7137.02
+    }
+  },
+  {
+    "symbol": "SKHY",
+    "hyperliquid": {
+      "coin": "xyz:SKHY",
+      "mark_px": "189.01",
+      "oracle_px": "189.05",
+      "funding": "0.000001906",
+      "open_interest": "941600.5399999996"
+    },
+    "lighter": {
+      "symbol": "SKHY",
+      "mark_px": "188.97",
+      "index_px": "189.04",
+      "open_interest": 5288.7
+    }
+  },
+  {
+    "symbol": "SNDK",
+    "hyperliquid": {
+      "coin": "xyz:SNDK",
+      "mark_px": "1821.2",
+      "oracle_px": "1821.5",
+      "funding": "0.00000625",
+      "open_interest": "66674.632"
+    },
+    "lighter": {
+      "symbol": "SNDK",
+      "mark_px": "1821.54",
+      "index_px": "1821.45",
+      "open_interest": 720.6921
+    }
+  },
+  {
+    "symbol": "SOXL",
+    "hyperliquid": {
+      "coin": "xyz:SOXL",
+      "mark_px": "145.94",
+      "oracle_px": "145.9",
+      "funding": "0.0000149355",
+      "open_interest": "175030.94"
+    },
+    "lighter": {
+      "symbol": "SOXL",
+      "mark_px": "145.92",
+      "index_px": "145.90",
+      "open_interest": 3882.5225
+    }
+  },
+  {
+    "symbol": "SPCX",
+    "hyperliquid": {
+      "coin": "xyz:SPCX",
+      "mark_px": "148.91",
+      "oracle_px": "148.9",
+      "funding": "0.00000625",
+      "open_interest": "801852.3800000001"
+    },
+    "lighter": {
+      "symbol": "SPCX",
+      "mark_px": "148.93",
+      "index_px": "148.89",
+      "open_interest": 7963.7089
+    }
+  },
+  {
+    "symbol": "STRC",
+    "hyperliquid": {
+      "coin": "xyz:STRC",
+      "mark_px": "98.892",
+      "oracle_px": "98.925",
+      "funding": "0.0000001087",
+      "open_interest": "103827.2"
+    },
+    "lighter": {
+      "symbol": "STRC",
+      "mark_px": "98.809",
+      "index_px": "98.924",
+      "open_interest": 9085.031
+    }
+  },
+  {
+    "symbol": "TSLA",
+    "hyperliquid": {
+      "coin": "xyz:TSLA",
+      "mark_px": "379.72",
+      "oracle_px": "379.74",
+      "funding": "0.00000625",
+      "open_interest": "117894.748"
+    },
+    "lighter": {
+      "symbol": "TSLA",
+      "mark_px": "379.90",
+      "index_px": "379.74",
+      "open_interest": 2079.6139
+    }
+  },
+  {
+    "symbol": "TSM",
+    "hyperliquid": {
+      "coin": "xyz:TSM",
+      "mark_px": "446.81",
+      "oracle_px": "446.82",
+      "funding": "0.00000625",
+      "open_interest": "21506.67"
+    },
+    "lighter": {
+      "symbol": "TSM",
+      "mark_px": "447.31",
+      "index_px": "446.78",
+      "open_interest": 1126.8237
+    }
+  },
+  {
+    "symbol": "UNITREE",
+    "hyperliquid": {
+      "coin": "xyz:UNITREE",
+      "mark_px": "73.087",
+      "oracle_px": "72.978",
+      "funding": "0.0000396004",
+      "open_interest": "284100.26"
+    },
+    "lighter": {
+      "symbol": "UNITREE",
+      "mark_px": "72.991",
+      "index_px": "72.900",
+      "open_interest": 2386.83
+    }
+  },
+  {
+    "symbol": "WDC",
+    "hyperliquid": {
+      "coin": "xyz:WDC",
+      "mark_px": "472.27",
+      "oracle_px": "472.27",
+      "funding": "0.00000625",
+      "open_interest": "4075.782"
+    },
+    "lighter": {
+      "symbol": "WDC",
+      "mark_px": "472.26",
+      "index_px": "472.26",
+      "open_interest": 0
+    }
+  },
+  {
+    "symbol": "ZHIPU",
+    "hyperliquid": {
+      "coin": "xyz:ZHIPU",
+      "mark_px": "82.917",
+      "oracle_px": "82.826",
+      "funding": "0.0000742574",
+      "open_interest": "271307.278"
+    },
+    "lighter": {
+      "symbol": "ZHIPU",
+      "mark_px": "82.99",
+      "index_px": "82.87",
+      "open_interest": 1176.0231
+    }
+  }
+]

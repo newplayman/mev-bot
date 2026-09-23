@@ -1,0 +1,21 @@
+[Unit]
+Description=P-B Market Data Collector (Hyperliquid, Lighter, Bridges, US Equity)
+After=network.target
+
+[Service]
+Type=simple
+User=u00
+WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_NONATOMIC_RADAR
+ExecStart=/usr/bin/python3 -u tools/pb_collector.py --config config/non_atomic.toml
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+KillMode=process
+TimeoutStopSec=30
+
+# Safety constraints: read-only research, no trading or keys
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

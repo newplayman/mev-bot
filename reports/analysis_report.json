@@ -1,0 +1,1358 @@
+{
+  "metadata": {
+    "generated_at": "2026-09-23T22:04:22.170221+00:00",
+    "data_dir": "/home/u00/Documents/ChatGPT/work/RH_NONATOMIC_RADAR/data/raw",
+    "required_min_days": 7.0,
+    "observed_span_days": 0.012362444791666668,
+    "total_snapshots": 12,
+    "time_window": {
+      "start": "2026-09-23T21:46:02.766707+00:00",
+      "end": "2026-09-23T22:03:50.881937+00:00"
+    }
+  },
+  "decision": "INSUFFICIENT_EVIDENCE",
+  "decision_reason": "Observed temporal span (0.0124 days) is less than required 7.0 days (snapshots=12, start=2026-09-23T21:46:02.766707+00:00, end=2026-09-23T22:03:50.881937+00:00). 7-day full time-series is required before declaring edge or lack thereof.",
+  "symbols_analyzed": 12,
+  "symbols": {
+    "AAPL": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.00319375,
+        "std": 0.0,
+        "min": -0.00319375,
+        "p25": -0.00319375,
+        "p50": -0.00319375,
+        "p75": -0.00319375,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.09500000000001307,
+        "std": 0.05315072906367437,
+        "min": 0.01999999999998181,
+        "p25": 0.04750000000001364,
+        "p50": 0.08500000000003638,
+        "p75": 0.13750000000000284,
+        "max": 0.18000000000000682,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.11116666666668114,
+        "std": 0.04383460074214269,
+        "min": 0.0,
+        "p25": 0.09999999999999432,
+        "p50": 0.12850000000003092,
+        "p75": 0.13650000000001228,
+        "max": 0.15500000000002956,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.0026666666666699257,
+        "std": 0.04015871290544821,
+        "min": -0.04800000000000182,
+        "p25": -0.03650000000000375,
+        "p50": -0.025000000000005684,
+        "p75": 0.026750000000006935,
+        "max": 0.06800000000004047,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.00319375,
+          "std": 0.0,
+          "min": -0.00319375,
+          "p25": -0.00319375,
+          "p50": -0.00319375,
+          "p75": -0.00319375,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.977249999999998,
+        "net_annualized_yield_conservative": 27.869892857142855,
+        "net_annualized_yield_optimal": 27.916821428571424
+      }
+    },
+    "AMZN": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.00319375,
+        "std": 0.0,
+        "min": -0.00319375,
+        "p25": -0.00319375,
+        "p50": -0.00319375,
+        "p75": -0.00319375,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.07750000000000057,
+        "std": 0.010897247358847206,
+        "min": 0.05000000000001137,
+        "p25": 0.0700000000000145,
+        "p50": 0.0799999999999983,
+        "p75": 0.08250000000000313,
+        "max": 0.09000000000000341,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.2669166666666622,
+        "std": 0.010827883244450554,
+        "min": 0.24899999999999523,
+        "p25": 0.2580000000000169,
+        "p50": 0.26849999999998886,
+        "p75": 0.27650000000000574,
+        "max": 0.2799999999999727,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.17999999999999736,
+        "std": 0.014502873278531697,
+        "min": -0.1969999999999743,
+        "p25": -0.18849999999999056,
+        "p50": -0.18600000000000705,
+        "p75": -0.17225000000000534,
+        "max": -0.14300000000000068,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.00319375,
+          "std": 0.0,
+          "min": -0.00319375,
+          "p25": -0.00319375,
+          "p50": -0.00319375,
+          "p75": -0.00319375,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.977249999999998,
+        "net_annualized_yield_conservative": 27.869892857142855,
+        "net_annualized_yield_optimal": 27.916821428571424
+      }
+    },
+    "BABA": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.003174399766666667,
+        "std": 1.0732110790856646e-05,
+        "min": -0.003186237,
+        "p25": -0.0031814272500000004,
+        "p50": -0.0031799871,
+        "p75": -0.0031602674,
+        "max": -0.0031587660000000004,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.10416666666666193,
+        "std": 0.013202482931462334,
+        "min": 0.0799999999999983,
+        "p25": 0.09999999999999432,
+        "p50": 0.09999999999999432,
+        "p75": 0.1024999999999956,
+        "max": 0.12999999999999545,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.20416666666666927,
+        "std": 0.011873172373982088,
+        "min": 0.18999999999999773,
+        "p25": 0.18999999999999773,
+        "p50": 0.2050000000000054,
+        "p75": 0.21250000000000568,
+        "max": 0.22000000000001307,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.08666666666667074,
+        "std": 0.02173067468401268,
+        "min": -0.12000000000000455,
+        "p25": -0.10000000000000853,
+        "p50": -0.09000000000000341,
+        "p75": -0.07499999999999929,
+        "max": -0.04999999999999716,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.003174399766666667,
+          "std": 1.0732110790856646e-05,
+          "min": -0.003186237,
+          "p25": -0.0031814272500000004,
+          "p50": -0.0031799871,
+          "p75": -0.0031602674,
+          "max": -0.0031587660000000004,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.807741956,
+        "net_annualized_yield_conservative": 27.700384813142858,
+        "net_annualized_yield_optimal": 27.747313384571427
+      }
+    },
+    "COIN": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.003178545725,
+        "std": 3.6692921756393467e-06,
+        "min": -0.0031871319,
+        "p25": -0.0031784228500000003,
+        "p50": -0.00317687735,
+        "p75": -0.0031766321250000003,
+        "max": -0.0031745617,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.09416666666666866,
+        "std": 0.045361204667526196,
+        "min": 0.0,
+        "p25": 0.06999999999999318,
+        "p50": 0.10499999999998977,
+        "p75": 0.12250000000000227,
+        "max": 0.17000000000001592,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.14324999999999952,
+        "std": 0.06244614346245436,
+        "min": 0.0,
+        "p25": 0.12450000000001182,
+        "p50": 0.1564999999999941,
+        "p75": 0.19525000000000858,
+        "max": 0.2079999999999984,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.05099999999999719,
+        "std": 0.025370586644111733,
+        "min": -0.11199999999999477,
+        "p25": -0.057749999999984425,
+        "p50": -0.045000000000001705,
+        "p75": -0.03424999999999301,
+        "max": -0.01500000000001478,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.003178545725,
+          "std": 3.6692921756393467e-06,
+          "min": -0.0031871319,
+          "p25": -0.0031784228500000003,
+          "p50": -0.00317687735,
+          "p75": -0.0031766321250000003,
+          "max": -0.0031745617,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.844060551000002,
+        "net_annualized_yield_conservative": 27.73670340814286,
+        "net_annualized_yield_optimal": 27.783631979571428
+      }
+    },
+    "GOOGL": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.0031849565583333336,
+        "std": 7.009795092994059e-06,
+        "min": -0.0031911416,
+        "p25": -0.0031903760499999998,
+        "p50": -0.0031891172,
+        "p75": -0.0031764258250000003,
+        "max": -0.0031739563,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.2191666666666805,
+        "std": 0.06945722104687892,
+        "min": 0.040000000000020464,
+        "p25": 0.21750000000002956,
+        "p50": 0.2300000000000182,
+        "p75": 0.25250000000001194,
+        "max": 0.3100000000000023,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.3216666666666678,
+        "std": 0.06643710475997175,
+        "min": 0.160000000000025,
+        "p25": 0.29750000000001364,
+        "p50": 0.339999999999975,
+        "p75": 0.37999999999999545,
+        "max": 0.37999999999999545,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.0891666666666661,
+        "std": 0.03277660073216014,
+        "min": -0.14999999999997726,
+        "p25": -0.11250000000001137,
+        "p50": -0.09000000000000341,
+        "p75": -0.05750000000000455,
+        "max": -0.049999999999954525,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.0031849565583333336,
+          "std": 7.009795092994059e-06,
+          "min": -0.0031911416,
+          "p25": -0.0031903760499999998,
+          "p50": -0.0031891172,
+          "p75": -0.0031764258250000003,
+          "max": -0.0031739563,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.900219451,
+        "net_annualized_yield_conservative": 27.79286230814286,
+        "net_annualized_yield_optimal": 27.839790879571428
+      }
+    },
+    "HOOD": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.003193594291666667,
+        "std": 5.164261183981611e-07,
+        "min": -0.00319375,
+        "p25": -0.00319375,
+        "p50": -0.00319375,
+        "p75": -0.00319375,
+        "max": -0.0031918815000000003,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.006666666666666525,
+        "std": 0.04109609335312621,
+        "min": -0.030000000000001137,
+        "p25": -0.01999999999999602,
+        "p50": 0.0,
+        "p75": 0.0,
+        "max": 0.10000000000000853,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": -0.006833333333333987,
+        "std": 0.02129488723196817,
+        "min": -0.030000000000001137,
+        "p25": -0.023999999999997357,
+        "p50": -0.011499999999998067,
+        "p75": 0.0,
+        "max": 0.04099999999999682,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": 0.014000000000001714,
+        "std": 0.03216364407215115,
+        "min": -0.034000000000006025,
+        "p25": -0.008999999999993236,
+        "p50": 0.014499999999998181,
+        "p75": 0.038250000000008555,
+        "max": 0.06400000000000716,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.003193594291666667,
+          "std": 5.164261183981611e-07,
+          "min": -0.00319375,
+          "p25": -0.00319375,
+          "p50": -0.00319375,
+          "p75": -0.00319375,
+          "max": -0.0031918815000000003,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.975885995000002,
+        "net_annualized_yield_conservative": 27.86852885214286,
+        "net_annualized_yield_optimal": 27.91545742357143
+      }
+    },
+    "META": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.0031846496333333336,
+        "std": 2.8435187334044684e-06,
+        "min": -0.0031907306000000003,
+        "p25": -0.0031854960250000002,
+        "p50": -0.0031834339,
+        "p75": -0.0031826179500000005,
+        "max": -0.0031824397000000003,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.2966666666666716,
+        "std": 0.07261006970263344,
+        "min": 0.16999999999995907,
+        "p25": 0.2400000000000091,
+        "p50": 0.3100000000000591,
+        "p75": 0.36000000000001364,
+        "max": 0.38999999999998636,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.8816666666666606,
+        "std": 0.08274794391538438,
+        "min": 0.6499999999999773,
+        "p25": 0.8700000000000045,
+        "p50": 0.8899999999999864,
+        "p75": 0.942499999999967,
+        "max": 0.9599999999999227,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.5766666666666538,
+        "std": 0.0914998482087497,
+        "min": -0.7000000000000455,
+        "p25": -0.6399999999999864,
+        "p50": -0.6050000000000182,
+        "p75": -0.5074999999999932,
+        "max": -0.39999999999997726,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.0031846496333333336,
+          "std": 2.8435187334044684e-06,
+          "min": -0.0031907306000000003,
+          "p25": -0.0031854960250000002,
+          "p50": -0.0031834339,
+          "p75": -0.0031826179500000005,
+          "max": -0.0031824397000000003,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.897530788000005,
+        "net_annualized_yield_conservative": 27.79017364514286,
+        "net_annualized_yield_optimal": 27.83710221657143
+      }
+    },
+    "MSFT": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.003194055616666667,
+        "std": 5.873450573461369e-07,
+        "min": -0.0031959304,
+        "p25": -0.003194071425,
+        "p50": -0.00319383365,
+        "p75": -0.00319375,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": -0.06666666666666761,
+        "std": 0.06222718234197927,
+        "min": -0.18999999999999773,
+        "p25": -0.08249999999999602,
+        "p50": -0.0549999999999784,
+        "p75": -0.017499999999998295,
+        "max": 0.0,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.40833333333334093,
+        "std": 0.019930434571846848,
+        "min": 0.3499999999999659,
+        "p25": 0.4000000000000341,
+        "p50": 0.41500000000002046,
+        "p75": 0.4200000000000159,
+        "max": 0.4300000000000068,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.49416666666667197,
+        "std": 0.06396070842495104,
+        "min": -0.6000000000000227,
+        "p25": -0.5274999999999892,
+        "p50": -0.47500000000002274,
+        "p75": -0.4700000000000131,
+        "max": -0.37000000000000455,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.003194055616666667,
+          "std": 5.873450573461369e-07,
+          "min": -0.0031959304,
+          "p25": -0.003194071425,
+          "p50": -0.00319383365,
+          "p75": -0.00319375,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.979927202000002,
+        "net_annualized_yield_conservative": 27.87257005914286,
+        "net_annualized_yield_optimal": 27.91949863057143
+      }
+    },
+    "MSTR": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.003157805975,
+        "std": 5.9810315990255405e-06,
+        "min": -0.0031715198,
+        "p25": -0.0031609884750000003,
+        "p50": -0.0031541413,
+        "p75": -0.003154009775,
+        "max": -0.0031533714,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.13833333333333542,
+        "std": 0.02034425935954931,
+        "min": 0.10000000000002274,
+        "p25": 0.12000000000000455,
+        "p50": 0.14000000000000057,
+        "p75": 0.1599999999999966,
+        "max": 0.1599999999999966,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.2566666666666653,
+        "std": 0.030912061651656924,
+        "min": 0.21000000000000796,
+        "p25": 0.23499999999998522,
+        "p50": 0.2599999999999909,
+        "p75": 0.28000000000000114,
+        "max": 0.3200000000000216,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.11166666666666458,
+        "std": 0.027638539919628904,
+        "min": -0.18999999999999773,
+        "p25": -0.11249999999999005,
+        "p50": -0.09999999999999432,
+        "p75": -0.09999999999999432,
+        "max": -0.0800000000000125,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.003157805975,
+          "std": 5.9810315990255405e-06,
+          "min": -0.0031715198,
+          "p25": -0.0031609884750000003,
+          "p50": -0.0031541413,
+          "p75": -0.003154009775,
+          "max": -0.0031533714,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.662380341,
+        "net_annualized_yield_conservative": 27.555023198142855,
+        "net_annualized_yield_optimal": 27.601951769571425
+      }
+    },
+    "NVDA": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.00319375,
+        "std": 0.0,
+        "min": -0.00319375,
+        "p25": -0.00319375,
+        "p50": -0.00319375,
+        "p75": -0.00319375,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": 0.0449999999999946,
+        "std": 0.02327373340627923,
+        "min": 0.0,
+        "p25": 0.037499999999994316,
+        "p50": 0.04999999999998295,
+        "p75": 0.0625,
+        "max": 0.06999999999999318,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.1737499999999983,
+        "std": 0.02472894727506798,
+        "min": 0.09800000000001319,
+        "p25": 0.17199999999999704,
+        "p50": 0.18000000000000682,
+        "p75": 0.1875000000000071,
+        "max": 0.1969999999999743,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.10933333333333432,
+        "std": 0.0224028767994006,
+        "min": -0.132000000000005,
+        "p25": -0.12225000000001529,
+        "p50": -0.11650000000000205,
+        "p75": -0.10674999999999812,
+        "max": -0.04999999999998295,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.00319375,
+          "std": 0.0,
+          "min": -0.00319375,
+          "p25": -0.00319375,
+          "p50": -0.00319375,
+          "p75": -0.00319375,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.977249999999998,
+        "net_annualized_yield_conservative": 27.869892857142855,
+        "net_annualized_yield_optimal": 27.916821428571424
+      }
+    },
+    "PLTR": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.0032028410333333336,
+        "std": 4.205662594909676e-06,
+        "min": -0.0032061546000000003,
+        "p25": -0.00320576915,
+        "p50": -0.00320559395,
+        "p75": -0.003198630975,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": -0.06583333333333503,
+        "std": 0.02899952106883855,
+        "min": -0.10999999999998522,
+        "p25": -0.0800000000000125,
+        "p50": -0.07500000000000284,
+        "p75": -0.037499999999994316,
+        "max": -0.020000000000010232,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": -0.02516666666666841,
+        "std": 0.016969744318116167,
+        "min": -0.05700000000001637,
+        "p25": -0.036499999999996646,
+        "p50": -0.026499999999998636,
+        "p75": -0.011750000000006366,
+        "max": 0.0,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.020666666666665872,
+        "std": 0.04333653834300712,
+        "min": -0.103999999999985,
+        "p25": -0.04250000000000398,
+        "p50": -0.00750000000000739,
+        "p75": 0.00750000000000739,
+        "max": 0.03899999999998727,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.0032028410333333336,
+          "std": 4.205662594909676e-06,
+          "min": -0.0032061546000000003,
+          "p25": -0.00320576915,
+          "p50": -0.00320559395,
+          "p75": -0.003198630975,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 28.056887452,
+        "net_annualized_yield_conservative": 27.949530309142858,
+        "net_annualized_yield_optimal": 27.996458880571428
+      }
+    },
+    "TSLA": {
+      "sample_count": 12,
+      "is_degenerate": false,
+      "degeneration_reason": null,
+      "funding_rate_spread": {
+        "n": 12,
+        "mean": -0.00319375,
+        "std": 0.0,
+        "min": -0.00319375,
+        "p25": -0.00319375,
+        "p50": -0.00319375,
+        "p75": -0.00319375,
+        "max": -0.00319375,
+        "status": "VALID"
+      },
+      "hl_basis": {
+        "n": 12,
+        "mean": -0.024166666666658898,
+        "std": 0.01705790790871883,
+        "min": -0.05000000000001137,
+        "p25": -0.03999999999997783,
+        "p50": -0.01999999999998181,
+        "p75": -0.009999999999990905,
+        "max": 0.0,
+        "status": "VALID"
+      },
+      "li_basis": {
+        "n": 12,
+        "mean": 0.1683333333333318,
+        "std": 0.0157233018867688,
+        "min": 0.13999999999998636,
+        "p25": 0.16499999999996362,
+        "p50": 0.17000000000001592,
+        "p75": 0.18000000000000682,
+        "max": 0.18999999999999773,
+        "status": "VALID"
+      },
+      "mark_spread": {
+        "n": 12,
+        "mean": -0.18499999999999753,
+        "std": 0.017078251276593508,
+        "min": -0.21999999999997044,
+        "p25": -0.18999999999999773,
+        "p50": -0.18999999999999773,
+        "p75": -0.18000000000000682,
+        "max": -0.14999999999997726,
+        "status": "VALID"
+      },
+      "session_breakdown": {
+        "RTH_REGULAR": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "EXT_EXTENDED": {
+          "n": 12,
+          "mean": -0.00319375,
+          "std": 0.0,
+          "min": -0.00319375,
+          "p25": -0.00319375,
+          "p50": -0.00319375,
+          "p75": -0.00319375,
+          "max": -0.00319375,
+          "status": "VALID"
+        },
+        "WEEKEND": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        },
+        "OVERNIGHT_CLOSED": {
+          "n": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "p25": null,
+          "p50": null,
+          "p75": null,
+          "max": null,
+          "status": "DEGENERATE_EMPTY"
+        }
+      },
+      "yield_model": {
+        "assumptions": {
+          "hyperliquid_taker_fee": "0.00035 (ASSUMED: Hyperliquid official docs tier 0)",
+          "hyperliquid_maker_fee": "0.00010 (ASSUMED: Hyperliquid official docs tier 0)",
+          "lighter_taker_fee": "0.00020 (ASSUMED: Lighter official docs)",
+          "lighter_maker_fee": "0.00000 (ASSUMED: Lighter official docs)",
+          "annual_borrowing_rate": "0.0500 (ASSUMED: USD borrowing benchmark)",
+          "holding_horizon_days": 7.0
+        },
+        "gross_annualized_funding_yield": 27.977249999999998,
+        "net_annualized_yield_conservative": 27.869892857142855,
+        "net_annualized_yield_optimal": 27.916821428571424
+      }
+    }
+  },
+  "bridges": {
+    "records_count": 7,
+    "routes": {
+      "bridge_across": {
+        "count": 3,
+        "latencies_ms": [
+          746.02,
+          981.0,
+          735.3
+        ],
+        "latency_stats": {
+          "n": 3,
+          "mean": 820.7733333333332,
+          "std": 113.38185667126035,
+          "min": 735.3,
+          "p25": 740.66,
+          "p50": 746.02,
+          "p75": 863.51,
+          "max": 981.0,
+          "status": "DEGENERATE_SMALL_N"
+        }
+      },
+      "bridge_relay": {
+        "count": 4,
+        "latencies_ms": [
+          1159.87,
+          1387.0,
+          1213.99,
+          1024.19
+        ],
+        "latency_stats": {
+          "n": 4,
+          "mean": 1196.2625,
+          "std": 130.0273216241494,
+          "min": 1024.19,
+          "p25": 1125.9499999999998,
+          "p50": 1186.9299999999998,
+          "p75": 1257.2425,
+          "max": 1387.0,
+          "status": "DEGENERATE_SMALL_N"
+        }
+      }
+    }
+  }
+}

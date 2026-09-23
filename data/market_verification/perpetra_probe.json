@@ -1,0 +1,27 @@
+{
+  "https://perpetra.xyz": {
+    "error": "HTTPSConnectionPool(host='perpetra.xyz', port=443): Read timed out. (read timeout=5)"
+  },
+  "http://perpetra.xyz": {
+    "status": 302,
+    "headers": {
+      "Date": "Wed, 23 Sep 2026 21:44:19 GMT",
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Length": "47",
+      "Connection": "keep-alive",
+      "Location": "http://www.perpetra.xyz/",
+      "X-Served-By": "Namecheap URL Forward",
+      "Server": "namecheap-nginx"
+    },
+    "text_sample": "<a href='http://www.perpetra.xyz/'>Found</a>.\n\n"
+  },
+  "https://api.perpetra.xyz": {
+    "error": "HTTPSConnectionPool(host='api.perpetra.xyz', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)')))"
+  },
+  "http://api.perpetra.xyz": {
+    "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+  },
+  "https://docs.perpetra.xyz": {
+    "error": "HTTPSConnectionPool(host='docs.perpetra.xyz', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)')))"
+  }
+}
