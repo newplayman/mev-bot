@@ -1,3 +1,5 @@
+import os
+import shutil
 """
 tools/test_r13e_coverage_accounting.py
 
@@ -37,7 +39,8 @@ def test_chain_id_from_config():
 
 
 def test_universal_quoter_compilation_and_bytecode():
-    solc_path = "/home/u00/.local/bin/solc"
+    solc_path = os.environ.get("SOLC_BIN") or shutil.which("solc")
+    assert solc_path, "solc not found: set SOLC_BIN or put solc 0.8.26 on PATH"
     src_file = ROOT / "contracts" / "UniversalV3Quoter.sol"
     assert src_file.exists(), "UniversalV3Quoter.sol not found"
     

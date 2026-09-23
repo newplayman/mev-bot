@@ -1,3 +1,5 @@
+import os
+import shutil
 #!/usr/bin/env python3
 """
 Verification Script: UniversalV3Quoter vs QuoterV2 Byte-for-Byte Comparison
@@ -20,7 +22,7 @@ def main():
     print("  R13-E Requirement 1: UniversalV3Quoter vs QuoterV2 Verification")
     print("=" * 70)
 
-    solc_path = "/home/u00/.local/bin/solc"
+    solc_path = (os.environ.get("SOLC_BIN") or shutil.which("solc") or "solc")
     src_file = ROOT / "contracts" / "UniversalV3Quoter.sol"
 
     # 1. Compile runtime bytecode

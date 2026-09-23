@@ -15,6 +15,7 @@ Strictly adheres to Audit 13 R13-E specifications:
 """
 
 import os
+import shutil
 import sys
 import json
 import math
@@ -45,7 +46,7 @@ CHAIN_ID = load_chain_id()
 DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_INCUMBENT_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "audit8" / "EXACT_ROUNDTRIP_QUOTES.json"
-SOLC_PATH = "/home/u00/.local/bin/solc"
+SOLC_PATH = (os.environ.get("SOLC_BIN") or shutil.which("solc") or "solc")  # SOLC_BIN env, then PATH
 QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalV3Quoter.sol"
 
 # State override inject address
