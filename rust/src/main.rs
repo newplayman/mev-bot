@@ -163,7 +163,10 @@ async fn run(cli: Cli) -> Result<()> {
             let c = Config::load(&config)?;
             let expected_mode = if c.profile == "DEMO" {
                 Some("DEMO_SYNTHETIC")
-            } else if c.profile == "READONLY_PREFLIGHT" || c.profile == "READONLY_CAPTURE" {
+            } else if c.profile == "READONLY_PREFLIGHT"
+                || c.profile == "READONLY_CAPTURE"
+                || c.profile == "OBSERVATION"
+            {
                 Some("OBSERVATION")
             } else {
                 None

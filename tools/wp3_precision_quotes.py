@@ -42,7 +42,7 @@ DEFAULT_DEPTH_FILE = ROOT / "reports" / "audit8" / "RPC_STATE_DEPTH.json"
 DEFAULT_QUOTER_FILE = ROOT / "reports" / "audit8" / "QUOTERV2_DIFFERENTIAL.json"
 DEFAULT_EPISODES_FILE = ROOT / "reports" / "audit8" / "OPPORTUNITY_RADAR.json"
 
-QUOTER_V2_ADDRESS = "0x600f7FfbeEE0F5e0d37e6fD6e4663806aA225fF1".lower()
+QUOTER_V2_ADDRESS = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7".lower()
 UNISWAP_V3_FACTORY = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa".lower()
 WETH_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
 USDG_ADDRESS = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
@@ -471,7 +471,7 @@ def run_quoterv2_differential(
 
     for pool in [pool_1, pool_2]:
         # Price derived dynamically from pool state without hardcoded market numbers
-        pool_sqrt = pool.slot0.sqrt_price_x96
+        pool_sqrt = pool.sqrt_price_x96
         pool_price_ratio = (pool_sqrt / Q96) ** 2 if pool_sqrt > 0 else 1.0
 
         for g_usdg in GRID_SIZES_USDG:
@@ -514,7 +514,8 @@ def run_quoterv2_differential(
                 t_in_clean = t_in.lower().replace("0x", "").zfill(64)
                 t_out_clean = t_out.lower().replace("0x", "").zfill(64)
                 amt_hex = hex(amt_in)[2:].zfill(64)
-                fee_hex = hex(pool.fee_pips)[2:].zfill(64)
+                fee_val = getattr(pool, "fee", getattr(pool, "fee_pips", 500))
+                fee_hex = hex(fee_val)[2:].zfill(64)
                 limit_hex = "0".zfill(64)
                 calldata = "0xc6a5026a" + t_in_clean + t_out_clean + amt_hex + fee_hex + limit_hex
 

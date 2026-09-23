@@ -73,7 +73,14 @@ impl Config {
         if self.schema_version != "ats-runtime/1.1" || self.chain_id != 4663 {
             return Err(AtsError::Config("SCHEMA_OR_CHAIN"));
         }
-        if !["DEMO", "READONLY_PREFLIGHT", "READONLY_CAPTURE"].contains(&self.profile.as_str()) {
+        if ![
+            "DEMO",
+            "READONLY_PREFLIGHT",
+            "READONLY_CAPTURE",
+            "OBSERVATION",
+        ]
+        .contains(&self.profile.as_str())
+        {
             return Err(AtsError::Unsupported("FORMAL_COLLECTOR_NOT_IMPLEMENTED"));
         }
         if self.safety.signing_enabled
@@ -104,7 +111,9 @@ impl Config {
         {
             return Err(AtsError::Safety("DEMO_MUST_BE_OFFLINE_AND_SEPARATE"));
         }
-        if self.profile == "READONLY_CAPTURE" && self.providers.iter().any(|p| p.kind == "mock") {
+        if (self.profile == "READONLY_CAPTURE" || self.profile == "OBSERVATION")
+            && self.providers.iter().any(|p| p.kind == "mock")
+        {
             return Err(AtsError::Unsupported("MOCK_CAPTURE_NOT_ALLOWED"));
         }
         let mut ids = BTreeSet::new();
@@ -145,7 +154,10 @@ impl Config {
             if self.profile == "DEMO" && p.kind != "mock" && p.enabled {
                 return Err(AtsError::Safety("DEMO_NETWORK"));
             }
-            if self.profile == "READONLY_PREFLIGHT" && p.kind == "mock" && p.enabled {
+            if (self.profile == "READONLY_PREFLIGHT" || self.profile == "OBSERVATION")
+                && p.kind == "mock"
+                && p.enabled
+            {
                 return Err(AtsError::Safety("NO_SYNTHETIC_IN_OBSERVATION"));
             }
         }

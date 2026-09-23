@@ -338,6 +338,67 @@ async fn evidence(State(store): State<Store>, Path(id): Path<String>) -> Respons
     }
 }
 
+async fn list_panels() -> impl IntoResponse {
+    let mut panels = Vec::new();
+    let dir = std::path::Path::new("reports/panel");
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let mut paths: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        paths.sort();
+        for p in paths {
+            if p.extension().and_then(|ext| ext.to_str()) == Some("json") {
+                if let Ok(content) = std::fs::read_to_string(&p) {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
+                        panels.push(serde_json::json!({
+                            "page_id": v.get("page_id").and_then(|x| x.as_str()).unwrap_or(""),
+                            "title": v.get("title").and_then(|x| x.as_str()).unwrap_or(""),
+                            "file": p.file_name().and_then(|x| x.to_str()).unwrap_or(""),
+                            "evidence_badge": v.get("evidence_badge").and_then(|x| x.as_str()).unwrap_or("UNKNOWN"),
+                        }));
+                    }
+                }
+            }
+        }
+    }
+    (StatusCode::OK, Json(panels))
+}
+
+async fn get_panel_by_name(Path(name): Path<String>) -> impl IntoResponse {
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"status": "ERROR", "reason": "INVALID_NAME"})),
+        );
+    }
+    let p = std::path::PathBuf::from(format!("reports/panel/{}.json", name));
+    if !p.exists() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "status": "UNKNOWN",
+                "missing_reason": format!("—（未知：文件缺失 reports/panel/{}.json）", name)
+            })),
+        );
+    }
+    match std::fs::read_to_string(&p) {
+        Ok(content) => match serde_json::from_str::<serde_json::Value>(&content) {
+            Ok(v) => (StatusCode::OK, Json(v)),
+            Err(e) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({"status": "ERROR", "reason": format!("INVALID_JSON: {}", e)}),
+                ),
+            ),
+        },
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"status": "ERROR", "reason": format!("READ_ERROR: {}", e)})),
+        ),
+    }
+}
+
 pub fn app_router(store: Store) -> Router {
     Router::new()
         .route(
@@ -390,6 +451,8 @@ pub fn app_router(store: Store) -> Router {
         .route("/api/curves", get(curves))
         .route("/api/capital", get(capital))
         .route("/api/evidence/{id}", get(evidence))
+        .route("/api/panel", get(list_panels))
+        .route("/api/panel/{name}", get(get_panel_by_name))
         .with_state(store)
 }
 

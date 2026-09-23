@@ -125,8 +125,32 @@ def check_rust_file(path: Path) -> List[str]:
     return violations
 
 
+def check_ui_file(path: Path) -> List[str]:
+    """Scans frontend UI files for prohibited synthetic markers and market literals per Audit 12 Section 5 D1."""
+    violations: List[str] = []
+    if path.name == "demo.html":
+        return violations  # Demo scaffold is exempt
+
+    try:
+        content = path.read_text(encoding="utf-8")
+    except Exception as e:
+        return [f"{path}: Failed to read file: {e}"]
+
+    lines = content.splitlines()
+    for idx, line in enumerate(lines, start=1):
+        for marker, desc in PROHIBITED_MARKERS:
+            if marker in line:
+                violations.append(f"{path}:{idx}: Prohibited synthetic marker '{marker}' ({desc})")
+        if PROHIBITED_PATH_PATTERN.search(line):
+            violations.append(
+                f"{path}:{idx}: Reference to prohibited historical audit path in UI: {line.strip()}"
+            )
+
+    return violations
+
+
 def run_checks(workspace_root: Path) -> int:
-    """Executes full scan of tools/ and rust/src/."""
+    """Executes full scan of tools/, rust/src/, and ui/."""
     all_violations: List[str] = []
     self_path = Path(__file__).resolve()
 
@@ -158,6 +182,17 @@ def run_checks(workspace_root: Path) -> int:
                 violations = check_rust_file(file_path)
                 all_violations.extend(violations)
 
+    # 3. Check ui/ directory per Audit 12 Section 5 D1
+    ui_dir = workspace_root / "ui"
+    if ui_dir.exists():
+        for root, _, files in os.walk(ui_dir):
+            for file in sorted(files):
+                if not (file.endswith(".html") or file.endswith(".js") or file.endswith(".css")):
+                    continue
+                file_path = Path(root) / file
+                violations = check_ui_file(file_path)
+                all_violations.extend(violations)
+
     if all_violations:
         print(f"\n[FAIL] Found {len(all_violations)} synthetic/fabrication violations:")
         for v in all_violations:
@@ -166,7 +201,7 @@ def run_checks(workspace_root: Path) -> int:
         return 1
 
     print("\n[PASS] Zero synthetic data markers, tautologies, or prohibited audit paths found.")
-    print("       All generator code complies with Audit 11 Section 1.1 anti-fabrication standards.")
+    print("       All generator code and UI comply with Audit 11/12 anti-fabrication standards.")
     print("=" * 70)
     return 0
 

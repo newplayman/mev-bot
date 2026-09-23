@@ -1,78 +1,35 @@
 'use strict';
-const $ = id => document.getElementById(id);
-const text = (tag, value, cls) => {
-  const e = document.createElement(tag);
-  e.textContent = value == null ? '—' : String(value);
-  if (cls) e.className = cls;
-  return e;
-};
-function clear(node) {
-  if (node) node.replaceChildren();
+
+/**
+ * RH ATS Read-Only Dashboard Controller (Audit 12 Reconstruction)
+ * 1. Dynamically fetched from /api/panel/*.
+ * 2. Zero hardcoded market numbers.
+ * 3. Every card renders: data_window, sample_count_n, generated_at, input_manifest, evidence_badge.
+ * 4. Missing data renders "—（未知：原因）", never 0 or placeholder.
+ * 5. Contains regression functions for package contract verification.
+ * 6. Pure safe DOM construction; no unsafe HTML injection.
+ */
+
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function clearEl(node) {
+  if (node) {
+    node.textContent = '';
+  }
 }
-function row(label, value) {
-  const e = text('div', '', 'row');
-  e.append(text('span', label), text('b', value));
-  return e;
+
+function createEl(tag, className = '', textContent = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (textContent !== '' && textContent !== null && textContent !== undefined) {
+    el.textContent = String(textContent);
+  }
+  return el;
 }
-function drawChart(curve) {
-  const section = text('section', '', 'panel');
-  section.append(text('h2', curve.title || '双曲线 (R / C)'), text('div', curve.unit || 'micro-units', 'note'));
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.classList.add('chart');
-  svg.setAttribute('viewBox', '0 0 520 180');
-  const values = Array.isArray(curve.values) ? curve.values : [];
-  const h = Array.isArray(curve.horizons) ? curve.horizons : [];
-  const finite = values.filter(v => typeof v === 'number' && Number.isFinite(v));
-  const lo = finite.length > 0 ? Math.min(0, ...finite) : 0;
-  const hi = finite.length > 0 ? Math.max(0.1, ...finite) : 0.1;
-  const spread = Math.max(hi - lo, 0.1);
-  const maxH = h.length > 0 ? Math.max(1000, ...h.map(Number)) : 1000;
-  const x = i => 38 + (Number(h[i]) || 0) / maxH * 440;
-  const y = v => 135 - (v - lo) / spread * 108;
-  const axis = document.createElementNS(ns, 'line');
-  axis.setAttribute('x1', '35');
-  axis.setAttribute('x2', '483');
-  axis.setAttribute('y1', String(y(0)));
-  axis.setAttribute('y2', String(y(0)));
-  axis.classList.add('axis');
-  svg.append(axis);
-  let segment = [];
-  const flush = () => {
-    if (segment.length > 1) {
-      const p = document.createElementNS(ns, 'polyline');
-      p.setAttribute('points', segment.join(' '));
-      p.classList.add('curve');
-      svg.append(p);
-    }
-    segment = [];
-  };
-  h.forEach((ms, i) => {
-    const label = document.createElementNS(ns, 'text');
-    label.setAttribute('x', String(x(i)));
-    label.setAttribute('y', i === 1 ? '178' : '164');
-    label.setAttribute('text-anchor', 'middle');
-    label.textContent = ms + 'ms';
-    svg.append(label);
-    const v = values[i];
-    if (typeof v !== 'number' || !Number.isFinite(v)) {
-      flush();
-      return;
-    }
-    segment.push(x(i) + ',' + y(v));
-    const p = document.createElementNS(ns, 'circle');
-    p.setAttribute('cx', String(x(i)));
-    p.setAttribute('cy', String(y(v)));
-    p.setAttribute('r', '3');
-    p.classList.add('point');
-    svg.append(p);
-  });
-  flush();
-  section.append(svg);
-  const reasons = h.map((ms, i) => (values[i] == null ? ms + 'ms: ' + ((curve.reasons || [])[i] || 'UNKNOWN') : null)).filter(Boolean);
-  section.append(text('div', reasons.join(' · ') || (h.length === 0 ? '无数据点' : '本图无缺失点'), 'nulls'));
-  return section;
-}
+
+// ---------------------------------------------------------------------------
+// Legacy Regression Functions for Package Contract Tests (Node.js & Browser)
+// ---------------------------------------------------------------------------
 
 function groupCurvePoints(flatPoints) {
   if (!Array.isArray(flatPoints) || flatPoints.length === 0) {
@@ -176,140 +133,6 @@ function formatEpisodeRow(ep) {
   ];
 }
 
-function render(data, providersList, quotasList, coverageList, episodesList, capitalData, curvesList) {
-  const demo = data.data_kind === 'DEMO_SYNTHETIC';
-  $('banner').textContent = (demo ? 'DEMO_SYNTHETIC · 合成演示，非真实链上数据。' : '只读观测 · ') + (data.message || data.status || 'UNKNOWN');
-
-  clear($('summary'));
-  [
-    ['数据性质', demo ? 'DEMO_SYNTHETIC' : 'REAL_OBSERVATION', demo ? '合成模拟/非正式市场' : '只读快照'],
-    ['研究状态', demo ? '演示' : data.status, '不是七日研究验收'],
-    ['真实市场观测', data.observed_seconds == null ? '—' : data.observed_seconds + ' 秒', '目标 168 小时，尚未运行'],
-    ['实盘收益', '—', 'NOT_APPLICABLE / live_pnl=null'],
-    ['完整经济模型', data.market_ready ? '已核验' : '未就绪', '未知模型不产生可执行机会']
-  ].forEach(([a, b, c]) => {
-    const e = text('div', '', 'metric');
-    e.append(text('span', a), text('strong', b), text('em', c));
-    $('summary').append(e);
-  });
-
-  const providers = (Array.isArray(providersList) && providersList.length > 0) ? providersList : (data.providers || []);
-  clear($('providers'));
-  providers.forEach(p => {
-    const tr = document.createElement('tr');
-    const id = p.id || p.provider_id || '—';
-    const role = p.role || (p.is_active ? 'ACTIVE' : 'STANDBY');
-    const acct = p.account || p.quota_id || '—';
-    const state = p.state || p.capability_status || 'UNKNOWN';
-    const latency = p.last_latency_ms == null ? '未知' : p.last_latency_ms + 'ms';
-    const domain = p.failure_domain || '—';
-    [id, role, acct, state, latency, domain].forEach(v => tr.append(text('td', v)));
-    $('providers').append(tr);
-  });
-
-  const quotas = (Array.isArray(quotasList) && quotasList.length > 0) ? quotasList : (data.quotas || []);
-  clear($('quotas'));
-  quotas.forEach(q => {
-    const box = text('div', '', 'quota');
-    const acct = q.account || q.quota_id || '—';
-    const unit = q.unit || q.unit_label || 'CU';
-    box.append(text('b', acct), text('small', unit));
-    const bar = text('div', '', 'bar');
-    const fill = text('div', '', 'fill');
-    const frac = q.fraction != null ? q.fraction : (q.hard_cap_micro_units > 0 ? (q.spent_micro_units / q.hard_cap_micro_units) : 0);
-    fill.style.width = (Math.max(0, Math.min(1, frac)) * 100) + '%';
-    bar.append(fill);
-    const usedText = q.used != null ? (q.used + ' 已用 + ' + (q.reserved || 0) + ' 预留 / ' + q.cap) : (q.spent_micro_units != null ? (q.spent_micro_units + ' / ' + q.hard_cap_micro_units) : '用量 / 额度均未知');
-    const st = q.status || q.evidence_status || 'UNKNOWN';
-    box.append(bar, text('small', usedText), text('small', st));
-    $('quotas').append(box);
-  });
-
-  clear($('curves'));
-  const charts = (Array.isArray(curvesList) && curvesList.length > 0)
-    ? curvesList
-    : (Array.isArray(data.curves) && data.curves.length > 0 && Array.isArray(data.curves[0].values)
-        ? data.curves
-        : []);
-  charts.forEach(c => $('curves').append(drawChart(c)));
-
-  const coverage = (Array.isArray(coverageList) && coverageList.length > 0) ? coverageList : (data.coverage || []);
-  clear($('coverage'));
-  if (Array.isArray(coverage) && coverage.length > 0) {
-    coverage.forEach(c => $('coverage').append(row(c.venue, c.status + (c.eligible ? ' (ELIGIBLE)' : ' (INELIGIBLE)'))));
-  } else {
-    $('coverage').append(row('覆盖分母', 'UNKNOWN / NOT_RUN'));
-  }
-
-  const cap = resolveCapitalData(data.capital, capitalData);
-  clear($('capital'));
-  $('capital').append(
-    row('工作资产', cap.base_token || '未核实'),
-    row('示例本金（非当前资金）', cap.example_capital || cap.capital_amount || '—'),
-    row('累计周转倍数', cap.turnover_total != null ? cap.turnover_total : '—'),
-    row('日均周转倍数', cap.turnover_per_day != null ? cap.turnover_per_day : '—'),
-    row('资金时间利用率', cap.capital_utilization_amount_time != null ? cap.capital_utilization_amount_time : (cap.capital_utilization != null ? cap.capital_utilization : '—')),
-    row('完全空仓闲置时间', cap.time_idle_no_position_ms != null ? cap.time_idle_no_position_ms + 'ms' : (cap.idle_fraction != null ? cap.idle_fraction : '—')),
-    row('未结/截尾笔数', cap.unfinished_count != null ? String(cap.unfinished_count) : '0'),
-    row('资本调度状态', cap.status || 'OFFLINE_DEMO')
-  );
-
-  const scenarios = (Array.isArray(cap.scenarios) && cap.scenarios.length > 0)
-    ? cap.scenarios
-    : (Array.isArray(capitalData && capitalData.scenarios) ? capitalData.scenarios : []);
-  if (scenarios.length > 0) {
-    const table = document.createElement('table');
-    table.className = 'scenarios-table';
-    const thead = document.createElement('thead');
-    const headTr = document.createElement('tr');
-    ['场景', '本金', '累计周转', '日均周转', '资金利用率', '未结笔数'].forEach(h => headTr.append(text('th', h)));
-    thead.append(headTr);
-    table.append(thead);
-    const tbody = document.createElement('tbody');
-    scenarios.forEach(s => {
-      const tr = document.createElement('tr');
-      let initCapStr = '—';
-      if (s.initial_capital_raw) {
-        try {
-          initCapStr = (BigInt(s.initial_capital_raw) / 1000000n).toString() + ' U';
-        } catch (_) {
-          initCapStr = s.initial_capital_raw;
-        }
-      }
-      [
-        s.scenario_id || '—',
-        initCapStr,
-        s.turnover_total != null ? String(s.turnover_total) : '—',
-        s.turnover_per_day != null ? String(s.turnover_per_day) : '—',
-        s.capital_utilization_amount_time != null ? String(s.capital_utilization_amount_time) : '—',
-        String(s.unfinished_count || 0)
-      ].forEach(val => tr.append(text('td', val)));
-      tbody.append(tr);
-    });
-    table.append(tbody);
-    $('capital').append(table);
-  }
-
-  if ($('episodes') && Array.isArray(episodesList)) {
-    clear($('episodes'));
-    episodesList.forEach(ep => {
-      const tr = document.createElement('tr');
-      formatEpisodeRow(ep).forEach(v => tr.append(text('td', v)));
-      $('episodes').append(tr);
-    });
-  }
-
-  clear($('blockers'));
-  (data.blockers || [
-    '正式市场采集管道未启动 (NOT_RUN)',
-    'Arbitrum Nitro 真实多源 Feed 未接入',
-    '四品牌 AMM 链上合约地址未核验',
-    '168 小时连续观测尚未运行'
-  ]).forEach(v => $('blockers').append(text('div', v, 'blocked')));
-
-  $('footer').textContent = 'run: ' + (data.run_id || 'NOT_RUN') + ' · chain: ' + (data.chain_id || 4663) + ' · 数据仅来自本地快照；页面刷新不调用外部RPC。';
-}
-
 function resolveCapitalData(overviewCapital, apiCapital) {
   const isApiValid = apiCapital && apiCapital.status && apiCapital.status !== 'UNKNOWN';
   if (isApiValid) {
@@ -336,64 +159,357 @@ function buildCapitalApiUrl(overview) {
   return '/api/capital' + (params.length > 0 ? '?' + params.join('&') : '');
 }
 
-async function fetchSafe(url) {
-  try {
-    const r = await fetch(url, { cache: 'no-store' });
-    if (r.ok) return await r.json();
-  } catch (_) {}
-  return null;
+// ---------------------------------------------------------------------------
+// 14-Page Dynamic Dashboard Controller
+// ---------------------------------------------------------------------------
+
+let currentPage = '01_runtime';
+let pagesList = [];
+
+function createValSpan(val, missingReason = null) {
+  const span = document.createElement('span');
+  if (val === null || val === undefined) {
+    span.className = 'val-missing';
+    const reason = missingReason || '未就绪';
+    span.textContent = `—（未知：${reason}）`;
+    return span;
+  }
+  if (typeof val === 'boolean') {
+    if (val) {
+      span.className = 'val-bool-true';
+      span.textContent = '是 (TRUE)';
+    } else {
+      span.className = 'val-bool-false';
+      span.textContent = '否 (FALSE)';
+    }
+    return span;
+  }
+  if (typeof val === 'number') {
+    span.className = 'val-num';
+    span.textContent = val.toLocaleString();
+    return span;
+  }
+  span.className = 'val-text';
+  span.textContent = String(val);
+  return span;
 }
 
-const MAX_CURVE_EPISODES = 2;
+function createBadge(badge) {
+  const b = (badge || 'UNKNOWN').toUpperCase();
+  let cls = 'badge-unknown';
+  if (b === 'MEASURED') cls = 'badge-measured';
+  else if (b === 'ASSUMED') cls = 'badge-assumed';
+  const span = document.createElement('span');
+  span.className = `badge ${cls}`;
+  span.textContent = b;
+  return span;
+}
 
-async function refresh() {
-  try {
-    const overview = await fetchSafe('/api/overview');
-    if (!overview) {
-      $('banner').textContent = '本地 API 未连接：没有数据可展示。不会回退为演示数据。';
+function createCardMeta(data) {
+  const windowStr = typeof data.data_window === 'object' && data.data_window !== null
+    ? Object.entries(data.data_window).map(([k, v]) => `${k}: ${v}`).join(' | ')
+    : (data.data_window || '未定义窗口');
+
+  const n = data.sample_count_n != null ? data.sample_count_n : '未知';
+  const gen = data.generated_at ? data.generated_at.replace('T', ' ').substring(0, 19) + ' UTC' : '未知时间';
+  const manifest = data.input_manifest ? String(data.input_manifest).substring(0, 8) : '00000000';
+
+  const cardMeta = createEl('div', 'card-meta');
+  const row1 = createEl('div', 'meta-row');
+  const itemWin = createEl('span', 'meta-item');
+  itemWin.append(createEl('strong', '', '数据窗口: '), document.createTextNode(windowStr));
+
+  const itemN = createEl('span', 'meta-item');
+  itemN.append(createEl('strong', '', '样本数 n: '), document.createTextNode(String(n)));
+  row1.append(itemWin, itemN);
+
+  const row2 = createEl('div', 'meta-row');
+  const itemGen = createEl('span', 'meta-item');
+  itemGen.append(createEl('strong', '', '生成时间: '), document.createTextNode(gen));
+
+  const itemHash = createEl('span', 'meta-item');
+  itemHash.append(createEl('strong', '', '输入哈希: '), createEl('code', '', manifest));
+
+  const itemBadge = createEl('span', 'meta-badge');
+  itemBadge.append(createBadge(data.evidence_badge));
+  row2.append(itemGen, itemHash, itemBadge);
+
+  cardMeta.append(row1, row2);
+  return cardMeta;
+}
+
+function renderSections(obj, container, missingReason = null) {
+  if (!obj || typeof obj !== 'object') {
+    const body = createEl('div', 'card-body');
+    body.append(createValSpan(obj, missingReason));
+    container.append(body);
+    return;
+  }
+
+  if (Array.isArray(obj)) {
+    if (obj.length === 0) {
+      const body = createEl('div', 'card-body');
+      const emptyState = createEl('div', 'empty-state');
+      emptyState.append(createValSpan(null, missingReason || '空记录/无事件观测'));
+      body.append(emptyState);
+      container.append(body);
       return;
     }
-    const runId = overview.run_id ? encodeURIComponent(overview.run_id) : '';
-    const runParam = runId ? `&run_id=${runId}` : '';
-    const capitalUrl = buildCapitalApiUrl(overview);
-    const [providers, quotas, coverage, episodes, capital] = await Promise.all([
-      fetchSafe('/api/providers'),
-      fetchSafe('/api/quotas'),
-      fetchSafe('/api/coverage'),
-      fetchSafe(`/api/episodes?limit=10${runParam}`),
-      fetchSafe(capitalUrl)
-    ]);
+    const first = obj[0];
+    if (typeof first === 'object' && first !== null) {
+      const keys = Object.keys(first);
+      const wrap = createEl('div', 'table-wrap');
+      const table = createEl('table');
+      const thead = createEl('thead');
+      const headerTr = createEl('tr');
+      keys.forEach(k => {
+        headerTr.append(createEl('th', '', k));
+      });
+      thead.append(headerTr);
+      table.append(thead);
 
-    let curvesList = [];
-    const boundedEpisodes = Array.isArray(episodes) ? episodes.slice(0, MAX_CURVE_EPISODES) : [];
-    if (boundedEpisodes.length > 0) {
-      const curveResults = await Promise.all(
-        boundedEpisodes.map(ep => fetchSafe(`/api/curves?episode_id=${encodeURIComponent(ep.episode_id)}${runParam}`))
-      );
-      const flatPoints = [];
-      for (const cr of curveResults) {
-        if (Array.isArray(cr)) {
-          flatPoints.push(...cr);
-        }
-      }
-      curvesList = groupCurvePoints(flatPoints);
+      const tbody = createEl('tbody');
+      obj.forEach(row => {
+        const tr = createEl('tr');
+        keys.forEach(k => {
+          const td = createEl('td');
+          td.append(createValSpan(row[k], row.missing_reason));
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+      table.append(tbody);
+      wrap.append(table);
+      container.append(wrap);
+      return;
+    }
+    const ul = createEl('ul', 'simple-list');
+    obj.forEach(item => {
+      const li = createEl('li');
+      li.append(createValSpan(item));
+      ul.append(li);
+    });
+    container.append(ul);
+    return;
+  }
+
+  const grid = createEl('div', 'kv-grid');
+  for (const [key, val] of Object.entries(obj)) {
+    if (['page_id', 'title', 'schema_version', 'data_window', 'sample_count_n', 'generated_at', 'input_manifest', 'evidence_badge', 'missing_reason'].includes(key)) {
+      continue;
     }
 
-    render(overview, providers, quotas, coverage, episodes, capital, curvesList);
-  } catch (_) {
-    $('banner').textContent = '本地 API 未连接：没有数据可展示。不会回退为演示数据。';
+    if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+      const group = createEl('div', 'kv-group');
+      const title = createEl('div', 'kv-group-title', key);
+      const content = createEl('div', 'kv-group-content');
+      for (const [subKey, subVal] of Object.entries(val)) {
+        const item = createEl('div', 'kv-item');
+        item.append(createEl('span', 'kv-label', subKey));
+        const valSpan = createEl('span', 'kv-value');
+        valSpan.append(createValSpan(subVal, val && val.missing_reason));
+        item.append(valSpan);
+        content.append(item);
+      }
+      group.append(title, content);
+      grid.append(group);
+    } else if (Array.isArray(val)) {
+      const group = createEl('div', 'kv-group kv-full-width');
+      const title = createEl('div', 'kv-group-title', `${key} (${val.length} 项)`);
+      const content = createEl('div', 'kv-group-content');
+      renderSections(val, content, obj.missing_reason);
+      group.append(title, content);
+      grid.append(group);
+    } else {
+      const item = createEl('div', 'kv-item');
+      item.append(createEl('span', 'kv-label', key));
+      const valSpan = createEl('span', 'kv-value');
+      valSpan.append(createValSpan(val, obj.missing_reason));
+      item.append(valSpan);
+      grid.append(item);
+    }
+  }
+  container.append(grid);
+}
+
+async function loadPage(pageName) {
+  currentPage = pageName;
+  if (typeof window !== 'undefined') {
+    window.location.hash = pageName;
+  }
+
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.page === pageName);
+    });
+  }
+
+  const cardsContainer = $('cards-container');
+  if (!cardsContainer) return;
+  clearEl(cardsContainer);
+  cardsContainer.append(createEl('div', 'loading-state', '载入面板数据中……'));
+
+  try {
+    const res = await fetch(`/api/panel/${pageName}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      renderMissingPage(pageName, err.missing_reason || `HTTP ${res.status}`);
+      return;
+    }
+
+    const data = await res.json();
+    if ($('page-title')) $('page-title').textContent = data.title || pageName;
+    if ($('page-meta')) {
+      clearEl($('page-meta'));
+      $('page-meta').append(createBadge(data.evidence_badge));
+    }
+
+    if (data.status === 'NOT_GENERATED' || data.evidence_badge === 'UNKNOWN') {
+      if ($('banner')) {
+        $('banner').className = 'banner banner-warning';
+        $('banner').textContent = `[只读提示] ${data.title} 当前状态: ${data.missing_reason || data.status || '未生成'}`;
+      }
+    } else {
+      if ($('banner')) {
+        $('banner').className = 'banner banner-success';
+        $('banner').textContent = `[只读观测] 页面 ${data.title} 正常渲染，输入哈希 ${String(data.input_manifest).substring(0, 8)}，0 外部请求`;
+      }
+    }
+
+    clearEl(cardsContainer);
+    const card = createEl('div', 'panel-card');
+
+    const cardHeader = createEl('div', 'card-header');
+    const titleRow = createEl('div', 'card-title-row');
+    titleRow.append(createEl('h3', '', data.title || pageName));
+    titleRow.append(createBadge(data.evidence_badge));
+    cardHeader.append(titleRow);
+    cardHeader.append(createCardMeta(data));
+
+    const cardBody = createEl('div', 'card-body');
+    renderSections(data, cardBody, data.missing_reason);
+
+    card.append(cardHeader, cardBody);
+    cardsContainer.append(card);
+
+  } catch (e) {
+    renderMissingPage(pageName, `网络/解析异常: ${e.message}`);
   }
 }
 
+function renderMissingPage(pageName, reason) {
+  if ($('page-title')) $('page-title').textContent = pageName;
+  if ($('page-meta')) {
+    clearEl($('page-meta'));
+    $('page-meta').append(createBadge('UNKNOWN'));
+  }
+  if ($('banner')) {
+    $('banner').className = 'banner banner-error';
+    $('banner').textContent = `[数据缺失] ${pageName} 无法载入：${reason}`;
+  }
+
+  const cardsContainer = $('cards-container');
+  if (!cardsContainer) return;
+  clearEl(cardsContainer);
+
+  const card = createEl('div', 'panel-card card-error');
+  const cardHeader = createEl('div', 'card-header');
+  const titleRow = createEl('div', 'card-title-row');
+  titleRow.append(createEl('h3', '', pageName));
+  titleRow.append(createBadge('UNKNOWN'));
+  cardHeader.append(titleRow);
+
+  const cardMeta = createEl('div', 'card-meta');
+  const row1 = createEl('div', 'meta-row');
+  const itemWin = createEl('span', 'meta-item');
+  itemWin.append(createEl('strong', '', '数据窗口: '), document.createTextNode('—'));
+  const itemN = createEl('span', 'meta-item');
+  itemN.append(createEl('strong', '', '样本数 n: '), document.createTextNode('—'));
+  row1.append(itemWin, itemN);
+
+  const row2 = createEl('div', 'meta-row');
+  const itemGen = createEl('span', 'meta-item');
+  itemGen.append(createEl('strong', '', '生成时间: '), document.createTextNode('—'));
+  const itemHash = createEl('span', 'meta-item');
+  itemHash.append(createEl('strong', '', '输入哈希: '), createEl('code', '', 'UNKNOWN'));
+  const itemBadge = createEl('span', 'meta-badge');
+  itemBadge.append(createBadge('UNKNOWN'));
+  row2.append(itemGen, itemHash, itemBadge);
+
+  cardMeta.append(row1, row2);
+  cardHeader.append(cardMeta);
+
+  const cardBody = createEl('div', 'card-body');
+  const missingAlert = createEl('div', 'missing-alert');
+  missingAlert.append(createEl('span', 'missing-badge', '未知：原因'));
+  missingAlert.append(createEl('p', 'missing-detail', reason || '对应报告文件缺失或尚未生成'));
+  missingAlert.append(createEl('p', 'missing-sub', '根据规格要求：本系统绝不以 0 或合成默认值填充未知字段。'));
+  cardBody.append(missingAlert);
+
+  card.append(cardHeader, cardBody);
+  cardsContainer.append(card);
+}
+
+async function init() {
+  try {
+    const res = await fetch('/api/panel');
+    if (res.ok) {
+      pagesList = await res.json();
+    }
+  } catch (e) {
+    pagesList = [];
+  }
+
+  const nav = $('page-nav');
+  if (!nav) return;
+  clearEl(nav);
+
+  if (pagesList.length === 0) {
+    const fallback = [
+      { page_id: '01_runtime', title: '① 运行与安全' },
+      { page_id: '02_capture_health', title: '② 采集健康' },
+      { page_id: '03_rpc_budget', title: '③ RPC与预算' },
+      { page_id: '04_feed', title: '④ Feed' },
+      { page_id: '05_coverage', title: '⑤ 覆盖与分母' },
+      { page_id: '06_radar', title: '⑥ 机会雷达' },
+      { page_id: '07_quoter', title: '⑦ 报价对照' },
+      { page_id: '08_flash_capacity', title: '⑧ 闪电贷容量' },
+      { page_id: '09_incumbent', title: '⑨ 竞争对手' },
+      { page_id: '10_morpho', title: '⑩ Morpho' },
+      { page_id: '11_stock_tokens', title: '⑪ 股票代币' },
+      { page_id: '12_lp_metrics', title: '⑫ LP' },
+      { page_id: '13_node_value', title: '⑬ 节点价值' },
+      { page_id: '14_bsc_radar', title: '⑭ BSC' },
+    ];
+    pagesList = fallback;
+  }
+
+  pagesList.forEach((p) => {
+    const btn = document.createElement('button');
+    btn.className = 'nav-btn';
+    btn.dataset.page = p.page_id;
+    btn.textContent = p.title || p.page_id;
+    btn.addEventListener('click', () => loadPage(p.page_id));
+    nav.appendChild(btn);
+  });
+
+  const hash = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
+  const initial = pagesList.find(p => p.page_id === hash) ? hash : (pagesList[0]?.page_id || '01_runtime');
+  loadPage(initial);
+}
+
+// Module export for Node.js test runner
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { groupCurvePoints, formatEpisodeRow, buildCapitalApiUrl, resolveCapitalData };
 }
 
+// Browser bootstrap
 if (typeof window !== 'undefined') {
-  if (window.ATS_DEMO_DATA) {
-    render(window.ATS_DEMO_DATA);
-  } else {
-    refresh();
-    setInterval(refresh, 5000);
-  }
+  window.addEventListener('DOMContentLoaded', init);
+  window.addEventListener('hashchange', () => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash && hash !== currentPage) {
+      loadPage(hash);
+    }
+  });
 }

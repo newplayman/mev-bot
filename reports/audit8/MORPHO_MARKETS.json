@@ -1,0 +1,12 @@
+{
+  "schema_version": "ats-morpho-markets/1.0",
+  "chain_id": 4663,
+  "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+  "status": "INCOMPLETE",
+  "reason": "NO_OBSERVED_MORPHO_MARKETS",
+  "generated_at": "2026-09-23T15:50:38.395964+00:00",
+  "summary": {
+    "total_markets_tracked": 0
+  },
+  "markets": []
+}

@@ -1,16 +1,16 @@
 {
   "schema_version": "ats-rpc-state-depth/1.0",
   "chain_id": 4663,
-  "rpc_endpoint": "https://rpc.mainnet.chain.robinhood.com",
+  "rpc_endpoint": "alchemy-rh-key1",
   "status": "LIVE_MEASURED",
-  "measurement_timestamp": "2026-09-23T11:24:21.088312+00:00",
-  "head_block": 70474877,
-  "max_readable_depth_n": 6162,
-  "oldest_readable_block": 70468715,
-  "failing_block": 70468714,
+  "measurement_timestamp": "2026-09-23T15:36:44.909740+00:00",
+  "head_block": 70625350,
+  "max_readable_depth_n": 20000,
+  "oldest_readable_block": 70605350,
+  "failing_block": 70605349,
   "error_signature": {
     "code": -32000,
-    "message": "historical state 6e2fdc87879948f271577ed90d2a7237d4ae6144f5e776b8a78609fd844ff457 is not available"
+    "message": "historical state is not available"
   },
-  "binary_search_steps": 14
+  "binary_search_steps": 15
 }

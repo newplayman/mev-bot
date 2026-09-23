@@ -39,8 +39,8 @@ contract MinimalFlashArb is IMorphoFlashLoanCallback, IUniswapV3FlashCallback {
     error INSUFFICIENT_PROFIT(uint256 actualProfit, uint256 minRequiredProfit);
     error SWAP_FAILED();
 
-    address public immutable MORPHO_BLUE = 0x9d53d5E3bD5e8d4cbFa6dB1Ca238AEA02e651010;
-    address public immutable V4_POOL_MANAGER = 0x8366A39cC670b4001A1121B8F6a443A643E40951;
+    address public immutable MORPHO_BLUE = 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010;
+    address public immutable V4_POOL_MANAGER = 0x8366a39CC670B4001A1121B8F6A443A643e40951;
 
     struct ArbParams {
         address tokenBorrow;

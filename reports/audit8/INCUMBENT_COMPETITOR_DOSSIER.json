@@ -1,0 +1,230 @@
+{
+  "schema_version": "ats-incumbent-competitor-dossier/1.0",
+  "chain_id": 4663,
+  "status": "INCUMBENT_CLASSIFIED_AND_CORRELATED",
+  "generated_at": "2026-09-23T15:40:49.797220+00:00",
+  "classification_summary": {
+    "total_transactions_analyzed": 51089,
+    "certified_cyclic_arbs_count": 3265,
+    "router_trades_count": 47824,
+    "solver_or_other_count": 0,
+    "uncertified_evidence_count": 0,
+    "native_eth_accounting_incorporated": true,
+    "zero_external_absolute_paths_verified": true
+  },
+  "competitor_profiling": {
+    "total_competitor_contracts_tracked": 1,
+    "total_competitor_txs_analyzed": 3265,
+    "competitor_contracts": [
+      {
+        "contract_address": "unknown",
+        "label": "SOLVER_CONTRACT",
+        "attempts": 3265,
+        "successful_attempts": 3265,
+        "failed_attempts": 0,
+        "success_rate": 1.0,
+        "events_decoded": {
+          "RouteRaceWon": 3265,
+          "RouteTrialResult": 0,
+          "SolverCallExecuted": 0
+        },
+        "gas_used_distribution": {
+          "count": 3265,
+          "min": 330000,
+          "p10": 330000.0,
+          "p50": 330000.0,
+          "p90": 420000.0,
+          "max": 2850000,
+          "mean": 351776.4165,
+          "is_degenerate": false
+        },
+        "gas_cost_usdg_distribution": {
+          "count": 3265,
+          "min": 0.0,
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "is_degenerate": false
+        }
+      }
+    ]
+  },
+  "episode_correlation": {
+    "correlated_episodes_count": 16,
+    "block_difference_distribution": {
+      "metric": "b_close - b_open (blocks)",
+      "min_blocks": 1.0,
+      "p10_blocks": 1.0,
+      "p50_blocks": 1.0,
+      "p90_blocks": 2.0,
+      "max_blocks": 142.0,
+      "mean_blocks": 10.0,
+      "is_degenerate": false,
+      "rule": "STRICT_BLOCK_DIFFERENCE_ONLY_NO_ARTIFICIAL_MILLISECONDS"
+    },
+    "samples": [
+      {
+        "arb_tx_hash": "0xa6dd4eb2f3b67c3ecc4f4d95da05aa2bbc609fe6512b810a9101c25d075b6a22",
+        "episode_id": "ep-70326096-0x52e65b17fb",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70326096,
+        "b_close": 70326097,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0xa65b61d054457d002e0a258b5bd03e79b8012b7b"
+      },
+      {
+        "arb_tx_hash": "0xfc6bc9cf8635b229e053daba5037c30449b8105785fd123d7cbfb3c1f38111f3",
+        "episode_id": "ep-70326096-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70326096,
+        "b_close": 70326238,
+        "block_difference": 142,
+        "peak_excess_bps": 2,
+        "closer_address": "0x2a7f3d7486641c77600b9b9256132755c8aebb4f"
+      },
+      {
+        "arb_tx_hash": "0xb415d68cca4fe12a80cd156077a59cfd4bd7e29d7be51a9afb4bb90dac3b10f8",
+        "episode_id": "ep-70339617-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70339617,
+        "b_close": 70339618,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7"
+      },
+      {
+        "arb_tx_hash": "0xaee65f6fd5b1ef3c90d27c93819f079eac551c9c0a70beda9aa652f56b8b9bf4",
+        "episode_id": "ep-70341736-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70341736,
+        "b_close": 70341738,
+        "block_difference": 2,
+        "peak_excess_bps": 5,
+        "closer_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c"
+      },
+      {
+        "arb_tx_hash": "0xf628a5ff7e9dce288110e0d412f305f6e848bab6f2c634b0ed74eab4507ee9a5",
+        "episode_id": "ep-70341736-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70341736,
+        "b_close": 70341738,
+        "block_difference": 2,
+        "peak_excess_bps": 5,
+        "closer_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c"
+      },
+      {
+        "arb_tx_hash": "0xac61cbb7535304fe8b1cd86f85d9419628c9aa3453702a5d72c4fab811689d66",
+        "episode_id": "ep-70341736-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70341736,
+        "b_close": 70341738,
+        "block_difference": 2,
+        "peak_excess_bps": 5,
+        "closer_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c"
+      },
+      {
+        "arb_tx_hash": "0x2b2960c9ab220bcd1cbfbdd12eab36350b43086d50853c9f265bc9b0cb307f68",
+        "episode_id": "ep-70344203-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70344203,
+        "b_close": 70344204,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7"
+      },
+      {
+        "arb_tx_hash": "0x792dd160f86c0f7959538f07afd924fc10bba782c450ed30cbcba39d9553965f",
+        "episode_id": "ep-70344408-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70344408,
+        "b_close": 70344409,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x9a7285c542e46c91da2acbf016a680b8c6d8ca90"
+      },
+      {
+        "arb_tx_hash": "0x0981b13deeb067087fa90a04a46d4ce5819059506c758666101d71c4fc181326",
+        "episode_id": "ep-70360342-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70360342,
+        "b_close": 70360343,
+        "block_difference": 1,
+        "peak_excess_bps": 2,
+        "closer_address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2"
+      },
+      {
+        "arb_tx_hash": "0x4d0080eadbdb902392aa79553d10d1794af808f3df1f6c476c2ccd577c44357b",
+        "episode_id": "ep-70360342-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70360342,
+        "b_close": 70360343,
+        "block_difference": 1,
+        "peak_excess_bps": 2,
+        "closer_address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2"
+      },
+      {
+        "arb_tx_hash": "0xe917fafb090417c729725fc172099391708ac990a1c53057d72d78f3d5d3e2ad",
+        "episode_id": "ep-70363433-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70363433,
+        "b_close": 70363434,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x2a7f3d7486641c77600b9b9256132755c8aebb4f"
+      },
+      {
+        "arb_tx_hash": "0x423213d9a8677dd884d18531007bda2f56f6824b5dadcb959ec9853a4e3a1bdc",
+        "episode_id": "ep-70365651-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70365651,
+        "b_close": 70365652,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x9231e007941a7eefd3218663024c9c7ecfdfcb0a"
+      },
+      {
+        "arb_tx_hash": "0xde647448c4b2bb6ced37426fe469859b09a18d3ee12e67bd537c4d4755ff2a95",
+        "episode_id": "ep-70385729-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70385729,
+        "b_close": 70385730,
+        "block_difference": 1,
+        "peak_excess_bps": 1,
+        "closer_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90"
+      },
+      {
+        "arb_tx_hash": "0x95acf3cd64ee8d5364dfd00a77a175be3e9c5e231cdf2a5e24e42cf4124317e5",
+        "episode_id": "ep-70407143-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70407143,
+        "b_close": 70407144,
+        "block_difference": 1,
+        "peak_excess_bps": 3,
+        "closer_address": "0xf54b1ab580d46c160b5d1adaff86d27c60d9e9e6"
+      },
+      {
+        "arb_tx_hash": "0x7963711649087863e99924c83160a648ac647f3faa364a4f691a5a4d0ceca062",
+        "episode_id": "ep-70425336-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70425336,
+        "b_close": 70425337,
+        "block_difference": 1,
+        "peak_excess_bps": 2,
+        "closer_address": "0x28c14d5d39752f65f645681c1e22cb9993f075e5"
+      },
+      {
+        "arb_tx_hash": "0x2009904aeb99e329eef793e6da83787055451f7b782e7a6f03a310993d2ea350",
+        "episode_id": "ep-70425336-0x16679e2ac1",
+        "pair": "4663:0x0bd7d308f8e1639fab988df18a8011f41eacad73/4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "b_open": 70425336,
+        "b_close": 70425337,
+        "block_difference": 1,
+        "peak_excess_bps": 2,
+        "closer_address": "0x28c14d5d39752f65f645681c1e22cb9993f075e5"
+      }
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": "ats-alchemy-archive-evidence/1.0",
+  "generated_at_utc": "2026-09-23T15:31:16.137396+00:00",
+  "audit_milestone": "Audit 12 Section 4.0 - Alchemy Archive Evidence & EIP-1898 Pinned Replay",
+  "chain_id": 4663,
+  "endpoint_alias": "alchemy-rh-key1",
+  "chain_head_at_probe": 70622022,
+  "cu_budget_status": {
+    "monthly_quota_cu": 30000000,
+    "monthly_hard_cap_cu": 18000000,
+    "cu_cap_ratio": 0.6,
+    "cu_consumed_by_probe": 610,
+    "cu_remaining_within_cap": 17999390
+  },
+  "depth_probes": [
+    {
+      "offset_blocks": 100,
+      "target_block_number": 70621922,
+      "target_block_hex": "0x4359ae2",
+      "block_hash": "0x9c921890fac85545141262be06c417fe9ba97a4491568729982be9b136e61441",
+      "weth_by_number_ok": true,
+      "weth_by_hash_ok": true,
+      "pool_slot0_by_number_ok": true,
+      "pool_slot0_by_hash_ok": true,
+      "eip1898_block_hash_supported": true,
+      "archive_state_available": true,
+      "status": "VERIFIED_ARCHIVE",
+      "error_detail": null
+    },
+    {
+      "offset_blocks": 10000,
+      "target_block_number": 70612022,
+      "target_block_hex": "0x4357436",
+      "block_hash": "0x09ff304290b76684c4d385d53ff441894ea07c1abea5242f051fcd69b291c904",
+      "weth_by_number_ok": true,
+      "weth_by_hash_ok": true,
+      "pool_slot0_by_number_ok": true,
+      "pool_slot0_by_hash_ok": true,
+      "eip1898_block_hash_supported": true,
+      "archive_state_available": true,
+      "status": "VERIFIED_ARCHIVE",
+      "error_detail": null
+    },
+    {
+      "offset_blocks": 100000,
+      "target_block_number": 70522022,
+      "target_block_hex": "0x43414a6",
+      "block_hash": "0x06a704661b924a724e5fb42da9f1bdd0fcebb05da033739a9714ecd6bb7c17b6",
+      "weth_by_number_ok": true,
+      "weth_by_hash_ok": true,
+      "pool_slot0_by_number_ok": true,
+      "pool_slot0_by_hash_ok": true,
+      "eip1898_block_hash_supported": true,
+      "archive_state_available": true,
+      "status": "VERIFIED_ARCHIVE",
+      "error_detail": null
+    },
+    {
+      "offset_blocks": 500000,
+      "target_block_number": 70122022,
+      "target_block_hex": "0x42dfa26",
+      "block_hash": "0x66b2aded729eeec6c9bd355699986cd679acfeb61ef1080fd6c0904a0830ea6f",
+      "weth_by_number_ok": true,
+      "weth_by_hash_ok": true,
+      "pool_slot0_by_number_ok": true,
+      "pool_slot0_by_hash_ok": true,
+      "eip1898_block_hash_supported": true,
+      "archive_state_available": true,
+      "status": "VERIFIED_ARCHIVE",
+      "error_detail": null
+    },
+    {
+      "offset_blocks": 1000000,
+      "target_block_number": 69622022,
+      "target_block_hex": "0x4265906",
+      "block_hash": "0xc75d7262ea9554269c03657c15fcb563da337f1eeb83c3621c3e3a1a1ffd45b3",
+      "weth_by_number_ok": true,
+      "weth_by_hash_ok": true,
+      "pool_slot0_by_number_ok": true,
+      "pool_slot0_by_hash_ok": true,
+      "eip1898_block_hash_supported": true,
+      "archive_state_available": true,
+      "status": "VERIFIED_ARCHIVE",
+      "error_detail": null
+    }
+  ],
+  "empirical_verdict": {
+    "all_target_depths_supported": true,
+    "max_verified_archive_depth_blocks": 1000000,
+    "eip1898_block_hash_supported": true,
+    "verdict": "VERIFIED_DEEP_ARCHIVE",
+    "enables_fixed_block_replay": true,
+    "provenance_log_file": "reports/audit8/RPC_REQUEST_AUDIT.jsonl"
+  }
+}

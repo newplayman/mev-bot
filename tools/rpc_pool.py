@@ -25,6 +25,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def load_secrets_file():
+    """Loads ~/.config/ats/secrets.env if present into os.environ."""
+    sec_file = Path.home() / ".config" / "ats" / "secrets.env"
+    if sec_file.exists():
+        try:
+            with open(sec_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        k = k.strip()
+                        v = v.strip().strip('"').strip("'")
+                        if k not in os.environ:
+                            os.environ[k] = v
+        except Exception:
+            pass
+
+load_secrets_file()
+
 OFFICIAL_RH_URL = os.environ.get("ATS_ROBINHOOD_RPC_HTTP", "https://rpc.mainnet.chain.robinhood.com")
 PUBLICNODE_RH_URL = os.environ.get("ATS_ROBINHOOD_RPC_PUBLICNODE", "https://robinhood-rpc.publicnode.com")
 

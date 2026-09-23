@@ -1,0 +1,41 @@
+schema_version = "ats-runtime/1.1"
+profile = "OBSERVATION"
+chain_id = 4663
+database = "data/observation/ats.sqlite"
+listen = "127.0.0.1:8788"
+
+[safety]
+network_authorized = false
+paid_authorized = false
+signing_enabled = false
+broadcast_enabled = false
+max_response_bytes = 16777216
+max_attempts = 3
+
+[[quotas]]
+id = "rh-free-quota-1"
+period_id = "rh-fixed-monthly"
+unit_label = "RPC_REQUEST"
+hard_cap_micro_units = 1000000000
+evidence_status = "OBSERVATION_LIVE_CHAIN"
+
+[[rates]]
+id = "rh-standard-rate"
+minimum_interval_ms = 4000
+
+[[providers]]
+id = "robinhood-rpc-primary"
+kind = "https"
+enabled = true
+paid = false
+endpoint_env = "ATS_ROBINHOOD_RPC_HTTP"
+allowed_host = "rpc.mainnet.chain.robinhood.com"
+quota_id = "rh-free-quota-1"
+rate_id = "rh-standard-rate"
+failure_domain = "rh-rpc-backend-1"
+capabilities = ["identity", "block_by_hash", "logs"]
+max_logs_blocks = 500
+[providers.method_micro_units]
+eth_chainId = 0
+eth_getBlockByNumber = 1000000
+eth_getLogs = 5000000

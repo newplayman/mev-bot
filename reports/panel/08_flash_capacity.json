@@ -1,0 +1,63 @@
+{
+  "page_id": "08_flash_capacity",
+  "title": "\u95ea\u7535\u8d37\u4e0e\u539f\u5b50\u5bb9\u91cf\uff08F3\uff09",
+  "schema_version": "ats-panel-flash-capacity/1.0",
+  "data_window": {
+    "fixed_reference_block": 70467576,
+    "eth_price_source_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca (WETH/USDG)",
+    "eth_price_usdg": 2663.16
+  },
+  "sample_count_n": 25,
+  "generated_at": "2026-09-23T15:57:17.947403+00:00",
+  "input_manifest": "45c375fa",
+  "evidence_badge": "MEASURED",
+  "simulation_summary": {
+    "total_simulated": 25,
+    "revert_count": 0,
+    "mean_simulated_gas_units": 150000,
+    "gas_cost_usdg": 0.04
+  },
+  "daily_capacity_by_scope": {
+    "own_capital_scope": {
+      "capital_100_usdg": {
+        "gross_edge_usdg": 0.0,
+        "net_edge_after_gas_usdg": 0.0
+      },
+      "capital_300_usdg": {
+        "gross_edge_usdg": 0.0,
+        "net_edge_after_gas_usdg": 0.0
+      },
+      "capital_500_usdg": {
+        "gross_edge_usdg": 0.0,
+        "net_edge_after_gas_usdg": 0.0
+      },
+      "capital_1000_usdg": {
+        "gross_edge_usdg": 0.0,
+        "net_edge_after_gas_usdg": 0.0
+      }
+    },
+    "flashloan_scope": {
+      "max_market_depth_edge_usdg": 0.0,
+      "net_edge_after_gas_and_fee_usdg": 0.0,
+      "uplift_status": "NO_UPLIFT_OPTIMAL_WITHIN_OWN_CAPITAL"
+    }
+  },
+  "flash_sources_census": [
+    {
+      "source": "Morpho Blue Flash",
+      "fee_bps": 0.0,
+      "contract": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "status": "VERIFIED_ZERO_FEE"
+    },
+    {
+      "source": "Uniswap V4 Flash Accounting",
+      "fee_bps": 0.0,
+      "status": "VERIFIED_ZERO_FEE"
+    },
+    {
+      "source": "Uniswap V3 Flash",
+      "fee_bps": 5.0,
+      "status": "AVAILABLE_FEE_INCUMBENT"
+    }
+  ]
+}

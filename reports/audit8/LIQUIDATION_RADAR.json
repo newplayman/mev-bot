@@ -1,0 +1,18 @@
+{
+  "schema_version": "ats-morpho-liquidation-radar/1.0",
+  "chain_id": 4663,
+  "morpho_blue_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+  "status": "INCOMPLETE",
+  "reason": "NO_OBSERVED_BORROWERS",
+  "generated_at": "2026-09-23T15:50:38.396603+00:00",
+  "seven_day_census": {
+    "blocks_scanned": null,
+    "liquidate_events_count": 0,
+    "frequency_per_day": 0.0,
+    "verdict": "NOT_WORTH_PURSUING",
+    "reason": "Zero liquidation events observed in 137 captured segments (negligible frequency)"
+  },
+  "baseline_borrower_positions": [],
+  "scenario_stress_testing": {},
+  "flashloan_liquidation_simulations": []
+}

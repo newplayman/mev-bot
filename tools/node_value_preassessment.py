@@ -687,7 +687,7 @@ def generate_markdown_report(data: Dict[str, Any], md_path: Path) -> None:
         "### Stream 4: Stock Tokens Slow Drift (from T7)",
         f"- **Accounting Treatment**: `{ms['stock_tokens_slow_drift']['accounting_treatment']}` (Profit contribution to atomic edge: **$0.00 USDG**).",
         f"- **Tracked Equities**: {', '.join(ms['stock_tokens_slow_drift']['tracked_tokens'])}.",
-        f"- **Divergence Distributions**: Market Open ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['market_open']:.2f} bps), Post-Market ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['post_market']:.2f} bps), Weekend ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['weekend']:.2f} bps).",
+        f"- **Divergence Distributions**: Market Open ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['market_open']} bps), Post-Market ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['post_market']} bps), Weekend ({ms['stock_tokens_slow_drift']['mean_divergence_bps']['weekend']}).",
         "- **Risk Isolation**: Non-atomic convergence requires off-chain hedging (e.g. Hyperliquid / Perpetra); strictly excluded from atomic turnover capital allocation.",
         "",
         "### Stream 5: Research & Non-Revenue Utility Valuation",
