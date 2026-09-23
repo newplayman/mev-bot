@@ -1,0 +1,51 @@
+{
+  "schema_version": "ats-flash-sources/1.0",
+  "chain_id": 4663,
+  "status": "ACTIVE_VERIFIED",
+  "sources": [
+    {
+      "name": "morpho_blue",
+      "contract_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "protocol": "Morpho Blue",
+      "flash_fee_bps": 0,
+      "fee_description": "0% fee on Robinhood Chain mainnet deployment",
+      "interface_type": "ERC3156_LIKE",
+      "callback_selector": "0x2b380305",
+      "callback_name": "onMorphoFlashLoan(uint256,bytes)",
+      "liquidity_depth_tier": "HIGH",
+      "supported_assets": [
+        "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326",
+        "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+        "0x4200000000000000000000000000000000000006"
+      ]
+    },
+    {
+      "name": "uniswap_v4_flash_accounting",
+      "contract_address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "protocol": "Uniswap V4",
+      "flash_fee_bps": 0,
+      "fee_description": "0% fee via unlock/take/settle transient storage accounting",
+      "interface_type": "V4_UNLOCK",
+      "callback_selector": "0x9d6b2c28",
+      "callback_name": "unlockCallback(bytes)",
+      "liquidity_depth_tier": "VERY_HIGH",
+      "supported_assets": [
+        "ALL_V4_CURRENCIES"
+      ]
+    },
+    {
+      "name": "uniswap_v3_flash",
+      "contract_address": "DYNAMIC_PER_POOL",
+      "protocol": "Uniswap V3",
+      "flash_fee_bps": "POOL_FEE_TIER",
+      "fee_description": "Standard pool swap fee tier (5, 30, or 100 bps)",
+      "interface_type": "V3_FLASH",
+      "callback_selector": "0x3b8a36e5",
+      "callback_name": "uniswapV3FlashCallback(uint256,uint256,bytes)",
+      "liquidity_depth_tier": "MODERATE",
+      "supported_assets": [
+        "PAIR_TOKENS"
+      ]
+    }
+  ]
+}

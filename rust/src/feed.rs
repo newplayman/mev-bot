@@ -221,3 +221,69 @@ impl FeedDecoder for NitroFeedDecoder {
         })
     }
 }
+
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TxSummary {
+    pub tx_hash: String,
+    pub to: String,
+    pub selector: String,
+    pub tx_type: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FeedSummaryRecord {
+    pub sequence: u64,
+    pub first_arrival_wall_ms: u64,
+    pub first_arrival_monotonic_ns: u128,
+    pub frame_sha256: String,
+    pub tx_count: usize,
+    pub transactions: Vec<TxSummary>,
+    pub decode_status: String,
+    pub failure_reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FeedBlockMappingSample {
+    pub sequence_number: u64,
+    pub l2_block_number: u64,
+    pub offset: i64,
+    pub tx_hash: String,
+    pub verification_status: String,
+}
+
+/// Compute SHA256 of raw frame
+pub fn compute_frame_hash(raw_frame: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(raw_frame);
+    hex::encode(hasher.finalize())
+}
+
+/// RFC 7230 compliant HTTP header parser: merges duplicate headers by joining with ", "
+pub fn merge_http_headers<'a, I>(headers: I) -> HashMap<String, String>
+where
+    I: IntoIterator<Item = (&'a str, &'a str)>,
+{
+    let mut merged: HashMap<String, String> = HashMap::new();
+    for (key, val) in headers {
+        let k = key.trim().to_ascii_lowercase();
+        let v = val.trim();
+        merged
+            .entry(k)
+            .and_modify(|existing| {
+                existing.push_str(", ");
+                existing.push_str(v);
+            })
+            .or_insert_with(|| v.to_string());
+    }
+    merged
+}
+
+/// Retention check: rolling 48-hour retention in milliseconds
+pub const RETENTION_48_HOURS_MS: u64 = 48 * 3600 * 1000;
+
+pub fn is_within_retention(file_time_ms: u64, current_wall_ms: u64) -> bool {
+    current_wall_ms.saturating_sub(file_time_ms) <= RETENTION_48_HOURS_MS
+}

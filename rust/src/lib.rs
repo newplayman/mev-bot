@@ -7,6 +7,7 @@ pub mod error;
 pub mod evidence;
 pub mod feed;
 pub mod models;
+pub mod radar;
 pub mod replay;
 pub mod request;
 pub mod router;

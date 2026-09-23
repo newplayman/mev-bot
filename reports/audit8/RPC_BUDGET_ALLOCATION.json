@@ -1,0 +1,48 @@
+{
+  "schema_version": "ats-rpc-budget-allocation/1.0",
+  "chain_id": 4663,
+  "status": "ALLOCATED_ENFORCED",
+  "global_rate_limit_rps": 0.25,
+  "global_min_interval_seconds": 4.0,
+  "max_daily_requests_ceiling": 21600,
+  "budget_allocations_by_role": [
+    {
+      "role": "CHAIN_HEAD_MONITOR",
+      "description": "L2 blockNumber and latest sequencer sync check",
+      "allocated_rps": 0.05,
+      "poll_interval_seconds": 20.0,
+      "daily_request_quota": 4320,
+      "priority": "HIGH"
+    },
+    {
+      "role": "T1_EVENT_CATCHUP",
+      "description": "Adaptive window swap/liquidity/pool event log scan",
+      "allocated_rps": 0.12,
+      "poll_interval_seconds": 8.33,
+      "daily_request_quota": 10368,
+      "priority": "HIGH"
+    },
+    {
+      "role": "MULTICALL3_STATE_READER",
+      "description": "Multicall3 batched pool slot0, liquidity, and oracle reads",
+      "allocated_rps": 0.05,
+      "poll_interval_seconds": 20.0,
+      "daily_request_quota": 4320,
+      "priority": "MEDIUM"
+    },
+    {
+      "role": "DIAGNOSTIC_AND_BURST_RESERVE",
+      "description": "Health checks, RPC capability verification, and recovery margin",
+      "allocated_rps": 0.03,
+      "poll_interval_seconds": 33.33,
+      "daily_request_quota": 2592,
+      "priority": "LOW"
+    }
+  ],
+  "circuit_breaker_policy": {
+    "on_429_action": "RESPECT_RETRY_AFTER_OR_SLEEP_45S",
+    "consecutive_429_halt_threshold": 3,
+    "on_halt_action": "SUSPEND_ALL_NEW_CALLS_AND_FLUSH_DURABLE_STORAGE",
+    "cross_process_coordination": "Single persistent token bucket via file lock / SQLite WAL"
+  }
+}
