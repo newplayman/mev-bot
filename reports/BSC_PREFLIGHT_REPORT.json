@@ -1,0 +1,37 @@
+{
+  "schema_version": "bsc-radar-preflight/1.0",
+  "timestamp_utc": "2026-09-23T13:23:56.048159+00:00",
+  "chain_id": 56,
+  "target_chain": "BNB Smart Chain (BSC)",
+  "endpoints_probed": 3,
+  "all_endpoints_healthy": true,
+  "endpoints": {
+    "key1": {
+      "chain_id": 56,
+      "chain_match": true,
+      "block_number": 123572452,
+      "latency_ms": 638.6,
+      "call_ok": true,
+      "state_override_supported": true,
+      "logs_probe_ok": true
+    },
+    "key2": {
+      "chain_id": 56,
+      "chain_match": true,
+      "block_number": 123572459,
+      "latency_ms": 645.3,
+      "call_ok": true,
+      "state_override_supported": true,
+      "logs_probe_ok": true
+    },
+    "key3": {
+      "chain_id": 56,
+      "chain_match": true,
+      "block_number": 123572466,
+      "latency_ms": 595.1,
+      "call_ok": true,
+      "state_override_supported": true,
+      "logs_probe_ok": true
+    }
+  }
+}
