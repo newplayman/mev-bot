@@ -1,0 +1,31 @@
+{
+  "schema_version": "ats-f1-verdict/1.0",
+  "evaluated_at_utc": "2026-09-23T17:19:02.171186+00:00",
+  "input_manifest": {
+    "file_path": "/home/u00/Documents/ChatGPT/work/ATS_R13B_wt/reports/audit8/F1_HEAD_LAG_MONITOR.json",
+    "sha256": "0x9a64e1065e5e954eddc0916c434c5025c750fd693f3932629c4117aa00cf637d",
+    "total_samples_analyzed": 332,
+    "supervisor_log_path": null,
+    "samples_after_since_filter": 0
+  },
+  "evaluation_criteria": {
+    "target_max_lag_blocks": 600,
+    "required_continuous_window_seconds": 7200.0,
+    "max_sample_interval_seconds": 90.0,
+    "since_utc": null
+  },
+  "window_metrics": {
+    "qualified_window_found": false,
+    "window_start_utc": null,
+    "window_end_utc": null,
+    "window_duration_seconds": 0.0,
+    "missing_duration_seconds": 7200.0,
+    "sample_count_n": 0,
+    "min_lag_blocks": null,
+    "p50_lag_blocks": null,
+    "p95_lag_blocks": null,
+    "max_lag_blocks": null
+  },
+  "verdict": "F1_UNDECIDED_NO_SUPERVISED_WINDOW",
+  "decision_detail": "No active capture supervisor execution window detected (since_utc is null; capture supervisor has not executed). F1 lag evaluation requires empirical samples collected during supervised capture execution."
+}

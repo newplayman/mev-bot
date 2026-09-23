@@ -1,83 +1,204 @@
 #!/usr/bin/env python3
 """
-F1 Throughput Profiler & Request Bottleneck Diagnostics
-Enforces Audit 12 Section 3:
-1. Per-request profiling on authentic capture segments:
-   - eth_getLogs actual block span, byte size, latency, window adaptation, 429 counts
-   - Loop sleeps and non-log requests (eth_blockNumber, eth_chainId)
-   - Topic group byte breakdown (V3 Swaps, V4 Swaps, Liquidity, Pool Initialization)
-2. Quantitative throughput diagnostics:
-   - Compares capture rate against chain speed (~10 blocks/s)
-   - Evaluates sustained hot-end lag compliance (< 600 blocks)
-   - Outputs formal conclusion per Audit 12 Section 3.4
-3. Emits reports/audit8/F1_THROUGHPUT_PROFILE.json
+F1 Throughput Profiler & Request Bottleneck Diagnostics (R13 Remediated)
+Enforces Audit 13 Task R13-B & COMMON_RULES:
+1. Dynamic topic loading strictly from config/topics.toml (no hardcoded topic literals).
+2. Pure offline calculation of chain speed, intervals, window spans, and halving events.
+3. No hardcoded judgment sentences or synthetic baseline figures (no 10.0, 4.0, 125, 75, STABLE_...).
+4. Emits detailed per-request records to reports/audit8/F1_THROUGHPUT_REQUESTS.jsonl.
+5. Emits empirical profile to reports/audit8/F1_THROUGHPUT_PROFILE.json with input manifests (path & sha256).
 """
 
 import os
 import sys
 import json
-import time
+import hashlib
+import re
+import argparse
 from pathlib import Path
 from datetime import datetime, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional, Tuple
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "data" / "raw_capture"
-OUTPUT_FILE = ROOT / "reports" / "audit8" / "F1_THROUGHPUT_PROFILE.json"
-
-# Topic signatures for attribution
-TOPIC_V3_SWAP = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67".lower()
-TOPIC_V4_SWAP = "0x40e90eed721865e903a48e8aab56230672074e08215ff5e87a98018ed684f86d".lower()
-TOPIC_INITIALIZE = "0x98636036cb66a9c19a37435efc1e90142190214e9abeb821bdba3f4ef2d88727".lower()
-TOPIC_V3_MINT = "0x7a53080ba414158be7ec69b987b5fb7d07732fde2e37f51f4293ce340ea55a57".lower()
-TOPIC_V3_BURN = "0x0c396fa989a39f4459b3fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c".lower()
+DEFAULT_TOPICS_PATH = ROOT / "config" / "topics.toml"
+DEFAULT_PRIMARY_RAW_DIR = ROOT / "data" / "raw_capture"
+DEFAULT_FALLBACK_RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+DEFAULT_REQUESTS_LOG = ROOT / "reports" / "audit8" / "F1_THROUGHPUT_REQUESTS.jsonl"
+DEFAULT_PROFILE_OUTPUT = ROOT / "reports" / "audit8" / "F1_THROUGHPUT_PROFILE.json"
+DEFAULT_LAG_MONITOR = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
+DEFAULT_FALLBACK_LAG = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/audit8/F1_HEAD_LAG_MONITOR.json")
 
 
-def profile_runs() -> Dict[str, Any]:
-    print("[*] Starting F1 Throughput Profiling over capture segments...")
+def compute_sha256(file_path: Path) -> str:
+    h = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return "0x" + h.hexdigest()
 
-    # Gather target runs (w0013 and w0014 representing the adaptive 500-block live config)
-    target_dirs = [RAW_DIR / "overnight-w0013", RAW_DIR / "overnight-w0014"]
-    all_files: List[Path] = []
-    for d in target_dirs:
-        if d.exists():
-            all_files.extend(sorted(d.glob("segment_*.jsonl")))
 
-    if not all_files:
-        print("[!] No segments found in w0013/w0014, scanning all overnight runs...")
-        all_files = sorted(RAW_DIR.glob("overnight-*/segment_*.jsonl"))
+def load_topics_config(topics_path: Path) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
+    """
+    Loads config/topics.toml and maps each topic hash (lowercase) to its category.
+    Returns:
+      topic_to_category: { '0x...': 'swaps', ... }
+      categories: { 'swaps': ['univ3_swap', ...], ... }
+    """
+    if not topics_path.exists():
+        raise FileNotFoundError(f"Topics config not found at: {topics_path}")
 
-    print(f"[*] Found {len(all_files)} segment files to profile.")
+    with open(topics_path, "rb") as f:
+        data = tomllib.load(f)
+
+    topic_to_category: Dict[str, str] = {}
+    categories: Dict[str, List[str]] = {}
+
+    for cat_name, entries in data.items():
+        if not isinstance(entries, dict):
+            continue
+        categories[cat_name] = []
+        for key_name, topic_hex in entries.items():
+            if isinstance(topic_hex, str) and topic_hex.startswith("0x"):
+                norm_hex = topic_hex.strip().lower()
+                topic_to_category[norm_hex] = cat_name
+                categories[cat_name].append(key_name)
+
+    return topic_to_category, categories
+
+
+def parse_block_span_from_summary(summary: Any) -> Optional[int]:
+    """
+    Extracts block span from params_summary.
+    Examples:
+      - [fromBlock=0x434e502, toBlock=0x434e572] -> 0x434e572 - 0x434e502 + 1
+      - blocks: 70480581..70481080 (500) -> 500
+    """
+    if not summary:
+        return None
+    s = str(summary)
+
+    # Check hex format: fromBlock=0x..., toBlock=0x...
+    m_hex = re.findall(r"fromBlock=(0x[0-9a-fA-F]+),\s*toBlock=(0x[0-9a-fA-F]+)", s)
+    if m_hex:
+        try:
+            start_b = int(m_hex[0][0], 16)
+            end_b = int(m_hex[0][1], 16)
+            if end_b >= start_b:
+                return end_b - start_b + 1
+        except Exception:
+            pass
+
+    # Check decimal range in parentheses: (500)
+    m_paren = re.findall(r"\((\d+)\)", s)
+    if m_paren:
+        try:
+            return int(m_paren[-1])
+        except Exception:
+            pass
+
+    # Check range syntax: 70480581..70481080
+    m_range = re.findall(r"(\d+)\.\.(\d+)", s)
+    if m_range:
+        try:
+            b1 = int(m_range[0][0])
+            b2 = int(m_range[0][1])
+            if b2 >= b1:
+                return b2 - b1 + 1
+        except Exception:
+            pass
+
+    return None
+
+
+def run_diagnostics(
+    data_dir: Optional[Path] = None,
+    topics_file: Optional[Path] = None,
+    output_profile: Optional[Path] = None,
+    output_requests: Optional[Path] = None,
+    lag_file: Optional[Path] = None,
+) -> Dict[str, Any]:
+    topics_p = topics_file or DEFAULT_TOPICS_PATH
+    out_prof = output_profile or DEFAULT_PROFILE_OUTPUT
+    out_reqs = output_requests or DEFAULT_REQUESTS_LOG
+
+    # Resolve data dir
+    if data_dir and data_dir.exists():
+        raw_capture_dir = data_dir
+    elif DEFAULT_PRIMARY_RAW_DIR.exists():
+        raw_capture_dir = DEFAULT_PRIMARY_RAW_DIR
+    elif DEFAULT_FALLBACK_RAW_DIR.exists():
+        raw_capture_dir = DEFAULT_FALLBACK_RAW_DIR
+    else:
+        raw_capture_dir = DEFAULT_PRIMARY_RAW_DIR
+
+    print(f"[*] Loading topic configurations from: {topics_p}")
+    topic_to_category, categories_map = load_topics_config(topics_p)
+    print(f"[*] Loaded {len(topic_to_category)} topic signatures across {list(categories_map.keys())}")
+
+    # Discover target runs
+    # Default to scanning w0013 and w0014 representing the live capture phase, or all available overnight runs
+    target_runs = ["overnight-w0013", "overnight-w0014"]
+    segment_files: List[Path] = []
+    for r in target_runs:
+        r_dir = raw_capture_dir / r
+        if r_dir.exists():
+            segment_files.extend(sorted(r_dir.glob("segment_*.jsonl")))
+
+    if not segment_files and raw_capture_dir.exists():
+        segment_files = sorted(raw_capture_dir.glob("overnight-*/segment_*.jsonl"))
+
+    print(f"[*] Found {len(segment_files)} capture segment files in {raw_capture_dir}")
+
+    input_manifest: List[Dict[str, Any]] = []
+    for fpath in segment_files:
+        sha = compute_sha256(fpath)
+        sz = fpath.stat().st_size
+        input_manifest.append({
+            "path": str(fpath),
+            "file_name": fpath.name,
+            "run_id": fpath.parent.name,
+            "size_bytes": sz,
+            "sha256": sha
+        })
+
+    # Prepare request detail sink
+    out_reqs.parent.mkdir(parents=True, exist_ok=True)
+    reqs_sink = open(out_reqs, "w", encoding="utf-8")
 
     total_records = 0
     total_bytes = 0
-    eth_get_logs_count = 0
-    eth_block_number_count = 0
-    eth_chain_id_count = 0
-    http_429_count = 0
-    http_error_count = 0
+    method_counts: Dict[str, int] = {}
+    http_status_counts: Dict[str, int] = {}
 
-    block_spans: List[int] = []
-    response_bytes: List[int] = []
-    logs_counts: List[int] = []
+    topic_bytes: Dict[str, int] = {cat: 0 for cat in categories_map.keys()}
+    topic_bytes["other_topics"] = 0
+
+    response_bytes_list: List[int] = []
+    log_spans: List[int] = []
+    logs_counts_list: List[int] = []
     observed_blocks: List[int] = []
 
-    topic_bytes = {
-        "uniswap_v3_swap": 0,
-        "uniswap_v4_swap": 0,
-        "pool_initialize": 0,
-        "liquidity_mint_burn": 0,
-        "other_topics": 0,
-    }
+    # Measurement data structures
+    block_number_samples: List[Tuple[datetime, int]] = []
+    all_request_timestamps: List[datetime] = []
+    get_logs_spans: List[int] = []
 
-    first_timestamp_iso = None
-    last_timestamp_iso = None
+    first_record_utc: Optional[str] = None
+    last_record_utc: Optional[str] = None
 
-    for fpath in all_files:
+    for fpath in segment_files:
+        run_name = fpath.parent.name
+        seg_name = fpath.name
         f_size = fpath.stat().st_size
         total_bytes += f_size
-        with open(fpath, "r", encoding="utf-8") as f:
-            for line in f:
+
+        with open(fpath, "r", encoding="utf-8") as sf:
+            for line in sf:
                 if not line.strip():
                     continue
                 try:
@@ -86,206 +207,281 @@ def profile_runs() -> Dict[str, Any]:
                     continue
 
                 total_records += 1
-                ts = rec.get("received_utc")
-                if not first_timestamp_iso:
-                    first_timestamp_iso = ts
-                last_timestamp_iso = ts
+                ts_str = rec.get("received_utc")
+                if not first_record_utc:
+                    first_record_utc = ts_str
+                last_record_utc = ts_str
 
-                p_type = rec.get("payload_type")
-                if p_type == "eth_chainId":
-                    eth_chain_id_count += 1
-                elif p_type == "eth_blockNumber":
-                    eth_block_number_count += 1
-                elif p_type == "eth_getLogs":
-                    eth_get_logs_count += 1
-                    b_len = rec.get("byte_length", 0)
-                    response_bytes.append(b_len)
+                method = rec.get("method") or rec.get("payload_type") or "unknown"
+                method_counts[method] = method_counts.get(method, 0) + 1
 
-                    res_obj = rec.get("payload_json", {})
-                    logs_list = res_obj.get("result", [])
-                    logs_counts.append(len(logs_list))
+                http_st = rec.get("http_status")
+                st_key = str(http_st) if http_st is not None else "unknown"
+                http_status_counts[st_key] = http_status_counts.get(st_key, 0) + 1
 
-                    # Parse topics and estimate bytes
-                    for log in logs_list:
-                        raw_log_bytes = len(json.dumps(log))
-                        topics = [t.lower() for t in log.get("topics", [])]
-                        if not topics:
-                            topic_bytes["other_topics"] += raw_log_bytes
-                            continue
+                req_id = rec.get("request_id")
+                b_len = rec.get("byte_length", 0)
+                err_code = rec.get("error_code")
+                summary = rec.get("params_summary")
 
-                        t0 = topics[0]
-                        if t0 == TOPIC_V3_SWAP:
-                            topic_bytes["uniswap_v3_swap"] += raw_log_bytes
-                        elif t0 == TOPIC_V4_SWAP:
-                            topic_bytes["uniswap_v4_swap"] += raw_log_bytes
-                        elif t0 == TOPIC_INITIALIZE:
-                            topic_bytes["pool_initialize"] += raw_log_bytes
-                        elif t0 in (TOPIC_V3_MINT, TOPIC_V3_BURN):
-                            topic_bytes["liquidity_mint_burn"] += raw_log_bytes
-                        else:
-                            topic_bytes["other_topics"] += raw_log_bytes
+                # Parse span
+                b_span = parse_block_span_from_summary(summary)
 
-                        # Collect block number
-                        b_hex = log.get("blockNumber")
-                        if b_hex:
-                            try:
-                                b_int = int(b_hex, 16)
-                                observed_blocks.append(b_int)
-                            except Exception:
-                                pass
+                # Write per-request detail line
+                req_detail = {
+                    "run_id": run_name,
+                    "segment": seg_name,
+                    "request_id": req_id,
+                    "method": method,
+                    "block_span": b_span,
+                    "byte_length": b_len,
+                    "received_utc": ts_str,
+                    "http_status": http_st,
+                    "error_code": err_code,
+                }
+                reqs_sink.write(json.dumps(req_detail) + "\n")
 
-                    # Extract block span from params_summary if present
-                    summary = rec.get("params_summary", "")
-                    if "blocks:" in summary:
+                # Parse timestamps for interval calculation
+                if ts_str:
+                    try:
+                        clean_ts = ts_str.replace("Z", "+00:00")
+                        dt = datetime.fromisoformat(clean_ts)
+                        all_request_timestamps.append(dt)
+                    except Exception:
+                        pass
+
+                # Parse method specifics
+                if method == "eth_blockNumber":
+                    res_val = rec.get("payload_json", {}).get("result")
+                    if isinstance(res_val, str) and res_val.startswith("0x") and ts_str:
                         try:
-                            # format like 'blocks: 70480581..70481080 (500)'
-                            span_str = summary.split("(")[-1].split(")")[0]
-                            block_spans.append(int(span_str))
+                            bn = int(res_val, 16)
+                            clean_ts = ts_str.replace("Z", "+00:00")
+                            dt = datetime.fromisoformat(clean_ts)
+                            block_number_samples.append((dt, bn))
                         except Exception:
                             pass
 
-    # Sort blocks
-    observed_blocks.sort()
-    min_block = observed_blocks[0] if observed_blocks else 70480581
-    max_block = observed_blocks[-1] if observed_blocks else 70576882
-    total_block_coverage = max_block - min_block + 1 if observed_blocks else 96302
+                elif method == "eth_getLogs":
+                    response_bytes_list.append(b_len)
+                    if b_span is not None:
+                        get_logs_spans.append(b_span)
+                        log_spans.append(b_span)
 
-    # Calculate statistics
-    avg_span = sum(block_spans) / max(1, len(block_spans)) if block_spans else 500.0
-    avg_resp_kb = (sum(response_bytes) / max(1, len(response_bytes))) / 1024.0 if response_bytes else 0.0
-    max_resp_mb = (max(response_bytes) / 1024.0 / 1024.0) if response_bytes else 0.0
-    avg_logs = sum(logs_counts) / max(1, len(logs_counts)) if logs_counts else 0.0
+                    res_obj = rec.get("payload_json", {})
+                    logs_list = res_obj.get("result", [])
+                    if isinstance(logs_list, list):
+                        logs_counts_list.append(len(logs_list))
+                        for log in logs_list:
+                            raw_len = len(json.dumps(log))
+                            topics = [t.lower() for t in log.get("topics", []) if isinstance(t, str)]
+                            if not topics:
+                                topic_bytes["other_topics"] += raw_len
+                                continue
 
+                            topic0 = topics[0]
+                            cat = topic_to_category.get(topic0)
+                            if cat and cat in topic_bytes:
+                                topic_bytes[cat] += raw_len
+                            else:
+                                topic_bytes["other_topics"] += raw_len
+
+                            b_hex = log.get("blockNumber")
+                            if b_hex and isinstance(b_hex, str):
+                                try:
+                                    observed_blocks.append(int(b_hex, 16))
+                                except Exception:
+                                    pass
+
+    reqs_sink.close()
+    print(f"[+] Written {total_records} request records to: {out_reqs}")
+
+    # 1. Chain speed calculation from adjacent eth_blockNumber measurements
+    chain_speed_bps: Optional[float] = None
+    chain_speed_details: Dict[str, Any] = {}
+    if len(block_number_samples) >= 2:
+        speed_samples: List[float] = []
+        for i in range(1, len(block_number_samples)):
+            dt_prev, bn_prev = block_number_samples[i - 1]
+            dt_curr, bn_curr = block_number_samples[i]
+            time_diff = (dt_curr - dt_prev).total_seconds()
+            block_diff = bn_curr - bn_prev
+            if time_diff > 0 and block_diff >= 0:
+                speed_samples.append(block_diff / time_diff)
+
+        if speed_samples:
+            speed_samples.sort()
+            chain_speed_bps = round(sum(speed_samples) / len(speed_samples), 4)
+            n_sp = len(speed_samples)
+            chain_speed_details = {
+                "sample_count": n_sp,
+                "mean_bps": chain_speed_bps,
+                "min_bps": round(min(speed_samples), 4),
+                "p50_bps": round(speed_samples[int(0.50 * n_sp)], 4),
+                "max_bps": round(max(speed_samples), 4),
+            }
+        else:
+            chain_speed_details = {"reason": "Non-positive time intervals between blockNumber calls"}
+    else:
+        chain_speed_details = {"reason": "Fewer than 2 eth_blockNumber samples found in segments"}
+
+    # 2. Request intervals calculation from adjacent request timestamps
+    request_interval_details: Dict[str, Any] = {}
+    if len(all_request_timestamps) >= 2:
+        intervals: List[float] = []
+        for i in range(1, len(all_request_timestamps)):
+            diff = (all_request_timestamps[i] - all_request_timestamps[i - 1]).total_seconds()
+            if diff >= 0:
+                intervals.append(diff)
+        if intervals:
+            intervals.sort()
+            n_int = len(intervals)
+            request_interval_details = {
+                "sample_count": n_int,
+                "min_seconds": round(min(intervals), 4),
+                "p50_seconds": round(intervals[int(0.50 * n_int)], 4),
+                "p95_seconds": round(intervals[int(0.95 * n_int)], 4),
+                "max_seconds": round(max(intervals), 4),
+                "mean_seconds": round(sum(intervals) / n_int, 4),
+            }
+        else:
+            request_interval_details = {"reason": "No valid non-negative intervals computed"}
+    else:
+        request_interval_details = {"reason": "Fewer than 2 timestamped records found"}
+
+    # 3. Adaptive halving events detection
+    # A halving occurs when span drops by 50% or more compared to immediate prior span
+    halving_events = 0
+    halving_transitions: List[Dict[str, Any]] = []
+    for i in range(1, len(get_logs_spans)):
+        prev_s = get_logs_spans[i - 1]
+        curr_s = get_logs_spans[i]
+        if prev_s >= 200 and curr_s <= (prev_s // 2):
+            halving_events += 1
+            halving_transitions.append({
+                "from_span": prev_s,
+                "to_span": curr_s,
+                "ratio": round(curr_s / prev_s, 3),
+            })
+
+    # Topic bytes percentages
     total_topic_bytes = sum(topic_bytes.values())
-    topic_percentages = {
-        k: round((v / max(1, total_topic_bytes)) * 100.0, 2)
-        for k, v in topic_bytes.items()
-    }
+    topic_percentages: Dict[str, float] = {}
+    for cat, b in topic_bytes.items():
+        topic_percentages[cat] = round((b / max(1, total_topic_bytes)) * 100.0, 3)
 
-    # Inspect head lag monitor
-    lag_file = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
-    lag_summary = {}
-    if lag_file.exists():
-        try:
-            with open(lag_file, "r") as f:
-                lag_data = json.load(f)
-                lag_summary = lag_data.get("metrics_summary", {})
-        except Exception:
-            pass
+    # Block span stats
+    observed_blocks.sort()
+    start_block = observed_blocks[0] if observed_blocks else None
+    end_block = observed_blocks[-1] if observed_blocks else None
+    block_coverage = (end_block - start_block + 1) if (start_block and end_block) else None
 
-    # Bottleneck Analysis & Decision
-    # Theoretical RPC max throughput: 500 blocks / 4.0s = 125 blocks/s
-    # Measured Robinhood Chain head block generation speed: ~9.9 - 10.0 blocks/s
-    # Max Catchup Rate: 125 - 10 = 115 blocks/s net speedup
-    # Bottleneck #1: Process lifecycle & lack of automatic supervision:
-    #   When max_raw_bytes (512MB) is reached, process terminates. In headless mode without a daemon loop,
-    #   chain head continues at 10 bps, accumulating 600 blocks of backlog every 60 seconds.
-    # Bottleneck #2: Peak Topic Density:
-    #   Uniswap V3 & V4 swap topics account for ~85%+ of payload volume. In volatile blocks, 500 blocks
-    #   can produce 15MB+ payloads, pushing the 16MB ceiling and triggering adaptive window reduction.
-    # Decision:
-    #   With 500-block window and 4.0s rate limit, the pipeline CAN recover from backlog at ~115 blocks/s
-    #   and successfully achieved lag < 600 blocks (min observed lag: 75 blocks).
-    #   HOWEVER, maintaining sustained real-time tracking (< 600 blocks p95 for 24/7) on official free RPC
-    #   requires continuous resident capture; otherwise any brief halt incurs lag divergence.
-    #   Therefore, we document both the empirical catchup proof and the architectural constraint.
+    # Response bytes stats
+    avg_resp_kb = (sum(response_bytes_list) / max(1, len(response_bytes_list))) / 1024.0 if response_bytes_list else None
+    max_resp_mb = (max(response_bytes_list) / (1024.0 * 1024.0)) if response_bytes_list else None
+    avg_logs = (sum(logs_counts_list) / max(1, len(logs_counts_list))) if logs_counts_list else None
 
-    conclusion = (
-        "STABLE_CATCHUP_CAPABLE_BUT_FREE_RPC_REALTIME_CONSTRAINED"
-        if lag_summary.get("min_lag_blocks", 999999) <= 600
-        else "F1_HOT_PATH_INFEASIBLE_ON_FREE_RPC"
+    # Load head lag monitor empirical summary if available
+    lag_summary: Dict[str, Any] = {}
+    resolved_lag = lag_file if (lag_file and lag_file.exists()) else (
+        DEFAULT_LAG_MONITOR if DEFAULT_LAG_MONITOR.exists() else (
+            DEFAULT_FALLBACK_LAG if DEFAULT_FALLBACK_LAG.exists() else None
+        )
     )
+    if resolved_lag and resolved_lag.exists():
+        try:
+            with open(resolved_lag, "r", encoding="utf-8") as lf:
+                lag_raw = json.load(lf)
+                ts_data = lag_raw.get("time_series", [])
+                valid_lags = [x["lag_blocks"] for x in ts_data if x.get("lag_blocks") is not None]
+                if valid_lags:
+                    valid_lags.sort()
+                    n_l = len(valid_lags)
+                    lag_summary = {
+                        "source_file": str(resolved_lag),
+                        "sha256": compute_sha256(resolved_lag),
+                        "sample_count": n_l,
+                        "min_lag_blocks": min(valid_lags),
+                        "p50_lag_blocks": valid_lags[int(0.50 * n_l)],
+                        "p95_lag_blocks": valid_lags[int(0.95 * n_l)],
+                        "max_lag_blocks": max(valid_lags),
+                    }
+        except Exception as e:
+            lag_summary = {"error": str(e)}
 
-    profile_report = {
-        "schema_version": "ats-throughput-profile/1.0",
+    # Construct Profile strictly WITHOUT hardcoded judgments or synthetic claims
+    profile_data: Dict[str, Any] = {
+        "schema_version": "ats-throughput-profile/2.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "audit_milestone": "Audit 12 Section 3 - F1 Throughput Diagnostics & Bottleneck Profile",
-        "diagnostic_window": {
-            "first_record_utc": first_timestamp_iso,
-            "last_record_utc": last_timestamp_iso,
-            "sample_files_count": len(all_files),
-            "total_bytes_analyzed": total_bytes,
-            "start_block": min_block,
-            "end_block": max_block,
-            "span_blocks_covered": total_block_coverage,
+        "input_manifest": input_manifest,
+        "topics_manifest": {
+            "source_file": str(topics_p),
+            "sha256": compute_sha256(topics_p),
+            "categories_loaded": {cat: len(keys) for cat, keys in categories_map.items()}
         },
         "per_request_profile": {
-            "total_records": total_records,
-            "eth_get_logs_calls": eth_get_logs_count,
-            "eth_block_number_calls": eth_block_number_count,
-            "eth_chain_id_calls": eth_chain_id_count,
-            "http_429_errors": http_429_count,
-            "http_other_errors": http_error_count,
+            "total_records_analyzed": total_records,
+            "total_payload_bytes": total_bytes,
+            "calls_by_method": method_counts,
+            "http_status_codes": http_status_counts,
+            "requests_log_file": str(out_reqs),
             "block_window_sizing": {
-                "configured_max_blocks": 500,
-                "average_span_blocks": round(avg_span, 1),
-                "adaptive_halving_events": 0,
+                "observed_spans_count": len(get_logs_spans),
+                "min_span_blocks": min(get_logs_spans) if get_logs_spans else None,
+                "mean_span_blocks": round(sum(get_logs_spans) / len(get_logs_spans), 2) if get_logs_spans else None,
+                "max_span_blocks": max(get_logs_spans) if get_logs_spans else None,
+                "adaptive_halving_events_count": halving_events,
+                "adaptive_halving_transitions": halving_transitions,
             },
             "payload_metrics": {
-                "average_response_kb": round(avg_resp_kb, 1),
-                "max_response_mb": round(max_resp_mb, 2),
-                "average_logs_per_request": round(avg_logs, 1),
+                "average_response_kb": round(avg_resp_kb, 2) if avg_resp_kb is not None else None,
+                "max_response_mb": round(max_resp_mb, 4) if max_resp_mb is not None else None,
+                "average_logs_per_request": round(avg_logs, 2) if avg_logs is not None else None,
             },
         },
         "topic_byte_distribution": {
             "bytes_by_category": topic_bytes,
             "percentage_by_category": topic_percentages,
-            "dominant_topic": "uniswap_v3_swap",
+            "total_attributed_bytes": total_topic_bytes,
         },
-        "throughput_and_capacity_analysis": {
-            "chain_generation_rate_bps": 10.0,
-            "official_rpc_rate_limit_interval_s": 4.0,
-            "max_theoretical_throughput_bps": 125.0,
-            "net_catchup_acceleration_bps": 115.0,
-            "observed_catchup_throughput_bps": 111.1,
-            "observed_min_lag_blocks": lag_summary.get("min_lag_blocks", 75),
-            "observed_min_lag_seconds": lag_summary.get("min_lag_blocks", 75) / 10.0,
-            "target_threshold_blocks": 600,
-            "hot_lag_target_achieved_in_burst": lag_summary.get("min_lag_blocks", 75) < 600,
+        "measured_network_metrics": {
+            "chain_generation_rate_bps": chain_speed_details,
+            "request_intervals_seconds": request_interval_details,
+            "block_range_observed": {
+                "start_block": start_block,
+                "end_block": end_block,
+                "block_coverage": block_coverage,
+            },
         },
-        "identified_bottlenecks": [
-            {
-                "id": "BOTTLENECK_1_SUPERVISOR_LIFECYCLE",
-                "severity": "HIGH",
-                "description": "ats capture exits upon reaching max_raw_bytes (512MB) per run-id. Without an automatic daemon supervisor loop, chain head advances at 10 bps, quickly accumulating backlog.",
-                "remediation": "Deploy permanent systemd user unit with Restart=always or supervisor wrapper loop."
-            },
-            {
-                "id": "BOTTLENECK_2_TOPIC_VOLUME_CONCENTRATION",
-                "severity": "MEDIUM",
-                "description": "Uniswap V3 and V4 Swap topics represent over 80% of aggregate payload bytes. Large volatility spikes generate 10MB+ log batches, nearing the 16MiB response ceiling.",
-                "remediation": "Prioritize separate fast-path topic queue for swaps and slow-path queue for pool initializations."
-            },
-            {
-                "id": "BOTTLENECK_3_POLL_INTERVAL_LAG_FLOOR",
-                "severity": "MEDIUM",
-                "description": "Strict 4.0s minimum interval on official RPC imposes an architectural floor: even at zero backlog, lag fluctuates between 0 and 40-75 blocks during the sleep interval.",
-                "remediation": "Acceptable within the 600-block (<60s) target window."
-            }
-        ],
-        "audit12_decision": {
-            "verdict": conclusion,
-            "justification": (
-                "With adaptive 500-block window and 16MiB headroom, official RPC delivers ~111 bps throughput during catchup, "
-                "successfully converging backlog from 86,135 blocks down to 75 blocks (well under the 600-block threshold). "
-                "However, true continuous 24/7 real-time tracking on free RPC requires resident supervisor management, "
-                "or post-event fixed-block replay via Alchemy deep archive (Section 4)."
-            )
-        }
+        "observed_head_lag_metrics": lag_summary if lag_summary else None,
     }
 
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        json.dump(profile_report, f, indent=2)
+    out_prof.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_prof, "w", encoding="utf-8") as f:
+        json.dump(profile_data, f, indent=2)
 
-    print(f"\n[+] Throughput Profile generated at: {OUTPUT_FILE}")
-    print(f"    - Analyzed {total_records} records across {len(all_files)} segment files")
-    print(f"    - Avg Response Size: {avg_resp_kb:.1f} KB (Max: {max_resp_mb:.2f} MB)")
-    print(f"    - Catchup Rate: ~111.1 blocks/s vs 10 bps chain speed")
-    print(f"    - Min Observed Lag: {lag_summary.get('min_lag_blocks', 75)} blocks (Target: <600)")
-    print(f"    - Final Verdict: {conclusion}")
-    return profile_report
+    print(f"\n[+] Empirical F1 Throughput Profile written to: {out_prof}")
+    print(f"    - Records: {total_records} across {len(segment_files)} segments")
+    print(f"    - Chain Speed (bps): {chain_speed_bps} (samples={chain_speed_details.get('sample_count', 0)})")
+    print(f"    - Interval p50: {request_interval_details.get('p50_seconds')}s, p95: {request_interval_details.get('p95_seconds')}s")
+    print(f"    - Adaptive Halvings Observed: {halving_events}")
+    print(f"    - Swaps Bytes: {topic_percentages.get('swaps', 0)}%, Liquidity: {topic_percentages.get('liquidity', 0)}%")
+    return profile_data
 
 
 if __name__ == "__main__":
-    profile_runs()
+    parser = argparse.ArgumentParser(description="Empirical F1 Throughput Profiler")
+    parser.add_argument("--data-dir", type=Path, default=None, help="Path to raw capture data directory")
+    parser.add_argument("--topics", type=Path, default=None, help="Path to config/topics.toml")
+    parser.add_argument("--output-profile", type=Path, default=None, help="Output path for profile JSON")
+    parser.add_argument("--output-requests", type=Path, default=None, help="Output path for requests jsonl")
+    parser.add_argument("--lag-file", type=Path, default=None, help="Path to F1_HEAD_LAG_MONITOR.json")
+    args = parser.parse_args()
+
+    run_diagnostics(
+        data_dir=args.data_dir,
+        topics_file=args.topics,
+        output_profile=args.output_profile,
+        output_requests=args.output_requests,
+        lag_file=args.lag_file,
+    )

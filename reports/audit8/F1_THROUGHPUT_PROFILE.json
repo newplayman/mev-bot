@@ -1,84 +1,653 @@
 {
-  "schema_version": "ats-throughput-profile/1.0",
-  "generated_at_utc": "2026-09-23T15:27:05.651847+00:00",
-  "audit_milestone": "Audit 12 Section 3 - F1 Throughput Diagnostics & Bottleneck Profile",
-  "diagnostic_window": {
-    "first_record_utc": "2026-09-23T13:49:39.993Z",
-    "last_record_utc": "2026-09-23T14:15:38.261Z",
-    "sample_files_count": 77,
-    "total_bytes_analyzed": 1549083971,
-    "start_block": 70480581,
-    "end_block": 70576882,
-    "span_blocks_covered": 96302
+  "schema_version": "ats-throughput-profile/2.0",
+  "generated_at_utc": "2026-09-23T17:02:11.413726+00:00",
+  "input_manifest": [
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000000.jsonl",
+      "file_name": "segment_000000.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17656584,
+      "sha256": "0x800ec2d227e1131024018ef0077b4bcdf454e9461ffef311508bed45e51bf280"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000001.jsonl",
+      "file_name": "segment_000001.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21187355,
+      "sha256": "0x3edb86af31b2fa4a939af3f524ca001bea2614d2298ac3d61f228f7ea159d473"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000002.jsonl",
+      "file_name": "segment_000002.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20911125,
+      "sha256": "0x88c7f86a759222ea2777a253c97619c5211e728547545bec9405489a4fb4a959"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000003.jsonl",
+      "file_name": "segment_000003.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17804478,
+      "sha256": "0x29ff261f1f80c346e8f0a2693535db03e1835053c460edbb2254221bbdb754c4"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000004.jsonl",
+      "file_name": "segment_000004.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18687697,
+      "sha256": "0xe9d0122941f870224eb5b3060d0bf8020525bba47b6b9d9c2d3a2da910afc0e6"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000005.jsonl",
+      "file_name": "segment_000005.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19408786,
+      "sha256": "0x5b5741480c3c70eb11cdb16292e9beb8d0efe60bccf02bb30b06662c9ff94816"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000006.jsonl",
+      "file_name": "segment_000006.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20042893,
+      "sha256": "0x335f0df194167124d0265ef866f4d5ec824209f094e3a664948a93d8b69a1e66"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000007.jsonl",
+      "file_name": "segment_000007.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17078524,
+      "sha256": "0xcb5160dd1c305b593f9e24063cdfb61e7cac7b0982051fc2c56bf5f53a49d246"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000008.jsonl",
+      "file_name": "segment_000008.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 16965708,
+      "sha256": "0xc09abcca1cadfae07aed32438ac333de69b6c713507d15f3afe37229db404936"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000009.jsonl",
+      "file_name": "segment_000009.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 22403331,
+      "sha256": "0xcd15e9588004d000f83fed9af1a9cbad04412828319d3502508c381f48b64156"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000010.jsonl",
+      "file_name": "segment_000010.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20592246,
+      "sha256": "0x46aaa8f247993a67420a542c5daa6cde0d1f1dc040dd9532227dd0b71b066a1f"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000011.jsonl",
+      "file_name": "segment_000011.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20782705,
+      "sha256": "0x29be29f514a02e0b65b667d5cf96a6c24fdbd48143e4aa5b78222122712e24f1"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000012.jsonl",
+      "file_name": "segment_000012.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19035050,
+      "sha256": "0x34067e7054a62a82cb5c6d3b8b596f629f5b19b3d034d7697631d279e2f68f37"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000013.jsonl",
+      "file_name": "segment_000013.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17531992,
+      "sha256": "0xc05beaadf27b5d2cb5020bdcbf2ef8b443b39406b651411d2a56a6b648a1dfc2"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000014.jsonl",
+      "file_name": "segment_000014.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21616093,
+      "sha256": "0xdbeed0c87e93f618f566eab6bb217130d2461333516543f0fe0b38ce25744fa0"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000015.jsonl",
+      "file_name": "segment_000015.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18072567,
+      "sha256": "0xa65a27f93fffb866b361fd1c94641e23b2cbf6ce466d1f0bc04aac8d3b97f2f9"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000016.jsonl",
+      "file_name": "segment_000016.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 16912326,
+      "sha256": "0x1adb6068b96131638ffcb87584256acc91e81217c2f66ae28064d13b4b5c4711"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000017.jsonl",
+      "file_name": "segment_000017.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17464439,
+      "sha256": "0x07e13c0f750a06f1cdce835cef6468cbc7bf1f4d1aceee69c463baeef31d1b2f"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000018.jsonl",
+      "file_name": "segment_000018.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 22566154,
+      "sha256": "0xdf21822dd34c0cc6c5e947537963563596361c353a9f168a6b564e68dac7a2e8"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000019.jsonl",
+      "file_name": "segment_000019.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19741485,
+      "sha256": "0x81ce6b02e005f33243c0263d61a0862f0bbf8cbd923049f1a12928ce3f042315"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000020.jsonl",
+      "file_name": "segment_000020.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19210610,
+      "sha256": "0x1b078c558304ca2a2bce1785ed1ed0a7a6a10acaa9b89660eb6dcb019526f515"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000021.jsonl",
+      "file_name": "segment_000021.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21106475,
+      "sha256": "0xd8f03d50a79f49bedeae37f81f3bb649ea8a891dd19d248787dbbba7ac2a10f8"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000022.jsonl",
+      "file_name": "segment_000022.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19224066,
+      "sha256": "0xe83ad09c755abdec4b099e886f66f310fe44355154fbf9f14961b4ba494951aa"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000023.jsonl",
+      "file_name": "segment_000023.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17484117,
+      "sha256": "0x55e190ffe62e35227d48733c5bcb5f739cf12462172761edb9253b7e03529a90"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000024.jsonl",
+      "file_name": "segment_000024.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18612919,
+      "sha256": "0xccd393a099650cf9d8c9b5b029a04606f5cbaea91ada07a48f2b0b2921f6a1ea"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000025.jsonl",
+      "file_name": "segment_000025.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18919342,
+      "sha256": "0xd44c47fc7553e86c3631ebec54eec661d8aae89cbc3aa1e3e7f760c9a0055275"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000026.jsonl",
+      "file_name": "segment_000026.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21750996,
+      "sha256": "0xe75d350eace26f8e4314594ca6dd28e73a39db3c5321544984c00e7de46ae26a"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000027.jsonl",
+      "file_name": "segment_000027.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 16992351,
+      "sha256": "0xdcf3f7630719a21c121d4690d6d9d554d33ea39371edd7f0d2f6a2380e307614"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000028.jsonl",
+      "file_name": "segment_000028.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21426316,
+      "sha256": "0x16ae84ca63efeffcd7349fb8b58d66594135f6ed86c4f2a01c5df72370e542ff"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000029.jsonl",
+      "file_name": "segment_000029.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 16877288,
+      "sha256": "0x91bdaa0990399b46dd66b309f3e93c8c450de144e9f5b65f1d214c6a4cc96509"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000030.jsonl",
+      "file_name": "segment_000030.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17040167,
+      "sha256": "0x893e6b75eb970a66de5f79de042d90cb07152711c0b9c998eb79d95ab8a015d3"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000031.jsonl",
+      "file_name": "segment_000031.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21617557,
+      "sha256": "0x74638d0419ffc77aeb49da791d56a3fb0eac3ebaba40b1ca8289778e37b981ae"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000032.jsonl",
+      "file_name": "segment_000032.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18009754,
+      "sha256": "0x8c5aac8e80f83dd2ae1488b4bf5ffa1e4321878aa8bc6c3d56c09679644755af"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000033.jsonl",
+      "file_name": "segment_000033.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20756314,
+      "sha256": "0xf9112e2e74f035186cb9dced7c711234b5d70fd32cf8abafa431f696b23f451b"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000034.jsonl",
+      "file_name": "segment_000034.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21198206,
+      "sha256": "0x68ddc5c0497749b70d51b035cac604a42c0ef7a43741331747f3601c62b725fe"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000035.jsonl",
+      "file_name": "segment_000035.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19714726,
+      "sha256": "0x56bf9bea02368443dbc972d4d0798f6b3534baba8577f20cc51d49e1bbf32a43"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000036.jsonl",
+      "file_name": "segment_000036.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20680564,
+      "sha256": "0x2402db841b820d9dfb2f99ac2030f51dd87046acb27662a8a193bab86262b875"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000037.jsonl",
+      "file_name": "segment_000037.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18674473,
+      "sha256": "0xe3ec769754d2b4f2ca7e0d56853a8840cc86afc5db43962b6de9555a500308dc"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000038.jsonl",
+      "file_name": "segment_000038.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20706068,
+      "sha256": "0x556d7c91178abbe73f828b9b78638dea205927bb0d76ba38e66fd8d0e503d160"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000039.jsonl",
+      "file_name": "segment_000039.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 22273889,
+      "sha256": "0x40266ec2b8507de272ce74806cc882b96eee51ca5d99d506d08c885a98d299a6"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000040.jsonl",
+      "file_name": "segment_000040.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17444271,
+      "sha256": "0xd86caf46c95250bfe49dcd30c7c50cfef31cb6e6a1d51fe4b7216914536ba930"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000041.jsonl",
+      "file_name": "segment_000041.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 16915523,
+      "sha256": "0x9431a5cb974163979bc70653bf95d2aec7d87b24333193d0092c7a954eda3a1a"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000042.jsonl",
+      "file_name": "segment_000042.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21303444,
+      "sha256": "0x7b13da8946870b8c8c5f8d9d71e7d2da43b9d0311467c4aa70d1ab91c6d1f32a"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000043.jsonl",
+      "file_name": "segment_000043.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18312671,
+      "sha256": "0x87b3de45884214f7048eea0b81b245e550baf8962b3eadd437b48e35124face7"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000044.jsonl",
+      "file_name": "segment_000044.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 17809281,
+      "sha256": "0xfc89d4f280e56ee904db7e1576c7486c1b43549ceb0fcd3ac870355d0ab25925"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000045.jsonl",
+      "file_name": "segment_000045.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21190191,
+      "sha256": "0x986eba7238fad5e02d2db2545a07f113aec060c8e5333443148dcb6507817fce"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000046.jsonl",
+      "file_name": "segment_000046.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 24427020,
+      "sha256": "0xe77d414f11e4ad2d236ca4407ba372367068e5146582cf2bf0e8bb8a67dcbcbe"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000047.jsonl",
+      "file_name": "segment_000047.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 23334705,
+      "sha256": "0xd86be3d1475add123f9981a15094742b1fc3f4e80abe3eeea2a1b6ad81443376"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000048.jsonl",
+      "file_name": "segment_000048.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19269924,
+      "sha256": "0x6ff0ee0fd6bcf345388617b0528497bb4cac8a1e38059ff769f4a600aa5d8102"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000049.jsonl",
+      "file_name": "segment_000049.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20790814,
+      "sha256": "0x244f402fe2e253bd00d5b3767d0f2ecbb11afa5fc9988cec95b2086369f6092a"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000050.jsonl",
+      "file_name": "segment_000050.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 22114032,
+      "sha256": "0xcb71c3b44101e4070dea547d2b7b8374b81bcbaf3d994a66635aab663d622788"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000051.jsonl",
+      "file_name": "segment_000051.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 24192722,
+      "sha256": "0x555e0bd8b6956d18f68ea7febe8865662f6ebf0d7cc301f6673f857b9db34366"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000052.jsonl",
+      "file_name": "segment_000052.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 26483300,
+      "sha256": "0xb06d2f2c5c78ec1c7d501d6fa076aebbb95a2408930c823f6c26222f695cb99c"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000053.jsonl",
+      "file_name": "segment_000053.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18469237,
+      "sha256": "0x9f903be5a83e58ccc9b3d82b9cc38bbb8498cd34c5010723e570e96bfaac1fe5"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000054.jsonl",
+      "file_name": "segment_000054.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 18503432,
+      "sha256": "0x1320caace547a34b037044cff83665dc2e5fe403946cb7832ffbc616daed106b"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000055.jsonl",
+      "file_name": "segment_000055.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 21070173,
+      "sha256": "0x8587bee44da9f0f37ee2f2ad2da38d299d3bbf2c7ed61d98d43dca261d421f3c"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000056.jsonl",
+      "file_name": "segment_000056.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 20045593,
+      "sha256": "0x61d7eddc77087b091477a298fe1a2bad3e122e94f860f43df4d9df624c2f59b4"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000057.jsonl",
+      "file_name": "segment_000057.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 23813478,
+      "sha256": "0x81346d7a87bf4de618f5efd451ef5174742361a1b88982a71eaf3e6a61ad0e20"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000058.jsonl",
+      "file_name": "segment_000058.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 24917272,
+      "sha256": "0x663ccfcbfbe883f6546c303bbe859748670b23700b766fb539c0511a48ea219b"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000059.jsonl",
+      "file_name": "segment_000059.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19697639,
+      "sha256": "0x737b51fa56db5158d737951a3432e5a19b2f90d73410c788fc6c0910f324b941"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000060.jsonl",
+      "file_name": "segment_000060.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 22372610,
+      "sha256": "0x39addbc5be15024945f7266ace209efd185c6f6eddfd1d38aa46e737683ae2bf"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000061.jsonl",
+      "file_name": "segment_000061.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 19859940,
+      "sha256": "0xa4d9dc682ad3f2c6ea9d0cf8bf06ccca085e2b037e5497667735b8df71cbcd0c"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0013/segment_000062.jsonl",
+      "file_name": "segment_000062.jsonl",
+      "run_id": "overnight-w0013",
+      "size_bytes": 10324823,
+      "sha256": "0xff92d4790a31f750566575947c531a70903e250722b9da6b8fdad832d66d45f2"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000000.jsonl",
+      "file_name": "segment_000000.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 23319913,
+      "sha256": "0x956b3062904801e23049a22fe3aa65d85f5c0f3eab9efaa9d91786a854abe401"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000001.jsonl",
+      "file_name": "segment_000001.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 22685990,
+      "sha256": "0x30372105a406d1ae4f40bb27dbcdc0920c0db67235f1ceba3be77128c8cc2770"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000002.jsonl",
+      "file_name": "segment_000002.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 27025420,
+      "sha256": "0x34709b04ab61f556543e97e0b8c3a09c0291f7da44b0503da8e24e5784a2360b"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000003.jsonl",
+      "file_name": "segment_000003.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 19631986,
+      "sha256": "0x77db4a4d57b3e581db2ab6c0d53a8463605999da0185ae82f6b091e54c2899c1"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000004.jsonl",
+      "file_name": "segment_000004.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 18162437,
+      "sha256": "0xd17489dd3b2296547263a8179ffa94a751502048b64f56942fb69a81e9c578cd"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000005.jsonl",
+      "file_name": "segment_000005.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 18163451,
+      "sha256": "0x985a977cee5319964cbd561face94a95de28cbd924edbb15548cf270f10f1490"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000006.jsonl",
+      "file_name": "segment_000006.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 17229140,
+      "sha256": "0x64b07877ae9b4c4d3781b97dd92a68f38f5bed11ea2ebe1b6358e1efddb6aa59"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000007.jsonl",
+      "file_name": "segment_000007.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 26265398,
+      "sha256": "0x881dec6ed3e16de80e9ac7684f77be7274d5085cf49ea61513554da5b65b3db8"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000008.jsonl",
+      "file_name": "segment_000008.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 37136345,
+      "sha256": "0x8c43ae97be119dccd3a2ea73929388c8ed03b33ecd2843340814523e476cbf2a"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000009.jsonl",
+      "file_name": "segment_000009.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 18721793,
+      "sha256": "0xdddc1b197b67852e292edb25bdc60c7c262ddbefb9a128971f83b97ee1a377f0"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000010.jsonl",
+      "file_name": "segment_000010.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 23251976,
+      "sha256": "0xc00a9b965177828fd009efbcb06efdb6fe8cb71a6dc4f353afc0e081b9f35e1c"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000011.jsonl",
+      "file_name": "segment_000011.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 19114000,
+      "sha256": "0x285ab7c42f02576745abb61e8226dcdfc4d321a7be442699a5dbcbee4193c243"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000012.jsonl",
+      "file_name": "segment_000012.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 18864126,
+      "sha256": "0x1e54adc7c20900526d9063cc46ea58501b8a5f78dabe2d8eaf3775cae8c7595f"
+    },
+    {
+      "path": "/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture/overnight-w0014/segment_000013.jsonl",
+      "file_name": "segment_000013.jsonl",
+      "run_id": "overnight-w0014",
+      "size_bytes": 8112165,
+      "sha256": "0xea4a6b41022cac412c954c8439940958429d9bd01cb488821b0f869a80094f07"
+    }
+  ],
+  "topics_manifest": {
+    "source_file": "/home/u00/Documents/ChatGPT/work/ATS_R13B_wt/config/topics.toml",
+    "sha256": "0x092a05765961fad35681d48a524b7a3d6782e978723c16bff8acf57d0caf3f72",
+    "categories_loaded": {
+      "swaps": 7,
+      "liquidity": 3,
+      "pools": 2
+    }
   },
   "per_request_profile": {
-    "total_records": 274,
-    "eth_get_logs_calls": 228,
-    "eth_block_number_calls": 44,
-    "eth_chain_id_calls": 2,
-    "http_429_errors": 0,
-    "http_other_errors": 0,
+    "total_records_analyzed": 274,
+    "total_payload_bytes": 1549083971,
+    "calls_by_method": {
+      "eth_chainId": 2,
+      "eth_blockNumber": 44,
+      "eth_getLogs": 228
+    },
+    "http_status_codes": {
+      "200": 272,
+      "429": 2
+    },
+    "requests_log_file": "/home/u00/Documents/ChatGPT/work/ATS_R13B_wt/reports/audit8/F1_THROUGHPUT_REQUESTS.jsonl",
     "block_window_sizing": {
-      "configured_max_blocks": 500,
-      "average_span_blocks": 500.0,
-      "adaptive_halving_events": 0
+      "observed_spans_count": 228,
+      "min_span_blocks": 1,
+      "mean_span_blocks": 426.76,
+      "max_span_blocks": 500,
+      "adaptive_halving_events_count": 5,
+      "adaptive_halving_transitions": [
+        {
+          "from_span": 500,
+          "to_span": 250,
+          "ratio": 0.5
+        },
+        {
+          "from_span": 500,
+          "to_span": 250,
+          "ratio": 0.5
+        },
+        {
+          "from_span": 500,
+          "to_span": 200,
+          "ratio": 0.4
+        },
+        {
+          "from_span": 500,
+          "to_span": 129,
+          "ratio": 0.258
+        },
+        {
+          "from_span": 250,
+          "to_span": 1,
+          "ratio": 0.004
+        }
+      ]
     },
     "payload_metrics": {
-      "average_response_kb": 2843.2,
-      "max_response_mb": 10.68,
-      "average_logs_per_request": 3447.2
+      "average_response_kb": 2843.24,
+      "max_response_mb": 10.6816,
+      "average_logs_per_request": 3447.18
     }
   },
   "topic_byte_distribution": {
     "bytes_by_category": {
-      "uniswap_v3_swap": 158824198,
-      "uniswap_v4_swap": 0,
-      "pool_initialize": 0,
-      "liquidity_mint_burn": 0,
-      "other_topics": 520590540
+      "swaps": 627460671,
+      "liquidity": 34338322,
+      "pools": 17615745,
+      "other_topics": 0
     },
     "percentage_by_category": {
-      "uniswap_v3_swap": 23.38,
-      "uniswap_v4_swap": 0.0,
-      "pool_initialize": 0.0,
-      "liquidity_mint_burn": 0.0,
-      "other_topics": 76.62
+      "swaps": 92.353,
+      "liquidity": 5.054,
+      "pools": 2.593,
+      "other_topics": 0.0
     },
-    "dominant_topic": "uniswap_v3_swap"
+    "total_attributed_bytes": 679414738
   },
-  "throughput_and_capacity_analysis": {
-    "chain_generation_rate_bps": 10.0,
-    "official_rpc_rate_limit_interval_s": 4.0,
-    "max_theoretical_throughput_bps": 125.0,
-    "net_catchup_acceleration_bps": 115.0,
-    "observed_catchup_throughput_bps": 111.1,
-    "observed_min_lag_blocks": 75,
-    "observed_min_lag_seconds": 7.5,
-    "target_threshold_blocks": 600,
-    "hot_lag_target_achieved_in_burst": true
-  },
-  "identified_bottlenecks": [
-    {
-      "id": "BOTTLENECK_1_SUPERVISOR_LIFECYCLE",
-      "severity": "HIGH",
-      "description": "ats capture exits upon reaching max_raw_bytes (512MB) per run-id. Without an automatic daemon supervisor loop, chain head advances at 10 bps, quickly accumulating backlog.",
-      "remediation": "Deploy permanent systemd user unit with Restart=always or supervisor wrapper loop."
+  "measured_network_metrics": {
+    "chain_generation_rate_bps": {
+      "sample_count": 43,
+      "mean_bps": 9.8501,
+      "min_bps": 8.2514,
+      "p50_bps": 9.9068,
+      "max_bps": 11.411
     },
-    {
-      "id": "BOTTLENECK_2_TOPIC_VOLUME_CONCENTRATION",
-      "severity": "MEDIUM",
-      "description": "Uniswap V3 and V4 Swap topics represent over 80% of aggregate payload bytes. Large volatility spikes generate 10MB+ log batches, nearing the 16MiB response ceiling.",
-      "remediation": "Prioritize separate fast-path topic queue for swaps and slow-path queue for pool initializations."
+    "request_intervals_seconds": {
+      "sample_count": 273,
+      "min_seconds": 1.813,
+      "p50_seconds": 4.028,
+      "p95_seconds": 5.193,
+      "max_seconds": 394.71,
+      "mean_seconds": 5.7079
     },
-    {
-      "id": "BOTTLENECK_3_POLL_INTERVAL_LAG_FLOOR",
-      "severity": "MEDIUM",
-      "description": "Strict 4.0s minimum interval on official RPC imposes an architectural floor: even at zero backlog, lag fluctuates between 0 and 40-75 blocks during the sleep interval.",
-      "remediation": "Acceptable within the 600-block (<60s) target window."
+    "block_range_observed": {
+      "start_block": 70480581,
+      "end_block": 70576882,
+      "block_coverage": 96302
     }
-  ],
-  "audit12_decision": {
-    "verdict": "STABLE_CATCHUP_CAPABLE_BUT_FREE_RPC_REALTIME_CONSTRAINED",
-    "justification": "With adaptive 500-block window and 16MiB headroom, official RPC delivers ~111 bps throughput during catchup, successfully converging backlog from 86,135 blocks down to 75 blocks (well under the 600-block threshold). However, true continuous 24/7 real-time tracking on free RPC requires resident supervisor management, or post-event fixed-block replay via Alchemy deep archive (Section 4)."
+  },
+  "observed_head_lag_metrics": {
+    "source_file": "/home/u00/Documents/ChatGPT/work/ATS_R13B_wt/reports/audit8/F1_HEAD_LAG_MONITOR.json",
+    "sha256": "0x9a64e1065e5e954eddc0916c434c5025c750fd693f3932629c4117aa00cf637d",
+    "sample_count": 331,
+    "min_lag_blocks": 75,
+    "p50_lag_blocks": 40325,
+    "p95_lag_blocks": 76166,
+    "max_lag_blocks": 86135
   }
 }
