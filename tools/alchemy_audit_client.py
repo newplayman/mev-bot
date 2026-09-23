@@ -39,7 +39,7 @@ CU_WEIGHTS: Dict[str, int] = {
 # Limits
 MONTHLY_CU_TOTAL = 30_000_000
 MONTHLY_MAX_ALLOWANCE = 18_000_000  # 60% of monthly quota
-LANE_CU_HARD_CAP = 100_000          # R13-H4 hard cap
+LANE_CU_HARD_CAP = int(os.environ.get("ATS_LANE_CU_CAP", "300000"))  # R13-L hard cap 300k
 RATE_LIMIT_INTERVAL_SEC = 0.52      # <= 2 req/sec with safety margin
 
 
