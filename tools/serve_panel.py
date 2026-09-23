@@ -41,6 +41,15 @@ PANEL_MANIFEST = [
 ]
 
 
+def _safe_panel_file(name: str) -> "Path | None":
+    """Resolve a panel JSON path; reject traversal outside PANEL_DIR and non-.json files."""
+    base = PANEL_DIR.resolve()
+    candidate = (PANEL_DIR / name).resolve()
+    if candidate.suffix != ".json" or not candidate.is_relative_to(base):
+        return None
+    return candidate if candidate.is_file() else None
+
+
 class PanelHTTPRequestHandler(http.server.BaseHTTPRequestHandler):
     server_version = "RH-ATS-StaticPanel/1.0"
 
@@ -112,11 +121,8 @@ class PanelHTTPRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         elif raw_path.startswith("/api/panel/"):
             page_id = raw_path[len("/api/panel/"):]
-            if not page_id.endswith(".json"):
-                candidate = PANEL_DIR / f"{page_id}.json"
-            else:
-                candidate = PANEL_DIR / page_id
-            if candidate.exists() and candidate.is_file():
+            candidate = _safe_panel_file(page_id if page_id.endswith(".json") else f"{page_id}.json")
+            if candidate is not None:
                 target_file = candidate
                 content_type = "application/json; charset=utf-8"
             else:
@@ -124,8 +130,8 @@ class PanelHTTPRequestHandler(http.server.BaseHTTPRequestHandler):
                 return
         elif raw_path.startswith("/reports/panel/"):
             rel_name = raw_path[len("/reports/panel/"):]
-            candidate = PANEL_DIR / rel_name
-            if candidate.exists() and candidate.is_file():
+            candidate = _safe_panel_file(rel_name)
+            if candidate is not None:
                 target_file = candidate
                 content_type = "application/json; charset=utf-8"
             else:
