@@ -4,3 +4,4 @@ PyYAML>=6,<7
 pytest>=8.0.0
 # Optional GUI verification: playwright (requires an installed browser).
 
+pycryptodome>=3.20
