@@ -9,7 +9,7 @@ network_authorized = true
 paid_authorized = false
 signing_enabled = false
 broadcast_enabled = false
-max_response_bytes = 1048576
+max_response_bytes = 16777216
 max_attempts = 3
 
 [[quotas]]
@@ -41,7 +41,7 @@ quota_id = "rh-free-quota-1"
 rate_id = "rh-rpc-rate"
 failure_domain = "rh-rpc-backend-1"
 capabilities = ["identity", "block_number", "block_by_hash", "logs"]
-max_logs_blocks = 50
+max_logs_blocks = 500
 [providers.method_micro_units]
 eth_chainId = 0
 eth_blockNumber = 1000
@@ -59,7 +59,7 @@ quota_id = "rh-free-quota-2"
 rate_id = "rh-rpc-rate"
 failure_domain = "rh-rpc-backend-2"
 capabilities = ["identity", "block_number", "block_by_hash", "logs"]
-max_logs_blocks = 50
+max_logs_blocks = 500
 [providers.method_micro_units]
 eth_chainId = 0
 eth_blockNumber = 1000
