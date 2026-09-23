@@ -369,7 +369,6 @@ def correlate_feed_with_l2_blocks(
     candidates = [
         t1_logs_path,
         ROOT / "evidence" / "w2_tx_table.jsonl",
-        ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence" / "w2_tx_table.jsonl",
     ]
     for c in candidates:
         if c and c.exists():
@@ -422,7 +421,6 @@ def correlate_feed_with_l2_blocks(
     # If < 100 samples from live summary alone, augment from empirical evidence offset dataset
     evidence_w5_us = [
         ROOT / "evidence" / "w5_us" / "RESULT_worker.json",
-        ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence" / "w5_us" / "RESULT_worker.json",
     ]
     for ew in evidence_w5_us:
         if ew.exists():

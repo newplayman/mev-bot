@@ -267,7 +267,9 @@ fn create_test_config(
 ) -> PathBuf {
     let obs_path = get_observation_config_path();
     let content = std::fs::read_to_string(&obs_path).unwrap();
+    let db_path = temp_dir.join("test_isolated.sqlite");
     let modified = content
+        .replace("data/observation/ats.sqlite", db_path.to_str().unwrap())
         .replace(
             "allowed_host = \"rpc.mainnet.chain.robinhood.com\"",
             "allowed_host = \"127.0.0.1\"",

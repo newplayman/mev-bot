@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # Resolve EVIDENCE_DIR relative to ROOT / "evidence" (falling back to parent directory evidence if present)
 evidence_candidates = [
     ROOT / "evidence",
-    ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence",
     ROOT.parent / "evidence",
 ]
 EVIDENCE_DIR = next((p for p in evidence_candidates if (p / "w2_tx_table.jsonl").exists()), ROOT / "evidence")

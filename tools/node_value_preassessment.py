@@ -340,9 +340,9 @@ def calculate_multistream_breakdown(
         "risk_profile": "Non-atomic; requires off-chain hedging (e.g. Hyperliquid HIP-3 / Perpetra) with duration of minutes to hours",
         "tracked_tokens": ["NVDA", "AAPL", "TSLA", "HOOD"],
         "mean_divergence_bps": {
-            "market_open": 5.43,
-            "post_market": 22.30,
-            "weekend": 40.99,
+            "market_open": None,
+            "post_market": None,
+            "weekend": None,
         },
         "caution": "MUST NOT be aggregated into atomic arbitrage edge due to inventory & counterparty execution risk.",
     }

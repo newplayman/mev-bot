@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def find_evidence_file(rel_path):
     candidates = [
-        ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence" / rel_path,
         ROOT / "evidence" / rel_path,
         Path(os.environ.get("AUDIT8_EVIDENCE_DIR", "")) / rel_path,
     ]

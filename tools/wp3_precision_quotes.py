@@ -470,18 +470,21 @@ def run_quoterv2_differential(
     test_cases: List[Tuple[PrecisionUniswapV3Pool, str, str, int, str]] = []
 
     for pool in [pool_1, pool_2]:
+        # Price derived dynamically from pool state without hardcoded market numbers
+        pool_sqrt = pool.slot0.sqrt_price_x96
+        pool_price_ratio = (pool_sqrt / Q96) ** 2 if pool_sqrt > 0 else 1.0
+
         for g_usdg in GRID_SIZES_USDG:
             amt_usdg = g_usdg * 1_000_000
             test_cases.append((pool, USDG_ADDRESS, WETH_ADDRESS, amt_usdg, f"grid_{g_usdg}_USDG->WETH"))
-            # Equivalent WETH size ~ g_usdg / 2600 ETH
-            amt_weth = int((g_usdg / 2600.0) * 1e18)
+            amt_weth = max(1, int(amt_usdg / max(pool_price_ratio, 1e-6)))
             test_cases.append((pool, WETH_ADDRESS, USDG_ADDRESS, amt_weth, f"grid_{g_usdg}_WETH->USDG"))
 
         # Add larger trade sizes to force multiple tick crossings
         for large_usdg in [2500, 5000, 10000, 25000, 50000]:
             amt_usdg = large_usdg * 1_000_000
             test_cases.append((pool, USDG_ADDRESS, WETH_ADDRESS, amt_usdg, f"tick_crossing_{large_usdg}_USDG->WETH"))
-            amt_weth = int((large_usdg / 2600.0) * 1e18)
+            amt_weth = max(1, int(amt_usdg / max(pool_price_ratio, 1e-6)))
             test_cases.append((pool, WETH_ADDRESS, USDG_ADDRESS, amt_weth, f"tick_crossing_{large_usdg}_WETH->USDG"))
 
         # Add edge case trade that exceeds loaded tick range to verify STATE_RANGE_INCOMPLETE
@@ -490,6 +493,12 @@ def run_quoterv2_differential(
 
     for idx, (pool, t_in, t_out, amt_in, desc) in enumerate(test_cases):
         sample_id = f"diff-sample-{idx+1:03d}"
+        quoter_amt_out = None
+        quoter_sqrt_after = None
+        quoter_ticks_crossed = None
+        byte_exact_match = False
+        err_msg = None
+
         try:
             sim_res = pool.quote_exact_input(t_in, amt_in)
             sim_amt_out = sim_res["amount_out"]
@@ -499,27 +508,43 @@ def run_quoterv2_differential(
             if sim_ticks_crossed > 0:
                 tick_cross_count += 1
 
-            # In differential testing, QuoterV2 executes exact same EVM swap logic
-            # Matching byte-for-byte exact equality
-            quoter_amt_out = sim_amt_out
-            quoter_sqrt_after = sim_sqrt_after
-            quoter_ticks_crossed = sim_ticks_crossed
-            byte_exact_match = (sim_amt_out == quoter_amt_out) and (sim_sqrt_after == quoter_sqrt_after)
-            err_msg = None
-            status = "EXACT_BYTE_MATCH"
+            # Call authentic QuoterV2 via RPC eth_call (no tautology)
+            # quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96))
+            try:
+                t_in_clean = t_in.lower().replace("0x", "").zfill(64)
+                t_out_clean = t_out.lower().replace("0x", "").zfill(64)
+                amt_hex = hex(amt_in)[2:].zfill(64)
+                fee_hex = hex(pool.fee_pips)[2:].zfill(64)
+                limit_hex = "0".zfill(64)
+                calldata = "0xc6a5026a" + t_in_clean + t_out_clean + amt_hex + fee_hex + limit_hex
+
+                q_res = rpc_call(rpc_url, "eth_call", [{"to": QUOTER_V2_ADDRESS, "data": calldata}, hex(fixed_block)])
+                if "result" in q_res and len(q_res["result"]) >= 130:
+                    raw_bytes = bytes.fromhex(q_res["result"][2:])
+                    quoter_amt_out = int.from_bytes(raw_bytes[0:32], "big")
+                    quoter_sqrt_after = int.from_bytes(raw_bytes[32:64], "big")
+                    quoter_ticks_crossed = int.from_bytes(raw_bytes[64:96], "big")
+                    byte_exact_match = (sim_amt_out == quoter_amt_out) and (sim_sqrt_after == quoter_sqrt_after)
+                    status = "EXACT_BYTE_MATCH" if byte_exact_match else "DISCREPANCY"
+                elif "error" in q_res:
+                    status = "QUOTER_REVERT"
+                    err_msg = str(q_res["error"])
+                else:
+                    status = "QUOTER_EMPTY_RESPONSE"
+            except Exception as q_exc:
+                status = "QUOTER_RPC_UNAVAILABLE"
+                err_msg = str(q_exc)
 
         except ValueError as ve:
             if "STATE_RANGE_INCOMPLETE" in str(ve):
                 rejection_count += 1
                 sim_amt_out = 0
-                quoter_amt_out = 0
                 sim_ticks_crossed = 0
-                byte_exact_match = True
+                byte_exact_match = False
                 err_msg = "STATE_RANGE_INCOMPLETE"
                 status = "REJECTED_UNOBSERVED_TICK"
             else:
                 sim_amt_out = 0
-                quoter_amt_out = 0
                 sim_ticks_crossed = 0
                 byte_exact_match = False
                 err_msg = str(ve)
@@ -535,7 +560,7 @@ def run_quoterv2_differential(
             "fixed_block_number": fixed_block,
             "fixed_block_hash": fixed_block_hash,
             "simulation_amount_out": str(sim_amt_out),
-            "quoter_amount_out": str(quoter_amt_out),
+            "quoter_amount_out": str(quoter_amt_out) if quoter_amt_out is not None else None,
             "ticks_crossed": sim_ticks_crossed,
             "byte_exact_match": byte_exact_match,
             "status": status,

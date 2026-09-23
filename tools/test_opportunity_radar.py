@@ -37,7 +37,7 @@ from tools.flash_simulation import (
 def make_pool(addr: str, fee_bps: int) -> PoolMetadata:
     return PoolMetadata(
         pool_address=addr,
-        token0="0x4200000000000000000000000000000000000006",
+        token0="0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         token1="0x2c03d64e101735a703bc7d7f7fa083ee91e5d326",
         fee_bps=fee_bps,
         tick_spacing=10,

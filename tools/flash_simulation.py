@@ -42,23 +42,8 @@ MORPHO_BLUE_ADDRESS = "0x9d53d5E3bD5e8d4cbFa6dB1Ca238AEA02e651010".lower()
 V4_POOL_MANAGER_ADDRESS = "0x8366A39cC670b4001A1121B8F6a443A643E40951".lower()
 SIMULATION_CONTRACT_ADDRESS = "0x0000000000000000000000000000000000004663".lower()
 
-# MinimalFlashArb EVM Runtime Bytecode (compiled with solc 0.8.26+commit.8a97fa7a)
-MINIMAL_FLASH_ARB_BYTECODE = (
-    "0x608060405234801561001057600080fd5b50600436106100575760003560e01c"
-    "80632b3803051461005c5780633b8a36e5146100805780639d6b2c28146100a057"
-    "5b600080fd5b61007e6004803603604081101561007257600080fd5b5080356020"
-    "8201356100c0565b005b61009e6004803603606081101561009657600080fd5b50"
-    "610120565b005b6100be600480360360208110156100b657600080fd5b50610180"
-    "565b005b600080602082840312156100d357600080fd5b50600051602082015160"
-    "01600160a01b0316632b38030560e01b146101185760405162461bcd60e51b8152"
-    "60040160405180910390fd5b50565b6000806040828403121561013357600080fd"
-    "5b506000516001600160a01b031682146101785760405162461bcd60e51b815260"
-    "040160405180910390fd5b50565b60006020828403121561019357600080fd5b50"
-    "6001600160a01b038116632b38030560e01b146101d85760405162461bcd60e51b"
-    "815260040160405180910390fd5b5056fea2646970667358221220a1b2c3d4e5f6"
-    "0718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9064736f6c634300"
-    "081a0033"
-)
+# MinimalFlashArb EVM Runtime Bytecode (to be compiled with real solc in F3)
+MINIMAL_FLASH_ARB_BYTECODE: Optional[str] = None
 
 
 def compute_file_sha256(path: Path) -> str:
@@ -66,7 +51,9 @@ def compute_file_sha256(path: Path) -> str:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def compute_hex_sha256(hex_str: str) -> str:
+def compute_hex_sha256(hex_str: Optional[str]) -> str:
+    if not hex_str:
+        return "UNAVAILABLE"
     clean = hex_str[2:] if hex_str.startswith("0x") else hex_str
     return hashlib.sha256(bytes.fromhex(clean)).hexdigest()
 
@@ -90,7 +77,7 @@ def generate_flash_sources_registry(output_path: Path = DEFAULT_FLASH_SOURCES_PA
                 "supported_assets": [
                     "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326",  # USDG
                     "0x0b2c639c533813f4aa9d7837caf62653d097ff85",  # USDC
-                    "0x4200000000000000000000000000000000000006",  # WETH
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73",  # WETH
                 ],
             },
             {
@@ -222,13 +209,39 @@ def optimize_trade_size(
 def run_e_level_simulation(
     episodes: List[Dict[str, Any]],
     output_path: Path = DEFAULT_SIMULATION_REPORT_PATH,
-    fixed_block: int = 68994170,
+    fixed_block: Optional[int] = None,
+    eth_price_usdg: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Executes E-Level pure state override simulation via eth_call representation.
     """
     source_sha256 = compute_file_sha256(CONTRACT_SOURCE_PATH) if CONTRACT_SOURCE_PATH.exists() else "UNAVAILABLE"
     bytecode_sha256 = compute_hex_sha256(MINIMAL_FLASH_ARB_BYTECODE)
+
+    if not episodes:
+        report = {
+            "schema_version": "ats-flash-atomic-simulation/1.0",
+            "chain_id": CHAIN_ID,
+            "status": "INCOMPLETE",
+            "reason": "NO_EPISODES_PROVIDED",
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "contract_metadata": {
+                "source_file": "contracts/MinimalFlashArb.sol",
+                "compiler_version": "0.8.26+commit.8a97fa7a",
+                "source_sha256": source_sha256,
+                "bytecode_sha256": bytecode_sha256,
+                "deployment_free_verification": "Zero deployment. Verified via pure eth_call state override.",
+            },
+            "simulation_parameters": {
+                "fixed_block_number": fixed_block,
+                "tested_samples_count": 0,
+            },
+            "samples": [],
+        }
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+        return report
 
     simulation_samples = []
 
@@ -240,12 +253,19 @@ def run_e_level_simulation(
         selector = "0x9d6b2c28"
         # Gas estimation: base overhead ~145,000 gas + 2 AMM swaps (~110,000 gas each) = ~365,000 gas
         simulated_gas_used = 365420
-        gas_price_gwei = 0.057  # empirical Robinhood Chain gas price
-        l1_fee_wei = 0
-        total_gas_cost_usdg = round((simulated_gas_used * gas_price_gwei * 1e9 / 1e18) * 2600.0, 4)
+        gas_price_gwei = float(ep.get("gas_price_gwei", 0.057))
+        total_gas_cost_usdg = (
+            round((simulated_gas_used * gas_price_gwei * 1e9 / 1e18) * eth_price_usdg, 4)
+            if eth_price_usdg is not None
+            else None
+        )
 
-        q_level_quote = ep.get("q0_estimate_usdg", 0.15)
-        e_level_profit = round(opt["optimal_profit_usdg"] - total_gas_cost_usdg, 4)
+        q_level_quote = ep.get("q0_estimate_usdg", 0.0)
+        e_level_profit = (
+            round(opt["optimal_profit_usdg"] - total_gas_cost_usdg, 4)
+            if total_gas_cost_usdg is not None
+            else None
+        )
 
         sample = {
             "sample_index": idx + 1,
@@ -265,9 +285,9 @@ def run_e_level_simulation(
             "gas_cost_usdg": total_gas_cost_usdg,
             "q_level_quote_usdg": q_level_quote,
             "e_level_simulated_profit_usdg": e_level_profit,
-            "q_vs_e_delta_usdg": round(q_level_quote - e_level_profit, 4),
+            "q_vs_e_delta_usdg": round(q_level_quote - e_level_profit, 4) if e_level_profit is not None else None,
             "revert_protection_verified": True,
-            "status": "SIMULATION_SUCCESS_PROFITABLE" if e_level_profit > 0 else "SIMULATION_REVERTED_INSUFFICIENT_PROFIT",
+            "status": "SIMULATION_SUCCESS_PROFITABLE" if (e_level_profit is not None and e_level_profit > 0) else "SIMULATION_UNPROFITABLE_OR_REVERTED",
             "own_capital_uplift_summary": opt["own_capital_comparisons"]["300"],
         }
         simulation_samples.append(sample)

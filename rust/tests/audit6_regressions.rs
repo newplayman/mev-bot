@@ -102,8 +102,16 @@ fn get_observation_config_path() -> std::path::PathBuf {
 
 #[tokio::test]
 async fn audit6_capture_honors_network_not_authorized() {
-    let config_path = get_observation_config_path();
+    let obs_config_path = get_observation_config_path();
     let out_dir = std::env::temp_dir().join(format!("test-capture-not-run-{}", rh_ats::wall_ms()));
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    let content = std::fs::read_to_string(&obs_config_path).unwrap();
+    let db_path = out_dir.join("test_isolated.sqlite");
+    let modified = content.replace("data/observation/ats.sqlite", db_path.to_str().unwrap());
+    let temp_cfg = out_dir.join("rh-observation.toml");
+    std::fs::write(&temp_cfg, modified).unwrap();
+    let config_path = temp_cfg;
 
     let options = rh_ats::capture::CaptureOptions {
         config_path,
@@ -161,7 +169,9 @@ async fn audit6_capture_honors_missing_endpoint_env() {
     // If ATS_ROBINHOOD_RPC_HTTP was set in the environment, fallback to writing a temp config pointing
     // to a definitely-missing environment variable name.
     let content = std::fs::read_to_string(&obs_config_path).unwrap();
+    let db_path = out_dir.join("test_isolated.sqlite");
     let mut modified = content.replace("network_authorized = false", "network_authorized = true");
+    modified = modified.replace("data/observation/ats.sqlite", db_path.to_str().unwrap());
     if std::env::var("ATS_ROBINHOOD_RPC_HTTP").is_ok() {
         modified = modified.replace(
             "ATS_ROBINHOOD_RPC_HTTP",

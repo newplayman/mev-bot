@@ -143,7 +143,9 @@ fn create_failover_test_config(
 ) -> PathBuf {
     let obs_path = get_observation_config_path();
     let content = std::fs::read_to_string(&obs_path).unwrap();
+    let db_path = temp_dir.join("test_isolated.sqlite");
     let modified = content
+        .replace("data/observation/ats.sqlite", db_path.to_str().unwrap())
         .replace(
             "allowed_host = \"rpc.mainnet.chain.robinhood.com\"",
             "allowed_host = \"127.0.0.1\"",
@@ -275,9 +277,15 @@ async fn audit8_bounded_live_capture_real_public_endpoint() {
     }
 
     let temp_dir = tempfile::tempdir().unwrap();
+    let db_path = temp_dir.path().join("test_isolated.sqlite");
+    let content = std::fs::read_to_string(&live_cfg).unwrap();
+    let modified = content.replace("data/observation/ats.sqlite", db_path.to_str().unwrap());
+    let temp_live_cfg = temp_dir.path().join("rh-observation.live.toml");
+    std::fs::write(&temp_live_cfg, modified).unwrap();
+
     let run_id = format!("live-bounded-test-{}", rh_ats::wall_ms());
     let options = CaptureOptions {
-        config_path: live_cfg,
+        config_path: temp_live_cfg,
         duration_secs: 15,
         max_raw_bytes: 10 * 1024 * 1024,
         max_rpc_requests: 5, // <= 20 requests strictly bounded

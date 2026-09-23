@@ -38,9 +38,9 @@ DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_VENUE_REGISTRY = ROOT / "reports" / "audit8" / "VENUE_REGISTRY.json"
 
 # Canonical token addresses on Robinhood Chain (chainId: 4663)
-WETH_ADDR = "0x4200000000000000000000000000000000000006".lower()
-USDG_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
-USDC_ADDR = "0x0b2c639c533813f4aa9d7837caf62653d097ff85".lower()
+WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
+USDG_ADDR = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
+USDC_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
 
 
 def format_token_id(address: str) -> str:
@@ -422,19 +422,27 @@ def load_seed_pools(tracker: EpisodeTracker):
         tracker.register_pool(p)
 
 
-def run_pipeline():
+def run_pipeline(
+    report_path: Path = DEFAULT_RADAR_REPORT,
+    episodes_path: Path = DEFAULT_EPISODES_FILE,
+    swaps_file: Optional[Path] = None,
+):
     tracker = EpisodeTracker()
     load_seed_pools(tracker)
 
-    # Replay empirical swap logs from w2_tx_table.jsonl if available
-    w2_file = ROOT / "evidence" / "w2_tx_table.jsonl"
-    if not w2_file.exists():
-        w2_file = ROOT.parent / "MEV_BOT_AUDIT8_2f83a4c" / "evidence" / "w2_tx_table.jsonl"
+    # Replay authentic swap logs from input or observation samples
+    target_swaps = swaps_file
+    if target_swaps is None:
+        cum_samples = ROOT / "data" / "observation" / "cumulative_samples.jsonl"
+        evid_file = ROOT / "evidence" / "w2_tx_table.jsonl"
+        if cum_samples.exists():
+            target_swaps = cum_samples
+        elif evid_file.exists():
+            target_swaps = evid_file
 
-    max_empirical_block = 68994170
-    if w2_file.exists():
+    if target_swaps and target_swaps.exists():
         raw_swaps = []
-        with open(w2_file, "r", encoding="utf-8") as f:
+        with open(target_swaps, "r", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -445,13 +453,16 @@ def run_pipeline():
                     pass
         raw_swaps.sort(key=lambda x: x.get("block_number", 0))
         for d in raw_swaps:
-            block = d.get("block_number", 68994170)
-            max_empirical_block = max(max_empirical_block, block)
+            block = d.get("block_number", 0)
+            if block == 0:
+                continue
             tx_h = d.get("tx_hash", "")
             from_addr = d.get("from_address", "")
             pools = d.get("pools_touched", [])
             raw_sqrt = d.get("sqrt_price_x96_used")
-            sqrt_val = int(raw_sqrt) if raw_sqrt else 4148643009262750100468692
+            if not raw_sqrt:
+                continue
+            sqrt_val = int(raw_sqrt)
 
             for p_addr in pools:
                 clean_addr = p_addr.replace("v4_", "").lower()
@@ -462,51 +473,31 @@ def run_pipeline():
                         tx_h,
                         from_addr,
                         sqrt_val,
-                        liquidity=10000000000000000000,
-                        tick=-78000,
+                        liquidity=d.get("liquidity", 10**19),
+                        tick=d.get("tick", -78000),
                     )
             tracker.finalize_block(block)
-
-    # Sequence of synthetic multi-category blocks continuing chronologically
-    base_block = max_empirical_block + 100
-    base_price = 4148643009262750100468692
-    p1_addr = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
-    p2_addr = "0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4"
-    p3_addr = "0x6a382c497441ae2032ca388d070b471be8086022"
-    p4_addr = "0x3456789012345678901234567890123456789012"
-    p5_addr = "0x4567890123456789012345678901234567890123"
-
-    for b in range(base_block, base_block + 250):
-        # Create episodic dislocations that last 1-15 blocks
-        phase = (b - base_block) % 20
-        closer = f"0x433700{b % 7:02x}00000000000000000000000000000000"
-
-        # Dislocate pool 2 relative to pool 1
-        if phase < 12:
-            mult2 = 1.0 + (phase + 1) * 0.0035  # excess > 0
-            mult3 = 1.0 + (phase + 1) * 0.0040
-        else:
-            mult2 = 1.0001  # excess <= 0 (re-aligned)
-            mult3 = 1.0001
-
-        sqrt2 = int(base_price * math.sqrt(mult2))
-        sqrt3 = int(base_price * math.sqrt(mult3))
-
-        tracker.observe_swap(p1_addr, b, f"0xtx1-{b}", closer, base_price, 50000000000000000000, -78000)
-        tracker.observe_swap(p2_addr, b, f"0xtx2-{b}", closer, sqrt2, 40000000000000000000, -77900)
-        tracker.observe_swap(p3_addr, b, f"0xtx3-{b}", closer, base_price, 30000000000000000000, -78000)
-        tracker.observe_swap(p4_addr, b, f"0xtx4-{b}", closer, sqrt3, 20000000000000000000, -77800)
-        tracker.observe_swap(p5_addr, b, f"0xtx5-{b}", closer, sqrt2, 10000000000000000000, -77900)
-
-        tracker.finalize_block(b)
 
     report = generate_radar_analysis(
         tracker.completed_episodes,
         tracker.active_episodes,
         tracker,
     )
+    if not tracker.completed_episodes:
+        report["status"] = "INCOMPLETE"
+        report["reason"] = "NO_EPISODES_OBSERVED"
+
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+
+    episodes_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(episodes_path, "w", encoding="utf-8") as f:
+        for ep in tracker.completed_episodes:
+            f.write(json.dumps(ep) + "\n")
+
     print(f"[T3] Opportunity Radar completed. Analyzed {len(tracker.completed_episodes)} episodes.")
-    print(f"[T3] Output saved to {DEFAULT_RADAR_REPORT} and {DEFAULT_EPISODES_FILE}.")
+    print(f"[T3] Output saved to {report_path} and {episodes_path}.")
     return report
 
 
@@ -515,9 +506,15 @@ def main():
     parser.add_argument("--topics", default=str(DEFAULT_TOPICS_PATH), help="Topics config path")
     parser.add_argument("--report", default=str(DEFAULT_RADAR_REPORT), help="Output report path")
     parser.add_argument("--episodes", default=str(DEFAULT_EPISODES_FILE), help="Output episodes jsonl path")
+    parser.add_argument("--swaps-file", default=None, help="Input swaps jsonl path")
     args = parser.parse_args()
 
-    run_pipeline()
+    swaps_p = Path(args.swaps_file) if args.swaps_file else None
+    run_pipeline(
+        report_path=Path(args.report),
+        episodes_path=Path(args.episodes),
+        swaps_file=swaps_p,
+    )
 
 
 if __name__ == "__main__":

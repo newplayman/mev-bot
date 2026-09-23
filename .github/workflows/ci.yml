@@ -69,6 +69,9 @@ jobs:
       - name: Python Unit & Regression Tests
         run: python3 -m pytest tools/
 
+      - name: Anti-Fabrication & Synthetic Data Gate (Audit 11 Section 1.1)
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/check_no_synthetic.py
+
       - name: Semantic Property Verification (Work Packages A/B/C/D)
         run: |
           echo "=== Executing Semantic Property Verifications ==="

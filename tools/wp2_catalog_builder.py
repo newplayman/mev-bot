@@ -457,13 +457,9 @@ def main():
     # 4. Uniswap V3 Factory Scan
     v3_cache = os.path.join(cache_dir, "v3_scan.json")
     v3_from_block = 0
-    v3_baseline_pools = 0
     if args.skip_full_v3_scan:
-        # Load baseline from audit evidence using relative search
         evidence_candidates = [
-            os.path.join(os.path.dirname(__file__), "..", "..", "MEV_BOT_AUDIT8_2f83a4c", "evidence", "w1_RESULT.json"),
             os.path.join(os.path.dirname(__file__), "..", "evidence", "w1_RESULT.json"),
-            os.environ.get("AUDIT8_EVIDENCE_DIR", "") + "/w1_RESULT.json"
         ]
         w1_path = next((p for p in evidence_candidates if os.path.exists(p)), None)
         if w1_path:
@@ -490,11 +486,9 @@ def main():
     v3_total_pools = v3_baseline_pools + len(v3_recent_pools)
     print(f"[WP2] Uniswap V3 Total Pools Created: {v3_total_pools}")
 
-    # 5. Activity Sanity Check using Audit 8 Census & Swaps Baseline
+    # 5. Activity Sanity Check using Swaps Baseline
     swaps_candidates = [
-        os.path.join(os.path.dirname(__file__), "..", "..", "MEV_BOT_AUDIT8_2f83a4c", "evidence", "swaps.json"),
         os.path.join(os.path.dirname(__file__), "..", "evidence", "swaps.json"),
-        os.environ.get("AUDIT8_EVIDENCE_DIR", "") + "/swaps.json"
     ]
     swaps_path = next((p for p in swaps_candidates if os.path.exists(p)), None)
     census_data = None
