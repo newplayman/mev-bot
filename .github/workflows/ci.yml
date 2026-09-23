@@ -32,4 +32,5 @@ jobs:
           python-version: '3.11'
       - name: Run Offline Unit Tests
         run: |
+          python3 -m pip install --quiet pycryptodome
           ATS_TEST_MODE=1 python3 -m unittest discover -s tools -p "test_*.py"
