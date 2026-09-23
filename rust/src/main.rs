@@ -76,7 +76,7 @@ enum Command {
         duration_secs: u64,
         #[arg(long, default_value_t = 1000)]
         max_rpc_requests: u64,
-        #[arg(long, default_value_t = 67108864)]
+        #[arg(long, default_value_t = 536870912)]
         max_raw_bytes: usize,
         #[arg(long, default_value = "reports/m0_real_capture")]
         out_dir: PathBuf,
