@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import time
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -60,11 +61,18 @@ def is_file_quarantined_or_missing(filename: str) -> Tuple[bool, Optional[Path],
 def load_json_safe(path: Optional[Path]) -> Optional[Dict[str, Any]]:
     if path is None or not path.exists():
         return None
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return None
+    # Inputs such as F1_HEAD_LAG_MONITOR.json are rewritten in place by live
+    # processes; retry briefly so a half-written file is not reported as missing.
+    for attempt in range(3):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except json.JSONDecodeError:
+            if attempt < 2:
+                time.sleep(0.5)
+        except Exception:
+            return None
+    return None
 
 
 # ---------------------------------------------------------------------------

@@ -185,8 +185,11 @@ def record_sample(data: dict) -> dict:
     data["current_status"] = "IN_SPEC" if in_target else "CATCHING_UP"
 
     MONITOR_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(MONITOR_FILE, "w", encoding="utf-8") as f:
+    # Write to a temp file and rename so readers never see a half-written JSON.
+    tmp_file = MONITOR_FILE.with_name(MONITOR_FILE.name + ".tmp")
+    with open(tmp_file, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
+    os.replace(tmp_file, MONITOR_FILE)
 
     return sample
 
