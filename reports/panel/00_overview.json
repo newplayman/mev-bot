@@ -1,0 +1,70 @@
+{
+  "page_id": "00_overview",
+  "title": "\u7cfb\u7edf\u603b\u89c8",
+  "schema_version": "ats-panel-overview/1.0",
+  "data_window": {
+    "snapshot_utc": "2026-09-23T20:06:32.910978+00:00"
+  },
+  "sample_count_n": 6,
+  "generated_at": "2026-09-23T20:06:32.911023+00:00",
+  "input_manifest": "39c78eb9",
+  "evidence_badge": "MEASURED",
+  "cards": {
+    "capture_service": {
+      "title": "\u91c7\u96c6\u670d\u52a1\u72b6\u6001",
+      "service_name": "ats-capture.service",
+      "is_active": "active",
+      "active_enter_timestamp": "Thu 2026-09-24 03:20:00 CST",
+      "exec_main_pid": 1036437,
+      "source": "reports/panel/runtime.json",
+      "evidence_badge": "MEASURED"
+    },
+    "head_lag": {
+      "title": "\u5f53\u524d\u94fe\u5934\u5ef6\u8fdf",
+      "current_lag_blocks": 69480,
+      "current_lag_seconds": 6948.0,
+      "target_max_lag_blocks": 600,
+      "target_met": false,
+      "source": "reports/audit8/F1_HEAD_LAG_MONITOR.json",
+      "evidence_badge": "MEASURED"
+    },
+    "gap_coverage": {
+      "title": "\u7f3a\u53e3\u8986\u76d6\u7387",
+      "coverage_rate": 0.44417614,
+      "coverage_percentage": "44.4176%",
+      "total_covered_blocks": 440728,
+      "total_span_blocks": 992237,
+      "gaps_count": 8,
+      "source": "reports/audit8/CAPTURE_INTEGRITY.json",
+      "evidence_badge": "MEASURED",
+      "missing_reason": null
+    },
+    "exact_quotes": {
+      "title": "\u7cbe\u786e\u62a5\u4ef7\u51c0\u5229",
+      "net_positive_ratio": 0.405,
+      "net_positive_samples_count": 81,
+      "total_episodes_sampled": 200,
+      "daily_upper_bound_usdg": null,
+      "daily_upper_bound_missing_reason": "\u2014\uff08\u672a\u77e5\uff1aRADAR_FULL_COVERAGE.json \u5c1a\u672a\u4ea4\u4ed8\uff09",
+      "source": "reports/audit8/EXACT_ROUNDTRIP_QUOTES.json & RADAR_FULL_COVERAGE.json",
+      "evidence_badge": "MEASURED"
+    },
+    "alchemy_cu": {
+      "title": "Alchemy CU \u9884\u7b97\u7528\u91cf",
+      "cu_consumed": 126186,
+      "monthly_hard_cap": 30000000,
+      "cu_usage_ratio": 0.004206,
+      "source": "reports/audit8/RPC_REQUEST_AUDIT.jsonl & RPC_BUDGET_ALLOCATION.json",
+      "evidence_badge": "MEASURED"
+    },
+    "safety_invariants": {
+      "title": "\u5b89\u5168\u4e0d\u53d8\u91cf",
+      "signing_count": 0,
+      "broadcast_count": 0,
+      "deploy_count": 0,
+      "status": "ALL_INVARIANTS_HELD",
+      "source": "reports/panel/runtime.json",
+      "evidence_badge": "MEASURED"
+    }
+  }
+}

@@ -6,9 +6,9 @@
     "evaluated_at": "2026-09-23T08:00:00Z",
     "evidence_grade": "REALIZED_ARB"
   },
-  "sample_count_n": 253,
-  "generated_at": "2026-09-23T19:35:38.520100+00:00",
-  "input_manifest": "547b3a78",
+  "sample_count_n": 1499,
+  "generated_at": "2026-09-23T20:06:32.978053+00:00",
+  "input_manifest": "061f7dc4",
   "evidence_badge": "MEASURED",
   "classification_counts": {
     "cyclic_arb": 26,
@@ -54,94 +54,94 @@
   },
   "top_10_contracts": [
     {
-      "contract_address": "0x51b83f8e3bc0d2e2ecd7755cc0c5e01a1c86bd62",
+      "contract_address": "0x8a6b673085fb824923763e5594254e00f1a60a6f",
       "attempts": 2,
-      "successful_attempts": 2,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 2467.1241,
-      "mean_gas_used": 469821.5,
-      "explorer_url": "https://explorer.robinhood.com/address/0x51b83f8e3bc0d2e2ecd7755cc0c5e01a1c86bd62"
-    },
-    {
-      "contract_address": "0xc828e5038d09865872fc99fe76ae499f60c4ae9b",
-      "attempts": 2,
-      "successful_attempts": 2,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 1951.2916,
-      "mean_gas_used": 282174.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0xc828e5038d09865872fc99fe76ae499f60c4ae9b"
-    },
-    {
-      "contract_address": "0xc49663f88f1cfb448fa8730f960829ca3a470c13",
-      "attempts": 1,
-      "successful_attempts": 1,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 773.4118,
-      "mean_gas_used": 323638.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0xc49663f88f1cfb448fa8730f960829ca3a470c13"
-    },
-    {
-      "contract_address": "0x957ebd5c280a5409f25a71086617b935838671db",
-      "attempts": 1,
-      "successful_attempts": 1,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 122.8519,
-      "mean_gas_used": 220833.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0x957ebd5c280a5409f25a71086617b935838671db"
-    },
-    {
-      "contract_address": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
-      "attempts": 5,
-      "successful_attempts": 5,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 86.9188,
-      "mean_gas_used": 1154896.4,
-      "explorer_url": "https://explorer.robinhood.com/address/0x6e2a35a7ad683cf634d91492d73bb7ff774c6919"
-    },
-    {
-      "contract_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
-      "attempts": 27,
-      "successful_attempts": 27,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 3.8101,
-      "mean_gas_used": 165047.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0x7dec8663bc55f3419a130fac7a7209b959ed8d90"
+      "cyclic_arbitrages": 2,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 26.9878,
+      "mean_gas_used": 364354.5,
+      "explorer_url": "https://explorer.robinhood.com/address/0x8a6b673085fb824923763e5594254e00f1a60a6f"
     },
     {
       "contract_address": "0xed4728d89bd4ef81177d8f5448f9bd1bae4e23e3",
-      "attempts": 3,
-      "successful_attempts": 3,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 0.897,
-      "mean_gas_used": 548808.3,
+      "attempts": 4,
+      "cyclic_arbitrages": 4,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 2.378,
+      "mean_gas_used": 443678.8,
       "explorer_url": "https://explorer.robinhood.com/address/0xed4728d89bd4ef81177d8f5448f9bd1bae4e23e3"
     },
     {
+      "contract_address": "0xaea09375e616d7faaeebd8b17269bafee3084bbf",
+      "attempts": 3,
+      "cyclic_arbitrages": 3,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.6325,
+      "mean_gas_used": 279985.7,
+      "explorer_url": "https://explorer.robinhood.com/address/0xaea09375e616d7faaeebd8b17269bafee3084bbf"
+    },
+    {
+      "contract_address": "0x3fad984ecec3eb841cc441ea2c05401f6da050e3",
+      "attempts": 1,
+      "cyclic_arbitrages": 1,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.6084,
+      "mean_gas_used": 398414.0,
+      "explorer_url": "https://explorer.robinhood.com/address/0x3fad984ecec3eb841cc441ea2c05401f6da050e3"
+    },
+    {
+      "contract_address": "0xb05500000005255c2812826856b92621b889678b",
+      "attempts": 2,
+      "cyclic_arbitrages": 2,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.6034,
+      "mean_gas_used": 370651.5,
+      "explorer_url": "https://explorer.robinhood.com/address/0xb05500000005255c2812826856b92621b889678b"
+    },
+    {
+      "contract_address": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "attempts": 5,
+      "cyclic_arbitrages": 5,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.5155,
+      "mean_gas_used": 445061.4,
+      "explorer_url": "https://explorer.robinhood.com/address/0x05e66e1ca3b95fc7338f27df0755b543c5b65517"
+    },
+    {
       "contract_address": "0xe6869b26136c3192ec3af0932597fd3777bab872",
-      "attempts": 7,
-      "successful_attempts": 7,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 0.7997,
-      "mean_gas_used": 426891.0,
+      "attempts": 14,
+      "cyclic_arbitrages": 13,
+      "cyclic_rate": 0.9286,
+      "total_net_profit_usdg": 0.4947,
+      "mean_gas_used": 525760.1,
       "explorer_url": "https://explorer.robinhood.com/address/0xe6869b26136c3192ec3af0932597fd3777bab872"
     },
     {
-      "contract_address": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "contract_address": "0xedad0fdb28be02bbf9353939ffabb16c955d161c",
       "attempts": 4,
-      "successful_attempts": 4,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 0.527,
-      "mean_gas_used": 330998.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0x28c14d5d39752f65f645681c1e22cb9993f075e5"
+      "cyclic_arbitrages": 3,
+      "cyclic_rate": 0.75,
+      "total_net_profit_usdg": 0.306,
+      "mean_gas_used": 202853.5,
+      "explorer_url": "https://explorer.robinhood.com/address/0xedad0fdb28be02bbf9353939ffabb16c955d161c"
     },
     {
-      "contract_address": "0xa8f21417999f79de5062dc4a275004b5780b77a0",
+      "contract_address": "0x693d06ea233852722aab7119985aba46d08eae42",
+      "attempts": 2,
+      "cyclic_arbitrages": 2,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.3002,
+      "mean_gas_used": 429976.0,
+      "explorer_url": "https://explorer.robinhood.com/address/0x693d06ea233852722aab7119985aba46d08eae42"
+    },
+    {
+      "contract_address": "0x381e1c38c88decf5ce527e0bdbe7803c5c89d53f",
       "attempts": 1,
-      "successful_attempts": 1,
-      "success_rate": 1.0,
-      "total_net_profit_usdg": 0.3292,
-      "mean_gas_used": 338164.0,
-      "explorer_url": "https://explorer.robinhood.com/address/0xa8f21417999f79de5062dc4a275004b5780b77a0"
+      "cyclic_arbitrages": 1,
+      "cyclic_rate": 1.0,
+      "total_net_profit_usdg": 0.2618,
+      "mean_gas_used": 7211368.0,
+      "explorer_url": "https://explorer.robinhood.com/address/0x381e1c38c88decf5ce527e0bdbe7803c5c89d53f"
     }
   ]
 }

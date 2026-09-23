@@ -107,14 +107,76 @@ def get_disk_status() -> Dict[str, Any]:
     }
 
 
-def get_recent_capture_summary() -> Optional[Dict[str, Any]]:
-    if not CAPTURE_SUMMARY_PATH.exists():
-        return None
+def get_recent_capture_summaries() -> tuple[Optional[Dict[str, Any]], list[Dict[str, Any]]]:
+    """Find the latest overnight-w* or gapfill-* run by mtime and the 6 most recent runs."""
+    base_dirs = [ROOT / "reports" / "audit8"]
     try:
-        with open(CAPTURE_SUMMARY_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+        common_git = subprocess.check_output(
+            ["git", "rev-parse", "--git-common-dir"],
+            cwd=ROOT,
+            stderr=subprocess.DEVNULL
+        ).decode().strip()
+        main_root = Path(common_git).resolve().parent
+        if main_root != ROOT and (main_root / "reports" / "audit8").exists():
+            base_dirs.append(main_root / "reports" / "audit8")
     except Exception:
-        return None
+        pass
+
+    import re
+    run_pattern = re.compile(r"^(overnight-w\d+|gapfill-.*|gap-.*)$")
+    found_runs: list[Dict[str, Any]] = []
+    seen_folders: set[str] = set()
+
+    for base in base_dirs:
+        if not base.exists():
+            continue
+        for p in base.rglob("CAPTURE_SUMMARY.json"):
+            folder = p.parent.name
+            if folder in seen_folders:
+                continue
+            if run_pattern.match(folder):
+                try:
+                    mtime = p.stat().st_mtime
+                    with open(p, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    seen_folders.add(folder)
+                    run_id = data.get("run_id") or folder
+                    found_runs.append({
+                        "run_id": run_id,
+                        "folder": folder,
+                        "start_block": data.get("start_block"),
+                        "end_block": data.get("end_block"),
+                        "status": data.get("status", "UNKNOWN"),
+                        "http_429_count": data.get("http_429_count", 0),
+                        "mtime": mtime,
+                        "data": data,
+                    })
+                except Exception:
+                    pass
+
+    found_runs.sort(key=lambda r: r["mtime"], reverse=True)
+
+    if not found_runs:
+        if CAPTURE_SUMMARY_PATH.exists():
+            try:
+                with open(CAPTURE_SUMMARY_PATH, "r", encoding="utf-8") as f:
+                    return json.load(f), []
+            except Exception:
+                return None, []
+        return None, []
+
+    latest_summary = found_runs[0]["data"]
+    recent_6 = [
+        {
+            "run_id": r["run_id"],
+            "start_block": r["start_block"],
+            "end_block": r["end_block"],
+            "status": r["status"],
+            "http_429_count": r["http_429_count"],
+        }
+        for r in found_runs[:6]
+    ]
+    return latest_summary, recent_6
 
 
 def main() -> None:
@@ -122,7 +184,7 @@ def main() -> None:
     git_info = get_git_info()
     service_info = get_service_status()
     disk_info = get_disk_status()
-    capture_summary = get_recent_capture_summary()
+    capture_summary, recent_runs = get_recent_capture_summaries()
 
     now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
@@ -141,6 +203,7 @@ def main() -> None:
         },
         "disk": disk_info,
         "recent_capture_summary": capture_summary,
+        "recent_runs": recent_runs,
     }
 
     out_file = PANEL_DIR / "runtime.json"
@@ -152,6 +215,9 @@ def main() -> None:
     print(f"    - CI Verdict: {runtime_data['ci_verdict']}")
     print(f"    - Capture Service: {service_info['is_active']}")
     print(f"    - Free Disk: {disk_info['free_gb']} GB")
+    if capture_summary:
+        print(f"    - Latest Run: {capture_summary.get('run_id')} (blocks {capture_summary.get('start_block')}~{capture_summary.get('end_block')})")
+    print(f"    - Recent Runs Count: {len(recent_runs)}")
 
 
 if __name__ == "__main__":

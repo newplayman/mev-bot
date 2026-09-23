@@ -68,6 +68,155 @@ def load_json_safe(path: Optional[Path]) -> Optional[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# 0. 系统总览 (00_overview.json)
+# ---------------------------------------------------------------------------
+def build_00_overview() -> Dict[str, Any]:
+    runtime_path = PANEL_DIR / "runtime.json"
+    lag_quarantined, lag_path, _ = is_file_quarantined_or_missing("F1_HEAD_LAG_MONITOR.json")
+    integ_quarantined, integ_path, _ = is_file_quarantined_or_missing("CAPTURE_INTEGRITY.json")
+    quotes_quarantined, quotes_path, _ = is_file_quarantined_or_missing("EXACT_ROUNDTRIP_QUOTES.json")
+    radar_quarantined, radar_path, _ = is_file_quarantined_or_missing("RADAR_FULL_COVERAGE.json")
+    audit_quarantined, audit_path, _ = is_file_quarantined_or_missing("RPC_REQUEST_AUDIT.jsonl")
+    alloc_quarantined, alloc_path, _ = is_file_quarantined_or_missing("RPC_BUDGET_ALLOCATION.json")
+
+    runtime_data = load_json_safe(runtime_path) or {}
+    lag_data = load_json_safe(lag_path) or {}
+    integ_data = load_json_safe(integ_path) or {}
+    quotes_data = load_json_safe(quotes_path) or {}
+    radar_data = load_json_safe(radar_path) or {}
+    alloc_data = load_json_safe(alloc_path) or {}
+
+    manifest = get_file_sha256_prefix(runtime_path if runtime_path.exists() else lag_path)
+
+    # 1. 采集服务状态与运行时长
+    svc = runtime_data.get("capture_service") or {}
+    card1 = {
+        "title": "采集服务状态",
+        "service_name": svc.get("service_name", "ats-capture.service"),
+        "is_active": svc.get("is_active", "UNKNOWN"),
+        "active_enter_timestamp": svc.get("active_enter_timestamp"),
+        "exec_main_pid": svc.get("exec_main_pid"),
+        "source": "reports/panel/runtime.json",
+        "evidence_badge": "MEASURED" if svc.get("is_active") else "UNKNOWN",
+    }
+
+    # 2. 当前链头延迟（块数与秒数，对照目标线）
+    metrics_sum = lag_data.get("metrics_summary") or {}
+    target_lag = lag_data.get("target_max_lag_blocks")
+    cur_lag_blocks = metrics_sum.get("current_lag_blocks")
+    cur_lag_seconds = metrics_sum.get("current_lag_seconds")
+    target_met = (cur_lag_blocks <= target_lag) if (cur_lag_blocks is not None and target_lag is not None) else False
+    card2 = {
+        "title": "当前链头延迟",
+        "current_lag_blocks": cur_lag_blocks,
+        "current_lag_seconds": cur_lag_seconds,
+        "target_max_lag_blocks": target_lag,
+        "target_met": target_met,
+        "source": "reports/audit8/F1_HEAD_LAG_MONITOR.json",
+        "evidence_badge": "MEASURED" if cur_lag_blocks is not None else "UNKNOWN",
+    }
+
+    # 3. 缺口覆盖率
+    cov_rate = integ_data.get("coverage_rate")
+    cov_pct = integ_data.get("coverage_percentage")
+    total_covered = integ_data.get("total_covered_blocks")
+    total_span = integ_data.get("total_span_blocks")
+    gaps_count = integ_data.get("gaps_count")
+    card3 = {
+        "title": "缺口覆盖率",
+        "coverage_rate": cov_rate,
+        "coverage_percentage": cov_pct,
+        "total_covered_blocks": total_covered,
+        "total_span_blocks": total_span,
+        "gaps_count": gaps_count,
+        "source": "reports/audit8/CAPTURE_INTEGRITY.json",
+        "evidence_badge": "MEASURED" if cov_rate is not None else "UNKNOWN",
+        "missing_reason": None if cov_rate is not None else "—（未知：CAPTURE_INTEGRITY.json 缺失）",
+    }
+
+    # 4. 精确报价的净正比例与日上界
+    q_summary = quotes_data.get("summary") or {}
+    net_pos_ratio = q_summary.get("net_positive_ratio")
+    net_pos_count = q_summary.get("net_positive_samples_count")
+    total_sampled = q_summary.get("total_episodes_sampled")
+    card4 = {
+        "title": "精确报价净利",
+        "net_positive_ratio": net_pos_ratio,
+        "net_positive_samples_count": net_pos_count,
+        "total_episodes_sampled": total_sampled,
+        "daily_upper_bound_usdg": radar_data.get("daily_upper_bound_usdg"),
+        "daily_upper_bound_missing_reason": None if radar_data.get("daily_upper_bound_usdg") is not None else "—（未知：RADAR_FULL_COVERAGE.json 尚未交付）",
+        "source": "reports/audit8/EXACT_ROUNDTRIP_QUOTES.json & RADAR_FULL_COVERAGE.json",
+        "evidence_badge": "MEASURED" if net_pos_ratio is not None else "UNKNOWN",
+    }
+
+    # 5. 本月 Alchemy CU 用量占额度的比例
+    alchemy_cap = None
+    accounts = alloc_data.get("accounts", {})
+    for acc in accounts.values():
+        if isinstance(acc, dict) and acc.get("budget_unit") == "COMPUTE_UNITS":
+            alchemy_cap = acc.get("hard_cap")
+            break
+
+    alchemy_cu_consumed = 0
+    if audit_path and audit_path.exists():
+        try:
+            with open(audit_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        r = json.loads(line)
+                        if "alchemy" in r.get("endpoint_alias", "").lower():
+                            cu = r.get("cu_cost")
+                            if cu is not None and isinstance(cu, (int, float)):
+                                alchemy_cu_consumed += int(cu)
+        except Exception:
+            pass
+
+    cu_ratio = round(alchemy_cu_consumed / alchemy_cap, 6) if (alchemy_cap and alchemy_cap > 0) else None
+    card5 = {
+        "title": "Alchemy CU 预算用量",
+        "cu_consumed": alchemy_cu_consumed,
+        "monthly_hard_cap": alchemy_cap,
+        "cu_usage_ratio": cu_ratio,
+        "source": "reports/audit8/RPC_REQUEST_AUDIT.jsonl & RPC_BUDGET_ALLOCATION.json",
+        "evidence_badge": "MEASURED" if alchemy_cap is not None else "UNKNOWN",
+    }
+
+    # 6. 安全不变量（签名/广播/部署计数）
+    safety = runtime_data.get("safety_invariants") or {}
+    card6 = {
+        "title": "安全不变量",
+        "signing_count": safety.get("signing_count", 0),
+        "broadcast_count": safety.get("broadcast_count", 0),
+        "deploy_count": safety.get("deploy_count", 0),
+        "status": safety.get("status", "UNKNOWN"),
+        "source": "reports/panel/runtime.json",
+        "evidence_badge": "MEASURED" if safety else "UNKNOWN",
+    }
+
+    return {
+        "page_id": "00_overview",
+        "title": "系统总览",
+        "schema_version": "ats-panel-overview/1.0",
+        "data_window": {
+            "snapshot_utc": now_utc_iso(),
+        },
+        "sample_count_n": 6,
+        "generated_at": now_utc_iso(),
+        "input_manifest": manifest,
+        "evidence_badge": "MEASURED",
+        "cards": {
+            "capture_service": card1,
+            "head_lag": card2,
+            "gap_coverage": card3,
+            "exact_quotes": card4,
+            "alchemy_cu": card5,
+            "safety_invariants": card6,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # 1. 运行与安全 (01_runtime.json)
 # ---------------------------------------------------------------------------
 def build_01_runtime() -> Dict[str, Any]:
@@ -89,6 +238,7 @@ def build_01_runtime() -> Dict[str, Any]:
             "safety_invariants": None,
             "disk": None,
             "recent_capture_summary": None,
+            "recent_runs": [],
         }
 
     raw = load_json_safe(runtime_path) or {}
@@ -111,6 +261,7 @@ def build_01_runtime() -> Dict[str, Any]:
         "safety_invariants": raw.get("safety_invariants"),
         "disk": raw.get("disk"),
         "recent_capture_summary": raw.get("recent_capture_summary"),
+        "recent_runs": raw.get("recent_runs", []),
     }
 
 
@@ -147,7 +298,7 @@ def build_02_capture_health() -> Dict[str, Any]:
     manifest = get_file_sha256_prefix(lag_path if lag_path else tp_path)
 
     time_series = lag_data.get("time_series", [])
-    recent_series = time_series[-50:] if len(time_series) > 50 else time_series
+    recent_series = time_series[-500:] if len(time_series) > 500 else time_series
     net_metrics = tp_data.get("measured_network_metrics", {})
     rate_bps = net_metrics.get("chain_generation_rate_bps")
 
@@ -467,6 +618,7 @@ def build_07_quoter() -> Dict[str, Any]:
         "unsupported_pool_type_count": summary.get("unsupported_pool_type_count"),
         "is_degenerate": is_degen,
         "cu_consumed": summary.get("cu_consumed_task2"),
+        "net_profit_samples": [s.get("net_profit_usdg") for s in data.get("samples", []) if s.get("net_profit_usdg") is not None],
         "samples": data.get("samples", [])[:10],
     }
 
@@ -752,6 +904,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
 def main() -> None:
     PANEL_DIR.mkdir(parents=True, exist_ok=True)
     builders = [
+        ("00_overview.json", build_00_overview),
         ("01_runtime.json", build_01_runtime),
         ("02_capture_health.json", build_02_capture_health),
         ("03_rpc_budget.json", build_03_rpc_budget),
@@ -768,7 +921,7 @@ def main() -> None:
         ("14_bsc_radar.json", build_14_bsc_radar),
     ]
 
-    print(f"Generating 14 panel files into {PANEL_DIR} via pure mapping...")
+    print(f"Generating {len(builders)} panel files into {PANEL_DIR} via pure mapping...")
     for filename, builder in builders:
         data = builder()
         out_path = PANEL_DIR / filename
@@ -776,7 +929,7 @@ def main() -> None:
             json.dump(data, f, indent=2)
         print(f"  [✓] {filename} (badge={data.get('evidence_badge')}, n={data.get('sample_count_n')})")
 
-    print("All 14 panel files successfully generated.")
+    print(f"All {len(builders)} panel files successfully generated.")
 
 
 if __name__ == "__main__":

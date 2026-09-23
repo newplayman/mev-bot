@@ -24,6 +24,7 @@ UI_DIR = ROOT / "ui"
 PANEL_DIR = ROOT / "reports" / "panel"
 
 PANEL_MANIFEST = [
+    {"page_id": "00_overview", "title": "⓪ 系统总览"},
     {"page_id": "01_runtime", "title": "① 运行与安全"},
     {"page_id": "02_capture_health", "title": "② 采集健康"},
     {"page_id": "03_rpc_budget", "title": "③ RPC与预算"},

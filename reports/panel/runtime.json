@@ -1,9 +1,9 @@
 {
   "schema_version": "ats-panel-runtime-status/1.0",
-  "generated_at": "2026-09-23T19:35:38.435279+00:00",
+  "generated_at": "2026-09-23T20:06:32.760076+00:00",
   "git": {
-    "sha": "8e4f1f2c2198c53852d8ca22aca2dd7e0c6f64a9",
-    "branch": "r13/panel"
+    "sha": "c6b1722e303565c7f0a5c57065a027b7e1f21a1d",
+    "branch": "r13/panel-ux"
   },
   "ci_verdict": "\u672a\u77e5\uff1aU26D \u65e0 gh",
   "capture_service": {
@@ -21,29 +21,73 @@
   },
   "disk": {
     "total_gb": 195.8,
-    "free_gb": 145.43,
-    "used_pct": 25.7,
+    "free_gb": 145.17,
+    "used_pct": 25.9,
     "watermark_status": "HEALTHY"
   },
   "recent_capture_summary": {
-    "bytes_captured": 39922866,
+    "bytes_captured": 16125132,
     "coverage_status": "PARTIAL_COVERAGE",
-    "end_block": 69929654,
+    "end_block": 70783935,
     "http_429_count": 0,
-    "last_durable_block": 69922932,
-    "last_observed_head": 69929654,
+    "last_durable_block": 70783797,
+    "last_observed_head": 70783935,
     "live_pnl": null,
     "market_ready": false,
-    "message": "PARTIAL_CAPTURE: 450 records captured across 6 segment(s)",
-    "next_block": 69922933,
-    "pending_backlog_blocks": 6722,
-    "records_captured": 450,
-    "requested_start_block": 69911734,
-    "rpc_requests_count": 450,
-    "run_id": "audit8-30min-final",
-    "segments_created": 6,
-    "start_block": 69911783,
+    "message": "PARTIAL_CAPTURE: 60 records captured across 3 segment(s)",
+    "next_block": 70783798,
+    "pending_backlog_blocks": 138,
+    "records_captured": 60,
+    "requested_start_block": 70780630,
+    "rpc_requests_count": 60,
+    "run_id": "overnight-w0044",
+    "segments_created": 3,
+    "start_block": 70780630,
     "status": "PARTIAL_CAPTURE",
     "stop_reason": "STOP_REASON_DURATION_REACHED"
-  }
+  },
+  "recent_runs": [
+    {
+      "run_id": "overnight-w0044",
+      "start_block": 70780630,
+      "end_block": 70783935,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    },
+    {
+      "run_id": "overnight-w0043",
+      "start_block": 70777538,
+      "end_block": 70780775,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    },
+    {
+      "run_id": "overnight-w0042",
+      "start_block": 70774263,
+      "end_block": 70777538,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    },
+    {
+      "run_id": "overnight-w0041",
+      "start_block": 70771119,
+      "end_block": 70774411,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    },
+    {
+      "run_id": "overnight-w0040",
+      "start_block": 70767971,
+      "end_block": 70771264,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    },
+    {
+      "run_id": "overnight-w0039",
+      "start_block": 70764776,
+      "end_block": 70768107,
+      "status": "PARTIAL_CAPTURE",
+      "http_429_count": 0
+    }
+  ]
 }
