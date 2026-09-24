@@ -240,9 +240,48 @@ def encode_quote_roundtrip_universal(
     return selector + head + data_keyA + data_keyB + data_amts
 
 
-def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, int, int]]:
+# Quoter Model Families & Evidence Levels
+MODEL_UNSUPPORTED = 0
+MODEL_V3_EXACT = 1
+MODEL_V2_ADAPTER_VERIFIED_FEE = 2
+MODEL_V4_EXACT = 3
+
+MODEL_NAMES = {
+    0: "UNSUPPORTED",
+    1: "V3_EXACT",
+    2: "V2_ADAPTER_VERIFIED_FEE",
+    3: "V4_EXACT",
+}
+
+
+class RoundtripResultTuple(tuple):
     """
-    Decodes: (uint256 sizeUsdg, uint8 direction, uint256 leg1Out, uint256 leg2Out, int256 grossProfitUsdg)
+    Subclass of tuple maintaining 5-tuple backward-compatibility:
+    (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw).
+    Carries explicit model family and evidence level attributes.
+    """
+    def __new__(cls, values, model_a: int = 1, model_b: int = 1):
+        obj = super().__new__(cls, values)
+        obj.model_a = model_a
+        obj.model_b = model_b
+        obj.model_family_a = MODEL_NAMES.get(model_a, "UNSUPPORTED")
+        obj.model_family_b = MODEL_NAMES.get(model_b, "UNSUPPORTED")
+        if model_a in (1, 3) and model_b in (1, 3):
+            obj.evidence_level = "V3_EXACT" if (model_a == 1 and model_b == 1) else "V4_EXACT"
+            obj.is_exact = True
+        elif model_a == 2 or model_b == 2:
+            obj.evidence_level = "V2_ADAPTER_VERIFIED_FEE"
+            obj.is_exact = False
+        else:
+            obj.evidence_level = "UNSUPPORTED"
+            obj.is_exact = False
+        return obj
+
+
+def decode_roundtrip_result(result_hex: str) -> Optional[RoundtripResultTuple]:
+    """
+    Decodes RoundtripResult:
+    (uint256 sizeUsdg, uint8 direction, uint256 leg1Out, uint256 leg2Out, int256 grossProfitUsdg, [uint8 modelA, uint8 modelB])
     """
     if not result_hex or len(result_hex) < 322:
         return None
@@ -252,14 +291,16 @@ def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, in
     leg1_out = int.from_bytes(raw_b[64:96], "big")
     leg2_out = int.from_bytes(raw_b[96:128], "big")
     gross_profit_raw = int.from_bytes(raw_b[128:160], "big", signed=True)
-    return (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw)
+    model_a = int.from_bytes(raw_b[160:192], "big") if len(raw_b) >= 192 else 1
+    model_b = int.from_bytes(raw_b[192:224], "big") if len(raw_b) >= 224 else 1
+    return RoundtripResultTuple((size_usdg, direction, leg1_out, leg2_out, gross_profit_raw), model_a=model_a, model_b=model_b)
 
 
 # Backward-compatible alias for unit tests
 def encode_quote_roundtrip_raw(
     pool_a: str, pool_b: str, tok_quote: str, tok_base: str, amounts_in: List[int]
 ) -> str:
-    selector = "0x4fbaf3c5"
+    selector = calc_selector("quoteRoundtripRaw(address,address,address,address,uint256[])")
     pa = pool_a.lower().replace("0x", "").zfill(64)
     pb = pool_b.lower().replace("0x", "").zfill(64)
     tq = tok_quote.lower().replace("0x", "").zfill(64)
@@ -853,9 +894,21 @@ def execute_precision_quotes(
                 cand_res["quoter_revert_data"] = revert_raw
                 cand_res["quoter_error"] = err_name
                 revert_count += 1
+            elif not getattr(dec, "is_exact", True):
+                cand_res["status"] = "UNVERIFIED_OR_DOWNGRADED_MODEL"
+                cand_res["evidence_level"] = getattr(dec, "evidence_level", "UNSUPPORTED")
+                cand_res["model_family_a"] = getattr(dec, "model_family_a", "UNSUPPORTED")
+                cand_res["model_family_b"] = getattr(dec, "model_family_b", "UNSUPPORTED")
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                cand_res["is_net_positive"] = False
+                revert_count += 1
             else:
                 cand_res["quoter_revert_data"] = None
                 cand_res["quoter_error"] = None
+                cand_res["evidence_level"] = getattr(dec, "evidence_level", "V3_EXACT")
+                cand_res["model_family_a"] = getattr(dec, "model_family_a", "V3_EXACT")
+                cand_res["model_family_b"] = getattr(dec, "model_family_b", "V3_EXACT")
                 valid_quoted_count += 1
                 amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
                 if quote_type in ("USDG", "USDC"):

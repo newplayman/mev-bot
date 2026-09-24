@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import AlchemyAuditClient
-from tools.exact_roundtrip import encode_quote_exact_input_single
+from tools.exact_roundtrip import encode_quote_exact_input_single, calc_selector
 from tools.solc_resolver import resolve_solc
 
 def main():
@@ -97,9 +97,10 @@ def main():
         int_v2 = int.from_bytes(bytes_v2, "big")
 
         # 2. Query UniversalV3Quoter via state override
-        # quoteExactInput(address,address,uint256,uint160) selector: 7965f9e2
+        # quoteExactInput(address,address,uint256,uint160) selector derived via keccak256
+        sel_quote = calc_selector("quoteExactInput(address,address,uint256,uint160)")
         calldata_univ = (
-            "0x7965f9e2"
+            sel_quote
             + tc["pool"][2:].zfill(64)
             + tc["token_in"][2:].zfill(64)
             + hex(tc["amount_in"])[2:].zfill(64)

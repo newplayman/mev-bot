@@ -86,6 +86,57 @@ def get_universal_quoter_bytecode() -> str:
     return _RUNTIME_BYTECODE
 
 
+from Crypto.Hash import keccak
+
+
+def calc_selector(sig: str) -> str:
+    """Computes standard 4-byte Ethereum function selector via keccak256."""
+    k = keccak.new(digest_bits=256)
+    k.update(sig.encode("utf-8"))
+    return "0x" + k.hexdigest()[:8]
+
+
+# Quoter Model Families & Evidence Levels
+MODEL_UNSUPPORTED = 0
+MODEL_V3_EXACT = 1
+MODEL_V2_ADAPTER_VERIFIED_FEE = 2
+MODEL_V4_EXACT = 3
+
+MODEL_NAMES = {
+    0: "UNSUPPORTED",
+    1: "V3_EXACT",
+    2: "V2_ADAPTER_VERIFIED_FEE",
+    3: "V4_EXACT",
+}
+
+
+class RoundtripResultTuple(tuple):
+    """
+    Subclass of tuple maintaining 5-tuple backward-compatibility:
+    (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw).
+    Carries explicit model family and evidence level attributes.
+    """
+    def __new__(cls, values, model_a: int = 1, model_b: int = 1):
+        obj = super().__new__(cls, values)
+        obj.model_a = model_a
+        obj.model_b = model_b
+        obj.model_family_a = MODEL_NAMES.get(model_a, "UNSUPPORTED")
+        obj.model_family_b = MODEL_NAMES.get(model_b, "UNSUPPORTED")
+        if model_a == 1 and model_b == 1:
+            obj.evidence_level = "V3_EXACT"
+            obj.is_exact = True
+        elif model_a in (1, 3) and model_b in (1, 3):
+            obj.evidence_level = "V4_EXACT"
+            obj.is_exact = True
+        elif model_a == 2 or model_b == 2:
+            obj.evidence_level = "V2_ADAPTER_VERIFIED_FEE"
+            obj.is_exact = False
+        else:
+            obj.evidence_level = "UNSUPPORTED"
+            obj.is_exact = False
+        return obj
+
+
 def encode_quote_exact_input_single(
     token_in: str,
     token_out: str,
@@ -100,7 +151,7 @@ def encode_quote_exact_input_single(
     else:
         fee_pips = arg3
         amount_in = arg4
-    selector = "0xc6a5026a"
+    selector = calc_selector("quoteExactInputSingle((address,address,uint256,uint24,uint160))")
     tin = token_in.lower().replace("0x", "").zfill(64)
     tout = token_out.lower().replace("0x", "").zfill(64)
     amt = hex(amount_in)[2:].zfill(64)
@@ -132,9 +183,9 @@ def encode_quote_roundtrip_best(
 ) -> str:
     """
     Encodes UniversalV3Quoter.quoteRoundtripBest(address,address,address,address,uint256[]).
-    Selector: 0xb995324c
+    Selector computed via keccak256 signature.
     """
-    selector = "0xb995324c"
+    selector = calc_selector("quoteRoundtripBest(address,address,address,address,uint256[])")
     pa = pool_a.lower().replace("0x", "").zfill(64)
     pb = pool_b.lower().replace("0x", "").zfill(64)
     tq = tok_quote.lower().replace("0x", "").zfill(64)
@@ -145,9 +196,10 @@ def encode_quote_roundtrip_best(
     return selector + pa + pb + tq + tb + offset + length + elements
 
 
-def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, int, int]]:
+def decode_roundtrip_result(result_hex: str) -> Optional[RoundtripResultTuple]:
     """
-    Decodes: (uint256 sizeUsdg, uint8 direction, uint256 leg1Out, uint256 leg2Out, int256 grossProfitUsdg)
+    Decodes RoundtripResult:
+    (uint256 sizeUsdg, uint8 direction, uint256 leg1Out, uint256 leg2Out, int256 grossProfitUsdg, [uint8 modelA, uint8 modelB])
     """
     if not result_hex or len(result_hex) < 322:
         return None
@@ -157,7 +209,9 @@ def decode_roundtrip_result(result_hex: str) -> Optional[Tuple[int, int, int, in
     leg1_out = int.from_bytes(raw_b[64:96], "big")
     leg2_out = int.from_bytes(raw_b[96:128], "big")
     gross_profit_raw = int.from_bytes(raw_b[128:160], "big", signed=True)
-    return (size_usdg, direction, leg1_out, leg2_out, gross_profit_raw)
+    model_a = int.from_bytes(raw_b[160:192], "big") if len(raw_b) >= 192 else 1
+    model_b = int.from_bytes(raw_b[192:224], "big") if len(raw_b) >= 224 else 1
+    return RoundtripResultTuple((size_usdg, direction, leg1_out, leg2_out, gross_profit_raw), model_a=model_a, model_b=model_b)
 
 
 def compute_percentiles(vals: List[float]) -> Dict[str, Optional[float]]:
@@ -329,6 +383,22 @@ def evaluate_universal_exact_roundtrip(
             })
             continue
 
+        if not getattr(dec, "is_exact", True):
+            results.append({
+                "episode_id": ep_id,
+                "open_block": b_open,
+                "open_date": d_open,
+                "block_hash": b_hash,
+                "pool_a": p_a,
+                "pool_b": p_b,
+                "status": "NON_EXACT_MODEL_EXCLUDED",
+                "evidence_level": getattr(dec, "evidence_level", "UNSUPPORTED"),
+                "model_family_a": getattr(dec, "model_family_a", "UNSUPPORTED"),
+                "model_family_b": getattr(dec, "model_family_b", "UNSUPPORTED"),
+                "reason": f"Quote used non-exact model family ({getattr(dec, 'evidence_level', 'UNSUPPORTED')}), excluded from exact quote statistics",
+            })
+            continue
+
         size_usdg, dir_code, leg1_out, leg2_out, gross_profit_raw = dec
         gross_profit_usdg = gross_profit_raw / 1e6
         net_profit_usdg = gross_profit_usdg - gas_cost_usdg
@@ -348,6 +418,9 @@ def evaluate_universal_exact_roundtrip(
             "pool_a": p_a,
             "pool_b": p_b,
             "status": "QUOTED",
+            "evidence_level": getattr(dec, "evidence_level", "V3_EXACT"),
+            "model_family_a": getattr(dec, "model_family_a", "V3_EXACT"),
+            "model_family_b": getattr(dec, "model_family_b", "V3_EXACT"),
             "direction": dir_str,
             "optimal_trade_size_usdg": size_usdg,
             "gross_profit_usdg": round(gross_profit_usdg, 6),

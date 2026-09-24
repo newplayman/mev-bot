@@ -702,7 +702,7 @@ def quote_candidate_episodes(
         )
 
         dec = decode_roundtrip_result(res.get("result", "")) if res.get("ok") else None
-        if dec and dec[0] > 0:
+        if dec and dec[0] > 0 and getattr(dec, "is_exact", True):
             amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
             gross_usdg = gross_raw / scale
             net_usdg = gross_usdg - gas_cost_usdg
