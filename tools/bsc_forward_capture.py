@@ -30,10 +30,12 @@ import gzip
 import ssl
 import socket
 import select
+import signal
 import threading
 import shutil
 import hashlib
 import argparse
+import faulthandler
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple, Set, Callable
@@ -163,6 +165,28 @@ DEFAULT_RECONNECT_BASE_BACKOFF_SEC: float = 1.0
 DEFAULT_RECONNECT_MAX_BACKOFF_SEC: float = 60.0
 DEFAULT_RECONNECT_STABLE_SEC: float = 60.0
 DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC: float = 0.2
+
+# --- R14-BSCSTALL: independent supervisor-thread stall watchdog ---
+# Incident (2026-09-24 ~19:00-21:16 UTC, PID 2876106, r14/bscwl): latest_head_block
+# froze for 2.27h while updated_at kept refreshing and watchdog.stall_events/
+# reconnect_events both stayed at 0. Root cause: the per-connection stall check
+# (formerly embedded in _conn_worker's read loop, see the age-check this comment
+# used to sit above) runs on the SAME thread, in the SAME loop iteration, as the
+# blocking `read_ws_frame(ss)` call -- it can only re-evaluate "have we gone
+# stale?" when that blocking call returns control to the loop. If a single
+# `ss.recv()` inside read_ws_frame (tools/probe_pending.py) ever blocks past its
+# intended `read_timeout` for any reason -- an OS/TLS-level edge case, not
+# something this process can prevent -- the thread that is supposed to detect
+# "we're stuck" is itself stuck, and can never run its own check again. This is
+# structurally undetectable from inside that thread, no matter how tight the
+# per-iteration check is written. The fix moves detection to an independent
+# supervisor thread (see ForwardCollector._stall_supervisor_loop) that reads
+# last_header_at / conn_last_data_at on its own monotonic-clock schedule and, on
+# staleness, forcibly shuts down the stuck connection's socket from the OUTSIDE
+# to unblock the wedged recv() -- exactly the intervention a thread stuck inside
+# that same recv() can never perform on itself.
+DEFAULT_STALL_SUPERVISOR_TICK_SEC: float = 1.0
+DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS: int = 3
 
 
 class GlobalRateLimiter:
@@ -1332,6 +1356,8 @@ class ForwardCollector:
         global_rate_limit_per_sec: float = DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC,
         rate_limiter: Optional[GlobalRateLimiter] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
+        stall_supervisor_tick_sec: float = DEFAULT_STALL_SUPERVISOR_TICK_SEC,
+        max_consecutive_header_stalls: int = DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS,
     ):
         self.endpoint_alias = endpoint_alias
         self.http_url = http_url
@@ -1370,6 +1396,22 @@ class ForwardCollector:
         self.stall_events: List[Dict[str, Any]] = []
         self.reconnect_events: List[Dict[str, Any]] = []
         self._reconnect_timestamps: List[float] = []
+
+        # --- R14-BSCSTALL: independent supervisor thread state ---
+        # conn_stall_handled[i] is True once the supervisor (or, if it still wins
+        # the race, the connection's own loop) has already recorded/actioned the
+        # CURRENT staleness episode for connection i, so a slow-ticking supervisor
+        # doesn't fire twice for one incident; it is reset to False the moment
+        # connection i (re)connects (see _conn_worker), giving the new connection
+        # a fresh stall_sec grace period, matching conn_last_data_at's reset.
+        self.stall_supervisor_tick_sec = float(stall_supervisor_tick_sec)
+        self.max_consecutive_header_stalls = int(max_consecutive_header_stalls)
+        self.conn_stall_handled: Dict[int, bool] = {}
+        self._forced_close_reason: Dict[int, str] = {}
+        self.consecutive_header_stalls: int = 0
+        self.give_up: bool = False
+        self.give_up_reason: Optional[str] = None
+        self._supervisor_thread: Optional[threading.Thread] = None
 
         self.ws_events: List[str] = (
             list(ws_events) if ws_events is not None else list(DEFAULT_WS_EVENTS)
@@ -1438,6 +1480,7 @@ class ForwardCollector:
         self.conn_backoffs: Dict[int, float] = {
             i: 1.0 for i in range(self.num_connections)
         }
+        self.conn_stall_handled = {i: False for i in range(self.num_connections)}
 
         self.sub_id_to_idx: Dict[str, int] = {}
         self.idx_to_sub_id: Dict[int, Optional[str]] = {
@@ -1563,6 +1606,16 @@ class ForwardCollector:
                     "stable_sec_to_reset": self.reconnect_stable_sec,
                 },
                 "global_rate_limiter": self.rate_limiter.get_stats(),
+                # R14-BSCSTALL: independent supervisor thread state, so a human (or
+                # the external bsc_capture_watchdog.py) can see the give-up counter
+                # approaching its limit before the process actually exits non-zero.
+                "supervisor": {
+                    "tick_sec": self.stall_supervisor_tick_sec,
+                    "consecutive_header_stalls": self.consecutive_header_stalls,
+                    "max_consecutive_header_stalls": self.max_consecutive_header_stalls,
+                    "give_up": self.give_up,
+                    "give_up_reason": self.give_up_reason,
+                },
             }
 
             status_obj = {
@@ -1641,6 +1694,10 @@ class ForwardCollector:
             # handled elsewhere and never reach process_header/process_log at all.
             self.last_header_at = self.clock_fn()
             self.conn_last_data_at[0] = self.last_header_at
+            # A real header is proof of life for the header connection: whatever
+            # give-up counter the supervisor has been accumulating no longer
+            # applies, since capture has genuinely resumed.
+            self.consecutive_header_stalls = 0
 
             self.tracker.on_header(
                 block_num=block_num,
@@ -1819,19 +1876,37 @@ class ForwardCollector:
     def _conn_worker(self, conn_idx: int):
         """
         Owns one WS connection's full lifecycle: connect (rate-limited) -> subscribe
-        (rate-limited) -> read loop with stall detection -> disconnect -> backoff ->
-        retry. Two watchdog properties this loop must uphold (see round-4 postmortem
-        in the DEFAULT_STALL_SEC comment above):
+        (rate-limited) -> read loop -> disconnect -> backoff -> retry.
 
-        1. Stall detection is independent of socket-level exceptions. A socket that
-           goes quietly idle (no exception, no close frame, just nothing arriving)
-           is detected by comparing wall-clock time against the last REAL data
-           (header for conn 0, log message for any conn) at least once per read
-           timeout tick (<=2s), not by waiting for an I/O error that may never come.
-        2. Backoff only resets after `reconnect_stable_sec` of connected, non-stalled
-           operation -- never merely because `opener()` returned successfully. This
-           is what actually bounds the reconnect rate: a connect-then-die loop keeps
-           escalating its own backoff instead of resetting to 1s every cycle.
+        R14-BSCSTALL: stall DETECTION used to be embedded in this loop's own
+        per-iteration age check, which is a structural dead end -- see the
+        DEFAULT_STALL_SUPERVISOR_TICK_SEC comment above. Detecting "this thread
+        is stuck" from logic that runs ON that same thread only works as long as
+        the thread keeps getting scheduled, which is exactly what is in doubt
+        during a genuine stall. Detection now lives entirely in the independent
+        `_stall_supervisor_loop` (a separate thread, its own monotonic-clock
+        schedule); this loop's only remaining watchdog responsibility is to
+        react correctly to the supervisor's intervention:
+          - A supervisor-forced socket shutdown makes the blocking read below
+            raise; this loop must treat that like any other disconnect (record,
+            back off per `reconnect_stable_sec`/backoff rules, reconnect) rather
+            than swallowing it silently.
+          - A perfectly normal, expected read timeout (no data within
+            `read_timeout`, i.e. `socket.timeout`/`TimeoutError`) must NOT be
+            treated as a connection error: it is simply "no frame this tick".
+            The previous code caught `ssl.SSLError` for this purpose, but a
+            blocking-mode socket/SSL read timeout actually raises
+            `socket.timeout` (an alias of `TimeoutError`, see CPython's
+            `ssl`/`socket` docs), which is NOT a subclass of `ssl.SSLError` --
+            so every idle-longer-than-2s tick used to fall through to the
+            generic `except Exception` and force an unnecessary reconnect. That
+            bug is fixed here (both are now explicitly benign); it is unrelated
+            to, but adjacent to, the stall-detection redesign above.
+        Backoff only resets after `reconnect_stable_sec` of connected,
+        non-stalled operation -- never merely because `opener()` returned
+        successfully. This is what actually bounds the reconnect rate: a
+        connect-then-die loop keeps escalating its own backoff instead of
+        resetting to 1s every cycle.
         """
         backoff = self.reconnect_base_backoff_sec
         while self.running:
@@ -1852,8 +1927,10 @@ class ForwardCollector:
                     self.conn_sockets[conn_idx] = ss
                     # Reset the data-staleness baseline to "now" on every (re)connect
                     # so a fresh connection gets a full stall_sec grace period before
-                    # its first message is judged late.
+                    # its first message is judged late. Also clear this connection's
+                    # "already handled" flag so the supervisor gives it a fresh look.
                     self.conn_last_data_at[conn_idx] = connect_time
+                    self.conn_stall_handled[conn_idx] = False
                 self.on_connection_connected(conn_idx)
 
                 # Connection 0 additionally subscribes to newHeads
@@ -1883,30 +1960,17 @@ class ForwardCollector:
                     try:
                         opcode, payload = read_ws_frame(ss)
                         got_frame = True
+                    except (socket.timeout, TimeoutError):
+                        # Perfectly normal: no frame arrived within read_timeout.
+                        # Not an error, not evidence of anything -- the supervisor
+                        # thread is what judges staleness, on its own schedule.
+                        got_frame = False
+                        opcode, payload = None, None
                     except ssl.SSLError:
                         got_frame = False
                         opcode, payload = None, None
                     except Exception:
                         disconnect_reason = "read_error"
-                        break
-
-                    # Stall check runs every iteration (i.e. at least once per read
-                    # timeout, <=2s), regardless of whether this tick got a frame --
-                    # a socket producing pings/timeouts forever but no real data must
-                    # still be caught, not just one that raises an exception.
-                    now = self.clock_fn()
-                    if conn_idx == 0:
-                        last_seen = self.last_header_at
-                        stall_kind = "no_new_header"
-                    else:
-                        last_seen = self.conn_last_data_at.get(conn_idx)
-                        stall_kind = "no_new_message"
-                    if last_seen is None:
-                        last_seen = connect_time
-                    age = now - last_seen
-                    if age > self.stall_sec:
-                        self._record_stall_event(conn_idx, age, stall_kind)
-                        disconnect_reason = f"stall_timeout_{stall_kind}"
                         break
 
                     if not got_frame:
@@ -1930,6 +1994,16 @@ class ForwardCollector:
             finally:
                 with self.lock:
                     self.conn_sockets.pop(conn_idx, None)
+                    # If the supervisor forced this socket closed to break a stall,
+                    # its reason takes precedence over whatever generic exception
+                    # label the read/connect path above landed on (typically
+                    # "read_error", since a forced shutdown() surfaces to this
+                    # thread as an ordinary OSError) -- this is what makes
+                    # reconnect_events readable evidence of the supervisor's
+                    # intervention rather than an indistinguishable generic error.
+                    forced_reason = self._forced_close_reason.pop(conn_idx, None)
+                if forced_reason:
+                    disconnect_reason = forced_reason
                 self.on_connection_disconnected(conn_idx, reason=disconnect_reason)
                 if ss:
                     try:
@@ -1950,6 +2024,144 @@ class ForwardCollector:
             if not self.running:
                 break
             self.sleep_fn(backoff)
+
+    def _force_close_connection(self, conn_idx: int, reason: str) -> bool:
+        """
+        Forcibly unblocks connection `conn_idx`'s socket from OUTSIDE its own
+        thread -- the intervention a thread stuck inside a blocking `recv()` can
+        never perform on itself (see DEFAULT_STALL_SUPERVISOR_TICK_SEC docs).
+        `shutdown(SHUT_RDWR)` is used, not just `close()`: shutting down a
+        socket's read/write halves reliably makes a concurrent blocking recv()
+        on another thread return immediately with an error on POSIX, whereas
+        close()'ing a live fd from another thread while it may be in use in a
+        syscall is undefined/racy on some platforms. `close()` still follows to
+        release the fd. Returns True if a socket was found and closed.
+        """
+        with self.lock:
+            sock = self.conn_sockets.get(conn_idx)
+            if sock is not None:
+                self._forced_close_reason[conn_idx] = reason
+        if sock is None:
+            return False
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        try:
+            sock.close()
+        except Exception:
+            pass
+        return True
+
+    def _stall_supervisor_loop(self):
+        """
+        R14-BSCSTALL independent watchdog. Runs on its own thread, on its own
+        monotonic-clock-driven schedule (every `stall_supervisor_tick_sec`),
+        completely decoupled from every `_conn_worker` thread's call stack --
+        this is the whole point: it must keep ticking and keep the authority to
+        act even when a connection thread is wedged inside a blocking read that
+        never returns, which is precisely the failure mode `_conn_worker`'s
+        former embedded check could not survive (see the round-4-turned-real
+        incident in the DEFAULT_STALL_SUPERVISOR_TICK_SEC comment above).
+
+        Each tick, for every connection not already "handled" for its current
+        staleness episode, compares `now - last_seen` (header time for
+        connection 0, last message time for others) against `stall_sec`. On
+        staleness: records a stall event (ground truth for stall_events in the
+        status file), forces that connection's socket closed to unblock
+        whatever `_conn_worker` iteration is stuck (or, if it wasn't actually
+        stuck and just idle, simply makes it reconnect a little early -- both
+        outcomes are safe), and, for the header connection specifically, tracks
+        consecutive stall episodes with no header success in between. If that
+        reaches `max_consecutive_header_stalls`, capture is judged unrecoverable
+        by reconnecting alone and the process gives up (`self.give_up = True`,
+        `self.running = False`) so systemd's Restart=on-failure (and the
+        external bsc_capture_watchdog.py as a second line of defense) can take
+        over with a full process restart instead of an indefinitely spinning
+        WS reconnect loop.
+        """
+        while self.running:
+            now = self.clock_fn()
+            with self.lock:
+                num_connections = self.num_connections
+                last_header_at = self.last_header_at
+                conn_last_data_at = dict(self.conn_last_data_at)
+                already_handled = dict(self.conn_stall_handled)
+
+            for conn_idx in range(num_connections):
+                if already_handled.get(conn_idx):
+                    continue
+                if conn_idx == 0:
+                    # conn_last_data_at[0] is set to connect_time the instant
+                    # connection 0 (re)connects (see _conn_worker) and is
+                    # overwritten with last_header_at once a real header
+                    # arrives -- so it is exactly the right fallback baseline
+                    # for "connected but has NEVER produced a single header",
+                    # matching the pre-supervisor embedded check's
+                    # `if last_seen is None: last_seen = connect_time`. Without
+                    # this fallback, a connection that connects successfully
+                    # but never receives one header (a real, distinct failure
+                    # mode from "was fine, then went quiet") would never be
+                    # judged stale at all.
+                    last_seen = (
+                        last_header_at
+                        if last_header_at is not None
+                        else conn_last_data_at.get(0)
+                    )
+                    stall_kind = "no_new_header"
+                else:
+                    last_seen = conn_last_data_at.get(conn_idx)
+                    stall_kind = "no_new_message"
+                if last_seen is None:
+                    # Not connected yet (or never has been) -- nothing to judge stale.
+                    continue
+
+                age = now - last_seen
+                if age <= self.stall_sec:
+                    continue
+
+                with self.lock:
+                    # Re-check under the lock: a fresh connect (or the connection's
+                    # own loop, in the ordinary-timeout case) may have already
+                    # cleared this between the snapshot above and now.
+                    if self.conn_stall_handled.get(conn_idx):
+                        continue
+                    self.conn_stall_handled[conn_idx] = True
+
+                self._record_stall_event(conn_idx, age, stall_kind)
+                # Same "stall_timeout_<kind>" label the old embedded check used
+                # (see round-4/R14-BSCINT history) -- anything grepping
+                # reconnect reasons for "stall_timeout" keeps working; only the
+                # detector moved, not the vocabulary.
+                closed = self._force_close_connection(
+                    conn_idx, reason=f"stall_timeout_{stall_kind}"
+                )
+                self._log_event(
+                    f"supervisor forced socket close conn={conn_idx} kind={stall_kind} "
+                    f"age_sec={round(age, 2)} stall_sec={self.stall_sec} socket_found={closed}"
+                )
+
+                if conn_idx == 0:
+                    with self.lock:
+                        self.consecutive_header_stalls += 1
+                        n = self.consecutive_header_stalls
+                        limit = self.max_consecutive_header_stalls
+                    self._log_event(
+                        f"consecutive_header_stalls={n}/{limit} "
+                        f"(resets to 0 on the next real header)"
+                    )
+                    if n >= limit:
+                        self.give_up_reason = (
+                            f"{n} consecutive header stalls (>= "
+                            f"max_consecutive_header_stalls={limit}) with no header "
+                            f"recovered in between -- reconnect-in-place is not "
+                            f"working, giving up for an external restart"
+                        )
+                        self._log_event(f"giving up: {self.give_up_reason}")
+                        self.give_up = True
+                        self.running = False
+
+            self.sleep_fn(self.stall_supervisor_tick_sec)
 
     def _log_event(self, msg: str) -> None:
         """
@@ -2260,10 +2472,37 @@ class ForwardCollector:
 
         return recall_record
 
-    def run_forward(self, max_runtime_sec: Optional[float] = None):
-        """Main long-running loop spawning independent WS connection workers with per-connection backoff."""
+    def _install_faulthandler_sigusr1(self):
+        """
+        R14-BSCSTALL diagnostics: on SIGUSR1, dump every thread's Python stack to
+        stderr via the stdlib `faulthandler` module. The last stall incident left
+        no way to see WHERE the process was actually stuck short of killing and
+        restarting it; `kill -USR1 <pid>` now gives a live, in-place snapshot
+        (conn worker threads, the supervisor, the main loop) without disrupting
+        capture. `faulthandler.register` requires the main thread and a real
+        signal (unavailable on Windows / inside some test runners), so failures
+        here are logged and swallowed rather than fatal.
+        """
+        try:
+            faulthandler.register(signal.SIGUSR1, file=sys.stderr, all_threads=True, chain=False)
+            self._log_event("faulthandler registered on SIGUSR1 (all-thread stack dump)")
+        except (ValueError, AttributeError, OSError) as e:
+            self._log_event(f"faulthandler registration skipped: {type(e).__name__}: {e}")
+
+    def run_forward(self, max_runtime_sec: Optional[float] = None) -> int:
+        """
+        Main long-running loop spawning independent WS connection workers with
+        per-connection backoff, plus the independent stall supervisor thread
+        (R14-BSCSTALL). Returns a process exit code: 0 for a normal stop
+        (max_runtime_sec reached, or an external signal/self.running=False from
+        outside), 1 if the supervisor gave up after too many consecutive header
+        stalls (see _stall_supervisor_loop) -- the caller (main()) propagates
+        this to sys.exit() so systemd's Restart=on-failure actually fires
+        instead of the process exiting 0 and looking like a clean stop.
+        """
         self.running = True
         t0 = self.clock_fn()
+        self._install_faulthandler_sigusr1()
 
         print(
             f"[*] Starting BSC hybrid forward capture on {self.endpoint_alias}: "
@@ -2278,7 +2517,9 @@ class ForwardCollector:
             f"effective_http_address_batch={self.effective_http_address_batch} "
             f"global_rate_limit_per_sec={self.rate_limiter.max_rate_per_sec} "
             f"stall_sec={self.stall_sec} reconnect_base_backoff_sec={self.reconnect_base_backoff_sec} "
-            f"reconnect_max_backoff_sec={self.reconnect_max_backoff_sec}"
+            f"reconnect_max_backoff_sec={self.reconnect_max_backoff_sec} "
+            f"stall_supervisor_tick_sec={self.stall_supervisor_tick_sec} "
+            f"max_consecutive_header_stalls={self.max_consecutive_header_stalls}"
         )
         self.write_status()
 
@@ -2287,6 +2528,11 @@ class ForwardCollector:
             t = threading.Thread(target=self._conn_worker, args=(i,), daemon=True)
             self.conn_threads.append(t)
             t.start()
+
+        self._supervisor_thread = threading.Thread(
+            target=self._stall_supervisor_loop, daemon=True
+        )
+        self._supervisor_thread.start()
 
         self.last_http_poll_time = self.clock_fn()
         self.last_discover_time = self.clock_fn()
@@ -2337,8 +2583,16 @@ class ForwardCollector:
 
             for t in self.conn_threads:
                 t.join(timeout=2.0)
+            if self._supervisor_thread is not None:
+                self._supervisor_thread.join(timeout=2.0)
             self.segment_mgr.close()
             self.write_status()
+
+        if self.give_up:
+            self._log_event(
+                f"run_forward exiting with code 1 (give_up_reason={self.give_up_reason!r})"
+            )
+        return 1 if self.give_up else 0
 
 
 # ---------------------------------------------------------------------------
@@ -3361,6 +3615,26 @@ Safety Notes:
             f"HTTP request rate to the endpoint, in requests/sec (default: {DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC})"
         ),
     )
+    parser.add_argument(
+        "--stall-supervisor-tick-sec",
+        type=float,
+        default=DEFAULT_STALL_SUPERVISOR_TICK_SEC,
+        help=(
+            "R14-BSCSTALL: how often the independent supervisor thread checks "
+            f"every connection's staleness against --stall-sec (default: {DEFAULT_STALL_SUPERVISOR_TICK_SEC})"
+        ),
+    )
+    parser.add_argument(
+        "--max-consecutive-header-stalls",
+        type=int,
+        default=DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS,
+        help=(
+            "R14-BSCSTALL: consecutive supervisor-detected header stalls (with no "
+            "real header recovered in between) after which the process exits with "
+            "a non-zero code instead of continuing to reconnect in place, so "
+            f"systemd Restart=on-failure can take over (default: {DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS})"
+        ),
+    )
     return parser.parse_args()
 
 
@@ -3418,9 +3692,14 @@ def main():
                 reconnect_max_backoff_sec=args.reconnect_max_backoff_sec,
                 reconnect_stable_sec=args.reconnect_stable_sec,
                 global_rate_limit_per_sec=args.global_rate_limit_per_sec,
+                stall_supervisor_tick_sec=args.stall_supervisor_tick_sec,
+                max_consecutive_header_stalls=args.max_consecutive_header_stalls,
             )
-            collector.run_forward(max_runtime_sec=args.max_runtime_sec)
-            return 0
+            # run_forward's return code is 1 iff the supervisor gave up after
+            # max_consecutive_header_stalls (R14-BSCSTALL) -- propagate it so
+            # systemd's Restart=on-failure actually triggers instead of seeing a
+            # clean exit 0 that looks identical to an intentional stop.
+            return collector.run_forward(max_runtime_sec=args.max_runtime_sec)
     except ValueError as e:
         print(f"[ERROR] Configuration error: {e}", file=sys.stderr)
         return 1
