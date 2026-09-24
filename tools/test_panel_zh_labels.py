@@ -138,6 +138,28 @@ def py_zh_text(text: str, key: str | None = None, glossary: Dict[str, Dict[str, 
         t,
     )
 
+    def _rep_p95_lag(m):
+        x, op, y = m.group(1), m.group(2), m.group(3)
+        if op == ">=":
+            cmp_str = "不低于门槛"
+        elif op == ">":
+            cmp_str = "高于门槛"
+        elif op == "<=":
+            cmp_str = "不超过门槛"
+        elif op == "=":
+            cmp_str = "等于门槛"
+        else:
+            cmp_str = "低于门槛"
+        prefix = "：" if m.group(0).startswith(":") or m.group(0).startswith("：") else ""
+        return f"{prefix}95 分位落后 {x} 块，{cmp_str} {y} 块"
+
+    t = re.sub(
+        r"(?::\s*)?p95\s+lag\s+([\d.]+)\s+blocks\s*(<|<=|>=|>|=)\s*threshold\s+([\d.]+)\s+blocks(?:\.)?",
+        _rep_p95_lag,
+        t,
+        flags=re.IGNORECASE,
+    )
+
     # Embedded uppercase enums
     enums = glossary.get("enums", {})
 
@@ -306,6 +328,18 @@ def test_f_zhtext_embedded_enums_and_sentences() -> None:
     assert "records captured" not in r2
     assert r2 == "共采集 150 条记录，分布在 3 个分段文件"
 
+    s3 = "p95 lag 318 blocks < threshold 600 blocks"
+    r3 = py_zh_text(s3, glossary=glossary)
+    assert r3 == "95 分位落后 318 块，低于门槛 600 块"
+
+    s4 = "p95 lag 650 blocks >= threshold 600 blocks"
+    r4 = py_zh_text(s4, glossary=glossary)
+    assert r4 == "95 分位落后 650 块，不低于门槛 600 块"
+
+    s5 = "Continuous window of 7246.1s (2.01h) with 236 samples (since 2026-09-23T19:20:30Z): p95 lag 318 blocks < threshold 600 blocks."
+    r5 = py_zh_text(s5, glossary=glossary)
+    assert r5 == "连续观测窗口 7246.1 秒（2.01 小时），共 236 个样本（起始于 2026-09-23T19:20:30Z）：95 分位落后 318 块，低于门槛 600 块"
+
     # 4. Formula strings
     f1 = py_zh_text("excess_bps * active_liquidity_proxy", "extrapolation_formula", glossary=glossary)
     assert "excess_bps" not in f1
@@ -323,11 +357,53 @@ def test_f_zhtext_embedded_enums_and_sentences() -> None:
 
 
 def test_g_no_open_close_positions_and_object_object() -> None:
-    """(g) Asserts app.js contains no "开仓", "平仓", or "[object Object]" literals."""
+    """(g) Asserts app.js contains no "开仓", "平仓", "[object Object]", or mixed "样本不足（DEGENERATE）" literals."""
     js = APP_JS_PATH.read_text(encoding="utf-8")
     assert "开仓" not in js, 'Forbidden "开仓" found in ui/app.js'
     assert "平仓" not in js, 'Forbidden "平仓" found in ui/app.js'
     assert "[object Object]" not in js, 'Forbidden "[object Object]" found in ui/app.js'
+    assert "样本不足（DEGENERATE）" not in js, 'Forbidden mixed "样本不足（DEGENERATE）" found in ui/app.js'
+
+
+def test_h_r3_new_radar_fields_and_enums() -> None:
+    """(h) Verifies R3 new radar fields and enums match exact specified Chinese translations."""
+    glossary = extract_glossary_from_app_js()
+    fixture = load_fixture()
+
+    expected_fields = {
+        "trading_day_basis": "交易日划分依据",
+        "undated_opportunity_count": "缺区块时间的机会数",
+        "undated_profit_usdg": "缺区块时间的机会净利（USDG）",
+        "coverage_basis": "覆盖判定依据",
+        "holiday_calendar": "美股假日日历",
+        "min_after_hours_coverage": "盘后覆盖率门槛",
+        "eligible_trading_days": "有效交易日",
+        "insufficient_coverage_days": "覆盖不足的交易日",
+        "per_day_after_hours_coverage": "各交易日盘后覆盖率",
+        "censored_by_gap_count": "因采集缺口删失的机会数",
+        "censoring": "删失处理",
+        "quoter_revert_data": "报价回滚原始数据",
+        "quoter_error": "报价错误",
+    }
+    for k, expected_zh in expected_fields.items():
+        assert k in fixture["keys"], f"New field {k} missing from fixture keys"
+        lbl, mode = py_zh_label(k, glossary)
+        assert mode == "exact", f"New field {k} should be an exact match in fields"
+        assert lbl == expected_zh, f"Mismatch for field {k}: got {lbl}, expected {expected_zh}"
+
+    expected_enums = {
+        "ET_BLOCK_TIME": "按美东区块时间",
+        "CAPTURE_INTEGRITY_BLOCKS": "按采集完整性块区间",
+        "NOT_EVALUATED": "未评估",
+        "NOT_APPLIED": "未应用",
+        "SKIPPED_NO_DECIMALS": "跳过（缺代币精度）",
+        "SKIPPED_NO_REGISTRY_META": "跳过（注册表缺元数据）",
+        "EMPTY_REVERT": "空回滚数据",
+    }
+    for e, expected_zh in expected_enums.items():
+        assert e in fixture["enums"], f"New enum {e} missing from fixture enums"
+        assert glossary["enums"].get(e) == expected_zh, f"Mismatch for enum {e}: got {glossary['enums'].get(e)}, expected {expected_zh}"
+        assert py_zh_text(f"依据: {e}", glossary=glossary) == f"依据: {expected_zh}"
 
 
 if __name__ == "__main__":

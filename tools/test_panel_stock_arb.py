@@ -49,6 +49,20 @@ def test_overview_cards_mainline_and_f1():
     assert f1["sample_count_n"] == 236
     assert f1["evidence_badge"] == "MEASURED"
 
+    # Verify updated Card 4 (exact_quotes) per R3 & R3b
+    assert "exact_quotes" in cards
+    eq = cards["exact_quotes"]
+    assert eq["source"] == "reports/audit8/RADAR_FULL_COVERAGE.json"
+    assert eq["net_positive_ratio"] == 0.0325
+    assert eq["net_positive_samples_count"] == 26
+    assert eq["total_episodes_sampled"] == 800
+    assert eq["daily_upper_bound_usdg"] == 39.92
+    assert eq["v4_quoted_count"] == 0
+    assert eq["v4_sampled_count"] == 254
+    assert eq["v4_coverage_label"] == "已报价 0 / 涉及 V4 的样本 254"
+    assert eq["old_comparison"] is not None
+    assert eq["old_comparison"]["total_episodes_sampled"] == 200
+
 
 def test_stock_arb_metadata_and_attributes():
     stock_arb = build_15_stock_arb()
@@ -110,6 +124,11 @@ def test_stock_arb_top_tokens_and_closers():
     assert bdd is not None
     assert "min" in bdd and "p50" in bdd and "p90" in bdd and "max" in bdd and "mean" in bdd
 
+    # R3: verify no daily_upper_bound_usdg extrapolation field in tokens, daily_mean_usdg present
+    for t in tokens:
+        assert "daily_upper_bound_usdg" not in t, "Forbidden daily_upper_bound_usdg found in token"
+        assert "daily_mean_usdg" in t, "Missing daily_mean_usdg in token"
+
 
 def test_stock_arb_recent_20_opportunities():
     stock_arb = build_15_stock_arb()
@@ -157,3 +176,84 @@ def test_missing_stock_arb_honest_unknown():
         assert res["evidence_badge"] == "UNKNOWN"
         assert res["sample_count_n"] == 0
         assert "未知：测试模拟缺失" in res["missing_reason"]
+
+
+def test_stock_arb_latency_capture_card():
+    stock_arb = build_15_stock_arb()
+    assert "deployment_latency_summary" in stock_arb
+    dls = stock_arb["deployment_latency_summary"]
+    assert dls["title"] == "部署延迟与可捕获份额（未计竞速）"
+    assert dls["subtitle"] == "按机会存续时间 > 延迟 计算，未计入与在位者的竞速"
+    assert dls["evidence_badge"] == "MEASURED"
+    assert len(dls["rows"]) == 3
+    p2 = next(r for r in dls["rows"] if r["plan_id"] == "us_east_2_colocated_p2")
+    assert p2["is_assumed"] is True
+    assert p2["capturable_opportunities"] == 28
+    assert p2["capturable_share_pct"] == "100.00%"
+
+
+def test_r3b_card4_clean_daily_upper_bound_and_no_neyman():
+    import tools.generate_panel_data as gpd
+
+    orig_load = gpd.load_json_safe
+
+    # 1. Input with both neyman.daily_upper_bound_usdg=1015.08 and clean_group.daily_upper_bound_clean_usdg=39.92
+    def mock_load_both(path):
+        if path and path.name == "RADAR_FULL_COVERAGE.json":
+            return {
+                "precision_quoting_results": {
+                    "net_positive_ratio": 0.0325,
+                    "net_positive_count": 26,
+                    "total_sampled": 800,
+                },
+                "neyman_stratified_extrapolation_summary": {
+                    "daily_upper_bound_usdg": 1015.08,
+                },
+                "exec_verified_summary": {
+                    "clean_group": {
+                        "daily_upper_bound_clean_usdg": 39.92,
+                    }
+                },
+            }
+        return orig_load(path)
+
+    with patch("tools.generate_panel_data.load_json_safe", side_effect=mock_load_both):
+        ov_both = build_00_overview()
+        eq_both = ov_both["cards"]["exact_quotes"]
+        assert eq_both["daily_upper_bound_usdg"] == 39.92
+        assert eq_both["daily_upper_bound_missing_reason"] is None
+
+    # 2. Input with clean_group missing while neyman.daily_upper_bound_usdg=1015.08 is present
+    def mock_load_missing_clean(path):
+        if path and path.name == "RADAR_FULL_COVERAGE.json":
+            return {
+                "precision_quoting_results": {
+                    "net_positive_ratio": 0.0325,
+                    "net_positive_count": 26,
+                    "total_sampled": 800,
+                },
+                "neyman_stratified_extrapolation_summary": {
+                    "daily_upper_bound_usdg": 1015.08,
+                },
+                "exec_verified_summary": {},
+            }
+        return orig_load(path)
+
+    with patch("tools.generate_panel_data.load_json_safe", side_effect=mock_load_missing_clean):
+        ov_missing = build_00_overview()
+        eq_missing = ov_missing["cards"]["exact_quotes"]
+        assert eq_missing["daily_upper_bound_usdg"] is None
+        assert eq_missing["daily_upper_bound_usdg"] != 1015.08
+        assert eq_missing["daily_upper_bound_missing_reason"] == "—（未知：干净样本组日上界缺失）"
+
+    # 3. Grep assertion: generate_panel_data.py no longer contains neyman.get("daily_upper_bound_usdg")
+    gpd_src = (Path(__file__).resolve().parent / "generate_panel_data.py").read_text(encoding="utf-8")
+    assert 'neyman.get("daily_upper_bound_usdg")' not in gpd_src
+    assert "neyman_stratified_extrapolation_summary" not in gpd_src
+
+    # 4. Verify ui/app.js Card 4 label and note
+    app_js_src = (Path(__file__).resolve().parent.parent / "ui" / "app.js").read_text(encoding="utf-8")
+    assert "干净样本组日上界（WETH/USDG 等）" in app_js_src
+    assert "分层外推值已作废，不展示" in app_js_src
+
+

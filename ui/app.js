@@ -323,7 +323,32 @@ const ZH_GLOSSARY = {
     "valid_quoted_count": "有效报价数量",
     "verdict": "裁决判定",
     "watermark_status": "磁盘水位状态",
-    "window_duration_seconds": "观测窗口持续秒数"
+    "window_duration_seconds": "观测窗口持续秒数",
+    "trading_day_basis": "交易日划分依据",
+    "undated_opportunity_count": "缺区块时间的机会数",
+    "undated_profit_usdg": "缺区块时间的机会净利（USDG）",
+    "coverage_basis": "覆盖判定依据",
+    "holiday_calendar": "美股假日日历",
+    "min_after_hours_coverage": "盘后覆盖率门槛",
+    "eligible_trading_days": "有效交易日",
+    "insufficient_coverage_days": "覆盖不足的交易日",
+    "per_day_after_hours_coverage": "各交易日盘后覆盖率",
+    "censored_by_gap_count": "因采集缺口删失的机会数",
+    "censoring": "删失处理",
+    "quoter_revert_data": "报价回滚原始数据",
+    "quoter_error": "报价错误",
+    "v4_quoted_count": "已报价 V4 样本数",
+    "v4_sampled_count": "涉及 V4 的样本数",
+    "v4_coverage_label": "V4 池报价覆盖",
+    "old_comparison": "旧抽样对照",
+    "deployment_latency_summary": "部署延迟与可捕获份额汇总",
+    "latency_range_ms": "反应延迟区间（毫秒）",
+    "capturable_opportunities": "可捕获机会数",
+    "capturable_net_profit_usdg": "可捕获净利（USDG）",
+    "capturable_share_pct": "可捕获份额占比",
+    "plan_name": "部署方案",
+    "plan_id": "部署方案代号",
+    "is_assumed": "是否假设值"
   },
   "enums": {
     "MEASURED": "实测",
@@ -377,7 +402,14 @@ const ZH_GLOSSARY = {
     "SNDK": "SNDK",
     "SPCX": "SPCX",
     "SPY": "SPY",
-    "TSLA": "TSLA"
+    "TSLA": "TSLA",
+    "ET_BLOCK_TIME": "按美东区块时间",
+    "CAPTURE_INTEGRITY_BLOCKS": "按采集完整性块区间",
+    "NOT_EVALUATED": "未评估",
+    "NOT_APPLIED": "未应用",
+    "SKIPPED_NO_DECIMALS": "跳过（缺代币精度）",
+    "SKIPPED_NO_REGISTRY_META": "跳过（注册表缺元数据）",
+    "EMPTY_REVERT": "空回滚数据"
   },
   "tokens": {
     "2026": "2026年",
@@ -767,6 +799,18 @@ function zhText(str, key = null) {
     '连续观测窗口 $1 秒（$2 小时），共 $3 个样本（起始于 $4）'
   );
   text = text.replace(
+    /(?::\s*)?p95\s+lag\s+([\d.]+)\s+blocks\s*(<|<=|>=|>|=)\s*threshold\s+([\d.]+)\s+blocks(?:\.)?/gi,
+    (m, x, op, y) => {
+      let cmp = '低于门槛';
+      if (op === '>=') cmp = '不低于门槛';
+      else if (op === '>') cmp = '高于门槛';
+      else if (op === '<=') cmp = '不超过门槛';
+      else if (op === '=') cmp = '等于门槛';
+      const prefix = (m.startsWith(':') || m.startsWith('：')) ? '：' : '';
+      return `${prefix}95 分位落后 ${x} 块，${cmp} ${y} 块`;
+    }
+  );
+  text = text.replace(
     /(\d+)\s+records\s+captured\s+across\s+(\d+)\s+segment(?:\(s\)|s)?/g,
     '共采集 $1 条记录，分布在 $2 个分段文件'
   );
@@ -1062,14 +1106,14 @@ function createValSpan(val, missingReason = null, key = null) {
   if (val === null || val === undefined) {
     span.className = 'val-missing';
     const reason = cleanMissingReason(missingReason);
-    span.textContent = `—（未知：${reason}）`;
+    span.textContent = `—（未知：${zhText(reason)}）`;
     if (key) span.title = key;
     return span;
   }
   if (typeof val === 'string' && (val.startsWith('—（未知：') || val.startsWith('未知：') || val.startsWith('—(未知:') || val.startsWith('未知:'))) {
     span.className = 'val-missing';
     const reason = cleanMissingReason(val);
-    span.textContent = `—（未知：${reason}）`;
+    span.textContent = `—（未知：${zhText(reason)}）`;
     if (key) span.title = key;
     return span;
   }
@@ -1251,7 +1295,7 @@ function renderOverviewPage(data, container) {
   el4.append(h4);
 
   const num4 = createEl('div', 'overview-big-num');
-  num4.textContent = c4.net_positive_ratio != null ? `${(c4.net_positive_ratio * 100).toFixed(1)}%` : '—';
+  num4.textContent = c4.net_positive_ratio != null ? `${(c4.net_positive_ratio * 100).toFixed(2)}%` : '—';
   num4.style.color = 'var(--accent-cyan)';
   el4.append(num4);
 
@@ -1259,10 +1303,29 @@ function renderOverviewPage(data, container) {
   const posCount = c4.net_positive_samples_count != null ? formatMetricValue('n', c4.net_positive_samples_count) : '—';
   const totSamples = c4.total_episodes_sampled != null ? formatMetricValue('n', c4.total_episodes_sampled) : '—';
   sub4.append(createEl('div', '', `净正样本数: ${posCount} / ${totSamples} 笔`));
-  const upperVal = c4.daily_upper_bound_usdg != null ? `${formatMetricValue('usdg', c4.daily_upper_bound_usdg)} USDG` : `—（未知：${cleanMissingReason(c4.daily_upper_bound_missing_reason || 'RADAR_FULL_COVERAGE.json 缺失')}）`;
-  sub4.append(createEl('div', '', `每日理论上界: ${upperVal}`));
+  const upperVal = c4.daily_upper_bound_usdg != null ? `${formatMetricValue('usdg', c4.daily_upper_bound_usdg)} USDG` : `—（未知：${cleanMissingReason(c4.daily_upper_bound_missing_reason || '干净样本组日上界缺失')}）`;
+  sub4.append(createEl('div', '', `干净样本组日上界（WETH/USDG 等）: ${upperVal}`));
+
+  let v4Text = '无 V4 样本';
+  if (c4.v4_sampled_count != null && c4.v4_sampled_count > 0) {
+    v4Text = `已报价 ${c4.v4_quoted_count != null ? c4.v4_quoted_count : 0} / 涉及 V4 的样本 ${c4.v4_sampled_count}`;
+  } else if (c4.v4_coverage_label) {
+    v4Text = c4.v4_coverage_label;
+  }
+  sub4.append(createEl('div', '', `V4 池报价覆盖：${v4Text}`));
+  sub4.append(createEl('div', 'overview-detail-text', '分层外推值已作废，不展示'));
+
+  if (c4.old_comparison) {
+    const oc = c4.old_comparison;
+    const oldRatio = oc.net_positive_ratio != null ? `${(oc.net_positive_ratio * 100).toFixed(1)}%` : '—';
+    const oldPos = oc.net_positive_samples_count != null ? oc.net_positive_samples_count : '—';
+    const oldTot = oc.total_episodes_sampled != null ? oc.total_episodes_sampled : '—';
+    const oldEl = createEl('div', 'overview-old-comparison', `旧抽样对照: ${oldRatio} (${oldPos}/${oldTot} 笔，${oc.source || 'EXACT_ROUNDTRIP_QUOTES.json'})`);
+    sub4.append(oldEl);
+  }
+
   el4.append(sub4);
-  el4.append(createEl('div', 'overview-card-source', `数据源: ${c4.source || 'EXACT_ROUNDTRIP_QUOTES.json'}`));
+  el4.append(createEl('div', 'overview-card-source', `数据源: ${c4.source || 'RADAR_FULL_COVERAGE.json'}`));
   grid.append(el4);
 
   // Card 5: 本月 Alchemy 计算单位用量占额度的比例
@@ -1331,7 +1394,9 @@ function renderOverviewPage(data, container) {
   const stockDaily = c7.stock_tokens_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.stock_tokens_daily_upper_bound_usdg)} USDG` : '—';
   const stockStat = zhEnum(c7.stock_tokens_daily_status || 'DEGENERATE');
 
-  sub7.append(createEl('div', '', zhText(`CLEAN 日上界 (WETH/USDG 等): ${cleanDaily}`)));
+  const cleanLine = createEl('div', '', `干净样本组日上界 (WETH/USDG 等): ${cleanDaily}`);
+  cleanLine.title = 'CLEAN';
+  sub7.append(cleanLine);
   sub7.append(createEl('div', '', `纯 WETH/USDG 日上界: ${pureWeth}`));
   sub7.append(createEl('div', '', `股票代币累计正净利: ${stockTot} (${c7.stock_tokens_count != null ? c7.stock_tokens_count : '—'} 笔)`));
   sub7.append(createEl('div', '', `股票代币日上界: ${stockDaily} (${stockStat})`));
@@ -1876,7 +1941,7 @@ function renderStockArbPage(data, container) {
   titleRow.append(createEl('h3', '', '盘后正净利按交易日分布（含样本不足退化标记与交易日数 n）'));
   titleRow.append(createBadge(data.evidence_badge));
   if (isDegenerate) {
-    const degBadge = createEl('span', 'badge badge-warning', `样本不足退化 (n=${td.observed_trading_days_count || 0} < 3)`);
+    const degBadge = createEl('span', 'badge badge-warning', `样本不足（不计入结论） (n=${td.observed_trading_days_count || 0} < 3)`);
     degBadge.title = 'DEGENERATE';
     titleRow.append(degBadge);
   }
@@ -1885,7 +1950,7 @@ function renderStockArbPage(data, container) {
   const chartMeta = createEl('div', 'chart-meta-bar');
   chartMeta.append(createEl('span', '', `交易日数 n: ${td.observed_trading_days_count != null ? td.observed_trading_days_count : '—'}`));
   chartMeta.append(createEl('span', '', `判定标记: ${zhEnum(td.status || '—')}`));
-  chartMeta.append(createEl('span', '', `规则说明: ${td.degenerate_reason || '—'}`));
+  chartMeta.append(createEl('span', '', `规则说明: ${zhText(td.degenerate_reason) || '—'}`));
   chartHeader.append(chartMeta);
   chartCard.append(chartHeader);
 
@@ -1933,8 +1998,9 @@ function renderStockArbPage(data, container) {
     'font-weight': '600'
   });
   noteSvg.textContent = isDegenerate
-    ? `样本不足（DEGENERATE）: 观测交易日数 n=${td.observed_trading_days_count || 0} < 3，样本量过小，已排除出总判决`
+    ? `样本不足（不计入结论）: 观测交易日数 n=${td.observed_trading_days_count || 0} < 3，样本量过小，已排除出总判决`
     : `观测交易日达标 (n=${td.observed_trading_days_count})`;
+  noteSvg.setAttribute('title', isDegenerate ? 'DEGENERATE' : 'VALID');
   svg.append(noteSvg);
 
   if (rawTotals.length === 0) {
@@ -2082,7 +2148,7 @@ function renderStockArbPage(data, container) {
       { key: 'symbol', label: '代币代号' },
       { key: 'opportunity_count', label: '净利为正机会数' },
       { key: 'net_profit_sum_usdg', label: '累计净利（USDG）' },
-      { key: 'daily_upper_bound_usdg', label: '单日理论上界（USDG）' }
+      { key: 'daily_mean_usdg', label: '日均净利（USDG）' }
     ];
     tokCols.forEach(c => {
       const th = createEl('th', '', c.label);
@@ -2094,12 +2160,18 @@ function renderStockArbPage(data, container) {
     const tbodyT = createEl('tbody');
     tokens.forEach(t => {
       const tr = createEl('tr');
+      const meanVal = t.daily_mean_usdg;
+      const meanDisplay = typeof meanVal === 'number'
+        ? `$${Number(meanVal).toFixed(4)} USDG`
+        : (meanVal != null ? zhText(String(meanVal)) : '样本不足，不计算');
+      const tdMean = createEl('td', '', meanDisplay);
+      tdMean.title = 'daily_mean_usdg';
       tr.append(
         createEl('td', '', String(t.rank)),
         createEl('td', 'val-strong', t.symbol),
         createEl('td', '', `${t.opportunity_count} 笔`),
         createEl('td', '', `$${Number(t.net_profit_sum_usdg).toFixed(4)} USDG`),
-        createEl('td', '', typeof t.daily_upper_bound_usdg === 'number' ? `$${Number(t.daily_upper_bound_usdg).toFixed(2)} USDG` : String(t.daily_upper_bound_usdg))
+        tdMean
       );
       tbodyT.append(tr);
     });
@@ -2188,7 +2260,83 @@ function renderStockArbPage(data, container) {
   compCard.append(compBody);
   container.append(compCard);
 
-  // 4. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、抢先成交者，并附区块浏览器链接
+  // 4. 延迟曲线卡片：部署延迟与可捕获份额（未计竞速）
+  const latSummary = data.deployment_latency_summary;
+  const latCard = createEl('div', 'panel-card');
+  const latHeader = createEl('div', 'card-header');
+  const latTitleRow = createEl('div', 'card-title-row');
+  latTitleRow.append(createEl('h3', '', '部署延迟与可捕获份额（未计竞速）'));
+  latTitleRow.append(createBadge(latSummary ? latSummary.evidence_badge : 'UNKNOWN'));
+  latHeader.append(latTitleRow);
+
+  const latSub = createEl('div', 'card-subtitle', '按机会存续时间 > 延迟 计算，未计入与在位者的竞速');
+  latHeader.append(latSub);
+  latCard.append(latHeader);
+
+  const latBody = createEl('div', 'card-body');
+  if (!latSummary || latSummary.missing_reason || !latSummary.rows || latSummary.rows.length === 0) {
+    latBody.append(createEl('div', 'empty-state', (latSummary && latSummary.missing_reason) ? latSummary.missing_reason : '—（未知：延迟曲线报告缺失）'));
+  } else {
+    const wrapL = createEl('div', 'table-wrap');
+    const tableL = createEl('table');
+    const theadL = createEl('thead');
+    const trHL = createEl('tr');
+    const latCols = [
+      { key: 'plan_name', label: '部署方案' },
+      { key: 'latency_range_ms', label: '反应延迟区间（毫秒）' },
+      { key: 'capturable_opportunities', label: '可捕获机会数' },
+      { key: 'capturable_net_profit_usdg', label: '可捕获净利（USDG）' },
+      { key: 'capturable_share_pct', label: '占比' }
+    ];
+    latCols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trHL.append(th);
+    });
+    theadL.append(trHL);
+    tableL.append(theadL);
+
+    const tbodyL = createEl('tbody');
+    latSummary.rows.forEach(r => {
+      const tr = createEl('tr');
+      const tdPlan = createEl('td', 'val-strong', r.plan_name);
+      tdPlan.title = r.plan_id;
+
+      const tdLat = createEl('td', '');
+      tdLat.textContent = r.latency_range_ms != null
+        ? `${r.latency_range_ms} ms${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdLat.title = 'ASSUMED';
+
+      const tdOpp = createEl('td', '');
+      tdOpp.textContent = r.capturable_opportunities != null
+        ? `${r.capturable_opportunities} 笔${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdOpp.title = 'ASSUMED';
+
+      const tdProfit = createEl('td', '');
+      tdProfit.textContent = r.capturable_net_profit_usdg != null
+        ? `$${Number(r.capturable_net_profit_usdg).toFixed(4)} USDG${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdProfit.title = 'ASSUMED';
+
+      const tdShare = createEl('td', '');
+      tdShare.textContent = r.capturable_share_pct != null
+        ? `${r.capturable_share_pct}${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdShare.title = 'ASSUMED';
+
+      tr.append(tdPlan, tdLat, tdOpp, tdProfit, tdShare);
+      tbodyL.append(tr);
+    });
+    tableL.append(tbodyL);
+    wrapL.append(tableL);
+    latBody.append(wrapL);
+  }
+  latCard.append(latBody);
+  container.append(latCard);
+
+  // 5. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、抢先成交者，并附区块浏览器链接
   const oppCard = createEl('div', 'panel-card');
   const oppHeader = createEl('div', 'card-header');
   const oppTitleRow = createEl('div', 'card-title-row');
