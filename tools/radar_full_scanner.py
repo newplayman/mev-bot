@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import math
 import os
@@ -86,6 +87,219 @@ def calc_selector(sig: str) -> str:
 
 
 _RUNTIME_BYTECODE: Optional[str] = None
+_RUNTIME_BYTECODE_PATH: Optional[Path] = None
+
+
+class PreflightError(FileNotFoundError, RuntimeError):
+    """Raised when preflight validation detects missing required inputs."""
+
+    def __init__(self, missing_items: List[str], degraded_items: Optional[List[str]] = None):
+        self.missing_items = list(missing_items)
+        self.degraded_items = list(degraded_items or [])
+        msg = (
+            f"Preflight check failed with {len(self.missing_items)} missing required input(s):\n"
+            + "\n".join(f"  - {item}" for item in self.missing_items)
+        )
+        if self.degraded_items:
+            msg += "\nDegraded optional inputs:\n" + "\n".join(f"  - {item}" for item in self.degraded_items)
+        super().__init__(msg)
+
+
+class ResumeMismatchError(RuntimeError):
+    """Raised when --resume-partial's sampling/seed configuration cannot be verified
+    to match the current run, or is verified to differ. Resuming is refused in either
+    case, to avoid silently mixing quotes from two different sample sets."""
+
+
+def _derive_sampling_meta_path(checkpoint_or_resume_path: Path) -> Path:
+    """Derives the sidecar sampling-metadata path for a given partial-checkpoint path,
+    handling both the '<output>.json.partial.jsonl' and '<output>.partial.jsonl' spellings."""
+    s = str(checkpoint_or_resume_path)
+    if s.endswith(".json.partial.jsonl"):
+        return Path(s[: -len(".json.partial.jsonl")] + ".sampling_meta.json")
+    if s.endswith(".partial.jsonl"):
+        return Path(s[: -len(".partial.jsonl")] + ".sampling_meta.json")
+    return Path(s + ".sampling_meta.json")
+
+
+def compute_sampling_fingerprint(
+    sampled_candidates: List[Dict[str, Any]],
+    tail_count: int,
+    body_strata_count: int,
+    samples_per_stratum: int,
+    random_seed: int,
+    max_freshness_blocks: int,
+) -> Dict[str, Any]:
+    """Builds a fingerprint of the sampling configuration and the exact resulting sample set,
+    used to detect a seed/sampling mismatch on --resume-partial before any RPC is issued."""
+    ids = sorted(str(c.get("episode_id", "")) for c in sampled_candidates)
+    digest = hashlib.sha256("|".join(ids).encode("utf-8")).hexdigest()
+    return {
+        "random_seed": random_seed,
+        "tail_count": tail_count,
+        "body_strata_count": body_strata_count,
+        "samples_per_stratum": samples_per_stratum,
+        "max_freshness_blocks": max_freshness_blocks,
+        "total_sampled": len(sampled_candidates),
+        "sample_episode_ids_sha256": digest,
+    }
+
+
+def write_sampling_meta(checkpoint_path: Path, meta: Dict[str, Any]) -> None:
+    """Atomically writes the sampling fingerprint sidecar next to the partial checkpoint."""
+    meta_path = _derive_sampling_meta_path(checkpoint_path)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = meta_path.with_name(f"{meta_path.name}.tmp.{os.getpid()}")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, meta_path)
+
+
+def validate_resume_consistency(resume_partial: Path, current_meta: Dict[str, Any]) -> None:
+    """Refuses to resume unless the prior run's sampling/seed fingerprint is present and
+    identical to the current run's. This prevents silently mixing quotes produced under
+    two different sample sets (e.g. a different --seed, --tail, or --samples-per-stratum)."""
+    meta_path = _derive_sampling_meta_path(resume_partial)
+    if not meta_path.is_file():
+        raise ResumeMismatchError(
+            f"Cannot verify resume consistency: sampling metadata sidecar not found at {meta_path}. "
+            f"Refusing to resume from {resume_partial} because the sampling/seed parameters of the "
+            f"run that produced it cannot be confirmed identical to the current invocation."
+        )
+    with open(meta_path, "r", encoding="utf-8") as f:
+        prior_meta = json.load(f)
+    mismatches = []
+    for key in (
+        "random_seed",
+        "tail_count",
+        "body_strata_count",
+        "samples_per_stratum",
+        "max_freshness_blocks",
+        "total_sampled",
+        "sample_episode_ids_sha256",
+    ):
+        if prior_meta.get(key) != current_meta.get(key):
+            mismatches.append(f"{key}: prior={prior_meta.get(key)!r} current={current_meta.get(key)!r}")
+    if mismatches:
+        raise ResumeMismatchError(
+            f"Refusing to resume from {resume_partial}: sampling/seed configuration differs from the "
+            "run that produced it. Mismatched fields:\n" + "\n".join(f"  - {m}" for m in mismatches)
+        )
+
+
+def preflight_check(
+    registry_file: Path = REGISTRY_FILE,
+    integrity_file: Path = INTEGRITY_FILE,
+    quoter_sol_file: Path = QUOTER_SOL_FILE,
+    raw_dir: Path = DEFAULT_RAW_DIR,
+    incumbent_file: Optional[Path] = None,
+    resume_partial: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Validates all required inputs before any RPC calls are executed.
+    Collects all missing items at once rather than stopping at the first error.
+    """
+    missing_required: List[str] = []
+    degraded_inputs: List[str] = []
+
+    if not Path(registry_file).is_file():
+        missing_required.append(f"REGISTRY_FILE missing: {registry_file}")
+
+    if not Path(integrity_file).is_file():
+        missing_required.append(f"INTEGRITY_FILE missing: {integrity_file}")
+
+    if not Path(quoter_sol_file).is_file():
+        missing_required.append(f"QUOTER_SOL_FILE missing: {quoter_sol_file}")
+
+    r_dir = Path(raw_dir)
+    if not r_dir.exists() or not r_dir.is_dir():
+        missing_required.append(f"raw_dir missing or not a directory: {raw_dir}")
+    else:
+        segments = list(r_dir.glob("*/segment_*.jsonl")) + list(r_dir.glob("segment_*.jsonl"))
+        if not segments:
+            missing_required.append(f"raw_dir contains zero sealed segments (segment_*.jsonl): {raw_dir}")
+
+    try:
+        solc_bin = resolve_solc()
+        subprocess.run([solc_bin, "--version"], capture_output=True, text=True, check=True)
+    except Exception as e:
+        missing_required.append(f"solc resolution or execution failed: {e}")
+
+    if incumbent_file is not None:
+        if not Path(incumbent_file).is_file():
+            missing_required.append(f"INCUMBENT_FILE missing: {incumbent_file}")
+    else:
+        degraded_inputs.append("INCUMBENT_FILE not specified; baseline gas comparison degraded to default")
+
+    if resume_partial is not None:
+        if not Path(resume_partial).is_file():
+            missing_required.append(f"RESUME_PARTIAL missing: {resume_partial}")
+
+    if missing_required:
+        raise PreflightError(missing_required, degraded_inputs)
+
+    return {
+        "status": "PASSED",
+        "missing_required": missing_required,
+        "degraded_inputs": degraded_inputs,
+    }
+
+
+def write_checkpoint_atomic(checkpoint_path: Path, results: List[Dict[str, Any]]) -> None:
+    """
+    Atomically writes completed quoted_results to <output>.partial.jsonl (one JSON object per line).
+    Uses write-to-temp + fsync + os.replace to ensure crash safety.
+    """
+    checkpoint_path = Path(checkpoint_path)
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = checkpoint_path.with_name(f"{checkpoint_path.name}.tmp.{os.getpid()}")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        for r in results:
+            f.write(json.dumps(r) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, checkpoint_path)
+
+    str_path = str(checkpoint_path)
+    if str_path.endswith(".json.partial.jsonl"):
+        alias = Path(str_path[:-19] + ".partial.jsonl")
+        try:
+            if alias.exists():
+                alias.unlink()
+            os.link(checkpoint_path, alias)
+        except Exception:
+            pass
+    elif str_path.endswith(".partial.jsonl") and not str_path.endswith(".json.partial.jsonl"):
+        alias = Path(str_path[:-14] + ".json.partial.jsonl")
+        try:
+            if alias.exists():
+                alias.unlink()
+            os.link(checkpoint_path, alias)
+        except Exception:
+            pass
+
+
+def load_resume_partial(resume_path: Path) -> Dict[str, Dict[str, Any]]:
+    """Reads an existing partial checkpoint JSONL and returns mapping episode_id -> record."""
+    resumed: Dict[str, Dict[str, Any]] = {}
+    path = Path(resume_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Resume partial file not found: {path}")
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+                ep_id = rec.get("episode_id")
+                if ep_id:
+                    resumed[ep_id] = rec
+            except Exception:
+                continue
+    return resumed
 
 
 def get_token_label(addr: str) -> str:
@@ -95,16 +309,17 @@ def get_token_label(addr: str) -> str:
     return f"{norm[:6]}...{norm[-4:]}"
 
 
-def get_quoter_bytecode() -> str:
-    global _RUNTIME_BYTECODE
-    if _RUNTIME_BYTECODE is not None:
+def get_quoter_bytecode(sol_file: Path = QUOTER_SOL_FILE) -> str:
+    global _RUNTIME_BYTECODE, _RUNTIME_BYTECODE_PATH
+    if _RUNTIME_BYTECODE is not None and _RUNTIME_BYTECODE_PATH == Path(sol_file):
         return _RUNTIME_BYTECODE
     solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [solc_bin, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
+        [solc_bin, "--optimize", "--bin-runtime", str(sol_file)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     _RUNTIME_BYTECODE = bin_hex
+    _RUNTIME_BYTECODE_PATH = Path(sol_file)
     return _RUNTIME_BYTECODE
 
 
@@ -476,7 +691,7 @@ def scan_episodes(
 
     print(f"[*] Monitoring {len(triangles)} triangular token loops.")
 
-    raw_files = glob.glob(str(raw_dir / "*" / "segment_*.jsonl"))
+    raw_files = sorted(set(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")) + glob.glob(str(raw_dir / "segment_*.jsonl"))))
     seg_metas = []
     for s_path in raw_files:
         first_b = None
@@ -775,15 +990,21 @@ def execute_precision_quotes(
     sampled_candidates: List[Dict[str, Any]],
     resolved_pools: Dict[str, Any],
     median_gas_used: int = 474834,
+    checkpoint_every: int = 100,
+    checkpoint_path: Optional[Path] = None,
+    resumed_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
+    quoter_sol_file: Path = QUOTER_SOL_FILE,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Executes precision on-chain quotes on sampled candidates at open_block blockHash.
     - Uses UniversalOpportunityQuoter via state override.
     - Seamlessly supports V3, V2, and V4 pools.
     - If a V4 pool is unresolvable (lacking PoolKey), flags as V4_QUOTE_UNSUPPORTED.
+    - Supports incremental checkpointing and resume from partial checkpoints.
     """
-    print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates...")
-    bin_hex = get_quoter_bytecode()
+    resumed_lookup = resumed_lookup or {}
+    print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates (resumed: {len(resumed_lookup)})...")
+    bin_hex = get_quoter_bytecode(quoter_sol_file)
     state_override = {STATE_OVERRIDE_ADDR: {"code": bin_hex}}
 
     block_hash_cache: Dict[int, Tuple[str, int]] = {}
@@ -794,10 +1015,29 @@ def execute_precision_quotes(
     valid_quoted_count = 0
     revert_count = 0
     v4_unsupported_count = 0
-
     net_profits: List[float] = []
 
+    newly_quoted_count = 0
+
     for idx, cand in enumerate(sampled_candidates):
+        ep_id = cand.get("episode_id")
+        if ep_id and ep_id in resumed_lookup:
+            cand_res = dict(resumed_lookup[ep_id])
+            quoted_results.append(cand_res)
+            st = cand_res.get("status")
+            if st == "QUOTED":
+                valid_quoted_count += 1
+                net_usdg = cand_res.get("net_profit_usdg")
+                if net_usdg is not None:
+                    net_profits.append(net_usdg)
+                    if net_usdg > 0:
+                        net_positive_count += 1
+            elif st in ("QUOTER_REVERT", "UNVERIFIED_OR_DOWNGRADED_MODEL"):
+                revert_count += 1
+            elif st == "V4_QUOTE_UNSUPPORTED":
+                v4_unsupported_count += 1
+            continue
+
         b_num = cand["open_block"]
         pair_str = cand.get("pair", "UNKNOWN")
         c_type = cand.get("type", "CROSS_POOL")
@@ -821,6 +1061,10 @@ def execute_precision_quotes(
             cand_res["net_profit_usdg"] = None
             v4_unsupported_count += 1
             quoted_results.append(cand_res)
+            newly_quoted_count += 1
+            if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                write_checkpoint_atomic(checkpoint_path, quoted_results)
+                print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
             continue
 
         # 1. Resolve blockHash & baseFee
@@ -831,6 +1075,10 @@ def execute_precision_quotes(
             if not blk_info or "hash" not in blk_info:
                 cand_res["status"] = "BLOCK_UNAVAILABLE"
                 quoted_results.append(cand_res)
+                newly_quoted_count += 1
+                if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                    write_checkpoint_atomic(checkpoint_path, quoted_results)
+                    print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
                 continue
             b_hash = blk_info["hash"]
             base_fee = int(blk_info.get("baseFeePerGas", "0x0"), 16)
@@ -877,6 +1125,10 @@ def execute_precision_quotes(
                 cand_res["status"] = "UNPRICED_TOKEN_PAIR"
                 cand_res["reason"] = "Pair does not contain USDG, USDC, or WETH for dollar conversion"
                 quoted_results.append(cand_res)
+                newly_quoted_count += 1
+                if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                    write_checkpoint_atomic(checkpoint_path, quoted_results)
+                    print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
                 continue
 
             # Encode PoolKeys if V4
@@ -953,8 +1205,18 @@ def execute_precision_quotes(
                     net_positive_count += 1
 
         quoted_results.append(cand_res)
+        newly_quoted_count += 1
+        if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+            write_checkpoint_atomic(checkpoint_path, quoted_results)
+            print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+
         if (idx + 1) % 50 == 0 or (idx + 1 == len(sampled_candidates)):
             print(f"[*] Quoted {idx + 1}/{len(sampled_candidates)} samples (Lane CU: {client.lane_cu_consumed})...")
+
+    if checkpoint_path:
+        if newly_quoted_count > 0 or not Path(checkpoint_path).exists():
+            write_checkpoint_atomic(checkpoint_path, quoted_results)
+            print(f"[*] Final checkpoint saved: {len(quoted_results)} quotes -> {checkpoint_path}")
 
     stats = {
         "total_sampled": len(sampled_candidates),
@@ -965,6 +1227,8 @@ def execute_precision_quotes(
         "net_positive_ratio": round(net_positive_count / len(sampled_candidates), 4) if sampled_candidates else 0.0,
         "net_positive_percentage": f"{(net_positive_count / len(sampled_candidates) * 100):.2f}%" if sampled_candidates else "0.00%",
         "net_profit_distribution": compute_distribution(net_profits),
+        "resumed_count": len(resumed_lookup),
+        "newly_quoted_count": newly_quoted_count,
     }
     return quoted_results, stats
 
@@ -1136,19 +1400,59 @@ def compute_stratified_extrapolation(
 def run_full_radar(
     raw_dir: Path = DEFAULT_RAW_DIR,
     output_report: Path = OUTPUT_REPORT,
+    registry_file: Path = REGISTRY_FILE,
+    integrity_file: Path = INTEGRITY_FILE,
+    incumbent_file: Optional[Path] = None,
+    quoter_sol_file: Path = QUOTER_SOL_FILE,
     tail_count: int = 500,
     body_strata_count: int = 10,
     samples_per_stratum: int = 30,
     random_seed: int = 42,
     max_freshness_blocks: int = 50,
+    checkpoint_every: int = 100,
+    resume_partial: Optional[Path] = None,
+    client: Optional[AlchemyAuditClient] = None,
 ) -> Dict[str, Any]:
     """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
     print("  ATS R13-H3: Full Market Opportunity Radar (Neyman Tail Stratification)")
     print("=" * 70)
 
-    # 1. Load registry
-    with open(REGISTRY_FILE, "r", encoding="utf-8") as f:
+    # 1. Preflight check: strictly validates all inputs before any RPC or expensive work
+    preflight_meta = preflight_check(
+        registry_file=registry_file,
+        integrity_file=integrity_file,
+        quoter_sol_file=quoter_sol_file,
+        raw_dir=raw_dir,
+        incumbent_file=incumbent_file,
+        resume_partial=resume_partial,
+    )
+
+    # 2. Checkpoint configuration & resume
+    checkpoint_path = Path(f"{output_report}.partial.jsonl")
+    resumed_lookup: Dict[str, Dict[str, Any]] = {}
+    if resume_partial:
+        resumed_lookup = load_resume_partial(resume_partial)
+        print(f"[*] Resumed {len(resumed_lookup)} previously quoted episodes from {resume_partial}")
+
+    # 3. Load incumbent median gas if used
+    median_gas_used = 474834
+    incumbent_status = "NOT_PROVIDED"
+    if incumbent_file and Path(incumbent_file).exists():
+        try:
+            with open(incumbent_file, "r", encoding="utf-8") as f:
+                inc_data = json.load(f)
+                m = inc_data.get("summary", {}).get("median_gas_used")
+                if m and int(m) > 0:
+                    median_gas_used = int(m)
+                    incumbent_status = "LOADED_FROM_INCUMBENT_FILE"
+        except Exception as e:
+            incumbent_status = f"DEGRADED: error reading incumbent_file: {e}"
+    else:
+        incumbent_status = "DEGRADED: No incumbent file specified; using default median gas"
+
+    # 4. Load registry
+    with open(registry_file, "r", encoding="utf-8") as f:
         reg_doc = json.load(f)
 
     resolved_pools = {
@@ -1160,10 +1464,10 @@ def run_full_radar(
     venue_breakdown = reg_doc.get("venue_breakdown", {})
     v4_summary = reg_doc.get("v4_resolution_summary", {})
 
-    # 2. Scan genuine candidate episodes with freshness <= N
+    # 5. Scan genuine candidate episodes with freshness <= N
     episodes, raw_candidate_ticks, stale_counterparty_ticks, duration_dist, pair_episode_counts = scan_episodes(
         raw_dir=raw_dir,
-        registry_file=REGISTRY_FILE,
+        registry_file=registry_file,
         max_freshness_blocks=max_freshness_blocks,
     )
     dedup_ratio = (raw_candidate_ticks / len(episodes)) if episodes else 1.0
@@ -1176,7 +1480,7 @@ def run_full_radar(
     excess_dist = compute_distribution(excess_bps_list)
     peak_excess_dist = compute_distribution(peak_excess_bps_list)
 
-    # 3. Neyman-style stratified sampling by peak_excess_bps
+    # 6. Neyman-style stratified sampling by peak_excess_bps
     sampled_candidates, strata_meta = stratified_sample_neyman(
         episodes,
         tail_count=tail_count,
@@ -1186,51 +1490,37 @@ def run_full_radar(
     )
     print(f"[*] Neyman Stratified Sampling complete: {len(sampled_candidates)} samples across {len(strata_meta)} strata (Tail: {tail_count}, Body: {len(sampled_candidates) - tail_count}).")
 
-    # 4. Precision quoting
-    client = AlchemyAuditClient()
+    # 6b. Resume-consistency guard: the sampling/seed fingerprint MUST match the run that
+    # produced resume_partial, or we refuse to resume (avoids silently mixing two sample sets).
+    # This runs strictly before any RPC (execute_precision_quotes) below.
+    current_sampling_meta = compute_sampling_fingerprint(
+        sampled_candidates,
+        tail_count=tail_count,
+        body_strata_count=body_strata_count,
+        samples_per_stratum=samples_per_stratum,
+        random_seed=random_seed,
+        max_freshness_blocks=max_freshness_blocks,
+    )
+    if resume_partial:
+        validate_resume_consistency(resume_partial, current_sampling_meta)
+        print(f"[*] Resume consistency verified: sampling/seed fingerprint matches {resume_partial}.")
+    write_sampling_meta(checkpoint_path, current_sampling_meta)
+
+    # 7. Precision quoting
+    if client is None:
+        client = AlchemyAuditClient()
     quoted_results, quote_stats = execute_precision_quotes(
         client=client,
         sampled_candidates=sampled_candidates,
         resolved_pools=resolved_pools,
+        median_gas_used=median_gas_used,
+        checkpoint_every=checkpoint_every,
+        checkpoint_path=checkpoint_path,
+        resumed_lookup=resumed_lookup,
+        quoter_sol_file=quoter_sol_file,
     )
 
-    # 5. Neyman stratified extrapolation
-    extrapolation_results = compute_neyman_stratified_extrapolation(
-        integrity_file=INTEGRITY_FILE,
-        strata_meta=strata_meta,
-        quoted_results=quoted_results,
-    )
-
-    daily_ub = extrapolation_results["daily_upper_bound_usdg"]
-    tail_sum = extrapolation_results["tail_stratum_summary"]
-    tail_pos_count = tail_sum["tail_net_positive_count"]
-    tail_pos_profit = tail_sum["tail_positive_profit_sum_usdg"]
-    tail_daily_contrib = tail_sum["tail_daily_contribution_usdg"]
-
-    net_pos_pct = quote_stats["net_positive_percentage"]
-    n_pos = quote_stats["net_positive_count"]
-    n_total = quote_stats["total_sampled"]
-    v4_unsupported = quote_stats["v4_unsupported"]
-
-    # 6. Dynamic variable-driven conclusion sentence
-    if n_pos > 0:
-        verdict_str = (
-            f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
-            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
-            f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
-            f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
-            f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。"
-        )
-    else:
-        verdict_str = (
-            f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
-            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
-            f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
-            f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
-            f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。"
-        )
-
-    # 7. Audit verification samples (top 3 valid QUOTED samples)
+    # 8. Persist quote details BEFORE extrapolation (so quotes are NEVER lost even on unhandled crash)
     valid_samples = [qr for qr in quoted_results if qr.get("status") == "QUOTED"][:3]
     audit_samples = []
     for s in valid_samples:
@@ -1249,10 +1539,107 @@ def run_full_radar(
             "raw_leg2_out": s.get("leg2_out_raw"),
         })
 
-    report_data = {
+    initial_report_data = {
         "schema_version": "ats-radar-full-coverage/1.2",
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "status": "COMPUTED_OFFLINE_AND_ONCHAIN",
+        "status": "QUOTING_FINISHED_EXTRAPOLATION_PENDING",
+        "extrapolation_status": "PENDING",
+        "extrapolation_error": None,
+        "conclusion": "Quoting complete; extrapolation pending.",
+        "market_coverage": {
+            "total_swap_events": total_swaps,
+            "resolvable_swap_events": resolvable_swaps,
+            "coverage_rate": reg_doc.get("coverage_rate", 0.0),
+            "coverage_percentage": coverage_pct,
+            "venue_breakdown": venue_breakdown,
+            "v4_resolution_summary": v4_summary,
+        },
+        "episode_summary": {
+            "raw_candidate_ticks_before_dedup": raw_candidate_ticks,
+            "total_episodes_after_dedup": len(episodes),
+            "deduplication_compression_ratio": round(dedup_ratio, 2),
+            "stale_counterparty_ticks_filtered": stale_counterparty_ticks,
+            "max_freshness_blocks": max_freshness_blocks,
+            "gap_bps_distribution": gap_dist,
+            "excess_bps_distribution": excess_dist,
+            "peak_excess_bps_distribution": peak_excess_dist,
+            "episode_duration_blocks_distribution": duration_dist,
+            "total_pairs_with_episodes": len(pair_episode_counts),
+        },
+        "incumbent_baseline_status": incumbent_status,
+        "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
+        "precision_quoting_results": quote_stats,
+        "neyman_stratified_extrapolation_summary": None,
+        "tail_stratum_metrics": None,
+        "strata_breakdown_table": [],
+        "audit_verification_samples": audit_samples,
+        "rpc_cu_consumed_by_lane": client.lane_cu_consumed,
+        "sampled_episodes": quoted_results,
+    }
+    output_report.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_report, "w", encoding="utf-8") as f:
+        json.dump(initial_report_data, f, indent=2)
+
+    # 9. Neyman stratified extrapolation (protected against any exception)
+    extrapolation_results = None
+    extrapolation_status = "SUCCESS"
+    extrapolation_error = None
+    try:
+        extrapolation_results = compute_neyman_stratified_extrapolation(
+            integrity_file=integrity_file,
+            strata_meta=strata_meta,
+            quoted_results=quoted_results,
+        )
+    except Exception as e:
+        extrapolation_status = "FAILED"
+        extrapolation_error = f"{type(e).__name__}: {str(e)}"
+        print(f"[!] Warning: Neyman stratified extrapolation failed ({extrapolation_error}). Quote details safely written to disk.")
+
+    net_pos_pct = quote_stats["net_positive_percentage"]
+    n_pos = quote_stats["net_positive_count"]
+    n_total = quote_stats["total_sampled"]
+    v4_unsupported = quote_stats["v4_unsupported"]
+
+    if extrapolation_status == "SUCCESS" and extrapolation_results is not None:
+        daily_ub = extrapolation_results["daily_upper_bound_usdg"]
+        tail_sum = extrapolation_results["tail_stratum_summary"]
+        tail_pos_count = tail_sum["tail_net_positive_count"]
+        tail_pos_profit = tail_sum["tail_positive_profit_sum_usdg"]
+        tail_daily_contrib = tail_sum["tail_daily_contribution_usdg"]
+
+        if n_pos > 0:
+            verdict_str = (
+                f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
+                f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
+                f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
+                f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
+                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。"
+            )
+        else:
+            verdict_str = (
+                f"RH 全市场可定价池覆盖率 {coverage_pct}（含 V4 真实解析）；"
+                f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
+                f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
+                f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
+                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。"
+            )
+    else:
+        daily_ub = None
+        tail_sum = None
+        verdict_str = (
+            f"RH 全市场可定价池覆盖率 {coverage_pct}；"
+            f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
+            f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
+            f"外推计算异常（{extrapolation_error}），外推状态记录为 FAILED，理论日上界无法折算，原因是外推异常；"
+            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。"
+        )
+
+    final_report_data = {
+        "schema_version": "ats-radar-full-coverage/1.2",
+        "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "status": "COMPUTED_OFFLINE_AND_ONCHAIN" if extrapolation_status == "SUCCESS" else "PARTIAL_EXTRAPOLATION_FAILED",
+        "extrapolation_status": extrapolation_status,
+        "extrapolation_error": extrapolation_error,
         "conclusion": verdict_str,
         "market_coverage": {
             "total_swap_events": total_swaps,
@@ -1274,41 +1661,61 @@ def run_full_radar(
             "episode_duration_blocks_distribution": duration_dist,
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
+        "incumbent_baseline_status": incumbent_status,
+        "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
         "precision_quoting_results": quote_stats,
         "neyman_stratified_extrapolation_summary": extrapolation_results,
         "tail_stratum_metrics": tail_sum,
-        "strata_breakdown_table": extrapolation_results["strata_breakdown"],
+        "strata_breakdown_table": extrapolation_results["strata_breakdown"] if extrapolation_results else [],
         "audit_verification_samples": audit_samples,
         "rpc_cu_consumed_by_lane": client.lane_cu_consumed,
         "sampled_episodes": quoted_results,
     }
 
-    output_report.parent.mkdir(parents=True, exist_ok=True)
     with open(output_report, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, indent=2)
+        json.dump(final_report_data, f, indent=2)
 
-    print(f"[✓] Full coverage radar report written to {output_report}")
+    print(f"[✓] Full coverage radar report written to {output_report} (partial kept at {checkpoint_path})")
     print(f"[*] Conclusion: {verdict_str}")
-    return report_data
+    return final_report_data
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Full Market Opportunity Radar Pipeline (R13-H3)")
     parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     parser.add_argument("--output", type=Path, default=OUTPUT_REPORT)
+    parser.add_argument("--registry-file", type=Path, default=REGISTRY_FILE)
+    parser.add_argument("--integrity-file", type=Path, default=INTEGRITY_FILE)
+    parser.add_argument("--incumbent-file", type=Path, default=None)
+    parser.add_argument("--quoter-sol-file", type=Path, default=QUOTER_SOL_FILE)
     parser.add_argument("--tail", type=int, default=500)
     parser.add_argument("--body-strata", type=int, default=10)
     parser.add_argument("--samples-per-stratum", type=int, default=30)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-freshness", type=int, default=50)
+    parser.add_argument("--checkpoint-every", type=int, default=100)
+    parser.add_argument("--resume-partial", type=Path, default=None)
     args = parser.parse_args()
 
-    run_full_radar(
-        raw_dir=args.raw_dir,
-        output_report=args.output,
-        tail_count=args.tail,
-        body_strata_count=args.body_strata,
-        samples_per_stratum=args.samples_per_stratum,
-        random_seed=args.seed,
-        max_freshness_blocks=args.max_freshness,
-    )
+    try:
+        run_full_radar(
+            raw_dir=args.raw_dir,
+            output_report=args.output,
+            registry_file=args.registry_file,
+            integrity_file=args.integrity_file,
+            incumbent_file=args.incumbent_file,
+            quoter_sol_file=args.quoter_sol_file,
+            tail_count=args.tail,
+            body_strata_count=args.body_strata,
+            samples_per_stratum=args.samples_per_stratum,
+            random_seed=args.seed,
+            max_freshness_blocks=args.max_freshness,
+            checkpoint_every=args.checkpoint_every,
+            resume_partial=args.resume_partial,
+        )
+    except PreflightError as pe:
+        print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)
+        sys.exit(1)
+    except ResumeMismatchError as rme:
+        print(f"[!] RESUME CONSISTENCY ERROR:\n{rme}", file=sys.stderr)
+        sys.exit(1)
