@@ -500,3 +500,119 @@ def test_execute_precision_quotes_bsc_block_unavailable():
     )
     assert stats["block_unavailable_count"] == 1
     assert results[0]["status"] == "BLOCK_UNAVAILABLE"
+
+
+# --------------------------------------------------------------------------------------
+# R14-BSCSIZE: amount grid is USD notional, converted to quote-token raw units PER
+# EPISODE via quote_usd_price -- never treated as already being in quote-token units.
+# --------------------------------------------------------------------------------------
+
+from tools.bsc_radar_scanner import usd_grid_to_raw_amounts
+
+
+def test_usd_grid_to_raw_amounts_wbnb_price_hand_computed():
+    # At WBNB/USD = 700.0, $25 USD = 25/700 WBNB = 0.035714285714... WBNB (18 decimals).
+    grid = [25.0, 100.0, 300.0, 1000.0]
+    price = 700.0
+    raw = usd_grid_to_raw_amounts(grid, price, 18)
+    expected = [round((usd / price) * 10**18) for usd in grid]
+    assert raw == expected
+    # Sanity: $25 at $700/WBNB must be far below 1 WBNB (~0.0357 WBNB), not 25 WBNB --
+    # this is exactly the defect being fixed (the old code would have produced 25*1e18).
+    assert raw[0] == pytest.approx(0.03571428571428571 * 10**18, rel=1e-9)
+    assert raw[0] < 10**18  # less than 1 WBNB, not 25 WBNB
+
+
+def test_usd_grid_to_raw_amounts_usdt_price_is_unchanged_identity():
+    # At quote_usd_price=1.0 (a stablecoin), USD amounts ARE quote-token units --
+    # the pre-fix behavior for USDT/USDC episodes was already correct by coincidence,
+    # and must stay correct after the fix.
+    grid = [25.0, 100.0, 300.0, 1000.0, 3000.0]
+    raw = usd_grid_to_raw_amounts(grid, 1.0, 18)
+    assert raw == [int(usd * 10**18) for usd in grid]
+
+
+def test_execute_precision_quotes_bsc_wbnb_episode_sends_usd_converted_amounts():
+    """Full integration check: for a WBNB-quoted episode, the calldata actually sent to
+    the quoter must carry amounts computed from the USD grid divided by the real
+    WBNB/USD price fetched from the anchor pool at that block -- not the raw USD figures
+    themselves reinterpreted as WBNB wei (the actual defect the main reviewer found)."""
+    pool_market = _base_pool_market()
+    other_token = "0xdddddddddddddddddddddddddddddddddddddddd"
+    wbnb_pool_a = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    wbnb_pool_b = "0xffffffffffffffffffffffffffffffffffffffff"
+    pool_market[wbnb_pool_a] = {"base": other_token, "quote": WBNB, "version": "V3",
+                                 "fee_bps": 5.0, "token0": WBNB, "token1": other_token}
+    pool_market[wbnb_pool_b] = {"base": other_token, "quote": WBNB, "version": "V3",
+                                 "fee_bps": 30.0, "token0": WBNB, "token1": other_token}
+    quote_tokens = _base_quote_tokens()
+    ep = {
+        "episode_id": "ep-wbnb", "pool_a": wbnb_pool_a, "pool_b": wbnb_pool_b,
+        "base_token": other_token, "quote_token": WBNB, "open_block": 100,
+    }
+    # 1000 WBNB / 700,000 USDT reserves -> WBNB/USD = 700.0 (same anchor pool as elsewhere).
+    reserves_hex = "0x" + _u256(1000 * 10**18) + _u256(700_000 * 10**18)
+    canned = _make_canned_roundtrip_result(
+        size=1, direction=1, leg1_out=1, leg2_out=1, gross_profit=0, model_a=1, model_b=1,
+    )
+    block_info = {100: _make_block("0xblockhash1", base_fee_wei=10**9, gas_used_total=40_000_000, tx_count=100)}
+    client = FakeBscClient(block_info, canned_quote_result=canned, reserves_result=reserves_hex)
+
+    amount_grid_usd = [25.0, 100.0]
+    execute_precision_quotes_bsc(
+        client, [ep], pool_market, quote_tokens, WBNB, USDT, amount_grid_usd,
+    )
+
+    expected_raw = usd_grid_to_raw_amounts(amount_grid_usd, 700.0, 18)
+    quoter_calls = [c for c in client.calls if c[1][0]["to"] == STATE_OVERRIDE_ADDR.lower()]
+    assert len(quoter_calls) == 1
+    calldata = quoter_calls[0][1][0]["data"]
+    for raw_amt in expected_raw:
+        assert _u256(raw_amt) in calldata, f"expected raw amount {raw_amt} not found in quoter calldata"
+    # The OLD (buggy) interpretation would have sent 25*1e18 / 100*1e18 WBNB wei directly
+    # -- assert those do NOT appear, i.e. the fix actually changed the wire bytes.
+    buggy_raw = [int(usd * 10**18) for usd in amount_grid_usd]
+    for bad_amt in buggy_raw:
+        assert _u256(bad_amt) not in calldata
+
+
+def test_amount_grid_usd_change_rejects_resume_via_fingerprint():
+    from tools.bsc_radar_scanner import compute_sampling_fingerprint
+    episodes = [{"episode_id": "e1", "peak_excess_bps": 10.0}]
+    base_kwargs = dict(tail_count=1, body_strata_count=0, samples_per_stratum=0,
+                        random_seed=42, max_freshness_blocks=50, max_excess_bps=50000.0)
+    fp_old = compute_sampling_fingerprint(
+        episodes, quote_params={"amount_grid_usd": [25.0, 100.0, 300.0, 1000.0]}, **base_kwargs,
+    )
+    fp_new = compute_sampling_fingerprint(
+        episodes, quote_params={"amount_grid_usd": [25.0, 100.0, 300.0, 1000.0, 3000.0]}, **base_kwargs,
+    )
+    assert fp_old != fp_new
+    assert fp_old["quote_params"] != fp_new["quote_params"]
+
+
+def test_amount_grid_usd_change_rejects_resume_end_to_end(tmp_path):
+    from tools.bsc_radar_scanner import (
+        write_sampling_meta, validate_resume_consistency, compute_sampling_fingerprint,
+    )
+    from tools.radar_full_scanner import ResumeMismatchError as _RME
+
+    episodes = [{"episode_id": "e1", "peak_excess_bps": 10.0}]
+    base_kwargs = dict(tail_count=1, body_strata_count=0, samples_per_stratum=0,
+                        random_seed=42, max_freshness_blocks=50, max_excess_bps=50000.0)
+    checkpoint_path = tmp_path / "run.partial.jsonl"
+    prior_fp = compute_sampling_fingerprint(
+        episodes, quote_params={"amount_grid_usd": [25.0, 100.0, 300.0, 1000.0]}, **base_kwargs,
+    )
+    write_sampling_meta(checkpoint_path, prior_fp)
+
+    current_fp_same_grid = compute_sampling_fingerprint(
+        episodes, quote_params={"amount_grid_usd": [25.0, 100.0, 300.0, 1000.0]}, **base_kwargs,
+    )
+    validate_resume_consistency(checkpoint_path, current_fp_same_grid)  # must not raise
+
+    current_fp_new_grid = compute_sampling_fingerprint(
+        episodes, quote_params={"amount_grid_usd": [25.0, 100.0, 300.0, 1000.0, 3000.0]}, **base_kwargs,
+    )
+    with pytest.raises(_RME):
+        validate_resume_consistency(checkpoint_path, current_fp_new_grid)
