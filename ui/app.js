@@ -1,5 +1,815 @@
 'use strict';
 
+/* ZH_GLOSSARY_BEGIN */
+const ZH_GLOSSARY = {
+  "fields": {
+    "2026-09-23": "2026-09-23（交易日）",
+    "2026-09-24": "2026-09-24（交易日）",
+    "AFTER_HOURS": "美股盘后",
+    "Borrow": "借款事件",
+    "CreateMarket": "创建市场事件",
+    "FlashLoan": "闪电贷事件",
+    "Liquidate": "清算事件",
+    "OVERNIGHT": "美股夜盘",
+    "PRE_MARKET": "美股盘前",
+    "REGULAR": "美股盘中",
+    "Repay": "还款事件",
+    "Supply": "存款事件",
+    "SupplyCollateral": "存入抵押品事件",
+    "WEEKEND": "周末休市",
+    "Withdraw": "取款事件",
+    "WithdrawCollateral": "提取抵押品事件",
+    "account": "账户",
+    "active_enter_timestamp": "服务启动时间",
+    "active_liquidity_proxy": "活跃流动性代理",
+    "active_pools_census": "活跃资金池普查",
+    "active_pools_in_sample": "样本内活跃池数量",
+    "actual_sampled": "实际采样数量",
+    "address": "合约地址",
+    "after_hours_daily_totals": "盘后每日利润汇总",
+    "after_hours_distribution": "盘后利润分布",
+    "after_hours_profit_usdg": "盘后利润（USDG）",
+    "alchemy_cu": "Alchemy 计算单位",
+    "attempts": "重试尝试次数",
+    "base_fee_wei": "基础费率（Wei）",
+    "block_diff_distribution": "相差块数分布",
+    "block_hash": "区块哈希",
+    "block_span": "观测区块跨度",
+    "block_url": "区块浏览器链接",
+    "blocks_sampled": "采样区块数",
+    "branch": "Git 分支",
+    "broadcast_count": "广播交易次数",
+    "bsc_preflight": "BSC 链预检",
+    "budget_policy": "预算配额策略",
+    "budget_unit": "预算单位",
+    "bytes_by_category": "各类别采集字节数",
+    "bytes_captured": "采集字节数",
+    "calculation_method": "计算方法",
+    "capture_service": "采集服务状态",
+    "cards": "卡片列表",
+    "category": "机会类别",
+    "chain_generation_rate_bps": "出块速率（基点）",
+    "chain_head": "链上最新块高",
+    "ci_verdict": "CI 自动化测试结论",
+    "classification_counts": "套利类型分类统计",
+    "clean_count": "干净样本数量",
+    "clean_daily_upper_bound_usdg": "干净样本组每日理论上界（USDG）",
+    "clean_profit_sum_usdg": "干净样本组累计净利（USDG）",
+    "close_block": "错价消失块高",
+    "close_tx": "错价消失交易（吃掉机会的交易）",
+    "close_tx_hash": "错价消失交易（吃掉机会的交易）",
+    "close_tx_url": "错价消失交易链接",
+    "closed_count": "关闭套利次数",
+    "closer": "抢先成交者地址",
+    "closer_address": "抢先成交者地址",
+    "closer_url": "抢先成交者浏览器链接",
+    "competitor_census_preview": "竞争对手普查预览",
+    "conclusion": "主线结论",
+    "contract_address": "合约地址",
+    "corporate_action_events": "公司行动事件数",
+    "corporate_actions": "公司行动监控",
+    "count": "数量",
+    "coverage_meets_threshold": "覆盖率是否达标",
+    "coverage_of_history": "历史覆盖情况",
+    "coverage_percentage": "覆盖率百分比",
+    "coverage_rate": "覆盖率",
+    "coverage_ratio": "覆盖率",
+    "coverage_status": "覆盖状态",
+    "created_at_utc": "创建时间（UTC）",
+    "cu_consumed": "已消耗计算单位（CU）",
+    "cu_consumed_task1": "任务1消耗计算单位（CU）",
+    "cu_usage_ratio": "计算单位使用比例",
+    "cumulative_unquoted_episodes": "累计未报价错价事件数",
+    "current_status": "当前运行状态",
+    "cyclic_arb": "环形套利",
+    "cyclic_arb_unverified_profit": "环形套利未验证利润",
+    "cyclic_arb_verified_profit": "环形套利已验证利润",
+    "cyclic_arbitrages": "环形套利机会",
+    "cyclic_arbs_detected": "检出环形套利数",
+    "cyclic_arbs_verified_profit": "环形套利已验证利润",
+    "cyclic_rate": "环形套利比例",
+    "daily_capacity_by_scope": "各范围每日容量",
+    "daily_extrapolation": "每日推算数据",
+    "daily_mean_usdg": "日均金额（USDG）",
+    "daily_totals": "每日汇总数据",
+    "daily_upper_bound": "每日理论上界",
+    "daily_upper_bound_missing_reason": "每日上界缺失原因",
+    "daily_upper_bound_usdg": "每日理论上界（USDG）",
+    "data_window": "数据观测窗口",
+    "decision_detail": "裁决详细说明",
+    "degenerate_reason": "样本不足退化原因",
+    "deploy_count": "合约部署次数",
+    "direction": "交易方向",
+    "disk": "磁盘状态",
+    "divergence_summary": "价差偏离概要",
+    "durable_block": "已安全落盘块高",
+    "durable_source": "落盘数据源",
+    "duration_blocks": "持续区块数",
+    "dynamic_fee_pools": "动态费率池数量",
+    "end": "结束位置",
+    "endpoint_alias": "节点接入别名",
+    "endpoints": "节点配置列表",
+    "episode_id": "错价事件编号",
+    "eth_price_usd": "ETH 价格（USD）",
+    "evaluated_at": "评估时间",
+    "event_signatures": "事件签名列表",
+    "events": "事件明细",
+    "events_detected_count": "检出事件数量",
+    "evidence_badge": "证据可信度等级",
+    "evidence_grade": "证据可信度等级",
+    "exact_quoter_coverage": "精确报价器覆盖情况",
+    "exact_quotes": "精确往返报价",
+    "excess_bps": "超额价差（基点）",
+    "exec_main_pid": "主进程号（PID）",
+    "explorer_url": "区块浏览器链接",
+    "extrapolation_formula": "数据推算公式",
+    "f1_verdict": "F1 判定结果",
+    "feed_connection": "Feed 实时流连接状态",
+    "flash_sources_census": "闪电贷资金来源普查",
+    "forward_capture_start": "向前采集起始块",
+    "forward_capture_start_time": "向前采集启动时间",
+    "free_gb": "磁盘剩余空间（GB）",
+    "gap_coverage": "历史缺口覆盖率",
+    "gap_index": "缺口索引编号",
+    "gaps": "缺口明细列表",
+    "gaps_count": "历史缺口数量",
+    "gas_cost_distribution_usdg": "Gas 成本分布（USDG）",
+    "gas_cost_usdg": "Gas 成本（USDG）",
+    "generated_at": "生成时间",
+    "generated_at_utc": "生成时间（UTC）",
+    "git": "Git 版本信息",
+    "gross_profit_distribution_usdg": "毛利分布（USDG）",
+    "gross_profit_usdg": "毛利（USDG）",
+    "head_block": "链上最新块高",
+    "head_lag": "链头落后状态",
+    "head_lag_series": "链头延迟时序数据",
+    "hooked_pools": "含 Hook 资金池数量",
+    "hourly_files_count": "每小时分段文件数量",
+    "http_429_count": "被限流次数（HTTP 429）",
+    "input_manifest": "输入清单哈希",
+    "integrity_gaps": "数据完整性缺口",
+    "integrity_gaps_reason": "完整性缺口校验说明",
+    "intent_and_solver_flows": "意图与求解器交易流",
+    "is_active": "是否运行中",
+    "is_degenerate": "是否样本不足（退化）",
+    "is_net_positive": "净利润是否为正",
+    "last_block": "错价最后一次出现的块高",
+    "last_durable_block": "已安全落盘块高",
+    "last_observed_head": "最新观测到链上块高",
+    "last_radar_run": "雷达末次运行状态",
+    "last_refreshed_at_et": "最新刷新时间（美东）",
+    "last_refreshed_at_utc": "最新刷新时间（UTC）",
+    "last_tx": "错价最后一次出现的交易",
+    "last_updated_utc": "最新更新时间（UTC）",
+    "latest_hourly_file": "最新每小时分段文件",
+    "latest_run": "最新一轮运行情况",
+    "liquidity": "流动性",
+    "live_pnl": "实盘盈亏",
+    "mainline_conclusion": "主线研判结论",
+    "market_ready": "是否达到上线标准",
+    "max": "最大值",
+    "max_peak_excess_bps": "最大超额价差峰值（基点）",
+    "mean": "平均值",
+    "mean_gas_used": "平均 Gas 消耗",
+    "mean_net_profit_usdg": "平均净利（USDG）",
+    "message": "提示信息",
+    "metrics_summary": "核心指标概要",
+    "min": "最小值",
+    "missing_reason": "数据缺失原因说明",
+    "monitoring_status": "监控运行状态",
+    "monthly_hard_cap": "月度硬上限",
+    "morpho_blue_address": "Morpho Blue 合约地址",
+    "net_positive_count": "净利为正数量",
+    "net_positive_ratio": "净利为正比例",
+    "net_positive_samples_count": "净利为正样本数",
+    "net_profit_distribution_usdg": "净利分布（USDG）",
+    "net_profit_samples": "净利样本列表",
+    "net_profit_sum_usdg": "净利总和（USDG）",
+    "net_profit_usdg": "净利（USDG）",
+    "observed_events_count": "观测事件数量",
+    "observed_trading_days": "观测交易日列表",
+    "observed_trading_days_count": "观测交易日天数",
+    "open_block": "错价出现块高",
+    "open_date": "错价出现日期",
+    "open_time_utc": "错价出现时间（UTC）",
+    "open_tx": "错价出现交易",
+    "open_tx_hash": "错价出现交易",
+    "open_tx_url": "错价出现交易链接",
+    "opportunity_count": "套利机会数量",
+    "optimal_trade_size_usdg": "最优下单金额（USDG）",
+    "other_profit_usdg": "其他利润（USDG）",
+    "other_topics": "其他事件主题",
+    "p10": "10 分位",
+    "p50": "中位数",
+    "p90": "90 分位",
+    "p99": "99 分位",
+    "page_id": "页面编号",
+    "paid_rpc_cost_usd": "付费 RPC 成本（USD）",
+    "pair": "交易对",
+    "peak_excess_bps": "最大超额价差（基点）",
+    "pending_backlog_blocks": "待处理积压块数",
+    "percentage_by_category": "各类别占比百分比",
+    "plain_pools": "常规资金池数量",
+    "pool_a": "资金池 A",
+    "pool_b": "资金池 B",
+    "pools": "资金池列表",
+    "pools_tracked": "追踪资金池数量",
+    "preempted_count": "被抢先成交数量",
+    "preempted_percentage": "被抢先百分比",
+    "preempted_ratio": "被抢先比例",
+    "preempted_summary": "被抢先统计概要",
+    "profit_sum_usdg": "累计利润总和（USDG）",
+    "profit_weighted_survival_blocks": "利润加权存续块数",
+    "protocol_breakdown": "协议细分构成",
+    "pure_weth_daily_upper_bound_usdg": "纯 WETH 交易对每日理论上界（USDG）",
+    "q0_estimate": "最优下单量估计",
+    "q0_estimate_usdg": "最优下单金额估计（USDG）",
+    "quoter_raw_return_leg1": "第1腿报价器原始返回",
+    "quoter_raw_return_leg2": "第2腿报价器原始返回",
+    "ramses_pancake_swaps": "RAMSES 与 Pancake 交易数",
+    "ramses_v3": "RAMSES V3 资金池",
+    "random_seed": "随机抽样种子",
+    "rank": "排名",
+    "recent_20_opportunities": "最近 20 个已验证套利机会",
+    "recent_capture_summary": "最近采集概要",
+    "recent_episodes_sample": "最近错价事件抽样",
+    "recent_runs": "最近运行轮次列表",
+    "reclassification_note": "重分类规则说明",
+    "records_captured": "采集记录数",
+    "regular_profit_usdg": "盘中正常时段利润（USDG）",
+    "request_count": "请求总次数",
+    "requested_start_block": "请求起始块高",
+    "route_trials": "路径测试次数",
+    "router_trade": "路由交易方式",
+    "rpc_requests_count": "节点请求次数",
+    "run_id": "运行编号",
+    "safety_invariants": "安全约束不变量",
+    "same_pool_excluded_count": "同池排除数量",
+    "sample_count_n": "样本数",
+    "sampled_day_episodes": "当日抽样错价事件数",
+    "samples": "样本列表",
+    "samples_within_target": "达标样本数量",
+    "sampling_parameters": "抽样参数设置",
+    "scanned_range": "已扫描区块范围",
+    "schema_version": "结构规范版本",
+    "segments_created": "生成分段文件数",
+    "service_name": "系统服务名称",
+    "session": "市场时段",
+    "session_breakdown": "各市场时段明细",
+    "session_counts": "各市场时段数量",
+    "sha": "代码版本号（Git SHA）",
+    "signature": "函数或事件签名",
+    "signing_count": "私钥签名次数",
+    "simulation_summary": "执行模拟概要",
+    "snapshot_utc": "快照生成时间（UTC）",
+    "solver_or_other": "求解器或其他交易",
+    "solver_volume_events": "求解器交易量事件数",
+    "source": "数据来源",
+    "span_blocks": "跨度区块数",
+    "start": "起始位置",
+    "status": "状态",
+    "status_timestamp": "状态时间戳",
+    "stock_tokens_count": "股票代币机会数",
+    "stock_tokens_daily_status": "股票代币每日状态判定",
+    "stock_tokens_daily_upper_bound_usdg": "股票代币每日理论上界（USDG）",
+    "stock_tokens_total_profit_usdg": "股票代币累计利润（USDG）",
+    "stop_reason": "停止运行原因",
+    "sum": "总和",
+    "summary": "概要统计",
+    "survival_blocks_percentiles": "存续块数分位数分布",
+    "swaps": "交易（Swap）",
+    "symbol": "代币代码",
+    "t_open_ms": "错价出现相对时刻（毫秒）",
+    "target_compliance_ratio": "目标达标率",
+    "target_max_lag_blocks": "目标最大容忍落后块数",
+    "target_met": "目标是否达标",
+    "tiers_preview": "分档梯队预览",
+    "time_et": "时间（美东）",
+    "timestamp_utc": "时间戳（UTC）",
+    "title": "页面标题",
+    "token": "代币",
+    "top20_pools_count": "前 20 资金池数量",
+    "top_10_closers": "前 10 抢先成交者",
+    "top_10_contracts": "前 10 交易合约",
+    "top_10_tokens": "前 10 股票代币",
+    "topic_byte_distribution": "主题日志字节分布",
+    "topic_hash": "主题哈希",
+    "total_attributed_bytes": "总归属字节数",
+    "total_covered_blocks": "已覆盖总块数",
+    "total_day_episodes": "当日错价事件总数",
+    "total_dex_swaps": "DEX 交易总数",
+    "total_episodes": "错价事件总数",
+    "total_episodes_sampled": "抽样错价事件总数",
+    "total_estimated_volume_usdg": "预估总交易量（USDG）",
+    "total_fee_revenue_usdg": "手续费总收入（USDG）",
+    "total_gb": "磁盘总容量（GB）",
+    "total_lvr_approx_usdg": "LVR 逆向选择损失估算（USDG）",
+    "total_net_lp_value_usdg": "流动性提供者（LP）净价值（USDG）",
+    "total_net_profit_usdg": "净利总额（USDG）",
+    "total_pools_created": "已创建资金池总数",
+    "total_positive_profit_usdg": "正净利总和（USDG）",
+    "total_profit_proxy_usdg": "利润估算代理总额（USDG）",
+    "total_span_blocks": "总覆盖区块跨度",
+    "total_swaps_top20": "前 20 池交易总数",
+    "tracked_tokens": "追踪代币列表",
+    "trading_day": "交易日",
+    "trading_day_summary": "交易日汇总统计",
+    "uniswap_v3": "Uniswap V3 资金池",
+    "uniswap_v4": "Uniswap V4 资金池",
+    "unquoted_count": "未报价错价事件数",
+    "unquoted_summary": "未报价统计概要",
+    "unsupported_pool_type_count": "不支持的资金池类型数量",
+    "used_pct": "已使用百分比",
+    "valid_quoted_count": "有效报价数量",
+    "verdict": "裁决判定",
+    "watermark_status": "磁盘水位状态",
+    "window_duration_seconds": "观测窗口持续秒数"
+  },
+  "enums": {
+    "MEASURED": "实测",
+    "ASSUMED": "假设值",
+    "UNKNOWN": "未知",
+    "DEGENERATE": "样本不足（不计入结论）",
+    "VALID": "有效",
+    "ACTIVE": "运行中",
+    "STANDBY": "待机",
+    "HEALTHY": "健康",
+    "CATCHING_UP": "正在追赶链上最新块",
+    "PARTIAL_COVERAGE": "部分覆盖",
+    "PARTIAL_CAPTURE": "部分采集",
+    "QUOTED": "已精确报价",
+    "MAINSTREAM": "主流交易对",
+    "CLEAN": "干净样本组",
+    "CENTRALLY_CONTROLLED": "中心化控制代币",
+    "REALIZED_ARB": "已实现套利",
+    "REGULAR": "美股盘中",
+    "AFTER_HOURS": "美股盘后",
+    "PRE_MARKET": "美股盘前",
+    "OVERNIGHT": "美股夜盘",
+    "WEEKEND": "周末休市",
+    "F1_PASS": "热端采集达标",
+    "ALL_INVARIANTS_HELD": "安全约束全部成立",
+    "STOP_REASON_DURATION_REACHED": "到达预定时长后停止",
+    "FORWARD_CAPTURE_CONFIGURED": "已配置向前采集",
+    "ACTIVE_LOG_SCAN": "链上日志扫描中",
+    "NOT_GENERATED": "尚未生成",
+    "PASSED": "通过",
+    "OK": "正常",
+    "TRUE": "是",
+    "FALSE": "否",
+    "COMPLETE": "采集完整",
+    "COMPUTE_UNITS": "计算单位（CU）",
+    "EMPIRICAL_EPISODES_ANALYZED": "实测错价事件已分析",
+    "IN_SPEC": "符合规格指标",
+    "ISOLATED_ROLES_NO_CROSS_ACCOUNT_AGGREGATION": "角色隔离（禁止跨账户汇总）",
+    "AAPL": "AAPL",
+    "AMZN": "AMZN",
+    "DJT": "DJT",
+    "GLD": "GLD",
+    "META": "META",
+    "MSFT": "MSFT",
+    "NET": "NET",
+    "NFLX": "NFLX",
+    "NVDA": "NVDA",
+    "PLTR": "PLTR",
+    "QQQ": "QQQ",
+    "RAMSES": "RAMSES",
+    "SNDK": "SNDK",
+    "SPCX": "SPCX",
+    "SPY": "SPY",
+    "TSLA": "TSLA"
+  },
+  "tokens": {
+    "2026": "2026年",
+    "09": "9月",
+    "23": "23日",
+    "24": "24日",
+    "account": "账户",
+    "actions": "行为",
+    "action": "行为",
+    "active": "活跃",
+    "actual": "实际",
+    "address": "地址",
+    "after": "盘后",
+    "alchemy": "Alchemy",
+    "all": "全部",
+    "approx": "估算",
+    "arb": "套利",
+    "arbitrages": "套利机会",
+    "arbs": "套利",
+    "at": "时间",
+    "attempts": "尝试次数",
+    "attributed": "归属",
+    "backlog": "积压",
+    "base": "基础",
+    "block": "块高",
+    "blocks": "块数",
+    "bound": "上界",
+    "branch": "分支",
+    "broadcast": "广播",
+    "bsc": "BSC",
+    "budget": "预算",
+    "by": "按",
+    "bytes": "字节数",
+    "calculation": "计算",
+    "capacity": "容量",
+    "capture": "采集",
+    "captured": "已采集",
+    "cards": "卡片",
+    "category": "类别",
+    "census": "普查",
+    "chain": "链",
+    "ci": "CI",
+    "classification": "分类",
+    "clean": "干净",
+    "close": "错价消失",
+    "closed": "已关闭",
+    "closer": "抢先成交者",
+    "compliance": "达标",
+    "conclusion": "结论",
+    "connection": "连接",
+    "contract": "合约",
+    "contracts": "合约",
+    "corporate": "公司",
+    "cost": "成本",
+    "count": "数量",
+    "coverage": "覆盖",
+    "created": "创建",
+    "cu": "CU",
+    "cumulative": "累计",
+    "current": "当前",
+    "cyclic": "环形",
+    "daily": "每日",
+    "data": "数据",
+    "day": "交易日",
+    "days": "交易日数",
+    "decision": "决策",
+    "degenerate": "退化",
+    "deploy": "部署",
+    "detail": "详情",
+    "detected": "已检出",
+    "dex": "DEX",
+    "diff": "差值",
+    "direction": "方向",
+    "disk": "磁盘",
+    "distribution": "分布",
+    "divergence": "价差偏离",
+    "durable": "已落盘",
+    "duration": "持续时间",
+    "dynamic": "动态费率",
+    "end": "结束",
+    "endpoint": "节点",
+    "endpoints": "节点列表",
+    "enter": "进入",
+    "episode": "错价事件",
+    "episodes": "错价事件",
+    "et": "美东时间",
+    "eth": "ETH",
+    "evaluated": "评估",
+    "event": "事件",
+    "events": "事件",
+    "exact": "精确",
+    "excess": "超额价差",
+    "excluded": "排除",
+    "exec": "执行",
+    "explorer": "浏览器",
+    "extrapolation": "推算",
+    "f1": "F1",
+    "fee": "手续费",
+    "feed": "Feed",
+    "file": "文件",
+    "files": "文件数",
+    "flash": "闪电贷",
+    "formula": "公式",
+    "forward": "向前",
+    "free": "剩余",
+    "gap": "缺口",
+    "gaps": "缺口",
+    "gas": "Gas",
+    "gb": "GB",
+    "generation": "生成",
+    "generated": "已生成",
+    "git": "Git",
+    "gross": "毛利",
+    "hard": "硬性",
+    "hash": "哈希",
+    "head": "链上最新块高",
+    "history": "历史",
+    "hourly": "每小时",
+    "hours": "盘后",
+    "http": "HTTP",
+    "429": "429限流",
+    "in": "在",
+    "index": "索引",
+    "input": "输入",
+    "integrity": "完整性",
+    "intent": "意图",
+    "invariants": "不变量",
+    "is": "是否",
+    "lag": "落后",
+    "last": "最新",
+    "latest": "最新",
+    "leg1": "第1腿",
+    "leg2": "第2腿",
+    "liquidity": "流动性",
+    "live": "实盘",
+    "lvr": "LVR",
+    "main": "主",
+    "mainline": "主线",
+    "manifest": "清单",
+    "market": "市场",
+    "max": "最大",
+    "mean": "平均",
+    "meets": "满足",
+    "message": "消息",
+    "method": "方法",
+    "metrics": "指标",
+    "min": "最小",
+    "missing": "缺失",
+    "monitoring": "监控",
+    "monthly": "每月",
+    "morpho": "Morpho",
+    "blue": "Blue",
+    "n": "样本数",
+    "net": "净利",
+    "next": "下一",
+    "node": "节点",
+    "note": "说明",
+    "observed": "观测",
+    "open": "错价出现",
+    "opportunity": "套利机会",
+    "opportunities": "套利机会",
+    "optimal": "最优",
+    "other": "其他",
+    "overview": "总览",
+    "p10": "10 分位",
+    "p50": "中位数",
+    "p90": "90 分位",
+    "p95": "95 分位",
+    "p99": "99 分位",
+    "page": "页面",
+    "paid": "付费",
+    "pair": "交易对",
+    "pancake": "Pancake",
+    "parameters": "参数",
+    "peak": "最大",
+    "pending": "待处理",
+    "percentage": "百分比",
+    "percentiles": "分位数",
+    "pct": "（%）",
+    "pid": "进程号",
+    "plain": "常规",
+    "hooked": "挂钩",
+    "pool": "资金池",
+    "pools": "资金池",
+    "positive": "为正",
+    "pre": "盘前",
+    "preempted": "被抢先",
+    "preflight": "预检",
+    "preview": "预览",
+    "price": "价格",
+    "profit": "利润",
+    "protocol": "协议",
+    "proxy": "代理",
+    "pure": "纯",
+    "q0": "最优下单量估计",
+    "quoter": "报价器",
+    "quotes": "报价",
+    "radar": "雷达",
+    "ramses": "RAMSES",
+    "random": "随机",
+    "range": "范围",
+    "rank": "排名",
+    "rate": "速率",
+    "ratio": "比例",
+    "raw": "原始",
+    "recent": "最近",
+    "reclassification": "重分类",
+    "records": "记录",
+    "refreshed": "刷新",
+    "regular": "盘中",
+    "repay": "还款",
+    "request": "请求",
+    "requested": "已请求",
+    "requests": "请求数",
+    "return": "返回",
+    "route": "路径",
+    "router": "路由",
+    "run": "运行",
+    "runs": "运行",
+    "runtime": "运行时",
+    "safety": "安全",
+    "same": "同池",
+    "sample": "样本",
+    "samples": "样本数",
+    "sampling": "采样",
+    "scanned": "已扫描",
+    "schema": "规范",
+    "seconds": "秒数",
+    "seed": "种子",
+    "segment": "分段",
+    "segments": "分段数",
+    "series": "序列",
+    "service": "服务",
+    "session": "市场时段",
+    "sha": "代码版本号",
+    "signatures": "签名",
+    "signature": "签名",
+    "simulation": "模拟",
+    "size": "规模",
+    "snapshot": "快照",
+    "solver": "求解器",
+    "source": "数据来源",
+    "sources": "来源",
+    "span": "跨度",
+    "start": "起始",
+    "status": "状态",
+    "stock": "股票",
+    "stop": "停止",
+    "sum": "总计",
+    "summary": "概要",
+    "survival": "存续",
+    "swap": "Swap",
+    "swaps": "交易数量",
+    "symbol": "代币代码",
+    "t": "时间",
+    "target": "目标",
+    "threshold": "门槛",
+    "tier": "梯度",
+    "tiers": "梯度",
+    "time": "时间",
+    "timestamp": "时间戳",
+    "title": "标题",
+    "token": "代币",
+    "tokens": "代币",
+    "top": "前",
+    "top10": "前10",
+    "top20": "前20",
+    "topic": "主题",
+    "topics": "主题",
+    "total": "总",
+    "trade": "交易",
+    "trading": "交易",
+    "tracked": "追踪",
+    "trials": "试验",
+    "tx": "交易",
+    "uniswap": "Uniswap",
+    "unquoted": "未报价",
+    "unsupported": "不支持",
+    "unverified": "未核实",
+    "upper": "上界",
+    "url": "链接",
+    "usd": "USD",
+    "usdg": "（USDG）",
+    "used": "已用",
+    "usage": "用量",
+    "utc": "（UTC时间）",
+    "v2": "V2 ",
+    "v3": "V3 ",
+    "v4": "V4 ",
+    "valid": "有效",
+    "value": "价值",
+    "verdict": "裁决",
+    "verified": "已验证",
+    "version": "版本",
+    "volume": "交易量",
+    "watermark": "水位",
+    "weekend": "周末",
+    "weighted": "加权",
+    "wei": "Wei",
+    "weth": "WETH",
+    "window": "窗口",
+    "with": "附带",
+    "within": "在内",
+    "bps": "价差（基点）",
+    "share": "份额"
+  }
+};
+/* ZH_GLOSSARY_END */
+
+function zhLabel(key) {
+  if (key === null || key === undefined) return '';
+  const k = String(key);
+  if (ZH_GLOSSARY.fields && Object.prototype.hasOwnProperty.call(ZH_GLOSSARY.fields, k)) {
+    return ZH_GLOSSARY.fields[k];
+  }
+  if (ZH_GLOSSARY.tokens && k.includes('_')) {
+    const parts = k.split('_');
+    if (parts.length > 0 && parts.every(p => Object.prototype.hasOwnProperty.call(ZH_GLOSSARY.tokens, p))) {
+      return parts.map(p => ZH_GLOSSARY.tokens[p]).join('');
+    }
+  }
+  return k;
+}
+
+function zhEnum(val) {
+  if (typeof val === 'string' && /^[A-Z][A-Z0-9_]*$/.test(val)) {
+    if (ZH_GLOSSARY.enums && Object.prototype.hasOwnProperty.call(ZH_GLOSSARY.enums, val)) {
+      return ZH_GLOSSARY.enums[val];
+    }
+  }
+  return val;
+}
+
+const LOWER_STATUS_MAP = {
+  'active': '运行中',
+  'inactive': '未运行',
+  'failed': '失败',
+  'activating': '启动中'
+};
+
+function isFormulaString(str, key = null) {
+  if (typeof str !== 'string') return false;
+  if (key && (key === 'calculation_method' || key === 'extrapolation_formula')) {
+    return true;
+  }
+  if (str.includes('sum(positive net profits in day)') || str.includes('sum(positive net profit in day)')) {
+    return true;
+  }
+  if ((str.includes('*') || str.includes('=') || str.includes('/')) && /[a-z]+_[a-z]+/.test(str) && !str.startsWith('http') && !str.startsWith('/')) {
+    return true;
+  }
+  return false;
+}
+
+function zhText(str, key = null) {
+  if (typeof str !== 'string' || !str) return str;
+
+  // b) 小写状态值映射（仅在键名含 status 或 is_active 时生效）
+  if (key) {
+    const lk = String(key).toLowerCase();
+    if (lk.includes('status') || lk.includes('is_active')) {
+      const lower = str.trim().toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(LOWER_STATUS_MAP, lower)) {
+        return LOWER_STATUS_MAP[lower];
+      }
+    }
+  }
+
+  let text = str;
+
+  // d) 公式字符串翻译
+  if (isFormulaString(text, key)) {
+    text = text.replace(/sum\(positive net profits in day\)/g, '当日正净利之和');
+    text = text.replace(/sum\(positive net profit in day\)/g, '当日正净利之和');
+    text = text.replace(/\b[a-z][a-z0-9_]+\b/g, match => {
+      if (match.includes('_')) {
+        const lbl = zhLabel(match);
+        return lbl !== match ? lbl : match;
+      }
+      return match;
+    });
+  }
+
+  // c) 已知英文句式正则模板翻译
+  text = text.replace(
+    /Continuous window of ([\d.]+)s \(([\d.]+)h\) with (\d+) samples \(since ([^)]+)\)/g,
+    '连续观测窗口 $1 秒（$2 小时），共 $3 个样本（起始于 $4）'
+  );
+  text = text.replace(
+    /(\d+)\s+records\s+captured\s+across\s+(\d+)\s+segment(?:\(s\)|s)?/g,
+    '共采集 $1 条记录，分布在 $2 个分段文件'
+  );
+  text = text.replace(
+    /(\d+)\s+records\s+captured\b/g,
+    '共采集 $1 条记录'
+  );
+
+  // a) 字符串中嵌入的大写枚举词替换
+  text = text.replace(/\b[A-Z][A-Z0-9_]{2,}\b/g, match => {
+    if (ZH_GLOSSARY.enums && Object.prototype.hasOwnProperty.call(ZH_GLOSSARY.enums, match)) {
+      const trans = ZH_GLOSSARY.enums[match];
+      if (trans && trans !== match) {
+        return trans;
+      }
+    }
+    return match;
+  });
+
+  return text;
+}
+
+function cleanMissingReason(reason) {
+  if (!reason) return '未就绪';
+  let r = String(reason).trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    if ((r.startsWith('—（未知：') || r.startsWith('—（未知:') || r.startsWith('—(未知:') || r.startsWith('—(未知：')) && (r.endsWith('）') || r.endsWith(')'))) {
+      const colonIdx = (r.indexOf(':') > -1 && r.indexOf(':') < 6) ? r.indexOf(':') : r.indexOf('：');
+      r = r.slice(colonIdx + 1, -1).trim();
+      changed = true;
+      continue;
+    }
+    if (r.startsWith('未知：') || r.startsWith('未知:')) {
+      r = r.slice(3).trim();
+      changed = true;
+      continue;
+    }
+  }
+  return r ? zhText(r) : '未就绪';
+}
+
 /**
  * RH ATS Read-Only Dashboard Controller (Audit 12 & 13 Reconstruction)
  * 1. Dynamically fetched from /api/panel/*.
@@ -192,16 +1002,19 @@ function formatMetricValue(key, val) {
     return '—';
   }
   if (typeof val === 'boolean') {
-    return val ? '是 (TRUE)' : '否 (FALSE)';
+    return val ? '是' : '否';
   }
   if (typeof val === 'string') {
-    if (val.startsWith('0x') || val.length > 20) {
+    if (val.startsWith('0x') && val.length > 20) {
       return val;
+    }
+    if (/^[A-Z][A-Z0-9_]*$/.test(val)) {
+      return zhEnum(val);
     }
   }
 
   if (isRawKey(key)) {
-    return String(val);
+    return typeof val === 'string' ? zhText(val, key) : String(val);
   }
 
   if (typeof val === 'number') {
@@ -218,7 +1031,7 @@ function formatMetricValue(key, val) {
     }
   }
 
-  return String(val);
+  return typeof val === 'string' ? zhText(val, key) : String(val);
 }
 
 function downsampleSeries(points, maxPoints = 500) {
@@ -248,27 +1061,55 @@ function createValSpan(val, missingReason = null, key = null) {
   const span = document.createElement('span');
   if (val === null || val === undefined) {
     span.className = 'val-missing';
-    const reason = missingReason || '未就绪';
+    const reason = cleanMissingReason(missingReason);
     span.textContent = `—（未知：${reason}）`;
+    if (key) span.title = key;
+    return span;
+  }
+  if (typeof val === 'string' && (val.startsWith('—（未知：') || val.startsWith('未知：') || val.startsWith('—(未知:') || val.startsWith('未知:'))) {
+    span.className = 'val-missing';
+    const reason = cleanMissingReason(val);
+    span.textContent = `—（未知：${reason}）`;
+    if (key) span.title = key;
     return span;
   }
   if (typeof val === 'boolean') {
     span.className = val ? 'val-bool-true' : 'val-bool-false';
-    span.textContent = val ? '是 (TRUE)' : '否 (FALSE)';
+    span.textContent = val ? '是' : '否';
+    if (key) span.title = key;
     return span;
   }
   if (isRawKey(key)) {
     span.className = 'val-raw';
-    span.textContent = String(val);
+    if (typeof val === 'string' && /^[A-Z][A-Z0-9_]*$/.test(val)) {
+      span.textContent = zhEnum(val);
+      span.title = val;
+    } else {
+      span.textContent = typeof val === 'string' ? zhText(val, key) : String(val);
+      if (key) span.title = key;
+    }
     return span;
   }
   if (typeof val === 'number') {
     span.className = 'val-num';
     span.textContent = formatMetricValue(key, val);
+    if (key) span.title = key;
+    return span;
+  }
+  if (typeof val === 'string' && /^[A-Z][A-Z0-9_]*$/.test(val)) {
+    span.className = 'val-text';
+    span.textContent = zhEnum(val);
+    span.title = val;
     return span;
   }
   span.className = 'val-text';
-  span.textContent = formatMetricValue(key, val);
+  if (typeof val === 'string' && isFormulaString(val, key)) {
+    span.textContent = zhText(val, key);
+    span.title = val;
+  } else {
+    span.textContent = formatMetricValue(key, val);
+    if (key) span.title = key;
+  }
   return span;
 }
 
@@ -279,18 +1120,20 @@ function createBadge(badge) {
   else if (b === 'ASSUMED') cls = 'badge-assumed';
   const span = document.createElement('span');
   span.className = `badge ${cls}`;
-  span.textContent = b;
+  span.textContent = zhEnum(b);
+  span.title = b;
   return span;
 }
 
 function createCardMeta(data) {
   const windowStr = typeof data.data_window === 'object' && data.data_window !== null
-    ? Object.entries(data.data_window).map(([k, v]) => `${k}: ${v}`).join(' | ')
-    : (data.data_window || '未定义窗口');
+    ? Object.entries(data.data_window).map(([k, v]) => `${zhLabel(k)}: ${zhText(String(v), k)}`).join(' | ')
+    : (data.data_window ? zhText(String(data.data_window)) : '未定义窗口');
 
   const n = data.sample_count_n != null ? formatMetricValue('sample_count_n', data.sample_count_n) : '未知';
   const gen = data.generated_at ? data.generated_at.replace('T', ' ').substring(0, 19) + ' UTC' : '未知时间';
-  const manifest = data.input_manifest ? String(data.input_manifest).substring(0, 8) : '00000000';
+  const rawManifest = data.input_manifest ? String(data.input_manifest) : '00000000';
+  const manifest = rawManifest === 'UNKNOWN' ? '未知' : rawManifest.substring(0, 8);
 
   const cardMeta = createEl('div', 'card-meta');
   const row1 = createEl('div', 'meta-row');
@@ -334,7 +1177,8 @@ function renderOverviewPage(data, container) {
 
   const num1 = createEl('div', 'overview-big-num');
   const isActive = (c1.is_active || 'UNKNOWN').toUpperCase();
-  num1.textContent = isActive;
+  num1.textContent = zhEnum(isActive);
+  num1.title = isActive;
   num1.style.color = isActive === 'ACTIVE' ? 'var(--accent-green)' : 'var(--accent-amber)';
   el1.append(num1);
 
@@ -415,17 +1259,17 @@ function renderOverviewPage(data, container) {
   const posCount = c4.net_positive_samples_count != null ? formatMetricValue('n', c4.net_positive_samples_count) : '—';
   const totSamples = c4.total_episodes_sampled != null ? formatMetricValue('n', c4.total_episodes_sampled) : '—';
   sub4.append(createEl('div', '', `净正样本数: ${posCount} / ${totSamples} 笔`));
-  const upperVal = c4.daily_upper_bound_usdg != null ? `${formatMetricValue('usdg', c4.daily_upper_bound_usdg)} USDG` : (c4.daily_upper_bound_missing_reason || '未知：RADAR_FULL_COVERAGE.json 缺失');
+  const upperVal = c4.daily_upper_bound_usdg != null ? `${formatMetricValue('usdg', c4.daily_upper_bound_usdg)} USDG` : `—（未知：${cleanMissingReason(c4.daily_upper_bound_missing_reason || 'RADAR_FULL_COVERAGE.json 缺失')}）`;
   sub4.append(createEl('div', '', `每日理论上界: ${upperVal}`));
   el4.append(sub4);
   el4.append(createEl('div', 'overview-card-source', `数据源: ${c4.source || 'EXACT_ROUNDTRIP_QUOTES.json'}`));
   grid.append(el4);
 
-  // Card 5: 本月 Alchemy CU 用量占额度的比例
+  // Card 5: 本月 Alchemy 计算单位用量占额度的比例
   const c5 = cardsData.alchemy_cu || {};
   const el5 = createEl('div', 'overview-card');
   const h5 = createEl('div', 'overview-card-header');
-  h5.append(createEl('span', 'overview-card-title', '⑤ Alchemy CU 用量'));
+  h5.append(createEl('span', 'overview-card-title', '⑤ Alchemy 计算单位用量'));
   h5.append(createBadge(c5.evidence_badge || 'UNKNOWN'));
   el5.append(h5);
 
@@ -461,7 +1305,8 @@ function renderOverviewPage(data, container) {
   sub6.append(createEl('div', '', `签名: ${c6.signing_count != null ? c6.signing_count : '—'} 次（硬指标: 0）`));
   sub6.append(createEl('div', '', `广播: ${c6.broadcast_count != null ? c6.broadcast_count : '—'} 次（硬指标: 0）`));
   sub6.append(createEl('div', '', `部署: ${c6.deploy_count != null ? c6.deploy_count : '—'} 次（硬指标: 0）`));
-  sub6.append(createEl('div', '', `全局判定: ${c6.status === 'ALL_INVARIANTS_HELD' ? '全部守恒 (PASSED)' : (c6.status || '未知')}`));
+  const c6Stat = c6.status || 'UNKNOWN';
+  sub6.append(createEl('div', '', `全局判定: ${c6Stat === 'ALL_INVARIANTS_HELD' ? '全部守恒 (通过)' : zhEnum(c6Stat)}`));
   el6.append(sub6);
   el6.append(createEl('div', 'overview-card-source', `数据源: ${c6.source || 'runtime.json'}`));
   grid.append(el6);
@@ -484,31 +1329,32 @@ function renderOverviewPage(data, container) {
   const pureWeth = c7.pure_weth_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.pure_weth_daily_upper_bound_usdg)} USDG` : '—';
   const stockTot = c7.stock_tokens_total_profit_usdg != null ? `$${formatMetricValue('usdg', c7.stock_tokens_total_profit_usdg)} USDG` : '—';
   const stockDaily = c7.stock_tokens_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.stock_tokens_daily_upper_bound_usdg)} USDG` : '—';
-  const stockStat = c7.stock_tokens_daily_status || 'DEGENERATE';
+  const stockStat = zhEnum(c7.stock_tokens_daily_status || 'DEGENERATE');
 
-  sub7.append(createEl('div', '', `CLEAN 日上界 (WETH/USDG 等): ${cleanDaily}`));
+  sub7.append(createEl('div', '', zhText(`CLEAN 日上界 (WETH/USDG 等): ${cleanDaily}`)));
   sub7.append(createEl('div', '', `纯 WETH/USDG 日上界: ${pureWeth}`));
   sub7.append(createEl('div', '', `股票代币累计正净利: ${stockTot} (${c7.stock_tokens_count != null ? c7.stock_tokens_count : '—'} 笔)`));
   sub7.append(createEl('div', '', `股票代币日上界: ${stockDaily} (${stockStat})`));
   if (c7.reclassification_note) {
-    const noteEl = createEl('div', 'overview-note', c7.reclassification_note);
+    const noteEl = createEl('div', 'overview-note', zhText(c7.reclassification_note));
     sub7.append(noteEl);
   }
   el7.append(sub7);
   el7.append(createEl('div', 'overview-card-source', `数据源: ${c7.source || 'RADAR_FULL_COVERAGE.json'}`));
   grid.append(el7);
 
-  // Card 8: F1 判定
+  // Card 8: 热端采集验收
   const c8 = cardsData.f1_verdict || {};
   const el8 = createEl('div', 'overview-card');
   const h8 = createEl('div', 'overview-card-header');
-  h8.append(createEl('span', 'overview-card-title', '⑧ F1 判定'));
+  h8.append(createEl('span', 'overview-card-title', '⑧ 热端采集验收'));
   h8.append(createBadge(c8.evidence_badge || 'UNKNOWN'));
   el8.append(h8);
 
   const num8 = createEl('div', 'overview-big-num');
   const verdictStr = c8.verdict || 'UNKNOWN';
-  num8.textContent = verdictStr;
+  num8.textContent = zhEnum(verdictStr);
+  num8.title = verdictStr;
   num8.style.color = verdictStr === 'F1_PASS' ? 'var(--accent-green)' : (verdictStr === 'UNKNOWN' ? 'var(--text-muted)' : 'var(--accent-amber)');
   el8.append(num8);
 
@@ -516,10 +1362,10 @@ function renderOverviewPage(data, container) {
   const p95Val = c8.p95_lag_blocks != null ? `${formatMetricValue('blocks', c8.p95_lag_blocks)} 块` : '—';
   const targetLag = c8.target_max_lag_blocks != null ? `${formatMetricValue('blocks', c8.target_max_lag_blocks)} 块` : '—';
   const nVal = c8.sample_count_n != null ? `${formatMetricValue('n', c8.sample_count_n)} 笔` : '—';
-  sub8.append(createEl('div', '', `p95 链头延迟: ${p95Val} (门槛: ≤ ${targetLag})`));
+  sub8.append(createEl('div', '', `95 分位链头延迟: ${p95Val} (门槛: ≤ ${targetLag})`));
   sub8.append(createEl('div', '', `有效样本量 n: ${nVal}`));
   if (c8.decision_detail) {
-    sub8.append(createEl('div', 'overview-detail-text', c8.decision_detail));
+    sub8.append(createEl('div', 'overview-detail-text', zhText(c8.decision_detail)));
   }
   el8.append(sub8);
   el8.append(createEl('div', 'overview-card-source', `数据源: ${c8.source || 'F1_VERDICT.json'}`));
@@ -929,7 +1775,7 @@ function renderCoverageBarChart(data, container) {
   const card = createEl('div', 'panel-card chart-card');
   const cardHeader = createEl('div', 'card-header');
   const titleRow = createEl('div', 'card-title-row');
-  titleRow.append(createEl('h3', '', '各 Venue 覆盖率与交易份额条形图'));
+  titleRow.append(createEl('h3', '', '各交易场所覆盖率与交易份额条形图'));
   titleRow.append(createBadge(data.evidence_badge));
   cardHeader.append(titleRow);
 
@@ -1027,17 +1873,18 @@ function renderStockArbPage(data, container) {
   const chartCard = createEl('div', 'panel-card chart-card');
   const chartHeader = createEl('div', 'card-header');
   const titleRow = createEl('div', 'card-title-row');
-  titleRow.append(createEl('h3', '', '盘后正净利按交易日分布（含 DEGENERATE 标记与交易日数 n）'));
+  titleRow.append(createEl('h3', '', '盘后正净利按交易日分布（含样本不足退化标记与交易日数 n）'));
   titleRow.append(createBadge(data.evidence_badge));
   if (isDegenerate) {
-    const degBadge = createEl('span', 'badge badge-warning', `DEGENERATE (n=${td.observed_trading_days_count || 0} < 3)`);
+    const degBadge = createEl('span', 'badge badge-warning', `样本不足退化 (n=${td.observed_trading_days_count || 0} < 3)`);
+    degBadge.title = 'DEGENERATE';
     titleRow.append(degBadge);
   }
   chartHeader.append(titleRow);
 
   const chartMeta = createEl('div', 'chart-meta-bar');
   chartMeta.append(createEl('span', '', `交易日数 n: ${td.observed_trading_days_count != null ? td.observed_trading_days_count : '—'}`));
-  chartMeta.append(createEl('span', '', `判定标记: ${td.status || '—'}`));
+  chartMeta.append(createEl('span', '', `判定标记: ${zhEnum(td.status || '—')}`));
   chartMeta.append(createEl('span', '', `规则说明: ${td.degenerate_reason || '—'}`));
   chartHeader.append(chartMeta);
   chartCard.append(chartHeader);
@@ -1086,7 +1933,7 @@ function renderStockArbPage(data, container) {
     'font-weight': '600'
   });
   noteSvg.textContent = isDegenerate
-    ? `DEGENERATE 标记: 观测交易日数 n=${td.observed_trading_days_count || 0} < 3，样本量过小，已排除出总判决`
+    ? `样本不足（DEGENERATE）: 观测交易日数 n=${td.observed_trading_days_count || 0} < 3，样本量过小，已排除出总判决`
     : `观测交易日达标 (n=${td.observed_trading_days_count})`;
   svg.append(noteSvg);
 
@@ -1157,7 +2004,7 @@ function renderStockArbPage(data, container) {
   const sessionCard = createEl('div', 'panel-card');
   const sessionHeader = createEl('div', 'card-header');
   const sessionTitleRow = createEl('div', 'card-title-row');
-  sessionTitleRow.append(createEl('h3', '', '各市场时段机会数与净正数统计 (Session Breakdown)'));
+  sessionTitleRow.append(createEl('h3', '', '各市场时段机会数与净正数统计'));
   sessionTitleRow.append(createBadge(data.evidence_badge));
   sessionHeader.append(sessionTitleRow);
   sessionCard.append(sessionHeader);
@@ -1169,28 +2016,34 @@ function renderStockArbPage(data, container) {
     const table = createEl('table');
     const thead = createEl('thead');
     const trH = createEl('tr');
-    trH.append(
-      createEl('th', '', '市场时段 (Session)'),
-      createEl('th', '', '总 Episode 数'),
-      createEl('th', '', '净正机会数'),
-      createEl('th', '', '净正利润合计 (USDG)'),
-      createEl('th', '', '跨日均值 (USDG)')
-    );
+    const sessCols = [
+      { key: 'session', label: '市场时段' },
+      { key: 'total_episodes', label: '错价事件总数' },
+      { key: 'net_positive_count', label: '净利为正机会数' },
+      { key: 'profit_sum_usdg', label: '净利为正总利润（USDG）' },
+      { key: 'daily_mean_usdg', label: '日均利润（USDG）' }
+    ];
+    sessCols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trH.append(th);
+    });
     thead.append(trH);
     table.append(thead);
 
     const tbody = createEl('tbody');
     sessions.forEach(s => {
       const tr = createEl('tr');
-      const tdName = createEl('td', '', s.session);
+      const tdName = createEl('td', '', zhEnum(s.session));
+      tdName.title = s.session || '';
       const tdTot = createEl('td', '');
-      tdTot.append(createValSpan(s.total_episodes, s.missing_reason, 'count'));
+      tdTot.append(createValSpan(s.total_episodes, s.missing_reason, 'total_episodes'));
       const tdNet = createEl('td', '');
-      tdNet.append(createValSpan(s.net_positive_count, s.missing_reason, 'count'));
+      tdNet.append(createValSpan(s.net_positive_count, s.missing_reason, 'net_positive_count'));
       const tdProfit = createEl('td', '');
-      tdProfit.append(createValSpan(s.profit_sum_usdg, s.missing_reason, 'usdg'));
+      tdProfit.append(createValSpan(s.profit_sum_usdg, s.missing_reason, 'profit_sum_usdg'));
       const tdDaily = createEl('td', '');
-      tdDaily.append(createValSpan(s.daily_mean_usdg, s.missing_reason, 'daily_mean'));
+      tdDaily.append(createValSpan(s.daily_mean_usdg, s.missing_reason, 'daily_mean_usdg'));
 
       tr.append(tdName, tdTot, tdNet, tdProfit, tdDaily);
       tbody.append(tr);
@@ -1204,11 +2057,11 @@ function renderStockArbPage(data, container) {
   sessionCard.append(sessionBody);
   container.append(sessionCard);
 
-  // 3. 代币与竞争（抢跑者）分析卡片：前 10 代币、前 10 关闭者、block_diff 分布
+  // 3. 代币与竞争分析卡片：前 10 代币、前 10 抢先成交者、相差块数分布
   const compCard = createEl('div', 'panel-card');
   const compHeader = createEl('div', 'card-header');
   const compTitleRow = createEl('div', 'card-title-row');
-  compTitleRow.append(createEl('h3', '', '代币分布、前 10 关闭者（抢跑者）及 block_diff 分布'));
+  compTitleRow.append(createEl('h3', '', '代币分布、前 10 抢先成交者及相差块数分布'));
   compTitleRow.append(createBadge(data.evidence_badge));
   compHeader.append(compTitleRow);
   compCard.append(compHeader);
@@ -1217,20 +2070,25 @@ function renderStockArbPage(data, container) {
 
   // Sub-section A: 前 10 个代币
   const subA = createEl('div', 'stock-sub-section');
-  subA.append(createEl('h4', 'sub-section-title', '前 10 个股票代币 (Top Tokens by Profit)'));
+  subA.append(createEl('h4', 'sub-section-title', '前 10 个股票代币'));
   const tokens = data.top_10_tokens || [];
   if (tokens.length > 0) {
     const wrapT = createEl('div', 'table-wrap');
     const tableT = createEl('table');
     const theadT = createEl('thead');
     const trHT = createEl('tr');
-    trHT.append(
-      createEl('th', '', '排名'),
-      createEl('th', '', '代币代号'),
-      createEl('th', '', '净正机会数'),
-      createEl('th', '', '累计净利 (USDG)'),
-      createEl('th', '', '单日上界 (USDG)')
-    );
+    const tokCols = [
+      { key: 'rank', label: '排名' },
+      { key: 'symbol', label: '代币代号' },
+      { key: 'opportunity_count', label: '净利为正机会数' },
+      { key: 'net_profit_sum_usdg', label: '累计净利（USDG）' },
+      { key: 'daily_upper_bound_usdg', label: '单日理论上界（USDG）' }
+    ];
+    tokCols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trHT.append(th);
+    });
     theadT.append(trHT);
     tableT.append(theadT);
     const tbodyT = createEl('tbody');
@@ -1251,21 +2109,26 @@ function renderStockArbPage(data, container) {
   }
   compBody.append(subA);
 
-  // Sub-section B: 前 10 个关闭者（抢跑者）
+  // Sub-section B: 前 10 个抢先成交者
   const subB = createEl('div', 'stock-sub-section');
-  subB.append(createEl('h4', 'sub-section-title', '前 10 个关闭者 / 抢跑者 (Top Closers)'));
+  subB.append(createEl('h4', 'sub-section-title', '前 10 个抢先成交者'));
   const closers = data.top_10_closers || [];
   if (closers.length > 0) {
     const wrapC = createEl('div', 'table-wrap');
     const tableC = createEl('table');
     const theadC = createEl('thead');
     const trHC = createEl('tr');
-    trHC.append(
-      createEl('th', '', '排名'),
-      createEl('th', '', '关闭者地址 (Closer Address)'),
-      createEl('th', '', '关闭次数 (Closed Count)'),
-      createEl('th', '', '区块浏览器链接')
-    );
+    const closerCols = [
+      { key: 'rank', label: '排名' },
+      { key: 'closer_address', label: '抢先成交地址' },
+      { key: 'closed_count', label: '成交次数' },
+      { key: 'explorer_url', label: '区块浏览器' }
+    ];
+    closerCols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trHC.append(th);
+    });
     theadC.append(trHC);
     tableC.append(theadC);
     const tbodyC = createEl('tbody');
@@ -1293,29 +2156,31 @@ function renderStockArbPage(data, container) {
   }
   compBody.append(subB);
 
-  // Sub-section C: block_diff 分布
+  // Sub-section C: 相差块数分布
   const subC = createEl('div', 'stock-sub-section');
-  subC.append(createEl('h4', 'sub-section-title', '套利关闭延迟 (block_diff) 分布与抢跑统计'));
+  subC.append(createEl('h4', 'sub-section-title', '相差块数分布与被抢先统计'));
   const bdd = data.block_diff_distribution || {};
   const pre = data.preempted_summary || {};
   const kvGrid = createEl('div', 'kv-grid');
 
-  const addKv = (k, v) => {
+  const addKv = (origKey, label, v) => {
     const item = createEl('div', 'kv-item');
-    item.append(createEl('span', 'kv-label', k));
+    const lbl = createEl('span', 'kv-label', label);
+    lbl.title = origKey;
+    item.append(lbl);
     const vs = createEl('span', 'kv-value');
-    vs.append(createValSpan(v));
+    vs.append(createValSpan(v, null, origKey));
     item.append(vs);
     kvGrid.append(item);
   };
 
-  addKv('最小延迟 (Min)', bdd.min != null ? `${bdd.min} 块` : null);
-  addKv('中位数延迟 (P50)', bdd.p50 != null ? `${bdd.p50} 块` : null);
-  addKv('P90 延迟', bdd.p90 != null ? `${bdd.p90} 块` : null);
-  addKv('最大延迟 (Max)', bdd.max != null ? `${bdd.max} 块` : null);
-  addKv('平均延迟 (Mean)', bdd.mean != null ? `${Number(bdd.mean).toFixed(1)} 块` : null);
-  addKv('抢跑机会数 (Preempted)', pre.preempted_count != null ? `${pre.preempted_count} 笔` : null);
-  addKv('抢跑比例 (Preempted Ratio)', pre.preempted_percentage || null);
+  addKv('min', '最小相差块数', bdd.min != null ? `${bdd.min} 块` : null);
+  addKv('p50', '中位数相差块数', bdd.p50 != null ? `${bdd.p50} 块` : null);
+  addKv('p90', '90 分位相差块数', bdd.p90 != null ? `${bdd.p90} 块` : null);
+  addKv('max', '最大相差块数', bdd.max != null ? `${bdd.max} 块` : null);
+  addKv('mean', '平均相差块数', bdd.mean != null ? `${Number(bdd.mean).toFixed(1)} 块` : null);
+  addKv('preempted_count', '被抢先机会数', pre.preempted_count != null ? `${pre.preempted_count} 笔` : null);
+  addKv('preempted_percentage', '被抢先比例', pre.preempted_percentage || null);
 
   subC.append(kvGrid);
   compBody.append(subC);
@@ -1323,11 +2188,11 @@ function renderStockArbPage(data, container) {
   compCard.append(compBody);
   container.append(compCard);
 
-  // 4. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、关闭者，并附区块浏览器链接
+  // 4. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、抢先成交者，并附区块浏览器链接
   const oppCard = createEl('div', 'panel-card');
   const oppHeader = createEl('div', 'card-header');
   const oppTitleRow = createEl('div', 'card-title-row');
-  oppTitleRow.append(createEl('h3', '', '最近 20 个已验证套利机会（最近优先，附区块浏览器链接）'));
+  oppTitleRow.append(createEl('h3', '', '最近 20 个已验证套利机会（按时间倒序）'));
   oppTitleRow.append(createBadge(data.evidence_badge));
   oppHeader.append(oppTitleRow);
   oppCard.append(oppHeader);
@@ -1339,14 +2204,19 @@ function renderStockArbPage(data, container) {
     const tableO = createEl('table');
     const theadO = createEl('thead');
     const trHO = createEl('tr');
-    trHO.append(
-      createEl('th', '', '块号 (Block)'),
-      createEl('th', '', '时间 (ET)'),
-      createEl('th', '', '代币 (Token)'),
-      createEl('th', '', '净利 (USDG)'),
-      createEl('th', '', '关闭者 (Closer)'),
-      createEl('th', '', '区块浏览器链接')
-    );
+    const oppCols = [
+      { key: 'open_block', label: '错价出现块高' },
+      { key: 'time_et', label: '时间（美东）' },
+      { key: 'token', label: '代币' },
+      { key: 'net_profit_usdg', label: '净利（USDG）' },
+      { key: 'closer', label: '抢先成交者' },
+      { key: 'explorer_url', label: '区块浏览器' }
+    ];
+    oppCols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trHO.append(th);
+    });
     theadO.append(trHO);
     tableO.append(theadO);
 
@@ -1397,7 +2267,7 @@ function renderStockArbPage(data, container) {
       // Tx Explorer links
       const tdTx = createEl('td', '');
       if (o.open_tx_url) {
-        const aOpen = createEl('a', 'explorer-link', '开仓 Tx');
+        const aOpen = createEl('a', 'explorer-link', '出现交易');
         aOpen.href = o.open_tx_url;
         aOpen.target = '_blank';
         aOpen.rel = 'noopener noreferrer';
@@ -1407,7 +2277,7 @@ function renderStockArbPage(data, container) {
         if (tdTx.childNodes.length > 0) {
           tdTx.append(document.createTextNode(' · '));
         }
-        const aClose = createEl('a', 'explorer-link', '平仓 Tx');
+        const aClose = createEl('a', 'explorer-link', '消失交易');
         aClose.href = o.close_tx_url;
         aClose.target = '_blank';
         aClose.rel = 'noopener noreferrer';
@@ -1434,7 +2304,7 @@ function renderStockArbPage(data, container) {
   const unquotedCard = createEl('div', 'panel-card');
   const uqHeader = createEl('div', 'card-header');
   const uqTitleRow = createEl('div', 'card-title-row');
-  uqTitleRow.append(createEl('h3', '', '未报价统计与雷达运行时间 (Unquoted & Radar Liveness)'));
+  uqTitleRow.append(createEl('h3', '', '未报价统计与雷达活跃度'));
   uqTitleRow.append(createBadge(data.evidence_badge));
   uqHeader.append(uqTitleRow);
   unquotedCard.append(uqHeader);
@@ -1444,26 +2314,28 @@ function renderStockArbPage(data, container) {
   const lastRun = data.last_radar_run || {};
   const uqGrid = createEl('div', 'kv-grid');
 
-  const addUq = (k, v) => {
+  const addUq = (origKey, label, v) => {
     const item = createEl('div', 'kv-item');
-    item.append(createEl('span', 'kv-label', k));
+    const lbl = createEl('span', 'kv-label', label);
+    lbl.title = origKey;
+    item.append(lbl);
     const vs = createEl('span', 'kv-value');
-    vs.append(createValSpan(v));
+    vs.append(createValSpan(v, null, origKey));
     item.append(vs);
     uqGrid.append(item);
   };
 
-  addUq('累计未报价 Episode 数', uq.cumulative_unquoted_episodes != null ? `${uq.cumulative_unquoted_episodes} 笔` : null);
-  addUq('未报价最大 Peak Excess', uq.max_peak_excess_bps != null ? `${uq.max_peak_excess_bps} bps` : null);
+  addUq('cumulative_unquoted_episodes', '累计未报价错价事件数', uq.cumulative_unquoted_episodes != null ? `${uq.cumulative_unquoted_episodes} 笔` : null);
+  addUq('max_peak_excess_bps', '未报价最大超额价差（基点）', uq.max_peak_excess_bps != null ? `${uq.max_peak_excess_bps} bps` : null);
   const sc = uq.session_counts || {};
-  addUq('未报价盘后时段数 (AFTER_HOURS)', sc.AFTER_HOURS != null ? `${sc.AFTER_HOURS} 笔` : null);
-  addUq('未报价隔夜时段数 (OVERNIGHT)', sc.OVERNIGHT != null ? `${sc.OVERNIGHT} 笔` : null);
-  addUq('未报价正常时段数 (REGULAR)', sc.REGULAR != null ? `${sc.REGULAR} 笔` : null);
-  addUq('末次增量运行未报价数', uq.latest_run?.unquoted_count != null ? `${uq.latest_run.unquoted_count} 笔` : null);
-  addUq('最近一次雷达运行时间 (ET)', lastRun.last_refreshed_at_et || null);
-  addUq('最近一次雷达运行时间 (UTC)', lastRun.last_refreshed_at_utc || null);
-  addUq('最新增量快照文件', lastRun.latest_hourly_file || null);
-  addUq('累计增量快照段数', lastRun.hourly_files_count != null ? `${lastRun.hourly_files_count} 个文件` : null);
+  addUq('session_counts.AFTER_HOURS', '未报价盘后时段数', sc.AFTER_HOURS != null ? `${sc.AFTER_HOURS} 笔` : null);
+  addUq('session_counts.OVERNIGHT', '未报价夜盘时段数', sc.OVERNIGHT != null ? `${sc.OVERNIGHT} 笔` : null);
+  addUq('session_counts.REGULAR', '未报价盘中时段数', sc.REGULAR != null ? `${sc.REGULAR} 笔` : null);
+  addUq('latest_run.unquoted_count', '最近一次运行未报价数', uq.latest_run?.unquoted_count != null ? `${uq.latest_run.unquoted_count} 笔` : null);
+  addUq('last_refreshed_at_et', '最近一次雷达运行时间（美东）', lastRun.last_refreshed_at_et || null);
+  addUq('last_refreshed_at_utc', '最近一次雷达运行时间（UTC）', lastRun.last_refreshed_at_utc || null);
+  addUq('latest_hourly_file', '最新增量快照文件', lastRun.latest_hourly_file || null);
+  addUq('hourly_files_count', '累计增量快照分段数', lastRun.hourly_files_count != null ? `${lastRun.hourly_files_count} 个文件` : null);
 
   uqBody.append(uqGrid);
   unquotedCard.append(uqBody);
@@ -1479,14 +2351,25 @@ function renderRecentRunsTable(runs, container) {
 
   const group = createEl('div', 'kv-group kv-full-width');
   const title = createEl('div', 'kv-group-title', `最近采集轮次简表 (最新 ${runs.length} 轮 · 取自 overnight / gapfill)`);
+  title.title = 'recent_runs';
   const content = createEl('div', 'kv-group-content');
 
   const wrap = createEl('div', 'table-wrap');
   const table = createEl('table', 'runs-table');
   const thead = createEl('thead');
   const headerTr = createEl('tr');
-  ['Run ID', '起始块', '结束块', '总跨度 (块)', '状态', '429 限流次数'].forEach(h => {
-    headerTr.append(createEl('th', '', h));
+  const colDefs = [
+    { key: 'run_id', label: '运行编号' },
+    { key: 'start_block', label: '起始块高' },
+    { key: 'end_block', label: '结束块高' },
+    { key: 'span_blocks', label: '总跨度（块）' },
+    { key: 'status', label: '运行状态' },
+    { key: 'http_429_count', label: '429 限流次数' }
+  ];
+  colDefs.forEach(c => {
+    const th = createEl('th', '', c.label);
+    th.title = c.key;
+    headerTr.append(th);
   });
   thead.append(headerTr);
   table.append(thead);
@@ -1534,7 +2417,58 @@ function renderRecentRunsTable(runs, container) {
 // 6. Generic Object/Array Section Renderer
 // ---------------------------------------------------------------------------
 
-function renderSections(obj, container, missingReason = null) {
+function renderObjectEntries(entriesObj, targetContainer, missingReason, depth) {
+  for (const [k, v] of Object.entries(entriesObj)) {
+    if (k === 'missing_reason') continue;
+
+    if (v !== null && typeof v === 'object') {
+      if (depth >= 4) {
+        const item = createEl('div', 'kv-item');
+        const lbl = createEl('span', 'kv-label', zhLabel(k));
+        lbl.title = k;
+        item.append(lbl);
+        const valSpan = createEl('span', 'kv-value val-folded', '（嵌套过深，已折叠）');
+        item.append(valSpan);
+        targetContainer.append(item);
+      } else if (Array.isArray(v)) {
+        const subGroup = createEl('div', 'kv-subgroup kv-full-width');
+        const subTitle = createEl('div', 'kv-subgroup-title', `${zhLabel(k)} (${v.length} 项)`);
+        subTitle.title = k;
+        subGroup.append(subTitle);
+        const subContent = createEl('div', 'kv-subgroup-content');
+        renderSections(v, subContent, missingReason, depth + 1);
+        subGroup.append(subContent);
+        targetContainer.append(subGroup);
+      } else {
+        const subGroup = createEl('div', 'kv-subgroup');
+        const subTitle = createEl('div', 'kv-subgroup-title', zhLabel(k));
+        subTitle.title = k;
+        subGroup.append(subTitle);
+        const subContent = createEl('div', 'kv-subgroup-content');
+        renderObjectEntries(v, subContent, v.missing_reason || missingReason, depth + 1);
+        subGroup.append(subContent);
+        targetContainer.append(subGroup);
+      }
+    } else {
+      const item = createEl('div', 'kv-item');
+      const lbl = createEl('span', 'kv-label', zhLabel(k));
+      lbl.title = k;
+      item.append(lbl);
+      const valSpan = createEl('span', 'kv-value');
+      valSpan.append(createValSpan(v, missingReason, k));
+      item.append(valSpan);
+      targetContainer.append(item);
+    }
+  }
+}
+
+function renderSections(obj, container, missingReason = null, depth = 0) {
+  if (depth > 4) {
+    const span = createEl('span', 'val-folded', '（嵌套过深，已折叠）');
+    container.append(span);
+    return;
+  }
+
   if (!obj || typeof obj !== 'object') {
     const body = createEl('div', 'card-body');
     body.append(createValSpan(obj, missingReason));
@@ -1559,7 +2493,9 @@ function renderSections(obj, container, missingReason = null) {
       const thead = createEl('thead');
       const headerTr = createEl('tr');
       keys.forEach(k => {
-        headerTr.append(createEl('th', '', k));
+        const th = createEl('th', '', zhLabel(k));
+        th.title = k;
+        headerTr.append(th);
       });
       thead.append(headerTr);
       table.append(thead);
@@ -1569,7 +2505,16 @@ function renderSections(obj, container, missingReason = null) {
         const tr = createEl('tr');
         keys.forEach(k => {
           const td = createEl('td');
-          td.append(createValSpan(row[k], row.missing_reason, k));
+          const cellVal = row[k];
+          if (cellVal !== null && typeof cellVal === 'object') {
+            if (depth >= 4) {
+              td.textContent = '（嵌套过深，已折叠）';
+            } else {
+              renderSections(cellVal, td, row.missing_reason || missingReason, depth + 1);
+            }
+          } else {
+            td.append(createValSpan(cellVal, row.missing_reason || missingReason, k));
+          }
           tr.append(td);
         });
         tbody.append(tr);
@@ -1582,7 +2527,15 @@ function renderSections(obj, container, missingReason = null) {
     const ul = createEl('ul', 'simple-list');
     obj.forEach(item => {
       const li = createEl('li');
-      li.append(createValSpan(item));
+      if (item !== null && typeof item === 'object') {
+        if (depth >= 4) {
+          li.textContent = '（嵌套过深，已折叠）';
+        } else {
+          renderSections(item, li, missingReason, depth + 1);
+        }
+      } else {
+        li.append(createValSpan(item, missingReason));
+      }
       ul.append(li);
     });
     container.append(ul);
@@ -1591,43 +2544,40 @@ function renderSections(obj, container, missingReason = null) {
 
   const grid = createEl('div', 'kv-grid');
   for (const [key, val] of Object.entries(obj)) {
-    if (['page_id', 'title', 'schema_version', 'data_window', 'sample_count_n', 'generated_at', 'input_manifest', 'evidence_badge', 'missing_reason', 'cards', 'recent_runs', 'net_profit_samples'].includes(key)) {
+    if (depth === 0 && ['page_id', 'title', 'schema_version', 'data_window', 'sample_count_n', 'generated_at', 'input_manifest', 'evidence_badge', 'missing_reason', 'cards', 'recent_runs', 'net_profit_samples'].includes(key)) {
       continue;
     }
 
     if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
       const group = createEl('div', 'kv-group');
-      const title = createEl('div', 'kv-group-title', key);
+      const title = createEl('div', 'kv-group-title', zhLabel(key));
+      title.title = key;
       const content = createEl('div', 'kv-group-content');
-      for (const [subKey, subVal] of Object.entries(val)) {
-        const item = createEl('div', 'kv-item');
-        item.append(createEl('span', 'kv-label', subKey));
-        const valSpan = createEl('span', 'kv-value');
-        valSpan.append(createValSpan(subVal, val && val.missing_reason, subKey));
-        item.append(valSpan);
-        content.append(item);
-      }
+      renderObjectEntries(val, content, val.missing_reason || obj.missing_reason || missingReason, depth + 1);
       group.append(title, content);
       grid.append(group);
     } else if (Array.isArray(val)) {
       const group = createEl('div', 'kv-group kv-full-width');
-      const title = createEl('div', 'kv-group-title', `${key} (${val.length} 项)`);
+      const title = createEl('div', 'kv-group-title', `${zhLabel(key)} (${val.length} 项)`);
+      title.title = key;
       const content = createEl('div', 'kv-group-content');
-      renderSections(val, content, obj.missing_reason);
+      renderSections(val, content, obj.missing_reason || missingReason, depth + 1);
       group.append(title, content);
       grid.append(group);
     } else {
       const item = createEl('div', 'kv-item');
-      item.append(createEl('span', 'kv-label', key));
+      const lbl = createEl('span', 'kv-label', zhLabel(key));
+      lbl.title = key;
+      item.append(lbl);
       const valSpan = createEl('span', 'kv-value');
-      valSpan.append(createValSpan(val, obj.missing_reason, key));
+      valSpan.append(createValSpan(val, obj.missing_reason || missingReason, key));
       item.append(valSpan);
       grid.append(item);
     }
   }
 
   // Render recent runs table on 01_runtime if present
-  if (obj.recent_runs && Array.isArray(obj.recent_runs)) {
+  if (depth === 0 && obj.recent_runs && Array.isArray(obj.recent_runs)) {
     renderRecentRunsTable(obj.recent_runs, grid);
   }
 

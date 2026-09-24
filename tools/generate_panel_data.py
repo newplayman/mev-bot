@@ -206,7 +206,7 @@ def build_00_overview() -> Dict[str, Any]:
 
     cu_ratio = round(alchemy_cu_consumed / alchemy_cap, 6) if (alchemy_cap and alchemy_cap > 0) else None
     card5 = {
-        "title": "Alchemy CU 预算用量",
+        "title": "Alchemy 计算单位用量",
         "cu_consumed": alchemy_cu_consumed,
         "monthly_hard_cap": alchemy_cap,
         "cu_usage_ratio": cu_ratio,
@@ -349,7 +349,7 @@ def build_02_capture_health() -> Dict[str, Any]:
     if tp_quarantined and lag_quarantined:
         return {
             "page_id": "02_capture_health",
-            "title": "采集健康（F1）",
+            "title": "采集健康",
             "schema_version": "ats-panel-capture/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -383,7 +383,7 @@ def build_02_capture_health() -> Dict[str, Any]:
 
     return {
         "page_id": "02_capture_health",
-        "title": "采集健康（F1）",
+        "title": "采集健康",
         "schema_version": "ats-panel-capture/1.0",
         "data_window": {
             "created_at_utc": lag_data.get("created_at_utc"),
@@ -414,7 +414,7 @@ def build_03_rpc_budget() -> Dict[str, Any]:
     if audit_quarantined or not audit_path or not audit_path.exists():
         return {
             "page_id": "03_rpc_budget",
-            "title": "RPC 与预算",
+            "title": "节点请求与预算",
             "schema_version": "ats-panel-rpc-budget/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -491,7 +491,7 @@ def build_03_rpc_budget() -> Dict[str, Any]:
 
     return {
         "page_id": "03_rpc_budget",
-        "title": "RPC 与预算",
+        "title": "节点请求与预算",
         "schema_version": "ats-panel-rpc-budget/1.0",
         "data_window": {
             "start": first_ts,
@@ -512,7 +512,7 @@ def build_03_rpc_budget() -> Dict[str, Any]:
 def build_04_feed() -> Dict[str, Any]:
     return {
         "page_id": "04_feed",
-        "title": "事件流（Feed）",
+        "title": "实时事件流",
         "schema_version": "ats-panel-feed/1.0",
         "data_window": None,
         "sample_count_n": 0,
@@ -592,7 +592,7 @@ def build_06_radar() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "06_radar",
-            "title": "机会雷达（F2）",
+            "title": "机会雷达",
             "schema_version": "ats-panel-radar/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -625,7 +625,7 @@ def build_06_radar() -> Dict[str, Any]:
 
     return {
         "page_id": "06_radar",
-        "title": "机会雷达（F2）",
+        "title": "机会雷达",
         "schema_version": "ats-panel-radar/1.0",
         "data_window": {
             "status": data.get("status"),
@@ -704,7 +704,7 @@ def build_08_flash_capacity() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "08_flash_capacity",
-            "title": "闪电贷与原子容量（F3）",
+            "title": "闪电贷与原子容量",
             "schema_version": "ats-panel-flash-capacity/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -722,7 +722,7 @@ def build_08_flash_capacity() -> Dict[str, Any]:
     params = data.get("simulation_parameters", {})
     return {
         "page_id": "08_flash_capacity",
-        "title": "闪电贷与原子容量（F3）",
+        "title": "闪电贷与原子容量",
         "schema_version": "ats-panel-flash-capacity/1.0",
         "data_window": {
             "fixed_reference_block": params.get("fixed_block_number"),
@@ -748,7 +748,7 @@ def build_09_incumbent() -> Dict[str, Any]:
     if real_quarantined and base_quarantined:
         return {
             "page_id": "09_incumbent",
-            "title": "在位者竞争账本（F4）",
+            "title": "在位者竞争账本",
             "schema_version": "ats-panel-incumbent/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -777,7 +777,7 @@ def build_09_incumbent() -> Dict[str, Any]:
 
     return {
         "page_id": "09_incumbent",
-        "title": "在位者竞争账本（F4）",
+        "title": "在位者竞争账本",
         "schema_version": "ats-panel-incumbent/1.0",
         "data_window": {
             "evaluated_at": base_data.get("evaluated_at"),
@@ -805,7 +805,7 @@ def build_10_morpho() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "10_morpho",
-            "title": "Morpho 与清算（F5）",
+            "title": "Morpho 与清算",
             "schema_version": "ats-panel-morpho/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -826,7 +826,7 @@ def build_10_morpho() -> Dict[str, Any]:
 
     return {
         "page_id": "10_morpho",
-        "title": "Morpho 与清算（F5）",
+        "title": "Morpho 与清算",
         "schema_version": "ats-panel-morpho/1.0",
         "data_window": {
             "forward_capture_start": fc.get("transition_timestamp"),
@@ -852,7 +852,7 @@ def build_11_stock_tokens() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "11_stock_tokens",
-            "title": "股票代币（F5/T7）",
+            "title": "股票代币",
             "schema_version": "ats-panel-stock-tokens/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -870,7 +870,7 @@ def build_11_stock_tokens() -> Dict[str, Any]:
     tokens = drift.get("tokens", [])
     return {
         "page_id": "11_stock_tokens",
-        "title": "股票代币（F5/T7）",
+        "title": "股票代币",
         "schema_version": "ats-panel-stock-tokens/1.0",
         "data_window": data.get("data_window"),
         "sample_count_n": len(tokens) if tokens else data.get("sample_count_n", 0),
@@ -891,7 +891,7 @@ def build_12_lp_metrics() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "12_lp_metrics",
-            "title": "Top-20 LP 收益与 LVR",
+            "title": "前 20 大资金池的做市收益与逆向选择损失",
             "schema_version": "ats-lp-metrics/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -907,7 +907,7 @@ def build_12_lp_metrics() -> Dict[str, Any]:
     pools = data.get("pools", [])
     return {
         "page_id": "12_lp_metrics",
-        "title": "Top-20 LP 收益与 LVR",
+        "title": "前 20 大资金池的做市收益与逆向选择损失",
         "schema_version": "ats-lp-metrics/1.0",
         "data_window": data.get("data_window"),
         "sample_count_n": len(pools) if pools else data.get("sample_count_n", 0),
@@ -925,7 +925,7 @@ def build_12_lp_metrics() -> Dict[str, Any]:
 def build_13_node_value() -> Dict[str, Any]:
     return {
         "page_id": "13_node_value",
-        "title": "节点价值预判（F6）",
+        "title": "节点价值预判",
         "schema_version": "ats-panel-node-value/1.0",
         "data_window": None,
         "sample_count_n": 0,
@@ -946,7 +946,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
     if quarantined:
         return {
             "page_id": "14_bsc_radar",
-            "title": "BSC MEV 雷达（P-C）",
+            "title": "BSC 链 MEV 机会雷达",
             "schema_version": "ats-panel-bsc/1.0",
             "data_window": None,
             "sample_count_n": 0,
@@ -962,7 +962,7 @@ def build_14_bsc_radar() -> Dict[str, Any]:
     manifest = get_file_sha256_prefix(path)
     return {
         "page_id": "14_bsc_radar",
-        "title": "BSC MEV 雷达（P-C）",
+        "title": "BSC 链 MEV 机会雷达",
         "schema_version": "ats-panel-bsc/1.0",
         "data_window": data.get("data_window"),
         "sample_count_n": data.get("sample_count_n", 0),
