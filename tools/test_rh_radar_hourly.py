@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -29,16 +30,24 @@ from tools.rh_radar_hourly import (
     CU_MARGIN_PER_CANDIDATE,
     CURSOR_SCHEMA_VERSION,
     DEFAULT_MAX_EXCESS_BPS,
+    DEFAULT_MIN_POOL_USD_VOLUME,
+    GUARD_FORCED_CU_LIMIT,
+    MONTHLY_FREE_TIER_CU,
     REPORT_SCHEMA_VERSION,
+    compute_monthly_cu_guard,
     compute_naive_implausible_diagnostic,
+    episode_detail_record,
     find_newly_sealed_segments,
     load_cursor,
+    load_liquidity_state,
     load_resolved_pools,
     quote_new_episodes,
     run_incremental_hourly_rh_radar,
     save_cursor,
+    save_liquidity_state,
     scan_new_episodes,
     split_by_max_excess_bps,
+    split_by_min_pool_usd_volume,
 )
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "rh_radar"
@@ -313,6 +322,11 @@ def test_real_run_v2_unsupported_factory_costs_zero_cu(tmp_path: Path):
         cursor_file=tmp_path / "cursor.json",
         out_dir=tmp_path / "out",
         dry_run=False,
+        # R14-LIQRANK: this test is about the V2 unsupported-factory gate,
+        # not liquidity ranking -- the tiny fixture segment has no recorded
+        # pool volume, so min_pool_usd_volume=0.0 keeps this episode in the
+        # ranking queue exactly as before that feature existed.
+        min_pool_usd_volume=0.0,
         client=MockRHQuoterClient(),
     )
     assert report["episodes_count"] == 1
@@ -370,6 +384,10 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     cursor_path = tmp_path / "cursor.json"
 
+    # R14-LIQRANK: this test is about cursor advancement, not liquidity
+    # ranking -- the tiny fixture segment has no recorded pool volume, so
+    # min_pool_usd_volume=0.0 on every call keeps the golden episode in the
+    # ranking queue exactly as before that feature existed.
     dry_report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
@@ -377,6 +395,7 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_dry",
         dry_run=True,
+        min_pool_usd_volume=0.0,
     )
     assert dry_report["episodes_count"] == 1
     assert not cursor_path.exists()
@@ -388,6 +407,7 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_real",
         dry_run=False,
+        min_pool_usd_volume=0.0,
         client=MockRHQuoterClient(),
     )
     assert real_report["episodes_count"] == 1
@@ -406,6 +426,7 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_real2",
         dry_run=False,
+        min_pool_usd_volume=0.0,
         client=MockRHQuoterClient(),
     )
     assert second_report["scanned_segments_count"] == 0
@@ -472,6 +493,9 @@ def test_report_schema_completeness_real_run(tmp_path: Path):
         cursor_file=tmp_path / "cursor.json",
         out_dir=tmp_path / "out",
         dry_run=False,
+        # R14-LIQRANK: this test is about report-schema completeness, not
+        # liquidity ranking -- see test_real_run_v2_unsupported_factory_costs_zero_cu.
+        min_pool_usd_volume=0.0,
         client=MockRHQuoterClient(),
     )
     missing = REQUIRED_REPORT_FIELDS - set(report.keys())
@@ -561,3 +585,286 @@ def test_max_excess_bps_excludes_implausible_golden_episode_dry_run(tmp_path: Pa
     assert report["dry_run_would_quote_count"] == 0
     assert report["excluded_implausible_excess_count"] == 1
     assert report["excluded_implausible_excess_max_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS
+
+
+# ---------------------------------------------------------------------------
+# 7. R14-LIQRANK: liquidity-proxy ranking guard
+# ---------------------------------------------------------------------------
+
+
+def test_split_by_min_pool_usd_volume_partitions_correctly():
+    episodes = [
+        _make_synthetic_episode(1, 500.0),  # pool_a has plenty volume
+        _make_synthetic_episode(2, 400.0),  # pool_b has zero recorded volume
+        _make_synthetic_episode(3, 300.0),  # both pools exactly at threshold
+    ]
+    liquidity_state = {
+        "pool_usd_volume": {
+            episodes[0]["pool_a"]: 10000.0,
+            episodes[0]["pool_b"]: 5000.0,
+            episodes[2]["pool_a"]: 1000.0,
+            episodes[2]["pool_b"]: 1000.0,
+        }
+    }
+    ok, filtered = split_by_min_pool_usd_volume(episodes, liquidity_state, min_pool_usd_volume=1000.0)
+    assert [e["episode_id"] for e in ok] == ["ep-synthetic-1", "ep-synthetic-3"]
+    assert [e["episode_id"] for e in filtered] == ["ep-synthetic-2"]  # pool_b has 0.0 < 1000.0
+
+
+def test_liquidity_filter_excludes_low_volume_real_golden_episode_by_default(tmp_path: Path):
+    """The real V3 golden episode's two pools each have a tiny observed
+    volume in this fixture (~5.57 and ~6.12 USD -- see
+    tools/test_pool_liquidity_proxy.py's golden values, computed by
+    actually decoding this same fixture's Swap events), far below
+    DEFAULT_MIN_POOL_USD_VOLUME (2800.61). With the default threshold left
+    in place, it must be excluded as liquidity-filtered, NOT quoted, and
+    NOT conflated with excluded_implausible_excess_count (its
+    peak_excess_bps=1621.88 is well under DEFAULT_MAX_EXCESS_BPS)."""
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        liquidity_state_file=tmp_path / "liquidity_state.json",
+        out_dir=tmp_path / "out",
+        dry_run=True,
+    )
+    assert report["episodes_count"] == 1
+    assert report["excluded_implausible_excess_count"] == 0
+    assert report["excluded_liquidity_filtered_count"] == 1
+    assert report["excluded_liquidity_filtered_max_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS
+    assert report["dry_run_would_quote_count"] == 0
+    assert report["min_pool_usd_volume"] == DEFAULT_MIN_POOL_USD_VOLUME
+
+
+def test_liquidity_filter_dry_run_never_persists_state(tmp_path: Path):
+    """dry-run must never write liquidity_state_file, mirroring the cursor's
+    own dry-run-never-advances rule (see run_incremental_hourly_rh_radar
+    docstring)."""
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    liquidity_state_path = tmp_path / "liquidity_state.json"
+    run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        liquidity_state_file=liquidity_state_path,
+        out_dir=tmp_path / "out",
+        dry_run=True,
+    )
+    assert not liquidity_state_path.exists()
+
+
+def test_liquidity_filter_real_run_persists_state(tmp_path: Path):
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    liquidity_state_path = tmp_path / "liquidity_state.json"
+    run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        liquidity_state_file=liquidity_state_path,
+        out_dir=tmp_path / "out",
+        dry_run=False,
+        min_pool_usd_volume=0.0,  # isolate this test from the liquidity filter itself
+        client=MockRHQuoterClient(),
+    )
+    assert liquidity_state_path.exists()
+    state = load_liquidity_state(liquidity_state_path)
+    assert len(state["pool_usd_volume"]) == 2  # both golden-episode pools tracked
+
+
+# ---------------------------------------------------------------------------
+# 8. R14-LIQRANK: persisted per-episode detail
+# ---------------------------------------------------------------------------
+
+
+def test_episode_detail_record_extracts_documented_fields():
+    ep = {
+        "episode_id": "ep-x",
+        "pool_a": "0xaaa",
+        "pool_b": "0xbbb",
+        "venue_a": "uniswap_v3",
+        "venue_b": "uniswap_v4",
+        "peak_excess_bps": 123.45,
+        "status": "QUOTED",
+        "gross_profit_usdg": 10.0,
+        "net_profit_usdg": 9.5,
+        "evidence_level": "V3_EXACT",
+        "is_net_positive": True,
+        "some_other_field_not_in_the_slim_schema": "ignored",
+    }
+    rec = episode_detail_record(ep)
+    assert rec == {
+        "episode_id": "ep-x",
+        "pool_a": "0xaaa",
+        "pool_b": "0xbbb",
+        "venue_a": "uniswap_v3",
+        "venue_b": "uniswap_v4",
+        "peak_excess_bps": 123.45,
+        "status": "QUOTED",
+        "gross_profit_usdg": 10.0,
+        "net_profit_usdg": 9.5,
+        "evidence_level": "V3_EXACT",
+        "is_net_positive": True,
+    }
+
+
+def test_episode_detail_record_missing_fields_are_none_not_fabricated():
+    rec = episode_detail_record({"episode_id": "ep-scan-only", "pool_a": "0xaaa", "pool_b": "0xbbb"})
+    assert rec["status"] is None
+    assert rec["gross_profit_usdg"] is None
+    assert rec["net_profit_usdg"] is None
+    assert rec["evidence_level"] is None
+
+
+def test_report_persists_episode_details_for_quoted_and_liquidity_filtered(tmp_path: Path):
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+
+    # Default min_pool_usd_volume -> golden episode is liquidity-filtered.
+    filtered_report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor1.json",
+        liquidity_state_file=tmp_path / "liq1.json",
+        out_dir=tmp_path / "out1",
+        dry_run=False,
+        client=MockRHQuoterClient(),
+    )
+    lf = filtered_report["episode_details"]["liquidity_filtered"]
+    assert len(lf) == 1
+    assert lf[0]["episode_id"] == GOLDEN_V3_EPISODE_ID
+    assert lf[0]["peak_excess_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS
+    assert filtered_report["episode_details"]["quoted"] == []
+
+    # With min_pool_usd_volume=0.0 -> it reaches quoting and its detail is
+    # persisted under "quoted" with real gross/net/evidence_level fields.
+    raw_dir2 = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3, run_name="fixture-run-2")
+    quoted_report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir2,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor2.json",
+        liquidity_state_file=tmp_path / "liq2.json",
+        out_dir=tmp_path / "out2",
+        dry_run=False,
+        min_pool_usd_volume=0.0,
+        client=MockRHQuoterClient(),
+    )
+    q = quoted_report["episode_details"]["quoted"]
+    assert len(q) == 1
+    assert q[0]["episode_id"] == GOLDEN_V3_EPISODE_ID
+    assert q[0]["status"] == "QUOTED"
+    assert q[0]["evidence_level"] is not None
+    assert quoted_report["episode_details"]["liquidity_filtered"] == []
+
+
+# ---------------------------------------------------------------------------
+# 9. R14-LIQRANK: monthly CU-budget guard
+# ---------------------------------------------------------------------------
+
+
+def _write_audit_lines(path: Path, entries: List[Dict[str, Any]]) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        for e in entries:
+            f.write(json.dumps(e) + "\n")
+
+
+def test_compute_monthly_cu_guard_extrapolation_arithmetic(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [
+        {"timestamp_utc": "2026-09-01T00:00:00+00:00", "cu_cost": 1000000},
+        {"timestamp_utc": "2026-09-05T12:00:00+00:00", "cu_cost": 2000000},
+        {"timestamp_utc": "2026-08-31T23:59:59+00:00", "cu_cost": 999999999},  # different month, excluded
+        {"timestamp_utc": "2026-10-01T00:00:00+00:00", "cu_cost": 999999999},  # different month, excluded
+    ])
+    now_utc = datetime(2026, 9, 10, 0, 0, 0, tzinfo=timezone.utc)
+    guard = compute_monthly_cu_guard(audit_path, now_utc, guard_pct=55.0)
+
+    assert guard["status"] == "OK"
+    assert guard["month_to_date_cu"] == pytest.approx(3000000.0)
+    assert guard["days_in_month"] == 30
+    assert guard["days_elapsed"] == 10
+    assert guard["extrapolated_month_cu"] == pytest.approx(3000000.0 * 30 / 10)
+    assert guard["threshold_cu"] == pytest.approx(0.55 * MONTHLY_FREE_TIER_CU)
+    assert guard["guard_triggered"] is False  # 9,000,000 < 16,500,000
+
+
+def test_compute_monthly_cu_guard_triggers_over_threshold(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [
+        {"timestamp_utc": f"2026-09-0{i}T00:00:00+00:00", "cu_cost": 1000000} for i in range(1, 7)
+    ])  # 6,000,000 month-to-date
+    now_utc = datetime(2026, 9, 10, 0, 0, 0, tzinfo=timezone.utc)
+    guard = compute_monthly_cu_guard(audit_path, now_utc, guard_pct=55.0)
+    assert guard["extrapolated_month_cu"] == pytest.approx(6000000.0 * 3)  # 18,000,000
+    assert guard["threshold_cu"] == pytest.approx(16500000.0)
+    assert guard["guard_triggered"] is True
+
+
+def test_compute_monthly_cu_guard_missing_file_is_unknown(tmp_path: Path):
+    guard = compute_monthly_cu_guard(tmp_path / "does_not_exist.jsonl", datetime(2026, 9, 10, tzinfo=timezone.utc), 55.0)
+    assert guard["status"] == "UNKNOWN"
+    assert guard["guard_triggered"] is False
+    assert guard["month_to_date_cu"] is None
+
+
+def test_compute_monthly_cu_guard_unparseable_lines_is_unknown(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    audit_path.write_text("not json at all\n{\"no_relevant_fields\": true}\n", encoding="utf-8")
+    guard = compute_monthly_cu_guard(audit_path, datetime(2026, 9, 10, tzinfo=timezone.utc), 55.0)
+    assert guard["status"] == "UNKNOWN"
+    assert guard["guard_triggered"] is False
+
+
+def test_compute_monthly_cu_guard_tolerates_some_malformed_lines(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    with open(audit_path, "w", encoding="utf-8") as f:
+        f.write("not json at all\n")
+        f.write(json.dumps({"timestamp_utc": "2026-09-05T00:00:00+00:00", "cu_cost": 500000}) + "\n")
+    guard = compute_monthly_cu_guard(audit_path, datetime(2026, 9, 10, tzinfo=timezone.utc), 55.0)
+    assert guard["status"] == "OK"
+    assert guard["month_to_date_cu"] == pytest.approx(500000.0)
+
+
+def test_monthly_cu_guard_downgrades_cu_limit_when_over_budget(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [
+        {"timestamp_utc": f"2026-09-0{i}T00:00:00+00:00", "cu_cost": 1000000} for i in range(1, 7)
+    ])  # extrapolates to 18,000,000 > 16,500,000 threshold at 55%
+
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=15000,  # simulates the systemd unit's higher production limit
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        liquidity_state_file=tmp_path / "liq.json",
+        out_dir=tmp_path / "out",
+        dry_run=True,
+        rpc_audit_file=audit_path,
+        guard_now_utc=datetime(2026, 9, 10, tzinfo=timezone.utc),
+    )
+    assert report["monthly_cu_guard"]["status"] == "OK"
+    assert report["monthly_cu_guard"]["guard_triggered"] is True
+    assert report["cu_limit"] == GUARD_FORCED_CU_LIMIT
+
+
+def test_monthly_cu_guard_unknown_does_not_downgrade_cu_limit(tmp_path: Path):
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=15000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        liquidity_state_file=tmp_path / "liq.json",
+        out_dir=tmp_path / "out",
+        dry_run=True,
+        rpc_audit_file=tmp_path / "does_not_exist_audit.jsonl",
+        guard_now_utc=datetime(2026, 9, 10, tzinfo=timezone.utc),
+    )
+    assert report["monthly_cu_guard"]["status"] == "UNKNOWN"
+    assert report["monthly_cu_guard"]["guard_triggered"] is False
+    assert report["cu_limit"] == 15000  # NOT downgraded
