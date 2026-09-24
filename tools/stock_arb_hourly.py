@@ -33,6 +33,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.block_time_index import (
+    BlockTimeIndex,
+    extract_anchors_from_radar_report,
+    load_anchors_from_file,
+    load_integrity_and_build_index,
+    merge_anchors,
+)
 from tools.stock_token_radar_engine import (
     AMOUNT_GRID_USDG,
     MEDIAN_GAS_USED,
@@ -45,10 +52,12 @@ from tools.stock_token_radar_engine import (
     WETH_ADDR,
     build_trading_days_summary,
     classify_market_session,
+    compute_competition_censoring,
     compute_distribution,
     decode_roundtrip_result,
     encode_quote_roundtrip_universal,
     et_trading_day,
+    evaluate_competition_censoring,
     get_exec_sim_runtime_bytecode,
     get_quoter_runtime_bytecode,
     probe_storage_slot,
@@ -56,6 +65,8 @@ from tools.stock_token_radar_engine import (
 
 CURSOR_FILE = ROOT / "data" / "stock_arb_cursor.json"
 HOURLY_DIR = ROOT / "reports" / "audit8" / "stock_arb" / "hourly"
+INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
+ANCHORS_FILE = ROOT / "data" / "block_time_anchors.json"
 POOL_WETH_USDG = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca".lower()
 OFFICIAL_RUN_PATTERN = re.compile(r"^(overnight-w\d{4}|gapfill-\d{4}|gap-\d{2})$")
 
@@ -324,6 +335,8 @@ def refresh_stock_radar_report(
     max_block_seen: int,
     additional_cu: int = 0,
     hourly_unquoted_summary: Optional[Dict[str, Any]] = None,
+    integrity_path: Optional[Path | str] = None,
+    anchors_path: Optional[Path | str] = None,
 ) -> Dict[str, Any]:
     """
     R13-L2 & R13-L3:
@@ -333,6 +346,8 @@ def refresh_stock_radar_report(
     - STRICTLY PROHIBITS 24 / coverage_hours extrapolation.
     - Labels status DEGENERATE when trading days < 3.
     - Records unquoted episodes by market session and max_peak_excess_bps.
+    - Preserves input competition_intensity verbatim (zero overwriting).
+    - Records competition_censoring.
     """
     radar_report_path.parent.mkdir(parents=True, exist_ok=True)
     report_data: Dict[str, Any] = {}
@@ -367,22 +382,38 @@ def refresh_stock_radar_report(
     all_verified = sorted(dedup_map.values(), key=lambda x: x.get("open_block", 0))
     report_data["verified_opportunities"] = all_verified
 
-    # Extract competition block diffs if available
-    block_diffs = []
-    preempted_count = 0
-    for ep in all_verified:
-        if ep.get("close_block") and ep.get("open_block"):
-            diff = max(0, ep["close_block"] - ep["open_block"])
-            block_diffs.append(diff)
-            if diff <= 2 or ep.get("closer_realized_profit_usdg", 0) > 0:
-                preempted_count += 1
+    # Shared helper: build anchors + load integrity
+    block_time_idx, integrity_data = load_integrity_and_build_index(
+        report_data_or_ops=all_verified,
+        integrity_path=integrity_path if integrity_path is not None else INTEGRITY_FILE,
+        anchors_path=anchors_path if anchors_path is not None else ANCHORS_FILE,
+    )
+
+    comp_censoring = compute_competition_censoring(all_verified, integrity=integrity_data)
+    report_data["competition_censoring"] = comp_censoring
+
+    # Retain input competition_intensity verbatim
+    existing_comp = report_data.get("competition_intensity")
+    if existing_comp and isinstance(existing_comp, dict):
+        p_ratio = existing_comp.get("preempted_ratio")
+        dist = existing_comp.get("block_diff_distribution")
+        diff_mean = dist.get("mean") if isinstance(dist, dict) else existing_comp.get("block_diff_mean")
+        competition_override = {
+            "preempted_ratio": p_ratio,
+            "block_diff_mean": diff_mean,
+            "censored_by_gap_count": comp_censoring["censored_by_gap_count"],
+        }
+    else:
+        competition_override = None
 
     summary_pack = build_trading_days_summary(
         exec_sim_records=all_verified,
         dedup_positive_episodes_count=report_data.get("coverage_summary", {}).get("deduplicated_positive_episodes", len(all_verified)),
         max_block_seen=max_block_seen,
-        block_diffs=block_diffs,
-        preempted_count=preempted_count,
+        competition_override=competition_override,
+        competition_censoring=comp_censoring,
+        integrity=integrity_data,
+        index=block_time_idx,
     )
 
     report_data["trading_day_summary"] = summary_pack["trading_day_summary"]
@@ -537,8 +568,20 @@ def scan_sealed_segments(
                                 sym1 = stock_tokens.get(pair[1], {}).get("symbol") or pair[1][:6]
                                 session_name = "UNKNOWN"
                                 open_date_val = None
+                                b_ts = None
                                 if b_num in bh_cache:
                                     _, _, b_ts = bh_cache[b_num]
+                                else:
+                                    raw_bts = log.get("blockTimestamp")
+                                    if raw_bts is not None:
+                                        try:
+                                            parsed_ts = int(raw_bts, 16) if isinstance(raw_bts, str) else int(raw_bts)
+                                            if parsed_ts > 0:
+                                                b_ts = parsed_ts
+                                        except Exception:
+                                            b_ts = None
+
+                                if b_ts is not None:
                                     session_name = classify_market_session(b_ts)
                                     open_date_val = et_trading_day(b_ts)
 
@@ -995,12 +1038,18 @@ def run_incremental_hourly_radar(
 def resummarize_radar_report(
     input_report_path: Path,
     output_report_path: Path,
+    integrity_path: Optional[Path] = None,
+    anchors_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     Offline re-summarization of an existing radar report:
     - Reads verified_opportunities from input_report_path.
     - Re-computes trading_day_summary, session_breakdown, and execution_simulation_summary
       strictly based on ET block timestamp.
+    - Loads integrity from integrity_path (or reports/audit8/CAPTURE_INTEGRITY.json) and
+      block_time_anchors from anchors_path (or data/block_time_anchors.json) if they exist.
+    - Applies gap censoring and session coverage if integrity/index are present;
+      otherwise runs with NOT_EVALUATED without error.
     - Zero network, zero RPC calls.
     - Does NOT modify input_report_path.
     - Writes the recomputed report to output_report_path.
@@ -1024,7 +1073,17 @@ def resummarize_radar_report(
             if ep.get(bk):
                 max_block_seen = max(max_block_seen, int(ep[bk]))
 
-    # Competition intensity: preserve original metrics from input report without recalculation
+    # Shared helper: build anchors + load integrity
+    block_time_idx, integrity_data = load_integrity_and_build_index(
+        report_data_or_ops=report_data,
+        integrity_path=integrity_path,
+        anchors_path=anchors_path,
+    )
+
+    comp_censoring = compute_competition_censoring(verified_ops, integrity=integrity_data)
+    report_data["competition_censoring"] = comp_censoring
+
+    # Retain input competition_intensity verbatim
     raw_comp = report_data.get("competition_intensity")
     if raw_comp and isinstance(raw_comp, dict):
         p_ratio = raw_comp.get("preempted_ratio")
@@ -1033,12 +1092,14 @@ def resummarize_radar_report(
         competition_override = {
             "preempted_ratio": p_ratio,
             "block_diff_mean": diff_mean,
+            "censored_by_gap_count": comp_censoring["censored_by_gap_count"],
         }
     else:
         competition_override = {
             "preempted_ratio": None,
             "block_diff_mean": None,
             "missing_reason": "原报告缺失",
+            "censored_by_gap_count": comp_censoring["censored_by_gap_count"],
         }
 
     summary_pack = build_trading_days_summary(
@@ -1046,6 +1107,9 @@ def resummarize_radar_report(
         dedup_positive_episodes_count=dedup_count,
         max_block_seen=max_block_seen,
         competition_override=competition_override,
+        competition_censoring=comp_censoring,
+        integrity=integrity_data,
+        index=block_time_idx,
     )
 
     report_data["trading_day_summary"] = summary_pack["trading_day_summary"]
@@ -1079,6 +1143,8 @@ def main():
     parser.add_argument("--resummarize-only", action="store_true", help="Offline re-summarize an existing radar report")
     parser.add_argument("--report", type=str, help="Input report path for --resummarize-only")
     parser.add_argument("--out", type=str, help="Output report path for --resummarize-only")
+    parser.add_argument("--integrity", type=str, default=str(INTEGRITY_FILE), help="Optional path to CAPTURE_INTEGRITY.json")
+    parser.add_argument("--anchors", type=str, default=None, help="Optional path to block_time_anchors.json")
     args = parser.parse_args()
 
     if args.resummarize_only:
@@ -1086,7 +1152,14 @@ def main():
             parser.error("--report is required when --resummarize-only is specified.")
         if not args.out:
             parser.error("--out is required when --resummarize-only is specified.")
-        resummarize_radar_report(Path(args.report), Path(args.out))
+        integrity_p = Path(args.integrity) if args.integrity else None
+        anchors_p = Path(args.anchors) if args.anchors else None
+        resummarize_radar_report(
+            Path(args.report),
+            Path(args.out),
+            integrity_path=integrity_p,
+            anchors_path=anchors_p,
+        )
         return
 
     run_incremental_hourly_radar(cu_limit=args.cu_limit)

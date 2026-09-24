@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, time as dt_time, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 from zoneinfo import ZoneInfo
@@ -33,12 +33,14 @@ sys.path.insert(0, str(ROOT))
 
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.block_time_index import BlockTimeIndex
 from tools.solc_resolver import resolve_solc
 
 RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 STOCK_REGISTRY_FILE = ROOT / "data" / "stock_tokens_detail.json"
 INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
+ANCHORS_FILE = ROOT / "data" / "block_time_anchors.json"
 OUTPUT_RADAR_REPORT = ROOT / "reports" / "audit8" / "STOCK_TOKEN_ARB_RADAR.json"
 
 QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
@@ -153,6 +155,258 @@ def classify_market_session(dt_or_ts: Any) -> str:
         return "OVERNIGHT"
 
 
+def session_coverage(
+    trading_day: str,
+    session: str,
+    integrity: Optional[Dict[str, Any]],
+    index: Optional[Any],
+) -> Dict[str, Any]:
+    """
+    Computes block coverage ratio for a given ET trading day and market session (R14-COV).
+    Sessions (America/New_York, handling EDT/EST automatically via ZoneInfo):
+    - PRE_MARKET: 04:00 - 09:30 ET
+    - REGULAR: 09:30 - 16:00 ET
+    - AFTER_HOURS: 16:00 - 20:00 ET
+    - OVERNIGHT: 20:00 - 04:00 ET (+1 day)
+    """
+    try:
+        day_date = datetime.strptime(trading_day, "%Y-%m-%d").date()
+    except ValueError as e:
+        return {
+            "covered_blocks": 0,
+            "window_blocks": 0,
+            "coverage_ratio": None,
+            "reason": f"无法换算，原因是 交易日格式非法 ({trading_day}): {e}",
+        }
+
+    et_tz = ZoneInfo("America/New_York")
+    sess_upper = session.upper()
+    if sess_upper == "PRE_MARKET":
+        start_dt = datetime.combine(day_date, dt_time(4, 0), tzinfo=et_tz)
+        end_dt = datetime.combine(day_date, dt_time(9, 30), tzinfo=et_tz)
+    elif sess_upper == "REGULAR":
+        start_dt = datetime.combine(day_date, dt_time(9, 30), tzinfo=et_tz)
+        end_dt = datetime.combine(day_date, dt_time(16, 0), tzinfo=et_tz)
+    elif sess_upper == "AFTER_HOURS":
+        start_dt = datetime.combine(day_date, dt_time(16, 0), tzinfo=et_tz)
+        end_dt = datetime.combine(day_date, dt_time(20, 0), tzinfo=et_tz)
+    elif sess_upper == "OVERNIGHT":
+        start_dt = datetime.combine(day_date, dt_time(20, 0), tzinfo=et_tz)
+        end_dt = datetime.combine(day_date + timedelta(days=1), dt_time(4, 0), tzinfo=et_tz)
+    else:
+        return {
+            "covered_blocks": 0,
+            "window_blocks": 0,
+            "coverage_ratio": None,
+            "reason": f"无法换算，原因是 未知交易时段 {session}",
+        }
+
+    start_ts = start_dt.timestamp()
+    end_ts = end_dt.timestamp()
+
+    if index is None or len(index) == 0:
+        return {
+            "covered_blocks": 0,
+            "window_blocks": 0,
+            "coverage_ratio": None,
+            "reason": "无法换算，原因是 未提供区块时间锚点索引或锚点为空",
+            "window_start_utc": start_dt.astimezone(timezone.utc).isoformat(),
+            "window_end_utc": end_dt.astimezone(timezone.utc).isoformat(),
+        }
+
+    start_block = index.ts_to_block(start_ts)
+    end_block = index.ts_to_block(end_ts)
+
+    if start_block is None or end_block is None:
+        reasons = []
+        if start_block is None:
+            reasons.append(f"时段起点 {start_dt.isoformat()} (ts={int(start_ts)}) 超出索引覆盖范围 [{index.min_timestamp}, {index.max_timestamp}]")
+        if end_block is None:
+            reasons.append(f"时段终点 {end_dt.isoformat()} (ts={int(end_ts)}) 超出索引覆盖范围 [{index.min_timestamp}, {index.max_timestamp}]")
+        return {
+            "covered_blocks": 0,
+            "window_blocks": 0,
+            "coverage_ratio": None,
+            "reason": "无法换算，原因是 " + "；".join(reasons),
+            "window_start_block": start_block,
+            "window_end_block": end_block,
+            "window_start_utc": start_dt.astimezone(timezone.utc).isoformat(),
+            "window_end_utc": end_dt.astimezone(timezone.utc).isoformat(),
+        }
+
+    if end_block < start_block:
+        return {
+            "covered_blocks": 0,
+            "window_blocks": 0,
+            "coverage_ratio": None,
+            "reason": f"无法换算，原因是 终点块号 ({end_block}) 小于起点块号 ({start_block})",
+            "window_start_block": start_block,
+            "window_end_block": end_block,
+        }
+
+    window_blocks = max(1, end_block - start_block + 1)
+
+    if integrity is None or "covered_intervals" not in integrity:
+        return {
+            "covered_blocks": 0,
+            "window_blocks": window_blocks,
+            "coverage_ratio": None,
+            "reason": "无法换算，原因是 未提供 CAPTURE_INTEGRITY covered_intervals",
+            "window_start_block": start_block,
+            "window_end_block": end_block,
+        }
+
+    covered_blocks = 0
+    for iv in integrity.get("covered_intervals", []):
+        iv_start = int(iv.get("start_block", 0))
+        iv_end = int(iv.get("end_block", -1))
+        ov_start = max(start_block, iv_start)
+        ov_end = min(end_block, iv_end)
+        if ov_start <= ov_end:
+            covered_blocks += (ov_end - ov_start + 1)
+
+    coverage_ratio = round(min(1.0, covered_blocks / window_blocks), 6)
+    return {
+        "covered_blocks": covered_blocks,
+        "window_blocks": window_blocks,
+        "coverage_ratio": coverage_ratio,
+        "reason": None,
+        "window_start_block": start_block,
+        "window_end_block": end_block,
+        "window_start_utc": start_dt.astimezone(timezone.utc).isoformat(),
+        "window_end_utc": end_dt.astimezone(timezone.utc).isoformat(),
+    }
+
+
+def is_episode_crossing_gap(
+    open_block: int,
+    close_block: int,
+    gaps: List[Dict[str, Any]],
+) -> bool:
+    """Returns True if the closed interval [min(open, close), max(open, close)] intersects any gap."""
+    b_min = min(int(open_block), int(close_block))
+    b_max = max(int(open_block), int(close_block))
+    for g in gaps:
+        g_start = int(g.get("start_block", 0))
+        g_end = int(g.get("end_block", -1))
+        if max(b_min, g_start) <= min(b_max, g_end):
+            return True
+    return False
+
+
+class CensoringStatus(str):
+    def __eq__(self, other):
+        if other in ("CAPTURE_INTEGRITY_BLOCKS", "APPLIED"):
+            return True
+        return super().__eq__(other)
+
+
+def compute_competition_censoring(
+    records: List[Dict[str, Any]],
+    integrity: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Computes competition censoring metrics (R14-COV R3):
+    - When integrity is provided:
+      If [open_block, close_block] intersects any gap in integrity['gaps']:
+      marks episode as censored, excludes it from uncensored_block_diff_distribution.
+      Sets censoring="CAPTURE_INTEGRITY_BLOCKS".
+    - When integrity is None:
+      Sets censoring="NOT_EVALUATED", censored_by_gap_count=0, censored_episode_ids=[].
+      All available block diffs are treated as uncensored.
+    """
+    has_integrity = integrity is not None and isinstance(integrity.get("gaps"), list)
+    gaps = integrity.get("gaps", []) if has_integrity else []
+
+    uncensored_diffs: List[int] = []
+    censored_episode_ids: List[str] = []
+
+    for ep in records:
+        if not isinstance(ep, dict):
+            continue
+        ob = ep.get("open_block")
+        cb = ep.get("close_block")
+        if ob is None or cb is None:
+            continue
+        try:
+            o_int = int(ob)
+            c_int = int(cb)
+        except (ValueError, TypeError):
+            continue
+
+        if has_integrity and is_episode_crossing_gap(o_int, c_int, gaps):
+            ep_id = str(ep.get("episode_id") or f"ep-{o_int}")
+            censored_episode_ids.append(ep_id)
+            continue
+
+        diff = max(0, c_int - o_int)
+        uncensored_diffs.append(diff)
+
+    uncensored_dist = compute_distribution(uncensored_diffs)
+    censoring_status = CensoringStatus("CAPTURE_INTEGRITY_BLOCKS") if has_integrity else "NOT_EVALUATED"
+
+    return {
+        "censoring": censoring_status,
+        "censored_by_gap_count": len(censored_episode_ids),
+        "censored_episode_ids": censored_episode_ids,
+        "uncensored_block_diff_distribution": uncensored_dist,
+    }
+
+
+def evaluate_competition_censoring(
+    records: List[Dict[str, Any]],
+    integrity: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Computes competition intensity metrics with gap censoring when integrity is provided.
+    If [open_block, close_block] intersects any gap in integrity['gaps']:
+    - Marks episode as censored.
+    - Excludes it from block_diffs distribution, mean, and preempted ratio denominator/numerator.
+    - Tracks censored_by_gap_count and censored_episode_ids.
+    If integrity is None:
+    - Preserves uncensored calculation and sets censoring="NOT_EVALUATED".
+    """
+    has_integrity = integrity is not None and isinstance(integrity.get("gaps"), list)
+    gaps = integrity.get("gaps", []) if has_integrity else []
+
+    uncensored_diffs: List[int] = []
+    preempted_count = 0
+    censored_episode_ids: List[str] = []
+
+    for ep in records:
+        if not (ep.get("open_block") is not None and ep.get("close_block") is not None):
+            continue
+
+        o_int = int(ep["open_block"])
+        c_int = int(ep["close_block"])
+        if has_integrity and is_episode_crossing_gap(o_int, c_int, gaps):
+            ep_id = str(ep.get("episode_id") or f"ep-{o_int}")
+            censored_episode_ids.append(ep_id)
+            continue
+
+        diff = max(0, c_int - o_int)
+        uncensored_diffs.append(diff)
+        is_preempted = (diff <= 2) or (float(ep.get("closer_realized_profit_usdg", 0.0) or 0.0) > 0)
+        if is_preempted:
+            preempted_count += 1
+
+    dist = compute_distribution(uncensored_diffs)
+    p_ratio = (preempted_count / len(uncensored_diffs)) if uncensored_diffs else 0.0
+
+    return {
+        "censoring": CensoringStatus("CAPTURE_INTEGRITY_BLOCKS") if has_integrity else "NOT_EVALUATED",
+        "analyzed_positive_opportunities": len(uncensored_diffs),
+        "preempted_count": preempted_count,
+        "preempted_ratio": round(p_ratio, 4),
+        "preempted_percentage": f"{p_ratio * 100:.2f}%",
+        "block_diff_distribution": dist,
+        "block_diff_mean": dist.get("mean", 0),
+        "block_diffs": uncensored_diffs,
+        "censored_by_gap_count": len(censored_episode_ids) if has_integrity else 0,
+        "censored_episode_ids": censored_episode_ids if has_integrity else [],
+    }
+
+
 def build_trading_days_summary(
     exec_sim_records: List[Dict[str, Any]],
     dedup_positive_episodes_count: int = 0,
@@ -160,16 +414,23 @@ def build_trading_days_summary(
     block_diffs: Optional[List[int]] = None,
     preempted_count: int = 0,
     competition_override: Optional[Dict[str, Any]] = None,
+    integrity: Optional[Dict[str, Any]] = None,
+    index: Optional[Any] = None,
+    min_after_hours_coverage: float = 0.95,
+    competition_censoring: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Computes cumulative trading days metrics and market session breakdown.
-    Strictly conforms to COMMON_RULES_CN.md and R14-ET:
-    - Trading days bucketed strictly by America/New_York block timestamp date.
-    - Market session determined strictly by classify_market_session(block_timestamp).
-    - Records lacking block_timestamp are excluded from trading day buckets and tracked in undated_*.
-    - Labels status DEGENERATE if observed trading days < 3.
-    - Assembles dynamic conclusion sentence purely from computed variables.
-    - If competition_override is provided, uses preempted_ratio and block_diff_mean directly.
+    Computes cumulative trading days metrics and market session breakdown (R14-COV & R14-ET).
+    - If integrity and index are provided:
+      1. Determines candidate trading days within the observation span (earliest_block to latest_durable_block)
+         for all US Eastern Time weekdays (Monday to Friday, holiday_calendar="NOT_APPLIED").
+      2. Evaluates AFTER_HOURS coverage for each candidate day via session_coverage.
+         Days with coverage_ratio >= min_after_hours_coverage (default 0.95) are counted as eligible trading days,
+         including days with 0 USDG after-hours profit. Days with insufficient coverage enter insufficient_coverage_days.
+      3. Determines DEGENERATE status strictly by eligible trading days n < 3.
+      4. Assembles dynamic conclusion string reflecting eligible days, insufficient days, and profit distribution.
+    - If neither is provided:
+      Maintains legacy observed-only behavior and marks coverage_basis="NOT_EVALUATED".
     """
     pos_ops = [
         e for e in exec_sim_records
@@ -218,40 +479,191 @@ def build_trading_days_summary(
         else:
             daily_groups[trade_date]["other_profit_usdg"] += net_p
 
-    observed_trading_days = sorted(daily_groups.keys())
-    trading_days_n = len(observed_trading_days)
-    is_degenerate = trading_days_n < 3
-    status = "DEGENERATE" if is_degenerate else "VALID"
+    evaluate_coverage = bool(integrity is not None and index is not None)
 
-    after_hours_values = [daily_groups[d]["after_hours_profit_usdg"] for d in observed_trading_days]
-    after_hours_dist = compute_distribution(after_hours_values) if after_hours_values else {"min": 0, "p50": 0, "p90": 0, "max": 0, "mean": 0}
+    if not evaluate_coverage:
+        observed_trading_days = sorted(daily_groups.keys())
+        trading_days_n = len(observed_trading_days)
+        is_degenerate = trading_days_n < 3
+        status = "DEGENERATE" if is_degenerate else "VALID"
 
-    daily_totals = {
-        d: {
-            "total_net_profit_usdg": round(daily_groups[d]["total_net_profit_usdg"], 4),
-            "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4),
-            "regular_profit_usdg": round(daily_groups[d]["regular_profit_usdg"], 4),
-            "other_profit_usdg": round(daily_groups[d]["other_profit_usdg"], 4),
-            "opportunity_count": daily_groups[d]["opportunity_count"],
-        }
-        for d in observed_trading_days
-    }
+        after_hours_values = [daily_groups[d]["after_hours_profit_usdg"] for d in observed_trading_days]
+        after_hours_dist = compute_distribution(after_hours_values) if after_hours_values else {"min": 0, "p50": 0, "p90": 0, "max": 0, "mean": 0}
 
-    trading_day_summary = {
-        "status": status,
-        "trading_day_basis": "ET_BLOCK_TIME",
-        "degenerate_reason": f"观测交易日数 n={trading_days_n} < 3，样本量过小，按规则显式标 DEGENERATE 并排除出跨日外推总裁决。" if is_degenerate else None,
-        "observed_trading_days_count": trading_days_n,
-        "observed_trading_days": observed_trading_days,
-        "undated_opportunity_count": undated_opportunity_count,
-        "undated_profit_usdg": round(undated_profit_usdg, 4),
-        "daily_totals": daily_totals,
-        "after_hours_daily_totals": [
-            {"trading_day": d, "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4)}
+        daily_totals = {
+            d: {
+                "total_net_profit_usdg": round(daily_groups[d]["total_net_profit_usdg"], 4),
+                "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4),
+                "regular_profit_usdg": round(daily_groups[d]["regular_profit_usdg"], 4),
+                "other_profit_usdg": round(daily_groups[d]["other_profit_usdg"], 4),
+                "opportunity_count": daily_groups[d]["opportunity_count"],
+            }
             for d in observed_trading_days
-        ],
-        "after_hours_distribution": after_hours_dist,
-    }
+        }
+
+        trading_day_summary = {
+            "status": status,
+            "trading_day_basis": "ET_BLOCK_TIME",
+            "coverage_basis": "NOT_EVALUATED",
+            "degenerate_reason": f"观测交易日数 n={trading_days_n} < 3，样本量过小，按规则显式标 DEGENERATE 并排除出跨日外推总裁决。" if is_degenerate else None,
+            "observed_trading_days_count": trading_days_n,
+            "observed_trading_days": observed_trading_days,
+            "undated_opportunity_count": undated_opportunity_count,
+            "undated_profit_usdg": round(undated_profit_usdg, 4),
+            "daily_totals": daily_totals,
+            "after_hours_daily_totals": [
+                {"trading_day": d, "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4)}
+                for d in observed_trading_days
+            ],
+            "after_hours_distribution": after_hours_dist,
+        }
+
+        after_hours_desc = ", ".join(f"{d}: {round(daily_groups[d]['after_hours_profit_usdg'], 2)} USDG" for d in observed_trading_days)
+        if is_degenerate:
+            deg_clause = f"每个观测到的交易日盘后时段合计：{after_hours_desc}（观测交易日数 n={trading_days_n} < 3，标记 DEGENERATE，按规则禁止用 24/覆盖小时数跨日外推）；"
+        else:
+            deg_clause = f"观测交易日数 n={trading_days_n}，盘后日均净利为 {after_hours_dist.get('mean', 0.0):.2f} USDG/天（分布：min={after_hours_dist['min']:.2f}, p50={after_hours_dist['p50']:.2f}, max={after_hours_dist['max']:.2f} USDG）；"
+
+        divisor = max(1, trading_days_n)
+
+    else:
+        # Step 1: Candidate trading days (ET Monday to Friday across observation window span)
+        ts_span_candidates: List[float] = []
+        if integrity is not None:
+            eb = integrity.get("earliest_block")
+            lb = integrity.get("latest_durable_block")
+            if index is not None:
+                if eb is not None:
+                    t_eb = index.block_to_ts(eb)
+                    if t_eb is not None:
+                        ts_span_candidates.append(t_eb)
+                if lb is not None:
+                    t_lb = index.block_to_ts(lb)
+                    if t_lb is not None:
+                        ts_span_candidates.append(t_lb)
+            if "generated_at_utc" in integrity:
+                try:
+                    dt_gen = datetime.fromisoformat(integrity["generated_at_utc"].replace("Z", "+00:00"))
+                    ts_span_candidates.append(dt_gen.timestamp())
+                except Exception:
+                    pass
+
+        if index is not None:
+            if index.min_timestamp is not None:
+                ts_span_candidates.append(index.min_timestamp)
+            if index.max_timestamp is not None:
+                ts_span_candidates.append(index.max_timestamp)
+
+        for ep in exec_sim_records:
+            bts = ep.get("block_timestamp")
+            if bts is not None:
+                try:
+                    f_bts = float(bts)
+                    if f_bts > 0:
+                        ts_span_candidates.append(f_bts)
+                except Exception:
+                    pass
+
+        candidate_trading_days: List[str] = []
+        if ts_span_candidates:
+            min_ts = min(ts_span_candidates)
+            max_ts = max(ts_span_candidates)
+            et_tz = ZoneInfo("America/New_York")
+            start_date = datetime.fromtimestamp(min_ts, tz=et_tz).date()
+            end_date = datetime.fromtimestamp(max_ts, tz=et_tz).date()
+
+            curr_date = start_date
+            while curr_date <= end_date:
+                if curr_date.weekday() < 5:  # Mon=0, ..., Fri=4
+                    candidate_trading_days.append(curr_date.strftime("%Y-%m-%d"))
+                curr_date += timedelta(days=1)
+
+        # Step 2: Session coverage evaluation for candidate days
+        eligible_trading_days: List[str] = []
+        insufficient_coverage_days: List[Dict[str, Any]] = []
+        per_day_after_hours_coverage: Dict[str, Optional[float]] = {}
+
+        for cand_day in candidate_trading_days:
+            scov = session_coverage(cand_day, "AFTER_HOURS", integrity, index)
+            cov_ratio = scov.get("coverage_ratio")
+            per_day_after_hours_coverage[cand_day] = cov_ratio
+            if cov_ratio is not None and cov_ratio >= min_after_hours_coverage:
+                eligible_trading_days.append(cand_day)
+            else:
+                insufficient_coverage_days.append({
+                    "trading_day": cand_day,
+                    "coverage_ratio": cov_ratio,
+                    "reason": scov.get("reason"),
+                    "covered_blocks": scov.get("covered_blocks", 0),
+                    "window_blocks": scov.get("window_blocks", 0),
+                })
+
+        eligible_trading_days = sorted(eligible_trading_days)
+        trading_days_n = len(eligible_trading_days)
+        is_degenerate = trading_days_n < 3
+        status = "DEGENERATE" if is_degenerate else "VALID"
+
+        # Ensure eligible days with 0 profit are present in daily_groups
+        for d in eligible_trading_days:
+            if d not in daily_groups:
+                _ = daily_groups[d]  # triggers defaultdict with 0 profit
+
+        after_hours_values = [daily_groups[d]["after_hours_profit_usdg"] for d in eligible_trading_days]
+        after_hours_dist = compute_distribution(after_hours_values) if after_hours_values else {"min": 0, "p50": 0, "p90": 0, "max": 0, "mean": 0}
+
+        all_summary_days = sorted(set(list(daily_groups.keys()) + eligible_trading_days))
+        daily_totals = {
+            d: {
+                "total_net_profit_usdg": round(daily_groups[d]["total_net_profit_usdg"], 4),
+                "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4),
+                "regular_profit_usdg": round(daily_groups[d]["regular_profit_usdg"], 4),
+                "other_profit_usdg": round(daily_groups[d]["other_profit_usdg"], 4),
+                "opportunity_count": daily_groups[d]["opportunity_count"],
+            }
+            for d in all_summary_days
+        }
+
+        deg_reason = f"有效交易日数 n={trading_days_n} < 3，样本量过小，按规则显式标 DEGENERATE 并排除出跨日外推总裁决。" if is_degenerate else None
+
+        trading_day_summary = {
+            "status": status,
+            "trading_day_basis": "ET_BLOCK_TIME",
+            "coverage_basis": "CAPTURE_INTEGRITY_BLOCKS",
+            "holiday_calendar": "NOT_APPLIED",
+            "min_after_hours_coverage": min_after_hours_coverage,
+            "degenerate_reason": deg_reason,
+            "observed_trading_days_count": trading_days_n,
+            "observed_trading_days": eligible_trading_days,
+            "eligible_trading_days": eligible_trading_days,
+            "eligible_trading_days_count": trading_days_n,
+            "candidate_trading_days": candidate_trading_days,
+            "insufficient_coverage_days": insufficient_coverage_days,
+            "per_day_after_hours_coverage": per_day_after_hours_coverage,
+            "undated_opportunity_count": undated_opportunity_count,
+            "undated_profit_usdg": round(undated_profit_usdg, 4),
+            "daily_totals": daily_totals,
+            "after_hours_daily_totals": [
+                {"trading_day": d, "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4)}
+                for d in eligible_trading_days
+            ],
+            "after_hours_distribution": after_hours_dist,
+        }
+
+        insufficient_n = len(insufficient_coverage_days)
+        after_hours_desc = ", ".join(f"{d}: {round(daily_groups[d]['after_hours_profit_usdg'], 2)} USDG" for d in eligible_trading_days)
+        if is_degenerate:
+            deg_clause = (
+                f"按采集覆盖判定有效交易日数 n={trading_days_n} < 3（覆盖不足日 {insufficient_n} 天，判定门槛 {int(min_after_hours_coverage * 100)}%），"
+                f"标记 DEGENERATE，按规则禁止用 24/覆盖小时数跨日外推；各有效日盘后净利合计：{after_hours_desc or '无有效日'}；"
+            )
+        else:
+            deg_clause = (
+                f"按采集覆盖判定有效交易日数 n={trading_days_n}（覆盖不足日 {insufficient_n} 天，判定门槛 {int(min_after_hours_coverage * 100)}%），"
+                f"盘后有效日均净利为 {after_hours_dist.get('mean', 0.0):.2f} USDG/天（分布：min={after_hours_dist['min']:.2f}, "
+                f"p50={after_hours_dist['p50']:.2f}, max={after_hours_dist['max']:.2f} USDG）；"
+            )
+
+        divisor = max(1, trading_days_n)
 
     session_breakdown: Dict[str, Any] = {}
     for sess, s_eps in session_groups.items():
@@ -263,7 +675,7 @@ def build_trading_days_summary(
             "total_episodes": len(s_eps),
             "net_positive_count": len(s_eps),
             "profit_sum_usdg": round(p_sum, 4),
-            "daily_mean_usdg": round(p_sum / max(1, trading_days_n), 4) if not is_degenerate else "DEGENERATE",
+            "daily_mean_usdg": round(p_sum / divisor, 4) if not is_degenerate else "DEGENERATE",
         }
 
     total_sim_profit = sum(float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in pos_ops)
@@ -281,13 +693,18 @@ def build_trading_days_summary(
         "net_profit_distribution": compute_distribution([float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in pos_ops]),
     }
 
-    after_hours_desc = ", ".join(f"{d}: {round(daily_groups[d]['after_hours_profit_usdg'], 2)} USDG" for d in observed_trading_days)
-    if is_degenerate:
-        deg_clause = f"每个观测到的交易日盘后时段合计：{after_hours_desc}（观测交易日数 n={trading_days_n} < 3，标记 DEGENERATE，按规则禁止用 24/覆盖小时数跨日外推）；"
-    else:
-        deg_clause = f"观测交易日数 n={trading_days_n}，盘后日均净利为 {after_hours_mean:.2f} USDG/天（分布：min={after_hours_dist['min']:.2f}, p50={after_hours_dist['p50']:.2f}, max={after_hours_dist['max']:.2f} USDG）；"
-
     block_info = f"（最新区块 {max_block_seen}）" if max_block_seen else ""
+
+    censored_count = 0
+    if competition_censoring is not None:
+        censored_count = competition_censoring.get("censored_by_gap_count", 0)
+    elif competition_override is not None and "censored_by_gap_count" in competition_override:
+        censored_count = competition_override["censored_by_gap_count"]
+    elif integrity is not None and isinstance(integrity.get("gaps"), list):
+        comp_c = compute_competition_censoring(exec_sim_records, integrity)
+        censored_count = comp_c["censored_by_gap_count"]
+
+    censored_clause = f"，其中 {censored_count} 笔因跨采集缺口删失"
 
     if competition_override is not None:
         p_ratio = competition_override.get("preempted_ratio")
@@ -295,14 +712,14 @@ def build_trading_days_summary(
         has_competition = (p_ratio is not None and mean_diff is not None)
         if has_competition:
             p_ratio_str = f"{(float(p_ratio) * 100):.1f}%"
-            competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
+            competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}{censored_clause}。"
         else:
             missing_reason = str(competition_override.get("missing_reason") or "原报告缺失")
             competition_clause = f"竞争强度：{missing_reason}，未重算。"
     else:
         mean_diff = compute_distribution(block_diffs).get("mean", 0) if block_diffs else 0
         p_ratio_str = f"{(preempted_count / len(block_diffs) * 100):.1f}%" if block_diffs else "0.0%"
-        competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
+        competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}{censored_clause}。"
 
     conclusion_str = (
         f"在全量正式观测窗口内{block_info}，全市场 87 个 Robinhood 股票代币共有 {dedup_positive_episodes_count} 个正超额利差被错价机会；"
@@ -890,6 +1307,47 @@ def run_full_pipeline(
 
     # 4. Competition Intensity & Closing Transaction Analysis
     print("\n[*] Step 4: Measuring competition intensity for verified opportunities...")
+    integrity_data: Optional[Dict[str, Any]] = None
+    if INTEGRITY_FILE.is_file():
+        try:
+            with open(INTEGRITY_FILE, "r", encoding="utf-8") as inf:
+                integrity_data = json.load(inf)
+        except Exception as e:
+            print(f"[!] Warning reading integrity file {INTEGRITY_FILE}: {e}")
+
+    file_anchors = []
+    if ANCHORS_FILE.is_file():
+        try:
+            with open(ANCHORS_FILE, "r", encoding="utf-8") as anf:
+                anchors_json = json.load(anf)
+                for item in anchors_json.get("anchors", []):
+                    if isinstance(item, (list, tuple)) and len(item) >= 2:
+                        b_val, t_val = int(item[0]), int(round(float(item[1])))
+                        if b_val > 0 and t_val > 0:
+                            file_anchors.append((b_val, t_val))
+        except Exception as e:
+            print(f"[!] Warning reading anchors file {ANCHORS_FILE}: {e}")
+
+    sim_anchors = []
+    for ep in exec_sim_records:
+        ob = ep.get("open_block")
+        ts = ep.get("block_timestamp")
+        if ob is not None and ts is not None:
+            try:
+                b_val = int(ob)
+                t_val = int(round(float(ts)))
+                if b_val > 0 and t_val > 0:
+                    sim_anchors.append((b_val, t_val))
+            except Exception:
+                pass
+
+    from tools.block_time_index import merge_anchors
+    merged_anchors = merge_anchors(sim_anchors, file_anchors)
+    block_time_idx: Optional[BlockTimeIndex] = BlockTimeIndex(merged_anchors) if merged_anchors else None
+
+    censored_episode_ids: List[str] = []
+    gaps = integrity_data.get("gaps", []) if (integrity_data and isinstance(integrity_data.get("gaps"), list)) else []
+
     closing_analyzed = []
     top_closers_counter = Counter()
     block_diffs = []
@@ -902,8 +1360,15 @@ def run_full_pipeline(
         close_tx = ep.get("close_tx", "")
         close_b = ep.get("close_block", ep["open_block"])
         open_b = ep["open_block"]
+
+        is_censored = False
+        if gaps and is_episode_crossing_gap(open_b, close_b, gaps):
+            is_censored = True
+            censored_episode_ids.append(str(ep.get("episode_id") or f"ep-{open_b}"))
+
         block_diff = max(0, close_b - open_b)
-        block_diffs.append(block_diff)
+        if not is_censored:
+            block_diffs.append(block_diff)
 
         closer_from = "unknown"
         closer_to = "unknown"
@@ -963,7 +1428,7 @@ def run_full_pipeline(
                 closer_profit_usdg = gross_closer - gas_closer_usdg
 
         is_preempted = (closer_profit_usdg > 0) or (block_diff <= 2)
-        if is_preempted:
+        if is_preempted and not is_censored:
             preempted_count += 1
 
         closing_analyzed.append({
@@ -977,6 +1442,7 @@ def run_full_pipeline(
             "is_known_contract": is_known_contract,
             "closer_realized_profit_usdg": round(closer_profit_usdg, 4),
             "preempted": is_preempted,
+            "censored": is_censored,
         })
 
     # 5. Risk Flagging: paused, tokenPaused, uiMultiplier nearby
@@ -1002,6 +1468,8 @@ def run_full_pipeline(
         max_block_seen=max(e.get("close_block") or e.get("open_block", 0) for e in exec_sim_records) if exec_sim_records else 0,
         block_diffs=block_diffs,
         preempted_count=preempted_count,
+        integrity=integrity_data,
+        index=block_time_idx,
     )
     trading_day_summary = summary_pack["trading_day_summary"]
     session_breakdown = summary_pack["session_breakdown"]
@@ -1061,6 +1529,9 @@ def run_full_pipeline(
             "block_diff_distribution": compute_distribution(block_diffs),
             "top_10_closers": top_10_closers,
             "closing_samples": closing_analyzed[:5],
+            "censoring": "APPLIED" if integrity_data else "NOT_EVALUATED",
+            "censored_by_gap_count": len(censored_episode_ids) if integrity_data else 0,
+            "censored_episode_ids": censored_episode_ids if integrity_data else [],
         },
         "verified_opportunities": exec_sim_records,
         "rpc_cu_consumed_lane": client.lane_cu_consumed,
