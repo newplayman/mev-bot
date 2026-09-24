@@ -61,6 +61,14 @@ from tools.r13h4_exec_sim import (
     probe_storage_slot,
     test_transfer_tax,
 )
+# R14-LIQSCAN: tools/pool_liquidity_proxy.py itself imports FROM this module
+# (normalize_token_addr, parse_pool_price_from_log, decode_v4_swap_log, WETH_ADDR,
+# USDG_ADDR, USDC_ADDR, POOL_WETH_USDG) -- an eager, module-level import of it HERE
+# would be a circular import at load time. compute_liquidity_state_for_scan() and
+# filter_low_liquidity_episodes() below instead import it lazily, inside the function
+# body, which resolves fine once both modules have finished their own top-level
+# initialization (pool_liquidity_proxy.py's existing eager import of THIS module is
+# left untouched -- it was already reviewed/shipped for R14-LIQRANK).
 
 # R14-V2 depth gate: default minimum USD depth (from block reserves) a V2 pool must
 # clear before we spend an eth_call quoting it. Named parameter, not a hardcoded
@@ -120,6 +128,34 @@ V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT = 1.0
 # V2_DEPTH_RULE_VERSION's precedent so a partial checkpoint written under an older probe
 # implementation can never be silently resumed under a new one.
 V2_TAX_PROBE_RULE_VERSION = 1
+
+# R14-LIQSCAN: default minimum USD-notional trading-volume proxy (see
+# tools/pool_liquidity_proxy.py) an episode's WEAKER pool leg (
+# min(pool_a_usd_volume, pool_b_usd_volume)) must clear before the episode enters the
+# sampling population at all -- applied BEFORE stratified sampling, alongside
+# max_excess_bps (see filter_low_liquidity_episodes()), not as a post-hoc filter on
+# already-sampled/quoted results. Companion to R14-EXCAP's max_excess_bps cap: that cap
+# bounds the WORST mispricing quoted but does nothing about the composition of what
+# remains, and a resident-radar cold-start run already showed peak_excess_bps-only
+# ranking crowded out by starved/near-dead V4 pools (167 quoted candidates,
+# net_positive_count=0; a separate V4CAP tail re-run showed 1,976 already-quoted tail
+# episodes at net_positive_count=0, 1,975/1,976 a uniswap_v4-uniswap_v4 pair).
+#
+# Provenance for this default (R14-LIQRANK's threshold trade-off table, computed by
+# actually decoding raw_capture Swap-event amounts for the pools referenced by three
+# real comparison sets -- T3000's 422 net_profit_usdg>0 sampled episodes, the V4CAP
+# tail's 1,976 already-quoted garbage episodes, and a reproduced top-167 cold-start
+# candidate set): at threshold=1000 USD, T3000 net-positive-profit retained =
+# 99.8446% (421/422 episodes, 1,060.724...-equivalent share of the 1,062.804385 USDG
+# total), and V4CAP-tail-garbage excluded = 99.7976% (1,972/1,976). The reviewer
+# selected 1000 over the stricter 2,800.61 (which sits right against a real-data
+# cliff -- a 7-episode T3000 cluster sharing one pool's exact observed volume,
+# 2,800.6131 -- for the resident hourly-radar deployment) as this module's own default,
+# trading a small amount of additional garbage-tail retention for headroom away from
+# that cliff. This is a parameter choice made from the evidence available when it was
+# set, not an immutable constant; --min-pool-usd-volume overrides it per run, and this
+# rationale should be revisited if a materially different sample is computed later.
+MIN_POOL_USD_VOLUME_DEFAULT = 1000.0
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
@@ -298,6 +334,7 @@ def compute_sampling_fingerprint(
     max_freshness_blocks: int,
     quote_params: Optional[Dict[str, Any]] = None,
     max_excess_bps: Optional[float] = None,
+    min_pool_usd_volume: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Builds a fingerprint of the sampling configuration and the exact resulting sample set,
     used to detect a seed/sampling mismatch on --resume-partial before any RPC is issued.
@@ -320,7 +357,15 @@ def compute_sampling_fingerprint(
     the old cap would be back in scope under a higher one, or vice versa) — folding it in
     here makes that mismatch fail the existing sample_episode_ids_sha256 check too, but
     it is recorded explicitly (not just implicitly via the digest) so a mismatch report
-    names the actual differing parameter instead of only "the sample set differs"."""
+    names the actual differing parameter instead of only "the sample set differs".
+
+    `min_pool_usd_volume` (R14-LIQSCAN) is likewise a TOP-LEVEL fingerprint field, for
+    the exact same reason as max_excess_bps: filter_low_liquidity_episodes() removes
+    episodes whose weaker-leg USD-volume proxy falls below this threshold from the
+    population before stratified_sample_neyman ever sees it, so a different value on
+    resume would silently sample a different population (a liquidity-state recomputed
+    with more raw_capture history, or a different --min-pool-usd-volume, could move an
+    episode across the threshold in either direction)."""
     ids = sorted(str(c.get("episode_id", "")) for c in sampled_candidates)
     digest = hashlib.sha256("|".join(ids).encode("utf-8")).hexdigest()
     return {
@@ -330,6 +375,7 @@ def compute_sampling_fingerprint(
         "samples_per_stratum": samples_per_stratum,
         "max_freshness_blocks": max_freshness_blocks,
         "max_excess_bps": max_excess_bps,
+        "min_pool_usd_volume": min_pool_usd_volume,
         "total_sampled": len(sampled_candidates),
         "sample_episode_ids_sha256": digest,
         "quote_params": quote_params or {},
@@ -369,6 +415,7 @@ def validate_resume_consistency(resume_partial: Path, current_meta: Dict[str, An
         "samples_per_stratum",
         "max_freshness_blocks",
         "max_excess_bps",
+        "min_pool_usd_volume",
         "total_sampled",
         "sample_episode_ids_sha256",
         "quote_params",
@@ -906,6 +953,124 @@ def filter_implausible_excess_episodes(
         "total_before_exclusion": len(episodes),
         "total_after_exclusion": len(kept),
         "excluded_implausible_excess_count": len(excluded),
+        "excluded_peak_excess_bps_distribution": excluded_dist,
+        "excluded_venue_combo_top5": venue_combo_top5,
+    }
+    return kept, exclusion_report
+
+
+def compute_liquidity_state_for_scan(
+    raw_dir: Path,
+    resolved_pools: Dict[str, Any],
+    liquidity_state_file: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    R14-LIQSCAN: one-shot, full-raw_dir USD-volume-proxy computation for a single
+    run_full_radar() invocation -- NOT dependent on the resident hourly runner's
+    incremental state file (tools/rh_radar_hourly.py's own --liquidity-state), since a
+    full-market scan processes the entire raw_dir every time regardless, unlike the
+    hourly runner's "only this hour's newly sealed segments" incrementality.
+
+    `liquidity_state_file`, if given, is OPTIONALLY read as a starting point (e.g. to
+    reuse a resident runner's already-accumulated state and skip re-decoding segments it
+    has already processed) via tools.pool_liquidity_proxy's own idempotent
+    processed-segments cursor (apply_segment_file() is a no-op for a segment whose
+    sha256/size already match what's recorded) -- it is never REQUIRED: when omitted, or
+    when it does not exist yet, this starts from a fresh empty state and processes every
+    segment currently in raw_dir. The (possibly updated) state is written back to
+    liquidity_state_file if one was given, so a later run pointed at the same file
+    benefits from this run's work; if none was given, the computed state is used for
+    this run only and never persisted anywhere.
+    """
+    # Lazy import: see the module-level comment near the top imports for why this
+    # cannot be a top-level import (tools.pool_liquidity_proxy imports FROM this module).
+    from tools.pool_liquidity_proxy import (
+        apply_segment_files as _liquidity_apply_segment_files,
+        enumerate_all_segment_files as _liquidity_enumerate_segment_files,
+        load_state as _liquidity_load_state,
+        new_state as _liquidity_new_state,
+        save_state as _liquidity_save_state,
+    )
+
+    state = _liquidity_load_state(liquidity_state_file) if liquidity_state_file else _liquidity_new_state()
+    segment_files = _liquidity_enumerate_segment_files(raw_dir)
+    summary = _liquidity_apply_segment_files(segment_files, resolved_pools, state)
+    print(
+        f"[*] Liquidity-proxy state: {summary['files_applied']} segment(s) newly applied, "
+        f"{summary['files_already_processed']} already up to date, "
+        f"{len(state['pool_usd_volume'])} pool(s) with priced volume, "
+        f"eth_price_last={state.get('eth_price_last')}."
+    )
+    if liquidity_state_file:
+        _liquidity_save_state(state, liquidity_state_file)
+    return state
+
+
+def filter_low_liquidity_episodes(
+    episodes: List[Dict[str, Any]],
+    liquidity_state: Dict[str, Any],
+    min_pool_usd_volume: float = MIN_POOL_USD_VOLUME_DEFAULT,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    R14-LIQSCAN: excludes episodes whose WEAKER pool leg's USD-volume proxy
+    (min(pool_a_usd_volume, pool_b_usd_volume), via
+    tools.pool_liquidity_proxy.min_pool_usd_volume_for_episode) falls below
+    min_pool_usd_volume from the sampling population BEFORE stratified_sample_neyman
+    ever sees it -- called AFTER filter_implausible_excess_episodes() in
+    run_full_radar() (both filters apply to the same pre-sampling population, counted
+    separately from each other so the two exclusion causes are never conflated). See
+    MIN_POOL_USD_VOLUME_DEFAULT's docstring for the empirical provenance of the default
+    threshold; this function itself makes no claim about what any given run's numbers
+    mean -- it only implements the cutoff and reports what it excluded.
+
+    Returns (kept_episodes, exclusion_report) in the same shape
+    filter_implausible_excess_episodes() uses (mirrored field names, substituting
+    "low_liquidity" for "implausible_excess"):
+      - kept_episodes: episodes with min_pool_usd_volume_for_episode(...) >=
+        min_pool_usd_volume, in their original relative order.
+      - exclusion_report: {
+          "min_pool_usd_volume": the threshold actually used,
+          "total_before_exclusion": len(episodes),
+          "total_after_exclusion": len(kept_episodes),
+          "excluded_low_liquidity_count": len(excluded episodes),
+          "excluded_peak_excess_bps_distribution": compute_percentile_summary(...) of
+              the EXCLUDED episodes' peak_excess_bps (p10/p50/max/count) -- count=0 and
+              all-None fields (DEGENERATE) if nothing was excluded,
+          "excluded_venue_combo_top5": up to 5 (venue_a, venue_b) combos by frequency
+              among the excluded episodes, each {"venue_a","venue_b","count"} -- empty
+              list if nothing was excluded.
+        }
+    """
+    # Lazy import: see the module-level comment near the top imports for why this
+    # cannot be a top-level import (tools.pool_liquidity_proxy imports FROM this module).
+    from tools.pool_liquidity_proxy import min_pool_usd_volume_for_episode
+
+    kept: List[Dict[str, Any]] = []
+    excluded: List[Dict[str, Any]] = []
+    for ep in episodes:
+        if min_pool_usd_volume_for_episode(liquidity_state, ep) < min_pool_usd_volume:
+            excluded.append(ep)
+        else:
+            kept.append(ep)
+
+    excluded_dist = compute_percentile_summary(
+        [ep.get("peak_excess_bps", 0.0) for ep in excluded], percentiles=(0.10, 0.50)
+    )
+
+    venue_combo_counts: Dict[Tuple[str, str], int] = defaultdict(int)
+    for ep in excluded:
+        combo = (str(ep.get("venue_a", "unknown")), str(ep.get("venue_b", "unknown")))
+        venue_combo_counts[combo] += 1
+    top5_combos = sorted(venue_combo_counts.items(), key=lambda kv: kv[1], reverse=True)[:5]
+    venue_combo_top5 = [
+        {"venue_a": combo[0], "venue_b": combo[1], "count": cnt} for combo, cnt in top5_combos
+    ]
+
+    exclusion_report = {
+        "min_pool_usd_volume": min_pool_usd_volume,
+        "total_before_exclusion": len(episodes),
+        "total_after_exclusion": len(kept),
+        "excluded_low_liquidity_count": len(excluded),
         "excluded_peak_excess_bps_distribution": excluded_dist,
         "excluded_venue_combo_top5": venue_combo_top5,
     }
@@ -2153,6 +2318,8 @@ def run_full_radar(
     max_excess_bps: float = MAX_EXCESS_BPS_DEFAULT,
     v2_tax_probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
     v2_tax_tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
+    min_pool_usd_volume: float = MIN_POOL_USD_VOLUME_DEFAULT,
+    liquidity_state_file: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
@@ -2236,6 +2403,28 @@ def run_full_radar(
         f"({excess_exclusion_report['total_before_exclusion']} -> {excess_exclusion_report['total_after_exclusion']})."
     )
 
+    # 5c. R14-LIQSCAN: exclude low-liquidity episodes from the sampling population
+    # BEFORE stratified sampling too -- applied to the ALREADY excess-filtered
+    # population from 5b (both filters narrow the same pre-sampling population, counted
+    # separately from each other; see filter_low_liquidity_episodes()/
+    # MIN_POOL_USD_VOLUME_DEFAULT for why). Liquidity state is a one-shot, full-raw_dir
+    # computation for this run (see compute_liquidity_state_for_scan) -- not dependent
+    # on the resident hourly runner's own incremental state file, though
+    # --liquidity-state optionally seeds/updates one for reuse across runs.
+    liquidity_state = compute_liquidity_state_for_scan(
+        raw_dir=raw_dir,
+        resolved_pools=resolved_pools,
+        liquidity_state_file=liquidity_state_file,
+    )
+    episodes_for_sampling, liquidity_exclusion_report = filter_low_liquidity_episodes(
+        episodes_for_sampling, liquidity_state, min_pool_usd_volume=min_pool_usd_volume,
+    )
+    print(
+        f"[*] Low-liquidity filter: excluded {liquidity_exclusion_report['excluded_low_liquidity_count']} "
+        f"episode(s) with min_pool_usd_volume < {min_pool_usd_volume:,.2f} "
+        f"({liquidity_exclusion_report['total_before_exclusion']} -> {liquidity_exclusion_report['total_after_exclusion']})."
+    )
+
     # 6. Neyman-style stratified sampling by peak_excess_bps
     sampled_candidates, strata_meta = stratified_sample_neyman(
         episodes_for_sampling,
@@ -2257,6 +2446,7 @@ def run_full_radar(
         random_seed=random_seed,
         max_freshness_blocks=max_freshness_blocks,
         max_excess_bps=max_excess_bps,
+        min_pool_usd_volume=min_pool_usd_volume,
         quote_params={
             "v2_min_depth_usd": v2_min_depth_usd,
             "v2_depth_rule_version": V2_DEPTH_RULE_VERSION,
@@ -2334,6 +2524,7 @@ def run_full_radar(
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
         "implausible_excess_exclusion": excess_exclusion_report,
+        "low_liquidity_exclusion": liquidity_exclusion_report,
         "incumbent_baseline_status": incumbent_status,
         "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
         "precision_quoting_results": quote_stats,
@@ -2430,6 +2621,28 @@ def run_full_radar(
             f"该门槛在本次运行中未产生任何排除，标记为 DEGENERATE（排除分布无样本，不参与总判）。"
         )
 
+    # R14-LIQSCAN: low-liquidity exclusion clause, assembled from
+    # liquidity_exclusion_report (computed before stratified sampling, on the ALREADY
+    # excess-filtered population) so it tracks the actual run's numbers rather than a
+    # fixed claim about what the threshold achieved.
+    liq_n_before = liquidity_exclusion_report["total_before_exclusion"]
+    liq_n_after = liquidity_exclusion_report["total_after_exclusion"]
+    liq_excluded_n = liquidity_exclusion_report["excluded_low_liquidity_count"]
+    liq_threshold = liquidity_exclusion_report["min_pool_usd_volume"]
+    liq_dist = liquidity_exclusion_report["excluded_peak_excess_bps_distribution"]
+    if liq_excluded_n > 0:
+        liq_clause = (
+            f"（在此之上）再按 min_pool_usd_volume={liq_threshold:,.2f} 排除 {liq_excluded_n} 个弱侧池成交额过低的 episode"
+            f"（排除前 N={liq_n_before}，排除后 N={liq_n_after}；被排除样本 peak_excess_bps "
+            f"p10={liq_dist['p10']}、p50={liq_dist['p50']}、max={liq_dist['max']}）；"
+            f"Neyman 外推所用总体为两道过滤后的 N={liq_n_after}。"
+        )
+    else:
+        liq_clause = (
+            f"（在此之上）再按 min_pool_usd_volume={liq_threshold:,.2f} 排除 0 个 episode（总体 N={liq_n_before} 保持不变）；"
+            f"该门槛在本次运行中未产生任何排除，标记为 DEGENERATE（排除分布无样本，不参与总判）。"
+        )
+
     if extrapolation_status == "SUCCESS" and extrapolation_results is not None:
         daily_ub = extrapolation_results["daily_upper_bound_usdg"]
         tail_sum = extrapolation_results["tail_stratum_summary"]
@@ -2443,7 +2656,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
-                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。 {v2_clause} {excap_clause}"
+                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。 {v2_clause} {excap_clause} {liq_clause}"
             )
         else:
             verdict_str = (
@@ -2451,7 +2664,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
-                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。 {v2_clause} {excap_clause}"
+                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。 {v2_clause} {excap_clause} {liq_clause}"
             )
     else:
         daily_ub = None
@@ -2461,7 +2674,7 @@ def run_full_radar(
             f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
             f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
             f"外推计算异常（{extrapolation_error}），外推状态记录为 FAILED，理论日上界无法折算，原因是外推异常；"
-            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。 {v2_clause} {excap_clause}"
+            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。 {v2_clause} {excap_clause} {liq_clause}"
         )
 
     final_report_data = {
@@ -2492,6 +2705,7 @@ def run_full_radar(
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
         "implausible_excess_exclusion": excess_exclusion_report,
+        "low_liquidity_exclusion": liquidity_exclusion_report,
         "incumbent_baseline_status": incumbent_status,
         "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
         "precision_quoting_results": quote_stats,
@@ -2547,6 +2761,21 @@ if __name__ == "__main__":
     parser.add_argument("--v2-tax-tolerance-bps", type=float, default=V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
                          help="Maximum received/sent shortfall (in bps) tolerated before a V2 leg is excluded "
                               "as UNSUPPORTED_TRANSFER_TAX. Folded into quote_params.")
+    parser.add_argument("--min-pool-usd-volume", type=float, default=MIN_POOL_USD_VOLUME_DEFAULT,
+                         help="Lower bound on an episode's WEAKER pool leg's USD-notional trading-volume "
+                              "proxy (min(pool_a_usd_volume, pool_b_usd_volume), via "
+                              "tools/pool_liquidity_proxy.py) before it is excluded from the sampling "
+                              "population entirely, BEFORE stratified sampling (R14-LIQSCAN; see "
+                              "MIN_POOL_USD_VOLUME_DEFAULT's docstring in tools/radar_full_scanner.py for the "
+                              "empirical provenance of the default). Folded into the sampling/resume "
+                              "fingerprint as a top-level field (it changes which episodes are sampled): "
+                              "resuming with a different value than the run that produced --resume-partial "
+                              "is refused.")
+    parser.add_argument("--liquidity-state", type=Path, default=None,
+                         help="Optional path to a tools/pool_liquidity_proxy.py state JSON file to seed "
+                              "this run's one-shot liquidity computation from (and write the updated state "
+                              "back to) -- never required; omitted, this run computes liquidity fresh over "
+                              "the full --raw-dir every time.")
     args = parser.parse_args()
 
     try:
@@ -2568,6 +2797,8 @@ if __name__ == "__main__":
             max_excess_bps=args.max_excess_bps,
             v2_tax_probe_amount=args.v2_tax_probe_amount,
             v2_tax_tolerance_bps=args.v2_tax_tolerance_bps,
+            min_pool_usd_volume=args.min_pool_usd_volume,
+            liquidity_state_file=args.liquidity_state,
         )
     except PreflightError as pe:
         print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)
