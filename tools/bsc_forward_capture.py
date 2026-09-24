@@ -149,6 +149,103 @@ DEFAULT_MAX_HTTP_BLOCK_SPAN: int = 5000
 DEFAULT_WHITELIST_CONFIG: Path = ROOT / "config" / "bsc_http_whitelist.toml"
 DEFAULT_WHITELIST_FILE: Path = DEFAULT_DATA_DIR / "http_whitelist.json"
 
+# --- Watchdog defaults (R14-BSCINT) ---
+# Round-4 incident (2026-09-24 ~13:38 UTC): head stopped advancing for 73 minutes
+# while the WS reconnect counter climbed from 804 to 1,347 (~0.27 reconnects/sec),
+# because (a) nothing detected a connection going quietly idle -- read_ws_frame's
+# SSL read timeout was treated as "keep looping forever", never comparing elapsed
+# time against a staleness threshold, and (b) each connection's local exponential
+# backoff variable was reset to its base value the instant `opener()` returned
+# successfully, even if the socket died again a moment later, so a
+# connect-then-immediately-die cycle never actually backed off.
+DEFAULT_STALL_SEC: float = 30.0
+DEFAULT_RECONNECT_BASE_BACKOFF_SEC: float = 1.0
+DEFAULT_RECONNECT_MAX_BACKOFF_SEC: float = 60.0
+DEFAULT_RECONNECT_STABLE_SEC: float = 60.0
+DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC: float = 0.2
+
+
+class GlobalRateLimiter:
+    """
+    Global token-bucket rate limiter shared by every consumer of a single RPC
+    endpoint: each WS connection attempt, each WS `eth_subscribe` message, and
+    every HTTP JSON-RPC call. All of them must call acquire() before talking to
+    the endpoint, so the *combined* long-run request rate can never exceed
+    max_rate_per_sec regardless of how many WS connections are reconnecting or
+    how many HTTP pollers are running concurrently -- this is what makes a
+    reconnect storm structurally impossible rather than merely "usually rare".
+
+    Mechanics: `capacity` tokens (default 1.0, i.e. no burst beyond a single
+    request -- round-4's incident showed even small bursts compound into a
+    storm once several connections are cycling) refill continuously at
+    max_rate_per_sec tokens/sec. acquire(cost) blocks (sleeping in <=1s
+    increments, re-checking under lock each time) until `cost` tokens are
+    available, then debits them. Because tokens are consumed monotonically and
+    refill at a fixed rate, the number of acquisitions in any sufficiently
+    long window W is bounded by roughly capacity + max_rate_per_sec * W, i.e.
+    the observed long-run rate converges to max_rate_per_sec as W grows --
+    this is the token-bucket algorithm's standard guarantee, not an empirical
+    hope.
+    """
+
+    def __init__(
+        self,
+        max_rate_per_sec: float = DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC,
+        capacity: float = 1.0,
+        clock_fn: Callable[[], float] = time.monotonic,
+        sleep_fn: Callable[[float], None] = time.sleep,
+    ):
+        if max_rate_per_sec <= 0:
+            raise ValueError("max_rate_per_sec must be > 0")
+        self.max_rate_per_sec = float(max_rate_per_sec)
+        self.capacity = float(capacity)
+        self.clock_fn = clock_fn
+        self.sleep_fn = sleep_fn
+        self._tokens = self.capacity
+        self._last_refill = clock_fn()
+        self._lock = threading.Lock()
+        self.total_acquires = 0
+        self.total_wait_sec = 0.0
+        self._start_time = clock_fn()
+
+    def _refill_locked(self) -> None:
+        now = self.clock_fn()
+        elapsed = max(0.0, now - self._last_refill)
+        self._tokens = min(self.capacity, self._tokens + elapsed * self.max_rate_per_sec)
+        self._last_refill = now
+
+    def acquire(self, cost: float = 1.0) -> float:
+        """Blocks until `cost` tokens are available, debits them, returns total seconds waited."""
+        waited = 0.0
+        while True:
+            with self._lock:
+                self._refill_locked()
+                if self._tokens >= cost:
+                    self._tokens -= cost
+                    self.total_acquires += 1
+                    self.total_wait_sec += waited
+                    return waited
+                deficit = cost - self._tokens
+                wait_needed = deficit / self.max_rate_per_sec
+            sleep_chunk = min(wait_needed, 1.0)
+            self.sleep_fn(sleep_chunk)
+            waited += sleep_chunk
+
+    def get_stats(self) -> Dict[str, Any]:
+        now = self.clock_fn()
+        elapsed = max(1e-9, now - self._start_time)
+        with self._lock:
+            acquires = self.total_acquires
+            wait_sec = self.total_wait_sec
+        return {
+            "max_rate_per_sec": self.max_rate_per_sec,
+            "capacity": self.capacity,
+            "total_acquires": acquires,
+            "total_wait_sec": round(wait_sec, 3),
+            "elapsed_sec": round(elapsed, 3),
+            "observed_rate_per_sec": round(acquires / elapsed, 6),
+        }
+
 
 class WhitelistManager:
     """
@@ -279,12 +376,19 @@ class ForwardRpcClient(BscRpcClient):
         max_requests: Optional[int] = None,
         clock_fn: Callable[[], float] = time.time,
         sleep_fn: Callable[[float], None] = time.sleep,
+        global_limiter: Optional["GlobalRateLimiter"] = None,
     ):
         super().__init__(audit_file=audit_file, raw_dir=raw_dir)
         self.min_interval_sec = min_interval_sec
         self.max_requests = max_requests
         self.clock_fn = clock_fn
         self.sleep_fn = sleep_fn
+        # Shared token bucket also drawn on by WS connect/subscribe attempts, so the
+        # *combined* WS+HTTP request rate to the endpoint is bounded (see
+        # GlobalRateLimiter docstring). None is accepted for backward-compatible/
+        # standalone use (e.g. existing tests, or callers outside ForwardCollector);
+        # in that case only the per-alias min_interval_sec throttle below applies.
+        self.global_limiter = global_limiter
         self.endpoint_stats: Dict[str, Dict[str, int]] = {}
         self.consecutive_backoffs: Dict[str, int] = {}
         self.backoff_until: Dict[str, float] = {}
@@ -301,6 +405,13 @@ class ForwardRpcClient(BscRpcClient):
         return self.endpoint_stats[alias]
 
     def _wait_for_rate_limit(self, endpoint_alias: str):
+        # Shared cross-consumer budget first (see GlobalRateLimiter): this is what
+        # actually bounds combined WS + HTTP traffic to the endpoint. The
+        # per-alias interval below is a second, independent belt-and-suspenders
+        # check that also holds when no global_limiter was supplied.
+        if self.global_limiter is not None:
+            self.global_limiter.acquire()
+
         now = self.clock_fn()
 
         # Cooldown check
@@ -1190,6 +1301,13 @@ class ForwardCollector:
         whitelist_config: Optional[Path] = None,
         whitelist_file: Optional[Path] = None,
         whitelist_mgr: Optional[WhitelistManager] = None,
+        stall_sec: float = DEFAULT_STALL_SEC,
+        reconnect_base_backoff_sec: float = DEFAULT_RECONNECT_BASE_BACKOFF_SEC,
+        reconnect_max_backoff_sec: float = DEFAULT_RECONNECT_MAX_BACKOFF_SEC,
+        reconnect_stable_sec: float = DEFAULT_RECONNECT_STABLE_SEC,
+        global_rate_limit_per_sec: float = DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC,
+        rate_limiter: Optional[GlobalRateLimiter] = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ):
         self.endpoint_alias = endpoint_alias
         self.http_url = http_url
@@ -1206,7 +1324,28 @@ class ForwardCollector:
             int(http_topics_per_request) if http_topics_per_request else None
         )
         self.clock_fn = clock_fn
+        self.sleep_fn = sleep_fn
         self.ws_opener = ws_opener
+
+        # --- Watchdog config (see GlobalRateLimiter / DEFAULT_STALL_SEC docs above) ---
+        self.stall_sec = float(stall_sec)
+        self.reconnect_base_backoff_sec = float(reconnect_base_backoff_sec)
+        self.reconnect_max_backoff_sec = float(reconnect_max_backoff_sec)
+        self.reconnect_stable_sec = float(reconnect_stable_sec)
+        self.rate_limiter = rate_limiter or GlobalRateLimiter(
+            max_rate_per_sec=global_rate_limit_per_sec,
+            clock_fn=clock_fn,
+            sleep_fn=sleep_fn,
+        )
+        # Only updated when *real* header/log data is processed (never on ping/pong
+        # keepalive frames or subscribe acks) -- this is the fix for "heartbeat keeps
+        # ticking but data doesn't move": a status file whose updated_at looked fresh
+        # while the actual capture had been dead for 73 minutes.
+        self.last_header_at: Optional[float] = None
+        self.conn_last_data_at: Dict[int, float] = {}
+        self.stall_events: List[Dict[str, Any]] = []
+        self.reconnect_events: List[Dict[str, Any]] = []
+        self._reconnect_timestamps: List[float] = []
 
         self.ws_events: List[str] = (
             list(ws_events) if ws_events is not None else list(DEFAULT_WS_EVENTS)
@@ -1230,7 +1369,9 @@ class ForwardCollector:
                 f"Required WS connections ({self.num_connections}) exceeds max_ws_connections ({self.max_ws_connections})"
             )
 
-        self.client = rpc_client or ForwardRpcClient(min_interval_sec=5.0)
+        self.client = rpc_client or ForwardRpcClient(
+            min_interval_sec=5.0, global_limiter=self.rate_limiter
+        )
         self.segment_mgr = segment_manager or SegmentManager(
             data_dir=data_dir,
             min_free_gb=self.min_free_gb,
@@ -1286,6 +1427,55 @@ class ForwardCollector:
         with self.lock:
             self.tracker.on_connection_disconnected(conn_idx, reason=reason)
 
+    def _record_stall_event(self, conn_idx: int, age_sec: float, kind: str) -> None:
+        """Records a watchdog-detected stall (no new header/message for > stall_sec)
+        so it shows up verbatim in the status file's stall_events, per the
+        requirement that stalls/reconnects be recorded truthfully rather than
+        papered over by a heartbeat that keeps ticking regardless."""
+        now = self.clock_fn()
+        entry = {
+            "detected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "conn_idx": conn_idx,
+            "kind": kind,  # "no_new_header" (conn 0) or "no_new_message" (other conns)
+            "age_sec": round(age_sec, 2),
+            "threshold_sec": self.stall_sec,
+        }
+        with self.lock:
+            self.stall_events.append(entry)
+            if len(self.stall_events) > 100:
+                self.stall_events.pop(0)
+
+    def _record_reconnect(self, conn_idx: int, reason: str, connected_duration_sec: float, next_backoff_sec: float) -> None:
+        """Records every reconnect (success or failure) so reconnect_rate_per_min in
+        the status file is computed from ground truth, not inferred."""
+        now = self.clock_fn()
+        with self.lock:
+            self._reconnect_timestamps.append(now)
+            # Keep only the trailing 10 minutes; reconnect_rate_per_min only needs 60s
+            # but a slightly longer window lets a human sanity-check the trend too.
+            cutoff = now - 600.0
+            self._reconnect_timestamps = [t for t in self._reconnect_timestamps if t >= cutoff]
+            entry = {
+                "at_utc": datetime.now(timezone.utc).isoformat(),
+                "conn_idx": conn_idx,
+                "reason": reason,
+                "connected_duration_sec": round(connected_duration_sec, 2),
+                "backoff_reset": connected_duration_sec >= self.reconnect_stable_sec,
+                "next_backoff_sec": round(next_backoff_sec, 2),
+            }
+            self.reconnect_events.append(entry)
+            if len(self.reconnect_events) > 100:
+                self.reconnect_events.pop(0)
+
+    def get_reconnect_rate_per_min(self) -> float:
+        """Reconnects observed in the trailing 60s, scaled to a per-minute rate.
+        Trailing-window count rather than a lifetime average, so a storm shows up
+        immediately instead of being diluted by however long the process has run."""
+        now = self.clock_fn()
+        with self.lock:
+            count_last_60s = sum(1 for t in self._reconnect_timestamps if now - t <= 60.0)
+        return float(count_last_60s)
+
     def write_status(self):
         now = self.clock_fn()
         with self.lock:
@@ -1301,6 +1491,39 @@ class ForwardCollector:
                 if self.segment_mgr.disk_guard_tripped
                 else ("RUNNING" if self.running else "STOPPED")
             )
+
+            # Watchdog fields. Computed inline (not via the self.lock-acquiring helper
+            # methods) because write_status already holds self.lock and Lock is not
+            # reentrant. last_header_at/conn_last_data_at are advanced ONLY when real
+            # header/log data is processed (see process_header/process_log below), so
+            # last_header_age_sec genuinely reflects data staleness, not just "the
+            # process is still alive and the read loop is still ticking".
+            last_header_age_sec = (
+                round(now - self.last_header_at, 2)
+                if self.last_header_at is not None
+                else None
+            )
+            reconnect_rate_per_min = float(
+                sum(1 for t in self._reconnect_timestamps if now - t <= 60.0)
+            )
+            watchdog_obj = {
+                "stall_sec_threshold": self.stall_sec,
+                "last_header_age_sec": last_header_age_sec,
+                "conn_last_data_age_sec": {
+                    str(i): round(now - t, 2)
+                    for i, t in self.conn_last_data_at.items()
+                },
+                "stall_events_total": len(self.stall_events),
+                "stall_events_recent": self.stall_events[-20:],
+                "reconnect_rate_per_min": reconnect_rate_per_min,
+                "reconnect_events_recent": self.reconnect_events[-20:],
+                "reconnect_backoff": {
+                    "base_sec": self.reconnect_base_backoff_sec,
+                    "max_sec": self.reconnect_max_backoff_sec,
+                    "stable_sec_to_reset": self.reconnect_stable_sec,
+                },
+                "global_rate_limiter": self.rate_limiter.get_stats(),
+            }
 
             status_obj = {
                 "schema_version": "bsc-forward-capture-status/1.0",
@@ -1326,6 +1549,7 @@ class ForwardCollector:
                 "reorg_events": self.tracker.reorg_events[-10:],
                 "gap_intervals": summary["gap_intervals"],
                 "ws_reconnect_count": summary["ws_reconnect_count"],
+                "watchdog": watchdog_obj,
                 "max_ws_connections": self.max_ws_connections,
                 "total_ws_connections": self.num_connections,
                 "active_connections": sorted(list(self.tracker.active_connections)),
@@ -1370,6 +1594,12 @@ class ForwardCollector:
         wall_ns = time.time_ns()
 
         with self.lock:
+            # Watchdog: advance last_header_at ONLY here, i.e. only when a real header
+            # was decoded -- never on ping/pong keepalives or subscribe acks, which are
+            # handled elsewhere and never reach process_header/process_log at all.
+            self.last_header_at = self.clock_fn()
+            self.conn_last_data_at[0] = self.last_header_at
+
             self.tracker.on_header(
                 block_num=block_num,
                 block_hash=block_hash,
@@ -1434,6 +1664,10 @@ class ForwardCollector:
         with self.lock:
             if sub_idx is not None and sub_idx in self.per_sub_counts:
                 self.per_sub_counts[sub_idx] += 1
+            # Watchdog: a real log message is data-progress for its connection too,
+            # regardless of whether that connection also carries newHeads.
+            if sub_idx is not None:
+                self.conn_last_data_at[sub_idx] = self.clock_fn()
 
             record = {
                 "record_type": "log",
@@ -1541,20 +1775,48 @@ class ForwardCollector:
                 self.tracker.on_backfill_success(b)
 
     def _conn_worker(self, conn_idx: int):
-        backoff = 1.0
+        """
+        Owns one WS connection's full lifecycle: connect (rate-limited) -> subscribe
+        (rate-limited) -> read loop with stall detection -> disconnect -> backoff ->
+        retry. Two watchdog properties this loop must uphold (see round-4 postmortem
+        in the DEFAULT_STALL_SEC comment above):
+
+        1. Stall detection is independent of socket-level exceptions. A socket that
+           goes quietly idle (no exception, no close frame, just nothing arriving)
+           is detected by comparing wall-clock time against the last REAL data
+           (header for conn 0, log message for any conn) at least once per read
+           timeout tick (<=2s), not by waiting for an I/O error that may never come.
+        2. Backoff only resets after `reconnect_stable_sec` of connected, non-stalled
+           operation -- never merely because `opener()` returned successfully. This
+           is what actually bounds the reconnect rate: a connect-then-die loop keeps
+           escalating its own backoff instead of resetting to 1s every cycle.
+        """
+        backoff = self.reconnect_base_backoff_sec
         while self.running:
             ss = None
             heads_sub_id: Optional[str] = None
+            connect_time: Optional[float] = None
+            disconnect_reason = "unknown"
             try:
+                # Connect attempt draws from the shared global budget (see
+                # GlobalRateLimiter): this, not the per-connection backoff alone, is
+                # what makes a combined WS+HTTP reconnect storm structurally
+                # impossible rather than merely unlikely.
+                self.rate_limiter.acquire()
                 opener = self.ws_opener or open_ws_connection
                 ss, _ = opener(self.ws_url, timeout=10.0, read_timeout=2.0)
+                connect_time = self.clock_fn()
                 with self.lock:
                     self.conn_sockets[conn_idx] = ss
+                    # Reset the data-staleness baseline to "now" on every (re)connect
+                    # so a fresh connection gets a full stall_sec grace period before
+                    # its first message is judged late.
+                    self.conn_last_data_at[conn_idx] = connect_time
                 self.on_connection_connected(conn_idx)
-                backoff = 1.0
 
                 # Connection 0 additionally subscribes to newHeads
                 if conn_idx == 0:
+                    self.rate_limiter.acquire()
                     sub_heads = json.dumps({
                         "jsonrpc": "2.0",
                         "id": 1,
@@ -1564,6 +1826,7 @@ class ForwardCollector:
                     send_ws_frame(ss, sub_heads, opcode=0x1)
 
                 # Each connection subscribes to its assigned logs chunk
+                self.rate_limiter.acquire()
                 chunk = self.subscription_groups[conn_idx]
                 req_id = 2 + conn_idx
                 sub_logs = json.dumps({
@@ -1577,14 +1840,40 @@ class ForwardCollector:
                 while self.running:
                     try:
                         opcode, payload = read_ws_frame(ss)
+                        got_frame = True
                     except ssl.SSLError:
-                        continue
+                        got_frame = False
+                        opcode, payload = None, None
                     except Exception:
+                        disconnect_reason = "read_error"
                         break
+
+                    # Stall check runs every iteration (i.e. at least once per read
+                    # timeout, <=2s), regardless of whether this tick got a frame --
+                    # a socket producing pings/timeouts forever but no real data must
+                    # still be caught, not just one that raises an exception.
+                    now = self.clock_fn()
+                    if conn_idx == 0:
+                        last_seen = self.last_header_at
+                        stall_kind = "no_new_header"
+                    else:
+                        last_seen = self.conn_last_data_at.get(conn_idx)
+                        stall_kind = "no_new_message"
+                    if last_seen is None:
+                        last_seen = connect_time
+                    age = now - last_seen
+                    if age > self.stall_sec:
+                        self._record_stall_event(conn_idx, age, stall_kind)
+                        disconnect_reason = f"stall_timeout_{stall_kind}"
+                        break
+
+                    if not got_frame:
+                        continue
 
                     if opcode == 0x9:
                         send_ws_frame(ss, payload, opcode=0xA)
                     elif opcode == 0x8:
+                        disconnect_reason = "close_frame"
                         break
                     elif opcode == 0x1:
                         try:
@@ -1594,22 +1883,31 @@ class ForwardCollector:
                             )
                         except Exception:
                             pass
-            except Exception:
-                pass
+            except Exception as e:
+                disconnect_reason = f"connect_or_io_error:{type(e).__name__}"
             finally:
                 with self.lock:
                     self.conn_sockets.pop(conn_idx, None)
-                self.on_connection_disconnected(conn_idx, reason="ws_connection_closed")
+                self.on_connection_disconnected(conn_idx, reason=disconnect_reason)
                 if ss:
                     try:
                         ss.close()
                     except Exception:
                         pass
 
+                now = self.clock_fn()
+                connected_duration = (now - connect_time) if connect_time is not None else 0.0
+                if connected_duration >= self.reconnect_stable_sec:
+                    # Only a sustained, productive connection earns a backoff reset.
+                    # Merely "connecting" does not -- that was round-4's bug.
+                    backoff = self.reconnect_base_backoff_sec
+                else:
+                    backoff = min(self.reconnect_max_backoff_sec, backoff * 2.0)
+                self._record_reconnect(conn_idx, disconnect_reason, connected_duration, backoff)
+
             if not self.running:
                 break
-            time.sleep(backoff)
-            backoff = min(60.0, backoff * 2.0)
+            self.sleep_fn(backoff)
 
     def poll_http_events(self) -> List[Dict[str, Any]]:
         """
@@ -2851,6 +3149,46 @@ Safety Notes:
         default=DEFAULT_PROBE_FILE,
         help=f"Probe JSON output path (default: {DEFAULT_PROBE_FILE})",
     )
+    parser.add_argument(
+        "--stall-sec",
+        type=float,
+        default=DEFAULT_STALL_SEC,
+        help=(
+            "Watchdog: seconds without a new header (conn 0) / new message (other "
+            f"conns) before a WS connection is judged stalled, closed, and reconnected "
+            f"(default: {DEFAULT_STALL_SEC})"
+        ),
+    )
+    parser.add_argument(
+        "--reconnect-base-backoff-sec",
+        type=float,
+        default=DEFAULT_RECONNECT_BASE_BACKOFF_SEC,
+        help=f"Initial WS reconnect backoff in seconds (default: {DEFAULT_RECONNECT_BASE_BACKOFF_SEC})",
+    )
+    parser.add_argument(
+        "--reconnect-max-backoff-sec",
+        type=float,
+        default=DEFAULT_RECONNECT_MAX_BACKOFF_SEC,
+        help=f"Maximum WS reconnect backoff in seconds (default: {DEFAULT_RECONNECT_MAX_BACKOFF_SEC})",
+    )
+    parser.add_argument(
+        "--reconnect-stable-sec",
+        type=float,
+        default=DEFAULT_RECONNECT_STABLE_SEC,
+        help=(
+            "Watchdog: seconds a WS connection must stay connected and stall-free "
+            f"before its backoff resets to the base value (default: {DEFAULT_RECONNECT_STABLE_SEC})"
+        ),
+    )
+    parser.add_argument(
+        "--global-rate-limit-per-sec",
+        type=float,
+        default=DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC,
+        help=(
+            "Watchdog: shared token-bucket cap on combined WS connect/subscribe + "
+            f"HTTP request rate to the endpoint, in requests/sec (default: {DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC})"
+        ),
+    )
     return parser.parse_args()
 
 
@@ -2903,6 +3241,11 @@ def main():
                 discover_every_sec=args.discover_every_sec,
                 whitelist_config=args.whitelist_config,
                 whitelist_file=args.whitelist_file,
+                stall_sec=args.stall_sec,
+                reconnect_base_backoff_sec=args.reconnect_base_backoff_sec,
+                reconnect_max_backoff_sec=args.reconnect_max_backoff_sec,
+                reconnect_stable_sec=args.reconnect_stable_sec,
+                global_rate_limit_per_sec=args.global_rate_limit_per_sec,
             )
             collector.run_forward(max_runtime_sec=args.max_runtime_sec)
             return 0
