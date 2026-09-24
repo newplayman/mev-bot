@@ -290,7 +290,8 @@ def test_r3b_card4_clean_daily_upper_bound_and_no_neyman():
 
 def test_fcfs_race_when_file_missing():
     """FCFS model missing: fcfs_race has missing_reason and empty rows."""
-    stock_arb = build_15_stock_arb()
+    with patch("tools.generate_panel_data.is_file_quarantined_or_missing", side_effect=lambda name: (True, None, "missing") if name == "FCFS_RACE_MODEL.json" else (False, Path(f"reports/audit8/{name}"), "")):
+        stock_arb = build_15_stock_arb()
     assert "fcfs_race" in stock_arb
     fcfs = stock_arb["fcfs_race"]
     assert fcfs is not None
@@ -415,7 +416,8 @@ def test_fcfs_race_when_file_present():
 
 def test_longtail_census_when_file_missing():
     """Longtail census missing: page 16 has missing_reason and empty segments."""
-    res = build_16_longtail_census()
+    with patch("tools.generate_panel_data.is_file_quarantined_or_missing", return_value=(True, None, "missing")):
+        res = build_16_longtail_census()
     assert res["page_id"] == "16_longtail_census"
     assert res["title"] == "长尾机会普查"
     assert res["schema_version"] == "ats-panel-longtail-census/1.0"

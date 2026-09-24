@@ -419,6 +419,7 @@ def refresh_stock_radar_report(
     report_data["trading_day_summary"] = summary_pack["trading_day_summary"]
     report_data["session_breakdown"] = summary_pack["session_breakdown"]
     report_data["execution_simulation_summary"] = summary_pack["execution_simulation_summary"]
+    report_data["model_family_summary"] = summary_pack.get("model_family_summary", {})
     report_data["conclusion"] = summary_pack["conclusion"]
 
     # Remove daily_scaling_factor from coverage_summary if present
@@ -442,13 +443,20 @@ def refresh_stock_radar_report(
 
         existing_sessions = existing_unquoted.get("session_counts", {})
         cum_sessions = {}
-        for s in ("PRE_MARKET", "REGULAR", "AFTER_HOURS", "OVERNIGHT", "WEEKEND"):
+        for s in ("PRE_MARKET", "REGULAR", "AFTER_HOURS", "OVERNIGHT", "WEEKEND", "UNKNOWN"):
             cum_sessions[s] = existing_sessions.get(s, 0) + hourly_unquoted_summary.get("session_counts", {}).get(s, 0)
+
+        existing_reasons = existing_unquoted.get("unknown_reasons", {})
+        cum_reasons = dict(existing_reasons)
+        for r, cnt in hourly_unquoted_summary.get("unknown_reasons", {}).items():
+            cum_reasons[r] = cum_reasons.get(r, 0) + cnt
 
         report_data["unquoted_summary"] = {
             "cumulative_unquoted_episodes": cum_count,
             "max_peak_excess_bps": cum_max,
             "session_counts": cum_sessions,
+            "unknown_reasons": cum_reasons,
+            "unknown_reason": cum_reasons,
             "latest_run": hourly_unquoted_summary,
         }
         cov["unquoted_episodes"] = cum_count
@@ -479,6 +487,7 @@ def scan_sealed_segments(
     resolved_pools: Dict[str, Any],
     initial_max_block: int = 0,
     block_hash_cache: Optional[Dict[int, Tuple[str, int, int]]] = None,
+    block_time_index: Optional[BlockTimeIndex] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Tuple[str, Dict[str, Any]]], int]:
     """
     R13-L3 Phase 1: Offline Scan (0 CU).
@@ -569,6 +578,7 @@ def scan_sealed_segments(
                                 session_name = "UNKNOWN"
                                 open_date_val = None
                                 b_ts = None
+                                unknown_reason = None
                                 if b_num in bh_cache:
                                     _, _, b_ts = bh_cache[b_num]
                                 else:
@@ -581,9 +591,22 @@ def scan_sealed_segments(
                                         except Exception:
                                             b_ts = None
 
+                                if b_ts is None and block_time_index is not None:
+                                    interp_ts = block_time_index.block_to_ts(b_num)
+                                    if interp_ts is not None:
+                                        b_ts = int(round(interp_ts))
+                                    else:
+                                        if block_time_index.min_block is not None and (b_num < block_time_index.min_block or b_num > block_time_index.max_block):
+                                            unknown_reason = "BLOCK_OUT_OF_ANCHOR_RANGE"
+                                        else:
+                                            unknown_reason = "INTERPOLATION_FAILED"
+                                elif b_ts is None:
+                                    unknown_reason = "NO_ANCHORS_INDEX"
+
                                 if b_ts is not None:
                                     session_name = classify_market_session(b_ts)
                                     open_date_val = et_trading_day(b_ts)
+                                    unknown_reason = None
 
                                 all_raw_episodes.append({
                                     "episode_id": f"ep-hourly-{b_num}-{p_id[:8]}",
@@ -600,6 +623,8 @@ def scan_sealed_segments(
                                     "hurdle_bps": round(hurdle_bps, 2),
                                     "peak_excess_bps": round(excess_bps, 2),
                                     "market_session": session_name,
+                                    "unknown_reason": unknown_reason,
+                                    "block_timestamp": b_ts,
                                     "received_utc": r_utc,
                                 })
         except Exception as e:
@@ -625,6 +650,7 @@ def quote_candidate_episodes(
     quoter_state_override: Dict[str, Any],
     exec_bytecode: Optional[str] = None,
     key_usdg: Optional[str] = None,
+    block_time_index: Optional[BlockTimeIndex] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
     """
     R13-L3 Phase 2: Quoting top candidates by peak_excess_bps.
@@ -722,6 +748,10 @@ def quote_candidate_episodes(
             rec["direction"] = dir_code
             rec["is_net_positive"] = (net_usdg > 0)
             rec["sim_success"] = False
+            rec["quoter_status"] = "QUOTED"
+            rec["evidence_level"] = getattr(dec, "evidence_level", "V3_EXACT")
+            rec["model_family_a"] = getattr(dec, "model_family_a", "V3_EXACT")
+            rec["model_family_b"] = getattr(dec, "model_family_b", "V3_EXACT")
 
             if net_usdg > 0 and client.lane_cu_consumed + 40 <= cu_limit:
                 # Probing key lazily if not provided
@@ -766,8 +796,40 @@ def quote_candidate_episodes(
                 rec["sim_net_profit_usdg"] = rec["net_profit_usdg"]
                 rec["sim_success"] = True
                 hourly_positive.append(rec)
+        elif dec and dec[0] > 0 and not getattr(dec, "is_exact", True):
+            rec = dict(ep)
+            rec["block_hash"] = b_hash
+            rec["block_timestamp"] = b_ts
+            rec["open_date"] = et_trading_day(b_ts)
+            rec["open_time_utc"] = datetime.fromtimestamp(b_ts, tz=timezone.utc).isoformat()
+            rec["gas_cost_usdg"] = round(gas_cost_usdg, 6)
+            rec["gross_profit_usdg"] = None
+            rec["net_profit_usdg"] = None
+            rec["market_session"] = classify_market_session(b_ts)
+            rec["is_net_positive"] = False
+            rec["sim_success"] = False
+            rec["quoter_status"] = "UNVERIFIED_OR_DOWNGRADED_MODEL"
+            rec["evidence_level"] = getattr(dec, "evidence_level", "UNSUPPORTED")
+            rec["model_family_a"] = getattr(dec, "model_family_a", "UNSUPPORTED")
+            rec["model_family_b"] = getattr(dec, "model_family_b", "UNSUPPORTED")
+            hourly_quoted.append(rec)
         else:
-            hourly_quoted.append(ep)
+            rec = dict(ep)
+            rec["block_hash"] = b_hash
+            rec["block_timestamp"] = b_ts
+            rec["open_date"] = et_trading_day(b_ts)
+            rec["open_time_utc"] = datetime.fromtimestamp(b_ts, tz=timezone.utc).isoformat()
+            rec["gas_cost_usdg"] = round(gas_cost_usdg, 6)
+            rec["gross_profit_usdg"] = None
+            rec["net_profit_usdg"] = None
+            rec["market_session"] = classify_market_session(b_ts)
+            rec["is_net_positive"] = False
+            rec["sim_success"] = False
+            rec["quoter_status"] = "QUOTER_REVERT"
+            rec["evidence_level"] = "UNSUPPORTED"
+            rec["model_family_a"] = "UNSUPPORTED"
+            rec["model_family_b"] = "UNSUPPORTED"
+            hourly_quoted.append(rec)
 
     unquoted_count = len(unquoted_episodes)
     unquoted_max_excess = (
@@ -781,18 +843,50 @@ def quote_candidate_episodes(
         "AFTER_HOURS": 0,
         "OVERNIGHT": 0,
         "WEEKEND": 0,
+        "UNKNOWN": 0,
     }
+    unknown_reasons = Counter()
     for ep in unquoted_episodes:
-        sess = ep.get("market_session", "OVERNIGHT")
+        sess = ep.get("market_session")
+        if (sess is None or sess == "UNKNOWN") and block_time_index is not None:
+            b_num = ep.get("open_block")
+            if b_num is not None:
+                interp = block_time_index.block_to_ts(b_num)
+                if interp is not None:
+                    b_ts_val = int(round(interp))
+                    sess = classify_market_session(b_ts_val)
+                    ep["market_session"] = sess
+                    ep["open_date"] = et_trading_day(b_ts_val)
+                    ep["block_timestamp"] = b_ts_val
+                    ep["unknown_reason"] = None
+                else:
+                    sess = "UNKNOWN"
+                    if block_time_index.min_block is not None and (b_num < block_time_index.min_block or b_num > block_time_index.max_block):
+                        ep["unknown_reason"] = "BLOCK_OUT_OF_ANCHOR_RANGE"
+                    else:
+                        ep["unknown_reason"] = "INTERPOLATION_FAILED"
+            else:
+                sess = "UNKNOWN"
+                ep["unknown_reason"] = "MISSING_BLOCK_NUMBER"
+        elif sess is None or (sess == "UNKNOWN" and not ep.get("unknown_reason")):
+            sess = "UNKNOWN"
+            ep["unknown_reason"] = "NO_ANCHORS_INDEX"
+
         if sess in unquoted_sessions:
             unquoted_sessions[sess] += 1
         else:
-            unquoted_sessions[sess] = unquoted_sessions.get(sess, 0) + 1
+            unquoted_sessions[sess] = 1
+
+        if sess == "UNKNOWN":
+            reason = ep.get("unknown_reason") or "TIMESTAMP_UNAVAILABLE"
+            unknown_reasons[reason] += 1
 
     unquoted_summary = {
         "unquoted_count": unquoted_count,
         "max_peak_excess_bps": unquoted_max_excess,
         "session_counts": unquoted_sessions,
+        "unknown_reasons": dict(unknown_reasons),
+        "unknown_reason": dict(unknown_reasons),
     }
     return hourly_quoted, hourly_positive, unquoted_episodes, unquoted_summary
 
@@ -803,6 +897,7 @@ def run_incremental_hourly_radar(
     cursor_file: Path = CURSOR_FILE,
     hourly_dir: Path = HOURLY_DIR,
     radar_report_file: Path = OUTPUT_RADAR_REPORT,
+    anchors_file: Optional[Path] = None,
 ) -> Dict[str, Any]:
     print("=" * 72)
     print(f"  ATS R13-L3: Scan-Then-Quote Hourly Radar (CU Limit: {cu_limit})")
@@ -905,6 +1000,14 @@ def run_incremental_hourly_radar(
         except Exception:
             pass
 
+    # Build anchor index for block time interpolation (Phase 1 & Phase 2)
+    anc_p = anchors_file if anchors_file is not None else ANCHORS_FILE
+    block_time_idx, _ = load_integrity_and_build_index(
+        report_data_or_ops=radar_report_file if radar_report_file.exists() else [],
+        integrity_path=False,
+        anchors_path=anc_p if anc_p.exists() else None,
+    )
+
     # =========================================================================
     # PHASE 1: Offline Full Scan of all newly sealed segments (0 CU)
     # =========================================================================
@@ -919,6 +1022,7 @@ def run_incremental_hourly_radar(
         resolved_pools=resolved_pools,
         initial_max_block=max_block_seen,
         block_hash_cache=block_hash_cache,
+        block_time_index=block_time_idx,
     )
 
     processed_this_run = []
@@ -959,6 +1063,7 @@ def run_incremental_hourly_radar(
             price_cache=price_cache,
             quoter_state_override=quoter_state_override,
             exec_bytecode=exec_bytecode,
+            block_time_index=block_time_idx,
         )
     else:
         hourly_quoted = []
@@ -973,7 +1078,10 @@ def run_incremental_hourly_radar(
                 "AFTER_HOURS": 0,
                 "OVERNIGHT": 0,
                 "WEEKEND": 0,
+                "UNKNOWN": 0,
             },
+            "unknown_reasons": {},
+            "unknown_reason": {},
         }
 
     # Save block cache
@@ -984,7 +1092,16 @@ def run_incremental_hourly_radar(
     except Exception:
         pass
 
-    # Save hourly report
+    # Save hourly report with quoted_by_model_family
+    quoted_by_model_family: Dict[str, int] = Counter()
+    for ep in hourly_quoted:
+        m_a = ep.get("model_family_a")
+        m_b = ep.get("model_family_b")
+        if m_a is None or m_b is None:
+            quoted_by_model_family["MISSING_LEGACY"] += 1
+        else:
+            quoted_by_model_family[f"{m_a}|{m_b}"] += 1
+
     now_iso = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     hourly_dir.mkdir(parents=True, exist_ok=True)
     hourly_report_path = hourly_dir / f"stock_arb_hourly_{now_iso}.json"
@@ -997,6 +1114,7 @@ def run_incremental_hourly_radar(
         "max_block_seen": max_block_seen,
         "scanned_episodes_count": len(sorted_candidates),
         "quoted_episodes_count": len(hourly_quoted),
+        "quoted_by_model_family": dict(quoted_by_model_family),
         "unquoted_episodes_count": unquoted_summary["unquoted_count"],
         "unquoted_summary": unquoted_summary,
         "net_positive_episodes_count": len(hourly_positive),
@@ -1024,6 +1142,7 @@ def run_incremental_hourly_radar(
     print(f"  - 处理的段数 (Segments Processed): {len(processed_this_run)}")
     print(f"  - episode 数 (Scanned Candidates): {len(sorted_candidates)}")
     print(f"  - 报价数 (Quoted Episodes): {len(hourly_quoted)}")
+    print(f"  - 报价模型族统计 (Quoted by Model Family): {dict(quoted_by_model_family)}")
     print(f"  - 未报价数 (Unquoted Count): {unquoted_summary['unquoted_count']}")
     print(f"  - 未报价最大幅度 (Unquoted Max Excess Bps): {unquoted_summary['max_peak_excess_bps']}")
     print(f"  - 未报价分时段计数 (Unquoted by Session): {unquoted_summary['session_counts']}")
@@ -1115,7 +1234,12 @@ def resummarize_radar_report(
     report_data["trading_day_summary"] = summary_pack["trading_day_summary"]
     report_data["session_breakdown"] = summary_pack["session_breakdown"]
     report_data["execution_simulation_summary"] = summary_pack["execution_simulation_summary"]
+    report_data["model_family_summary"] = summary_pack.get("model_family_summary", {})
     report_data["conclusion"] = summary_pack["conclusion"]
+
+    cov = report_data.get("coverage_summary", {})
+    cov["model_family_summary"] = summary_pack.get("model_family_summary", {})
+    report_data["coverage_summary"] = cov
 
     if "token_breakdown" in report_data:
         t_days_n = summary_pack["trading_day_summary"].get("observed_trading_days_count", 0)
@@ -1162,7 +1286,8 @@ def main():
         )
         return
 
-    run_incremental_hourly_radar(cu_limit=args.cu_limit)
+    anchors_p = Path(args.anchors) if args.anchors else None
+    run_incremental_hourly_radar(cu_limit=args.cu_limit, anchors_file=anchors_p)
 
 
 if __name__ == "__main__":

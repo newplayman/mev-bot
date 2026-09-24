@@ -775,10 +775,20 @@ def build_trading_days_summary(
         f"{competition_clause}"
     )
 
+    model_family_summary: Dict[str, int] = defaultdict(int)
+    for ep in exec_sim_records:
+        m_a = ep.get("model_family_a")
+        m_b = ep.get("model_family_b")
+        if m_a is None or m_b is None:
+            model_family_summary["MISSING_LEGACY"] += 1
+        else:
+            model_family_summary[f"{m_a}|{m_b}"] += 1
+
     return {
         "trading_day_summary": trading_day_summary,
         "session_breakdown": session_breakdown,
         "execution_simulation_summary": exec_sim_summary,
+        "model_family_summary": dict(model_family_summary),
         "conclusion": conclusion_str,
     }
 
@@ -1242,6 +1252,9 @@ def run_full_pipeline(
         dec = decode_roundtrip_result(res.get("result", "")) if res.get("ok") else None
         if not dec or dec[0] == 0:
             cand_res["quoter_status"] = "QUOTER_REVERT"
+            cand_res["evidence_level"] = "UNSUPPORTED"
+            cand_res["model_family_a"] = "UNSUPPORTED"
+            cand_res["model_family_b"] = "UNSUPPORTED"
             cand_res["gross_profit_usdg"] = None
             cand_res["net_profit_usdg"] = None
             cand_res["is_net_positive"] = False
@@ -1582,6 +1595,7 @@ def run_full_pipeline(
         },
         "trading_day_summary": trading_day_summary,
         "execution_simulation_summary": execution_simulation_summary,
+        "model_family_summary": summary_pack["model_family_summary"],
         "session_breakdown": session_breakdown,
         "token_breakdown": token_breakdown,
         "competition_intensity": {
