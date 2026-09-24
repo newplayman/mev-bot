@@ -166,19 +166,42 @@ def build_00_overview() -> Dict[str, Any]:
         "missing_reason": None if cov_rate is not None else "—（未知：CAPTURE_INTEGRITY.json 缺失）",
     }
 
-    # 4. 精确报价的净正比例与日上界
+    # 4. 精确报价的净正比例与日上界（主来源：RADAR_FULL_COVERAGE.json，旧抽样对照：EXACT_ROUNDTRIP_QUOTES.json）
+    pqr = radar_data.get("precision_quoting_results") or {}
+    clean_grp = (radar_data.get("exec_verified_summary") or {}).get("clean_group") or {}
+    sampled_eps = radar_data.get("sampled_episodes") or []
+
+    v4_b = sum(1 for ep in sampled_eps if ep.get("is_v4"))
+    v4_a = sum(1 for ep in sampled_eps if ep.get("is_v4") and ep.get("status") == "QUOTED")
+    v4_label = f"已报价 {v4_a} / 涉及 V4 的样本 {v4_b}" if v4_b > 0 else "无 V4 样本"
+
+    net_pos_ratio = pqr.get("net_positive_ratio")
+    net_pos_count = pqr.get("net_positive_count")
+    total_sampled = pqr.get("total_sampled")
+    daily_upper = clean_grp.get("daily_upper_bound_clean_usdg")
+
     q_summary = quotes_data.get("summary") or {}
-    net_pos_ratio = q_summary.get("net_positive_ratio")
-    net_pos_count = q_summary.get("net_positive_samples_count")
-    total_sampled = q_summary.get("total_episodes_sampled")
+    old_net_pos_ratio = q_summary.get("net_positive_ratio")
+    old_net_pos_count = q_summary.get("net_positive_samples_count")
+    old_total_sampled = q_summary.get("total_episodes_sampled")
+
     card4 = {
         "title": "精确报价净利",
         "net_positive_ratio": net_pos_ratio,
         "net_positive_samples_count": net_pos_count,
         "total_episodes_sampled": total_sampled,
-        "daily_upper_bound_usdg": radar_data.get("daily_upper_bound_usdg"),
-        "daily_upper_bound_missing_reason": None if radar_data.get("daily_upper_bound_usdg") is not None else "—（未知：RADAR_FULL_COVERAGE.json 尚未交付）",
-        "source": "reports/audit8/EXACT_ROUNDTRIP_QUOTES.json & RADAR_FULL_COVERAGE.json",
+        "daily_upper_bound_usdg": daily_upper,
+        "daily_upper_bound_missing_reason": None if daily_upper is not None else "—（未知：干净样本组日上界缺失）",
+        "v4_quoted_count": v4_a,
+        "v4_sampled_count": v4_b,
+        "v4_coverage_label": v4_label,
+        "old_comparison": {
+            "net_positive_ratio": old_net_pos_ratio,
+            "net_positive_samples_count": old_net_pos_count,
+            "total_episodes_sampled": old_total_sampled,
+            "source": "EXACT_ROUNDTRIP_QUOTES.json",
+        } if old_net_pos_ratio is not None else None,
+        "source": "reports/audit8/RADAR_FULL_COVERAGE.json",
         "evidence_badge": "MEASURED" if net_pos_ratio is not None else "UNKNOWN",
     }
 
@@ -999,6 +1022,7 @@ def build_15_stock_arb() -> Dict[str, Any]:
             "recent_20_opportunities": [],
             "unquoted_summary": None,
             "last_radar_run": None,
+            "deployment_latency_summary": None,
         }
 
     data = load_json_safe(path) or {}
@@ -1030,16 +1054,30 @@ def build_15_stock_arb() -> Dict[str, Any]:
             })
 
     # 3. 前 10 个代币
+    # 只有 trading_day_summary.status=="VALID" 时才显示 累计净利 ÷ 有效交易日数，否则显示"样本不足，不计算"。不得读取任何 daily_upper_bound_usdg 类外推字段。
+    td_status = stock_td.get("status")
+    valid_days_count = stock_td.get("observed_trading_days_count")
+    if not valid_days_count and "observed_trading_days" in stock_td:
+        valid_days_count = len(stock_td["observed_trading_days"])
+
+    is_valid = (td_status == "VALID") and bool(valid_days_count and valid_days_count > 0)
+
     tb = data.get("token_breakdown") or {}
     sorted_tokens = sorted(tb.items(), key=lambda x: (x[1].get("net_profit_sum_usdg") or 0), reverse=True)
     top_10_tokens = []
     for idx, (sym, tdata) in enumerate(sorted_tokens[:10], start=1):
+        net_profit = tdata.get("net_profit_sum_usdg")
+        if is_valid and net_profit is not None:
+            daily_mean = round(net_profit / valid_days_count, 4)
+        else:
+            daily_mean = "样本不足，不计算"
+
         top_10_tokens.append({
             "rank": idx,
             "symbol": sym,
             "opportunity_count": tdata.get("opportunity_count"),
-            "net_profit_sum_usdg": tdata.get("net_profit_sum_usdg"),
-            "daily_upper_bound_usdg": tdata.get("daily_upper_bound_usdg") or tdata.get("daily_mean_usdg"),
+            "net_profit_sum_usdg": net_profit,
+            "daily_mean_usdg": daily_mean,
         })
 
     # 4. 前 10 个关闭者（抢跑者）及 block_diff 分布
@@ -1121,6 +1159,76 @@ def build_15_stock_arb() -> Dict[str, Any]:
         "hourly_files_count": len(hourly_files),
     }
 
+    # 7. 部署延迟与可捕获份额（未计竞速）
+    lat_quarantined, lat_path, _ = is_file_quarantined_or_missing("LATENCY_CAPTURE_CURVE.json")
+    lat_data = load_json_safe(lat_path) if (not lat_quarantined and lat_path) else None
+
+    if not lat_data or "deployment_decision_budget" not in lat_data:
+        deployment_latency_summary = {
+            "title": "部署延迟与可捕获份额（未计竞速）",
+            "subtitle": "按机会存续时间 > 延迟 计算，未计入与在位者的竞速",
+            "evidence_badge": "UNKNOWN",
+            "missing_reason": "—（未知：延迟曲线报告缺失）",
+            "rows": [],
+        }
+    else:
+        ddb = lat_data.get("deployment_decision_budget", {})
+        plan_defs = [
+            ("chengdu_public_rpc_p0", "成都局域网 + 公共 HTTP RPC"),
+            ("chengdu_feed_p1", "成都局域网 + 定序器事件流客户端"),
+            ("us_east_2_colocated_p2", "AWS us-east-2 同机房节点 / 执行器"),
+        ]
+        lat_rows = []
+        for plan_id, plan_label in plan_defs:
+            p_obj = ddb.get(plan_id)
+            if not p_obj or not isinstance(p_obj, dict):
+                continue
+            lat_meta = p_obj.get("estimated_reaction_latency_ms") or {}
+            is_assumed = bool(lat_meta.get("assumed_markers"))
+
+            if "min_ms" in lat_meta and "max_ms" in lat_meta:
+                lat_range_str = f"{lat_meta['min_ms']} ~ {lat_meta['max_ms']}"
+            elif "range_ms" in lat_meta and isinstance(lat_meta["range_ms"], list):
+                lat_range_str = f"{lat_meta['range_ms'][0]} ~ {lat_meta['range_ms'][1]}"
+            elif "expected_min_ms" in lat_meta and "expected_max_ms" in lat_meta:
+                lat_range_str = f"{lat_meta['expected_min_ms']} ~ {lat_meta['expected_max_ms']}"
+            else:
+                lat_range_str = "未知"
+
+            opp_count = (
+                p_obj.get("capturable_opportunities_at_median")
+                if p_obj.get("capturable_opportunities_at_median") is not None
+                else (
+                    p_obj.get("capturable_opportunities_at_250ms")
+                    if p_obj.get("capturable_opportunities_at_250ms") is not None
+                    else (
+                        p_obj.get("capturable_opportunities_at_100ms")
+                        if p_obj.get("capturable_opportunities_at_100ms") is not None
+                        else p_obj.get("capturable_opportunities")
+                    )
+                )
+            )
+            net_profit = p_obj.get("capturable_net_profit_usdg")
+            share_pct = p_obj.get("capturable_share_pct")
+
+            lat_rows.append({
+                "plan_id": plan_id,
+                "plan_name": plan_label,
+                "latency_range_ms": lat_range_str,
+                "capturable_opportunities": opp_count,
+                "capturable_net_profit_usdg": net_profit,
+                "capturable_share_pct": share_pct,
+                "is_assumed": is_assumed,
+            })
+
+        deployment_latency_summary = {
+            "title": "部署延迟与可捕获份额（未计竞速）",
+            "subtitle": "按机会存续时间 > 延迟 计算，未计入与在位者的竞速",
+            "evidence_badge": "MEASURED" if lat_rows else "UNKNOWN",
+            "missing_reason": None,
+            "rows": lat_rows,
+        }
+
     return {
         "page_id": "15_stock_arb",
         "title": "股票代币套利",
@@ -1147,6 +1255,7 @@ def build_15_stock_arb() -> Dict[str, Any]:
         "recent_20_opportunities": recent_20,
         "unquoted_summary": data.get("unquoted_summary"),
         "last_radar_run": last_radar_run,
+        "deployment_latency_summary": deployment_latency_summary,
     }
 
 
