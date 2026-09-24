@@ -1,0 +1,45 @@
+{
+  "_meta": {
+    "synthetic_test_fixture": true,
+    "source": "Synthetic test fixture for --debug-episode and ABI encoding offset unit tests",
+    "description": "Mock episode covering V3, V4, and V2 legs for test_14 and test_16"
+  },
+  "sample_episode": {
+    "episode_id": "ep-tri-test-debug-1",
+    "open_block": 69754851,
+    "block_hash": "0x221d45f937ecfa31c801e8ceab06497f90c4224eeab0b9380df4e2ea41ea30a6",
+    "pools": [
+      "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+      "0x46525dc119850396470f132c4a989d7192cb692139db891b5a4cdcd684c11b17",
+      "0xe2c12a7379706a291cadaaec1d22458be2f7239d"
+    ],
+    "cycle_tokens": [
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "0x385f4f8ae47651ce5f58f5265395a669f8281e18"
+    ],
+    "direction": "REVERSE"
+  },
+  "resolved_pools": {
+    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a": {
+      "status": "RESOLVED",
+      "is_v3": true,
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    },
+    "0x46525dc119850396470f132c4a989d7192cb692139db891b5a4cdcd684c11b17": {
+      "status": "RESOLVED",
+      "is_v4": true,
+      "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token1": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+      "fee": 3000,
+      "tickSpacing": 60
+    },
+    "0xe2c12a7379706a291cadaaec1d22458be2f7239d": {
+      "status": "RESOLVED",
+      "is_v3": true,
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x385f4f8ae47651ce5f58f5265395a669f8281e18"
+    }
+  }
+}
