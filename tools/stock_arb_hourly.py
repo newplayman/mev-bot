@@ -40,6 +40,7 @@ from tools.block_time_index import (
     load_anchors_from_file,
     load_integrity_and_build_index,
     merge_anchors,
+    save_anchors_file,
 )
 from tools.stock_token_radar_engine import (
     AMOUNT_GRID_USDG,
@@ -71,6 +72,120 @@ INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 ANCHORS_FILE = ROOT / "data" / "block_time_anchors.json"
 from tools.radar_full_scanner import POOL_WETH_USDG
 OFFICIAL_RUN_PATTERN = re.compile(r"^(overnight-w\d{4}|gapfill-\d{4}|gap-\d{2})$")
+
+
+def classify_anchor_out_of_range_reason(block_time_index: Optional[BlockTimeIndex], b_num: int) -> str:
+    """
+    R14-ANCHOR: Classifies why BlockTimeIndex.block_to_ts(b_num) returned None
+    for a block that IS covered by a non-empty index (i.e. interpolation was
+    attempted but declined), distinguishing the two possible out-of-range
+    directions instead of collapsing them into one bucket:
+    - BEFORE_FIRST_ANCHOR: b_num is below the earliest anchor block.
+    - BEYOND_LAST_ANCHOR: b_num is above the latest anchor block (this is the
+      case the hourly radar hits every run until the anchor index is refreshed
+      with a fresh RPC-sourced anchor for the newly sealed segments).
+    - INTERPOLATION_FAILED: neither bound test matched (defensive fallback;
+      should not occur given BlockTimeIndex's own bounds check, but callers
+      must not assume the reason space is closed).
+    """
+    if block_time_index is None or block_time_index.min_block is None or block_time_index.max_block is None:
+        return "INTERPOLATION_FAILED"
+    if b_num < block_time_index.min_block:
+        return "BEFORE_FIRST_ANCHOR"
+    if b_num > block_time_index.max_block:
+        return "BEYOND_LAST_ANCHOR"
+    return "INTERPOLATION_FAILED"
+
+
+def refresh_block_time_anchors(
+    client: Any,
+    block_time_index: Optional[BlockTimeIndex],
+    new_segments_max_block: int,
+    anchors_path: Path,
+) -> Tuple[Optional[BlockTimeIndex], Dict[str, Any]]:
+    """
+    R14-ANCHOR: extends block_time_index with one RPC-sourced anchor at
+    new_segments_max_block, if that block exceeds the index's current
+    max_block (BlockTimeIndex never extrapolates, so without this every
+    episode block past the last anchor resolves to market_session=UNKNOWN).
+    Issues exactly one client.get_block_by_number() call -- on the SAME
+    client whose lane_cu_consumed is checked against --cu-limit in Phase 2,
+    so the cost is charged against the shared hourly CU budget, not a side
+    channel. On success, atomically persists the merged anchors to
+    anchors_path via save_anchors_file() (temp file + os.replace).
+
+    Never raises: any RPC/client exception, a missing/unparsable timestamp,
+    or a failed write all degrade to anchor_refresh["status"] = "RPC_FAILED"
+    (or the write failure is logged and swallowed after the in-memory index
+    has already been rebuilt), and the caller's block_time_index is returned
+    unchanged on any failure so the run can proceed with the prior anchors.
+
+    Returns (block_time_index_to_use, anchor_refresh) where anchor_refresh is
+    the {status, block, ts, anchors_before, anchors_after} dict for the
+    hourly report's top-level "anchor_refresh" field. status is one of:
+    - "NOT_NEEDED": new_segments_max_block already within the existing index.
+    - "REFRESHED": one new anchor fetched via RPC and persisted.
+    - "RPC_FAILED": refresh was needed but the RPC call/response failed.
+    """
+    anchors_before_count = len(block_time_index) if block_time_index is not None else 0
+    current_anchor_max_block = block_time_index.max_block if block_time_index is not None else None
+
+    anchor_refresh: Dict[str, Any] = {
+        "status": "NOT_NEEDED",
+        "block": None,
+        "ts": None,
+        "anchors_before": anchors_before_count,
+        "anchors_after": anchors_before_count,
+    }
+
+    needs_refresh = new_segments_max_block > 0 and (
+        current_anchor_max_block is None or new_segments_max_block > current_anchor_max_block
+    )
+    if not needs_refresh:
+        return block_time_index, anchor_refresh
+
+    anchor_refresh["block"] = new_segments_max_block
+    blk = None
+    try:
+        blk = client.get_block_by_number(new_segments_max_block)
+    except Exception as e:
+        print(f"[!] Anchor refresh RPC failed for block {new_segments_max_block}: {e}")
+        blk = None
+
+    new_ts: Optional[int] = None
+    if blk and blk.get("timestamp") is not None:
+        try:
+            raw_ts = blk["timestamp"]
+            new_ts = int(raw_ts, 16) if isinstance(raw_ts, str) else int(raw_ts)
+        except Exception:
+            new_ts = None
+
+    if new_ts is None or new_ts <= 0:
+        anchor_refresh["status"] = "RPC_FAILED"
+        print(
+            f"[!] Anchor refresh: RPC_FAILED for block {new_segments_max_block}; "
+            f"anchor index left at {anchors_before_count} anchors (max_block={current_anchor_max_block})."
+        )
+        return block_time_index, anchor_refresh
+
+    existing_anchor_pairs = block_time_index.sorted_anchors if block_time_index is not None else []
+    merged_anchor_list = merge_anchors(existing_anchor_pairs, [(new_segments_max_block, new_ts)])
+    new_index = BlockTimeIndex(merged_anchor_list)
+    try:
+        save_anchors_file(anchors_path, merged_anchor_list)
+    except Exception as e:
+        # In-memory index already rebuilt above; a persist failure must not
+        # crash the run -- the next run will simply refresh again from RPC.
+        print(f"[!] Anchor refresh: failed to persist {anchors_path}: {e}")
+
+    anchor_refresh["status"] = "REFRESHED"
+    anchor_refresh["ts"] = new_ts
+    anchor_refresh["anchors_after"] = len(new_index)
+    print(
+        f"[✓] Anchor refresh: extended index to block {new_segments_max_block} "
+        f"(ts={new_ts}); anchors {anchors_before_count} -> {anchor_refresh['anchors_after']}."
+    )
+    return new_index, anchor_refresh
 
 
 def load_canonical_quote_tokens(config_path: Optional[Path] = None) -> Dict[str, str]:
@@ -625,10 +740,7 @@ def scan_sealed_segments(
                                     if interp_ts is not None:
                                         b_ts = int(round(interp_ts))
                                     else:
-                                        if block_time_index.min_block is not None and (b_num < block_time_index.min_block or b_num > block_time_index.max_block):
-                                            unknown_reason = "BLOCK_OUT_OF_ANCHOR_RANGE"
-                                        else:
-                                            unknown_reason = "INTERPOLATION_FAILED"
+                                        unknown_reason = classify_anchor_out_of_range_reason(block_time_index, b_num)
                                 elif b_ts is None:
                                     unknown_reason = "NO_ANCHORS_INDEX"
 
@@ -969,10 +1081,7 @@ def quote_candidate_episodes(
                     ep["unknown_reason"] = None
                 else:
                     sess = "UNKNOWN"
-                    if block_time_index.min_block is not None and (b_num < block_time_index.min_block or b_num > block_time_index.max_block):
-                        ep["unknown_reason"] = "BLOCK_OUT_OF_ANCHOR_RANGE"
-                    else:
-                        ep["unknown_reason"] = "INTERPOLATION_FAILED"
+                    ep["unknown_reason"] = classify_anchor_out_of_range_reason(block_time_index, b_num)
             else:
                 sess = "UNKNOWN"
                 ep["unknown_reason"] = "MISSING_BLOCK_NUMBER"
@@ -1188,10 +1297,34 @@ def run_incremental_hourly_radar(
     print(f"[✓] Cursor updated: all {len(processed_this_run)} scanned segments marked as processed.")
 
     # =========================================================================
+    # ANCHOR REFRESH (R14-ANCHOR): if the newly sealed segments reach past the
+    # block-time anchor index's current max_block, BlockTimeIndex.block_to_ts()
+    # will return None for every episode block in this run (interpolation
+    # never extrapolates), forcing them all to market_session=UNKNOWN. Extend
+    # the index with one real anchor at the newly sealed segments' max block,
+    # fetched via a single eth_getBlockByNumber call on the SAME client whose
+    # CU is later checked against --cu-limit in Phase 2 (shared budget, not a
+    # side channel). The refreshed index then lets Phase 2's unquoted-episode
+    # pass (which already retries interpolation) resolve those episodes.
+    # Never raises: any RPC/client failure degrades to anchor_refresh.status
+    # = RPC_FAILED and leaves the prior anchor index untouched, so affected
+    # episodes fall through to unknown_reason = BEYOND_LAST_ANCHOR instead of
+    # crashing the run.
+    # =========================================================================
+    client = AlchemyAuditClient()
+
+    new_segments_max_block = max((s[0] for s in sealed_unprocessed_segments), default=0)
+    block_time_idx, anchor_refresh = refresh_block_time_anchors(
+        client=client,
+        block_time_index=block_time_idx,
+        new_segments_max_block=new_segments_max_block,
+        anchors_path=anc_p,
+    )
+
+    # =========================================================================
     # PHASE 2: Quoting candidates in descending order of peak_excess_bps
     # =========================================================================
     print(f"\n[*] --- PHASE 2: Quoting candidates in descending excess order (CU Limit: {cu_limit}) ---")
-    client = AlchemyAuditClient()
     price_cache: Dict[str, float] = {}
 
     if sorted_candidates:
@@ -1267,6 +1400,7 @@ def run_incremental_hourly_radar(
         ),
         "cu_consumed": client.lane_cu_consumed,
         "cu_limit": cu_limit,
+        "anchor_refresh": anchor_refresh,
     }
 
     with open(hourly_report_path, "w", encoding="utf-8") as f:
@@ -1292,6 +1426,7 @@ def run_incremental_hourly_radar(
     print(f"  - 未报价分时段计数 (Unquoted by Session): {unquoted_summary['session_counts']}")
     print(f"  - 净正机会数 (Net Positive Opportunities): {len(hourly_positive)}")
     print(f"  - CU 用量 (CU Consumed): {client.lane_cu_consumed} / {cu_limit}")
+    print(f"  - 锚点刷新 (Anchor Refresh): {anchor_refresh}")
     print(f"  - 产物文件: {hourly_report_path}")
     print("=" * 72)
 
