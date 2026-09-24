@@ -48,6 +48,7 @@ from tools.bsc_forward_capture import (
     DEFAULT_HTTP_TOPICS,
     WhitelistManager,
     ForwardRpcClient,
+    GlobalRateLimiter,
     SegmentManager,
     BlockCoverageTracker,
     ForwardCollector,
@@ -1848,6 +1849,215 @@ class TestBscForwardCapture(unittest.TestCase):
         # Empty whitelist was tracked for each HTTP event
         for ev in DEFAULT_HTTP_EVENTS:
             self.assertGreaterEqual(http_cov["whitelist_empty_events"][ev], 1)
+
+    # --- R14-BSCERR: HTTP poll error visibility, batch-size auto-halving ---
+
+    def test_r14_bscerr_403_batch_halving_failed_round_and_recovery(self):
+        """
+        Reproduces the exact publicnode failure mode from the R14-BSCERR
+        background: eth_getLogs returns HTTP 403 for an address array >= 10.
+        Before this fix, poll_http_events swallowed the failure in a bare
+        `except Exception: pass` and record_http_poll recorded the round as
+        if it had genuinely found 0 logs, with no error/http_status anywhere.
+        This test asserts the round is instead recorded as failed (not
+        silently empty), that the batch size is automatically halved and the
+        SAME batch is retried (not skipped), that all retries go through the
+        shared GlobalRateLimiter (so batch-halving can never itself push the
+        request rate above the configured cap), and that a failed round's
+        blocks are excluded from http_covered_blocks while a subsequent
+        successful round (at the now-smaller batch size) IS counted.
+        """
+        mock_clock = MockClock(start_time=1000.0)
+        rate_limiter = GlobalRateLimiter(max_rate_per_sec=0.2, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+
+        class Http403WhenLargeBatchClient(ForwardRpcClient):
+            """Mimics publicnode: 403 for eth_getLogs address arrays >= 10."""
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.batch_sizes_seen = []
+
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                # Mirrors ForwardRpcClient._wait_for_rate_limit's real behavior
+                # (see test_bsc_watchdog.py::test_http_client_and_ws_connects_draw_from_the_same_limiter
+                # for the proof that the REAL implementation does this on every
+                # .call()): every attempt, including retries after a 403,
+                # must draw one token from the shared global limiter.
+                if self.global_limiter is not None:
+                    self.global_limiter.acquire()
+                addr = params[0].get("address", [])
+                self.batch_sizes_seen.append(len(addr))
+                if len(addr) >= 10:
+                    return {
+                        "ok": False,
+                        "http_status": 403,
+                        "error": {"code": 403, "message": "Forbidden: address batch too large"},
+                    }
+                return {"ok": True, "http_status": 200, "result": []}
+
+        client = Http403WhenLargeBatchClient(
+            min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep,
+            global_limiter=rate_limiter,
+        )
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+
+        wl_file = self.temp_path / "test_403_wl.json"
+        addrs = {
+            f"0xaddr403_{i:02d}": {"address": f"0xaddr403_{i:02d}", "first_seen_block": 100, "count": 1}
+            for i in range(12)
+        }
+        with open(wl_file, "w") as f:
+            json.dump({"schema_version": "bsc-http-whitelist/1.0", "addresses": addrs}, f)
+
+        status_file = self.reports_dir / "test_403_status.json"
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            status_file=status_file,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            # Isolate from the repo's real config/bsc_http_whitelist.toml (see
+            # commit 593a03c): point at a nonexistent path.
+            whitelist_config=self.temp_path / "isolated_empty_whitelist_config.toml",
+            http_address_batch=12,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+            sleep_fn=mock_clock.sleep,
+            rate_limiter=rate_limiter,
+        )
+
+        # Round 1: 12 addresses in one batch (>= 10) -> 403 -> halve to 6 ->
+        # retry as two 6-address sub-batches (< 10) -> both succeed.
+        collector.tracker.on_header(1000, "0xhash1000")
+        collector.poll_http_events()
+
+        self.assertEqual(client.batch_sizes_seen, [12, 6, 6])
+        self.assertEqual(collector.effective_http_address_batch, 6)
+        self.assertLessEqual(collector.effective_http_address_batch, 9)
+        self.assertEqual(len(collector.batch_adjustment_events), 1)
+        adj = collector.batch_adjustment_events[0]
+        self.assertEqual(adj["reason"], "http_403")
+        self.assertEqual(adj["old_batch_size"], 12)
+        self.assertEqual(adj["new_batch_size"], 6)
+
+        # Every attempt (initial + both retries) drew from the SAME global
+        # token bucket -- proves retries cannot bypass the rate limiter.
+        self.assertEqual(rate_limiter.total_acquires, 3)
+
+        round1 = collector.tracker.recent_http_polls[-1]
+        self.assertTrue(round1["is_error"])
+        self.assertEqual(round1["failed_batches"], 1)
+        self.assertEqual(round1["ok_batches"], 2)
+        self.assertEqual(len(round1["error_samples"]), 1)
+        self.assertEqual(round1["error_samples"][0]["http_status"], 403)
+
+        # The failed round's block(s) must NOT be counted as covered.
+        self.assertEqual(collector.tracker.get_http_coverage_summary()["total_http_covered_blocks"], 0)
+
+        # Round 2: head advances; addr_batches now split at the already-
+        # shrunk effective size (6 < 10) from the start -> no more 403s ->
+        # round succeeds outright and IS counted as covered.
+        collector.tracker.on_header(1010, "0xhash1010")
+        client.batch_sizes_seen.clear()
+        collector.poll_http_events()
+
+        self.assertEqual(client.batch_sizes_seen, [6, 6])
+        round2 = collector.tracker.recent_http_polls[-1]
+        self.assertFalse(round2["is_error"])
+        self.assertEqual(round2["failed_batches"], 0)
+        self.assertEqual(round2["ok_batches"], 2)
+        covered_after = collector.tracker.get_http_coverage_summary()["total_http_covered_blocks"]
+        self.assertEqual(covered_after, round2["span"])
+
+        # Status file surfaces the same facts for the external watchdog.
+        collector.write_status()
+        with open(status_file) as f:
+            status = json.load(f)
+        self.assertEqual(status["effective_http_address_batch"], 6)
+        self.assertEqual(len(status["http_batch_adjustment_events"]), 1)
+        self.assertTrue(status["http_coverage"]["recent_polls"][-2]["is_error"])
+        self.assertFalse(status["http_coverage"]["recent_polls"][-1]["is_error"])
+
+    def test_r14_bscerr_watchdog_warns_when_http_polls_mostly_fail(self):
+        """
+        End-to-end tie between poll_http_events's failure recording and the
+        external watchdog's http_poll_errors gate: a collector whose HTTP
+        polls keep failing (batch already at floor size 1, endpoint still
+        403s -- e.g. banned/misconfigured) writes a status file whose
+        http_coverage.recent_polls the external watchdog reads and WARNs on.
+        """
+        from tools.bsc_capture_watchdog import evaluate as watchdog_evaluate
+        from datetime import datetime, timezone
+
+        mock_clock = MockClock(start_time=1000.0)
+        rate_limiter = GlobalRateLimiter(max_rate_per_sec=0.2, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+
+        class AlwaysForbiddenClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                return {"ok": False, "http_status": 403, "error": {"code": 403, "message": "Forbidden"}}
+
+        client = AlwaysForbiddenClient(
+            min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep,
+            global_limiter=rate_limiter,
+        )
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        wl_file = self.temp_path / "test_alwaysforbidden_wl.json"
+        with open(wl_file, "w") as f:
+            json.dump(
+                {"schema_version": "bsc-http-whitelist/1.0",
+                 "addresses": {"0xsolo": {"address": "0xsolo", "first_seen_block": 100, "count": 1}}},
+                f,
+            )
+
+        status_file = self.reports_dir / "test_alwaysforbidden_status.json"
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            status_file=status_file,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            whitelist_config=self.temp_path / "isolated_empty_whitelist_config.toml",
+            http_address_batch=1,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+            sleep_fn=mock_clock.sleep,
+            rate_limiter=rate_limiter,
+        )
+
+        head = 1000
+        collector.tracker.on_header(head, f"0xhash{head}")
+        for _ in range(4):
+            collector.poll_http_events()
+            head += 1
+            collector.tracker.on_header(head, f"0xhash{head}")
+
+        # Single-address batch (size 1) can't be halved further (floor is 1),
+        # so every round is recorded as failed with no infinite loop.
+        self.assertEqual(len(collector.tracker.recent_http_polls), 4)
+        self.assertTrue(all(p["is_error"] for p in collector.tracker.recent_http_polls))
+
+        collector.write_status()
+        with open(status_file) as f:
+            status = json.load(f)
+
+        result = watchdog_evaluate(
+            status,
+            datetime.now(timezone.utc),
+            stale_heartbeat_sec=180.0,
+            stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+        )
+        chk = result["checks"]["http_poll_errors"]
+        self.assertEqual(chk["status"], "WARN")
+        self.assertEqual(chk["failed_polls"], chk["total_polls"])
+        self.assertIn("http_poll_errors", result["reasons"])
+        self.assertEqual(result["overall"], "WARN")
 
 
 if __name__ == "__main__":
