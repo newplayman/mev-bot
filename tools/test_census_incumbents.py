@@ -25,7 +25,7 @@ from tools.census_incumbents import (
 
 class TestCensusIncumbents(unittest.TestCase):
     def setUp(self):
-        self.fixtures_dir = ROOT / "tools" / "fixtures"
+        self.fixtures_dir = ROOT / "tools" / "fixtures" / "bsc"
 
     def test_keccak_topic_computation(self):
         # Known standard Uniswap/Pancake V2 Swap signature

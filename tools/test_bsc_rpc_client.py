@@ -30,7 +30,7 @@ class TestBscRpcClient(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_record_audit_with_real_fixture(self):
-        fixture_file = ROOT / "tools" / "fixtures" / "real_eip1898_response.json"
+        fixture_file = ROOT / "tools" / "fixtures" / "bsc" / "real_eip1898_response.json"
         fixture_data = json.loads(fixture_file.read_text(encoding="utf-8"))
         raw_sha256 = fixture_data["source_raw_sha256"]
         content_bytes = json.dumps(fixture_data["content"]).encode("utf-8")

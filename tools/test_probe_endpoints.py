@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 class TestProbeEndpoints(unittest.TestCase):
     def setUp(self):
-        self.fixtures_dir = ROOT / "tools" / "fixtures"
+        self.fixtures_dir = ROOT / "tools" / "fixtures" / "bsc"
 
     def test_eip1898_fixture(self):
         f = self.fixtures_dir / "real_eip1898_response.json"
