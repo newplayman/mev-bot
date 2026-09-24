@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from zoneinfo import ZoneInfo
+import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -48,6 +49,7 @@ from tools.stock_token_radar_engine import (
     REGISTRY_FILE,
     STOCK_REGISTRY_FILE,
     TARGET_OVERRIDE_ADDR,
+    USDC_ADDR,
     USDG_ADDR,
     WETH_ADDR,
     build_trading_days_summary,
@@ -67,8 +69,35 @@ CURSOR_FILE = ROOT / "data" / "stock_arb_cursor.json"
 HOURLY_DIR = ROOT / "reports" / "audit8" / "stock_arb" / "hourly"
 INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 ANCHORS_FILE = ROOT / "data" / "block_time_anchors.json"
-POOL_WETH_USDG = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca".lower()
+from tools.radar_full_scanner import POOL_WETH_USDG
 OFFICIAL_RUN_PATTERN = re.compile(r"^(overnight-w\d{4}|gapfill-\d{4}|gap-\d{2})$")
+
+
+def load_canonical_quote_tokens(config_path: Optional[Path] = None) -> Dict[str, str]:
+    """Loads canonical quote tokens (USDG, USDC, WETH) dynamically from config/contracts.toml."""
+    cfg_p = config_path or (ROOT / "config" / "contracts.toml")
+    tokens: Dict[str, str] = {}
+    if cfg_p.exists():
+        with open(cfg_p, "rb") as f:
+            cfg = tomllib.load(f)
+            t_section = cfg.get("tokens", {})
+            for sym in ("usdg", "usdc", "weth"):
+                addr = t_section.get(sym, {}).get("address")
+                if addr:
+                    tokens[sym.upper()] = addr.lower()
+    if not tokens:
+        tokens = {
+            "USDG": USDG_ADDR,
+            "USDC": USDC_ADDR,
+            "WETH": WETH_ADDR,
+        }
+    return tokens
+
+
+CANONICAL_QUOTE_TOKENS = load_canonical_quote_tokens()
+CANONICAL_USDG = CANONICAL_QUOTE_TOKENS.get("USDG", USDG_ADDR)
+CANONICAL_USDC = CANONICAL_QUOTE_TOKENS.get("USDC", USDC_ADDR)
+CANONICAL_WETH = CANONICAL_QUOTE_TOKENS.get("WETH", WETH_ADDR)
 
 
 def find_official_and_ignored_runs(raw_dir: Path) -> Tuple[List[str], List[str]]:
@@ -651,30 +680,95 @@ def quote_candidate_episodes(
     exec_bytecode: Optional[str] = None,
     key_usdg: Optional[str] = None,
     block_time_index: Optional[BlockTimeIndex] = None,
+    quote_tokens: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
     """
-    R13-L3 Phase 2: Quoting top candidates by peak_excess_bps.
+    R13-L3 / R14 Phase 2: Quoting top candidates by peak_excess_bps.
+    - Selects tok_quote by priority USDG > USDC > WETH from quote_tokens (default [USDG]).
+    - Non-quote tokens are categorized as skipped_unsupported_quote_token with address breakdown.
     - Quoting occurs in strict descending order of peak_excess_bps.
-    - Stops when cu_limit budget is exhausted.
+    - Stops when cu_limit budget is exhausted and tracks cu_truncated separately from unsupported quote tokens.
     - Accurately tracks unquoted episodes by market session and max_peak_excess_bps.
     """
     hourly_quoted: List[Dict[str, Any]] = []
     hourly_positive: List[Dict[str, Any]] = []
     unquoted_episodes: List[Dict[str, Any]] = []
+    cu_truncated_episodes: List[Dict[str, Any]] = []
+    skipped_unsupported_episodes: List[Dict[str, Any]] = []
+    unsupported_token_counts: Counter[str] = Counter()
     budget_exhausted = False
 
-    cached_key_usdg = key_usdg
+    canonical_tokens = load_canonical_quote_tokens()
+    c_usdg = canonical_tokens.get("USDG", USDG_ADDR)
+    c_usdc = canonical_tokens.get("USDC", USDC_ADDR)
+    c_weth = canonical_tokens.get("WETH", WETH_ADDR)
+
+    # If quote_tokens is None, default to [USDG_ADDR] to preserve exact online radar behavior
+    if quote_tokens is None:
+        active_quote_tokens = [c_usdg]
+    else:
+        active_quote_tokens = [q.lower() for q in quote_tokens]
+
+    # Enforce priority: USDG > USDC > WETH for known canonical tokens
+    priority_order = [c_usdg, c_usdc, c_weth]
+    ordered_quotes = [q for q in priority_order if q in active_quote_tokens] + [
+        q for q in active_quote_tokens if q not in priority_order
+    ]
+
+    stock_tokens_set: Set[str] = set()
+    if STOCK_REGISTRY_FILE.exists():
+        try:
+            with open(STOCK_REGISTRY_FILE, "r", encoding="utf-8") as sf:
+                stock_tokens_set = {k.lower() for k in json.load(sf).keys()}
+        except Exception:
+            pass
+
+    cached_keys: Dict[str, Optional[str]] = {}
+    if key_usdg:
+        cached_keys[c_usdg] = key_usdg
 
     for ep in candidates:
+        tokens = [str(t).lower() for t in ep.get("tokens", [])]
+        tok_quote = None
+        tok_base = None
+        for q in ordered_quotes:
+            if q in tokens:
+                tok_quote = q
+                tok_base = tokens[1] if tokens[0] == q else tokens[0]
+                break
+
+        if tok_quote is None:
+            # Non-budget skip: quote token is unsupported
+            unsupported_tok = None
+            for t in tokens:
+                if t not in stock_tokens_set:
+                    unsupported_tok = t
+                    break
+            if not unsupported_tok and tokens:
+                unsupported_tok = tokens[0]
+            unsupported_tok = unsupported_tok or "UNKNOWN"
+
+            ep_unquoted = dict(ep)
+            ep_unquoted["skipped_reason"] = "UNSUPPORTED_QUOTE_TOKEN"
+            ep_unquoted["unquoted_reason"] = "UNSUPPORTED_QUOTE_TOKEN"
+            ep_unquoted["unsupported_quote_token"] = unsupported_tok
+            unsupported_token_counts[unsupported_tok] += 1
+            skipped_unsupported_episodes.append(ep_unquoted)
+            unquoted_episodes.append(ep_unquoted)
+            continue
+
         # Check CU budget before quoting next candidate
         if budget_exhausted or (client.lane_cu_consumed + 60 > cu_limit):
             if not budget_exhausted:
                 print(
                     f"[!] Reached hourly CU limit during quoting: {client.lane_cu_consumed} / {cu_limit}. "
-                    f"Stopping quoting and recording remaining {len(candidates) - len(hourly_quoted)} episodes as unquoted."
+                    f"Stopping quoting and recording remaining episodes as CU truncated."
                 )
                 budget_exhausted = True
-            unquoted_episodes.append(ep)
+            ep_unquoted = dict(ep)
+            ep_unquoted["unquoted_reason"] = "CU_LIMIT_EXHAUSTED"
+            cu_truncated_episodes.append(ep_unquoted)
+            unquoted_episodes.append(ep_unquoted)
             continue
 
         b_num = ep["open_block"]
@@ -683,7 +777,10 @@ def quote_candidate_episodes(
         else:
             blk = client.get_block_by_number(b_num)
             if not blk or "hash" not in blk:
-                unquoted_episodes.append(ep)
+                ep_unquoted = dict(ep)
+                ep_unquoted["unquoted_reason"] = "BLOCK_NOT_FOUND"
+                cu_truncated_episodes.append(ep_unquoted)
+                unquoted_episodes.append(ep_unquoted)
                 continue
             b_hash = blk["hash"]
             base_fee = int(blk.get("baseFeePerGas", "0x0"), 16)
@@ -693,7 +790,10 @@ def quote_candidate_episodes(
         if b_hash in price_cache:
             eth_price = price_cache[b_hash]
         else:
-            res_p = client.call_raw("eth_call", [{"to": POOL_WETH_USDG, "data": "0x3850c7bd"}, {"blockHash": b_hash}])
+            if hasattr(client, "eth_call"):
+                res_p = client.eth_call(POOL_WETH_USDG, "0x3850c7bd", {"blockHash": b_hash})
+            else:
+                res_p = client.call_raw("eth_call", [{"to": POOL_WETH_USDG, "data": "0x3850c7bd"}, {"blockHash": b_hash}])
             if res_p.get("ok") and res_p.get("result") and len(res_p["result"]) >= 66:
                 sqrt_p = int(res_p["result"][2:66], 16)
                 eth_price = ((sqrt_p ** 2) / (2 ** 192)) * 10**12
@@ -702,15 +802,16 @@ def quote_candidate_episodes(
             price_cache[b_hash] = eth_price
 
         gas_cost_usdg = (MEDIAN_GAS_USED * base_fee / 1e18) * eth_price
-        tokens = ep["tokens"]
-        if USDG_ADDR in tokens:
-            tok_quote = USDG_ADDR
-            tok_base = tokens[1] if tokens[0] == USDG_ADDR else tokens[0]
+
+        if tok_quote == c_weth:
+            amounts_in = [int((s / eth_price) * 10**18) for s in AMOUNT_GRID_USDG]
+            quote_type = "WETH"
+        elif tok_quote == c_usdc:
             amounts_in = [s * 10**6 for s in AMOUNT_GRID_USDG]
-            scale = 1e6
+            quote_type = "USDC"
         else:
-            unquoted_episodes.append(ep)
-            continue
+            amounts_in = [s * 10**6 for s in AMOUNT_GRID_USDG]
+            quote_type = "USDG"
 
         calldata = encode_quote_roundtrip_universal(
             pool_a=ep["pool_a"],
@@ -730,7 +831,13 @@ def quote_candidate_episodes(
         dec = decode_roundtrip_result(res.get("result", "")) if res.get("ok") else None
         if dec and dec[0] > 0 and getattr(dec, "is_exact", True):
             amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
-            gross_usdg = gross_raw / scale
+            if quote_type == "WETH":
+                gross_usdg = (gross_raw / 1e18) * eth_price
+                optimal_size_usdg = round((amt_in_raw / 1e18) * eth_price, 2)
+            else:
+                gross_usdg = gross_raw / 1e6
+                optimal_size_usdg = amt_in_raw / 1e6
+
             net_usdg = gross_usdg - gas_cost_usdg
             mkt_session = classify_market_session(b_ts)
             open_day = et_trading_day(b_ts)
@@ -744,22 +851,26 @@ def quote_candidate_episodes(
             rec["gross_profit_usdg"] = round(gross_usdg, 6)
             rec["net_profit_usdg"] = round(net_usdg, 6)
             rec["market_session"] = mkt_session
-            rec["optimal_size_usdg"] = amt_in_raw / scale
+            rec["optimal_size_usdg"] = optimal_size_usdg
             rec["direction"] = dir_code
             rec["is_net_positive"] = (net_usdg > 0)
             rec["sim_success"] = False
             rec["quoter_status"] = "QUOTED"
+            rec["tok_quote"] = tok_quote
+            rec["tok_base"] = tok_base
+            rec["quote_type"] = quote_type
             rec["evidence_level"] = getattr(dec, "evidence_level", "V3_EXACT")
             rec["model_family_a"] = getattr(dec, "model_family_a", "V3_EXACT")
             rec["model_family_b"] = getattr(dec, "model_family_b", "V3_EXACT")
 
             if net_usdg > 0 and client.lane_cu_consumed + 40 <= cu_limit:
-                # Probing key lazily if not provided
-                if not cached_key_usdg:
-                    _, cached_key_usdg, _ = probe_storage_slot(client, USDG_ADDR, TARGET_OVERRIDE_ADDR, max_slots=20)
+                if tok_quote not in cached_keys or not cached_keys[tok_quote]:
+                    _, storage_key, _ = probe_storage_slot(client, tok_quote, TARGET_OVERRIDE_ADDR, max_slots=20)
+                    cached_keys[tok_quote] = storage_key
+                else:
+                    storage_key = cached_keys[tok_quote]
 
-                if exec_bytecode and cached_key_usdg:
-                    storage_key = cached_key_usdg
+                if exec_bytecode and storage_key:
                     val_hex = "0x" + hex(amt_in_raw * 3)[2:].zfill(64)
                     exec_override = {
                         TARGET_OVERRIDE_ADDR: {"code": exec_bytecode},
@@ -785,8 +896,12 @@ def quote_candidate_episodes(
                             s_ok = bool(int.from_bytes(tuple_bytes[0:32], "big"))
                             g_raw = int.from_bytes(tuple_bytes[96:128], "big", signed=True)
                             rec["sim_success"] = s_ok
-                            rec["sim_gross_profit_usdg"] = round(g_raw / scale, 6) if s_ok else 0.0
-                            rec["sim_net_profit_usdg"] = round((g_raw / scale) - gas_cost_usdg, 6) if s_ok else -gas_cost_usdg
+                            if quote_type == "WETH":
+                                sim_gross = (g_raw / 1e18) * eth_price
+                            else:
+                                sim_gross = g_raw / 1e6
+                            rec["sim_gross_profit_usdg"] = round(sim_gross, 6) if s_ok else 0.0
+                            rec["sim_net_profit_usdg"] = round(sim_gross - gas_cost_usdg, 6) if s_ok else -gas_cost_usdg
                             rec["diff_sim_vs_quote_usdg"] = round(rec["sim_net_profit_usdg"] - net_usdg, 6) if s_ok else None
 
             hourly_quoted.append(rec)
@@ -808,6 +923,9 @@ def quote_candidate_episodes(
             rec["market_session"] = classify_market_session(b_ts)
             rec["is_net_positive"] = False
             rec["sim_success"] = False
+            rec["tok_quote"] = tok_quote
+            rec["tok_base"] = tok_base
+            rec["quote_type"] = quote_type
             rec["quoter_status"] = "UNVERIFIED_OR_DOWNGRADED_MODEL"
             rec["evidence_level"] = getattr(dec, "evidence_level", "UNSUPPORTED")
             rec["model_family_a"] = getattr(dec, "model_family_a", "UNSUPPORTED")
@@ -825,26 +943,16 @@ def quote_candidate_episodes(
             rec["market_session"] = classify_market_session(b_ts)
             rec["is_net_positive"] = False
             rec["sim_success"] = False
+            rec["tok_quote"] = tok_quote
+            rec["tok_base"] = tok_base
+            rec["quote_type"] = quote_type
             rec["quoter_status"] = "QUOTER_REVERT"
             rec["evidence_level"] = "UNSUPPORTED"
             rec["model_family_a"] = "UNSUPPORTED"
             rec["model_family_b"] = "UNSUPPORTED"
             hourly_quoted.append(rec)
 
-    unquoted_count = len(unquoted_episodes)
-    unquoted_max_excess = (
-        round(max(e["peak_excess_bps"] for e in unquoted_episodes), 2)
-        if unquoted_episodes
-        else None
-    )
-    unquoted_sessions = {
-        "PRE_MARKET": 0,
-        "REGULAR": 0,
-        "AFTER_HOURS": 0,
-        "OVERNIGHT": 0,
-        "WEEKEND": 0,
-        "UNKNOWN": 0,
-    }
+    # Process all unquoted episodes (both CU truncated and skipped unsupported quote token)
     unknown_reasons = Counter()
     for ep in unquoted_episodes:
         sess = ep.get("market_session")
@@ -872,21 +980,57 @@ def quote_candidate_episodes(
             sess = "UNKNOWN"
             ep["unknown_reason"] = "NO_ANCHORS_INDEX"
 
-        if sess in unquoted_sessions:
-            unquoted_sessions[sess] += 1
-        else:
-            unquoted_sessions[sess] = 1
-
         if sess == "UNKNOWN":
             reason = ep.get("unknown_reason") or "TIMESTAMP_UNAVAILABLE"
             unknown_reasons[reason] += 1
 
+    def _calc_stats(eps: List[Dict[str, Any]]) -> Tuple[int, Optional[float], Dict[str, int]]:
+        cnt = len(eps)
+        m_ex = round(max((e.get("peak_excess_bps", 0.0) for e in eps), default=0.0), 2) if eps else None
+        s_map = {
+            "PRE_MARKET": 0,
+            "REGULAR": 0,
+            "AFTER_HOURS": 0,
+            "OVERNIGHT": 0,
+            "WEEKEND": 0,
+            "UNKNOWN": 0,
+        }
+        for e in eps:
+            s = e.get("market_session", "UNKNOWN")
+            s_map[s] = s_map.get(s, 0) + 1
+        return cnt, m_ex, s_map
+
+    total_cnt, total_max, total_sessions = _calc_stats(unquoted_episodes)
+    cu_cnt, cu_max, cu_sessions = _calc_stats(cu_truncated_episodes)
+    skip_cnt, skip_max, skip_sessions = _calc_stats(skipped_unsupported_episodes)
+
+    top10_tokens = [
+        {"address": addr, "episode_count": count}
+        for addr, count in unsupported_token_counts.most_common(10)
+    ]
+
     unquoted_summary = {
-        "unquoted_count": unquoted_count,
-        "max_peak_excess_bps": unquoted_max_excess,
-        "session_counts": unquoted_sessions,
+        "unquoted_count": total_cnt,
+        "max_peak_excess_bps": total_max,
+        "session_counts": total_sessions,
         "unknown_reasons": dict(unknown_reasons),
         "unknown_reason": dict(unknown_reasons),
+        "cu_truncated": {
+            "count": cu_cnt,
+            "max_peak_excess_bps": cu_max,
+            "session_counts": cu_sessions,
+        },
+        "skipped_unsupported_quote_token": {
+            "count": skip_cnt,
+            "max_peak_excess_bps": skip_max,
+            "session_counts": skip_sessions,
+            "top10_tokens": top10_tokens,
+        },
+        "cu_truncated_count": cu_cnt,
+        "cu_truncated_max_peak_excess_bps": cu_max,
+        "skipped_unsupported_quote_token_count": skip_cnt,
+        "skipped_unsupported_quote_token_max_peak_excess_bps": skip_max,
+        "unsupported_quote_tokens_top10": top10_tokens,
     }
     return hourly_quoted, hourly_positive, unquoted_episodes, unquoted_summary
 
