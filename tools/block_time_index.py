@@ -418,6 +418,45 @@ def compute_fit_check(
     }
 
 
+def save_anchors_file(
+    out_file: Path | str,
+    all_anchors: Sequence[Tuple[int, int | float]],
+    k_fold: int = 1,
+    max_error_threshold: float = 60.0,
+) -> Dict[str, Any]:
+    """
+    Builds the ats-block-time-anchors/1.0 JSON payload for an already merged,
+    deduplicated, block-ascending anchors list, then writes it atomically
+    (temp file + os.replace) to out_file. Creates parent directories and the
+    file itself if they do not already exist. Used by both the CLI (main())
+    and the hourly radar's per-run anchor refresh (R14-ANCHOR) so both paths
+    share one schema and one atomic-write implementation.
+    """
+    out_p = Path(out_file)
+    anchors_list: List[Tuple[int, int]] = [(int(b), int(round(float(t)))) for b, t in all_anchors]
+    fit_check = compute_fit_check(
+        anchors_list,
+        k=k_fold,
+        max_error_threshold_seconds=max_error_threshold,
+    )
+    out_data: Dict[str, Any] = {
+        "schema_version": "ats-block-time-anchors/1.0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "total_anchors_count": len(anchors_list),
+        "earliest_block": anchors_list[0][0] if anchors_list else None,
+        "latest_block": anchors_list[-1][0] if anchors_list else None,
+        "fit_check": fit_check,
+        "anchors": anchors_list,
+    }
+
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    temp_out = out_p.with_suffix(".tmp")
+    with open(temp_out, "w", encoding="utf-8") as out_fp:
+        json.dump(out_data, out_fp, indent=2)
+    temp_out.replace(out_p)
+    return out_data
+
+
 def find_sealed_segment_files(raw_dir: Path) -> List[Path]:
     """Discovers all sealed segment files under raw_dir."""
     sealed_files: List[Path] = []
@@ -551,27 +590,13 @@ def main() -> None:
 
     # Merge (a), (b), (c)
     all_anchors = merge_anchors(radar_anchors, existing_anchors, raw_anchors)
-    fit_check = compute_fit_check(
+    out_data = save_anchors_file(
+        out_file,
         all_anchors,
-        k=args.k_fold,
-        max_error_threshold_seconds=args.max_error_threshold,
+        k_fold=args.k_fold,
+        max_error_threshold=args.max_error_threshold,
     )
-
-    out_data = {
-        "schema_version": "ats-block-time-anchors/1.0",
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "total_anchors_count": len(all_anchors),
-        "earliest_block": all_anchors[0][0] if all_anchors else None,
-        "latest_block": all_anchors[-1][0] if all_anchors else None,
-        "fit_check": fit_check,
-        "anchors": all_anchors,
-    }
-
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    temp_out = out_file.with_suffix(".tmp")
-    with open(temp_out, "w", encoding="utf-8") as out_fp:
-        json.dump(out_data, out_fp, indent=2)
-    temp_out.replace(out_file)
+    fit_check = out_data["fit_check"]
 
     print(f"[✓] Saved {len(all_anchors)} anchors to {out_file}.")
     print(f"[*] Fit check: status={fit_check['fit_status']}, max_err={fit_check['max_error_seconds']}s (threshold: {fit_check['max_error_threshold_seconds']}s), p50_err={fit_check['p50_error_seconds']}s.")

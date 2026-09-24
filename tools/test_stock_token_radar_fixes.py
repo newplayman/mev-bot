@@ -5,7 +5,7 @@ Strict adherence to COMMON_RULES_CN.md and R14 requirements:
 2. Hourly aggregation: quoted_by_model_family counts combinations, UNSUPPORTED counted separately.
 3. Market session resolution for unquoted episodes:
    - Inside anchor range -> correct market session (REGULAR, AFTER_HOURS, etc.)
-   - Outside anchor range -> UNKNOWN + unknown_reason="BLOCK_OUT_OF_ANCHOR_RANGE"
+   - Outside anchor range -> UNKNOWN + unknown_reason="BEFORE_FIRST_ANCHOR"/"BEYOND_LAST_ANCHOR" (R14-ANCHOR split)
    - Missing index -> UNKNOWN + unknown_reason="NO_ANCHORS_INDEX"
 4. Backward compatibility with legacy reports:
    - Missing fields are NOT fabricated (remain missing in verified_opportunities).
@@ -255,7 +255,7 @@ def test_unquoted_episodes_market_session_and_unknown_reasons():
     Requirement 2 & 4:
     Verify unquoted episodes use the exact same market session classification as quoted ones:
     - Block inside anchor range -> interpolated timestamp -> correct market session (REGULAR, AFTER_HOURS, etc.)
-    - Block outside anchor range -> UNKNOWN with unknown_reason="BLOCK_OUT_OF_ANCHOR_RANGE"
+    - Block outside anchor range -> UNKNOWN with unknown_reason="BEFORE_FIRST_ANCHOR"/"BEYOND_LAST_ANCHOR" (R14-ANCHOR split)
     - Missing index -> UNKNOWN with unknown_reason="NO_ANCHORS_INDEX"
     - unquoted_summary accurately counts session_counts and unknown_reasons
     """
@@ -349,10 +349,10 @@ def test_unquoted_episodes_market_session_and_unknown_reasons():
     assert ep_map["ep-in-ah"]["open_date"] == "2026-09-23"
 
     assert ep_map["ep-out-low"]["market_session"] == "UNKNOWN"
-    assert ep_map["ep-out-low"]["unknown_reason"] == "BLOCK_OUT_OF_ANCHOR_RANGE"
+    assert ep_map["ep-out-low"]["unknown_reason"] == "BEFORE_FIRST_ANCHOR"
 
     assert ep_map["ep-out-high"]["market_session"] == "UNKNOWN"
-    assert ep_map["ep-out-high"]["unknown_reason"] == "BLOCK_OUT_OF_ANCHOR_RANGE"
+    assert ep_map["ep-out-high"]["unknown_reason"] == "BEYOND_LAST_ANCHOR"
 
     # Verification of unquoted_summary aggregation
     assert unquoted_summary["unquoted_count"] == 4
@@ -361,8 +361,10 @@ def test_unquoted_episodes_market_session_and_unknown_reasons():
     assert unquoted_summary["session_counts"]["AFTER_HOURS"] == 1
     assert unquoted_summary["session_counts"]["UNKNOWN"] == 2
 
-    assert unquoted_summary["unknown_reasons"]["BLOCK_OUT_OF_ANCHOR_RANGE"] == 2
-    assert unquoted_summary["unknown_reason"]["BLOCK_OUT_OF_ANCHOR_RANGE"] == 2
+    assert unquoted_summary["unknown_reasons"]["BEFORE_FIRST_ANCHOR"] == 1
+    assert unquoted_summary["unknown_reasons"]["BEYOND_LAST_ANCHOR"] == 1
+    assert unquoted_summary["unknown_reason"]["BEFORE_FIRST_ANCHOR"] == 1
+    assert unquoted_summary["unknown_reason"]["BEYOND_LAST_ANCHOR"] == 1
 
 
 def test_legacy_report_backward_compatibility(tmp_path: Path):
