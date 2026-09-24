@@ -46,6 +46,12 @@ from Crypto.Hash import keccak
 
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
+from tools.v2_quote_adapter import V2QuoteAdapter, SELECTOR_GET_RESERVES
+
+# R14-V2 depth gate: default minimum one-sided USD depth (from block reserves) a V2
+# pool must clear before we spend an eth_call quoting it. Named parameter, not a
+# hardcoded conclusion — execute_precision_quotes() accepts an override.
+V2_MIN_DEPTH_USD_DEFAULT = 1000.0
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
@@ -77,6 +83,24 @@ KNOWN_SYMBOLS = {
 def normalize_token_addr(addr: str) -> str:
     norm = addr.lower()
     return WETH_ADDR if norm == ETH_ZERO_ADDR else norm
+
+
+def estimate_v2_leg_usd_depth(token_addr: str, raw_reserve: int, eth_price: float) -> Optional[float]:
+    """
+    R14-V2 depth-gate USD pricing rule for a single V2 pool reserve side:
+    - USDG / USDC: 1 USD per unit, 6 decimals.
+    - WETH: same-block WETH/USDG main-pool price (`eth_price`, computed by the caller
+      from the existing POOL_WETH_USDG slot0 eth_call — never a second/independent
+      price source), 18 decimals.
+    - Any other token: returns None (DEPTH_UNPRICED). This function never guesses a
+      price for a token it has no conversion rule for.
+    """
+    norm = normalize_token_addr(token_addr)
+    if norm in (USDG_ADDR, USDC_ADDR):
+        return raw_reserve / 10**6
+    if norm == WETH_ADDR:
+        return (raw_reserve / 10**18) * eth_price
+    return None
 
 
 def calc_selector(sig: str) -> str:
@@ -129,9 +153,20 @@ def compute_sampling_fingerprint(
     samples_per_stratum: int,
     random_seed: int,
     max_freshness_blocks: int,
+    quote_params: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Builds a fingerprint of the sampling configuration and the exact resulting sample set,
-    used to detect a seed/sampling mismatch on --resume-partial before any RPC is issued."""
+    used to detect a seed/sampling mismatch on --resume-partial before any RPC is issued.
+
+    `quote_params` (R14-V2) is a separate field group for parameters that do not change
+    WHICH episodes get sampled (sampling is purely a function of peak_excess_bps
+    stratification) but DO change how an already-sampled V2 leg gets quoted/classified
+    (e.g. v2_min_depth_usd). It is folded into this same fingerprint and checked on
+    resume for the same reason as the sampling fields: resuming with a different
+    v2_min_depth_usd would silently mix two different quoting regimes into one
+    checkpoint/report (a candidate excluded as UNSUPPORTED_V2_LOW_LIQUIDITY under the
+    old threshold would not be reconsidered under a new one), which is exactly what the
+    resume-consistency guard exists to prevent."""
     ids = sorted(str(c.get("episode_id", "")) for c in sampled_candidates)
     digest = hashlib.sha256("|".join(ids).encode("utf-8")).hexdigest()
     return {
@@ -142,6 +177,7 @@ def compute_sampling_fingerprint(
         "max_freshness_blocks": max_freshness_blocks,
         "total_sampled": len(sampled_candidates),
         "sample_episode_ids_sha256": digest,
+        "quote_params": quote_params or {},
     }
 
 
@@ -179,6 +215,7 @@ def validate_resume_consistency(resume_partial: Path, current_meta: Dict[str, An
         "max_freshness_blocks",
         "total_sampled",
         "sample_episode_ids_sha256",
+        "quote_params",
     ):
         if prior_meta.get(key) != current_meta.get(key):
             mismatches.append(f"{key}: prior={prior_meta.get(key)!r} current={current_meta.get(key)!r}")
@@ -923,7 +960,7 @@ def stratified_sample_neyman(
     strata_meta.append({
         "stratum": "tail",
         "stratum_idx": 0,
-        "stratum_name": "Tail (Top 500 Peak Excess)",
+        "stratum_name": f"Tail (Top {actual_tail_count} Peak Excess)",
         "total_episodes_N_i": len(tail_eps),
         "sampled_episodes_n_i": len(tail_eps),
         "extrapolation_factor": 1.0,
@@ -994,6 +1031,7 @@ def execute_precision_quotes(
     checkpoint_path: Optional[Path] = None,
     resumed_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
     quoter_sol_file: Path = QUOTER_SOL_FILE,
+    v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Executes precision on-chain quotes on sampled candidates at open_block blockHash.
@@ -1001,41 +1039,95 @@ def execute_precision_quotes(
     - Seamlessly supports V3, V2, and V4 pools.
     - If a V4 pool is unresolvable (lacking PoolKey), flags as V4_QUOTE_UNSUPPORTED.
     - Supports incremental checkpointing and resume from partial checkpoints.
+    - V2 legs are gated by same-block reserve USD depth (v2_min_depth_usd) before any
+      quote is attempted (R14-V2 Requirement B.1). This gate's getReserves() calls are
+      skipped entirely for any candidate already restored from resumed_lookup (see the
+      resumed_lookup fast-path below), so resuming never re-spends RPC on already-quoted
+      episodes.
+    - V2 legs whose factory fee is present but unverified (verified=false in
+      config/v2_fee_table.toml) ARE quoted using the on-chain constant-product result
+      the roundtrip quoter contract already computes (real getReserves() at this block);
+      they are tagged evidence_level="V2_FEE_INFERRED" and reported separately from the
+      verified-only headline numbers (R14-V2 Requirement B.2).
     """
     resumed_lookup = resumed_lookup or {}
     print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates (resumed: {len(resumed_lookup)})...")
     bin_hex = get_quoter_bytecode(quoter_sol_file)
     state_override = {STATE_OVERRIDE_ADDR: {"code": bin_hex}}
+    v2_adapter = V2QuoteAdapter()
 
     block_hash_cache: Dict[int, Tuple[str, int]] = {}
     price_cache: Dict[str, float] = {}
+    v2_reserve_cache: Dict[Tuple[str, str], Optional[Tuple[int, int]]] = {}
 
     quoted_results: List[Dict[str, Any]] = []
     net_positive_count = 0
     valid_quoted_count = 0
     revert_count = 0
     v4_unsupported_count = 0
+    v2_unsupported_fee_count = 0
+    v2_unsupported_tax_count = 0
+    v2_unverified_fee_count = 0
+    v2_fee_inferred_quoted_count = 0
+    v2_low_liquidity_exclusions = 0
+    v2_depth_unpriced_exclusions = 0
+
     net_profits: List[float] = []
+    # "Including V2-inferred" is a strict superset of net_profits: every verified/exact
+    # quote is appended here too, plus every V2_FEE_INFERRED quote. Kept separate so the
+    # headline verdict never silently absorbs an unverified-fee number (R14-V2 anti-
+    # fabrication requirement: verified and inferred results must stay isolated).
+    net_profits_incl_v2_inferred: List[float] = []
+    net_positive_count_incl_v2_inferred = 0
 
     newly_quoted_count = 0
 
     for idx, cand in enumerate(sampled_candidates):
         ep_id = cand.get("episode_id")
         if ep_id and ep_id in resumed_lookup:
+            # Restore this candidate's counters from its checkpointed record WITHOUT
+            # re-issuing any RPC (including the R14-V2 depth-gate getReserves() call) —
+            # resuming must never re-spend RPC on an already-quoted episode. The
+            # restoration below mirrors every counter/tally the live path below can
+            # produce, so a resumed run's stats dict is identical to what a from-scratch
+            # run over the same candidates would have produced.
             cand_res = dict(resumed_lookup[ep_id])
             quoted_results.append(cand_res)
             st = cand_res.get("status")
             if st == "QUOTED":
-                valid_quoted_count += 1
                 net_usdg = cand_res.get("net_profit_usdg")
-                if net_usdg is not None:
-                    net_profits.append(net_usdg)
-                    if net_usdg > 0:
-                        net_positive_count += 1
+                ev_level = cand_res.get("evidence_level")
+                if ev_level == "V2_FEE_INFERRED":
+                    # Isolated from the verified-only tally, same as the live path.
+                    v2_fee_inferred_quoted_count += 1
+                    v2_unverified_fee_count += 1
+                    if net_usdg is not None:
+                        net_profits_incl_v2_inferred.append(net_usdg)
+                        if net_usdg > 0:
+                            net_positive_count_incl_v2_inferred += 1
+                else:
+                    # V3_EXACT / V4_EXACT / V2_FEE_VERIFIED: counts toward the main
+                    # verified-only tally, and also toward the incl_v2_inferred
+                    # superset (matching the live path's bookkeeping).
+                    valid_quoted_count += 1
+                    if net_usdg is not None:
+                        net_profits.append(net_usdg)
+                        net_profits_incl_v2_inferred.append(net_usdg)
+                        if net_usdg > 0:
+                            net_positive_count += 1
+                            net_positive_count_incl_v2_inferred += 1
             elif st in ("QUOTER_REVERT", "UNVERIFIED_OR_DOWNGRADED_MODEL"):
                 revert_count += 1
             elif st == "V4_QUOTE_UNSUPPORTED":
                 v4_unsupported_count += 1
+            elif st == "UNSUPPORTED_V2_FEE_UNKNOWN":
+                v2_unsupported_fee_count += 1
+            elif st == "UNSUPPORTED_V2_TRANSFER_TAX":
+                v2_unsupported_tax_count += 1
+            elif st == "UNSUPPORTED_V2_LOW_LIQUIDITY":
+                v2_low_liquidity_exclusions += 1
+            elif st == "UNSUPPORTED_V2_DEPTH_UNPRICED":
+                v2_depth_unpriced_exclusions += 1
             continue
 
         b_num = cand["open_block"]
@@ -1066,6 +1158,47 @@ def execute_precision_quotes(
                 write_checkpoint_atomic(checkpoint_path, quoted_results)
                 print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
             continue
+
+        # Check if either pool is a V2 pool
+        is_v2_a = bool(meta_a and not meta_a.get("is_v3") and not meta_a.get("is_v4"))
+        is_v2_b = bool(meta_b and not meta_b.get("is_v3") and not meta_b.get("is_v4"))
+
+        if is_v2_a or is_v2_b:
+            cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+            # Check transfer tax (0 RPC)
+            if (is_v2_a and v2_adapter.has_transfer_tax(meta_a)) or (is_v2_b and v2_adapter.has_transfer_tax(meta_b)):
+                cand_res["status"] = "UNSUPPORTED_V2_TRANSFER_TAX"
+                cand_res["reason"] = "V2 pool involves token with transfer tax or fee-on-transfer"
+                cand_res["fee_verified"] = False
+                cand_res["fee_source"] = None
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                v2_unsupported_tax_count += 1
+                quoted_results.append(cand_res)
+                newly_quoted_count += 1
+                if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                    write_checkpoint_atomic(checkpoint_path, quoted_results)
+                    print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+                continue
+
+            # Check factory fee in table (0 RPC)
+            fact_a = str(meta_a.get("factory", "")).lower() if (is_v2_a and meta_a) else ""
+            fact_b = str(meta_b.get("factory", "")).lower() if (is_v2_b and meta_b) else ""
+
+            if (is_v2_a and not v2_adapter.is_factory_supported(fact_a)) or (is_v2_b and not v2_adapter.is_factory_supported(fact_b)):
+                cand_res["status"] = "UNSUPPORTED_V2_FEE_UNKNOWN"
+                cand_res["reason"] = "V2 pool factory fee unknown or unverified in config/v2_fee_table.toml"
+                cand_res["fee_source"] = None
+                cand_res["fee_verified"] = False
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                v2_unsupported_fee_count += 1
+                quoted_results.append(cand_res)
+                newly_quoted_count += 1
+                if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                    write_checkpoint_atomic(checkpoint_path, quoted_results)
+                    print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+                continue
 
         # 1. Resolve blockHash & baseFee
         if b_num in block_hash_cache:
@@ -1102,6 +1235,80 @@ def execute_precision_quotes(
         cand_res["block_hash"] = b_hash
         cand_res["gas_cost_usdg"] = round(gas_cost_usdg, 6)
 
+        # --- R14-V2 Requirement B.1: liquidity depth gate for V2 legs ---
+        # Reserves are not already threaded through resolved_pools/candidate metadata
+        # anywhere upstream of this function (verified: no reserve0/reserve1/getReserves
+        # field exists on resolved_pools or on a sampled candidate at this point) — so we
+        # fetch getReserves() directly, once per (pool, block) via v2_reserve_cache, and
+        # ONLY for V2 legs that already passed the 0-RPC transfer-tax/factory checks
+        # above. This costs exactly one extra eth_call per qualifying V2 leg per unique
+        # block (cached across candidates sharing a block).
+        v2_depth_excluded = False
+        for is_v2_leg, meta_leg, pool_leg in ((is_v2_a, meta_a, p_a), (is_v2_b, meta_b, p_b)):
+            if not is_v2_leg or v2_depth_excluded:
+                continue
+
+            reserve_key = (pool_leg, b_hash)
+            if reserve_key in v2_reserve_cache:
+                reserves = v2_reserve_cache[reserve_key]
+            else:
+                res_call = client.eth_call(pool_leg, SELECTOR_GET_RESERVES, {"blockHash": b_hash})
+                rhex = res_call.get("result") if res_call.get("ok") else None
+                if isinstance(rhex, str) and len(rhex) >= 130:
+                    reserves = (int(rhex[2:66], 16), int(rhex[66:130], 16))
+                else:
+                    reserves = None
+                v2_reserve_cache[reserve_key] = reserves
+
+            if reserves is None:
+                cand_res["status"] = "UNSUPPORTED_V2_DEPTH_UNPRICED"
+                cand_res["reason"] = f"getReserves() at blockHash failed or malformed for V2 pool {pool_leg}"
+                cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                cand_res["fee_verified"] = False
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                v2_depth_unpriced_exclusions += 1
+                v2_depth_excluded = True
+                continue
+
+            r0, r1 = reserves
+            depth0 = estimate_v2_leg_usd_depth(meta_leg.get("token0", ""), r0, eth_price)
+            depth1 = estimate_v2_leg_usd_depth(meta_leg.get("token1", ""), r1, eth_price)
+            if depth0 is None or depth1 is None:
+                cand_res["status"] = "UNSUPPORTED_V2_DEPTH_UNPRICED"
+                cand_res["reason"] = f"V2 pool {pool_leg} has a reserve side with no USDG/USDC/WETH pricing rule"
+                cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                cand_res["fee_verified"] = False
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                v2_depth_unpriced_exclusions += 1
+                v2_depth_excluded = True
+                continue
+
+            cand_res["v2_depth_usd_token0"] = round(depth0, 2)
+            cand_res["v2_depth_usd_token1"] = round(depth1, 2)
+            min_side_depth = min(depth0, depth1)
+            if min_side_depth < v2_min_depth_usd:
+                cand_res["status"] = "UNSUPPORTED_V2_LOW_LIQUIDITY"
+                cand_res["reason"] = (
+                    f"V2 pool {pool_leg} min one-sided depth ${min_side_depth:,.2f} "
+                    f"< v2_min_depth_usd ${v2_min_depth_usd:,.2f}"
+                )
+                cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                cand_res["fee_verified"] = False
+                cand_res["gross_profit_usdg"] = None
+                cand_res["net_profit_usdg"] = None
+                v2_low_liquidity_exclusions += 1
+                v2_depth_excluded = True
+
+        if v2_depth_excluded:
+            quoted_results.append(cand_res)
+            newly_quoted_count += 1
+            if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                write_checkpoint_atomic(checkpoint_path, quoted_results)
+                print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+            continue
+
         if c_type == "CROSS_POOL":
             tokens = cand.get("tokens", [])
             norm_tokens = [normalize_token_addr(t) for t in tokens]
@@ -1131,9 +1338,18 @@ def execute_precision_quotes(
                     print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
                 continue
 
-            # Encode PoolKeys if V4
-            key_bytes_a = encode_v4_pool_key_bytes(meta_a) if (meta_a and meta_a.get("is_v4")) else b""
-            key_bytes_b = encode_v4_pool_key_bytes(meta_b) if (meta_b and meta_b.get("is_v4")) else b""
+            fee_info_a = v2_adapter.get_factory_fee(fact_a) if is_v2_a else None
+            fee_info_b = v2_adapter.get_factory_fee(fact_b) if is_v2_b else None
+            fee_bps_a = int((fee_info_a["fee_numerator"] * 10000) // fee_info_a["fee_denominator"]) if fee_info_a else 0
+            fee_bps_b = int((fee_info_b["fee_numerator"] * 10000) // fee_info_b["fee_denominator"]) if fee_info_b else 0
+
+            # Encode PoolKeys if V4, or feeBps if V2
+            key_bytes_a = encode_v4_pool_key_bytes(meta_a) if (meta_a and meta_a.get("is_v4")) else (
+                fee_bps_a.to_bytes(32, "big") if is_v2_a else b""
+            )
+            key_bytes_b = encode_v4_pool_key_bytes(meta_b) if (meta_b and meta_b.get("is_v4")) else (
+                fee_bps_b.to_bytes(32, "big") if is_v2_b else b""
+            )
 
             calldata = encode_quote_roundtrip_universal(
                 pool_a=p_a,
@@ -1166,7 +1382,65 @@ def execute_precision_quotes(
                 cand_res["quoter_revert_data"] = revert_raw
                 cand_res["quoter_error"] = err_name
                 revert_count += 1
+            elif not getattr(dec, "is_exact", True) and getattr(dec, "evidence_level", "UNSUPPORTED") == "V2_ADAPTER_VERIFIED_FEE" and (is_v2_a or is_v2_b):
+                # R14-V2 Requirement B.2 fix: the roundtrip quoter contract's quoteV2()
+                # ALREADY computed a real constant-product amountOut on-chain (real
+                # getReserves() at this exact block, exact integer math with the feeBps
+                # we passed in) — dec.gross_profit_raw etc. are genuine numbers, not a
+                # placeholder. The old code discarded them here for every V2 leg
+                # regardless of whether the fee was verified, which is the root cause of
+                # every V2-leg sample coming back with gross/net = None. We now only null
+                # the numbers for a model that is GENUINELY unsupported (the `else`
+                # clause below), and otherwise use the real computed value, isolating it
+                # by fee_verified into either the main verified-only tally or the
+                # separate "V2_FEE_INFERRED" tally (never both).
+                v2_fee_info = fee_info_a if is_v2_a else fee_info_b
+                fee_verified_this = bool(v2_fee_info and v2_fee_info.get("verified"))
+                cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                cand_res["model_family_a"] = getattr(dec, "model_family_a", "V2_CONSTANT_PRODUCT")
+                cand_res["model_family_b"] = getattr(dec, "model_family_b", "V2_CONSTANT_PRODUCT")
+                cand_res["fee_source"] = v2_fee_info.get("source") if v2_fee_info else None
+                cand_res["fee_verified"] = fee_verified_this
+                cand_res["evidence_level"] = "V2_FEE_VERIFIED" if fee_verified_this else "V2_FEE_INFERRED"
+                cand_res["quoter_revert_data"] = None
+                cand_res["quoter_error"] = None
+
+                amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
+                if quote_type in ("USDG", "USDC"):
+                    optimal_size_usdg = amt_in_raw // 10**6
+                    gross_usdg = gross_raw / 1e6
+                else:  # WETH
+                    optimal_size_usdg = round((amt_in_raw / 1e18) * eth_price, 2)
+                    gross_usdg = (gross_raw / 1e18) * eth_price
+                net_usdg = gross_usdg - gas_cost_usdg
+
+                cand_res["status"] = "QUOTED"
+                cand_res["optimal_size_usdg"] = optimal_size_usdg
+                cand_res["direction"] = dir_code
+                cand_res["leg1_out_raw"] = "0x" + hex(leg1_out)[2:].zfill(64)
+                cand_res["leg2_out_raw"] = "0x" + hex(leg2_out)[2:].zfill(64)
+                cand_res["gross_profit_usdg"] = round(gross_usdg, 6)
+                cand_res["net_profit_usdg"] = round(net_usdg, 6)
+                cand_res["is_net_positive"] = (net_usdg > 0)
+
+                # Always counted in the "including V2-inferred" parallel tally.
+                net_profits_incl_v2_inferred.append(net_usdg)
+                if net_usdg > 0:
+                    net_positive_count_incl_v2_inferred += 1
+
+                if fee_verified_this:
+                    # A verified V2 fee is as trustworthy as V3/V4 exact — counts in the
+                    # main headline tally too.
+                    valid_quoted_count += 1
+                    net_profits.append(net_usdg)
+                    if net_usdg > 0:
+                        net_positive_count += 1
+                else:
+                    v2_unverified_fee_count += 1
+                    v2_fee_inferred_quoted_count += 1
             elif not getattr(dec, "is_exact", True):
+                # Genuinely unsupported model family (e.g. V4 hook/dynamic-fee pool) —
+                # unchanged from before: no trustworthy number exists to report.
                 cand_res["status"] = "UNVERIFIED_OR_DOWNGRADED_MODEL"
                 cand_res["evidence_level"] = getattr(dec, "evidence_level", "UNSUPPORTED")
                 cand_res["model_family_a"] = getattr(dec, "model_family_a", "UNSUPPORTED")
@@ -1176,12 +1450,17 @@ def execute_precision_quotes(
                 cand_res["is_net_positive"] = False
                 revert_count += 1
             else:
+                # is_exact=True never coincides with a V2 leg (model 2 always forces
+                # is_exact=False in RoundtripResultTuple) — this is the pure V3/V4 exact
+                # path only.
                 cand_res["quoter_revert_data"] = None
                 cand_res["quoter_error"] = None
                 cand_res["evidence_level"] = getattr(dec, "evidence_level", "V3_EXACT")
                 cand_res["model_family_a"] = getattr(dec, "model_family_a", "V3_EXACT")
                 cand_res["model_family_b"] = getattr(dec, "model_family_b", "V3_EXACT")
+
                 valid_quoted_count += 1
+
                 amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
                 if quote_type in ("USDG", "USDC"):
                     optimal_size_usdg = amt_in_raw // 10**6
@@ -1192,6 +1471,7 @@ def execute_precision_quotes(
 
                 net_usdg = gross_usdg - gas_cost_usdg
                 net_profits.append(net_usdg)
+                net_profits_incl_v2_inferred.append(net_usdg)
 
                 cand_res["status"] = "QUOTED"
                 cand_res["optimal_size_usdg"] = optimal_size_usdg
@@ -1203,6 +1483,7 @@ def execute_precision_quotes(
                 cand_res["is_net_positive"] = (net_usdg > 0)
                 if net_usdg > 0:
                     net_positive_count += 1
+                    net_positive_count_incl_v2_inferred += 1
 
         quoted_results.append(cand_res)
         newly_quoted_count += 1
@@ -1218,17 +1499,37 @@ def execute_precision_quotes(
             write_checkpoint_atomic(checkpoint_path, quoted_results)
             print(f"[*] Final checkpoint saved: {len(quoted_results)} quotes -> {checkpoint_path}")
 
+    n_total = len(sampled_candidates)
+    valid_quoted_incl_v2_inferred = valid_quoted_count + v2_fee_inferred_quoted_count
     stats = {
-        "total_sampled": len(sampled_candidates),
+        "total_sampled": n_total,
+        # --- Verified-only headline numbers (V3_EXACT, V4_EXACT, and V2 with a
+        # verified=true fee entry — none exist in config/v2_fee_table.toml today, but
+        # the code does not assume that stays true). This is the ONLY tally the overall
+        # verdict may use.
         "valid_quoted": valid_quoted_count,
         "quoter_revert": revert_count,
         "v4_unsupported": v4_unsupported_count,
+        "v2_unsupported_fee_unknown": v2_unsupported_fee_count,
+        "v2_unsupported_transfer_tax": v2_unsupported_tax_count,
+        "v2_low_liquidity_exclusions": v2_low_liquidity_exclusions,
+        "v2_depth_unpriced_exclusions": v2_depth_unpriced_exclusions,
+        "v2_min_depth_usd": v2_min_depth_usd,
+        "v2_unverified_fee_quoted": v2_unverified_fee_count,
+        "v2_fee_inferred_quoted_count": v2_fee_inferred_quoted_count,
         "net_positive_count": net_positive_count,
-        "net_positive_ratio": round(net_positive_count / len(sampled_candidates), 4) if sampled_candidates else 0.0,
-        "net_positive_percentage": f"{(net_positive_count / len(sampled_candidates) * 100):.2f}%" if sampled_candidates else "0.00%",
+        "net_positive_ratio": round(net_positive_count / n_total, 4) if n_total else 0.0,
+        "net_positive_percentage": f"{(net_positive_count / n_total * 100):.2f}%" if n_total else "0.00%",
         "net_profit_distribution": compute_distribution(net_profits),
         "resumed_count": len(resumed_lookup),
         "newly_quoted_count": newly_quoted_count,
+        # --- Parallel "including V2-inferred" numbers (R14-V2 Requirement B.2: shown
+        # side by side with the verified-only numbers above, never merged into them).
+        "valid_quoted_incl_v2_inferred": valid_quoted_incl_v2_inferred,
+        "net_positive_count_incl_v2_inferred": net_positive_count_incl_v2_inferred,
+        "net_positive_ratio_incl_v2_inferred": round(net_positive_count_incl_v2_inferred / n_total, 4) if n_total else 0.0,
+        "net_positive_percentage_incl_v2_inferred": f"{(net_positive_count_incl_v2_inferred / n_total * 100):.2f}%" if n_total else "0.00%",
+        "net_profit_distribution_incl_v2_inferred": compute_distribution(net_profits_incl_v2_inferred),
     }
     return quoted_results, stats
 
@@ -1412,6 +1713,7 @@ def run_full_radar(
     checkpoint_every: int = 100,
     resume_partial: Optional[Path] = None,
     client: Optional[AlchemyAuditClient] = None,
+    v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
 ) -> Dict[str, Any]:
     """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
@@ -1500,6 +1802,7 @@ def run_full_radar(
         samples_per_stratum=samples_per_stratum,
         random_seed=random_seed,
         max_freshness_blocks=max_freshness_blocks,
+        quote_params={"v2_min_depth_usd": v2_min_depth_usd},
     )
     if resume_partial:
         validate_resume_consistency(resume_partial, current_sampling_meta)
@@ -1518,6 +1821,7 @@ def run_full_radar(
         checkpoint_path=checkpoint_path,
         resumed_lookup=resumed_lookup,
         quoter_sol_file=quoter_sol_file,
+        v2_min_depth_usd=v2_min_depth_usd,
     )
 
     # 8. Persist quote details BEFORE extrapolation (so quotes are NEVER lost even on unhandled crash)
@@ -1600,6 +1904,29 @@ def run_full_radar(
     n_total = quote_stats["total_sampled"]
     v4_unsupported = quote_stats["v4_unsupported"]
 
+    # R14-V2: V2-specific counters, kept strictly separate from the verified-only
+    # verdict above. n_pos/net_pos_pct/n_total (used in verdict_str) never include
+    # V2_FEE_INFERRED quotes — this clause reports them side by side, assembled from
+    # the actual stats dict so it tracks the real numbers rather than a fixed claim.
+    # Computed unconditionally (independent of extrapolation_status) so it is available
+    # in the extrapolation-failure verdict branch too.
+    v2_fee_unknown = quote_stats["v2_unsupported_fee_unknown"]
+    v2_transfer_tax = quote_stats["v2_unsupported_transfer_tax"]
+    v2_low_liq = quote_stats["v2_low_liquidity_exclusions"]
+    v2_depth_unpriced = quote_stats["v2_depth_unpriced_exclusions"]
+    v2_min_depth = quote_stats["v2_min_depth_usd"]
+    v2_inferred_n = quote_stats["v2_fee_inferred_quoted_count"]
+    n_pos_incl_v2 = quote_stats["net_positive_count_incl_v2_inferred"]
+    n_valid_incl_v2 = quote_stats["valid_quoted_incl_v2_inferred"]
+    net_pos_pct_incl_v2 = quote_stats["net_positive_percentage_incl_v2_inferred"]
+    v2_clause = (
+        f"V2 池：{v2_fee_unknown} 组 UNSUPPORTED_V2_FEE_UNKNOWN、{v2_transfer_tax} 组 UNSUPPORTED_V2_TRANSFER_TAX、"
+        f"{v2_low_liq} 组因单侧储备 < ${v2_min_depth:,.2f} 被 UNSUPPORTED_V2_LOW_LIQUIDITY 排除、"
+        f"{v2_depth_unpriced} 组因无法折算 USD 深度被 UNSUPPORTED_V2_DEPTH_UNPRICED 排除；"
+        f"另有 {v2_inferred_n} 组以推断费率（evidence_level=V2_FEE_INFERRED）完成报价，未计入上方已验证净正率；"
+        f"若并入 V2 推断报价，净正率为 {net_pos_pct_incl_v2}（{n_pos_incl_v2}/{n_total}，已验证+推断共 {n_valid_incl_v2} 组可报价）。"
+    )
+
     if extrapolation_status == "SUCCESS" and extrapolation_results is not None:
         daily_ub = extrapolation_results["daily_upper_bound_usdg"]
         tail_sum = extrapolation_results["tail_stratum_summary"]
@@ -1613,7 +1940,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
-                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。"
+                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。 {v2_clause}"
             )
         else:
             verdict_str = (
@@ -1621,7 +1948,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
-                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。"
+                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。 {v2_clause}"
             )
     else:
         daily_ub = None
@@ -1631,7 +1958,7 @@ def run_full_radar(
             f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
             f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
             f"外推计算异常（{extrapolation_error}），外推状态记录为 FAILED，理论日上界无法折算，原因是外推异常；"
-            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。"
+            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。 {v2_clause}"
         )
 
     final_report_data = {
@@ -1695,6 +2022,11 @@ if __name__ == "__main__":
     parser.add_argument("--max-freshness", type=int, default=50)
     parser.add_argument("--checkpoint-every", type=int, default=100)
     parser.add_argument("--resume-partial", type=Path, default=None)
+    parser.add_argument("--v2-min-depth-usd", type=float, default=V2_MIN_DEPTH_USD_DEFAULT,
+                         help="Minimum one-sided USD depth (from block reserves) a V2 pool leg must "
+                              "clear before it is quoted (R14-V2). Folded into the sampling/resume "
+                              "fingerprint as a quote_params field: resuming with a different value "
+                              "than the run that produced --resume-partial is refused.")
     args = parser.parse_args()
 
     try:
@@ -1712,6 +2044,7 @@ if __name__ == "__main__":
             max_freshness_blocks=args.max_freshness,
             checkpoint_every=args.checkpoint_every,
             resume_partial=args.resume_partial,
+            v2_min_depth_usd=args.v2_min_depth_usd,
         )
     except PreflightError as pe:
         print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)

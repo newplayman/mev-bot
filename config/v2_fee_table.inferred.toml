@@ -1,0 +1,48 @@
+# Uniswap V2 Pair Fee Table (Inferred from On-Chain Raw Capture Logs)
+# Generated automatically by tools/v2_fee_infer.py (Audit 14 R14-V2FEE Round 2)
+# Only includes factories and pools with status == CONSISTENT_TIGHT.
+
+[factories]
+["0x002ec9782d70f4e79396c58964d4691ca648fb49"]
+fee_numerator = 30
+fee_denominator = 10000
+fee_bps = 30
+source = "inferred_from_logs: n_pools=11, n_swaps=118, min_f_max=30, tight_mode=30, tight_share=0.9492"
+verified = false
+
+["0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e"]
+fee_numerator = 25
+fee_denominator = 10000
+fee_bps = 25
+source = "inferred_from_logs: n_pools=7, n_swaps=33, min_f_max=25, tight_mode=25, tight_share=0.9697"
+verified = false
+
+["0x3f9010f882f532e680a79875ab3e0e525e5e13fb"]
+fee_numerator = 30
+fee_denominator = 10000
+fee_bps = 30
+source = "inferred_from_logs: n_pools=7, n_swaps=19, min_f_max=30, tight_mode=30, tight_share=0.8947"
+verified = false
+
+["0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"]
+fee_numerator = 30
+fee_denominator = 10000
+fee_bps = 30
+source = "inferred_from_logs: n_pools=557, n_swaps=36905, min_f_max=30, tight_mode=30, tight_share=0.9867"
+verified = false
+
+["0xa95da9b9fcef09a07f99444fe9304457d6ecdcca"]
+fee_numerator = 25
+fee_denominator = 10000
+fee_bps = 25
+source = "inferred_from_logs: n_pools=1, n_swaps=87, min_f_max=25, tight_mode=25, tight_share=0.2759"
+verified = false
+
+["0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9"]
+fee_numerator = 30
+fee_denominator = 10000
+fee_bps = 30
+source = "inferred_from_logs: n_pools=1, n_swaps=14, min_f_max=30, tight_mode=30, tight_share=1.0"
+verified = false
+
+[pool_overrides]
