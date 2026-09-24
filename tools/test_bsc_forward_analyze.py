@@ -35,6 +35,8 @@ from tools.bsc_forward_analyze import (
     R1_TOPIC_SET_SHA256,
     R2_SUBSCRIBED_TOPICS,
     R2_TOPIC_SET_SHA256,
+    R3_SUBSCRIPTION_GROUPS,
+    R3_TOPIC_SET_SHA256,
 )
 from tools.bsc_pool_meta_fetch import (
     PoolMetaFetcher,
@@ -300,6 +302,19 @@ class TestBscForwardAnalyze(unittest.TestCase):
             segment_files=[seg_file],
             pool_meta=pool_meta,
             min_blocks=1,
+            # Isolate from the worktree's real data/bsc_forward/manifest.json (written
+            # continuously by whatever forward-collector process may be running here),
+            # which would otherwise classify some events as http_whitelist-sourced and
+            # make this WS-only synthetic fixture look truncated.
+            # Isolate from the worktree's real data/bsc_forward/manifest.json
+            # (written continuously by whatever forward-collector process may be
+            # running here) by supplying the module's own "no manifest found"
+            # fallback grouping (R3_*, chunked <=3 topics/group like a real WS
+            # subscription) explicitly, instead of relying on disk discovery.
+            manifest_data={
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            },
         )
 
         incumbents = report["incumbent_behavior"]
@@ -1020,6 +1035,17 @@ price_usd = 1.0
             pool_meta=pool_meta,
             min_blocks=1,
             quote_tokens_file=quote_config_path,
+            # Isolate from the worktree's real data/bsc_forward/manifest.json (see
+            # test_cyclic_arb_and_sandwich_detection for why this matters).
+            # Isolate from the worktree's real data/bsc_forward/manifest.json
+            # (written continuously by whatever forward-collector process may be
+            # running here) by supplying the module's own "no manifest found"
+            # fallback grouping (R3_*, chunked <=3 topics/group like a real WS
+            # subscription) explicitly, instead of relying on disk discovery.
+            manifest_data={
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            },
         )
 
         cyclic = report["incumbent_behavior"]["cyclic_arbitrage"]
@@ -1098,6 +1124,17 @@ price_usd = 1.0
             pool_meta=pool_meta,
             min_blocks=1,
             quote_tokens_file=missing_config_path,
+            # Isolate from the worktree's real data/bsc_forward/manifest.json (see
+            # test_cyclic_arb_and_sandwich_detection for why this matters).
+            # Isolate from the worktree's real data/bsc_forward/manifest.json
+            # (written continuously by whatever forward-collector process may be
+            # running here) by supplying the module's own "no manifest found"
+            # fallback grouping (R3_*, chunked <=3 topics/group like a real WS
+            # subscription) explicitly, instead of relying on disk discovery.
+            manifest_data={
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            },
         )
 
         cyclic_missing = report_missing["incumbent_behavior"]["cyclic_arbitrage"]
