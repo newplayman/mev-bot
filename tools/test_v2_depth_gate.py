@@ -23,6 +23,10 @@ Covers:
    gross/net numbers are isolated from the verified-only tally
    (stats["valid_quoted"]/["net_positive_count"]) while appearing in the parallel
    "including V2-inferred" tally (stats["*_incl_v2_inferred"]).
+6. R14-TAXPROBE (see tools/test_v2_taxprobe.py for the dedicated suite): every test in
+   this file that expects a QUOTED result now also exercises the real transfer-tax probe
+   path with a simulated 0%-tax token (DepthGateMockClient's default token_tax_bps={}),
+   proving the probe itself does not block a genuinely tax-free candidate.
 
 All RPC responses are hand-constructed hex literals fed to a small in-file mock client
 (DepthGateMockClient below) — zero real network/RPC calls anywhere in this file. No
@@ -34,7 +38,9 @@ config/v2_fee_table.toml (not from data/ or reports/).
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from Crypto.Hash import keccak
 
 from tools.radar_full_scanner import (
     STATE_OVERRIDE_ADDR,
@@ -44,6 +50,21 @@ from tools.radar_full_scanner import (
     execute_precision_quotes,
 )
 from tools.v2_quote_adapter import SELECTOR_GET_RESERVES, V2QuoteAdapter, compute_v2_amount_out
+
+PROBE_TRANSFER_SELECTOR = "0xd48dba97"  # ExecSimArb.probeTransfer(address,address,uint256)
+BALANCE_OF_SELECTOR = "0x70a08231"  # balanceOf(address)
+
+
+def _slot0_storage_key(target_addr: str) -> str:
+    """Mirrors tools.r13h4_exec_sim.probe_storage_slot's slot-0 candidate key
+    (keccak256(abi.encode(addr, 0))) — this mock simulates every token's balance mapping
+    as living at slot 0 (the standard/common Solidity layout, and the first slot
+    probe_storage_slot itself tries), so slot discovery always succeeds immediately."""
+    addr_b = bytes.fromhex(target_addr[2:].lower().zfill(40)).rjust(32, b"\x00")
+    slot_b = (0).to_bytes(32, "big")
+    k = keccak.new(digest_bits=256)
+    k.update(addr_b + slot_b)
+    return "0x" + k.hexdigest()
 
 # Real factory entry from config/v2_fee_table.toml (tracked file, not data/ or reports/):
 # inferred 30 bps / 10000 denominator, verified=false. Read it live so this test tracks
@@ -88,13 +109,22 @@ def _encode_roundtrip_result(
 
 class DepthGateMockClient:
     """
-    Minimal hermetic mock: routes getReserves() eth_calls by pool address, and the
-    on-chain roundtrip-quoter eth_call (to STATE_OVERRIDE_ADDR) to a single
-    pre-baked response, so tests do not need to replicate
-    encode_quote_roundtrip_universal's exact calldata bytes to match a dict key.
-    Records every eth_call in call_history so tests can assert which calls were (not)
-    made — in particular, that the expensive roundtrip-quoter call is never issued for a
-    candidate excluded by the depth gate.
+    Minimal hermetic mock: routes getReserves() eth_calls by pool address, the
+    on-chain roundtrip-quoter eth_call (to STATE_OVERRIDE_ADDR) to a single pre-baked
+    response, and — R14-TAXPROBE — simulates tools.r13h4_exec_sim's
+    probe_storage_slot/test_transfer_tax state-override protocol so tests do not need to
+    replicate encode_quote_roundtrip_universal's or probeTransfer's exact calldata bytes
+    to match a dict key. Records every eth_call in call_history so tests can assert which
+    calls were (not) made — in particular, that the expensive roundtrip-quoter call is
+    never issued for a candidate excluded by the depth gate or the tax probe.
+
+    Transfer-tax simulation: every simulated token's balance mapping lives at slot 0 (see
+    _slot0_storage_key), so probe_storage_slot's real slot search succeeds immediately.
+    `token_tax_bps` (default {}, i.e. every token 0% tax) gives each token's simulated
+    tax rate for probeTransfer's (sent, received) response: received = amount -
+    amount*tax_bps//10000. `sent_zero_tokens` lists tokens whose probeTransfer instead
+    returns sent=0 (simulating a probe that never actually moved anything), to test the
+    TAX_PROBE_FAILED path.
     """
 
     def __init__(
@@ -102,12 +132,16 @@ class DepthGateMockClient:
         reserves_by_pool: Optional[Dict[str, str]] = None,
         roundtrip_result_hex: Optional[str] = None,
         block_info: Optional[Dict[str, Any]] = None,
+        token_tax_bps: Optional[Dict[str, float]] = None,
+        sent_zero_tokens: Optional[Set[str]] = None,
     ):
         self.reserves_by_pool = {k.lower(): v for k, v in (reserves_by_pool or {}).items()}
         self.roundtrip_result_hex = roundtrip_result_hex
         self.block_info = block_info or {"hash": "0x" + "ab" * 32, "baseFeePerGas": "0x0"}
         self.call_history: List[Tuple[str, str, Any]] = []
         self.lane_cu_consumed = 0
+        self.token_tax_bps = {k.lower(): v for k, v in (token_tax_bps or {}).items()}
+        self.sent_zero_tokens = {t.lower() for t in (sent_zero_tokens or set())}
 
     @property
     def call_count(self) -> int:
@@ -117,11 +151,39 @@ class DepthGateMockClient:
         self.lane_cu_consumed += 15
         return self.block_info
 
-    def eth_call(self, to_addr: str, data_hex: str, block_ref: Any) -> Dict[str, Any]:
+    def eth_call(self, to_addr: str, data_hex: str, block_ref: Any, override: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         to_norm = to_addr.lower()
-        self.call_history.append((to_norm, data_hex.lower(), block_ref))
+        data_norm = data_hex.lower()
+        self.call_history.append((to_norm, data_norm, block_ref))
         self.lane_cu_consumed += 25
-        if data_hex.lower() == SELECTOR_GET_RESERVES.lower() and to_norm in self.reserves_by_pool:
+
+        # Simulate probe_storage_slot's balanceOf(target) read under a candidate-slot
+        # state override.
+        if data_norm.startswith(BALANCE_OF_SELECTOR) and override and to_norm in override:
+            state_diff = override[to_norm].get("stateDiff", {})
+            target_addr_hex = "0x" + data_norm[-40:]
+            expected_key = _slot0_storage_key(target_addr_hex)
+            for key, val_hex in state_diff.items():
+                if key.lower() == expected_key:
+                    return {"ok": True, "result": val_hex}
+            # Override targeted a slot other than 0 (a wrong guess): unaffected, real
+            # (simulated) balance is 0.
+            return {"ok": True, "result": "0x" + "00" * 32}
+
+        # Simulate ExecSimArb.probeTransfer(token, recipient, amount) -> (sent, received).
+        if to_norm == STATE_OVERRIDE_ADDR and data_norm.startswith(PROBE_TRANSFER_SELECTOR) and override:
+            body = data_norm[10:]
+            token_addr = "0x" + body[0:64][-40:]
+            amount = int(body[128:192], 16)
+            if token_addr in self.sent_zero_tokens:
+                sent, received = 0, 0
+            else:
+                tax_bps = self.token_tax_bps.get(token_addr, 0.0)
+                sent = amount
+                received = amount - int(amount * tax_bps // 10000)
+            return {"ok": True, "result": "0x" + _word(sent) + _word(received)}
+
+        if data_norm == SELECTOR_GET_RESERVES.lower() and to_norm in self.reserves_by_pool:
             return {"ok": True, "result": self.reserves_by_pool[to_norm]}
         if to_norm == STATE_OVERRIDE_ADDR and self.roundtrip_result_hex is not None:
             return {"ok": True, "result": self.roundtrip_result_hex}
@@ -131,7 +193,8 @@ class DepthGateMockClient:
         if method == "eth_call" and len(params) >= 2:
             call_obj = params[0]
             block_ref = params[1]
-            return self.eth_call(call_obj.get("to", ""), call_obj.get("data", ""), block_ref)
+            override = params[2] if len(params) >= 3 else None
+            return self.eth_call(call_obj.get("to", ""), call_obj.get("data", ""), block_ref, override=override)
         return {"ok": False, "result": None, "error": f"Unsupported method {method}"}
 
 
