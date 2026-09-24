@@ -61,6 +61,22 @@ V2_MIN_DEPTH_USD_DEFAULT = 1000.0
 # treats as a mismatch).
 V2_DEPTH_RULE_VERSION = 2
 
+# R14-EXCAP: default upper bound on peak_excess_bps an episode may carry before it is
+# excluded from the sampling population entirely (before stratified sampling, not after
+# — see filter_implausible_excess_episodes()). Provenance for this default: a live V4
+# full-coverage rerun (~/r14_artifacts/radar_v4full/RADAR_FULL_COVERAGE_V4FULL_T3000.json,
+# read-only) showed net_positive_count collapsing from 422/4000 (T3000 baseline) to
+# 8/4000 because the tail stratum (top 3000 by peak_excess_bps) became saturated with
+# newly-resolved V4 garbage-pool mispricings (2,995/3,000 involve a V4 leg, p10=145,044
+# bps, p50=218,748 bps, median quoted net profit -25 USDG), crowding real opportunities
+# into the thinly-sampled body layers (100-of-64,690 per decile). Cross-checked against
+# real T3000 data: cap=30000 and cap=50000 both retain 100% of T3000's genuinely
+# net-positive episodes (their max peak_excess_bps = 26,664.17) while excluding 100% of
+# the V4FULL tail garbage; cap=5000 only retains 63.9% of real positives. This module
+# does not assert which cap value is "correct" for any given run — it is a parameter
+# with this documented empirical origin, not a hardcoded verdict.
+MAX_EXCESS_BPS_DEFAULT = 50000.0
+
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
@@ -162,6 +178,7 @@ def compute_sampling_fingerprint(
     random_seed: int,
     max_freshness_blocks: int,
     quote_params: Optional[Dict[str, Any]] = None,
+    max_excess_bps: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Builds a fingerprint of the sampling configuration and the exact resulting sample set,
     used to detect a seed/sampling mismatch on --resume-partial before any RPC is issued.
@@ -174,7 +191,17 @@ def compute_sampling_fingerprint(
     v2_min_depth_usd would silently mix two different quoting regimes into one
     checkpoint/report (a candidate excluded as UNSUPPORTED_V2_LOW_LIQUIDITY under the
     old threshold would not be reconsidered under a new one), which is exactly what the
-    resume-consistency guard exists to prevent."""
+    resume-consistency guard exists to prevent.
+
+    `max_excess_bps` (R14-EXCAP) is a TOP-LEVEL fingerprint field, not a quote_params
+    entry, because unlike v2_min_depth_usd it DOES change which episodes get sampled:
+    filter_implausible_excess_episodes() removes episodes above this threshold from the
+    population before stratified_sample_neyman ever sees it. A different max_excess_bps
+    on resume would silently sample a different population (a candidate excluded above
+    the old cap would be back in scope under a higher one, or vice versa) — folding it in
+    here makes that mismatch fail the existing sample_episode_ids_sha256 check too, but
+    it is recorded explicitly (not just implicitly via the digest) so a mismatch report
+    names the actual differing parameter instead of only "the sample set differs"."""
     ids = sorted(str(c.get("episode_id", "")) for c in sampled_candidates)
     digest = hashlib.sha256("|".join(ids).encode("utf-8")).hexdigest()
     return {
@@ -183,6 +210,7 @@ def compute_sampling_fingerprint(
         "body_strata_count": body_strata_count,
         "samples_per_stratum": samples_per_stratum,
         "max_freshness_blocks": max_freshness_blocks,
+        "max_excess_bps": max_excess_bps,
         "total_sampled": len(sampled_candidates),
         "sample_episode_ids_sha256": digest,
         "quote_params": quote_params or {},
@@ -221,6 +249,7 @@ def validate_resume_consistency(resume_partial: Path, current_meta: Dict[str, An
         "body_strata_count",
         "samples_per_stratum",
         "max_freshness_blocks",
+        "max_excess_bps",
         "total_sampled",
         "sample_episode_ids_sha256",
         "quote_params",
@@ -664,6 +693,104 @@ def compute_distribution(vals: List[float]) -> Dict[str, Optional[float]]:
         "max": round(s[-1], 6),
         "mean": round(sum(s) / n, 6),
     }
+
+
+def compute_percentile_summary(
+    vals: List[float],
+    percentiles: Tuple[float, ...] = (0.10, 0.50),
+) -> Dict[str, Any]:
+    """
+    Generic percentile summary (same linear-interpolation formula as
+    compute_distribution), parametrized by which percentiles to report — used where a
+    caller needs a specific percentile compute_distribution's fixed p50/p90 don't cover
+    (e.g. R14-EXCAP needs p10). Always includes "count" and "max".
+
+    DEGENERATE case: an empty `vals` returns count=0 and every percentile/max as None.
+    Callers must not blend this into a headline number as if it were a real
+    distribution — an empty exclusion set is a valid, reportable outcome on its own.
+    """
+    result: Dict[str, Any] = {"count": len(vals)}
+    if not vals:
+        for p in percentiles:
+            result[f"p{int(round(p * 100))}"] = None
+        result["max"] = None
+        return result
+    s = sorted(vals)
+    n = len(s)
+
+    def pct(p: float) -> float:
+        k = (n - 1) * p
+        f = math.floor(k)
+        c = math.ceil(k)
+        if f == c:
+            return float(s[int(k)])
+        return float(s[int(f)] * (c - k) + s[int(c)] * (k - f))
+
+    for p in percentiles:
+        result[f"p{int(round(p * 100))}"] = round(pct(p), 6)
+    result["max"] = round(s[-1], 6)
+    return result
+
+
+def filter_implausible_excess_episodes(
+    episodes: List[Dict[str, Any]],
+    max_excess_bps: float = MAX_EXCESS_BPS_DEFAULT,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    R14-EXCAP: excludes episodes whose peak_excess_bps exceeds max_excess_bps from the
+    sampling population BEFORE stratified_sample_neyman ever sees it (not a post-hoc
+    filter on already-sampled/quoted results). See MAX_EXCESS_BPS_DEFAULT's docstring
+    for the empirical provenance of the default threshold; this function itself makes no
+    claim about what any given run's numbers mean — it only implements the cutoff and
+    reports what it excluded.
+
+    Returns (kept_episodes, exclusion_report):
+      - kept_episodes: episodes with peak_excess_bps <= max_excess_bps, in their
+        original relative order — this is the population handed to
+        stratified_sample_neyman, so its N is the POST-exclusion count.
+      - exclusion_report: {
+          "max_excess_bps": the threshold actually used,
+          "total_before_exclusion": len(episodes),
+          "total_after_exclusion": len(kept_episodes),
+          "excluded_implausible_excess_count": len(excluded episodes),
+          "excluded_peak_excess_bps_distribution": compute_percentile_summary(...) of
+              the EXCLUDED episodes' peak_excess_bps (p10/p50/max/count) — count=0 and
+              all-None fields (DEGENERATE) if nothing was excluded,
+          "excluded_venue_combo_top5": up to 5 (venue_a, venue_b) combos by frequency
+              among the excluded episodes, each {"venue_a","venue_b","count"} — empty
+              list if nothing was excluded.
+        }
+    """
+    kept: List[Dict[str, Any]] = []
+    excluded: List[Dict[str, Any]] = []
+    for ep in episodes:
+        if ep.get("peak_excess_bps", 0.0) > max_excess_bps:
+            excluded.append(ep)
+        else:
+            kept.append(ep)
+
+    excluded_dist = compute_percentile_summary(
+        [ep.get("peak_excess_bps", 0.0) for ep in excluded], percentiles=(0.10, 0.50)
+    )
+
+    venue_combo_counts: Dict[Tuple[str, str], int] = defaultdict(int)
+    for ep in excluded:
+        combo = (str(ep.get("venue_a", "unknown")), str(ep.get("venue_b", "unknown")))
+        venue_combo_counts[combo] += 1
+    top5_combos = sorted(venue_combo_counts.items(), key=lambda kv: kv[1], reverse=True)[:5]
+    venue_combo_top5 = [
+        {"venue_a": combo[0], "venue_b": combo[1], "count": cnt} for combo, cnt in top5_combos
+    ]
+
+    exclusion_report = {
+        "max_excess_bps": max_excess_bps,
+        "total_before_exclusion": len(episodes),
+        "total_after_exclusion": len(kept),
+        "excluded_implausible_excess_count": len(excluded),
+        "excluded_peak_excess_bps_distribution": excluded_dist,
+        "excluded_venue_combo_top5": venue_combo_top5,
+    }
+    return kept, exclusion_report
 
 
 def scan_episodes(
@@ -1766,6 +1893,7 @@ def run_full_radar(
     resume_partial: Optional[Path] = None,
     client: Optional[AlchemyAuditClient] = None,
     v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
+    max_excess_bps: float = MAX_EXCESS_BPS_DEFAULT,
 ) -> Dict[str, Any]:
     """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
@@ -1834,9 +1962,24 @@ def run_full_radar(
     excess_dist = compute_distribution(excess_bps_list)
     peak_excess_dist = compute_distribution(peak_excess_bps_list)
 
+    # 5b. R14-EXCAP: exclude implausible-peak_excess episodes from the sampling
+    # population BEFORE stratified sampling (not after) — see
+    # filter_implausible_excess_episodes()/MAX_EXCESS_BPS_DEFAULT for why. The
+    # episode_summary distributions above (gap/excess/peak_excess) intentionally still
+    # reflect the FULL unfiltered market scan for coverage transparency; only the
+    # population handed to stratified_sample_neyman below is filtered.
+    episodes_for_sampling, excess_exclusion_report = filter_implausible_excess_episodes(
+        episodes, max_excess_bps=max_excess_bps,
+    )
+    print(
+        f"[*] Implausible-excess filter: excluded {excess_exclusion_report['excluded_implausible_excess_count']} "
+        f"episode(s) with peak_excess_bps > {max_excess_bps:,.2f} "
+        f"({excess_exclusion_report['total_before_exclusion']} -> {excess_exclusion_report['total_after_exclusion']})."
+    )
+
     # 6. Neyman-style stratified sampling by peak_excess_bps
     sampled_candidates, strata_meta = stratified_sample_neyman(
-        episodes,
+        episodes_for_sampling,
         tail_count=tail_count,
         body_strata_count=body_strata_count,
         samples_per_stratum=samples_per_stratum,
@@ -1854,6 +1997,7 @@ def run_full_radar(
         samples_per_stratum=samples_per_stratum,
         random_seed=random_seed,
         max_freshness_blocks=max_freshness_blocks,
+        max_excess_bps=max_excess_bps,
         quote_params={"v2_min_depth_usd": v2_min_depth_usd, "v2_depth_rule_version": V2_DEPTH_RULE_VERSION},
     )
     if resume_partial:
@@ -1922,6 +2066,7 @@ def run_full_radar(
             "episode_duration_blocks_distribution": duration_dist,
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
+        "implausible_excess_exclusion": excess_exclusion_report,
         "incumbent_baseline_status": incumbent_status,
         "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
         "precision_quoting_results": quote_stats,
@@ -1984,6 +2129,27 @@ def run_full_radar(
         f"若并入 V2 推断报价，净正率为 {net_pos_pct_incl_v2}（{n_pos_incl_v2}/{n_total}，已验证+推断共 {n_valid_incl_v2} 组可报价）。"
     )
 
+    # R14-EXCAP: implausible-excess exclusion clause, assembled from
+    # excess_exclusion_report (computed before stratified sampling) so it tracks the
+    # actual run's numbers rather than a fixed claim about what the cap achieved.
+    excap_n_before = excess_exclusion_report["total_before_exclusion"]
+    excap_n_after = excess_exclusion_report["total_after_exclusion"]
+    excap_excluded_n = excess_exclusion_report["excluded_implausible_excess_count"]
+    excap_cap = excess_exclusion_report["max_excess_bps"]
+    excap_dist = excess_exclusion_report["excluded_peak_excess_bps_distribution"]
+    if excap_excluded_n > 0:
+        excap_clause = (
+            f"抽样前按 max_excess_bps={excap_cap:,.2f} 排除 {excap_excluded_n} 个隐含超额幅度过高的 episode"
+            f"（排除前总体 N={excap_n_before}，排除后 N={excap_n_after}；被排除样本 peak_excess_bps "
+            f"p10={excap_dist['p10']}、p50={excap_dist['p50']}、max={excap_dist['max']}）；"
+            f"Neyman 外推所用总体为排除后的 N={excap_n_after}。"
+        )
+    else:
+        excap_clause = (
+            f"抽样前按 max_excess_bps={excap_cap:,.2f} 排除 0 个 episode（总体 N={excap_n_before} 保持不变）；"
+            f"该门槛在本次运行中未产生任何排除，标记为 DEGENERATE（排除分布无样本，不参与总判）。"
+        )
+
     if extrapolation_status == "SUCCESS" and extrapolation_results is not None:
         daily_ub = extrapolation_results["daily_upper_bound_usdg"]
         tail_sum = extrapolation_results["tail_stratum_summary"]
@@ -1997,7 +2163,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，其中净正 {tail_pos_count} 个，样本正净利和 {tail_pos_profit:.4f} USDG（贡献日上界 {tail_daily_contrib:.2f} USDG）；"
-                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。 {v2_clause}"
+                f"按 Neyman 分层加权外推后估算每日可捕获净利理论上界为 {daily_ub:.2f} USDG。 {v2_clause} {excap_clause}"
             )
         else:
             verdict_str = (
@@ -2005,7 +2171,7 @@ def run_full_radar(
                 f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
                 f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 0.00%（0/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
                 f"尾层 {tail_count} 个候选全部精确报价，净正数为 0（正净利和 0.00 USDG，贡献 0.00 USDG）；"
-                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。 {v2_clause}"
+                f"全市场扣除 gas 后未观测到可持续的正净利原子套利空间（日上界 0.00 USDG）。 {v2_clause} {excap_clause}"
             )
     else:
         daily_ub = None
@@ -2015,7 +2181,7 @@ def run_full_radar(
             f"全市场共识别 {len(episodes)} 个错位 episode（原始候选 {raw_candidate_ticks} 个，去重压缩比 {dedup_ratio:.2f}x，排除 {stale_counterparty_ticks} 个过期交易对手）；"
             f"按峰值超额幅度分层精确报价 {n_total} 组，净正率为 {net_pos_pct}（{n_pos}/{n_total}，另有 {v4_unsupported} 组 V4 池标记为 V4_QUOTE_UNSUPPORTED）；"
             f"外推计算异常（{extrapolation_error}），外推状态记录为 FAILED，理论日上界无法折算，原因是外推异常；"
-            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。 {v2_clause}"
+            f"全部 {len(quoted_results)} 条精确报价明细已安全落盘。 {v2_clause} {excap_clause}"
         )
 
     final_report_data = {
@@ -2045,6 +2211,7 @@ def run_full_radar(
             "episode_duration_blocks_distribution": duration_dist,
             "total_pairs_with_episodes": len(pair_episode_counts),
         },
+        "implausible_excess_exclusion": excess_exclusion_report,
         "incumbent_baseline_status": incumbent_status,
         "preflight_degraded_inputs": preflight_meta.get("degraded_inputs", []),
         "precision_quoting_results": quote_stats,
@@ -2084,6 +2251,14 @@ if __name__ == "__main__":
                               "clear before it is quoted (R14-V2). Folded into the sampling/resume "
                               "fingerprint as a quote_params field: resuming with a different value "
                               "than the run that produced --resume-partial is refused.")
+    parser.add_argument("--max-excess-bps", type=float, default=MAX_EXCESS_BPS_DEFAULT,
+                         help="Upper bound on peak_excess_bps an episode may carry before it is excluded "
+                              "from the sampling population entirely, BEFORE stratified sampling (R14-EXCAP; "
+                              "see MAX_EXCESS_BPS_DEFAULT's docstring in tools/radar_full_scanner.py for the "
+                              "empirical provenance of the default). Folded into the sampling/resume "
+                              "fingerprint as a top-level field (it changes which episodes are sampled): "
+                              "resuming with a different value than the run that produced --resume-partial "
+                              "is refused.")
     args = parser.parse_args()
 
     try:
@@ -2102,6 +2277,7 @@ if __name__ == "__main__":
             checkpoint_every=args.checkpoint_every,
             resume_partial=args.resume_partial,
             v2_min_depth_usd=args.v2_min_depth_usd,
+            max_excess_bps=args.max_excess_bps,
         )
     except PreflightError as pe:
         print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)
