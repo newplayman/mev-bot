@@ -5,6 +5,7 @@ After=network.target
 [Service]
 Type=oneshot
 WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
-ExecStart=/usr/bin/python3 -u /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/rh_radar_hourly.py --cu-limit 10000
+Environment=SOLC_BIN=/home/u00/.local/bin/solc
+ExecStart=/usr/bin/python3 -u /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/rh_radar_hourly.py --cu-limit 10000 --max-excess-bps 50000 --registry /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/pool_registry_v4keys.json
 StandardOutput=journal
 StandardError=journal
