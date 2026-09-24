@@ -213,3 +213,59 @@ def test_monthly_guard_includes_planned_additional_cu(tmp_path):
     now = datetime(2026, 9, 1, tzinfo=timezone.utc)  # day 1: no extrapolation multiplier beyond 1x
     with pytest.raises(MonthlyBudgetExceeded):
         c.check_monthly_guard(planned_additional_cu=17_000_000, now=now)  # > 55% of 30M alone
+
+
+# --------------------------------------------------------------------------------------
+# R14-BSCMETA2 additions: eth_getCode / eth_blockNumber / eth_getTransactionByHash
+# convenience wrappers (needed by tools/bsc_pool_meta_v2_fetch.py's Multicall3 pool
+# metadata fetch and V4/Infinity-CL PoolKey probe; added here rather than duplicated in
+# a second client, per main-reviewer instruction to keep one audited BSC Alchemy client).
+# --------------------------------------------------------------------------------------
+
+def test_eth_get_code_lowercases_address_and_accounts_cu(tmp_path):
+    responses = [(200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x6001600155"}).encode())]
+    c = make_client(tmp_path, responses=responses)
+    res = c.eth_get_code("0xABCDEF0000000000000000000000000000000001")
+    assert res["ok"] is True
+    assert res["result"] == "0x6001600155"
+    assert c.run_cu_used == 26  # eth_getCode weight
+    rec = json.loads((tmp_path / "audit.jsonl").read_text().strip().splitlines()[0])
+    assert rec["method"] == "eth_getCode"
+    assert rec["params"][0] == "0xabcdef0000000000000000000000000000000001"
+
+
+def test_eth_get_code_empty_bytecode_is_still_ok_true(tmp_path):
+    responses = [(200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x"}).encode())]
+    c = make_client(tmp_path, responses=responses)
+    res = c.eth_get_code("0x" + "11" * 20)
+    assert res["ok"] is True
+    assert res["result"] == "0x"
+
+
+def test_eth_block_number_returns_hex_result(tmp_path):
+    responses = [(200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x7614bae"}).encode())]
+    c = make_client(tmp_path, responses=responses)
+    res = c.eth_block_number()
+    assert res["ok"] is True
+    assert res["result"] == "0x7614bae"
+    assert c.run_cu_used == 10  # eth_blockNumber weight
+
+
+def test_eth_get_transaction_by_hash_lowercases_hash_and_returns_to_field(tmp_path):
+    tx_result = {"to": "0xDEADBEEF00000000000000000000000000000001", "hash": "0xabc"}
+    responses = [(200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": tx_result}).encode())]
+    c = make_client(tmp_path, responses=responses)
+    res = c.eth_get_transaction_by_hash("0xABC123")
+    assert res["ok"] is True
+    assert res["result"]["to"] == "0xDEADBEEF00000000000000000000000000000001"
+    assert c.run_cu_used == 20  # eth_getTransactionByHash weight
+    rec = json.loads((tmp_path / "audit.jsonl").read_text().strip().splitlines()[0])
+    assert rec["params"][0] == "0xabc123"
+
+
+def test_eth_get_transaction_by_hash_not_found_returns_ok_with_none_result(tmp_path):
+    responses = [(200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": None}).encode())]
+    c = make_client(tmp_path, responses=responses)
+    res = c.eth_get_transaction_by_hash("0x" + "ff" * 32)
+    assert res["ok"] is True
+    assert res["result"] is None

@@ -377,3 +377,12 @@ class BSCAlchemyClient:
 
     def eth_chain_id(self) -> Dict[str, Any]:
         return self.call_raw("eth_chainId", [])
+
+    def eth_get_code(self, addr: str, block_ref: Any = "latest") -> Dict[str, Any]:
+        return self.call_raw("eth_getCode", [addr.lower(), block_ref])
+
+    def eth_block_number(self) -> Dict[str, Any]:
+        return self.call_raw("eth_blockNumber", [])
+
+    def eth_get_transaction_by_hash(self, tx_hash: str) -> Dict[str, Any]:
+        return self.call_raw("eth_getTransactionByHash", [tx_hash.lower()])
