@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""
+Unit tests for tools/bsc_capture_watchdog.py (external read-only watchdog).
+Zero-network: builds synthetic status-file payloads and checks the verdict
+logic purely as a function of the numbers in them, plus that main() never
+touches anything beyond reading the given --status-file.
+"""
+
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tools.bsc_capture_watchdog import evaluate, main as watchdog_main
+
+
+def iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+class TestEvaluate(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 9, 24, 15, 0, 0, tzinfo=timezone.utc)
+
+    def _status(self, updated_at, last_header_age_sec=0.0, reconnect_rate_per_min=0.0, disk_guard_tripped=False):
+        return {
+            "updated_at_utc": iso(updated_at),
+            "disk_guard_tripped": disk_guard_tripped,
+            "free_disk_gb": 100.0,
+            "min_free_gb_threshold": 20.0,
+            "watchdog": {
+                "last_header_age_sec": last_header_age_sec,
+                "reconnect_rate_per_min": reconnect_rate_per_min,
+            },
+        }
+
+    def test_healthy_status_is_ok(self):
+        status = self._status(self.now - timedelta(seconds=5), last_header_age_sec=3.0, reconnect_rate_per_min=0.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["overall"], "OK")
+        self.assertEqual(result["reasons"], [])
+        self.assertEqual(result["checks"]["heartbeat_stale"]["status"], "OK")
+        self.assertEqual(result["checks"]["head_stale"]["status"], "OK")
+
+    def test_stale_heartbeat_is_stale(self):
+        """Process itself looks dead: updated_at_utc is old."""
+        status = self._status(self.now - timedelta(seconds=400), last_header_age_sec=3.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["overall"], "STALE")
+        self.assertIn("heartbeat_stale", result["reasons"])
+        self.assertTrue(any("hung" in a or "crashed" in a for a in result["suggested_actions"]))
+
+    def test_fresh_heartbeat_but_stale_head_is_the_round4_failure_mode(self):
+        """This is the exact bug this task is fixing: heartbeat is fresh
+        (updated_at_utc just now) but last_header_age_sec is way past
+        threshold -- the process is alive and ticking but data has stopped."""
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=4380.0)  # 73 minutes
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["overall"], "STALE")
+        self.assertIn("head_stale", result["reasons"])
+        self.assertNotIn("heartbeat_stale", result["reasons"])
+        self.assertEqual(result["checks"]["heartbeat_stale"]["status"], "OK")
+
+    def test_reconnect_storm_is_warn_not_stale(self):
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=3.0, reconnect_rate_per_min=25.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["overall"], "WARN")
+        self.assertIn("reconnect_storm", result["reasons"])
+
+    def test_disk_guard_tripped_is_warn(self):
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=3.0, disk_guard_tripped=True)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["overall"], "WARN")
+        self.assertIn("disk_guard_tripped", result["reasons"])
+
+    def test_missing_watchdog_block_reports_unknown_not_a_false_ok(self):
+        """An older status file (pre-watchdog upgrade) must not be silently
+        reported as healthy just because nothing said otherwise."""
+        status = {
+            "updated_at_utc": iso(self.now - timedelta(seconds=2)),
+            "disk_guard_tripped": False,
+        }
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["head_stale"]["status"], "UNKNOWN")
+        self.assertEqual(result["checks"]["reconnect_storm"]["status"], "UNKNOWN")
+        # Heartbeat itself is fine, so overall must not be STALE/WARN purely
+        # from the unknown fields.
+        self.assertEqual(result["overall"], "OK")
+
+    def test_boundary_is_computed_not_hardcoded(self):
+        """Flip the threshold and the verdict must flip with it -- proves the
+        check is a real comparison, not a fixed conclusion string."""
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=100.0)
+        result_pass = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        result_fail = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=50.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result_pass["checks"]["head_stale"]["status"], "OK")
+        self.assertEqual(result_fail["checks"]["head_stale"]["status"], "STALE")
+
+
+class TestMainCli(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.temp_path = Path(self.temp_dir.name)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def _run(self, argv):
+        old_argv = sys.argv
+        sys.argv = ["bsc_capture_watchdog.py"] + argv
+        try:
+            return watchdog_main()
+        finally:
+            sys.argv = old_argv
+
+    def test_missing_status_file_exits_unknown(self):
+        missing = self.temp_path / "does_not_exist.json"
+        rc = self._run(["--status-file", str(missing), "--json"])
+        self.assertEqual(rc, 3)
+
+    def test_healthy_file_exits_zero(self):
+        now = datetime.now(timezone.utc)
+        status_file = self.temp_path / "status.json"
+        status_file.write_text(json.dumps({
+            "updated_at_utc": iso(now),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 1.0, "reconnect_rate_per_min": 0.0},
+        }))
+        rc = self._run(["--status-file", str(status_file), "--json"])
+        self.assertEqual(rc, 0)
+
+    def test_stale_file_exits_two(self):
+        stale_time = datetime.now(timezone.utc) - timedelta(seconds=999)
+        status_file = self.temp_path / "status.json"
+        status_file.write_text(json.dumps({
+            "updated_at_utc": iso(stale_time),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 999.0, "reconnect_rate_per_min": 0.0},
+        }))
+        rc = self._run(["--status-file", str(status_file), "--json"])
+        self.assertEqual(rc, 2)
+
+    def test_never_writes_to_the_status_file(self):
+        """This is a read-only tool: it must not modify the status file it reads."""
+        now = datetime.now(timezone.utc)
+        status_file = self.temp_path / "status.json"
+        payload = {
+            "updated_at_utc": iso(now),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 1.0, "reconnect_rate_per_min": 0.0},
+        }
+        status_file.write_text(json.dumps(payload))
+        before_mtime = status_file.stat().st_mtime_ns
+        before_bytes = status_file.read_bytes()
+        self._run(["--status-file", str(status_file), "--json"])
+        self.assertEqual(status_file.stat().st_mtime_ns, before_mtime)
+        self.assertEqual(status_file.read_bytes(), before_bytes)
+
+
+if __name__ == "__main__":
+    unittest.main()
