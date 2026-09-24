@@ -882,16 +882,39 @@ class BlockCoverageTracker:
         logs_count: int,
         is_empty: bool = False,
         timestamp: Optional[float] = None,
+        failed_batches: int = 0,
+        ok_batches: int = 0,
+        error_samples: Optional[List[Dict[str, Any]]] = None,
     ):
+        """
+        Records one HTTP poll round (one block-span chunk). `failed_batches` /
+        `ok_batches` count individual eth_getLogs address-batch calls that
+        failed / succeeded within this round -- publicnode returns HTTP 403
+        for address arrays >= 10, and before R14-BSCERR that failure was
+        silently swallowed (bare `except Exception: pass`) and the round was
+        recorded exactly like a genuine "zero logs found" round, which made
+        endpoint_metrics show the real error rate while http_coverage.recent_polls
+        looked clean. `is_error` is derived here, never passed in: any failed
+        batch makes the whole round an error round, and an error round's
+        blocks are NOT added to http_covered_blocks -- a round that partially
+        or wholly failed did not actually cover those blocks, so counting it
+        as coverage would hide the failure behind a reading indistinguishable
+        from a genuinely empty range.
+        """
         if from_block > to_block:
             return
         span = to_block - from_block + 1
+        is_error = failed_batches > 0
         entry = {
             "from_block": from_block,
             "to_block": to_block,
             "span": span,
             "logs_count": logs_count,
             "is_empty": is_empty,
+            "is_error": is_error,
+            "failed_batches": failed_batches,
+            "ok_batches": ok_batches,
+            "error_samples": list(error_samples or [])[:3],
             "timestamp": timestamp or time.time(),
         }
         self.http_covered_intervals.append(entry)
@@ -900,8 +923,9 @@ class BlockCoverageTracker:
         self.recent_http_polls.append(entry)
         if len(self.recent_http_polls) > 20:
             self.recent_http_polls.pop(0)
-        for b in range(from_block, to_block + 1):
-            self.http_covered_blocks.add(b)
+        if not is_error:
+            for b in range(from_block, to_block + 1):
+                self.http_covered_blocks.add(b)
         self.last_http_polled_block = to_block
 
     def record_whitelist_empty(self, event_name: str):
@@ -1389,6 +1413,13 @@ class ForwardCollector:
         self.http_poll_sec = float(http_poll_sec)
         self.confirmations = int(confirmations)
         self.http_address_batch = int(http_address_batch)
+        # Process-local, only-ever-shrinks batch size actually used to split
+        # whitelist addresses in poll_http_events. Starts equal to
+        # http_address_batch; halved (floor, min 1) on an observed HTTP 403 --
+        # see _fetch_http_logs_batch. Never grows back on its own within this
+        # process's lifetime.
+        self.effective_http_address_batch: int = int(http_address_batch)
+        self.batch_adjustment_events: List[Dict[str, Any]] = []
         self.discover_every_sec = float(discover_every_sec)
         self.whitelist_mgr = whitelist_mgr or WhitelistManager(
             config_path=whitelist_config,
@@ -1444,6 +1475,10 @@ class ForwardCollector:
             self.stall_events.append(entry)
             if len(self.stall_events) > 100:
                 self.stall_events.pop(0)
+        self._log_event(
+            f"stall detected conn={conn_idx} kind={kind} age_sec={entry['age_sec']} "
+            f"threshold_sec={self.stall_sec}"
+        )
 
     def _record_reconnect(self, conn_idx: int, reason: str, connected_duration_sec: float, next_backoff_sec: float) -> None:
         """Records every reconnect (success or failure) so reconnect_rate_per_min in
@@ -1466,6 +1501,11 @@ class ForwardCollector:
             self.reconnect_events.append(entry)
             if len(self.reconnect_events) > 100:
                 self.reconnect_events.pop(0)
+        self._log_event(
+            f"reconnect conn={conn_idx} reason={reason} "
+            f"connected_duration_sec={entry['connected_duration_sec']} "
+            f"next_backoff_sec={entry['next_backoff_sec']} backoff_reset={entry['backoff_reset']}"
+        )
 
     def get_reconnect_rate_per_min(self) -> float:
         """Reconnects observed in the trailing 60s, scaled to a per-minute rate.
@@ -1557,6 +1597,8 @@ class ForwardCollector:
                 "connection_reconnect_counts": dict(self.tracker.connection_reconnect_counts),
                 "bytes_written": self.segment_mgr.total_bytes_written,
                 "endpoint_metrics": self.client.get_endpoint_stats(self.endpoint_alias),
+                "effective_http_address_batch": self.effective_http_address_batch,
+                "http_batch_adjustment_events": self.batch_adjustment_events[-20:],
                 "event_classification": {
                     "ws_events": self.ws_events,
                     "http_events": self.http_events,
@@ -1909,11 +1951,124 @@ class ForwardCollector:
                 break
             self.sleep_fn(backoff)
 
+    def _log_event(self, msg: str) -> None:
+        """
+        Writes one short line to stderr, flushed immediately, for key
+        lifecycle events (startup params, per-round HTTP failure summaries,
+        batch-size adjustments, stalls, reconnects). Plain `print()` to
+        stdout is not enough here: when stdout/stderr are redirected to a
+        file under nohup, a non-tty stream is fully block-buffered by
+        default, so lines can sit unflushed for the process's entire life --
+        this, not "the collector never logs anything", is why the nohup log
+        file was observed to stay at 0 bytes while the process had genuinely
+        been running for minutes. flush=True forces the line out immediately
+        regardless of buffering mode.
+        """
+        ts = datetime.now(timezone.utc).isoformat()
+        print(f"[{ts}] [bsc-forward] {msg}", file=sys.stderr, flush=True)
+
+    def _fetch_http_logs_batch(
+        self,
+        c_from_hex: str,
+        c_to_hex: str,
+        addresses: List[str],
+        block_range: Tuple[int, int],
+    ) -> Tuple[List[Dict[str, Any]], int, int, List[Dict[str, Any]]]:
+        """
+        Fetches eth_getLogs for one address batch, automatically halving the
+        batch size and retrying on HTTP 403 (publicnode's documented behavior
+        for eth_getLogs address arrays >= 10 -- see R14-BSCERR background).
+        Every attempt -- initial and retries alike -- goes through
+        self.client.call(), i.e. through ForwardRpcClient, whose
+        _wait_for_rate_limit() draws from the same GlobalRateLimiter token
+        bucket as every other WS/HTTP request; halving-and-retrying can
+        therefore never push the combined request rate above the configured
+        <= 0.2 req/s global cap, it can only make more (smaller, rate-limited)
+        requests over time. Returns
+        (logs, ok_batch_count, failed_batch_count, error_samples).
+        """
+        if not addresses:
+            return [], 0, 0, []
+
+        try:
+            res = self.client.call(
+                endpoint_alias=self.endpoint_alias,
+                url=self.http_url,
+                method="eth_getLogs",
+                params=[
+                    {
+                        "fromBlock": c_from_hex,
+                        "toBlock": c_to_hex,
+                        "address": addresses,
+                        "topics": [self.http_topics],
+                    }
+                ],
+            )
+        except Exception as e:
+            return [], 0, 1, [{"http_status": 0, "message": str(e)}]
+
+        if res.get("ok") and isinstance(res.get("result"), list):
+            return list(res["result"]), 1, 0, []
+
+        http_status = res.get("http_status")
+        err = res.get("error") or {}
+        message = err.get("message") if isinstance(err, dict) else str(err)
+
+        if http_status == 403 and len(addresses) > 1:
+            new_size = max(1, len(addresses) // 2)
+            old_size = self.effective_http_address_batch
+            self.effective_http_address_batch = min(self.effective_http_address_batch, new_size)
+            event = {
+                "at_utc": datetime.now(timezone.utc).isoformat(),
+                "reason": "http_403",
+                "block_range": [block_range[0], block_range[1]],
+                "old_batch_size": old_size,
+                "new_batch_size": self.effective_http_address_batch,
+                "failing_batch_size": len(addresses),
+            }
+            self.batch_adjustment_events.append(event)
+            if len(self.batch_adjustment_events) > 50:
+                self.batch_adjustment_events.pop(0)
+            self._log_event(
+                f"http 403 on {len(addresses)}-address batch for blocks "
+                f"[{block_range[0]},{block_range[1]}]; halving effective_http_address_batch "
+                f"{old_size} -> {self.effective_http_address_batch} and retrying"
+            )
+
+            sub_batches = [
+                addresses[i : i + new_size] for i in range(0, len(addresses), new_size)
+            ]
+            all_logs: List[Dict[str, Any]] = []
+            ok_total = 0
+            # This 403 itself counts as one failed batch, even though the
+            # retry below may fully recover the data: a round that needed an
+            # emergency batch-size shrink is not "clean" and must stay
+            # visible as an error round (is_error=True, excluded from HTTP
+            # coverage) rather than looking identical to a round that never
+            # hit a 403 at all -- that is the whole point of R14-BSCERR.
+            failed_total = 1
+            samples: List[Dict[str, Any]] = [{"http_status": http_status, "message": message}]
+            for sub in sub_batches:
+                logs, ok_c, failed_c, errs = self._fetch_http_logs_batch(
+                    c_from_hex, c_to_hex, sub, block_range
+                )
+                all_logs.extend(logs)
+                ok_total += ok_c
+                failed_total += failed_c
+                samples.extend(errs)
+            return all_logs, ok_total, failed_total, samples[:3]
+
+        return [], 0, 1, [{"http_status": http_status, "message": message}]
+
     def poll_http_events(self) -> List[Dict[str, Any]]:
         """
         Polls HTTP class events for [last_polled + 1, current_head - confirmations].
-        Enforces span <= 5000 blocks and address batching <= http_address_batch.
-        Uses shared rate-limited RPC client (<= 0.2 req/s).
+        Enforces span <= 5000 blocks and address batching <= effective_http_address_batch
+        (which starts at http_address_batch and only shrinks, on a 403 -- see
+        _fetch_http_logs_batch). Uses shared rate-limited RPC client (<= 0.2 req/s).
+        A round (one block-span chunk) whose address batches include ANY failure
+        is recorded as an error round (see record_http_poll) rather than being
+        silently counted as "zero logs found" -- this is the R14-BSCERR fix.
         Returns list of collected logs.
         """
         if self.segment_mgr.disk_guard_tripped:
@@ -1966,44 +2121,48 @@ class ForwardCollector:
             block_chunks.append((curr, nxt))
             curr = nxt + 1
 
-        # Split whitelist addresses into batches of <= http_address_batch
-        addr_batches = [
-            whitelist_addrs[i : i + self.http_address_batch]
-            for i in range(0, len(whitelist_addrs), self.http_address_batch)
-        ]
-
         all_collected_logs = []
         for c_from, c_to in block_chunks:
             chunk_logs = []
             c_from_hex = hex(c_from)
             c_to_hex = hex(c_to)
 
+            # Address batches are split by the process's CURRENT effective batch
+            # size, re-evaluated per chunk (not cached once for the whole poll)
+            # so a mid-poll 403 adjustment already benefits the next chunk in
+            # this same call, not just the next poll cycle.
+            addr_batches = [
+                whitelist_addrs[i : i + self.effective_http_address_batch]
+                for i in range(0, len(whitelist_addrs), self.effective_http_address_batch)
+            ]
+
+            chunk_ok_batches = 0
+            chunk_failed_batches = 0
+            chunk_error_samples: List[Dict[str, Any]] = []
+
             for batch in addr_batches:
                 if self.segment_mgr.get_free_disk_gb() < self.min_free_gb:
                     self.segment_mgr.disk_guard_tripped = True
                     break
 
-                try:
-                    res = self.client.call(
-                        endpoint_alias=self.endpoint_alias,
-                        url=self.http_url,
-                        method="eth_getLogs",
-                        params=[
-                            {
-                                "fromBlock": c_from_hex,
-                                "toBlock": c_to_hex,
-                                "address": batch,
-                                "topics": [self.http_topics],
-                            }
-                        ],
-                    )
-                    if res.get("ok") and isinstance(res.get("result"), list):
-                        batch_logs = res["result"]
-                        chunk_logs.extend(batch_logs)
-                        for l in batch_logs:
-                            self.process_log(l, source="http_whitelist")
-                except Exception:
-                    pass
+                logs, ok_c, failed_c, errs = self._fetch_http_logs_batch(
+                    c_from_hex, c_to_hex, batch, (c_from, c_to)
+                )
+                chunk_ok_batches += ok_c
+                chunk_failed_batches += failed_c
+                if len(chunk_error_samples) < 3:
+                    chunk_error_samples.extend(errs)
+                    chunk_error_samples = chunk_error_samples[:3]
+                chunk_logs.extend(logs)
+                for l in logs:
+                    self.process_log(l, source="http_whitelist")
+
+            if chunk_failed_batches > 0:
+                self._log_event(
+                    f"http poll round blocks [{c_from},{c_to}] had "
+                    f"{chunk_failed_batches} failed / {chunk_ok_batches} ok address "
+                    f"batches; round not counted as covered. sample_errors={chunk_error_samples}"
+                )
 
             self.tracker.record_http_poll(
                 c_from,
@@ -2011,6 +2170,9 @@ class ForwardCollector:
                 logs_count=len(chunk_logs),
                 is_empty=False,
                 timestamp=self.clock_fn(),
+                failed_batches=chunk_failed_batches,
+                ok_batches=chunk_ok_batches,
+                error_samples=chunk_error_samples,
             )
             self.last_http_polled_block = c_to
             all_collected_logs.extend(chunk_logs)
@@ -2107,6 +2269,16 @@ class ForwardCollector:
             f"[*] Starting BSC hybrid forward capture on {self.endpoint_alias}: "
             f"WS={self.ws_events} ({self.num_connections} connection), "
             f"HTTP={self.http_events} (poll_sec={self.http_poll_sec}s)..."
+        )
+        self._log_event(
+            f"startup endpoint={self.endpoint_alias} ws_events={self.ws_events} "
+            f"http_events={self.http_events} num_ws_connections={self.num_connections} "
+            f"http_poll_sec={self.http_poll_sec} confirmations={self.confirmations} "
+            f"http_address_batch={self.http_address_batch} "
+            f"effective_http_address_batch={self.effective_http_address_batch} "
+            f"global_rate_limit_per_sec={self.rate_limiter.max_rate_per_sec} "
+            f"stall_sec={self.stall_sec} reconnect_base_backoff_sec={self.reconnect_base_backoff_sec} "
+            f"reconnect_max_backoff_sec={self.reconnect_max_backoff_sec}"
         )
         self.write_status()
 

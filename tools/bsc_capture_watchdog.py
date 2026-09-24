@@ -61,6 +61,19 @@ DEFAULT_STATUS_FILE = ROOT / "reports" / "BSC_FORWARD_CAPTURE_STATUS.json"
 DEFAULT_STALE_HEARTBEAT_SEC = 180.0
 DEFAULT_STALE_HEAD_SEC = 120.0
 DEFAULT_RECONNECT_STORM_PER_MIN = 10.0
+# R14-BSCERR: publicnode.com's eth_getLogs returns HTTP 403 for address
+# arrays >= 10; before that fix, a failed HTTP poll round was recorded
+# identically to a genuine "zero logs found" round, so this ratio-based
+# check on http_coverage.recent_polls[].is_error is what actually surfaces
+# it externally. Deliberately looser than a single failed round (a lone
+# transient 403 that the in-process batch-halving retry already resolved
+# should not by itself trip WARN).
+DEFAULT_HTTP_POLL_ERROR_RATIO = 0.2
+# Below this many recorded poll rounds, a failure ratio is not a meaningful
+# statistic (see anti-falsification rule on degenerate small-n checks) --
+# reported as DEGENERATE and excluded from the overall verdict rather than
+# folded into a possibly-noisy WARN/OK.
+DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES = 3
 
 EXIT_OK = 0
 EXIT_WARN = 1
@@ -89,6 +102,8 @@ def evaluate(
     stale_heartbeat_sec: float,
     stale_head_sec: float,
     reconnect_storm_per_min: float,
+    http_poll_error_ratio: float = DEFAULT_HTTP_POLL_ERROR_RATIO,
+    http_poll_error_min_samples: int = DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES,
 ) -> Dict[str, Any]:
     """
     Computes each check from the actual status payload and derives the
@@ -207,6 +222,87 @@ def evaluate(
             "being lost by the guard itself, but nothing new is being captured until space is freed."
         )
 
+    # R14-BSCERR: HTTP poll failure ratio (recent_polls[].is_error), plus the
+    # same endpoint's overall errors/requests ratio read alongside it for
+    # context. Both numbers are read from the status payload as-is -- neither
+    # is asserted true/false by a fixed string, only by the comparison below.
+    http_coverage = status.get("http_coverage") or {}
+    recent_polls = http_coverage.get("recent_polls")
+
+    endpoint_metrics = status.get("endpoint_metrics") or {}
+    ep_requests = endpoint_metrics.get("requests")
+    ep_errors = endpoint_metrics.get("errors")
+    if ep_requests is None or ep_errors is None:
+        endpoint_error_ratio = None
+        endpoint_ratio_detail = "endpoint_metrics.requests/errors absent -- upgrade the capture code"
+    elif ep_requests == 0:
+        endpoint_error_ratio = None
+        endpoint_ratio_detail = "无法折算，原因是 endpoint_metrics.requests=0（分母为零）"
+    else:
+        endpoint_error_ratio = ep_errors / ep_requests
+        endpoint_ratio_detail = (
+            f"endpoint_metrics errors/requests={ep_errors}/{ep_requests}={endpoint_error_ratio:.4f}"
+        )
+
+    if recent_polls is None:
+        checks["http_poll_errors"] = {
+            "status": "UNKNOWN",
+            "detail": "status.http_coverage.recent_polls absent -- upgrade the capture code",
+            "endpoint_error_ratio": endpoint_error_ratio,
+            "endpoint_error_ratio_detail": endpoint_ratio_detail,
+        }
+    else:
+        total_polls = len(recent_polls)
+        failed_polls = sum(1 for p in recent_polls if p.get("is_error"))
+        if total_polls == 0:
+            checks["http_poll_errors"] = {
+                "status": "UNKNOWN",
+                "total_polls": 0,
+                "detail": "no HTTP poll rounds recorded yet (http_coverage.recent_polls is empty)",
+                "endpoint_error_ratio": endpoint_error_ratio,
+                "endpoint_error_ratio_detail": endpoint_ratio_detail,
+            }
+        elif total_polls < http_poll_error_min_samples:
+            checks["http_poll_errors"] = {
+                "status": "DEGENERATE",
+                "total_polls": total_polls,
+                "failed_polls": failed_polls,
+                "min_samples_threshold": http_poll_error_min_samples,
+                "detail": (
+                    f"only {total_polls} poll round(s) recorded (failed={failed_polls}), below the "
+                    f"{http_poll_error_min_samples}-sample minimum -- failure ratio would not be a "
+                    "meaningful statistic yet, excluded from the overall verdict"
+                ),
+                "endpoint_error_ratio": endpoint_error_ratio,
+                "endpoint_error_ratio_detail": endpoint_ratio_detail,
+            }
+        else:
+            ratio = failed_polls / total_polls
+            is_warn = ratio > http_poll_error_ratio
+            checks["http_poll_errors"] = {
+                "status": "WARN" if is_warn else "OK",
+                "total_polls": total_polls,
+                "failed_polls": failed_polls,
+                "failed_ratio": round(ratio, 4),
+                "threshold_ratio": http_poll_error_ratio,
+                "detail": (
+                    f"failed_polls/total_polls={failed_polls}/{total_polls}={ratio:.4f} vs threshold "
+                    f"{http_poll_error_ratio:.4f} (diff={ratio - http_poll_error_ratio:+.4f}); {endpoint_ratio_detail}"
+                ),
+                "endpoint_error_ratio": endpoint_error_ratio,
+                "endpoint_error_ratio_detail": endpoint_ratio_detail,
+            }
+            if is_warn:
+                reasons.append("http_poll_errors")
+                suggested_actions.append(
+                    "HTTP poll rounds are failing above the threshold ratio -- inspect "
+                    "http_coverage.recent_polls[].error_samples for http_status/message and check "
+                    "effective_http_address_batch in the status file (it should already be shrinking "
+                    "on repeated 403s from a large eth_getLogs address array). endpoint_metrics "
+                    "errors/requests is reported alongside for the same endpoint's long-run error "
+                    "rate but does not by itself change this verdict."
+                )
+
     if "head_stale" in reasons or "heartbeat_stale" in reasons:
         overall = "STALE"
     elif reasons:
@@ -231,6 +327,16 @@ def main() -> int:
     parser.add_argument("--stale-heartbeat-sec", type=float, default=DEFAULT_STALE_HEARTBEAT_SEC)
     parser.add_argument("--stale-head-sec", type=float, default=DEFAULT_STALE_HEAD_SEC)
     parser.add_argument("--reconnect-storm-per-min", type=float, default=DEFAULT_RECONNECT_STORM_PER_MIN)
+    parser.add_argument(
+        "--http-poll-error-ratio", type=float, default=DEFAULT_HTTP_POLL_ERROR_RATIO,
+        help=f"WARN when the fraction of failed HTTP poll rounds (http_coverage.recent_polls[].is_error) "
+             f"exceeds this ratio (default: {DEFAULT_HTTP_POLL_ERROR_RATIO})",
+    )
+    parser.add_argument(
+        "--http-poll-error-min-samples", type=int, default=DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES,
+        help="Minimum recorded poll rounds before the failure ratio is judged instead of reported "
+             f"DEGENERATE (default: {DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES})",
+    )
     parser.add_argument("--json", action="store_true", help="Print the full evaluation as JSON instead of a human summary")
     parser.add_argument(
         "--quiet-if-ok", action="store_true",
@@ -271,6 +377,8 @@ def main() -> int:
         stale_heartbeat_sec=args.stale_heartbeat_sec,
         stale_head_sec=args.stale_head_sec,
         reconnect_storm_per_min=args.reconnect_storm_per_min,
+        http_poll_error_ratio=args.http_poll_error_ratio,
+        http_poll_error_min_samples=args.http_poll_error_min_samples,
     )
 
     if args.quiet_if_ok and result["overall"] == "OK":

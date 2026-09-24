@@ -101,6 +101,104 @@ class TestEvaluate(unittest.TestCase):
         self.assertEqual(result_pass["checks"]["head_stale"]["status"], "OK")
         self.assertEqual(result_fail["checks"]["head_stale"]["status"], "STALE")
 
+    # --- R14-BSCERR: http_poll_errors criterion --------------------------
+
+    def _status_with_polls(self, recent_polls, endpoint_metrics=None):
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=1.0)
+        status["http_coverage"] = {"recent_polls": recent_polls}
+        if endpoint_metrics is not None:
+            status["endpoint_metrics"] = endpoint_metrics
+        return status
+
+    def _poll(self, is_error):
+        return {"from_block": 1, "to_block": 2, "is_error": is_error}
+
+    def test_http_poll_errors_ok_within_threshold(self):
+        """1 failed / 5 rounds = 0.2, not strictly greater than the default
+        0.2 threshold -- must stay OK, not WARN, proving the comparison is
+        a real '>' and not '>=' silently relabeled."""
+        polls = [self._poll(True)] + [self._poll(False)] * 4
+        status = self._status_with_polls(polls)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["http_poll_errors"]["status"], "OK")
+        self.assertEqual(result["checks"]["http_poll_errors"]["failed_ratio"], 0.2)
+        self.assertNotIn("http_poll_errors", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_http_poll_errors_warn_above_threshold(self):
+        """2 failed / 5 rounds = 0.4 > 0.2 threshold -- WARN, and WARN (not
+        STALE) is the overall verdict since no heartbeat/head check failed."""
+        polls = [self._poll(True), self._poll(True)] + [self._poll(False)] * 3
+        status = self._status_with_polls(polls)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["http_poll_errors"]
+        self.assertEqual(chk["status"], "WARN")
+        self.assertEqual(chk["failed_polls"], 2)
+        self.assertEqual(chk["total_polls"], 5)
+        self.assertAlmostEqual(chk["failed_ratio"], 0.4)
+        self.assertIn("http_poll_errors", result["reasons"])
+        self.assertEqual(result["overall"], "WARN")
+
+    def test_http_poll_errors_threshold_is_parameterized(self):
+        """Same data, different --http-poll-error-ratio -> different verdict:
+        proves the threshold is a real parameter, not hardcoded 0.2."""
+        polls = [self._poll(True), self._poll(True)] + [self._poll(False)] * 3
+        status = self._status_with_polls(polls)
+        loose = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+                          reconnect_storm_per_min=10.0, http_poll_error_ratio=0.5)
+        strict = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+                           reconnect_storm_per_min=10.0, http_poll_error_ratio=0.1)
+        self.assertEqual(loose["checks"]["http_poll_errors"]["status"], "OK")
+        self.assertEqual(strict["checks"]["http_poll_errors"]["status"], "WARN")
+
+    def test_http_poll_errors_small_n_is_degenerate_and_excluded(self):
+        """Only 1 recorded round (even if it failed) is below the default
+        3-sample minimum: must be reported DEGENERATE and NOT counted into
+        reasons/overall, per the anti-falsification degenerate-denominator
+        rule -- a single data point must never silently pass as a clean OK
+        nor trigger a WARN off one sample."""
+        status = self._status_with_polls([self._poll(True)])
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["http_poll_errors"]
+        self.assertEqual(chk["status"], "DEGENERATE")
+        self.assertNotIn("http_poll_errors", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_http_poll_errors_no_polls_recorded_is_unknown(self):
+        status = self._status_with_polls([])
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["http_poll_errors"]["status"], "UNKNOWN")
+        self.assertNotIn("http_poll_errors", result["reasons"])
+
+    def test_http_poll_errors_missing_http_coverage_is_unknown_not_ok(self):
+        """No http_coverage block at all (older status schema) must report
+        UNKNOWN, never a silent OK that would hide the absence of data."""
+        status = self._status(self.now - timedelta(seconds=2), last_header_age_sec=1.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["http_poll_errors"]["status"], "UNKNOWN")
+
+    def test_http_poll_errors_reports_endpoint_metrics_ratio(self):
+        """endpoint_metrics errors/requests is read and folded into the same
+        check's detail as a real division, with its numerator/denominator
+        both visible (not just an adjective)."""
+        polls = [self._poll(False)] * 5
+        status = self._status_with_polls(polls, endpoint_metrics={"requests": 60, "errors": 54})
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["http_poll_errors"]
+        self.assertAlmostEqual(chk["endpoint_error_ratio"], 54 / 60)
+        self.assertIn("54/60", chk["detail"])
+
+    def test_http_poll_errors_endpoint_metrics_zero_requests_is_degenerate(self):
+        """requests=0 is a zero denominator: must say explicitly it cannot be
+        converted to a ratio (anti-falsification rule 2), never silently
+        show 0.0 or omit the field."""
+        polls = [self._poll(False)] * 5
+        status = self._status_with_polls(polls, endpoint_metrics={"requests": 0, "errors": 0})
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["http_poll_errors"]
+        self.assertIsNone(chk["endpoint_error_ratio"])
+        self.assertIn("无法折算", chk["endpoint_error_ratio_detail"])
+
 
 class TestMainCli(unittest.TestCase):
     def setUp(self):
