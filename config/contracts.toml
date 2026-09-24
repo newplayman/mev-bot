@@ -37,12 +37,23 @@ notes = "Robinhood Chain canonical bridged USDC"
 factory = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
 quoter_v2 = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
 swap_router_02 = "0xcaf681a66d020601342297493863e78c959e5cb2"
+# V3 NonfungiblePositionManager (NOT the V4 PositionManager; see [protocols.uniswap_v4]).
+# Verified on-chain 2026-09-24 (block ~71,449,449): name()="Uniswap V3 Positions NFT-V1",
+# symbol()="UNI-V3-POS", factory()==uniswap_v3.factory, WETH9()==tokens.weth.
 position_manager = "0x73991a25c818bf1f1128deaab1492d45638de0d3"
 quoter_v2_source_url = "https://docs.uniswap.org/contracts/v3/reference/deployments"
-quoter_v2_code_hash = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
+# keccak256(eth_getCode(quoter_v2)) measured 2026-09-24; previous value was the address itself (wrong).
+# quoter_v2 factory()==uniswap_v3.factory and WETH9()==tokens.weth verified on-chain.
+quoter_v2_code_hash = "0x3db0868d945e9304c9bc6a8b2181948109ea617647142f3c4083e14393496a28"
 
 [protocols.uniswap_v4]
 pool_manager = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+# V4 PositionManager, verified on-chain 2026-09-24: name()="Uniswap v4 Positions NFT",
+# poolManager()==pool_manager, bytecode contains poolKeys(bytes25) selector 0x86b6be7d,
+# and poolKeys(poolId[:25]) round-trips keccak256(abi.encode(PoolKey))==poolId for 4/4 sampled pools.
+# Top ModifyLiquidity sender on PoolManager (979/1702 events over blocks 71447449-71449449).
+position_manager = "0x58daec3116aae6d93017baaea7749052e8a04fa7"
+position_manager_code_hash = "0xc873e135dc9aaec88489cfbad146b4cb49d6a32e0d80326377784b7ba17670b2"
 source_url = "https://docs.uniswap.org/contracts/v4/reference/deployments"
 
 [protocols.pancakeswap_v3]
