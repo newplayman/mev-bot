@@ -1,19 +1,217 @@
-# BSC HTTP Whitelist Configuration (R14-BSCFWD Round 5)
-# Static singleton addresses for HTTP-polled events.
-# Addresses are intentionally left blank in template; to be filled by lead reviewer / auditor.
+# BSC HTTP Whitelist Configuration (R14-BSCWL Round, filled by main reviewer 2026-09-25)
+#
+# ============================================================================
+# CRITICAL OPERATIONAL FINDING (2026-09-25, main reviewer / R14-BSCWL verification):
+# bsc-rpc.publicnode.com HTTP eth_getLogs REJECTS (HTTP 403) any request whose
+# "address" filter array has >= 10 entries, regardless of block span or topic
+# count. Confirmed by direct testing (3 independent repeats, several minutes
+# apart): address array length 1/2/3/5/7/8/9 -> HTTP 200 OK; length 10/30 -> HTTP
+# 403 Forbidden every time, including with a single block + single topic. This
+# CONTRADICTS the tool default --http-address-batch=200 and the assumption in
+# docs/BSC_FORWARD_CAPTURE_CN.md section 2.2 that address counts <=200 collapse
+# into 1 getLogs call per poll. With this whitelist filled (114 V3 pools + 2
+# singletons = 116 addresses), the collector MUST be restarted with
+#   --http-address-batch 8   (safety margin below the observed hard cap of 9)
+#   --http-poll-sec 300      (so ceil(116/8)=15 sequential batches per poll stay
+#                             a small fraction of the shared 0.2 req/s endpoint
+#                             budget, per BSC_FORWARD_CAPTURE_CN.md 2.2 margin
+#                             philosophy; 15 calls/300s ~= 0.05 req/s average)
+# Raw evidence: /tmp/r14_bscwl_verify_audit.jsonl on U26D (calls seq 20-37,
+# tags diag_v3_n1..diag2_n10, n10_singleblock_singletopic).
+# This is a RESTART-REQUIRED CLI arg change, not a code change; main reviewer
+# must confirm before restarting PID 2579365 (see task R14-BSCWL handoff report).
+# ============================================================================
+#
+# Format: WhitelistManager (tools/bsc_forward_capture.py) merges ALL addresses
+# below (singleton_addresses.* + static_pools) into one flat set for the actual
+# eth_getLogs address filter; the per-event grouping here only drives
+# is_event_whitelist_empty() status bookkeeping (WHITELIST_EMPTY counters), so
+# every address is placed under its owning event key, not under static_pools.
+
+# static_pools intentionally left empty: every verified address below is placed
+# under its owning event key in [singleton_addresses] instead (see format note
+# above), so is_event_whitelist_empty() status accounting stays correct.
+static_pools = []
 
 [singleton_addresses]
-# PancakeInfinity CL PoolManager contract
-PancakeInfinity_CL_Swap = []
 
-# PancakeSwap V4 PoolManager contract
-PancakeV4_Swap = []
+# PancakeInfinity CL PoolManager (singleton architecture: 1 contract emits Swap
+# for ALL Infinity CL pools, pool identified by indexed pool_id in topics[1]).
+# Source: ATS_R14BSCFWD_wt/data/raw/*.json getLogs responses (R14-BSCFWD probe
+# rounds R1-R4, captured 2026-09-24), scanned for topic0=
+# 0x04206ad2b7c0f463bff3dd4f33c5735b0f2957a351e4f79763a4fa9e775dd237
+# (PancakeInfinity_CL_Swap, tools/bsc_event_topics.py dynamic keccak).
+# On-chain verification (bsc-rpc.publicnode.com, 2026-09-25):
+#   eth_getCode -> 41,772 hex chars (non-empty, contract present).
+#   eth_getLogs address=this topics=[Infinity_CL_Swap topic0] last 500 blocks
+#   (0x7606734 window from head 0x761071a) -> 2,302 logs returned.
+PancakeInfinity_CL_Swap = ["0xa0ffb9c1ce1fe56963b0321b32e7a0302114058b"]
 
-# Venus Comptroller & vToken contracts
+# PancakeSwap V4 PoolManager (same singleton architecture as Infinity CL).
+# Source: ATS_R14BSCFWD_wt/data/raw/*.json getLogs responses, topic0=
+# 0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f
+# (PancakeV4_Swap). On-chain verification (2026-09-25):
+#   eth_getCode -> 48,020 hex chars (non-empty, contract present).
+#   eth_getLogs address=this topics=[V4_Swap topic0] last 500 blocks -> 933 logs.
+PancakeV4_Swap = ["0x28e2ea090877bf75740558f6bfb36a5ffee9e9df"]
+
+# Venus_LiquidateBorrow: LEFT EMPTY. Only 1 candidate address turned up in the
+# full ATS_R14BSCFWD_wt/data/raw/*.json corpus (656 raw getLogs responses scanned,
+# 296 matched) for topic0=
+# 0x298637f684da70674f26509b10f07ec2fbc77a335ab1e7d6215a4b2484d8bb52
+# (LiquidateBorrow(address,address,uint256,address,uint256) -- this exact
+# signature/topic0 is SHARED by every Compound-fork lending protocol, not unique
+# to Venus). Candidate 0xef6d459fe81c3ed53d292c936b2df5a8084975de was checked
+# on-chain 2026-09-25: eth_call symbol() decodes to "crUSDT", i.e. a Cream
+# Finance-style cToken market, NOT a genuine Venus Protocol vToken (Venus
+# vTokens are prefixed "v", e.g. vUSDT). Also eth_getLogs on this address over
+# the most recent 5,000 blocks returned 0 LiquidateBorrow logs. Per task
+# instruction ("若探针数据里没有，就留空并说明，不要凭记忆填"), no genuine Venus
+# Comptroller/vToken address is filled here -- a real probe against Venus's own
+# contracts (not a same-topic0 impostor) is needed before this can be populated.
 Venus_LiquidateBorrow = []
 
-# PancakeV3 PoolDeployer or specific V3 pool addresses
-PancakeV3_Swap = []
-
-# Optional static pool address list for HTTP whitelist polling
-static_pools = []
+# PancakeSwap V3 pools (NOT a singleton -- V3 uses one contract per pool pair).
+# 114 pool addresses below, all independently verified on-chain 2026-09-25:
+#   (a) each address appears as the emitting `address` of a real PancakeV3_Swap
+#       log (topic0=0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83)
+#       in ATS_R14BSCFWD_wt/data/raw/*.json (656 files scanned, 402 unique V3 pool
+#       addresses found in total; these 114 are the subset with a WBNB/USDT/USDC/
+#       BUSD side per config/bsc_quote_tokens.toml);
+#   (b) token0()/token1()/factory() fetched via ONE Multicall3.aggregate3 eth_call
+#       (self-test on WBNB.decimals()==18 passed before trusting results) --
+#       ALL 120 candidates checked (114 qualifying + 6 without a quote-token side)
+#       returned factory()==0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865, i.e. the
+#       address config/bsc_quote_tokens.toml lists as "pancake_v3_factory" but had
+#       marked "NOT independently re-verified on-chain" -- this run independently
+#       re-confirms it (120 multicall + 3 separate individual eth_call factory()
+#       samples below, all consistent);
+#   (c) 3 separately-sampled pools re-checked with INDEPENDENT (non-multicall)
+#       eth_call factory(): 0x172fcd41e0913e95784454622d1c3724f546f849,
+#       0x632f752b3c2628f467a0cfea4491bb272bb268fe,
+#       0x26deb24a2623cf54452ab5183e2c34551831d54d -- all 3 returned
+#       0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865, matching the multicall result;
+#   (d) a batched eth_getLogs(address=[9 of these pools], topics=[V3_Swap topic0])
+#       over the most recent 200 blocks returned live logs -- see the endpoint
+#       address-array-limit finding above; batches of >=10 could not be tested
+#       this way due to that limit, so per-pool activity here is evidenced by (a)
+#       (historical raw capture) rather than a single fresh batched getLogs call.
+# Full raw audit trail: /tmp/r14_bscwl_verify_audit.jsonl on U26D (this session).
+# Format per line: address  # tokenA/tokenB pair, log_count = raw-capture Swap
+# occurrences in ATS_R14BSCFWD_wt/data/raw corpus (2026-09-24 probe window).
+PancakeV3_Swap = [
+  "0x172fcd41e0913e95784454622d1c3724f546f849", # USDT/WBNB, log_count=620
+  "0x4d3bf29ba30f8bfe4624e7678709afa195689c5d", # 0x2c3a8ee9../WBNB, log_count=206
+  "0xee6ff918a1f68b5d2fdecb14b367fa2eb5c6951c", # 0x3aee7602../WBNB, log_count=185
+  "0xf2688fb5b81049dfb7703ada5e770543770612c4", # USDC/WBNB, log_count=181
+  "0x0e6e1f47c64f517fc9dc35698718c7dfc708d534", # 0x10d41833../USDT, log_count=101
+  "0x9485ff32b6b4444c21d5abe4d9a2283d127075a2", # 0x4fa7c69a../USDT, log_count=92
+  "0x95d178e3dd0b3b827778499fb412d8ddb1c03203", # 0x4cb29f9d../WBNB, log_count=60
+  "0xb754f10cebf50b8862444cf4d6c1cc31a3b71c18", # 0x4902c5eb../USDT, log_count=57
+  "0x247f51881d1e3ae0f759afb801413a6c948ef442", # USDT/0x7130d2a1.., log_count=56
+  "0x74d3ec3e2fcd00fd435882c3afa22579454d69b8", # 0x16dea773../WBNB, log_count=52
+  "0x46bb9a29bfa5397b30a96a316875496ec2556dd2", # WBNB/0xe747e547.., log_count=48
+  "0x7874f0ecd450a5f06acb85543fe1d0d48e1c525f", # USDT/0x92516e0d.., log_count=44
+  "0x9f599f3d64a9d99ea21e68127bb6ce99f893da61", # 0x2170ed08../USDT, log_count=43
+  "0x320e8096e5e7a46e43446141a5b15d801fc596f5", # 0x4902c5eb../WBNB, log_count=39
+  "0x62edaf2a56c9fb55be5f9b1399ac067f6a37013b", # 0x7130d2a1../WBNB, log_count=39
+  "0xd3cffc6b02a34dfc72f1350339031043a854599f", # 0x5dbde81f../WBNB, log_count=39
+  "0xe531fcb1f5a195de7608b9f4f9518544c2cdb693", # 0x205812cd../USDT, log_count=38
+  "0x62fcb3c1794fb95bd8b1a97f6ad5d8a7e4943a1e", # 0x2170ed08../WBNB, log_count=36
+  "0xae02717e94c9b5bae817601a49b4584f58324015", # 0x477c2c04../USDT, log_count=35
+  "0x83a9fd66c9515536d630cf818c41190b0372c6f6", # USDC/0x8b9ee391.., log_count=34
+  "0xc1a780989734a0e5df875cebe410748562e1c5e6", # 0x783c3f00../WBNB, log_count=33
+  "0x92b7807bf19b7dddf89b706143896d05228f3121", # USDT/USDC, log_count=31
+  "0x882e23dba77bfe0e514cf5bcdad7a58aceb01522", # WBNB/0xce24439f.., log_count=31
+  "0x57cf8c65fd1e2b44ea9e8f8ea0784ac6d0b60624", # 0x000008d2../WBNB, log_count=30
+  "0x47bc06722295ac316a569eef87ac32faa455f441", # 0x205812cd../WBNB, log_count=30
+  "0x08debfc510a2eb0148107da7ab8e96531323f4d4", # USDT/0xd955c9ba.., log_count=29
+  "0x787abd73593bed588852163402d191c302c7f8b6", # USDT/0xfed13d0c.., log_count=27
+  "0x46cf1cf8c69595804ba91dfdd8d6b960c9b0a7c4", # USDT/0x7130d2a1.., log_count=27
+  "0xce09e903442eabb48c525aa29c9c4238f146a6df", # 0x4338665c../WBNB, log_count=27
+  "0x83a0a8a723262651ae9c54bbba929f167443bc59", # 0x21caef8a../USDT, log_count=26
+  "0x3ea3f9a7b7edbfe0ba3568bfc0f30ba870b7553d", # WBNB/0xfa6d9b50.., log_count=25
+  "0xfc58462502b7c47f166292df6e6b11e1ae41f314", # 0x4902c5eb../WBNB, log_count=25
+  "0x6ec31af1bb9a72aacec12e4ded508861b05f4503", # WBNB/0xd82544bf.., log_count=25
+  "0x626301d37c135a6f368adc6a12fe1462b14ef03a", # USDT/0xbe9d1568.., log_count=24
+  "0x8768c8969e177575e37435b8295afa2dfb231c86", # USDT/0x9b8e987e.., log_count=24
+  "0x2fe13112be502026671a6e76af45d14ec394022d", # USDT/0xd270d4e1.., log_count=23
+  "0x9f8f4615ff5143aee365fa34f34196fb85be7650", # USDT/0xac23b90a.., log_count=22
+  "0x3d7c319090edf2293608a0f9a786317c66d320f8", # 0x8d0d000e../WBNB, log_count=22
+  "0xbdccafb234be6dc2545b0c25b0a5f5d9d1124228", # USDC/0xa0c56a8c.., log_count=22
+  "0x2f62969a74159bfc9365d8cd29ae8f6d15582204", # USDT/0x7ec43cf6.., log_count=21
+  "0x916f992df86795f24de6c268cfb9031fbb1155da", # 0x40b8129b../USDC, log_count=21
+  "0x28b7c347a58c9c30b21e51e732ee9723d910f605", # USDC/0x95c9b514.., log_count=21
+  "0xcf39e58ed4decc9ef7bdb2f9335602dc22be99b4", # USDT/0xb994882a.., log_count=21
+  "0xb4db9fcda97fd7b02eaf1e8317e6ddb04bacc1af", # USDT/0x8fce7206.., log_count=21
+  "0x50203df8efcddba9755c886f086b9b2d537a15f9", # 0x405fbc90../USDT, log_count=20
+  "0x8ec186cd1ad51c380bd23fde29f852226647616c", # 0x0e09fabb../USDT, log_count=20
+  "0xf0750c373ebbb3baeef7e03d8300caad1983d67c", # 0x208bf3e7../WBNB, log_count=20
+  "0x29967c54c5bf12e8158c8894376064b30ebab297", # USDT/0x80f3d493.., log_count=20
+  "0x7f51bbf34156ba802deb0e38b7671dc4fa32041d", # 0x3d4f0513../WBNB, log_count=19
+  "0x778121b464151fe5d931587c457e48fcaaa0dc7a", # 0x0a8d6c86../USDC, log_count=19
+  "0x977daffc095b33872e2741c19568925015c35b4d", # USDT/0xbe9d1568.., log_count=18
+  "0x2f5ec19ab0583d3fcd9bcbcd9ab416d2858eea38", # USDT/0x5ce033b2.., log_count=18
+  "0x05f4a518fe9271cb45d4a1d708ece2ac04bc6a6c", # 0x4c067de2../WBNB, log_count=18
+  "0xe9b9998b2ec5430d2246c7f1f8d9f298c97d7365", # 0x431a3bee../USDT, log_count=18
+  "0xa325b22090aa2d5528b01cc6974699da4b9cc875", # 0x6cfffa5b../USDC, log_count=17
+  "0xce6160bb594fc055c943f59de92cee30b8c6b32c", # 0xba2ae424../WBNB, log_count=16
+  "0x588d7cf062f4edd7c7c7f2d66fd770e03b1ea735", # 0x6894cde3../WBNB, log_count=16
+  "0x632f752b3c2628f467a0cfea4491bb272bb268fe", # 0x0e0d9108../WBNB, log_count=16
+  "0xfff4857a955b2b460c27fd431aa5a85fabca5559", # 0x3b4de3c7../WBNB, log_count=15
+  "0xcc2bffaec373a6004bb6ccc8a62cdd66061f7c6a", # 0x02fca66c../USDT, log_count=15
+  "0xa341e8e8ee6bf97fa1d18c2d12f00555dc78207e", # 0x0f0df6cb../WBNB, log_count=14
+  "0xe04d921d6ab7c3ef2eee14dd7a95be5706a1ea93", # 0x0e09fabb../USDT, log_count=14
+  "0x1e213600fa9317feac4ef4087acdf5d0e25d7187", # 0x0e09fabb../WBNB, log_count=14
+  "0x7530beb7bde5843f668cf31b996fa1f748c9b6b1", # 0x1a4b4998../USDT, log_count=14
+  "0x4dd8e7c67033ef4a745bb9f82a7c57c676eb2481", # USDT/0xe614e2fc.., log_count=13
+  "0x36696169c63e42cd08ce11f5deebbcebae652050", # USDT/WBNB, log_count=13
+  "0xd21bc2291c1aef340f5265e257b18aa5dafed759", # USDT/0x6261963e.., log_count=13
+  "0x6bbc40579ad1bbd243895ca0acb086bb6300d636", # 0x7130d2a1../WBNB, log_count=13
+  "0x4620f5c127a6055fbebb1f71327d60ff079c9060", # 0x0e4f6209../USDT, log_count=13
+  "0xbec6906a984f4695aca0f15bafa7de5eb45b54ab", # USDT/0x7c8d5502.., log_count=13
+  "0xcbeaad783ffd2cea125e9d9b2ec21e639d20fa59", # USDT/0xb0f09ea9.., log_count=13
+  "0x7aa6d92fc369a8c1edc631a3aac44efb0808ddbf", # USDT/0x7138b48d.., log_count=12
+  "0xafb2da14056725e3ba3a30dd846b6bbbd7886c56", # 0x0e09fabb../WBNB, log_count=12
+  "0xfc185e4bc9d0e12b7835f0e31b7d032c6579f894", # 0x000ae314../WBNB, log_count=12
+  "0xa5067360b13fc7a2685dc82dcd1bf2b4b8d7868b", # 0x6d5ad159../WBNB, log_count=12
+  "0x62f0546cbcd684f7c394d8549119e072527c41bc", # 0x7083609f../WBNB, log_count=12
+  "0x492a1d308ee078c4f95072073631dfb05e349ae6", # USDT/0xfa6d9b50.., log_count=11
+  "0xbb7dcdf040346422341c7b844a18663932336606", # USDC/0xa9616e5e.., log_count=11
+  "0x66faad27cf481f82d0089ec8156b3aa3636010c7", # WBNB/0xbe9d1568.., log_count=11
+  "0xbe141893e4c6ad9272e8c04bab7e6a10604501a5", # 0x2170ed08../USDT, log_count=11
+  "0xf0e8f3a6b7983d43b91bcddf7c329812d35203a7", # 0x1d80392d../USDT, log_count=11
+  "0x14ca9d552ed2cf0d5dfd1f89bc6793a464e2ed16", # USDT/0xfe189e97.., log_count=11
+  "0xb249b6e4ac29301f680963a45fac7d09779ef980", # USDT/0xda7ad9de.., log_count=11
+  "0x0b2eb4332a15e5165477aad2c79721925920a383", # 0xb9e1fd5a../WBNB, log_count=10
+  "0xe6e51ea572502dbdf8b40834d0619f9a9144d3a5", # USDT/0x6bf62ca9.., log_count=10
+  "0x8b22c20cb60ae915524fb46e1c1b101b50168445", # WBNB/0xfb611544.., log_count=10
+  "0xb02303818ad432dcc9a4860ae333238b29f6164f", # WBNB/0xbf5140a2.., log_count=10
+  "0x0ab4ff4e36dbc8b46c417a74967747607b60622a", # WBNB/0xd57f2e19.., log_count=10
+  "0xeaa6c7292ed954ca9dd72e769568d057b0525c9a", # 0x011ebe7d../USDT, log_count=10
+  "0xcc992887e9cee37a698541e2f6d1675453fbcfcc", # USDT/0x5fd86da9.., log_count=10
+  "0x8fb4243b553ac29ba088acf00b9b7da24bd6690c", # 0x02fca66c../USDT, log_count=10
+  "0xcb3f6c0431c03b69905c300d8ff1da516ae4d5e7", # USDT/0x5845684b.., log_count=10
+  "0x89001d846f7ca36ee089f73eefc25657e1798144", # 0x3f53de71../USDT, log_count=10
+  "0x54800dc47a2d16c91eff4f5326962a417c9d2553", # USDT/0x9e82e3da.., log_count=10
+  "0x1a9b68ca1dcacb106c4b853e2d9c915f0cfe2e56", # 0x500a02a2../USDT, log_count=9
+  "0xc2151a561e928d16576d75ea88544543ac63d80b", # USDT/0x7425889f.., log_count=9
+  "0xa5dbeaf16fc031eae92175974f8d0a439be4ad17", # USDT/0x5d3a12c4.., log_count=9
+  "0xe711838866f7b52570f398d41c820d030bed43fe", # 0x047d4f93../USDT, log_count=9
+  "0xadedafd06cc16dec264fb02d3f8570e072daee35", # 0x53ec33cd../USDC, log_count=9
+  "0x3098d7a051045000d68ec0360753a40c8cabea31", # USDT/0x5ce033b2.., log_count=9
+  "0xfd95cb1391999006eb91797a7c62acfe88b20292", # 0x4ef9d306../USDT, log_count=9
+  "0xe5ae318389b8d6d09370a675479c64862152d126", # USDT/0xbeea1d61.., log_count=9
+  "0x1b54cd932b6b751803c996cbef36280b53795f81", # USDT/0x5ffd0ead.., log_count=9
+  "0x8e83f6872eb648a9b582b1dc7109284bc0dfdaf0", # WBNB/0xbe9d1568.., log_count=9
+  "0xe5ce5bc4785cd2a246151364f5a190cee3fdb142", # USDT/0xa3cfb853.., log_count=8
+  "0xad3a77e5a8b5a0f8c75467b9aa463dd848c5c432", # 0x7130d2a1../USDC, log_count=8
+  "0xe65ea0ec747f2a3cc7999b92f81231db48f6ab1f", # 0x3f160760../USDT, log_count=8
+  "0x3d7d950377eca7b4af7233716ff17def00ab2045", # USDT/0xd97d097a.., log_count=8
+  "0x049f1009bc8c5d0048732fe2f95c27c240214634", # USDT/0x7427bd95.., log_count=8
+  "0x0246913ec96765bca457b0a3608872bba37d1d15", # 0x1fa4a73a../WBNB, log_count=8
+  "0x45f443892000daee3676b5ec14520f704f680bf5", # USDT/0x6418c0dd.., log_count=8
+  "0xba20fe9506a904a30ebb8b7c348f4969f5a5ea07", # USDT/0xed9ae3de.., log_count=8
+  "0x6fae7301f1b7c0ab83d69a855447491f2b585876", # 0x1ba42e51../USDT, log_count=7
+  "0x26deb24a2623cf54452ab5183e2c34551831d54d", # USDT/0xaa036928.., log_count=7
+]
