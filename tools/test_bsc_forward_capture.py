@@ -1618,6 +1618,10 @@ class TestBscForwardCapture(unittest.TestCase):
             rpc_client=client,
             segment_manager=mgr,
             whitelist_file=wl_file,
+            # Isolate from the repo's real config/bsc_http_whitelist.toml (which may
+            # legitimately hold real addresses): point at a nonexistent path so
+            # WhitelistManager sees zero static/singleton addresses from config.
+            whitelist_config=self.temp_path / "isolated_empty_whitelist_config.toml",
             http_address_batch=200,
             confirmations=3,
             clock_fn=mock_clock.time,
@@ -1657,6 +1661,10 @@ class TestBscForwardCapture(unittest.TestCase):
             rpc_client=client,
             segment_manager=mgr,
             whitelist_file=wl_file,
+            # Isolate from the repo's real config/bsc_http_whitelist.toml (which may
+            # legitimately hold real addresses): point at a nonexistent path so
+            # WhitelistManager sees zero static/singleton addresses from config.
+            whitelist_config=self.temp_path / "isolated_empty_whitelist_config.toml",
             confirmations=3,
             clock_fn=mock_clock.time,
         )
@@ -1813,6 +1821,10 @@ class TestBscForwardCapture(unittest.TestCase):
             rpc_client=client,
             segment_manager=mgr,
             whitelist_file=empty_wl_file,
+            # Isolate from the repo's real config/bsc_http_whitelist.toml (which may
+            # legitimately hold real addresses): point at a nonexistent path so
+            # WhitelistManager sees zero static/singleton addresses from config.
+            whitelist_config=self.temp_path / "isolated_empty_whitelist_config.toml",
             confirmations=3,
             clock_fn=mock_clock.time,
         )
