@@ -40,6 +40,7 @@ PANEL_MANIFEST = [
     {"page_id": "13_node_value", "title": "⑬ 节点价值"},
     {"page_id": "14_bsc_radar", "title": "⑭ BSC 链雷达"},
     {"page_id": "15_stock_arb", "title": "⑮ 股票代币套利"},
+    {"page_id": "16_longtail_census", "title": "⑯ 长尾普查"},
 ]
 
 

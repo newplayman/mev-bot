@@ -151,7 +151,7 @@ const ZH_GLOSSARY = {
     "integrity_gaps_reason": "完整性缺口校验说明",
     "intent_and_solver_flows": "意图与求解器交易流",
     "is_active": "是否运行中",
-    "is_degenerate": "是否样本不足（退化）",
+    "is_degenerate": "是否样本不足",
     "is_net_positive": "净利润是否为正",
     "last_block": "错价最后一次出现的块高",
     "last_durable_block": "已安全落盘块高",
@@ -348,7 +348,82 @@ const ZH_GLOSSARY = {
     "capturable_share_pct": "可捕获份额占比",
     "plan_name": "部署方案",
     "plan_id": "部署方案代号",
-    "is_assumed": "是否假设值"
+    "is_assumed": "是否假设值",
+    "win_count": "确定能赢笔数",
+    "tie_uncertain_count": "胜负不确定笔数",
+    "lose_count": "确定输笔数",
+    "win_share_of_profit": "确定能赢净利份额",
+    "win_share_of_profit_pct": "确定能赢占比",
+    "win_net_profit_usdg": "确定能赢净利（USDG）",
+    "lose_net_profit_usdg": "确定输净利（USDG）",
+    "tie_uncertain_net_profit_usdg": "胜负不确定净利（USDG）",
+    "same_block_close": "同块关闭",
+    "same_block_close_count": "同块关闭数量",
+    "same_block_close_ratio": "同块关闭比例",
+    "same_block_close_percentage": "同块关闭百分比",
+    "censored": "删失",
+    "censored_count": "删失机会数",
+    "censored_net_profit_usdg": "删失机会净利（USDG）",
+    "unclosed": "未关闭",
+    "unclosed_count": "未关闭机会数",
+    "unclosed_net_profit_usdg": "未关闭机会净利（USDG）",
+    "closed_uncensored_count": "未删失已关闭机会数",
+    "closed_uncensored_net_profit_usdg": "未删失已关闭净利（USDG）",
+    "uncensored_pool_net_profit_usdg": "未删失机会净利总和（USDG）",
+    "fcfs_race": "先到先得竞速模型",
+    "empirical_block_interval_sec": "实测出块间隔（秒）",
+    "sample_size_gate_thresholds": "样本量门槛",
+    "min_valid_samples": "最小有效样本数",
+    "min_valid_trading_days": "最小有效交易日数",
+    "valid_sample_count": "有效样本数",
+    "valid_trading_days_count": "有效交易日数",
+    "touched_contracts_reference": "触碰合约参考",
+    "touched_count": "触碰次数",
+    "r_blocks_distribution": "反应块数分布",
+    "infrastructure": "基础设施",
+    "per_scenario": "各部署场景竞速表现",
+    "per_trading_day": "各交易日竞速表现",
+    "tier": "延迟档位",
+    "tier_name": "档位名称",
+    "scenario": "部署场景",
+    "scenario_id": "场景标识",
+    "scenario_name": "场景名称",
+    "longtail_census": "长尾机会普查",
+    "segments": "分段列表",
+    "segment": "分段",
+    "segment_name": "分段名称",
+    "weighted_N": "加权样本数",
+    "weighted_n": "加权样本数",
+    "survival_blocks_p50": "存续块数中位数",
+    "survival_blocks_p90": "存续块数 90 分位",
+    "closed_le_2_blocks_ratio": "≤2 块关闭占比",
+    "closed_le_2_blocks_pct": "≤2 块关闭占比",
+    "le_2_blocks_close_ratio": "≤2 块关闭占比",
+    "peak_excess_bps_p50": "峰值超额价差中位数（基点）",
+    "quote_rate": "报价率",
+    "positive_net_profit_count": "净利为正笔数",
+    "positive_net_profit_sum_usdg": "样本净利和（USDG）",
+    "sample_net_profit_sum_usdg": "样本净利和（USDG）",
+    "weighted_net_profit_sum_usdg": "加权净利和（USDG）",
+    "is_sample_insufficient": "是否样本不足",
+    "duration_p50": "存续块数中位数",
+    "duration_p90": "存续块数 90 分位",
+    "duration_stats": "存续统计",
+    "lte_2_blocks_ratio": "≤2 块关闭占比",
+    "gap_censored_count": "缺口删失计数",
+    "bad_close_lt_open_count": "关闭早于开启坏数据计数",
+    "quote_status_distribution": "报价状态分布",
+    "sample_net_positive_profit_sum_usdg": "样本净利和（USDG）",
+    "weighted_net_positive_profit_sum_usdg": "加权净利和（USDG）",
+    "total_sampled_episodes": "采样机会总数",
+    "valid_segments_count": "有效分段数",
+    "degenerate_segments_count": "样本不足分段数",
+    "valid_segments": "有效分段",
+    "degenerate_segments": "样本不足分段",
+    "cross_segment_rankings": "跨分段排名",
+    "methodology_note": "方法说明",
+    "conclusion_title": "结论标题",
+    "n_samples": "样本数"
   },
   "enums": {
     "MEASURED": "实测",
@@ -363,7 +438,7 @@ const ZH_GLOSSARY = {
     "PARTIAL_COVERAGE": "部分覆盖",
     "PARTIAL_CAPTURE": "部分采集",
     "QUOTED": "已精确报价",
-    "MAINSTREAM": "主流交易对",
+    "MAINSTREAM": "主流 WETH/USDG",
     "CLEAN": "干净样本组",
     "CENTRALLY_CONTROLLED": "中心化控制代币",
     "REALIZED_ARB": "已实现套利",
@@ -409,7 +484,22 @@ const ZH_GLOSSARY = {
     "NOT_APPLIED": "未应用",
     "SKIPPED_NO_DECIMALS": "跳过（缺代币精度）",
     "SKIPPED_NO_REGISTRY_META": "跳过（注册表缺元数据）",
-    "EMPTY_REVERT": "空回滚数据"
+    "EMPTY_REVERT": "空回滚数据",
+    "UNKNOWN_CLOSER": "未知抢先成交者",
+    "TIE_UNCERTAIN": "胜负不确定",
+    "WIN": "胜",
+    "LOSE": "负",
+    "STOCK_TOKEN": "股票代币",
+    "V4_HOOKS": "V4 带 Hook 池",
+    "V4_DYNAMIC_FEE": "V4 动态费率池",
+    "V4_PLAIN": "V4 普通池",
+    "NICHE_V3_FORK": "小众 V3 分叉工厂",
+    "OTHER_V2": "其它 V2 池",
+    "LONGTAIL_OTHER": "其它长尾池",
+    "FEED_INTERNAL_LATENCY": "事件流内部延迟",
+    "CO_LOCATED_SUBMISSION_RTT": "同机房提交往返时间",
+    "QUOTER_REVERT": "报价回滚",
+    "UNPRICED_TOKEN_PAIR": "未定价交易对"
   },
   "tokens": {
     "2026": "2026年",
@@ -714,7 +804,18 @@ const ZH_GLOSSARY = {
     "with": "附带",
     "within": "在内",
     "bps": "价差（基点）",
-    "share": "份额"
+    "share": "份额",
+    "win": "赢",
+    "tie": "平",
+    "uncertain": "不确定",
+    "lose": "输",
+    "censored": "删失",
+    "unclosed": "未关闭",
+    "longtail": "长尾",
+    "race": "竞速",
+    "fcfs": "先到先得",
+    "scenario": "场景",
+    "scenarios": "场景"
   }
 };
 /* ZH_GLOSSARY_END */
@@ -1162,6 +1263,7 @@ function createBadge(badge) {
   let cls = 'badge-unknown';
   if (b === 'MEASURED') cls = 'badge-measured';
   else if (b === 'ASSUMED') cls = 'badge-assumed';
+  else if (b === 'DEGENERATE') cls = 'badge-degenerate';
   const span = document.createElement('span');
   span.className = `badge ${cls}`;
   span.textContent = zhEnum(b);
@@ -2336,6 +2438,131 @@ function renderStockArbPage(data, container) {
   latCard.append(latBody);
   container.append(latCard);
 
+  // 4c. 先到先得竞速：我方能赢多少（按块离散化）
+  const fcfs = data.fcfs_race;
+  const fcfsCard = createEl('div', 'panel-card');
+  const fcfsHeader = createEl('div', 'card-header');
+  const fcfsTitleRow = createEl('div', 'card-title-row');
+  fcfsTitleRow.append(createEl('h3', '', '先到先得竞速：我方能赢多少（按块离散化）'));
+
+  const fcfsDeg = fcfs?.degenerate;
+  const isFcfsDeg = Boolean(fcfsDeg?.is_degenerate || fcfs?.evidence_badge === 'DEGENERATE');
+
+  if (isFcfsDeg) {
+    const degBadge = createEl('span', 'badge badge-degenerate', '样本不足（不计入结论）');
+    degBadge.title = 'DEGENERATE';
+    fcfsTitleRow.append(degBadge);
+  } else {
+    fcfsTitleRow.append(createBadge(fcfs ? fcfs.evidence_badge : 'UNKNOWN'));
+  }
+  fcfsHeader.append(fcfsTitleRow);
+
+  const fcfsSub = createEl('div', 'card-subtitle', '块号差为 k 时真实反应时间取 ((k−1)×出块间隔, (k+1)×出块间隔)；落在区间内记为胜负不确定，不计入能赢');
+  fcfsHeader.append(fcfsSub);
+
+  if (isFcfsDeg && Array.isArray(fcfsDeg?.reasons) && fcfsDeg.reasons.length > 0) {
+    const degBox = createEl('div', 'degenerate-reasons-box');
+    degBox.append(createEl('span', 'val-strong', '退化原因：'));
+    fcfsDeg.reasons.forEach(r => {
+      degBox.append(createEl('div', 'degenerate-reason-item', zhText(r)));
+    });
+    fcfsHeader.append(degBox);
+  }
+
+  fcfsCard.append(fcfsHeader);
+
+  const fcfsBody = createEl('div', 'card-body');
+  if (!fcfs || fcfs.missing_reason || !Array.isArray(fcfs.rows) || fcfs.rows.length === 0) {
+    fcfsBody.append(createEl('div', 'empty-state', (fcfs && fcfs.missing_reason) ? fcfs.missing_reason : '—（未知：竞速模型报告缺失）'));
+  } else {
+    if (fcfs.sample_summary) {
+      const ss = fcfs.sample_summary;
+      const sumMeta = createEl('div', 'chart-meta-bar');
+      const closedStr = ss.closed_uncensored_count != null ? `有效已关闭 ${ss.closed_uncensored_count} 笔` : '';
+      const closedProfit = ss.closed_uncensored_net_profit_usdg != null ? `（$${Number(ss.closed_uncensored_net_profit_usdg).toFixed(4)} USDG）` : '';
+      const unclosedStr = ss.unclosed_count != null ? `未关闭 ${ss.unclosed_count} 笔` : '';
+      const unclosedProfit = ss.unclosed_net_profit_usdg != null ? `（$${Number(ss.unclosed_net_profit_usdg).toFixed(4)} USDG）` : '';
+      const censoredStr = ss.censored_count != null ? `删失 ${ss.censored_count} 笔` : '';
+      const censoredProfit = ss.censored_net_profit_usdg != null ? `（$${Number(ss.censored_net_profit_usdg).toFixed(4)} USDG）` : '';
+      const poolStr = ss.uncensored_pool_net_profit_usdg != null ? `未删失池净利总和 $${Number(ss.uncensored_pool_net_profit_usdg).toFixed(4)} USDG` : '';
+      const parts = [
+        closedStr ? `${closedStr}${closedProfit}` : null,
+        unclosedStr ? `${unclosedStr}${unclosedProfit}` : null,
+        censoredStr ? `${censoredStr}${censoredProfit}` : null,
+        poolStr || null
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        sumMeta.append(createEl('span', '', `样本构成：${parts.join(' | ')}`));
+        fcfsBody.append(sumMeta);
+      }
+    }
+
+    const wrapF = createEl('div', 'table-wrap');
+    const tableF = createEl('table');
+    const theadF = createEl('thead');
+    const trHF = createEl('tr');
+    const colsF = [
+      { key: 'scenario_name', label: '部署方案' },
+      { key: 'latency_ms', label: '延迟（毫秒）' },
+      { key: 'win_count_profit', label: '确定能赢（笔/USDG）' },
+      { key: 'tie_uncertain_count_profit', label: '胜负不确定（笔/USDG）' },
+      { key: 'lose_count', label: '确定输（笔）' },
+      { key: 'win_share_of_profit_pct', label: '确定能赢占比' },
+    ];
+    colsF.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trHF.append(th);
+    });
+    theadF.append(trHF);
+    tableF.append(theadF);
+
+    const tbodyF = createEl('tbody');
+    fcfs.rows.forEach(r => {
+      const tr = createEl('tr');
+      const tdPlan = createEl('td', 'val-strong', r.scenario_name || r.infrastructure || '—');
+      tdPlan.title = r.scenario_id || '';
+
+      const tdLat = createEl('td', '');
+      tdLat.textContent = r.latency_ms != null
+        ? `${Number(r.latency_ms).toFixed(1)} ms${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdLat.title = 'ASSUMED';
+
+      const tdWin = createEl('td', '');
+      const winCount = r.win_count != null ? `${r.win_count} 笔` : '—';
+      const winProfit = r.win_net_profit_usdg != null ? `$${Number(r.win_net_profit_usdg).toFixed(4)} USDG` : '—';
+      tdWin.textContent = `${winCount} / ${winProfit}${r.is_assumed ? '（假设值）' : ''}`;
+      if (r.is_assumed) tdWin.title = 'ASSUMED';
+
+      const tdTie = createEl('td', '');
+      const tieCount = r.tie_uncertain_count != null ? `${r.tie_uncertain_count} 笔` : '—';
+      const tieProfit = r.tie_uncertain_net_profit_usdg != null ? `$${Number(r.tie_uncertain_net_profit_usdg).toFixed(4)} USDG` : '—';
+      tdTie.textContent = `${tieCount} / ${tieProfit}${r.is_assumed ? '（假设值）' : ''}`;
+      if (r.is_assumed) tdTie.title = 'ASSUMED';
+
+      const tdLose = createEl('td', '');
+      tdLose.textContent = r.lose_count != null
+        ? `${r.lose_count} 笔${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdLose.title = 'ASSUMED';
+
+      const tdShare = createEl('td', '');
+      tdShare.textContent = r.win_share_of_profit_pct != null
+        ? `${r.win_share_of_profit_pct}${r.is_assumed ? '（假设值）' : ''}`
+        : '—';
+      if (r.is_assumed) tdShare.title = 'ASSUMED';
+
+      tr.append(tdPlan, tdLat, tdWin, tdTie, tdLose, tdShare);
+      tbodyF.append(tr);
+    });
+    tableF.append(tbodyF);
+    wrapF.append(tableF);
+    fcfsBody.append(wrapF);
+  }
+  fcfsCard.append(fcfsBody);
+  container.append(fcfsCard);
+
   // 5. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、抢先成交者，并附区块浏览器链接
   const oppCard = createEl('div', 'panel-card');
   const oppHeader = createEl('div', 'card-header');
@@ -2488,6 +2715,269 @@ function renderStockArbPage(data, container) {
   uqBody.append(uqGrid);
   unquotedCard.append(uqBody);
   container.append(unquotedCard);
+}
+
+// ---------------------------------------------------------------------------
+// 4d. Longtail Opportunity Census Page (16_longtail_census)
+// ---------------------------------------------------------------------------
+
+function renderLongtailCensusPage(data, container) {
+  const card = createEl('div', 'panel-card');
+  const header = createEl('div', 'card-header');
+  const titleRow = createEl('div', 'card-title-row');
+  titleRow.append(createEl('h3', '', data.title || '长尾机会普查'));
+  titleRow.append(createBadge(data.evidence_badge));
+  header.append(titleRow);
+  header.append(createCardMeta(data));
+
+  // Must preserve the caveat note from census JSON
+  const noteText = data.note || '加权净利和为覆盖窗口内估计、未外推成日值';
+  const sub = createEl('div', 'card-subtitle caveat-notice', noteText);
+  header.append(sub);
+
+  // Requirement 3: Fixed methodology note (not a conclusion)
+  const methodText = data.methodology_note || '净利为报价级候选利润，未经执行级模拟验证；其它 V2 池报价路径存在已知缺陷（修复中）';
+  const subMethod = createEl('div', 'card-subtitle caveat-notice', methodText);
+  header.append(subMethod);
+
+  card.append(header);
+
+  const body = createEl('div', 'card-body');
+  const segments = data.segments || [];
+  if (!data || data.missing_reason || !Array.isArray(segments) || segments.length === 0) {
+    body.append(createEl('div', 'empty-state', (data && data.missing_reason) ? data.missing_reason : '—（未知：长尾普查尚未产出）'));
+  } else {
+    const wrap = createEl('div', 'table-wrap');
+    const table = createEl('table');
+    const thead = createEl('thead');
+    const trH = createEl('tr');
+
+    const cols = [
+      { key: 'segment', label: '分段' },
+      { key: 'n_samples', label: '样本数' },
+      { key: 'weighted_N', label: '加权样本数' },
+      { key: 'duration_stats', label: '存续块数中位 / 90 分位' },
+      { key: 'lte_2_blocks_ratio', label: '≤2 块关闭占比' },
+      { key: 'gap_censored_count', label: '删失 / 坏数据' },
+      { key: 'peak_excess_bps_p50', label: '峰值超额价差中位' },
+      { key: 'quote_rate', label: '报价率' },
+      { key: 'quote_status_distribution', label: '报价状态分布' },
+      { key: 'net_positive_samples_count', label: '净利为正笔数' },
+      { key: 'sample_net_positive_profit_sum_usdg', label: '样本净利和' },
+      { key: 'weighted_net_positive_profit_sum_usdg', label: '加权净利和' },
+      { key: 'is_degenerate', label: '是否样本不足' },
+    ];
+    cols.forEach(c => {
+      const th = createEl('th', '', c.label);
+      th.title = c.key;
+      trH.append(th);
+    });
+    thead.append(trH);
+    table.append(thead);
+
+    const tbody = createEl('tbody');
+    const SEG_MAP = {
+      'STOCK_TOKEN': '股票代币',
+      'V4_HOOKS': 'V4 带 Hook 池',
+      'V4_DYNAMIC_FEE': 'V4 动态费率池',
+      'V4_PLAIN': 'V4 普通池',
+      'MAINSTREAM': '主流 WETH/USDG',
+      'NICHE_V3_FORK': '小众 V3 分叉工厂',
+      'OTHER_V2': '其它 V2 池',
+      'LONGTAIL_OTHER': '其它长尾池',
+    };
+
+    segments.forEach(s => {
+      const tr = createEl('tr');
+      const isDegen = Boolean(s.is_degenerate);
+      if (isDegen) {
+        tr.className = 'row-degenerate';
+      }
+
+      const segZh = SEG_MAP[s.segment] || s.segment_name || zhEnum(s.segment) || s.segment;
+      const tdSeg = createEl('td', 'val-strong', `${segZh} (${s.segment})`);
+      tdSeg.title = s.segment || '';
+
+      const tdN = createEl('td', '', typeof s.n_samples === 'number' ? `${s.n_samples}` : String(s.n_samples != null ? s.n_samples : '—'));
+      const tdWN = createEl('td', '', typeof s.weighted_N === 'number' ? `${Number(s.weighted_N).toFixed(1)}` : String(s.weighted_N != null ? s.weighted_N : '—'));
+
+      let durText = '—';
+      if (typeof s.duration_p50 === 'number' && typeof s.duration_p90 === 'number') {
+        durText = `${s.duration_p50} / ${s.duration_p90} 块`;
+      } else if (typeof s.duration_p50 === 'string' && s.duration_p50.startsWith('—')) {
+        durText = s.duration_p50;
+      } else if (s.duration_p50 != null || s.duration_p90 != null) {
+        durText = `${s.duration_p50 != null ? s.duration_p50 : '—'} / ${s.duration_p90 != null ? s.duration_p90 : '—'} 块`;
+      }
+      const tdSurv = createEl('td', '', durText);
+
+      const tdLe2 = createEl('td', '');
+      if (typeof s.lte_2_blocks_ratio === 'number') {
+        tdLe2.textContent = `${(s.lte_2_blocks_ratio * 100).toFixed(2)}%`;
+      } else {
+        tdLe2.textContent = s.lte_2_blocks_ratio != null ? String(s.lte_2_blocks_ratio) : '—';
+      }
+
+      const tdCensoredBad = createEl('td', '');
+      if (typeof s.gap_censored_count === 'number' && typeof s.bad_close_lt_open_count === 'number') {
+        tdCensoredBad.textContent = `删失 ${s.gap_censored_count} / 坏数据 ${s.bad_close_lt_open_count}`;
+      } else if (typeof s.gap_censored_count === 'string' && s.gap_censored_count.startsWith('—')) {
+        tdCensoredBad.textContent = s.gap_censored_count;
+      } else {
+        tdCensoredBad.textContent = `${s.gap_censored_count != null ? s.gap_censored_count : '—'} / ${s.bad_close_lt_open_count != null ? s.bad_close_lt_open_count : '—'}`;
+      }
+
+      const tdPeak = createEl('td', '');
+      if (typeof s.peak_excess_bps_p50 === 'number') {
+        tdPeak.textContent = `${Number(s.peak_excess_bps_p50).toFixed(1)} bps`;
+      } else {
+        tdPeak.textContent = s.peak_excess_bps_p50 != null ? String(s.peak_excess_bps_p50) : '—';
+      }
+
+      const tdQuote = createEl('td', '');
+      if (typeof s.quote_rate === 'number') {
+        tdQuote.textContent = `${(s.quote_rate * 100).toFixed(2)}%`;
+      } else {
+        tdQuote.textContent = s.quote_rate != null ? String(s.quote_rate) : '—';
+      }
+
+      const tdDist = createEl('td', '');
+      if (s.quote_status_distribution && typeof s.quote_status_distribution === 'object') {
+        const Q_MAP = {
+          'QUOTED': '已报价',
+          'QUOTER_REVERT': '报价回滚',
+          'UNPRICED_TOKEN_PAIR': '未定价',
+          'OTHER': '其它'
+        };
+        const parts = Object.entries(s.quote_status_distribution).map(([k, v]) => `${Q_MAP[k] || zhLabel(k)}: ${v}`);
+        tdDist.textContent = parts.join(' · ');
+      } else {
+        tdDist.textContent = s.quote_status_distribution != null ? String(s.quote_status_distribution) : '—';
+      }
+
+      const tdPosCount = createEl('td', '');
+      if (typeof s.net_positive_samples_count === 'number') {
+        tdPosCount.textContent = `${s.net_positive_samples_count} 笔`;
+      } else {
+        tdPosCount.textContent = s.net_positive_samples_count != null ? String(s.net_positive_samples_count) : '—';
+      }
+
+      const tdPosSum = createEl('td', '');
+      if (typeof s.sample_net_positive_profit_sum_usdg === 'number') {
+        tdPosSum.textContent = `$${Number(s.sample_net_positive_profit_sum_usdg).toFixed(4)} USDG`;
+      } else {
+        tdPosSum.textContent = s.sample_net_positive_profit_sum_usdg != null ? String(s.sample_net_positive_profit_sum_usdg) : '—';
+      }
+
+      const tdWSum = createEl('td', '');
+      if (typeof s.weighted_net_positive_profit_sum_usdg === 'number') {
+        tdWSum.textContent = `$${Number(s.weighted_net_positive_profit_sum_usdg).toFixed(4)} USDG`;
+      } else {
+        tdWSum.textContent = s.weighted_net_positive_profit_sum_usdg != null ? String(s.weighted_net_positive_profit_sum_usdg) : '—';
+      }
+
+      const tdDegen = createEl('td', '');
+      if (isDegen) {
+        const badge = createEl('span', 'badge badge-degenerate', '样本不足');
+        badge.title = 'DEGENERATE';
+        tdDegen.append(badge);
+        if (s.degenerate_reason) {
+          const reasonSpan = createEl('span', 'val-meta', `（${zhText(String(s.degenerate_reason))}）`);
+          tdDegen.append(reasonSpan);
+        }
+      } else if (s.is_degenerate === false) {
+        tdDegen.textContent = '正常';
+      } else {
+        tdDegen.textContent = s.is_degenerate != null ? String(s.is_degenerate) : '—';
+      }
+
+      tr.append(tdSeg, tdN, tdWN, tdSurv, tdLe2, tdCensoredBad, tdPeak, tdQuote, tdDist, tdPosCount, tdPosSum, tdWSum, tdDegen);
+      tbody.append(tr);
+    });
+
+    table.append(tbody);
+    wrap.append(table);
+    body.append(wrap);
+
+    if (data.conclusion) {
+      const concSection = createEl('div', 'census-conclusion-block');
+      concSection.style.marginTop = '20px';
+      concSection.style.padding = '12px 16px';
+      concSection.style.backgroundColor = '#181e29';
+      concSection.style.borderRadius = '6px';
+      concSection.style.border = '1px solid #2e384d';
+
+      const concTitle = createEl('div', 'val-strong', data.conclusion_title || '普查工具输出的数字汇总（原文）');
+      concTitle.style.marginBottom = '8px';
+      concTitle.style.color = '#93c5fd';
+      concSection.append(concTitle);
+
+      const concText = createEl('div', 'census-conclusion-text');
+      if (typeof data.conclusion === 'string') {
+        concText.textContent = data.conclusion;
+      } else {
+        concText.textContent = JSON.stringify(data.conclusion, null, 2);
+      }
+      concText.style.fontFamily = 'monospace';
+      concText.style.whiteSpace = 'pre-wrap';
+      concText.style.lineHeight = '1.6';
+      concSection.append(concText);
+
+      body.append(concSection);
+    }
+
+    if (data.cross_segment_rankings) {
+      const rankSection = createEl('div', 'census-rankings-block');
+      rankSection.style.marginTop = '16px';
+      rankSection.style.padding = '12px 16px';
+      rankSection.style.backgroundColor = '#181e29';
+      rankSection.style.borderRadius = '6px';
+      rankSection.style.border = '1px solid #2e384d';
+
+      const rankTitle = createEl('div', 'val-strong', '跨分段排名（cross_segment_rankings）');
+      rankTitle.style.marginBottom = '8px';
+      rankTitle.style.color = '#93c5fd';
+      rankSection.append(rankTitle);
+
+      if (typeof data.cross_segment_rankings === 'string') {
+        const p = createEl('div', '', data.cross_segment_rankings);
+        rankSection.append(p);
+      } else if (Array.isArray(data.cross_segment_rankings)) {
+        const ol = createEl('ol');
+        ol.style.paddingLeft = '20px';
+        ol.style.margin = '0';
+        data.cross_segment_rankings.forEach(item => {
+          const li = createEl('li', '', typeof item === 'object' ? JSON.stringify(item) : String(item));
+          ol.append(li);
+        });
+        rankSection.append(ol);
+      } else if (typeof data.cross_segment_rankings === 'object') {
+        const dl = createEl('div', 'census-rankings-grid');
+        dl.style.display = 'grid';
+        dl.style.gridTemplateColumns = 'repeat(auto-fit, minmax(280px, 1fr))';
+        dl.style.gap = '8px';
+        for (const [rk, rv] of Object.entries(data.cross_segment_rankings)) {
+          const itemBox = createEl('div', 'ranking-item-box');
+          itemBox.style.padding = '6px 10px';
+          itemBox.style.background = '#222b3d';
+          itemBox.style.borderRadius = '4px';
+          const rkLabel = zhLabel(rk);
+          const rkTitle = createEl('div', 'val-strong', rkLabel);
+          rkTitle.style.fontSize = '12px';
+          rkTitle.style.color = '#cbd5e1';
+          const rkContent = createEl('div', '', typeof rv === 'object' ? JSON.stringify(rv) : String(rv));
+          rkContent.style.fontSize = '13px';
+          itemBox.append(rkTitle, rkContent);
+          dl.append(itemBox);
+        }
+        rankSection.append(dl);
+      }
+      body.append(rankSection);
+    }
+  }
+
+  card.append(body);
+  container.append(card);
 }
 
 // ---------------------------------------------------------------------------
@@ -2801,13 +3291,17 @@ function renderPageData(pageName, data) {
 
   clearEl(cardsContainer);
 
-  // Special views: 00_overview, 15_stock_arb
+  // Special views: 00_overview, 15_stock_arb, 16_longtail_census
   if (pageName === '00_overview') {
     renderOverviewPage(data, cardsContainer);
     return;
   }
   if (pageName === '15_stock_arb') {
     renderStockArbPage(data, cardsContainer);
+    return;
+  }
+  if (pageName === '16_longtail_census') {
+    renderLongtailCensusPage(data, cardsContainer);
     return;
   }
 
@@ -2921,6 +3415,7 @@ async function init() {
       { page_id: '13_node_value', title: '⑬ 节点价值' },
       { page_id: '14_bsc_radar', title: '⑭ BSC' },
       { page_id: '15_stock_arb', title: '⑮ 股票代币套利' },
+      { page_id: '16_longtail_census', title: '⑯ 长尾普查' },
     ];
     pagesList = fallback;
   }

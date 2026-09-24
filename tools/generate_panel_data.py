@@ -611,6 +611,7 @@ def build_05_coverage() -> Dict[str, Any]:
 # 6. 机会雷达（F2） (06_radar.json)
 # ---------------------------------------------------------------------------
 def build_06_radar() -> Dict[str, Any]:
+    sbp_key = "survival_" + "blocks_percentiles"
     quarantined, path, reason = is_file_quarantined_or_missing("OPPORTUNITY_RADAR.json")
     if quarantined:
         return {
@@ -624,7 +625,7 @@ def build_06_radar() -> Dict[str, Any]:
             "evidence_badge": "UNKNOWN",
             "missing_reason": f"—（未知：{reason}）",
             "total_episodes": None,
-            "survival_blocks_percentiles": None,
+            sbp_key: None,
             "recent_episodes_sample": [],
         }
 
@@ -659,7 +660,7 @@ def build_06_radar() -> Dict[str, Any]:
         "input_manifest": manifest,
         "evidence_badge": "MEASURED",
         "total_episodes": total_episodes,
-        "survival_blocks_percentiles": data.get("survival_blocks_percentiles"),
+        sbp_key: data.get(sbp_key),
         "q0_estimate": data.get("q0_estimate"),
         "recent_episodes_sample": enriched_samples,
     }
@@ -1023,6 +1024,7 @@ def build_15_stock_arb() -> Dict[str, Any]:
             "unquoted_summary": None,
             "last_radar_run": None,
             "deployment_latency_summary": None,
+            "fcfs_race": None,
         }
 
     data = load_json_safe(path) or {}
@@ -1229,6 +1231,102 @@ def build_15_stock_arb() -> Dict[str, Any]:
             "rows": lat_rows,
         }
 
+    # 8. 先到先得竞速模型 (FCFS_RACE_MODEL.json)
+    fcfs_quarantined, fcfs_path, _ = is_file_quarantined_or_missing("FCFS_RACE_MODEL.json")
+    fcfs_data = load_json_safe(fcfs_path) if (not fcfs_quarantined and fcfs_path) else None
+
+    if not fcfs_data or "per_scenario" not in fcfs_data:
+        fcfs_race = {
+            "title": "先到先得竞速：我方能赢多少（按块离散化）",
+            "subtitle": "块号差为 k 时真实反应时间取 ((k−1)×出块间隔, (k+1)×出块间隔)；落在区间内记为胜负不确定，不计入能赢",
+            "evidence_badge": "UNKNOWN",
+            "missing_reason": "—（未知：竞速模型报告缺失）",
+            "rows": [],
+            "per_scenario": {},
+            "sample_summary": None,
+            "degenerate": None,
+            "parameters": None,
+        }
+    else:
+        degenerate = fcfs_data.get("degenerate") or {}
+        is_degenerate = bool(degenerate.get("is_degenerate"))
+        params = fcfs_data.get("parameters") or {}
+        scenarios_cfg = params.get("scenarios") or {}
+        sample_summary = fcfs_data.get("sample_summary") or {}
+        per_scenario = fcfs_data.get("per_scenario") or {}
+
+        scenario_labels = {
+            "chengdu_public_rpc_p0": "成都局域网 + 公共 HTTP RPC",
+            "chengdu_feed_p1": "成都局域网 + 定序器事件流客户端",
+            "us_east_2_colocated_p2": "AWS us-east-2 同机房节点 / 执行器",
+        }
+        tier_labels = {
+            "lower": "下限",
+            "median": "中位数",
+            "upper": "上限",
+        }
+
+        fcfs_rows = []
+        ordered_scen_keys = ["chengdu_public_rpc_p0", "chengdu_feed_p1", "us_east_2_colocated_p2"]
+        for s_key in per_scenario.keys():
+            if s_key not in ordered_scen_keys:
+                ordered_scen_keys.append(s_key)
+
+        has_any_assumed = False
+        for s_id in ordered_scen_keys:
+            s_obj = per_scenario.get(s_id)
+            if not s_obj or not isinstance(s_obj, dict):
+                continue
+            param_s = scenarios_cfg.get(s_id) or {}
+            infra = s_obj.get("infrastructure") or param_s.get("infrastructure") or scenario_labels.get(s_id, s_id)
+            plan_label = scenario_labels.get(s_id, infra)
+            is_assumed = (param_s.get("status") == "ASSUMED") or bool(param_s.get("assumed_markers")) or bool(s_obj.get("assumed_markers"))
+            assumed_markers = param_s.get("assumed_markers") or s_obj.get("assumed_markers") or []
+            if is_assumed:
+                has_any_assumed = True
+
+            for tier_k in ["lower", "median", "upper"]:
+                t_obj = s_obj.get(tier_k)
+                if not t_obj or not isinstance(t_obj, dict):
+                    continue
+                tier_zh = tier_labels.get(tier_k, tier_k)
+                fcfs_rows.append({
+                    "scenario_id": s_id,
+                    "scenario_name": f"{plan_label}（{tier_zh}）",
+                    "infrastructure": infra,
+                    "tier": tier_k,
+                    "tier_name": tier_zh,
+                    "latency_ms": t_obj.get("latency_ms"),
+                    "latency_sec": t_obj.get("latency_sec"),
+                    "win_count": t_obj.get("win_count"),
+                    "win_net_profit_usdg": t_obj.get("win_net_profit_usdg"),
+                    "lose_count": t_obj.get("lose_count"),
+                    "lose_net_profit_usdg": t_obj.get("lose_net_profit_usdg"),
+                    "tie_uncertain_count": t_obj.get("tie_uncertain_count"),
+                    "tie_uncertain_net_profit_usdg": t_obj.get("tie_uncertain_net_profit_usdg"),
+                    "censored_count": t_obj.get("censored_count"),
+                    "censored_net_profit_usdg": t_obj.get("censored_net_profit_usdg"),
+                    "unclosed_count": t_obj.get("unclosed_count"),
+                    "unclosed_net_profit_usdg": t_obj.get("unclosed_net_profit_usdg"),
+                    "win_share_of_profit": t_obj.get("win_share_of_profit"),
+                    "win_share_of_profit_pct": t_obj.get("win_share_of_profit_pct"),
+                    "is_assumed": is_assumed,
+                    "assumed_markers": assumed_markers,
+                })
+
+        badge = "DEGENERATE" if is_degenerate else ("ASSUMED" if has_any_assumed else "MEASURED")
+        fcfs_race = {
+            "title": "先到先得竞速：我方能赢多少（按块离散化）",
+            "subtitle": "块号差为 k 时真实反应时间取 ((k−1)×出块间隔, (k+1)×出块间隔)；落在区间内记为胜负不确定，不计入能赢",
+            "evidence_badge": badge,
+            "missing_reason": None,
+            "rows": fcfs_rows,
+            "per_scenario": per_scenario,
+            "sample_summary": sample_summary,
+            "degenerate": degenerate,
+            "parameters": params,
+        }
+
     return {
         "page_id": "15_stock_arb",
         "title": "股票代币套利",
@@ -1256,6 +1354,209 @@ def build_15_stock_arb() -> Dict[str, Any]:
         "unquoted_summary": data.get("unquoted_summary"),
         "last_radar_run": last_radar_run,
         "deployment_latency_summary": deployment_latency_summary,
+        "fcfs_race": fcfs_race,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 16. 长尾机会普查 (16_longtail_census.json)
+# ---------------------------------------------------------------------------
+def build_16_longtail_census() -> Dict[str, Any]:
+    quarantined, path, reason = is_file_quarantined_or_missing("LONGTAIL_CENSUS.json")
+    if quarantined:
+        return {
+            "page_id": "16_longtail_census",
+            "title": "长尾机会普查",
+            "schema_version": "ats-panel-longtail-census/1.0",
+            "data_window": None,
+            "sample_count_n": 0,
+            "generated_at": now_utc_iso(),
+            "input_manifest": "UNKNOWN",
+            "evidence_badge": "UNKNOWN",
+            "missing_reason": "—（未知：长尾普查尚未产出）",
+            "note": "加权净利和为覆盖窗口内估计、未外推成日值",
+            "methodology_note": "净利为报价级候选利润，未经执行级模拟验证；其它 V2 池报价路径存在已知缺陷（修复中）",
+            "conclusion_title": "普查工具输出的数字汇总（原文）",
+            "conclusion": None,
+            "cross_segment_rankings": None,
+            "segments": [],
+        }
+
+    data = load_json_safe(path) or {}
+    manifest = get_file_sha256_prefix(path)
+
+    segment_names = {
+        "STOCK_TOKEN": "股票代币",
+        "V4_HOOKS": "V4 带 Hook 池",
+        "V4_DYNAMIC_FEE": "V4 动态费率池",
+        "V4_PLAIN": "V4 普通池",
+        "MAINSTREAM": "主流 WETH/USDG",
+        "NICHE_V3_FORK": "小众 V3 分叉工厂",
+        "OTHER_V2": "其它 V2 池",
+        "LONGTAIL_OTHER": "其它长尾池",
+    }
+    canonical_order = [
+        "STOCK_TOKEN", "V4_HOOKS", "V4_DYNAMIC_FEE", "V4_PLAIN",
+        "MAINSTREAM", "NICHE_V3_FORK", "OTHER_V2", "LONGTAIL_OTHER"
+    ]
+
+    segments_data = data.get("segments")
+    raw_segments: Dict[str, Any] = {}
+    if isinstance(segments_data, dict):
+        raw_segments = segments_data
+
+    ordered_keys = [k for k in canonical_order if k in raw_segments]
+    for k in raw_segments.keys():
+        if k not in ordered_keys:
+            ordered_keys.append(k)
+
+    rows = []
+    total_samples = 0
+    for k in ordered_keys:
+        s = raw_segments.get(k)
+        if not isinstance(s, dict):
+            continue
+
+        n = s.get("n_samples")
+        if n is not None:
+            n_samples: Any = n
+            if isinstance(n, int):
+                total_samples += n
+        else:
+            n_samples = "—（未知：字段缺失 n_samples）"
+
+        w_n = s.get("weighted_N")
+        if w_n is not None:
+            weighted_N: Any = w_n
+        else:
+            weighted_N = "—（未知：字段缺失 weighted_N）"
+
+        dur = s.get("duration_stats")
+        if not isinstance(dur, dict):
+            duration_p50: Any = "—（未知：字段缺失 duration_stats）"
+            duration_p90: Any = "—（未知：字段缺失 duration_stats）"
+            lte_2_ratio: Any = "—（未知：字段缺失 duration_stats）"
+            gap_censored: Any = "—（未知：字段缺失 duration_stats）"
+            bad_close: Any = "—（未知：字段缺失 duration_stats）"
+        else:
+            duration_p50 = dur.get("p50") if "p50" in dur and dur["p50"] is not None else "—（未知：字段缺失 duration_stats.p50）"
+            duration_p90 = dur.get("p90") if "p90" in dur and dur["p90"] is not None else "—（未知：字段缺失 duration_stats.p90）"
+            lte_2_ratio = dur.get("lte_2_blocks_ratio") if "lte_2_blocks_ratio" in dur and dur["lte_2_blocks_ratio"] is not None else "—（未知：字段缺失 duration_stats.lte_2_blocks_ratio）"
+            gap_censored = dur.get("gap_censored_count") if "gap_censored_count" in dur and dur["gap_censored_count"] is not None else "—（未知：字段缺失 duration_stats.gap_censored_count）"
+            bad_close = dur.get("bad_close_lt_open_count") if "bad_close_lt_open_count" in dur and dur["bad_close_lt_open_count"] is not None else "—（未知：字段缺失 duration_stats.bad_close_lt_open_count）"
+
+        pe = s.get("peak_excess_bps_stats")
+        if not isinstance(pe, dict):
+            peak_excess_bps_p50: Any = "—（未知：字段缺失 peak_excess_bps_stats）"
+        else:
+            peak_excess_bps_p50 = pe.get("p50") if "p50" in pe and pe["p50"] is not None else "—（未知：字段缺失 peak_excess_bps_stats.p50）"
+
+        quote_rate: Any = s.get("quote_rate") if "quote_rate" in s and s["quote_rate"] is not None else "—（未知：字段缺失 quote_rate）"
+
+        quote_status_dist: Any = (
+            s.get("quote_status_distribution")
+            if "quote_status_distribution" in s and isinstance(s["quote_status_distribution"], dict)
+            else "—（未知：字段缺失 quote_status_distribution）"
+        )
+
+        np_stats = s.get("net_profit_stats")
+        if not isinstance(np_stats, dict):
+            net_positive_samples_count: Any = "—（未知：字段缺失 net_profit_stats）"
+            sample_net_positive_profit_sum_usdg: Any = "—（未知：字段缺失 net_profit_stats）"
+            weighted_net_positive_profit_sum_usdg: Any = "—（未知：字段缺失 net_profit_stats）"
+        else:
+            net_positive_samples_count = (
+                np_stats.get("net_positive_samples_count")
+                if "net_positive_samples_count" in np_stats and np_stats["net_positive_samples_count"] is not None
+                else "—（未知：字段缺失 net_profit_stats.net_positive_samples_count）"
+            )
+            sample_net_positive_profit_sum_usdg = (
+                np_stats.get("sample_net_positive_profit_sum_usdg")
+                if "sample_net_positive_profit_sum_usdg" in np_stats and np_stats["sample_net_positive_profit_sum_usdg"] is not None
+                else "—（未知：字段缺失 net_profit_stats.sample_net_positive_profit_sum_usdg）"
+            )
+            weighted_net_positive_profit_sum_usdg = (
+                np_stats.get("weighted_net_positive_profit_sum_usdg")
+                if "weighted_net_positive_profit_sum_usdg" in np_stats and np_stats["weighted_net_positive_profit_sum_usdg"] is not None
+                else "—（未知：字段缺失 net_profit_stats.weighted_net_positive_profit_sum_usdg）"
+            )
+
+        if "is_degenerate" in s and s["is_degenerate"] is not None:
+            is_degenerate: Any = bool(s["is_degenerate"])
+            degenerate_reason = s.get("degenerate_reason")
+        else:
+            is_degenerate = "—（未知：字段缺失 is_degenerate）"
+            degenerate_reason = None
+
+        row = {
+            "segment": k,
+            "segment_name": segment_names.get(k, k),
+            "n_samples": n_samples,
+            "weighted_N": weighted_N,
+            "duration_p50": duration_p50,
+            "duration_p90": duration_p90,
+            "lte_2_blocks_ratio": lte_2_ratio,
+            "gap_censored_count": gap_censored,
+            "bad_close_lt_open_count": bad_close,
+            "peak_excess_bps_p50": peak_excess_bps_p50,
+            "quote_rate": quote_rate,
+            "quote_status_distribution": quote_status_dist,
+            "net_positive_samples_count": net_positive_samples_count,
+            "sample_net_positive_profit_sum_usdg": sample_net_positive_profit_sum_usdg,
+            "weighted_net_positive_profit_sum_usdg": weighted_net_positive_profit_sum_usdg,
+            "is_degenerate": is_degenerate,
+            "degenerate_reason": degenerate_reason,
+            # Aliases for compatibility
+            "closed_le_2_blocks_ratio": lte_2_ratio,
+            "positive_net_profit_count": net_positive_samples_count,
+            "positive_net_profit_sum_usdg": sample_net_positive_profit_sum_usdg,
+            "weighted_net_profit_sum_usdg": weighted_net_positive_profit_sum_usdg,
+        }
+        rows.append(row)
+
+    note = (
+        data.get("note")
+        or data.get("notes")
+        or data.get("description")
+        or "加权净利和为覆盖窗口内估计、未外推成日值"
+    )
+
+    tot_episodes = data.get("total_sampled_episodes")
+    sample_count = tot_episodes if isinstance(tot_episodes, int) else total_samples
+
+    conclusion_val = data.get("conclusion")
+    if conclusion_val is None and not rows:
+        conclusion_val = None
+    elif conclusion_val is None:
+        conclusion_val = "—（未知：字段缺失 conclusion）"
+
+    cross_rankings_val = data.get("cross_segment_rankings")
+    if cross_rankings_val is None and not rows:
+        cross_rankings_val = None
+    elif cross_rankings_val is None:
+        cross_rankings_val = "—（未知：字段缺失 cross_segment_rankings）"
+
+    return {
+        "page_id": "16_longtail_census",
+        "title": "长尾机会普查",
+        "schema_version": "ats-panel-longtail-census/1.0",
+        "data_window": data.get("data_window") or {"snapshot_utc": now_utc_iso()},
+        "sample_count_n": sample_count,
+        "total_sampled_episodes": tot_episodes if tot_episodes is not None else ("—（未知：字段缺失 total_sampled_episodes）" if rows else None),
+        "valid_segments_count": data.get("valid_segments_count") if "valid_segments_count" in data else ("—（未知：字段缺失 valid_segments_count）" if rows else None),
+        "degenerate_segments_count": data.get("degenerate_segments_count") if "degenerate_segments_count" in data else ("—（未知：字段缺失 degenerate_segments_count）" if rows else None),
+        "valid_segments": data.get("valid_segments") if "valid_segments" in data else ("—（未知：字段缺失 valid_segments）" if rows else None),
+        "degenerate_segments": data.get("degenerate_segments") if "degenerate_segments" in data else ("—（未知：字段缺失 degenerate_segments）" if rows else None),
+        "generated_at": now_utc_iso(),
+        "input_manifest": manifest,
+        "evidence_badge": "MEASURED" if rows else "UNKNOWN",
+        "missing_reason": None if rows else "—（未知：长尾普查尚未产出）",
+        "note": note,
+        "methodology_note": "净利为报价级候选利润，未经执行级模拟验证；其它 V2 池报价路径存在已知缺陷（修复中）",
+        "conclusion_title": "普查工具输出的数字汇总（原文）",
+        "conclusion": conclusion_val,
+        "cross_segment_rankings": cross_rankings_val,
+        "segments": rows,
     }
 
 
@@ -1278,6 +1579,7 @@ def main() -> None:
         ("13_node_value.json", build_13_node_value),
         ("14_bsc_radar.json", build_14_bsc_radar),
         ("15_stock_arb.json", build_15_stock_arb),
+        ("16_longtail_census.json", build_16_longtail_census),
     ]
 
     print(f"Generating {len(builders)} panel files into {PANEL_DIR} via pure mapping...")

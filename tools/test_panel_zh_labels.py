@@ -406,5 +406,85 @@ def test_h_r3_new_radar_fields_and_enums() -> None:
         assert py_zh_text(f"依据: {e}", glossary=glossary) == f"依据: {expected_zh}"
 
 
+def test_i_r4_fcfs_and_longtail_fields_and_enums() -> None:
+    """(i) Verifies R4 FCFS and Longtail Census fields and enums match exact specified translations."""
+    glossary = extract_glossary_from_app_js()
+    fixture = load_fixture()
+
+    expected_fields = {
+        "win_count": "确定能赢笔数",
+        "tie_uncertain_count": "胜负不确定笔数",
+        "lose_count": "确定输笔数",
+        "win_share_of_profit_pct": "确定能赢占比",
+        "same_block_close": "同块关闭",
+        "censored": "删失",
+        "unclosed": "未关闭",
+    }
+    for k, expected_zh in expected_fields.items():
+        assert k in fixture["keys"], f"New field {k} missing from fixture keys"
+        lbl, mode = py_zh_label(k, glossary)
+        assert mode == "exact", f"New field {k} should be an exact match in fields"
+        assert lbl == expected_zh, f"Mismatch for field {k}: got {lbl}, expected {expected_zh}"
+
+    expected_enums = {
+        "UNKNOWN_CLOSER": "未知抢先成交者",
+        "TIE_UNCERTAIN": "胜负不确定",
+        "WIN": "胜",
+        "LOSE": "负",
+        "STOCK_TOKEN": "股票代币",
+        "V4_HOOKS": "V4 带 Hook 池",
+        "V4_DYNAMIC_FEE": "V4 动态费率池",
+        "V4_PLAIN": "V4 普通池",
+        "MAINSTREAM": "主流 WETH/USDG",
+        "NICHE_V3_FORK": "小众 V3 分叉工厂",
+        "OTHER_V2": "其它 V2 池",
+        "LONGTAIL_OTHER": "其它长尾池",
+    }
+    for e, expected_zh in expected_enums.items():
+        assert e in fixture["enums"], f"New enum {e} missing from fixture enums"
+        assert glossary["enums"].get(e) == expected_zh, f"Mismatch for enum {e}: got {glossary['enums'].get(e)}, expected {expected_zh}"
+        assert py_zh_text(f"分类: {e}", glossary=glossary) == f"分类: {expected_zh}"
+
+
+def test_j_r4b_longtail_census_fields_and_enums() -> None:
+    """(j) Verifies R4b Longtail Census real output fields and enums match exact specified translations."""
+    glossary = extract_glossary_from_app_js()
+    fixture = load_fixture()
+
+    expected_fields = {
+        "duration_p50": "存续块数中位数",
+        "duration_p90": "存续块数 90 分位",
+        "duration_stats": "存续统计",
+        "lte_2_blocks_ratio": "≤2 块关闭占比",
+        "gap_censored_count": "缺口删失计数",
+        "bad_close_lt_open_count": "关闭早于开启坏数据计数",
+        "quote_status_distribution": "报价状态分布",
+        "sample_net_positive_profit_sum_usdg": "样本净利和（USDG）",
+        "weighted_net_positive_profit_sum_usdg": "加权净利和（USDG）",
+        "total_sampled_episodes": "采样机会总数",
+        "valid_segments_count": "有效分段数",
+        "degenerate_segments_count": "样本不足分段数",
+        "valid_segments": "有效分段",
+        "degenerate_segments": "样本不足分段",
+        "cross_segment_rankings": "跨分段排名",
+        "methodology_note": "方法说明",
+        "conclusion_title": "结论标题",
+    }
+    for k, expected_zh in expected_fields.items():
+        assert k in fixture["keys"], f"New field {k} missing from fixture keys"
+        lbl, mode = py_zh_label(k, glossary)
+        assert mode == "exact", f"New field {k} should be an exact match in fields"
+        assert lbl == expected_zh, f"Mismatch for field {k}: got {lbl}, expected {expected_zh}"
+
+    expected_enums = {
+        "QUOTER_REVERT": "报价回滚",
+        "UNPRICED_TOKEN_PAIR": "未定价交易对",
+    }
+    for e, expected_zh in expected_enums.items():
+        assert e in fixture["enums"], f"New enum {e} missing from fixture enums"
+        assert glossary["enums"].get(e) == expected_zh, f"Mismatch for enum {e}: got {glossary['enums'].get(e)}, expected {expected_zh}"
+        assert py_zh_text(f"状态: {e}", glossary=glossary) == f"状态: {expected_zh}"
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
