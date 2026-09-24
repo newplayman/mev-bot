@@ -1,0 +1,26 @@
+{
+  "pools": {
+    "0xa3a7494ba9aff9b7936bd3cb07d120abe2e9ef90": {
+      "pool": "0xa3a7494ba9aff9b7936bd3cb07d120abe2e9ef90",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x1fcbc77a759e502e36836b7787c9a8b4f5da666c",
+      "fee": 0,
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "is_v3": false,
+      "status": "RESOLVED",
+      "venue": "other_v2_factory_0x8bceaa40",
+      "swap_events_count": 118
+    },
+    "0xea7ba72be3baab20546bfda880b7e285e5a51168": {
+      "pool": "0xea7ba72be3baab20546bfda880b7e285e5a51168",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x1fcbc77a759e502e36836b7787c9a8b4f5da666c",
+      "fee": 0,
+      "factory": "0xe7206ecac3a51afe7e6179182ad4130a26068dd1",
+      "is_v3": false,
+      "status": "RESOLVED",
+      "venue": "other_v2_factory_0xe7206eca",
+      "swap_events_count": 29
+    }
+  }
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Robinhood Two-Pool/Cross-Pool Arbitrage Radar Hourly Incremental Timer
+Requires=rh-radar-hourly.service
+
+[Timer]
+OnCalendar=*-*-* *:52:00
+OnBootSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
