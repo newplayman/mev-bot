@@ -78,7 +78,12 @@ SWAP_EVENT_NAMES: Set[str] = {
     "PancakeV4_Swap",
     "PancakeInfinity_CL_Swap",
 }
-UNRESOLVABLE_VENUE_EVENTS: Set[str] = {"PancakeV4_Swap", "PancakeInfinity_CL_Swap"}
+POOL_ID_KEYED_VENUE_EVENTS: Set[str] = {"PancakeV4_Swap", "PancakeInfinity_CL_Swap"}
+# R14-BSCMETA2: these events carry no on-chain pool ADDRESS metadata (a single
+# PoolManager singleton emits Swap for every pool of that venue); resolution
+# instead requires a pool_meta entry keyed by the full 32-byte pool_id hex
+# string (as produced by tools/bsc_pool_meta_v2_fetch.py's PoolKey probe). A
+# pool_id absent from pool_meta still falls back to V4_OR_INFINITY_POOL_ID_UNRESOLVED.
 
 VENUE_SHORT_NAME = {
     "PancakeV2_Swap": "V2",
@@ -130,8 +135,38 @@ def build_leg(parsed_ev: Dict[str, Any], pool_meta: Dict[str, Dict[str, Any]]) -
     ev_name = parsed_ev.get("event_name")
     pool_addr = (parsed_ev.get("pool") or "").lower()
 
-    if ev_name in UNRESOLVABLE_VENUE_EVENTS:
-        return None, "V4_OR_INFINITY_POOL_ID_UNRESOLVED"
+    if ev_name in POOL_ID_KEYED_VENUE_EVENTS:
+        pool_id = (parsed_ev.get("pool_id") or "").lower()
+        meta = pool_meta.get(pool_id) if pool_id else None
+        if not meta or not meta.get("token0") or not meta.get("token1"):
+            return None, "V4_OR_INFINITY_POOL_ID_UNRESOLVED"
+
+        t0 = meta["token0"].lower()
+        t1 = meta["token1"].lower()
+        venue = VENUE_SHORT_NAME.get(ev_name, ev_name)
+        a0 = parsed_ev.get("amount0", 0) or 0
+        a1 = parsed_ev.get("amount1", 0) or 0
+        if a0 > 0 and a1 < 0:
+            token_in, amount_in, token_out, amount_out = t0, a0, t1, abs(a1)
+        elif a0 < 0 and a1 > 0:
+            token_in, amount_in, token_out, amount_out = t1, a1, t0, abs(a0)
+        else:
+            return None, "ZERO_OR_AMBIGUOUS_AMOUNT"
+
+        return (
+            {
+                "pool": pool_id,
+                "venue": venue,
+                "event_name": ev_name,
+                "token_in": token_in,
+                "amount_in": amount_in,
+                "token_out": token_out,
+                "amount_out": amount_out,
+                "sender": parsed_ev.get("sender"),
+                "to": parsed_ev.get("to") or parsed_ev.get("recipient"),
+            },
+            None,
+        )
 
     meta = pool_meta.get(pool_addr)
     if not meta or not meta.get("token0") or not meta.get("token1"):
@@ -241,6 +276,15 @@ def compute_realized_arb(
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
     whitelist_data = load_http_whitelist(http_whitelist_file)
     v3_whitelist_count = len(whitelist_data.get("singleton_addresses", {}).get("PancakeV3_Swap", []))
+    # R14-BSCMETA2: count pool_id-keyed (32-byte hex, i.e. len==66) entries with
+    # usable token0/token1 so the coverage note below is derived from the actual
+    # pool_meta contents passed in, never a stale hardcoded claim.
+    v4_infinity_resolved_poolid_count = sum(
+        1
+        for k, v in pool_meta.items()
+        if isinstance(k, str) and len(k) == 66 and k.startswith("0x")
+        and isinstance(v, dict) and v.get("token0") and v.get("token1")
+    )
 
     # IMPORTANT: do NOT derive wbnb_addr/usd_stable_addrs by scanning
     # quote_tokens_map (resolve_quote_tokens()'s output). That map also infers
@@ -663,9 +707,15 @@ def compute_realized_arb(
                 "produces no log at all and can only be inferred indirectly as a CHAIN_DISCONTINUITY in path_incomplete."
             ),
             "v4_infinity_cl_coverage_note": (
-                "PancakeV4 and PancakeInfinity CL are polled via one PoolManager singleton per venue covering all of that "
-                "venue's pools, but pool_meta.json has zero pool_id->token0/token1 entries for either venue, so every "
-                "V4/Infinity leg is unresolved and forces its tx into path_incomplete (reason V4_OR_INFINITY_POOL_ID_UNRESOLVED)."
+                f"PancakeV4 and PancakeInfinity CL are polled via one PoolManager singleton per venue covering all of that "
+                f"venue's pools; pool_meta currently has {v4_infinity_resolved_poolid_count} pool_id->token0/token1 "
+                + (
+                    "entries for either venue, so every V4/Infinity leg is unresolved and forces its tx into "
+                    "path_incomplete (reason V4_OR_INFINITY_POOL_ID_UNRESOLVED)."
+                    if v4_infinity_resolved_poolid_count == 0
+                    else "entries (from tools/bsc_pool_meta_v2_fetch.py's on-chain PoolKey probe); a leg whose pool_id is "
+                    "not among them still falls into path_incomplete (reason V4_OR_INFINITY_POOL_ID_UNRESOLVED)."
+                )
             ),
             "initiator_approximation": "tx.to is not available from a logs-only capture stream; top_10_initiators_approx uses the first leg's to/sender as a stated approximation, not the true transaction sender/contract.",
         },

@@ -134,10 +134,19 @@ def resolve_quote_tokens(
     quote_config: Optional[Dict[str, Any]],
     pool_meta: Dict[str, Dict[str, Any]],
 ) -> Optional[Dict[str, Dict[str, Any]]]:
-    """Resolves quote token addresses either from config table or inferred from pool metadata symbols.
+    """Resolves quote token addresses strictly from config/bsc_quote_tokens.toml's
+    configured `address` fields.
 
     Returns None if quote_config is None (triggering UNPRICED mode per rule).
     FORBIDDEN to hardcode contract addresses in code.
+
+    `pool_meta` is accepted only for call-signature compatibility with existing
+    callers (tools/bsc_realized_arb.py etc.) and is NOT used to infer a quote
+    token's address from a pool's on-chain symbol() string (R14-BSCMETA2: BSC
+    has scam/imitation tokens whose symbol() returns "WBNB"/"USDT"/etc. on an
+    unrelated contract; matching by symbol alone would silently treat such a
+    contract as the real anchor token). An address is trusted only when the
+    main reviewer has explicitly written it into the config table.
     """
     if quote_config is None:
         return None
@@ -145,7 +154,6 @@ def resolve_quote_tokens(
     resolved: Dict[str, Dict[str, Any]] = {}
     qt_section = quote_config.get("quote_tokens", {})
 
-    # 1. Configured entries with non-empty address
     for sym_key, entry in qt_section.items():
         if isinstance(entry, dict):
             addr = entry.get("address", "")
@@ -158,29 +166,6 @@ def resolve_quote_tokens(
                     "price_usd": entry.get("price_usd"),
                     "price_source": entry.get("price_source"),
                 }
-
-    # 2. For symbols in config table whose address is blank, infer from pool_meta symbols
-    for pool_addr, meta in pool_meta.items():
-        t0 = meta.get("token0")
-        s0 = (meta.get("token0_symbol") or "").upper()
-        t1 = meta.get("token1")
-        s1 = (meta.get("token1_symbol") or "").upper()
-
-        for t_addr, s in [(t0, s0), (t1, s1)]:
-            if t_addr and s and s in qt_section:
-                clean_addr = t_addr.lower()
-                if clean_addr not in resolved:
-                    entry = qt_section[s]
-                    dec = meta.get("token0_decimals" if t_addr == t0 else "token1_decimals")
-                    if dec is None and isinstance(entry, dict):
-                        dec = entry.get("decimals", 18)
-                    resolved[clean_addr] = {
-                        "symbol": s,
-                        "decimals": dec if dec is not None else 18,
-                        "is_anchor_usd": entry.get("is_anchor_usd", False) if isinstance(entry, dict) else False,
-                        "price_usd": entry.get("price_usd") if isinstance(entry, dict) else None,
-                        "price_source": entry.get("price_source") if isinstance(entry, dict) else None,
-                    }
 
     return resolved
 

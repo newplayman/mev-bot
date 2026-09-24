@@ -37,6 +37,7 @@ from tools.bsc_forward_analyze import (
     R2_TOPIC_SET_SHA256,
     R3_SUBSCRIPTION_GROUPS,
     R3_TOPIC_SET_SHA256,
+    resolve_quote_tokens,
 )
 from tools.bsc_pool_meta_fetch import (
     PoolMetaFetcher,
@@ -1145,6 +1146,125 @@ price_usd = 1.0
         self.assertIsNone(cyclic_missing["events"][0]["profit_usd"])
         self.assertAlmostEqual(cyclic_missing["events"][0]["profit_token"], 1.0, places=4)
 
+    def test_resolve_quote_tokens_ignores_blank_address_even_with_symbol_match(self):
+        """R14-BSCMETA2 regression: resolve_quote_tokens() must NEVER treat a pool's
+        on-chain symbol() string as proof of quote-token identity. BSC has
+        imitation/scam tokens whose symbol() returns "WBNB" on a contract that is
+        NOT the real WBNB. Before the fix, any pool_meta entry with
+        token0_symbol/token1_symbol matching a configured symbol key -- even one
+        whose `address` field was left blank in the TOML -- got silently resolved
+        to that blank-address symbol's price/anchor metadata. This test asserts
+        that a spoofed-symbol token address is absent from the resolved map, and
+        that resolving still works normally for a symbol with a real configured
+        address."""
+        real_wbnb = "0x" + "11" * 20
+        fake_wbnb = "0x" + "99" * 20  # imitation contract, symbol()=="WBNB"
+
+        quote_config = {
+            "quote_tokens": {
+                "WBNB": {"address": real_wbnb, "decimals": 18, "is_anchor_usd": False},
+                # FDUSD left blank in config, exactly like the real
+                # config/bsc_quote_tokens.toml template pending main-reviewer fill-in.
+                "FDUSD": {"address": "", "decimals": 18, "is_anchor_usd": True, "price_usd": 1.0},
+            }
+        }
+        pool_meta = {
+            "0xpool_spoofed_fdusd00000000000000000000000": {
+                "token0": fake_wbnb,
+                "token1": "0xsome_other_token000000000000000000000000",
+                "token0_symbol": "FDUSD",  # spoofed: symbol matches config key, address does not
+                "token1_symbol": "XYZ",
+            },
+        }
+
+        resolved = resolve_quote_tokens(quote_config, pool_meta)
+
+        self.assertIn(real_wbnb.lower(), resolved)
+        self.assertEqual(resolved[real_wbnb.lower()]["symbol"], "WBNB")
+        self.assertNotIn(fake_wbnb.lower(), resolved)
+        # Only the one explicitly-configured address is ever present -- a blank
+        # config address never gets backfilled from any pool's symbol string.
+        self.assertEqual(len(resolved), 1)
+
+    def test_quote_token_spoofed_symbol_stays_unpriced_end_to_end(self):
+        """End-to-end (analyze_forward_data, explicit manifest_data, zero network):
+        a closed-loop arb whose start/end token has a spoofed "WBNB" symbol() but
+        an address NOT present in config/bsc_quote_tokens.toml must be reported
+        UNPRICED, never priced off the real WBNB's price_source by symbol
+        coincidence."""
+        fake_wbnb = "0xfake000000000000000000000000000000000000"
+        token_b = "0xtokenb00000000000000000000000000000000000"
+        pool_1 = "0xpoolspoof100000000000000000000000000000000"
+        pool_2 = "0xpoolspoof200000000000000000000000000000000"
+
+        pool_meta = {
+            pool_1: {"token0": fake_wbnb, "token1": token_b, "token0_symbol": "WBNB", "token1_symbol": "XYZ", "fee": 2500},
+            pool_2: {"token0": fake_wbnb, "token1": token_b, "token0_symbol": "WBNB", "token1_symbol": "XYZ", "fee": 2500},
+        }
+
+        quote_config_path = self.test_dir / "bsc_quote_tokens_spoof.toml"
+        quote_config_path.write_text(
+            """
+[quote_tokens.WBNB]
+symbol = "WBNB"
+address = "0x0000000000000000000000000000000000beef"
+decimals = 18
+is_anchor_usd = false
+""",
+            encoding="utf-8",
+        )
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        attacker_addr = "0xattacker00000000000000000000000000000000"
+        lines = [
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 300,
+                "transactionHash": "0xarb_spoofed_wbnb",
+                "address": pool_1,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(6000 * 10**18):064x}",
+                "logIndex": 1,
+                "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 300,
+                "transactionHash": "0xarb_spoofed_wbnb",
+                "address": pool_2,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{0:064x}{(6000 * 10**18):064x}{(11 * 10**18):064x}{0:064x}",
+                "logIndex": 2,
+                "transactionIndex": 0,
+            },
+        ]
+        seg_file = self.test_dir / "segment_spoofed_wbnb.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+            quote_tokens_file=quote_config_path,
+            manifest_data={
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            },
+        )
+
+        cyclic = report["incumbent_behavior"]["cyclic_arbitrage"]
+        self.assertEqual(cyclic["candidate_count"], 1)
+        self.assertEqual(
+            cyclic["profit_distribution_usd"]["status"],
+            "UNPRICED",
+            "A pool whose symbol() spoofs WBNB but whose address is not in "
+            "config/bsc_quote_tokens.toml must never be priced via the real "
+            "WBNB's configured price_source.",
+        )
 
 
     def test_closed_loop_arbitrage_with_not_subscribed_events(self):

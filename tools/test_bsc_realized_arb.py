@@ -202,6 +202,56 @@ price_usd = 1.0
         self.assertEqual(pi["reason_breakdown"].get("V4_OR_INFINITY_POOL_ID_UNRESOLVED"), 2)
 
     # ------------------------------------------------------------------
+    def test_v4_and_infinity_legs_resolve_via_pool_id_keyed_metadata(self):
+        """R14-BSCMETA2: once pool_meta has a pool_id-keyed (32-byte hex key)
+        entry -- as produced by tools/bsc_pool_meta_v2_fetch.py's on-chain
+        PoolKey probe -- a V4/Infinity leg must resolve using it instead of
+        unconditionally falling into V4_OR_INFINITY_POOL_ID_UNRESOLVED."""
+        token_x = "0x" + "11" * 20
+        token_y = "0x" + "22" * 20
+        pool_id_1 = "0x" + "aa" * 32
+        pool_id_2 = "0x" + "bb" * 32
+        pool_meta = {
+            pool_id_1: {"pool_id": pool_id_1, "version": "V4", "token0": token_x, "token1": token_y, "pool_status": "OK"},
+            pool_id_2: {"pool_id": pool_id_2, "version": "Infinity_CL", "token0": token_y, "token1": token_x, "pool_status": "OK"},
+        }
+        topic_v4 = get_event_topic("PancakeV4_Swap")
+        topic_infinity = get_event_topic("PancakeInfinity_CL_Swap")
+        singleton_v4 = "0x28e2ea090877bf75740558f6bfb36a5ffee9e9df"
+        singleton_infinity = "0xa0ffb9c1ce1fe56963b0321b32e7a0302114058b"
+        sender = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+
+        amt0_leg1 = 10 * 10**18
+        amt1_leg1_neg = (1 << 256) - int(4 * 10**18)
+        amt0_leg2 = 4 * 10**18
+        amt1_leg2_neg = (1 << 256) - int(4.5 * 10**18)
+
+        lines = [
+            _header_line(400, 1_800_000_000),
+            {
+                "record_type": "log", "blockNumber": 400, "address": singleton_v4,
+                "topics": [topic_v4, pool_id_1, "0x000000000000000000000000" + sender[2:]],
+                "data": f"0x{amt0_leg1:064x}{amt1_leg1_neg:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "transactionHash": "0xv4infclosed", "logIndex": 1, "transactionIndex": 0,
+            },
+            {
+                "record_type": "log", "blockNumber": 400, "address": singleton_infinity,
+                "topics": [topic_infinity, pool_id_2, "0x000000000000000000000000" + sender[2:]],
+                "data": f"0x{amt0_leg2:064x}{amt1_leg2_neg:064x}{0:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "transactionHash": "0xv4infclosed", "logIndex": 2, "transactionIndex": 0,
+            },
+        ]
+        seg_file = self._write_segment("seg_v4_infinity_resolved.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(segment_files=[seg_file], pool_meta=pool_meta, quote_tokens_file=None, http_whitelist_file=None)
+
+        pi = report["path_incomplete"]
+        self.assertEqual(pi["reason_breakdown"].get("V4_OR_INFINITY_POOL_ID_UNRESOLVED", 0), 0)
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 1)
+        note = report["limitations"]["v4_infinity_cl_coverage_note"]
+        self.assertIn("2 pool_id->token0/token1", note)
+        self.assertNotIn("zero pool_id", note.lower())
+
+    # ------------------------------------------------------------------
     def test_path_incomplete_missing_pool_metadata(self):
         known_pool = "0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae"
         unknown_pool = "0xf6c42ccaa4381e4a4a1ecc201f9558f5e51ab506"
