@@ -1,0 +1,88 @@
+{
+  "schema_version": "ats-pool-registry/1.1",
+  "pools": {
+    "0x16679e2ac1a798865ecf1c1639e67693ddb1c220": {
+      "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 83,
+      "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0x1ac9db4a",
+      "swap_events_count": 23334
+    },
+    "0xb67259525e4e5f1526b3a008848a6fe3c9744321": {
+      "pool": "0xb67259525e4e5f1526b3a008848a6fe3c9744321",
+      "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token1": "0xded852de9fe9ba9b6f27f39e8e81cf851a5c79cc",
+      "fee": 10000,
+      "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "uniswap_v3",
+      "swap_events_count": 360
+    },
+    "0xbe76d5c8c10315cada33332109d15738d6192ed8": {
+      "pool": "0xbe76d5c8c10315cada33332109d15738d6192ed8",
+      "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token1": "0xded852de9fe9ba9b6f27f39e8e81cf851a5c79cc",
+      "fee": 6900,
+      "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "ramses_v3",
+      "swap_events_count": 292
+    },
+    "0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8": {
+      "pool": "0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 3000,
+      "factory": "0xe51960f1b45f1c9fb6d166e6a884f866fc70433b",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0xe51960f1",
+      "swap_events_count": 127
+    },
+    "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e": {
+      "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "token0": "0x0000000000000000000000000000000000000000",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 100,
+      "tickSpacing": 1,
+      "hooks": "0x0000000000000000000000000000000000000000",
+      "venue": "uniswap_v4",
+      "is_v4": true,
+      "status": "RESOLVED",
+      "resolved_via_tx": "0xf05c2474fc1fff6960f1f07ba192d2d4134a8090df2f9041d47966159caa2b94",
+      "swap_events_count": 53947
+    },
+    "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32": {
+      "pool": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+      "token0": "0x0000000000000000000000000000000000000000",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 460,
+      "tickSpacing": 9,
+      "hooks": "0x0000000000000000000000000000000000000000",
+      "venue": "uniswap_v4",
+      "is_v4": true,
+      "status": "RESOLVED",
+      "resolved_via_tx": "0x424413f25480977e7a72f5ed24e459d0e0af20456a958b196c900b4aec3e8c20",
+      "swap_events_count": 9428
+    },
+    "0x05c53aa8db4ac905381ba999d92a40a13fc0bc93b5d0a287ca16dc107bd8d11b": {
+      "pool": "0x05c53aa8db4ac905381ba999d92a40a13fc0bc93b5d0a287ca16dc107bd8d11b",
+      "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token1": "0xded852de9fe9ba9b6f27f39e8e81cf851a5c79cc",
+      "fee": 0,
+      "tickSpacing": 200,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "venue": "uniswap_v4",
+      "is_v4": true,
+      "status": "RESOLVED",
+      "resolved_via_tx": "0x9caa4a32a705a0497c1a42ed7de91a0091367ecb67b7083d5f6ccda4370c96b9",
+      "swap_events_count": 965
+    }
+  }
+}
