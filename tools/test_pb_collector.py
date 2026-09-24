@@ -182,7 +182,187 @@ min_disk_free_gb = 1.0
         self.assertEqual(aapl["li_index"], 337.00)
         self.assertAlmostEqual(aapl["li_basis"], 0.60)
         self.assertAlmostEqual(aapl["mark_spread"], -0.10)
-        self.assertAlmostEqual(aapl["funding_spread"], 0.00005 - 0.0032)
+        # Missing market_id must NOT fallback to base_interest_rate (audit F4); returns None + UNKNOWN_MISSING_MARKET_ID
+        self.assertIsNone(aapl["li_funding"])
+        self.assertIsNone(aapl["funding_spread"])
+        self.assertEqual(aapl["funding_comparison_status"], "UNKNOWN")
+        self.assertEqual(aapl["funding_join_status"], "UNKNOWN_MISSING_MARKET_ID")
+
+    def test_funding_response_change_changes_pairing_result(self):
+        hl_fixture = [
+            {"universe": [{"name": "xyz:AAPL", "szDecimals": 3}]},
+            [{"markPx": "337.50", "oraclePx": "337.00", "funding": "0.00005"}],
+        ]
+
+        li_base_ob = {
+            "order_book_details": [
+                {
+                    "symbol": "AAPL",
+                    "market_id": 113,
+                    "status": "active",
+                    "mark_price": "337.60",
+                    "index_price": "337.00",
+                    "base_interest_rate": "0.0032",
+                }
+            ]
+        }
+
+        # Run A: funding rate is 0.000100
+        li_fixture_a = {
+            "order_book": li_base_ob,
+            "funding_rates": {
+                "funding_rates": [
+                    {"market_id": 113, "exchange": "lighter", "symbol": "AAPL", "rate": 0.000100}
+                ]
+            },
+        }
+
+        # Run B: funding rate changes to 0.000450
+        li_fixture_b = {
+            "order_book": li_base_ob,
+            "funding_rates": {
+                "funding_rates": [
+                    {"market_id": 113, "exchange": "lighter", "symbol": "AAPL", "rate": 0.000450}
+                ]
+            },
+        }
+
+        with patch.object(self.collector, "fetch_hyperliquid", return_value=hl_fixture), \
+             patch.object(self.collector, "fetch_lighter", return_value=li_fixture_a), \
+             patch.object(self.collector, "read_pa_shared_exports", return_value=None), \
+             patch.object(self.collector, "fetch_yahoo_quotes", return_value={}), \
+             patch.object(self.collector, "fetch_bridge_quotes", return_value=None):
+            summary_a = self.collector.collect_cycle()
+
+        with patch.object(self.collector, "fetch_hyperliquid", return_value=hl_fixture), \
+             patch.object(self.collector, "fetch_lighter", return_value=li_fixture_b), \
+             patch.object(self.collector, "read_pa_shared_exports", return_value=None), \
+             patch.object(self.collector, "fetch_yahoo_quotes", return_value={}), \
+             patch.object(self.collector, "fetch_bridge_quotes", return_value=None):
+            summary_b = self.collector.collect_cycle()
+
+        pair_a = summary_a["matched_pairs"][0]
+        pair_b = summary_b["matched_pairs"][0]
+
+        self.assertEqual(pair_a["li_funding"], 0.000100)
+        self.assertEqual(pair_b["li_funding"], 0.000450)
+        self.assertAlmostEqual(pair_a["funding_spread"], 0.00005 - 0.000100)
+        self.assertAlmostEqual(pair_b["funding_spread"], 0.00005 - 0.000450)
+        self.assertNotEqual(pair_a["funding_spread"], pair_b["funding_spread"])
+        self.assertEqual(pair_a["funding_join_status"], "JOINED_OK")
+        self.assertEqual(pair_b["funding_join_status"], "JOINED_OK")
+
+    def test_missing_funding_returns_unknown_and_null(self):
+        hl_fixture = [
+            {"universe": [{"name": "xyz:AAPL", "szDecimals": 3}]},
+            [{"markPx": "337.50", "oraclePx": "337.00", "funding": "0.00005"}],
+        ]
+
+        li_fixture_missing = {
+            "order_book": {
+                "order_book_details": [
+                    {
+                        "symbol": "AAPL",
+                        "market_id": 113,
+                        "status": "active",
+                        "mark_price": "337.60",
+                        "index_price": "337.00",
+                        "base_interest_rate": "0.0032",
+                    }
+                ]
+            },
+            "funding_rates": {"funding_rates": []},  # Empty funding rates
+        }
+
+        with patch.object(self.collector, "fetch_hyperliquid", return_value=hl_fixture), \
+             patch.object(self.collector, "fetch_lighter", return_value=li_fixture_missing), \
+             patch.object(self.collector, "read_pa_shared_exports", return_value=None), \
+             patch.object(self.collector, "fetch_yahoo_quotes", return_value={}), \
+             patch.object(self.collector, "fetch_bridge_quotes", return_value=None):
+            summary = self.collector.collect_cycle()
+
+        pair = summary["matched_pairs"][0]
+        # Missing funding must retain null/None and NOT default to 0.0 or base_interest_rate
+        self.assertIsNone(pair["li_funding"])
+        self.assertIsNone(pair["funding_spread"])
+        self.assertEqual(pair["funding_comparison_status"], "UNKNOWN")
+        self.assertEqual(pair["funding_join_status"], "UNKNOWN_MISSING_FUNDING")
+
+    def test_reject_same_name_different_contract(self):
+        # Order book has market_id 113 for AAPL, but funding rates has market_id 999 for AAPL
+        li_item = {
+            "symbol": "AAPL",
+            "market_id": 113,
+            "status": "active",
+            "base_interest_rate": "0.0032",
+        }
+        funding_rates_raw = {
+            "funding_rates": [
+                {"market_id": 999, "exchange": "lighter", "symbol": "AAPL", "rate": 0.000032}
+            ]
+        }
+
+        rate, match, status = self.collector.join_lighter_funding(li_item, funding_rates_raw)
+        self.assertIsNone(rate)
+        self.assertIsNone(match)
+        self.assertEqual(status, "UNKNOWN_NO_MATCH")
+
+    def test_bid_ask_separation_and_distinct_timestamps(self):
+        hl_fixture = [
+            {"universe": [{"name": "xyz:AAPL", "szDecimals": 3}]},
+            [
+                {
+                    "markPx": "337.50",
+                    "oraclePx": "337.00",
+                    "funding": "0.00005",
+                    "impactPxs": ["337.45", "337.55"],
+                }
+            ],
+        ]
+
+        li_fixture = {
+            "order_book": {
+                "order_book_details": [
+                    {
+                        "symbol": "AAPL",
+                        "market_id": 113,
+                        "status": "active",
+                        "mark_price": "337.60",
+                        "index_price": "337.00",
+                    }
+                ]
+            },
+            "funding_rates": {
+                "funding_rates": [
+                    {"market_id": 113, "exchange": "lighter", "symbol": "AAPL", "rate": 0.000032}
+                ]
+            },
+        }
+
+        with patch.object(self.collector, "fetch_hyperliquid", return_value=hl_fixture), \
+             patch.object(self.collector, "fetch_lighter", return_value=li_fixture), \
+             patch.object(self.collector, "read_pa_shared_exports", return_value=None), \
+             patch.object(self.collector, "fetch_yahoo_quotes", return_value={}), \
+             patch.object(self.collector, "fetch_bridge_quotes", return_value=None):
+            summary = self.collector.collect_cycle()
+
+        pair = summary["matched_pairs"][0]
+        # Hyperliquid executable bid/ask from impactPxs separated from markPx
+        self.assertEqual(pair["hl_mark"], 337.50)
+        self.assertEqual(pair["hl_bid"], 337.45)
+        self.assertEqual(pair["hl_ask"], 337.55)
+
+        # Lighter mark separated, bid/ask is None (null)
+        self.assertEqual(pair["li_mark"], 337.60)
+        self.assertIsNone(pair["li_bid"])
+        self.assertIsNone(pair["li_ask"])
+
+        # Separate timestamps and sources recorded
+        self.assertIn("hl_timestamp", pair)
+        self.assertIn("li_timestamp", pair)
+        self.assertEqual(pair["hl_source"], "hyperliquid")
+        self.assertEqual(pair["li_source"], "lighter")
+        self.assertEqual(pair["li_market_id"], 113)
 
 
 if __name__ == "__main__":

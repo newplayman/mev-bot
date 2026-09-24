@@ -26,11 +26,26 @@ import signal
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import tomllib
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+try:
+    from tools.pb_pairing import (
+        join_lighter_funding as shared_join_lighter_funding,
+        build_matched_pairs_from_payloads,
+        parse_price,
+    )
+except ModuleNotFoundError:
+    from pb_pairing import (
+        join_lighter_funding as shared_join_lighter_funding,
+        build_matched_pairs_from_payloads,
+        parse_price,
+    )
 
 logging.basicConfig(
     level=logging.INFO,
@@ -377,6 +392,15 @@ class PBCollector:
         self.write_raw_record("pa_shared_exports", str(self.shared_exports_dir), 200, 0.0, json.dumps(result), result)
         return result
 
+    @staticmethod
+    def join_lighter_funding(li_item: dict, funding_rates_raw: Any) -> Tuple[Optional[float], Optional[dict], str]:
+        """
+        Join captured Lighter funding rates response with order book market by market_id and symbol.
+        NOTE: base_interest_rate in order_book_details is NOT funding rate (audit F4); never fallback to base_interest_rate.
+        Missing market_id or funding rates strictly returns None and UNKNOWN status.
+        """
+        return shared_join_lighter_funding(li_item, funding_rates_raw)
+
     def collect_cycle(self) -> dict:
         """Run a single end-to-end collection cycle."""
         if not self.check_disk_space():
@@ -392,8 +416,10 @@ class PBCollector:
         }
 
         # 1. Fetch Hyperliquid
+        hl_fetched_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
         hl_raw = self.fetch_hyperliquid()
         # 2. Fetch Lighter
+        li_fetched_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
         li_raw = self.fetch_lighter()
         # 3. Read P-A Exports
         pa_data = self.read_pa_shared_exports()
@@ -407,52 +433,20 @@ class PBCollector:
         # 5. Fetch Bridge Quotes (every 10m)
         self.fetch_bridge_quotes()
 
-        # Parse and match common pairs
+        # Parse and match common pairs using shared deterministic pairing logic
         matched_pairs = []
         if hl_raw and li_raw:
             try:
-                hl_universe = hl_raw[0].get("universe", [])
-                hl_ctxs = hl_raw[1] if len(hl_raw) > 1 else []
-                hl_map = {}
-                for u, c in zip(hl_universe, hl_ctxs):
-                    # coin format xyz:TICKER
-                    sym = u["name"].split(":", 1)[1] if ":" in u["name"] else u["name"]
-                    hl_map[sym] = {"u": u, "c": c}
-
-                li_books = li_raw.get("order_book", {}).get("order_book_details", [])
-                li_map = {b["symbol"]: b for b in li_books if b.get("status") == "active"}
-
-                for s in self.primary_symbols:
-                    if s in hl_map and s in li_map:
-                        hl_item = hl_map[s]
-                        li_item = li_map[s]
-
-                        hl_mark = float(hl_item["c"].get("markPx", 0.0) or 0.0)
-                        hl_oracle = float(hl_item["c"].get("oraclePx", 0.0) or 0.0)
-                        hl_funding = float(hl_item["c"].get("funding", 0.0) or 0.0)
-
-                        li_mark = float(li_item.get("mark_price", 0.0) or 0.0)
-                        li_oracle = float(li_item.get("index_price", 0.0) or 0.0)
-                        li_funding = float(li_item.get("base_interest_rate", 0.0) or 0.0)
-
-                        # Basis = mark - index
-                        hl_basis = hl_mark - hl_oracle if hl_oracle > 0 else 0.0
-                        li_basis = li_mark - li_oracle if li_oracle > 0 else 0.0
-
-                        matched_pairs.append({
-                            "symbol": s,
-                            "hl_mark": hl_mark,
-                            "hl_index": hl_oracle,
-                            "hl_funding": hl_funding,
-                            "hl_basis": hl_basis,
-                            "li_mark": li_mark,
-                            "li_index": li_oracle,
-                            "li_funding": li_funding,
-                            "li_basis": li_basis,
-                            "funding_spread": hl_funding - li_funding,
-                            "mark_spread": hl_mark - li_mark,
-                            "yahoo_ref_px": yahoo_quotes.get(s, {}).get("regularMarketPrice"),
-                        })
+                matched_pairs = build_matched_pairs_from_payloads(
+                    hl_raw=hl_raw,
+                    li_raw=li_raw,
+                    hl_timestamp=hl_fetched_at,
+                    li_timestamp=li_fetched_at,
+                    hl_source="hyperliquid",
+                    li_source="lighter",
+                    symbols=self.primary_symbols,
+                    yahoo_quotes=yahoo_quotes,
+                )
             except Exception as e:
                 logger.error(f"Error parsing matched pairs: {e}")
                 self.record_gap("matcher", "pairs", "PARSE_ERROR", {"error": str(e)})
