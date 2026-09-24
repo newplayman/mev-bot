@@ -1,0 +1,73 @@
+{
+  "_meta": {
+    "synthetic_test_fixture": false,
+    "source": "来源于生产 Q0 报告原样截取 (reports/audit8/TRIANGULAR_Q0.json)",
+    "description": "Verbatim production episode ep-tri-71194319-7105 for triangular testing"
+  },
+  "episode": {
+    "episode_id": "ep-tri-71194319-7105",
+    "type": "TRIANGULAR",
+    "cycle_label": "WETH->USDG->0xe8ff...a791",
+    "cycle_tokens": [
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "0xe8ffd7e24187f72afb08d75b1bb13088a989a791"
+    ],
+    "pools": [
+      "0x6356d82a3d7b9223764339b5f50e7ed01641fb30",
+      "0x4e90fd96ad885eb51583671f777036cb920b9d8d",
+      "0x98ee4aa349d837961abede0ed2aa121f161668b6"
+    ],
+    "direction": "FORWARD",
+    "open_block": 71194319,
+    "open_date": "2026-09-24",
+    "open_tx": "0x0345d22bd047b035877cd66a8e3770a95e0a3f20215ec6d90dfd372346c37413",
+    "trigger_tx": "0x0345d22bd047b035877cd66a8e3770a95e0a3f20215ec6d90dfd372346c37413",
+    "open_P": 1.057804,
+    "max_P": 1.057804,
+    "gap_bps": 578.04,
+    "hurdle_bps": 135.0,
+    "excess_bps": 443.04,
+    "peak_excess_bps": 443.04,
+    "last_block": 71194319,
+    "last_tx": "0x0345d22bd047b035877cd66a8e3770a95e0a3f20215ec6d90dfd372346c37413",
+    "close_block": 71194319,
+    "close_tx": "0x0345d22bd047b035877cd66a8e3770a95e0a3f20215ec6d90dfd372346c37413",
+    "duration_blocks": 1
+  },
+  "resolved_pools": {
+    "0x6356d82a3d7b9223764339b5f50e7ed01641fb30": {
+      "pool": "0x6356d82a3d7b9223764339b5f50e7ed01641fb30",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 500,
+      "factory": "0x0ec554f0bff0be6c99d1e95c8015bb0950f6a2c7",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0x0ec554f0",
+      "swap_events_count": 1115
+    },
+    "0x4e90fd96ad885eb51583671f777036cb920b9d8d": {
+      "pool": "0x4e90fd96ad885eb51583671f777036cb920b9d8d",
+      "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token1": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+      "fee": 3000,
+      "factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0x5481864d",
+      "swap_events_count": 129
+    },
+    "0x98ee4aa349d837961abede0ed2aa121f161668b6": {
+      "pool": "0x98ee4aa349d837961abede0ed2aa121f161668b6",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+      "fee": 10000,
+      "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0x1ac9db4a",
+      "swap_events_count": 302
+    }
+  }
+}

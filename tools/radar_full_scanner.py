@@ -146,6 +146,78 @@ def decode_v4_swap_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
+def parse_pool_price_from_log(
+    log: Dict[str, Any],
+    pool_meta: Dict[str, Any],
+    pair: Tuple[str, str],
+) -> Optional[float]:
+    """
+    Parses midprice / execution price from an EVM event log:
+    - Uniswap V4 PoolManager Swap (topic0: 0x40e9cecb...)
+    - Uniswap V3 / Pancakeswap V3 Swap (topic0: 0xc42079f9..., 0x19b47279...)
+    - Uniswap V2 Sync (topic0: 0x1c411e9a...)
+    - Uniswap V2 Swap (topic0: 0xd78ad95f...)
+    Returns price normalized as units of pair[1] per 1 unit of pair[0], or None.
+    """
+    topics = log.get("topics", [])
+    if not topics:
+        return None
+    t0 = topics[0].lower()
+    data_hex = log.get("data", "")
+    if data_hex.startswith("0x"):
+        data_hex = data_hex[2:]
+
+    norm_t0 = normalize_token_addr(pool_meta.get("token0", ""))
+    norm_t1 = normalize_token_addr(pool_meta.get("token1", ""))
+
+    raw_ratio: Optional[float] = None
+
+    # Uniswap V4 PoolManager Swap
+    if t0 == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f":
+        v4_dec = decode_v4_swap_log(log)
+        if v4_dec:
+            sqrt_p = v4_dec["sqrtPriceX96"]
+            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
+                raw_ratio = (sqrt_p / (2**96)) ** 2
+    # Uniswap V3 Swap
+    elif t0 in (
+        "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
+    ):
+        if len(data_hex) >= 192:
+            sqrt_p = int(data_hex[128:192], 16)
+            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
+                raw_ratio = (sqrt_p / (2**96)) ** 2
+    # Uniswap V2 Sync
+    elif t0 == "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1":
+        if len(data_hex) >= 128:
+            r0 = int(data_hex[0:64], 16)
+            r1 = int(data_hex[64:128], 16)
+            if r0 > 0 and r1 > 0:
+                raw_ratio = r1 / r0
+    # Uniswap V2 Swap (legacy fallback)
+    elif t0 == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822":
+        if len(data_hex) >= 256:
+            a0_in = int(data_hex[0:64], 16)
+            a1_in = int(data_hex[64:128], 16)
+            a0_out = int(data_hex[128:192], 16)
+            a1_out = int(data_hex[192:256], 16)
+            a0 = a0_in if a0_in > 0 else a0_out
+            a1 = a1_out if a0_in > 0 else a1_in
+            if a0 > 0 and a1 > 0:
+                raw_ratio = a1 / a0
+
+    if raw_ratio is None or raw_ratio <= 0:
+        return None
+
+    if norm_t0 == pair[0] and norm_t1 == pair[1]:
+        return raw_ratio
+    elif norm_t0 == pair[1] and norm_t1 == pair[0]:
+        return 1.0 / raw_ratio if raw_ratio > 0 else None
+    return None
+
+
+
 def decode_revert_error_selector(revert_hex: str) -> str:
     """Decodes standard EVM and Uniswap V4 error selector from raw revert data."""
     clean = (revert_hex or "").strip().lower()
@@ -476,59 +548,7 @@ def scan_episodes(
 
                     b_num = int(log.get("blockNumber", "0x0"), 16)
                     tx_hash = log.get("transactionHash", "")
-                    data_hex = log.get("data", "")[2:]
-                    price: Optional[float] = None
-
-                    # Uniswap V4 PoolManager Swap
-                    if t0 == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f":
-                        v4_dec = decode_v4_swap_log(log)
-                        if v4_dec:
-                            sqrt_p = v4_dec["sqrtPriceX96"]
-                            # Exclude boundary ticks where pool is drained / inactive (MIN_SQRT_RATIO .. MAX_SQRT_RATIO)
-                            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
-                                raw_ratio = (sqrt_p / (2**96)) ** 2
-                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
-                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
-                                pair = pool_to_pair[p_id]
-                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
-                                    price = raw_ratio
-                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
-                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
-                    # Uniswap V3 Swap
-                    elif t0 in (
-                        "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
-                        "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
-                    ):
-                        if len(data_hex) >= 192:
-                            sqrt_p = int(data_hex[128:192], 16)
-                            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
-                                raw_ratio = (sqrt_p / (2**96)) ** 2
-                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
-                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
-                                pair = pool_to_pair[p_id]
-                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
-                                    price = raw_ratio
-                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
-                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
-                    # V2 approximate execution price from amounts
-                    elif t0 == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822":
-                        if len(data_hex) >= 256:
-                            a0_in = int(data_hex[0:64], 16)
-                            a1_in = int(data_hex[64:128], 16)
-                            a0_out = int(data_hex[128:192], 16)
-                            a1_out = int(data_hex[192:256], 16)
-                            a0 = a0_in if a0_in > 0 else a0_out
-                            a1 = a1_out if a0_in > 0 else a1_in
-                            if a0 > 0 and a1 > 0:
-                                raw_ratio = a1 / a0
-                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
-                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
-                                pair = pool_to_pair[p_id]
-                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
-                                    price = raw_ratio
-                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
-                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
-
+                    price = parse_pool_price_from_log(log, resolved_pools[p_id], pool_to_pair[p_id])
                     if price is None:
                         continue
 
