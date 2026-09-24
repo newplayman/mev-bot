@@ -31,8 +31,11 @@ from tools.stock_arb_hourly import (
     is_segment_sealed,
     load_cursor,
     migrate_legacy_cursor_if_needed,
+    quote_candidate_episodes,
     refresh_stock_radar_report,
+    run_incremental_hourly_radar,
     save_cursor,
+    scan_sealed_segments,
 )
 from tools.stock_token_radar_engine import (
     AMOUNT_GRID_USDG,
@@ -450,4 +453,367 @@ def test_r13l2_trading_day_summary_and_degenerate():
     assert td3["after_hours_distribution"]["max"] == 70.0
     assert "DEGENERATE" not in td3["status"]
     assert "60.00 USDG/天" in summary_3["conclusion"]
+
+
+def test_r13l3_scan_all_segments_marked_processed(tmp_path):
+    """
+    R13-L3 Requirement 6 Item 1:
+    Construct multiple segments, verify that offline scanning (0 CU) processes all segments
+    and returns all segments in processed list, allowing them to be fully recorded in the cursor.
+    """
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+
+    runs = ["overnight-w0001", "overnight-w0002", "overnight-w0003"]
+    sealed_segments = []
+
+    pool_a = "0x1111111111111111111111111111111111111111"
+    pool_b = "0x2222222222222222222222222222222222222222"
+    tok0 = "0x3333333333333333333333333333333333333333"
+    tok1 = USDG_ADDR
+
+    pair = (min(tok0, tok1), max(tok0, tok1))
+    monitored = {pool_a, pool_b}
+    pool_to_pair = {pool_a: pair, pool_b: pair}
+    pair_to_pools = {pair: [pool_a, pool_b]}
+    pool_fees = {pool_a: 5.0, pool_b: 5.0}
+    stock_tokens = {tok0: {"symbol": "TEST"}}
+    resolved = {
+        pool_a: {"venue": "venue_a", "token0": tok0, "token1": tok1},
+        pool_b: {"venue": "venue_b", "token0": tok0, "token1": tok1},
+    }
+
+    swap_topic = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+
+    def make_swap_log(pool_addr, b_num, price_val, r_utc):
+        import math
+        sqrt_p = int(math.isqrt(int(price_val * (2**192))))
+        data = "0x" + "0" * 128 + hex(sqrt_p)[2:].zfill(64) + "0" * 64
+        return json.dumps({
+            "method": "eth_getLogs",
+            "received_utc": r_utc,
+            "payload_json": {
+                "result": [{
+                    "address": pool_addr,
+                    "topics": [swap_topic],
+                    "data": data,
+                    "blockNumber": hex(b_num),
+                    "transactionHash": "0xabc",
+                }]
+            }
+        }) + "\n"
+
+    # Segment 1: pool_a at 1.0, pool_b at 1.05 (excess ~ 490 bps)
+    r1 = raw_dir / runs[0]
+    r1.mkdir()
+    s1 = r1 / "segment_000000.jsonl"
+    s1.write_text(
+        make_swap_log(pool_a, 70001, 1.0, "2026-09-23T20:30:00Z") +
+        make_swap_log(pool_b, 70002, 1.05, "2026-09-23T20:30:01Z")
+    )
+    sealed_segments.append((70002, s1, f"{runs[0]}/segment_000000.jsonl", {"sha256": "s1", "size": 100}))
+
+    # Segment 2: pool_a at 1.0, pool_b at 1.10 (excess ~ 990 bps)
+    r2 = raw_dir / runs[1]
+    r2.mkdir()
+    s2 = r2 / "segment_000000.jsonl"
+    s2.write_text(
+        make_swap_log(pool_a, 70003, 1.0, "2026-09-23T14:00:00Z") +
+        make_swap_log(pool_b, 70004, 1.10, "2026-09-23T14:00:01Z")
+    )
+    sealed_segments.append((70004, s2, f"{runs[1]}/segment_000000.jsonl", {"sha256": "s2", "size": 100}))
+
+    # Segment 3: pool_a at 1.0, pool_b at 1.02 (excess ~ 190 bps)
+    r3 = raw_dir / runs[2]
+    r3.mkdir()
+    s3 = r3 / "segment_000000.jsonl"
+    s3.write_text(
+        make_swap_log(pool_a, 70005, 1.0, "2026-09-23T08:00:00Z") +
+        make_swap_log(pool_b, 70006, 1.02, "2026-09-23T08:00:01Z")
+    )
+    sealed_segments.append((70006, s3, f"{runs[2]}/segment_000000.jsonl", {"sha256": "s3", "size": 100}))
+
+    raw_eps, dedup_cands, proc_meta, max_b = scan_sealed_segments(
+        sealed_segments=sealed_segments,
+        monitored_pools=monitored,
+        pool_to_pair=pool_to_pair,
+        pair_to_pools=pair_to_pools,
+        pool_fees=pool_fees,
+        stock_tokens=stock_tokens,
+        resolved_pools=resolved,
+    )
+
+    # 1. All 3 segments must be marked in proc_meta
+    assert len(proc_meta) == 3
+    assert [p[0] for p in proc_meta] == [
+        f"{runs[0]}/segment_000000.jsonl",
+        f"{runs[1]}/segment_000000.jsonl",
+        f"{runs[2]}/segment_000000.jsonl",
+    ]
+
+    # 2. Candidate episodes sorted descending by peak_excess_bps across all segments
+    assert len(dedup_cands) >= 3
+    for i in range(len(dedup_cands) - 1):
+        assert dedup_cands[i]["peak_excess_bps"] >= dedup_cands[i + 1]["peak_excess_bps"]
+    assert dedup_cands[0]["open_block"] == 70004  # ~990 bps from Segment 2 has highest excess
+
+    # 3. Market session correctly classified from received_utc
+    sessions = {c["open_block"]: c["market_session"] for c in dedup_cands}
+    assert sessions[70004] == "REGULAR"      # 14:00 UTC = 10:00 ET
+    assert sessions[70002] == "AFTER_HOURS"  # 20:30 UTC = 16:30 ET
+    assert sessions[70006] == "PRE_MARKET"   # 08:00 UTC = 04:00 ET
+
+
+def test_r13l3_quoting_order_and_budget_truncation():
+    """
+    R13-L3 Requirement 6 Item 2 & 3:
+    - Quoting proceeds strictly in descending order of peak_excess_bps.
+    - Budget limit causes truncation during quoting phase, NOT scanning phase.
+    - Unquoted episodes are accurately counted by market session, and max_peak_excess_bps recorded.
+    """
+    candidates = [
+        {"episode_id": "ep-1", "open_block": 101, "pool_a": "0x1", "pool_b": "0x2", "tokens": [USDG_ADDR, "0xtok"], "peak_excess_bps": 500.0, "market_session": "AFTER_HOURS"},
+        {"episode_id": "ep-2", "open_block": 102, "pool_a": "0x1", "pool_b": "0x2", "tokens": [USDG_ADDR, "0xtok"], "peak_excess_bps": 300.0, "market_session": "REGULAR"},
+        {"episode_id": "ep-3", "open_block": 103, "pool_a": "0x1", "pool_b": "0x2", "tokens": [USDG_ADDR, "0xtok"], "peak_excess_bps": 120.0, "market_session": "PRE_MARKET"},
+        {"episode_id": "ep-4", "open_block": 104, "pool_a": "0x1", "pool_b": "0x2", "tokens": [USDG_ADDR, "0xtok"], "peak_excess_bps": 50.0, "market_session": "OVERNIGHT"},
+        {"episode_id": "ep-5", "open_block": 105, "pool_a": "0x1", "pool_b": "0x2", "tokens": [USDG_ADDR, "0xtok"], "peak_excess_bps": 10.0, "market_session": "WEEKEND"},
+    ]
+
+    class MockAlchemyClient:
+        def __init__(self):
+            self.lane_cu_consumed = 0
+
+        def get_block_by_number(self, b_num):
+            self.lane_cu_consumed += 15
+            return {"hash": f"0xblock{b_num}", "baseFeePerGas": "0x10", "timestamp": "0x68000000"}
+
+        def call_raw(self, method, params):
+            self.lane_cu_consumed += 25
+            return {
+                "ok": True,
+                "result": (
+                    "0x" + hex(100 * 10**6)[2:].zfill(64)
+                    + hex(1)[2:].zfill(64)
+                    + hex(100)[2:].zfill(64)
+                    + hex(110)[2:].zfill(64)
+                    + hex(int(1.5 * 10**6))[2:].zfill(64)
+                )
+            }
+
+    mock_client = MockAlchemyClient()
+    b_cache = {}
+    p_cache = {}
+
+    # cu_limit = 200: candidate 1 takes 15+25+25+25 = 90 CU.
+    # candidate 2 takes 15+25+25+25 = 90 CU (total 180 CU).
+    # candidate 3 check: 180 + 60 = 240 > 200 -> stops quoting and records remaining 3 candidates as unquoted!
+    hourly_quoted, hourly_positive, unquoted, unquoted_summary = quote_candidate_episodes(
+        candidates=candidates,
+        client=mock_client,
+        cu_limit=200,
+        block_hash_cache=b_cache,
+        price_cache=p_cache,
+        quoter_state_override={},
+        exec_bytecode="0x1234",
+        key_usdg="0x5678",
+    )
+
+    # Quoted exactly the top 2 candidates with highest excess
+    assert len(hourly_quoted) == 2
+    assert hourly_quoted[0]["episode_id"] == "ep-1"
+    assert hourly_quoted[0]["peak_excess_bps"] == 500.0
+    assert hourly_quoted[1]["episode_id"] == "ep-2"
+    assert hourly_quoted[1]["peak_excess_bps"] == 300.0
+
+    # Remaining 3 candidates are unquoted
+    assert len(unquoted) == 3
+    assert unquoted[0]["episode_id"] == "ep-3"
+    assert unquoted[1]["episode_id"] == "ep-4"
+    assert unquoted[2]["episode_id"] == "ep-5"
+
+    # Unquoted summary checks
+    assert unquoted_summary["unquoted_count"] == 3
+    assert unquoted_summary["max_peak_excess_bps"] == 120.0
+    assert unquoted_summary["session_counts"]["PRE_MARKET"] == 1
+    assert unquoted_summary["session_counts"]["OVERNIGHT"] == 1
+    assert unquoted_summary["session_counts"]["WEEKEND"] == 1
+    assert unquoted_summary["session_counts"]["AFTER_HOURS"] == 0
+    assert unquoted_summary["session_counts"]["REGULAR"] == 0
+
+
+def test_r13l3_unquoted_tracking_in_cumulative_report(tmp_path):
+    """
+    R13-L3 Requirement 3:
+    Verify unquoted summary is written to and accumulated inside STOCK_TOKEN_ARB_RADAR.json.
+    """
+    mock_radar = tmp_path / "radar.json"
+    mock_radar.write_text(json.dumps({
+        "schema_version": "ats-stock-token-arb-radar/1.0",
+        "status": "COMPLETED",
+        "verified_opportunities": [],
+        "coverage_summary": {"max_block_observed": 70000},
+    }))
+
+    unquoted_run1 = {
+        "unquoted_count": 5,
+        "max_peak_excess_bps": 45.5,
+        "session_counts": {"PRE_MARKET": 1, "REGULAR": 2, "AFTER_HOURS": 1, "OVERNIGHT": 1, "WEEKEND": 0},
+    }
+
+    rep1 = refresh_stock_radar_report(
+        radar_report_path=mock_radar,
+        new_verified_episodes=[],
+        max_block_seen=70100,
+        additional_cu=100,
+        hourly_unquoted_summary=unquoted_run1,
+    )
+
+    u1 = rep1["unquoted_summary"]
+    assert u1["cumulative_unquoted_episodes"] == 5
+    assert u1["max_peak_excess_bps"] == 45.5
+    assert u1["session_counts"]["REGULAR"] == 2
+    assert rep1["coverage_summary"]["unquoted_episodes"] == 5
+    assert rep1["coverage_summary"]["unquoted_max_peak_excess_bps"] == 45.5
+
+    # Run 2 with higher max peak excess and more counts
+    unquoted_run2 = {
+        "unquoted_count": 3,
+        "max_peak_excess_bps": 88.2,
+        "session_counts": {"PRE_MARKET": 0, "REGULAR": 1, "AFTER_HOURS": 2, "OVERNIGHT": 0, "WEEKEND": 0},
+    }
+
+    rep2 = refresh_stock_radar_report(
+        radar_report_path=mock_radar,
+        new_verified_episodes=[],
+        max_block_seen=70200,
+        additional_cu=100,
+        hourly_unquoted_summary=unquoted_run2,
+    )
+
+    u2 = rep2["unquoted_summary"]
+    assert u2["cumulative_unquoted_episodes"] == 8
+    assert u2["max_peak_excess_bps"] == 88.2
+    assert u2["session_counts"]["REGULAR"] == 3
+    assert u2["session_counts"]["AFTER_HOURS"] == 3
+    assert rep2["coverage_summary"]["unquoted_episodes"] == 8
+    assert rep2["coverage_summary"]["unquoted_max_peak_excess_bps"] == 88.2
+
+
+def test_r13l3_end_to_end_scan_then_quote(tmp_path, monkeypatch):
+    """
+    R13-L3 Requirement 6 Item 1, 2, 3:
+    Full pipeline test with multiple segments and budget truncation occurring during quoting phase:
+    - Scans multiple segments offline (Phase 1);
+    - Marks all scanned segments as processed in cursor;
+    - Quotes candidates in descending excess order up to budget;
+    - Writes unquoted summary to hourly and cumulative reports.
+    """
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    cursor_file = tmp_path / "cursor.json"
+    hourly_dir = tmp_path / "hourly"
+    radar_report = tmp_path / "STOCK_TOKEN_ARB_RADAR.json"
+
+    radar_report.write_text(json.dumps({
+        "schema_version": "ats-stock-token-arb-radar/1.0",
+        "status": "COMPLETED",
+        "verified_opportunities": [],
+        "coverage_summary": {"max_block_observed": 70000},
+    }))
+
+    runs = ["overnight-w0001", "overnight-w0002"]
+    pool_a = "0xebd78dcfc8a6b3a696f1e191ad1ff321f9579f79".lower()
+    pool_b = "0xd60a5d14db690b7afad71f76b108071d7175597d".lower()
+    swap_topic = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+
+    import math
+    def make_log(p_addr, b_num, price_val, r_utc):
+        sqrt_p = int(math.isqrt(int(price_val * (2**192))))
+        data = "0x" + "0" * 128 + hex(sqrt_p)[2:].zfill(64) + "0" * 64
+        return json.dumps({
+            "method": "eth_getLogs",
+            "received_utc": r_utc,
+            "payload_json": {
+                "result": [{
+                    "address": p_addr,
+                    "topics": [swap_topic],
+                    "data": data,
+                    "blockNumber": hex(b_num),
+                    "transactionHash": "0xabc",
+                }]
+            }
+        }) + "\n"
+
+    # Run 1: segment_000000
+    r1 = raw_dir / runs[0]
+    r1.mkdir()
+    s1 = r1 / "segment_000000.jsonl"
+    s1.write_text(
+        make_log(pool_a, 70891000, 1.0, "2026-09-23T20:00:00Z") +
+        make_log(pool_b, 70891001, 1.10, "2026-09-23T20:00:01Z")
+    )
+    (r1 / "MANIFEST.json").write_text(json.dumps([{"file_name": "segment_000000.jsonl", "sha256": "s1", "byte_size": s1.stat().st_size}]))
+
+    # Run 2: segment_000000
+    r2 = raw_dir / runs[1]
+    r2.mkdir()
+    s2 = r2 / "segment_000000.jsonl"
+    s2.write_text(
+        make_log(pool_a, 70892000, 1.0, "2026-09-23T21:00:00Z") +
+        make_log(pool_b, 70892001, 1.05, "2026-09-23T21:00:01Z")
+    )
+    (r2 / "MANIFEST.json").write_text(json.dumps([{"file_name": "segment_000000.jsonl", "sha256": "s2", "byte_size": s2.stat().st_size}]))
+
+    class MockClient:
+        def __init__(self):
+            self.lane_cu_consumed = 0
+
+        def get_block_by_number(self, b_num):
+            self.lane_cu_consumed += 20
+            return {"hash": f"0xblock{b_num}", "baseFeePerGas": "0x10", "timestamp": "0x68000000"}
+
+        def call_raw(self, method, params):
+            self.lane_cu_consumed += 30
+            # Exceed CU limit after 1 candidate quote
+            if self.lane_cu_consumed >= 50:
+                self.lane_cu_consumed = 500
+            return {
+                "ok": True,
+                "result": (
+                    "0x" + hex(100 * 10**6)[2:].zfill(64)
+                    + hex(1)[2:].zfill(64)
+                    + hex(100)[2:].zfill(64)
+                    + hex(110)[2:].zfill(64)
+                    + hex(int(1.5 * 10**6))[2:].zfill(64)
+                )
+            }
+
+    monkeypatch.setattr("tools.stock_arb_hourly.AlchemyAuditClient", MockClient)
+    monkeypatch.setattr("tools.stock_arb_hourly.probe_storage_slot", lambda *args, **kwargs: (0, "0x1234", "mock"))
+
+    summary = run_incremental_hourly_radar(
+        cu_limit=200,
+        raw_dir=raw_dir,
+        cursor_file=cursor_file,
+        hourly_dir=hourly_dir,
+        radar_report_file=radar_report,
+    )
+
+    # 1. Verification: Both segments were marked as processed in cursor!
+    cur = load_cursor(cursor_file)
+    assert f"{runs[0]}/segment_000000.jsonl" in cur["processed_segments"]
+    assert f"{runs[1]}/segment_000000.jsonl" in cur["processed_segments"]
+    assert summary["files_processed_count"] == 2
+
+    # 2. Verification: Budget cut off in Phase 2, NOT Phase 1
+    assert summary["quoted_episodes_count"] >= 1
+    assert summary["unquoted_episodes_count"] >= 1
+    assert summary["unquoted_summary"]["max_peak_excess_bps"] is not None
+
+    # 3. Verification: Cumulative report updated
+    with open(radar_report, "r") as f:
+        radar_data = json.load(f)
+    assert "unquoted_summary" in radar_data
+    assert radar_data["unquoted_summary"]["cumulative_unquoted_episodes"] == summary["unquoted_episodes_count"]
+
 

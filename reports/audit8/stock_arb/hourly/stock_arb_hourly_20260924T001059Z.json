@@ -1,0 +1,46 @@
+{
+  "schema_version": "ats-stock-arb-hourly/2.0",
+  "timestamp_utc": "2026-09-24T00:10:59.282956+00:00",
+  "files_processed_count": 20,
+  "processed_segments": [
+    "gapfill-0024/segment_000000.jsonl",
+    "gapfill-0025/segment_000000.jsonl",
+    "overnight-w0078/segment_000000.jsonl",
+    "overnight-w0078/segment_000001.jsonl",
+    "overnight-w0078/segment_000002.jsonl",
+    "overnight-w0078/segment_000003.jsonl",
+    "overnight-w0079/segment_000000.jsonl",
+    "overnight-w0079/segment_000001.jsonl",
+    "overnight-w0079/segment_000002.jsonl",
+    "overnight-w0080/segment_000000.jsonl",
+    "overnight-w0080/segment_000001.jsonl",
+    "overnight-w0081/segment_000000.jsonl",
+    "overnight-w0081/segment_000001.jsonl",
+    "overnight-w0082/segment_000000.jsonl",
+    "overnight-w0082/segment_000001.jsonl",
+    "overnight-w0083/segment_000000.jsonl",
+    "overnight-w0083/segment_000001.jsonl",
+    "overnight-w0084/segment_000000.jsonl",
+    "overnight-w0084/segment_000001.jsonl",
+    "overnight-w0084/segment_000002.jsonl"
+  ],
+  "max_block_seen": 70927488,
+  "scanned_episodes_count": 341,
+  "quoted_episodes_count": 137,
+  "unquoted_episodes_count": 204,
+  "unquoted_summary": {
+    "unquoted_count": 204,
+    "max_peak_excess_bps": 120.29,
+    "session_counts": {
+      "PRE_MARKET": 0,
+      "REGULAR": 0,
+      "AFTER_HOURS": 191,
+      "OVERNIGHT": 13,
+      "WEEKEND": 0
+    }
+  },
+  "net_positive_episodes_count": 1,
+  "total_hourly_positive_profit_usdg": 0.1363,
+  "cu_consumed": 9988,
+  "cu_limit": 10000
+}

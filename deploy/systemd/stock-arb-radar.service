@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=oneshot
 WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
-ExecStart=/usr/bin/python3 -u /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/stock_arb_hourly.py --cu-limit 5000
+ExecStart=/usr/bin/python3 -u /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/stock_arb_hourly.py --cu-limit 10000
 StandardOutput=journal
 StandardError=journal
 
