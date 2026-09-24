@@ -42,6 +42,11 @@ from tools.bsc_forward_capture import (
     chunk_topics,
     compute_topic_set_sha256,
     DEFAULT_MAX_WS_CONNECTIONS,
+    DEFAULT_WS_EVENTS,
+    DEFAULT_HTTP_EVENTS,
+    DEFAULT_WS_TOPICS,
+    DEFAULT_HTTP_TOPICS,
+    WhitelistManager,
     ForwardRpcClient,
     SegmentManager,
     BlockCoverageTracker,
@@ -914,16 +919,28 @@ class TestBscForwardCapture(unittest.TestCase):
         sha_single = compute_topic_set_sha256([SUBSCRIBED_TOPICS])
         self.assertNotEqual(sha_chunked, sha_single)
 
-        # ForwardCollector initializes 3 groups
+        # ForwardCollector with all 7 topics initializes 3 groups
         collector = ForwardCollector(
             endpoint_alias="mock",
             http_url="https://mock",
             ws_url="wss://mock",
             data_dir=self.data_dir,
             max_topics_per_sub=3,
+            ws_events=[e.name for e in EVENT_TABLE],
         )
         self.assertEqual(len(collector.subscription_groups), 3)
         self.assertEqual(collector.tracker.total_log_subscriptions, 3)
+
+        # Default R5 ForwardCollector has 1 WS subscription group (3 WS events)
+        default_col = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            max_topics_per_sub=3,
+        )
+        self.assertEqual(len(default_col.subscription_groups), 1)
+        self.assertEqual(default_col.num_connections, 1)
 
     # 20. Requirement 1 & 6: Subscription disconnect marks GAP with subscription index
     def test_subscription_disconnect_creates_gap_with_sub_index(self):
@@ -1063,6 +1080,7 @@ class TestBscForwardCapture(unittest.TestCase):
             segment_manager=mgr,
             max_topics_per_sub=3,
             max_ws_connections=4,
+            ws_events=[e.name for e in EVENT_TABLE],
         )
         self.assertEqual(collector.num_connections, 3)
 
@@ -1178,6 +1196,7 @@ class TestBscForwardCapture(unittest.TestCase):
                 data_dir=self.data_dir,
                 max_topics_per_sub=1,
                 max_ws_connections=4,
+                ws_events=[e.name for e in EVENT_TABLE],
             )
         self.assertIn("exceeds max_ws_connections", str(ctx.exception))
 
@@ -1185,7 +1204,7 @@ class TestBscForwardCapture(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx2:
             ForwardCollector(
                 data_dir=self.data_dir,
-                max_topics_per_sub=3,
+                max_topics_per_sub=1,
                 max_ws_connections=2,
             )
         self.assertIn("exceeds max_ws_connections", str(ctx2.exception))
@@ -1470,6 +1489,353 @@ class TestBscForwardCapture(unittest.TestCase):
         self.assertEqual(report["recommended_mode"], "single_connection_multi_sub")
         self.assertEqual(report["tests"]["modes_comparison"]["mode_a_status"], "PASS")
         self.assertEqual(report["tests"]["modes_comparison"]["mode_b_status"], "FAIL")
+
+    # =========================================================================
+    # R14-BSCFWD Round 5 Tests: Hybrid Capture (WS + HTTP Address Whitelist Polling)
+    # =========================================================================
+
+    def test_r5_classification_and_configuration(self):
+        """Requirement 1 & 6: Configurable WS vs HTTP classification and 1 WS connection default."""
+        # Default R5: 3 WS events (1 WS conn, 1 sub of 3 topics)
+        col_default = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(col_default.ws_events, DEFAULT_WS_EVENTS)
+        self.assertEqual(col_default.http_events, DEFAULT_HTTP_EVENTS)
+        self.assertEqual(col_default.num_connections, 1)
+        self.assertEqual(len(col_default.subscription_groups), 1)
+        self.assertEqual(len(col_default.subscription_groups[0]), 3)
+
+        # Manifest records event classification and sources
+        manifest = col_default.segment_mgr.manifest
+        self.assertIn("event_classification", manifest)
+        self.assertEqual(manifest["event_classification"]["ws_events"], DEFAULT_WS_EVENTS)
+        self.assertEqual(manifest["event_classification"]["http_events"], DEFAULT_HTTP_EVENTS)
+        self.assertEqual(manifest["event_sources"]["PancakeV2_Swap"], "ws")
+        self.assertEqual(manifest["event_sources"]["PancakeV3_Swap"], "http_whitelist")
+
+        # Custom configuration
+        custom_ws = ["PancakeV2_Swap"]
+        custom_http = ["UniswapV3_Swap", "PancakeV3_Swap"]
+        col_custom = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            ws_events=custom_ws,
+            http_events=custom_http,
+        )
+        self.assertEqual(col_custom.ws_events, custom_ws)
+        self.assertEqual(col_custom.http_events, custom_http)
+        self.assertEqual(col_custom.num_connections, 1)
+
+    def test_r5_http_polling_window_and_chunking(self):
+        """Requirement 2 & 6: Polling window [last_polled+1, head-confirmations] and chunking <= 5000 blocks."""
+        mock_clock = MockClock(start_time=1000.0)
+        rpc_calls = []
+
+        class PollingRpcClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                rpc_calls.append({"method": method, "params": params})
+                return {"ok": True, "result": []}
+
+        client = PollingRpcClient(min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+
+        # Set up a whitelist so calls proceed
+        wl_file = self.temp_path / "test_wl.json"
+        with open(wl_file, "w") as f:
+            json.dump({"schema_version": "bsc-http-whitelist/1.0", "addresses": {"0xpool1": {"address": "0xpool1", "first_seen_block": 100, "count": 1}}}, f)
+
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        # Case A: Latest head is block 1000. Target confirmed is 1000 - 3 = 997.
+        collector.tracker.on_header(1000, "0xhash1000")
+        logs = collector.poll_http_events()
+        self.assertEqual(len(rpc_calls), 1)
+        p = rpc_calls[0]["params"][0]
+        self.assertEqual(int(p["fromBlock"], 16), 997)
+        self.assertEqual(int(p["toBlock"], 16), 997)
+        self.assertEqual(collector.last_http_polled_block, 997)
+
+        # Case B: Head advances to block 7000. Target confirmed is 6997.
+        # Window is [998, 6997] -> span 6000 blocks > 5000 max span.
+        # Should chunk into [998, 5997] (5000 blocks) and [5998, 6997] (1000 blocks).
+        rpc_calls.clear()
+        collector.tracker.on_header(7000, "0xhash7000")
+        collector.poll_http_events()
+        self.assertEqual(len(rpc_calls), 2)
+        p1 = rpc_calls[0]["params"][0]
+        p2 = rpc_calls[1]["params"][0]
+        self.assertEqual(int(p1["fromBlock"], 16), 998)
+        self.assertEqual(int(p1["toBlock"], 16), 5997)
+        self.assertEqual(int(p2["fromBlock"], 16), 5998)
+        self.assertEqual(int(p2["toBlock"], 16), 6997)
+        self.assertEqual(collector.last_http_polled_block, 6997)
+
+        # Case C: No new confirmed blocks (from_block > to_block) -> 0 RPC calls
+        rpc_calls.clear()
+        collector.poll_http_events()
+        self.assertEqual(len(rpc_calls), 0)
+
+    def test_r5_http_address_batching(self):
+        """Requirement 2 & 6: Address list batching <= --http-address-batch (default 200)."""
+        mock_clock = MockClock(start_time=1000.0)
+        rpc_calls = []
+
+        class BatchRpcClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                rpc_calls.append({"method": method, "params": params})
+                return {"ok": True, "result": []}
+
+        client = BatchRpcClient(min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+
+        # Populate whitelist with 450 addresses
+        wl_file = self.temp_path / "test_wl_batch.json"
+        addrs = {f"0xaddr_{i:04d}": {"address": f"0xaddr_{i:04d}", "first_seen_block": 100, "count": 1} for i in range(450)}
+        with open(wl_file, "w") as f:
+            json.dump({"schema_version": "bsc-http-whitelist/1.0", "addresses": addrs}, f)
+
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            http_address_batch=200,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        collector.tracker.on_header(1000, "0xhash1000")
+        collector.poll_http_events()
+
+        # 450 addresses with batch size 200 -> 3 batches: 200, 200, 50
+        self.assertEqual(len(rpc_calls), 3)
+        self.assertEqual(len(rpc_calls[0]["params"][0]["address"]), 200)
+        self.assertEqual(len(rpc_calls[1]["params"][0]["address"]), 200)
+        self.assertEqual(len(rpc_calls[2]["params"][0]["address"]), 50)
+
+    def test_r5_dynamic_discovery_and_persistence(self):
+        """Requirement 3 & 6: Dynamic discovery of new emitting addresses and atomic persistence to json."""
+        mock_clock = MockClock(start_time=1000.0)
+        topic_v3 = EVENT_TABLE[3].topic0  # PancakeV3_Swap
+        mock_logs = [
+            {"address": "0xnew_pool_a", "topics": [topic_v3], "blockNumber": hex(5000), "data": "0x", "logIndex": "0x0"},
+            {"address": "0xnew_pool_b", "topics": [topic_v3], "blockNumber": hex(5000), "data": "0x", "logIndex": "0x1"},
+        ]
+
+        class DiscoveryRpcClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                return {"ok": True, "result": mock_logs}
+
+        client = DiscoveryRpcClient(min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        wl_file = self.temp_path / "test_discovery.json"
+
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        collector.tracker.on_header(5003, "0xhash5003")  # Target confirmed = 5000
+        recall_res = collector.discover_addresses()
+
+        self.assertIsNotNone(recall_res)
+        self.assertTrue(wl_file.exists())
+
+        with open(wl_file, "r") as f:
+            data = json.load(f)
+
+        self.assertEqual(data["total_addresses"], 2)
+        self.assertIn("0xnew_pool_a", data["addresses"])
+        self.assertIn("0xnew_pool_b", data["addresses"])
+        self.assertEqual(data["addresses"]["0xnew_pool_a"]["first_seen_block"], 5000)
+        self.assertEqual(data["addresses"]["0xnew_pool_a"]["count"], 1)
+
+    def test_r5_whitelist_recall_calculation(self):
+        """Requirement 4 & 6: whitelist_recall calculation under normal and Anti-Falsification Rule 3 degenerate cases."""
+        mock_clock = MockClock(start_time=1000.0)
+        topic_v3 = EVENT_TABLE[3].topic0
+
+        class DynamicRecallRpcClient(ForwardRpcClient):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.return_logs = []
+
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                return {"ok": True, "result": self.return_logs}
+
+        client = DynamicRecallRpcClient(min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        wl_file = self.temp_path / "test_recall.json"
+
+        # Prepopulate with 2 known addresses
+        with open(wl_file, "w") as f:
+            json.dump({
+                "schema_version": "bsc-http-whitelist/1.0",
+                "addresses": {
+                    "0xknown_1": {"address": "0xknown_1", "first_seen_block": 100, "count": 1},
+                    "0xknown_2": {"address": "0xknown_2", "first_seen_block": 100, "count": 1},
+                },
+            }, f)
+
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        # Scenario A (Normal): 4 logs on block 6000. 2 from known whitelist, 2 from unknown
+        client.return_logs = [
+            {"address": "0xknown_1", "topics": [topic_v3], "blockNumber": hex(6000), "data": "0x", "logIndex": "0x0"},
+            {"address": "0xknown_2", "topics": [topic_v3], "blockNumber": hex(6000), "data": "0x", "logIndex": "0x1"},
+            {"address": "0xunknown_3", "topics": [topic_v3], "blockNumber": hex(6000), "data": "0x", "logIndex": "0x2"},
+            {"address": "0xunknown_4", "topics": [topic_v3], "blockNumber": hex(6000), "data": "0x", "logIndex": "0x3"},
+        ]
+        collector.tracker.on_header(6003, "0xhash6003")
+        rec_normal = collector.discover_addresses()
+
+        self.assertEqual(rec_normal["status"], "NORMAL")
+        self.assertEqual(rec_normal["wildcard_logs_count"], 4)
+        self.assertEqual(rec_normal["whitelist_logs_count"], 2)
+        self.assertEqual(rec_normal["whitelist_recall"], 0.5)
+        self.assertEqual(rec_normal["diff_from_perfect"], -0.5)
+
+        # Scenario B (Rule 3 Degenerate): 0 logs on block 7000
+        client.return_logs = []
+        collector.tracker.on_header(7003, "0xhash7003")
+        rec_degen = collector.discover_addresses()
+
+        self.assertEqual(rec_degen["status"], "DEGENERATE")
+        self.assertIsNone(rec_degen["whitelist_recall"])
+        self.assertEqual(rec_degen["wildcard_logs_count"], 0)
+        self.assertIn("DEGENERATE per Anti-Falsification Rule 3", rec_degen["summary"])
+
+    def test_r5_rate_limiting_shared_between_backfill_poll_and_discovery(self):
+        """Requirement 2 & 6: Shared rate limiter enforces <= 0.2 req/s across backfill, polling, and discovery."""
+        mock_clock = MockClock(start_time=1000.0)
+
+        class SharedRpcClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                return super().call(endpoint_alias, url, method, params, req_id, timeout)
+
+            def _execute_http(self, url, payload, headers, timeout):
+                # Return dummy response without network
+                return 200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": []}).encode("utf-8")
+
+        client = SharedRpcClient(
+            audit_file=self.temp_path / "audit.jsonl",
+            raw_dir=self.temp_path / "raw",
+            min_interval_sec=5.0,  # <= 0.2 req/s
+            clock_fn=mock_clock.time,
+            sleep_fn=mock_clock.sleep,
+        )
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        wl_file = self.temp_path / "test_shared_rl.json"
+        with open(wl_file, "w") as f:
+            json.dump({"schema_version": "bsc-http-whitelist/1.0", "addresses": {"0xpool1": {"address": "0xpool1", "first_seen_block": 100, "count": 1}}}, f)
+
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=wl_file,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        collector.tracker.on_header(1000, "0xhash1000")
+
+        # Call 1: discover_addresses
+        collector.discover_addresses()
+        self.assertEqual(client.total_requests, 1)
+
+        # Call 2: poll_http_events (must sleep 5.0s)
+        collector.poll_http_events()
+        self.assertEqual(client.total_requests, 2)
+        self.assertGreaterEqual(len(mock_clock.sleep_history), 1)
+        self.assertAlmostEqual(mock_clock.sleep_history[0], 5.0, places=2)
+
+    def test_r5_coverage_accounting_and_scope_notice(self):
+        """Requirement 4 & 6: Separate HTTP coverage accounting with scope notice and empty event tracking."""
+        mock_clock = MockClock(start_time=1000.0)
+
+        class EmptyWlRpcClient(ForwardRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                return {"ok": True, "result": []}
+
+        client = EmptyWlRpcClient(min_interval_sec=0.001, clock_fn=mock_clock.time, sleep_fn=mock_clock.sleep)
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        empty_wl_file = self.temp_path / "empty_wl.json"
+        with open(empty_wl_file, "w") as f:
+            json.dump({"schema_version": "bsc-http-whitelist/1.0", "addresses": {}}, f)
+
+        status_file = self.reports_dir / "test_r5_status.json"
+        collector = ForwardCollector(
+            endpoint_alias="mock",
+            http_url="https://mock",
+            ws_url="wss://mock",
+            data_dir=self.data_dir,
+            status_file=status_file,
+            rpc_client=client,
+            segment_manager=mgr,
+            whitelist_file=empty_wl_file,
+            confirmations=3,
+            clock_fn=mock_clock.time,
+        )
+
+        collector.tracker.on_header(2000, "0xhash2000")
+        collector.poll_http_events()
+        collector.write_status()
+
+        self.assertTrue(status_file.exists())
+        with open(status_file, "r") as f:
+            status_data = json.load(f)
+
+        self.assertIn("http_coverage", status_data)
+        http_cov = status_data["http_coverage"]
+        self.assertEqual(
+            http_cov["coverage_scope_notice"],
+            "HTTP 类仅覆盖白名单地址，白名单外的池不在覆盖内",
+        )
+        self.assertEqual(http_cov["whitelist_size"], 0)
+        self.assertEqual(http_cov["last_polled_block"], 1997)
+        # Empty whitelist was tracked for each HTTP event
+        for ev in DEFAULT_HTTP_EVENTS:
+            self.assertGreaterEqual(http_cov["whitelist_empty_events"][ev], 1)
 
 
 if __name__ == "__main__":

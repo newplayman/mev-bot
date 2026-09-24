@@ -1268,6 +1268,77 @@ price_usd = 1.0
         self.assertFalse(cyclic["subscription_compatibility"]["all_swap_events_subscribed"])
         self.assertIn("PancakeV3_Swap", cyclic["subscription_compatibility"]["missing_swap_events"])
 
+    def test_r5_source_annotation_http_whitelist(self):
+        """
+        R5 (research13 hybrid WS+HTTP capture) regression: verifies the analyzer
+        annotates each event's data source (source="ws" vs source="http_whitelist")
+        in coverage.event_sources, per_event_subscription_windows, and that windows
+        carry the source through to the individual window entries.
+        """
+        seg_path = self.test_dir / "segment_r5_source.jsonl.gz"
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        topic_v3_swap = get_event_topic("PancakeV3_Swap")
+
+        with gzip.open(seg_path, "wt", encoding="utf-8") as f:
+            f.write(json.dumps({"record_type": "header", "number": 500, "hash": "0x500"}) + "\n")
+            # WS record
+            f.write(json.dumps({
+                "record_type": "log",
+                "source": "ws",
+                "blockNumber": 500,
+                "address": "0xpool_v2",
+                "topics": [topic_v2_swap],
+                "data": "0x",
+            }) + "\n")
+            # HTTP whitelist record
+            f.write(json.dumps({
+                "record_type": "log",
+                "source": "http_whitelist",
+                "blockNumber": 500,
+                "address": "0xpool_v3",
+                "topics": [topic_v3_swap],
+                "data": "0x",
+            }) + "\n")
+            f.write(json.dumps({"record_type": "header", "number": 501, "hash": "0x501"}) + "\n")
+
+        manifest = {
+            "schema_version": "bsc-forward-manifest/1.0",
+            "event_classification": {
+                "ws_events": ["PancakeV2_Swap", "PancakeV2_Sync", "UniswapV3_Swap"],
+                "http_events": ["PancakeV3_Swap", "PancakeV4_Swap", "PancakeInfinity_CL_Swap", "Venus_LiquidateBorrow"],
+            },
+            "sealed_segments": [
+                {
+                    "filename": seg_path.name,
+                    "event_sources": {
+                        "PancakeV2_Swap": "ws",
+                        "PancakeV3_Swap": "http_whitelist",
+                    },
+                }
+            ],
+        }
+        with open(self.test_dir / "manifest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f)
+
+        report = analyze_forward_data(
+            segment_files=[seg_path],
+            pool_meta={},
+            min_blocks=1,
+            data_dir=self.test_dir,
+        )
+
+        cov = report["coverage"]
+        self.assertIn("event_sources", cov)
+        self.assertEqual(cov["event_sources"]["PancakeV2_Swap"], "ws")
+        self.assertEqual(cov["event_sources"]["PancakeV3_Swap"], "http_whitelist")
+        self.assertEqual(cov["event_sources"]["PancakeV4_Swap"], "http_whitelist")
+
+        # Check per_event_subscription_windows
+        windows = cov["per_event_subscription_windows"]
+        self.assertEqual(windows["PancakeV3_Swap"]["source"], "http_whitelist")
+        self.assertEqual(windows["PancakeV2_Swap"]["source"], "ws")
+        self.assertEqual(windows["PancakeV3_Swap"]["windows"][0]["source"], "http_whitelist")
+
 
 if __name__ == "__main__":
     unittest.main()

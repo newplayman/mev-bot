@@ -435,6 +435,8 @@ def analyze_forward_data(
 
     missing_meta_pools_seen: Set[str] = set()
     total_logs_read = 0
+    event_sources_observed: Dict[str, Set[str]] = defaultdict(set)
+    segment_sources_observed: Dict[str, Set[str]] = defaultdict(set)
 
     # Read segment files
     for sf in segment_files:
@@ -504,6 +506,10 @@ def analyze_forward_data(
                             ev_name = ev_entry.name if ev_entry else f"unknown_topic_{t0[:10]}"
                             topic_counts[ev_name] += 1
                             grp["event_counts"][ev_name] += 1
+                            rec_source = row.get("source")
+                            if rec_source:
+                                event_sources_observed[ev_name].add(rec_source)
+                                segment_sources_observed[sf.name].add(rec_source)
                         logs_by_block[bn].append(row)
                         tx_h = (row.get("transactionHash") or "").lower()
                         if tx_h:
@@ -795,11 +801,33 @@ def analyze_forward_data(
             ),
         }
 
+    manifest_event_sources = {}
+    if manifest_data:
+        manifest_event_sources = manifest_data.get("event_sources", {})
+        if not manifest_event_sources and "event_classification" in manifest_data:
+            ev_class = manifest_data["event_classification"]
+            for ev_n in ev_class.get("http_events", []):
+                manifest_event_sources[ev_n] = "http_whitelist"
+            for ev_n in ev_class.get("ws_events", []):
+                manifest_event_sources[ev_n] = "ws"
+
+    final_event_sources: Dict[str, str] = {}
+    for ev in EVENT_TABLE:
+        observed = event_sources_observed.get(ev.name, set())
+        if "http_whitelist" in observed or manifest_event_sources.get(ev.name) == "http_whitelist":
+            final_event_sources[ev.name] = "http_whitelist"
+        else:
+            final_event_sources[ev.name] = "ws"
+
+    for grp_sum in topic_set_groups.values():
+        grp_sum["event_sources"] = final_event_sources
+
     # Per-event subscription windows
     per_event_subscription_windows: Dict[str, Any] = {}
     for ev in EVENT_TABLE:
         windows = []
         t0 = ev.topic0.lower()
+        ev_source = final_event_sources.get(ev.name, "ws")
         for sha, grp_sum in topic_set_groups.items():
             if t0 in grp_sum["effective_topics"]:
                 win_status = "SUBSCRIBED"
@@ -818,10 +846,12 @@ def analyze_forward_data(
                 "block_span": grp_sum["block_span"],
                 "status": win_status,
                 "count": win_count,
+                "source": ev_source,
             })
         per_event_subscription_windows[ev.name] = {
             "signature": ev.signature,
             "topic0": ev.topic0,
+            "source": ev_source,
             "windows": windows,
         }
 
@@ -1249,6 +1279,7 @@ def analyze_forward_data(
             "distinct_blocks_observed": len(all_blocks_seen),
             "headers_count": header_count,
             "total_logs": total_logs_read,
+            "event_sources": final_event_sources,
             "logs_per_block_distribution": {
                 "p50": p50_logs,
                 "p90": p90_logs,

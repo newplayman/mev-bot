@@ -37,42 +37,56 @@
      - `ws_vs_http_block_check`（块 `123732835`）：第 1 组三个 topic 的 WS 与 HTTP 条数完全相等（10 vs 10、11 vs 11、4 vs 4，diff 均为 0）；第 2 组 `PancakeV3_Swap`（ws 0 vs http 11，diff=+11）、`PancakeV4_Swap`（ws 0 vs http 1，diff=+1）、`PancakeInfinity_CL_Swap`（ws 0 vs http 5，diff=+5），`Venus_LiquidateBorrow`（0 vs 0）；探针判定 `status=FAIL`（交叉核验判定逻辑生效）。
    - **实测结论**：`bsc-rpc.publicnode.com` 端点在**每条 WebSocket 连接上只有第一个 `logs` 订阅实际生效并推送事件**（后续 `logs` 订阅虽然返回了合法的 `subscription_id` RPC 确认，但服务端静默不推送任何日志）。同时，由于无地址过滤的 `eth_getLogs` 只能单块查询，若用 HTTP 轮询替代，按出块间隔约 0.45 秒计算需 $\approx 2.2\text{ 次/秒}$，远超 $0.2\text{ 次/秒}$ 的端点限速。
 
-针对第 3 轮实测结论，第 4 轮（R4）实施**多连接独立日志订阅架构（Multi-Connection Logs Subscription）**：每个 `logs` 订阅组各自建立一条独立的 WebSocket 连接（每条连接仅挂载 1 个 `logs` 订阅），从根本上绕过单连接仅首个 `logs` 订阅生效的限制。
+4. **第 4 轮生产实测与决定性实验结论（2026-09-24 实测）**：
+   - **单连接单 topic 决定性实验**：新开一条独立 WS 连接、只订阅单个 topic：`PancakeV3_Swap`（`0x19b47279…`）订阅确认成功但 20 秒推送 **0 条**；`PancakeInfinity_CL_Swap`（`0x04206ad2…`）同样 **0 条**；对照 `PancakeV2_Swap` 10 秒推送 **370 条**。
+   - **第 4 轮双模式（单连接多订阅 / 每组独立连接）实测**：两种模式的 `ws_vs_http_block_check` 均判定 **FAIL**：`PancakeV2_Swap`/`PancakeV2_Sync`/`UniswapV3_Swap` 差值均为 0；但 `PancakeV3_Swap` 差值为 $-10/-11$、`PancakeV4_Swap` 为 $-1$、`PancakeInfinity_CL_Swap` 为 $-2/-8$。
+   - **HTTP 单块对照**：同一区块（如块 `123758295`）用 HTTP 单块 `eth_getLogs` 能稳定查到：`PancakeV3_Swap` 11 条、`PancakeInfinity_CL_Swap` 8 条、`PancakeV4_Swap` 1 条。
+   - **最终结论**：`bsc-rpc.publicnode.com` 端点的 WS 服务**根本不推送 `PancakeV3_Swap` / `PancakeInfinity_CL_Swap` / `PancakeV4_Swap` 等事件**（与连接数或订阅组合无关）。而 HTTP 地址过滤 `eth_getLogs` 支持最大跨度 **5,000 块**（`reports/BSC_ENDPOINT_CAPABILITY.json`），无地址（通配）仅支持单块。
 
-### 1.4 核心设计原则
-1. **零签名、零广播、零发交易**：纯只读监听。
-2. **纯上链数据**：仅采集已开采的块头与已确认日志，不订阅 pending 交易（减少带宽与干扰）。
-3. **每组独立 WS 连接（One WS Connection per Logs Group）与 `newHeads` 分配策略**：
-   - 采集器根据 `--max-topics-per-sub`（默认 3）将 7 个 topic 拆分为 3 个订阅组（3/3/1），并为每个日志订阅组建立一条独立的 WS 连接（共 3 条连接：连接 0、连接 1、连接 2）。
-   - 新增参数 `--max-ws-connections`（默认 4）：若分组所需的连接数超出该上限，程序立即报错退出，防止并发连接过多触发服务端 IP 封禁。
-   - **`newHeads` 订阅策略选择及理由**：选择**仅由连接 0（`conn_0`）额外负责订阅 `newHeads`**，而连接 1..N-1 仅订阅各自的单个 `logs` 组。
-     - **理由**：(a) 避免 N 条连接重复推送完全相同的块头，节省约 $(N-1)/N$ 的块头带宽与 JSON 解析开销；(b) 消除多连接间 `newHeads` 到达微秒级时序差（race condition）导致的同一区块重复触发状态机跃迁问题；(c) 以连接 0 作为唯一区块时钟源（authoritative block clock），在收到每个 `newHeads` 时由线程安全的状态机统一校验所有连接 `[0 .. N-1]` 是否全部处于连续已连接且无重连挂起的状态，若任一非 0 连接断开，状态机同样立即将受影响区块降级为 `GAP` 并标明 `conn_{k}`，兼顾了时序唯一性与全连接完整性约束。
-4. **全块头字段保留**：header 记录完整保留 WS `newHeads` 原始帧的全部字段（包括 `number`, `hash`, `parentHash`, `timestamp`, `miner`, `gasUsed`, `gasLimit`, `baseFeePerGas`, `extraData` 等），供后续出块方与 builder 归因。
-5. **短缺口 HTTP 逐块补齐**：仅针对前向采集过程中因短时断线产生的短缺口（$\le 200$ 块）使用 HTTP 单块通配 `eth_getLogs` 逐块补齐；默认单次请求查询全部 7 个 topic（支持 `--http-topics-per-request` 分批）；**严禁回采历史区块**。
-6. **零外部网络库依赖**：仅使用 Python 标准库（`ssl`, `socket`, `select`, `threading`, `gzip`, `json` 等）与 `pycryptodome`。严禁引入 `websockets`, `aiohttp`, `zstandard`, `requests`。
+针对上述决定性结论，**第 5 轮（R5）正式切换为「混合采集架构（WS + HTTP 地址白名单轮询）」**：WS 负责能正常推送的事件，HTTP 地址白名单轮询负责 WS 不推送的事件。
+
+### 1.4 第 5 轮（R5）混合采集架构设计
+1. **事件分类（配置化，支持 `--ws-events` 与 `--http-events` 覆盖）**：
+   - **WS 类（默认）**：`PancakeV2_Swap`、`PancakeV2_Sync`、`UniswapV3_Swap`（仅需 1 条 WS 连接、1 个 `logs` 订阅，$\le 3$ 个 topic0，配合 `newHeads` 订阅）。
+   - **HTTP 类（默认）**：`PancakeV3_Swap`、`PancakeV4_Swap`、`PancakeInfinity_CL_Swap`、`Venus_LiquidateBorrow`。
+2. **HTTP 类地址白名单轮询（`poll_http_events`）**：
+   - 每 `--http-poll-sec`（默认 60）秒对块区间 `[上次已采到的块 + 1, 当前最新头 - --confirmations(默认 3)]` 执行 `eth_getLogs`。
+   - `topics` 参数为 HTTP 类 `topic0` OR 列表，`address` 参数为当前白名单地址列表。
+   - **分批与分段限制**：
+     - 地址列表按 `--http-address-batch`（默认 200）分批查询；
+     - 区块跨度上限为 5,000 块，若待轮询区间超过 5,000 块则自动按 $\le 5,000$ 块分段请求。
+   - **共享限速器**：所有 HTTP 请求（包括 HTTP 轮询、动态地址发现、WS 短缺口补齐）共享同一个 `ForwardRpcClient` 限速器，总速率严格限制在 $\le 0.2\text{ 次/秒/端点}$（最小请求间隔 $\ge 5.0\text{s}$）。
+3. **双源地址白名单机制（`WhitelistManager`）**：
+   - **(a) 静态配置（单例/核心合约地址）**：从 `config/bsc_http_whitelist.toml`（或 `config/bsc-radar.toml`）读取（如 Infinity `CLPoolManager`、PancakeSwap V4 `PoolManager`、Venus `Comptroller`/vTokens、重点 V3 池地址）。**严禁在代码中写死任何合约地址**，由主审核验后填入配置文件。若某事件配置为空且尚未动态发现任何地址，则将该事件标记为 `WHITELIST_EMPTY` 并递增计数。
+   - **(b) 动态单块通配发现（`discover_addresses`）**：每 `--discover-every-sec`（默认 600）秒对最新确认块（`head - confirmations`）发起一次单块通配 `eth_getLogs`（不带 `address` 过滤，仅含 HTTP 类 `topic0`），将出现的新合约/池地址自动加入白名单，并原子持久化到 `data/bsc_forward/http_whitelist.json`（记录 `first_seen_block`、`seen_count` 及所属事件名）。
+4. **来源标注与 Manifest 记录**：
+   - HTTP 轮询落盘的日志记录均显式携带 `"source": "http_whitelist"`（WS 实时日志为 `"source": "ws"`，WS 缺口补齐为 `"source": "http_backfill"`）。
+   - `manifest.json` 顶层与各封存段记录均显式写入 `event_classification`（区分 `ws_events` 与 `http_events`）及 `event_sources` 映射。
+   - 离线分析器（`tools/bsc_forward_analyze.py`）对 HTTP 类段及事件显式标注 `source="http_whitelist"`。
 
 ---
 
 ## 2. 覆盖语义与状态机
 
-### 2.1 块覆盖状态定义
-系统维护严格的块级覆盖语义：
-- **`COVERED_WS`**：一个块只有在其 header 已收到，且**所有 WS 连接（`conn_0 .. conn_{N-1}`）及所有日志订阅在从该块之前到之后均连续有效、未断开、未重建**时，才判定为 `COVERED_WS`。
-- **`GAP`**：任何因任一 WS 连接断线、任一订阅失败/断开、连接重建或 header 块号跳变导致的未覆盖块，均显式标记为 `GAP`，并记录缺口区间 `[start_block, end_block, reason]`。`reason` 必须明确指明连接编号（例如 `conn_1_...`）或订阅编号。
-- **`COVERED_HTTP_BACKFILL`**：短缺口成功通过 HTTP 单块通配 `eth_getLogs` 补齐日志后，状态转换为 `COVERED_HTTP_BACKFILL`。
+### 2.1 WS 类块覆盖状态定义
+- **`COVERED_WS`**：一个块只有在其 header 已收到，且 WS 连接及日志订阅在从该块之前到之后均连续有效、未断开、未重建时，才判定为 `COVERED_WS`。
+- **`GAP`**：任何因 WS 连接断线、订阅断开、连接重建或 header 块号跳变导致的未覆盖块，均显式标记为 `GAP`。
+- **`COVERED_HTTP_BACKFILL`**：短缺口（$\le 200$ 块）成功通过 HTTP 单块 `eth_getLogs` 补齐后，状态转换为 `COVERED_HTTP_BACKFILL`。
 
-### 2.2 缺口判定与多连接连续性规则
-1. **单连接独立重连退避与全连接完整性约束**：
-   - 采集器为每条连接启动独立工作线程，维护独立的指数退避重连机制（1s $\to$ 2s $\to$ 4s $\dots$ 最大 60s）与重连计数 `connection_reconnect_counts`。
-   - 若任一连接 `k` 断开（例如 `conn_1` 断开）：在断开前刚收到的最新块（因无法保证 `conn_1` 负责的订阅组在该块尾部的日志已全部送达）立即从 `COVERED_WS` 降级为 `GAP`，原因记录为 `conn_{k}_{reason}_post_head`（例如 `conn_1_socket_eof_post_head`）。
-   - 在连接 `k` 重新连接并完成首个过渡块之前，连接 0 新收到的所有区块一律标记为 `GAP`，原因标记明确列出所有未就绪的连接编号（例如 `connection_disconnect:conn_1_inactive` 或 `connection_reconnect_transition:conn_1_pending`）。
-   - 只有在全部 `total_connections` 条连接均处于活跃状态且度过重连过渡块后，后续区块才恢复为 `COVERED_WS`。
-2. **块号跳变**：
-   - 在 WS 保持连接但收到的连续两个 header 块号出现跳跃（`current > last + 1`）时，中间跳过的块区间 `[last + 1, current - 1]` 记录为缺口，原因标记为 `block_number_jump`。
-3. **补齐门槛**：
-   - 缺口长度 $\le \text{max\_backfill\_blocks}$（默认 200 块）且缺口起点距离当前最新头 $\le \text{max\_backfill\_blocks}$ 时，启动单块 HTTP `eth_getLogs` 逐块补齐。
-   - 补齐请求经 `ForwardRpcClient` 限速，严格遵守 $\le 0.2\text{ 次/秒/端点}$（请求间隔 $\ge 5.0\text{s}$）。
-   - 缺口 $> 200$ 块或补齐失败的块，**永久保持 `GAP`**，绝对不静默丢弃，也绝对不伪造为已覆盖。
+### 2.2 HTTP 类覆盖记账与白名单召回率（`whitelist_recall`）
+1. **独立覆盖记账（`http_coverage`）**：
+   - HTTP 类事件的覆盖区间单独记账，在 `reports/BSC_FORWARD_CAPTURE_STATUS.json` 的 `http_coverage` 字段中记录：
+     - `http_covered_intervals`：已完成轮询的 `[start_block, end_block]` 归并区间列表及总块数 `http_covered_blocks_total`；
+     - `last_polled_block` 与 `http_lag_sec`（相对于最新区块头的滞后秒数）；
+     - `whitelist_size`（当前白名单总地址数与各事件地址数）；
+     - `poll_history`（最近每次轮询的块区间、返回日志条数、分批请求数）；
+     - `whitelist_empty_counts`（因白名单为空跳过轮询的事件计数）。
+2. **覆盖边界声明**：
+   - 状态文件的 `http_coverage.scope_notice` 明确固定声明：**`"HTTP 类仅覆盖白名单地址，白名单外的池不在覆盖内"`**。
+3. **白名单召回率度量（`whitelist_recall`）与退化保护（反造假铁律三）**：
+   - 每次执行动态发现（`discover_addresses`）时，将该单块的通配查询结果（`wildcard_count`）与白名单地址过滤在同一块的结果（`whitelist_matched_count`）进行对比：
+     $$\text{whitelist\_recall} = \frac{\text{whitelist\_matched\_count}}{\text{wildcard\_count}}$$
+   - 当该块通配日志条数 `wildcard_count == 0`（分母为 0）时，显式判定 `status = "DEGENERATE"`，`whitelist_recall = null`，绝不混入有效召回率均值统计。
 
 ### 2.3 链重组（REORG）处理
 - 若 WS 或补齐日志中包含 `removed: true`，在落盘段记录中**原样保留 `removed: true`**。
@@ -83,26 +97,13 @@
 ## 3. 请求速率与资源消耗估算
 
 ### 3.1 预估 HTTP 请求速率公式
-采集器设计遵循"以 WS 为主源、HTTP 仅作短缺口兜底"的架构：
+在混合采集架构下，常态 HTTP 请求由周期性白名单轮询与周期性单块动态发现组成：
 
-$$\text{HTTP Request Rate} = \frac{0\text{ requests}}{\text{block}} + \sum_{\text{gap} \in \text{ShortGaps}} \frac{\text{len}(\text{gap})}{\Delta t_{\text{backfill}}}$$
+$$\text{HTTP Request Rate} = \frac{\lceil |\text{Whitelist}| / B_{\text{addr}} \rceil}{\Delta t_{\text{poll}}} + \frac{1}{\Delta t_{\text{discover}}} + R_{\text{backfill}}$$
 
-- **常态运行**：WS 连接连续稳定时，**每块产生 0 个 HTTP 请求**。
-- **缺口补齐**：当发生短时断线并产生长度为 $G$（$G \le 200$）的短缺口时，启动 $G$ 次单块 `eth_getLogs` HTTP 请求。
-- **速率硬约束**：限速器保证单个端点的 HTTP 请求间隔 $\ge 5.0\text{s}$，即实测速率严格限制在 $\le 0.2\text{ 次/秒/端点}$。
-- *注：公式不写死 BSC 出块时间。*
-
-### 3.2 磁盘占用估算公式
-采集数据以 gzip 压缩的 JSONL 格式存储在 `data/bsc_forward/segments/`：
-
-$$\text{Daily Disk Usage (Bytes)} = N_{\text{blocks/day}} \times \left( \text{Bytes}_{\text{header}} + L_{\text{block}} \times \text{Bytes}_{\text{log}} \right) \times (1 - C_{\text{gzip}})$$
-
-其中参数含义：
-- $N_{\text{blocks/day}}$：每日产出区块数，由探针实测的出块间隔中位数 $p50$ 折算：$N_{\text{blocks/day}} = \frac{86400}{p50_{\text{measured}}}$（**待探针实测**）。
-- $L_{\text{block}}$：关注的主题事件平均每块日志数（**待探针实测**）。
-- $\text{Bytes}_{\text{header}}$：单个块头 JSON 序列化大小（保留全字段后约 400~600 字节，**待探针实测**）。
-- $\text{Bytes}_{\text{log}}$：单条事件日志 JSON 序列化大小（约 400~600 字节，**待探针实测**）。
-- $C_{\text{gzip}}$：gzip 对 JSONL 的平均压缩比率（经验折算约 75%~85%）。
+- 默认参数下（$\Delta t_{\text{poll}} = 60\text{s}$，$B_{\text{addr}} = 200$，$\Delta t_{\text{discover}} = 600\text{s}$）：
+  - 若白名单地址数 $\le 200$，每 60 秒产生 1 次轮询请求（$\approx 0.0167\text{ 次/秒}$），每 600 秒产生 1 次动态发现请求（$\approx 0.0017\text{ 次/秒}$），常态总速率仅 $\approx 0.018\text{ 次/秒}$，远低于 $0.2\text{ 次/秒/端点}$ 的硬上限，留有充足余量供短缺口补齐共享。
+- **速率硬约束**：`ForwardRpcClient` 限速器保证单个端点的所有 HTTP 请求间隔 $\ge 5.0\text{s}$（$\le 0.2\text{ 次/秒/端点}$）。
 
 ---
 
@@ -110,35 +111,34 @@ $$\text{Daily Disk Usage (Bytes)} = N_{\text{blocks/day}} \times \left( \text{By
 
 ### 4.1 按小时滚动段文件、封存与版本兼容
 - 存储路径：`data/bsc_forward/segments/segment_YYYYMMDD_HH_seqNNNN.jsonl.gz`
-- 跨小时触发滚动：关闭上一小时的 gzip 句柄，将文件重命名为 `.sealed`（例如 `segment_20260924_14_seq0001.jsonl.gz.sealed`），计算 sha256 并写入清单 `data/bsc_forward/manifest.json`。
-- **封存保护**：已被封存的段文件（`.sealed`）严禁再次打开追加或覆写；任何试图覆写或重开封存文件的行为都会抛出 `RuntimeError`。
-- **重启兼容、分组哈希与历史版本有效性追溯**：
-  1. 程序重启时自动扫描段目录，封存上次残留的未封存段文件，并分配自增的 `seq` 编号打开全新段文件，绝不覆盖已有历史数据。
-  2. 清单 `manifest.json` 与各段记录显式记录当前段使用的订阅版本哈希（`topic_set_sha256`）、订阅分组列表（`subscription_groups`）与订阅 topic 列表。`topic_set_sha256` 纳入了订阅分组方式（订阅分组也参与哈希计算），使多订阅切分（如 3/3/1）与旧版单订阅具有不同的唯一哈希。
-  3. **历史段静默丢弃修正（`NOT_SUBSCRIBED_EFFECTIVE`）**：
-     - 在第 1 轮（R1，单订阅 4 topics）与第 2 轮（R2，单订阅 7 topics）历史段中，端点仅对单个订阅列表中的前 3 个 topic0 产生推送，后序 topic 被静默丢弃。
-     - 离线分析器（`tools/bsc_forward_analyze.py`）读取段时，针对单订阅 $>3$ 个 topic 的历史段，自动将位置 $\ge 4$（0-indexed $\ge 3$）的 topic0 在对应区间的统计标记为 **`NOT_SUBSCRIBED_EFFECTIVE`**（有效未订阅），避免将端点静默丢弃误读为链上 0 发生。
-     - 未被任何订阅声明覆盖的 topic 则标为 **`NOT_SUBSCRIBED`**。
+- 跨小时触发滚动：关闭上一小时的 gzip 句柄，将文件重命名为 `.sealed`，计算 sha256 并写入清单 `data/bsc_forward/manifest.json`。
+- 清单 `manifest.json` 显式记录 `event_classification`、`event_sources`、`topic_set_sha256`、`subscription_groups` 与订阅 topic 列表。
 
 ### 4.2 磁盘安全阀（Disk Guard）
-- 阈值参数：`--min-free-gb`（默认 20.0 GB）。
-- 当所在磁盘剩余空间 $< 20\text{ GB}$ 时：
-  1. 立即停止向段文件写入任何新数据。
-  2. 封存当前活跃段文件。
-  3. 将状态文件的状态字段置为 `DISK_GUARD_TRIPPED`。
-  4. 进程继续保持状态心跳与报警，**绝不擅自删除任何已有数据文件**。
+- 阈值参数：`--min-free-gb`（默认 20.0 GB）。当剩余空间不足时立即封存当前段并置状态为 `DISK_GUARD_TRIPPED`，绝不删除已有数据。
 
 ### 4.3 状态心跳文件
-- 文件位置：`reports/BSC_FORWARD_CAPTURE_STATUS.json`（原子替换写入，避免读半态）。
-- 刷新频率：每 60 秒原子更新一次。
-- 核心指标包括：最新头块号、头时间戳、本地滞后秒数、累计 `COVERED_WS` 块数、累计 `COVERED_HTTP_BACKFILL` 块数、累计 `GAP` 块数、当前覆盖率（分母为自启动以来的头跨度）、最近 100 个缺口区间、REORG 统计、各端点请求与错误计数、WS 重连次数、写入字节数、剩余磁盘空间、当前订阅版本（`topic_set_sha256`）、订阅分组（`subscription_groups`）与 topic 列表。
+- 文件位置：`reports/BSC_FORWARD_CAPTURE_STATUS.json`（每 60 秒原子替换更新），包含 WS 覆盖率统计与 `http_coverage` 独立账本。
 
 ---
 
 ## 5. 命令行使用规范
 
-### 5.1 能力探针模式（--probe）
-一次性测试端点能力（限制最多 30 个 HTTP 请求，每端点 $\le 0.2\text{ 次/秒}$）：
+### 5.1 混合前向采集模式（--run）
+```bash
+PYTHONPATH=/home/d3/r14/pydeps python3 tools/bsc_forward_capture.py \
+  --run \
+  --http-poll-sec 60 \
+  --confirmations 3 \
+  --http-address-batch 200 \
+  --discover-every-sec 600 \
+  --whitelist-config config/bsc_http_whitelist.toml \
+  --whitelist-file data/bsc_forward/http_whitelist.json \
+  --max-backfill-blocks 200 \
+  --min-free-gb 20.0
+```
+
+### 5.2 能力探针模式（--probe）
 ```bash
 PYTHONPATH=/home/d3/r14/pydeps python3 tools/bsc_forward_capture.py \
   --probe \
@@ -146,34 +146,6 @@ PYTHONPATH=/home/d3/r14/pydeps python3 tools/bsc_forward_capture.py \
   --max-topics-per-sub 3 \
   --max-ws-connections 4 \
   --probe-mode both
-```
-- 测试内容与两模式对比（Dual-Mode Comparison）：
-  1. 一次探针运行内对比两种连接架构（`--probe-mode both`）：
-     - **模式 (a) `single_connection_multi_sub`**：同一条 WS 连接上发起 3 个独立的 logs 订阅（历史基线）。
-     - **模式 (b) `multi_connection_independent`**：为每个日志订阅组建立一条独立的 WS 连接（3 条独立 WS 连接）。
-  2. 两种模式各自观察 `--probe-duration` 秒，各自做一次 `ws_vs_http_block_check` 交叉核验（总 HTTP 请求数 $\le 30$）。
-  3. **逐 topic 差值比对与动态推荐结论（`per_topic_diff_comparison` & `recommended_mode`）**：
-     - 输出两种模式的每 topic 差异对比表；
-     - 判定规则由差值变量动态计算（严禁写死），判定逻辑：
-       - 若任一模式判定退化（`DEGENERATE`），返回 `inconclusive_degenerate_samples`；
-       - 若模式 (b) PASS 且模式 (a) FAIL，则动态推荐 `multi_connection_independent`；
-       - 若模式 (a) PASS 且模式 (b) FAIL，则动态推荐 `single_connection_multi_sub`；
-       - 若两者均 PASS，优先推荐连接数更少资源开销更小的 `single_connection_multi_sub`；
-       - 若两者均 FAIL，推荐 `neither_mode_passed`。
-  4. WS 与 HTTP 块级日志抽样交叉核对：
-     - 随机抽取 1 个已观测区块，通过 HTTP 单块 `eth_getLogs` 获取全部 7 个 topic 的日志，与 WS 在该块收到的条数逐 topic 对比。
-     - 差值全为 0 才判定订阅完整（`PASS`）。差值不为 0 时 `overall_status` 严禁判定为 `CAPABLE_FOR_FORWARD_CAPTURE`。
-- 输出文件：`reports/BSC_FORWARD_PROBE.json`。
-
-### 5.2 长期前向采集模式（--run）
-长期稳定运行前向采集：
-```bash
-PYTHONPATH=/home/d3/r14/pydeps python3 tools/bsc_forward_capture.py \
-  --run \
-  --max-topics-per-sub 3 \
-  --max-ws-connections 4 \
-  --max-backfill-blocks 200 \
-  --min-free-gb 20.0
 ```
 
 ### 5.3 离线日志分析模式

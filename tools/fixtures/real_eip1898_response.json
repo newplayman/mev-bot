@@ -1,0 +1,8 @@
+{
+  "source_raw_sha256": "a7c78b4fc2c012c015da30ed32565ef7c232e2bdcaea2b75edde165d8b3c68af",
+  "content": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": "0x000000000000000000000000000000000000000000014c99dbac7e2db45b6e83"
+  }
+}

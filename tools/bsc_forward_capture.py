@@ -122,6 +122,147 @@ TOPIC_CATALOG: List[Dict[str, str]] = [
     for e in EVENT_TABLE
 ]
 
+DEFAULT_WS_EVENTS: List[str] = [
+    "PancakeV2_Swap",
+    "PancakeV2_Sync",
+    "UniswapV3_Swap",
+]
+DEFAULT_HTTP_EVENTS: List[str] = [
+    "PancakeV3_Swap",
+    "PancakeV4_Swap",
+    "PancakeInfinity_CL_Swap",
+    "Venus_LiquidateBorrow",
+]
+
+DEFAULT_WS_TOPICS: List[str] = [
+    EVENT_BY_NAME[name].topic0 for name in DEFAULT_WS_EVENTS if name in EVENT_BY_NAME
+]
+DEFAULT_HTTP_TOPICS: List[str] = [
+    EVENT_BY_NAME[name].topic0 for name in DEFAULT_HTTP_EVENTS if name in EVENT_BY_NAME
+]
+
+DEFAULT_HTTP_POLL_SEC: float = 60.0
+DEFAULT_CONFIRMATIONS: int = 3
+DEFAULT_HTTP_ADDRESS_BATCH: int = 200
+DEFAULT_DISCOVER_EVERY_SEC: float = 600.0
+DEFAULT_MAX_HTTP_BLOCK_SPAN: int = 5000
+DEFAULT_WHITELIST_CONFIG: Path = ROOT / "config" / "bsc_http_whitelist.toml"
+DEFAULT_WHITELIST_FILE: Path = DEFAULT_DATA_DIR / "http_whitelist.json"
+
+
+class WhitelistManager:
+    """
+    Manages BSC HTTP address whitelist for events not pushed by WebSocket.
+    Reads static singletons from config/bsc_http_whitelist.toml or config/bsc-radar.toml.
+    Maintains dynamic discovery pool persisted to data/bsc_forward/http_whitelist.json.
+    """
+
+    def __init__(
+        self,
+        config_path: Optional[Path] = None,
+        whitelist_file: Optional[Path] = None,
+        clock_fn: Callable[[], float] = time.time,
+    ):
+        self.config_path = Path(config_path) if config_path else DEFAULT_WHITELIST_CONFIG
+        self.whitelist_file = Path(whitelist_file) if whitelist_file else DEFAULT_WHITELIST_FILE
+        self.clock_fn = clock_fn
+        self.singleton_addresses: Dict[str, List[str]] = {ev: [] for ev in DEFAULT_HTTP_EVENTS}
+        self.static_pools: List[str] = []
+        self.dynamic_addresses: Dict[str, Dict[str, Any]] = {}
+        self._load_config()
+        self._load_dynamic_file()
+
+    def _load_config(self):
+        if self.config_path.exists():
+            try:
+                import tomllib
+                with open(self.config_path, "rb") as f:
+                    data = tomllib.load(f)
+                    singletons = data.get("singleton_addresses", {})
+                    for ev, addrs in singletons.items():
+                        if isinstance(addrs, list):
+                            clean = [str(a).strip().lower() for a in addrs if isinstance(a, str) and str(a).strip()]
+                            self.singleton_addresses[ev] = clean
+                    pools = data.get("static_pools", [])
+                    if isinstance(pools, list):
+                        self.static_pools = [str(p).strip().lower() for p in pools if isinstance(p, str) and str(p).strip()]
+            except Exception:
+                pass
+
+    def _load_dynamic_file(self):
+        if self.whitelist_file.exists():
+            try:
+                with open(self.whitelist_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    addrs = data.get("addresses", {})
+                    if isinstance(addrs, dict):
+                        self.dynamic_addresses = {k.lower(): v for k, v in addrs.items()}
+            except Exception:
+                pass
+
+    def save_dynamic_file(self):
+        self.whitelist_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema_version": "bsc-http-whitelist/1.0",
+            "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "total_addresses": len(self.get_all_addresses()),
+            "addresses": self.dynamic_addresses,
+        }
+        tmp = self.whitelist_file.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+        tmp.replace(self.whitelist_file)
+
+    def get_all_addresses(self) -> List[str]:
+        addrs = set(self.static_pools)
+        for s_addrs in self.singleton_addresses.values():
+            addrs.update(s_addrs)
+        addrs.update(self.dynamic_addresses.keys())
+        return sorted(list(addrs))
+
+    def is_event_whitelist_empty(self, event_name: str) -> bool:
+        s_addrs = self.singleton_addresses.get(event_name, [])
+        if s_addrs:
+            return False
+        for v in self.dynamic_addresses.values():
+            if event_name in v.get("events", []):
+                return False
+        return True
+
+    def add_discovered_addresses(self, logs: List[Dict[str, Any]], block_number: int):
+        changed = False
+        now_utc = datetime.now(timezone.utc).isoformat()
+        for l in logs:
+            raw_addr = l.get("address")
+            if not raw_addr:
+                continue
+            addr = str(raw_addr).strip().lower()
+            topics = l.get("topics", [])
+            t0 = str(topics[0]).lower() if topics else None
+            ev_entry = EVENT_BY_TOPIC.get(t0) if t0 else None
+            ev_name = ev_entry.name if ev_entry else (t0 or "unknown")
+
+            if addr not in self.dynamic_addresses:
+                self.dynamic_addresses[addr] = {
+                    "address": addr,
+                    "first_seen_block": block_number,
+                    "count": 1,
+                    "first_seen_time_utc": now_utc,
+                    "events": [ev_name] if ev_name else [],
+                }
+                changed = True
+            else:
+                entry = self.dynamic_addresses[addr]
+                entry["count"] = entry.get("count", 0) + 1
+                ev_list = entry.setdefault("events", [])
+                if ev_name and ev_name not in ev_list:
+                    ev_list.append(ev_name)
+                changed = True
+
+        if changed:
+            self.save_dynamic_file()
+
+
 
 class ForwardRpcClient(BscRpcClient):
     """
@@ -257,6 +398,8 @@ class SegmentManager:
         subscribed_topics: Optional[List[str]] = None,
         subscription_groups: Optional[List[List[str]]] = None,
         max_topics_per_sub: int = DEFAULT_MAX_TOPICS_PER_SUB,
+        ws_events: Optional[List[str]] = None,
+        http_events: Optional[List[str]] = None,
     ):
         self.data_dir = Path(data_dir)
         self.segments_dir = self.data_dir / "segments"
@@ -264,6 +407,12 @@ class SegmentManager:
         self.min_free_gb = float(min_free_gb)
         self.disk_free_gb_fn = disk_free_gb_fn or self._default_disk_free_gb
         self.max_topics_per_sub = int(max_topics_per_sub)
+        self.ws_events: List[str] = (
+            list(ws_events) if ws_events is not None else list(DEFAULT_WS_EVENTS)
+        )
+        self.http_events: List[str] = (
+            list(http_events) if http_events is not None else list(DEFAULT_HTTP_EVENTS)
+        )
         self.subscribed_topics: List[str] = (
             list(subscribed_topics) if subscribed_topics is not None else list(SUBSCRIBED_TOPICS)
         )
@@ -324,6 +473,16 @@ class SegmentManager:
             "topic_set_sha256": self.topic_set_sha256,
             "subscribed_topics": self.subscribed_topics,
             "subscription_groups": self.subscription_groups,
+            "event_classification": {
+                "ws_events": self.ws_events,
+                "http_events": self.http_events,
+                "ws_capture_mode": "websocket_subscription",
+                "http_capture_mode": "http_address_whitelist_polling",
+            },
+            "event_sources": {
+                **{ev: "ws" for ev in self.ws_events},
+                **{ev: "http_whitelist" for ev in self.http_events},
+            },
             "active_segment": None,
             "active_segment_topic_set_sha256": None,
             "active_segment_subscription_groups": None,
@@ -336,6 +495,16 @@ class SegmentManager:
         self.manifest["topic_set_sha256"] = self.topic_set_sha256
         self.manifest["subscribed_topics"] = self.subscribed_topics
         self.manifest["subscription_groups"] = self.subscription_groups
+        self.manifest["event_classification"] = {
+            "ws_events": self.ws_events,
+            "http_events": self.http_events,
+            "ws_capture_mode": "websocket_subscription",
+            "http_capture_mode": "http_address_whitelist_polling",
+        }
+        self.manifest["event_sources"] = {
+            **{ev: "ws" for ev in self.ws_events},
+            **{ev: "http_whitelist" for ev in self.http_events},
+        }
         self.manifest["active_segment"] = (
             self.active_file_path.name if self.active_file_path else None
         )
@@ -447,6 +616,12 @@ class SegmentManager:
                     "topic_set_sha256": self.topic_set_sha256,
                     "subscribed_topics": self.subscribed_topics,
                     "subscription_groups": self.subscription_groups,
+                    "event_classification": {
+                        "ws_events": self.ws_events,
+                        "http_events": self.http_events,
+                        "ws_capture_mode": "websocket_subscription",
+                        "http_capture_mode": "http_address_whitelist_polling",
+                    },
                 }
             )
             self.sealed_filenames.add(sealed_path.name)
@@ -578,6 +753,82 @@ class BlockCoverageTracker:
         # Multi-subscription status tracking
         self.active_subscriptions: Set[int] = set(range(self.total_log_subscriptions))
         self.failed_subscriptions: Dict[int, str] = {}
+
+        # HTTP class coverage tracking
+        self.http_covered_intervals: List[Dict[str, Any]] = []
+        self.http_covered_blocks: Set[int] = set()
+        self.last_http_polled_block: Optional[int] = None
+        self.whitelist_empty_events: Dict[str, int] = {ev: 0 for ev in DEFAULT_HTTP_EVENTS}
+        self.whitelist_recall_history: List[Dict[str, Any]] = []
+        self.latest_whitelist_recall: Optional[Dict[str, Any]] = None
+        self.recent_http_polls: List[Dict[str, Any]] = []
+        self.whitelist_size: int = 0
+
+    def record_http_poll(
+        self,
+        from_block: int,
+        to_block: int,
+        logs_count: int,
+        is_empty: bool = False,
+        timestamp: Optional[float] = None,
+    ):
+        if from_block > to_block:
+            return
+        span = to_block - from_block + 1
+        entry = {
+            "from_block": from_block,
+            "to_block": to_block,
+            "span": span,
+            "logs_count": logs_count,
+            "is_empty": is_empty,
+            "timestamp": timestamp or time.time(),
+        }
+        self.http_covered_intervals.append(entry)
+        if len(self.http_covered_intervals) > 100:
+            self.http_covered_intervals.pop(0)
+        self.recent_http_polls.append(entry)
+        if len(self.recent_http_polls) > 20:
+            self.recent_http_polls.pop(0)
+        for b in range(from_block, to_block + 1):
+            self.http_covered_blocks.add(b)
+        self.last_http_polled_block = to_block
+
+    def record_whitelist_empty(self, event_name: str):
+        self.whitelist_empty_events[event_name] = (
+            self.whitelist_empty_events.get(event_name, 0) + 1
+        )
+
+    def record_whitelist_recall(self, recall_data: Dict[str, Any]):
+        self.latest_whitelist_recall = recall_data
+        self.whitelist_recall_history.append(recall_data)
+        if len(self.whitelist_recall_history) > 50:
+            self.whitelist_recall_history.pop(0)
+
+    def set_whitelist_size(self, size: int):
+        self.whitelist_size = size
+
+    def get_http_coverage_summary(self, current_time: Optional[float] = None) -> Dict[str, Any]:
+        now = current_time if current_time is not None else time.time()
+        http_lag_sec = None
+        if self.latest_head_timestamp is not None and self.last_http_polled_block is not None:
+            if self.latest_head_block is not None:
+                blocks_lag = max(0, self.latest_head_block - self.last_http_polled_block)
+                http_lag_sec = round(blocks_lag * 3.0, 1)
+        elif self.last_http_polled_block is not None and self.recent_http_polls:
+            last_poll_time = self.recent_http_polls[-1].get("timestamp", now)
+            http_lag_sec = round(now - last_poll_time, 1)
+
+        return {
+            "coverage_scope_notice": "HTTP 类仅覆盖白名单地址，白名单外的池不在覆盖内",
+            "last_polled_block": self.last_http_polled_block,
+            "http_lag_sec": http_lag_sec,
+            "whitelist_size": self.whitelist_size,
+            "whitelist_empty_events": dict(self.whitelist_empty_events),
+            "total_http_covered_blocks": len(self.http_covered_blocks),
+            "http_covered_intervals": self.http_covered_intervals[-50:],
+            "recent_polls": self.recent_http_polls[-10:],
+            "latest_whitelist_recall": self.latest_whitelist_recall,
+        }
 
     def on_connection_connected(self, conn_idx: int):
         """Marks a specific WS connection as connected/reconnected."""
@@ -930,13 +1181,25 @@ class ForwardCollector:
         segment_manager: Optional[SegmentManager] = None,
         clock_fn: Callable[[], float] = time.time,
         ws_opener: Optional[Callable[[str], Tuple[Any, bytes]]] = None,
+        ws_events: Optional[List[str]] = None,
+        http_events: Optional[List[str]] = None,
+        http_poll_sec: float = DEFAULT_HTTP_POLL_SEC,
+        confirmations: int = DEFAULT_CONFIRMATIONS,
+        http_address_batch: int = DEFAULT_HTTP_ADDRESS_BATCH,
+        discover_every_sec: float = DEFAULT_DISCOVER_EVERY_SEC,
+        whitelist_config: Optional[Path] = None,
+        whitelist_file: Optional[Path] = None,
+        whitelist_mgr: Optional[WhitelistManager] = None,
     ):
         self.endpoint_alias = endpoint_alias
         self.http_url = http_url
         self.ws_url = ws_url
         self.status_file = Path(status_file)
         self.max_backfill_blocks = max_backfill_blocks
-        self.min_free_gb = min_free_gb
+        if segment_manager is not None and min_free_gb == 20.0:
+            self.min_free_gb = segment_manager.min_free_gb
+        else:
+            self.min_free_gb = float(min_free_gb)
         self.max_topics_per_sub = int(max_topics_per_sub)
         self.max_ws_connections = int(max_ws_connections)
         self.http_topics_per_request = (
@@ -945,8 +1208,21 @@ class ForwardCollector:
         self.clock_fn = clock_fn
         self.ws_opener = ws_opener
 
+        self.ws_events: List[str] = (
+            list(ws_events) if ws_events is not None else list(DEFAULT_WS_EVENTS)
+        )
+        self.http_events: List[str] = (
+            list(http_events) if http_events is not None else list(DEFAULT_HTTP_EVENTS)
+        )
+        self.ws_topics: List[str] = [
+            EVENT_BY_NAME[n].topic0 for n in self.ws_events if n in EVENT_BY_NAME
+        ]
+        self.http_topics: List[str] = [
+            EVENT_BY_NAME[n].topic0 for n in self.http_events if n in EVENT_BY_NAME
+        ]
+
         self.subscription_groups: List[List[str]] = chunk_topics(
-            SUBSCRIBED_TOPICS, self.max_topics_per_sub
+            self.ws_topics, self.max_topics_per_sub
         )
         self.num_connections = len(self.subscription_groups)
         if self.num_connections > self.max_ws_connections:
@@ -957,15 +1233,32 @@ class ForwardCollector:
         self.client = rpc_client or ForwardRpcClient(min_interval_sec=5.0)
         self.segment_mgr = segment_manager or SegmentManager(
             data_dir=data_dir,
-            min_free_gb=min_free_gb,
+            min_free_gb=self.min_free_gb,
             max_topics_per_sub=self.max_topics_per_sub,
             subscription_groups=self.subscription_groups,
+            ws_events=self.ws_events,
+            http_events=self.http_events,
         )
         self.tracker = BlockCoverageTracker(
             max_backfill_blocks=max_backfill_blocks,
             total_log_subscriptions=len(self.subscription_groups),
             total_connections=self.num_connections,
         )
+
+        self.http_poll_sec = float(http_poll_sec)
+        self.confirmations = int(confirmations)
+        self.http_address_batch = int(http_address_batch)
+        self.discover_every_sec = float(discover_every_sec)
+        self.whitelist_mgr = whitelist_mgr or WhitelistManager(
+            config_path=whitelist_config,
+            whitelist_file=whitelist_file,
+            clock_fn=clock_fn,
+        )
+        self.tracker.set_whitelist_size(len(self.whitelist_mgr.get_all_addresses()))
+
+        self.last_http_poll_time: float = 0.0
+        self.last_discover_time: float = 0.0
+        self.last_http_polled_block: Optional[int] = None
 
         self.lock = threading.Lock()
         self.conn_sockets: Dict[int, Any] = {}
@@ -1040,10 +1333,17 @@ class ForwardCollector:
                 "connection_reconnect_counts": dict(self.tracker.connection_reconnect_counts),
                 "bytes_written": self.segment_mgr.total_bytes_written,
                 "endpoint_metrics": self.client.get_endpoint_stats(self.endpoint_alias),
+                "event_classification": {
+                    "ws_events": self.ws_events,
+                    "http_events": self.http_events,
+                    "ws_capture_mode": "websocket_subscription",
+                    "http_capture_mode": "http_address_whitelist_polling",
+                },
+                "http_coverage": self.tracker.get_http_coverage_summary(current_time=now),
                 "subscribed_topics": {
                     "topic_set_sha256": self.segment_mgr.topic_set_sha256,
                     "topic_catalog": TOPIC_CATALOG,
-                    "topic_hashes": SUBSCRIBED_TOPICS,
+                    "topic_hashes": self.ws_topics,
                     "subscription_groups": self.subscription_groups,
                     "per_sub_counts": self.per_sub_counts,
                 },
@@ -1311,14 +1611,204 @@ class ForwardCollector:
             time.sleep(backoff)
             backoff = min(60.0, backoff * 2.0)
 
+    def poll_http_events(self) -> List[Dict[str, Any]]:
+        """
+        Polls HTTP class events for [last_polled + 1, current_head - confirmations].
+        Enforces span <= 5000 blocks and address batching <= http_address_batch.
+        Uses shared rate-limited RPC client (<= 0.2 req/s).
+        Returns list of collected logs.
+        """
+        if self.segment_mgr.disk_guard_tripped:
+            return []
+
+        latest_head = self.tracker.latest_head_block
+        if latest_head is None:
+            return []
+
+        confirmed_head = latest_head - self.confirmations
+        if confirmed_head < 0:
+            return []
+
+        if self.last_http_polled_block is None:
+            from_block = confirmed_head
+            to_block = confirmed_head
+        else:
+            from_block = self.last_http_polled_block + 1
+            to_block = confirmed_head
+
+        if from_block > to_block:
+            return []
+
+        whitelist_addrs = self.whitelist_mgr.get_all_addresses()
+        self.tracker.set_whitelist_size(len(whitelist_addrs))
+
+        # Check for empty whitelist
+        if not whitelist_addrs:
+            for ev in self.http_events:
+                self.tracker.record_whitelist_empty(ev)
+            self.tracker.record_http_poll(
+                from_block,
+                to_block,
+                logs_count=0,
+                is_empty=True,
+                timestamp=self.clock_fn(),
+            )
+            self.last_http_polled_block = to_block
+            return []
+
+        for ev in self.http_events:
+            if self.whitelist_mgr.is_event_whitelist_empty(ev):
+                self.tracker.record_whitelist_empty(ev)
+
+        # Split block range into chunks of <= 5000 blocks
+        block_chunks = []
+        curr = from_block
+        while curr <= to_block:
+            nxt = min(curr + DEFAULT_MAX_HTTP_BLOCK_SPAN - 1, to_block)
+            block_chunks.append((curr, nxt))
+            curr = nxt + 1
+
+        # Split whitelist addresses into batches of <= http_address_batch
+        addr_batches = [
+            whitelist_addrs[i : i + self.http_address_batch]
+            for i in range(0, len(whitelist_addrs), self.http_address_batch)
+        ]
+
+        all_collected_logs = []
+        for c_from, c_to in block_chunks:
+            chunk_logs = []
+            c_from_hex = hex(c_from)
+            c_to_hex = hex(c_to)
+
+            for batch in addr_batches:
+                if self.segment_mgr.get_free_disk_gb() < self.min_free_gb:
+                    self.segment_mgr.disk_guard_tripped = True
+                    break
+
+                try:
+                    res = self.client.call(
+                        endpoint_alias=self.endpoint_alias,
+                        url=self.http_url,
+                        method="eth_getLogs",
+                        params=[
+                            {
+                                "fromBlock": c_from_hex,
+                                "toBlock": c_to_hex,
+                                "address": batch,
+                                "topics": [self.http_topics],
+                            }
+                        ],
+                    )
+                    if res.get("ok") and isinstance(res.get("result"), list):
+                        batch_logs = res["result"]
+                        chunk_logs.extend(batch_logs)
+                        for l in batch_logs:
+                            self.process_log(l, source="http_whitelist")
+                except Exception:
+                    pass
+
+            self.tracker.record_http_poll(
+                c_from,
+                c_to,
+                logs_count=len(chunk_logs),
+                is_empty=False,
+                timestamp=self.clock_fn(),
+            )
+            self.last_http_polled_block = c_to
+            all_collected_logs.extend(chunk_logs)
+
+        return all_collected_logs
+
+    def discover_addresses(self) -> Optional[Dict[str, Any]]:
+        """
+        Dynamic discovery: performs single-block wildcard getLogs on latest confirmed block.
+        Calculates whitelist_recall (in_whitelist / wildcard_total) with Anti-Falsification Rule 3.
+        Adds newly discovered emitting addresses to the dynamic whitelist.
+        """
+        latest_head = self.tracker.latest_head_block
+        if latest_head is None:
+            return None
+
+        target_b = latest_head - self.confirmations
+        if target_b < 0:
+            return None
+
+        target_hex = hex(target_b)
+        try:
+            res = self.client.call(
+                endpoint_alias=self.endpoint_alias,
+                url=self.http_url,
+                method="eth_getLogs",
+                params=[
+                    {
+                        "fromBlock": target_hex,
+                        "toBlock": target_hex,
+                        "topics": [self.http_topics],
+                    }
+                ],
+            )
+        except Exception:
+            return None
+
+        if not res.get("ok") or not isinstance(res.get("result"), list):
+            return None
+
+        wildcard_logs = res["result"]
+        existing_whitelist = set(self.whitelist_mgr.get_all_addresses())
+        in_whitelist_logs = [
+            l
+            for l in wildcard_logs
+            if (l.get("address") or "").lower() in existing_whitelist
+        ]
+
+        n_wildcard = len(wildcard_logs)
+        n_whitelist = len(in_whitelist_logs)
+
+        # Anti-Falsification Rule 3: Denominator == 0 is DEGENERATE
+        if n_wildcard == 0:
+            recall_status = "DEGENERATE"
+            recall_ratio = None
+            diff = None
+            summary = (
+                f"tested_block={target_b}: wildcard_logs_count=0 (denominator=0); "
+                f"status=DEGENERATE per Anti-Falsification Rule 3"
+            )
+        else:
+            recall_status = "NORMAL"
+            recall_ratio = round(n_whitelist / n_wildcard, 4)
+            diff = round(recall_ratio - 1.0, 4)
+            summary = (
+                f"tested_block={target_b}: in_whitelist={n_whitelist}, wildcard_total={n_wildcard} "
+                f"(recall={recall_ratio:.4f}, diff={diff:+.4f}); status=NORMAL"
+            )
+
+        recall_record = {
+            "tested_block": target_b,
+            "wildcard_logs_count": n_wildcard,
+            "whitelist_logs_count": n_whitelist,
+            "whitelist_recall": recall_ratio,
+            "diff_from_perfect": diff,
+            "status": recall_status,
+            "summary": summary,
+            "tested_at_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        self.tracker.record_whitelist_recall(recall_record)
+
+        # Add newly discovered addresses
+        self.whitelist_mgr.add_discovered_addresses(wildcard_logs, block_number=target_b)
+        self.tracker.set_whitelist_size(len(self.whitelist_mgr.get_all_addresses()))
+
+        return recall_record
+
     def run_forward(self, max_runtime_sec: Optional[float] = None):
         """Main long-running loop spawning independent WS connection workers with per-connection backoff."""
         self.running = True
         t0 = self.clock_fn()
 
         print(
-            f"[*] Starting BSC forward capture on {self.endpoint_alias} with "
-            f"{self.num_connections} independent WS connections..."
+            f"[*] Starting BSC hybrid forward capture on {self.endpoint_alias}: "
+            f"WS={self.ws_events} ({self.num_connections} connection), "
+            f"HTTP={self.http_events} (poll_sec={self.http_poll_sec}s)..."
         )
         self.write_status()
 
@@ -1327,6 +1817,10 @@ class ForwardCollector:
             t = threading.Thread(target=self._conn_worker, args=(i,), daemon=True)
             self.conn_threads.append(t)
             t.start()
+
+        self.last_http_poll_time = self.clock_fn()
+        self.last_discover_time = self.clock_fn()
+        last_backfill_time = self.clock_fn()
 
         try:
             while self.running:
@@ -1340,9 +1834,25 @@ class ForwardCollector:
                     break
 
                 now = self.clock_fn()
+
+                # Dynamic address discovery
+                if now - self.last_discover_time >= self.discover_every_sec:
+                    self.discover_addresses()
+                    self.last_discover_time = now
+
+                # HTTP address whitelist polling
+                if now - self.last_http_poll_time >= self.http_poll_sec:
+                    self.poll_http_events()
+                    self.last_http_poll_time = now
+
+                # Gap backfilling
+                if now - last_backfill_time >= 60.0:
+                    self.backfill_short_gaps()
+                    last_backfill_time = now
+
+                # Periodic status heartbeat
                 if now - self.last_status_write_time >= 60.0:
                     self.write_status()
-                    self.backfill_short_gaps()
 
                 time.sleep(1.0)
         finally:
@@ -2252,6 +2762,54 @@ Safety Notes:
         help="Maximum topics per HTTP getLogs backfill call (default: all topics in single call)",
     )
     parser.add_argument(
+        "--ws-events",
+        type=str,
+        default=",".join(DEFAULT_WS_EVENTS),
+        help=f"Comma-separated list of event names to capture via WS (default: {','.join(DEFAULT_WS_EVENTS)})",
+    )
+    parser.add_argument(
+        "--http-events",
+        type=str,
+        default=",".join(DEFAULT_HTTP_EVENTS),
+        help=f"Comma-separated list of event names to capture via HTTP whitelist polling (default: {','.join(DEFAULT_HTTP_EVENTS)})",
+    )
+    parser.add_argument(
+        "--http-poll-sec",
+        type=float,
+        default=DEFAULT_HTTP_POLL_SEC,
+        help="Polling interval in seconds for HTTP whitelist getLogs (default: 60)",
+    )
+    parser.add_argument(
+        "--confirmations",
+        type=int,
+        default=DEFAULT_CONFIRMATIONS,
+        help="Block confirmations offset for HTTP polling (default: 3)",
+    )
+    parser.add_argument(
+        "--http-address-batch",
+        type=int,
+        default=DEFAULT_HTTP_ADDRESS_BATCH,
+        help="Maximum addresses per HTTP getLogs call (default: 200)",
+    )
+    parser.add_argument(
+        "--discover-every-sec",
+        type=float,
+        default=DEFAULT_DISCOVER_EVERY_SEC,
+        help="Interval in seconds for dynamic address discovery (default: 600)",
+    )
+    parser.add_argument(
+        "--whitelist-config",
+        type=Path,
+        default=DEFAULT_WHITELIST_CONFIG,
+        help=f"Path to whitelist TOML config (default: {DEFAULT_WHITELIST_CONFIG})",
+    )
+    parser.add_argument(
+        "--whitelist-file",
+        type=Path,
+        default=DEFAULT_WHITELIST_FILE,
+        help=f"Path to dynamic whitelist JSON file (default: {DEFAULT_WHITELIST_FILE})",
+    )
+    parser.add_argument(
         "--max-backfill-blocks",
         type=int,
         default=200,
@@ -2324,6 +2882,8 @@ def main():
             return 0
 
         if args.run:
+            ws_events = [e.strip() for e in args.ws_events.split(",") if e.strip()]
+            http_events = [e.strip() for e in args.http_events.split(",") if e.strip()]
             collector = ForwardCollector(
                 endpoint_alias=DEFAULT_ENDPOINT_ALIAS,
                 http_url=DEFAULT_HTTP_URL,
@@ -2335,6 +2895,14 @@ def main():
                 max_topics_per_sub=args.max_topics_per_sub,
                 max_ws_connections=args.max_ws_connections,
                 http_topics_per_request=args.http_topics_per_request,
+                ws_events=ws_events,
+                http_events=http_events,
+                http_poll_sec=args.http_poll_sec,
+                confirmations=args.confirmations,
+                http_address_batch=args.http_address_batch,
+                discover_every_sec=args.discover_every_sec,
+                whitelist_config=args.whitelist_config,
+                whitelist_file=args.whitelist_file,
             )
             collector.run_forward(max_runtime_sec=args.max_runtime_sec)
             return 0
