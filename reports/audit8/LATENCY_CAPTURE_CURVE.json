@@ -1,0 +1,639 @@
+{
+  "schema_version": "ats-latency-capture-curve/1.0",
+  "generated_at_utc": "2026-09-24T00:52:26.851510+00:00",
+  "status": "COMPLETED",
+  "empirical_parameters": {
+    "empirical_block_interval_sec": 0.10065232,
+    "empirical_block_interval_ms": 100.6523,
+    "empirical_timestamp_samples_count": 337,
+    "empirical_span_blocks": 1179168,
+    "empirical_span_seconds": 118686,
+    "sequencer_tcp_rtt_chengdu_ms": 203.2,
+    "rpc_head_lag_vs_feed_blocks": {
+      "source": "reports/audit8/FEED_ANALYSIS.json & AUDIT8 baseline (n=53)",
+      "min_blocks": 7,
+      "median_blocks": 10.0,
+      "max_blocks": 20
+    }
+  },
+  "sample_summary": {
+    "total_verified_opportunities_count": 38,
+    "stock_token_opportunities_count": 33,
+    "clean_full_coverage_opportunities_count": 5,
+    "total_closed_opportunities_count": 28,
+    "total_closed_net_profit_usdg": 466.092,
+    "total_unclosed_opportunities_count": 10,
+    "total_unclosed_net_profit_usdg": 0.9721,
+    "total_verified_net_profit_usdg": 467.0641,
+    "observed_trading_days_count": 2,
+    "trading_day_extrapolation_verdict": "DEGENERATE",
+    "trading_day_extrapolation_reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+  },
+  "latency_curve": [
+    {
+      "reaction_latency_ms": 100,
+      "capturable_opportunities_count": 28,
+      "capturable_net_profit_usdg": 466.092,
+      "capturable_ratio_pct": "100.00%",
+      "stock_capturable_count": 23,
+      "stock_capturable_profit_usdg": 444.7523,
+      "clean_capturable_count": 5,
+      "clean_capturable_profit_usdg": 21.3397,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 250,
+      "capturable_opportunities_count": 14,
+      "capturable_net_profit_usdg": 107.5513,
+      "capturable_ratio_pct": "23.08%",
+      "stock_capturable_count": 11,
+      "stock_capturable_profit_usdg": 87.9152,
+      "clean_capturable_count": 3,
+      "clean_capturable_profit_usdg": 19.6361,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 500,
+      "capturable_opportunities_count": 13,
+      "capturable_net_profit_usdg": 107.4679,
+      "capturable_ratio_pct": "23.06%",
+      "stock_capturable_count": 10,
+      "stock_capturable_profit_usdg": 87.8318,
+      "clean_capturable_count": 3,
+      "clean_capturable_profit_usdg": 19.6361,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 1000,
+      "capturable_opportunities_count": 13,
+      "capturable_net_profit_usdg": 107.4679,
+      "capturable_ratio_pct": "23.06%",
+      "stock_capturable_count": 10,
+      "stock_capturable_profit_usdg": 87.8318,
+      "clean_capturable_count": 3,
+      "clean_capturable_profit_usdg": 19.6361,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 2000,
+      "capturable_opportunities_count": 7,
+      "capturable_net_profit_usdg": 21.027,
+      "capturable_ratio_pct": "4.51%",
+      "stock_capturable_count": 4,
+      "stock_capturable_profit_usdg": 1.3909,
+      "clean_capturable_count": 3,
+      "clean_capturable_profit_usdg": 19.6361,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 5000,
+      "capturable_opportunities_count": 6,
+      "capturable_net_profit_usdg": 20.6222,
+      "capturable_ratio_pct": "4.42%",
+      "stock_capturable_count": 3,
+      "stock_capturable_profit_usdg": 0.9862,
+      "clean_capturable_count": 3,
+      "clean_capturable_profit_usdg": 19.6361,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    },
+    {
+      "reaction_latency_ms": 30000,
+      "capturable_opportunities_count": 5,
+      "capturable_net_profit_usdg": 14.6161,
+      "capturable_ratio_pct": "3.14%",
+      "stock_capturable_count": 3,
+      "stock_capturable_profit_usdg": 0.9862,
+      "clean_capturable_count": 2,
+      "clean_capturable_profit_usdg": 13.6299,
+      "trading_day_scaled": {
+        "status": "DEGENERATE",
+        "scaled_daily_usdg": null,
+        "reason": "Observed trading days n=2 < 3; extrapolation prohibited per L2 rules."
+      }
+    }
+  ],
+  "unclosed_opportunities": [
+    {
+      "episode_id": "ep-hourly-69765576-0x18a5af",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/NVDA",
+      "open_block": 69765576,
+      "net_profit_usdg": 0.043306,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70890616-0x59895c",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/NFLX",
+      "open_block": 70890616,
+      "net_profit_usdg": 0.256051,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70893218-0xb56d39",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/NVDA",
+      "open_block": 70893218,
+      "net_profit_usdg": 0.292494,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70893218-0xb56d39",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/NVDA",
+      "open_block": 70893218,
+      "net_profit_usdg": 0.093228,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70899364-0x79218d",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/META",
+      "open_block": 70899364,
+      "net_profit_usdg": 0.089889,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70900073-0x5ad1a5",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "SPY/0x5fc5",
+      "open_block": 70900073,
+      "net_profit_usdg": 0.015331,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70900078-0xabe817",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "SPY/0x5fc5",
+      "open_block": 70900078,
+      "net_profit_usdg": 0.004625,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70900078-0xabe817",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "SPY/0x5fc5",
+      "open_block": 70900078,
+      "net_profit_usdg": 0.004625,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70915522-0x6ee1d2",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "SPCX/0x5fc5",
+      "open_block": 70915522,
+      "net_profit_usdg": 0.136344,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    },
+    {
+      "episode_id": "ep-hourly-70931103-0x9896af",
+      "sample_group": "STOCK_TOKEN",
+      "pair": "0x5fc5/GLD",
+      "open_block": 70931103,
+      "net_profit_usdg": 0.036186,
+      "annotation": "UNCLOSED_OR_PERSISTED_TO_WINDOW_END: pool observed unclosed throughout window, likely negligible liquidity or dormant spread"
+    }
+  ],
+  "deployment_decision_budget": {
+    "chengdu_public_rpc_p0": {
+      "infrastructure": "Chengdu LAN + Public HTTP RPC",
+      "estimated_reaction_latency_ms": {
+        "min_ms": 816.1,
+        "median_ms": 1123.0,
+        "max_ms": 2134.5
+      },
+      "capturable_opportunities_at_median": 13,
+      "capturable_net_profit_usdg": 107.4679,
+      "capturable_share_pct": "23.06%"
+    },
+    "chengdu_feed_p1": {
+      "infrastructure": "Chengdu LAN + Sequencer Feed Client",
+      "estimated_reaction_latency_ms": {
+        "expected_ms": 221.5,
+        "range_ms": [
+          210.0,
+          250.0
+        ]
+      },
+      "capturable_opportunities_at_250ms": 14,
+      "capturable_net_profit_usdg": 107.5512,
+      "capturable_share_pct": "23.08%"
+    },
+    "us_east_2_colocated_p2": {
+      "infrastructure": "AWS us-east-2 Co-located Node/Executor",
+      "estimated_reaction_latency_ms": {
+        "expected_min_ms": 12.0,
+        "expected_max_ms": 17.0,
+        "assumed_markers": [
+          "FEED_INTERNAL_LATENCY",
+          "CO_LOCATED_SUBMISSION_RTT"
+        ]
+      },
+      "capturable_opportunities_at_100ms": 28,
+      "capturable_net_profit_usdg": 466.092,
+      "capturable_share_pct": "100.00%"
+    },
+    "decision_comparison": {
+      "incremental_net_profit_usdg": 358.5407,
+      "incremental_gain_pct": "+333.37%",
+      "preempted_opportunities_at_chengdu": 24
+    }
+  },
+  "competitor_profiles": {
+    "top_5_closers": [
+      {
+        "rank": 1,
+        "target_contract": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+        "closed_opportunities_count": 6,
+        "unique_transactions_count": 5,
+        "sender_eoas": [
+          "0x02c771f18709acd7a2ddf43c1e5c096b29e62d03",
+          "0x20b8f72383d6b0a3e31ebe2bc8569b08a9433e60",
+          "0xd52ee7f9376456a9cb77c66fe91f5711c12ee473",
+          "0xf2d2f02d17e6c38f9cdebc6a9132f49539f2624d"
+        ],
+        "captured_net_profit_usdg": 56.6249,
+        "gas_metrics": {
+          "min_gas_used": 1100036,
+          "max_gas_used": 1185129,
+          "mean_gas_used": 1141172.0,
+          "mean_effective_gas_price_wei": 52260666.7,
+          "mean_effective_gas_price_gwei": 0.0523
+        },
+        "block_diff_distribution": {
+          "min_blocks": 10,
+          "p50_blocks": 13,
+          "mean_blocks": 15.8,
+          "max_blocks": 35,
+          "samples": [
+            11,
+            11,
+            13,
+            15,
+            10,
+            35
+          ]
+        },
+        "temporal_distribution": {
+          "market_sessions": {
+            "AFTER_HOURS": 6
+          },
+          "primary_session": "AFTER_HOURS",
+          "primary_session_share_pct": "100.0%",
+          "timing_finding": "Concentrated in AFTER_HOURS session (100.0% of occurrences)"
+        },
+        "sample_episodes": [
+          "ep-stock-70815115-6759",
+          "ep-stock-70815115-6760",
+          "ep-stock-70815146-6764"
+        ]
+      },
+      {
+        "rank": 2,
+        "target_contract": "0xa16fe6a621c81e7acf38d46135c43d39f387e4d7",
+        "closed_opportunities_count": 3,
+        "unique_transactions_count": 3,
+        "sender_eoas": [
+          "0x2387244671c9a2b0d74469967faa974b6dd425da",
+          "0x6113eecea9998199825a9df4811368f069d85a50",
+          "0xb6fc52bbab8a8e06a7d01fdad1e09e551f8ca20e"
+        ],
+        "captured_net_profit_usdg": 256.947,
+        "gas_metrics": {
+          "min_gas_used": 592155,
+          "max_gas_used": 995873,
+          "mean_gas_used": 763541.7,
+          "mean_effective_gas_price_wei": 53101333.3,
+          "mean_effective_gas_price_gwei": 0.0531
+        },
+        "block_diff_distribution": {
+          "min_blocks": 1,
+          "p50_blocks": 1,
+          "mean_blocks": 1.0,
+          "max_blocks": 1,
+          "samples": [
+            1,
+            1,
+            1
+          ]
+        },
+        "temporal_distribution": {
+          "market_sessions": {
+            "AFTER_HOURS": 3
+          },
+          "primary_session": "AFTER_HOURS",
+          "primary_session_share_pct": "100.0%",
+          "timing_finding": "Concentrated in AFTER_HOURS session (100.0% of occurrences)"
+        },
+        "sample_episodes": [
+          "ep-stock-70809143-6732",
+          "ep-stock-70815357-6793",
+          "ep-stock-70826697-6832"
+        ]
+      },
+      {
+        "rank": 3,
+        "target_contract": "0xed17fe51dab48084c0e83dde16fdb440e3341b48",
+        "closed_opportunities_count": 2,
+        "unique_transactions_count": 2,
+        "sender_eoas": [
+          "0x6b8876c118ad75b8e3dd92ee72e2fe15c944b385",
+          "0xc25d2732335b1762c580081d6ab19d0378f90bc2"
+        ],
+        "captured_net_profit_usdg": 51.9872,
+        "gas_metrics": {
+          "min_gas_used": 839384,
+          "max_gas_used": 1293042,
+          "mean_gas_used": 1066213.0,
+          "mean_effective_gas_price_wei": 52069000.0,
+          "mean_effective_gas_price_gwei": 0.0521
+        },
+        "block_diff_distribution": {
+          "min_blocks": 1,
+          "p50_blocks": 1,
+          "mean_blocks": 1.0,
+          "max_blocks": 1,
+          "samples": [
+            1,
+            1
+          ]
+        },
+        "temporal_distribution": {
+          "market_sessions": {
+            "AFTER_HOURS": 2
+          },
+          "primary_session": "AFTER_HOURS",
+          "primary_session_share_pct": "100.0%",
+          "timing_finding": "Concentrated in AFTER_HOURS session (100.0% of occurrences)"
+        },
+        "sample_episodes": [
+          "ep-stock-70815210-6772",
+          "ep-stock-70815247-6783"
+        ]
+      },
+      {
+        "rank": 4,
+        "target_contract": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "closed_opportunities_count": 2,
+        "unique_transactions_count": 2,
+        "sender_eoas": [
+          "0x698dd6c03b50c3d4af12932a0388338bcdd3aaed",
+          "0xa67d7eb4dc68fa6ce8e34ef8cadaf075b9893fbb"
+        ],
+        "captured_net_profit_usdg": 6.1375,
+        "gas_metrics": {
+          "min_gas_used": 426564,
+          "max_gas_used": 2204061,
+          "mean_gas_used": 1315312.5,
+          "mean_effective_gas_price_wei": 51048000.0,
+          "mean_effective_gas_price_gwei": 0.051
+        },
+        "block_diff_distribution": {
+          "min_blocks": 50,
+          "p50_blocks": 37151,
+          "mean_blocks": 18600.5,
+          "max_blocks": 37151,
+          "samples": [
+            37151,
+            50
+          ]
+        },
+        "temporal_distribution": {
+          "market_sessions": {
+            "AFTER_HOURS": 1,
+            "24H_CRYPTO": 1
+          },
+          "primary_session": "AFTER_HOURS",
+          "primary_session_share_pct": "50.0%",
+          "timing_finding": "Concentrated in AFTER_HOURS session (50.0% of occurrences)"
+        },
+        "sample_episodes": [
+          "ep-stock-70825112-6828",
+          "ep-cp-70606008-86161"
+        ]
+      },
+      {
+        "rank": 5,
+        "target_contract": "0xaea09375e616d7faaeebd8b17269bafee3084bbf",
+        "closed_opportunities_count": 1,
+        "unique_transactions_count": 1,
+        "sender_eoas": [
+          "0x7521dbab979d7f3a3cfd6c7110e4c9ce951c2016"
+        ],
+        "captured_net_profit_usdg": 33.5119,
+        "gas_metrics": {
+          "min_gas_used": 241623,
+          "max_gas_used": 241623,
+          "mean_gas_used": 241623.0,
+          "mean_effective_gas_price_wei": 53092000.0,
+          "mean_effective_gas_price_gwei": 0.0531
+        },
+        "block_diff_distribution": {
+          "min_blocks": 2,
+          "p50_blocks": 2,
+          "mean_blocks": 2.0,
+          "max_blocks": 2,
+          "samples": [
+            2
+          ]
+        },
+        "temporal_distribution": {
+          "market_sessions": {
+            "AFTER_HOURS": 1
+          },
+          "primary_session": "AFTER_HOURS",
+          "primary_session_share_pct": "100.0%",
+          "timing_finding": "Concentrated in AFTER_HOURS session (100.0% of occurrences)"
+        },
+        "sample_episodes": [
+          "ep-stock-70815089-6756"
+        ]
+      }
+    ],
+    "verified_sample_routes": [
+      {
+        "transaction_hash": "0x9cdf0d392aa8afc43cbca09df393a1832a7bf13e60402d676c10efe6b804e4e2",
+        "closer_contract": "0xa16fe6a621c81e7acf38d46135c43d39f387e4d7",
+        "note": "0x5fc5/QQQ Arb (1-block close, $218.96 net)",
+        "block_number": 70809144,
+        "gas_used": 995873,
+        "effective_gas_price_gwei": 0.0562,
+        "total_event_logs": 9,
+        "touched_entities_count": 4,
+        "touched_route_entities": [
+          {
+            "address": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xebd78dcfc8a6b3a696f1e191ad1ff321f9579f79",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xd60a5d14db690b7afad71f76b108071d7175597d",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          }
+        ],
+        "is_dedicated_arbitrage_contract": true,
+        "verification_conclusion": "Confirmed dedicated arbitrage bot contract: single atomic transaction swapping across constituent pools to capture price disparity."
+      },
+      {
+        "transaction_hash": "0xd08bc82f583bfcaac4ce642e03ea5fdc853dfcbfe907a22fbb83c4504e919d37",
+        "closer_contract": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+        "note": "NET/0x5fc5 Arb (10-block close, $54.57 net)",
+        "block_number": 70815257,
+        "gas_used": 1185129,
+        "effective_gas_price_gwei": 0.0515,
+        "total_event_logs": 39,
+        "touched_entities_count": 9,
+        "touched_route_entities": [
+          {
+            "address": "0x363a9afeeef06093c96627f3855b0f2ea76a1e18",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x116f00968269b7bfbad4109ce591d6e74c0601d4",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xa9caebb1b2fb2b954f192572b309aef1caf6a330",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          }
+        ],
+        "is_dedicated_arbitrage_contract": true,
+        "verification_conclusion": "Confirmed dedicated arbitrage bot contract: single atomic transaction swapping across constituent pools to capture price disparity."
+      },
+      {
+        "transaction_hash": "0x38ba6091014c93fa92ddbb5f4312ceed91d1195eb5d9bf9fcfe2c36bace22b52",
+        "closer_contract": "0xed17fe51dab48084c0e83dde16fdb440e3341b48",
+        "note": "NET/0x5fc5 Arb (1-block close, $46.84 net)",
+        "block_number": 70815248,
+        "gas_used": 839384,
+        "effective_gas_price_gwei": 0.0517,
+        "total_event_logs": 13,
+        "touched_entities_count": 5,
+        "touched_route_entities": [
+          {
+            "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0x116f00968269b7bfbad4109ce591d6e74c0601d4",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xe4242b3350b1a8b74e864ec38ec6cd0ea13d7dde",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xa9caebb1b2fb2b954f192572b309aef1caf6a330",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          },
+          {
+            "address": "0xed17fe51dab48084c0e83dde16fdb440e3341b48",
+            "type": "TOKEN_OR_ROUTER",
+            "venue": null,
+            "pair": null
+          }
+        ],
+        "is_dedicated_arbitrage_contract": true,
+        "verification_conclusion": "Confirmed dedicated arbitrage bot contract: single atomic transaction swapping across constituent pools to capture price disparity."
+      }
+    ]
+  },
+  "conclusions": {
+    "answer_chengdu_deployment": "\u6210\u90fd\u90e8\u7f72\uff08L \u2248 221.5 ms \u7ecf Feed\uff0c\u6216 L \u2248 1123.0 ms \u7ecf\u516c\u5171 RPC\uff09\u53ef\u6355\u83b7\u51c0\u5229\u4e3a $107.5512 USDG\uff0814 \u7b14\uff0c\u5360\u603b\u4f53\u9a8c\u8bc1\u6c60\u7684 23.08%\uff1b\u82e5\u4f7f\u7528\u516c\u5171 RPC \u5219\u8fdb\u4e00\u6b65\u964d\u81f3 $107.4679 USDG\uff0c\u5360 23.06%\uff09\u3002\u7531\u4e8e\u5728\u4f4d\u7ade\u4e89\u8005\u5728 1~2 \u5757\u5185\u62b9\u5e73\u4e86 24 \u7b14\u9ad8\u4ef7\u503c\u673a\u4f1a\uff0c\u6210\u90fd\u90e8\u7f72\u4e22\u5931\u4e86 $358.5408 USDG\uff0876.92%\uff09\u3002",
+    "answer_us_east_2_deployment": "us-east-2 \u540c\u533a\u90e8\u7f72\uff08L \u2248 12~17 ms [ASSUMED]\uff0c\u6ee1\u8db3 L \u2264 100 ms \u9608\u503c\uff09\u53ef\u6355\u83b7\u5168\u90e8\u5df2\u5173\u95ed\u9a8c\u8bc1\u51c0\u5229 $466.0920 USDG\uff0828 \u7b14\uff0c\u5360\u603b\u4f53\u9a8c\u8bc1\u6c60\u7684 100.00%\uff09\u3002",
+    "answer_incremental_value": "\u5c06\u6267\u884c\u5668\u4ece\u6210\u90fd\u8fc1\u79fb\u81f3 us-east-2 \u7684\u51c0\u589e\u91cf\u4ef7\u503c\u4e3a +$358.5407 USDG\uff08\u6536\u76ca\u589e\u5e45 +333.37%\uff09\u3002\u6838\u5fc3\u5dee\u5f02\u5728\u4e8e 14 \u7b14\u5b58\u7eed\u4ec5 1~2 \u5757\uff08100~201 ms\uff09\u7684\u6781\u901f\u62a2\u8dd1\u673a\u4f1a\uff0c\u603b\u91d1\u989d\u8fbe $358.5407 USDG\uff0c\u5728\u6210\u90fd 203 ms RTT \u4e0b\u5fc5\u7136\u88ab\u540c\u533a\u5728\u4f4d\u8005\u62a2\u95ed\u3002"
+  },
+  "artifacts": {
+    "svg_curve_path": "reports/audit8/LATENCY_CAPTURE_CURVE.svg",
+    "json_report_path": "reports/audit8/LATENCY_CAPTURE_CURVE.json"
+  }
+}
