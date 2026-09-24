@@ -2060,11 +2060,39 @@
     "overnight-w0084/segment_000002.jsonl": {
       "sha256": "031fa6c4cfb7eeab320334ccf683ac00bc976a7d3ee114c8e54eab04f4f4702d",
       "size": 6271010
+    },
+    "gapfill-0026/segment_000000.jsonl": {
+      "sha256": "082fed7bd571b803e92dd0790b5495c7c1a2c203e42199185ba1dd1c51f0bc17",
+      "size": 8197727
+    },
+    "overnight-w0085/segment_000000.jsonl": {
+      "sha256": "1d623443e389206b1ecf3a5695b495bd1cb2ad49be7a97d45bbef3b289d42420",
+      "size": 17843145
+    },
+    "overnight-w0085/segment_000001.jsonl": {
+      "sha256": "9dbbe0c4e19d51fa17a3a865aea0944216a58ca4192d6a21ce177e170b7575aa",
+      "size": 17468309
+    },
+    "overnight-w0085/segment_000002.jsonl": {
+      "sha256": "c69300b4590c6b59a1ecef3af96937e201c88053ff15ede129857081a5cc3717",
+      "size": 2559653
+    },
+    "overnight-w0086/segment_000000.jsonl": {
+      "sha256": "7fedf0f2637174a49a1a0150064ec780120a901652c90a8dca4615e40ea8d45d",
+      "size": 17967915
+    },
+    "overnight-w0086/segment_000001.jsonl": {
+      "sha256": "9da22f39e3fbd894053ac1b568bf605f865489034796a090bd398c6c74ead876",
+      "size": 4976465
+    },
+    "overnight-w0086/segment_000002.jsonl": {
+      "sha256": "5c26fb772429d75f772382ab33165b815e5415c5e835f3e6108632ea2092a18f",
+      "size": 1959645
     }
   },
-  "last_processed_block": 70927488,
-  "max_block_seen": 70927488,
-  "last_run_utc": "2026-09-24T00:05:12.262719+00:00",
+  "last_processed_block": 70935246,
+  "max_block_seen": 70935246,
+  "last_run_utc": "2026-09-24T00:16:30.610667+00:00",
   "migration_summary": {
     "migrated": true,
     "migrated_at_utc": "2026-09-23T23:45:48.421444+00:00",
