@@ -3,9 +3,12 @@
 """
 tools/test_incumbent_market_size.py
 
-Hermetic Unit & Integration Tests for R14-INCMKT (rounds 2-4):
-0. Round 4: classify_authentic_cyclic() unified authenticity rule -- 4 zero-network
-   cases (real closed loop, unpriced-token sale, external funding, ETH/WETH identity)
+Hermetic Unit & Integration Tests for R14-INCMKT (rounds 2-5):
+0a. Round 4: classify_authentic_cyclic() unified authenticity rule -- 4 zero-network
+    cases (real closed loop, unpriced-token sale, external funding, ETH/WETH identity)
+0b. Round 5: check_counterparty_and_loss_plausibility() strict gate -- 4 zero-network
+    cases (EOA counterparty rejected, pure pool-to-pool passes, WETH wrap/unwrap
+    allowed, loss beyond gas cost rejected)
 1. Native ETH leg sign convention: synthetic_test_fixture with Uniswap V4 PoolManager Swap logs
 2. Regression tests for #9 and #12 against real cached RPC logs/receipts (< 1 USDG)
 3. Non-response weight adjustment with RECEIPT_MISSING/ETH_LEG_UNRESOLVED: dual-weight specs
@@ -62,6 +65,8 @@ from incumbent_reaccount import (
 )
 from incumbent_market_size import (
     audit_extreme_values,
+    build_pool_and_manager_addresses,
+    check_counterparty_and_loss_plausibility,
     classify_authentic_cyclic,
     compute_percentiles,
     compute_stratified_ht_and_bootstrap_ci,
@@ -211,6 +216,111 @@ def test_classify_authentic_cyclic_eth_weth_treated_as_one_identity():
     result = classify_authentic_cyclic(tx_meta, receipt, pool_registry, priced_tokens=set())
     assert result["authentic_verdict"] == "AUTHENTIC_CYCLIC"
     assert result["authentic_net_profit_usdg"] == 3.0
+
+
+def _transfer_log(token: str, from_addr: str, to_addr: str, amount: int) -> Dict[str, Any]:
+    return {
+        "address": token,
+        "topics": [
+            ERC20_TRANSFER_TOPIC,
+            "0x000000000000000000000000" + from_addr[2:],
+            "0x000000000000000000000000" + to_addr[2:],
+        ],
+        "data": f"0x{amount:064x}",
+    }
+
+
+_POOL_A = "0x" + "cc" * 20
+_POOL_MANAGER = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+_UNRELATED_EOA = "0x" + "ee" * 20
+_ALLOWED = {_POOL_A}
+
+
+def test_counterparty_eoa_deposit_rejected():
+    """
+    Requirement (d), zero-network unit test 1/4: a Transfer where
+    contract_address received tokens from (or paid tokens to) an address that is
+    NEITHER a pool NOR the PoolManager NOR WETH -- an EOA funding the contract, or
+    the contract paying an EOA out -- must be COUNTERPARTY_EXTERNAL, regardless of
+    how "clean" the round-4 single-token check looked.
+    """
+    contract = "0x" + "11" * 20
+    entry = {
+        "contract_address": contract,
+        "authentic_net_profit_usdg": 50.0,
+        "gas_cost_usdg": 0.05,
+    }
+    receipt = {"logs": [_transfer_log(WETH_ADDR, _UNRELATED_EOA, contract, 5 * 10**16)]}
+    result = check_counterparty_and_loss_plausibility(entry, receipt, _ALLOWED, _POOL_MANAGER, WETH_ADDR)
+    assert result["strict_verdict"] == "COUNTERPARTY_EXTERNAL"
+    assert _UNRELATED_EOA in result["strict_reason"]
+    assert result["counterparty_evidence"][0]["counterparty"] == _UNRELATED_EOA
+
+
+def test_counterparty_pure_pool_to_pool_closed_loop_passes():
+    """
+    Requirement (d), zero-network unit test 2/4: every Transfer leg touching
+    contract_address has its counterparty in the pool allowlist, and net_profit_usdg
+    is a plausible (>= -(gas+1)) value -- must pass as AUTHENTIC_CYCLIC_STRICT.
+    """
+    contract = "0x" + "22" * 20
+    entry = {
+        "contract_address": contract,
+        "authentic_net_profit_usdg": 12.5,
+        "gas_cost_usdg": 0.07,
+    }
+    receipt = {"logs": [
+        _transfer_log(WETH_ADDR, _POOL_A, contract, 5 * 10**16),
+        _transfer_log(USDG_ADDR, contract, _POOL_A, 100_000000),
+    ]}
+    result = check_counterparty_and_loss_plausibility(entry, receipt, _ALLOWED, _POOL_MANAGER, WETH_ADDR)
+    assert result["strict_verdict"] == "AUTHENTIC_CYCLIC_STRICT"
+    assert result["counterparty_evidence"] == []
+
+
+def test_counterparty_weth_wrap_unwrap_allowed():
+    """
+    Requirement (d), zero-network unit test 3/4: a WETH leg whose counterparty is
+    the WETH contract itself, or a WETH mint/burn (Transfer to/from the zero
+    address), represents wrap()/unwrap() and must NOT be treated as an external
+    counterparty.
+    """
+    contract = "0x" + "33" * 20
+    entry = {
+        "contract_address": contract,
+        "authentic_net_profit_usdg": 4.0,
+        "gas_cost_usdg": 0.03,
+    }
+    # Case A: WETH contract itself as the explicit counterparty (some WETH
+    # implementations emit Transfer(contract, WETH_ADDR, amount) on withdraw()).
+    receipt_a = {"logs": [_transfer_log(WETH_ADDR, contract, WETH_ADDR, 2 * 10**16)]}
+    result_a = check_counterparty_and_loss_plausibility(entry, receipt_a, _ALLOWED, _POOL_MANAGER, WETH_ADDR)
+    assert result_a["strict_verdict"] == "AUTHENTIC_CYCLIC_STRICT"
+
+    # Case B: WETH mint/burn via the zero address (deposit()/withdraw()), the same
+    # pattern tools/incumbent_reaccount.py:186-188 already treats as internal.
+    receipt_b = {"logs": [_transfer_log(WETH_ADDR, ZERO_ADDRESS, contract, 2 * 10**16)]}
+    result_b = check_counterparty_and_loss_plausibility(entry, receipt_b, _ALLOWED, _POOL_MANAGER, WETH_ADDR)
+    assert result_b["strict_verdict"] == "AUTHENTIC_CYCLIC_STRICT"
+
+
+def test_loss_implausible_beyond_gas():
+    """
+    Requirement (d), zero-network unit test 4/4: a real arbitrage attempt's worst
+    case is losing its own gas cost; a net_profit_usdg materially worse than
+    -(gas_cost_usdg + 1 USDG) -- with all counterparties otherwise clean -- means
+    capital left the loop, and must be LOSS_IMPLAUSIBLE rather than AUTHENTIC_CYCLIC_STRICT.
+    """
+    contract = "0x" + "44" * 20
+    entry = {
+        "contract_address": contract,
+        "authentic_net_profit_usdg": -500.0,
+        "gas_cost_usdg": 0.10,
+    }
+    receipt = {"logs": [_transfer_log(WETH_ADDR, contract, _POOL_A, 5 * 10**16)]}
+    result = check_counterparty_and_loss_plausibility(entry, receipt, _ALLOWED, _POOL_MANAGER, WETH_ADDR)
+    assert result["strict_verdict"] == "LOSS_IMPLAUSIBLE"
+    assert "-500.0" in result["strict_reason"] or "-500" in result["strict_reason"]
 
 
 def test_v4_swap_native_eth_sign_convention():
@@ -530,9 +640,11 @@ def test_markdown_rendered_numbers_match_json(tmp_path: Path):
 
 def test_pricing_suspect_and_unresolved_excluded_from_main_estimate(tmp_path: Path):
     """
-    Round 4 requirement: only authentic_verdict == AUTHENTIC_CYCLIC contributes to
-    the main estimate. Every other REACCOUNTED-but-not-authentic sample (round 4
-    categories: UNPRICED_OUTFLOW/UNPRICED_INFLOW/NON_CYCLIC_TRANSFER/EXTERNAL_FUNDING)
+    Round 5 requirement: only strict_verdict == AUTHENTIC_CYCLIC_STRICT (round-4
+    AUTHENTIC_CYCLIC further gated by check_counterparty_and_loss_plausibility)
+    contributes to the main estimate. Every other REACCOUNTED-but-not-authentic
+    sample -- round-4 categories (UNPRICED_OUTFLOW/UNPRICED_INFLOW/NON_CYCLIC_TRANSFER/
+    EXTERNAL_FUNDING) plus round-5's own COUNTERPARTY_EXTERNAL/LOSS_IMPLAUSIBLE --
     is quarantined; RECEIPT_MISSING/ETH_LEG_UNRESOLVED/ZERO_DELTA/TX_REVERTED are not
     "suspect", they simply never had a real closed-loop candidate to evaluate.
     """
@@ -542,23 +654,27 @@ def test_pricing_suspect_and_unresolved_excluded_from_main_estimate(tmp_path: Pa
     assert suspect_info["policy"] == "EXCLUDED_FROM_MAIN_ESTIMATE"
 
     # Check summary counts (fixture scale: see PROVENANCE.md; recomputed by the
-    # round-4 classify_authentic_cyclic() pass, not hand-picked)
+    # round-4/round-5 classify_all_samples() pass, not hand-picked)
     summary = report["sample_summary"]
-    verdict_counts = summary["authentic_verdict_counts"]
+    verdict_counts = summary["strict_verdict_counts"]
     assert summary["eth_leg_unresolved_count"] == 137
     assert summary["receipt_missing_count"] == 81
-    assert summary["clean_cyclic_sample_count"] == verdict_counts["AUTHENTIC_CYCLIC"] == 7
-    non_quarantine = {"AUTHENTIC_CYCLIC", "RECEIPT_MISSING", "ETH_LEG_UNRESOLVED", "TX_REVERTED", "ZERO_DELTA"}
+    assert summary["clean_cyclic_sample_count"] == verdict_counts["AUTHENTIC_CYCLIC_STRICT"]
+    assert summary["clean_cyclic_sample_count"] < summary["authentic_verdict_counts"]["AUTHENTIC_CYCLIC"]
+    non_quarantine = {"AUTHENTIC_CYCLIC_STRICT", "RECEIPT_MISSING", "ETH_LEG_UNRESOLVED", "TX_REVERTED", "ZERO_DELTA"}
     expected_quarantine = sum(c for v, c in verdict_counts.items() if v not in non_quarantine)
     assert summary["pricing_suspect_count"] == suspect_info["total_suspect_transactions"] == expected_quarantine
     assert expected_quarantine > 0
+    assert verdict_counts.get("COUNTERPARTY_EXTERNAL", 0) > 0
 
     # Top-10 positive-*reported*-profit audit & #01 (the real top-10 hashes are
-    # forced into the fixture verbatim, so this reproduces the real R3/R4 finding
-    # that a JEVHUB-style unpriced-token sale masquerades as pure ETH profit)
+    # forced into the fixture verbatim, so this reproduces the real R3/R4/R5
+    # finding that a JEVHUB-style unpriced-token sale masquerades as pure ETH
+    # profit, and that several other "clean" top-10 entries turn out to have
+    # exchanged tokens with a non-pool counterparty).
     top10_audit = report.get("top10_positive_audit", {})
-    assert top10_audit["suspect_outflow_count"] == 7
-    assert top10_audit["authentic_count"] == 3
+    assert top10_audit["suspect_outflow_count"] == 10
+    assert top10_audit["authentic_count"] == 0
     tx1 = top10_audit.get("tx_01_conclusion", {})
     assert "567b09ed" in tx1["tx_hash"].lower()
     assert tx1["audit_verdict"] == "UNPRICED_OUTFLOW"
@@ -590,16 +706,20 @@ def _synthetic_classified_samples_by_date():
     """
     Small, fully synthetic (zero-network, zero-fixture-dependency) classified
     sample set for testing compute_stratified_ht_and_bootstrap_ci() in isolation.
-    Round 4 change: this function now reads authentic_verdict/authentic_net_profit_usdg
+    Round 4/5 change: this function reads strict_verdict/authentic_net_profit_usdg
     directly (produced upstream by classify_all_samples()), so the reproducibility
     test no longer needs real receipts/logs -- it only needs to exercise the RNG.
+    A verdict of "AUTHENTIC_CYCLIC" here means "passed round 5 too" (strict_verdict
+    is set to AUTHENTIC_CYCLIC_STRICT); any other verdict passes through unchanged.
     """
     def mk(tx_hash, date, verdict, profit, contract="0xcontract1"):
+        strict = "AUTHENTIC_CYCLIC_STRICT" if verdict == "AUTHENTIC_CYCLIC" else verdict
         return {
             "tx_hash": tx_hash,
             "date": date,
             "reaccount_status": "RECEIPT_MISSING" if verdict == "RECEIPT_MISSING" else "REACCOUNTED",
             "authentic_verdict": verdict,
+            "strict_verdict": strict,
             "authentic_net_profit_usdg": profit,
             "contract_address": contract,
         }

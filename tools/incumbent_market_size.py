@@ -117,6 +117,8 @@ try:
         load_contracts_config,
         reaccount_all_samples,
         reaccount_single_transaction,
+        ERC20_TRANSFER_TOPIC,
+        ZERO_ADDRESS as RECOUNT_ZERO_ADDRESS,
     )
 except ImportError:
     from incumbent_reaccount import (
@@ -124,6 +126,8 @@ except ImportError:
         load_contracts_config,
         reaccount_all_samples,
         reaccount_single_transaction,
+        ERC20_TRANSFER_TOPIC,
+        ZERO_ADDRESS as RECOUNT_ZERO_ADDRESS,
     )
 
 
@@ -555,29 +559,152 @@ def classify_authentic_cyclic(
     }
 
 
+def build_pool_and_manager_addresses(
+    pool_registry: Dict[str, Any],
+    contracts_cfg: Dict[str, str],
+) -> Tuple[Set[str], str]:
+    """
+    Round 5: the counterparty allowlist for check_counterparty_and_loss_plausibility().
+    Pool addresses come from the registry's own keys that are 42-char deployed pool
+    contract addresses (V2/V3-style pools, each with its own "factory"/"pool" field);
+    a 66-char key is a Uniswap V4 PoolId, which has no separate deployed contract at
+    all -- V4 custody lives entirely in the PoolManager singleton, so those pools
+    need no address of their own here. The PoolManager address itself is read from
+    config/contracts.toml (tools/incumbent_reaccount.py:load_contracts_config),
+    never hardcoded.
+    """
+    pool_addresses = {k.lower() for k in pool_registry.keys() if len(k) == 42}
+    pool_manager_address = contracts_cfg["univ4_pool_manager"].lower()
+    return pool_addresses, pool_manager_address
+
+
+def check_counterparty_and_loss_plausibility(
+    entry: Dict[str, Any],
+    receipt: Optional[Dict[str, Any]],
+    pool_addresses: Set[str],
+    pool_manager_address: str,
+    weth_address: str,
+) -> Dict[str, Any]:
+    """
+    Round 5: applied only to samples classify_authentic_cyclic() already marked
+    AUTHENTIC_CYCLIC (round 4 requires exactly one priced token with a non-dust
+    net delta, but never checks WHO the transaction's contract_address actually
+    exchanged that token with). This closes that gap: "exactly one token moved"
+    is equally true when a contract pays a completely unrelated EOA/router/other
+    contract (a withdrawal, a payout, a flash-loan repayment to a protocol that
+    is not itself a pool) as it is for a genuine pool-only round trip, and the
+    round-4-only estimate's implausible per-trade losses (~-7,100 USDG/tx average)
+    and >90% five-transaction concentration are consistent with exactly that kind
+    of external cash movement being counted as "arbitrage".
+
+    For every ERC20 Transfer log where entry["contract_address"] is either the
+    `to` or `from` address, the OTHER party must be one of: a pool address (42-char
+    registry key), the V4 PoolManager, or the WETH contract itself (wrap/unwrap).
+    A WETH Transfer to/from the zero address (mint/burn on deposit/withdraw) is not
+    a counterparty at all and is skipped, matching
+    tools/incumbent_reaccount.py:186-188's own treatment of that same pattern.
+    Any other counterparty -> COUNTERPARTY_EXTERNAL, not counted in market size.
+
+    Independently, the transaction's own net_profit_usdg must be no worse than
+    -(gas_cost_usdg + 1 USDG) -- a real arbitrage attempt's worst case is losing
+    its gas cost; anything worse implies capital left the loop -> LOSS_IMPLAUSIBLE.
+    """
+    allowed = pool_addresses | {pool_manager_address, weth_address}
+    contract_addr = (entry.get("contract_address") or "").lower()
+    external_counterparties: List[Dict[str, str]] = []
+
+    if receipt:
+        for log in receipt.get("logs", []):
+            topics = [t.lower() for t in log.get("topics", [])]
+            if not topics or topics[0] != ERC20_TRANSFER_TOPIC or len(topics) < 3:
+                continue
+            token_addr = (log.get("address") or "").lower()
+            from_acc = "0x" + topics[1][-40:].lower()
+            to_acc = "0x" + topics[2][-40:].lower()
+
+            if contract_addr not in (from_acc, to_acc):
+                continue
+            other = to_acc if from_acc == contract_addr else from_acc
+
+            if token_addr == weth_address and (from_acc == RECOUNT_ZERO_ADDRESS or to_acc == RECOUNT_ZERO_ADDRESS):
+                continue  # WETH deposit/withdraw mint-burn: not a counterparty at all.
+
+            if other not in allowed:
+                external_counterparties.append({
+                    "token": token_addr,
+                    "from": from_acc,
+                    "to": to_acc,
+                    "counterparty": other,
+                })
+
+    if external_counterparties:
+        names = ", ".join(sorted({c["counterparty"] for c in external_counterparties}))
+        return {
+            "strict_verdict": "COUNTERPARTY_EXTERNAL",
+            "strict_reason": f"contract_address exchanged tokens with {len(external_counterparties)} leg(s) whose counterparty is outside the pool/PoolManager/WETH allowlist: {names}.",
+            "counterparty_evidence": external_counterparties,
+        }
+
+    net_profit = entry.get("authentic_net_profit_usdg")
+    gas_cost = entry.get("gas_cost_usdg", 0.0) or 0.0
+    floor = -(gas_cost + 1.0)
+    if net_profit is not None and net_profit < floor:
+        return {
+            "strict_verdict": "LOSS_IMPLAUSIBLE",
+            "strict_reason": f"net_profit_usdg={net_profit} is below the worst-case-is-gas-only floor -({gas_cost}+1)={floor}; capital appears to have left the loop.",
+            "counterparty_evidence": [],
+        }
+
+    return {
+        "strict_verdict": "AUTHENTIC_CYCLIC_STRICT",
+        "strict_reason": "all Transfer legs touching contract_address stay within {pool, PoolManager, WETH}; net_profit_usdg is no worse than -(gas_cost+1 USDG).",
+        "counterparty_evidence": [],
+    }
+
+
 def classify_all_samples(
     merged_analyzed: List[Dict[str, Any]],
     receipt_cache: Dict[str, Dict[str, Any]],
     pool_registry: Dict[str, Any],
     priced_tokens: Set[str],
-) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+    pool_addresses: Set[str],
+    pool_manager_address: str,
+    weth_address: str,
+) -> Tuple[List[Dict[str, Any]], Dict[str, int], Dict[str, int]]:
     """
-    Round 4 requirement: apply classify_authentic_cyclic() to every one of the
-    1,500 samples (not just the Top-10 positive-profit subset that the pre-round-4
-    audit_top_positive_transactions() checked). Returns a new list (shallow copies
-    with authentic_verdict/authentic_reason/authentic_net_profit_usdg added) and a
-    count of samples per verdict.
+    Round 4: apply classify_authentic_cyclic() to every one of the 1,500 samples
+    (not just the Top-10 positive-profit subset the pre-round-4
+    audit_top_positive_transactions() checked).
+    Round 5: for every sample that round 4 called AUTHENTIC_CYCLIC, additionally
+    apply check_counterparty_and_loss_plausibility(); the result is
+    `strict_verdict`, and AUTHENTIC_CYCLIC_STRICT is the ONLY verdict that feeds
+    the market-size estimate from here on. Non-AUTHENTIC_CYCLIC (round 4) samples
+    pass their round-4 verdict straight through as strict_verdict too (they were
+    already excluded, no further check needed).
     """
     classified: List[Dict[str, Any]] = []
-    counts: Dict[str, int] = defaultdict(int)
+    authentic_counts: Dict[str, int] = defaultdict(int)
+    strict_counts: Dict[str, int] = defaultdict(int)
     for t in merged_analyzed:
         r = receipt_cache.get(t["tx_hash"].lower())
         verdict = classify_authentic_cyclic(t, r, pool_registry, priced_tokens)
         entry = dict(t)
         entry.update(verdict)
+
+        if verdict["authentic_verdict"] == "AUTHENTIC_CYCLIC":
+            strict = check_counterparty_and_loss_plausibility(entry, r, pool_addresses, pool_manager_address, weth_address)
+        else:
+            strict = {
+                "strict_verdict": verdict["authentic_verdict"],
+                "strict_reason": verdict["authentic_reason"],
+                "counterparty_evidence": [],
+            }
+        entry.update(strict)
+
         classified.append(entry)
-        counts[verdict["authentic_verdict"]] += 1
-    return classified, dict(counts)
+        authentic_counts[verdict["authentic_verdict"]] += 1
+        strict_counts[strict["strict_verdict"]] += 1
+    return classified, dict(authentic_counts), dict(strict_counts)
 
 
 def audit_top_positive_transactions(
@@ -619,11 +746,12 @@ def audit_top_positive_transactions(
         gross_p = t.get("gross_profit_usdg", 0.0)
         gas_c = t.get("gas_cost_usdg", 0.0)
         p_tok = t.get("profit_token", "UNKNOWN")
-        audit_verdict = t.get("authentic_verdict", "UNKNOWN")
-        explanation = t.get("authentic_reason", "")
+        audit_verdict = t.get("strict_verdict", t.get("authentic_verdict", "UNKNOWN"))
+        explanation = t.get("strict_reason", t.get("authentic_reason", ""))
 
         # Track token movements purely for the display breakdown below; the
-        # AUTHENTIC/SUSPECT decision itself already lives in authentic_verdict.
+        # AUTHENTIC/SUSPECT decision itself already lives in strict_verdict
+        # (round 5) / authentic_verdict (round 4, superseded by strict_verdict).
         tokens_received: Dict[str, int] = defaultdict(int)
         tokens_paid: Dict[str, int] = defaultdict(int)
         unpriced_outflows: List[Dict[str, Any]] = []
@@ -724,7 +852,7 @@ def audit_top_positive_transactions(
                 "finding": finding_str,
             }
 
-    authentic_count = sum(1 for rec in audited_records if rec["audit_verdict"] == "AUTHENTIC_CYCLIC")
+    authentic_count = sum(1 for rec in audited_records if rec["audit_verdict"] == "AUTHENTIC_CYCLIC_STRICT")
     summary = {
         "audited_count": len(audited_records),
         "authentic_count": authentic_count,
@@ -779,13 +907,18 @@ def compute_stratified_ht_and_bootstrap_ci(
         category_net: Dict[str, float] = defaultdict(float)
 
         for t in s_list:
-            verdict = t.get("authentic_verdict", "UNKNOWN")
+            # Round 5: strict_verdict (AUTHENTIC_CYCLIC_STRICT only) is the sole
+            # gate; strict_verdict already equals the round-4 authentic_verdict
+            # for every sample round 4 excluded, and is COUNTERPARTY_EXTERNAL /
+            # LOSS_IMPLAUSIBLE / AUTHENTIC_CYCLIC_STRICT for what round 4 called
+            # AUTHENTIC_CYCLIC (see classify_all_samples()).
+            verdict = t.get("strict_verdict", t.get("authentic_verdict", "UNKNOWN"))
             category_count[verdict] += 1
             p_raw = t.get("authentic_net_profit_usdg")
             if p_raw is not None:
                 category_net[verdict] += p_raw
 
-            if verdict != "AUTHENTIC_CYCLIC":
+            if verdict != "AUTHENTIC_CYCLIC_STRICT":
                 continue
 
             p = t["authentic_net_profit_usdg"]
@@ -881,7 +1014,7 @@ def compute_stratified_ht_and_bootstrap_ci(
                 for cat, net_sum in category_net.items():
                     category_ht_all_dates[cat] += net_sum * w_d
                 for t in s_list:
-                    if t.get("authentic_verdict") == "AUTHENTIC_CYCLIC" and (t.get("authentic_net_profit_usdg") or 0) > 0:
+                    if t.get("strict_verdict") == "AUTHENTIC_CYCLIC_STRICT" and (t.get("authentic_net_profit_usdg") or 0) > 0:
                         contribution = t["authentic_net_profit_usdg"] * w_d
                         authentic_positive_contributors.append({
                             "tx_hash": t["tx_hash"],
@@ -1086,7 +1219,7 @@ def compute_capital_capacity_and_buckets(
     """
     clean_priced = [
         t for t in analyzed_txs
-        if t.get("authentic_verdict") == "AUTHENTIC_CYCLIC"
+        if t.get("strict_verdict") == "AUTHENTIC_CYCLIC_STRICT"
     ]
 
     valid_inputs = []
@@ -1512,8 +1645,8 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         outflow_strs = [f"-{x['paid']} {x['token']} ({x['pricing_status']})" for x in s["token_breakdown"] if x["paid"] > 0]
         in_desc = ", ".join(inflow_strs) if inflow_strs else "无"
         out_desc = ", ".join(outflow_strs) if outflow_strs else "无流出"
-        tag = "**AUTHENTIC_CYCLIC**" if s["audit_verdict"] == "AUTHENTIC_CYCLIC" else f"**{s['audit_verdict']}**"
-        action = "计入主估计（闭环真实获利）" if s["audit_verdict"] == "AUTHENTIC_CYCLIC" else "排除出主估计（非闭环，见 audit_explanation）"
+        tag = "**AUTHENTIC_CYCLIC_STRICT**" if s["audit_verdict"] == "AUTHENTIC_CYCLIC_STRICT" else f"**{s['audit_verdict']}**"
+        action = "计入主估计（闭环真实获利）" if s["audit_verdict"] == "AUTHENTIC_CYCLIC_STRICT" else "排除出主估计（非闭环，见 audit_explanation）"
         lines.append(f"| #{s['rank']:02d} | `{s['tx_hash'][:14]}...` | {s['block_number']} | {s['profit_token']} | +{s['net_profit_usdg']:.2f} | {in_desc} | {out_desc} | {tag} | {action} |")
     lines.append("")
     lines.append(f"- **Top-10 审计裁决统计**：在账面净利最大的 10 笔交易中，共 **{top10_audit.get('suspect_outflow_count', 0)} 笔**存在未定价资产流出，被确诊为假阳性并排除；仅 **{top10_audit.get('authentic_count', 0)} 笔**为真实定价闭环套利（如 GME、DJT 单一代币闭环套利）。")
@@ -1524,7 +1657,7 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         lines.append(f"针对正利第 1 名交易 `{tx1.get('tx_hash')}`：")
         lines.append(f"- **账面获利来源**：账面净利 **+{tx1.get('net_profit_usdg', 0.0):.2f} USDG**，全部来自 Uniswap V4 PoolManager Swap 事件中获得的 **+{tx1.get('native_eth_inflow_eth', 0.0)} ETH**（折合 ${tx1.get('gross_profit_usdg', 0.0):.2f} USDG，Gas 成本 {tx1.get('gas_cost_usdg', 0.0):.4f} USDG）。")
         lines.append(f"- **付出资产核查**：在同一笔交易中，发起方通过子账户向 V4 PoolManager 支付了 **{tx1.get('unpriced_amount_paid', 0.0):,.2f} 笔 {tx1.get('unpriced_token_paid')}** 代币。")
-        if tx1.get("audit_verdict") != "AUTHENTIC_CYCLIC":
+        if tx1.get("audit_verdict") != "AUTHENTIC_CYCLIC_STRICT":
             lines.append(f"- **未定价漏洞成因**：由于付出资产（{tx1.get('unpriced_token_paid')}）缺乏定价流动性，处于未定价状态。旧会计系统未能将付出的 {tx1.get('unpriced_amount_paid', 0.0):,.2f} 资产折算扣除成本（按 0 计入），导致获得的资产被误记为套利纯利。")
             lines.append(f"- **最终裁决**：**本笔交易属于未定价资产单向卖出变现，而非闭环套利，利润虚高**。最终判决标为 **{tx1.get('audit_verdict')}**，并从主市场规模估计中严格排除。")
         else:
@@ -1683,7 +1816,7 @@ def render_deliverables_report_r3(report: Dict[str, Any]) -> str:
         in_txt = ", ".join(in_strs) if in_strs else "无"
         out_txt = ", ".join(out_strs) if out_strs else "无外部流出"
         verdict_tag = f"`{s['audit_verdict']}`"
-        disp = "保留 (真实闭环套利)" if s["audit_verdict"] == "AUTHENTIC_CYCLIC" else f"排除 ({s['audit_verdict']})"
+        disp = "保留 (真实闭环套利)" if s["audit_verdict"] == "AUTHENTIC_CYCLIC_STRICT" else f"排除 ({s['audit_verdict']})"
         lines.append(f"| #{s['rank']:02d} | `{s['tx_hash'][:16]}...` | {s['block_number']} | {s['profit_token']} | +{s['net_profit_usdg']:.2f} | {in_txt} | {out_txt} | {verdict_tag} | {disp} |")
     lines.append("")
     _verdict_counts_top10 = top10_audit.get("verdict_counts", {})
@@ -1696,7 +1829,7 @@ def render_deliverables_report_r3(report: Dict[str, Any]) -> str:
         lines.append(f"- **交易哈希**：`{tx1.get('tx_hash')}`（区块 `{tx1.get('block_number')}`）")
         lines.append(f"- **账面净利构成**：账面净利 **+{tx1.get('net_profit_usdg', 0.0):.2f} USDG**（毛利 ${tx1.get('gross_profit_usdg', 0.0):.2f} USDG，Gas 成本 {tx1.get('gas_cost_usdg', 0.0):.4f} USDG），100% 来自 Uniswap V4 PoolManager Swap 产生的原生 ETH 流入 **+{tx1.get('native_eth_inflow_eth', 0.0)} ETH**，ERC-20 WETH/USDG 变动为 0。")
         lines.append(f"- **付出资产核查**：回执日志核查证实，该交易在同一 V4 Swap（Log #7）中向 PoolManager 转入付出了 **{tx1.get('unpriced_amount_paid', 0.0):,.4f} 枚 `{tx1.get('unpriced_token_paid')}`** 代币，且该代币并非在同笔交易内购入。")
-        if tx1.get("audit_verdict") != "AUTHENTIC_CYCLIC":
+        if tx1.get("audit_verdict") != "AUTHENTIC_CYCLIC_STRICT":
             lines.append(f"- **定性与裁决结论**：由于 `{tx1.get('unpriced_token_paid')}` 无链上基准定价池（处于 `UNPRICED` 状态），会计引擎未能扣减付出的 {tx1.get('unpriced_amount_paid', 0.0):,.2f} 枚代币成本（按 $0 成本计入），导致将卖出非定价代币换取 ETH 的变现收入全额虚增为套利净利润。**最终裁决为 `{tx1.get('audit_verdict')}`，从主市场规模估计中剔除**。")
         else:
             lines.append(f"- **定性与裁决结论**：所有代币腿均已定价闭环，最终裁决为 `{tx1.get('audit_verdict')}`。")
@@ -1906,14 +2039,20 @@ def run_pipeline(
 
     # 4. Round 4: unified authenticity classification, applied to ALL 1,500 samples
     # (not just the Top-10 positive-profit subset that round 3's
-    # audit_top_positive_transactions checked). This is now the SINGLE source of
-    # truth for which samples are genuine closed-loop cyclic arbitrage; every
-    # downstream consumer (Top-10 listing, HT market-size sums, capital capacity
-    # buckets) reads authentic_verdict/authentic_net_profit_usdg from here instead
-    # of independently re-deriving its own suspect/clean filter.
-    print("[+] Classifying all samples for authentic closed-loop cyclic arbitrage (round 4)...")
-    merged_analyzed, authentic_verdict_counts = classify_all_samples(
-        merged_analyzed, receipt_cache, pr_data, priced_tokens
+    # audit_top_positive_transactions checked).
+    # Round 5: samples round 4 called AUTHENTIC_CYCLIC are further gated by
+    # check_counterparty_and_loss_plausibility() -- strict_verdict
+    # (AUTHENTIC_CYCLIC_STRICT) is now the SINGLE source of truth for which
+    # samples are genuine closed-loop cyclic arbitrage; every downstream consumer
+    # (Top-10 listing, HT market-size sums, capital capacity buckets) reads
+    # strict_verdict/authentic_net_profit_usdg from here instead of independently
+    # re-deriving its own suspect/clean filter.
+    contracts_cfg_for_classify = load_contracts_config(CONFIG_CONTRACTS_FILE)
+    pool_addresses, pool_manager_address = build_pool_and_manager_addresses(pr_data, contracts_cfg_for_classify)
+    print("[+] Classifying all samples for authentic closed-loop cyclic arbitrage (rounds 4-5)...")
+    merged_analyzed, authentic_verdict_counts, strict_verdict_counts = classify_all_samples(
+        merged_analyzed, receipt_cache, pr_data, priced_tokens,
+        pool_addresses, pool_manager_address, WETH_ADDR,
     )
 
     # 4b. Extreme |net_profit| diagnostic listing (pure magnitude flag, informational
@@ -1947,6 +2086,40 @@ def run_pipeline(
         seed=42,
     )
 
+    # Round 5 requirement (b): flag any single AUTHENTIC_CYCLIC_STRICT sample
+    # contributing > 30% of positive_winners_profit_usdg, and provide a parallel
+    # estimate with that sample (and any other >30% contributor) excluded, by
+    # re-running the SAME estimator on a copy of samples_by_date with those
+    # tx_hash(es) downgraded out of AUTHENTIC_CYCLIC_STRICT. This reuses the exact
+    # dual-weight/bootstrap machinery rather than hand-computing a shortcut.
+    apd = ht_results["authentic_positive_diagnostics"]
+    high_leverage_txs = [c for c in apd["top5_contributors"] if c["share_of_positive_winners_pct"] > 30.0]
+    high_leverage_diagnostics: Dict[str, Any] = {
+        "threshold_pct": 30.0,
+        "flagged": [
+            {"tx_hash": c["tx_hash"], "share_of_positive_winners_pct": c["share_of_positive_winners_pct"]}
+            for c in high_leverage_txs
+        ],
+    }
+    if high_leverage_txs:
+        flagged_hashes = {c["tx_hash"] for c in high_leverage_txs}
+        samples_by_date_excl = {
+            d: [
+                (dict(t, strict_verdict="HIGH_LEVERAGE_EXCLUDED") if t["tx_hash"] in flagged_hashes else t)
+                for t in s_list
+            ]
+            for d, s_list in samples_by_date.items()
+        }
+        ht_results_excl = compute_stratified_ht_and_bootstrap_ci(
+            samples_by_date_excl, pop_by_date, n_bootstrap=2500, seed=42,
+        )
+        high_leverage_diagnostics["estimate_excluding_flagged"] = {
+            "positive_winners_profit_usdg": ht_results_excl["positive_winners_profit_usdg"],
+            "all_cyclic_net_profit_usdg": ht_results_excl["all_cyclic_net_profit_usdg"],
+            "concentration_top10": ht_results_excl["concentration_top10"],
+        }
+    ht_results["high_leverage_diagnostics"] = high_leverage_diagnostics
+
     # 7. Capital capacity & buckets
     print("[+] Computing capital capacity and profit buckets...")
     capacity_results = compute_capital_capacity_and_buckets(
@@ -1956,10 +2129,10 @@ def run_pipeline(
     # 8. Coverage ratios
     coverage_results = load_capture_coverage_ratios(capture_integrity_file)
 
-    # Clean cyclic samples: the single AUTHENTIC_CYCLIC gate (round 4).
+    # Clean cyclic samples: the single AUTHENTIC_CYCLIC_STRICT gate (round 5).
     clean_cyclic_samples = [
         t for t in merged_analyzed
-        if t.get("authentic_verdict") == "AUTHENTIC_CYCLIC"
+        if t.get("strict_verdict") == "AUTHENTIC_CYCLIC_STRICT"
     ]
 
     # 9. Spot check sampling (10 positive + 5 loss)
@@ -1973,7 +2146,7 @@ def run_pipeline(
     # EXTERNAL_FUNDING, OTHER. suspect_reason is the classifier's own
     # authentic_reason string -- never a fixed adjective.
     NON_QUARANTINE_VERDICTS = (
-        "AUTHENTIC_CYCLIC", "RECEIPT_MISSING", "ETH_LEG_UNRESOLVED", "TX_REVERTED", "ZERO_DELTA",
+        "AUTHENTIC_CYCLIC_STRICT", "RECEIPT_MISSING", "ETH_LEG_UNRESOLVED", "TX_REVERTED", "ZERO_DELTA",
     )
     quarantined_items = [
         {
@@ -1983,10 +2156,11 @@ def run_pipeline(
             "profit_token": t.get("profit_token"),
             "contract_address": t.get("contract_address"),
             "authentic_verdict": t.get("authentic_verdict"),
-            "suspect_reason": t.get("authentic_reason"),
+            "strict_verdict": t.get("strict_verdict"),
+            "suspect_reason": t.get("strict_reason", t.get("authentic_reason")),
         }
         for t in merged_analyzed
-        if t.get("authentic_verdict") not in NON_QUARANTINE_VERDICTS
+        if t.get("strict_verdict") not in NON_QUARANTINE_VERDICTS
     ]
 
     # 10. Comparison table against Round 1 baseline
@@ -2090,6 +2264,7 @@ def run_pipeline(
             "unpriced_cyclic_count": repricing_summary["remaining_unpriced_count"],
             "repriced_cyclic_count": repricing_summary["successfully_repriced_count"],
             "authentic_verdict_counts": authentic_verdict_counts,
+            "strict_verdict_counts": strict_verdict_counts,
         },
         "reaccount_summary": reaccount_summary,
         "extreme_values_audit": {
@@ -2097,15 +2272,23 @@ def run_pipeline(
             "top_20_transactions": extreme_records,
         },
         "authenticity_classification": {
-            "method": "tools/incumbent_market_size.py:classify_authentic_cyclic (round 4)",
-            "rule": (
+            "method": "tools/incumbent_market_size.py:classify_authentic_cyclic (round 4) + check_counterparty_and_loss_plausibility (round 5)",
+            "rule_round4": (
                 "AUTHENTIC_CYCLIC iff exactly one priced token (ETH/WETH merged as one identity) has a "
                 "non-dust net delta after merging every Uniswap V4 PoolManager Swap log's BOTH legs "
                 "(amount0 and amount1, all pools) with tools/incumbent_reaccount.py's own "
                 "ERC20-Transfer-derived token_deltas_raw, AND no unpriced token moved, AND "
                 "asset_breakdown.tx_value_wei == 0 (no external funding)."
             ),
-            "verdict_counts": authentic_verdict_counts,
+            "rule_round5_strict": (
+                "Applied only to round-4 AUTHENTIC_CYCLIC samples. AUTHENTIC_CYCLIC_STRICT iff every "
+                "ERC20 Transfer log touching contract_address has its OTHER party in "
+                "{pool addresses from the registry, the V4 PoolManager (config/contracts.toml), the WETH "
+                "contract (wrap/unwrap)}, AND net_profit_usdg >= -(gas_cost_usdg + 1 USDG). Otherwise "
+                "COUNTERPARTY_EXTERNAL (external counterparty) or LOSS_IMPLAUSIBLE (loss beyond gas)."
+            ),
+            "verdict_counts_round4": authentic_verdict_counts,
+            "verdict_counts_round5_strict": strict_verdict_counts,
         },
         "top10_positive_audit": {
             "audited_records": top10_audit_records,
