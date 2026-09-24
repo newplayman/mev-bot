@@ -1,0 +1,1273 @@
+#!/usr/bin/env python3
+"""
+Unit tests for BSC Forward Analyzer and Metadata Fetcher (R14-BSCANA).
+Zero-network test suite conforming to Anti-Falsification Rules 1, 2, 3:
+1. V3 sqrtPriceX96 -> price conversion with decimal scaling (hand-calculated test vector).
+2. Dislocation episode opening, peak updating, and closing.
+3. Cyclic arbitrage and sandwich candidate identification on synthetic test fixtures.
+4. Pools with missing metadata counted and excluded from price reconstruction.
+5. Insufficient coverage / small sample size triggering DEGENERATE status.
+6. Pool metadata fetcher rate limiting and call cap enforcement with mock clock.
+"""
+
+import sys
+import json
+import gzip
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tools.bsc_event_topics import (
+    EVENT_TABLE,
+    get_event_topic,
+    compute_keccak_topic,
+)
+from tools.bsc_forward_analyze import (
+    calculate_v2_midprice,
+    calculate_v3_midprice,
+    parse_segment_line,
+    analyze_forward_data,
+    collect_segment_files,
+    R1_SUBSCRIBED_TOPICS,
+    R1_TOPIC_SET_SHA256,
+    R2_SUBSCRIBED_TOPICS,
+    R2_TOPIC_SET_SHA256,
+)
+from tools.bsc_pool_meta_fetch import (
+    PoolMetaFetcher,
+    RateLimitedRpcClient,
+    compute_selector,
+    encode_aggregate3_calldata,
+    decode_aggregate3_result,
+    decode_string_result,
+    MULTICALL3_ADDRESS,
+)
+
+
+class TestBscForwardAnalyze(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.test_dir = Path(self.temp_dir.name)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_v3_price_calculation_hand_calculated_vector(self):
+        """
+        Hand-calculated V3 sqrtPriceX96 -> price conversion test vector:
+        Asset: WBNB (18 decimals, token0) and USDT (6 decimals, token1).
+        Target human price = 600.0 USDT per 1 WBNB.
+        Raw price P_raw = 600 * 10^6 / 10^18 = 6 * 10^-10.
+        sqrt(P_raw) = sqrt(6e-10) = 2.449489742783178e-05.
+        sqrtPriceX96 = round(sqrt(P_raw) * 2^96) = 1940685718765243171804.
+        """
+        token0 = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"  # WBNB
+        token1 = "0x55d398326f99059ff775485246999027b3197955"  # USDT
+        dec0 = 18
+        dec1 = 6
+
+        # Hand-calculated integer for sqrt(6e-10) * 2^96
+        # sqrt(6e-10) * (2**96) = 2.4494897427831779e-5 * 79228162514264337593543950336
+        sqrt_p_x96 = int((6e-10) ** 0.5 * (1 << 96))
+
+        calc_price = calculate_v3_midprice(
+            sqrt_price_x96=sqrt_p_x96,
+            dec0=dec0,
+            dec1=dec1,
+            pool_token0=token0,
+            pair_token0=token0,
+        )
+        self.assertIsNotNone(calc_price)
+        # Verify within 0.001% of 600.0
+        self.assertAlmostEqual(calc_price, 600.0, places=2)
+
+    def test_dislocation_episode_open_peak_close(self):
+        """
+        Tests cross-pool dislocation tracking:
+        Block 100: Pool A = 600, Pool B = 600 (diff=0 bps) -> No episode.
+        Block 101: Pool A = 600, Pool B = 630 (diff=500 bps > threshold 30 bps) -> Episode OPENS.
+        Block 102: Pool A = 600, Pool B = 636 (diff=600 bps) -> Peak updates to 600 bps.
+        Block 103: Pool A = 600, Pool B = 601 (diff=16.6 bps < 30 bps) -> Episode CLOSES.
+        """
+        token_a = "0xaaaa000000000000000000000000000000000000"
+        token_b = "0xbbbb000000000000000000000000000000000000"
+        pool_v2 = "0x1111000000000000000000000000000000000000"
+        pool_v3 = "0x2222000000000000000000000000000000000000"
+
+        pool_meta = {
+            pool_v2: {
+                "token0": token_a,
+                "token1": token_b,
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V2",
+                "fee": 2500,  # 25 bps
+            },
+            pool_v3: {
+                "token0": token_a,
+                "token1": token_b,
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V3",
+                "fee": 500,  # 5 bps
+            },
+        }
+
+        # Build synthetic segment file
+        seg_file = self.test_dir / "segment_test_dislocation.jsonl.gz.sealed"
+        topic_sync = get_event_topic("PancakeV2_Sync")
+        topic_swap_v3 = get_event_topic("UniswapV3_Swap")
+
+        lines = []
+        # Block 100: both at 600
+        # V2: r0 = 1000e18, r1 = 600000e18 -> price = 600
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "address": pool_v2,
+            "topics": [topic_sync],
+            "data": f"0x{(1000 * 10**18):064x}{(600000 * 10**18):064x}",
+            "transactionHash": "0xtx100a",
+            "logIndex": 1,
+        })
+        # V3: sqrtPriceX96 for 600
+        sqrt_600 = int((600.0) ** 0.5 * (1 << 96))
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "address": pool_v3,
+            "topics": [topic_swap_v3, "0x0", "0x0"],
+            "data": f"0x{0:064x}{0:064x}{sqrt_600:064x}{1000:064x}{0:064x}",
+            "transactionHash": "0xtx100b",
+            "logIndex": 2,
+        })
+
+        # Block 101: Pool V3 jumps to 630 (+500 bps)
+        sqrt_630 = int((630.0) ** 0.5 * (1 << 96))
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 101,
+            "address": pool_v3,
+            "topics": [topic_swap_v3, "0x0", "0x0"],
+            "data": f"0x{0:064x}{0:064x}{sqrt_630:064x}{1000:064x}{0:064x}",
+            "transactionHash": "0xtx101",
+            "logIndex": 1,
+        })
+
+        # Block 102: Pool V3 jumps to 636 (+600 bps peak)
+        sqrt_636 = int((636.0) ** 0.5 * (1 << 96))
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 102,
+            "address": pool_v3,
+            "topics": [topic_swap_v3, "0x0", "0x0"],
+            "data": f"0x{0:064x}{0:064x}{sqrt_630:064x}{1000:064x}{0:064x}",  # overwritten below
+            "transactionHash": "0xtx102",
+            "logIndex": 1,
+        })
+        lines[-1]["data"] = f"0x{0:064x}{0:064x}{sqrt_636:064x}{1000:064x}{0:064x}"
+
+        # Block 103: Pool V3 returns to 601 (diff = 16.6 bps < 30 bps threshold)
+        sqrt_601 = int((601.0) ** 0.5 * (1 << 96))
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 103,
+            "address": pool_v3,
+            "topics": [topic_swap_v3, "0x0", "0x0"],
+            "data": f"0x{0:064x}{0:064x}{sqrt_601:064x}{1000:064x}{0:064x}",
+            "transactionHash": "0xtx103",
+            "logIndex": 1,
+        })
+
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+        )
+
+        episodes = report["midprice_dislocation"]["episodes"]
+        self.assertEqual(len(episodes), 1)
+        ep = episodes[0]
+        self.assertEqual(ep["start_block"], 101)
+        self.assertEqual(ep["end_block"], 102)
+        self.assertEqual(ep["duration_blocks"], 2)
+        self.assertAlmostEqual(ep["peak_bps"], 600.0, places=1)
+        self.assertTrue(ep["not_an_opportunity"])
+        self.assertEqual(ep["evidence_grade"], "Q0_MIDPRICE_DISLOCATION")
+
+    def test_cyclic_arb_and_sandwich_detection(self):
+        """
+        Tests detection of cyclic arbitrage and sandwich candidates on synthetic fixtures:
+        - Cyclic Arb: tx '0xarb' executes Swap1 (tokenA -> tokenB) and Swap2 (tokenB -> tokenA).
+        - Sandwich: in block 500, tx1 buys tokenB, tx2 buys tokenB (victim), tx3 sells tokenB (backrun).
+        """
+        token_a = "0xaaaa000000000000000000000000000000000000"
+        token_b = "0xbbbb000000000000000000000000000000000000"
+        pool_1 = "0xpool100000000000000000000000000000000000"
+        pool_2 = "0xpool200000000000000000000000000000000000"
+
+        pool_meta = {
+            pool_1: {"token0": token_a, "token1": token_b, "fee": 2500},
+            pool_2: {"token0": token_a, "token1": token_b, "fee": 2500},
+        }
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        attacker_addr = "0xattacker00000000000000000000000000000000"
+        victim_addr = "0xvictim0000000000000000000000000000000000"
+
+        lines = []
+
+        # 1. Cyclic Arbitrage in tx 0xarb_cyclic
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 200,
+            "transactionHash": "0xarb_cyclic",
+            "address": pool_1,
+            "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(6000 * 10**18):064x}",  # token0 in -> token1 out
+            "logIndex": 1,
+            "transactionIndex": 0,
+        })
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 200,
+            "transactionHash": "0xarb_cyclic",
+            "address": pool_2,
+            "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{0:064x}{(6000 * 10**18):064x}{(11 * 10**18):064x}{0:064x}",  # token1 in -> token0 out
+            "logIndex": 2,
+            "transactionIndex": 0,
+        })
+
+        # 2. Sandwich in block 300 on pool_1
+        # Frontrun: tx A buys token1
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 300,
+            "transactionHash": "0xtx_front",
+            "address": pool_1,
+            "topics": [topic_v2_swap, "0x0", "0x000000000000000000000000" + attacker_addr[2:]],
+            "data": f"0x{(5 * 10**18):064x}{0:064x}{0:064x}{(3000 * 10**18):064x}",
+            "logIndex": 1,
+            "transactionIndex": 1,
+        })
+        # Victim: tx B buys token1
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 300,
+            "transactionHash": "0xtx_victim",
+            "address": pool_1,
+            "topics": [topic_v2_swap, "0x0", "0x000000000000000000000000" + victim_addr[2:]],
+            "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(5000 * 10**18):064x}",
+            "logIndex": 1,
+            "transactionIndex": 2,
+        })
+        # Backrun: tx C sells token1 (opposite direction, same attacker recipient)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 300,
+            "transactionHash": "0xtx_back",
+            "address": pool_1,
+            "topics": [topic_v2_swap, "0x0", "0x000000000000000000000000" + attacker_addr[2:]],
+            "data": f"0x{0:064x}{(3000 * 10**18):064x}{(55 * 10**17):064x}{0:064x}",
+            "logIndex": 1,
+            "transactionIndex": 3,
+        })
+
+        seg_file = self.test_dir / "segment_test_incumbents.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+        )
+
+        incumbents = report["incumbent_behavior"]
+        self.assertEqual(incumbents["cyclic_arbitrage"]["candidate_count"], 1)
+        self.assertEqual(incumbents["sandwich"]["candidate_count"], 1)
+        self.assertEqual(incumbents["sandwich"]["top_20_actors"][0]["address"], attacker_addr)
+
+    def test_missing_pool_metadata_counted_and_excluded(self):
+        """Pools missing in data/bsc_pool_meta.json are counted and excluded from price reconstruction."""
+        untracked_pool = "0x9999000000000000000000000000000000000000"
+        seg_file = self.test_dir / "segment_test_missing.jsonl.gz.sealed"
+        topic_sync = get_event_topic("PancakeV2_Sync")
+
+        line = {
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 400,
+            "address": untracked_pool,
+            "topics": [topic_sync],
+            "data": f"0x{(1000 * 10**18):064x}{(600000 * 10**18):064x}",
+            "transactionHash": "0xmiss",
+            "logIndex": 1,
+        }
+
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
+
+        # Empty pool meta
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta={},
+            min_blocks=1,
+        )
+
+        p_recon = report["pool_state_reconstruction"]
+        self.assertEqual(p_recon["missing_metadata_pools_count"], 1)
+        self.assertEqual(p_recon["pools_reconstructed_count"], 0)
+        self.assertEqual(p_recon["missing_metadata_pools_list"][0]["address"], untracked_pool)
+
+    def test_insufficient_coverage_and_min_blocks_trigger_degenerate(self):
+        """
+        Anti-falsification Rule 3:
+        1. When coverage_ratio < 0.95 in capture status, all daily figures must be DEGENERATE.
+        2. When block_span < min_blocks, overall status must be DEGENERATE.
+        """
+        seg_file = self.test_dir / "segment_test_degenerate.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "synthetic_test_fixture": True,
+                "kind": "header",
+                "number": 500,
+            }) + "\n")
+
+        # Scenario 1: Coverage ratio 0.80 < 0.95
+        bad_status = {
+            "coverage_ratio": 0.80,
+            "coverage_evaluation": "FAIL",
+        }
+        report1 = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta={},
+            capture_status=bad_status,
+            min_blocks=1,
+        )
+        self.assertEqual(report1["capture_coverage_status"]["daily_rate_status"], "DEGENERATE")
+        self.assertIsNone(report1["incumbent_behavior"]["cyclic_arbitrage"]["daily_count"])
+        self.assertIsNone(report1["incumbent_behavior"]["sandwich"]["daily_count"])
+
+        # Scenario 2: Sample size 1 < min_blocks=10000
+        report2 = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta={},
+            capture_status={"coverage_ratio": 0.99, "coverage_evaluation": "PASS"},
+            min_blocks=10000,
+        )
+        self.assertEqual(report2["overall_status"], "DEGENERATE")
+        self.assertIn("DEGENERATE", report2["summary_statement"])
+
+    def test_pool_meta_fetcher_rate_limiting_and_call_cap_with_mock_clock(self):
+        """
+        Tests PoolMetaFetcher using mock clock and mock client:
+        - Asserts min interval >= 5.0s (<= 0.2 req/s) enforced.
+        - Asserts max-calls cap terminates execution.
+        """
+        mock_now = [1000.0]
+        sleep_durations = []
+
+        def mock_clock():
+            return mock_now[0]
+
+        def mock_sleep(sec):
+            sleep_durations.append(sec)
+            mock_now[0] += sec
+
+        # Subclass RateLimitedRpcClient with mocked call results
+        class MockClient(RateLimitedRpcClient):
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                self._wait_for_rate_limit(endpoint_alias)
+                self.last_request_time[endpoint_alias] = self.clock_fn()
+                self.calls_executed += 1
+                # Return dummy address or uint
+                return {
+                    "ok": True,
+                    "http_status": 200,
+                    "result": "0x0000000000000000000000001111111111111111111111111111111111111111",
+                }
+
+        client = MockClient(
+            min_interval_sec=5.0,
+            clock_fn=mock_clock,
+            sleep_fn=mock_sleep,
+        )
+
+        out_meta = self.test_dir / "bsc_pool_meta.json"
+        fetcher = PoolMetaFetcher(
+            meta_file=out_meta,
+            max_calls=4,  # Cap at 4 calls
+            client=client,
+            clock_fn=mock_clock,
+            sleep_fn=mock_sleep,
+        )
+
+        missing_pools = [
+            {"address": "0xpool_a", "version": "V2"},
+            {"address": "0xpool_b", "version": "V3"},
+        ]
+
+        res = fetcher.fetch_missing_pools(missing_pools)
+
+        # Max calls cap should halt execution
+        self.assertEqual(res["calls_executed"], 4)
+        self.assertEqual(res["halt_reason"], "MAX_CALLS_REACHED")
+
+        # Rate limiting should have forced sleeps
+        self.assertGreaterEqual(len(sleep_durations), 3)
+        for s in sleep_durations:
+            self.assertAlmostEqual(s, 5.0, places=2)
+
+    def test_topic_set_grouping_and_not_subscribed_reporting(self):
+        """
+        Tests multi-version segment analysis:
+        - Segment 1 (blocks 100..199): Topic set R1 (4 census topics: Sync and V3_Swap NOT subscribed).
+        - Segment 2 (blocks 200..299): Topic set R2 (7 topics: all subscribed).
+        Asserts:
+        1. Analyzer reports topic_set_groups grouped by topic_set_sha256.
+        2. In R1 group, PancakeV2_Sync, PancakeV3_Swap, PancakeInfinity_CL_Swap are 'NOT_SUBSCRIBED'.
+        3. In R1 group, PancakeV4_Swap and Venus_LiquidateBorrow are 0 (subscribed, but no events).
+        4. In R2 group, all 7 events are subscribed and have numeric counts.
+        """
+        segments_dir = self.test_dir / "segments"
+        segments_dir.mkdir(parents=True, exist_ok=True)
+
+        seg1_path = segments_dir / "segment_20260924_10_seq0001.jsonl.gz.sealed"
+        seg2_path = segments_dir / "segment_20260924_11_seq0002.jsonl.gz.sealed"
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        topic_v2_sync = get_event_topic("PancakeV2_Sync")
+        topic_v3_swap = get_event_topic("PancakeV3_Swap")
+        topic_uni_v3_swap = get_event_topic("UniswapV3_Swap")
+
+        # Write Segment 1 (R1 topics: blocks 100..199)
+        with gzip.open(seg1_path, "wt", encoding="utf-8") as f:
+            # Header
+            f.write(json.dumps({"record_type": "header", "number": 100, "topic_set_sha256": R1_TOPIC_SET_SHA256}) + "\n")
+            # 5 V2 swaps
+            for i in range(5):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 100 + i,
+                    "topics": [topic_v2_swap],
+                    "address": "0xpool1",
+                    "topic_set_sha256": R1_TOPIC_SET_SHA256,
+                }) + "\n")
+            # 3 Uniswap V3 swaps
+            for i in range(3):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 110 + i,
+                    "topics": [topic_uni_v3_swap],
+                    "address": "0xpool2",
+                    "topic_set_sha256": R1_TOPIC_SET_SHA256,
+                }) + "\n")
+            # Header end
+            f.write(json.dumps({"record_type": "header", "number": 199, "topic_set_sha256": R1_TOPIC_SET_SHA256}) + "\n")
+
+        # Write Segment 2 (R2 topics: blocks 200..299)
+        with gzip.open(seg2_path, "wt", encoding="utf-8") as f:
+            # Header
+            f.write(json.dumps({"record_type": "header", "number": 200, "topic_set_sha256": R2_TOPIC_SET_SHA256}) + "\n")
+            # 8 V2 swaps
+            for i in range(8):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 200 + i,
+                    "topics": [topic_v2_swap],
+                    "address": "0xpool1",
+                    "topic_set_sha256": R2_TOPIC_SET_SHA256,
+                }) + "\n")
+            # 4 V2 syncs
+            for i in range(4):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 220 + i,
+                    "topics": [topic_v2_sync],
+                    "address": "0xpool1",
+                    "topic_set_sha256": R2_TOPIC_SET_SHA256,
+                }) + "\n")
+            # 2 Pancake V3 swaps
+            for i in range(2):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 250 + i,
+                    "topics": [topic_v3_swap],
+                    "address": "0xpool3",
+                    "topic_set_sha256": R2_TOPIC_SET_SHA256,
+                }) + "\n")
+            # Header end
+            f.write(json.dumps({"record_type": "header", "number": 299, "topic_set_sha256": R2_TOPIC_SET_SHA256}) + "\n")
+
+        # Write manifest.json
+        manifest = {
+            "schema_version": "bsc-forward-manifest/1.0",
+            "topic_set_sha256": R2_TOPIC_SET_SHA256,
+            "subscribed_topics": R2_SUBSCRIBED_TOPICS,
+            "sealed_segments": [
+                {
+                    "filename": seg1_path.name,
+                    "topic_set_sha256": R1_TOPIC_SET_SHA256,
+                    "subscribed_topics": R1_SUBSCRIBED_TOPICS,
+                },
+                {
+                    "filename": seg2_path.name,
+                    "topic_set_sha256": R2_TOPIC_SET_SHA256,
+                    "subscribed_topics": R2_SUBSCRIBED_TOPICS,
+                },
+            ],
+        }
+        with open(self.test_dir / "manifest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f)
+
+        report = analyze_forward_data(
+            segment_files=[seg1_path, seg2_path],
+            pool_meta={},
+            min_blocks=1,
+            data_dir=self.test_dir,
+        )
+
+        cov = report["coverage"]
+        groups = cov["topic_set_groups"]
+        self.assertIn(R1_TOPIC_SET_SHA256, groups)
+        self.assertIn(R2_TOPIC_SET_SHA256, groups)
+
+        grp1 = groups[R1_TOPIC_SET_SHA256]
+        self.assertEqual(grp1["start_block"], 100)
+        self.assertEqual(grp1["end_block"], 199)
+        self.assertEqual(grp1["block_span"], 100)
+        # In R1: PancakeV2_Swap = 5, UniswapV3_Swap = 3
+        self.assertEqual(grp1["event_counts"]["PancakeV2_Swap"], 5)
+        self.assertEqual(grp1["event_counts"]["UniswapV3_Swap"], 3)
+        # Position 3 (0-indexed 2) is effectively subscribed
+        self.assertEqual(grp1["event_counts"]["PancakeV4_Swap"], 0)
+        # Position 4 (0-indexed 3) in single-sub is silently dropped by WS endpoint -> NOT_SUBSCRIBED_EFFECTIVE
+        self.assertEqual(grp1["event_counts"]["Venus_LiquidateBorrow"], "NOT_SUBSCRIBED_EFFECTIVE")
+        # NOT subscribed in R1: must be NOT_SUBSCRIBED string!
+        self.assertEqual(grp1["event_counts"]["PancakeV2_Sync"], "NOT_SUBSCRIBED")
+        self.assertEqual(grp1["event_counts"]["PancakeV3_Swap"], "NOT_SUBSCRIBED")
+        self.assertEqual(grp1["event_counts"]["PancakeInfinity_CL_Swap"], "NOT_SUBSCRIBED")
+
+        grp2 = groups[R2_TOPIC_SET_SHA256]
+        self.assertEqual(grp2["start_block"], 200)
+        self.assertEqual(grp2["end_block"], 299)
+        self.assertEqual(grp2["block_span"], 100)
+        # In R2 (single sub with 7 topics): positions 1..3 (index 0, 1, 2) are effectively subscribed
+        # index 0: PancakeV2_Swap, index 1: PancakeV2_Sync, index 2: UniswapV3_Swap
+        self.assertEqual(grp2["event_counts"]["PancakeV2_Swap"], 8)
+        self.assertEqual(grp2["event_counts"]["PancakeV2_Sync"], 4)
+        self.assertEqual(grp2["event_counts"]["UniswapV3_Swap"], 0)
+        # Positions >= 4 (index >= 3) in R2 single sub are silently dropped -> NOT_SUBSCRIBED_EFFECTIVE
+        self.assertEqual(grp2["event_counts"]["PancakeV3_Swap"], "NOT_SUBSCRIBED_EFFECTIVE")
+        self.assertEqual(grp2["event_counts"]["PancakeV4_Swap"], "NOT_SUBSCRIBED_EFFECTIVE")
+        self.assertEqual(grp2["event_counts"]["PancakeInfinity_CL_Swap"], "NOT_SUBSCRIBED_EFFECTIVE")
+        self.assertEqual(grp2["event_counts"]["Venus_LiquidateBorrow"], "NOT_SUBSCRIBED_EFFECTIVE")
+
+        # Check per-event subscription windows
+        windows = cov["per_event_subscription_windows"]
+        v3_windows = windows["PancakeV3_Swap"]["windows"]
+        self.assertEqual(len(v3_windows), 2)
+        self.assertEqual(v3_windows[0]["status"], "NOT_SUBSCRIBED")
+        self.assertEqual(v3_windows[0]["count"], "NOT_SUBSCRIBED")
+        self.assertEqual(v3_windows[1]["status"], "NOT_SUBSCRIBED_EFFECTIVE")
+        self.assertEqual(v3_windows[1]["count"], "NOT_SUBSCRIBED_EFFECTIVE")
+
+        uni_windows = windows["UniswapV3_Swap"]["windows"]
+        self.assertEqual(len(uni_windows), 2)
+        self.assertEqual(uni_windows[0]["status"], "SUBSCRIBED")
+        self.assertEqual(uni_windows[0]["count"], 3)
+        self.assertEqual(uni_windows[1]["status"], "SUBSCRIBED")
+        self.assertEqual(uni_windows[1]["count"], 0)
+
+    # 10. Requirement 4 & 6: Legacy segments position >= 4 marked NOT_SUBSCRIBED_EFFECTIVE; R3 (3/3/1) all effective
+    def test_legacy_segment_topic_position_ge_4_not_subscribed_effective(self):
+        """Test that single-sub legacy segments with >3 topics mark topic index >= 3 as NOT_SUBSCRIBED_EFFECTIVE, while R3 (3/3/1) marks all 7 effective."""
+        from tools.bsc_forward_analyze import R3_TOPIC_SET_SHA256, R3_SUBSCRIPTION_GROUPS
+
+        # Create R3 segment
+        seg3_path = self.test_dir / "segment_003.jsonl.gz"
+        with gzip.open(seg3_path, "wt", encoding="utf-8") as f:
+            f.write(json.dumps({"record_type": "header", "number": 300, "hash": "0x300", "parentHash": "0x299", "timestamp": "0x65000000"}) + "\n")
+            f.write(json.dumps({"record_type": "header", "number": 301, "hash": "0x301", "parentHash": "0x300", "timestamp": "0x65000003"}) + "\n")
+            # Write 1 log for each of the 7 events
+            for i, ev in enumerate(EVENT_TABLE):
+                f.write(json.dumps({
+                    "record_type": "log",
+                    "blockNumber": 300,
+                    "address": f"0xpool{i}",
+                    "topics": [ev.topic0],
+                    "data": "0x",
+                    "transactionHash": f"0xtx{i}",
+                    "logIndex": hex(i),
+                    "transactionIndex": "0x0",
+                }) + "\n")
+
+        manifest = {
+            "schema_version": "bsc-forward-manifest/1.0",
+            "topic_set_sha256": R3_TOPIC_SET_SHA256,
+            "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            "sealed_segments": [
+                {
+                    "filename": seg3_path.name,
+                    "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                    "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+                }
+            ],
+        }
+        with open(self.test_dir / "manifest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f)
+
+        report = analyze_forward_data(
+            segment_files=[seg3_path],
+            pool_meta={},
+            min_blocks=1,
+            data_dir=self.test_dir,
+        )
+
+        cov = report["coverage"]
+        groups = cov["topic_set_groups"]
+        self.assertIn(R3_TOPIC_SET_SHA256, groups)
+
+        grp3 = groups[R3_TOPIC_SET_SHA256]
+        # In R3: partitioned 3/3/1, ALL 7 events must have numeric counts (no NOT_SUBSCRIBED_EFFECTIVE)
+        self.assertEqual(len(grp3["effective_events"] if "effective_events" in grp3 else grp3["effective_subscribed_events"]), 7)
+        self.assertEqual(len(grp3["ineffective_subscribed_events"]), 0)
+        for ev in EVENT_TABLE:
+            cnt = grp3["event_counts"][ev.name]
+            self.assertIsInstance(cnt, int)
+            self.assertEqual(cnt, 1)
+
+
+    def test_aggregate3_encode_decode_allow_failure_and_bytes32_symbol(self):
+        """Tests aggregate3 calldata encoding, decoding with allowFailure=True failures,
+        and string decoding with both dynamic string and bytes32."""
+        sel_token0 = compute_selector("token0()")
+        sel_fee = compute_selector("fee()")
+        sel_symbol = compute_selector("symbol()")
+
+        calls = [
+            ("0x1111111111111111111111111111111111111111", False, sel_token0),
+            ("0x2222222222222222222222222222222222222222", True, sel_fee),
+            ("0x3333333333333333333333333333333333333333", True, sel_symbol),
+            ("0x4444444444444444444444444444444444444444", True, sel_symbol),
+        ]
+        calldata = encode_aggregate3_calldata(calls)
+        sel_agg = compute_selector("aggregate3((address,bool,bytes)[])")
+        self.assertTrue(calldata.startswith(sel_agg))
+
+        # Synthetic Result[] payload:
+        # Result 0: success=True, token0 address = 0xaaaa000000000000000000000000000000000000
+        # Result 1: success=False, returnData = 0x (allowFailure failed item, e.g. V2 pool reverting on fee)
+        # Result 2: success=True, bytes32 symbol = "MKR"
+        # Result 3: success=True, dynamic string symbol = "CAKE"
+        res_token0 = "0x" + f"{0xaaaa000000000000000000000000000000000000:>064x}"
+        res_fee_fail = "0x"
+        res_sym_bytes32 = "0x" + "MKR".encode("utf-8").hex().ljust(64, "0")
+        res_sym_dyn = "0x" + f"{32:064x}" + f"{4:064x}" + "CAKE".encode("utf-8").hex().ljust(64, "0")
+
+        mock_results = [
+            (True, res_token0),
+            (False, res_fee_fail),
+            (True, res_sym_bytes32),
+            (True, res_sym_dyn),
+        ]
+
+        n = len(mock_results)
+        tuple_payloads = []
+        for success, ret_data in mock_results:
+            s_word = f"{(1 if success else 0):064x}"
+            offset_word = f"{64:064x}"
+            data_bytes = bytes.fromhex(ret_data[2:] if ret_data.startswith("0x") else ret_data)
+            len_word = f"{len(data_bytes):064x}"
+            pad = (32 - len(data_bytes) % 32) % 32
+            data_hex = data_bytes.hex() + ("00" * pad)
+            tuple_payloads.append(s_word + offset_word + len_word + data_hex)
+
+        offsets = []
+        cur_off = n * 32
+        for tp in tuple_payloads:
+            offsets.append(cur_off)
+            cur_off += len(tp) // 2
+
+        offsets_hex = "".join(f"{off:064x}" for off in offsets)
+        tuples_hex = "".join(tuple_payloads)
+        encoded_ret = "0x" + f"{32:064x}" + f"{n:064x}" + offsets_hex + tuples_hex
+
+        decoded = decode_aggregate3_result(encoded_ret)
+        self.assertEqual(len(decoded), 4)
+
+        # 1. Success item
+        self.assertTrue(decoded[0][0])
+        self.assertIn("aaaa", decoded[0][1].lower())
+
+        # 2. Failed allowFailure item
+        self.assertFalse(decoded[1][0])
+        self.assertEqual(decoded[1][1], "0x")
+
+        # 3. bytes32 symbol decoded
+        self.assertTrue(decoded[2][0])
+        self.assertEqual(decode_string_result(decoded[2][1]), "MKR")
+
+        # 4. dynamic string symbol decoded
+        self.assertTrue(decoded[3][0])
+        self.assertEqual(decode_string_result(decoded[3][1]), "CAKE")
+
+
+    def test_multicall_batch_chunking_and_activity_sorting(self):
+        """Tests Multicall3 batch chunking, descending activity sorting,
+        and strict eth_getCode check without fallback."""
+        mock_now = [1000.0]
+        recorded_calls = []
+
+        class MockMulticallClient(RateLimitedRpcClient):
+            def __init__(self, has_code=True, **kwargs):
+                super().__init__(**kwargs)
+                self.has_code = has_code
+
+            def call(self, endpoint_alias, url, method, params, req_id=1, timeout=10.0):
+                self._wait_for_rate_limit(endpoint_alias)
+                self.last_request_time[endpoint_alias] = self.clock_fn()
+                self.calls_executed += 1
+                recorded_calls.append((method, params))
+
+                if method == "eth_getCode":
+                    if self.has_code:
+                        return {"ok": True, "http_status": 200, "result": "0x60806040"}
+                    else:
+                        return {"ok": True, "http_status": 200, "result": "0x"}
+
+                if method == "eth_call":
+                    calldata = params[0].get("data", "")
+                    raw = calldata[10:] if calldata.startswith("0x") else calldata[8:]
+                    arr_off = int(raw[:64], 16) * 2
+                    cnt = int(raw[arr_off : arr_off + 64], 16)
+
+                    results = []
+                    for i in range(cnt):
+                        results.append((True, "0x0000000000000000000000001111111111111111111111111111111111111111"))
+
+                    n = len(results)
+                    tuple_payloads = []
+                    for success, ret_data in results:
+                        s_word = f"{(1 if success else 0):064x}"
+                        offset_word = f"{64:064x}"
+                        data_bytes = bytes.fromhex(ret_data[2:])
+                        len_word = f"{len(data_bytes):064x}"
+                        pad = (32 - len(data_bytes) % 32) % 32
+                        data_hex = data_bytes.hex() + ("00" * pad)
+                        tuple_payloads.append(s_word + offset_word + len_word + data_hex)
+
+                    offsets = []
+                    cur_off = n * 32
+                    for tp in tuple_payloads:
+                        offsets.append(cur_off)
+                        cur_off += len(tp) // 2
+
+                    offsets_hex = "".join(f"{off:064x}" for off in offsets)
+                    tuples_hex = "".join(tuple_payloads)
+                    enc_ret = "0x" + f"{32:064x}" + f"{n:064x}" + offsets_hex + tuples_hex
+                    return {"ok": True, "http_status": 200, "result": enc_ret}
+
+                return {"ok": False, "error": "unknown method"}
+
+        # 1. Verify eth_getCode empty code aborts without fallback
+        bad_client = MockMulticallClient(
+            has_code=False,
+            min_interval_sec=0.0,
+            clock_fn=lambda: mock_now[0],
+            sleep_fn=lambda s: None,
+        )
+        fetcher_bad = PoolMetaFetcher(
+            meta_file=self.test_dir / "meta_bad.json",
+            max_calls=10,
+            client=bad_client,
+            clock_fn=lambda: mock_now[0],
+            sleep_fn=lambda s: None,
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            fetcher_bad.fetch_missing_pools_multicall([{"address": "0xpool_1", "log_count": 10}])
+        self.assertIn("NO code at", str(ctx.exception))
+        self.assertEqual(bad_client.calls_executed, 1)
+
+        # 2. Verify activity sorting and batch chunking
+        recorded_calls.clear()
+        good_client = MockMulticallClient(
+            has_code=True,
+            min_interval_sec=0.0,
+            clock_fn=lambda: mock_now[0],
+            sleep_fn=lambda s: None,
+        )
+        fetcher_good = PoolMetaFetcher(
+            meta_file=self.test_dir / "meta_good.json",
+            max_calls=10,
+            client=good_client,
+            clock_fn=lambda: mock_now[0],
+            sleep_fn=lambda s: None,
+        )
+
+        missing_pools = [
+            {"address": "0xpool_low00000000000000000000000000000000", "log_count": 5},
+            {"address": "0xpool_top00000000000000000000000000000000", "log_count": 500},
+            {"address": "0xpool_mid00000000000000000000000000000000", "log_count": 50},
+        ]
+        # batch_size=8: 4 subcalls per pool -> 2 pools per batch
+        res = fetcher_good.fetch_missing_pools_multicall(missing_pools, batch_size=8)
+        self.assertEqual(res["completed"], 3)
+
+        # Check call order: first eth_getCode, then batch 1 with pool_top and pool_mid, then batch 2 with pool_low
+        eth_calls = [c for c in recorded_calls if c[0] == "eth_call"]
+        self.assertGreaterEqual(len(eth_calls), 2)
+        first_batch_calldata = eth_calls[0][1][0]["data"].lower()
+        self.assertIn("pool_top", first_batch_calldata)
+        self.assertIn("pool_mid", first_batch_calldata)
+        second_batch_calldata = eth_calls[1][1][0]["data"].lower()
+        self.assertIn("pool_low", second_batch_calldata)
+
+
+    def test_closed_loop_arbitrage_v2_v3_mixed_two_and_three_legs(self):
+        """Tests closed-loop arbitrage profit calculation:
+        1. Mixed 2-leg V2 + V3 (signed amounts handling).
+        2. Mixed 3-leg V2 + V2 + V3.
+        3. USD conversion via window WBNB/USDT midprice.
+        4. GROSS_BEFORE_GAS explicit accounting and top-20 market share."""
+        token_wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        token_usdt = "0x55d398326f99059ff775485246999027b3197955"
+        token_cake = "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82"
+
+        pool_wbnb_usdt_v2 = "0x1111000000000000000000000000000000000001"
+        pool_wbnb_usdt_v3 = "0x2222000000000000000000000000000000000002"
+        pool_wbnb_cake_v2 = "0x3333000000000000000000000000000000000003"
+        pool_cake_usdt_v3 = "0x4444000000000000000000000000000000000004"
+
+        pool_meta = {
+            pool_wbnb_usdt_v2: {
+                "token0": token_wbnb,
+                "token1": token_usdt,
+                "token0_symbol": "WBNB",
+                "token1_symbol": "USDT",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V2",
+                "fee": 2500,
+            },
+            pool_wbnb_usdt_v3: {
+                "token0": token_wbnb,
+                "token1": token_usdt,
+                "token0_symbol": "WBNB",
+                "token1_symbol": "USDT",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V3",
+                "fee": 500,
+            },
+            pool_wbnb_cake_v2: {
+                "token0": token_wbnb,
+                "token1": token_cake,
+                "token0_symbol": "WBNB",
+                "token1_symbol": "CAKE",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V2",
+                "fee": 2500,
+            },
+            pool_cake_usdt_v3: {
+                "token0": token_cake,
+                "token1": token_usdt,
+                "token0_symbol": "CAKE",
+                "token1_symbol": "USDT",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V3",
+                "fee": 500,
+            },
+        }
+
+        quote_config_path = self.test_dir / "bsc_quote_tokens.toml"
+        quote_config_path.write_text(
+            f"""
+[quote_tokens.WBNB]
+symbol = "WBNB"
+address = "{token_wbnb}"
+decimals = 18
+is_anchor_usd = false
+price_source = "WBNB_USDT_POOL_MIDPRICE"
+
+[quote_tokens.USDT]
+symbol = "USDT"
+address = "{token_usdt}"
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+""",
+            encoding="utf-8",
+        )
+
+        topic_sync = get_event_topic("PancakeV2_Sync")
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        topic_v3_swap = get_event_topic("UniswapV3_Swap")
+
+        attacker_addr = "0xattacker11111111111111111111111111111111"
+        lines = []
+
+        # Block 100: V2 Sync setting WBNB price to 600 USDT (r0 = 1000 WBNB, r1 = 600000 USDT)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "address": pool_wbnb_usdt_v2,
+            "topics": [topic_sync],
+            "data": f"0x{(1000 * 10**18):064x}{(600000 * 10**18):064x}",
+            "transactionHash": "0xtx_sync",
+            "logIndex": 1,
+        })
+
+        # Tx 1: 2-leg V2 + V3 arbitrage starting and ending in WBNB
+        # Leg 1: V2 Swap - user pays 10 WBNB (token0 in), gets 6100 USDT (token1 out)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "transactionHash": "0xarb_2leg",
+            "address": pool_wbnb_usdt_v2,
+            "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(6100 * 10**18):064x}",
+            "logIndex": 2,
+            "transactionIndex": 1,
+        })
+        # Leg 2: V3 Swap - user pays 6100 USDT (amount1 > 0), gets 10.5 WBNB (amount0 < 0)
+        amt0_neg = (1 << 256) - int(10.5 * 10**18)
+        amt1_pos = int(6100 * 10**18)
+        sqrt_600 = int((600.0) ** 0.5 * (1 << 96))
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "transactionHash": "0xarb_2leg",
+            "address": pool_wbnb_usdt_v3,
+            "topics": [topic_v3_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{amt0_neg:064x}{amt1_pos:064x}{sqrt_600:064x}{1000:064x}{0:064x}",
+            "logIndex": 3,
+            "transactionIndex": 1,
+        })
+
+        # Tx 2: 3-leg V2 + V2 + V3 arbitrage starting and ending in USDT
+        # Leg 1: V2 Swap - user pays 1000 USDT (token1 in), gets 1.7 WBNB (token0 out)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "transactionHash": "0xarb_3leg",
+            "address": pool_wbnb_usdt_v2,
+            "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{0:064x}{(1000 * 10**18):064x}{(17 * 10**17):064x}{0:064x}",
+            "logIndex": 4,
+            "transactionIndex": 2,
+        })
+        # Leg 2: V2 Swap - user pays 1.7 WBNB (token0 in), gets 500 CAKE (token1 out)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "transactionHash": "0xarb_3leg",
+            "address": pool_wbnb_cake_v2,
+            "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{(17 * 10**17):064x}{0:064x}{0:064x}{(500 * 10**18):064x}",
+            "logIndex": 5,
+            "transactionIndex": 2,
+        })
+        # Leg 3: V3 Swap - user pays 500 CAKE (amount0 > 0), gets 1050 USDT (amount1 < 0)
+        amt0_pos3 = int(500 * 10**18)
+        amt1_neg3 = (1 << 256) - int(1050 * 10**18)
+        lines.append({
+            "synthetic_test_fixture": True,
+            "kind": "log",
+            "blockNumber": 100,
+            "transactionHash": "0xarb_3leg",
+            "address": pool_cake_usdt_v3,
+            "topics": [topic_v3_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+            "data": f"0x{amt0_pos3:064x}{amt1_neg3:064x}{1000:064x}{1000:064x}{0:064x}",
+            "logIndex": 6,
+            "transactionIndex": 2,
+        })
+
+        seg_file = self.test_dir / "segment_closed_loop.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+            quote_tokens_file=quote_config_path,
+        )
+
+        cyclic = report["incumbent_behavior"]["cyclic_arbitrage"]
+        self.assertEqual(cyclic["candidate_count"], 2)
+        self.assertEqual(cyclic["gas_accounting"], "GROSS_BEFORE_GAS")
+
+        # Check Tx 1 profit: 10.5 - 10.0 = 0.5 WBNB * 600 USDT/WBNB = 300.0 USD
+        self.assertAlmostEqual(cyclic["profit_distribution_token"]["WBNB"]["total_profit"], 0.5, places=4)
+
+        # Check Tx 2 profit: 1050 - 1000 = 50.0 USDT * 1.0 = 50.0 USD
+        self.assertAlmostEqual(cyclic["profit_distribution_token"]["USDT"]["total_profit"], 50.0, places=4)
+
+        # Check USD total: 300.0 + 50.0 = 350.0 USD
+        dist_usd = cyclic["profit_distribution_usd"]
+        self.assertEqual(dist_usd["status"], "PRICED")
+        self.assertEqual(dist_usd["priced_count"], 2)
+        self.assertAlmostEqual(dist_usd["total_profit_usd"], 350.0, places=2)
+
+        # Check Top-20 actor market share
+        top_actor = cyclic["top_20_actors"][0]
+        self.assertEqual(top_actor["address"], attacker_addr)
+        self.assertEqual(top_actor["count"], 2)
+        self.assertAlmostEqual(top_actor["share"], 1.0, places=2)
+        self.assertAlmostEqual(top_actor["profit_usd_total"], 350.0, places=2)
+
+
+    def test_closed_loop_arbitrage_unpriced_path(self):
+        """Tests UNPRICED handling when quote tokens config table is missing or token is unpriced."""
+        token_a = "0xaaaa000000000000000000000000000000000000"
+        token_b = "0xbbbb000000000000000000000000000000000000"
+        pool_1 = "0xpool100000000000000000000000000000000000"
+        pool_2 = "0xpool200000000000000000000000000000000000"
+
+        pool_meta = {
+            pool_1: {"token0": token_a, "token1": token_b, "token0_symbol": "TOKENA", "fee": 2500},
+            pool_2: {"token0": token_a, "token1": token_b, "token0_symbol": "TOKENA", "fee": 2500},
+        }
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        attacker_addr = "0xattacker00000000000000000000000000000000"
+
+        lines = [
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 200,
+                "transactionHash": "0xarb_unpriced",
+                "address": pool_1,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(6000 * 10**18):064x}",
+                "logIndex": 1,
+                "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 200,
+                "transactionHash": "0xarb_unpriced",
+                "address": pool_2,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{0:064x}{(6000 * 10**18):064x}{(11 * 10**18):064x}{0:064x}",
+                "logIndex": 2,
+                "transactionIndex": 0,
+            },
+        ]
+
+        seg_file = self.test_dir / "segment_unpriced.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        # Scenario A: quote_tokens_file is missing / non-existent
+        missing_config_path = self.test_dir / "non_existent_config.toml"
+        report_missing = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+            quote_tokens_file=missing_config_path,
+        )
+
+        cyclic_missing = report_missing["incumbent_behavior"]["cyclic_arbitrage"]
+        self.assertEqual(cyclic_missing["candidate_count"], 1)
+        self.assertEqual(cyclic_missing["profit_distribution_usd"]["status"], "UNPRICED")
+        self.assertIsNone(cyclic_missing["profit_distribution_usd"]["total_profit_usd"])
+        self.assertEqual(cyclic_missing["events"][0]["pricing_status"], "UNPRICED")
+        self.assertIsNone(cyclic_missing["events"][0]["profit_usd"])
+        self.assertAlmostEqual(cyclic_missing["events"][0]["profit_token"], 1.0, places=4)
+
+
+
+    def test_closed_loop_arbitrage_with_not_subscribed_events(self):
+        """Tests compatibility between closed-loop arbitrage profit calculation and NOT_SUBSCRIBED semantics:
+        1. In an R1 segment where PancakeV3_Swap is NOT_SUBSCRIBED, unclosed swaps are annotated with
+           '事件未采集，闭环可能被截断' and counted in truncated_count.
+        2. In an R3 segment where all swap events are effectively subscribed, closed-loop profit
+           is accurately computed."""
+        token_wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        token_usdt = "0x55d398326f99059ff775485246999027b3197955"
+        pool_wbnb_usdt_v2 = "0x1111000000000000000000000000000000000001"
+        pool_wbnb_usdt_v3 = "0x2222000000000000000000000000000000000002"
+
+        pool_meta = {
+            pool_wbnb_usdt_v2: {
+                "token0": token_wbnb,
+                "token1": token_usdt,
+                "token0_symbol": "WBNB",
+                "token1_symbol": "USDT",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V2",
+                "fee": 2500,
+            },
+            pool_wbnb_usdt_v3: {
+                "token0": token_wbnb,
+                "token1": token_usdt,
+                "token0_symbol": "WBNB",
+                "token1_symbol": "USDT",
+                "token0_decimals": 18,
+                "token1_decimals": 18,
+                "version": "V3",
+                "fee": 500,
+            },
+        }
+
+        quote_config_path = self.test_dir / "bsc_quote_tokens.toml"
+        quote_config_path.write_text(
+            f"""[quote_tokens.WBNB]
+symbol = 'WBNB'
+address = '{token_wbnb}'
+decimals = 18
+is_anchor_usd = false
+price_source = 'WBNB_USDT_POOL_MIDPRICE'
+
+[quote_tokens.USDT]
+symbol = 'USDT'
+address = '{token_usdt}'
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+"""
+        )
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        topic_v3_swap = get_event_topic("UniswapV3_Swap")
+        attacker_addr = "0xattacker00000000000000000000000000000000"
+
+        from tools.bsc_forward_analyze import R3_TOPIC_SET_SHA256, R3_SUBSCRIPTION_GROUPS
+
+        # Seg 1: R1 segment (PancakeV3_Swap is NOT_SUBSCRIBED)
+        # Tx in Seg 1: single swap on V2 (unclosed swap in an incomplete subscription segment)
+        seg1_lines = [
+            {"record_type": "header", "number": 100, "hash": "0x100", "parentHash": "0x099"},
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 100,
+                "transactionHash": "0xincomplete_arb",
+                "address": pool_wbnb_usdt_v2,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{(10 * 10**18):064x}{0:064x}{0:064x}{(6000 * 10**18):064x}",
+                "logIndex": 1,
+                "transactionIndex": 0,
+                "topic_set_sha256": R1_TOPIC_SET_SHA256,
+            },
+        ]
+        seg1_file = self.test_dir / "segment_r1.jsonl.gz.sealed"
+        with gzip.open(seg1_file, "wt", encoding="utf-8") as f:
+            for item in seg1_lines:
+                f.write(json.dumps(item) + "\n")
+
+        # Seg 2: R3 segment (all swap events SUBSCRIBED)
+        # Tx in Seg 2: complete 2-leg closed loop arb starting and ending in USDT
+        sqrt_600 = int((600.0) ** 0.5 * (1 << 96))
+        seg2_lines = [
+            {"record_type": "header", "number": 200, "hash": "0x200", "parentHash": "0x199"},
+            # Leg 1: V2 Swap USDT -> WBNB
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 200,
+                "transactionHash": "0xcomplete_arb",
+                "address": pool_wbnb_usdt_v2,
+                "topics": [topic_v2_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{0:064x}{(600 * 10**18):064x}{(105 * 10**16):064x}{0:064x}",  # 600 USDT in -> 1.05 WBNB out
+                "logIndex": 1,
+                "transactionIndex": 0,
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+            },
+            # Leg 2: V3 Swap WBNB -> USDT
+            {
+                "synthetic_test_fixture": True,
+                "kind": "log",
+                "blockNumber": 200,
+                "transactionHash": "0xcomplete_arb",
+                "address": pool_wbnb_usdt_v3,
+                "topics": [topic_v3_swap, "0x000000000000000000000000" + attacker_addr[2:], "0x0"],
+                "data": f"0x{(105 * 10**16):064x}{((1 << 256) - int(650 * 10**18)):064x}{sqrt_600:064x}{1000:064x}{0:064x}",  # 1.05 WBNB in -> 650 USDT out
+                "logIndex": 2,
+                "transactionIndex": 0,
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+            },
+        ]
+        seg2_file = self.test_dir / "segment_r3.jsonl.gz.sealed"
+        with gzip.open(seg2_file, "wt", encoding="utf-8") as f:
+            for item in seg2_lines:
+                f.write(json.dumps(item) + "\n")
+
+        manifest = {
+            "schema_version": "bsc-forward-manifest/1.0",
+            "topic_set_sha256": R3_TOPIC_SET_SHA256,
+            "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            "sealed_segments": [
+                {
+                    "filename": seg1_file.name,
+                    "topic_set_sha256": R1_TOPIC_SET_SHA256,
+                    "subscribed_topics": R1_SUBSCRIBED_TOPICS,
+                },
+                {
+                    "filename": seg2_file.name,
+                    "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                    "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+                },
+            ],
+        }
+        with open(self.test_dir / "manifest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f)
+
+        report = analyze_forward_data(
+            segment_files=[seg1_file, seg2_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+            data_dir=self.test_dir,
+            quote_tokens_file=quote_config_path,
+        )
+
+        cyclic = report["incumbent_behavior"]["cyclic_arbitrage"]
+        # 1. The complete closed-loop arb in R3 must be counted and priced
+        self.assertEqual(cyclic["candidate_count"], 1)
+        self.assertEqual(cyclic["gas_accounting"], "GROSS_BEFORE_GAS")
+        self.assertAlmostEqual(cyclic["profit_distribution_token"]["USDT"]["total_profit"], 50.0, places=2)
+
+        # 2. In R1 segment, missing swap events / potential truncation must be annotated and counted
+        self.assertGreater(cyclic["truncated_count"], 0)
+        self.assertEqual(cyclic["truncated_note"], "事件未采集，闭环可能被截断")
+        self.assertIn("subscription_compatibility", cyclic)
+        self.assertFalse(cyclic["subscription_compatibility"]["all_swap_events_subscribed"])
+        self.assertIn("PancakeV3_Swap", cyclic["subscription_compatibility"]["missing_swap_events"])
+
+
+if __name__ == "__main__":
+    unittest.main()

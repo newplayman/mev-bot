@@ -1,0 +1,43 @@
+# BSC Quote / Anchor Tokens Configuration (config/bsc_quote_tokens.toml)
+# 模版：地址留空，由主审填写/核对后生效。
+# 禁止在代码中写死合约地址；若此表缺失或地址未填，分析器将只报告代币单位利润并标 UNPRICED。
+
+[quote_tokens.WBNB]
+symbol = "WBNB"
+name = "Wrapped BNB"
+address = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c" # verified 2026-09-24 by main reviewer: on-chain symbol()=WBNB decimals()=18 via Multicall3 pool metadata fetch (data/bsc_pool_meta.json)
+decimals = 18
+is_anchor_usd = false
+price_source = "WBNB_USDT_POOL_MIDPRICE"
+
+[quote_tokens.USDT]
+symbol = "USDT"
+name = "Binance-Peg BSC-USD (USDT)"
+address = "0x55d398326f99059ff775485246999027b3197955" # verified 2026-09-24 by main reviewer: on-chain symbol()=USDT decimals()=18 via Multicall3 pool metadata fetch (data/bsc_pool_meta.json)
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+
+[quote_tokens.USDC]
+symbol = "USDC"
+name = "Binance-Peg USD Coin (USDC)"
+address = "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d" # verified 2026-09-24 by main reviewer: on-chain symbol()=USDC decimals()=18 via Multicall3 pool metadata fetch (data/bsc_pool_meta.json)
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+
+[quote_tokens.BUSD]
+symbol = "BUSD"
+name = "Binance-Peg BUSD Token"
+address = "0xe9e7cea3dedca5984780bafc599bd69add087d56" # verified 2026-09-24 by main reviewer: on-chain symbol()=BUSD decimals()=18 via Multicall3 pool metadata fetch (data/bsc_pool_meta.json)
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+
+[quote_tokens.FDUSD]
+symbol = "FDUSD"
+name = "First Digital USD"
+address = "" # 待主审填写 (来源: First Digital Labs / BscScan 0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409)
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0

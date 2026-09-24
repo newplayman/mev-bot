@@ -1,0 +1,2347 @@
+#!/usr/bin/env python3
+"""
+BSC Forward Block & Log Capture (R14-BSCFWD).
+Captures real-time newly produced blocks and event logs on Binance Smart Chain
+using free infrastructure (bsc-rpc.publicnode.com).
+
+Modes:
+1. --probe: One-off capability probe (total requests <= 30, per endpoint <= 0.2 req/s).
+   Tests WS newHeads & logs subscription, measures block interval (p50/p90), tests HTTP
+   single-block wildcard getLogs. Writes reports/BSC_FORWARD_PROBE.json.
+2. --run: Continuous forward capture.
+   WS subscriptions (newHeads + logs) as primary source.
+   Strict block coverage state machine:
+     - COVERED_WS: unbroken WS from before to after block.
+     - GAP: ws disconnect, subscription rebuilt, or block number jump.
+     - COVERED_HTTP_BACKFILL: short gaps (<= max_backfill_blocks) backfilled via HTTP getLogs.
+     - Long gaps (> max_backfill_blocks) or failed backfills remain GAP.
+   Hourly rolling gzip JSONL segments sealed upon completion; never reopened.
+   Atomic status heartbeat every 60s written to reports/BSC_FORWARD_CAPTURE_STATUS.json.
+   Disk guard safety valve halts segment writing when free disk < min_free_gb.
+   Zero signing, zero broadcast, zero transaction sending.
+   Only Python standard library + pycryptodome.
+"""
+
+import os
+import sys
+import json
+import time
+import gzip
+import ssl
+import socket
+import select
+import threading
+import shutil
+import hashlib
+import argparse
+from pathlib import Path
+from datetime import datetime, timezone
+from typing import Dict, Any, List, Optional, Tuple, Set, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tools.bsc_rpc_client import BscRpcClient, AUDIT_LOG_FILE, DATA_RAW_DIR
+from tools.probe_pending import send_ws_frame, read_ws_frame, open_ws_connection
+from tools.census_incumbents import ALL_TOPICS as CENSUS_ALL_TOPICS
+from tools.bsc_event_topics import (
+    EVENT_TABLE,
+    EVENT_BY_TOPIC,
+    EVENT_BY_NAME,
+    compute_keccak_topic,
+)
+from tools.probe_latency import percentile
+
+REPORTS_DIR = ROOT / "reports"
+DEFAULT_DATA_DIR = ROOT / "data" / "bsc_forward"
+DEFAULT_STATUS_FILE = REPORTS_DIR / "BSC_FORWARD_CAPTURE_STATUS.json"
+DEFAULT_PROBE_FILE = REPORTS_DIR / "BSC_FORWARD_PROBE.json"
+
+DEFAULT_ENDPOINT_ALIAS = "bsc-rpc.publicnode.com"
+DEFAULT_HTTP_URL = "https://bsc-rpc.publicnode.com"
+DEFAULT_WS_URL = "wss://bsc-rpc.publicnode.com"
+
+
+DEFAULT_MAX_TOPICS_PER_SUB = 3
+DEFAULT_MAX_WS_CONNECTIONS = 4
+
+
+def chunk_topics(topics: List[str], max_per_sub: int = DEFAULT_MAX_TOPICS_PER_SUB, max_topics_per_sub: Optional[int] = None) -> List[List[str]]:
+    """Splits topic list into subscription groups of at most max_per_sub topics each."""
+    limit = max_topics_per_sub if max_topics_per_sub is not None else max_per_sub
+    cleaned = [str(t).strip() for t in topics if t]
+    if not cleaned:
+        return []
+    if limit is None or limit <= 0:
+        return [cleaned]
+    return [cleaned[i : i + limit] for i in range(0, len(cleaned), limit)]
+
+
+def compute_topic_set_sha256(topics_or_groups: Any) -> str:
+    """
+    Computes deterministic SHA-256 hash of subscribed topics.
+    When given subscription groups (List[List[str]]), the subscription grouping structure
+    participates in the hash calculation.
+    When given a flat list of topics (List[str]), computes hash of sorted lowercase topics
+    for legacy R1/R2 compatibility.
+    """
+    if (
+        topics_or_groups
+        and isinstance(topics_or_groups, (list, tuple))
+        and isinstance(topics_or_groups[0], (list, tuple, set))
+    ):
+        norm_groups = [
+            [str(t).strip().lower() for t in grp if t]
+            for grp in topics_or_groups
+        ]
+        payload = json.dumps(norm_groups, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    norm = sorted(set(str(t).strip().lower() for t in (topics_or_groups or []) if t))
+    payload = json.dumps(norm, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+# Subscribed topic list directly imported from unified EVENT_TABLE (all 7 events)
+SUBSCRIBED_TOPICS: List[str] = [e.topic0 for e in EVENT_TABLE]
+DEFAULT_SUBSCRIPTION_GROUPS: List[List[str]] = chunk_topics(
+    SUBSCRIBED_TOPICS, DEFAULT_MAX_TOPICS_PER_SUB
+)
+TOPIC_SET_SHA256: str = compute_topic_set_sha256(DEFAULT_SUBSCRIPTION_GROUPS)
+LEGACY_R2_TOPIC_SET_SHA256: str = compute_topic_set_sha256(SUBSCRIBED_TOPICS)
+LEGACY_TOPIC_SET_SHA256: str = compute_topic_set_sha256(list(CENSUS_ALL_TOPICS))
+
+# Catalog of event signatures and their keccak hashes for auditability
+TOPIC_CATALOG: List[Dict[str, str]] = [
+    {
+        "name": e.name,
+        "signature": e.signature,
+        "keccak": e.topic0,
+        "signature_source": e.signature_source,
+    }
+    for e in EVENT_TABLE
+]
+
+
+class ForwardRpcClient(BscRpcClient):
+    """
+    HTTP RPC Client enforcing strict rate limits (<= 0.2 req/s per endpoint, i.e. >= 5.0s interval),
+    request count caps, and exponential backoff on HTTP 429 or 'limit exceeded' errors.
+    All HTTP calls are audited to reports/RPC_REQUEST_AUDIT.jsonl.
+    """
+
+    def __init__(
+        self,
+        audit_file: Optional[Path] = None,
+        raw_dir: Optional[Path] = None,
+        min_interval_sec: float = 5.0,  # <= 0.2 req/s
+        max_requests: Optional[int] = None,
+        clock_fn: Callable[[], float] = time.time,
+        sleep_fn: Callable[[float], None] = time.sleep,
+    ):
+        super().__init__(audit_file=audit_file, raw_dir=raw_dir)
+        self.min_interval_sec = min_interval_sec
+        self.max_requests = max_requests
+        self.clock_fn = clock_fn
+        self.sleep_fn = sleep_fn
+        self.endpoint_stats: Dict[str, Dict[str, int]] = {}
+        self.consecutive_backoffs: Dict[str, int] = {}
+        self.backoff_until: Dict[str, float] = {}
+
+    def get_endpoint_stats(self, alias: str) -> Dict[str, int]:
+        if alias not in self.endpoint_stats:
+            self.endpoint_stats[alias] = {
+                "requests": 0,
+                "errors": 0,
+                "429_count": 0,
+                "limit_exceeded_count": 0,
+                "backoff_count": 0,
+            }
+        return self.endpoint_stats[alias]
+
+    def _wait_for_rate_limit(self, endpoint_alias: str):
+        now = self.clock_fn()
+
+        # Cooldown check
+        cooldown = self.cooldown_until.get(endpoint_alias, 0.0)
+        if now < cooldown:
+            wait_sec = cooldown - now
+            raise RuntimeError(
+                f"Endpoint {endpoint_alias} is in cooldown for another {wait_sec:.1f}s"
+            )
+
+        # Exponential backoff check
+        backoff_target = self.backoff_until.get(endpoint_alias, 0.0)
+        if now < backoff_target:
+            sleep_needed = backoff_target - now
+            self.sleep_fn(sleep_needed)
+            now = self.clock_fn()
+
+        # Rate limit interval (<= 0.2 req/s -> >= 5.0s interval)
+        last_time = self.last_request_time.get(endpoint_alias, 0.0)
+        elapsed = now - last_time
+        if elapsed < self.min_interval_sec:
+            sleep_time = self.min_interval_sec - elapsed
+            self.sleep_fn(sleep_time)
+
+    def call(
+        self,
+        endpoint_alias: str,
+        url: str,
+        method: str,
+        params: list,
+        req_id: int = 1,
+        timeout: float = 10.0,
+    ) -> Dict[str, Any]:
+        if self.max_requests is not None and self.total_requests >= self.max_requests:
+            raise RuntimeError(
+                f"Global forward RPC request limit reached ({self.max_requests})"
+            )
+
+        stats = self.get_endpoint_stats(endpoint_alias)
+        stats["requests"] += 1
+
+        res = super().call(
+            endpoint_alias=endpoint_alias,
+            url=url,
+            method=method,
+            params=params,
+            req_id=req_id,
+            timeout=timeout,
+        )
+        self.last_request_time[endpoint_alias] = self.clock_fn()
+
+        # Evaluate response for errors, 429s, or limit exceeded
+        http_status = res.get("http_status", 0)
+        err = res.get("error")
+        err_str = str(err).lower() if err else ""
+
+        is_429 = http_status == 429 or "429" in err_str
+        is_limit_exceeded = "limit exceeded" in err_str or (
+            isinstance(err, dict) and err.get("code") == -32005
+        )
+
+        if not res.get("ok") or err or is_429 or is_limit_exceeded:
+            stats["errors"] += 1
+            if is_429:
+                stats["429_count"] += 1
+            if is_limit_exceeded:
+                stats["limit_exceeded_count"] += 1
+
+            if is_429 or is_limit_exceeded:
+                c = self.consecutive_backoffs.get(endpoint_alias, 0) + 1
+                self.consecutive_backoffs[endpoint_alias] = c
+                backoff_sec = min(60.0, self.min_interval_sec * (2 ** (c - 1)))
+                self.backoff_until[endpoint_alias] = self.clock_fn() + backoff_sec
+                stats["backoff_count"] += 1
+        else:
+            self.consecutive_backoffs[endpoint_alias] = 0
+
+        return res
+
+
+class SegmentManager:
+    """
+    Manages hourly rolling gzip JSONL segment files and sealing manifest.
+    Guarantees:
+    1. Segments once sealed (.sealed) cannot be reopened for writing.
+    2. Process restart creates new segment and does not overwrite existing segments.
+    3. Respects disk space guard; refuses to write if free GB < min_free_gb.
+    """
+
+    def __init__(
+        self,
+        data_dir: Path = DEFAULT_DATA_DIR,
+        min_free_gb: float = 20.0,
+        disk_free_gb_fn: Optional[Callable[[], float]] = None,
+        subscribed_topics: Optional[List[str]] = None,
+        subscription_groups: Optional[List[List[str]]] = None,
+        max_topics_per_sub: int = DEFAULT_MAX_TOPICS_PER_SUB,
+    ):
+        self.data_dir = Path(data_dir)
+        self.segments_dir = self.data_dir / "segments"
+        self.manifest_file = self.data_dir / "manifest.json"
+        self.min_free_gb = float(min_free_gb)
+        self.disk_free_gb_fn = disk_free_gb_fn or self._default_disk_free_gb
+        self.max_topics_per_sub = int(max_topics_per_sub)
+        self.subscribed_topics: List[str] = (
+            list(subscribed_topics) if subscribed_topics is not None else list(SUBSCRIBED_TOPICS)
+        )
+        if subscription_groups is not None:
+            self.subscription_groups: List[List[str]] = [list(g) for g in subscription_groups]
+            self.topic_set_sha256: str = compute_topic_set_sha256(self.subscription_groups)
+        elif subscribed_topics is not None and list(subscribed_topics) == list(CENSUS_ALL_TOPICS):
+            # Legacy R1 single-subscription compatibility
+            self.subscription_groups = [list(CENSUS_ALL_TOPICS)]
+            self.topic_set_sha256 = LEGACY_TOPIC_SET_SHA256
+        else:
+            self.subscription_groups = chunk_topics(self.subscribed_topics, self.max_topics_per_sub)
+            self.topic_set_sha256 = compute_topic_set_sha256(self.subscription_groups)
+
+        self.segments_dir.mkdir(parents=True, exist_ok=True)
+
+        self.manifest: Dict[str, Any] = self._load_manifest()
+        self.sealed_filenames: Set[str] = {
+            s["filename"] for s in self.manifest.get("sealed_segments", [])
+        }
+
+        self.active_file_path: Optional[Path] = None
+        self.active_gzip_handle: Optional[gzip.GzipFile] = None
+        self.active_hour_key: Optional[str] = None
+        self.active_seq: int = int(self.manifest.get("next_segment_seq", 1))
+        self.records_in_active_segment: int = 0
+        self.bytes_in_active_segment: int = 0
+        self.total_bytes_written: int = sum(
+            s.get("bytes_written", 0) for s in self.manifest.get("sealed_segments", [])
+        )
+        self.disk_guard_tripped: bool = False
+
+        # Seal any unsealed segments remaining from prior runs
+        self._seal_prior_unsealed_segments()
+
+    def _default_disk_free_gb(self) -> float:
+        try:
+            stat = shutil.disk_usage(self.data_dir)
+            return stat.free / (1024.0**3)
+        except Exception:
+            return 999.0
+
+    def get_free_disk_gb(self) -> float:
+        return self.disk_free_gb_fn()
+
+    def _load_manifest(self) -> Dict[str, Any]:
+        if self.manifest_file.exists():
+            try:
+                with open(self.manifest_file, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        return {
+            "schema_version": "bsc-forward-manifest/1.0",
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "next_segment_seq": 1,
+            "topic_set_sha256": self.topic_set_sha256,
+            "subscribed_topics": self.subscribed_topics,
+            "subscription_groups": self.subscription_groups,
+            "active_segment": None,
+            "active_segment_topic_set_sha256": None,
+            "active_segment_subscription_groups": None,
+            "sealed_segments": [],
+        }
+
+    def _save_manifest_atomic(self):
+        self.manifest["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
+        self.manifest["next_segment_seq"] = self.active_seq
+        self.manifest["topic_set_sha256"] = self.topic_set_sha256
+        self.manifest["subscribed_topics"] = self.subscribed_topics
+        self.manifest["subscription_groups"] = self.subscription_groups
+        self.manifest["active_segment"] = (
+            self.active_file_path.name if self.active_file_path else None
+        )
+        self.manifest["active_segment_topic_set_sha256"] = (
+            self.topic_set_sha256 if self.active_file_path else None
+        )
+        self.manifest["active_segment_topics"] = (
+            self.subscribed_topics if self.active_file_path else None
+        )
+        self.manifest["active_segment_subscription_groups"] = (
+            self.subscription_groups if self.active_file_path else None
+        )
+
+        tmp = self.manifest_file.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.manifest, f, indent=2)
+        tmp.replace(self.manifest_file)
+
+    def _seal_prior_unsealed_segments(self):
+        """Scans segments directory and seals any files from prior process runs."""
+        prior_manifest_sha = self.manifest.get("topic_set_sha256") or LEGACY_TOPIC_SET_SHA256
+        prior_manifest_topics = self.manifest.get("subscribed_topics") or list(CENSUS_ALL_TOPICS)
+        prior_manifest_groups = self.manifest.get("subscription_groups") or [prior_manifest_topics]
+        prior_active_sha = self.manifest.get("active_segment_topic_set_sha256") or prior_manifest_sha
+        prior_active_topics = self.manifest.get("active_segment_topics") or prior_manifest_topics
+        prior_active_groups = self.manifest.get("active_segment_subscription_groups") or prior_manifest_groups
+
+        # Backfill existing sealed segments that lack topic_set_sha256 / subscription_groups
+        for s in self.manifest.get("sealed_segments", []):
+            if "topic_set_sha256" not in s or not s["topic_set_sha256"]:
+                s["topic_set_sha256"] = prior_manifest_sha
+            if "subscribed_topics" not in s or not s["subscribed_topics"]:
+                s["subscribed_topics"] = prior_manifest_topics
+            if "subscription_groups" not in s or not s["subscription_groups"]:
+                s["subscription_groups"] = [s["subscribed_topics"]]
+
+        highest_seq = int(self.manifest.get("next_segment_seq", 1)) - 1
+        for s in self.manifest.get("sealed_segments", []):
+            if "seq" in s and isinstance(s["seq"], int):
+                highest_seq = max(highest_seq, s["seq"])
+
+        for p in self.segments_dir.glob("*.jsonl.gz*"):
+            extracted_seq = None
+            if "_seq" in p.name:
+                try:
+                    part = p.name.split("_seq")[1].split(".")[0]
+                    extracted_seq = int(part)
+                    highest_seq = max(highest_seq, extracted_seq)
+                except Exception:
+                    pass
+
+            if not p.name.endswith(".sealed"):
+                sealed_path = p.with_name(p.name + ".sealed")
+                if not sealed_path.exists():
+                    p.rename(sealed_path)
+                sha256 = self._compute_file_sha256(sealed_path)
+                size = sealed_path.stat().st_size
+                if sealed_path.name not in self.sealed_filenames:
+                    self.manifest.setdefault("sealed_segments", []).append(
+                        {
+                            "filename": sealed_path.name,
+                            "seq": extracted_seq if extracted_seq is not None else (highest_seq + 1),
+                            "sealed_at_utc": datetime.now(timezone.utc).isoformat(),
+                            "bytes_written": size,
+                            "sha256": sha256,
+                            "prior_run_recovery": True,
+                            "topic_set_sha256": prior_active_sha,
+                            "subscribed_topics": prior_active_topics,
+                            "subscription_groups": prior_active_groups,
+                        }
+                    )
+                    self.sealed_filenames.add(sealed_path.name)
+
+        self.active_seq = highest_seq + 1
+        self._save_manifest_atomic()
+
+    def _compute_file_sha256(self, path: Path) -> str:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            while chunk := f.read(65536):
+                h.update(chunk)
+        return h.hexdigest()
+
+    def seal_active_segment(self):
+        if self.active_gzip_handle:
+            try:
+                self.active_gzip_handle.close()
+            except Exception:
+                pass
+            self.active_gzip_handle = None
+
+        if self.active_file_path and self.active_file_path.exists():
+            sealed_path = self.active_file_path.with_name(
+                self.active_file_path.name + ".sealed"
+            )
+            self.active_file_path.rename(sealed_path)
+            sha256 = self._compute_file_sha256(sealed_path)
+            size = sealed_path.stat().st_size
+
+            self.manifest.setdefault("sealed_segments", []).append(
+                {
+                    "filename": sealed_path.name,
+                    "hour_key": self.active_hour_key,
+                    "seq": self.active_seq,
+                    "records_count": self.records_in_active_segment,
+                    "bytes_written": size,
+                    "sealed_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "sha256": sha256,
+                    "topic_set_sha256": self.topic_set_sha256,
+                    "subscribed_topics": self.subscribed_topics,
+                    "subscription_groups": self.subscription_groups,
+                }
+            )
+            self.sealed_filenames.add(sealed_path.name)
+            self.active_seq += 1
+            self.active_file_path = None
+            self.active_hour_key = None
+            self.records_in_active_segment = 0
+            self.bytes_in_active_segment = 0
+            self._save_manifest_atomic()
+
+    def open_segment_for_write(self, filename: str) -> Path:
+        """Enforces that sealed segments can never be reopened for writing."""
+        if filename.endswith(".sealed") or filename in self.sealed_filenames:
+            raise RuntimeError(
+                f"Sealed segment {filename} cannot be reopened for writing"
+            )
+        target = self.segments_dir / filename
+        sealed_target = self.segments_dir / (filename + ".sealed")
+        if target.exists() or sealed_target.exists():
+            raise RuntimeError(
+                f"Target segment {filename} already exists and cannot be overwritten"
+            )
+        return target
+
+    def _roll_segment(self, hour_key: str):
+        if self.active_gzip_handle:
+            self.seal_active_segment()
+
+        filename = f"segment_{hour_key}_seq{self.active_seq:04d}.jsonl.gz"
+        target_path = self.open_segment_for_write(filename)
+        self.active_file_path = target_path
+        self.active_hour_key = hour_key
+        self.records_in_active_segment = 0
+        self.bytes_in_active_segment = 0
+
+        self.active_gzip_handle = gzip.open(target_path, "wb")
+        self._save_manifest_atomic()
+
+    def write_record(
+        self, record: Dict[str, Any], timestamp_s: Optional[float] = None
+    ) -> bool:
+        """
+        Writes a single JSONL record to active gzip segment.
+        Returns True if written, False if disk guard tripped.
+        """
+        free_gb = self.get_free_disk_gb()
+        if free_gb < self.min_free_gb:
+            self.disk_guard_tripped = True
+            if self.active_gzip_handle:
+                self.seal_active_segment()
+            return False
+
+        self.disk_guard_tripped = False
+        t = timestamp_s if timestamp_s is not None else time.time()
+        hour_key = datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y%m%d_%H")
+
+        if self.active_hour_key != hour_key or self.active_gzip_handle is None:
+            self._roll_segment(hour_key)
+
+        record.setdefault("topic_set_sha256", self.topic_set_sha256)
+        record.setdefault("subscription_groups", self.subscription_groups)
+        line = json.dumps(record, separators=(",", ":")) + "\n"
+        data_bytes = line.encode("utf-8")
+
+        self.active_gzip_handle.write(data_bytes)
+        self.active_gzip_handle.flush()
+
+        self.records_in_active_segment += 1
+        self.bytes_in_active_segment += len(data_bytes)
+        self.total_bytes_written += len(data_bytes)
+        return True
+
+    def close(self):
+        if self.active_gzip_handle:
+            self.seal_active_segment()
+
+
+class BlockCoverageTracker:
+    """
+    Block Integrity and Coverage State Machine:
+    - COVERED_WS: ALL WS connections (0..N-1) and ALL subscriptions continuously active from before to after the block.
+    - GAP: any connection disconnect/reconnect, any subscription failure/disconnect, subscription rebuild, or block number jump.
+      Gap reason explicitly identifies the connection index (e.g., conn_0, conn_1, conn_2).
+    - COVERED_HTTP_BACKFILL: short gap (<= max_backfill_blocks) successfully backfilled.
+    - Large gap or failed backfills remain GAP.
+    - REORG: same block height with different hash recorded.
+    """
+
+    def __init__(
+        self,
+        max_backfill_blocks: int = 200,
+        total_log_subscriptions: int = 3,
+        total_connections: Optional[int] = None,
+    ):
+        self.max_backfill_blocks = max_backfill_blocks
+        self.total_log_subscriptions = max(1, int(total_log_subscriptions))
+        self.total_connections = (
+            max(1, int(total_connections))
+            if total_connections is not None
+            else self.total_log_subscriptions
+        )
+
+        self.initial_head_block: Optional[int] = None
+        self.latest_head_block: Optional[int] = None
+        self.latest_head_timestamp: Optional[int] = None
+
+        self.covered_ws_blocks: Set[int] = set()
+        self.covered_http_backfill_blocks: Set[int] = set()
+        self.gap_blocks: Set[int] = set()
+        self.gap_intervals: List[Dict[str, Any]] = []
+
+        self.seen_block_hashes: Dict[int, Set[str]] = {}
+        self.reorg_count: int = 0
+        self.reorg_events: List[Dict[str, Any]] = []
+
+        self.ws_reconnect_count: int = 0
+        self.reconnect_pending_flag: bool = False
+
+        # Multi-connection status tracking (each logs group has its own WS connection)
+        self.active_connections: Set[int] = set(range(self.total_connections))
+        self.failed_connections: Dict[int, str] = {}
+        self.connection_reconnect_pending: Dict[int, bool] = {
+            i: False for i in range(self.total_connections)
+        }
+        self.connection_reconnect_counts: Dict[int, int] = {
+            i: 0 for i in range(self.total_connections)
+        }
+
+        # Multi-subscription status tracking
+        self.active_subscriptions: Set[int] = set(range(self.total_log_subscriptions))
+        self.failed_subscriptions: Dict[int, str] = {}
+
+    def on_connection_connected(self, conn_idx: int):
+        """Marks a specific WS connection as connected/reconnected."""
+        self.active_connections.add(conn_idx)
+        self.failed_connections.pop(conn_idx, None)
+        if conn_idx < self.total_log_subscriptions:
+            self.active_subscriptions.add(conn_idx)
+            self.failed_subscriptions.pop(conn_idx, None)
+
+        if self.initial_head_block is not None:
+            self.connection_reconnect_counts[conn_idx] = (
+                self.connection_reconnect_counts.get(conn_idx, 0) + 1
+            )
+            self.ws_reconnect_count += 1
+            self.connection_reconnect_pending[conn_idx] = True
+            self.reconnect_pending_flag = True
+
+    def on_connection_disconnected(self, conn_idx: int, reason: str = "disconnected"):
+        """Marks a specific WS connection as disconnected and downgrades interrupted head block with conn_{conn_idx} in reason."""
+        self.active_connections.discard(conn_idx)
+        self.failed_connections[conn_idx] = reason
+        self.connection_reconnect_pending[conn_idx] = True
+        self.reconnect_pending_flag = True
+
+        if conn_idx < self.total_log_subscriptions:
+            self.active_subscriptions.discard(conn_idx)
+            self.failed_subscriptions[conn_idx] = reason
+
+        # If connection dropped after latest_head_block, latest_head_block was not unbroken after it
+        if self.latest_head_block is not None:
+            if self.latest_head_block in self.covered_ws_blocks:
+                self.covered_ws_blocks.remove(self.latest_head_block)
+                self.gap_blocks.add(self.latest_head_block)
+                self._record_gap(
+                    self.latest_head_block,
+                    self.latest_head_block,
+                    f"conn_{conn_idx}_{reason}_post_head",
+                )
+
+    def on_ws_connected(self, conn_idx: Optional[int] = None):
+        if conn_idx is not None:
+            self.on_connection_connected(conn_idx)
+            return
+        if self.initial_head_block is not None:
+            self.ws_reconnect_count += 1
+            self.reconnect_pending_flag = True
+            for i in range(self.total_connections):
+                self.connection_reconnect_pending[i] = True
+                self.connection_reconnect_counts[i] = (
+                    self.connection_reconnect_counts.get(i, 0) + 1
+                )
+        self.active_connections = set(range(self.total_connections))
+        self.failed_connections.clear()
+        self.active_subscriptions = set(range(self.total_log_subscriptions))
+        self.failed_subscriptions.clear()
+
+    def on_subscription_active(self, sub_idx: int):
+        self.active_subscriptions.add(sub_idx)
+        self.failed_subscriptions.pop(sub_idx, None)
+        if sub_idx < self.total_connections:
+            self.active_connections.add(sub_idx)
+            self.failed_connections.pop(sub_idx, None)
+
+    def on_subscription_disconnected(self, sub_idx: int, reason: str = "disconnected"):
+        """Marks a specific subscription/connection as failed/disconnected and records GAP with conn and sub identifier."""
+        self.active_subscriptions.discard(sub_idx)
+        self.failed_subscriptions[sub_idx] = reason
+        if sub_idx < self.total_connections:
+            self.active_connections.discard(sub_idx)
+            self.failed_connections[sub_idx] = reason
+            self.connection_reconnect_pending[sub_idx] = True
+        self.reconnect_pending_flag = True
+
+        # If connection/subscription dropped after latest_head_block, latest_head_block was not unbroken after it
+        if self.latest_head_block is not None:
+            if self.latest_head_block in self.covered_ws_blocks:
+                self.covered_ws_blocks.remove(self.latest_head_block)
+                self.gap_blocks.add(self.latest_head_block)
+                self._record_gap(
+                    self.latest_head_block,
+                    self.latest_head_block,
+                    f"conn_{sub_idx}_subscription_{sub_idx}_{reason}_post_head",
+                )
+
+    def on_ws_disconnected(self, reason: str = "ws_disconnect", conn_idx: Optional[int] = None):
+        if conn_idx is not None:
+            self.on_connection_disconnected(conn_idx, reason)
+            return
+        self.reconnect_pending_flag = True
+        self.active_connections.clear()
+        self.active_subscriptions.clear()
+        # If connection dropped after latest_head_block, latest_head_block was not unbroken after it
+        if self.latest_head_block is not None:
+            if self.latest_head_block in self.covered_ws_blocks:
+                self.covered_ws_blocks.remove(self.latest_head_block)
+                self.gap_blocks.add(self.latest_head_block)
+                self._record_gap(
+                    self.latest_head_block,
+                    self.latest_head_block,
+                    f"{reason}_post_head",
+                )
+
+    def _build_subscription_gap_reason(self) -> str:
+        if self.failed_connections:
+            parts = [f"conn_{k}_sub_{k}_{v}" for k, v in sorted(self.failed_connections.items())]
+            return f"connection_disconnect:{','.join(parts)}"
+        missing_conns = sorted(set(range(self.total_connections)) - self.active_connections)
+        if missing_conns:
+            parts = [f"conn_{k}_sub_{k}_inactive" for k in missing_conns]
+            return f"connection_inactive:{','.join(parts)}"
+        reconn_conns = sorted(k for k, p in self.connection_reconnect_pending.items() if p)
+        if reconn_conns:
+            parts = [f"conn_{k}_reconnected" for k in reconn_conns]
+            return f"ws_disconnect_or_subscription_rebuilt:{','.join(parts)}"
+        if self.failed_subscriptions:
+            parts = [f"conn_{k}_sub_{k}_{v}" for k, v in sorted(self.failed_subscriptions.items())]
+            return f"subscription_disconnect:{','.join(parts)}"
+        missing = sorted(set(range(self.total_log_subscriptions)) - self.active_subscriptions)
+        if missing:
+            parts = [f"conn_{k}_sub_{k}_inactive" for k in missing]
+            return f"subscription_inactive:{','.join(parts)}"
+        return "ws_disconnect_or_subscription_rebuilt"
+
+    def _record_gap(self, start_block: int, end_block: int, reason: str):
+        if start_block > end_block:
+            return
+        span = end_block - start_block + 1
+        entry = {
+            "start_block": start_block,
+            "end_block": end_block,
+            "span": span,
+            "reason": reason,
+            "backfilled": False,
+        }
+        self.gap_intervals.append(entry)
+        if len(self.gap_intervals) > 100:
+            self.gap_intervals.pop(0)
+
+    def on_header(
+        self,
+        block_num: int,
+        block_hash: str,
+        parent_hash: Optional[str] = None,
+        timestamp: Optional[int] = None,
+        wall_ns: Optional[int] = None,
+    ):
+        # REORG check
+        prev_hashes = self.seen_block_hashes.get(block_num, set())
+        if prev_hashes and (block_hash not in prev_hashes):
+            self.reorg_count += 1
+            self.reorg_events.append(
+                {
+                    "block_number": block_num,
+                    "previous_hashes": list(prev_hashes),
+                    "new_hash": block_hash,
+                    "wall_ns": wall_ns or time.time_ns(),
+                }
+            )
+            if len(self.reorg_events) > 50:
+                self.reorg_events.pop(0)
+        self.seen_block_hashes.setdefault(block_num, set()).add(block_hash)
+
+        all_conns_active = len(self.active_connections) == self.total_connections
+        all_subs_active = len(self.active_subscriptions) == self.total_log_subscriptions
+        all_healthy = (
+            all_conns_active
+            and all_subs_active
+            and not self.failed_connections
+            and not self.failed_subscriptions
+        )
+        any_reconn_pending = self.reconnect_pending_flag or any(
+            self.connection_reconnect_pending.values()
+        )
+
+        # Baseline head
+        if self.initial_head_block is None:
+            self.initial_head_block = block_num
+            self.latest_head_block = block_num
+            self.latest_head_timestamp = timestamp
+            if all_healthy and not any_reconn_pending:
+                self.covered_ws_blocks.add(block_num)
+            else:
+                self.gap_blocks.add(block_num)
+                self._record_gap(block_num, block_num, self._build_subscription_gap_reason())
+            self.reconnect_pending_flag = False
+            for k in self.connection_reconnect_pending:
+                self.connection_reconnect_pending[k] = False
+            return
+
+        if block_num <= self.latest_head_block:
+            # Reorg or duplicate header
+            return
+
+        last = self.latest_head_block
+        self.latest_head_block = block_num
+        self.latest_head_timestamp = timestamp
+
+        if not all_healthy:
+            gap_reason = self._build_subscription_gap_reason()
+            for b in range(last + 1, block_num + 1):
+                self.gap_blocks.add(b)
+            self._record_gap(last + 1, block_num, gap_reason)
+        elif any_reconn_pending:
+            # Disconnect or subscription rebuild occurred between last and block_num
+            # Blocks last+1 to block_num are marked GAP
+            gap_reason = self._build_subscription_gap_reason()
+            for b in range(last + 1, block_num + 1):
+                self.gap_blocks.add(b)
+            self._record_gap(
+                last + 1, block_num, gap_reason
+            )
+            self.reconnect_pending_flag = False
+            for k in self.connection_reconnect_pending:
+                self.connection_reconnect_pending[k] = False
+        else:
+            if block_num > last + 1:
+                # Block number jumped on unbroken WS connections
+                for b in range(last + 1, block_num):
+                    self.gap_blocks.add(b)
+                self._record_gap(last + 1, block_num - 1, "block_number_jump")
+                self.covered_ws_blocks.add(block_num)
+            else:
+                # Sequential continuous block across all unbroken connections
+                self.covered_ws_blocks.add(block_num)
+
+    def on_backfill_success(self, block_num: int):
+        if block_num in self.gap_blocks:
+            self.gap_blocks.remove(block_num)
+            self.covered_http_backfill_blocks.add(block_num)
+
+        # Update gap intervals
+        for g in self.gap_intervals:
+            if g["start_block"] <= block_num <= g["end_block"]:
+                if all(
+                    b in self.covered_http_backfill_blocks
+                    for b in range(g["start_block"], g["end_block"] + 1)
+                ):
+                    g["backfilled"] = True
+
+    def get_eligible_backfill_blocks(self) -> List[int]:
+        """Returns sorted list of block numbers in short gaps eligible for HTTP backfill."""
+        if self.latest_head_block is None:
+            return []
+        eligible: Set[int] = set()
+        for g in self.gap_intervals:
+            if g.get("backfilled"):
+                continue
+            span = g["span"]
+            start_block = g["start_block"]
+            distance_to_head = self.latest_head_block - start_block
+            if (
+                span <= self.max_backfill_blocks
+                and distance_to_head <= self.max_backfill_blocks
+            ):
+                for b in range(start_block, g["end_block"] + 1):
+                    if b in self.gap_blocks:
+                        eligible.add(b)
+        return sorted(eligible)
+
+    def compute_summary(self) -> Dict[str, Any]:
+        """Computes coverage metrics adhering strictly to Anti-Falsification Rules 1, 2, 3."""
+        if self.initial_head_block is None or self.latest_head_block is None:
+            total_span = 0
+        else:
+            total_span = self.latest_head_block - self.initial_head_block + 1
+
+        ws_count = len(self.covered_ws_blocks)
+        backfill_count = len(self.covered_http_backfill_blocks)
+        gap_count = len(self.gap_blocks)
+        covered_total = ws_count + backfill_count
+
+        if total_span < 5:
+            # Rule 3: Mark DEGENERATE when span < 5
+            eval_status = "DEGENERATE"
+            coverage_ratio = (
+                round(covered_total / total_span, 4) if total_span > 0 else 0.0
+            )
+            summary_text = (
+                f"head_block_span={total_span} < min_threshold=5 (diff={total_span - 5}); "
+                f"status=DEGENERATE; excluded from affirmative evaluation per Anti-Falsification Rule 3"
+            )
+        else:
+            coverage_ratio = round(covered_total / total_span, 4)
+            diff_from_target = round(coverage_ratio - 0.95, 4)
+            eval_status = "PASS" if coverage_ratio >= 0.95 else "FAIL"
+            summary_text = (
+                f"coverage_ratio={coverage_ratio:.4f} vs target=0.9500 (diff={diff_from_target:+.4f}), "
+                f"covered_ws={ws_count}, covered_http_backfill={backfill_count}, "
+                f"gap_blocks={gap_count}, total_span={total_span}; status={eval_status}"
+            )
+
+        return {
+            "initial_head_block": self.initial_head_block,
+            "latest_head_block": self.latest_head_block,
+            "latest_head_timestamp": self.latest_head_timestamp,
+            "head_block_span": total_span,
+            "covered_ws_blocks": ws_count,
+            "covered_http_backfill_blocks": backfill_count,
+            "gap_blocks": gap_count,
+            "coverage_ratio": coverage_ratio,
+            "evaluation_status": eval_status,
+            "summary_text": summary_text,
+            "reorg_count": self.reorg_count,
+            "ws_reconnect_count": self.ws_reconnect_count,
+            "gap_intervals": self.gap_intervals[-100:],
+        }
+
+
+def save_status_atomic(status_path: Path, payload: Dict[str, Any]):
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = status_path.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    tmp.replace(status_path)
+
+
+# ---------------------------------------------------------------------------
+# Forward Collector Engine
+# ---------------------------------------------------------------------------
+class ForwardCollector:
+    """
+    Forward Block & Log Collector Engine.
+    Multi-connection architecture (R14-BSCFWD Round 4):
+    Each logs subscription group is assigned an independent WebSocket connection (Connections 0..N-1).
+    Connection 0 additionally subscribes to newHeads.
+
+    Architectural Decision & Rationale:
+    1. Connection 0 handles newHeads: eliminates duplicating block header transmission N-fold across N sockets.
+    2. Single Authoritative Block Clock: avoids out-of-order block arrival and header race arbitration.
+    3. Global Block Integrity: BlockCoverageTracker verifies that ALL connections [0..N-1] are unbroken
+       and continuously active across every block. Any connection dropping causes that block interval to be marked
+       GAP with reason identifying the specific connection index (conn_{idx}).
+    4. Independent Reconnection & Backoff: Each connection worker thread manages its own exponential backoff
+       without blocking or impacting other connections.
+    """
+
+    def __init__(
+        self,
+        endpoint_alias: str = DEFAULT_ENDPOINT_ALIAS,
+        http_url: str = DEFAULT_HTTP_URL,
+        ws_url: str = DEFAULT_WS_URL,
+        data_dir: Path = DEFAULT_DATA_DIR,
+        status_file: Path = DEFAULT_STATUS_FILE,
+        max_backfill_blocks: int = 200,
+        min_free_gb: float = 20.0,
+        max_topics_per_sub: int = DEFAULT_MAX_TOPICS_PER_SUB,
+        max_ws_connections: int = DEFAULT_MAX_WS_CONNECTIONS,
+        http_topics_per_request: Optional[int] = None,
+        rpc_client: Optional[ForwardRpcClient] = None,
+        segment_manager: Optional[SegmentManager] = None,
+        clock_fn: Callable[[], float] = time.time,
+        ws_opener: Optional[Callable[[str], Tuple[Any, bytes]]] = None,
+    ):
+        self.endpoint_alias = endpoint_alias
+        self.http_url = http_url
+        self.ws_url = ws_url
+        self.status_file = Path(status_file)
+        self.max_backfill_blocks = max_backfill_blocks
+        self.min_free_gb = min_free_gb
+        self.max_topics_per_sub = int(max_topics_per_sub)
+        self.max_ws_connections = int(max_ws_connections)
+        self.http_topics_per_request = (
+            int(http_topics_per_request) if http_topics_per_request else None
+        )
+        self.clock_fn = clock_fn
+        self.ws_opener = ws_opener
+
+        self.subscription_groups: List[List[str]] = chunk_topics(
+            SUBSCRIBED_TOPICS, self.max_topics_per_sub
+        )
+        self.num_connections = len(self.subscription_groups)
+        if self.num_connections > self.max_ws_connections:
+            raise ValueError(
+                f"Required WS connections ({self.num_connections}) exceeds max_ws_connections ({self.max_ws_connections})"
+            )
+
+        self.client = rpc_client or ForwardRpcClient(min_interval_sec=5.0)
+        self.segment_mgr = segment_manager or SegmentManager(
+            data_dir=data_dir,
+            min_free_gb=min_free_gb,
+            max_topics_per_sub=self.max_topics_per_sub,
+            subscription_groups=self.subscription_groups,
+        )
+        self.tracker = BlockCoverageTracker(
+            max_backfill_blocks=max_backfill_blocks,
+            total_log_subscriptions=len(self.subscription_groups),
+            total_connections=self.num_connections,
+        )
+
+        self.lock = threading.Lock()
+        self.conn_sockets: Dict[int, Any] = {}
+        self.conn_threads: List[threading.Thread] = []
+        self.conn_backoffs: Dict[int, float] = {
+            i: 1.0 for i in range(self.num_connections)
+        }
+
+        self.sub_id_to_idx: Dict[str, int] = {}
+        self.idx_to_sub_id: Dict[int, Optional[str]] = {
+            i: None for i in range(self.num_connections)
+        }
+        self.per_sub_counts: Dict[int, int] = {
+            i: 0 for i in range(self.num_connections)
+        }
+
+        self.last_status_write_time: float = 0.0
+        self.running: bool = False
+
+    def on_connection_connected(self, conn_idx: int):
+        with self.lock:
+            self.tracker.on_connection_connected(conn_idx)
+
+    def on_connection_disconnected(self, conn_idx: int, reason: str = "disconnected"):
+        with self.lock:
+            self.tracker.on_connection_disconnected(conn_idx, reason=reason)
+
+    def write_status(self):
+        now = self.clock_fn()
+        with self.lock:
+            summary = self.tracker.compute_summary()
+            latest_ts = summary["latest_head_timestamp"]
+            local_lag_sec = (
+                round(now - latest_ts, 1) if latest_ts is not None else None
+            )
+
+            free_gb = self.segment_mgr.get_free_disk_gb()
+            status_label = (
+                "DISK_GUARD_TRIPPED"
+                if self.segment_mgr.disk_guard_tripped
+                else ("RUNNING" if self.running else "STOPPED")
+            )
+
+            status_obj = {
+                "schema_version": "bsc-forward-capture-status/1.0",
+                "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "status": status_label,
+                "endpoint_alias": self.endpoint_alias,
+                "http_url": self.http_url,
+                "ws_url": self.ws_url,
+                "disk_guard_tripped": self.segment_mgr.disk_guard_tripped,
+                "min_free_gb_threshold": self.min_free_gb,
+                "free_disk_gb": round(free_gb, 2),
+                "latest_head_block": summary["latest_head_block"],
+                "latest_head_timestamp": summary["latest_head_timestamp"],
+                "local_lag_sec": local_lag_sec,
+                "head_block_span": summary["head_block_span"],
+                "covered_ws_blocks": summary["covered_ws_blocks"],
+                "covered_http_backfill_blocks": summary["covered_http_backfill_blocks"],
+                "gap_blocks": summary["gap_blocks"],
+                "coverage_ratio": summary["coverage_ratio"],
+                "coverage_evaluation": summary["evaluation_status"],
+                "coverage_summary": summary["summary_text"],
+                "reorg_count": summary["reorg_count"],
+                "reorg_events": self.tracker.reorg_events[-10:],
+                "gap_intervals": summary["gap_intervals"],
+                "ws_reconnect_count": summary["ws_reconnect_count"],
+                "max_ws_connections": self.max_ws_connections,
+                "total_ws_connections": self.num_connections,
+                "active_connections": sorted(list(self.tracker.active_connections)),
+                "failed_connections": dict(self.tracker.failed_connections),
+                "connection_reconnect_counts": dict(self.tracker.connection_reconnect_counts),
+                "bytes_written": self.segment_mgr.total_bytes_written,
+                "endpoint_metrics": self.client.get_endpoint_stats(self.endpoint_alias),
+                "subscribed_topics": {
+                    "topic_set_sha256": self.segment_mgr.topic_set_sha256,
+                    "topic_catalog": TOPIC_CATALOG,
+                    "topic_hashes": SUBSCRIBED_TOPICS,
+                    "subscription_groups": self.subscription_groups,
+                    "per_sub_counts": self.per_sub_counts,
+                },
+            }
+        save_status_atomic(self.status_file, status_obj)
+        self.last_status_write_time = now
+
+    def process_header(self, header_data: Dict[str, Any], source: str = "ws"):
+        raw_num = header_data.get("number")
+        if raw_num is None:
+            return
+        block_num = (
+            int(raw_num, 16) if isinstance(raw_num, str) else int(raw_num)
+        )
+        block_hash = str(header_data.get("hash", "")).lower()
+        parent_hash = str(header_data.get("parentHash", "")).lower()
+
+        raw_ts = header_data.get("timestamp")
+        timestamp = (
+            int(raw_ts, 16)
+            if isinstance(raw_ts, str)
+            else (int(raw_ts) if raw_ts is not None else None)
+        )
+        wall_ns = time.time_ns()
+
+        with self.lock:
+            self.tracker.on_header(
+                block_num=block_num,
+                block_hash=block_hash,
+                parent_hash=parent_hash,
+                timestamp=timestamp,
+                wall_ns=wall_ns,
+            )
+
+            record: Dict[str, Any] = dict(header_data)
+            for key in (
+                "number",
+                "hash",
+                "parentHash",
+                "timestamp",
+                "miner",
+                "gasUsed",
+                "gasLimit",
+                "baseFeePerGas",
+                "extraData",
+            ):
+                record.setdefault(key, header_data.get(key))
+
+            record.update({
+                "record_type": "header",
+                "address": record.get("address", None),
+                "topics": record.get("topics", []),
+                "data": record.get("data", None),
+                "blockNumber": hex(block_num),
+                "blockHash": block_hash,
+                "parentHash": parent_hash,
+                "timestamp": hex(timestamp) if timestamp is not None else None,
+                "transactionHash": record.get("transactionHash", None),
+                "transactionIndex": record.get("transactionIndex", None),
+                "logIndex": record.get("logIndex", None),
+                "removed": bool(record.get("removed", False)),
+                "wall_ns": wall_ns,
+                "source": source,
+                "topic_set_sha256": self.segment_mgr.topic_set_sha256,
+            })
+            self.segment_mgr.write_record(
+                record, timestamp_s=(timestamp if timestamp else None)
+            )
+
+    def process_log(
+        self,
+        log_data: Dict[str, Any],
+        source: str = "ws",
+        sub_idx: Optional[int] = None,
+    ):
+        wall_ns = time.time_ns()
+        raw_num = log_data.get("blockNumber")
+        block_num_hex = (
+            hex(raw_num)
+            if isinstance(raw_num, int)
+            else str(raw_num)
+            if raw_num
+            else None
+        )
+        raw_tx_idx = log_data.get("transactionIndex")
+        raw_log_idx = log_data.get("logIndex")
+
+        with self.lock:
+            if sub_idx is not None and sub_idx in self.per_sub_counts:
+                self.per_sub_counts[sub_idx] += 1
+
+            record = {
+                "record_type": "log",
+                "address": log_data.get("address"),
+                "topics": log_data.get("topics", []),
+                "data": log_data.get("data"),
+                "blockNumber": block_num_hex,
+                "blockHash": log_data.get("blockHash"),
+                "transactionHash": log_data.get("transactionHash"),
+                "transactionIndex": (
+                    hex(raw_tx_idx)
+                    if isinstance(raw_tx_idx, int)
+                    else raw_tx_idx
+                ),
+                "logIndex": (
+                    hex(raw_log_idx)
+                    if isinstance(raw_log_idx, int)
+                    else raw_log_idx
+                ),
+                "removed": bool(log_data.get("removed", False)),
+                "wall_ns": wall_ns,
+                "source": source,
+                "sub_index": sub_idx,
+            }
+            self.segment_mgr.write_record(record)
+
+    def dispatch_ws_message(
+        self, conn_idx: int, msg: Dict[str, Any], heads_sub_id: Optional[str] = None
+    ) -> Optional[str]:
+        """Dispatches a received WebSocket frame from connection conn_idx."""
+        msg_id = msg.get("id")
+        res = msg.get("result")
+
+        if msg_id == 1 and conn_idx == 0:
+            if res:
+                heads_sub_id = res
+        elif msg_id == 2 or (msg_id is not None and msg_id == 2 + conn_idx):
+            if res:
+                with self.lock:
+                    self.idx_to_sub_id[conn_idx] = res
+                    self.sub_id_to_idx[res] = conn_idx
+                self.tracker.on_subscription_active(conn_idx)
+            else:
+                self.tracker.on_subscription_disconnected(
+                    conn_idx, reason=f"subscribe_error_{msg.get('error')}"
+                )
+
+        elif msg.get("method") == "eth_subscription":
+            params = msg.get("params", {})
+            sub_id = params.get("subscription")
+            result = params.get("result", {})
+            if conn_idx == 0 and (sub_id == heads_sub_id or ("parentHash" in result and "number" in result)):
+                self.process_header(result, source="ws")
+            elif "topics" in result and "logIndex" in result:
+                self.process_log(result, source="ws", sub_idx=conn_idx)
+
+        return heads_sub_id
+
+    def backfill_short_gaps(self):
+        """Backfills short gaps using HTTP single-block wildcard getLogs (<= 0.2 req/s)."""
+        if self.segment_mgr.disk_guard_tripped:
+            return
+
+        eligible_blocks = self.tracker.get_eligible_backfill_blocks()
+        if self.http_topics_per_request and self.http_topics_per_request > 0:
+            batches = chunk_topics(SUBSCRIBED_TOPICS, self.http_topics_per_request)
+        else:
+            batches = [SUBSCRIBED_TOPICS]
+
+        for b in eligible_blocks:
+            if self.segment_mgr.get_free_disk_gb() < self.min_free_gb:
+                self.segment_mgr.disk_guard_tripped = True
+                break
+
+            b_hex = hex(b)
+            all_ok = True
+            block_logs = []
+
+            for batch in batches:
+                try:
+                    res = self.client.call(
+                        endpoint_alias=self.endpoint_alias,
+                        url=self.http_url,
+                        method="eth_getLogs",
+                        params=[
+                            {
+                                "fromBlock": b_hex,
+                                "toBlock": b_hex,
+                                "topics": [batch],
+                            }
+                        ],
+                    )
+                    if res.get("ok") and isinstance(res.get("result"), list):
+                        block_logs.extend(res["result"])
+                    else:
+                        all_ok = False
+                        break
+                except Exception:
+                    all_ok = False
+                    break
+
+            if all_ok:
+                for l in block_logs:
+                    self.process_log(l, source="http_backfill")
+                self.tracker.on_backfill_success(b)
+
+    def _conn_worker(self, conn_idx: int):
+        backoff = 1.0
+        while self.running:
+            ss = None
+            heads_sub_id: Optional[str] = None
+            try:
+                opener = self.ws_opener or open_ws_connection
+                ss, _ = opener(self.ws_url, timeout=10.0, read_timeout=2.0)
+                with self.lock:
+                    self.conn_sockets[conn_idx] = ss
+                self.on_connection_connected(conn_idx)
+                backoff = 1.0
+
+                # Connection 0 additionally subscribes to newHeads
+                if conn_idx == 0:
+                    sub_heads = json.dumps({
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "eth_subscribe",
+                        "params": ["newHeads"],
+                    }).encode("utf-8")
+                    send_ws_frame(ss, sub_heads, opcode=0x1)
+
+                # Each connection subscribes to its assigned logs chunk
+                chunk = self.subscription_groups[conn_idx]
+                req_id = 2 + conn_idx
+                sub_logs = json.dumps({
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "method": "eth_subscribe",
+                    "params": ["logs", {"topics": [chunk]}],
+                }).encode("utf-8")
+                send_ws_frame(ss, sub_logs, opcode=0x1)
+
+                while self.running:
+                    try:
+                        opcode, payload = read_ws_frame(ss)
+                    except ssl.SSLError:
+                        continue
+                    except Exception:
+                        break
+
+                    if opcode == 0x9:
+                        send_ws_frame(ss, payload, opcode=0xA)
+                    elif opcode == 0x8:
+                        break
+                    elif opcode == 0x1:
+                        try:
+                            msg = json.loads(payload.decode("utf-8", errors="replace"))
+                            heads_sub_id = self.dispatch_ws_message(
+                                conn_idx, msg, heads_sub_id=heads_sub_id
+                            )
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+            finally:
+                with self.lock:
+                    self.conn_sockets.pop(conn_idx, None)
+                self.on_connection_disconnected(conn_idx, reason="ws_connection_closed")
+                if ss:
+                    try:
+                        ss.close()
+                    except Exception:
+                        pass
+
+            if not self.running:
+                break
+            time.sleep(backoff)
+            backoff = min(60.0, backoff * 2.0)
+
+    def run_forward(self, max_runtime_sec: Optional[float] = None):
+        """Main long-running loop spawning independent WS connection workers with per-connection backoff."""
+        self.running = True
+        t0 = self.clock_fn()
+
+        print(
+            f"[*] Starting BSC forward capture on {self.endpoint_alias} with "
+            f"{self.num_connections} independent WS connections..."
+        )
+        self.write_status()
+
+        self.conn_threads = []
+        for i in range(self.num_connections):
+            t = threading.Thread(target=self._conn_worker, args=(i,), daemon=True)
+            self.conn_threads.append(t)
+            t.start()
+
+        try:
+            while self.running:
+                if (
+                    max_runtime_sec is not None
+                    and (self.clock_fn() - t0) >= max_runtime_sec
+                ):
+                    print(
+                        f"[*] Max runtime {max_runtime_sec}s reached. Stopping capture."
+                    )
+                    break
+
+                now = self.clock_fn()
+                if now - self.last_status_write_time >= 60.0:
+                    self.write_status()
+                    self.backfill_short_gaps()
+
+                time.sleep(1.0)
+        finally:
+            self.running = False
+            with self.lock:
+                for ss in list(self.conn_sockets.values()):
+                    try:
+                        ss.close()
+                    except Exception:
+                        pass
+                self.conn_sockets.clear()
+
+            for t in self.conn_threads:
+                t.join(timeout=2.0)
+            self.segment_mgr.close()
+            self.write_status()
+
+
+# ---------------------------------------------------------------------------
+# Probe Engine (--probe)
+# ---------------------------------------------------------------------------
+def _run_single_ws_probe_session(
+    mode_name: str,
+    subscription_groups: List[List[str]],
+    ws_url: str,
+    probe_duration_sec: int,
+    rpc_client: ForwardRpcClient,
+    endpoint_alias: str,
+    http_url: str,
+    ws_opener: Optional[Callable[[str], Tuple[Any, bytes]]] = None,
+) -> Dict[str, Any]:
+    """
+    Executes a single WS probe observation session under specified mode:
+    - 'single_connection_multi_sub': 1 WS connection with newHeads + all logs subscription chunks.
+    - 'multi_connection_independent': N independent WS connections (one per logs chunk; connection 0 handles newHeads).
+    Performs exactly 1 HTTP eth_getLogs check on 1 observed block.
+    """
+    ws_heads_rpc_confirmed = False
+    ws_heads_sub_id = None
+    ws_heads_sha256 = None
+    ws_heads_err = None
+    ws_heads_push_sub_ids: Set[str] = set()
+
+    logs_subs_state: List[Dict[str, Any]] = []
+    for i, grp in enumerate(subscription_groups):
+        sub_events = [EVENT_BY_TOPIC[t.lower()].name for t in grp if t.lower() in EVENT_BY_TOPIC]
+        logs_subs_state.append({
+            "sub_index": i,
+            "topics": list(grp),
+            "topic_count": len(grp),
+            "req_id": 2 + i,
+            "subscription_id": None,
+            "rpc_confirmed": False,
+            "push_received_count": 0,
+            "per_topic_counts": {name: 0 for name in sub_events},
+            "per_topic_counts_by_topic0": {t.lower(): 0 for t in grp},
+            "raw_error": None,
+            "response_sha256": None,
+        })
+
+    per_topic_counts: Dict[str, int] = {e.name: 0 for e in EVENT_TABLE}
+    per_topic_counts_by_topic0: Dict[str, int] = {e.topic0.lower(): 0 for e in EVENT_TABLE}
+
+    headers_received: List[Dict[str, Any]] = []
+    logs_received: List[Dict[str, Any]] = []
+    ws_logs_by_block: Dict[int, List[Dict[str, Any]]] = {}
+
+    opener = ws_opener or open_ws_connection
+    is_multi = (mode_name == "multi_connection_independent")
+    sockets_to_close: List[Any] = []
+
+    def handle_frame_payload(p_bytes: bytes, from_conn_idx: int = 0):
+        nonlocal ws_heads_rpc_confirmed, ws_heads_sub_id, ws_heads_sha256, ws_heads_err
+        try:
+            msg = json.loads(p_bytes.decode("utf-8", errors="replace"))
+        except Exception:
+            return
+
+        if not isinstance(msg, dict):
+            return
+
+        frame_sha = hashlib.sha256(p_bytes).hexdigest()
+        msg_id = msg.get("id")
+
+        if msg_id == 1 and from_conn_idx == 0:
+            if msg.get("result"):
+                ws_heads_rpc_confirmed = True
+                ws_heads_sub_id = msg.get("result")
+                ws_heads_sha256 = frame_sha
+            else:
+                ws_heads_err = msg.get("error")
+                ws_heads_sha256 = frame_sha
+            return
+
+        if msg_id is not None:
+            for s in logs_subs_state:
+                if msg_id == s["req_id"] or (is_multi and s["sub_index"] == from_conn_idx and msg_id in (2, s["req_id"])):
+                    if msg.get("result"):
+                        s["rpc_confirmed"] = True
+                        s["subscription_id"] = msg.get("result")
+                        s["response_sha256"] = frame_sha
+                    else:
+                        s["raw_error"] = msg.get("error")
+                        s["response_sha256"] = frame_sha
+                    return
+
+        if "result" in msg and "method" not in msg and "params" not in msg and msg_id is None:
+            if from_conn_idx == 0 and not ws_heads_rpc_confirmed and ws_heads_sub_id is None:
+                ws_heads_rpc_confirmed = True
+                ws_heads_sub_id = msg.get("result")
+                ws_heads_sha256 = frame_sha
+                return
+            target_idx = from_conn_idx if is_multi else 0
+            if target_idx < len(logs_subs_state):
+                s = logs_subs_state[target_idx]
+                if not s["rpc_confirmed"] and s["subscription_id"] is None:
+                    s["rpc_confirmed"] = True
+                    s["subscription_id"] = msg.get("result")
+                    s["response_sha256"] = frame_sha
+                    return
+
+        if msg.get("method") == "eth_subscription":
+            params = msg.get("params", {})
+            sub_id = params.get("subscription")
+            res = params.get("result", {})
+            wall_t = time.time()
+
+            if isinstance(res, dict) and "parentHash" in res and "number" in res:
+                num = int(res["number"], 16) if isinstance(res["number"], str) and str(res["number"]).startswith("0x") else int(res["number"])
+                ts = int(res["timestamp"], 16) if isinstance(res.get("timestamp"), str) and str(res["timestamp"]).startswith("0x") else int(res.get("timestamp", 0))
+                headers_received.append({
+                    "block_number": num,
+                    "timestamp": ts,
+                    "wall_time": wall_t,
+                    "bytes": len(p_bytes),
+                    "sha256": frame_sha,
+                })
+                if sub_id:
+                    ws_heads_push_sub_ids.add(sub_id)
+                    if ws_heads_sub_id is None:
+                        ws_heads_sub_id = sub_id
+                if ws_heads_sha256 is None:
+                    ws_heads_sha256 = frame_sha
+
+            elif isinstance(res, dict) and ("topics" in res or "logIndex" in res):
+                logs_received.append({
+                    "wall_time": wall_t,
+                    "bytes": len(p_bytes),
+                    "sha256": frame_sha,
+                    "log": res,
+                    "conn_idx": from_conn_idx,
+                })
+                raw_b = res.get("blockNumber")
+                if raw_b is not None:
+                    bn = int(raw_b, 16) if isinstance(raw_b, str) and str(raw_b).startswith("0x") else int(raw_b)
+                    ws_logs_by_block.setdefault(bn, []).append(res)
+
+                topics = res.get("topics") or []
+                t0 = str(topics[0]).lower() if (topics and isinstance(topics, list)) else None
+                ev_entry = EVENT_BY_TOPIC.get(t0) if t0 else None
+                ev_name = ev_entry.name if ev_entry else t0
+
+                if ev_name:
+                    per_topic_counts[ev_name] = per_topic_counts.get(ev_name, 0) + 1
+                if t0:
+                    per_topic_counts_by_topic0[t0] = per_topic_counts_by_topic0.get(t0, 0) + 1
+
+                target_sub = None
+                if is_multi and from_conn_idx < len(logs_subs_state):
+                    target_sub = logs_subs_state[from_conn_idx]
+                else:
+                    if sub_id:
+                        for s in logs_subs_state:
+                            if s["subscription_id"] == sub_id:
+                                target_sub = s
+                                break
+                    if target_sub is None and t0:
+                        for s in logs_subs_state:
+                            if t0 in [x.lower() for x in s["topics"]]:
+                                target_sub = s
+                                if target_sub["subscription_id"] is None and sub_id:
+                                    target_sub["subscription_id"] = sub_id
+                                break
+                    if target_sub is None and logs_subs_state:
+                        target_sub = logs_subs_state[0]
+
+                if target_sub:
+                    target_sub["push_received_count"] += 1
+                    if ev_name:
+                        target_sub["per_topic_counts"][ev_name] = (
+                            target_sub["per_topic_counts"].get(ev_name, 0) + 1
+                        )
+                    if t0:
+                        target_sub["per_topic_counts_by_topic0"][t0] = (
+                            target_sub["per_topic_counts_by_topic0"].get(t0, 0) + 1
+                        )
+                    if target_sub["response_sha256"] is None:
+                        target_sub["response_sha256"] = frame_sha
+
+    try:
+        if not is_multi:
+            # Mode A: Single connection
+            ss, _ = opener(ws_url)
+            sockets_to_close.append(ss)
+
+            req_heads = json.dumps({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "eth_subscribe",
+                "params": ["newHeads"],
+            }).encode("utf-8")
+            send_ws_frame(ss, req_heads, opcode=0x1)
+
+            for s in logs_subs_state:
+                req_logs = json.dumps({
+                    "jsonrpc": "2.0",
+                    "id": s["req_id"],
+                    "method": "eth_subscribe",
+                    "params": ["logs", {"topics": [s["topics"]]}],
+                }).encode("utf-8")
+                send_ws_frame(ss, req_logs, opcode=0x1)
+
+            t_start = time.time()
+            while time.time() - t_start < probe_duration_sec:
+                try:
+                    op, p_bytes = read_ws_frame(ss)
+                except ssl.SSLError:
+                    continue
+                except Exception:
+                    break
+
+                if op == 0x9:
+                    send_ws_frame(ss, p_bytes, opcode=0xA)
+                elif op == 0x8:
+                    break
+                elif op == 0x1:
+                    handle_frame_payload(p_bytes, from_conn_idx=0)
+        else:
+            # Mode B: Independent connection per group
+            conns: List[Tuple[int, Any]] = []
+            for i, grp in enumerate(subscription_groups):
+                s_sock, _ = opener(ws_url)
+                sockets_to_close.append(s_sock)
+                conns.append((i, s_sock))
+
+                if i == 0:
+                    req_heads = json.dumps({
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "eth_subscribe",
+                        "params": ["newHeads"],
+                    }).encode("utf-8")
+                    send_ws_frame(s_sock, req_heads, opcode=0x1)
+
+                req_logs = json.dumps({
+                    "jsonrpc": "2.0",
+                    "id": 2 + i,
+                    "method": "eth_subscribe",
+                    "params": ["logs", {"topics": [grp]}],
+                }).encode("utf-8")
+                send_ws_frame(s_sock, req_logs, opcode=0x1)
+
+            active_conns = list(conns)
+            t_start = time.time()
+            while time.time() - t_start < probe_duration_sec and active_conns:
+                ready_conns = []
+                try:
+                    sock_list = [sock for (_, sock) in active_conns]
+                    r_socks, _, _ = select.select(sock_list, [], [], 0.1)
+                    ready_conns = [c for c in active_conns if c[1] in r_socks]
+                except Exception:
+                    ready_conns = list(active_conns)
+
+                if not ready_conns:
+                    ready_conns = list(active_conns)
+
+                for conn_entry in list(ready_conns):
+                    if conn_entry not in active_conns:
+                        continue
+                    c_idx, c_sock = conn_entry
+                    try:
+                        op, p_bytes = read_ws_frame(c_sock)
+                    except (ssl.SSLError, socket.timeout, TimeoutError):
+                        continue
+                    except Exception:
+                        active_conns.remove(conn_entry)
+                        continue
+
+                    if op == 0x9:
+                        try:
+                            send_ws_frame(c_sock, p_bytes, opcode=0xA)
+                        except Exception:
+                            pass
+                    elif op == 0x8:
+                        active_conns.remove(conn_entry)
+                    elif op == 0x1:
+                        handle_frame_payload(p_bytes, from_conn_idx=c_idx)
+
+    except Exception as e:
+        ws_heads_err = ws_heads_err or {"message": f"WS connection failure: {e}"}
+        for s in logs_subs_state:
+            s["raw_error"] = s["raw_error"] or {"message": f"WS connection failure: {e}"}
+    finally:
+        for sock in sockets_to_close:
+            try:
+                sock.close()
+            except Exception:
+                pass
+
+    has_heads_push = len(headers_received) > 0 and (
+        (ws_heads_sub_id in ws_heads_push_sub_ids) if (ws_heads_sub_id and ws_heads_push_sub_ids) else len(headers_received) > 0
+    )
+    if ws_heads_rpc_confirmed and has_heads_push:
+        ws_heads_sub_ok = True
+        ws_heads_basis = "rpc_ack_and_subscription_push"
+    elif ws_heads_rpc_confirmed:
+        ws_heads_sub_ok = True
+        ws_heads_basis = "rpc_ack_only"
+    elif has_heads_push:
+        ws_heads_sub_ok = True
+        ws_heads_basis = "subscription_push_only"
+    else:
+        ws_heads_sub_ok = False
+        ws_heads_basis = "error" if ws_heads_err else "none"
+
+    if ws_heads_sub_id is None and ws_heads_push_sub_ids:
+        ws_heads_sub_id = next(iter(ws_heads_push_sub_ids))
+
+    ws_newheads_res = {
+        "supported": ws_heads_sub_ok,
+        "supported_basis": ws_heads_basis,
+        "subscription_id": ws_heads_sub_id,
+        "rpc_confirmed": ws_heads_rpc_confirmed,
+        "push_received_count": len(headers_received),
+        "raw_error": ws_heads_err,
+        "response_sha256": ws_heads_sha256,
+    }
+
+    for s in logs_subs_state:
+        has_sub_push = s["push_received_count"] > 0
+        if s["rpc_confirmed"] and has_sub_push:
+            s["supported"] = True
+            s["supported_basis"] = "rpc_ack_and_subscription_push"
+        elif s["rpc_confirmed"]:
+            s["supported"] = True
+            s["supported_basis"] = "rpc_ack_only"
+        elif has_sub_push:
+            s["supported"] = True
+            s["supported_basis"] = "subscription_push_only"
+        else:
+            s["supported"] = False
+            s["supported_basis"] = "error" if s["raw_error"] else "none"
+
+    all_logs_subs_ok = all(s["supported"] for s in logs_subs_state) if logs_subs_state else False
+    if all(s.get("supported_basis") == "rpc_ack_and_subscription_push" for s in logs_subs_state):
+        overall_logs_basis = "rpc_ack_and_subscription_push"
+    elif all(s.get("supported_basis") == "subscription_push_only" for s in logs_subs_state):
+        overall_logs_basis = "subscription_push_only"
+    elif all(s.get("supported_basis") == "rpc_ack_only" for s in logs_subs_state):
+        overall_logs_basis = "rpc_ack_only"
+    elif all(s["supported"] for s in logs_subs_state):
+        overall_logs_basis = "mixed_ack_and_push"
+    elif any(s["supported"] for s in logs_subs_state):
+        overall_logs_basis = "partial_subscriptions_active"
+    else:
+        overall_logs_basis = "none"
+
+    primary_sub_id = logs_subs_state[0]["subscription_id"] if logs_subs_state else None
+    primary_confirmed = logs_subs_state[0]["rpc_confirmed"] if logs_subs_state else False
+    primary_err = logs_subs_state[0]["raw_error"] if logs_subs_state else None
+    primary_sha = logs_subs_state[0]["response_sha256"] if logs_subs_state else None
+
+    ws_logs_sub_res = {
+        "supported": all_logs_subs_ok,
+        "supported_basis": overall_logs_basis,
+        "subscription_count": len(logs_subs_state),
+        "subscription_id": primary_sub_id,
+        "rpc_confirmed": primary_confirmed,
+        "push_received_count": len(logs_received),
+        "per_topic_counts": per_topic_counts,
+        "per_topic_counts_by_topic0": per_topic_counts_by_topic0,
+        "raw_error": primary_err,
+        "response_sha256": primary_sha,
+        "subscriptions": logs_subs_state,
+    }
+
+    # Block check for this session
+    target_check_block: Optional[int] = None
+    if headers_received:
+        if len(headers_received) >= 2:
+            target_check_block = headers_received[-2]["block_number"]
+        else:
+            target_check_block = headers_received[0]["block_number"]
+    elif ws_logs_by_block:
+        target_check_block = next(iter(ws_logs_by_block.keys()))
+
+    ws_vs_http_check: Dict[str, Any] = {}
+    if target_check_block is not None:
+        target_hex = hex(target_check_block)
+        r_http_block = rpc_client.call(
+            endpoint_alias,
+            http_url,
+            "eth_getLogs",
+            [{"fromBlock": target_hex, "toBlock": target_hex, "topics": [SUBSCRIBED_TOPICS]}],
+        )
+
+        http_check_ok = (
+            r_http_block.get("ok", False)
+            and r_http_block.get("error") is None
+            and isinstance(r_http_block.get("result"), list)
+        )
+        http_logs = r_http_block.get("result", []) if http_check_ok else []
+
+        http_topic_counts: Dict[str, int] = {e.name: 0 for e in EVENT_TABLE}
+        for hl in http_logs:
+            topics = hl.get("topics") or []
+            if topics and isinstance(topics, list):
+                t0 = str(topics[0]).lower()
+                ev = EVENT_BY_TOPIC.get(t0)
+                if ev:
+                    http_topic_counts[ev.name] += 1
+                else:
+                    http_topic_counts[t0] = http_topic_counts.get(t0, 0) + 1
+
+        ws_block_logs = ws_logs_by_block.get(target_check_block, [])
+        ws_topic_counts: Dict[str, int] = {e.name: 0 for e in EVENT_TABLE}
+        for wl in ws_block_logs:
+            topics = wl.get("topics") or []
+            if topics and isinstance(topics, list):
+                t0 = str(topics[0]).lower()
+                ev = EVENT_BY_TOPIC.get(t0)
+                if ev:
+                    ws_topic_counts[ev.name] += 1
+                else:
+                    ws_topic_counts[t0] = ws_topic_counts.get(t0, 0) + 1
+
+        per_topic_comparison: Dict[str, Dict[str, int]] = {}
+        max_abs_diff = 0
+        for e in EVENT_TABLE:
+            w_c = ws_topic_counts.get(e.name, 0)
+            h_c = http_topic_counts.get(e.name, 0)
+            diff = w_c - h_c
+            per_topic_comparison[e.name] = {
+                "ws": w_c,
+                "http": h_c,
+                "diff": diff,
+            }
+            if abs(diff) > max_abs_diff:
+                max_abs_diff = abs(diff)
+
+        ws_total = sum(ws_topic_counts.values())
+        http_total = sum(http_topic_counts.values())
+        all_diffs_zero = (max_abs_diff == 0) and http_check_ok
+        check_status = "PASS" if all_diffs_zero else "FAIL"
+
+        summary_text = (
+            f"mode={mode_name} checked_block={target_check_block}: ws_total={ws_total}, http_total={http_total}, "
+            f"total_diff={ws_total - http_total}, max_per_topic_abs_diff={max_abs_diff}; status={check_status}"
+        )
+
+        ws_vs_http_check = {
+            "tested_block": target_check_block,
+            "status": check_status,
+            "http_call_ok": http_check_ok,
+            "all_diffs_zero": all_diffs_zero,
+            "max_abs_diff": max_abs_diff,
+            "ws_total_logs": ws_total,
+            "http_total_logs": http_total,
+            "total_diff": ws_total - http_total,
+            "per_topic_comparison": per_topic_comparison,
+            "summary": summary_text,
+            "raw_http_error": r_http_block.get("error"),
+        }
+    else:
+        ws_vs_http_check = {
+            "tested_block": None,
+            "status": "DEGENERATE",
+            "http_call_ok": False,
+            "all_diffs_zero": False,
+            "max_abs_diff": None,
+            "ws_total_logs": 0,
+            "http_total_logs": 0,
+            "total_diff": None,
+            "per_topic_comparison": {},
+            "summary": f"mode={mode_name}: No blocks observed during WS probe to perform cross-check; status=DEGENERATE",
+            "raw_http_error": None,
+        }
+
+    intervals_wall: List[float] = []
+    for i in range(1, len(headers_received)):
+        dt_wall = headers_received[i]["wall_time"] - headers_received[i - 1]["wall_time"]
+        intervals_wall.append(round(dt_wall, 3))
+
+    sample_size = len(intervals_wall)
+    if sample_size < 5:
+        block_interval_status = "DEGENERATE"
+        p50 = percentile(intervals_wall, 50) if sample_size > 0 else None
+        p90 = percentile(intervals_wall, 90) if sample_size > 0 else None
+        interval_diff = (round(p90 - p50, 3)) if (p50 is not None and p90 is not None) else None
+        interval_summary = (
+            f"measured_headers={len(headers_received)}, intervals_sample={sample_size} < min_threshold=5; "
+            f"status=DEGENERATE; excluded from definitive block time conclusions per Rule 3"
+        )
+    else:
+        block_interval_status = "NORMAL"
+        p50 = round(percentile(intervals_wall, 50), 3)
+        p90 = round(percentile(intervals_wall, 90), 3)
+        interval_diff = round(p90 - p50, 3)
+        interval_summary = (
+            f"measured intervals n={sample_size}: p50={p50:.3f}s, p90={p90:.3f}s (diff={interval_diff:+.3f}s); "
+            f"status=NORMAL"
+        )
+
+    avg_logs_per_block = (
+        round(len(logs_received) / len(headers_received), 2)
+        if len(headers_received) > 0
+        else None
+    )
+    total_bytes = sum(h["bytes"] for h in headers_received) + sum(l["bytes"] for l in logs_received)
+    avg_bytes_per_block = (
+        round(total_bytes / len(headers_received), 1)
+        if len(headers_received) > 0
+        else None
+    )
+
+    ws_obs_res = {
+        "probe_duration_sec": probe_duration_sec,
+        "headers_received_count": len(headers_received),
+        "logs_received_count": len(logs_received),
+        "per_topic_counts": per_topic_counts,
+        "per_topic_counts_by_topic0": per_topic_counts_by_topic0,
+        "block_interval": {
+            "status": block_interval_status,
+            "sample_size": sample_size,
+            "p50_sec": p50,
+            "p90_sec": p90,
+            "diff_p90_p50_sec": interval_diff,
+            "measured_intervals_wall_sec": intervals_wall,
+            "summary": interval_summary,
+        },
+        "disk_estimation_metrics": {
+            "average_logs_per_block": avg_logs_per_block,
+            "average_bytes_per_block": avg_bytes_per_block,
+            "total_observed_bytes": total_bytes,
+        },
+    }
+
+    return {
+        "mode": mode_name,
+        "ws_newheads_subscription": ws_newheads_res,
+        "ws_logs_subscriptions": logs_subs_state,
+        "ws_logs_subscription": ws_logs_sub_res,
+        "ws_observation": ws_obs_res,
+        "ws_vs_http_block_check": ws_vs_http_check,
+    }
+
+
+def run_forward_probe(
+    endpoint_alias: str = DEFAULT_ENDPOINT_ALIAS,
+    http_url: str = DEFAULT_HTTP_URL,
+    ws_url: str = DEFAULT_WS_URL,
+    probe_duration_sec: int = 60,
+    max_topics_per_sub: int = DEFAULT_MAX_TOPICS_PER_SUB,
+    max_ws_connections: int = DEFAULT_MAX_WS_CONNECTIONS,
+    probe_mode: str = "both",
+    output_file: Path = DEFAULT_PROBE_FILE,
+    client: Optional[ForwardRpcClient] = None,
+    ws_opener: Optional[Callable[[str], Tuple[Any, bytes]]] = None,
+) -> Dict[str, Any]:
+    """
+    Executes capability probe:
+    - Enforces <= 30 total HTTP requests, <= 0.2 req/s per endpoint.
+    - Compares two modes when probe_mode == 'both' (default):
+        (a) single_connection_multi_sub (legacy single WS connection with multi-subs)
+        (b) multi_connection_independent (one independent WS connection per logs group)
+    - Dynamically computes recommended_mode and per-topic discrepancy comparison.
+    - Writes reports/BSC_FORWARD_PROBE.json.
+    """
+    subscription_groups: List[List[str]] = chunk_topics(
+        SUBSCRIBED_TOPICS, max_topics_per_sub
+    )
+    if len(subscription_groups) > max_ws_connections:
+        raise ValueError(
+            f"Required WS connections ({len(subscription_groups)}) exceeds max_ws_connections ({max_ws_connections})"
+        )
+
+    rpc_client = client or ForwardRpcClient(min_interval_sec=5.0, max_requests=30)
+    audit_start_line = rpc_client.get_current_audit_line_count() + 1
+    output_path = Path(output_file)
+    topic_set_sha256: str = compute_topic_set_sha256(subscription_groups)
+
+    report: Dict[str, Any] = {
+        "schema_version": "bsc-forward-probe/2.0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "endpoint_alias": endpoint_alias,
+        "http_url": http_url,
+        "ws_url": ws_url,
+        "probe_mode": probe_mode,
+        "max_ws_connections": max_ws_connections,
+        "input_manifest": {
+            "rpc_audit_log": "reports/RPC_REQUEST_AUDIT.jsonl",
+            "rpc_audit_line_range": [audit_start_line, audit_start_line],
+            "total_requests_in_run": 0,
+        },
+        "subscribed_topics": {
+            "topic_set_sha256": topic_set_sha256,
+            "topic_catalog": TOPIC_CATALOG,
+            "topic_hashes": SUBSCRIBED_TOPICS,
+            "subscription_groups": subscription_groups,
+        },
+        "tests": {},
+        "recommended_mode": "",
+        "recommendation_reason": "",
+        "probe_conclusion": "",
+    }
+
+    # 1. HTTP eth_blockNumber to get recent head
+    r_block = rpc_client.call(endpoint_alias, http_url, "eth_blockNumber", [])
+    head_num = int(r_block["result"], 16) if r_block.get("ok") and r_block.get("result") else None
+    report["tests"]["http_head_block"] = {
+        "ok": r_block.get("ok", False),
+        "head_block": head_num,
+        "raw_error": r_block.get("error"),
+        "response_sha256": r_block.get("response_sha256"),
+    }
+
+    # 2. HTTP single-block wildcard getLogs
+    if head_num is not None:
+        target_hex = hex(head_num)
+        r_logs = rpc_client.call(
+            endpoint_alias,
+            http_url,
+            "eth_getLogs",
+            [{"fromBlock": target_hex, "toBlock": target_hex, "topics": [SUBSCRIBED_TOPICS]}],
+        )
+        logs_ok = r_logs.get("ok", False) and r_logs.get("error") is None and isinstance(r_logs.get("result"), list)
+        report["tests"]["http_single_block_wildcard_getlogs"] = {
+            "tested_block": head_num,
+            "supported": logs_ok,
+            "logs_count": len(r_logs.get("result", [])) if logs_ok else 0,
+            "raw_error": r_logs.get("error"),
+            "response_sha256": r_logs.get("response_sha256"),
+        }
+    else:
+        report["tests"]["http_single_block_wildcard_getlogs"] = {
+            "tested_block": None,
+            "supported": False,
+            "logs_count": 0,
+            "raw_error": {"message": "Could not determine head block via HTTP"},
+            "response_sha256": None,
+        }
+
+    mode_a_result: Optional[Dict[str, Any]] = None
+    mode_b_result: Optional[Dict[str, Any]] = None
+
+    if probe_mode in ("both", "single", "single_connection"):
+        mode_a_result = _run_single_ws_probe_session(
+            mode_name="single_connection_multi_sub",
+            subscription_groups=subscription_groups,
+            ws_url=ws_url,
+            probe_duration_sec=probe_duration_sec,
+            rpc_client=rpc_client,
+            endpoint_alias=endpoint_alias,
+            http_url=http_url,
+            ws_opener=ws_opener,
+        )
+        report["tests"]["mode_a_single_connection"] = mode_a_result
+
+    if probe_mode in ("both", "multi", "multi_connection"):
+        mode_b_result = _run_single_ws_probe_session(
+            mode_name="multi_connection_independent",
+            subscription_groups=subscription_groups,
+            ws_url=ws_url,
+            probe_duration_sec=probe_duration_sec,
+            rpc_client=rpc_client,
+            endpoint_alias=endpoint_alias,
+            http_url=http_url,
+            ws_opener=ws_opener,
+        )
+        report["tests"]["mode_b_multi_connection"] = mode_b_result
+
+    # Evaluate recommended_mode from empirical diff calculations
+    if mode_a_result is not None and mode_b_result is not None:
+        chk_a = mode_a_result["ws_vs_http_block_check"]
+        chk_b = mode_b_result["ws_vs_http_block_check"]
+
+        max_a = chk_a.get("max_abs_diff")
+        max_b = chk_b.get("max_abs_diff")
+        zero_a = bool(chk_a.get("all_diffs_zero"))
+        zero_b = bool(chk_b.get("all_diffs_zero"))
+        stat_a = chk_a.get("status")
+        stat_b = chk_b.get("status")
+        diff_of_max = (max_a - max_b) if (max_a is not None and max_b is not None) else None
+
+        per_topic_diff_comp: Dict[str, Dict[str, Any]] = {}
+        for e in EVENT_TABLE:
+            c_a = chk_a.get("per_topic_comparison", {}).get(e.name, {})
+            c_b = chk_b.get("per_topic_comparison", {}).get(e.name, {})
+            diff_a_val = c_a.get("diff", 0)
+            diff_b_val = c_b.get("diff", 0)
+            per_topic_diff_comp[e.name] = {
+                "mode_a_single_conn": {
+                    "ws": c_a.get("ws", 0),
+                    "http": c_a.get("http", 0),
+                    "diff": diff_a_val,
+                },
+                "mode_b_multi_conn": {
+                    "ws": c_b.get("ws", 0),
+                    "http": c_b.get("http", 0),
+                    "diff": diff_b_val,
+                },
+                "abs_diff_improvement": abs(diff_a_val) - abs(diff_b_val),
+            }
+
+        if stat_a == "DEGENERATE" and stat_b == "DEGENERATE":
+            rec_mode = "DEGENERATE"
+            rec_reason = "Both modes lacked observable blocks to perform ws_vs_http_block_check; status=DEGENERATE"
+        elif stat_a == "DEGENERATE" and stat_b != "DEGENERATE":
+            if zero_b:
+                rec_mode = "multi_connection_independent"
+                rec_reason = f"mode_b achieved all_diffs_zero=True (max_abs_diff={max_b}) while mode_a status=DEGENERATE"
+            else:
+                rec_mode = "multi_connection_independent" if (max_b is not None and max_b < 999) else "NEITHER_CAPABLE"
+                rec_reason = f"mode_a status=DEGENERATE; mode_b all_diffs_zero=False (max_abs_diff={max_b})"
+        elif stat_b == "DEGENERATE" and stat_a != "DEGENERATE":
+            if zero_a:
+                rec_mode = "single_connection_multi_sub"
+                rec_reason = f"mode_a achieved all_diffs_zero=True (max_abs_diff={max_a}) while mode_b status=DEGENERATE"
+            else:
+                rec_mode = "single_connection_multi_sub" if (max_a is not None and max_a < 999) else "NEITHER_CAPABLE"
+                rec_reason = f"mode_b status=DEGENERATE; mode_a all_diffs_zero=False (max_abs_diff={max_a})"
+        elif zero_b and not zero_a:
+            rec_mode = "multi_connection_independent"
+            rec_reason = (
+                f"mode_b achieved all_diffs_zero=True (max_abs_diff={max_b}) vs mode_a all_diffs_zero=False "
+                f"(max_abs_diff={max_a}, diff={diff_of_max:+d}); multi_connection solves endpoint logs truncation"
+            )
+        elif zero_a and not zero_b:
+            rec_mode = "single_connection_multi_sub"
+            rec_reason = (
+                f"mode_a achieved all_diffs_zero=True (max_abs_diff={max_a}) vs mode_b all_diffs_zero=False "
+                f"(max_abs_diff={max_b}, diff={diff_of_max:+d})"
+            )
+        elif zero_a and zero_b:
+            rec_mode = "single_connection_multi_sub"
+            rec_reason = (
+                f"both modes achieved all_diffs_zero=True (max_abs_diff_a={max_a}, max_abs_diff_b={max_b}, diff=0); "
+                f"single_connection is recommended to conserve ws connections (1 vs {len(subscription_groups)})"
+            )
+        else:
+            if max_b is not None and max_a is not None and max_b < max_a:
+                rec_mode = "multi_connection_independent"
+                rec_reason = (
+                    f"neither mode achieved all_diffs_zero, but mode_b showed lower discrepancy "
+                    f"(max_abs_diff_b={max_b} vs max_abs_diff_a={max_a}, diff={diff_of_max:+d})"
+                )
+            elif max_b is not None and max_a is not None and max_a < max_b:
+                rec_mode = "single_connection_multi_sub"
+                rec_reason = (
+                    f"neither mode achieved all_diffs_zero, but mode_a showed lower discrepancy "
+                    f"(max_abs_diff_a={max_a} vs max_abs_diff_b={max_b}, diff={diff_of_max:+d})"
+                )
+            else:
+                rec_mode = "NEITHER_CAPABLE"
+                rec_reason = (
+                    f"neither mode achieved all_diffs_zero (max_abs_diff_a={max_a}, max_abs_diff_b={max_b})"
+                )
+
+        report["tests"]["modes_comparison"] = {
+            "mode_a_status": stat_a,
+            "mode_a_max_abs_diff": max_a,
+            "mode_a_all_diffs_zero": zero_a,
+            "mode_b_status": stat_b,
+            "mode_b_max_abs_diff": max_b,
+            "mode_b_all_diffs_zero": zero_b,
+            "diff_of_max_abs_diff": diff_of_max,
+            "per_topic_diff_comparison": per_topic_diff_comp,
+            "recommended_mode": rec_mode,
+            "recommendation_reason": rec_reason,
+        }
+        report["recommended_mode"] = rec_mode
+        report["recommendation_reason"] = rec_reason
+
+        # Selected mode for top-level backward compatibility
+        if rec_mode == "multi_connection_independent" or (stat_b != "DEGENERATE" and stat_a == "DEGENERATE"):
+            selected_res = mode_b_result
+        else:
+            selected_res = mode_a_result
+    elif mode_b_result is not None:
+        chk_b = mode_b_result["ws_vs_http_block_check"]
+        zero_b = bool(chk_b.get("all_diffs_zero"))
+        max_b = chk_b.get("max_abs_diff")
+        rec_mode = "multi_connection_independent" if zero_b else "NEITHER_CAPABLE"
+        rec_reason = f"only mode_b evaluated: all_diffs_zero={zero_b} (max_abs_diff={max_b})"
+        report["recommended_mode"] = rec_mode
+        report["recommendation_reason"] = rec_reason
+        selected_res = mode_b_result
+    else:
+        assert mode_a_result is not None
+        chk_a = mode_a_result["ws_vs_http_block_check"]
+        zero_a = bool(chk_a.get("all_diffs_zero"))
+        max_a = chk_a.get("max_abs_diff")
+        rec_mode = "single_connection_multi_sub" if zero_a else "NEITHER_CAPABLE"
+        rec_reason = f"only mode_a evaluated: all_diffs_zero={zero_a} (max_abs_diff={max_a})"
+        report["recommended_mode"] = rec_mode
+        report["recommendation_reason"] = rec_reason
+        selected_res = mode_a_result
+
+    report["tests"]["ws_newheads_subscription"] = selected_res["ws_newheads_subscription"]
+    report["tests"]["ws_logs_subscriptions"] = selected_res["ws_logs_subscriptions"]
+    report["tests"]["ws_logs_subscription"] = selected_res["ws_logs_subscription"]
+    report["tests"]["ws_observation"] = selected_res["ws_observation"]
+    report["tests"]["ws_vs_http_block_check"] = selected_res["ws_vs_http_block_check"]
+
+    audit_end_line = rpc_client.get_current_audit_line_count()
+    report["input_manifest"]["rpc_audit_line_range"] = [audit_start_line, audit_end_line]
+    report["input_manifest"]["total_requests_in_run"] = rpc_client.total_requests
+
+    http_logs_supported = report["tests"]["http_single_block_wildcard_getlogs"]["supported"]
+    block_check_pass = selected_res["ws_vs_http_block_check"].get("all_diffs_zero", False)
+    all_gates_pass = (
+        selected_res["ws_newheads_subscription"]["supported"]
+        and selected_res["ws_logs_subscription"]["supported"]
+        and http_logs_supported
+        and block_check_pass
+    )
+    req_cap_pass = rpc_client.total_requests <= 30
+
+    overall_status = "CAPABLE_FOR_FORWARD_CAPTURE" if (all_gates_pass and req_cap_pass) else "INSUFFICIENT_CAPABILITY"
+    report["overall_status"] = overall_status
+
+    report["probe_conclusion"] = (
+        f"Probe on {endpoint_alias}: "
+        f"recommended_mode={report['recommended_mode']}, "
+        f"selected_mode={selected_res['mode']}, "
+        f"ws_newheads_supported={selected_res['ws_newheads_subscription']['supported']}, "
+        f"ws_logs_supported={selected_res['ws_logs_subscription']['supported']}, "
+        f"http_single_block_wildcard_getlogs_supported={http_logs_supported}, "
+        f"ws_vs_http_block_check_pass={block_check_pass} (max_abs_diff={selected_res['ws_vs_http_block_check'].get('max_abs_diff')}), "
+        f"total_http_requests={rpc_client.total_requests} (req_cap_pass={req_cap_pass}); "
+        f"overall_status={overall_status}. "
+        f"Negative results are empirical realities without whitewashing."
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+
+    return report
+
+
+# ---------------------------------------------------------------------------
+# CLI Argument Parser & Entry Point
+# ---------------------------------------------------------------------------
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="BSC Forward Block & Log Capture (R14-BSCFWD)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Safety Notes:
+  - Zero transaction signing or broadcasting. Mined blocks only (no pending tx subscription).
+  - Alchemy endpoints are disabled by default. If --allow-alchemy is passed, it raises NotImplementedError.
+  - Strict rate limit <= 0.2 req/s per endpoint enforced on all HTTP requests.
+  - Disk guard stops segment writing when free space < --min-free-gb (default 20 GB).
+        """,
+    )
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        "--probe",
+        action="store_true",
+        help="Run one-off capability probe and save reports/BSC_FORWARD_PROBE.json",
+    )
+    group.add_argument(
+        "--run",
+        action="store_true",
+        help="Run long-running continuous forward capture",
+    )
+
+    parser.add_argument(
+        "--probe-duration",
+        type=int,
+        default=60,
+        help="Observation duration in seconds for --probe (default: 60)",
+    )
+    parser.add_argument(
+        "--max-topics-per-sub",
+        type=int,
+        default=DEFAULT_MAX_TOPICS_PER_SUB,
+        help="Maximum topics per WS logs subscription (default: 3)",
+    )
+    parser.add_argument(
+        "--max-ws-connections",
+        type=int,
+        default=DEFAULT_MAX_WS_CONNECTIONS,
+        help="Maximum allowable WS connections (default: 4, exceeds -> error exit)",
+    )
+    parser.add_argument(
+        "--probe-mode",
+        choices=["both", "single", "multi"],
+        default="both",
+        help="Probe mode comparison (default: both [compares single vs multi connection])",
+    )
+    parser.add_argument(
+        "--http-topics-per-request",
+        type=int,
+        default=None,
+        help="Maximum topics per HTTP getLogs backfill call (default: all topics in single call)",
+    )
+    parser.add_argument(
+        "--max-backfill-blocks",
+        type=int,
+        default=200,
+        help="Maximum gap size to backfill via HTTP getLogs (default: 200)",
+    )
+    parser.add_argument(
+        "--min-free-gb",
+        type=float,
+        default=20.0,
+        help="Minimum free disk in GB before tripping DISK_GUARD_TRIPPED (default: 20.0)",
+    )
+    parser.add_argument(
+        "--max-runtime-sec",
+        type=float,
+        default=None,
+        help="Optional maximum runtime in seconds for --run",
+    )
+    parser.add_argument(
+        "--allow-alchemy",
+        action="store_true",
+        default=False,
+        help="Enable Alchemy endpoint path (NotImplemented in this phase; publicnode is default)",
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DEFAULT_DATA_DIR,
+        help=f"Directory for segments and manifest (default: {DEFAULT_DATA_DIR})",
+    )
+    parser.add_argument(
+        "--status-file",
+        type=Path,
+        default=DEFAULT_STATUS_FILE,
+        help=f"Status JSON output path (default: {DEFAULT_STATUS_FILE})",
+    )
+    parser.add_argument(
+        "--probe-output",
+        type=Path,
+        default=DEFAULT_PROBE_FILE,
+        help=f"Probe JSON output path (default: {DEFAULT_PROBE_FILE})",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    if args.allow_alchemy:
+        raise NotImplementedError(
+            "Alchemy endpoints are disabled in this phase per R14 requirements. "
+            "Forward capture exclusively uses the free endpoint bsc-rpc.publicnode.com."
+        )
+
+    try:
+        if args.probe:
+            print(f"[*] Running capability probe on {DEFAULT_ENDPOINT_ALIAS} (mode={args.probe_mode})...")
+            report = run_forward_probe(
+                endpoint_alias=DEFAULT_ENDPOINT_ALIAS,
+                http_url=DEFAULT_HTTP_URL,
+                ws_url=DEFAULT_WS_URL,
+                probe_duration_sec=args.probe_duration,
+                max_topics_per_sub=args.max_topics_per_sub,
+                max_ws_connections=args.max_ws_connections,
+                probe_mode=args.probe_mode,
+                output_file=args.probe_output,
+            )
+            print(f"[+] Probe completed. Result saved to {args.probe_output}")
+            print(f"    Recommended Mode: {report.get('recommended_mode')}")
+            print(f"    Conclusion: {report.get('probe_conclusion')}")
+            return 0
+
+        if args.run:
+            collector = ForwardCollector(
+                endpoint_alias=DEFAULT_ENDPOINT_ALIAS,
+                http_url=DEFAULT_HTTP_URL,
+                ws_url=DEFAULT_WS_URL,
+                data_dir=args.data_dir,
+                status_file=args.status_file,
+                max_backfill_blocks=args.max_backfill_blocks,
+                min_free_gb=args.min_free_gb,
+                max_topics_per_sub=args.max_topics_per_sub,
+                max_ws_connections=args.max_ws_connections,
+                http_topics_per_request=args.http_topics_per_request,
+            )
+            collector.run_forward(max_runtime_sec=args.max_runtime_sec)
+            return 0
+    except ValueError as e:
+        print(f"[ERROR] Configuration error: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
