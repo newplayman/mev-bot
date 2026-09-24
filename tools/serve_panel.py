@@ -39,6 +39,7 @@ PANEL_MANIFEST = [
     {"page_id": "12_lp_metrics", "title": "⑫ LP"},
     {"page_id": "13_node_value", "title": "⑬ 节点价值"},
     {"page_id": "14_bsc_radar", "title": "⑭ BSC"},
+    {"page_id": "15_stock_arb", "title": "⑮ 股票代币套利"},
 ]
 
 

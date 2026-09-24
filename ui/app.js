@@ -466,6 +466,65 @@ function renderOverviewPage(data, container) {
   el6.append(createEl('div', 'overview-card-source', `数据源: ${c6.source || 'runtime.json'}`));
   grid.append(el6);
 
+  // Card 7: 主线结论
+  const c7 = cardsData.mainline_conclusion || {};
+  const el7 = createEl('div', 'overview-card');
+  const h7 = createEl('div', 'overview-card-header');
+  h7.append(createEl('span', 'overview-card-title', '⑦ 主线结论'));
+  h7.append(createBadge(c7.evidence_badge || 'UNKNOWN'));
+  el7.append(h7);
+
+  const num7 = createEl('div', 'overview-big-num');
+  const cleanDaily = c7.clean_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.clean_daily_upper_bound_usdg)} USDG` : '—';
+  num7.textContent = cleanDaily;
+  num7.style.color = 'var(--accent-green)';
+  el7.append(num7);
+
+  const sub7 = createEl('div', 'overview-sub-metrics');
+  const pureWeth = c7.pure_weth_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.pure_weth_daily_upper_bound_usdg)} USDG` : '—';
+  const stockTot = c7.stock_tokens_total_profit_usdg != null ? `$${formatMetricValue('usdg', c7.stock_tokens_total_profit_usdg)} USDG` : '—';
+  const stockDaily = c7.stock_tokens_daily_upper_bound_usdg != null ? `$${formatMetricValue('usdg', c7.stock_tokens_daily_upper_bound_usdg)} USDG` : '—';
+  const stockStat = c7.stock_tokens_daily_status || 'DEGENERATE';
+
+  sub7.append(createEl('div', '', `CLEAN 日上界 (WETH/USDG 等): ${cleanDaily}`));
+  sub7.append(createEl('div', '', `纯 WETH/USDG 日上界: ${pureWeth}`));
+  sub7.append(createEl('div', '', `股票代币累计正净利: ${stockTot} (${c7.stock_tokens_count != null ? c7.stock_tokens_count : '—'} 笔)`));
+  sub7.append(createEl('div', '', `股票代币日上界: ${stockDaily} (${stockStat})`));
+  if (c7.reclassification_note) {
+    const noteEl = createEl('div', 'overview-note', c7.reclassification_note);
+    sub7.append(noteEl);
+  }
+  el7.append(sub7);
+  el7.append(createEl('div', 'overview-card-source', `数据源: ${c7.source || 'RADAR_FULL_COVERAGE.json'}`));
+  grid.append(el7);
+
+  // Card 8: F1 判定
+  const c8 = cardsData.f1_verdict || {};
+  const el8 = createEl('div', 'overview-card');
+  const h8 = createEl('div', 'overview-card-header');
+  h8.append(createEl('span', 'overview-card-title', '⑧ F1 判定'));
+  h8.append(createBadge(c8.evidence_badge || 'UNKNOWN'));
+  el8.append(h8);
+
+  const num8 = createEl('div', 'overview-big-num');
+  const verdictStr = c8.verdict || 'UNKNOWN';
+  num8.textContent = verdictStr;
+  num8.style.color = verdictStr === 'F1_PASS' ? 'var(--accent-green)' : (verdictStr === 'UNKNOWN' ? 'var(--text-muted)' : 'var(--accent-amber)');
+  el8.append(num8);
+
+  const sub8 = createEl('div', 'overview-sub-metrics');
+  const p95Val = c8.p95_lag_blocks != null ? `${formatMetricValue('blocks', c8.p95_lag_blocks)} 块` : '—';
+  const targetLag = c8.target_max_lag_blocks != null ? `${formatMetricValue('blocks', c8.target_max_lag_blocks)} 块` : '—';
+  const nVal = c8.sample_count_n != null ? `${formatMetricValue('n', c8.sample_count_n)} 笔` : '—';
+  sub8.append(createEl('div', '', `p95 链头延迟: ${p95Val} (门槛: ≤ ${targetLag})`));
+  sub8.append(createEl('div', '', `有效样本量 n: ${nVal}`));
+  if (c8.decision_detail) {
+    sub8.append(createEl('div', 'overview-detail-text', c8.decision_detail));
+  }
+  el8.append(sub8);
+  el8.append(createEl('div', 'overview-card-source', `数据源: ${c8.source || 'F1_VERDICT.json'}`));
+  grid.append(el8);
+
   container.append(grid);
 }
 
@@ -957,6 +1016,461 @@ function renderCoverageBarChart(data, container) {
 }
 
 // ---------------------------------------------------------------------------
+// 4b. Stock Token Arbitrage Page (15_stock_arb)
+// ---------------------------------------------------------------------------
+
+function renderStockArbPage(data, container) {
+  const td = data.trading_day_summary || {};
+  const isDegenerate = (td.status === 'DEGENERATE');
+
+  // 1. 柱状图卡片：按交易日列出盘后正净利合计的柱状图，并显示 DEGENERATE 标记与交易日数 n
+  const chartCard = createEl('div', 'panel-card chart-card');
+  const chartHeader = createEl('div', 'card-header');
+  const titleRow = createEl('div', 'card-title-row');
+  titleRow.append(createEl('h3', '', '盘后正净利按交易日分布（含 DEGENERATE 标记与交易日数 n）'));
+  titleRow.append(createBadge(data.evidence_badge));
+  if (isDegenerate) {
+    const degBadge = createEl('span', 'badge badge-warning', `DEGENERATE (n=${td.observed_trading_days_count || 0} < 3)`);
+    titleRow.append(degBadge);
+  }
+  chartHeader.append(titleRow);
+
+  const chartMeta = createEl('div', 'chart-meta-bar');
+  chartMeta.append(createEl('span', '', `交易日数 n: ${td.observed_trading_days_count != null ? td.observed_trading_days_count : '—'}`));
+  chartMeta.append(createEl('span', '', `判定标记: ${td.status || '—'}`));
+  chartMeta.append(createEl('span', '', `规则说明: ${td.degenerate_reason || '—'}`));
+  chartHeader.append(chartMeta);
+  chartCard.append(chartHeader);
+
+  const chartBody = createEl('div', 'card-body');
+  const svgWrap = createEl('div', 'chart-wrapper');
+
+  const width = 800;
+  const height = 260;
+  const padLeft = 70;
+  const padRight = 50;
+  const padTop = 40;
+  const padBottom = 45;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const baselineY = padTop + plotH;
+
+  const rawTotals = td.after_hours_daily_totals || [];
+  const maxVal = Math.max(...rawTotals.map(d => Number(d.after_hours_profit_usdg) || 0), 10.0);
+
+  const svg = createSvg('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    class: 'chart-svg',
+    preserveAspectRatio: 'xMidYMid meet'
+  });
+
+  // Background / baseline grid
+  const baseline = createSvg('line', {
+    x1: padLeft,
+    y1: baselineY,
+    x2: width - padRight,
+    y2: baselineY,
+    stroke: 'var(--border-color)',
+    'stroke-width': 1.5
+  });
+  svg.append(baseline);
+
+  // Watermark text in upper right
+  const noteSvg = createSvg('text', {
+    x: width - padRight,
+    y: padTop - 12,
+    'text-anchor': 'end',
+    class: 'chart-text',
+    fill: isDegenerate ? 'var(--accent-amber)' : 'var(--accent-green)',
+    'font-size': '11px',
+    'font-weight': '600'
+  });
+  noteSvg.textContent = isDegenerate
+    ? `DEGENERATE 标记: 观测交易日数 n=${td.observed_trading_days_count || 0} < 3，样本量过小，已排除出总判决`
+    : `观测交易日达标 (n=${td.observed_trading_days_count})`;
+  svg.append(noteSvg);
+
+  if (rawTotals.length === 0) {
+    const emptyText = createSvg('text', {
+      x: width / 2,
+      y: height / 2,
+      'text-anchor': 'middle',
+      class: 'chart-text',
+      fill: 'var(--text-muted)'
+    });
+    emptyText.textContent = '暂无已观测交易日数据';
+    svg.append(emptyText);
+  } else {
+    const colW = plotW / rawTotals.length;
+    const barWidth = Math.min(90, colW * 0.45);
+
+    rawTotals.forEach((item, idx) => {
+      const val = Number(item.after_hours_profit_usdg) || 0;
+      const barH = maxVal > 0 ? (val / maxVal) * plotH : 0;
+      const barX = padLeft + idx * colW + (colW - barWidth) / 2;
+      const barY = baselineY - barH;
+
+      // Bar rect
+      const rect = createSvg('rect', {
+        x: barX,
+        y: barY,
+        width: barWidth,
+        height: Math.max(3, barH),
+        fill: val > 0 ? 'var(--accent-cyan)' : 'var(--text-dim)',
+        rx: 4
+      });
+      svg.append(rect);
+
+      // Value label on top
+      const valText = createSvg('text', {
+        x: barX + barWidth / 2,
+        y: Math.max(padTop - 5, barY - 8),
+        'text-anchor': 'middle',
+        class: 'chart-text',
+        fill: val > 0 ? '#e2e8f0' : 'var(--text-dim)',
+        'font-weight': '600',
+        'font-size': '12px'
+      });
+      valText.textContent = `$${val.toFixed(2)} USDG`;
+      svg.append(valText);
+
+      // Date label below baseline
+      const dateText = createSvg('text', {
+        x: barX + barWidth / 2,
+        y: baselineY + 22,
+        'text-anchor': 'middle',
+        class: 'chart-text',
+        fill: 'var(--text-muted)',
+        'font-size': '12px'
+      });
+      dateText.textContent = item.trading_day || `Day ${idx + 1}`;
+      svg.append(dateText);
+    });
+  }
+
+  svgWrap.append(svg);
+  chartBody.append(svgWrap);
+  chartCard.append(chartBody);
+  container.append(chartCard);
+
+  // 2. 时段机会与净正统计卡片：按时段显示 episode 数与净正数
+  const sessionCard = createEl('div', 'panel-card');
+  const sessionHeader = createEl('div', 'card-header');
+  const sessionTitleRow = createEl('div', 'card-title-row');
+  sessionTitleRow.append(createEl('h3', '', '各市场时段机会数与净正数统计 (Session Breakdown)'));
+  sessionTitleRow.append(createBadge(data.evidence_badge));
+  sessionHeader.append(sessionTitleRow);
+  sessionCard.append(sessionHeader);
+
+  const sessionBody = createEl('div', 'card-body');
+  const sessions = data.session_breakdown || [];
+  if (Array.isArray(sessions) && sessions.length > 0) {
+    const tableWrap = createEl('div', 'table-wrap');
+    const table = createEl('table');
+    const thead = createEl('thead');
+    const trH = createEl('tr');
+    trH.append(
+      createEl('th', '', '市场时段 (Session)'),
+      createEl('th', '', '总 Episode 数'),
+      createEl('th', '', '净正机会数'),
+      createEl('th', '', '净正利润合计 (USDG)'),
+      createEl('th', '', '跨日均值 (USDG)')
+    );
+    thead.append(trH);
+    table.append(thead);
+
+    const tbody = createEl('tbody');
+    sessions.forEach(s => {
+      const tr = createEl('tr');
+      const tdName = createEl('td', '', s.session);
+      const tdTot = createEl('td', '');
+      tdTot.append(createValSpan(s.total_episodes, s.missing_reason, 'count'));
+      const tdNet = createEl('td', '');
+      tdNet.append(createValSpan(s.net_positive_count, s.missing_reason, 'count'));
+      const tdProfit = createEl('td', '');
+      tdProfit.append(createValSpan(s.profit_sum_usdg, s.missing_reason, 'usdg'));
+      const tdDaily = createEl('td', '');
+      tdDaily.append(createValSpan(s.daily_mean_usdg, s.missing_reason, 'daily_mean'));
+
+      tr.append(tdName, tdTot, tdNet, tdProfit, tdDaily);
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    tableWrap.append(table);
+    sessionBody.append(tableWrap);
+  } else {
+    sessionBody.append(createEl('div', 'empty-state', '—（未知：时段数据未载入）'));
+  }
+  sessionCard.append(sessionBody);
+  container.append(sessionCard);
+
+  // 3. 代币与竞争（抢跑者）分析卡片：前 10 代币、前 10 关闭者、block_diff 分布
+  const compCard = createEl('div', 'panel-card');
+  const compHeader = createEl('div', 'card-header');
+  const compTitleRow = createEl('div', 'card-title-row');
+  compTitleRow.append(createEl('h3', '', '代币分布、前 10 关闭者（抢跑者）及 block_diff 分布'));
+  compTitleRow.append(createBadge(data.evidence_badge));
+  compHeader.append(compTitleRow);
+  compCard.append(compHeader);
+
+  const compBody = createEl('div', 'card-body');
+
+  // Sub-section A: 前 10 个代币
+  const subA = createEl('div', 'stock-sub-section');
+  subA.append(createEl('h4', 'sub-section-title', '前 10 个股票代币 (Top Tokens by Profit)'));
+  const tokens = data.top_10_tokens || [];
+  if (tokens.length > 0) {
+    const wrapT = createEl('div', 'table-wrap');
+    const tableT = createEl('table');
+    const theadT = createEl('thead');
+    const trHT = createEl('tr');
+    trHT.append(
+      createEl('th', '', '排名'),
+      createEl('th', '', '代币代号'),
+      createEl('th', '', '净正机会数'),
+      createEl('th', '', '累计净利 (USDG)'),
+      createEl('th', '', '单日上界 (USDG)')
+    );
+    theadT.append(trHT);
+    tableT.append(theadT);
+    const tbodyT = createEl('tbody');
+    tokens.forEach(t => {
+      const tr = createEl('tr');
+      tr.append(
+        createEl('td', '', String(t.rank)),
+        createEl('td', 'val-strong', t.symbol),
+        createEl('td', '', `${t.opportunity_count} 笔`),
+        createEl('td', '', `$${Number(t.net_profit_sum_usdg).toFixed(4)} USDG`),
+        createEl('td', '', typeof t.daily_upper_bound_usdg === 'number' ? `$${Number(t.daily_upper_bound_usdg).toFixed(2)} USDG` : String(t.daily_upper_bound_usdg))
+      );
+      tbodyT.append(tr);
+    });
+    tableT.append(tbodyT);
+    wrapT.append(tableT);
+    subA.append(wrapT);
+  }
+  compBody.append(subA);
+
+  // Sub-section B: 前 10 个关闭者（抢跑者）
+  const subB = createEl('div', 'stock-sub-section');
+  subB.append(createEl('h4', 'sub-section-title', '前 10 个关闭者 / 抢跑者 (Top Closers)'));
+  const closers = data.top_10_closers || [];
+  if (closers.length > 0) {
+    const wrapC = createEl('div', 'table-wrap');
+    const tableC = createEl('table');
+    const theadC = createEl('thead');
+    const trHC = createEl('tr');
+    trHC.append(
+      createEl('th', '', '排名'),
+      createEl('th', '', '关闭者地址 (Closer Address)'),
+      createEl('th', '', '关闭次数 (Closed Count)'),
+      createEl('th', '', '区块浏览器链接')
+    );
+    theadC.append(trHC);
+    tableC.append(theadC);
+    const tbodyC = createEl('tbody');
+    closers.forEach(c => {
+      const tr = createEl('tr');
+      const tdRank = createEl('td', '', String(c.rank));
+      const tdAddr = createEl('td', 'val-mono', c.closer_address);
+      const tdCount = createEl('td', '', `${c.closed_count} 次`);
+      const tdLink = createEl('td', '');
+      if (c.explorer_url) {
+        const a = createEl('a', 'explorer-link', c.closer_address);
+        a.href = c.explorer_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        tdLink.append(a);
+      } else {
+        tdLink.textContent = '—';
+      }
+      tr.append(tdRank, tdAddr, tdCount, tdLink);
+      tbodyC.append(tr);
+    });
+    tableC.append(tbodyC);
+    wrapC.append(tableC);
+    subB.append(wrapC);
+  }
+  compBody.append(subB);
+
+  // Sub-section C: block_diff 分布
+  const subC = createEl('div', 'stock-sub-section');
+  subC.append(createEl('h4', 'sub-section-title', '套利关闭延迟 (block_diff) 分布与抢跑统计'));
+  const bdd = data.block_diff_distribution || {};
+  const pre = data.preempted_summary || {};
+  const kvGrid = createEl('div', 'kv-grid');
+
+  const addKv = (k, v) => {
+    const item = createEl('div', 'kv-item');
+    item.append(createEl('span', 'kv-label', k));
+    const vs = createEl('span', 'kv-value');
+    vs.append(createValSpan(v));
+    item.append(vs);
+    kvGrid.append(item);
+  };
+
+  addKv('最小延迟 (Min)', bdd.min != null ? `${bdd.min} 块` : null);
+  addKv('中位数延迟 (P50)', bdd.p50 != null ? `${bdd.p50} 块` : null);
+  addKv('P90 延迟', bdd.p90 != null ? `${bdd.p90} 块` : null);
+  addKv('最大延迟 (Max)', bdd.max != null ? `${bdd.max} 块` : null);
+  addKv('平均延迟 (Mean)', bdd.mean != null ? `${Number(bdd.mean).toFixed(1)} 块` : null);
+  addKv('抢跑机会数 (Preempted)', pre.preempted_count != null ? `${pre.preempted_count} 笔` : null);
+  addKv('抢跑比例 (Preempted Ratio)', pre.preempted_percentage || null);
+
+  subC.append(kvGrid);
+  compBody.append(subC);
+
+  compCard.append(compBody);
+  container.append(compCard);
+
+  // 4. 最近 20 个已验证机会卡片：块号、时间(ET)、代币、净利、关闭者，并附区块浏览器链接
+  const oppCard = createEl('div', 'panel-card');
+  const oppHeader = createEl('div', 'card-header');
+  const oppTitleRow = createEl('div', 'card-title-row');
+  oppTitleRow.append(createEl('h3', '', '最近 20 个已验证套利机会（最近优先，附区块浏览器链接）'));
+  oppTitleRow.append(createBadge(data.evidence_badge));
+  oppHeader.append(oppTitleRow);
+  oppCard.append(oppHeader);
+
+  const oppBody = createEl('div', 'card-body');
+  const opps = data.recent_20_opportunities || [];
+  if (opps.length > 0) {
+    const wrapO = createEl('div', 'table-wrap');
+    const tableO = createEl('table');
+    const theadO = createEl('thead');
+    const trHO = createEl('tr');
+    trHO.append(
+      createEl('th', '', '块号 (Block)'),
+      createEl('th', '', '时间 (ET)'),
+      createEl('th', '', '代币 (Token)'),
+      createEl('th', '', '净利 (USDG)'),
+      createEl('th', '', '关闭者 (Closer)'),
+      createEl('th', '', '区块浏览器链接')
+    );
+    theadO.append(trHO);
+    tableO.append(theadO);
+
+    const tbodyO = createEl('tbody');
+    opps.forEach(o => {
+      const tr = createEl('tr');
+
+      // Block link
+      const tdBlk = createEl('td', '');
+      if (o.block_url) {
+        const a = createEl('a', 'explorer-link', String(o.open_block));
+        a.href = o.block_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        tdBlk.append(a);
+      } else {
+        tdBlk.textContent = String(o.open_block);
+      }
+
+      // Time ET
+      const tdTime = createEl('td', 'val-mono', o.time_et);
+
+      // Token
+      const tdTok = createEl('td', 'val-strong', o.token);
+
+      // Net profit
+      const tdNet = createEl('td', '');
+      if (o.net_profit_usdg != null) {
+        const numSpan = createEl('span', o.net_profit_usdg >= 0 ? 'val-num-pos' : 'val-num-neg');
+        numSpan.textContent = `+$${Number(o.net_profit_usdg).toFixed(6)} USDG`;
+        tdNet.append(numSpan);
+      } else {
+        tdNet.textContent = '—';
+      }
+
+      // Closer
+      const tdCloser = createEl('td', 'val-mono');
+      if (o.closer_url && o.closer && o.closer.startsWith('0x')) {
+        const a = createEl('a', 'explorer-link', `${o.closer.substring(0, 10)}...${o.closer.substring(34)}`);
+        a.href = o.closer_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        tdCloser.append(a);
+      } else {
+        tdCloser.textContent = o.closer || '—';
+      }
+
+      // Tx Explorer links
+      const tdTx = createEl('td', '');
+      if (o.open_tx_url) {
+        const aOpen = createEl('a', 'explorer-link', '开仓 Tx');
+        aOpen.href = o.open_tx_url;
+        aOpen.target = '_blank';
+        aOpen.rel = 'noopener noreferrer';
+        tdTx.append(aOpen);
+      }
+      if (o.close_tx_url) {
+        if (tdTx.childNodes.length > 0) {
+          tdTx.append(document.createTextNode(' · '));
+        }
+        const aClose = createEl('a', 'explorer-link', '平仓 Tx');
+        aClose.href = o.close_tx_url;
+        aClose.target = '_blank';
+        aClose.rel = 'noopener noreferrer';
+        tdTx.append(aClose);
+      }
+      if (tdTx.childNodes.length === 0) {
+        tdTx.textContent = '—';
+      }
+
+      tr.append(tdBlk, tdTime, tdTok, tdNet, tdCloser, tdTx);
+      tbodyO.append(tr);
+    });
+
+    tableO.append(tbodyO);
+    wrapO.append(tableO);
+    oppBody.append(wrapO);
+  } else {
+    oppBody.append(createEl('div', 'empty-state', '暂无已验证机会样本'));
+  }
+  oppCard.append(oppBody);
+  container.append(oppCard);
+
+  // 5. 未报价统计与雷达运行时间卡片
+  const unquotedCard = createEl('div', 'panel-card');
+  const uqHeader = createEl('div', 'card-header');
+  const uqTitleRow = createEl('div', 'card-title-row');
+  uqTitleRow.append(createEl('h3', '', '未报价统计与雷达运行时间 (Unquoted & Radar Liveness)'));
+  uqTitleRow.append(createBadge(data.evidence_badge));
+  uqHeader.append(uqTitleRow);
+  unquotedCard.append(uqHeader);
+
+  const uqBody = createEl('div', 'card-body');
+  const uq = data.unquoted_summary || {};
+  const lastRun = data.last_radar_run || {};
+  const uqGrid = createEl('div', 'kv-grid');
+
+  const addUq = (k, v) => {
+    const item = createEl('div', 'kv-item');
+    item.append(createEl('span', 'kv-label', k));
+    const vs = createEl('span', 'kv-value');
+    vs.append(createValSpan(v));
+    item.append(vs);
+    uqGrid.append(item);
+  };
+
+  addUq('累计未报价 Episode 数', uq.cumulative_unquoted_episodes != null ? `${uq.cumulative_unquoted_episodes} 笔` : null);
+  addUq('未报价最大 Peak Excess', uq.max_peak_excess_bps != null ? `${uq.max_peak_excess_bps} bps` : null);
+  const sc = uq.session_counts || {};
+  addUq('未报价盘后时段数 (AFTER_HOURS)', sc.AFTER_HOURS != null ? `${sc.AFTER_HOURS} 笔` : null);
+  addUq('未报价隔夜时段数 (OVERNIGHT)', sc.OVERNIGHT != null ? `${sc.OVERNIGHT} 笔` : null);
+  addUq('未报价正常时段数 (REGULAR)', sc.REGULAR != null ? `${sc.REGULAR} 笔` : null);
+  addUq('末次增量运行未报价数', uq.latest_run?.unquoted_count != null ? `${uq.latest_run.unquoted_count} 笔` : null);
+  addUq('最近一次雷达运行时间 (ET)', lastRun.last_refreshed_at_et || null);
+  addUq('最近一次雷达运行时间 (UTC)', lastRun.last_refreshed_at_utc || null);
+  addUq('最新增量快照文件', lastRun.latest_hourly_file || null);
+  addUq('累计增量快照段数', lastRun.hourly_files_count != null ? `${lastRun.hourly_files_count} 个文件` : null);
+
+  uqBody.append(uqGrid);
+  unquotedCard.append(uqBody);
+  container.append(unquotedCard);
+}
+
+// ---------------------------------------------------------------------------
 // 5. Recent Runs Summary Table for 01_runtime
 // ---------------------------------------------------------------------------
 
@@ -1189,9 +1703,13 @@ function renderPageData(pageName, data) {
 
   clearEl(cardsContainer);
 
-  // Special views: 00_overview
+  // Special views: 00_overview, 15_stock_arb
   if (pageName === '00_overview') {
     renderOverviewPage(data, cardsContainer);
+    return;
+  }
+  if (pageName === '15_stock_arb') {
+    renderStockArbPage(data, cardsContainer);
     return;
   }
 
@@ -1304,6 +1822,7 @@ async function init() {
       { page_id: '12_lp_metrics', title: '⑫ LP' },
       { page_id: '13_node_value', title: '⑬ 节点价值' },
       { page_id: '14_bsc_radar', title: '⑭ BSC' },
+      { page_id: '15_stock_arb', title: '⑮ 股票代币套利' },
     ];
     pagesList = fallback;
   }
