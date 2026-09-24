@@ -15,6 +15,7 @@ Conforms strictly to SPEC.md and anti-fabrication rules:
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 import math
 from collections import Counter, defaultdict
@@ -40,6 +41,9 @@ ALL_SEGMENTS = [
 ]
 
 # Registry data paths come from tools.stock_token_registry (single source of truth).
+# ROOT must be importable when this file runs as a script, as in the other tools.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from tools.stock_token_registry import STOCK_REGISTRY_FILE, TOKEN_REGISTRY_FILE
 
 

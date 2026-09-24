@@ -462,3 +462,31 @@ def test_stock_token_not_evaluated_when_both_missing(tmp_path: Path):
     assert "STOCK_TOKEN" not in res["valid_segments"]
     assert "STOCK_TOKEN" not in res["cross_segment_rankings"]["by_duration_p50_desc"]
     assert "NOT_EVALUATED" in res["conclusion"]
+
+
+
+def test_cli_runs_as_script_from_repo_root(tmp_path):
+    """The census must run as `python3 tools/longtail_census.py`, not only under pytest's sys.path."""
+    import subprocess
+    import sys as _sys
+    from pathlib import Path as _Path
+
+    repo = _Path(__file__).resolve().parent.parent
+    radar = tmp_path / "radar.json"
+    radar.write_text(json.dumps({"sampled_episodes": []}))
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps({"pools": {}}))
+    integrity = tmp_path / "integrity.json"
+    integrity.write_text(json.dumps({"gaps": [], "covered_intervals": []}))
+    stock = tmp_path / "stock.json"
+    stock.write_text(json.dumps({}))
+    out = tmp_path / "out.json"
+    proc = subprocess.run(
+        [_sys.executable, str(repo / "tools" / "longtail_census.py"),
+         "--radar", str(radar), "--registry", str(registry),
+         "--integrity", str(integrity), "--stock-radar", str(stock),
+         "--out", str(out)],
+        cwd=str(tmp_path), capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert out.exists()
