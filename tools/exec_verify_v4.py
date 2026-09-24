@@ -32,6 +32,7 @@ from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
 from tools.radar_full_scanner import encode_v4_pool_key_bytes
+from tools.v2_quote_adapter import load_v2_fee_table
 from tools.exec_verify_candidates import (
     TARGET_OVERRIDE_ADDR,
     KNOWN_ERROR_SIGNATURES,
@@ -70,6 +71,196 @@ V4_ERROR_SIGNATURES: List[str] = [
 EXECUTE_ARB_MIXED_SELECTOR = compute_selector(
     "executeArbMixed(bytes,bytes,address,address,uint8,uint256)"
 )
+
+# --- R14-EXECV2: Uniswap V2 (and fork) leg support -------------------------------------------
+#
+# ExecSimArbV4._executeLeg dispatches on legData.length alone:
+#   20 or 32 bytes -> legacy V3 leg (raw pool address)
+#   96 bytes       -> V2 leg: abi.encode(uint8 kind=2, address pair, uint16 feeBps)
+#   >= 160 bytes   -> V4 leg (PoolKey)
+# These lengths never collide, so V2/V3/V4 legs can be freely mixed without any extra
+# selector byte. feeBps is always resolved off-chain from config/v2_fee_table.toml by
+# factory address; a factory absent from the table is never guessed -- the candidate is
+# marked FEE_UNKNOWN and skipped.
+
+LEG_KIND_V2 = 2
+V2_LEG_FEE_BPS_DENOMINATOR = 10000  # matches ExecSimArbV4.V2_FEE_BPS_DENOMINATOR
+V2_LEG_BYTE_LENGTH = 96  # abi.encode(uint8, address, uint16) == 3 static words == 96 bytes
+
+
+def encode_v2_leg(pair: str, fee_bps: int) -> bytes:
+    """
+    ABI-encodes a Uniswap V2 (or fork) leg identically to Solidity's
+    abi.encode(uint8 kind, address pair, uint16 feeBps), matching
+    ExecSimArbV4._decodeV2Leg byte-for-byte. Always exactly 96 bytes, distinct from
+    V3 legs (20 or 32 bytes) and V4 PoolKey legs (>= 160 bytes).
+    """
+    if not (0 <= fee_bps < V2_LEG_FEE_BPS_DENOMINATOR):
+        raise ValueError(
+            f"fee_bps must be in [0, {V2_LEG_FEE_BPS_DENOMINATOR}), got {fee_bps}"
+        )
+    kind_word = LEG_KIND_V2.to_bytes(32, "big")
+    pair_word = bytes.fromhex(pair.lower().replace("0x", "").zfill(64))
+    fee_word = fee_bps.to_bytes(32, "big")
+    return kind_word + pair_word + fee_word
+
+
+def is_v2_leg(leg_bytes: bytes) -> bool:
+    """
+    Mirrors ExecSimArbV4._isV2Leg: a leg is a V2 leg iff it is exactly
+    V2_LEG_BYTE_LENGTH (96) bytes long. V3 legs are 20/32 bytes and V4 PoolKey legs
+    are always >= 160 bytes, so this length check never collides with either.
+    """
+    return len(leg_bytes) == V2_LEG_BYTE_LENGTH
+
+
+def decode_v2_leg(leg_bytes: bytes) -> Dict[str, Any]:
+    """
+    Decodes a V2 leg produced by encode_v2_leg, mirroring ExecSimArbV4._decodeV2Leg.
+    Raises ValueError if the length or kind tag does not match a V2 leg -- this
+    function never silently falls back to guessing a kind.
+    """
+    if len(leg_bytes) != V2_LEG_BYTE_LENGTH:
+        raise ValueError(
+            f"V2 leg must be exactly {V2_LEG_BYTE_LENGTH} bytes, got {len(leg_bytes)}"
+        )
+    kind = int.from_bytes(leg_bytes[0:32], "big")
+    if kind != LEG_KIND_V2:
+        raise ValueError(f"Expected V2 leg kind={LEG_KIND_V2}, got kind={kind}")
+    pair = "0x" + leg_bytes[32:64][-20:].hex()
+    fee_bps = int.from_bytes(leg_bytes[64:96], "big")
+    return {"kind": kind, "pair": pair, "fee_bps": fee_bps}
+
+
+def resolve_v2_leg_fee_bps(
+    factory: Optional[str],
+    fee_table: Optional[Dict[str, Dict[str, Any]]] = None,
+    fee_table_path: Optional[Path] = None,
+) -> Tuple[Optional[int], str, Optional[str]]:
+    """
+    Resolves the uint16 feeBps that ExecSimArbV4._executeV2Leg requires for a given
+    V2 factory address, strictly from config/v2_fee_table.toml via
+    tools.v2_quote_adapter.load_v2_fee_table. Never guesses a fee:
+    - Factory absent from the table -> (None, "FEE_UNKNOWN", reason).
+    - Factory present but fee_denominator != 10000 -> (None, "FEE_UNKNOWN", reason),
+      because ExecSimArbV4's fixed-point formula assumes bps out of 10000 and a
+      lossy rescale would silently misrepresent the verified on-chain fee.
+    - Otherwise -> (fee_numerator, "OK", None).
+
+    Returns: (fee_bps_or_none, status, reason_or_none)
+    """
+    table = fee_table if fee_table is not None else load_v2_fee_table(fee_table_path)
+    norm = str(factory).strip().lower() if factory else ""
+    if not norm or norm not in table:
+        return (
+            None,
+            "FEE_UNKNOWN",
+            f"Factory {norm or 'UNKNOWN'} lacks a verifiable fee entry in v2_fee_table.toml",
+        )
+
+    entry = table[norm]
+    fee_num = entry["fee_numerator"]
+    fee_den = entry["fee_denominator"]
+    if fee_den != V2_LEG_FEE_BPS_DENOMINATOR:
+        return (
+            None,
+            "FEE_UNKNOWN",
+            f"Factory {norm} fee_denominator={fee_den} != {V2_LEG_FEE_BPS_DENOMINATOR}; "
+            f"cannot losslessly express as feeBps without guessing",
+        )
+    return fee_num, "OK", None
+
+
+def resolve_v2_candidate_legs(
+    candidate: Dict[str, Any],
+    pool_registry: Dict[str, Any],
+    fee_table: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Resolves V2 leg encodings for a candidate whose pool_a/pool_b may be Uniswap V2
+    (or fork) pairs, mirroring resolve_v4_candidate_pool_keys's result shape but for
+    the UNSUPPORTED_EXEC_VENUE_V2 applicability class from exec_verify_candidates.
+
+    A pool_registry entry is treated as a V2 leg when it explicitly marks
+    is_v3=False and does not mark is_v4=True (matching
+    exec_verify_candidates.determine_applicability's V2 detection). The pool's
+    factory address is looked up against config/v2_fee_table.toml via
+    resolve_v2_leg_fee_bps; a factory missing from the table marks that leg (and
+    therefore the whole candidate) FEE_UNKNOWN rather than guessing a fee.
+    """
+    table = fee_table if fee_table is not None else load_v2_fee_table()
+    pools_dict = pool_registry.get("pools", {}) if pool_registry else {}
+    pool_a_id = str(candidate.get("pool_a", "")).lower()
+    pool_b_id = str(candidate.get("pool_b", "")).lower()
+    meta_a = pools_dict.get(pool_a_id, {})
+    meta_b = pools_dict.get(pool_b_id, {})
+
+    def _is_v2_meta(meta: Dict[str, Any]) -> bool:
+        return bool(meta) and meta.get("is_v4") is not True and meta.get("is_v3") is False
+
+    def _resolve_leg(pool_id: str, meta: Dict[str, Any]) -> Dict[str, Any]:
+        if not _is_v2_meta(meta):
+            return {
+                "is_v2": False,
+                "pool_id": pool_id,
+                "status": "NOT_V2_LEG",
+                "reason": None,
+                "leg_bytes": None,
+            }
+        if pool_id not in pools_dict:
+            return {
+                "is_v2": True,
+                "pool_id": pool_id,
+                "status": "NOT_IN_REGISTRY",
+                "reason": f"Pool {pool_id} not found in pool_registry",
+                "leg_bytes": None,
+            }
+        factory = meta.get("factory")
+        fee_bps, fee_status, fee_reason = resolve_v2_leg_fee_bps(factory, fee_table=table)
+        if fee_status != "OK":
+            return {
+                "is_v2": True,
+                "pool_id": pool_id,
+                "status": "FEE_UNKNOWN",
+                "reason": fee_reason,
+                "factory": str(factory).lower() if factory else None,
+                "leg_bytes": None,
+            }
+        leg_bytes = encode_v2_leg(pool_id, fee_bps)
+        return {
+            "is_v2": True,
+            "pool_id": pool_id,
+            "status": "RESOLVED",
+            "reason": None,
+            "factory": str(factory).lower(),
+            "fee_bps": fee_bps,
+            "leg_bytes": leg_bytes,
+        }
+
+    leg_a_res = _resolve_leg(pool_a_id, meta_a)
+    leg_b_res = _resolve_leg(pool_b_id, meta_b)
+
+    any_v2 = leg_a_res["is_v2"] or leg_b_res["is_v2"]
+    all_resolved = (
+        (not leg_a_res["is_v2"] or leg_a_res["status"] == "RESOLVED")
+        and (not leg_b_res["is_v2"] or leg_b_res["status"] == "RESOLVED")
+    )
+
+    reasons: List[str] = []
+    if leg_a_res["is_v2"] and leg_a_res["status"] != "RESOLVED":
+        reasons.append(f"LegA: {leg_a_res['status']}: {leg_a_res['reason']}")
+    if leg_b_res["is_v2"] and leg_b_res["status"] != "RESOLVED":
+        reasons.append(f"LegB: {leg_b_res['status']}: {leg_b_res['reason']}")
+
+    return {
+        "has_v2_leg": any_v2,
+        "all_resolved": all_resolved,
+        "leg_a": leg_a_res,
+        "leg_b": leg_b_res,
+        "unresolved_reason": "; ".join(reasons) if reasons else None,
+    }
+
+# --- End R14-EXECV2 section -------------------------------------------------------------------
 
 
 def get_exec_sim_v4_runtime_bytecode(solc_bin: Optional[str] = None) -> str:
