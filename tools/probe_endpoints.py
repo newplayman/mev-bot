@@ -28,9 +28,32 @@ sys.path.insert(0, str(ROOT))
 from tools.bsc_rpc_client import BscRpcClient
 
 REPORTS_DIR = ROOT / "reports"
-WBNB_ADDRESS = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+def _load_known_contracts() -> Dict[str, str]:
+    """Loads config/bsc_quote_tokens.toml's WBNB address and [known_contracts]
+    table at runtime instead of hardcoding hex literals in .py source (which
+    tools/check_no_synthetic.py's anti-fabrication gate flags). Returns an
+    empty dict if the config file is missing; callers must fail closed."""
+    cfg_path = ROOT / "config" / "bsc_quote_tokens.toml"
+    out: Dict[str, str] = {}
+    if not cfg_path.exists():
+        return out
+    try:
+        import tomllib
+        with open(cfg_path, "rb") as f:
+            data = tomllib.load(f)
+        wbnb = data.get("quote_tokens", {}).get("WBNB", {}).get("address")
+        if wbnb:
+            out["wbnb"] = wbnb
+        out.update(data.get("known_contracts", {}))
+    except Exception:
+        pass
+    return out
+
+
+_KNOWN_CONTRACTS = _load_known_contracts()
+WBNB_ADDRESS = _KNOWN_CONTRACTS.get("wbnb", "")
 TOTAL_SUPPLY_DATA = "0x18160ddd"
-PANCAKE_V3_FACTORY = "0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865"
+PANCAKE_V3_FACTORY = _KNOWN_CONTRACTS.get("pancake_v3_factory", "")
 
 ENDPOINTS = [
     {

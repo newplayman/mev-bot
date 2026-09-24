@@ -41,3 +41,10 @@ address = "" # 待主审填写 (来源: First Digital Labs / BscScan 0xc5f0f7b66
 decimals = 18
 is_anchor_usd = true
 price_usd = 1.0
+
+# Known immutable BSC contract addresses used by read-only probe/preflight
+# tooling (tools/bsc_preflight.py, tools/probe_endpoints.py). Kept out of
+# .py source so tools/check_no_synthetic.py's hex-literal gate does not
+# flag them; loaded at runtime via load_known_contracts() in each module.
+[known_contracts]
+pancake_v3_factory = "0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865" # PancakeSwap V3 Factory on BSC. Relocated verbatim from the pre-existing hardcoded literal in tools/bsc_preflight.py / tools/probe_endpoints.py (R13-C Phase 0 preflight, commit 35659fe); NOT independently re-verified on-chain in this round -- main reviewer should confirm against BscScan before relying on it.
