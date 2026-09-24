@@ -48,10 +48,18 @@ from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
 from tools.v2_quote_adapter import V2QuoteAdapter, SELECTOR_GET_RESERVES
 
-# R14-V2 depth gate: default minimum one-sided USD depth (from block reserves) a V2
-# pool must clear before we spend an eth_call quoting it. Named parameter, not a
-# hardcoded conclusion — execute_precision_quotes() accepts an override.
+# R14-V2 depth gate: default minimum USD depth (from block reserves) a V2 pool must
+# clear before we spend an eth_call quoting it. Named parameter, not a hardcoded
+# conclusion — execute_precision_quotes() accepts an override.
 V2_MIN_DEPTH_USD_DEFAULT = 1000.0
+
+# R14-V2DEPTH: bumped whenever the depth-gate RULE (not just the threshold value)
+# changes semantics, e.g. this fix (one-side-priced pools no longer auto-excluded).
+# Folded into the sampling/resume fingerprint's quote_params so a partial checkpoint
+# written under an older depth rule can never be silently resumed under a new one
+# (old partials lack this field entirely, which the fingerprint comparison already
+# treats as a mismatch).
+V2_DEPTH_RULE_VERSION = 2
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
@@ -1071,6 +1079,10 @@ def execute_precision_quotes(
     v2_fee_inferred_quoted_count = 0
     v2_low_liquidity_exclusions = 0
     v2_depth_unpriced_exclusions = 0
+    # R14-V2DEPTH: breakdown of how a V2 pool's depth was priced, for any candidate that
+    # reached a depth decision (pass or UNSUPPORTED_V2_LOW_LIQUIDITY) — NOT incremented
+    # for UNSUPPORTED_V2_DEPTH_UNPRICED, which by definition has no basis at all.
+    v2_depth_basis_counts: Dict[str, int] = {"BOTH_SIDES": 0, "ONE_SIDE_PRICED": 0}
 
     net_profits: List[float] = []
     # "Including V2-inferred" is a strict superset of net_profits: every verified/exact
@@ -1094,6 +1106,13 @@ def execute_precision_quotes(
             cand_res = dict(resumed_lookup[ep_id])
             quoted_results.append(cand_res)
             st = cand_res.get("status")
+            # R14-V2DEPTH: restore the depth-basis breakdown for any resumed V2 leg that
+            # reached a depth decision (set on both the QUOTED and
+            # UNSUPPORTED_V2_LOW_LIQUIDITY paths live below) — never for
+            # UNSUPPORTED_V2_DEPTH_UNPRICED, which has no basis by definition.
+            resumed_depth_basis = cand_res.get("v2_depth_basis")
+            if resumed_depth_basis:
+                v2_depth_basis_counts[resumed_depth_basis] = v2_depth_basis_counts.get(resumed_depth_basis, 0) + 1
             if st == "QUOTED":
                 net_usdg = cand_res.get("net_profit_usdg")
                 ev_level = cand_res.get("evidence_level")
@@ -1274,9 +1293,13 @@ def execute_precision_quotes(
             r0, r1 = reserves
             depth0 = estimate_v2_leg_usd_depth(meta_leg.get("token0", ""), r0, eth_price)
             depth1 = estimate_v2_leg_usd_depth(meta_leg.get("token1", ""), r1, eth_price)
-            if depth0 is None or depth1 is None:
+
+            if depth0 is None and depth1 is None:
+                # R14-V2DEPTH: only excluded as unpriced when NEITHER side has a
+                # USDG/USDC/WETH pricing rule. A single priced side is handled below
+                # (ONE_SIDE_PRICED) instead of being discarded here.
                 cand_res["status"] = "UNSUPPORTED_V2_DEPTH_UNPRICED"
-                cand_res["reason"] = f"V2 pool {pool_leg} has a reserve side with no USDG/USDC/WETH pricing rule"
+                cand_res["reason"] = f"V2 pool {pool_leg} has neither reserve side priceable (no USDG/USDC/WETH pricing rule on either token)"
                 cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
                 cand_res["fee_verified"] = False
                 cand_res["gross_profit_usdg"] = None
@@ -1285,13 +1308,40 @@ def execute_precision_quotes(
                 v2_depth_excluded = True
                 continue
 
-            cand_res["v2_depth_usd_token0"] = round(depth0, 2)
-            cand_res["v2_depth_usd_token1"] = round(depth1, 2)
-            min_side_depth = min(depth0, depth1)
-            if min_side_depth < v2_min_depth_usd:
+            cand_res["v2_depth_usd_token0"] = round(depth0, 2) if depth0 is not None else None
+            cand_res["v2_depth_usd_token1"] = round(depth1, 2) if depth1 is not None else None
+
+            if depth0 is not None and depth1 is not None:
+                # Both sides priceable: take the more conservative (smaller) side, as
+                # before this fix.
+                depth_basis = "BOTH_SIDES"
+                pool_depth_usd = min(depth0, depth1)
+            else:
+                # R14-V2DEPTH fix: exactly one side priceable used to fall into the same
+                # UNSUPPORTED_V2_DEPTH_UNPRICED bucket as "neither side priceable", which
+                # rejected the vast majority of real V2 candidates (a live re-quote batch
+                # showed 186/200 = 93% excluded this way, virtually all WETH/xxx or
+                # USDG/xxx pairs where "xxx" has no independent USD price in this
+                # codebase). A Uniswap-V2-style constant-product pool holds its two
+                # reserve sides at equal USD value when priced at the pool's own implied
+                # exchange rate (reserve0 * price0 == reserve1 * price1 by definition of
+                # the pool's spot price) — so the one priceable side's USD value is used
+                # as the whole pool's depth estimate, rather than discarding the
+                # candidate outright. This is an approximation (it assumes the pool's own
+                # price is not wildly divergent from fair value, which is exactly the
+                # kind of divergence some of these episodes exist to capture) — it is
+                # therefore recorded via depth_basis="ONE_SIDE_PRICED" so it is never
+                # silently conflated with the more direct BOTH_SIDES measurement.
+                depth_basis = "ONE_SIDE_PRICED"
+                pool_depth_usd = depth0 if depth0 is not None else depth1
+
+            cand_res["v2_depth_basis"] = depth_basis
+            v2_depth_basis_counts[depth_basis] = v2_depth_basis_counts.get(depth_basis, 0) + 1
+
+            if pool_depth_usd < v2_min_depth_usd:
                 cand_res["status"] = "UNSUPPORTED_V2_LOW_LIQUIDITY"
                 cand_res["reason"] = (
-                    f"V2 pool {pool_leg} min one-sided depth ${min_side_depth:,.2f} "
+                    f"V2 pool {pool_leg} depth ${pool_depth_usd:,.2f} (basis={depth_basis}) "
                     f"< v2_min_depth_usd ${v2_min_depth_usd:,.2f}"
                 )
                 cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
@@ -1514,7 +1564,9 @@ def execute_precision_quotes(
         "v2_unsupported_transfer_tax": v2_unsupported_tax_count,
         "v2_low_liquidity_exclusions": v2_low_liquidity_exclusions,
         "v2_depth_unpriced_exclusions": v2_depth_unpriced_exclusions,
+        "v2_depth_basis_counts": dict(v2_depth_basis_counts),
         "v2_min_depth_usd": v2_min_depth_usd,
+        "v2_depth_rule_version": V2_DEPTH_RULE_VERSION,
         "v2_unverified_fee_quoted": v2_unverified_fee_count,
         "v2_fee_inferred_quoted_count": v2_fee_inferred_quoted_count,
         "net_positive_count": net_positive_count,
@@ -1802,7 +1854,7 @@ def run_full_radar(
         samples_per_stratum=samples_per_stratum,
         random_seed=random_seed,
         max_freshness_blocks=max_freshness_blocks,
-        quote_params={"v2_min_depth_usd": v2_min_depth_usd},
+        quote_params={"v2_min_depth_usd": v2_min_depth_usd, "v2_depth_rule_version": V2_DEPTH_RULE_VERSION},
     )
     if resume_partial:
         validate_resume_consistency(resume_partial, current_sampling_meta)
@@ -1915,14 +1967,19 @@ def run_full_radar(
     v2_low_liq = quote_stats["v2_low_liquidity_exclusions"]
     v2_depth_unpriced = quote_stats["v2_depth_unpriced_exclusions"]
     v2_min_depth = quote_stats["v2_min_depth_usd"]
+    v2_depth_basis = quote_stats["v2_depth_basis_counts"]
+    v2_basis_both = v2_depth_basis.get("BOTH_SIDES", 0)
+    v2_basis_one = v2_depth_basis.get("ONE_SIDE_PRICED", 0)
     v2_inferred_n = quote_stats["v2_fee_inferred_quoted_count"]
     n_pos_incl_v2 = quote_stats["net_positive_count_incl_v2_inferred"]
     n_valid_incl_v2 = quote_stats["valid_quoted_incl_v2_inferred"]
     net_pos_pct_incl_v2 = quote_stats["net_positive_percentage_incl_v2_inferred"]
     v2_clause = (
         f"V2 池：{v2_fee_unknown} 组 UNSUPPORTED_V2_FEE_UNKNOWN、{v2_transfer_tax} 组 UNSUPPORTED_V2_TRANSFER_TAX、"
-        f"{v2_low_liq} 组因单侧储备 < ${v2_min_depth:,.2f} 被 UNSUPPORTED_V2_LOW_LIQUIDITY 排除、"
-        f"{v2_depth_unpriced} 组因无法折算 USD 深度被 UNSUPPORTED_V2_DEPTH_UNPRICED 排除；"
+        f"{v2_low_liq} 组深度 < ${v2_min_depth:,.2f} 被 UNSUPPORTED_V2_LOW_LIQUIDITY 排除"
+        f"（深度定价口径：{v2_basis_both} 组两侧均可定价取 min、{v2_basis_one} 组仅单侧可定价、"
+        f"含通过深度门槛的候选在内）、"
+        f"{v2_depth_unpriced} 组因两侧均无法折算 USD 深度被 UNSUPPORTED_V2_DEPTH_UNPRICED 排除；"
         f"另有 {v2_inferred_n} 组以推断费率（evidence_level=V2_FEE_INFERRED）完成报价，未计入上方已验证净正率；"
         f"若并入 V2 推断报价，净正率为 {net_pos_pct_incl_v2}（{n_pos_incl_v2}/{n_total}，已验证+推断共 {n_valid_incl_v2} 组可报价）。"
     )
