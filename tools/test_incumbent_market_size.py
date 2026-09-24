@@ -3,16 +3,20 @@
 """
 tools/test_incumbent_market_size.py
 
-Hermetic Unit & Integration Tests for R14-INCMKT Round 3:
+Hermetic Unit & Integration Tests for R14-INCMKT (rounds 2-4):
+0. Round 4: classify_authentic_cyclic() unified authenticity rule -- 4 zero-network
+   cases (real closed loop, unpriced-token sale, external funding, ETH/WETH identity)
 1. Native ETH leg sign convention: synthetic_test_fixture with Uniswap V4 PoolManager Swap logs
 2. Regression tests for #9 and #12 against real cached RPC logs/receipts (< 1 USDG)
 3. Non-response weight adjustment with RECEIPT_MISSING/ETH_LEG_UNRESOLVED: dual-weight specs
 4. Dynamic report numbers match JSON bit-for-bit
 5. Bootstrap fixed-seed reproducibility
-6. Exclusion of PRICING_SUSPECT and ETH_LEG_UNRESOLVED from main estimate
-7. Degenerate stratum flagging (n < 30)
+6. Round 4: only AUTHENTIC_CYCLIC contributes to the main estimate; every other
+   verdict is quarantined with its own machine-derived reason
+7. Degenerate stratum flagging (n < 30), including the round-4
+   authentic_positive_diagnostics gate
 8. Capture coverage integrity metrics
-9. Capital capacity distribution and profit buckets
+9. Capital capacity distribution and profit buckets (AUTHENTIC_CYCLIC population)
 
 Sealing note (R14-INCMKT round 3, post-audit fix):
 All tests in this file run against the verbatim-extracted minimal fixture set under
@@ -58,10 +62,15 @@ from incumbent_reaccount import (
 )
 from incumbent_market_size import (
     audit_extreme_values,
+    classify_authentic_cyclic,
     compute_percentiles,
     compute_stratified_ht_and_bootstrap_ci,
     load_capture_coverage_ratios,
     run_pipeline,
+    UNIV4_SWAP_TOPIC as MS_UNIV4_SWAP_TOPIC,
+    WETH_ADDR,
+    USDG_ADDR,
+    ZERO_ADDR,
 )
 from incumbent_fetch_receipts import (
     load_candidate_hashes,
@@ -86,6 +95,122 @@ def _run_fixture_pipeline(tmp_path: Path, **overrides):
     )
     kwargs.update(overrides)
     return run_pipeline(**kwargs)
+
+
+def _signed_hex32(value: int) -> str:
+    """Encodes a signed int into a 32-byte (64 hex char) two's-complement word,
+    matching the Uniswap V4 PoolManager Swap log's amount0/amount1 encoding."""
+    if value < 0:
+        value = (1 << 256) + value
+    return f"{value:064x}"
+
+
+def _v4_swap_log(pool_id: str, amount0: int, amount1: int) -> Dict[str, Any]:
+    return {
+        "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "topics": [MS_UNIV4_SWAP_TOPIC, pool_id],
+        "data": "0x" + _signed_hex32(amount0) + _signed_hex32(amount1),
+    }
+
+
+def test_classify_authentic_cyclic_real_closed_loop():
+    """
+    Requirement (f), zero-network unit test 1/4: a genuine closed-loop V4
+    native-ETH round trip -- one priced token (ETH/WETH) with a non-dust net
+    delta, the swap's other leg netting to dust, no external funding -- must
+    classify AUTHENTIC_CYCLIC and keep the engine's own net_profit_usdg.
+    """
+    pool_id = "0x" + "11" * 32
+    pool_registry = {pool_id: {"status": "RESOLVED", "token0": ZERO_ADDR, "token1": USDG_ADDR}}
+    # amount1 == 0: the swap's other (USDG) leg carries no value in this fixture,
+    # so it never becomes a second "significant" token.
+    receipt = {"logs": [_v4_swap_log(pool_id, amount0=5 * 10**16, amount1=0)]}
+    tx_meta = {
+        "reaccount_status": "REACCOUNTED",
+        "classification": "CYCLIC_ARBITRAGE",
+        "asset_breakdown": {"tx_value_wei": 0},
+        # amount0 of a ZERO_ADDR-token0 pool is what reaccount_single_transaction
+        # already merges into token_deltas_raw[WETH_ADDR]; simulate that merge here
+        # rather than re-deriving it, since classify_authentic_cyclic intentionally
+        # skips re-adding amount0 for such pools to avoid double-counting it.
+        "token_deltas_raw": {WETH_ADDR: 5 * 10**16},
+        "net_profit_usdg": 12.34,
+    }
+    result = classify_authentic_cyclic(tx_meta, receipt, pool_registry, priced_tokens=set())
+    assert result["authentic_verdict"] == "AUTHENTIC_CYCLIC"
+    assert result["authentic_net_profit_usdg"] == 12.34
+
+
+def test_classify_authentic_cyclic_unpriced_outflow_sale():
+    """
+    Requirement (f), zero-network unit test 2/4: receiving ETH from a V4 swap
+    while paying out a large amount of an unpriced ERC-20 token in the SAME
+    swap log's amount1 -- the real tx 0x567b09ed... / JEVHUB pattern from
+    R14-INCMKT round 3 section 3.2, which
+    tools/incumbent_reaccount.py's amount0-only decoding never saw at all -- must
+    classify UNPRICED_OUTFLOW, not AUTHENTIC_CYCLIC.
+    """
+    pool_id = "0x" + "22" * 32
+    unpriced_token = "0x" + "aa" * 20
+    pool_registry = {pool_id: {"status": "RESOLVED", "token0": ZERO_ADDR, "token1": unpriced_token}}
+    receipt = {"logs": [_v4_swap_log(pool_id, amount0=2 * 10**16, amount1=-3_000_000 * 10**18)]}
+    tx_meta = {
+        "reaccount_status": "REACCOUNTED",
+        "classification": "CYCLIC_ARBITRAGE",
+        "asset_breakdown": {"tx_value_wei": 0},
+        "token_deltas_raw": {WETH_ADDR: 2 * 10**16},
+        "net_profit_usdg": 50.0,
+    }
+    result = classify_authentic_cyclic(tx_meta, receipt, pool_registry, priced_tokens=set())
+    assert result["authentic_verdict"] == "UNPRICED_OUTFLOW"
+    assert result["authentic_net_profit_usdg"] is None
+    assert unpriced_token in result["authentic_reason"]
+
+
+def test_classify_authentic_cyclic_external_funding():
+    """
+    Requirement (f), zero-network unit test 3/4: a nonzero
+    asset_breakdown.tx_value_wei (the sender attached native ETH / msg.value to
+    fund the call) means the loop was not self-funded, regardless of how clean
+    the rest of the accounting looks -- must classify EXTERNAL_FUNDING.
+    """
+    tx_meta = {
+        "reaccount_status": "REACCOUNTED",
+        "classification": "CYCLIC_ARBITRAGE",
+        "asset_breakdown": {"tx_value_wei": 10**16},
+        "token_deltas_raw": {WETH_ADDR: 5 * 10**16},
+        "net_profit_usdg": 5.0,
+    }
+    result = classify_authentic_cyclic(tx_meta, receipt=None, pool_registry={}, priced_tokens=set())
+    assert result["authentic_verdict"] == "EXTERNAL_FUNDING"
+    assert result["authentic_net_profit_usdg"] is None
+
+
+def test_classify_authentic_cyclic_eth_weth_treated_as_one_identity():
+    """
+    Requirement (f), zero-network unit test 4/4: a native-ETH V4 leg (address
+    ZERO_ADDR) and an existing WETH_ADDR entry in token_deltas_raw (simulating a
+    real ERC20 WETH Transfer leg elsewhere in the same tx) must fold into ONE
+    token identity, not two -- otherwise this would wrongly classify
+    NON_CYCLIC_TRANSFER (two distinct priced tokens) instead of AUTHENTIC_CYCLIC.
+    """
+    pool_id = "0x" + "33" * 32
+    erc20_addr = "0x" + "bb" * 20
+    # token1 == ZERO_ADDR here (native ETH is the pool's *second* currency this
+    # time) specifically to exercise the ZERO_ADDR -> WETH_ADDR canonicalization
+    # against an ALREADY-present WETH_ADDR entry from token_deltas_raw.
+    pool_registry = {pool_id: {"status": "RESOLVED", "token0": erc20_addr, "token1": ZERO_ADDR}}
+    receipt = {"logs": [_v4_swap_log(pool_id, amount0=0, amount1=2 * 10**16)]}
+    tx_meta = {
+        "reaccount_status": "REACCOUNTED",
+        "classification": "CYCLIC_ARBITRAGE",
+        "asset_breakdown": {"tx_value_wei": 0},
+        "token_deltas_raw": {WETH_ADDR: -1 * 10**16},
+        "net_profit_usdg": 3.0,
+    }
+    result = classify_authentic_cyclic(tx_meta, receipt, pool_registry, priced_tokens=set())
+    assert result["authentic_verdict"] == "AUTHENTIC_CYCLIC"
+    assert result["authentic_net_profit_usdg"] == 3.0
 
 
 def test_v4_swap_native_eth_sign_convention():
@@ -404,28 +529,39 @@ def test_markdown_rendered_numbers_match_json(tmp_path: Path):
 
 
 def test_pricing_suspect_and_unresolved_excluded_from_main_estimate(tmp_path: Path):
-    """Requirement: PRICING_SUSPECT and ETH_LEG_UNRESOLVED transactions must be excluded from main estimate."""
+    """
+    Round 4 requirement: only authentic_verdict == AUTHENTIC_CYCLIC contributes to
+    the main estimate. Every other REACCOUNTED-but-not-authentic sample (round 4
+    categories: UNPRICED_OUTFLOW/UNPRICED_INFLOW/NON_CYCLIC_TRANSFER/EXTERNAL_FUNDING)
+    is quarantined; RECEIPT_MISSING/ETH_LEG_UNRESOLVED/ZERO_DELTA/TX_REVERTED are not
+    "suspect", they simply never had a real closed-loop candidate to evaluate.
+    """
     report = _run_fixture_pipeline(tmp_path)
 
     suspect_info = report["pricing_suspect_quarantine"]
     assert suspect_info["policy"] == "EXCLUDED_FROM_MAIN_ESTIMATE"
-    assert suspect_info["total_suspect_transactions"] == 12
 
-    # Check summary counts (fixture scale: see PROVENANCE.md)
+    # Check summary counts (fixture scale: see PROVENANCE.md; recomputed by the
+    # round-4 classify_authentic_cyclic() pass, not hand-picked)
     summary = report["sample_summary"]
+    verdict_counts = summary["authentic_verdict_counts"]
     assert summary["eth_leg_unresolved_count"] == 137
     assert summary["receipt_missing_count"] == 81
-    assert summary["clean_cyclic_sample_count"] == 28
-    assert summary["pricing_suspect_count"] == 12
+    assert summary["clean_cyclic_sample_count"] == verdict_counts["AUTHENTIC_CYCLIC"] == 7
+    non_quarantine = {"AUTHENTIC_CYCLIC", "RECEIPT_MISSING", "ETH_LEG_UNRESOLVED", "TX_REVERTED", "ZERO_DELTA"}
+    expected_quarantine = sum(c for v, c in verdict_counts.items() if v not in non_quarantine)
+    assert summary["pricing_suspect_count"] == suspect_info["total_suspect_transactions"] == expected_quarantine
+    assert expected_quarantine > 0
 
-    # Top-10 positive profit audit & #01 conclusion (the real top-10 hashes are
-    # forced into the fixture verbatim, so this reproduces the real R3 finding)
+    # Top-10 positive-*reported*-profit audit & #01 (the real top-10 hashes are
+    # forced into the fixture verbatim, so this reproduces the real R3/R4 finding
+    # that a JEVHUB-style unpriced-token sale masquerades as pure ETH profit)
     top10_audit = report.get("top10_positive_audit", {})
     assert top10_audit["suspect_outflow_count"] == 7
     assert top10_audit["authentic_count"] == 3
     tx1 = top10_audit.get("tx_01_conclusion", {})
     assert "567b09ed" in tx1["tx_hash"].lower()
-    assert tx1["audit_verdict"] == "PRICING_SUSPECT_OUTFLOW_UNPRICED"
+    assert tx1["audit_verdict"] == "UNPRICED_OUTFLOW"
     assert tx1["net_profit_usdg"] > 60.0
     assert "JEVHUB" in tx1["unpriced_token_paid"]
 
@@ -450,20 +586,34 @@ def test_small_sample_marked_degenerate(tmp_path: Path):
     assert entry_23["ht_expanded_all_cyclic_usdg"] is not None
 
 
+def _synthetic_classified_samples_by_date():
+    """
+    Small, fully synthetic (zero-network, zero-fixture-dependency) classified
+    sample set for testing compute_stratified_ht_and_bootstrap_ci() in isolation.
+    Round 4 change: this function now reads authentic_verdict/authentic_net_profit_usdg
+    directly (produced upstream by classify_all_samples()), so the reproducibility
+    test no longer needs real receipts/logs -- it only needs to exercise the RNG.
+    """
+    def mk(tx_hash, date, verdict, profit, contract="0xcontract1"):
+        return {
+            "tx_hash": tx_hash,
+            "date": date,
+            "reaccount_status": "RECEIPT_MISSING" if verdict == "RECEIPT_MISSING" else "REACCOUNTED",
+            "authentic_verdict": verdict,
+            "authentic_net_profit_usdg": profit,
+            "contract_address": contract,
+        }
+
+    samples_23 = [mk(f"0x23_{i:03d}", "2026-09-23", "AUTHENTIC_CYCLIC", 1.0 + i) for i in range(40)]
+    samples_23 += [mk(f"0x23_np_{i:03d}", "2026-09-23", "UNPRICED_OUTFLOW", None) for i in range(10)]
+    samples_22 = [mk(f"0x22_{i:03d}", "2026-09-22", "AUTHENTIC_CYCLIC", 2.0 + i) for i in range(5)]
+    return {"2026-09-22": samples_22, "2026-09-23": samples_23}
+
+
 def test_bootstrap_fixed_seed_reproducibility():
     """Requirement: Bootstrap with fixed seed must be strictly reproducible."""
-    with open(FIXTURE_CANDIDATES, "r", encoding="utf-8") as f:
-        cand_data = json.load(f)
-    pop_by_date = cand_data.get("dates_breakdown", {})
-
-    with open(FIXTURE_CACHED_ANALYZED, "r", encoding="utf-8") as f:
-        cached_data = json.load(f)
-    samples = cached_data["analyzed_txs"]
-
-    samples_by_date = {
-        "2026-09-22": [t for t in samples if t.get("date") == "2026-09-22"],
-        "2026-09-23": [t for t in samples if t.get("date") == "2026-09-23"],
-    }
+    samples_by_date = _synthetic_classified_samples_by_date()
+    pop_by_date = {"2026-09-22": 6374, "2026-09-23": 405398}
 
     res1 = compute_stratified_ht_and_bootstrap_ci(
         samples_by_date, pop_by_date, n_bootstrap=200, seed=42
@@ -479,6 +629,33 @@ def test_bootstrap_fixed_seed_reproducibility():
     assert res1["positive_winners_profit_usdg"]["point_estimate"] == res2["positive_winners_profit_usdg"]["point_estimate"]
     assert res1["positive_winners_profit_usdg"]["ci_95_lower"] == res2["positive_winners_profit_usdg"]["ci_95_lower"]
     assert res1["positive_winners_profit_usdg"]["ci_95_upper"] == res2["positive_winners_profit_usdg"]["ci_95_upper"]
+
+    # Sanity: point_estimate must be strictly positive and deterministic (all 40
+    # synthetic 09-23 samples are AUTHENTIC_CYCLIC with a positive profit).
+    assert res1["positive_winners_profit_usdg"]["point_estimate"] > 0
+
+
+def test_concentration_top10_share_never_exceeds_100_percent():
+    """
+    Round 4 fix: tools/incumbent_market_size.py:compute_stratified_ht_and_bootstrap_ci
+    used to accumulate contract_ht_totals (concentration_top10's numerator) from
+    EVERY date stratum unconditionally, while total_ht_pos (its denominator) only
+    summed non-degenerate strata -- so a DEGENERATE stratum's huge HT weight could
+    leak into the numerator without ever entering the denominator, producing
+    top10_market_share_pct > 100%. This test constructs exactly that shape (a tiny
+    degenerate 09-22 stratum with a huge weight, and a real 09-23 stratum) and
+    asserts the share is now a valid percentage.
+    """
+    samples_by_date = _synthetic_classified_samples_by_date()
+    pop_by_date = {"2026-09-22": 6374, "2026-09-23": 405398}
+
+    result = compute_stratified_ht_and_bootstrap_ci(samples_by_date, pop_by_date, n_bootstrap=50, seed=1)
+    top10 = result["concentration_top10"]
+    assert 0.0 <= top10["top10_market_share_pct"] <= 100.0
+    # The numerator must be a subset sum of the denominator's own contributing set.
+    assert top10["top10_positive_profit_sum_usdg"] <= result["positive_winners_profit_usdg"]["point_estimate"] + 0.05
+    # 09-22 is degenerate (n_eff=5 < 30) and must not appear in top10_contracts at all.
+    assert result["estimation_design"]["strata"]["2026-09-22"]["is_degenerate"] is True
 
 
 def test_custom_registry_parameter(tmp_path: Path):
