@@ -47,6 +47,20 @@ from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
 from tools.v2_quote_adapter import V2QuoteAdapter, SELECTOR_GET_RESERVES
+# R14-TAXPROBE: reuses the SAME state-override probe mechanism already reviewed and
+# shipped for R14-EXECV (tools/exec_verify_candidates.py imports these same three names
+# from this same module) rather than reinventing it. TARGET_OVERRIDE_ADDR here is
+# aliased to TAX_PROBE_OVERRIDE_ADDR: it happens to be the same literal scratch address
+# as this file's own STATE_OVERRIDE_ADDR, but that is not a collision -- eth_call state
+# overrides are per-call and never persisted, and the two are never used within the same
+# eth_call (the roundtrip quoter override and the tax-probe override are always separate
+# calls).
+from tools.r13h4_exec_sim import (
+    TARGET_OVERRIDE_ADDR as TAX_PROBE_OVERRIDE_ADDR,
+    get_exec_sim_runtime_bytecode,
+    probe_storage_slot,
+    test_transfer_tax,
+)
 
 # R14-V2 depth gate: default minimum USD depth (from block reserves) a V2 pool must
 # clear before we spend an eth_call quoting it. Named parameter, not a hardcoded
@@ -76,6 +90,36 @@ V2_DEPTH_RULE_VERSION = 2
 # does not assert which cap value is "correct" for any given run — it is a parameter
 # with this documented empirical origin, not a hardcoded verdict.
 MAX_EXCESS_BPS_DEFAULT = 50000.0
+
+# R14-TAXPROBE: the existing UNSUPPORTED_V2_TRANSFER_TAX check
+# (tools/v2_quote_adapter.py V2QuoteAdapter.has_transfer_tax, ~line 151-176) is a PURE
+# registry-metadata lookup -- it returns True only if resolved_pools already carries an
+# is_fee_on_transfer/has_tax/transfer_tax/tax_bps flag for the pool or token, which
+# nothing in this codebase ever populates from a real on-chain measurement. It has zero
+# ability to catch a token nobody has manually flagged. Execution-level verification
+# (~/r14_artifacts/v2exec/V2_EXEC_VERIFY.json, read-only) found exactly this: 36/60
+# executed candidates reverted "UniswapV2: K", 100% of them with the tax-bearing base
+# token (NET 0xca9c78dd... 5%, 0x20024e48...7777 3%) being pushed INTO the real V2 pool
+# as the second leg's input -- a real transfer tax the static registry never recorded.
+# The probe below replaces "trust the registry" with "measure the real contract", using
+# the exact same ExecSimArb.probeTransfer state-override mechanism already reviewed and
+# shipped for R14-EXECV (tools.r13h4_exec_sim, imported above) rather than a new one.
+#
+# Representative probe amount: a percentage-based fee-on-transfer's received/sent ratio
+# is scale-invariant, so this does not need the token's real decimals() queried first
+# (an extra eth_call) -- any consistent nonzero probe amount detects the same tax ratio.
+V2_TAX_PROBE_AMOUNT_DEFAULT = 10**18
+
+# Tolerance in basis points: a received/sent shortfall of MORE than this many bps is
+# treated as a real transfer tax. Default 1 bps allows for integer-rounding noise in the
+# probed token's own arithmetic without requiring an exact 100.00% pass-through.
+V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT = 1.0
+
+# Bumped whenever the PROBE MECHANISM itself changes semantics (not just the amount/
+# tolerance parameters, which are already separately fingerprinted) -- mirrors
+# V2_DEPTH_RULE_VERSION's precedent so a partial checkpoint written under an older probe
+# implementation can never be silently resumed under a new one.
+V2_TAX_PROBE_RULE_VERSION = 1
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
@@ -125,6 +169,81 @@ def estimate_v2_leg_usd_depth(token_addr: str, raw_reserve: int, eth_price: floa
     if norm == WETH_ADDR:
         return (raw_reserve / 10**18) * eth_price
     return None
+
+
+_EXEC_SIM_RUNTIME_BYTECODE: Optional[str] = None
+
+
+def get_cached_exec_sim_runtime_bytecode() -> str:
+    """
+    tools.r13h4_exec_sim.get_exec_sim_runtime_bytecode() recompiles ExecSimArb.sol via a
+    fresh solc subprocess on every call (it has no cache of its own) — this wrapper
+    memoizes it at module scope for a single process run, mirroring get_quoter_bytecode's
+    own _RUNTIME_BYTECODE caching pattern in this same file.
+    """
+    global _EXEC_SIM_RUNTIME_BYTECODE
+    if _EXEC_SIM_RUNTIME_BYTECODE is None:
+        _EXEC_SIM_RUNTIME_BYTECODE = get_exec_sim_runtime_bytecode()
+    return _EXEC_SIM_RUNTIME_BYTECODE
+
+
+def probe_v2_token_transfer_to_pool(
+    client: Any,
+    exec_sim_bytecode: str,
+    token_addr: str,
+    recipient_addr: str,
+    slot_cache: Dict[str, Tuple[Optional[int], str]],
+    probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+) -> Dict[str, Any]:
+    """
+    R14-TAXPROBE: real on-chain transfer-tax probe for a single (token, recipient) pair,
+    via tools.r13h4_exec_sim.probe_storage_slot + test_transfer_tax (the same
+    ExecSimArb.probeTransfer state-override mechanism already reviewed/shipped for
+    R14-EXECV — see this module's import block). `recipient_addr` should be the REAL V2
+    pool address the token would actually be transferred into (not an arbitrary
+    address): a token's tax logic can be recipient-specific (e.g. only taxing transfers
+    into a recognized pair address), so testing against the wrong recipient would be as
+    invalid a measurement as never testing at all.
+
+    `slot_cache` (keyed by token address only — the storage slot is a property of the
+    TOKEN contract, independent of recipient) should be threaded through by the caller
+    so repeated tokens across candidates don't repeat the up-to-~25-eth_call slot search.
+    The caller is separately responsible for caching the returned probe result itself,
+    keyed by (token, recipient) — this function makes no caching decision for that pair.
+
+    Returns {"status": "OK", "sent": int, "received": int, "deficit_bps": float} on a
+    valid measurement, or {"status": "SLOT_PROBE_FAILED" | "TAX_PROBE_FAILED", "sent":
+    None|int, "received": None|int, "deficit_bps": None} when the measurement itself
+    could not be trusted. In particular, `sent == 0` (the exec-sim never actually held
+    or moved the probed amount, so nothing was measured) is deliberately classified
+    TAX_PROBE_FAILED, NOT "0% tax" — test_transfer_tax's own is_fee_on_transfer/
+    tax_percentage fields default to a false-negative (0%, not fee-on-transfer) when
+    sent==0, which this wrapper does not trust or forward.
+    """
+    token_norm = token_addr.lower()
+    recipient_norm = recipient_addr.lower()
+
+    if token_norm not in slot_cache:
+        slot_num, slot_key, _notes = probe_storage_slot(client, token_norm, TAX_PROBE_OVERRIDE_ADDR, max_slots=20)
+        slot_cache[token_norm] = (slot_num, slot_key)
+    slot_num, slot_key = slot_cache[token_norm]
+
+    if slot_num is None or not slot_key:
+        return {"status": "SLOT_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    raw_result = test_transfer_tax(client, exec_sim_bytecode, token_norm, slot_key, recipient_norm, probe_amount)
+    if "error" in raw_result:
+        return {"status": "TAX_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    sent = int(raw_result["sent"])
+    received = int(raw_result["received"])
+    if sent == 0:
+        # Invalid measurement: the probe never actually moved a nonzero amount, so no
+        # tax ratio can be computed from it. Must not be interpreted as "0% tax".
+        return {"status": "TAX_PROBE_FAILED", "sent": sent, "received": received, "deficit_bps": None}
+
+    deficit_bps = (sent - received) / sent * 10000.0
+    return {"status": "OK", "sent": sent, "received": received, "deficit_bps": deficit_bps}
 
 
 def calc_selector(sig: str) -> str:
@@ -1167,6 +1286,8 @@ def execute_precision_quotes(
     resumed_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
     quoter_sol_file: Path = QUOTER_SOL_FILE,
     v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
+    v2_tax_probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+    v2_tax_tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Executes precision on-chain quotes on sampled candidates at open_block blockHash.
@@ -1184,6 +1305,13 @@ def execute_precision_quotes(
       the roundtrip quoter contract already computes (real getReserves() at this block);
       they are tagged evidence_level="V2_FEE_INFERRED" and reported separately from the
       verified-only headline numbers (R14-V2 Requirement B.2).
+    - V2 legs additionally get a REAL on-chain transfer-tax probe (R14-TAXPROBE) against
+      each of the pool's own tokens, recipient=the real pool address, via
+      probe_v2_token_transfer_to_pool -- this replaces trusting the static registry-flag
+      check (v2_adapter.has_transfer_tax, still run first as a free 0-RPC fast path) for
+      tokens nobody has manually flagged. A measured tax beyond v2_tax_tolerance_bps, or
+      a failed/untrustworthy measurement (sent==0), excludes the candidate as
+      UNSUPPORTED_TRANSFER_TAX -- never silently treated as tax-free.
     """
     resumed_lookup = resumed_lookup or {}
     print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates (resumed: {len(resumed_lookup)})...")
@@ -1194,6 +1322,8 @@ def execute_precision_quotes(
     block_hash_cache: Dict[int, Tuple[str, int]] = {}
     price_cache: Dict[str, float] = {}
     v2_reserve_cache: Dict[Tuple[str, str], Optional[Tuple[int, int]]] = {}
+    v2_tax_slot_cache: Dict[str, Tuple[Optional[int], str]] = {}
+    v2_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
     quoted_results: List[Dict[str, Any]] = []
     net_positive_count = 0
@@ -1210,6 +1340,15 @@ def execute_precision_quotes(
     # reached a depth decision (pass or UNSUPPORTED_V2_LOW_LIQUIDITY) — NOT incremented
     # for UNSUPPORTED_V2_DEPTH_UNPRICED, which by definition has no basis at all.
     v2_depth_basis_counts: Dict[str, int] = {"BOTH_SIDES": 0, "ONE_SIDE_PRICED": 0}
+    # R14-TAXPROBE: candidates excluded by the REAL on-chain probe (as opposed to
+    # v2_unsupported_tax_count, which is the pre-existing 0-RPC static-registry-flag
+    # check). probe_failed is tracked separately from a genuinely measured tax, since
+    # "we could not measure it" and "we measured a real tax" are different findings.
+    v2_transfer_tax_probe_excluded_count = 0
+    v2_tax_probe_failed_count = 0
+    # Per-token breakdown for the report: {token: {"excluded_count", "probe_failed_count",
+    # "samples": [{"recipient", "deficit_bps"}, ...]}}.
+    v2_tax_exclusions_by_token: Dict[str, Dict[str, Any]] = {}
 
     net_profits: List[float] = []
     # "Including V2-inferred" is a strict superset of net_profits: every verified/exact
@@ -1274,6 +1413,31 @@ def execute_precision_quotes(
                 v2_low_liquidity_exclusions += 1
             elif st == "UNSUPPORTED_V2_DEPTH_UNPRICED":
                 v2_depth_unpriced_exclusions += 1
+            elif st == "UNSUPPORTED_TRANSFER_TAX":
+                # R14-TAXPROBE: restore the main counter and the per-token breakdown from
+                # the checkpointed record's own fields (never re-probed on resume).
+                resumed_tok = cand_res.get("v2_transfer_tax_token")
+                resumed_recipient = cand_res.get("v2_transfer_tax_recipient")
+                resumed_deficit = cand_res.get("v2_transfer_tax_deficit_bps")
+                resumed_probe_status = cand_res.get("v2_transfer_tax_probe_status")
+                if resumed_probe_status:
+                    v2_tax_probe_failed_count += 1
+                else:
+                    v2_transfer_tax_probe_excluded_count += 1
+                if resumed_tok:
+                    token_stats = v2_tax_exclusions_by_token.setdefault(
+                        resumed_tok, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
+                    )
+                    if resumed_probe_status:
+                        token_stats["probe_failed_count"] += 1
+                    else:
+                        token_stats["excluded_count"] += 1
+                        if resumed_deficit is not None and not any(
+                            s["recipient"] == resumed_recipient for s in token_stats["samples"]
+                        ):
+                            token_stats["samples"].append(
+                                {"recipient": resumed_recipient, "deficit_bps": resumed_deficit}
+                            )
             continue
 
         b_num = cand["open_block"]
@@ -1479,6 +1643,89 @@ def execute_precision_quotes(
                 v2_depth_excluded = True
 
         if v2_depth_excluded:
+            quoted_results.append(cand_res)
+            newly_quoted_count += 1
+            if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                write_checkpoint_atomic(checkpoint_path, quoted_results)
+                print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+            continue
+
+        # --- R14-TAXPROBE: real on-chain transfer-tax probe for V2 legs ---
+        # The static registry-flag check above (v2_adapter.has_transfer_tax, 0 RPC) only
+        # catches tokens someone already manually annotated. This probes the pool's own
+        # two tokens' ACTUAL transfer behavior when sent to the real pool address, via
+        # the same ExecSimArb.probeTransfer mechanism already reviewed/shipped for
+        # R14-EXECV. Only runs for V2 legs that already cleared the (cheaper) depth gate.
+        v2_tax_excluded = False
+        for is_v2_leg, meta_leg, pool_leg in ((is_v2_a, meta_a, p_a), (is_v2_b, meta_b, p_b)):
+            if not is_v2_leg or v2_tax_excluded:
+                continue
+
+            for tok in (meta_leg.get("token0", ""), meta_leg.get("token1", "")):
+                tok_norm = str(tok).lower()
+                if not tok_norm:
+                    continue
+
+                cache_key = (tok_norm, pool_leg)
+                if cache_key in v2_tax_probe_cache:
+                    probe_result = v2_tax_probe_cache[cache_key]
+                else:
+                    probe_result = probe_v2_token_transfer_to_pool(
+                        client=client,
+                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                        token_addr=tok_norm,
+                        recipient_addr=pool_leg,
+                        slot_cache=v2_tax_slot_cache,
+                        probe_amount=v2_tax_probe_amount,
+                    )
+                    v2_tax_probe_cache[cache_key] = probe_result
+
+                token_stats = v2_tax_exclusions_by_token.setdefault(
+                    tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
+                )
+
+                if probe_result["status"] == "OK" and probe_result["deficit_bps"] > v2_tax_tolerance_bps:
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Real on-chain probe: token {tok_norm} transferred to pool {pool_leg} loses "
+                        f"{probe_result['deficit_bps']:.4f} bps (sent={probe_result['sent']}, "
+                        f"received={probe_result['received']}) > tolerance {v2_tax_tolerance_bps:.4f} bps"
+                    )
+                    cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v2_transfer_tax_token"] = tok_norm
+                    cand_res["v2_transfer_tax_recipient"] = pool_leg
+                    cand_res["v2_transfer_tax_deficit_bps"] = round(probe_result["deficit_bps"], 4)
+                    v2_transfer_tax_probe_excluded_count += 1
+                    token_stats["excluded_count"] += 1
+                    if not any(s["recipient"] == pool_leg for s in token_stats["samples"]):
+                        token_stats["samples"].append(
+                            {"recipient": pool_leg, "deficit_bps": round(probe_result["deficit_bps"], 4)}
+                        )
+                    v2_tax_excluded = True
+                    break
+                elif probe_result["status"] != "OK":
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Transfer-tax probe for token {tok_norm} -> pool {pool_leg} could not be "
+                        f"trusted (status={probe_result['status']}); excluded conservatively, never "
+                        f"treated as tax-free."
+                    )
+                    cand_res["model_family"] = "V2_CONSTANT_PRODUCT"
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v2_transfer_tax_token"] = tok_norm
+                    cand_res["v2_transfer_tax_recipient"] = pool_leg
+                    cand_res["v2_transfer_tax_probe_status"] = probe_result["status"]
+                    v2_tax_probe_failed_count += 1
+                    token_stats["probe_failed_count"] += 1
+                    v2_tax_excluded = True
+                    break
+
+        if v2_tax_excluded:
             quoted_results.append(cand_res)
             newly_quoted_count += 1
             if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
@@ -1694,6 +1941,16 @@ def execute_precision_quotes(
         "v2_depth_basis_counts": dict(v2_depth_basis_counts),
         "v2_min_depth_usd": v2_min_depth_usd,
         "v2_depth_rule_version": V2_DEPTH_RULE_VERSION,
+        # R14-TAXPROBE: excluded by the REAL on-chain probe, separate from
+        # v2_unsupported_transfer_tax above (the pre-existing 0-RPC static-registry-flag
+        # check). v2_tax_probe_failed_count is tracked separately from a genuinely
+        # measured tax (see probe_v2_token_transfer_to_pool's docstring: sent==0 is a
+        # failed measurement, never "0% tax").
+        "v2_transfer_tax_probe_excluded_count": v2_transfer_tax_probe_excluded_count,
+        "v2_tax_probe_failed_count": v2_tax_probe_failed_count,
+        "v2_tax_probe_amount": v2_tax_probe_amount,
+        "v2_tax_tolerance_bps": v2_tax_tolerance_bps,
+        "v2_transfer_tax_exclusions_by_token": v2_tax_exclusions_by_token,
         "v2_unverified_fee_quoted": v2_unverified_fee_count,
         "v2_fee_inferred_quoted_count": v2_fee_inferred_quoted_count,
         "net_positive_count": net_positive_count,
@@ -1894,6 +2151,8 @@ def run_full_radar(
     client: Optional[AlchemyAuditClient] = None,
     v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
     max_excess_bps: float = MAX_EXCESS_BPS_DEFAULT,
+    v2_tax_probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+    v2_tax_tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
 ) -> Dict[str, Any]:
     """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
     print("=" * 70)
@@ -1998,7 +2257,13 @@ def run_full_radar(
         random_seed=random_seed,
         max_freshness_blocks=max_freshness_blocks,
         max_excess_bps=max_excess_bps,
-        quote_params={"v2_min_depth_usd": v2_min_depth_usd, "v2_depth_rule_version": V2_DEPTH_RULE_VERSION},
+        quote_params={
+            "v2_min_depth_usd": v2_min_depth_usd,
+            "v2_depth_rule_version": V2_DEPTH_RULE_VERSION,
+            "v2_tax_probe_amount": v2_tax_probe_amount,
+            "v2_tax_tolerance_bps": v2_tax_tolerance_bps,
+            "v2_tax_probe_rule_version": V2_TAX_PROBE_RULE_VERSION,
+        },
     )
     if resume_partial:
         validate_resume_consistency(resume_partial, current_sampling_meta)
@@ -2018,6 +2283,8 @@ def run_full_radar(
         resumed_lookup=resumed_lookup,
         quoter_sol_file=quoter_sol_file,
         v2_min_depth_usd=v2_min_depth_usd,
+        v2_tax_probe_amount=v2_tax_probe_amount,
+        v2_tax_tolerance_bps=v2_tax_tolerance_bps,
     )
 
     # 8. Persist quote details BEFORE extrapolation (so quotes are NEVER lost even on unhandled crash)
@@ -2119,12 +2386,25 @@ def run_full_radar(
     n_pos_incl_v2 = quote_stats["net_positive_count_incl_v2_inferred"]
     n_valid_incl_v2 = quote_stats["valid_quoted_incl_v2_inferred"]
     net_pos_pct_incl_v2 = quote_stats["net_positive_percentage_incl_v2_inferred"]
+    # R14-TAXPROBE
+    v2_tax_probe_excluded = quote_stats["v2_transfer_tax_probe_excluded_count"]
+    v2_tax_probe_failed = quote_stats["v2_tax_probe_failed_count"]
+    v2_tax_by_token = quote_stats["v2_transfer_tax_exclusions_by_token"]
+    v2_tax_tolerance = quote_stats["v2_tax_tolerance_bps"]
+    v2_tax_token_summary = "; ".join(
+        f"{tok}: {info['excluded_count']} 组排除"
+        + (f"（样本税率 {[s['deficit_bps'] for s in info['samples']]} bps）" if info["samples"] else "")
+        + (f"，{info['probe_failed_count']} 组测量失败" if info["probe_failed_count"] else "")
+        for tok, info in v2_tax_by_token.items()
+    ) if v2_tax_by_token else "无"
     v2_clause = (
-        f"V2 池：{v2_fee_unknown} 组 UNSUPPORTED_V2_FEE_UNKNOWN、{v2_transfer_tax} 组 UNSUPPORTED_V2_TRANSFER_TAX、"
+        f"V2 池：{v2_fee_unknown} 组 UNSUPPORTED_V2_FEE_UNKNOWN、{v2_transfer_tax} 组 UNSUPPORTED_V2_TRANSFER_TAX（静态标记）、"
         f"{v2_low_liq} 组深度 < ${v2_min_depth:,.2f} 被 UNSUPPORTED_V2_LOW_LIQUIDITY 排除"
         f"（深度定价口径：{v2_basis_both} 组两侧均可定价取 min、{v2_basis_one} 组仅单侧可定价、"
         f"含通过深度门槛的候选在内）、"
         f"{v2_depth_unpriced} 组因两侧均无法折算 USD 深度被 UNSUPPORTED_V2_DEPTH_UNPRICED 排除；"
+        f"实测转账税探测（容差 {v2_tax_tolerance:.4f} bps）：{v2_tax_probe_excluded} 组因实测到账比例不足排除、"
+        f"{v2_tax_probe_failed} 组因探测失败（sent=0 等无效测量）保守排除，按代币汇总：{v2_tax_token_summary}；"
         f"另有 {v2_inferred_n} 组以推断费率（evidence_level=V2_FEE_INFERRED）完成报价，未计入上方已验证净正率；"
         f"若并入 V2 推断报价，净正率为 {net_pos_pct_incl_v2}（{n_pos_incl_v2}/{n_total}，已验证+推断共 {n_valid_incl_v2} 组可报价）。"
     )
@@ -2259,6 +2539,14 @@ if __name__ == "__main__":
                               "fingerprint as a top-level field (it changes which episodes are sampled): "
                               "resuming with a different value than the run that produced --resume-partial "
                               "is refused.")
+    parser.add_argument("--v2-tax-probe-amount", type=int, default=V2_TAX_PROBE_AMOUNT_DEFAULT,
+                         help="Representative token amount used for the real on-chain transfer-tax probe "
+                              "(R14-TAXPROBE, ExecSimArb.probeTransfer). A percentage-based fee-on-transfer's "
+                              "received/sent ratio is scale-invariant, so this need not match the token's "
+                              "real decimals. Folded into quote_params.")
+    parser.add_argument("--v2-tax-tolerance-bps", type=float, default=V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
+                         help="Maximum received/sent shortfall (in bps) tolerated before a V2 leg is excluded "
+                              "as UNSUPPORTED_TRANSFER_TAX. Folded into quote_params.")
     args = parser.parse_args()
 
     try:
@@ -2278,6 +2566,8 @@ if __name__ == "__main__":
             resume_partial=args.resume_partial,
             v2_min_depth_usd=args.v2_min_depth_usd,
             max_excess_bps=args.max_excess_bps,
+            v2_tax_probe_amount=args.v2_tax_probe_amount,
+            v2_tax_tolerance_bps=args.v2_tax_tolerance_bps,
         )
     except PreflightError as pe:
         print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)
