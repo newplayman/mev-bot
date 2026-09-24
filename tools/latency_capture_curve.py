@@ -53,7 +53,11 @@ OUTPUT_CURVE_JSON = ROOT / "reports" / "audit8" / "LATENCY_CAPTURE_CURVE.json"
 OUTPUT_CURVE_SVG = ROOT / "reports" / "audit8" / "LATENCY_CAPTURE_CURVE.svg"
 
 
-def compute_empirical_block_interval() -> Tuple[float, int, int, int]:
+def compute_empirical_block_interval(
+    stock_cache_path: Optional[Path] = None,
+    feed_analysis_path: Optional[Path] = None,
+    stock_radar_path: Optional[Path] = None,
+) -> Tuple[float, int, int, int]:
     """
     Computes measured block interval from all available empirical timestamp samples:
     - stock_block_cache.json (eth_getBlockByNumber timestamps)
@@ -61,12 +65,21 @@ def compute_empirical_block_interval() -> Tuple[float, int, int, int]:
     - STOCK_TOKEN_ARB_RADAR.json (verified opportunities block_timestamp)
     Returns: (interval_sec, samples_count, span_blocks, span_seconds)
     """
+    if stock_cache_path is None and feed_analysis_path is None and stock_radar_path is None:
+        stock_cache_p = STOCK_CACHE_PATH
+        feed_analysis_p = FEED_ANALYSIS_PATH
+        stock_radar_p = STOCK_RADAR_PATH
+    else:
+        stock_cache_p = stock_cache_path
+        feed_analysis_p = feed_analysis_path
+        stock_radar_p = stock_radar_path
+
     block_timestamps: Dict[int, int] = {}
 
     # Source 1: stock_block_cache
-    if STOCK_CACHE_PATH.exists():
+    if stock_cache_p and stock_cache_p.exists():
         try:
-            with open(STOCK_CACHE_PATH, "r", encoding="utf-8") as f:
+            with open(stock_cache_p, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 for bn, val in d.items():
                     if isinstance(val, list) and len(val) >= 3 and val[2] > 0:
@@ -75,9 +88,9 @@ def compute_empirical_block_interval() -> Tuple[float, int, int, int]:
             pass
 
     # Source 2: FEED_ANALYSIS.json
-    if FEED_ANALYSIS_PATH.exists():
+    if feed_analysis_p and feed_analysis_p.exists():
         try:
-            with open(FEED_ANALYSIS_PATH, "r", encoding="utf-8") as f:
+            with open(feed_analysis_p, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 for s in d.get("sample_verified_offsets", []):
                     b_num = s.get("l2_block_number")
@@ -88,9 +101,9 @@ def compute_empirical_block_interval() -> Tuple[float, int, int, int]:
             pass
 
     # Source 3: STOCK_TOKEN_ARB_RADAR.json
-    if STOCK_RADAR_PATH.exists():
+    if stock_radar_p and stock_radar_p.exists():
         try:
-            with open(STOCK_RADAR_PATH, "r", encoding="utf-8") as f:
+            with open(stock_radar_p, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 for op in d.get("verified_opportunities", []):
                     b_num = op.get("open_block")
@@ -116,22 +129,28 @@ def compute_empirical_block_interval() -> Tuple[float, int, int, int]:
     return interval_sec, len(block_timestamps), span_blocks, span_seconds
 
 
-def load_verified_sample_set() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], int]:
+def load_verified_sample_set(
+    stock_radar_path: Optional[Path] = None,
+    full_coverage_path: Optional[Path] = None,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], int]:
     """
     Loads all verified positive opportunities from:
     (a) STOCK_TOKEN_ARB_RADAR.json
     (b) RADAR_FULL_COVERAGE.json (exec_verified_summary CLEAN group)
     Returns: (stock_ops, clean_ops, all_ops, trading_days_count)
     """
-    if not STOCK_RADAR_PATH.exists():
-        raise FileNotFoundError(f"Missing stock radar file: {STOCK_RADAR_PATH}")
-    if not FULL_COVERAGE_PATH.exists():
-        raise FileNotFoundError(f"Missing full coverage file: {FULL_COVERAGE_PATH}")
+    stock_radar_p = stock_radar_path if stock_radar_path is not None else STOCK_RADAR_PATH
+    full_cov_p = full_coverage_path if full_coverage_path is not None else FULL_COVERAGE_PATH
 
-    with open(STOCK_RADAR_PATH, "r", encoding="utf-8") as f:
+    if not stock_radar_p.exists():
+        raise FileNotFoundError(f"Missing stock radar file: {stock_radar_p}")
+    if not full_cov_p.exists():
+        raise FileNotFoundError(f"Missing full coverage file: {full_cov_p}")
+
+    with open(stock_radar_p, "r", encoding="utf-8") as f:
         stock_data = json.load(f)
 
-    with open(FULL_COVERAGE_PATH, "r", encoding="utf-8") as f:
+    with open(full_cov_p, "r", encoding="utf-8") as f:
         full_data = json.load(f)
 
     samp_map = {e.get("episode_id"): e for e in full_data.get("sampled_episodes", [])}
@@ -273,7 +292,12 @@ def calculate_latency_curve(
     }
 
 
-def analyze_competitor_profiles(all_ops: List[Dict[str, Any]]) -> Dict[str, Any]:
+def analyze_competitor_profiles(
+    all_ops: List[Dict[str, Any]],
+    closing_cache_path: Optional[Path] = None,
+    receipt_dir: Optional[Path] = None,
+    pool_registry_path: Optional[Path] = None,
+) -> Dict[str, Any]:
     """
     Analyzes top closer addresses from cached receipts and logs:
     - Counts closures, transactions, target contracts, EOAs
@@ -282,16 +306,68 @@ def analyze_competitor_profiles(all_ops: List[Dict[str, Any]]) -> Dict[str, Any]
     - Checks session / time of day concentration
     - Extracts 3 verified transaction receipts with touched pool routes
     """
-    if not CLOSING_CACHE_PATH.exists():
-        return {"error": f"Cache file missing: {CLOSING_CACHE_PATH}"}
+    cache: Dict[str, Any] = {}
 
-    with open(CLOSING_CACHE_PATH, "r", encoding="utf-8") as f:
-        cache = json.load(f)
+    cache_p = closing_cache_path if closing_cache_path is not None else CLOSING_CACHE_PATH
+    if cache_p and cache_p.exists():
+        if cache_p.is_file():
+            try:
+                with open(cache_p, "r", encoding="utf-8") as f:
+                    file_cache = json.load(f)
+                    if isinstance(file_cache, dict):
+                        cache.update({k.lower(): v for k, v in file_cache.items()})
+            except Exception:
+                pass
+        elif cache_p.is_dir() and receipt_dir is None:
+            receipt_dir = cache_p
 
+    if receipt_dir and receipt_dir.exists() and receipt_dir.is_dir():
+        sub_cache = receipt_dir / "closing_txs_cache.json"
+        if sub_cache.exists():
+            try:
+                with open(sub_cache, "r", encoding="utf-8") as f:
+                    file_cache = json.load(f)
+                    if isinstance(file_cache, dict):
+                        cache.update({k.lower(): v for k, v in file_cache.items()})
+            except Exception:
+                pass
+
+        for p in receipt_dir.glob("*.json"):
+            if p.name == "closing_txs_cache.json":
+                continue
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    item_data = json.load(f)
+                if isinstance(item_data, dict):
+                    if "result" in item_data and isinstance(item_data["result"], dict):
+                        r = item_data["result"]
+                        th = (r.get("transactionHash") or p.stem).lower()
+                        if th:
+                            cache[th] = {
+                                "tx": {"hash": th, "to": r.get("to"), "from": r.get("from")},
+                                "receipt": r,
+                            }
+                    elif "receipt" in item_data and "tx" in item_data:
+                        th = (item_data["tx"].get("hash") or p.stem).lower()
+                        cache[th] = item_data
+                    elif "transactionHash" in item_data:
+                        th = (item_data.get("transactionHash") or p.stem).lower()
+                        if th:
+                            cache[th] = {
+                                "tx": {"hash": th, "to": item_data.get("to"), "from": item_data.get("from")},
+                                "receipt": item_data,
+                            }
+            except Exception:
+                pass
+
+    if not cache:
+        return {"error": f"Cache file missing: {cache_p}"}
+
+    pool_reg_p = pool_registry_path if pool_registry_path is not None else POOL_REGISTRY_PATH
     pools: Dict[str, Any] = {}
-    if POOL_REGISTRY_PATH.exists():
+    if pool_reg_p and pool_reg_p.exists():
         try:
-            with open(POOL_REGISTRY_PATH, "r", encoding="utf-8") as f:
+            with open(pool_reg_p, "r", encoding="utf-8") as f:
                 pools = json.load(f)
         except Exception:
             pass
@@ -316,8 +392,10 @@ def analyze_competitor_profiles(all_ops: List[Dict[str, Any]]) -> Dict[str, Any]
         item = cache[tx_h]
         t = item.get("tx")
         r = item.get("receipt")
-        if not t or not r:
+        if not r:
             continue
+        if not t:
+            t = {"to": r.get("to"), "from": r.get("from"), "hash": tx_h}
 
         to_addr = (t.get("to") or "unknown").lower()
         from_addr = (t.get("from") or "unknown").lower()
@@ -399,7 +477,11 @@ def analyze_competitor_profiles(all_ops: List[Dict[str, Any]]) -> Dict[str, Any]
         c_item = cache.get(c_tx, {})
         c_t = c_item.get("tx")
         if not c_t:
-            continue
+            c_r = c_item.get("receipt")
+            if c_r and c_r.get("to"):
+                c_t = {"to": c_r.get("to"), "from": c_r.get("from"), "hash": c_tx}
+            else:
+                continue
         c_to = (c_t.get("to") or "unknown").lower()
         if c_to not in seen_closers:
             seen_closers.add(c_to)
@@ -593,19 +675,36 @@ def generate_latency_curve_svg(curve_points: List[Dict[str, Any]], output_path: 
     return svg_content
 
 
-def run_latency_capture_analysis() -> Dict[str, Any]:
+def run_latency_capture_analysis(
+    stock_radar_path: Optional[Path] = None,
+    full_coverage_path: Optional[Path] = None,
+    stock_cache_path: Optional[Path] = None,
+    feed_analysis_path: Optional[Path] = None,
+    closing_cache_path: Optional[Path] = None,
+    receipt_dir: Optional[Path] = None,
+    pool_registry_path: Optional[Path] = None,
+    output_json_path: Optional[Path] = None,
+    output_svg_path: Optional[Path] = None,
+) -> Dict[str, Any]:
     print("=" * 72)
     print("  ATS R13-O: Latency-to-Capturable Profit Curve & Competitor Profiler")
     print("=" * 72)
 
     # 1. Compute Empirical Block Interval
-    interval_s, n_pts, span_b, span_s = compute_empirical_block_interval()
+    interval_s, n_pts, span_b, span_s = compute_empirical_block_interval(
+        stock_cache_path=stock_cache_path,
+        feed_analysis_path=feed_analysis_path,
+        stock_radar_path=stock_radar_path,
+    )
     interval_ms = interval_s * 1000.0
     print(f"[*] Computed empirical block interval: {interval_s:.8f} s/block ({interval_ms:.4f} ms/block)")
     print(f"    (Derived from {n_pts} timestamp points spanning {span_b:,} blocks and {span_s:,} seconds)")
 
     # 2. Load Verified Opportunities
-    stock_ops, clean_ops, all_ops, trading_days_n = load_verified_sample_set()
+    stock_ops, clean_ops, all_ops, trading_days_n = load_verified_sample_set(
+        stock_radar_path=stock_radar_path,
+        full_coverage_path=full_coverage_path,
+    )
     print(f"[*] Loaded verified opportunities: {len(stock_ops)} stock ops, {len(clean_ops)} clean ops (Total: {len(all_ops)})")
 
     # 3. Calculate Latency Curve
@@ -618,7 +717,12 @@ def run_latency_capture_analysis() -> Dict[str, Any]:
     print(f"[*] Evaluated latency curve across {len(curve_data['l_values_ms'])} latency milestones.")
 
     # 4. Competitor Profiles
-    competitor_data = analyze_competitor_profiles(all_ops)
+    competitor_data = analyze_competitor_profiles(
+        all_ops=all_ops,
+        closing_cache_path=closing_cache_path,
+        receipt_dir=receipt_dir,
+        pool_registry_path=pool_registry_path,
+    )
     print(f"[*] Analyzed competitor profiles: {len(competitor_data.get('top_5_closers', []))} top closers identified.")
 
     # 5. Latency Budget Scenarios
@@ -654,6 +758,7 @@ def run_latency_capture_analysis() -> Dict[str, Any]:
 
     gain_useast_vs_cdfeed = us_east_profit - cd_feed_profit
     gain_pct_vs_cdfeed = (gain_useast_vs_cdfeed / cd_feed_profit * 100) if cd_feed_profit > 0 else 0.0
+    speed_preempt_count = us_east_count - cd_feed_count
 
     conclusion_chengdou_q = (
         f"成都部署（L ≈ {cd_feed_l:.1f} ms 经 Feed，或 L ≈ {cd_rpc_med_l:.1f} ms 经公共 RPC）可捕获净利为 "
@@ -669,8 +774,11 @@ def run_latency_capture_analysis() -> Dict[str, Any]:
 
     conclusion_delta = (
         f"将执行器从成都迁移至 us-east-2 的净增量价值为 +${gain_useast_vs_cdfeed:.4f} USDG（收益增幅 +{gain_pct_vs_cdfeed:.2f}%）。"
-        f"核心差异在于 14 笔存续仅 1~2 块（100~201 ms）的极速抢跑机会，总金额达 ${gain_useast_vs_cdfeed:.4f} USDG，在成都 203 ms RTT 下必然被同区在位者抢闭。"
+        f"核心差异在于 {speed_preempt_count} 笔存续仅 1~2 块（100~201 ms）的极速抢跑机会，总金额达 ${gain_useast_vs_cdfeed:.4f} USDG，在成都 203 ms RTT 下必然被同区在位者抢闭。"
     )
+
+    out_json = output_json_path if output_json_path is not None else OUTPUT_CURVE_JSON
+    out_svg = output_svg_path if output_svg_path is not None else OUTPUT_CURVE_SVG
 
     full_report: Dict[str, Any] = {
         "schema_version": "ats-latency-capture-curve/1.0",
@@ -751,19 +859,19 @@ def run_latency_capture_analysis() -> Dict[str, Any]:
             "answer_incremental_value": conclusion_delta,
         },
         "artifacts": {
-            "svg_curve_path": str(OUTPUT_CURVE_SVG.relative_to(ROOT)),
-            "json_report_path": str(OUTPUT_CURVE_JSON.relative_to(ROOT)),
+            "svg_curve_path": str(out_svg.relative_to(ROOT)) if out_svg.is_relative_to(ROOT) else str(out_svg),
+            "json_report_path": str(out_json.relative_to(ROOT)) if out_json.is_relative_to(ROOT) else str(out_json),
         },
     }
 
     # 6. Save JSON & Generate SVG
-    OUTPUT_CURVE_JSON.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_CURVE_JSON, "w", encoding="utf-8") as f:
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_json, "w", encoding="utf-8") as f:
         json.dump(full_report, f, indent=2)
-    print(f"[✓] Saved latency curve report to {OUTPUT_CURVE_JSON}")
+    print(f"[✓] Saved latency curve report to {out_json}")
 
-    generate_latency_curve_svg(curve_data["curve_points"], OUTPUT_CURVE_SVG)
-    print(f"[✓] Generated SVG curve diagram to {OUTPUT_CURVE_SVG}")
+    generate_latency_curve_svg(curve_data["curve_points"], out_svg)
+    print(f"[✓] Generated SVG curve diagram to {out_svg}")
 
     return full_report
 
