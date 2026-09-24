@@ -79,7 +79,7 @@ def main() -> None:
             "00_overview", "01_runtime", "02_capture_health", "03_rpc_budget", "04_feed",
             "05_coverage", "06_radar", "07_quoter", "08_flash_capacity",
             "09_incumbent", "10_morpho", "11_stock_tokens", "12_lp_metrics",
-            "13_node_value", "14_bsc_radar"
+            "13_node_value", "14_bsc_radar", "15_stock_arb"
         ]
 
         print("[*] Validating all 14 panel endpoints against D1 metadata requirements...")

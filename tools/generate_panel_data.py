@@ -16,8 +16,9 @@ import hashlib
 import json
 import time
 import os
+import zoneinfo
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 PANEL_DIR = ROOT / "reports" / "panel"
@@ -41,6 +42,25 @@ def get_file_sha256_prefix(path: Optional[Path], length: int = 8) -> str:
 
 def now_utc_iso() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def format_timestamp_et(ts: Optional[int], utc_str: Optional[str]) -> Optional[str]:
+    try:
+        et_tz = zoneinfo.ZoneInfo("America/New_York")
+    except Exception:
+        return None
+    if ts is not None:
+        try:
+            return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).astimezone(et_tz).strftime("%Y-%m-%d %H:%M:%S ET")
+        except Exception:
+            pass
+    if utc_str:
+        try:
+            dt = datetime.datetime.fromisoformat(utc_str.replace("Z", "+00:00"))
+            return dt.astimezone(et_tz).strftime("%Y-%m-%d %H:%M:%S ET")
+        except Exception:
+            pass
+    return None
 
 
 def is_file_quarantined_or_missing(filename: str) -> Tuple[bool, Optional[Path], str]:
@@ -84,6 +104,8 @@ def build_00_overview() -> Dict[str, Any]:
     integ_quarantined, integ_path, _ = is_file_quarantined_or_missing("CAPTURE_INTEGRITY.json")
     quotes_quarantined, quotes_path, _ = is_file_quarantined_or_missing("EXACT_ROUNDTRIP_QUOTES.json")
     radar_quarantined, radar_path, _ = is_file_quarantined_or_missing("RADAR_FULL_COVERAGE.json")
+    stock_quarantined, stock_path, _ = is_file_quarantined_or_missing("STOCK_TOKEN_ARB_RADAR.json")
+    f1_quarantined, f1_path, _ = is_file_quarantined_or_missing("F1_VERDICT.json")
     audit_quarantined, audit_path, _ = is_file_quarantined_or_missing("RPC_REQUEST_AUDIT.jsonl")
     alloc_quarantined, alloc_path, _ = is_file_quarantined_or_missing("RPC_BUDGET_ALLOCATION.json")
 
@@ -92,6 +114,8 @@ def build_00_overview() -> Dict[str, Any]:
     integ_data = load_json_safe(integ_path) or {}
     quotes_data = load_json_safe(quotes_path) or {}
     radar_data = load_json_safe(radar_path) or {}
+    stock_data = load_json_safe(stock_path) or {}
+    f1_data = load_json_safe(f1_path) or {}
     alloc_data = load_json_safe(alloc_path) or {}
 
     manifest = get_file_sha256_prefix(runtime_path if runtime_path.exists() else lag_path)
@@ -202,6 +226,54 @@ def build_00_overview() -> Dict[str, Any]:
         "evidence_badge": "MEASURED" if safety else "UNKNOWN",
     }
 
+    # 7. 主线结论
+    evs = radar_data.get("exec_verified_summary") or {}
+    clean_grp = evs.get("clean_group") or {}
+    stock_exec = stock_data.get("execution_simulation_summary") or {}
+    stock_td = stock_data.get("trading_day_summary") or {}
+
+    card7 = {
+        "title": "主线结论",
+        "clean_daily_upper_bound_usdg": clean_grp.get("daily_upper_bound_clean_usdg"),
+        "pure_weth_daily_upper_bound_usdg": clean_grp.get("daily_upper_bound_pure_weth_usdg"),
+        "clean_profit_sum_usdg": clean_grp.get("profit_sum_usdg"),
+        "clean_count": clean_grp.get("count"),
+        "stock_tokens_total_profit_usdg": stock_exec.get("total_simulated_net_profit_usdg"),
+        "stock_tokens_daily_upper_bound_usdg": stock_exec.get("daily_upper_bound_total_usdg"),
+        "stock_tokens_daily_status": stock_exec.get("daily_upper_bound_status") or stock_td.get("status"),
+        "stock_tokens_count": stock_exec.get("total_net_positive_opportunities"),
+        "reclassification_note": "股票代币=CENTRALLY_CONTROLLED（暂停风险），单独统计",
+        "source": "reports/audit8/RADAR_FULL_COVERAGE.json & STOCK_TOKEN_ARB_RADAR.json",
+        "evidence_badge": "MEASURED" if clean_grp else "UNKNOWN",
+        "missing_reason": None if clean_grp else "—（未知：RADAR_FULL_COVERAGE.json 尚未交付）",
+    }
+
+    # 8. F1 判定
+    w_metrics = f1_data.get("window_metrics") or {}
+    card8 = {
+        "title": "F1 判定",
+        "verdict": f1_data.get("verdict"),
+        "p95_lag_blocks": w_metrics.get("p95_lag_blocks"),
+        "sample_count_n": w_metrics.get("sample_count_n"),
+        "window_duration_seconds": w_metrics.get("window_duration_seconds"),
+        "target_max_lag_blocks": f1_data.get("evaluation_criteria", {}).get("target_max_lag_blocks"),
+        "decision_detail": f1_data.get("decision_detail"),
+        "source": "reports/audit8/F1_VERDICT.json",
+        "evidence_badge": "MEASURED" if f1_data.get("verdict") else "UNKNOWN",
+        "missing_reason": None if f1_data.get("verdict") else "—（未知：F1_VERDICT.json 不存在）",
+    }
+
+    overview_cards = {
+        "capture_service": card1,
+        "head_lag": card2,
+        "gap_coverage": card3,
+        "exact_quotes": card4,
+        "alchemy_cu": card5,
+        "safety_invariants": card6,
+        "mainline_conclusion": card7,
+        "f1_verdict": card8,
+    }
+
     return {
         "page_id": "00_overview",
         "title": "系统总览",
@@ -209,18 +281,11 @@ def build_00_overview() -> Dict[str, Any]:
         "data_window": {
             "snapshot_utc": now_utc_iso(),
         },
-        "sample_count_n": 6,
+        "sample_count_n": len(overview_cards),
         "generated_at": now_utc_iso(),
         "input_manifest": manifest,
         "evidence_badge": "MEASURED",
-        "cards": {
-            "capture_service": card1,
-            "head_lag": card2,
-            "gap_coverage": card3,
-            "exact_quotes": card4,
-            "alchemy_cu": card5,
-            "safety_invariants": card6,
-        },
+        "cards": overview_cards,
     }
 
 
@@ -909,6 +974,182 @@ def build_14_bsc_radar() -> Dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# 15. 股票代币套利 (15_stock_arb.json)
+# ---------------------------------------------------------------------------
+def build_15_stock_arb() -> Dict[str, Any]:
+    quarantined, path, reason = is_file_quarantined_or_missing("STOCK_TOKEN_ARB_RADAR.json")
+    if quarantined:
+        return {
+            "page_id": "15_stock_arb",
+            "title": "股票代币套利",
+            "schema_version": "ats-panel-stock-arb/1.0",
+            "data_window": None,
+            "sample_count_n": 0,
+            "generated_at": now_utc_iso(),
+            "input_manifest": "UNKNOWN",
+            "evidence_badge": "UNKNOWN",
+            "missing_reason": f"—（未知：{reason}）",
+            "trading_day_summary": None,
+            "session_breakdown": [],
+            "top_10_tokens": [],
+            "top_10_closers": [],
+            "block_diff_distribution": None,
+            "preempted_summary": None,
+            "recent_20_opportunities": [],
+            "unquoted_summary": None,
+            "last_radar_run": None,
+        }
+
+    data = load_json_safe(path) or {}
+    manifest = get_file_sha256_prefix(path)
+
+    # 1. 交易日统计与退化标记
+    stock_td = data.get("trading_day_summary") or {}
+
+    # 2. 按时段统计 episode 数与净正数
+    sb = data.get("session_breakdown") or {}
+    session_items = []
+    for s_name, s_data in sb.items():
+        if isinstance(s_data, dict):
+            session_items.append({
+                "session": s_name,
+                "total_episodes": s_data.get("total_episodes"),
+                "net_positive_count": s_data.get("net_positive_count"),
+                "profit_sum_usdg": s_data.get("profit_sum_usdg"),
+                "daily_mean_usdg": s_data.get("daily_mean_usdg"),
+            })
+        else:
+            session_items.append({
+                "session": s_name,
+                "total_episodes": None,
+                "net_positive_count": None,
+                "profit_sum_usdg": None,
+                "daily_mean_usdg": s_data,
+                "missing_reason": str(s_data),
+            })
+
+    # 3. 前 10 个代币
+    tb = data.get("token_breakdown") or {}
+    sorted_tokens = sorted(tb.items(), key=lambda x: (x[1].get("net_profit_sum_usdg") or 0), reverse=True)
+    top_10_tokens = []
+    for idx, (sym, tdata) in enumerate(sorted_tokens[:10], start=1):
+        top_10_tokens.append({
+            "rank": idx,
+            "symbol": sym,
+            "opportunity_count": tdata.get("opportunity_count"),
+            "net_profit_sum_usdg": tdata.get("net_profit_sum_usdg"),
+            "daily_upper_bound_usdg": tdata.get("daily_upper_bound_usdg") or tdata.get("daily_mean_usdg"),
+        })
+
+    # 4. 前 10 个关闭者（抢跑者）及 block_diff 分布
+    comp = data.get("competition_intensity") or {}
+    raw_closers = comp.get("top_10_closers") or []
+    top_10_closers = []
+    for idx, c in enumerate(raw_closers[:10], start=1):
+        addr = c.get("closer_address")
+        top_10_closers.append({
+            "rank": idx,
+            "closer_address": addr,
+            "closed_count": c.get("closed_count"),
+            "explorer_url": f"https://explorer.robinhood.com/address/{addr}" if addr else None,
+        })
+
+    # 5. 最近 20 个已验证机会（显示块号、时间 ET、代币、净利、关闭者，附区块浏览器链接）
+    cs = comp.get("closing_samples") or []
+    cs_by_ep = {c.get("episode_id"): c for c in cs if c.get("episode_id")}
+    cs_by_tx = {c.get("close_tx"): c for c in cs if c.get("close_tx")}
+
+    vo = data.get("verified_opportunities") or []
+    sorted_vo = sorted(vo, key=lambda x: (x.get("open_block") or 0), reverse=True)
+    recent_20 = []
+    for ep in sorted_vo[:20]:
+        b_num = ep.get("open_block")
+        open_tx = ep.get("open_tx")
+        close_tx = ep.get("close_tx")
+        ts = ep.get("block_timestamp")
+        utc_iso = ep.get("received_utc") or ep.get("open_time_utc")
+        time_et = format_timestamp_et(ts, utc_iso)
+
+        pair_str = ep.get("pair", "")
+        token_sym = None
+        if "/" in pair_str:
+            parts = pair_str.split("/")
+            token_sym = parts[1] if parts[0].startswith("0x") else parts[0]
+        if not token_sym or token_sym.startswith("0x"):
+            token_sym = pair_str
+
+        match_cs = cs_by_ep.get(ep.get("episode_id")) or (cs_by_tx.get(close_tx) if close_tx else None)
+        closer_addr = None
+        if match_cs:
+            closer_addr = match_cs.get("closer_to") or match_cs.get("closer_from")
+        elif not close_tx:
+            closer_addr = "未知：无关闭交易"
+        else:
+            closer_addr = "未知：未在关闭样本中"
+
+        net_profit = ep.get("sim_net_profit_usdg")
+        if net_profit is None:
+            net_profit = ep.get("net_profit_usdg")
+
+        recent_20.append({
+            "open_block": b_num,
+            "time_et": time_et if time_et else "未知：时间戳缺失",
+            "token": token_sym,
+            "net_profit_usdg": net_profit,
+            "closer": closer_addr,
+            "block_url": f"https://explorer.robinhood.com/block/{b_num}" if b_num else None,
+            "open_tx_url": f"https://explorer.robinhood.com/tx/{open_tx}" if open_tx else None,
+            "close_tx_url": f"https://explorer.robinhood.com/tx/{close_tx}" if (close_tx and close_tx.startswith("0x")) else None,
+            "closer_url": f"https://explorer.robinhood.com/address/{closer_addr}" if (closer_addr and closer_addr.startswith("0x")) else None,
+        })
+
+    # 6. 未报价统计与最近一次雷达运行时间
+    last_refreshed_utc = data.get("last_refreshed_at_utc")
+    hourly_dir = AUDIT8_DIR / "stock_arb" / "hourly"
+    hourly_files = sorted(hourly_dir.glob("stock_arb_hourly_*.json")) if hourly_dir.exists() else []
+    latest_hourly_name = hourly_files[-1].name if hourly_files else None
+    latest_hourly_data = load_json_safe(hourly_files[-1]) if hourly_files else None
+    if latest_hourly_data and latest_hourly_data.get("timestamp_utc"):
+        last_refreshed_utc = latest_hourly_data.get("timestamp_utc")
+
+    last_run_et = format_timestamp_et(None, last_refreshed_utc)
+    last_radar_run = {
+        "last_refreshed_at_utc": last_refreshed_utc,
+        "last_refreshed_at_et": last_run_et,
+        "latest_hourly_file": latest_hourly_name,
+        "hourly_files_count": len(hourly_files),
+    }
+
+    return {
+        "page_id": "15_stock_arb",
+        "title": "股票代币套利",
+        "schema_version": "ats-panel-stock-arb/1.0",
+        "data_window": {
+            "snapshot_utc": now_utc_iso(),
+            "observed_trading_days": stock_td.get("observed_trading_days", []),
+            "last_refreshed_at_utc": last_refreshed_utc,
+        },
+        "sample_count_n": len(vo),
+        "generated_at": now_utc_iso(),
+        "input_manifest": manifest,
+        "evidence_badge": "MEASURED" if data else "UNKNOWN",
+        "trading_day_summary": stock_td,
+        "session_breakdown": session_items,
+        "top_10_tokens": top_10_tokens,
+        "top_10_closers": top_10_closers,
+        "block_diff_distribution": comp.get("block_diff_distribution"),
+        "preempted_summary": {
+            "preempted_count": comp.get("preempted_count"),
+            "preempted_ratio": comp.get("preempted_ratio"),
+            "preempted_percentage": comp.get("preempted_percentage"),
+        },
+        "recent_20_opportunities": recent_20,
+        "unquoted_summary": data.get("unquoted_summary"),
+        "last_radar_run": last_radar_run,
+    }
+
+
 def main() -> None:
     PANEL_DIR.mkdir(parents=True, exist_ok=True)
     builders = [
@@ -927,6 +1168,7 @@ def main() -> None:
         ("12_lp_metrics.json", build_12_lp_metrics),
         ("13_node_value.json", build_13_node_value),
         ("14_bsc_radar.json", build_14_bsc_radar),
+        ("15_stock_arb.json", build_15_stock_arb),
     ]
 
     print(f"Generating {len(builders)} panel files into {PANEL_DIR} via pure mapping...")
