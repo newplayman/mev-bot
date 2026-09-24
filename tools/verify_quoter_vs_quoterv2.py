@@ -16,13 +16,14 @@ sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.exact_roundtrip import encode_quote_exact_input_single
+from tools.solc_resolver import resolve_solc
 
 def main():
     print("=" * 70)
     print("  R13-E Requirement 1: UniversalV3Quoter vs QuoterV2 Verification")
     print("=" * 70)
 
-    solc_path = (os.environ.get("SOLC_BIN") or shutil.which("solc") or "solc")
+    solc_path = resolve_solc()
     src_file = ROOT / "contracts" / "UniversalV3Quoter.sol"
 
     # 1. Compile runtime bytecode

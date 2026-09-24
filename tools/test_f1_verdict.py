@@ -28,7 +28,12 @@ from tools.f1_verdict import (
     get_latest_supervised_since,
 )
 
-MONITOR_FILE = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
+MONITOR_FIXTURE = ROOT / "tests" / "fixtures" / "real_slices" / "f1_head_lag_monitor_slice.json"
+MONITOR_FILE = (
+    MONITOR_FIXTURE
+    if MONITOR_FIXTURE.exists()
+    else (ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json")
+)
 
 
 @pytest.fixture

@@ -42,11 +42,12 @@ def load_chain_id() -> int:
             return cfg.get("chain", {}).get("chain_id", 4663)
     return 4663
 
+from tools.solc_resolver import resolve_solc
+
 CHAIN_ID = load_chain_id()
 DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_INCUMBENT_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "audit8" / "EXACT_ROUNDTRIP_QUOTES.json"
-SOLC_PATH = (os.environ.get("SOLC_BIN") or shutil.which("solc") or "solc")  # SOLC_BIN env, then PATH
 QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalV3Quoter.sol"
 
 # State override inject address
@@ -78,7 +79,8 @@ def get_universal_quoter_bytecode() -> str:
     global _RUNTIME_BYTECODE
     if _RUNTIME_BYTECODE is not None:
         return _RUNTIME_BYTECODE
-    out = subprocess.check_output([SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]).decode()
+    solc_bin = resolve_solc()
+    out = subprocess.check_output([solc_bin, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]).decode()
     bin_hex = "0x" + out.split("UniversalV3Quoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     _RUNTIME_BYTECODE = bin_hex
     return _RUNTIME_BYTECODE

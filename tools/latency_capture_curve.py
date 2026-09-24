@@ -27,14 +27,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Input paths (with fallback to main workspace if not present in worktree)
-MAIN_ROOT = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1")
+MAIN_ROOT = ROOT
 
 
 def resolve_existing_path(rel_path: str) -> Path:
-    p_main = MAIN_ROOT / rel_path
-    if p_main.exists():
-        return p_main
     p_wt = ROOT / rel_path
     if p_wt.exists():
         return p_wt

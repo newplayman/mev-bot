@@ -30,9 +30,9 @@ from typing import Dict, Any, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOCAL_MONITOR = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
-DEFAULT_WORKSPACE_MONITOR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/audit8/F1_HEAD_LAG_MONITOR.json")
+DEFAULT_WORKSPACE_MONITOR = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
 DEFAULT_LOCAL_LOG = ROOT / "logs" / "capture_supervisor.jsonl"
-DEFAULT_WORKSPACE_LOG = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/logs/capture_supervisor.jsonl")
+DEFAULT_WORKSPACE_LOG = ROOT / "logs" / "capture_supervisor.jsonl"
 DEFAULT_OUTPUT = ROOT / "reports" / "audit8" / "F1_VERDICT.json"
 
 REQUIRED_WINDOW_SECONDS = 7200.0  # 2 hours

@@ -27,11 +27,11 @@ sys.path.insert(0, str(ROOT))
 
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.solc_resolver import resolve_solc
 
-RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 RADAR_REPORT_FILE = ROOT / "reports" / "audit8" / "RADAR_FULL_COVERAGE.json"
-SOLC_PATH = "/home/u00/.local/bin/solc"
 EXEC_SIM_SOL = ROOT / "contracts" / "ExecSimArb.sol"
 
 TARGET_OVERRIDE_ADDR = "0x0000000000000000000000000000000000004663".lower()
@@ -46,8 +46,9 @@ HARMONIC_ADDR = "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5".lower()
 
 
 def get_exec_sim_runtime_bytecode() -> str:
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--via-ir", "--optimize", "--bin-runtime", str(EXEC_SIM_SOL)]
+        [solc_bin, "--via-ir", "--optimize", "--bin-runtime", str(EXEC_SIM_SOL)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("ExecSimArb =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     return bin_hex

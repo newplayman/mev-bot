@@ -55,8 +55,8 @@ except ImportError:
 
 
 # Default workspace paths
-DEFAULT_WORKSPACE = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1")
 DEFAULT_LOCAL_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_WORKSPACE = DEFAULT_LOCAL_ROOT
 
 
 def get_workspace_root(custom_path: Optional[Path] = None) -> Path:
@@ -65,9 +65,7 @@ def get_workspace_root(custom_path: Optional[Path] = None) -> Path:
     env_ws = os.environ.get("ATS_WORKSPACE_ROOT")
     if env_ws and Path(env_ws).exists():
         return Path(env_ws)
-    if DEFAULT_WORKSPACE.exists():
-        return DEFAULT_WORKSPACE
-    return DEFAULT_LOCAL_ROOT
+    return DEFAULT_WORKSPACE
 
 
 def get_previous_cursor(reports_dir: Path) -> Tuple[Optional[str], Optional[int]]:

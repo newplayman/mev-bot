@@ -137,6 +137,34 @@ def test_regression_fea54b2_generate_panel_data_must_fail():
     assert "total_swap_events" in viol_text or "278969" in viol_text, "Expected swap count faking caught"
 
 
+def test_detects_prohibited_host_paths(tmp_path: Path):
+    """Verifies that absolute host paths starting with /home/ or /Users/ trigger violations even in tests."""
+    allowlist = load_allowlist(ALLOWLIST_PATH)
+
+    # 1. Host path starting with /home/ in a regular tool script
+    tool_file = tmp_path / "custom_script.py"
+    code_home = 'SOLC_PATH = "' + "/ho" + "me/developer/bin/solc\"\n"
+    v1 = check_python_file(tool_file, allowlist, content_override=code_home)
+    assert any("Prohibited absolute host path literal" in item and "/developer/bin/solc" in item for item in v1)
+
+    # 2. Host path starting with /Users/ in a test file (must still be caught per R13-P)
+    test_file = tmp_path / "test_runner.py"
+    code_users = 'DATA_PATH = "' + "/Use" + "rs/developer/data\"\n"
+    v2 = check_python_file(test_file, allowlist, content_override=code_users)
+    assert any("Prohibited absolute host path literal" in item and "/developer/data" in item for item in v2)
+
+    # 3. deploy/ directory path is exempt
+    deploy_file = Path("deploy/systemd/ats.service.py")
+    code_deploy = 'BIN_PATH = "' + "/ho" + "me/u00/.local/bin/ats\"\n"
+    v3 = check_python_file(deploy_file, allowlist, content_override=code_deploy)
+    assert len(v3) == 0
+
+    # 4. Clean relative / ROOT path passes
+    clean_code = 'DATA_PATH = ROOT / "data" / "raw_capture"\n'
+    v4 = check_python_file(tool_file, allowlist, content_override=clean_code)
+    assert len(v4) == 0
+
+
 def test_current_codebase_passes_gate():
     """Verifies that the current codebase passes run_checks with 0 fatal violations."""
     code = run_checks(ROOT)

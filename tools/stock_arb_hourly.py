@@ -823,7 +823,12 @@ def run_incremental_hourly_radar(
     print(f"[*] Found {len(sealed_unprocessed_segments)} newly sealed segment files to process.")
 
     # Load registries
-    with open(REGISTRY_FILE, "r", encoding="utf-8") as f:
+    reg_path = (
+        REGISTRY_FILE
+        if REGISTRY_FILE.exists()
+        else (ROOT / "tests" / "fixtures" / "real_slices" / "pool_registry_slice.json")
+    )
+    with open(reg_path, "r", encoding="utf-8") as f:
         resolved_pools = {p.lower(): m for p, m in json.load(f).get("pools", {}).items() if m.get("status") == "RESOLVED"}
 
     with open(STOCK_REGISTRY_FILE, "r", encoding="utf-8") as f:

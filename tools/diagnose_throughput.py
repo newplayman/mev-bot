@@ -27,11 +27,11 @@ else:
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOPICS_PATH = ROOT / "config" / "topics.toml"
 DEFAULT_PRIMARY_RAW_DIR = ROOT / "data" / "raw_capture"
-DEFAULT_FALLBACK_RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+DEFAULT_FALLBACK_RAW_DIR = ROOT / "data" / "raw_capture"
 DEFAULT_REQUESTS_LOG = ROOT / "reports" / "audit8" / "F1_THROUGHPUT_REQUESTS.jsonl"
 DEFAULT_PROFILE_OUTPUT = ROOT / "reports" / "audit8" / "F1_THROUGHPUT_PROFILE.json"
 DEFAULT_LAG_MONITOR = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
-DEFAULT_FALLBACK_LAG = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/audit8/F1_HEAD_LAG_MONITOR.json")
+DEFAULT_FALLBACK_LAG = ROOT / "reports" / "audit8" / "F1_HEAD_LAG_MONITOR.json"
 
 
 def compute_sha256(file_path: Path) -> str:

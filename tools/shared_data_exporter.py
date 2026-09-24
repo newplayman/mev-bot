@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 CHAIN_ID = 4663
 
-DEFAULT_TARGET_DIR = Path("/home/u00/Documents/ChatGPT/work/shared_exports/rh")
+DEFAULT_TARGET_DIR = ROOT.parent / "shared_exports" / "rh"
 DEFAULT_CUMULATIVE_SAMPLES = ROOT / "data" / "observation" / "cumulative_samples.jsonl"
 DEFAULT_NON_ATOMIC_FILE = ROOT / "reports" / "audit8" / "NON_ATOMIC_DETECTION.json"
 DEFAULT_QUOTER_FILE = ROOT / "reports" / "audit8" / "QUOTERV2_DIFFERENTIAL.json"

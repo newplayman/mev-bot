@@ -29,6 +29,9 @@ from tools.exact_roundtrip import (
 from tools.incumbent_realized import parse_receipt_token_deltas_and_volume
 
 
+from tools.solc_resolver import resolve_solc
+
+
 def test_chain_id_from_config():
     chain_id = load_chain_id()
     assert chain_id == 4663, f"Expected chain_id 4663 from config, got {chain_id}"
@@ -39,8 +42,7 @@ def test_chain_id_from_config():
 
 
 def test_universal_quoter_compilation_and_bytecode():
-    solc_path = os.environ.get("SOLC_BIN") or shutil.which("solc")
-    assert solc_path, "solc not found: set SOLC_BIN or put solc 0.8.26 on PATH"
+    solc_path = resolve_solc()
     src_file = ROOT / "contracts" / "UniversalV3Quoter.sol"
     assert src_file.exists(), "UniversalV3Quoter.sol not found"
     

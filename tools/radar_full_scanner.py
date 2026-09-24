@@ -44,13 +44,13 @@ import tomllib
 from Crypto.Hash import keccak
 
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.solc_resolver import resolve_solc
 
-DEFAULT_RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 INCUMBENT_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
 OUTPUT_REPORT = ROOT / "reports" / "audit8" / "RADAR_FULL_COVERAGE.json"
-SOLC_PATH = "/home/u00/.local/bin/solc"
 QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
 
 STATE_OVERRIDE_ADDR = "0x0000000000000000000000000000000000004663".lower()
@@ -92,8 +92,9 @@ def get_quoter_bytecode() -> str:
     global _RUNTIME_BYTECODE
     if _RUNTIME_BYTECODE is not None:
         return _RUNTIME_BYTECODE
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
+        [solc_bin, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     _RUNTIME_BYTECODE = bin_hex

@@ -28,13 +28,13 @@ sys.path.insert(0, str(ROOT))
 import tomllib
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.solc_resolver import resolve_solc
 
 SELFTEST_OUTPUT = ROOT / "reports" / "audit8" / "V4_QUOTER_SELFTEST.json"
-SOLC_PATH = "/home/u00/.local/bin/solc"
 QUOTER_SOL = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 ALLOWLIST_FILE = ROOT / "tools" / "protocol_constants_allowlist.toml"
-RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+RAW_DIR = ROOT / "data" / "raw_capture"
 
 
 def load_candidate_quoters_from_allowlist() -> List[str]:
@@ -49,8 +49,9 @@ def load_candidate_quoters_from_allowlist() -> List[str]:
 
 
 def get_quoter_runtime_bytecode() -> str:
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL)]
+        [solc_bin, "--optimize", "--bin-runtime", str(QUOTER_SOL)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     return bin_hex

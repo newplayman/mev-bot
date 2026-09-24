@@ -114,7 +114,12 @@ def test_stratified_extrapolation_formula_and_degenerate_isolation():
         {"pair": "PAIR_DEGEN", "net_profit_usdg": 2.0, "is_net_positive": True},
     ]
 
-    res = compute_stratified_extrapolation(INTEGRITY_FILE, layer_episodes, sampled)
+    integrity_path = (
+        INTEGRITY_FILE
+        if INTEGRITY_FILE.exists()
+        else (ROOT / "tests" / "fixtures" / "real_slices" / "capture_integrity_slice.json")
+    )
+    res = compute_stratified_extrapolation(integrity_path, layer_episodes, sampled)
     # PAIR_A has n_i=10 (>=3), sum(pos)=1.0, N_i/n_i = 1000/10 = 100. Contrib = 1.0 * 100 * daily_scaling
     # PAIR_B has n_i=5 (>=3), sum(pos)=0. Contrib = 0
     # PAIR_DEGEN has n_i=1 (<3) -> DEGENERATE, excluded from daily_upper_bound_usdg!

@@ -1,0 +1,73 @@
+{
+  "schema_version": "ats-capture-integrity/1.0",
+  "status": "VERIFIED_OFFLINE",
+  "earliest_block": 69754044,
+  "latest_durable_block": 70978410,
+  "total_span_blocks": 1224367,
+  "total_covered_blocks": 689716,
+  "coverage_rate": 0.56332456,
+  "coverage_percentage": "56.3325%",
+  "files_scanned_count": 577,
+  "eth_getlogs_records_count": 5503,
+  "covered_intervals_count": 8,
+  "covered_intervals": [
+    {
+      "start_block": 69754044,
+      "end_block": 69771421,
+      "span_blocks": 17378
+    },
+    {
+      "start_block": 69907600,
+      "end_block": 69907769,
+      "span_blocks": 170
+    },
+    {
+      "start_block": 69907957,
+      "end_block": 69908025,
+      "span_blocks": 69
+    },
+    {
+      "start_block": 69908558,
+      "end_block": 69909489,
+      "span_blocks": 932
+    },
+    {
+      "start_block": 69910911,
+      "end_block": 69911259,
+      "span_blocks": 349
+    }
+  ],
+  "gaps_count": 7,
+  "gaps": [
+    {
+      "gap_index": 1,
+      "start_block": 69771422,
+      "end_block": 69907599,
+      "span_blocks": 136178
+    },
+    {
+      "gap_index": 2,
+      "start_block": 69907770,
+      "end_block": 69907956,
+      "span_blocks": 187
+    },
+    {
+      "gap_index": 3,
+      "start_block": 69908026,
+      "end_block": 69908557,
+      "span_blocks": 532
+    },
+    {
+      "gap_index": 4,
+      "start_block": 69909490,
+      "end_block": 69910910,
+      "span_blocks": 1421
+    },
+    {
+      "gap_index": 5,
+      "start_block": 69911260,
+      "end_block": 69911733,
+      "span_blocks": 474
+    }
+  ]
+}

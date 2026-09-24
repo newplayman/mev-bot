@@ -33,11 +33,11 @@ from Crypto.Hash import keccak
 
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.topic_categories import load_topics_and_categories
+from tools.solc_resolver import resolve_solc
 
-DEFAULT_RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 DEFAULT_CACHE_FILE = ROOT / "data" / "pool_registry.json"
 CONTRACTS_TOML_PATH = ROOT / "config" / "contracts.toml"
-SOLC_PATH = "/home/u00/.local/bin/solc"
 RESOLVER_SOL_PATH = ROOT / "contracts" / "PoolRegistryResolver.sol"
 STATE_OVERRIDE_ADDR = "0x0000000000000000000000000000000000004663".lower()
 
@@ -59,8 +59,9 @@ def load_venue_factories(contracts_path: Path = CONTRACTS_TOML_PATH) -> Dict[str
 
 def get_resolver_bytecode() -> str:
     """Compiles PoolRegistryResolver.sol if needed and returns runtime bytecode."""
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--optimize", "--bin-runtime", str(RESOLVER_SOL_PATH)]
+        [solc_bin, "--optimize", "--bin-runtime", str(RESOLVER_SOL_PATH)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("PoolRegistryResolver =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     return bin_hex

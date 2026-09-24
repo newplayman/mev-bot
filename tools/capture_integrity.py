@@ -33,7 +33,7 @@ except ImportError:  # executed as a script / imported with tools/ on sys.path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOCAL_RAW = ROOT / "data" / "raw_capture"
-DEFAULT_WORKSPACE_RAW = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+DEFAULT_WORKSPACE_RAW = ROOT / "data" / "raw_capture"
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 
 LOGS_RANGE_PATTERN = re.compile(

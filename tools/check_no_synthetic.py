@@ -157,8 +157,38 @@ def check_dict_numeric_literals(node: ast.Dict, path: Path) -> List[str]:
     return violations
 
 
+def check_host_path_literals(path: Path, content: str) -> List[str]:
+    """
+    Scans for prohibited absolute host path literals (/home/... or /Users/...).
+    Applies to tools/*.py (including test files). deploy/ directory is exempt.
+    """
+    if "deploy" in path.parts:
+        return []
+
+    violations: List[str] = []
+    try:
+        tree = ast.parse(content, filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                v = node.value.strip()
+                if v.startswith("/home/") or v.startswith("/Users/"):
+                    violations.append(
+                        f"{path}:{node.lineno}: Prohibited absolute host path literal '{v}' (starts with /home/ or /Users/)"
+                    )
+    except SyntaxError:
+        for idx, line in enumerate(content.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if re.search(r'["\']/(?:home|Users)/', line):
+                violations.append(
+                    f"{path}:{idx}: Prohibited absolute host path literal detected in line: {line.strip()}"
+                )
+    return violations
+
+
 def check_python_file(path: Path, allowlist: Set[str], content_override: Optional[str] = None) -> List[str]:
-    """Scans a Python source file for prohibited markers, unwhitelisted hexes, and dict numbers."""
+    """Scans a Python source file for prohibited markers, unwhitelisted hexes, dict numbers, and host paths."""
     violations: List[str] = []
     if content_override is not None:
         content = content_override
@@ -167,6 +197,9 @@ def check_python_file(path: Path, allowlist: Set[str], content_override: Optiona
             content = path.read_text(encoding="utf-8")
         except Exception as e:
             return [f"{path}: Failed to read file: {e}"]
+
+    # Check host path literals across ALL files (including tests and fixtures, unless deploy/)
+    violations.extend(check_host_path_literals(path, content))
 
     has_fixture_tag = "# TEST_FIXTURE_ONLY" in content
     if has_fixture_tag or is_test_file(path):

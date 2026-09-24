@@ -33,14 +33,14 @@ sys.path.insert(0, str(ROOT))
 
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
+from tools.solc_resolver import resolve_solc
 
-RAW_DIR = Path("/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/raw_capture")
+RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
 STOCK_REGISTRY_FILE = ROOT / "data" / "stock_tokens_detail.json"
 INTEGRITY_FILE = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 OUTPUT_RADAR_REPORT = ROOT / "reports" / "audit8" / "STOCK_TOKEN_ARB_RADAR.json"
 
-SOLC_PATH = "/home/u00/.local/bin/solc"
 QUOTER_SOL_FILE = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
 EXEC_SIM_SOL_FILE = ROOT / "contracts" / "ExecSimArb.sol"
 
@@ -57,16 +57,18 @@ MEDIAN_GAS_USED = 474834
 
 
 def get_quoter_runtime_bytecode() -> str:
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
+        [solc_bin, "--optimize", "--bin-runtime", str(QUOTER_SOL_FILE)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     return bin_hex
 
 
 def get_exec_sim_runtime_bytecode() -> str:
+    solc_bin = resolve_solc()
     out = subprocess.check_output(
-        [SOLC_PATH, "--via-ir", "--optimize", "--bin-runtime", str(EXEC_SIM_SOL_FILE)]
+        [solc_bin, "--via-ir", "--optimize", "--bin-runtime", str(EXEC_SIM_SOL_FILE)]
     ).decode("utf-8")
     bin_hex = "0x" + out.split("ExecSimArb =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     return bin_hex
@@ -586,7 +588,12 @@ def run_full_pipeline(
     exec_bytecode = get_exec_sim_runtime_bytecode()
     quoter_state_override = {TARGET_OVERRIDE_ADDR: {"code": quoter_bytecode}}
 
-    with open(REGISTRY_FILE, "r", encoding="utf-8") as f:
+    reg_path = (
+        REGISTRY_FILE
+        if REGISTRY_FILE.exists()
+        else (ROOT / "tests" / "fixtures" / "real_slices" / "pool_registry_slice.json")
+    )
+    with open(reg_path, "r", encoding="utf-8") as f:
         resolved_pools = {p.lower(): m for p, m in json.load(f).get("pools", {}).items() if m.get("status") == "RESOLVED"}
 
     with open(STOCK_REGISTRY_FILE, "r", encoding="utf-8") as f:
