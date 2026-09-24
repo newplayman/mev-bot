@@ -78,6 +78,13 @@ def normalize_token_addr(addr: str) -> str:
     return WETH_ADDR if norm == ETH_ZERO_ADDR else norm
 
 
+def calc_selector(sig: str) -> str:
+    """Calculates 4-byte EVM selector at runtime from signature string."""
+    k = keccak.new(digest_bits=256)
+    k.update(sig.encode("utf-8"))
+    return "0x" + k.hexdigest()[:8]
+
+
 _RUNTIME_BYTECODE: Optional[str] = None
 
 
@@ -99,6 +106,69 @@ def get_quoter_bytecode() -> str:
     bin_hex = "0x" + out.split("UniversalOpportunityQuoter =======\nBinary of the runtime part:\n")[1].split("\n")[0].strip()
     _RUNTIME_BYTECODE = bin_hex
     return _RUNTIME_BYTECODE
+
+
+def decode_v4_swap_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    Decodes Uniswap V4 PoolManager Swap event per official ABI:
+    Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+    """
+    topics = log.get("topics", [])
+    if len(topics) < 3:
+        return None
+    t0 = topics[0].lower()
+    if t0 != "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f":
+        return None
+    data_hex = log.get("data", "")
+    if data_hex.startswith("0x"):
+        data_hex = data_hex[2:]
+    if len(data_hex) < 384:
+        return None
+
+    pool_id = topics[1].lower()
+    sender = "0x" + topics[2][-40:].lower()
+    amount0 = int.from_bytes(bytes.fromhex(data_hex[0:64]), "big", signed=True)
+    amount1 = int.from_bytes(bytes.fromhex(data_hex[64:128]), "big", signed=True)
+    sqrt_price_x96 = int(data_hex[128:192], 16)
+    liquidity = int(data_hex[192:256], 16)
+    tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
+    fee = int(data_hex[320:384], 16)
+
+    return {
+        "pool_id": pool_id,
+        "sender": sender,
+        "amount0": amount0,
+        "amount1": amount1,
+        "sqrtPriceX96": sqrt_price_x96,
+        "liquidity": liquidity,
+        "tick": tick,
+        "fee": fee,
+    }
+
+
+def decode_revert_error_selector(revert_hex: str) -> str:
+    """Decodes standard EVM and Uniswap V4 error selector from raw revert data."""
+    clean = (revert_hex or "").strip().lower()
+    if clean.startswith("0x"):
+        clean = clean[2:]
+    if not clean:
+        return "EMPTY_REVERT_OR_ZERO_DELTA"
+    if len(clean) >= 8:
+        sel = "0x" + clean[:8]
+        error_map = {
+            "0x08c379a0": "Error(string)",
+            "0x4e487b71": "Panic(uint256)",
+            "0x00b95574": "V4QuoteDelta(int128,int128)",
+            "0x8a924467": "PriceLimitAlreadyExceeded(uint160,uint160)",
+            "0x356680b7": "PoolNotInitialized()",
+            "0x3b1c6762": "TickSpacingTooLarge(int24)",
+            "0x6e2df401": "CurrenciesOutOfOrderOrEqual(address,address)",
+            "0xb252496a": "HookReverted(address,bytes)",
+            "0xb03b7156": "FeeTooLarge(uint24)",
+            "0x3f5b08ef": "InvalidTickSpacing(int24)",
+        }
+        return error_map.get(sel, f"UNKNOWN_{sel}")
+    return "MALFORMED_REVERT"
 
 
 def encode_v4_pool_key_bytes(meta: Dict[str, Any]) -> bytes:
@@ -124,10 +194,15 @@ def encode_quote_roundtrip_universal(
     """
     Encodes quoteRoundtripUniversal(address,bytes,address,bytes,address,address,uint256[])
     Selector: 0x2abd0d64
+    Note: For V4 legs, passes 20-byte dummy address so Solidity 0.8+ ABI decoder does not reject dirty higher bits.
     """
-    selector = "0x2abd0d64"
-    pa = pool_a.lower().replace("0x", "").zfill(64)
-    pb = pool_b.lower().replace("0x", "").zfill(64)
+    selector = calc_selector(
+        "quoteRoundtripUniversal(address,bytes,address,bytes,address,address,uint256[])"
+    )
+    addr_a = "0000000000000000000000000000000000000000" if (len(key_bytes_a) >= 160 or len(pool_a.replace("0x", "")) > 40) else pool_a.lower().replace("0x", "")[-40:]
+    addr_b = "0000000000000000000000000000000000000000" if (len(key_bytes_b) >= 160 or len(pool_b.replace("0x", "")) > 40) else pool_b.lower().replace("0x", "")[-40:]
+    pa = addr_a.zfill(64)
+    pb = addr_b.zfill(64)
     tq = tok_quote.lower().replace("0x", "").zfill(64)
     tb = tok_base.lower().replace("0x", "").zfill(64)
 
@@ -288,8 +363,35 @@ def scan_episodes(
 
     print(f"[*] Monitoring {len(triangles)} triangular token loops.")
 
-    files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
-    print(f"[*] Ingesting raw swap events from {len(files)} sealed segments for episode tracking...")
+    raw_files = glob.glob(str(raw_dir / "*" / "segment_*.jsonl"))
+    seg_metas = []
+    for s_path in raw_files:
+        first_b = None
+        date_str = None
+        try:
+            with open(s_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip() or "eth_getLogs" not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        continue
+                    r_utc = rec.get("received_utc")
+                    if r_utc and not date_str:
+                        date_str = r_utc[:10]
+                    logs = rec.get("payload_json", {}).get("result", [])
+                    if logs and first_b is None:
+                        first_b = int(logs[0].get("blockNumber", "0x0"), 16)
+                    if first_b is not None and date_str is not None:
+                        break
+        except Exception:
+            pass
+        seg_metas.append((first_b if first_b is not None else 0, date_str or "2026-09-23", s_path))
+
+    seg_metas.sort(key=lambda x: x[0])
+    files = [m[2] for m in seg_metas]
+    print(f"[*] Ingesting raw swap events from {len(files)} sealed segments (chronologically sorted) for episode tracking...")
 
     pool_prices: Dict[str, float] = {}
     pool_last_block: Dict[str, int] = {}
@@ -336,16 +438,37 @@ def scan_episodes(
                     data_hex = log.get("data", "")[2:]
                     price: Optional[float] = None
 
-                    # V3 and V4 price from sqrtPriceX96
-                    if t0 in (
+                    # Uniswap V4 PoolManager Swap
+                    if t0 == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f":
+                        v4_dec = decode_v4_swap_log(log)
+                        if v4_dec:
+                            sqrt_p = v4_dec["sqrtPriceX96"]
+                            # Exclude boundary ticks where pool is drained / inactive (MIN_SQRT_RATIO .. MAX_SQRT_RATIO)
+                            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
+                                raw_ratio = (sqrt_p / (2**96)) ** 2
+                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
+                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
+                                pair = pool_to_pair[p_id]
+                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
+                                    price = raw_ratio
+                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
+                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
+                    # Uniswap V3 Swap
+                    elif t0 in (
                         "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
                         "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
-                        "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
                     ):
                         if len(data_hex) >= 192:
                             sqrt_p = int(data_hex[128:192], 16)
-                            if sqrt_p > 0:
-                                price = (sqrt_p / (2**96)) ** 2
+                            if 4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341:
+                                raw_ratio = (sqrt_p / (2**96)) ** 2
+                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
+                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
+                                pair = pool_to_pair[p_id]
+                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
+                                    price = raw_ratio
+                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
+                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
                     # V2 approximate execution price from amounts
                     elif t0 == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822":
                         if len(data_hex) >= 256:
@@ -356,7 +479,14 @@ def scan_episodes(
                             a0 = a0_in if a0_in > 0 else a0_out
                             a1 = a1_out if a0_in > 0 else a1_in
                             if a0 > 0 and a1 > 0:
-                                price = a1 / a0
+                                raw_ratio = a1 / a0
+                                norm_t0 = normalize_token_addr(resolved_pools[p_id]["token0"])
+                                norm_t1 = normalize_token_addr(resolved_pools[p_id]["token1"])
+                                pair = pool_to_pair[p_id]
+                                if norm_t0 == pair[0] and norm_t1 == pair[1]:
+                                    price = raw_ratio
+                                elif norm_t0 == pair[1] and norm_t1 == pair[0]:
+                                    price = 1.0 / raw_ratio if raw_ratio > 0 else None
 
                     if price is None:
                         continue
@@ -386,6 +516,9 @@ def scan_episodes(
 
                             cheap, expensive = (p_id, other) if p1 < p2 else (other, p_id)
                             gap_bps = (max(p1, p2) - min(p1, p2)) / min(p1, p2) * 10000.0
+                            # Exclude degenerate prices and unphysical gaps (|gap_bps| >= 1e6)
+                            if gap_bps >= 1_000_000.0 or not math.isfinite(gap_bps):
+                                continue
                             hurdle_bps = pool_fees[cheap] + pool_fees[expensive]
                             excess_bps = gap_bps - hurdle_bps
 
@@ -395,9 +528,9 @@ def scan_episodes(
                             # If direction reversed, close old episode
                             if rev_key in active_episodes:
                                 old_ep = active_episodes.pop(rev_key)
-                                old_ep["close_block"] = b_num
+                                old_ep["close_block"] = max(old_ep["open_block"], old_ep.get("last_block", b_num), b_num)
                                 old_ep["close_tx"] = tx_hash
-                                old_ep["duration_blocks"] = max(1, b_num - old_ep["open_block"])
+                                old_ep["duration_blocks"] = max(1, old_ep["close_block"] - old_ep["open_block"])
                                 completed_episodes.append(old_ep)
                                 pair_episode_counts[pair_str] += 1
 
@@ -406,7 +539,7 @@ def scan_episodes(
                                 if ep_key in active_episodes:
                                     # Continue existing episode
                                     ep = active_episodes[ep_key]
-                                    ep["last_block"] = b_num
+                                    ep["last_block"] = max(ep.get("last_block", b_num), b_num)
                                     ep["last_tx"] = tx_hash
                                     ep["max_gap_bps"] = max(ep["max_gap_bps"], round(gap_bps, 2))
                                     ep["peak_excess_bps"] = max(ep["peak_excess_bps"], round(excess_bps, 2))
@@ -443,9 +576,9 @@ def scan_episodes(
                                 # Gap dropped below hurdle: close active episode
                                 if ep_key in active_episodes:
                                     ep = active_episodes.pop(ep_key)
-                                    ep["close_block"] = b_num
+                                    ep["close_block"] = max(ep["open_block"], ep.get("last_block", b_num), b_num)
                                     ep["close_tx"] = tx_hash
-                                    ep["duration_blocks"] = max(1, b_num - ep["open_block"])
+                                    ep["duration_blocks"] = max(1, ep["close_block"] - ep["open_block"])
                                     completed_episodes.append(ep)
                                     pair_episode_counts[pair_str] += 1
 
@@ -454,7 +587,7 @@ def scan_episodes(
 
     # Close any remaining open episodes at dataset boundary
     for ep in active_episodes.values():
-        ep["close_block"] = ep["last_block"]
+        ep["close_block"] = max(ep["open_block"], ep.get("last_block", ep["open_block"]))
         ep["close_tx"] = ep["last_tx"]
         ep["duration_blocks"] = max(1, ep["close_block"] - ep["open_block"])
         completed_episodes.append(ep)
@@ -608,6 +741,8 @@ def execute_precision_quotes(
         pair_str = cand.get("pair", "UNKNOWN")
         c_type = cand.get("type", "CROSS_POOL")
         cand_res = dict(cand)
+        cand_res["quoter_revert_data"] = None
+        cand_res["quoter_error"] = None
 
         p_a = cand["pool_a"].lower()
         p_b = cand["pool_b"].lower()
@@ -707,8 +842,20 @@ def execute_precision_quotes(
                 cand_res["status"] = "QUOTER_REVERT"
                 cand_res["gross_profit_usdg"] = None
                 cand_res["net_profit_usdg"] = None
+                revert_raw = ""
+                if isinstance(res.get("error"), dict):
+                    revert_raw = res["error"].get("data") or res["error"].get("message") or ""
+                elif isinstance(res.get("error"), str):
+                    revert_raw = res["error"]
+                if not revert_raw and res.get("result") and isinstance(res.get("result"), str) and res["result"] != "0x":
+                    revert_raw = res["result"]
+                err_name = decode_revert_error_selector(revert_raw) if revert_raw else "EMPTY_REVERT_DATA"
+                cand_res["quoter_revert_data"] = revert_raw
+                cand_res["quoter_error"] = err_name
                 revert_count += 1
             else:
+                cand_res["quoter_revert_data"] = None
+                cand_res["quoter_error"] = None
                 valid_quoted_count += 1
                 amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
                 if quote_type in ("USDG", "USDC"):
