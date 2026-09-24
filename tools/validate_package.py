@@ -206,9 +206,19 @@ class PackageTests(unittest.TestCase):
         self.assertIn('amount_out_raw', js)
         self.assertNotIn('gross_profit_raw', js)
     def test_41_no_p95_alias_and_honest_latency(self):
-        for p in [ROOT/'fixtures/dashboard.demo.json', ROOT/'ui/index.html', ROOT/'ui/demo.html', ROOT/'ui/app.js']:
+        # Demo artifacts must never show a p95 (the original fabricated p95_ms latency alias).
+        for p in [ROOT/'fixtures/dashboard.demo.json', ROOT/'ui/index.html', ROOT/'ui/demo.html']:
             self.assertNotIn('p95_ms', p.read_text())
             self.assertNotIn('p95', p.read_text().lower())
+        # The live panel may show a p95 only as the measured head-lag quantile read from
+        # F1_VERDICT.json (p95_lag_blocks); no p95_ms alias and no other p95 identifiers.
+        js = (ROOT/'ui/app.js').read_text()
+        self.assertNotIn('p95_ms', js)
+        allowed = {'p95', 'p95_lag_blocks', 'p95val'}
+        found = set(re.findall(r'p95\w*', js.lower()))
+        self.assertTrue(found <= allowed, f"unexpected p95 identifiers in ui/app.js: {sorted(found - allowed)}")
+        if found:
+            self.assertIn('p95_lag_blocks', js, "p95 shown without reading the measured p95_lag_blocks field")
     def test_42_pkg_bypass_check(self):
         for p in (ROOT/'tools').glob('*.py'):
             text = p.read_text()
