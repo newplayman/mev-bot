@@ -73,6 +73,13 @@ class MockClock:
 class MockWsSocket:
     def __init__(self):
         self.ack_stage = 0
+        # R14-BSCSTALL: this mock's read behavior is driven by fake_read_ws_frame
+        # (a module-level monkeypatch of read_ws_frame), NOT by actually calling
+        # recv() below -- so for the supervisor's forced shutdown()/close() to
+        # have any observable effect, fake_read_ws_frame must check this flag
+        # itself and raise, mirroring what a real forcibly-closed socket's next
+        # recv() would do.
+        self.closed = False
 
     def sendall(self, data):
         pass
@@ -80,8 +87,11 @@ class MockWsSocket:
     def recv(self, bufsize):
         return b""
 
+    def shutdown(self, how):
+        self.closed = True
+
     def close(self):
-        pass
+        self.closed = True
 
 
 def _wait_until(predicate, timeout_sec: float = 2.0, poll_sec: float = 0.005) -> bool:
@@ -191,6 +201,16 @@ class TestConnWorkerWatchdog(unittest.TestCase):
     hundreds of ms) thresholds keep this fast while still being deterministic
     enough: the properties under test (escalate vs. reset, stall vs. no-stall)
     differ by 2x or more, well outside normal scheduling jitter.
+
+    R14-BSCSTALL update: stall DETECTION no longer lives inside _conn_worker's
+    own read loop (see tools/bsc_forward_capture.py's
+    DEFAULT_STALL_SUPERVISOR_TICK_SEC comment for why that was a structural
+    dead end -- it could not survive the very failure it was meant to catch:
+    a blocking read that never returns at all, as opposed to this file's
+    simulated SSL timeouts, which DO return promptly and repeatedly). It now
+    lives in the independent `_stall_supervisor_loop` thread, so every test
+    below that expects a stall to be detected must run that thread alongside
+    `_conn_worker`, via `_start_worker_and_supervisor`.
     """
 
     def setUp(self):
@@ -216,9 +236,36 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             clock_fn=time.monotonic,
             ws_opener=ws_opener,
             rate_limiter=permissive_limiter,
+            # Fast enough that the supervisor's own poll interval is never the
+            # bottleneck against this file's tens-to-hundreds-of-ms stall_sec
+            # thresholds, unless a test overrides it explicitly.
+            stall_supervisor_tick_sec=overrides.pop("stall_supervisor_tick_sec", 0.02),
         )
         kwargs.update(overrides)
         return ForwardCollector(**kwargs)
+
+    def _start_worker_and_supervisor(self, collector, conn_idx: int = 0):
+        """
+        R14-BSCSTALL: stall detection lives in the independent supervisor
+        thread now (see class docstring), so any test that expects a stall to
+        be caught must run both threads, exactly like run_forward() does in
+        production.
+        """
+        collector.running = True
+        worker = threading.Thread(
+            target=collector._conn_worker, args=(conn_idx,), daemon=True
+        )
+        supervisor = threading.Thread(
+            target=collector._stall_supervisor_loop, daemon=True
+        )
+        worker.start()
+        supervisor.start()
+        return worker, supervisor
+
+    def _stop_worker_and_supervisor(self, collector, threads) -> None:
+        collector.running = False
+        for t in threads:
+            t.join(timeout=2.0)
 
     def test_stall_detection_forces_reconnect_without_any_socket_exception(self):
         """Reproduces round-4's actual failure mode: the socket never raises,
@@ -233,6 +280,13 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             return s, b"HTTP/1.1 101 Switching Protocols\r\n\r\n"
 
         def fake_read_ws_frame(ss):
+            if ss.closed:
+                # R14-BSCSTALL: the supervisor's forced shutdown()/close() from
+                # another thread is what a real socket's next recv() would
+                # surface as an ordinary OSError -- mirror that here so the
+                # mock's behavior actually changes in response, exactly like
+                # the real socket the supervisor is designed to unblock.
+                raise OSError("mock socket forcibly closed by supervisor")
             if ss.ack_stage == 0:
                 ss.ack_stage = 1
                 return 0x1, json.dumps(
@@ -248,7 +302,10 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             # publicnode connection that stopped pushing anything. No sleep
             # here -- read_ws_frame returns instantly, same as a real SSL
             # socket's recv() would once its own timeout fires; the *content*
-            # of "no data" is what must be caught, not an artificial delay.
+            # of "no data" is what must be caught, not an artificial delay --
+            # detecting THIS (a read that keeps "succeeding" with nothing new)
+            # is now the supervisor's job, which is why it must run alongside
+            # the worker in this test (see _start_worker_and_supervisor).
             raise ssl.SSLError("the read operation timed out")
 
         import tools.bsc_forward_capture as bfc
@@ -257,9 +314,7 @@ class TestConnWorkerWatchdog(unittest.TestCase):
 
         stall_sec = 0.15
         collector = self._make_collector(ws_opener, stall_sec=stall_sec)
-        collector.running = True
-        t = threading.Thread(target=collector._conn_worker, args=(0,), daemon=True)
-        t.start()
+        threads = self._start_worker_and_supervisor(collector)
         try:
             self.assertTrue(
                 _wait_until(lambda: len(sockets_created) >= 1),
@@ -271,14 +326,16 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             )
 
             # Let real wall-clock time pass with the connection "up" (SSL
-            # timeouts only, no real data) well past stall_sec.
+            # timeouts only, no real data) well past stall_sec. Detection is
+            # now the independent supervisor thread's job (R14-BSCSTALL): it
+            # notices last_header_at has gone stale and force-closes the
+            # socket, which is what makes the worker open a second connection.
             self.assertTrue(
                 _wait_until(lambda: len(sockets_created) >= 2, timeout_sec=3.0),
                 "worker did not reconnect after the connection went stale",
             )
         finally:
-            collector.running = False
-            t.join(timeout=2.0)
+            self._stop_worker_and_supervisor(collector, threads)
             bfc.read_ws_frame = orig_read
 
         self.assertGreaterEqual(len(collector.stall_events), 1)
@@ -304,6 +361,11 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             return s, b"HTTP/1.1 101 Switching Protocols\r\n\r\n"
 
         def fake_read_ws_frame(ss):
+            if ss.closed:
+                # See the sibling test above: a supervisor-forced shutdown()/
+                # close() must actually change this mock's behavior, exactly
+                # like it would a real socket's next recv().
+                raise OSError("mock socket forcibly closed by supervisor")
             if ss.ack_stage == 0:
                 ss.ack_stage = 1
                 return 0x1, json.dumps(
@@ -322,8 +384,8 @@ class TestConnWorkerWatchdog(unittest.TestCase):
                 # cycles.
                 raise Exception("simulated immediate post-subscribe death")
             # Connection #3 onward: stays "up" (SSL read timeouts only) until
-            # the test lets enough real time pass for the shared stall_sec
-            # threshold to catch it.
+            # the supervisor thread's independent staleness check (R14-BSCSTALL)
+            # forces it closed via ss.closed above.
             raise ssl.SSLError("the read operation timed out")
 
         import tools.bsc_forward_capture as bfc
@@ -339,9 +401,7 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             reconnect_max_backoff_sec=1.0,
             reconnect_stable_sec=reconnect_stable_sec,
         )
-        collector.running = True
-        t = threading.Thread(target=collector._conn_worker, args=(0,), daemon=True)
-        t.start()
+        threads = self._start_worker_and_supervisor(collector)
         try:
             self.assertTrue(_wait_until(lambda: len(collector.reconnect_events) >= 2, timeout_sec=3.0))
             # Connections #1 and #2 died instantly (connected_duration ~ 0) ->
@@ -363,8 +423,7 @@ class TestConnWorkerWatchdog(unittest.TestCase):
             # the backoff reset.
             self.assertTrue(_wait_until(lambda: len(collector.reconnect_events) >= 3, timeout_sec=3.0))
         finally:
-            collector.running = False
-            t.join(timeout=2.0)
+            self._stop_worker_and_supervisor(collector, threads)
             bfc.read_ws_frame = orig_read
 
         ev2 = collector.reconnect_events[2]
