@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""
+BSC Forward Capture -- External Read-Only Watchdog (R14-BSCINT).
+
+Reads the capture's own status heartbeat file (default
+reports/BSC_FORWARD_CAPTURE_STATUS.json) and judges liveness from its
+watchdog block, WITHOUT touching the capture process in any way: this
+script never sends a signal, never kills anything, and never writes to the
+capture's own files. It only reads and prints a verdict + evidence, for a
+human main-reviewer or a cron job to act on.
+
+Why this exists in addition to the in-process watchdog
+(tools/bsc_forward_capture.py's stall detector / reconnect backoff /
+GlobalRateLimiter): the in-process watchdog can only reconnect a stalled
+WS connection -- it cannot notice if the whole process has wedged, been
+OOM-killed, or is spinning without ever reaching write_status() again. An
+external, independent reader closes that gap: if BSC_FORWARD_CAPTURE_STATUS.json
+itself stops updating, or its own reported last_header_age_sec has grown
+past the threshold despite recent updates, this script says STALE.
+
+Verdict logic (each check is independent and reported by name; the overall
+verdict is the worst of them -- never a canned string):
+  - status_file_missing / status_file_unreadable  -> STALE (can't prove liveness)
+  - heartbeat_stale       -> STALE   (updated_at_utc itself is old: the process
+                                       may be hung, crashed, or never started)
+  - head_stale            -> STALE   (heartbeat is fresh, but watchdog.last_header_age_sec
+                                       exceeds threshold: the *exact* "heartbeat
+                                       ticks but data doesn't move" failure mode
+                                       from the round-4 incident)
+  - reconnect_storm       -> WARN    (watchdog.reconnect_rate_per_min over threshold)
+  - disk_guard_tripped    -> WARN    (segment writing halted on low disk)
+  - none of the above     -> OK
+
+Exit codes: 0 = OK, 1 = WARN, 2 = STALE, 3 = cannot determine (bad/missing file).
+
+Usage:
+  python3 tools/bsc_capture_watchdog.py \
+      --status-file data/bsc_forward/../../reports/BSC_FORWARD_CAPTURE_STATUS.json \
+      --stale-heartbeat-sec 180 --stale-head-sec 120 --reconnect-storm-per-min 10
+
+Suitable for a cron job (silent unless non-OK, or pass --always-print):
+  * * * * * python3 tools/bsc_capture_watchdog.py --status-file <path> --quiet-if-ok
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_STATUS_FILE = ROOT / "reports" / "BSC_FORWARD_CAPTURE_STATUS.json"
+
+# Defaults are deliberately looser than the in-process watchdog's own
+# stall_sec (30s default): this script polls on its own cadence (e.g. cron
+# every 60s) and must not cry wolf over a single in-process reconnect that
+# the capture already resolved on its own before this next check runs.
+DEFAULT_STALE_HEARTBEAT_SEC = 180.0
+DEFAULT_STALE_HEAD_SEC = 120.0
+DEFAULT_RECONNECT_STORM_PER_MIN = 10.0
+
+EXIT_OK = 0
+EXIT_WARN = 1
+EXIT_STALE = 2
+EXIT_UNKNOWN = 3
+
+
+def parse_iso8601(s: str) -> datetime:
+    # Python's fromisoformat handles "...+00:00"; normalize a trailing "Z" first.
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def load_status(status_file: Path) -> Dict[str, Any]:
+    with open(status_file, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def evaluate(
+    status: Dict[str, Any],
+    now: datetime,
+    stale_heartbeat_sec: float,
+    stale_head_sec: float,
+    reconnect_storm_per_min: float,
+) -> Dict[str, Any]:
+    """
+    Computes each check from the actual status payload and derives the
+    overall verdict from those results -- no check's outcome or the overall
+    verdict is a fixed string independent of the numbers being compared.
+    """
+    checks: Dict[str, Dict[str, Any]] = {}
+    reasons: List[str] = []
+    suggested_actions: List[str] = []
+
+    updated_at_raw = status.get("updated_at_utc")
+    heartbeat_age_sec: Optional[float] = None
+    if updated_at_raw:
+        try:
+            updated_at = parse_iso8601(str(updated_at_raw))
+            heartbeat_age_sec = (now - updated_at).total_seconds()
+        except Exception as e:
+            checks["heartbeat_stale"] = {
+                "status": "STALE",
+                "detail": f"updated_at_utc={updated_at_raw!r} unparseable: {type(e).__name__}: {e}",
+            }
+            reasons.append("heartbeat_stale")
+            suggested_actions.append(
+                "status file has an unparseable updated_at_utc; treat as unknown/dead and inspect the raw file"
+            )
+    else:
+        checks["heartbeat_stale"] = {
+            "status": "STALE",
+            "detail": "status file has no updated_at_utc field",
+        }
+        reasons.append("heartbeat_stale")
+        suggested_actions.append("status file missing updated_at_utc; capture may be writing an unexpected schema")
+
+    if heartbeat_age_sec is not None:
+        is_stale = heartbeat_age_sec > stale_heartbeat_sec
+        checks["heartbeat_stale"] = {
+            "status": "STALE" if is_stale else "OK",
+            "heartbeat_age_sec": round(heartbeat_age_sec, 1),
+            "threshold_sec": stale_heartbeat_sec,
+            "detail": (
+                f"updated_at_utc is {heartbeat_age_sec:.1f}s old vs threshold {stale_heartbeat_sec:.1f}s "
+                f"(diff={heartbeat_age_sec - stale_heartbeat_sec:+.1f}s)"
+            ),
+        }
+        if is_stale:
+            reasons.append("heartbeat_stale")
+            suggested_actions.append(
+                "the status file itself has not been updated recently: the capture process is likely hung, "
+                "crashed, or was never started. Check `ps`/`systemctl`/PID file and consider restarting it."
+            )
+
+    watchdog = status.get("watchdog") or {}
+    last_header_age_sec = watchdog.get("last_header_age_sec")
+    if last_header_age_sec is None:
+        checks["head_stale"] = {
+            "status": "UNKNOWN",
+            "detail": "watchdog.last_header_age_sec is null (no header processed yet, or watchdog block absent -- upgrade the capture code)",
+        }
+    else:
+        is_stale = float(last_header_age_sec) > stale_head_sec
+        checks["head_stale"] = {
+            "status": "STALE" if is_stale else "OK",
+            "last_header_age_sec": last_header_age_sec,
+            "threshold_sec": stale_head_sec,
+            "detail": (
+                f"last_header_age_sec={last_header_age_sec:.1f}s vs threshold {stale_head_sec:.1f}s "
+                f"(diff={last_header_age_sec - stale_head_sec:+.1f}s)"
+            ),
+        }
+        if is_stale:
+            reasons.append("head_stale")
+            suggested_actions.append(
+                "the heartbeat is updating but no real block header has been processed in a while -- this is "
+                "the 'heartbeat ticks, data doesn't move' failure mode. The in-process watchdog should already "
+                "be attempting reconnects (see watchdog.reconnect_events_recent below); if this persists across "
+                "several checks, the endpoint itself may be down or the process should be restarted."
+            )
+
+    reconnect_rate = watchdog.get("reconnect_rate_per_min")
+    if reconnect_rate is not None:
+        is_storm = float(reconnect_rate) > reconnect_storm_per_min
+        checks["reconnect_storm"] = {
+            "status": "WARN" if is_storm else "OK",
+            "reconnect_rate_per_min": reconnect_rate,
+            "threshold_per_min": reconnect_storm_per_min,
+            "detail": (
+                f"reconnect_rate_per_min={reconnect_rate:.2f} vs threshold {reconnect_storm_per_min:.2f} "
+                f"(diff={reconnect_rate - reconnect_storm_per_min:+.2f})"
+            ),
+        }
+        if is_storm:
+            reasons.append("reconnect_storm")
+            suggested_actions.append(
+                "reconnects are occurring faster than the storm threshold. Check watchdog.global_rate_limiter "
+                "in the status file for observed_rate_per_sec vs max_rate_per_sec; if the global rate limiter's "
+                "own observed rate looks correct, this may just be genuine endpoint instability rather than a "
+                "code-level storm -- inspect stall_events_recent/reconnect_events_recent for the actual reasons."
+            )
+    else:
+        checks["reconnect_storm"] = {
+            "status": "UNKNOWN",
+            "detail": "watchdog.reconnect_rate_per_min absent -- upgrade the capture code",
+        }
+
+    disk_guard_tripped = bool(status.get("disk_guard_tripped", False))
+    checks["disk_guard"] = {
+        "status": "WARN" if disk_guard_tripped else "OK",
+        "disk_guard_tripped": disk_guard_tripped,
+        "free_disk_gb": status.get("free_disk_gb"),
+        "min_free_gb_threshold": status.get("min_free_gb_threshold"),
+    }
+    if disk_guard_tripped:
+        reasons.append("disk_guard_tripped")
+        suggested_actions.append(
+            "disk guard has halted segment writing (free disk below threshold). Free up disk space; no data is "
+            "being lost by the guard itself, but nothing new is being captured until space is freed."
+        )
+
+    if "head_stale" in reasons or "heartbeat_stale" in reasons:
+        overall = "STALE"
+    elif reasons:
+        overall = "WARN"
+    else:
+        overall = "OK"
+
+    return {
+        "overall": overall,
+        "reasons": reasons,
+        "suggested_actions": suggested_actions,
+        "checks": checks,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Read-only external watchdog for the BSC forward capture status file. "
+        "Never signals or otherwise touches the capture process -- prints a verdict and evidence only.",
+    )
+    parser.add_argument("--status-file", type=Path, default=DEFAULT_STATUS_FILE)
+    parser.add_argument("--stale-heartbeat-sec", type=float, default=DEFAULT_STALE_HEARTBEAT_SEC)
+    parser.add_argument("--stale-head-sec", type=float, default=DEFAULT_STALE_HEAD_SEC)
+    parser.add_argument("--reconnect-storm-per-min", type=float, default=DEFAULT_RECONNECT_STORM_PER_MIN)
+    parser.add_argument("--json", action="store_true", help="Print the full evaluation as JSON instead of a human summary")
+    parser.add_argument(
+        "--quiet-if-ok", action="store_true",
+        help="Print nothing (still sets exit code) when the overall verdict is OK -- convenient for cron",
+    )
+    args = parser.parse_args()
+
+    if not args.status_file.exists():
+        result = {
+            "overall": "UNKNOWN",
+            "reasons": ["status_file_missing"],
+            "suggested_actions": [
+                f"status file {args.status_file} does not exist. If the capture was just started, this is "
+                "expected until its first write_status() call; otherwise it likely never started or is writing "
+                "to a different path."
+            ],
+            "checks": {},
+        }
+        print(json.dumps(result, indent=2) if args.json else f"STATUS_UNKNOWN: {result['suggested_actions'][0]}")
+        return EXIT_UNKNOWN
+
+    try:
+        status = load_status(args.status_file)
+    except Exception as e:
+        result = {
+            "overall": "UNKNOWN",
+            "reasons": ["status_file_unreadable"],
+            "suggested_actions": [f"failed to parse {args.status_file} as JSON: {type(e).__name__}: {e}"],
+            "checks": {},
+        }
+        print(json.dumps(result, indent=2) if args.json else f"STATUS_UNKNOWN: {result['suggested_actions'][0]}")
+        return EXIT_UNKNOWN
+
+    now = datetime.now(timezone.utc)
+    result = evaluate(
+        status,
+        now,
+        stale_heartbeat_sec=args.stale_heartbeat_sec,
+        stale_head_sec=args.stale_head_sec,
+        reconnect_storm_per_min=args.reconnect_storm_per_min,
+    )
+
+    if args.quiet_if_ok and result["overall"] == "OK":
+        pass
+    elif args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"{result['overall']}: reasons={result['reasons'] or ['none']}")
+        for name, chk in result["checks"].items():
+            print(f"  - {name}: {chk.get('status')} :: {chk.get('detail', chk)}")
+        for action in result["suggested_actions"]:
+            print(f"  suggested action: {action}")
+
+    return {"OK": EXIT_OK, "WARN": EXIT_WARN, "STALE": EXIT_STALE}.get(result["overall"], EXIT_UNKNOWN)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

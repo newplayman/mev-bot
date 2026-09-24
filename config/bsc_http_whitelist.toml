@@ -1,0 +1,19 @@
+# BSC HTTP Whitelist Configuration (R14-BSCFWD Round 5)
+# Static singleton addresses for HTTP-polled events.
+# Addresses are intentionally left blank in template; to be filled by lead reviewer / auditor.
+
+[singleton_addresses]
+# PancakeInfinity CL PoolManager contract
+PancakeInfinity_CL_Swap = []
+
+# PancakeSwap V4 PoolManager contract
+PancakeV4_Swap = []
+
+# Venus Comptroller & vToken contracts
+Venus_LiquidateBorrow = []
+
+# PancakeV3 PoolDeployer or specific V3 pool addresses
+PancakeV3_Swap = []
+
+# Optional static pool address list for HTTP whitelist polling
+static_pools = []
