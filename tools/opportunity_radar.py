@@ -232,6 +232,8 @@ class EpisodeTracker:
                         continue
 
                     dislocation_bps = int((diff * 10000) // min_p)
+                    if dislocation_bps >= 1_000_000:
+                        continue
                     fee_hurdle_bps = metaA.fee_bps + metaB.fee_bps
                     excess_bps = dislocation_bps - fee_hurdle_bps
 
@@ -558,9 +560,21 @@ def run_pipeline(
                     logs = rec.get("payload_json", {}).get("result", [])
                     for log in logs:
                         topics = log.get("topics", [])
-                        if not topics or topics[0].lower() != "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67":
+                        if not topics:
                             continue
-                        p_addr = log.get("address", "").lower()
+                        t0 = topics[0].lower()
+                        is_v3 = (t0 == "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67")
+                        is_v4 = (t0 == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f")
+                        if not is_v3 and not is_v4:
+                            continue
+
+                        if is_v4:
+                            p_addr = topics[1].lower() if len(topics) >= 2 else ""
+                            sender = "0x" + topics[2][-40:].lower() if len(topics) >= 3 else ""
+                        else:
+                            p_addr = log.get("address", "").lower()
+                            sender = "0x" + topics[1][-40:].lower() if len(topics) >= 2 else ""
+
                         if p_addr not in tracker.pools:
                             continue
                         b_num = int(log.get("blockNumber", "0x0"), 16)
@@ -568,18 +582,28 @@ def run_pipeline(
                             if last_block > 0:
                                 tracker.finalize_block(last_block)
                             last_block = b_num
-                        
+
                         tx_h = log.get("transactionHash", "")
-                        sender = "0x" + topics[1][-40:] if len(topics) >= 2 else ""
                         data_hex = log.get("data", "")[2:]
-                        if len(data_hex) >= 320:
-                            sqrtP = int(data_hex[128:192], 16)
-                            liq = int(data_hex[192:256], 16)
-                            tick = int(data_hex[256:320], 16)
-                            if tick >= (1 << 255):
-                                tick -= (1 << 256)
-                            tracker.observe_swap(p_addr, b_num, tx_h, sender, sqrtP, liq, tick)
-                            total_swaps += 1
+                        if is_v4:
+                            if len(data_hex) >= 384:
+                                sqrtP = int(data_hex[128:192], 16)
+                                liq = int(data_hex[192:256], 16)
+                                tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
+                                # Exclude boundary ticks where pool is drained / inactive
+                                if 4295128740 < sqrtP < 1461446703485210103287273052203988822378723970341:
+                                    tracker.observe_swap(p_addr, b_num, tx_h, sender, sqrtP, liq, tick)
+                                    total_swaps += 1
+                        else:
+                            if len(data_hex) >= 320:
+                                sqrtP = int(data_hex[128:192], 16)
+                                liq = int(data_hex[192:256], 16)
+                                tick = int(data_hex[256:320], 16)
+                                if tick >= (1 << 255):
+                                    tick -= (1 << 256)
+                                if 4295128740 < sqrtP < 1461446703485210103287273052203988822378723970341:
+                                    tracker.observe_swap(p_addr, b_num, tx_h, sender, sqrtP, liq, tick)
+                                    total_swaps += 1
 
         if last_block > 0:
             tracker.finalize_block(last_block)
