@@ -48,6 +48,7 @@ from tools.stock_token_radar_engine import (
     compute_distribution,
     decode_roundtrip_result,
     encode_quote_roundtrip_universal,
+    et_trading_day,
     get_exec_sim_runtime_bytecode,
     get_quoter_runtime_bytecode,
     probe_storage_slot,
@@ -475,15 +476,6 @@ def scan_sealed_segments(
                     except Exception:
                         continue
                     r_utc = rec.get("received_utc")
-                    seg_date = r_utc[:10] if r_utc else "2026-09-24"
-
-                    dt_utc: Optional[datetime] = None
-                    if r_utc:
-                        try:
-                            clean_utc = r_utc.replace("Z", "+00:00")
-                            dt_utc = datetime.fromisoformat(clean_utc)
-                        except Exception:
-                            pass
 
                     for log in rec.get("payload_json", {}).get("result", []):
                         topics = log.get("topics", [])
@@ -543,12 +535,12 @@ def scan_sealed_segments(
                             if excess_bps > 0:
                                 sym0 = stock_tokens.get(pair[0], {}).get("symbol") or pair[0][:6]
                                 sym1 = stock_tokens.get(pair[1], {}).get("symbol") or pair[1][:6]
-                                session_name = "OVERNIGHT"
-                                if dt_utc:
-                                    session_name = classify_market_session(dt_utc)
-                                elif b_num in bh_cache:
+                                session_name = "UNKNOWN"
+                                open_date_val = None
+                                if b_num in bh_cache:
                                     _, _, b_ts = bh_cache[b_num]
-                                    session_name = classify_market_session(datetime.fromtimestamp(b_ts, tz=timezone.utc))
+                                    session_name = classify_market_session(b_ts)
+                                    open_date_val = et_trading_day(b_ts)
 
                                 all_raw_episodes.append({
                                     "episode_id": f"ep-hourly-{b_num}-{p_id[:8]}",
@@ -559,7 +551,7 @@ def scan_sealed_segments(
                                     "venue_a": resolved_pools.get(cheap, {}).get("venue", "unknown"),
                                     "venue_b": resolved_pools.get(expensive, {}).get("venue", "unknown"),
                                     "open_block": b_num,
-                                    "open_date": seg_date,
+                                    "open_date": open_date_val,
                                     "open_tx": tx_hash,
                                     "gap_bps": round(gap_bps, 2),
                                     "hurdle_bps": round(hurdle_bps, 2),
@@ -671,12 +663,14 @@ def quote_candidate_episodes(
             amt_in_raw, dir_code, leg1_out, leg2_out, gross_raw = dec
             gross_usdg = gross_raw / scale
             net_usdg = gross_usdg - gas_cost_usdg
-            dt_utc = datetime.fromtimestamp(b_ts, tz=timezone.utc)
-            mkt_session = classify_market_session(dt_utc)
+            mkt_session = classify_market_session(b_ts)
+            open_day = et_trading_day(b_ts)
 
             rec = dict(ep)
             rec["block_hash"] = b_hash
             rec["block_timestamp"] = b_ts
+            rec["open_date"] = open_day
+            rec["open_time_utc"] = datetime.fromtimestamp(b_ts, tz=timezone.utc).isoformat()
             rec["gas_cost_usdg"] = round(gas_cost_usdg, 6)
             rec["gross_profit_usdg"] = round(gross_usdg, 6)
             rec["net_profit_usdg"] = round(net_usdg, 6)
@@ -998,10 +992,103 @@ def run_incremental_hourly_radar(
     return run_summary
 
 
+def resummarize_radar_report(
+    input_report_path: Path,
+    output_report_path: Path,
+) -> Dict[str, Any]:
+    """
+    Offline re-summarization of an existing radar report:
+    - Reads verified_opportunities from input_report_path.
+    - Re-computes trading_day_summary, session_breakdown, and execution_simulation_summary
+      strictly based on ET block timestamp.
+    - Zero network, zero RPC calls.
+    - Does NOT modify input_report_path.
+    - Writes the recomputed report to output_report_path.
+    """
+    if not input_report_path.exists():
+        raise FileNotFoundError(f"Input report not found: {input_report_path}")
+    if input_report_path.resolve() == output_report_path.resolve():
+        raise ValueError("Output report path cannot be identical to input report path (--out must be distinct).")
+
+    with open(input_report_path, "r", encoding="utf-8") as f:
+        report_data = json.load(f)
+
+    verified_ops = report_data.get("verified_opportunities", [])
+    cov = report_data.get("coverage_summary", {})
+    dedup_count = cov.get("deduplicated_positive_episodes", len(verified_ops))
+
+    # Determine max_block_seen
+    max_block_seen = cov.get("max_block_observed", 0)
+    for ep in verified_ops:
+        for bk in ("close_block", "last_block", "open_block"):
+            if ep.get(bk):
+                max_block_seen = max(max_block_seen, int(ep[bk]))
+
+    # Competition intensity: preserve original metrics from input report without recalculation
+    raw_comp = report_data.get("competition_intensity")
+    if raw_comp and isinstance(raw_comp, dict):
+        p_ratio = raw_comp.get("preempted_ratio")
+        dist = raw_comp.get("block_diff_distribution")
+        diff_mean = dist.get("mean") if isinstance(dist, dict) else raw_comp.get("block_diff_mean")
+        competition_override = {
+            "preempted_ratio": p_ratio,
+            "block_diff_mean": diff_mean,
+        }
+    else:
+        competition_override = {
+            "preempted_ratio": None,
+            "block_diff_mean": None,
+            "missing_reason": "原报告缺失",
+        }
+
+    summary_pack = build_trading_days_summary(
+        exec_sim_records=verified_ops,
+        dedup_positive_episodes_count=dedup_count,
+        max_block_seen=max_block_seen,
+        competition_override=competition_override,
+    )
+
+    report_data["trading_day_summary"] = summary_pack["trading_day_summary"]
+    report_data["session_breakdown"] = summary_pack["session_breakdown"]
+    report_data["execution_simulation_summary"] = summary_pack["execution_simulation_summary"]
+    report_data["conclusion"] = summary_pack["conclusion"]
+
+    if "token_breakdown" in report_data:
+        t_days_n = summary_pack["trading_day_summary"].get("observed_trading_days_count", 0)
+        for sym, t_info in report_data["token_breakdown"].items():
+            if isinstance(t_info, dict) and "net_profit_sum_usdg" in t_info:
+                p_sum = t_info["net_profit_sum_usdg"]
+                t_info["daily_mean_usdg"] = round(p_sum / max(1, t_days_n), 2) if t_days_n >= 3 else "DEGENERATE"
+
+    output_report_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = output_report_path.with_suffix(".tmp")
+    with open(temp_path, "w", encoding="utf-8") as f:
+        json.dump(report_data, f, indent=2)
+    temp_path.replace(output_report_path)
+
+    print(f"[✓] Successfully resummarized report from {input_report_path} to {output_report_path}")
+    print(f"[*] Trading day basis: {summary_pack['trading_day_summary'].get('trading_day_basis')}")
+    print(f"[*] Observed trading days: {summary_pack['trading_day_summary']['observed_trading_days']}")
+    print(f"[*] Status: {summary_pack['trading_day_summary']['status']}")
+    return report_data
+
+
 def main():
     parser = argparse.ArgumentParser(description="Hourly Incremental Stock Token Radar Runner")
     parser.add_argument("--cu-limit", type=int, default=10000, help="CU limit for this hourly run")
+    parser.add_argument("--resummarize-only", action="store_true", help="Offline re-summarize an existing radar report")
+    parser.add_argument("--report", type=str, help="Input report path for --resummarize-only")
+    parser.add_argument("--out", type=str, help="Output report path for --resummarize-only")
     args = parser.parse_args()
+
+    if args.resummarize_only:
+        if not args.report:
+            parser.error("--report is required when --resummarize-only is specified.")
+        if not args.out:
+            parser.error("--out is required when --resummarize-only is specified.")
+        resummarize_radar_report(Path(args.report), Path(args.out))
+        return
+
     run_incremental_hourly_radar(cu_limit=args.cu_limit)
 
 

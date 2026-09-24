@@ -97,15 +97,48 @@ def compute_distribution(vals: List[float]) -> Dict[str, Optional[float]]:
     }
 
 
-def classify_market_session(dt_utc: datetime) -> str:
+def et_trading_day(block_timestamp: Optional[int | float]) -> Optional[str]:
     """
-    Classifies a UTC datetime into US Eastern Time sessions:
+    Converts a Unix block timestamp (in seconds) to the US Eastern Time (America/New_York)
+    date string in 'YYYY-MM-DD' format.
+    Returns None if block_timestamp is None, non-positive, or invalid.
+    """
+    if block_timestamp is None:
+        return None
+    try:
+        ts = float(block_timestamp)
+        if ts <= 0 or math.isnan(ts) or math.isinf(ts):
+            return None
+        dt_et = datetime.fromtimestamp(ts, tz=ZoneInfo("America/New_York"))
+        return dt_et.strftime("%Y-%m-%d")
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
+def classify_market_session(dt_or_ts: Any) -> str:
+    """
+    Classifies a UTC datetime or Unix block timestamp into US Eastern Time sessions:
     - Pre-market: 04:00 - 09:30 ET
     - Regular: 09:30 - 16:00 ET
     - After-hours: 16:00 - 20:00 ET
     - Overnight: 20:00 - 04:00 ET
     - Weekend: Saturday or Sunday ET
     """
+    if dt_or_ts is None:
+        return "UNKNOWN"
+    if isinstance(dt_or_ts, (int, float)):
+        try:
+            ts = float(dt_or_ts)
+            if ts <= 0 or math.isnan(ts) or math.isinf(ts):
+                return "UNKNOWN"
+            dt_utc = datetime.fromtimestamp(ts, tz=timezone.utc)
+        except (ValueError, TypeError, OverflowError, OSError):
+            return "UNKNOWN"
+    elif isinstance(dt_or_ts, datetime):
+        dt_utc = dt_or_ts
+    else:
+        return "UNKNOWN"
+
     dt_et = dt_utc.astimezone(ZoneInfo("America/New_York"))
     if dt_et.weekday() in (5, 6):
         return "WEEKEND"
@@ -126,14 +159,17 @@ def build_trading_days_summary(
     max_block_seen: int = 0,
     block_diffs: Optional[List[int]] = None,
     preempted_count: int = 0,
+    competition_override: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Computes cumulative trading days metrics and market session breakdown.
-    Strictly conforms to COMMON_RULES_CN.md and R13-L2:
-    - NO '24 / coverage_hours' extrapolation.
-    - Aggregates by trading day and after-hours session totals.
+    Strictly conforms to COMMON_RULES_CN.md and R14-ET:
+    - Trading days bucketed strictly by America/New_York block timestamp date.
+    - Market session determined strictly by classify_market_session(block_timestamp).
+    - Records lacking block_timestamp are excluded from trading day buckets and tracked in undated_*.
     - Labels status DEGENERATE if observed trading days < 3.
     - Assembles dynamic conclusion sentence purely from computed variables.
+    - If competition_override is provided, uses preempted_ratio and block_diff_mean directly.
     """
     pos_ops = [
         e for e in exec_sim_records
@@ -152,18 +188,24 @@ def build_trading_days_summary(
         }
     )
 
-    for ep in pos_ops:
-        trade_date = ep.get("open_date")
-        if not trade_date or len(trade_date) != 10:
-            b_ts = ep.get("block_timestamp", 0)
-            if b_ts:
-                dt_et = datetime.fromtimestamp(b_ts, tz=ZoneInfo("America/New_York"))
-                trade_date = dt_et.strftime("%Y-%m-%d")
-            else:
-                trade_date = "2026-09-23"
+    undated_opportunity_count = 0
+    undated_profit_usdg = 0.0
 
+    session_groups = {"PRE_MARKET": [], "REGULAR": [], "AFTER_HOURS": [], "OVERNIGHT": [], "WEEKEND": []}
+
+    for ep in pos_ops:
+        b_ts = ep.get("block_timestamp")
+        trade_date = et_trading_day(b_ts)
         net_p = float(ep.get("sim_net_profit_usdg", ep.get("net_profit_usdg", 0.0)))
-        sess = ep.get("market_session", "REGULAR")
+
+        if not trade_date:
+            undated_opportunity_count += 1
+            undated_profit_usdg += net_p
+            continue
+
+        sess = classify_market_session(b_ts)
+        if sess in session_groups:
+            session_groups[sess].append(ep)
 
         daily_groups[trade_date]["total_net_profit_usdg"] += net_p
         daily_groups[trade_date]["opportunity_count"] += 1
@@ -197,9 +239,12 @@ def build_trading_days_summary(
 
     trading_day_summary = {
         "status": status,
+        "trading_day_basis": "ET_BLOCK_TIME",
         "degenerate_reason": f"观测交易日数 n={trading_days_n} < 3，样本量过小，按规则显式标 DEGENERATE 并排除出跨日外推总裁决。" if is_degenerate else None,
         "observed_trading_days_count": trading_days_n,
         "observed_trading_days": observed_trading_days,
+        "undated_opportunity_count": undated_opportunity_count,
+        "undated_profit_usdg": round(undated_profit_usdg, 4),
         "daily_totals": daily_totals,
         "after_hours_daily_totals": [
             {"trading_day": d, "after_hours_profit_usdg": round(daily_groups[d]["after_hours_profit_usdg"], 4)}
@@ -208,15 +253,9 @@ def build_trading_days_summary(
         "after_hours_distribution": after_hours_dist,
     }
 
-    session_groups = {"PRE_MARKET": [], "REGULAR": [], "AFTER_HOURS": [], "OVERNIGHT": [], "WEEKEND": []}
-    for ep in pos_ops:
-        sess = ep.get("market_session", "REGULAR")
-        if sess in session_groups:
-            session_groups[sess].append(ep)
-
     session_breakdown: Dict[str, Any] = {}
     for sess, s_eps in session_groups.items():
-        if sess == "WEEKEND":
+        if sess == "WEEKEND" and not s_eps:
             session_breakdown[sess] = "未知：尚未观测"
             continue
         p_sum = sum(float(e.get("sim_net_profit_usdg", e.get("net_profit_usdg", 0.0))) for e in s_eps)
@@ -249,15 +288,28 @@ def build_trading_days_summary(
         deg_clause = f"观测交易日数 n={trading_days_n}，盘后日均净利为 {after_hours_mean:.2f} USDG/天（分布：min={after_hours_dist['min']:.2f}, p50={after_hours_dist['p50']:.2f}, max={after_hours_dist['max']:.2f} USDG）；"
 
     block_info = f"（最新区块 {max_block_seen}）" if max_block_seen else ""
-    mean_diff = compute_distribution(block_diffs).get("mean", 0) if block_diffs else 0
-    p_ratio_str = f"{(preempted_count / len(block_diffs) * 100):.1f}%" if block_diffs else "0.0%"
+
+    if competition_override is not None:
+        p_ratio = competition_override.get("preempted_ratio")
+        mean_diff = competition_override.get("block_diff_mean")
+        has_competition = (p_ratio is not None and mean_diff is not None)
+        if has_competition:
+            p_ratio_str = f"{(float(p_ratio) * 100):.1f}%"
+            competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
+        else:
+            missing_reason = str(competition_override.get("missing_reason") or "原报告缺失")
+            competition_clause = f"竞争强度：{missing_reason}，未重算。"
+    else:
+        mean_diff = compute_distribution(block_diffs).get("mean", 0) if block_diffs else 0
+        p_ratio_str = f"{(preempted_count / len(block_diffs) * 100):.1f}%" if block_diffs else "0.0%"
+        competition_clause = f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
 
     conclusion_str = (
         f"在全量正式观测窗口内{block_info}，全市场 87 个 Robinhood 股票代币共有 {dedup_positive_episodes_count} 个正超额利差被错价机会；"
         f"经真实执行级模拟验证，共有 {total_pos_count} 个机会成交并实现正净利，累计净利为 {total_sim_profit:.2f} USDG；"
         f"{deg_clause}"
         f"时段分布显示正机会高度集中于美东盘后（16:00–20:00 ET）与夜间时段；"
-        f"竞争强度分析显示平均关闭时延为 {mean_diff} 块，被抢占比例为 {p_ratio_str}。"
+        f"{competition_clause}"
     )
 
     return {
@@ -435,7 +487,6 @@ def scan_stock_token_episodes(
                     continue
 
                 r_utc = rec.get("received_utc")
-                seg_date = r_utc[:10] if r_utc else "2026-09-23"
 
                 for log in rec.get("payload_json", {}).get("result", []):
                     topics = log.get("topics", [])
@@ -529,7 +580,8 @@ def scan_stock_token_episodes(
                                     "venue_a": resolved_pools.get(cheap, {}).get("venue", "unknown"),
                                     "venue_b": resolved_pools.get(expensive, {}).get("venue", "unknown"),
                                     "open_block": b_num,
-                                    "open_date": seg_date,
+                                    "open_date": None,
+                                    "market_session": "UNKNOWN",
                                     "open_tx": tx_hash,
                                     "gap_bps": round(gap_bps, 2),
                                     "max_gap_bps": round(gap_bps, 2),
@@ -684,9 +736,9 @@ def run_full_pipeline(
         cand_res["open_time_utc"] = datetime.fromtimestamp(b_ts, tz=timezone.utc).isoformat()
         cand_res["gas_cost_usdg"] = round(gas_cost_usdg, 6)
 
-        # Session classification
-        dt_utc = datetime.fromtimestamp(b_ts, tz=timezone.utc)
-        cand_res["market_session"] = classify_market_session(dt_utc)
+        # Session and trading day classification from block timestamp
+        cand_res["market_session"] = classify_market_session(b_ts)
+        cand_res["open_date"] = et_trading_day(b_ts)
 
         tokens = cand_res["tokens"]
         p_a = cand_res["pool_a"]

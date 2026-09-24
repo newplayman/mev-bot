@@ -413,15 +413,13 @@ def test_r13l2_trading_day_summary_and_degenerate():
     episodes_1day = [
         {
             "episode_id": "ep-1",
-            "open_date": "2026-09-23",
-            "market_session": "AFTER_HOURS",
+            "block_timestamp": 1790195400,  # 2026-09-23 20:30 UTC = 16:30 ET (AFTER_HOURS)
             "sim_success": True,
             "sim_net_profit_usdg": 100.5,
         },
         {
             "episode_id": "ep-2",
-            "open_date": "2026-09-23",
-            "market_session": "REGULAR",
+            "block_timestamp": 1790173800,  # 2026-09-23 14:30 UTC = 10:30 ET (REGULAR)
             "sim_success": True,
             "sim_net_profit_usdg": 5.2,
         },
@@ -430,6 +428,7 @@ def test_r13l2_trading_day_summary_and_degenerate():
     summary_1 = build_trading_days_summary(episodes_1day)
     td1 = summary_1["trading_day_summary"]
     assert td1["status"] == "DEGENERATE"
+    assert td1["trading_day_basis"] == "ET_BLOCK_TIME"
     assert td1["observed_trading_days_count"] == 1
     assert "2026-09-23" in td1["daily_totals"]
     assert td1["daily_totals"]["2026-09-23"]["after_hours_profit_usdg"] == 100.5
@@ -439,14 +438,15 @@ def test_r13l2_trading_day_summary_and_degenerate():
 
     # Case 2: 3 trading days (n = 3 >= 3) -> MUST be VALID
     episodes_3days = [
-        {"episode_id": "ep-1", "open_date": "2026-09-21", "market_session": "AFTER_HOURS", "sim_success": True, "sim_net_profit_usdg": 50.0},
-        {"episode_id": "ep-2", "open_date": "2026-09-22", "market_session": "AFTER_HOURS", "sim_success": True, "sim_net_profit_usdg": 60.0},
-        {"episode_id": "ep-3", "open_date": "2026-09-23", "market_session": "AFTER_HOURS", "sim_success": True, "sim_net_profit_usdg": 70.0},
+        {"episode_id": "ep-1", "block_timestamp": 1790022600, "sim_success": True, "sim_net_profit_usdg": 50.0},  # 2026-09-21 16:30 ET
+        {"episode_id": "ep-2", "block_timestamp": 1790109000, "sim_success": True, "sim_net_profit_usdg": 60.0},  # 2026-09-22 16:30 ET
+        {"episode_id": "ep-3", "block_timestamp": 1790195400, "sim_success": True, "sim_net_profit_usdg": 70.0},  # 2026-09-23 16:30 ET
     ]
 
     summary_3 = build_trading_days_summary(episodes_3days)
     td3 = summary_3["trading_day_summary"]
     assert td3["status"] == "VALID"
+    assert td3["trading_day_basis"] == "ET_BLOCK_TIME"
     assert td3["observed_trading_days_count"] == 3
     assert td3["after_hours_distribution"]["mean"] == 60.0
     assert td3["after_hours_distribution"]["min"] == 50.0
@@ -533,6 +533,12 @@ def test_r13l3_scan_all_segments_marked_processed(tmp_path):
     )
     sealed_segments.append((70006, s3, f"{runs[2]}/segment_000000.jsonl", {"sha256": "s3", "size": 100}))
 
+    block_hash_cache = {
+        70002: ("0xhash1", 16, int(datetime(2026, 9, 23, 20, 30, 0, tzinfo=timezone.utc).timestamp())),
+        70004: ("0xhash2", 16, int(datetime(2026, 9, 23, 14, 0, 0, tzinfo=timezone.utc).timestamp())),
+        70006: ("0xhash3", 16, int(datetime(2026, 9, 23, 8, 0, 0, tzinfo=timezone.utc).timestamp())),
+    }
+
     raw_eps, dedup_cands, proc_meta, max_b = scan_sealed_segments(
         sealed_segments=sealed_segments,
         monitored_pools=monitored,
@@ -541,6 +547,7 @@ def test_r13l3_scan_all_segments_marked_processed(tmp_path):
         pool_fees=pool_fees,
         stock_tokens=stock_tokens,
         resolved_pools=resolved,
+        block_hash_cache=block_hash_cache,
     )
 
     # 1. All 3 segments must be marked in proc_meta
@@ -557,11 +564,13 @@ def test_r13l3_scan_all_segments_marked_processed(tmp_path):
         assert dedup_cands[i]["peak_excess_bps"] >= dedup_cands[i + 1]["peak_excess_bps"]
     assert dedup_cands[0]["open_block"] == 70004  # ~990 bps from Segment 2 has highest excess
 
-    # 3. Market session correctly classified from received_utc
+    # 3. Market session and trading day correctly classified from block_timestamp
     sessions = {c["open_block"]: c["market_session"] for c in dedup_cands}
     assert sessions[70004] == "REGULAR"      # 14:00 UTC = 10:00 ET
     assert sessions[70002] == "AFTER_HOURS"  # 20:30 UTC = 16:30 ET
     assert sessions[70006] == "PRE_MARKET"   # 08:00 UTC = 04:00 ET
+    open_dates = {c["open_block"]: c["open_date"] for c in dedup_cands}
+    assert open_dates[70004] == "2026-09-23"
 
 
 def test_r13l3_quoting_order_and_budget_truncation():
