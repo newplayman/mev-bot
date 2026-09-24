@@ -52,6 +52,45 @@ Design summary (see also the project HANDOFF report for the full write-up):
 - All report fields are computed from real intermediate variables; narrative
   ("summary") strings are f-strings built from those same variables, never
   literal conclusion sentences (R14-RADARHOURLY anti-fabrication rule #1).
+
+R14-RADARHOURLY follow-up (post r14/v2b merge, "ordering & budget waste
+guard"): a cold-start dry-run against real production data showed the
+naive "rank ALL episodes by peak_excess_bps descending, quote until CU runs
+out" policy would spend the entire hourly CU budget on episodes with
+peak_excess_bps in the tens or hundreds of thousands of bps. --max-excess-bps
+excludes any episode whose peak_excess_bps exceeds the threshold from the
+ranking/quoting queue entirely -- it is never silently dropped:
+excluded_implausible_excess_count and excluded_implausible_excess_max_bps
+report exactly how many and how extreme, kept separate from CU-truncation's
+own unquoted_count so the two causes are never conflated. naive_diagnostic
+additionally reports, purely for visibility, how many of the naive
+(uncapped) top-N ranking -- N being the same CU-budget-implied candidate
+count used elsewhere in this module (e.g. 138 at the default cu_limit=10000)
+-- would have been excluded by the cap, so operators can see the waste the
+cap prevents without the cap itself hiding anything.
+
+DEFAULT_MAX_EXCESS_BPS parameter rationale (a documented, overridable
+threshold -- not a claim that any specific number is definitively "correct"
+for all future data): the reviewer computed, over the T3000 radar's full
+422 net-positive samples, a maximum observed peak_excess_bps of 26,664.17;
+5 of those 422 net-positive samples have peak_excess_bps > 5000 and
+together contribute 36.1% of the T3000 net-positive profit total -- so a
+5000 cap would have excluded real, net-positive opportunity, not just
+starved-pool artifacts. Separately, the V4-full-coverage re-run's tail
+3,000 samples by peak_excess_bps have p10=145,044 and p50=218,748, and are
+overwhelmingly V4-V4 pairs with a median quoted net profit of -25 USDG --
+i.e. that tail is compatible with drained/junk pools, not missed profit.
+Comparing candidate caps against the 422-sample net-positive-profit-retained
+fraction: 5,000 retains 63.9%; 20,000 retains 90.5%; 30,000/50,000/100,000
+each retain 100% of that net-positive profit while still excluding 100% of
+the V4-full-coverage tail. DEFAULT_MAX_EXCESS_BPS is set to 50,000 -- inside
+the three cap values that retain 100% of observed net-positive profit while
+excluding the V4-full tail, and roughly 1.9x the observed 422-sample maximum
+(26,664.17) as headroom for peak_excess_bps values not yet observed. This is
+a parameter choice made from the evidence available at the time it was set,
+not an immutable constant; --max-excess-bps overrides it per run, and this
+rationale should be revisited if a materially different sample (e.g. a
+much larger or differently-composed radar run) is computed later.
 """
 
 from __future__ import annotations
@@ -102,6 +141,63 @@ REPORT_SCHEMA_VERSION = "ats-rh-radar-hourly/1.0"
 CU_MARGIN_PER_CANDIDATE = (
     CU_WEIGHTS.get("eth_getBlockByNumber", 20) + 2 * CU_WEIGHTS.get("eth_call", 26)
 )
+
+# Implausible-excess guard (added post r14/v2b merge; see module docstring
+# "ordering & budget waste guard" and "DEFAULT_MAX_EXCESS_BPS parameter
+# rationale" sections for the evidence and trade-off table this threshold
+# is based on -- 50,000 retains 100% of the T3000 radar's observed
+# net-positive profit across its 422 net-positive samples while excluding
+# 100% of the V4-full-coverage tail). Overridable via --max-excess-bps; NOT
+# a hardcoded market literal in the anti-fabrication sense -- it is a
+# configurable filter threshold, never written into a report field as a
+# market outcome.
+DEFAULT_MAX_EXCESS_BPS = 50000.0
+
+
+def split_by_max_excess_bps(
+    episodes: List[Dict[str, Any]], max_excess_bps: float
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Splits episodes into (plausible, implausible) by peak_excess_bps <=
+    max_excess_bps. Implausible episodes are excluded from ranking/quoting
+    entirely -- they never enter quote_new_episodes()'s candidate list -- but
+    are counted and reported separately (excluded_implausible_excess_count /
+    excluded_implausible_excess_max_bps), never silently dropped.
+    """
+    plausible: List[Dict[str, Any]] = []
+    implausible: List[Dict[str, Any]] = []
+    for ep in episodes:
+        if ep.get("peak_excess_bps", 0.0) > max_excess_bps:
+            implausible.append(ep)
+        else:
+            plausible.append(ep)
+    return plausible, implausible
+
+
+def compute_naive_implausible_diagnostic(
+    all_episodes: List[Dict[str, Any]], naive_top_n: int, max_excess_bps: float
+) -> Dict[str, Any]:
+    """
+    Diagnostic only (does not affect quoting): if --max-excess-bps had NOT
+    been applied, and episodes were ranked by peak_excess_bps descending
+    exactly as before this guard existed, how many of the top naive_top_n
+    (the same CU-budget-implied candidate count used elsewhere) would have
+    exceeded max_excess_bps? This makes the waste the cap prevents visible
+    without the cap itself hiding it.
+    """
+    naive_sorted = sorted(all_episodes, key=lambda e: e.get("peak_excess_bps", 0.0), reverse=True)
+    naive_top = naive_sorted[:naive_top_n] if naive_top_n > 0 else []
+    naive_top_implausible = [ep for ep in naive_top if ep.get("peak_excess_bps", 0.0) > max_excess_bps]
+    return {
+        "naive_top_n": naive_top_n,
+        "naive_top_n_actual_count": len(naive_top),
+        "naive_top_n_implausible_count": len(naive_top_implausible),
+        "naive_top_n_implausible_max_bps": (
+            round(max(ep.get("peak_excess_bps", 0.0) for ep in naive_top_implausible), 2)
+            if naive_top_implausible
+            else None
+        ),
+    }
 
 
 def load_resolved_pools(registry_file: Path) -> Dict[str, Any]:
@@ -330,17 +426,23 @@ def build_dry_run_report(
     new_segments: List[Tuple[str, Path, int, Dict[str, Any]]],
     all_episodes: List[Dict[str, Any]],
     sorted_episodes: List[Dict[str, Any]],
+    implausible_episodes: List[Dict[str, Any]],
+    naive_diagnostic: Dict[str, Any],
     raw_ticks: int,
     stale_ticks: int,
     pair_counts: Dict[str, int],
     max_block_seen: int,
     cu_limit: int,
+    max_excess_bps: float,
     registry_file: Path,
     cursor_file: Path,
 ) -> Dict[str, Any]:
     """Zero-RPC preview report. Never calls execute_precision_quotes() or any
     client method; the "would-quote" split below is an ESTIMATE derived from
-    CU_MARGIN_PER_CANDIDATE, not an observed cost."""
+    CU_MARGIN_PER_CANDIDATE, not an observed cost. sorted_episodes here is
+    already the max-excess-bps-filtered, descending-peak_excess_bps ranking
+    (see run_incremental_hourly_rh_radar); implausible_episodes is the
+    excluded tail, reported separately, never merged into would_skip."""
     max_candidates_est = (cu_limit // CU_MARGIN_PER_CANDIDATE) if CU_MARGIN_PER_CANDIDATE > 0 else 0
     would_quote = sorted_episodes[:max_candidates_est]
     would_skip = sorted_episodes[max_candidates_est:]
@@ -348,15 +450,33 @@ def build_dry_run_report(
     v4_count = sum(1 for ep in all_episodes if ep.get("is_v4"))
     venue_counter: Counter[str] = Counter(_venue_combo(ep) for ep in all_episodes)
 
+    excluded_implausible_count = len(implausible_episodes)
+    excluded_implausible_max_bps = (
+        round(max(ep.get("peak_excess_bps", 0.0) for ep in implausible_episodes), 2)
+        if implausible_episodes
+        else None
+    )
+
     summary = (
         f"DRY-RUN (zero RPC): scanned {len(new_segments)} newly sealed segment(s), "
         f"found {len(all_episodes)} episode(s) (V4-involved: {v4_count}, non-V4: {len(all_episodes) - v4_count}). "
-        f"Estimated at most {max_candidates_est} candidate(s) fit within cu_limit={cu_limit} "
-        f"(estimated {CU_MARGIN_PER_CANDIDATE} CU/candidate): "
-        f"would attempt to quote {len(would_quote)} of {len(sorted_episodes)}, "
-        f"{len(would_skip)} would remain unquoted. This is an upper-bound estimate: real "
-        f"per-candidate cost can be lower (unsupported-quote-token or V4-unresolvable "
-        f"candidates cost 0 CU) but never higher for a RESOLVED-pool candidate."
+        f"{excluded_implausible_count} episode(s) excluded from ranking as implausible "
+        f"(peak_excess_bps > max_excess_bps={max_excess_bps}"
+        + (f", max among excluded={excluded_implausible_max_bps}" if excluded_implausible_max_bps is not None else "")
+        + f"). Of the remaining {len(sorted_episodes)} plausible candidate(s), estimated at most "
+        f"{max_candidates_est} fit within cu_limit={cu_limit} (estimated {CU_MARGIN_PER_CANDIDATE} CU/candidate): "
+        f"would attempt to quote {len(would_quote)}, {len(would_skip)} would remain CU-unquoted. "
+        f"Naive (uncapped) diagnostic: of the top {naive_diagnostic['naive_top_n_actual_count']} candidates "
+        f"ranked without the excess cap, {naive_diagnostic['naive_top_n_implausible_count']} would have exceeded "
+        f"max_excess_bps={max_excess_bps}"
+        + (
+            f" (max {naive_diagnostic['naive_top_n_implausible_max_bps']})."
+            if naive_diagnostic["naive_top_n_implausible_count"]
+            else "."
+        )
+        + " This is an upper-bound estimate: real per-candidate cost can be lower "
+        "(unsupported-quote-token, V2-gate-excluded, or V4-unresolvable candidates cost 0 CU) "
+        "but never higher for a RESOLVED-pool candidate that reaches on-chain quoting."
     )
 
     return {
@@ -377,6 +497,10 @@ def build_dry_run_report(
             "non_v4_episode_count": len(all_episodes) - v4_count,
         },
         "venue_combo_breakdown": dict(venue_counter),
+        "max_excess_bps": max_excess_bps,
+        "excluded_implausible_excess_count": excluded_implausible_count,
+        "excluded_implausible_excess_max_bps": excluded_implausible_max_bps,
+        "naive_diagnostic": naive_diagnostic,
         "cu_limit": cu_limit,
         "cu_margin_per_candidate_estimate": CU_MARGIN_PER_CANDIDATE,
         "dry_run_estimated_max_candidates": max_candidates_est,
@@ -402,6 +526,8 @@ def build_dry_run_report(
 def build_report(
     new_segments: List[Tuple[str, Path, int, Dict[str, Any]]],
     all_episodes: List[Dict[str, Any]],
+    implausible_episodes: List[Dict[str, Any]],
+    naive_diagnostic: Dict[str, Any],
     raw_ticks: int,
     stale_ticks: int,
     pair_counts: Dict[str, int],
@@ -410,9 +536,13 @@ def build_report(
     unquoted: List[Dict[str, Any]],
     client: Any,
     cu_limit: int,
+    max_excess_bps: float,
     registry_file: Path,
     cursor_file: Path,
 ) -> Dict[str, Any]:
+    """unquoted here is strictly the CU-truncated tail of the PLAUSIBLE
+    (<=max_excess_bps) ranking -- implausible_episodes (excluded from ranking
+    entirely) is reported separately and must never be added to unquoted."""
     v4_count = sum(1 for ep in all_episodes if ep.get("is_v4"))
     venue_counter: Counter[str] = Counter(_venue_combo(ep) for ep in all_episodes)
 
@@ -432,15 +562,28 @@ def build_report(
         else None
     )
 
+    excluded_implausible_count = len(implausible_episodes)
+    excluded_implausible_max_bps = (
+        round(max(ep.get("peak_excess_bps", 0.0) for ep in implausible_episodes), 2)
+        if implausible_episodes
+        else None
+    )
+
     cu_consumed = client.lane_cu_consumed
 
     summary = (
         f"Scanned {len(new_segments)} newly sealed segment(s), found {len(all_episodes)} episode(s) "
         f"(V4-involved: {v4_count}, non-V4: {len(all_episodes) - v4_count}). "
-        f"Quoted {len(quoted)} candidate(s) consuming {cu_consumed} of {cu_limit} CU budget; "
+        f"{excluded_implausible_count} episode(s) excluded from ranking as implausible "
+        f"(peak_excess_bps > max_excess_bps={max_excess_bps}"
+        + (f", max among excluded={excluded_implausible_max_bps}" if excluded_implausible_max_bps is not None else "")
+        + f"). Quoted {len(quoted)} plausible candidate(s) consuming {cu_consumed} of {cu_limit} CU budget; "
         f"{net_positive_count} net-positive totaling {net_positive_sum_usdg} USDG; "
-        f"{len(unquoted)} unquoted "
-        f"(max peak_excess_bps={unquoted_max_excess if unquoted_max_excess is not None else 'N/A'})."
+        f"{len(unquoted)} CU-unquoted "
+        f"(max peak_excess_bps={unquoted_max_excess if unquoted_max_excess is not None else 'N/A'}). "
+        f"Naive (uncapped) diagnostic: of the top {naive_diagnostic['naive_top_n_actual_count']} candidates "
+        f"ranked without the excess cap, {naive_diagnostic['naive_top_n_implausible_count']} would have exceeded "
+        f"max_excess_bps={max_excess_bps}."
     )
 
     return {
@@ -461,6 +604,10 @@ def build_report(
             "non_v4_episode_count": len(all_episodes) - v4_count,
         },
         "venue_combo_breakdown": dict(venue_counter),
+        "max_excess_bps": max_excess_bps,
+        "excluded_implausible_excess_count": excluded_implausible_count,
+        "excluded_implausible_excess_max_bps": excluded_implausible_max_bps,
+        "naive_diagnostic": naive_diagnostic,
         "quoted_count": len(quoted),
         "quoted_by_evidence_level": dict(evidence_counter),
         "net_positive_count": net_positive_count,
@@ -482,6 +629,7 @@ def run_incremental_hourly_rh_radar(
     out_dir: Path = DEFAULT_HOURLY_DIR,
     dry_run: bool = False,
     max_freshness_blocks: int = 50,
+    max_excess_bps: float = DEFAULT_MAX_EXCESS_BPS,
     client: Optional[Any] = None,
 ) -> Dict[str, Any]:
     print("=" * 72)
@@ -501,7 +649,17 @@ def run_incremental_hourly_rh_radar(
     print(f"[✓] Scan complete: {len(all_episodes)} episode(s) detected from {raw_ticks} raw candidate tick(s) "
           f"({stale_ticks} stale-counterparty tick(s) excluded).")
 
-    sorted_episodes = sorted(all_episodes, key=lambda e: e.get("peak_excess_bps", 0.0), reverse=True)
+    plausible_episodes, implausible_episodes = split_by_max_excess_bps(all_episodes, max_excess_bps)
+    if implausible_episodes:
+        print(
+            f"[!] Excluded {len(implausible_episodes)} episode(s) with peak_excess_bps > "
+            f"max_excess_bps={max_excess_bps} from ranking/quoting (implausible, not silently dropped -- "
+            f"see excluded_implausible_excess_count/excluded_implausible_excess_max_bps in the report)."
+        )
+    sorted_episodes = sorted(plausible_episodes, key=lambda e: e.get("peak_excess_bps", 0.0), reverse=True)
+
+    max_candidates_est = (cu_limit // CU_MARGIN_PER_CANDIDATE) if CU_MARGIN_PER_CANDIDATE > 0 else 0
+    naive_diagnostic = compute_naive_implausible_diagnostic(all_episodes, max_candidates_est, max_excess_bps)
 
     prior_max_block = cursor.get("max_block_seen", 0)
     new_max_block = max([lb for _, _, lb, _ in new_segments], default=0)
@@ -524,11 +682,14 @@ def run_incremental_hourly_rh_radar(
             new_segments=new_segments,
             all_episodes=all_episodes,
             sorted_episodes=sorted_episodes,
+            implausible_episodes=implausible_episodes,
+            naive_diagnostic=naive_diagnostic,
             raw_ticks=raw_ticks,
             stale_ticks=stale_ticks,
             pair_counts=pair_counts,
             max_block_seen=max_block_seen,
             cu_limit=cu_limit,
+            max_excess_bps=max_excess_bps,
             registry_file=registry_file,
             cursor_file=cursor_file,
         )
@@ -544,6 +705,8 @@ def run_incremental_hourly_rh_radar(
         report = build_report(
             new_segments=new_segments,
             all_episodes=all_episodes,
+            implausible_episodes=implausible_episodes,
+            naive_diagnostic=naive_diagnostic,
             raw_ticks=raw_ticks,
             stale_ticks=stale_ticks,
             pair_counts=pair_counts,
@@ -552,6 +715,7 @@ def run_incremental_hourly_rh_radar(
             unquoted=unquoted,
             client=active_client,
             cu_limit=cu_limit,
+            max_excess_bps=max_excess_bps,
             registry_file=registry_file,
             cursor_file=cursor_file,
         )
@@ -600,6 +764,17 @@ def main():
         ),
     )
     parser.add_argument("--max-freshness-blocks", type=int, default=50, help="Counterparty tick freshness window in blocks")
+    parser.add_argument(
+        "--max-excess-bps",
+        type=float,
+        default=DEFAULT_MAX_EXCESS_BPS,
+        help=(
+            "Episodes with peak_excess_bps above this are excluded from ranking/quoting "
+            "as implausible (starved-pool artifacts), counted separately in the report "
+            "(excluded_implausible_excess_count/_max_bps), never silently dropped. "
+            f"Default {DEFAULT_MAX_EXCESS_BPS}."
+        ),
+    )
     args = parser.parse_args()
 
     run_incremental_hourly_rh_radar(
@@ -610,6 +785,7 @@ def main():
         out_dir=Path(args.out_dir),
         dry_run=args.dry_run,
         max_freshness_blocks=args.max_freshness_blocks,
+        max_excess_bps=args.max_excess_bps,
     )
 
 

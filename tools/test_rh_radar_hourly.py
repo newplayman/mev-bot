@@ -28,7 +28,9 @@ from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR
 from tools.rh_radar_hourly import (
     CU_MARGIN_PER_CANDIDATE,
     CURSOR_SCHEMA_VERSION,
+    DEFAULT_MAX_EXCESS_BPS,
     REPORT_SCHEMA_VERSION,
+    compute_naive_implausible_diagnostic,
     find_newly_sealed_segments,
     load_cursor,
     load_resolved_pools,
@@ -36,9 +38,16 @@ from tools.rh_radar_hourly import (
     run_incremental_hourly_rh_radar,
     save_cursor,
     scan_new_episodes,
+    split_by_max_excess_bps,
 )
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "rh_radar"
+
+# Pair 1: real V2 pools whose factories are NOT in config/v2_fee_table.toml.
+# Used for scan-only tests (unaffected by the V2 quoting gate) and for the
+# dedicated test proving that gate's real, 0-RPC UNSUPPORTED_V2_FEE_UNKNOWN
+# behavior on genuine data. See PROVENANCE.md section 1-2 for why this pair
+# can never reach QUOTED under the current execute_precision_quotes().
 FIXTURE_SEGMENT = FIXTURES_DIR / "segment_cross_pool_sample.jsonl"
 FIXTURE_REGISTRY = FIXTURES_DIR / "pool_registry_slice.json"
 
@@ -48,6 +57,18 @@ GOLDEN_EPISODE_ID = "ep-cp-70601458-1"
 GOLDEN_OPEN_BLOCK = 70601458
 GOLDEN_PEAK_EXCESS_BPS = 227.25
 GOLDEN_IS_V4 = False
+
+# Pair 2: real V3 pools (skip the V2 gate entirely), used wherever a test
+# needs to reach a genuine QUOTED result end to end. See PROVENANCE.md
+# section 3 for provenance and the independent corroborating production
+# report entry (ep-cp-70442777-14258).
+FIXTURE_SEGMENT_V3 = FIXTURES_DIR / "segment_v3_cross_pool_sample.jsonl"
+FIXTURE_REGISTRY_V3 = FIXTURES_DIR / "pool_registry_v3_slice.json"
+
+GOLDEN_V3_EPISODE_ID = "ep-cp-70442777-1"
+GOLDEN_V3_OPEN_BLOCK = 70442777
+GOLDEN_V3_PEAK_EXCESS_BPS = 1621.88
+GOLDEN_V3_IS_V4 = False
 
 
 class MockRHQuoterClient:
@@ -116,8 +137,13 @@ class RaisingClient:
         raise AssertionError("dry-run must never construct a client")
 
 
-def _stage_fixture_run_dir(tmp_path: Path, run_name: str = "fixture-cross-pool-0001", sealed: bool = True) -> Path:
-    """Copies the real fixture segment into tmp_path/raw_capture/<run_name>/segment_000001.jsonl.
+def _stage_fixture_run_dir(
+    tmp_path: Path,
+    segment_source: Path = FIXTURE_SEGMENT,
+    run_name: str = "fixture-cross-pool-0001",
+    sealed: bool = True,
+) -> Path:
+    """Copies a real fixture segment into tmp_path/raw_capture/<run_name>/segment_000001.jsonl.
 
     When sealed=True, backdates its mtime past the 600s "still being
     written" window so tools.stock_arb_hourly.is_segment_sealed() reports it
@@ -127,7 +153,7 @@ def _stage_fixture_run_dir(tmp_path: Path, run_name: str = "fixture-cross-pool-0
     run_dir = raw_dir / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
     seg_path = run_dir / "segment_000001.jsonl"
-    seg_path.write_text(FIXTURE_SEGMENT.read_text(encoding="utf-8"), encoding="utf-8")
+    seg_path.write_text(segment_source.read_text(encoding="utf-8"), encoding="utf-8")
     if sealed:
         old_ts = time.time() - 3700
         os.utime(seg_path, (old_ts, old_ts))
@@ -271,12 +297,45 @@ def test_cu_truncation_with_zero_budget_quotes_nothing():
 
 
 # ---------------------------------------------------------------------------
+# 3b. Real V2 pools with an unsupported factory correctly cost 0 CU (R14-V2
+#     gate, genuine data) -- this documents WHY Pair 1 can never reach
+#     QUOTED, rather than silently asserting cu_consumed == 0 to "make it
+#     pass": the assertion is tied to the real status field.
+# ---------------------------------------------------------------------------
+
+
+def test_real_run_v2_unsupported_factory_costs_zero_cu(tmp_path: Path):
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY,
+        cursor_file=tmp_path / "cursor.json",
+        out_dir=tmp_path / "out",
+        dry_run=False,
+        client=MockRHQuoterClient(),
+    )
+    assert report["episodes_count"] == 1
+    assert report["quoted_count"] == 1
+    # The single "quoted" record is real execute_precision_quotes() output for
+    # this genuine V2xV2 episode: its factories are not in
+    # config/v2_fee_table.toml, so it is excluded pre-RPC (0 CU) with status
+    # UNSUPPORTED_V2_FEE_UNKNOWN -- cu_consumed==0 is a CONSEQUENCE of that
+    # real status, asserted alongside it, not asserted in isolation.
+    report_path = Path(report["report_path"])
+    with open(report_path, "r", encoding="utf-8") as f:
+        written = json.load(f)
+    assert report["cu_consumed"] == 0
+    assert written["quoted_by_evidence_level"].get("UNSUPPORTED_V2_FEE_UNKNOWN") == 1
+
+
+# ---------------------------------------------------------------------------
 # 4. --dry-run performs zero RPC
 # ---------------------------------------------------------------------------
 
 
 def test_dry_run_never_constructs_client_or_quotes(tmp_path: Path, monkeypatch):
-    raw_dir = _stage_fixture_run_dir(tmp_path)
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     cursor_path = tmp_path / "cursor.json"
     out_dir = tmp_path / "out"
 
@@ -293,7 +352,7 @@ def test_dry_run_never_constructs_client_or_quotes(tmp_path: Path, monkeypatch):
     report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=cursor_path,
         out_dir=out_dir,
         dry_run=True,
@@ -308,13 +367,13 @@ def test_dry_run_never_constructs_client_or_quotes(tmp_path: Path, monkeypatch):
 
 
 def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
-    raw_dir = _stage_fixture_run_dir(tmp_path)
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     cursor_path = tmp_path / "cursor.json"
 
     dry_report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_dry",
         dry_run=True,
@@ -325,7 +384,7 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
     real_report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_real",
         dry_run=False,
@@ -337,13 +396,13 @@ def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
 
     cursor = load_cursor(cursor_path)
     assert len(cursor["processed_segments"]) == 1
-    assert cursor["max_block_seen"] == GOLDEN_OPEN_BLOCK
+    assert cursor["max_block_seen"] == GOLDEN_V3_OPEN_BLOCK
 
     # A second real run against the SAME cursor now finds zero new segments.
     second_report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=cursor_path,
         out_dir=tmp_path / "out_real2",
         dry_run=False,
@@ -376,15 +435,19 @@ REQUIRED_REPORT_FIELDS = {
     "cu_limit",
     "evidence_level",
     "summary",
+    "max_excess_bps",
+    "excluded_implausible_excess_count",
+    "excluded_implausible_excess_max_bps",
+    "naive_diagnostic",
 }
 
 
 def test_report_schema_completeness_dry_run(tmp_path: Path):
-    raw_dir = _stage_fixture_run_dir(tmp_path)
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=tmp_path / "cursor.json",
         out_dir=tmp_path / "out",
         dry_run=True,
@@ -401,11 +464,11 @@ def test_report_schema_completeness_dry_run(tmp_path: Path):
 
 
 def test_report_schema_completeness_real_run(tmp_path: Path):
-    raw_dir = _stage_fixture_run_dir(tmp_path)
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     report = run_incremental_hourly_rh_radar(
         cu_limit=10000,
         raw_dir=raw_dir,
-        registry_file=FIXTURE_REGISTRY,
+        registry_file=FIXTURE_REGISTRY_V3,
         cursor_file=tmp_path / "cursor.json",
         out_dir=tmp_path / "out",
         dry_run=False,
@@ -416,3 +479,85 @@ def test_report_schema_completeness_real_run(tmp_path: Path):
     assert report["v4_breakdown"] == {"v4_episode_count": 0, "non_v4_episode_count": 1}
     assert report["quoted_count"] == 1
     assert report["cu_consumed"] == CU_MARGIN_PER_CANDIDATE
+    # This golden episode's peak_excess_bps (1621.88) is well under the
+    # default max_excess_bps (5000), so it must NOT be excluded.
+    assert report["excluded_implausible_excess_count"] == 0
+    assert report["max_excess_bps"] == DEFAULT_MAX_EXCESS_BPS
+
+
+# ---------------------------------------------------------------------------
+# 6. --max-excess-bps: implausible-excess episodes are excluded from
+#    ranking/quoting, counted separately (never conflated with CU
+#    truncation), and the naive (uncapped) diagnostic reports what the cap
+#    prevented.
+# ---------------------------------------------------------------------------
+
+
+def test_split_by_max_excess_bps_partitions_correctly():
+    episodes = [
+        _make_synthetic_episode(1, 6000.0),
+        _make_synthetic_episode(2, 5000.0),  # exactly at threshold -> plausible
+        _make_synthetic_episode(3, 4000.0),
+        _make_synthetic_episode(4, 100000.0),
+    ]
+    plausible, implausible = split_by_max_excess_bps(episodes, max_excess_bps=5000.0)
+    assert [e["episode_id"] for e in plausible] == ["ep-synthetic-2", "ep-synthetic-3"]
+    assert [e["episode_id"] for e in implausible] == ["ep-synthetic-1", "ep-synthetic-4"]
+
+
+def test_naive_implausible_diagnostic_counts_within_naive_top_n():
+    episodes = [
+        _make_synthetic_episode(1, 100000.0),  # implausible, ranks #1 naively
+        _make_synthetic_episode(2, 6000.0),    # implausible, ranks #2 naively
+        _make_synthetic_episode(3, 300.0),     # plausible, ranks #3 naively
+        _make_synthetic_episode(4, 200.0),     # plausible, ranks #4 naively (outside top 3)
+    ]
+    diag = compute_naive_implausible_diagnostic(episodes, naive_top_n=3, max_excess_bps=5000.0)
+    assert diag["naive_top_n"] == 3
+    assert diag["naive_top_n_actual_count"] == 3
+    assert diag["naive_top_n_implausible_count"] == 2
+    assert diag["naive_top_n_implausible_max_bps"] == 100000.0
+
+
+def test_max_excess_bps_excludes_implausible_golden_episode_end_to_end(tmp_path: Path):
+    """The V3 golden episode's real peak_excess_bps is 1621.88. Setting
+    --max-excess-bps below that must exclude it from quoting entirely (0 CU
+    consumed, since NOTHING is quoted), report it under
+    excluded_implausible_excess_count/_max_bps, and the naive diagnostic
+    must show it would have been the (only, therefore implausible) naive
+    top-1 candidate without the cap."""
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        out_dir=tmp_path / "out",
+        dry_run=False,
+        max_excess_bps=1000.0,
+        client=MockRHQuoterClient(),
+    )
+    assert report["episodes_count"] == 1
+    assert report["quoted_count"] == 0
+    assert report["cu_consumed"] == 0
+    assert report["excluded_implausible_excess_count"] == 1
+    assert report["excluded_implausible_excess_max_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS
+    assert report["naive_diagnostic"]["naive_top_n_implausible_count"] == 1
+    assert report["naive_diagnostic"]["naive_top_n_implausible_max_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS
+
+
+def test_max_excess_bps_excludes_implausible_golden_episode_dry_run(tmp_path: Path):
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        out_dir=tmp_path / "out",
+        dry_run=True,
+        max_excess_bps=1000.0,
+    )
+    assert report["episodes_count"] == 1
+    assert report["dry_run_would_quote_count"] == 0
+    assert report["excluded_implausible_excess_count"] == 1
+    assert report["excluded_implausible_excess_max_bps"] == GOLDEN_V3_PEAK_EXCESS_BPS

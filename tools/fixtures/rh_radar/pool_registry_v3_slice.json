@@ -1,0 +1,26 @@
+{
+  "pools": {
+    "0x5553b85f8450510715adfe03ac1a79b0939588b1": {
+      "pool": "0x5553b85f8450510715adfe03ac1a79b0939588b1",
+      "token0": "0x0ab8d01664d4bb625705f9f3c595a8a19b3dcfb0",
+      "token1": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "fee": 10000,
+      "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "uniswap_v3",
+      "swap_events_count": 141
+    },
+    "0x50136d4174129585ec766eacf2f00cd1856690ca": {
+      "pool": "0x50136d4174129585ec766eacf2f00cd1856690ca",
+      "token0": "0x0ab8d01664d4bb625705f9f3c595a8a19b3dcfb0",
+      "token1": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "fee": 10000,
+      "factory": "0xe51960f1b45f1c9fb6d166e6a884f866fc70433b",
+      "is_v3": true,
+      "status": "RESOLVED",
+      "venue": "other_v3_factory_0xe51960f1",
+      "swap_events_count": 29
+    }
+  }
+}
