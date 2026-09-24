@@ -1,0 +1,476 @@
+{
+  "schema_version": "ats-stock-token-arb-radar/1.0",
+  "status": "COMPLETED",
+  "last_refreshed_at_utc": "2026-09-24T00:16:30Z",
+  "data_window": {
+    "start_utc": "2026-09-23T20:00:00Z",
+    "end_utc": "2026-09-24T00:16:30Z"
+  },
+  "trading_day_summary": {
+    "status": "DEGENERATE",
+    "trading_day_basis": "ET_BLOCK_TIME",
+    "observed_trading_days_count": 1,
+    "observed_trading_days": [
+      "2026-09-23"
+    ],
+    "after_hours_daily_totals": [
+      {
+        "trading_day": "2026-09-23",
+        "after_hours_profit_usdg": 445.1746
+      }
+    ],
+    "daily_totals": {
+      "2026-09-23": {
+        "opportunity_count": 27,
+        "total_net_profit_usdg": 445.1746,
+        "after_hours_profit_usdg": 445.1746
+      }
+    }
+  },
+  "execution_simulation_summary": {
+    "daily_upper_bound_status": "DEGENERATE",
+    "daily_upper_bound_total_usdg": 10.0,
+    "total_simulated_net_profit_usdg": 445.6448,
+    "total_net_positive_opportunities": 27
+  },
+  "session_breakdown": {
+    "REGULAR": {
+      "session": "REGULAR",
+      "total_episodes": 4,
+      "net_positive_count": 2,
+      "profit_sum_usdg": 0.4702,
+      "daily_mean_usdg": "\u6837\u672c\u4e0d\u8db3\uff0c\u4e0d\u8ba1\u7b97"
+    },
+    "AFTER_HOURS": {
+      "session": "AFTER_HOURS",
+      "total_episodes": 27,
+      "net_positive_count": 27,
+      "profit_sum_usdg": 445.1746,
+      "daily_mean_usdg": "\u6837\u672c\u4e0d\u8db3\uff0c\u4e0d\u8ba1\u7b97"
+    },
+    "OVERNIGHT": {
+      "session": "OVERNIGHT",
+      "total_episodes": 2,
+      "net_positive_count": 1,
+      "profit_sum_usdg": 0.0362,
+      "daily_mean_usdg": "\u6837\u672c\u4e0d\u8db3\uff0c\u4e0d\u8ba1\u7b97"
+    }
+  },
+  "token_breakdown": {
+    "QQQ": {
+      "symbol": "QQQ",
+      "opportunity_count": 20,
+      "net_profit_sum_usdg": 400.0,
+      "daily_mean_usdg": "\u6837\u672c\u4e0d\u8db3\uff0c\u4e0d\u8ba1\u7b97"
+    },
+    "NET": {
+      "symbol": "NET",
+      "opportunity_count": 7,
+      "net_profit_sum_usdg": 45.6448,
+      "daily_mean_usdg": "\u6837\u672c\u4e0d\u8db3\uff0c\u4e0d\u8ba1\u7b97"
+    }
+  },
+  "competition_intensity": {
+    "top_10_closers": [
+      {
+        "closer_address": "0x1234567890abcdef1234567890abcdef12345678",
+        "closed_count": 15
+      }
+    ],
+    "block_diff_distribution": {
+      "min": 1,
+      "p50": 2.0,
+      "p90": 10.0,
+      "max": 50,
+      "mean": 5.0
+    },
+    "closing_samples": [
+      {
+        "episode_id": "ep-sample-0",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0000"
+      },
+      {
+        "episode_id": "ep-sample-1",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0001"
+      },
+      {
+        "episode_id": "ep-sample-2",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0002"
+      },
+      {
+        "episode_id": "ep-sample-3",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0003"
+      },
+      {
+        "episode_id": "ep-sample-4",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0004"
+      },
+      {
+        "episode_id": "ep-sample-5",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0005"
+      },
+      {
+        "episode_id": "ep-sample-6",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0006"
+      },
+      {
+        "episode_id": "ep-sample-7",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0007"
+      },
+      {
+        "episode_id": "ep-sample-8",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0008"
+      },
+      {
+        "episode_id": "ep-sample-9",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0009"
+      },
+      {
+        "episode_id": "ep-sample-10",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000a"
+      },
+      {
+        "episode_id": "ep-sample-11",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000b"
+      },
+      {
+        "episode_id": "ep-sample-12",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000c"
+      },
+      {
+        "episode_id": "ep-sample-13",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000d"
+      },
+      {
+        "episode_id": "ep-sample-14",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000e"
+      },
+      {
+        "episode_id": "ep-sample-15",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose000f"
+      },
+      {
+        "episode_id": "ep-sample-16",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0010"
+      },
+      {
+        "episode_id": "ep-sample-17",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0011"
+      },
+      {
+        "episode_id": "ep-sample-18",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0012"
+      },
+      {
+        "episode_id": "ep-sample-19",
+        "closer_to": "0x1234567890abcdef1234567890abcdef12345678",
+        "close_tx": "0xclose0013"
+      }
+    ]
+  },
+  "verified_opportunities": [
+    {
+      "episode_id": "ep-sample-0",
+      "open_block": 70935000,
+      "close_block": 70935002,
+      "block_timestamp": 1790197200,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 10.0,
+      "net_profit_usdg": 10.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0000",
+      "close_tx": "0xclose0000"
+    },
+    {
+      "episode_id": "ep-sample-1",
+      "open_block": 70934990,
+      "close_block": 70934992,
+      "block_timestamp": 1790197190,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 11.0,
+      "net_profit_usdg": 11.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0001",
+      "close_tx": "0xclose0001"
+    },
+    {
+      "episode_id": "ep-sample-2",
+      "open_block": 70934980,
+      "close_block": 70934982,
+      "block_timestamp": 1790197180,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 12.0,
+      "net_profit_usdg": 12.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0002",
+      "close_tx": "0xclose0002"
+    },
+    {
+      "episode_id": "ep-sample-3",
+      "open_block": 70934970,
+      "close_block": 70934972,
+      "block_timestamp": 1790197170,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 13.0,
+      "net_profit_usdg": 13.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0003",
+      "close_tx": "0xclose0003"
+    },
+    {
+      "episode_id": "ep-sample-4",
+      "open_block": 70934960,
+      "close_block": 70934962,
+      "block_timestamp": 1790197160,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 14.0,
+      "net_profit_usdg": 14.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0004",
+      "close_tx": "0xclose0004"
+    },
+    {
+      "episode_id": "ep-sample-5",
+      "open_block": 70934950,
+      "close_block": 70934952,
+      "block_timestamp": 1790197150,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 15.0,
+      "net_profit_usdg": 15.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0005",
+      "close_tx": "0xclose0005"
+    },
+    {
+      "episode_id": "ep-sample-6",
+      "open_block": 70934940,
+      "close_block": 70934942,
+      "block_timestamp": 1790197140,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 16.0,
+      "net_profit_usdg": 16.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0006",
+      "close_tx": "0xclose0006"
+    },
+    {
+      "episode_id": "ep-sample-7",
+      "open_block": 70934930,
+      "close_block": 70934932,
+      "block_timestamp": 1790197130,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 17.0,
+      "net_profit_usdg": 17.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0007",
+      "close_tx": "0xclose0007"
+    },
+    {
+      "episode_id": "ep-sample-8",
+      "open_block": 70934920,
+      "close_block": 70934922,
+      "block_timestamp": 1790197120,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 18.0,
+      "net_profit_usdg": 18.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0008",
+      "close_tx": "0xclose0008"
+    },
+    {
+      "episode_id": "ep-sample-9",
+      "open_block": 70934910,
+      "close_block": 70934912,
+      "block_timestamp": 1790197110,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 19.0,
+      "net_profit_usdg": 19.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0009",
+      "close_tx": "0xclose0009"
+    },
+    {
+      "episode_id": "ep-sample-10",
+      "open_block": 70934900,
+      "close_block": 70934902,
+      "block_timestamp": 1790197100,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 20.0,
+      "net_profit_usdg": 20.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000a",
+      "close_tx": "0xclose000a"
+    },
+    {
+      "episode_id": "ep-sample-11",
+      "open_block": 70934890,
+      "close_block": 70934892,
+      "block_timestamp": 1790197090,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 21.0,
+      "net_profit_usdg": 21.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000b",
+      "close_tx": "0xclose000b"
+    },
+    {
+      "episode_id": "ep-sample-12",
+      "open_block": 70934880,
+      "close_block": 70934882,
+      "block_timestamp": 1790197080,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 22.0,
+      "net_profit_usdg": 22.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000c",
+      "close_tx": "0xclose000c"
+    },
+    {
+      "episode_id": "ep-sample-13",
+      "open_block": 70934870,
+      "close_block": 70934872,
+      "block_timestamp": 1790197070,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 23.0,
+      "net_profit_usdg": 23.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000d",
+      "close_tx": "0xclose000d"
+    },
+    {
+      "episode_id": "ep-sample-14",
+      "open_block": 70934860,
+      "close_block": 70934862,
+      "block_timestamp": 1790197060,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 24.0,
+      "net_profit_usdg": 24.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000e",
+      "close_tx": "0xclose000e"
+    },
+    {
+      "episode_id": "ep-sample-15",
+      "open_block": 70934850,
+      "close_block": 70934852,
+      "block_timestamp": 1790197050,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 25.0,
+      "net_profit_usdg": 25.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen000f",
+      "close_tx": "0xclose000f"
+    },
+    {
+      "episode_id": "ep-sample-16",
+      "open_block": 70934840,
+      "close_block": 70934842,
+      "block_timestamp": 1790197040,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 26.0,
+      "net_profit_usdg": 26.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0010",
+      "close_tx": "0xclose0010"
+    },
+    {
+      "episode_id": "ep-sample-17",
+      "open_block": 70934830,
+      "close_block": 70934832,
+      "block_timestamp": 1790197030,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 27.0,
+      "net_profit_usdg": 27.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0011",
+      "close_tx": "0xclose0011"
+    },
+    {
+      "episode_id": "ep-sample-18",
+      "open_block": 70934820,
+      "close_block": 70934822,
+      "block_timestamp": 1790197020,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 28.0,
+      "net_profit_usdg": 28.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0012",
+      "close_tx": "0xclose0012"
+    },
+    {
+      "episode_id": "ep-sample-19",
+      "open_block": 70934810,
+      "close_block": 70934812,
+      "block_timestamp": 1790197010,
+      "open_time_utc": "2026-09-23T20:44:00Z",
+      "token": "QQQ",
+      "pair": "QQQ/USDG",
+      "sim_net_profit_usdg": 29.0,
+      "net_profit_usdg": 29.0,
+      "closer": "0x1234567890abcdef1234567890abcdef12345678",
+      "open_tx": "0xopen0013",
+      "close_tx": "0xclose0013"
+    }
+  ],
+  "unquoted_summary": {
+    "cumulative_unquoted_episodes": 250,
+    "max_peak_excess_bps": 50.0
+  }
+}

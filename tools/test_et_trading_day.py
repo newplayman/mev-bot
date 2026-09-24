@@ -247,7 +247,7 @@ def test_case_h_offline_resummarize_cli_and_immutability(tmp_path: Path):
 
     initial_sha = compute_sha256(input_file)
 
-    # 2. Run tools/stock_arb_hourly.py --resummarize-only --report ... --out ...
+    # 2. Run tools/stock_arb_hourly.py --resummarize-only --report ... --out ... --integrity ...
     cmd_hourly = [
         sys.executable,
         str(ROOT / "tools" / "stock_arb_hourly.py"),
@@ -256,6 +256,8 @@ def test_case_h_offline_resummarize_cli_and_immutability(tmp_path: Path):
         str(input_file),
         "--out",
         str(output_file_hourly),
+        "--integrity",
+        str(tmp_path / "integrity_isolated.json"),
     ]
     res_h = subprocess.run(cmd_hourly, capture_output=True, text=True)
     assert res_h.returncode == 0, f"resummarize via stock_arb_hourly failed: {res_h.stderr}"
@@ -276,7 +278,7 @@ def test_case_h_offline_resummarize_cli_and_immutability(tmp_path: Path):
     assert td_h["daily_totals"]["2026-09-22"]["total_net_profit_usdg"] == 10.0
     assert td_h["daily_totals"]["2026-09-23"]["total_net_profit_usdg"] == 25.0
 
-    # 3. Run standalone tools/stock_arb_resummarize.py --report ... --out ...
+    # 3. Run standalone tools/stock_arb_resummarize.py --report ... --out ... --integrity ...
     cmd_standalone = [
         sys.executable,
         str(ROOT / "tools" / "stock_arb_resummarize.py"),
@@ -284,6 +286,8 @@ def test_case_h_offline_resummarize_cli_and_immutability(tmp_path: Path):
         str(input_file),
         "--out",
         str(output_file_standalone),
+        "--integrity",
+        str(tmp_path / "integrity_isolated.json"),
     ]
     res_s = subprocess.run(cmd_standalone, capture_output=True, text=True)
     assert res_s.returncode == 0, f"resummarize via stock_arb_resummarize failed: {res_s.stderr}"
@@ -350,7 +354,9 @@ def test_case_i_resummarize_competition_intensity_override_and_preservation(tmp_
     with open(in_file_with_comp, "w", encoding="utf-8") as f:
         json.dump(report_with_comp, f, indent=2)
 
-    res_with_comp = resummarize_radar_report(in_file_with_comp, out_file_with_comp)
+    res_with_comp = resummarize_radar_report(
+        in_file_with_comp, out_file_with_comp, integrity_path=tmp_path / "integrity_isolated.json"
+    )
 
     assert "75.0%" in res_with_comp["conclusion"], f"Conclusion must contain '75.0%', got: {res_with_comp['conclusion']}"
     assert "12.5" in res_with_comp["conclusion"], f"Conclusion must contain '12.5', got: {res_with_comp['conclusion']}"
@@ -388,7 +394,9 @@ def test_case_i_resummarize_competition_intensity_override_and_preservation(tmp_
     with open(in_file_no_comp, "w", encoding="utf-8") as f:
         json.dump(report_no_comp, f, indent=2)
 
-    res_no_comp = resummarize_radar_report(in_file_no_comp, out_file_no_comp)
+    res_no_comp = resummarize_radar_report(
+        in_file_no_comp, out_file_no_comp, integrity_path=tmp_path / "integrity_isolated.json"
+    )
 
     assert "未重算" in res_no_comp["conclusion"], f"Conclusion must contain '未重算' when competition_intensity missing, got: {res_no_comp['conclusion']}"
     assert "competition_intensity" not in res_no_comp, "Output must not invent competition_intensity when input lacks it"

@@ -17,8 +17,35 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from tools.generate_panel_data import build_00_overview, build_15_stock_arb, build_16_longtail_census, PANEL_DIR
 from tools.serve_panel import PANEL_MANIFEST
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURE_STOCK_RADAR = ROOT / "tools" / "fixtures_panel_stock_arb.json"
+
+
+@pytest.fixture(autouse=True)
+def hermetic_stock_radar_panel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """
+    R14-HERM: Isolate panel tests from live reports/audit8/STOCK_TOKEN_ARB_RADAR.json
+    and git-ignored reports/audit8/CAPTURE_INTEGRITY.json using tmp_path + monkeypatch.
+    """
+    tmp_stock_radar = tmp_path / "STOCK_TOKEN_ARB_RADAR.json"
+    tmp_stock_radar.write_text(FIXTURE_STOCK_RADAR.read_text(encoding="utf-8"), encoding="utf-8")
+
+    import tools.generate_panel_data as gpd
+    orig_missing = gpd.is_file_quarantined_or_missing
+
+    def mock_missing(name: str):
+        if name == "STOCK_TOKEN_ARB_RADAR.json":
+            return False, tmp_stock_radar, "OK"
+        if name == "CAPTURE_INTEGRITY.json":
+            return True, None, "CAPTURE_INTEGRITY.json 隔离缺失"
+        return orig_missing(name)
+
+    monkeypatch.setattr("tools.generate_panel_data.is_file_quarantined_or_missing", mock_missing)
 
 
 def test_overview_cards_mainline_and_f1():
