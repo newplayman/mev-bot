@@ -1,17 +1,27 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-/// @title ExecSimArbV4: Execution-Level Arbitrage Simulator for Mixed V3 and V4 Venues
+/// @title ExecSimArbV4: Execution-Level Arbitrage Simulator for Mixed V2, V3 and V4 Venues
 /// @notice Executes authentic on-chain two-leg arbitrage swaps with real token transfers,
-///         supporting mixed legs across Uniswap V3 forks and Uniswap V4 with native Flash Accounting.
+///         supporting mixed legs across Uniswap V2 forks, Uniswap V3 forks, and Uniswap V4
+///         with native Flash Accounting.
 ///
 /// Assumptions on Native ETH vs WETH:
 /// 1. Canonical WETH on Robinhood Chain is 0x0bd7d308f8e1639fab988df18a8011f41eacad73.
-/// 2. Uniswap V3 pools strictly use WETH (ERC-20). Uniswap V4 pools use currency0/1 == address(0) for Native ETH.
+/// 2. Uniswap V2 and V3 pools strictly use WETH (ERC-20). Uniswap V4 pools use currency0/1 == address(0) for Native ETH.
 /// 3. If a swap leg requires Native ETH but the simulator holds WETH (or vice versa), automatic 1:1
 ///    deposit/withdraw wrapping is executed via IWETH.
 /// 4. If tokenQuote is Native ETH (address(0)), balance checks and final output track address(this).balance.
 ///    Otherwise, IERC20(tokenQuote).balanceOf is tracked.
+///
+/// Leg encoding (bytes legData), disambiguated purely by ABI length so V2/V3/V4 legs can be
+/// freely mixed in executeArbMixed without any additional selector byte:
+/// - V4 leg: abi.encode(PoolKey) — always exactly 160 bytes (5 static words).
+/// - V2 leg: abi.encode(uint8 kind, address pair, uint16 feeBps) — always exactly 96 bytes
+///           (3 static words). `kind` MUST equal LEG_KIND_V2 (2); feeBps is out of 10_000 and
+///           MUST be resolved by the caller from the pair's factory address (never guessed here).
+/// - V3 leg (legacy, unchanged): raw pool address, either 20 bytes or abi.encode(address) (32 bytes).
+/// These three encodings never collide: 20, 32, 96 and 160 bytes are all distinct.
 
 interface IERC20 {
     function balanceOf(address account) external view returns (uint256);
@@ -35,6 +45,13 @@ interface IUniswapV3Pool {
         uint160 sqrtPriceLimitX96,
         bytes calldata data
     ) external returns (int256 amount0, int256 amount1);
+}
+
+interface IUniswapV2Pair {
+    function token0() external view returns (address);
+    function token1() external view returns (address);
+    function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);
+    function swap(uint256 amount0Out, uint256 amount1Out, address to, bytes calldata data) external;
 }
 
 struct PoolKey {
@@ -69,6 +86,9 @@ contract ExecSimArbV4 {
 
     uint160 internal constant MIN_SQRT_RATIO = 4295128739 + 1;
     uint160 internal constant MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342 - 1;
+
+    uint8 internal constant LEG_KIND_V2 = 2;
+    uint256 internal constant V2_FEE_BPS_DENOMINATOR = 10000;
 
     struct ArbResult {
         bool success;
@@ -199,6 +219,13 @@ contract ExecSimArbV4 {
         return legData.length >= 160;
     }
 
+    /// @dev V2 legs are always exactly 96 bytes: abi.encode(uint8 kind, address pair, uint16 feeBps).
+    ///      This is strictly between the 20/32-byte V3 leg encodings and the 160-byte V4 PoolKey
+    ///      encoding, so length alone disambiguates all three leg kinds without any collision.
+    function _isV2Leg(bytes calldata legData) internal pure returns (bool) {
+        return legData.length == 96;
+    }
+
     function _decodeV3Pool(bytes calldata legData) internal pure returns (address) {
         if (legData.length == 20) {
             return address(bytes20(legData));
@@ -206,6 +233,16 @@ contract ExecSimArbV4 {
             return abi.decode(legData, (address));
         }
         revert("INVALID_V3_LEG_LENGTH");
+    }
+
+    /// @dev Decodes a V2 leg and validates its kind tag. feeBps is caller-supplied (resolved
+    ///      off-chain from the pair's factory address against a verified fee table) and is never
+    ///      inferred or defaulted on-chain.
+    function _decodeV2Leg(bytes calldata legData) internal pure returns (address pair, uint16 feeBps) {
+        (uint8 kind, address p, uint16 f) = abi.decode(legData, (uint8, address, uint16));
+        require(kind == LEG_KIND_V2, "INVALID_V2_LEG_KIND");
+        require(f < V2_FEE_BPS_DENOMINATOR, "INVALID_V2_FEE_BPS");
+        return (p, f);
     }
 
     /// @dev Ensures contract has the necessary input asset (unwrapping WETH <-> ETH if needed).
@@ -237,7 +274,70 @@ contract ExecSimArbV4 {
         }
     }
 
-    /// @notice Executes a single leg (either V3 or V4) with try/catch wrapping.
+    /// @notice Executes a single Uniswap V2 (or fork) leg via direct transfer-then-swap.
+    ///         amountOut passed into pair.swap() is the constant-product formula value computed
+    ///         from live on-chain reserves in this same call; the value reported back in
+    ///         ArbResult is always the actual balanceOf() delta, never the formula estimate, so a
+    ///         wrong feeBps in the caller's fee table surfaces as a K-invariant revert or a
+    ///         mismatch versus the caller's own offline quote rather than being silently trusted.
+    function _executeV2Leg(
+        bytes calldata legData,
+        address tokenIn,
+        address tokenOutExpected,
+        uint256 amountIn
+    ) internal returns (bool ok, uint256 amountOut, bytes memory errorReason) {
+        (address pair, uint16 feeBps) = _decodeV2Leg(legData);
+
+        address t0 = IUniswapV2Pair(pair).token0();
+        address t1 = IUniswapV2Pair(pair).token1();
+
+        // V2 pairs never hold Native ETH; wrap to WETH if the incoming leg carries Native ETH.
+        _prepareTokenIn(WETH_ADDR, tokenIn, amountIn);
+
+        address effectiveIn = (tokenIn == address(0)) ? WETH_ADDR : tokenIn;
+        if (effectiveIn != t0 && effectiveIn != t1) {
+            return (false, 0, bytes("TOKEN_NOT_IN_V2_PAIR"));
+        }
+
+        bool zeroForOne = (effectiveIn == t0);
+        address v2Out = zeroForOne ? t1 : t0;
+
+        (uint112 reserve0, uint112 reserve1, ) = IUniswapV2Pair(pair).getReserves();
+        uint256 reserveIn = zeroForOne ? uint256(reserve0) : uint256(reserve1);
+        uint256 reserveOut = zeroForOne ? uint256(reserve1) : uint256(reserve0);
+
+        if (reserveIn == 0 || reserveOut == 0) {
+            return (false, 0, bytes("V2_ZERO_RESERVES"));
+        }
+
+        uint256 amountInWithFee = amountIn * (V2_FEE_BPS_DENOMINATOR - feeBps);
+        uint256 numerator = amountInWithFee * reserveOut;
+        uint256 denominator = (reserveIn * V2_FEE_BPS_DENOMINATOR) + amountInWithFee;
+        uint256 expectedOut = denominator == 0 ? 0 : numerator / denominator;
+
+        if (expectedOut == 0) {
+            return (false, 0, bytes("V2_ZERO_EXPECTED_OUT"));
+        }
+
+        uint256 balOutBefore = IERC20(v2Out).balanceOf(address(this));
+
+        // Transfer tokenIn to the pair BEFORE calling swap, matching Uniswap V2 semantics.
+        _safeTransfer(effectiveIn, pair, amountIn);
+
+        uint256 amount0Out = zeroForOne ? 0 : expectedOut;
+        uint256 amount1Out = zeroForOne ? expectedOut : 0;
+
+        try IUniswapV2Pair(pair).swap(amount0Out, amount1Out, address(this), "") {
+            uint256 balOutAfter = IERC20(v2Out).balanceOf(address(this));
+            uint256 received = balOutAfter > balOutBefore ? balOutAfter - balOutBefore : 0;
+            _adaptTokenOut(v2Out, tokenOutExpected, received);
+            return (true, received, "");
+        } catch (bytes memory reason) {
+            return (false, 0, reason);
+        }
+    }
+
+    /// @notice Executes a single leg (V2, V3 or V4) with try/catch wrapping.
     function _executeLeg(
         bytes calldata legData,
         address tokenIn,
@@ -268,6 +368,8 @@ contract ExecSimArbV4 {
             } catch (bytes memory reason) {
                 return (false, 0, reason);
             }
+        } else if (_isV2Leg(legData)) {
+            return _executeV2Leg(legData, tokenIn, tokenOutExpected, amountIn);
         } else {
             address v3Pool = _decodeV3Pool(legData);
             address t0 = IUniswapV3Pool(v3Pool).token0();
@@ -302,7 +404,7 @@ contract ExecSimArbV4 {
         }
     }
 
-    /// @notice Executes execution-level arbitrage across two mixed venues (V3 or V4)
+    /// @notice Executes execution-level arbitrage across two mixed venues (V2, V3 or V4)
     ///         with authentic token settlement and BalanceDelta accounting.
     function executeArbMixed(
         bytes calldata legA,
