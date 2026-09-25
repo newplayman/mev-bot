@@ -10,16 +10,30 @@ Wires together:
   - tools/shadow/provider.py     (pluggable RPC/WS endpoint config)
   - tools/shadow/pool_watchlist.py (1,988+ watched-pool set, from production data files)
   - tools/shadow/ws_feed.py      (WS subscribe + eth_getLogs gap fallback)
-  - tools/shadow/pipeline.py     (state update -> judge -> quote -> size -> ShadowOrder)
+  - tools/shadow/pipeline.py     (state update -> judge -> quote -> size -> ShadowOrder,
+                                   AND (R16-SHADOW-OHIO) in-process streaming reconciliation)
   - tools/shadow/shadow_order.py (atomic, rotating JSONL output)
 
 Run limits are mandatory, not optional: --max-runtime, a request/CU budget,
 and a disk budget, all enforced by this module (not merely documented).
+
+R16-SHADOW-OHIO (2026-09-26): a live deployment found that reconciling shadow
+orders after the fact (querying eth_getLogs for a historical block range)
+does not work against a free-tier Chainstack endpoint, which only serves
+eth_getLogs within roughly the last ~100-140 blocks of the current chain
+head. This runner now wires tools/shadow/pipeline.py's in-process closing-
+watch reconciliation directly into the SAME WS feed it already consumes (see
+pipeline.py's module docstring) -- no separate post-hoc process, no second
+eth_getLogs query for history that will not be servable. It also now
+subscribes to WS newHeads (ws_feed.py's on_new_head, new in this change)
+alongside the existing logs subscription, so the closing-time block-mapping
+table stays dense even across blocks with no watched-pool activity.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -31,7 +45,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
-from tools.shadow.pipeline import PipelineConfig, SignalPipeline  # noqa: E402
+from tools.shadow.pipeline import PipelineConfig, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS  # noqa: E402
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
@@ -56,11 +70,40 @@ def main() -> None:
     p.add_argument("--disk-budget-mb", type=float, default=1024.0)
     p.add_argument("--min-pool-usd-volume", type=float, default=1000.0)
     p.add_argument("--min-net-profit-usd", type=float, default=0.0)
-    p.add_argument("--submit-latency-ms", type=float, default=250.0)
+    p.add_argument("--submit-latency-ms", type=float, default=SUBMIT_LATENCY_MS_OHIO_DEFAULT,
+                    help=(
+                        "Assumed wall-clock delay between quote completion and our tx's submission, used only to "
+                        "compute planned_submit_at_utc / the R16-SHADOW-OHIO in-process WIN/LOSE/TIE judgment. "
+                        f"Default {SUBMIT_LATENCY_MS_OHIO_DEFAULT}ms = Ohio-measured official-RPC eth_blockNumber "
+                        "round-trip p50 19.1ms (~10ms one-way) + 2ms ASSUMED signing cost (this runner never "
+                        "actually signs, so the signing term has no real measurement behind it -- see "
+                        "tools/shadow/pipeline.py's SUBMIT_LATENCY_MS_OHIO_DEFAULT docstring). Was 250.0 before "
+                        "the R16-SHADOW-OHIO 2026-09-26 review; override freely."
+                    ))
+    p.add_argument("--closing-horizon-blocks", type=int, default=DEFAULT_CLOSING_HORIZON_BLOCKS,
+                    help="R16-SHADOW-OHIO: give up on (mark STILL_OPEN) a shadow order's closing-event watch after "
+                         "this many blocks past its target_block with no gap closure observed.")
+    p.add_argument("--no-fetch-closing-tx-sender", action="store_true",
+                    help="R16-SHADOW-OHIO: skip the best-effort eth_getTransactionByHash lookup for each closing "
+                         "event's tx sender (closing_tx_from is left null/UNKNOWN either way it fails).")
     p.add_argument("--eth-price-usd", type=float, default=None)
     p.add_argument("--base-fee-gwei", type=float, default=None)
     p.add_argument("--run-id", type=str, default="live")
+    p.add_argument(
+        "--bytecode-dir", type=Path, default=None,
+        help=(
+            "R16-SHADOWBC: directory with precompiled UniversalOpportunityQuoter.bin-runtime.hex "
+            "and ExecSimArb.bin-runtime.hex. When set, quoting/tax-probe bytecode is read from "
+            "these files instead of invoking solc -- for hosts (e.g. an ARM64 VPS) with no "
+            "working solc for these contracts. Sets RH_BYTECODE_DIR for the whole process; see "
+            "tools/radar_full_scanner.py:_read_precompiled_bytecode and "
+            "tools/r13h4_exec_sim.py:_read_precompiled_exec_sim_bytecode."
+        ),
+    )
     args = p.parse_args()
+
+    if args.bytecode_dir is not None:
+        os.environ["RH_BYTECODE_DIR"] = str(args.bytecode_dir)
 
     watchlist, watchlist_report = build_watchlist(args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume)
     print(f"[*] watchlist: {watchlist_report}")
@@ -75,14 +118,22 @@ def main() -> None:
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
+        closing_horizon_blocks=args.closing_horizon_blocks,
+        fetch_closing_tx_sender=not args.no_fetch_closing_tx_sender,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
-    pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config)
+    closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
+    pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config,
+                               closing_out_path=closing_out_path)
+    print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
 
     def on_log(log, received_ns):
         if writer.base_path.exists() and writer.base_path.stat().st_size > args.disk_budget_mb * 1024 * 1024:
             return
         pipeline.handle_log(log, received_ns)
+
+    def on_new_head(block_number, received_ns):
+        pipeline.on_new_head(block_number, received_ns)
 
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")
@@ -90,16 +141,22 @@ def main() -> None:
     feed = WsFeedRunner(
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
         v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS if needs_v4 else None,
-        topics=SUBSCRIBE_TOPICS, on_log=on_log,
+        topics=SUBSCRIBE_TOPICS, on_log=on_log, on_new_head=on_new_head,
     )
 
     start = time.time()
     try:
         asyncio.run(feed.run_forever(max_runtime_seconds=args.max_runtime_seconds))
     finally:
+        pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
+                                                "before this order's closing-horizon check")
         writer.close()
+        pipeline.close()
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
+        print(f"[*] http_client.request_count={http_client.request_count}")
+        print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
+              f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
 
 
 if __name__ == "__main__":
