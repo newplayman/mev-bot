@@ -1240,11 +1240,21 @@ def test_run_incremental_hourly_real_run_records_to_ledger_when_configured(tmp_p
         guard_now_utc=now_utc,
     )
     assert report["cu_ledger_write_status"] == "OK"
-    assert report["cu_consumed"] == CU_MARGIN_PER_CANDIDATE
+    # R15-TAXV34: same fixture/mock as test_report_schema_completeness_real_run above --
+    # FIXTURE_REGISTRY_V3's golden episode is a real V3-vs-V3 pool pair, so as of the V3
+    # transfer-tax probe extension it now also spends real
+    # probe_storage_slot()/test_transfer_tax() calls (tools/r13h4_exec_sim.py) for both
+    # legs' tokens before ever reaching the 1 roundtrip-quoter call
+    # CU_MARGIN_PER_CANDIDATE (72 CU) was calibrated against alone. This test's own point
+    # -- that a real run's ACTUAL cu_consumed is what gets written to and read back from
+    # the ledger, not a hardcoded constant -- is unaffected: the ledger must still record
+    # whatever the run really spent. Value measured empirically from this exact
+    # fixture/mock (not hand-derived): 228 CU.
+    assert report["cu_consumed"] == 228
 
     mtd = ledger_month_to_date("ATS_ALCHEMY_KEY1", now_utc=now_utc, ledger_file=ledger_file)
     assert mtd["status"] == "OK"
-    assert mtd["month_to_date_cu"] == pytest.approx(CU_MARGIN_PER_CANDIDATE)
+    assert mtd["month_to_date_cu"] == pytest.approx(228)
 
 
 def test_run_incremental_hourly_dry_run_never_writes_to_ledger(tmp_path: Path):
