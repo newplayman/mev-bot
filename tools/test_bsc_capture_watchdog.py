@@ -315,6 +315,107 @@ class TestHeartbeatStaleBoundary(unittest.TestCase):
         self.assertEqual(just_over["overall"], "STALE")
 
 
+class TestHeadStaleNeverReceivedHeader(unittest.TestCase):
+    """
+    R15-HBFIX2: smoke-test finding -- a second capture process on the same
+    publicnode IP whose WS never received a single header (last_header_age_sec
+    stays null forever, since tools/bsc_forward_capture.py only sets
+    last_header_at once a real header is decoded) was reported OK by
+    head_stale, because that check only judged staleness relative to an
+    ALREADY-seen header; "never seen one at all, ever" fell straight through
+    the null-check into a blind-spot UNKNOWN that never entered the overall
+    verdict's reasons. Fix reads the new status.process_started_at_utc field
+    (added alongside this fix in tools/bsc_forward_capture.py,
+    ForwardCollector.process_started_at_utc, set from the real wall clock at
+    collector construction) and treats "still running with zero headers past
+    stale_head_sec" as equivalent evidence of staleness to "head stopped
+    advancing".
+    """
+
+    def setUp(self):
+        self.now = datetime(2026, 9, 25, 14, 0, 0, tzinfo=timezone.utc)
+
+    def _status(self, process_age_sec=None, heartbeat_age_sec=2.0, include_process_started_at=True):
+        status = {
+            "updated_at_utc": iso(self.now - timedelta(seconds=heartbeat_age_sec)),
+            "disk_guard_tripped": False,
+            "watchdog": {
+                # last_header_age_sec deliberately absent (None) -- this is
+                # the exact "never received a header" state.
+                "reconnect_rate_per_min": 0.0,
+            },
+        }
+        if include_process_started_at and process_age_sec is not None:
+            status["process_started_at_utc"] = iso(self.now - timedelta(seconds=process_age_sec))
+        return status
+
+    def test_never_received_header_within_startup_grace_is_ok(self):
+        """Process started 119.9s ago (< 120s default stale_head_sec), never
+        received a header yet -- still just normal startup, must be OK."""
+        status = self._status(process_age_sec=119.9)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["head_stale"]
+        self.assertEqual(chk["status"], "OK")
+        self.assertNotIn("head_stale", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_never_received_header_past_threshold_is_stale(self):
+        """Process started 120.1s ago (> 120s default stale_head_sec), STILL
+        never received a single header -- this is the smoke-test bug: must be
+        STALE with reason 'no_header_since_start', not a silent OK/UNKNOWN."""
+        status = self._status(process_age_sec=120.1)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["head_stale"]
+        self.assertEqual(chk["status"], "STALE")
+        self.assertEqual(chk["reason"], "no_header_since_start")
+        self.assertAlmostEqual(chk["process_age_sec"], 120.1, places=1)
+        self.assertIn("head_stale", result["reasons"])
+        self.assertEqual(result["overall"], "STALE")
+        self.assertTrue(
+            any("no_header_since_start" in a for a in result["suggested_actions"]),
+            result["suggested_actions"],
+        )
+
+    def test_boundary_is_computed_not_hardcoded(self):
+        """Flip stale_head_sec and the verdict must flip with it, on the
+        exact same never-received-a-header status payload."""
+        status = self._status(process_age_sec=150.0)
+        loose = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=200.0, reconnect_storm_per_min=10.0)
+        strict = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=100.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(loose["checks"]["head_stale"]["status"], "OK")
+        self.assertEqual(strict["checks"]["head_stale"]["status"], "STALE")
+
+    def test_missing_process_started_at_utc_is_unknown_not_false_ok(self):
+        """Pre-R15-HBFIX2 status schema (no process_started_at_utc at all):
+        must stay UNKNOWN, the old behavior -- never silently promoted to OK
+        nor to STALE just because the new field happens to be absent."""
+        status = self._status(process_age_sec=500.0, include_process_started_at=False)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["head_stale"]["status"], "UNKNOWN")
+        self.assertNotIn("head_stale", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_received_header_before_behavior_is_unchanged(self):
+        """Once a header HAS been received (last_header_age_sec is a real
+        number), the old last_header_age_sec-vs-stale_head_sec comparison
+        governs -- process_started_at_utc is not even consulted, even if it
+        would (wrongly) suggest staleness on its own."""
+        status = self._status(process_age_sec=99999.0)  # would be STALE if (wrongly) consulted
+        status["watchdog"]["last_header_age_sec"] = 3.0  # fresh header
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        chk = result["checks"]["head_stale"]
+        self.assertEqual(chk["status"], "OK")
+        self.assertEqual(chk["last_header_age_sec"], 3.0)
+        self.assertNotIn("process_age_sec", chk)
+        self.assertEqual(result["overall"], "OK")
+
+        status["watchdog"]["last_header_age_sec"] = 500.0  # genuinely stale header
+        result2 = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result2["checks"]["head_stale"]["status"], "STALE")
+        self.assertIn("head_stale", result2["reasons"])
+        self.assertNotEqual(result2["checks"]["head_stale"].get("reason"), "no_header_since_start")
+
+
 class TestMainCli(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()

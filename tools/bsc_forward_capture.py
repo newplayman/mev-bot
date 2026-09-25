@@ -1538,6 +1538,31 @@ class ForwardCollector:
         self.last_status_write_time: float = 0.0
         self.running: bool = False
 
+        # --- R15-HBFIX2: watchdog cold-start blind spot ---
+        # Smoke-test finding: a second capture process on the same publicnode
+        # IP whose WS never received a single header (latest_head_block stays
+        # None, last_header_at stays None forever) was reported OK by
+        # bsc_capture_watchdog.py's head_stale check, because that check only
+        # judged staleness relative to an ALREADY-seen header -- "never seen
+        # one at all" fell through as UNKNOWN, not STALE. Recorded once here
+        # (process construction time, which is when main() actually
+        # instantiates the collector right before run_forward -- close enough
+        # to "process start" for a many-minutes-scale staleness judgment) so
+        # the status file can always answer "how long has this process been
+        # running with zero headers ever received", independent of whether
+        # last_header_at itself has ever been set.
+        #
+        # Deliberately real wall-clock time (datetime.now(timezone.utc)), NOT
+        # self.clock_fn(): clock_fn is injectable and in tests is often a
+        # MockClock starting from an arbitrary small value (e.g. 1000.0) used
+        # purely for elapsed-time math -- formatting that value as a Unix
+        # epoch timestamp would print a bogus 1970-ish date. This field is
+        # consumed by the external watchdog as an ABSOLUTE UTC instant (it
+        # parses it and diffs against real `now`), so it must be captured
+        # from the real clock, exactly like updated_at_utc already is,
+        # regardless of what clock_fn is used for internal duration math.
+        self.process_started_at_utc: datetime = datetime.now(timezone.utc)
+
         # --- R15-HBFIX: heartbeat decoupled from the main loop ---
         self.heartbeat_interval_sec = float(heartbeat_interval_sec)
         # Guards the actual save_status_atomic() call specifically (not the
@@ -1568,6 +1593,13 @@ class ForwardCollector:
         # see bsc_capture_watchdog.py).
         self.main_loop_phase: str = "idle"
         self.main_loop_phase_started_at: float = self.clock_fn()
+        # Real wall-clock companion to main_loop_phase_started_at (clock_fn-
+        # based, used only for elapsed-time subtraction) -- purely
+        # diagnostic/human-facing in the status file, kept on the real clock
+        # for the same reason process_started_at_utc is (see its comment
+        # above): clock_fn can be a MockClock in tests, and formatting THAT
+        # value as an absolute epoch timestamp would print a bogus date.
+        self.main_loop_phase_started_at_utc: datetime = datetime.now(timezone.utc)
         self.main_loop_last_tick_utc: Optional[str] = None
         self.last_discover_duration_sec: Optional[float] = None
         self.last_http_poll_duration_sec: Optional[float] = None
@@ -1655,6 +1687,7 @@ class ForwardCollector:
         with self.lock:
             self.main_loop_phase = phase
             self.main_loop_phase_started_at = self.clock_fn()
+            self.main_loop_phase_started_at_utc = datetime.now(timezone.utc)
 
     def _handle_sigterm(self, signum, frame) -> None:
         """
@@ -1746,10 +1779,8 @@ class ForwardCollector:
                     "main_loop_last_tick_utc": self.main_loop_last_tick_utc,
                     "main_loop_phase": self.main_loop_phase,
                     "main_loop_phase_started_at_utc": (
-                        datetime.fromtimestamp(
-                            self.main_loop_phase_started_at, tz=timezone.utc
-                        ).isoformat()
-                        if self.main_loop_phase_started_at is not None
+                        self.main_loop_phase_started_at_utc.isoformat()
+                        if self.main_loop_phase_started_at_utc is not None
                         else None
                     ),
                     "main_loop_phase_duration_sec": (
@@ -1767,6 +1798,12 @@ class ForwardCollector:
             status_obj = {
                 "schema_version": "bsc-forward-capture-status/1.0",
                 "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                # R15-HBFIX2: always present (set at collector construction
+                # time -- see self.process_started_at), independent of
+                # whether a header has ever been received, so the external
+                # watchdog can judge "never received a header AND has been
+                # running a long time" as distinct from "just started".
+                "process_started_at_utc": self.process_started_at_utc.isoformat(),
                 "status": status_label,
                 "endpoint_alias": self.endpoint_alias,
                 "http_url": self.http_url,

@@ -30,7 +30,16 @@ verdict is the worst of them -- never a canned string):
   - head_stale            -> STALE   (heartbeat is fresh, but watchdog.last_header_age_sec
                                        exceeds threshold: the *exact* "heartbeat
                                        ticks but data doesn't move" failure mode
-                                       from the round-4 incident)
+                                       from the round-4 incident. R15-HBFIX2: also
+                                       STALE, reason "no_header_since_start", when
+                                       last_header_age_sec has NEVER been set at
+                                       all -- i.e. zero headers processed since
+                                       process start -- and process_started_at_utc
+                                       shows the process has been running longer
+                                       than stale_head_sec. Previously this cold-
+                                       start-with-zero-headers case fell through as
+                                       a blind-spot UNKNOWN/OK regardless of how
+                                       long it had been running)
   - main_loop_stuck       -> STALE   (R15-HBFIX: heartbeat is fresh AND headers
                                        are still arriving, but
                                        watchdog.main_loop.main_loop_phase_duration_sec
@@ -186,10 +195,62 @@ def evaluate(
     watchdog = status.get("watchdog") or {}
     last_header_age_sec = watchdog.get("last_header_age_sec")
     if last_header_age_sec is None:
-        checks["head_stale"] = {
-            "status": "UNKNOWN",
-            "detail": "watchdog.last_header_age_sec is null (no header processed yet, or watchdog block absent -- upgrade the capture code)",
-        }
+        # R15-HBFIX2 smoke-test finding: a second capture process on the same
+        # publicnode IP whose WS never received a single header (
+        # last_header_age_sec stays null forever, since last_header_at is
+        # never set) was reported OK here, because this branch used to be a
+        # flat UNKNOWN regardless of how long the process had been running --
+        # "never seen a header" and "just started, too early to say" were
+        # indistinguishable. Fix: read process_started_at_utc (added
+        # alongside this fix in tools/bsc_forward_capture.py) and, if the
+        # process has been running longer than stale_head_sec with STILL no
+        # header ever processed, that is itself proof of staleness -- no
+        # different in effect from a head that stopped advancing.
+        process_started_at_raw = status.get("process_started_at_utc")
+        if not process_started_at_raw:
+            checks["head_stale"] = {
+                "status": "UNKNOWN",
+                "detail": (
+                    "watchdog.last_header_age_sec is null (no header processed yet) and "
+                    "status.process_started_at_utc is absent -- upgrade the capture code to "
+                    "tell 'never started' apart from 'started long ago, still zero headers'"
+                ),
+            }
+        else:
+            try:
+                process_started_at = parse_iso8601(str(process_started_at_raw))
+                process_age_sec = (now - process_started_at).total_seconds()
+            except Exception as e:
+                checks["head_stale"] = {
+                    "status": "UNKNOWN",
+                    "detail": f"process_started_at_utc={process_started_at_raw!r} unparseable: {type(e).__name__}: {e}",
+                }
+                process_age_sec = None
+            if process_age_sec is not None:
+                is_stale = process_age_sec > stale_head_sec
+                checks["head_stale"] = {
+                    "status": "STALE" if is_stale else "OK",
+                    "last_header_age_sec": None,
+                    "process_age_sec": round(process_age_sec, 1),
+                    "threshold_sec": stale_head_sec,
+                    "reason": "no_header_since_start" if is_stale else None,
+                    "detail": (
+                        f"no header ever processed; process_age_sec={process_age_sec:.1f}s vs "
+                        f"threshold {stale_head_sec:.1f}s (diff={process_age_sec - stale_head_sec:+.1f}s)"
+                    ),
+                }
+                if is_stale:
+                    reasons.append("head_stale")
+                    suggested_actions.append(
+                        "no_header_since_start: the process has been running for "
+                        f"{process_age_sec:.1f}s (> {stale_head_sec:.1f}s threshold) and has NEVER "
+                        "processed a single block header -- this is not a transient startup delay "
+                        "any more. Check the WS endpoint/subscription (a duplicate process on the "
+                        "same source IP competing for the endpoint's connection limit is one known "
+                        "cause) rather than assuming it will eventually recover on its own."
+                    )
+                else:
+                    checks["head_stale"]["detail"] += " (still within startup grace period, no header yet)"
     else:
         is_stale = float(last_header_age_sec) > stale_head_sec
         checks["head_stale"] = {

@@ -441,5 +441,73 @@ class TestGracefulSigterm(unittest.TestCase):
         )
 
 
+class TestProcessStartedAtUtc(unittest.TestCase):
+    """
+    R15-HBFIX2: tools/bsc_capture_watchdog.py's new no_header_since_start
+    check (test_bsc_capture_watchdog.py::TestHeadStaleNeverReceivedHeader)
+    relies on status.process_started_at_utc being a real, ABSOLUTE wall-clock
+    UTC instant -- not a value derived from the injectable clock_fn used for
+    elapsed-time math elsewhere (many tests here and in
+    test_bsc_forward_capture.py inject a MockClock starting at an arbitrary
+    small value like 1000.0; formatting that as a Unix epoch would print a
+    bogus 1970-ish date, and the watchdog reading it back would then compare
+    real `now` against 1970 and wrongly call every mock-clock test run
+    STALE -- this was caught by test_r14_bscerr_watchdog_warns_when_http_
+    polls_mostly_fail in test_bsc_forward_capture.py regressing during this
+    fix's own development, before process_started_at_utc/
+    main_loop_phase_started_at_utc were switched to datetime.now(timezone.
+    utc) instead of datetime.fromtimestamp(self.clock_fn_value, ...)).
+    """
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.tmp_dir.name)
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def test_process_started_at_utc_is_real_wall_clock_even_with_mock_clock_fn(self):
+        import datetime as datetime_mod
+
+        mock_clock = MockClock(start_time=1000.0)  # a bogus epoch value if ever misused
+        before = datetime_mod.datetime.now(datetime_mod.timezone.utc)
+        collector = _make_collector(self.tmp_path, clock_fn=mock_clock.time)
+        collector.write_status()
+        after = datetime_mod.datetime.now(datetime_mod.timezone.utc)
+
+        with open(collector.status_file) as f:
+            status = json.load(f)
+
+        process_started_at = datetime_mod.datetime.fromisoformat(status["process_started_at_utc"])
+        self.assertGreaterEqual(
+            process_started_at, before - datetime_mod.timedelta(seconds=2),
+            f"process_started_at_utc={status['process_started_at_utc']!r} must be close to real "
+            f"wall-clock 'now' ({before.isoformat()}), not derived from the mock clock_fn "
+            f"(start_time=1000.0, which as a Unix epoch would be {datetime_mod.datetime.fromtimestamp(1000.0, tz=datetime_mod.timezone.utc).isoformat()})",
+        )
+        self.assertLessEqual(process_started_at, after + datetime_mod.timedelta(seconds=2))
+
+        # Same real-wall-clock discipline for the phase-tracking timestamp.
+        mlp = status["watchdog"]["main_loop"]
+        phase_started_at = datetime_mod.datetime.fromisoformat(mlp["main_loop_phase_started_at_utc"])
+        self.assertGreaterEqual(phase_started_at, before - datetime_mod.timedelta(seconds=2))
+        self.assertLessEqual(phase_started_at, after + datetime_mod.timedelta(seconds=2))
+
+    def test_process_started_at_utc_present_and_stable_across_writes(self):
+        mock_clock = MockClock(start_time=1000.0)
+        collector = _make_collector(self.tmp_path, clock_fn=mock_clock.time)
+        collector.write_status()
+        with open(collector.status_file) as f:
+            s1 = json.load(f)
+        mock_clock.current_time += 30.0
+        collector.write_status()
+        with open(collector.status_file) as f:
+            s2 = json.load(f)
+        self.assertEqual(
+            s1["process_started_at_utc"], s2["process_started_at_utc"],
+            "process_started_at_utc must be fixed at construction time, not re-stamped on every write",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
