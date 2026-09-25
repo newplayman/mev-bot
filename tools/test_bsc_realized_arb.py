@@ -498,5 +498,247 @@ price_usd = 1.0
         self.assertIn("POOL_METADATA_MISSING", pi["events_sample"][0]["reasons"])
 
 
+class TestBscRealizedArbStrict(unittest.TestCase):
+    """R15-BSCSTRICT: zero-network tests for the STRICT/LOOSE/REJECTED
+    counterparty-containment tier and the gap-aware coverage-hours fix.
+    See tools/bsc_realized_arb.py's module docstring, section "R15-BSCSTRICT",
+    for the exact zero-RPC methodology (Swap event sender/to fields only --
+    no ERC20 Transfer logs or tx.from are captured by this stream)."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.test_dir = Path(self.temp_dir.name)
+        self.token_wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        self.token_usdt = "0x55d398326f99059ff775485246999027b3197955"
+        self.quote_config_path = self.test_dir / "bsc_quote_tokens.toml"
+        self.quote_config_path.write_text(
+            f"""
+[quote_tokens.WBNB]
+symbol = "WBNB"
+address = "{self.token_wbnb}"
+decimals = 18
+is_anchor_usd = false
+price_source = "WBNB_USDT_POOL_TRADE_PRICE"
+
+[quote_tokens.USDT]
+symbol = "USDT"
+address = "{self.token_usdt}"
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+""",
+            encoding="utf-8",
+        )
+        self.pool1 = "0x3333000000000000000000000000000000000003"
+        self.pool2 = "0x4444000000000000000000000000000000000004"
+        self.pool_meta = {
+            self.pool1: {
+                "token0": self.token_wbnb, "token1": self.token_usdt,
+                "token0_symbol": "WBNB", "token1_symbol": "USDT",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            self.pool2: {
+                "token0": self.token_usdt, "token1": self.token_wbnb,
+                "token0_symbol": "USDT", "token1_symbol": "WBNB",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+        }
+        self.topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        self.actor = "0xaaaa1111aaaa1111aaaa1111aaaa1111aaaa1111"
+        self.external_eoa = "0xdead0000dead0000dead0000dead0000dead0000"[:42]
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def _write_segment(self, name: str, lines: list) -> Path:
+        seg_file = self.test_dir / name
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+        return seg_file
+
+    def _topic_addr(self, addr: str) -> str:
+        return "0x000000000000000000000000" + addr[2:]
+
+    def _v2_leg(self, tx_hash, log_index, pool, sender, to, amount_in, amount_out, token0_is_in):
+        """token0_is_in=True means amount_in is amount0_in/amount_out is amount1_out (WBNB->USDT on pool1)."""
+        amount_in = int(amount_in)
+        amount_out = int(amount_out)
+        sender_topic = self._topic_addr(sender) if sender else "0x0"
+        to_topic = self._topic_addr(to) if to else "0x0"
+        topics = [self.topic_v2_swap, sender_topic, to_topic]
+        if token0_is_in:
+            data = f"0x{amount_in:064x}{0:064x}{0:064x}{amount_out:064x}"
+        else:
+            data = f"0x{0:064x}{amount_in:064x}{amount_out:064x}{0:064x}"
+        return {
+            "record_type": "log", "blockNumber": 200,
+            "address": pool, "topics": topics, "data": data,
+            "transactionHash": tx_hash, "logIndex": log_index, "transactionIndex": 1,
+        }
+
+    def _run(self, legs, **kwargs):
+        lines = [
+            _header_line(200, 1_800_000_000),
+            _header_line(201, 1_800_014_400),  # +4h continuous, no gap
+        ] + legs
+        seg_file = self._write_segment("seg.jsonl.gz.sealed", lines)
+        return compute_realized_arb(
+            segment_files=[seg_file], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, **kwargs,
+        )
+
+    # ------------------------------------------------------------------
+    def test_strict_accepted_loop_closes_to_actor(self):
+        """Both legs' sender/to stay within {actor, pool1, pool2} and the
+        final leg's `to` closes back to the actor -> STRICT."""
+        legs = [
+            self._v2_leg("0xtx1", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xtx1", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, 10.5 * 10**18, True),
+        ]
+        report = self._run(legs)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["strict_verdict"], "STRICT")
+        self.assertEqual(ev["evidence_level"], "SWAP_SENDER_RECIPIENT_ONLY")
+        self.assertEqual(report["strict_tiers"]["strict"]["count"], 1)
+        self.assertEqual(report["strict_tiers"]["loose"]["count"], 0)
+        self.assertEqual(report["strict_tiers"]["rejected_from_closed_loop_candidates"]["count"], 0)
+
+    # ------------------------------------------------------------------
+    def test_rejected_external_eoa_counterparty(self):
+        """Leg1's `to` is an address that is neither the actor nor any pool
+        used in this loop -> REJECTED / COUNTERPARTY_EXTERNAL_SWAP_PARTY,
+        even though the tx still resolves as a token-level closed loop."""
+        legs = [
+            self._v2_leg("0xtx2", 1, self.pool1, self.actor, self.external_eoa, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xtx2", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, 10.5 * 10**18, True),
+        ]
+        report = self._run(legs)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["strict_verdict"], "REJECTED")
+        self.assertEqual(ev["strict_reject_reason"], "COUNTERPARTY_EXTERNAL_SWAP_PARTY")
+        self.assertEqual(len(ev["counterparty_evidence"]), 1)
+        self.assertEqual(ev["counterparty_evidence"][0]["address"], self.external_eoa.lower())
+        tiers = report["strict_tiers"]
+        self.assertEqual(tiers["strict"]["count"], 0)
+        self.assertEqual(tiers["rejected_from_closed_loop_candidates"]["count"], 1)
+        self.assertEqual(tiers["rejection_reason_counts"]["COUNTERPARTY_EXTERNAL_SWAP_PARTY"], 1)
+
+    # ------------------------------------------------------------------
+    def test_loose_when_end_token_not_returned_to_actor(self):
+        """Every leg stays within {actor, pools-in-loop}, but the final leg's
+        `to` is pool2 itself (not the actor) -- containment holds but the
+        payout is not proven to close back to the initiator -> LOOSE, not
+        STRICT, and not REJECTED either (no proven external leak)."""
+        legs = [
+            self._v2_leg("0xtx3", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xtx3", 2, self.pool2, self.actor, self.pool2, 6000 * 10**18, 10.5 * 10**18, True),
+        ]
+        report = self._run(legs)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["strict_verdict"], "LOOSE")
+        self.assertIsNone(ev["strict_reject_reason"])
+        self.assertEqual(report["strict_tiers"]["loose"]["count"], 1)
+
+    # ------------------------------------------------------------------
+    def test_loose_when_sender_or_to_field_undecodable(self):
+        """A leg with no `to` topic at all (sender/to both fail to decode)
+        cannot be positively confirmed OR denied as contained -> LOOSE with
+        an INDETERMINATE evidence_level, never silently promoted to STRICT."""
+        legs = [
+            self._v2_leg("0xtx4", 1, self.pool1, self.actor, None, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xtx4", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, 10.5 * 10**18, True),
+        ]
+        report = self._run(legs)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["strict_verdict"], "LOOSE")
+        self.assertTrue(ev["evidence_level"].endswith("_INDETERMINATE"))
+
+    # ------------------------------------------------------------------
+    def test_rejected_impersonated_quote_token(self):
+        """A closed loop that starts/ends on a token whose pool_meta symbol is
+        literally "USDT" but whose contract address does NOT match the
+        address configured for USDT in bsc_quote_tokens.toml must be REJECTED
+        (IMPERSONATED_QUOTE_TOKEN), never silently priced at $1 as if it were
+        the real anchor."""
+        fake_usdt = "0xfacefacefacefacefacefacefacefacefaceface"[:42]
+        pool_fake1 = "0x5555000000000000000000000000000000000005"
+        pool_fake2 = "0x6666000000000000000000000000000000000006"
+        pool_meta = dict(self.pool_meta)
+        pool_meta[pool_fake1] = {
+            "token0": fake_usdt, "token1": self.token_wbnb,
+            "token0_symbol": "USDT", "token1_symbol": "WBNB",
+            "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+        }
+        pool_meta[pool_fake2] = {
+            "token0": self.token_wbnb, "token1": fake_usdt,
+            "token0_symbol": "WBNB", "token1_symbol": "USDT",
+            "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+        }
+        legs = [
+            self._v2_leg("0xtx5", 1, pool_fake1, self.actor, self.actor, 1000 * 10**18, 1 * 10**18, True),
+            self._v2_leg("0xtx5", 2, pool_fake2, self.actor, self.actor, 1 * 10**18, 1010 * 10**18, True),
+        ]
+        lines = [
+            _header_line(200, 1_800_000_000),
+            _header_line(201, 1_800_014_400),
+        ] + legs
+        seg_file = self._write_segment("seg_fake.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+        )
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["strict_verdict"], "REJECTED")
+        self.assertEqual(ev["strict_reject_reason"], "IMPERSONATED_QUOTE_TOKEN")
+        self.assertEqual(report["strict_tiers"]["rejection_reason_counts"]["IMPERSONATED_QUOTE_TOKEN"], 1)
+
+    # ------------------------------------------------------------------
+    def test_coverage_hours_excludes_gap(self):
+        """A ~2.5h capture gap between two continuous (real BSC block cadence,
+        seconds apart) stretches must NOT be counted toward covered_hours --
+        only the two contiguous intervals' own (sub-second-scale) spans are
+        summed, while the naive (end_ts - start_ts) span would wrongly count
+        the whole outage as 'covered'."""
+        t0 = 1_800_000_000
+        lines = [
+            _header_line(300, t0),
+            _header_line(301, t0 + 3),          # +3s, real block cadence: same interval
+            _header_line(302, t0 + 3 + 9000),    # +2.5h gap (>300s threshold): new interval
+            _header_line(303, t0 + 3 + 9000 + 3),  # +3s: still the new interval
+        ]
+        seg_file = self._write_segment("seg_gap.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+        )
+        cov = report["coverage"]
+        self.assertGreater(cov["covered_hours_naive_span"], 2.4)  # ~2.5017h, gap included
+        self.assertLess(cov["covered_hours"], 0.01)  # 3s + 3s of real coverage, gap excluded
+        self.assertEqual(len(cov["coverage_gaps"]), 1)
+        self.assertGreater(cov["coverage_gaps"][0]["gap_seconds"], 300.0)
+        self.assertEqual(len(cov["coverage_intervals"]), 2)
+
+    # ------------------------------------------------------------------
+    def test_strict_tier_degenerate_when_n_too_small(self):
+        """Anti-falsification rule 3: a STRICT sample count below
+        min_strict_samples must self-report DEGENERATE and must not be
+        silently folded into a PASS-sounding overall verdict."""
+        legs = [
+            self._v2_leg("0xtx6", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xtx6", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, 10.5 * 10**18, True),
+        ]
+        report = self._run(legs, min_strict_samples=10)
+        st = report["strict_tiers"]
+        self.assertEqual(st["strict"]["count"], 1)
+        self.assertEqual(st["strict_tier_status"], "DEGENERATE")
+        self.assertIn("strict_count=1 < min_strict_samples=10", st["strict_tier_degenerate_reasons"][0])
+        conc = st["strict_concentration"]["by_initiator_approx"]
+        self.assertEqual(conc["status"], "DEGENERATE")
+
+
 if __name__ == "__main__":
     unittest.main()

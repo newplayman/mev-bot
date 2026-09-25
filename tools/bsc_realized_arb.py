@@ -39,6 +39,59 @@ Methodology (must be read together with the JSON output's `limitations` block):
     pool that contributed the most such trades as the documented source pool.
     If no such trade exists in-window, WBNB-denominated profit is left
     UNPRICED with an explicit reason -- never assumed or backfilled.
+
+R15-BSCSTRICT: STRICT / LOOSE / REJECTED tiering.
+  Prior rounds only checked that the FIRST token in equals the LAST token out
+  (CLOSED_LOOP). That never checks WHO the funds moved through in between --
+  a tx can look "closed" in token terms while some leg's Swap counterparty is
+  an address that is neither this tx's own actor nor one of the pools this
+  same tx already used, i.e. capital left the actor/pool loop somewhere in
+  the middle (a payout, a fee skim, a side transfer) even though the start
+  and end token happen to match. RH's incmkt STRICT gate (tools/
+  incumbent_market_size.py:check_counterparty_and_loss_plausibility) closes
+  this gap using ERC20 Transfer logs from full transaction receipts. This
+  capture stream has NEITHER Transfer logs NOR tx.from/tx.to (only
+  Swap-family event logs -- see above) so that exact check is not
+  reproducible zero-RPC. classify_strict_counterparty() below is the
+  strongest available zero-RPC approximation: every PancakeV2/V3/UniswapV3
+  Swap event already carries its own decoded `sender` and `to`/`recipient`
+  fields (from the event's own indexed topics -- no extra RPC call), and
+  those are used as the sole counterparty signal. This is weaker evidence
+  than RH's Transfer-log-based check (it cannot see transfers that happen
+  outside a Swap event, e.g. a plain ERC20 transfer call), which is why
+  every classification below is tagged with an explicit `evidence_level` of
+  "SWAP_SENDER_RECIPIENT_ONLY" (or "..._INDETERMINATE" when a field is
+  missing) rather than claimed equivalent to RH's receipt-based STRICT.
+
+  Given a resolved, chained, start==end-token closed-loop candidate:
+    actor := first leg's `sender` (the entity that initiated the sequence).
+    allowed := {actor} union {every pool address used as a leg in this tx}.
+    * STRICT   - every leg's sender AND to/recipient is in `allowed`, AND the
+      last leg's to/recipient equals `actor` exactly (the loop closes back to
+      the same actor that started it, not to some other allowed-but-different
+      party). Also requires start_token's symbol not to collide with a
+      configured quote-token symbol under a different address (impersonation
+      guard, see IMPERSONATED_QUOTE_TOKEN below).
+    * REJECTED (reason=COUNTERPARTY_EXTERNAL_SWAP_PARTY) - at least one leg's
+      sender or to/recipient is a decoded address outside `allowed`: capital
+      is proven, from the data actually captured, to have touched a party
+      that is neither the actor nor a pool this same loop used.
+    * REJECTED (reason=IMPERSONATED_QUOTE_TOKEN) - start_token's on-chain
+      symbol string (from pool_meta) matches a configured quote-token symbol
+      (WBNB/USDT/USDC/BUSD/FDUSD/...) case-insensitively, but its address
+      does NOT match that symbol's configured address in
+      config/bsc_quote_tokens.toml -- a scam/impersonating token pretending
+      to be a stable/anchor asset by ticker alone.
+    * LOOSE     - closed-loop resolves and no external counterparty is
+      proven, but STRICT cannot be positively confirmed either: a sender/to
+      field on some leg failed to decode (evidence_level=..._INDETERMINATE),
+      or every leg stays within `allowed` yet the last leg's `to` is some
+      *other* member of `allowed` (e.g. a different pool) rather than the
+      actor itself, so the loop's final payout destination is not proven to
+      close back to the initiator.
+  REJECTED transactions that were already excluded pre-STRICT (NOT_CLOSED_LOOP,
+  PATH_INCOMPLETE, SINGLE_SWAP) keep their original reasons and are folded
+  into the same `rejection_reason_counts` breakdown for one unified count.
 """
 
 import argparse
@@ -70,6 +123,16 @@ DEFAULT_OUTPUT_FILE = ROOT / "reports" / "BSC_REALIZED_ARB.json"
 DEFAULT_HTTP_WHITELIST_FILE = ROOT / "config" / "bsc_http_whitelist.toml"
 DEFAULT_MIN_COVERAGE_HOURS = 3.0
 DEFAULT_MIN_CLOSED_LOOPS = 30
+
+# R15-BSCSTRICT: a gap between two consecutive captured block timestamps
+# larger than this is treated as a capture-coverage gap (segment/service
+# downtime), not normal block-to-block spacing (BSC block time is ~0.75-3s).
+# Chosen well above any observed normal inter-block delta and well below the
+# multi-hour gaps this task documents (09-24 ~13:38-17:3x UTC, 19:08-21:13
+# UTC), so it cannot misclassify ordinary jitter as a gap nor absorb a real
+# outage into "covered".
+DEFAULT_COVERAGE_GAP_THRESHOLD_SEC = 300.0
+DEFAULT_MIN_STRICT_SAMPLES = 10
 
 SWAP_EVENT_NAMES: Set[str] = {
     "PancakeV2_Swap",
@@ -215,6 +278,147 @@ def build_leg(parsed_ev: Dict[str, Any], pool_meta: Dict[str, Dict[str, Any]]) -
     )
 
 
+def compute_coverage_intervals(
+    headers_by_block: Dict[int, Dict[str, Any]],
+    gap_threshold_sec: float = DEFAULT_COVERAGE_GAP_THRESHOLD_SEC,
+) -> Tuple[List[Dict[str, Any]], float, List[Dict[str, Any]]]:
+    """R15-BSCSTRICT: splits captured block timestamps into contiguous coverage
+    intervals, treating any gap larger than `gap_threshold_sec` between two
+    consecutive captured blocks as a capture outage (excluded from the hours
+    denominator), instead of the naive (end_ts - start_ts) span that silently
+    counts outage time as "covered". Returns (intervals, total_covered_hours,
+    gaps); each interval/gap gives block numbers and UTC ISO timestamps so the
+    figure is independently checkable against reports/BSC_FORWARD_CAPTURE_STATUS.json.
+    """
+    items = sorted(
+        (
+            (_hex_or_int(h.get("timestamp")), bn)
+            for bn, h in headers_by_block.items()
+            if h.get("timestamp") is not None
+        ),
+        key=lambda x: x[0],
+    )
+    if not items:
+        return [], 0.0, []
+
+    intervals: List[Dict[str, Any]] = []
+    gaps: List[Dict[str, Any]] = []
+    seg_start_ts, seg_start_block = items[0]
+    prev_ts, prev_block = items[0]
+
+    def _iso(ts: int) -> str:
+        return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+
+    for ts, bn in items[1:]:
+        delta = ts - prev_ts
+        if delta > gap_threshold_sec:
+            intervals.append(
+                {
+                    "start_block": seg_start_block,
+                    "end_block": prev_block,
+                    "start_ts_utc": _iso(seg_start_ts),
+                    "end_ts_utc": _iso(prev_ts),
+                    "hours": round((prev_ts - seg_start_ts) / 3600.0, 4),
+                }
+            )
+            gaps.append(
+                {
+                    "gap_start_utc": _iso(prev_ts),
+                    "gap_end_utc": _iso(ts),
+                    "gap_seconds": delta,
+                    "gap_start_block": prev_block,
+                    "gap_end_block": bn,
+                }
+            )
+            seg_start_ts, seg_start_block = ts, bn
+        prev_ts, prev_block = ts, bn
+
+    intervals.append(
+        {
+            "start_block": seg_start_block,
+            "end_block": prev_block,
+            "start_ts_utc": _iso(seg_start_ts),
+            "end_ts_utc": _iso(prev_ts),
+            "hours": round((prev_ts - seg_start_ts) / 3600.0, 4),
+        }
+    )
+    total_hours = round(sum(iv["hours"] for iv in intervals), 4)
+    return intervals, total_hours, gaps
+
+
+def classify_strict_counterparty(
+    resolved_legs: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """R15-BSCSTRICT zero-RPC approximation of RH incmkt's STRICT counterparty
+    gate. See the module docstring's "R15-BSCSTRICT" section for the full
+    rationale and evidence_level caveat. `resolved_legs` must already be a
+    chained, start_token==end_token closed-loop candidate (>=2 legs).
+    """
+    pools_in_loop = {leg["pool"] for leg in resolved_legs}
+    actor = (resolved_legs[0].get("sender") or "").lower() or None
+    evidence_level = "SWAP_SENDER_RECIPIENT_ONLY"
+
+    if not actor:
+        return {
+            "strict_verdict": "LOOSE",
+            "strict_reject_reason": None,
+            "strict_reason": "first leg's sender field is missing/undecodable; no actor identity to check counterparties against.",
+            "evidence_level": evidence_level + "_INDETERMINATE",
+            "counterparty_evidence": [],
+        }
+
+    allowed = {actor} | pools_in_loop
+    missing_fields = False
+    external_counterparties: List[Dict[str, str]] = []
+    for leg in resolved_legs:
+        sender = (leg.get("sender") or "").lower()
+        to = (leg.get("to") or "").lower()
+        if not sender or not to:
+            missing_fields = True
+            continue
+        if sender not in allowed:
+            external_counterparties.append({"role": "sender", "address": sender, "pool": leg["pool"]})
+        if to not in allowed:
+            external_counterparties.append({"role": "to", "address": to, "pool": leg["pool"]})
+
+    if external_counterparties:
+        names = ", ".join(sorted({c["address"] for c in external_counterparties}))
+        return {
+            "strict_verdict": "REJECTED",
+            "strict_reject_reason": "COUNTERPARTY_EXTERNAL_SWAP_PARTY",
+            "strict_reason": f"{len(external_counterparties)} leg-side(s) touch a party outside {{actor, pools-in-this-loop}}: {names}.",
+            "evidence_level": evidence_level,
+            "counterparty_evidence": external_counterparties,
+        }
+
+    if missing_fields:
+        return {
+            "strict_verdict": "LOOSE",
+            "strict_reject_reason": None,
+            "strict_reason": "one or more legs have an undecoded sender/to field; counterparty containment cannot be positively confirmed or denied.",
+            "evidence_level": evidence_level + "_INDETERMINATE",
+            "counterparty_evidence": [],
+        }
+
+    last_to = (resolved_legs[-1].get("to") or "").lower()
+    if last_to != actor:
+        return {
+            "strict_verdict": "LOOSE",
+            "strict_reject_reason": None,
+            "strict_reason": f"all legs stay within {{actor, pools-in-loop}}, but the final leg's to/recipient ({last_to}) != actor ({actor}); the payout is not proven to close back to the initiator.",
+            "evidence_level": evidence_level,
+            "counterparty_evidence": [],
+        }
+
+    return {
+        "strict_verdict": "STRICT",
+        "strict_reject_reason": None,
+        "strict_reason": f"every leg's sender/to stays within {{actor={actor}, pools-in-loop}}; final leg's to/recipient closes back to actor.",
+        "evidence_level": evidence_level,
+        "counterparty_evidence": [],
+    }
+
+
 def read_segments(
     segment_files: List[Path],
 ) -> Tuple[Dict[int, Dict[str, Any]], Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]]]:
@@ -271,6 +475,8 @@ def compute_realized_arb(
     http_whitelist_file: Optional[Path] = DEFAULT_HTTP_WHITELIST_FILE,
     min_coverage_hours: float = DEFAULT_MIN_COVERAGE_HOURS,
     min_closed_loops: int = DEFAULT_MIN_CLOSED_LOOPS,
+    coverage_gap_threshold_sec: float = DEFAULT_COVERAGE_GAP_THRESHOLD_SEC,
+    min_strict_samples: int = DEFAULT_MIN_STRICT_SAMPLES,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
@@ -312,6 +518,20 @@ def compute_realized_arb(
             elif entry.get("is_anchor_usd"):
                 usd_stable_addrs.add(clean_addr)
 
+    # R15-BSCSTRICT: canonical SYMBOL->address map, address-verified only, for
+    # the IMPERSONATED_QUOTE_TOKEN check (a scam token whose on-chain symbol()
+    # string collides with a configured quote token's symbol but whose
+    # contract address does not match must never be treated as that anchor).
+    canonical_symbol_to_addr: Dict[str, str] = {}
+    if quote_config:
+        for sym_key, entry in (quote_config.get("quote_tokens", {}) or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            addr = entry.get("address", "")
+            if isinstance(addr, str) and addr.startswith("0x") and len(addr) >= 42:
+                sym = (entry.get("symbol") or sym_key).upper()
+                canonical_symbol_to_addr[sym] = addr.lower()
+
     headers_by_block, logs_by_tx, segment_reports = read_segments(segment_files)
 
     all_blocks = sorted(headers_by_block.keys())
@@ -322,7 +542,11 @@ def compute_realized_arb(
     timestamps = [_hex_or_int(h.get("timestamp")) for h in headers_by_block.values() if h.get("timestamp") is not None]
     start_ts = min(timestamps) if timestamps else None
     end_ts = max(timestamps) if timestamps else None
-    covered_hours = round((end_ts - start_ts) / 3600.0, 4) if (start_ts is not None and end_ts is not None and end_ts > start_ts) else 0.0
+    covered_hours_naive_span = round((end_ts - start_ts) / 3600.0, 4) if (start_ts is not None and end_ts is not None and end_ts > start_ts) else 0.0
+
+    coverage_intervals, covered_hours, coverage_gaps = compute_coverage_intervals(
+        headers_by_block, gap_threshold_sec=coverage_gap_threshold_sec
+    )
 
     # -------------------------------------------------------------------
     # Pass 1: WBNB/stable execution-price samples (from every resolvable leg,
@@ -450,6 +674,25 @@ def compute_realized_arb(
 
         venue_path = "->".join(leg["venue"] for leg in resolved_legs)
 
+        # R15-BSCSTRICT: counterparty-containment classification (see module
+        # docstring). Computed for every closed-loop candidate; an impersonated
+        # quote-token start_token overrides the counterparty verdict to REJECTED
+        # regardless of what the counterparty check itself found, since a
+        # mispriced-as-anchor sample must never surface as STRICT/LOOSE profit.
+        strict = classify_strict_counterparty(resolved_legs)
+        canonical_addr_for_symbol = canonical_symbol_to_addr.get((token_sym or "").upper())
+        if canonical_addr_for_symbol is not None and canonical_addr_for_symbol != start_token:
+            strict = {
+                "strict_verdict": "REJECTED",
+                "strict_reject_reason": "IMPERSONATED_QUOTE_TOKEN",
+                "strict_reason": (
+                    f"start_token symbol '{token_sym}' collides with configured quote-token symbol "
+                    f"but address {start_token} != configured {canonical_addr_for_symbol}; scam/impersonating token, not the real anchor."
+                ),
+                "evidence_level": "POOL_META_SYMBOL_VS_CONFIGURED_ADDRESS",
+                "counterparty_evidence": strict.get("counterparty_evidence", []),
+            }
+
         closed_loop_events.append(
             {
                 "tx_hash": tx_hash,
@@ -464,6 +707,11 @@ def compute_realized_arb(
                 "initiator_approx_role": initiator_role,
                 "initiator_approx_note": "tx.to not captured (logs-only stream); approximated from first leg's to/sender",
                 "pools": [leg["pool"] for leg in resolved_legs],
+                "strict_verdict": strict["strict_verdict"],
+                "strict_reject_reason": strict["strict_reject_reason"],
+                "strict_reason": strict["strict_reason"],
+                "evidence_level": strict["evidence_level"],
+                "counterparty_evidence": strict["counterparty_evidence"],
             }
         )
 
@@ -532,6 +780,112 @@ def compute_realized_arb(
 
     n_closed = len(closed_loop_events)
     n_incomplete = len(path_incomplete_events)
+
+    # -------------------------------------------------------------------
+    # R15-BSCSTRICT: STRICT / LOOSE / REJECTED tier aggregation.
+    # -------------------------------------------------------------------
+    def _tier_stats(verdict: str) -> Dict[str, Any]:
+        evs = [ev for ev in closed_loop_events if ev["strict_verdict"] == verdict]
+        priced = [ev["profit_usd"] for ev in evs if ev.get("profit_usd") is not None]
+        return {
+            "tier": verdict,
+            "count": len(evs),
+            "priced_count": len(priced),
+            "unpriced_count": len(evs) - len(priced),
+            "gross_profit_usd_before_gas": round(sum(priced), 6) if priced else None,
+            "gas_accounting": "GROSS_BEFORE_GAS",
+        }
+
+    strict_stats = _tier_stats("STRICT")
+    loose_stats = _tier_stats("LOOSE")
+    rejected_from_closed_stats = _tier_stats("REJECTED")
+
+    # Unified rejection-reason breakdown: pre-STRICT exclusions (NOT_CLOSED_LOOP,
+    # PATH_INCOMPLETE:<reason>, SINGLE_SWAP) plus STRICT-stage rejections
+    # (COUNTERPARTY_EXTERNAL_SWAP_PARTY, IMPERSONATED_QUOTE_TOKEN).
+    rejection_reason_counts: Counter = Counter()
+    rejection_reason_counts["NOT_CLOSED_LOOP"] = not_closed_loop_count
+    rejection_reason_counts["SINGLE_SWAP"] = single_swap_count
+    for ev in path_incomplete_events:
+        for r in ev["reasons"]:
+            rejection_reason_counts[f"PATH_INCOMPLETE:{r}"] += 1
+    for ev in closed_loop_events:
+        if ev["strict_verdict"] == "REJECTED":
+            rejection_reason_counts[ev["strict_reject_reason"]] += 1
+
+    # Concentration within STRICT: top-1 share by initiator_approx and by
+    # first-leg pool address.
+    strict_events = [ev for ev in closed_loop_events if ev["strict_verdict"] == "STRICT"]
+
+    def _top1_share(key_fn) -> Dict[str, Any]:
+        n = len(strict_events)
+        if n == 0:
+            return {"n": 0, "top1_key": None, "top1_count": 0, "top1_share": None, "status": "DEGENERATE (n=0)"}
+        counts: Counter = Counter(key_fn(ev) for ev in strict_events)
+        top_key, top_count = counts.most_common(1)[0]
+        status = "DEGENERATE" if n < min_strict_samples else "OK"
+        return {
+            "n": n,
+            "top1_key": top_key,
+            "top1_count": top_count,
+            "top1_share": round(top_count / n, 4),
+            "status": status,
+        }
+
+    strict_concentration = {
+        "by_initiator_approx": _top1_share(lambda ev: ev["initiator_approx"]),
+        "by_first_pool": _top1_share(lambda ev: ev["pools"][0] if ev["pools"] else None),
+    }
+
+    # Hourly (UTC) positive-profit distribution within STRICT.
+    strict_hourly: Dict[str, Dict[str, Any]] = {}
+    for ev in strict_events:
+        bn = ev.get("block_number")
+        hdr = headers_by_block.get(bn) if bn is not None else None
+        ts = _hex_or_int(hdr.get("timestamp")) if hdr else None
+        if ts is None:
+            hour_key = "UNKNOWN_BLOCK_TIMESTAMP"
+        else:
+            hour_key = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:00:00Z")
+        bucket = strict_hourly.setdefault(hour_key, {"hour_utc": hour_key, "strict_count": 0, "positive_count": 0, "positive_profit_usd_sum": 0.0, "unpriced_count": 0})
+        bucket["strict_count"] += 1
+        pu = ev.get("profit_usd")
+        if pu is None:
+            bucket["unpriced_count"] += 1
+        elif pu > 0:
+            bucket["positive_count"] += 1
+            bucket["positive_profit_usd_sum"] = round(bucket["positive_profit_usd_sum"] + pu, 6)
+    strict_hourly_distribution = sorted(strict_hourly.values(), key=lambda b: b["hour_utc"])
+
+    strict_tier_degenerate_reasons: List[str] = []
+    if strict_stats["count"] < min_strict_samples:
+        strict_tier_degenerate_reasons.append(
+            f"strict_count={strict_stats['count']} < min_strict_samples={min_strict_samples} (diff={strict_stats['count'] - min_strict_samples})"
+        )
+    strict_tier_status = "DEGENERATE" if strict_tier_degenerate_reasons else "OK"
+
+    strict_tiers = {
+        "methodology": (
+            "STRICT requires every Swap leg's decoded sender/to to stay within "
+            "{actor=first-leg-sender, pools-used-in-this-loop} and the final leg's "
+            "to/recipient to equal actor; LOOSE is closed-loop but indeterminate "
+            "(missing field) or not proven to close back to actor; REJECTED is "
+            "closed-loop with a proven external counterparty or an impersonated "
+            "quote-token start_token. evidence_level on every event states which "
+            "signal backed that verdict -- this is a Swap-event sender/recipient "
+            "approximation, NOT RH incmkt's ERC20-Transfer-receipt-based STRICT "
+            "(Transfer logs and tx.from/tx.to are not captured by this stream)."
+        ),
+        "strict": strict_stats,
+        "loose": loose_stats,
+        "rejected_from_closed_loop_candidates": rejected_from_closed_stats,
+        "rejection_reason_counts": dict(rejection_reason_counts),
+        "strict_concentration": strict_concentration,
+        "strict_hourly_positive_profit_distribution_usd": strict_hourly_distribution,
+        "strict_tier_status": strict_tier_status,
+        "strict_tier_degenerate_reasons": strict_tier_degenerate_reasons,
+        "min_strict_samples": min_strict_samples,
+    }
 
     if priced_usd:
         profit_distribution_usd = {
@@ -652,9 +1006,13 @@ def compute_realized_arb(
         )
     overall_status = "DEGENERATE" if degenerate_reasons else "PASS"
     summary_statement = (
-        f"block_range=[{start_block}..{end_block}] (span={block_span}); covered_hours={covered_hours}; "
+        f"block_range=[{start_block}..{end_block}] (span={block_span}); covered_hours={covered_hours} "
+        f"(continuous intervals, gap_threshold_sec={coverage_gap_threshold_sec}, naive_span_hours={covered_hours_naive_span}); "
         f"closed_loop_count={n_closed}; path_incomplete_count={n_incomplete}; "
         f"not_closed_loop_count={not_closed_loop_count}; single_swap_count={single_swap_count}; "
+        f"strict_count={strict_stats['count']}; loose_count={loose_stats['count']}; "
+        f"rejected_from_closed_loop_count={rejected_from_closed_stats['count']}; "
+        f"strict_tier_status={strict_tier_status}; "
         f"overall_status={overall_status}; degenerate_reasons={degenerate_reasons if degenerate_reasons else 'NONE'}"
     )
 
@@ -673,11 +1031,16 @@ def compute_realized_arb(
             "start_ts_utc": datetime.fromtimestamp(start_ts, tz=timezone.utc).isoformat() if start_ts else None,
             "end_ts_utc": datetime.fromtimestamp(end_ts, tz=timezone.utc).isoformat() if end_ts else None,
             "covered_hours": covered_hours,
+            "covered_hours_naive_span": covered_hours_naive_span,
+            "coverage_gap_threshold_sec": coverage_gap_threshold_sec,
+            "coverage_intervals": coverage_intervals,
+            "coverage_gaps": coverage_gaps,
             "segment_files": [s.name for s in segment_files],
             "segment_read_reports": segment_reports,
             "truncated_segment_count": len(truncated_segments),
             "truncated_segments": truncated_segments,
         },
+        "strict_tiers": strict_tiers,
         "closed_loop_arbitrage": {
             "candidate_count": n_closed,
             "gas_accounting": "GROSS_BEFORE_GAS",
@@ -718,6 +1081,14 @@ def compute_realized_arb(
                 )
             ),
             "initiator_approximation": "tx.to is not available from a logs-only capture stream; top_10_initiators_approx uses the first leg's to/sender as a stated approximation, not the true transaction sender/contract.",
+            "strict_tier_evidence_level": (
+                "STRICT/LOOSE/REJECTED (see strict_tiers) are computed from each Swap event's own decoded "
+                "sender/to fields (evidence_level=SWAP_SENDER_RECIPIENT_ONLY), NOT from ERC20 Transfer logs or "
+                "transaction receipts (neither is captured -- see no_transfer_logs/no_gas_data above). This is "
+                "weaker than RH incmkt's Transfer-receipt-based STRICT gate: a plain ERC20 transfer call that "
+                "moves funds out of the loop without emitting a Swap event is invisible to this check and cannot "
+                "be caught by it."
+            ),
         },
     }
 
@@ -731,6 +1102,8 @@ def main() -> None:
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT_FILE))
     parser.add_argument("--min-coverage-hours", type=float, default=DEFAULT_MIN_COVERAGE_HOURS)
     parser.add_argument("--min-closed-loops", type=int, default=DEFAULT_MIN_CLOSED_LOOPS)
+    parser.add_argument("--coverage-gap-threshold-sec", type=float, default=DEFAULT_COVERAGE_GAP_THRESHOLD_SEC)
+    parser.add_argument("--min-strict-samples", type=int, default=DEFAULT_MIN_STRICT_SAMPLES)
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -746,6 +1119,8 @@ def main() -> None:
         http_whitelist_file=Path(args.http_whitelist) if args.http_whitelist else None,
         min_coverage_hours=args.min_coverage_hours,
         min_closed_loops=args.min_closed_loops,
+        coverage_gap_threshold_sec=args.coverage_gap_threshold_sec,
+        min_strict_samples=args.min_strict_samples,
     )
 
     output_file = Path(args.output)
