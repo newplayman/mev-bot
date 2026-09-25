@@ -468,6 +468,71 @@ def classify_strict_counterparty(
     }
 
 
+DEFAULT_CHUNK_SIZE_SEGMENTS = 5
+
+
+def _read_headers_only(segment_files: List[Path]) -> Dict[int, Dict[str, Any]]:
+    """R15-BSCSTRICT round 7: a full-window pass over EVERY segment that
+    extracts ONLY header records, never allocating a single log dict. Used to
+    compute coverage_intervals/covered_hours BEFORE any chunk of logs is
+    loaded (so chunked log processing below doesn't need to also track
+    headers). Tolerates truncated/corrupted segments the same way
+    read_segments() does (partial recovery, no raised exception)."""
+    headers_by_block: Dict[int, Dict[str, Any]] = {}
+    for sf in segment_files:
+        try:
+            with gzip.open(sf, "rt", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    parsed = parse_segment_line(line)
+                    if not parsed:
+                        continue
+                    rec_type, row = parsed
+                    if rec_type == "header":
+                        bn = _hex_or_int(row.get("number") or row.get("blockNumber"))
+                        headers_by_block[bn] = {"number": row.get("number"), "timestamp": row.get("timestamp")}
+        except Exception:  # noqa: BLE001 - tolerate truncation; the chunked log pass reports it per-segment separately
+            pass
+    return headers_by_block
+
+
+def _count_sandwiches(logs_by_block_chunk: Dict[int, List[Dict[str, Any]]]) -> int:
+    """Same block, same pool, front/back same address, opposite direction,
+    three distinct tx hashes. A block is always fully contained within one
+    chunk (chunks are whole segment files, never split a block), so calling
+    this once per chunk and summing is exact -- not an approximation."""
+    sandwich_candidates = 0
+    for bn, evs in logs_by_block_chunk.items():
+        pool_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for p_ev in evs:
+            pool_swaps[p_ev["pool"]].append(p_ev)
+        for pool_addr, swaps in pool_swaps.items():
+            if len(swaps) < 3:
+                continue
+            swaps.sort(key=lambda s: (s.get("tx_index", 0), s.get("log_index", 0)))
+            for i in range(len(swaps) - 2):
+                s_front, s_mid, s_back = swaps[i], swaps[i + 1], swaps[i + 2]
+                front_tx, mid_tx, back_tx = s_front.get("tx_hash"), s_mid.get("tx_hash"), s_back.get("tx_hash")
+                if not (front_tx != back_tx and front_tx != mid_tx and back_tx != mid_tx):
+                    continue
+                att_front = s_front.get("to") or s_front.get("sender")
+                att_back = s_back.get("to") or s_back.get("sender")
+                victim_att = s_mid.get("to") or s_mid.get("sender")
+                if not (att_front and att_back and att_front.lower() == att_back.lower() and att_front.lower() != (victim_att or "").lower()):
+                    continue
+
+                def _dir(ev: Dict[str, Any]) -> Optional[str]:
+                    if "amount0_in" in ev:
+                        return "0_to_1" if ev["amount0_in"] > 0 else "1_to_0"
+                    if "amount0" in ev:
+                        return "0_to_1" if ev["amount0"] > 0 else "1_to_0"
+                    return None
+
+                front_dir, back_dir = _dir(s_front), _dir(s_back)
+                if front_dir and back_dir and front_dir != back_dir:
+                    sandwich_candidates += 1
+    return sandwich_candidates
+
+
 def read_segments(
     segment_files: List[Path],
 ) -> Tuple[Dict[int, Dict[str, Any]], Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]]]:
@@ -561,6 +626,7 @@ def compute_realized_arb(
     continuity_ratio_max: float = DEFAULT_CONTINUITY_RATIO_MAX,
     backfill_min_pool_notional_usd: float = DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD,
     events_sample_limit: int = 200,
+    chunk_size: int = DEFAULT_CHUNK_SIZE_SEGMENTS,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
@@ -616,7 +682,20 @@ def compute_realized_arb(
                 sym = (entry.get("symbol") or sym_key).upper()
                 canonical_symbol_to_addr[sym] = addr.lower()
 
-    headers_by_block, logs_by_tx, segment_reports = read_segments(segment_files)
+    # R15-BSCSTRICT round 7 (production-safety incident 2026-09-25: a
+    # non-chunked run holding all-segments' logs_by_tx in memory peaked at
+    # ~9GB RSS on a 15GB host that ALSO runs the production BSC capture
+    # service, triggering a real global OOM that killed the capture
+    # service's heartbeat and caused a live capture gap). headers are read
+    # in a separate, log-skipping pass first (cheap: headers are 2 tiny
+    # fields each after the round-6 slimming) so coverage_intervals can be
+    # computed before any chunk of logs is loaded; logs_by_tx is then built
+    # and consumed CHUNK BY CHUNK (chunk_size segment files at a time,
+    # default 5) via the explicit per-chunk loop below, bounding peak memory to
+    # roughly chunk_size/len(segment_files) of the full-window footprint
+    # instead of all of it at once.
+    headers_by_block = _read_headers_only(segment_files)
+    segment_reports: List[Dict[str, Any]] = []
 
     all_blocks = sorted(headers_by_block.keys())
     start_block = all_blocks[0] if all_blocks else None
@@ -726,13 +805,42 @@ def compute_realized_arb(
     # -------------------------------------------------------------------
     closed_loop_events: List[Dict[str, Any]] = []
     path_incomplete_events: List[Dict[str, Any]] = []
-    not_closed_loop_count = 0
-    single_swap_count = 0
+    # R15-BSCSTRICT round 7: tracked as tx_hash SETS (not plain counters) so
+    # a cross-chunk-split tx_hash (see below) can be precisely subtracted
+    # rather than approximately over-counted.
+    not_closed_loop_tx_hashes: Set[str] = set()
+    single_swap_tx_hashes: Set[str] = set()
+    # R15-BSCSTRICT round 7: counts how many times EACH tx_hash gets
+    # classified (into any category) across all chunks. A tx_hash split
+    # across two chunks is classified twice (once per chunk, each time with
+    # a partial leg list); any count > 1 marks a cross-chunk-boundary tx --
+    # excluded from every category post-hoc (see below), not guessed at.
+    tx_hash_category_count: Counter = Counter()
     loop_integrity_rejected_events: List[Dict[str, Any]] = []
     loop_integrity_reason_counts: Counter = Counter()
     amount_discontinuity_ratio_lt_0999_count = 0
+    sandwich_candidates = 0
 
-    for tx_hash, tx_logs in logs_by_tx.items():
+    # R15-BSCSTRICT round 7: explicit per-chunk boundary (chunk_size segment
+    # files at a time) so peak memory is bounded to roughly one chunk's
+    # worth of logs, not the whole window's -- see this function's docstring
+    # note above `_read_headers_only` for the production-safety incident
+    # that made this necessary. A block is always fully contained within one
+    # chunk (segment files are never split mid-block by the capture
+    # service), so per-chunk sandwich-candidate counting (via
+    # _count_sandwiches()) is exact; a transaction's logs COULD in principle
+    # straddle a chunk boundary (an hour-boundary segment-file rotation) --
+    # tx_hash_category_count (incremented once per chunk a tx_hash appears
+    # in) detects this and such tx are explicitly excluded post-loop, not
+    # silently mis-classified from a partial leg list.
+    for chunk_start in range(0, len(segment_files), chunk_size):
+      chunk_files = segment_files[chunk_start : chunk_start + chunk_size]
+      _chunk_headers, chunk_logs_by_tx, chunk_reports = read_segments(chunk_files)
+      segment_reports.extend(chunk_reports)
+      chunk_logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+
+      for tx_hash, tx_logs in chunk_logs_by_tx.items():
+        tx_hash_category_count[tx_hash] += 1
         tx_logs_sorted = sorted(
             tx_logs,
             key=lambda l: (_hex_or_int(l.get("transactionIndex")), _hex_or_int(l.get("logIndex"))),
@@ -744,6 +852,7 @@ def compute_realized_arb(
                 continue
             leg, reason = build_leg(p_ev, pool_meta)
             steps.append((leg, reason, p_ev))
+            chunk_logs_by_block[p_ev.get("block_number", 0)].append(p_ev)
             if leg is not None:
                 maybe_record_wbnb_price(leg)
                 maybe_record_token_quote_sample(leg, p_ev.get("block_number"))
@@ -768,7 +877,7 @@ def compute_realized_arb(
             continue
 
         if len(resolved_legs) < 2:
-            single_swap_count += 1
+            single_swap_tx_hashes.add(tx_hash)
             continue
 
         chain_ok = all(
@@ -788,7 +897,7 @@ def compute_realized_arb(
             continue
 
         if resolved_legs[0]["token_in"] != resolved_legs[-1]["token_out"]:
-            not_closed_loop_count += 1
+            not_closed_loop_tx_hashes.add(tx_hash)
             continue
 
         # -------------------------------------------------------------
@@ -962,6 +1071,29 @@ def compute_realized_arb(
                 "net_positions": net_positions,
             }
         )
+
+      # End of this chunk's tx loop: fold its sandwich count into the
+      # running total (exact, since blocks never span chunks) and free this
+      # chunk's logs before the outer loop moves on to the next one.
+      sandwich_candidates += _count_sandwiches(chunk_logs_by_block)
+      del chunk_logs_by_tx, chunk_logs_by_block, _chunk_headers
+
+    # -------------------------------------------------------------------
+    # R15-BSCSTRICT round 7: cross-chunk-boundary tx detection (see
+    # the per-chunk loop's comments above). A tx_hash classified in MORE than
+    # one chunk was seen with only a partial leg list each time -- neither
+    # partial classification can be trusted, so every such tx_hash is
+    # explicitly excluded from every category below (never silently kept
+    # under a possibly-wrong verdict, never silently dropped without being
+    # counted).
+    # -------------------------------------------------------------------
+    cross_chunk_split_tx_hashes = {h for h, c in tx_hash_category_count.items() if c > 1}
+    if cross_chunk_split_tx_hashes:
+        closed_loop_events = [e for e in closed_loop_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
+        path_incomplete_events = [e for e in path_incomplete_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
+        loop_integrity_rejected_events = [e for e in loop_integrity_rejected_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
+    not_closed_loop_count = len(not_closed_loop_tx_hashes - cross_chunk_split_tx_hashes)
+    single_swap_count = len(single_swap_tx_hashes - cross_chunk_split_tx_hashes)
 
     # -------------------------------------------------------------------
     # WBNB/USD conversion: pick the pool with the most trade samples as source.
@@ -1344,47 +1476,10 @@ def compute_realized_arb(
     ]
 
     # -------------------------------------------------------------------
-    # Sandwich candidates: same block, same pool, front/back same address,
-    # opposite direction, three distinct tx hashes.
+    # Sandwich candidates (accumulated per-chunk during Pass 2 above -- see
+    # _count_sandwiches() and the per-chunk call site; blocks never span a
+    # chunk boundary, so this is exact, not an approximation).
     # -------------------------------------------------------------------
-    logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
-    for tx_logs in logs_by_tx.values():
-        for l in tx_logs:
-            p_ev = parse_event_log(l)
-            if p_ev and p_ev.get("event_name") in SWAP_EVENT_NAMES:
-                bn = p_ev.get("block_number", 0)
-                logs_by_block[bn].append(p_ev)
-
-    sandwich_candidates = 0
-    for bn, evs in logs_by_block.items():
-        pool_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-        for p_ev in evs:
-            pool_swaps[p_ev["pool"]].append(p_ev)
-        for pool_addr, swaps in pool_swaps.items():
-            if len(swaps) < 3:
-                continue
-            swaps.sort(key=lambda s: (s.get("tx_index", 0), s.get("log_index", 0)))
-            for i in range(len(swaps) - 2):
-                s_front, s_mid, s_back = swaps[i], swaps[i + 1], swaps[i + 2]
-                front_tx, mid_tx, back_tx = s_front.get("tx_hash"), s_mid.get("tx_hash"), s_back.get("tx_hash")
-                if not (front_tx != back_tx and front_tx != mid_tx and back_tx != mid_tx):
-                    continue
-                att_front = s_front.get("to") or s_front.get("sender")
-                att_back = s_back.get("to") or s_back.get("sender")
-                victim_att = s_mid.get("to") or s_mid.get("sender")
-                if not (att_front and att_back and att_front.lower() == att_back.lower() and att_front.lower() != (victim_att or "").lower()):
-                    continue
-
-                def _dir(ev: Dict[str, Any]) -> Optional[str]:
-                    if "amount0_in" in ev:
-                        return "0_to_1" if ev["amount0_in"] > 0 else "1_to_0"
-                    if "amount0" in ev:
-                        return "0_to_1" if ev["amount0"] > 0 else "1_to_0"
-                    return None
-
-                front_dir, back_dir = _dir(s_front), _dir(s_back)
-                if front_dir and back_dir and front_dir != back_dir:
-                    sandwich_candidates += 1
 
     # -------------------------------------------------------------------
     # DEGENERATE gating (Anti-Falsification Rule 3).
@@ -1404,6 +1499,7 @@ def compute_realized_arb(
         f"(continuous intervals, gap_threshold_sec={coverage_gap_threshold_sec}, naive_span_hours={covered_hours_naive_span}); "
         f"closed_loop_count={n_closed}; path_incomplete_count={n_incomplete}; "
         f"not_closed_loop_count={not_closed_loop_count}; single_swap_count={single_swap_count}; "
+        f"cross_chunk_split_tx_count={len(cross_chunk_split_tx_hashes)}; "
         f"same_pool_roundtrip_count={loop_integrity['same_pool_roundtrip_count']}; "
         f"amount_discontinuity_count={loop_integrity['amount_discontinuity_count']}; "
         f"strict_count={strict_stats['count']}; loose_count={loose_stats['count']}; "
@@ -1435,6 +1531,9 @@ def compute_realized_arb(
             "segment_read_reports": segment_reports,
             "truncated_segment_count": len(truncated_segments),
             "truncated_segments": truncated_segments,
+            "chunk_size_segments": chunk_size,
+            "cross_chunk_split_tx_count": len(cross_chunk_split_tx_hashes),
+            "cross_chunk_split_tx_hashes_sample": sorted(cross_chunk_split_tx_hashes)[:50],
         },
         "strict_tiers": strict_tiers,
         "loop_integrity": loop_integrity,
@@ -1504,6 +1603,7 @@ def main() -> None:
     parser.add_argument("--continuity-ratio-min", type=float, default=DEFAULT_CONTINUITY_RATIO_MIN)
     parser.add_argument("--continuity-ratio-max", type=float, default=DEFAULT_CONTINUITY_RATIO_MAX)
     parser.add_argument("--backfill-min-pool-notional-usd", type=float, default=DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD)
+    parser.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE_SEGMENTS, help="Segment files processed per memory-bounded chunk")
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -1524,6 +1624,7 @@ def main() -> None:
         continuity_ratio_min=args.continuity_ratio_min,
         continuity_ratio_max=args.continuity_ratio_max,
         backfill_min_pool_notional_usd=args.backfill_min_pool_notional_usd,
+        chunk_size=args.chunk_size,
     )
 
     output_file = Path(args.output)

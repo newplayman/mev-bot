@@ -1092,6 +1092,75 @@ price_usd = 1.0
         t_breakdown = next(b for b in arb_ev["net_token_breakdown"] if b["token"] == token_t)
         self.assertEqual(t_breakdown["pricing_reason"], "TOKEN_NOT_IN_QUOTE_CONFIG_NO_QUALIFYING_BACKFILL_POOL")
 
+    # ------------------------------------------------------------------
+    # R15-BSCSTRICT round 7: chunked-processing correctness (production
+    # memory-safety fix: 2026-09-25 OOM incident on the shared capture host).
+    # ------------------------------------------------------------------
+    def test_chunk_size_does_not_change_results_across_multiple_segment_files(self):
+        """3 independent closed-loop tx spread across 3 SEPARATE segment
+        files (each tx fully self-contained in its own file, matching real
+        capture behavior). chunk_size=1 (3 chunks, one file each) must
+        produce byte-identical aggregate results to chunk_size=100 (1 chunk,
+        the old single-pass behavior) -- chunking is a memory optimization,
+        not a methodology change."""
+        segs = []
+        for i, tx in enumerate(["0xchunktx1", "0xchunktx2", "0xchunktx3"]):
+            lines = [
+                _header_line(900 + i, 1_800_000_000 + i * 3),
+                self._v2_leg(tx, 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+                self._v2_leg(tx, 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True),
+            ]
+            lines[1]["blockNumber"] = 900 + i
+            lines[2]["blockNumber"] = 900 + i
+            segs.append(self._write_segment(f"seg_chunk_{i}.jsonl.gz.sealed", lines))
+
+        report_chunked = compute_realized_arb(
+            segment_files=segs, pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1,
+        )
+        report_unchunked = compute_realized_arb(
+            segment_files=segs, pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=100,
+        )
+        self.assertEqual(report_chunked["closed_loop_arbitrage"]["candidate_count"], 3)
+        self.assertEqual(
+            report_chunked["closed_loop_arbitrage"]["candidate_count"],
+            report_unchunked["closed_loop_arbitrage"]["candidate_count"],
+        )
+        self.assertEqual(report_chunked["strict_tiers"]["strict"]["count"], report_unchunked["strict_tiers"]["strict"]["count"])
+        self.assertEqual(report_chunked["coverage"]["cross_chunk_split_tx_count"], 0)
+        self.assertEqual(report_unchunked["coverage"]["cross_chunk_split_tx_count"], 0)
+
+    def test_tx_split_across_chunk_boundary_is_detected_and_excluded(self):
+        """A single tx_hash's two legs are placed in TWO SEPARATE segment
+        files (simulating a transaction whose logs straddle an hour-boundary
+        segment rotation). With chunk_size=1, each file is its own chunk, so
+        this tx is seen with only a partial leg list in each chunk -- it
+        must be detected (tx_hash_category_count > 1) and EXCLUDED from
+        every category (not mis-classified as PATH_INCOMPLETE/NOT_CLOSED_LOOP
+        from a partial view), with the count explicitly reported."""
+        leg1_line = self._v2_leg("0xsplittx", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
+        leg1_line["blockNumber"] = 950
+        leg2_line = self._v2_leg("0xsplittx", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
+        leg2_line["blockNumber"] = 950
+
+        seg1 = self._write_segment("seg_split_1.jsonl.gz.sealed", [_header_line(950, 1_800_000_000), leg1_line])
+        seg2 = self._write_segment("seg_split_2.jsonl.gz.sealed", [_header_line(951, 1_800_000_003), leg2_line])
+
+        report = compute_realized_arb(
+            segment_files=[seg1, seg2], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1,
+        )
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 0)
+        self.assertEqual(report["path_incomplete"]["count"], 0)
+        self.assertEqual(report["not_closed_loop_count"], 0)
+        self.assertEqual(report["single_swap_count"], 0)
+        self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 1)
+        self.assertIn("0xsplittx", report["coverage"]["cross_chunk_split_tx_hashes_sample"])
+
 
 if __name__ == "__main__":
     unittest.main()
