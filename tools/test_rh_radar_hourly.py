@@ -274,11 +274,23 @@ def test_cu_truncation_stops_when_budget_filled():
     client = MockRHQuoterClient()
     cu_limit = 3 * CU_MARGIN_PER_CANDIDATE  # exactly enough for 3 candidates
 
-    quoted, unquoted = quote_new_episodes(
+    # R15-RADARFIX: cu_reserve_safety_margin=1.0 isolates the truncation
+    # MECHANISM (this test's subject) from the empirical safety-margin
+    # inflation (covered separately by
+    # test_cu_reserve_safety_margin_stops_earlier_than_static_floor below) --
+    # with no historical samples and margin=1.0, the per-candidate reserve
+    # is exactly CU_MARGIN_PER_CANDIDATE for every candidate (cold start:
+    # candidate 1 uses the floor since nothing has been quoted yet;
+    # candidates 2-3 use the in-run running average, which is exactly
+    # CU_MARGIN_PER_CANDIDATE here since MockRHQuoterClient costs exactly
+    # that per candidate) -- i.e. bit-identical to the pre-R15-RADARFIX
+    # static-constant behavior this test originally asserted.
+    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
         sorted_episodes=episodes,
         client=client,
         resolved_pools={},
         cu_limit=cu_limit,
+        cu_reserve_safety_margin=1.0,
     )
 
     assert len(quoted) == 3
@@ -291,18 +303,60 @@ def test_cu_truncation_stops_when_budget_filled():
     assert client.get_block_calls == 3
     assert client.eth_call_calls == 3
     assert client.call_raw_calls == 3
+    assert cu_reserve_estimate["source"] == "in_run_running_average"
+    assert cu_reserve_estimate["reserve_cu"] == pytest.approx(CU_MARGIN_PER_CANDIDATE)
 
 
 def test_cu_truncation_with_zero_budget_quotes_nothing():
     episodes = [_make_synthetic_episode(1, 500.0)]
     client = MockRHQuoterClient()
-    quoted, unquoted = quote_new_episodes(
+    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
         sorted_episodes=episodes, client=client, resolved_pools={}, cu_limit=0
     )
     assert quoted == []
     assert len(unquoted) == 1
     assert client.get_block_calls == 0
     assert client.lane_cu_consumed == 0
+    assert cu_reserve_estimate["source"] == "floor_only"
+    assert cu_reserve_estimate["reserve_cu"] == CU_MARGIN_PER_CANDIDATE
+
+
+def test_cu_reserve_safety_margin_stops_earlier_than_static_floor():
+    """
+    R15-RADARFIX: with the DEFAULT safety margin (1.15) and no historical
+    samples, the empirical in-run running average is inflated by 1.15x
+    before being compared to the remaining budget -- so a budget that was
+    "exactly enough for 3 candidates" under the OLD static-CU_MARGIN_PER_
+    CANDIDATE-only logic (see test_cu_truncation_stops_when_budget_filled
+    with margin=1.0) now stops one candidate earlier, because after
+    candidate 1's real cost (exactly CU_MARGIN_PER_CANDIDATE, per
+    MockRHQuoterClient) the reserve for candidate 2 becomes
+    CU_MARGIN_PER_CANDIDATE * 1.15, not CU_MARGIN_PER_CANDIDATE * 1.0.
+    This is the actual anti-undercount fix behavior (a): the tool now
+    reserves MORE than the bare observed average, on purpose, never less.
+    """
+    episodes = [
+        _make_synthetic_episode(1, 500.0),
+        _make_synthetic_episode(2, 400.0),
+        _make_synthetic_episode(3, 300.0),
+    ]
+    client = MockRHQuoterClient()
+    cu_limit = 3 * CU_MARGIN_PER_CANDIDATE  # exactly enough for 3 under margin=1.0, NOT under 1.15
+
+    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+        sorted_episodes=episodes,
+        client=client,
+        resolved_pools={},
+        cu_limit=cu_limit,
+        # cu_reserve_safety_margin omitted -> DEFAULT_CU_RESERVE_SAFETY_MARGIN (1.15)
+    )
+
+    assert len(quoted) == 2
+    assert len(unquoted) == 1
+    assert client.lane_cu_consumed == 2 * CU_MARGIN_PER_CANDIDATE
+    assert client.lane_cu_consumed <= cu_limit  # never overshoots cu_limit
+    assert cu_reserve_estimate["source"] == "in_run_running_average"
+    assert cu_reserve_estimate["reserve_cu"] == pytest.approx(CU_MARGIN_PER_CANDIDATE * 1.15)
 
 
 # ---------------------------------------------------------------------------
@@ -868,3 +922,228 @@ def test_monthly_cu_guard_unknown_does_not_downgrade_cu_limit(tmp_path: Path):
     assert report["monthly_cu_guard"]["status"] == "UNKNOWN"
     assert report["monthly_cu_guard"]["guard_triggered"] is False
     assert report["cu_limit"] == 15000  # NOT downgraded
+
+
+# ---------------------------------------------------------------------------
+# 10. R15-RADARFIX: compute_monthly_cu_guard() ledger integration
+# ---------------------------------------------------------------------------
+
+
+def test_compute_monthly_cu_guard_defaults_to_not_configured_without_ledger_args(tmp_path: Path):
+    """Calling compute_monthly_cu_guard() without ledger_file/key_env (the
+    signature every pre-R15-RADARFIX caller, including every earlier test
+    in this file, uses) must reproduce the ORIGINAL single-audit-file
+    result unchanged except for the three added ledger_* keys -- this is
+    the documented fallback path, and it must be the DEFAULT so no existing
+    caller's behavior silently changes."""
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [{"timestamp_utc": "2026-09-05T00:00:00+00:00", "cu_cost": 1000.0}])
+    guard = compute_monthly_cu_guard(audit_path, datetime(2026, 9, 10, tzinfo=timezone.utc), 55.0)
+    assert guard["ledger_status"] == "NOT_CONFIGURED"
+    assert guard["ledger_month_to_date_cu"] is None
+    assert guard["month_to_date_cu"] == pytest.approx(1000.0)
+
+
+def test_compute_monthly_cu_guard_ledger_missing_falls_back_to_single_file(tmp_path: Path):
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [{"timestamp_utc": "2026-09-05T00:00:00+00:00", "cu_cost": 1000.0}])
+    guard = compute_monthly_cu_guard(
+        audit_path,
+        datetime(2026, 9, 10, tzinfo=timezone.utc),
+        55.0,
+        ledger_file=tmp_path / "does_not_exist_ledger.jsonl",
+        key_env="ATS_ALCHEMY_KEY1",
+    )
+    assert guard["ledger_status"] == "MISSING"
+    assert guard["month_to_date_cu"] == pytest.approx(1000.0)  # single-file figure, unchanged
+
+
+def test_compute_monthly_cu_guard_ledger_corrects_undercount_upward(tmp_path: Path):
+    """The exact scenario R15-RADARFIX(b) fixes: this workspace's OWN audit
+    file under-reports (it only saw 1,000 CU this month), but the shared
+    ledger -- aggregating other workspaces using the SAME key -- knows
+    about far more. The guard must use the LEDGER's (larger) figure, not
+    silently keep trusting the single file."""
+    from tools.cu_ledger import record as ledger_record
+
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [{"timestamp_utc": "2026-09-05T00:00:00+00:00", "cu_cost": 1000.0}])
+
+    ledger_file = tmp_path / "cu_ledger.jsonl"
+    ledger_record("ATS_ALCHEMY_KEY1", 9_000_000.0, source="other-workspace", ts=datetime(2026, 9, 5, tzinfo=timezone.utc), ledger_file=ledger_file)
+
+    now_utc = datetime(2026, 9, 10, tzinfo=timezone.utc)
+    guard = compute_monthly_cu_guard(
+        audit_path, now_utc, 55.0, ledger_file=ledger_file, key_env="ATS_ALCHEMY_KEY1"
+    )
+    assert guard["ledger_status"] == "OK"
+    assert guard["ledger_month_to_date_cu"] == pytest.approx(9_000_000.0)
+    assert guard["single_file_month_to_date_cu"] == pytest.approx(1000.0)
+    # max(ledger, single-file) -- the ledger, since it is larger here.
+    assert guard["month_to_date_cu"] == pytest.approx(9_000_000.0)
+    days_in_month = 30
+    assert guard["extrapolated_month_cu"] == pytest.approx(9_000_000.0 * days_in_month / 10)
+
+
+def test_compute_monthly_cu_guard_ledger_never_reports_below_single_file(tmp_path: Path):
+    """The inverse case: the ledger exists but is INCOMPLETE for this
+    key_env (e.g. backfill has not run yet in every workspace) and reports
+    LESS than this workspace's own single audit file already knows. The
+    combined figure must be max(...), never the smaller ledger figure --
+    an incomplete ledger must never make the guard's month-to-date number
+    go DOWN relative to what was already known."""
+    from tools.cu_ledger import record as ledger_record
+
+    audit_path = tmp_path / "audit.jsonl"
+    _write_audit_lines(audit_path, [{"timestamp_utc": "2026-09-05T00:00:00+00:00", "cu_cost": 5_000_000.0}])
+
+    ledger_file = tmp_path / "cu_ledger.jsonl"
+    ledger_record("ATS_ALCHEMY_KEY1", 100.0, source="incomplete", ts=datetime(2026, 9, 5, tzinfo=timezone.utc), ledger_file=ledger_file)
+
+    guard = compute_monthly_cu_guard(
+        audit_path,
+        datetime(2026, 9, 10, tzinfo=timezone.utc),
+        55.0,
+        ledger_file=ledger_file,
+        key_env="ATS_ALCHEMY_KEY1",
+    )
+    assert guard["month_to_date_cu"] == pytest.approx(5_000_000.0)
+
+
+def test_run_incremental_hourly_real_run_records_to_ledger_when_configured(tmp_path: Path):
+    """End-to-end: a real (non-dry-run) run with cu_ledger_file configured
+    must (1) report cu_ledger_write_status="OK" and (2) actually leave a
+    record behind that a SUBSEQUENT guard computation (e.g. next hour's
+    run) can read back via month_to_date()."""
+    from tools.cu_ledger import month_to_date as ledger_month_to_date
+
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    ledger_file = tmp_path / "cu_ledger.jsonl"
+    now_utc = datetime(2026, 9, 10, tzinfo=timezone.utc)
+
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        out_dir=tmp_path / "out",
+        dry_run=False,
+        min_pool_usd_volume=0.0,
+        client=MockRHQuoterClient(),
+        cu_ledger_file=ledger_file,
+        cu_ledger_key_env="ATS_ALCHEMY_KEY1",
+        guard_now_utc=now_utc,
+    )
+    assert report["cu_ledger_write_status"] == "OK"
+    assert report["cu_consumed"] == CU_MARGIN_PER_CANDIDATE
+
+    mtd = ledger_month_to_date("ATS_ALCHEMY_KEY1", now_utc=now_utc, ledger_file=ledger_file)
+    assert mtd["status"] == "OK"
+    assert mtd["month_to_date_cu"] == pytest.approx(CU_MARGIN_PER_CANDIDATE)
+
+
+def test_run_incremental_hourly_dry_run_never_writes_to_ledger(tmp_path: Path):
+    """Dry-run's zero-side-effect rule (see module docstring) extends to
+    the ledger: it must not accumulate a write for a preview that never
+    actually consumed any real CU."""
+    raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
+    ledger_file = tmp_path / "cu_ledger.jsonl"
+
+    report = run_incremental_hourly_rh_radar(
+        cu_limit=10000,
+        raw_dir=raw_dir,
+        registry_file=FIXTURE_REGISTRY_V3,
+        cursor_file=tmp_path / "cursor.json",
+        out_dir=tmp_path / "out",
+        dry_run=True,
+        cu_ledger_file=ledger_file,
+        cu_ledger_key_env="ATS_ALCHEMY_KEY1",
+    )
+    assert "cu_ledger_write_status" not in report
+    assert not ledger_file.exists()
+
+
+# ---------------------------------------------------------------------------
+# 11. R15-RADARFIX(a) offline replay: the resident production defect this
+#     task fixes, reproduced from REAL observed numbers and shown resolved.
+# ---------------------------------------------------------------------------
+
+
+def test_r15_radarfix_offline_replay_latest_round_now_stays_within_cu_limit(tmp_path: Path):
+    """
+    R15-RADARFIX(a) offline replay, using REAL numbers from resident
+    production reports under reports/audit8/rh_radar/hourly/ (read via
+    `jq -c '{cu_consumed, cu_limit, quoted_count}'` during this task's
+    investigation, 2026-09-25):
+
+      rh_radar_hourly_20260924T200953Z.json: cu_consumed=16112  cu_limit=15000 quoted_count=70   -> 230.17 CU/candidate
+      rh_radar_hourly_20260924T205257Z.json: cu_consumed=14996  cu_limit=15000 quoted_count=147  -> 102.01 CU/candidate
+      rh_radar_hourly_20260924T215258Z.json: cu_consumed=15668  cu_limit=15000 quoted_count=78   -> 200.87 CU/candidate
+      rh_radar_hourly_20260924T225258Z.json: cu_consumed=14932  cu_limit=15000 quoted_count=111  -> 134.52 CU/candidate
+      rh_radar_hourly_20260924T235256Z.json: cu_consumed=15210  cu_limit=15000 quoted_count=77   -> 197.53 CU/candidate
+      rh_radar_hourly_20260925T005258Z.json: cu_consumed=15616  cu_limit=15000 quoted_count=120  -> 130.13 CU/candidate
+      rh_radar_hourly_20260925T015225Z.json: cu_consumed=15358  cu_limit=15000 quoted_count=124  -> 123.85 CU/candidate
+      rh_radar_hourly_20260925T025256Z.json: cu_consumed=16244  cu_limit=15000 quoted_count=165  -> 98.45  CU/candidate  <- THE OVERSHOOT this task fixes
+
+    This test replays the failing round (cu_limit=15000) with the FIVE most
+    recent PRECEDING reports as the historical lookback (lookback_n=5,
+    matching DEFAULT_CU_RESERVE_LOOKBACK_REPORTS), and a mock client whose
+    real per-call cost is set to that failing round's own OBSERVED average
+    (16244/165 CU/candidate) for every one of up to 300 candidates offered
+    (comfortably more than the 165 the old static-CU_MARGIN_PER_CANDIDATE
+    logic actually quoted that round) -- proving the NEW reservation logic
+    would have stopped this run at or under cu_limit=15000, where the OLD
+    static-72-CU-per-candidate logic let it reach 16244.
+    """
+    historical_samples = [200.87, 134.52, 197.53, 130.13, 123.85]  # the 5 reports preceding the overshoot
+    real_avg_cu_per_candidate = 16244.0 / 165.0  # the overshooting round's own observed average
+
+    class ReplayClient:
+        def __init__(self):
+            self.lane_cu_consumed = 0.0
+
+    episodes = [_make_synthetic_episode(i, 1000.0 - i) for i in range(300)]
+
+    class _StubExecute:
+        """Monkeypatch target: stands in for
+        radar_full_scanner.execute_precision_quotes, charging exactly
+        real_avg_cu_per_candidate CU per call onto client.lane_cu_consumed
+        (mirroring MockRHQuoterClient's role in the other tests, but with a
+        cost fixed to this specific real observed average rather than the
+        3-RPC-call CU_WEIGHTS model, since that is the whole point of this
+        replay: the REAL per-candidate cost this round differed from that
+        model)."""
+
+        def __init__(self, cost):
+            self.cost = cost
+
+        def __call__(self, client, sampled_candidates, resolved_pools, checkpoint_path, quoter_sol_file):
+            client.lane_cu_consumed += self.cost
+            ep = sampled_candidates[0]
+            return [dict(ep, status="QUOTED", evidence_level="QUOTED")], {}
+
+    import tools.rh_radar_hourly as rh_radar_hourly_mod
+
+    original_execute = rh_radar_hourly_mod.execute_precision_quotes
+    rh_radar_hourly_mod.execute_precision_quotes = _StubExecute(real_avg_cu_per_candidate)
+    try:
+        client = ReplayClient()
+        quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+            sorted_episodes=episodes,
+            client=client,
+            resolved_pools={},
+            cu_limit=15000,
+            historical_cu_per_candidate_samples=historical_samples,
+        )
+    finally:
+        rh_radar_hourly_mod.execute_precision_quotes = original_execute
+
+    assert client.lane_cu_consumed <= 15000, (
+        f"R15-RADARFIX regression: cu_consumed={client.lane_cu_consumed} exceeded cu_limit=15000 "
+        f"(the exact resident defect this task fixes -- production's own last round hit "
+        f"cu_consumed=16244 > cu_limit=15000 under the OLD static-CU_MARGIN_PER_CANDIDATE logic)"
+    )
+    # Sanity: this is a real fix, not a tautology -- some candidates WERE
+    # quoted (the loop isn't simply refusing everything).
+    assert len(quoted) > 0
+    assert len(quoted) + len(unquoted) == len(episodes)
