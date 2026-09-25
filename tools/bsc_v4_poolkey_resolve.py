@@ -35,6 +35,7 @@ import gzip
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -189,6 +190,17 @@ def backward_gallop_windows(
 # RPC client (network I/O isolated here)
 # ---------------------------------------------------------------------------
 
+class ArchiveRequiredError(RuntimeError):
+    """Raised when publicnode's anonymous/free tier rejects a getLogs call
+    because the requested block range falls outside its non-archive
+    retention window (observed 2026-09-25: HTTP 403 with JSON-RPC error
+    'Archive requests require a personal token'). This is distinct from a
+    generic RPC error -- every window at or before this one is, by
+    construction, further from the chain head and therefore *at least as
+    likely* to need archive access, so callers should stop walking
+    backward for this pool_id rather than retry."""
+
+
 class PublicnodeClient:
     def __init__(self, url: str, min_interval_sec: float = 20.0, timeout_sec: int = 30):
         self.url = url
@@ -235,8 +247,22 @@ class PublicnodeClient:
             },
         )
         self.requests_used += 1
-        with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-            body = json.loads(resp.read())
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                body = json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            try:
+                err_body = json.loads(raw)
+                err_msg = str(err_body.get("error", {}).get("message", ""))
+            except (json.JSONDecodeError, AttributeError):
+                err_msg = raw.decode(errors="replace")
+            if exc.code == 403 and "archive" in err_msg.lower():
+                raise ArchiveRequiredError(
+                    f"publicnode rejected fromBlock={from_block} toBlock={to_block} "
+                    f"(archive tier required): {err_msg}"
+                ) from exc
+            raise RuntimeError(f"HTTP {exc.code} calling eth_getLogs: {err_msg}") from exc
         if "error" in body:
             raise RuntimeError(f"eth_getLogs error: {body['error']}")
         return body.get("result", [])
@@ -250,6 +276,7 @@ class PublicnodeClient:
 class ResolutionOutcome:
     resolved: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     unresolved: List[str] = field(default_factory=list)
+    unresolved_reasons: Dict[str, str] = field(default_factory=dict)
     calls_used_per_pool: Dict[str, int] = field(default_factory=dict)
     total_calls_used: int = 0
 
@@ -266,8 +293,19 @@ def resolve_pool_ids(
         windows = backward_gallop_windows(anchor_block, window=window, max_windows=max_windows)
         found = False
         calls = 0
+        reason = "exhausted_all_windows_no_match"
         for from_block, to_block in windows:
-            logs = get_logs_fn(pool_manager, [INITIALIZE_TOPIC0, pool_id], from_block, to_block)
+            try:
+                logs = get_logs_fn(pool_manager, [INITIALIZE_TOPIC0, pool_id], from_block, to_block)
+            except ArchiveRequiredError as exc:
+                # Every remaining window is further back (older) than this
+                # one, hence at least as likely to need archive access --
+                # stop walking backward for this pool_id instead of
+                # burning more of the rate budget on calls that will fail
+                # the same way.
+                calls += 1
+                reason = f"archive_required: {exc}"
+                break
             calls += 1
             if logs:
                 log = logs[0]
@@ -285,6 +323,8 @@ def resolve_pool_ids(
                     break
         outcome.calls_used_per_pool[pool_id] = calls
         outcome.total_calls_used += calls
+        if not found:
+            outcome.unresolved_reasons[pool_id] = reason
         if not found:
             outcome.unresolved.append(pool_id)
     return outcome
@@ -356,6 +396,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     n_targets = len(targets)
     resolution_rate = n_resolved / n_targets if n_targets else 0.0
     avg_calls = outcome.total_calls_used / n_targets if n_targets else 0.0
+    archive_blocked = sum(1 for r in outcome.unresolved_reasons.values() if r.startswith("archive_required"))
 
     result = {
         "schema_version": "bsc-v4-poolkey-resolve/1.0",
@@ -365,11 +406,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         "targets_attempted": n_targets,
         "resolved_count": n_resolved,
         "unresolved_count": len(outcome.unresolved),
+        "unresolved_blocked_by_archive_tier_count": archive_blocked,
         "resolution_rate": resolution_rate,
         "requests_used": outcome.total_calls_used,
         "avg_calls_per_pool": avg_calls,
         "resolved": outcome.resolved,
         "unresolved_pool_ids": outcome.unresolved,
+        "unresolved_reasons": outcome.unresolved_reasons,
     }
     if not args.full_run and n_targets > 0:
         result["full_set_estimate"] = estimate_full_scan(

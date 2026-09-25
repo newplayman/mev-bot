@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 from tools.bsc_v4_poolkey_resolve import (
     INITIALIZE_TOPIC0,
     V4_SWAP_EVENT_SIG_TOPIC0,
+    ArchiveRequiredError,
     backward_gallop_windows,
     compute_pool_id,
     decode_initialize_log,
@@ -176,6 +177,47 @@ def test_resolve_pool_ids_discards_log_that_fails_verification() -> None:
     outcome = resolve_pool_ids("0xPoolManager", {bogus_target_pool_id: 10000}, fake_get_logs, window=5000, max_windows=2)
     assert bogus_target_pool_id not in outcome.resolved
     assert bogus_target_pool_id in outcome.unresolved
+
+
+def test_resolve_pool_ids_stops_backward_walk_on_archive_required() -> None:
+    # publicnode's anonymous tier rejects getLogs beyond its non-archive
+    # retention window with HTTP 403 "Archive requests require a personal
+    # token" (observed 2026-09-25 against the real endpoint). Once that
+    # error fires on one window, every remaining (older) window would hit
+    # the same wall, so resolve_pool_ids must stop immediately for that
+    # pool_id instead of burning the rest of its window budget.
+    call_log: List[Any] = []
+
+    def fake_get_logs(address: str, filt_topics: List[Any], from_block: int, to_block: int) -> List[Dict[str, Any]]:
+        call_log.append((from_block, to_block))
+        raise ArchiveRequiredError("archive required for this range")
+
+    outcome = resolve_pool_ids("0xPoolManager", {"0xdeep": 20_000_000}, fake_get_logs, window=5000, max_windows=8)
+    assert outcome.resolved == {}
+    assert outcome.unresolved == ["0xdeep"]
+    assert len(call_log) == 1  # stopped after the first archive-blocked window
+    assert outcome.calls_used_per_pool["0xdeep"] == 1
+    assert outcome.unresolved_reasons["0xdeep"].startswith("archive_required")
+
+
+def test_resolve_pool_ids_recovers_after_archive_error_on_other_pool() -> None:
+    # One pool being archive-blocked must not affect a later pool that
+    # resolves normally in its own first window.
+    c0, c1, hooks = "0x" + "11" * 20, "0x" + "22" * 20, "0x" + "00" * 20
+    pool_id_ok, topics, data = _build_initialize_log(c0, c1, 3000, 60, hooks, 1, 0)
+    log = {"topics": topics, "data": data}
+
+    def fake_get_logs(address: str, filt_topics: List[Any], from_block: int, to_block: int) -> List[Dict[str, Any]]:
+        target = filt_topics[1]
+        if target == "0xdeep":
+            raise ArchiveRequiredError("archive required")
+        return [log]
+
+    outcome = resolve_pool_ids(
+        "0xPoolManager", {"0xdeep": 20_000_000, pool_id_ok: 20_000_000}, fake_get_logs, window=5000, max_windows=8
+    )
+    assert "0xdeep" in outcome.unresolved
+    assert pool_id_ok in outcome.resolved
 
 
 def test_estimate_full_scan_is_purely_computed() -> None:
