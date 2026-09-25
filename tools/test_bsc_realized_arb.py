@@ -739,6 +739,77 @@ price_usd = 1.0
         conc = st["strict_concentration"]["by_initiator_approx"]
         self.assertEqual(conc["status"], "DEGENERATE")
 
+    # ------------------------------------------------------------------
+    # R15-BSCSTRICT round 2: 主审 receipt-verified root-cause regressions.
+    # ------------------------------------------------------------------
+    def test_same_pool_roundtrip_rejected(self):
+        """Structural regression for tx 0xccb22e51...: a user buys a large
+        amount of a token with WBNB, then sells a tiny amount of the SAME
+        token back in the SAME pool (an unrelated honeypot/rug probe, not an
+        arbitrage route). token_in==token_out==WBNB so the pre-fix code
+        called this a closed loop; it must now be excluded pre-STRICT as
+        SAME_POOL_ROUNDTRIP and never reach closed_loop_arbitrage."""
+        legs = [
+            # Buy: 10 WBNB -> 6000 "token" on pool1.
+            self._v2_leg("0xhoneypot", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            # Sell only a dust fraction back, in the SAME pool (pool1, not pool2).
+            self._v2_leg("0xhoneypot", 2, self.pool1, self.actor, self.actor, int(30 * 10**18), int(0.001 * 10**18), False),
+        ]
+        report = self._run(legs)
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 0)
+        li = report["loop_integrity"]
+        self.assertEqual(li["same_pool_roundtrip_count"], 1)
+        self.assertEqual(report["strict_tiers"]["rejection_reason_counts"]["SAME_POOL_ROUNDTRIP"], 1)
+        ev = li["rejected_events_sample"][0]
+        self.assertEqual(ev["tx_hash"], "0xhoneypot")
+        self.assertIn("SAME_POOL_ROUNDTRIP", ev["reasons"])
+        self.assertEqual(ev["pools"], [self.pool1, self.pool1])
+        self.assertIn("ratios", ev)
+
+    # ------------------------------------------------------------------
+    def test_amount_discontinuity_rejected_missing_middle_leg(self):
+        """Structural regression for tx 0x807bdab6...: a real arbitrage tx
+        whose middle PancakeV3 legs were not captured (outside the HTTP
+        whitelist); the remaining UniV3 leg (0.562 WBNB->0.284 X) and V2 leg
+        (0.00075 X->WBNB) chain by TOKEN but the second leg's amount_in is
+        ~0.26% of what the first leg produced -- proof a leg is missing in
+        between, not a real 1-hop-to-1-hop round trip. Must be excluded
+        pre-STRICT as AMOUNT_DISCONTINUITY, distinct pools so NOT
+        SAME_POOL_ROUNDTRIP."""
+        legs = [
+            self._v2_leg("0xmissingleg", 1, self.pool1, self.actor, self.actor, int(0.562 * 10**18), int(0.284 * 10**18), True),
+            self._v2_leg("0xmissingleg", 2, self.pool2, self.actor, self.actor, int(0.00075 * 10**18), int(0.6 * 10**18), True),
+        ]
+        report = self._run(legs)
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 0)
+        li = report["loop_integrity"]
+        self.assertEqual(li["amount_discontinuity_count"], 1)
+        self.assertEqual(li["same_pool_roundtrip_count"], 0)
+        self.assertGreaterEqual(li["amount_discontinuity_ratio_lt_0999_count"], 1)
+        self.assertEqual(report["strict_tiers"]["rejection_reason_counts"]["AMOUNT_DISCONTINUITY"], 1)
+        ev = li["rejected_events_sample"][0]
+        self.assertEqual(ev["reasons"], ["AMOUNT_DISCONTINUITY"])
+        self.assertAlmostEqual(ev["ratios"][0], 0.00075 / 0.284, places=4)
+
+    # ------------------------------------------------------------------
+    def test_normal_two_pool_arbitrage_still_passes_loop_integrity(self):
+        """Regression safety net for the fix itself: a genuine two-pool
+        round trip where leg2 consumes (approximately) what leg1 produced
+        must NOT be caught by either new check, and must still reach
+        closed_loop_arbitrage / STRICT exactly as before this round."""
+        legs = [
+            self._v2_leg("0xrealarb", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xrealarb", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True),
+        ]
+        report = self._run(legs)
+        li = report["loop_integrity"]
+        self.assertEqual(li["same_pool_roundtrip_count"], 0)
+        self.assertEqual(li["amount_discontinuity_count"], 0)
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 1)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["tx_hash"], "0xrealarb")
+        self.assertEqual(ev["strict_verdict"], "STRICT")
+
 
 if __name__ == "__main__":
     unittest.main()

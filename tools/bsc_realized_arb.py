@@ -134,6 +134,14 @@ DEFAULT_MIN_CLOSED_LOOPS = 30
 DEFAULT_COVERAGE_GAP_THRESHOLD_SEC = 300.0
 DEFAULT_MIN_STRICT_SAMPLES = 10
 
+# R15-BSCSTRICT round 2: amount-continuity tolerance band for
+# leg[i+1].amount_in / leg[i].amount_out. Floor is loose (0.95) to avoid
+# misclassifying a legitimate transfer-tax/deflationary token as a fabricated
+# loop; ceiling is 1+1e-9 (float-equality slack only -- amount_out[i] can
+# never legitimately be less than what amount_in[i+1] consumes).
+DEFAULT_CONTINUITY_RATIO_MIN = 0.95
+DEFAULT_CONTINUITY_RATIO_MAX = 1.0 + 1e-9
+
 SWAP_EVENT_NAMES: Set[str] = {
     "PancakeV2_Swap",
     "UniswapV3_Swap",
@@ -365,6 +373,7 @@ def classify_strict_counterparty(
             "strict_reason": "first leg's sender field is missing/undecodable; no actor identity to check counterparties against.",
             "evidence_level": evidence_level + "_INDETERMINATE",
             "counterparty_evidence": [],
+            "actor": None,
         }
 
     allowed = {actor} | pools_in_loop
@@ -389,6 +398,7 @@ def classify_strict_counterparty(
             "strict_reason": f"{len(external_counterparties)} leg-side(s) touch a party outside {{actor, pools-in-this-loop}}: {names}.",
             "evidence_level": evidence_level,
             "counterparty_evidence": external_counterparties,
+            "actor": actor,
         }
 
     if missing_fields:
@@ -398,6 +408,7 @@ def classify_strict_counterparty(
             "strict_reason": "one or more legs have an undecoded sender/to field; counterparty containment cannot be positively confirmed or denied.",
             "evidence_level": evidence_level + "_INDETERMINATE",
             "counterparty_evidence": [],
+            "actor": actor,
         }
 
     last_to = (resolved_legs[-1].get("to") or "").lower()
@@ -408,6 +419,7 @@ def classify_strict_counterparty(
             "strict_reason": f"all legs stay within {{actor, pools-in-loop}}, but the final leg's to/recipient ({last_to}) != actor ({actor}); the payout is not proven to close back to the initiator.",
             "evidence_level": evidence_level,
             "counterparty_evidence": [],
+            "actor": actor,
         }
 
     return {
@@ -416,6 +428,7 @@ def classify_strict_counterparty(
         "strict_reason": f"every leg's sender/to stays within {{actor={actor}, pools-in-loop}}; final leg's to/recipient closes back to actor.",
         "evidence_level": evidence_level,
         "counterparty_evidence": [],
+        "actor": actor,
     }
 
 
@@ -477,6 +490,9 @@ def compute_realized_arb(
     min_closed_loops: int = DEFAULT_MIN_CLOSED_LOOPS,
     coverage_gap_threshold_sec: float = DEFAULT_COVERAGE_GAP_THRESHOLD_SEC,
     min_strict_samples: int = DEFAULT_MIN_STRICT_SAMPLES,
+    continuity_ratio_min: float = DEFAULT_CONTINUITY_RATIO_MIN,
+    continuity_ratio_max: float = DEFAULT_CONTINUITY_RATIO_MAX,
+    events_sample_limit: int = 200,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
@@ -594,6 +610,9 @@ def compute_realized_arb(
     path_incomplete_events: List[Dict[str, Any]] = []
     not_closed_loop_count = 0
     single_swap_count = 0
+    loop_integrity_rejected_events: List[Dict[str, Any]] = []
+    loop_integrity_reason_counts: Counter = Counter()
+    amount_discontinuity_ratio_lt_0999_count = 0
 
     for tx_hash, tx_logs in logs_by_tx.items():
         tx_logs_sorted = sorted(
@@ -653,6 +672,73 @@ def compute_realized_arb(
             not_closed_loop_count += 1
             continue
 
+        # -------------------------------------------------------------
+        # R15-BSCSTRICT round 2 (主审 receipt-verified root cause fix):
+        # chain_ok above only checks token_out[i] == token_in[i+1] -- it never
+        # checks that the AMOUNT leg i+1 consumes is actually what leg i
+        # produced, and it never excludes a "loop" that is really just a
+        # buy-then-sell inside a single pool. Both were proven, with real
+        # transaction receipts, to misclassify non-arbitrage tx as CLOSED_LOOP:
+        #   - 0xccb22e51...: a user bought 956,413 tokens with 2.566 WBNB via a
+        #     router, then sold only 4.78 of them back in the SAME pool as an
+        #     unrelated honeypot/rug probe. token_in==token_out (WBNB) so the
+        #     old code called it a closed loop worth -1,996.85 USD.
+        #   - 0x807bdab6...: a real arbitrage tx whose two PancakeV3 legs
+        #     (pools 0x172fcd41.../0x6701b287...) are outside the HTTP
+        #     whitelist and were never captured; the remaining UniV3 leg
+        #     (0.562 WBNB->0.284 X) and V2 leg (0.00075 X->WBNB) do NOT
+        #     represent the same trade (huge amount gap) but chain_ok still
+        #     accepted them as one loop worth -436.32 USD.
+        # amount_continuity_ratios[i] = leg[i+1].amount_in / leg[i].amount_out
+        # (both sides are the same token by chain_ok, so decimals cancel and
+        # the raw-integer ratio is exact). A ratio must land in
+        # [continuity_ratio_min, continuity_ratio_max] (default 0.95 .. 1+1e-9)
+        # -- the 0.95 floor is deliberately loose so a legitimate
+        # transfer-tax/deflationary token (leg i+1 receives slightly less than
+        # leg i sent) is NOT misclassified as a fabricated loop; the samples
+        # with ratio < 0.999 are additionally counted separately
+        # (amount_discontinuity_ratio_lt_0999_count) since 0.95-0.999 is a
+        # wide enough band that some of it may still be tax-explainable and
+        # deserves manual review rather than blanket trust either way.
+        # same_pool_roundtrip is true iff every leg in the loop uses the exact
+        # same pool address (the 0xccb22e51 pattern above) -- a documented,
+        # narrower definition than "any repeated pool anywhere in a >=3-leg
+        # loop", which this check does NOT catch (see module limitations).
+        # -------------------------------------------------------------
+        amount_ratios: List[Optional[float]] = []
+        for i in range(len(resolved_legs) - 1):
+            prev_out = resolved_legs[i]["amount_out"]
+            if prev_out:
+                amount_ratios.append(resolved_legs[i + 1]["amount_in"] / prev_out)
+            else:
+                amount_ratios.append(None)
+        amount_discontinuity = any(
+            (r is None or r < continuity_ratio_min or r > continuity_ratio_max) for r in amount_ratios
+        )
+        same_pool_roundtrip = len({leg["pool"] for leg in resolved_legs}) == 1
+
+        if amount_discontinuity or same_pool_roundtrip:
+            integrity_reasons = []
+            if same_pool_roundtrip:
+                integrity_reasons.append("SAME_POOL_ROUNDTRIP")
+            if amount_discontinuity:
+                integrity_reasons.append("AMOUNT_DISCONTINUITY")
+            loop_integrity_rejected_events.append(
+                {
+                    "tx_hash": tx_hash,
+                    "block_number": block_number,
+                    "leg_count": len(resolved_legs),
+                    "pools": [leg["pool"] for leg in resolved_legs],
+                    "reasons": integrity_reasons,
+                    "ratios": [round(r, 6) if r is not None else None for r in amount_ratios],
+                }
+            )
+            for reason in integrity_reasons:
+                loop_integrity_reason_counts[reason] += 1
+            if amount_discontinuity and any(r is not None and r < 0.999 for r in amount_ratios):
+                amount_discontinuity_ratio_lt_0999_count += 1
+            continue
+
         # CLOSED LOOP.
         first_leg = resolved_legs[0]
         last_leg = resolved_legs[-1]
@@ -691,6 +777,7 @@ def compute_realized_arb(
                 ),
                 "evidence_level": "POOL_META_SYMBOL_VS_CONFIGURED_ADDRESS",
                 "counterparty_evidence": strict.get("counterparty_evidence", []),
+                "actor": strict.get("actor"),
             }
 
         closed_loop_events.append(
@@ -712,6 +799,7 @@ def compute_realized_arb(
                 "strict_reason": strict["strict_reason"],
                 "evidence_level": strict["evidence_level"],
                 "counterparty_evidence": strict["counterparty_evidence"],
+                "strict_actor": strict.get("actor"),
             }
         )
 
@@ -801,7 +889,8 @@ def compute_realized_arb(
     rejected_from_closed_stats = _tier_stats("REJECTED")
 
     # Unified rejection-reason breakdown: pre-STRICT exclusions (NOT_CLOSED_LOOP,
-    # PATH_INCOMPLETE:<reason>, SINGLE_SWAP) plus STRICT-stage rejections
+    # PATH_INCOMPLETE:<reason>, SINGLE_SWAP, SAME_POOL_ROUNDTRIP,
+    # AMOUNT_DISCONTINUITY) plus STRICT-stage rejections
     # (COUNTERPARTY_EXTERNAL_SWAP_PARTY, IMPERSONATED_QUOTE_TOKEN).
     rejection_reason_counts: Counter = Counter()
     rejection_reason_counts["NOT_CLOSED_LOOP"] = not_closed_loop_count
@@ -809,9 +898,31 @@ def compute_realized_arb(
     for ev in path_incomplete_events:
         for r in ev["reasons"]:
             rejection_reason_counts[f"PATH_INCOMPLETE:{r}"] += 1
+    for reason, cnt in loop_integrity_reason_counts.items():
+        rejection_reason_counts[reason] += cnt
     for ev in closed_loop_events:
         if ev["strict_verdict"] == "REJECTED":
             rejection_reason_counts[ev["strict_reject_reason"]] += 1
+
+    loop_integrity = {
+        "methodology": (
+            "Applied to every start_token==end_token closed-loop candidate BEFORE strict "
+            "counterparty classification. AMOUNT_DISCONTINUITY: some leg[i+1].amount_in / "
+            f"leg[i].amount_out ratio falls outside [{continuity_ratio_min}, {continuity_ratio_max}] "
+            "-- the next leg does not actually consume what the previous leg produced (a gap "
+            "consistent with an uncaptured venue in between, or an unrelated second trade that "
+            "happens to share start/end token). SAME_POOL_ROUNDTRIP: every leg in the loop uses "
+            "the exact same pool address (a buy-then-sell inside one pool, e.g. a honeypot/rug "
+            "probe) -- NOTE this narrower definition does not catch a pool repeated only partway "
+            "through a >=3-leg loop; that residual gap is not covered by this check."
+        ),
+        "continuity_ratio_min": continuity_ratio_min,
+        "continuity_ratio_max": continuity_ratio_max,
+        "same_pool_roundtrip_count": loop_integrity_reason_counts.get("SAME_POOL_ROUNDTRIP", 0),
+        "amount_discontinuity_count": loop_integrity_reason_counts.get("AMOUNT_DISCONTINUITY", 0),
+        "amount_discontinuity_ratio_lt_0999_count": amount_discontinuity_ratio_lt_0999_count,
+        "rejected_events_sample": loop_integrity_rejected_events[:200],
+    }
 
     # Concentration within STRICT: top-1 share by initiator_approx and by
     # first-leg pool address.
@@ -1010,6 +1121,8 @@ def compute_realized_arb(
         f"(continuous intervals, gap_threshold_sec={coverage_gap_threshold_sec}, naive_span_hours={covered_hours_naive_span}); "
         f"closed_loop_count={n_closed}; path_incomplete_count={n_incomplete}; "
         f"not_closed_loop_count={not_closed_loop_count}; single_swap_count={single_swap_count}; "
+        f"same_pool_roundtrip_count={loop_integrity['same_pool_roundtrip_count']}; "
+        f"amount_discontinuity_count={loop_integrity['amount_discontinuity_count']}; "
         f"strict_count={strict_stats['count']}; loose_count={loose_stats['count']}; "
         f"rejected_from_closed_loop_count={rejected_from_closed_stats['count']}; "
         f"strict_tier_status={strict_tier_status}; "
@@ -1041,13 +1154,14 @@ def compute_realized_arb(
             "truncated_segments": truncated_segments,
         },
         "strict_tiers": strict_tiers,
+        "loop_integrity": loop_integrity,
         "closed_loop_arbitrage": {
             "candidate_count": n_closed,
             "gas_accounting": "GROSS_BEFORE_GAS",
             "profit_distribution_usd": profit_distribution_usd,
             "venue_combo_breakdown": venue_combo_breakdown,
             "top_10_initiators_approx": top_10_initiators,
-            "events_sample": closed_loop_events[:200],
+            "events_sample": closed_loop_events[:events_sample_limit],
         },
         "path_incomplete": {
             "count": n_incomplete,
@@ -1104,6 +1218,8 @@ def main() -> None:
     parser.add_argument("--min-closed-loops", type=int, default=DEFAULT_MIN_CLOSED_LOOPS)
     parser.add_argument("--coverage-gap-threshold-sec", type=float, default=DEFAULT_COVERAGE_GAP_THRESHOLD_SEC)
     parser.add_argument("--min-strict-samples", type=int, default=DEFAULT_MIN_STRICT_SAMPLES)
+    parser.add_argument("--continuity-ratio-min", type=float, default=DEFAULT_CONTINUITY_RATIO_MIN)
+    parser.add_argument("--continuity-ratio-max", type=float, default=DEFAULT_CONTINUITY_RATIO_MAX)
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -1121,6 +1237,8 @@ def main() -> None:
         min_closed_loops=args.min_closed_loops,
         coverage_gap_threshold_sec=args.coverage_gap_threshold_sec,
         min_strict_samples=args.min_strict_samples,
+        continuity_ratio_min=args.continuity_ratio_min,
+        continuity_ratio_max=args.continuity_ratio_max,
     )
 
     output_file = Path(args.output)
