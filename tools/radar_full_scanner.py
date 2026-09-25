@@ -61,6 +61,12 @@ from tools.r13h4_exec_sim import (
     probe_storage_slot,
     test_transfer_tax,
 )
+# R15-TAXV34: the V4 PoolManager singleton address is already defined and reviewed at
+# tools/flash_simulation.py:45 (used there for V4 native-ETH settlement reconstruction).
+# Reused here as-is rather than duplicating the literal, so the two can never diverge.
+# tools/flash_simulation.py does not import anything from this module, so this import
+# creates no cycle.
+from tools.flash_simulation import V4_POOL_MANAGER_ADDRESS
 # R14-LIQSCAN: tools/pool_liquidity_proxy.py itself imports FROM this module
 # (normalize_token_addr, parse_pool_price_from_log, decode_v4_swap_log, WETH_ADDR,
 # USDG_ADDR, USDC_ADDR, POOL_WETH_USDG) -- an eager, module-level import of it HERE
@@ -128,6 +134,14 @@ V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT = 1.0
 # V2_DEPTH_RULE_VERSION's precedent so a partial checkpoint written under an older probe
 # implementation can never be silently resumed under a new one.
 V2_TAX_PROBE_RULE_VERSION = 1
+
+# R15-TAXV34: same rule-version precedent as V2_TAX_PROBE_RULE_VERSION, but for the new
+# V3 (pay-into-the-real-pool-address) and V4 (pay-into-the-PoolManager-singleton)
+# transfer-tax probes added below. A single shared version (rather than separate
+# V3_/V4_ constants) is enough because both extensions ship in the same change and share
+# the exact same probe mechanism/amount/tolerance as V2 -- bump this if either probe's
+# mechanism changes semantics.
+TAXV34_PROBE_RULE_VERSION = 1
 
 # R14-LIQSCAN: default minimum USD-notional trading-volume proxy (see
 # tools/pool_liquidity_proxy.py) an episode's WEAKER pool leg (
@@ -276,6 +290,98 @@ def probe_v2_token_transfer_to_pool(
     if sent == 0:
         # Invalid measurement: the probe never actually moved a nonzero amount, so no
         # tax ratio can be computed from it. Must not be interpreted as "0% tax".
+        return {"status": "TAX_PROBE_FAILED", "sent": sent, "received": received, "deficit_bps": None}
+
+    deficit_bps = (sent - received) / sent * 10000.0
+    return {"status": "OK", "sent": sent, "received": received, "deficit_bps": deficit_bps}
+
+
+def probe_v3_token_transfer_to_pool(
+    client: Any,
+    exec_sim_bytecode: str,
+    token_addr: str,
+    recipient_addr: str,
+    slot_cache: Dict[str, Tuple[Optional[int], str]],
+    probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+) -> Dict[str, Any]:
+    """
+    R15-TAXV34: real on-chain transfer-tax probe for a V3 leg, via the same
+    ExecSimArb.probeTransfer mechanism as probe_v2_token_transfer_to_pool (see that
+    function's docstring for the full mechanism description -- this is a sibling, not a
+    refactor, kept deliberately separate/duplicated rather than shared to avoid touching
+    the already-reviewed V2 code path). A Uniswap-V3-style pool has no separate
+    router/vault: in the swap callback the payer transfers the input token directly to
+    the real V3 pool CONTRACT address, so `recipient_addr` here must be that real pool
+    address (p_a/p_b from the candidate) -- exactly like V2's recipient, just for a V3
+    pool instead of a V2 pool. `slot_cache` is intentionally the SAME cache the caller
+    uses for V2 (and V4) probes: the storage slot is a property of the token contract,
+    independent of which venue/recipient is being tested, so sharing it saves a repeated
+    ~25-eth_call probe_storage_slot() search the second time a given token is seen under
+    a different leg type. Returns the same {"status", "sent", "received", "deficit_bps"}
+    contract as probe_v2_token_transfer_to_pool, including the same sent==0 ->
+    TAX_PROBE_FAILED (never "0% tax") rule.
+    """
+    token_norm = token_addr.lower()
+    recipient_norm = recipient_addr.lower()
+
+    if token_norm not in slot_cache:
+        slot_num, slot_key, _notes = probe_storage_slot(client, token_norm, TAX_PROBE_OVERRIDE_ADDR, max_slots=20)
+        slot_cache[token_norm] = (slot_num, slot_key)
+    slot_num, slot_key = slot_cache[token_norm]
+
+    if slot_num is None or not slot_key:
+        return {"status": "SLOT_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    raw_result = test_transfer_tax(client, exec_sim_bytecode, token_norm, slot_key, recipient_norm, probe_amount)
+    if "error" in raw_result:
+        return {"status": "TAX_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    sent = int(raw_result["sent"])
+    received = int(raw_result["received"])
+    if sent == 0:
+        return {"status": "TAX_PROBE_FAILED", "sent": sent, "received": received, "deficit_bps": None}
+
+    deficit_bps = (sent - received) / sent * 10000.0
+    return {"status": "OK", "sent": sent, "received": received, "deficit_bps": deficit_bps}
+
+
+def probe_v4_token_transfer_to_poolmanager(
+    client: Any,
+    exec_sim_bytecode: str,
+    token_addr: str,
+    slot_cache: Dict[str, Tuple[Optional[int], str]],
+    probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+) -> Dict[str, Any]:
+    """
+    R15-TAXV34: real on-chain transfer-tax probe for a V4 leg. Unlike V2/V3, a Uniswap V4
+    "pool" has no contract address of its own -- all V4 pools are accounted inside the
+    single PoolManager singleton (V4_POOL_MANAGER_ADDRESS, imported from
+    tools.flash_simulation, already reviewed/shipped there for V4 native-ETH settlement
+    reconstruction), and an ERC-20 input token is settled by transferring it TO that one
+    PoolManager address regardless of which specific V4 pool is being swapped against.
+    This function therefore takes no recipient_addr parameter -- the recipient is always
+    V4_POOL_MANAGER_ADDRESS. `slot_cache` is shared with the V2/V3 probes for the same
+    reason documented on probe_v3_token_transfer_to_pool. Same return contract and
+    sent==0 -> TAX_PROBE_FAILED rule as the V2/V3 probes.
+    """
+    token_norm = token_addr.lower()
+    recipient_norm = V4_POOL_MANAGER_ADDRESS
+
+    if token_norm not in slot_cache:
+        slot_num, slot_key, _notes = probe_storage_slot(client, token_norm, TAX_PROBE_OVERRIDE_ADDR, max_slots=20)
+        slot_cache[token_norm] = (slot_num, slot_key)
+    slot_num, slot_key = slot_cache[token_norm]
+
+    if slot_num is None or not slot_key:
+        return {"status": "SLOT_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    raw_result = test_transfer_tax(client, exec_sim_bytecode, token_norm, slot_key, recipient_norm, probe_amount)
+    if "error" in raw_result:
+        return {"status": "TAX_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None}
+
+    sent = int(raw_result["sent"])
+    received = int(raw_result["received"])
+    if sent == 0:
         return {"status": "TAX_PROBE_FAILED", "sent": sent, "received": received, "deficit_bps": None}
 
     deficit_bps = (sent - received) / sent * 10000.0
@@ -1477,6 +1583,13 @@ def execute_precision_quotes(
       tokens nobody has manually flagged. A measured tax beyond v2_tax_tolerance_bps, or
       a failed/untrustworthy measurement (sent==0), excludes the candidate as
       UNSUPPORTED_TRANSFER_TAX -- never silently treated as tax-free.
+    - R15-TAXV34: V3 and V4 legs get the same REAL on-chain transfer-tax probe as V2,
+      via probe_v3_token_transfer_to_pool (recipient=the real V3 pool address) and
+      probe_v4_token_transfer_to_poolmanager (recipient=the V4 PoolManager singleton,
+      since a V4 pool has no address of its own). Both reuse v2_tax_probe_amount/
+      v2_tax_tolerance_bps and share the token-only slot cache with the V2 probe. Same
+      exclusion rule: a measured tax beyond tolerance, or a failed/untrustworthy
+      measurement (sent==0), excludes the candidate as UNSUPPORTED_TRANSFER_TAX.
     """
     resumed_lookup = resumed_lookup or {}
     print(f"[*] Executing precision quotes for {len(sampled_candidates)} sampled candidates (resumed: {len(resumed_lookup)})...")
@@ -1489,6 +1602,13 @@ def execute_precision_quotes(
     v2_reserve_cache: Dict[Tuple[str, str], Optional[Tuple[int, int]]] = {}
     v2_tax_slot_cache: Dict[str, Tuple[Optional[int], str]] = {}
     v2_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    # R15-TAXV34: separate result caches for V3/V4, keyed (token, recipient) exactly like
+    # v2_tax_probe_cache -- but they deliberately SHARE v2_tax_slot_cache above (the
+    # storage slot is a token-only property, independent of venue/recipient). V4's
+    # recipient component is always V4_POOL_MANAGER_ADDRESS (the one singleton), so its
+    # cache naturally coalesces every V4 pool of a given token into a single probe.
+    v3_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    v4_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
     quoted_results: List[Dict[str, Any]] = []
     net_positive_count = 0
@@ -1514,6 +1634,14 @@ def execute_precision_quotes(
     # Per-token breakdown for the report: {token: {"excluded_count", "probe_failed_count",
     # "samples": [{"recipient", "deficit_bps"}, ...]}}.
     v2_tax_exclusions_by_token: Dict[str, Dict[str, Any]] = {}
+    # R15-TAXV34: same counters/breakdown shape as the V2 ones above, separately tracked
+    # per leg type so a V3 or V4 exclusion is never conflated with a V2 one in reports.
+    v3_transfer_tax_probe_excluded_count = 0
+    v3_tax_probe_failed_count = 0
+    v3_tax_exclusions_by_token: Dict[str, Dict[str, Any]] = {}
+    v4_transfer_tax_probe_excluded_count = 0
+    v4_tax_probe_failed_count = 0
+    v4_tax_exclusions_by_token: Dict[str, Dict[str, Any]] = {}
 
     net_profits: List[float] = []
     # "Including V2-inferred" is a strict superset of net_profits: every verified/exact
@@ -1579,30 +1707,61 @@ def execute_precision_quotes(
             elif st == "UNSUPPORTED_V2_DEPTH_UNPRICED":
                 v2_depth_unpriced_exclusions += 1
             elif st == "UNSUPPORTED_TRANSFER_TAX":
-                # R14-TAXPROBE: restore the main counter and the per-token breakdown from
-                # the checkpointed record's own fields (never re-probed on resume).
-                resumed_tok = cand_res.get("v2_transfer_tax_token")
-                resumed_recipient = cand_res.get("v2_transfer_tax_recipient")
-                resumed_deficit = cand_res.get("v2_transfer_tax_deficit_bps")
-                resumed_probe_status = cand_res.get("v2_transfer_tax_probe_status")
-                if resumed_probe_status:
-                    v2_tax_probe_failed_count += 1
+                # R14-TAXPROBE / R15-TAXV34: restore the main counter and the per-token
+                # breakdown from the checkpointed record's own fields (never re-probed on
+                # resume). Status "UNSUPPORTED_TRANSFER_TAX" is shared across V2/V3/V4 --
+                # which field-set (v2_/v3_/v4_transfer_tax_*) is actually present on the
+                # resumed record tells us which leg type produced it, so each is restored
+                # into its own counters/breakdown and never misattributed to another leg
+                # type's tally.
+                if "v2_transfer_tax_token" in cand_res:
+                    prefix = "v2"
+                elif "v3_transfer_tax_token" in cand_res:
+                    prefix = "v3"
+                elif "v4_transfer_tax_token" in cand_res:
+                    prefix = "v4"
                 else:
-                    v2_transfer_tax_probe_excluded_count += 1
-                if resumed_tok:
-                    token_stats = v2_tax_exclusions_by_token.setdefault(
-                        resumed_tok, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
-                    )
-                    if resumed_probe_status:
-                        token_stats["probe_failed_count"] += 1
+                    prefix = None
+
+                if prefix is not None:
+                    resumed_tok = cand_res.get(f"{prefix}_transfer_tax_token")
+                    resumed_recipient = cand_res.get(f"{prefix}_transfer_tax_recipient")
+                    resumed_deficit = cand_res.get(f"{prefix}_transfer_tax_deficit_bps")
+                    resumed_probe_status = cand_res.get(f"{prefix}_transfer_tax_probe_status")
+
+                    if prefix == "v2":
+                        if resumed_probe_status:
+                            v2_tax_probe_failed_count += 1
+                        else:
+                            v2_transfer_tax_probe_excluded_count += 1
+                        by_token = v2_tax_exclusions_by_token
+                    elif prefix == "v3":
+                        if resumed_probe_status:
+                            v3_tax_probe_failed_count += 1
+                        else:
+                            v3_transfer_tax_probe_excluded_count += 1
+                        by_token = v3_tax_exclusions_by_token
                     else:
-                        token_stats["excluded_count"] += 1
-                        if resumed_deficit is not None and not any(
-                            s["recipient"] == resumed_recipient for s in token_stats["samples"]
-                        ):
-                            token_stats["samples"].append(
-                                {"recipient": resumed_recipient, "deficit_bps": resumed_deficit}
-                            )
+                        if resumed_probe_status:
+                            v4_tax_probe_failed_count += 1
+                        else:
+                            v4_transfer_tax_probe_excluded_count += 1
+                        by_token = v4_tax_exclusions_by_token
+
+                    if resumed_tok:
+                        token_stats = by_token.setdefault(
+                            resumed_tok, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
+                        )
+                        if resumed_probe_status:
+                            token_stats["probe_failed_count"] += 1
+                        else:
+                            token_stats["excluded_count"] += 1
+                            if resumed_deficit is not None and not any(
+                                s["recipient"] == resumed_recipient for s in token_stats["samples"]
+                            ):
+                                token_stats["samples"].append(
+                                    {"recipient": resumed_recipient, "deficit_bps": resumed_deficit}
+                                )
             continue
 
         b_num = cand["open_block"]
@@ -1898,6 +2057,173 @@ def execute_precision_quotes(
                 print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
             continue
 
+        # --- R15-TAXV34: real on-chain transfer-tax probe for V3 legs ---
+        # A Uniswap-V3-style pool has no separate router/vault: the payer transfers the
+        # input token directly to the real V3 pool CONTRACT address inside the swap
+        # callback, exactly analogous to V2's own recipient (the real pool address) --
+        # so this mirrors the V2 tax-probe loop above verbatim, just against
+        # probe_v3_token_transfer_to_pool/v3_tax_probe_cache/v3_tax_exclusions_by_token.
+        is_v3_a = bool(meta_a and meta_a.get("is_v3"))
+        is_v3_b = bool(meta_b and meta_b.get("is_v3"))
+        v3_tax_excluded = False
+        for is_v3_leg, meta_leg, pool_leg in ((is_v3_a, meta_a, p_a), (is_v3_b, meta_b, p_b)):
+            if not is_v3_leg or v3_tax_excluded:
+                continue
+
+            for tok in (meta_leg.get("token0", ""), meta_leg.get("token1", "")):
+                tok_norm = str(tok).lower()
+                if not tok_norm:
+                    continue
+
+                cache_key = (tok_norm, pool_leg)
+                if cache_key in v3_tax_probe_cache:
+                    probe_result = v3_tax_probe_cache[cache_key]
+                else:
+                    probe_result = probe_v3_token_transfer_to_pool(
+                        client=client,
+                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                        token_addr=tok_norm,
+                        recipient_addr=pool_leg,
+                        slot_cache=v2_tax_slot_cache,
+                        probe_amount=v2_tax_probe_amount,
+                    )
+                    v3_tax_probe_cache[cache_key] = probe_result
+
+                token_stats = v3_tax_exclusions_by_token.setdefault(
+                    tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
+                )
+
+                if probe_result["status"] == "OK" and probe_result["deficit_bps"] > v2_tax_tolerance_bps:
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Real on-chain probe: token {tok_norm} transferred to V3 pool {pool_leg} loses "
+                        f"{probe_result['deficit_bps']:.4f} bps (sent={probe_result['sent']}, "
+                        f"received={probe_result['received']}) > tolerance {v2_tax_tolerance_bps:.4f} bps"
+                    )
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v3_transfer_tax_token"] = tok_norm
+                    cand_res["v3_transfer_tax_recipient"] = pool_leg
+                    cand_res["v3_transfer_tax_deficit_bps"] = round(probe_result["deficit_bps"], 4)
+                    v3_transfer_tax_probe_excluded_count += 1
+                    token_stats["excluded_count"] += 1
+                    if not any(s["recipient"] == pool_leg for s in token_stats["samples"]):
+                        token_stats["samples"].append(
+                            {"recipient": pool_leg, "deficit_bps": round(probe_result["deficit_bps"], 4)}
+                        )
+                    v3_tax_excluded = True
+                    break
+                elif probe_result["status"] != "OK":
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Transfer-tax probe for token {tok_norm} -> V3 pool {pool_leg} could not be "
+                        f"trusted (status={probe_result['status']}); excluded conservatively, never "
+                        f"treated as tax-free."
+                    )
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v3_transfer_tax_token"] = tok_norm
+                    cand_res["v3_transfer_tax_recipient"] = pool_leg
+                    cand_res["v3_transfer_tax_probe_status"] = probe_result["status"]
+                    v3_tax_probe_failed_count += 1
+                    token_stats["probe_failed_count"] += 1
+                    v3_tax_excluded = True
+                    break
+
+        if v3_tax_excluded:
+            quoted_results.append(cand_res)
+            newly_quoted_count += 1
+            if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                write_checkpoint_atomic(checkpoint_path, quoted_results)
+                print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+            continue
+
+        # --- R15-TAXV34: real on-chain transfer-tax probe for V4 legs ---
+        # Unlike V2/V3, a V4 "pool" has no contract address of its own -- the payer
+        # settles the input token to the ONE PoolManager singleton
+        # (V4_POOL_MANAGER_ADDRESS) regardless of which specific V4 pool is being
+        # swapped against, so the recipient here is always that singleton, not p_a/p_b
+        # (is_v4_a/is_v4_b are already computed above, not redefined here). A currency
+        # equal to the zero address is native ETH (settled via msg.value, not an ERC-20
+        # Transfer) -- probing it with probeTransfer would be meaningless, so it is
+        # skipped; the leg's other, real ERC-20 token (if any) is still probed.
+        v4_tax_excluded = False
+        for is_v4_leg, meta_leg, pool_leg in ((is_v4_a, meta_a, p_a), (is_v4_b, meta_b, p_b)):
+            if not is_v4_leg or v4_tax_excluded:
+                continue
+
+            for tok in (meta_leg.get("token0", ""), meta_leg.get("token1", "")):
+                tok_norm = str(tok).lower()
+                if not tok_norm or tok_norm == ETH_ZERO_ADDR:
+                    continue
+
+                cache_key = (tok_norm, V4_POOL_MANAGER_ADDRESS)
+                if cache_key in v4_tax_probe_cache:
+                    probe_result = v4_tax_probe_cache[cache_key]
+                else:
+                    probe_result = probe_v4_token_transfer_to_poolmanager(
+                        client=client,
+                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                        token_addr=tok_norm,
+                        slot_cache=v2_tax_slot_cache,
+                        probe_amount=v2_tax_probe_amount,
+                    )
+                    v4_tax_probe_cache[cache_key] = probe_result
+
+                token_stats = v4_tax_exclusions_by_token.setdefault(
+                    tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
+                )
+
+                if probe_result["status"] == "OK" and probe_result["deficit_bps"] > v2_tax_tolerance_bps:
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Real on-chain probe: token {tok_norm} transferred to V4 PoolManager "
+                        f"{V4_POOL_MANAGER_ADDRESS} loses {probe_result['deficit_bps']:.4f} bps "
+                        f"(sent={probe_result['sent']}, received={probe_result['received']}) > "
+                        f"tolerance {v2_tax_tolerance_bps:.4f} bps"
+                    )
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v4_transfer_tax_token"] = tok_norm
+                    cand_res["v4_transfer_tax_recipient"] = V4_POOL_MANAGER_ADDRESS
+                    cand_res["v4_transfer_tax_deficit_bps"] = round(probe_result["deficit_bps"], 4)
+                    v4_transfer_tax_probe_excluded_count += 1
+                    token_stats["excluded_count"] += 1
+                    if not any(s["recipient"] == V4_POOL_MANAGER_ADDRESS for s in token_stats["samples"]):
+                        token_stats["samples"].append(
+                            {"recipient": V4_POOL_MANAGER_ADDRESS, "deficit_bps": round(probe_result["deficit_bps"], 4)}
+                        )
+                    v4_tax_excluded = True
+                    break
+                elif probe_result["status"] != "OK":
+                    cand_res["status"] = "UNSUPPORTED_TRANSFER_TAX"
+                    cand_res["reason"] = (
+                        f"Transfer-tax probe for token {tok_norm} -> V4 PoolManager "
+                        f"{V4_POOL_MANAGER_ADDRESS} could not be trusted (status={probe_result['status']}); "
+                        f"excluded conservatively, never treated as tax-free."
+                    )
+                    cand_res["fee_verified"] = False
+                    cand_res["gross_profit_usdg"] = None
+                    cand_res["net_profit_usdg"] = None
+                    cand_res["v4_transfer_tax_token"] = tok_norm
+                    cand_res["v4_transfer_tax_recipient"] = V4_POOL_MANAGER_ADDRESS
+                    cand_res["v4_transfer_tax_probe_status"] = probe_result["status"]
+                    v4_tax_probe_failed_count += 1
+                    token_stats["probe_failed_count"] += 1
+                    v4_tax_excluded = True
+                    break
+
+        if v4_tax_excluded:
+            quoted_results.append(cand_res)
+            newly_quoted_count += 1
+            if checkpoint_path and (newly_quoted_count % checkpoint_every == 0):
+                write_checkpoint_atomic(checkpoint_path, quoted_results)
+                print(f"[*] Checkpoint saved: {len(quoted_results)} quotes ({newly_quoted_count} newly quoted) -> {checkpoint_path}")
+            continue
+
         if c_type == "CROSS_POOL":
             tokens = cand.get("tokens", [])
             norm_tokens = [normalize_token_addr(t) for t in tokens]
@@ -2116,6 +2442,17 @@ def execute_precision_quotes(
         "v2_tax_probe_amount": v2_tax_probe_amount,
         "v2_tax_tolerance_bps": v2_tax_tolerance_bps,
         "v2_transfer_tax_exclusions_by_token": v2_tax_exclusions_by_token,
+        # R15-TAXV34: same real on-chain probe extended to V3 (recipient=the real pool
+        # address) and V4 (recipient=the PoolManager singleton) legs, tracked separately
+        # from the V2 counters above so a V3/V4 exclusion is never conflated with a V2
+        # one in any report.
+        "v3_transfer_tax_probe_excluded_count": v3_transfer_tax_probe_excluded_count,
+        "v3_tax_probe_failed_count": v3_tax_probe_failed_count,
+        "v3_transfer_tax_exclusions_by_token": v3_tax_exclusions_by_token,
+        "v4_transfer_tax_probe_excluded_count": v4_transfer_tax_probe_excluded_count,
+        "v4_tax_probe_failed_count": v4_tax_probe_failed_count,
+        "v4_transfer_tax_exclusions_by_token": v4_tax_exclusions_by_token,
+        "v34_probe_rule_version": TAXV34_PROBE_RULE_VERSION,
         "v2_unverified_fee_quoted": v2_unverified_fee_count,
         "v2_fee_inferred_quoted_count": v2_fee_inferred_quoted_count,
         "net_positive_count": net_positive_count,
@@ -2453,6 +2790,13 @@ def run_full_radar(
             "v2_tax_probe_amount": v2_tax_probe_amount,
             "v2_tax_tolerance_bps": v2_tax_tolerance_bps,
             "v2_tax_probe_rule_version": V2_TAX_PROBE_RULE_VERSION,
+            # R15-TAXV34: V3/V4 legs reuse v2_tax_probe_amount/v2_tax_tolerance_bps
+            # (already fingerprinted above) as their own probe amount/tolerance -- only
+            # the probe RULE VERSION needs its own fingerprint field, so a partial
+            # checkpoint written before the V3/V4 extension shipped is refused on resume
+            # (it lacks this field entirely, which the fingerprint comparison already
+            # treats as a mismatch, mirroring V2_TAX_PROBE_RULE_VERSION's own precedent).
+            "taxv34_probe_rule_version": TAXV34_PROBE_RULE_VERSION,
         },
     )
     if resume_partial:
