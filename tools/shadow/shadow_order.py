@@ -72,6 +72,13 @@ class ShadowOrder:
     quote_model_expensive: Optional[int] = None
     notes: str = ""
 
+    # R16-LOCALQUOTE: which quoting path produced this order's size/legs, and
+    # (when local quoting ran, whether or not it ultimately succeeded) how
+    # long the local computation took. "rpc" orders leave
+    # local_quote_latency_ms as None -- there is no local computation to time.
+    quote_mode: str = "rpc"
+    local_quote_latency_ms: Optional[float] = None
+
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
 

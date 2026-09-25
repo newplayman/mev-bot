@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 import time
@@ -45,13 +46,23 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
-from tools.shadow.pipeline import PipelineConfig, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS  # noqa: E402
+from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC  # noqa: E402
+from tools.shadow.pipeline import (  # noqa: E402
+    PipelineConfig, QUOTE_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS,
+    aggregate_closing_verdicts_by_event,
+)
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.ws_feed import WsFeedRunner  # noqa: E402
+from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
+import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
 SUBSCRIBE_TOPICS = [V2_SYNC_TOPIC, V2_SWAP_TOPIC, *V3_SWAP_TOPICS, V4_SWAP_TOPIC]
+# R16-LOCALQUOTE: only subscribed in "local"/"local+verify" mode -- Mint/Burn
+# (V3) and ModifyLiquidity (V4) carry no price and were never subscribed to
+# before this task; "rpc" mode's subscription list is unchanged.
+LOCALQUOTE_EXTRA_TOPICS = [V3_MINT_TOPIC, V3_BURN_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC]
 
 
 def main() -> None:
@@ -89,6 +100,20 @@ def main() -> None:
     p.add_argument("--eth-price-usd", type=float, default=None)
     p.add_argument("--base-fee-gwei", type=float, default=None)
     p.add_argument("--run-id", type=str, default="live")
+    p.add_argument("--quote-mode", choices=QUOTE_MODES, default="rpc",
+                    help="R16-LOCALQUOTE: 'rpc' (default, unchanged pre-existing behavior) quotes every "
+                         "signal via eth_call. 'local' computes leg outputs/size from in-memory tick "
+                         "state with zero eth_call on the hot path, falling back to eth_call only when "
+                         "local quoting is untrusted/incomplete for that pool (hooks!=0, uninitialized "
+                         "state, tick-range exhaustion, unknown V2 fee, cached transfer tax). "
+                         "'local+verify' is 'local' plus a POST-HOC (non-gating) eth_call comparison "
+                         "for every successful local quote, for audit purposes.")
+    p.add_argument("--local-state-refresh-interval-seconds", type=float, default=300.0,
+                    help="R16-LOCALQUOTE: periodic full re-init interval per pool, used when "
+                         "incremental Mint/Burn/ModifyLiquidity updates are unavailable/stale.")
+    p.add_argument("--local-state-half-width-words", type=int, default=8,
+                    help="R16-LOCALQUOTE: tickBitmap words scanned each side of the current tick "
+                         "when bootstrapping/refreshing a pool's local tick window.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -114,12 +139,20 @@ def main() -> None:
     http_client = JsonRpcHttpClient(provider_config)
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
+
+    v2_fee_table = load_v2_fee_table() if args.quote_mode != "rpc" else None
+    tax_probe_cache = tax_cache_mod.load_cache() if args.quote_mode != "rpc" else None
+
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
         fetch_closing_tx_sender=not args.no_fetch_closing_tx_sender,
+        quote_mode=args.quote_mode,
+        local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
+        local_state_half_width_words=args.local_state_half_width_words,
+        v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
@@ -138,10 +171,11 @@ def main() -> None:
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")
 
+    topics = SUBSCRIBE_TOPICS + LOCALQUOTE_EXTRA_TOPICS if args.quote_mode != "rpc" else SUBSCRIBE_TOPICS
     feed = WsFeedRunner(
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
         v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS if needs_v4 else None,
-        topics=SUBSCRIBE_TOPICS, on_log=on_log, on_new_head=on_new_head,
+        topics=topics, on_log=on_log, on_new_head=on_new_head,
     )
 
     start = time.time()
@@ -157,6 +191,20 @@ def main() -> None:
         print(f"[*] http_client.request_count={http_client.request_count}")
         print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
               f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
+        # R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h
+        # window's quotes_failed=60,273/65,808 (91.6%) had no reason
+        # breakdown at all -- print it explicitly every run from here on.
+        print(f"[*] signals_skipped_unpriced={pipeline.stats.signals_skipped_unpriced} "
+              f"(never reached eth_call -- not counted in quotes_failed)")
+        print(f"[*] quote_fail_reasons={json.dumps(pipeline.stats.quote_fail_reasons, sort_keys=True)}")
+        if closing_out_path.exists():
+            closing_records = [json.loads(line) for line in closing_out_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            event_agg = aggregate_closing_verdicts_by_event(closing_records)
+            print(f"[*] closing verdicts per-order={event_agg['per_order_counts']} "
+                  f"per-independent-event={event_agg['per_event_counts']} "
+                  f"(total_orders={event_agg['total_orders']}, "
+                  f"total_independent_events={event_agg['total_independent_events']}, "
+                  f"mixed_verdict_events={event_agg['mixed_verdict_events']})")
 
 
 if __name__ == "__main__":

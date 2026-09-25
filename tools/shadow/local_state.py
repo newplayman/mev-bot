@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""
+tools/shadow/local_state.py -- R16-LOCALQUOTE: local (in-memory, eth_call-
+free on the hot path) tick-level state for V3/V4 pools, layered on top of
+tools/shadow/amm_state.PoolStateStore (which already tracks each pool's
+current sqrtPriceX96/tick/liquidity/reserves from the SAME Swap/Sync WS logs
+the shadow pipeline already consumes -- this module does not duplicate that;
+it only adds the piece PoolStateStore does not carry: the initialized-tick
+liquidityNet map needed to walk a swap across a tick boundary).
+
+Two RPC touch points only, both BOOTSTRAP/refresh, never per-signal:
+  - init_v3_window() / init_v4_window(): one-time (or periodic-refresh)
+    eth_call read of a bounded tickBitmap+ticks window around the pool's
+    current tick. V3 uses the pool contract's own public tickBitmap(int16)/
+    ticks(int24) view functions; V4 has no per-pool contract, so it reads
+    the PoolManager's storage directly via extsload(bytes32), using the
+    slot layout tools/r14_artifacts/toppair/rpc_probe.py already used and
+    cross-validated for slot0/liquidity (POOLS_SLOT=6, per v4-periphery's
+    StateLibrary.sol) -- this module extends that layout to the `ticks` and
+    `tickBitmap` mappings the same struct holds (declared right after
+    `liquidity` in Pool.State: slot+4 = ticks, slot+5 = tickBitmap).
+  - No RH StateView periphery contract is used or assumed deployed: the
+    prior-art probe (r14_artifacts/toppair/rpc_probe.py) already reads V4
+    pool state directly via PoolManager.extsload against the known
+    StateLibrary storage layout, with no separate StateView call anywhere
+    in that script or the rest of this repo (grepped: zero hits for
+    "StateView" outside this docstring) -- this module reuses that same,
+    already-working approach rather than re-probing for a StateView
+    deployment that nothing in this codebase has ever needed.
+
+Incremental updates (the actual point of "local"): apply_v3_mint(),
+apply_v3_burn(), apply_v4_modify_liquidity() are PURE, ZERO-NETWORK
+functions that patch the ticks dict from a decoded Mint/Burn/ModifyLiquidity
+log -- no eth_call. decode_v3_mint_log / decode_v3_burn_log /
+decode_v4_modify_liquidity_log decode the raw log into the (tickLower,
+tickUpper, liquidityDelta) triple these apply_* functions need, with every
+selector/topic0 computed at runtime via keccak256 (never a hardcoded hash
+literal), matching this repo's existing compute_selector convention (see
+e.g. tools/bsc_pool_meta_fetch.py).
+
+Every RPC call in this module is read-only (eth_call) and is gated through
+tools.shadow.safety.guard_rpc_method, exactly like every other tools/shadow
+module.
+"""
+from __future__ import annotations
+
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from Crypto.Hash import keccak
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.radar_full_scanner import V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT  # noqa: E402
+from tools.shadow.safety import guard_rpc_method  # noqa: E402
+import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
+
+ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+# v4-periphery StateLibrary.sol: `mapping(PoolId => Pool.State) internal pools`
+# is declared at storage slot 6 of PoolManager. Pool.State's own field order
+# (v4-core Pool.sol): slot0 (+0), feeGrowthGlobal0X128 (+1),
+# feeGrowthGlobal1X128 (+2), liquidity (+3), ticks (+4), tickBitmap (+5),
+# positions (+6). +0/+3 were independently cross-validated against live
+# slot0()/liquidity() reads in r14_artifacts/toppair/rpc_probe.py /
+# build_report.py (2026-09-24, multiple blocks, consistent). +4/+5 are used
+# here for the FIRST time in this repo -- deliverable 3's byte-for-byte
+# replay against real executions is what actually confirms them; if it does
+# not, this offset table is the first thing to revisit.
+V4_POOLS_BASE_SLOT = 6
+V4_TICKS_OFFSET = 4
+V4_TICK_BITMAP_OFFSET = 5
+
+
+def _keccak256(b: bytes) -> bytes:
+    h = keccak.new(digest_bits=256)
+    h.update(b)
+    return h.digest()
+
+
+def compute_selector(signature: str) -> str:
+    return "0x" + _keccak256(signature.encode("utf-8")).hex()[:8]
+
+
+def compute_topic0(signature: str) -> str:
+    return "0x" + _keccak256(signature.encode("utf-8")).hex()
+
+
+def _to_signed(word: int, bits: int) -> int:
+    half = 1 << (bits - 1)
+    mask = (1 << bits) - 1
+    word &= mask
+    return word - (1 << bits) if word >= half else word
+
+
+def _int24_word(tick: int) -> bytes:
+    """32-byte, sign-extended two's-complement encoding of an int24 value,
+    matching how Solidity ABI-encodes a signed integer as an indexed topic
+    or a mapping key (used for both event-topic decoding and storage-slot
+    key derivation)."""
+    return (tick & ((1 << 256) - 1)).to_bytes(32, "big")
+
+
+# ---------------------------------------------------------------------------
+# V3: standard public view functions (slot0/liquidity/tickBitmap/ticks)
+# ---------------------------------------------------------------------------
+
+SEL_SLOT0 = compute_selector("slot0()")
+SEL_LIQUIDITY = compute_selector("liquidity()")
+SEL_TICK_BITMAP = compute_selector("tickBitmap(int16)")
+SEL_TICKS = compute_selector("ticks(int24)")
+SEL_TICK_SPACING = compute_selector("tickSpacing()")
+SEL_EXTSLOAD = compute_selector("extsload(bytes32)")
+
+V3_MINT_TOPIC = compute_topic0("Mint(address,address,int24,int24,uint128,uint256,uint256)")
+V3_BURN_TOPIC = compute_topic0("Burn(address,int24,int24,uint128,uint256,uint256)")
+V4_MODIFY_LIQUIDITY_TOPIC = compute_topic0("ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")
+
+
+def _eth_call(client: Any, to: str, data: str, block_ref: Any) -> Optional[str]:
+    guard_rpc_method("eth_call")
+    res = client.call_raw("eth_call", [{"to": to, "data": data}, block_ref])
+    if not res.get("ok"):
+        return None
+    result = res.get("result")
+    if not result or result == "0x":
+        return None
+    return result
+
+
+def _word_pos(tick_index: int) -> Tuple[int, int]:
+    """tick_index = tick // tick_spacing (compressed). Returns (word_pos, bit_pos)."""
+    word_pos = tick_index >> 8
+    if tick_index < 0 and (tick_index & 255) != 0:
+        # Python's >> floors toward -inf already (matches Solidity's int16(tick>>8)
+        # arithmetic shift for negative numbers), so no extra adjustment needed --
+        # kept as an explicit branch (no-op) purely to document the equivalence.
+        pass
+    bit_pos = tick_index & 255
+    return word_pos, bit_pos
+
+
+@dataclass
+class LocalTickWindow:
+    ticks: Dict[int, int] = field(default_factory=dict)  # tick -> liquidityNet
+    min_observed_tick: int = 0
+    max_observed_tick: int = 0
+    tick_spacing: int = 1
+    fee_pips: int = 0
+    initialized: bool = False
+    last_refresh_block: Optional[int] = None
+    last_refresh_monotonic_ns: Optional[int] = None
+    init_reason: str = ""
+    # Snapshotted AT BOOTSTRAP TIME (block_ref passed to init_v3_window /
+    # init_v4_window) -- NOT kept live-updated by this dataclass itself
+    # (that is PoolStateStore's job for the live pipeline's per-log path;
+    # tools/shadow/verify_local_quote.py, which bootstraps a fresh window
+    # per historical block_hash rather than tracking a live pool, reads
+    # these three fields directly instead of going through PoolStateStore).
+    sqrt_price_x96: Optional[int] = None
+    tick: Optional[int] = None
+    liquidity: Optional[int] = None
+
+
+class LocalStateStore:
+    """
+    pool_key(lower) -> LocalTickWindow, for V3/V4 pools only (V2 needs no
+    tick window -- its whole state is the reserve pair already tracked by
+    PoolStateStore).
+    """
+
+    def __init__(self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8) -> None:
+        self.windows: Dict[str, LocalTickWindow] = {}
+        self.refresh_interval_seconds = refresh_interval_seconds
+        self.half_width_words = half_width_words
+        self.mint_burn_applied = 0
+        self.bootstrap_calls = 0
+
+    # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
+
+    def init_v3_window(
+        self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
+        block_ref: Any = "latest", current_block: Optional[int] = None,
+    ) -> LocalTickWindow:
+        """
+        tick_spacing: pass None to fetch it on-chain via the pool's own
+        tickSpacing() view function (one extra eth_call) -- REQUIRED in
+        practice, because data/pool_registry.json's V3 rows do not carry a
+        tickSpacing field at all (verified: 0/2651 V3 rows have one, and V3
+        fee tiers on RH chain's many forks are far too varied -- over 60
+        distinct values observed, not just Uniswap's canonical
+        {100,500,3000,10000} -- for a fee->spacing lookup table to be
+        trustworthy). Passing an explicit int is still supported for tests
+        that construct a known scenario without a live tickSpacing() call.
+        """
+        pool_addr = pool_addr.lower()
+        if tick_spacing is None:
+            ts_raw = _eth_call(client, pool_addr, SEL_TICK_SPACING, block_ref)
+            self.bootstrap_calls += 1
+            if ts_raw is None:
+                win = LocalTickWindow(tick_spacing=1, fee_pips=fee_pips, initialized=False,
+                                       init_reason="TICKSPACING_CALL_FAILED")
+                self.windows[pool_addr] = win
+                return win
+            tick_spacing = _to_signed(int(ts_raw, 16), 24)
+        slot0_raw = _eth_call(client, pool_addr, SEL_SLOT0, block_ref)
+        self.bootstrap_calls += 1
+        if slot0_raw is None or len(slot0_raw) < 2 + 64:
+            win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
+                                   init_reason="SLOT0_CALL_FAILED")
+            self.windows[pool_addr] = win
+            return win
+        raw = bytes.fromhex(slot0_raw[2:])
+        sqrt_price_x96 = int.from_bytes(raw[0:32], "big")
+        tick = _to_signed(int.from_bytes(raw[32:64], "big"), 24)
+
+        liq_raw = _eth_call(client, pool_addr, SEL_LIQUIDITY, block_ref)
+        self.bootstrap_calls += 1
+        liquidity = int(liq_raw, 16) if liq_raw else 0
+
+        tick_index = tick // tick_spacing if tick_spacing else tick
+        ticks, min_t, max_t = self._scan_v3_bitmap(client, pool_addr, tick_index, tick_spacing, block_ref)
+
+        win = LocalTickWindow(
+            ticks=ticks, min_observed_tick=min_t, max_observed_tick=max_t,
+            tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=True,
+            last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+            init_reason="OK", sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+        )
+        self.windows[pool_addr] = win
+        return win
+
+    def _scan_v3_bitmap(
+        self, client: Any, pool_addr: str, tick_index: int, tick_spacing: int, block_ref: Any,
+    ) -> Tuple[Dict[int, int], int, int]:
+        center_word, _ = _word_pos(tick_index)
+        ticks: Dict[int, int] = {}
+        initialized_indices: List[int] = []
+        for w in range(center_word - self.half_width_words, center_word + self.half_width_words + 1):
+            word_hex = "0x" + (w & ((1 << 16) - 1)).to_bytes(2, "big", signed=False).hex() if w >= 0 else None
+            # int16 argument, ABI-encoded as a 32-byte sign-extended word.
+            arg = (w & ((1 << 256) - 1)).to_bytes(32, "big").hex()
+            calldata = SEL_TICK_BITMAP + arg
+            raw = _eth_call(client, pool_addr, calldata, block_ref)
+            self.bootstrap_calls += 1
+            if raw is None:
+                continue
+            bitmap = int(raw, 16)
+            if bitmap == 0:
+                continue
+            for bit in range(256):
+                if (bitmap >> bit) & 1:
+                    initialized_indices.append(w * 256 + bit)
+
+        for idx in initialized_indices:
+            arg = (idx & ((1 << 256) - 1)).to_bytes(32, "big").hex()
+            calldata = SEL_TICKS + arg
+            raw = _eth_call(client, pool_addr, calldata, block_ref)
+            self.bootstrap_calls += 1
+            if raw is None or len(raw) < 2 + 64:
+                continue
+            data = bytes.fromhex(raw[2:])
+            # ticks(int24) ABI return: liquidityGross(uint128,32B),
+            # liquidityNet(int128,32B), feeGrowthOutside0X128, ... -- each
+            # return value is its own right-aligned 32-byte word (ABI
+            # return encoding, unlike storage packing).
+            liquidity_net = _to_signed(int.from_bytes(data[32:64], "big"), 128)
+            ticks[idx * tick_spacing] = liquidity_net
+
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+        return ticks, min_observed, max_observed
+
+    def init_v4_window(
+        self, client: Any, pool_id_hex: str, pool_manager_addr: str, tick_spacing: int, fee_pips: int,
+        block_ref: Any = "latest", current_block: Optional[int] = None,
+    ) -> LocalTickWindow:
+        pool_id_hex = pool_id_hex.lower().replace("0x", "")
+        pool_id_bytes = bytes.fromhex(pool_id_hex.rjust(64, "0"))
+        state_slot = _keccak256(pool_id_bytes + V4_POOLS_BASE_SLOT.to_bytes(32, "big"))
+        state_slot_int = int.from_bytes(state_slot, "big")
+
+        slot0_raw = self._extsload(client, pool_manager_addr, state_slot, block_ref)
+        self.bootstrap_calls += 1
+        if slot0_raw is None:
+            win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
+                                   init_reason="V4_SLOT0_EXTSLOAD_FAILED")
+            self.windows[pool_id_hex] = win
+            return win
+        val = int(slot0_raw, 16)
+        sqrt_price_x96 = val & ((1 << 160) - 1)
+        tick = _to_signed((val >> 160) & ((1 << 24) - 1), 24)
+
+        liquidity_slot = (state_slot_int + 3).to_bytes(32, "big")
+        liq_raw = self._extsload(client, pool_manager_addr, liquidity_slot, block_ref)
+        self.bootstrap_calls += 1
+        liquidity = int(liq_raw, 16) if liq_raw else 0
+
+        ticks_base_slot = (state_slot_int + V4_TICKS_OFFSET).to_bytes(32, "big")
+        bitmap_base_slot = (state_slot_int + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
+
+        tick_index = tick // tick_spacing if tick_spacing else tick
+        ticks, min_t, max_t = self._scan_v4_bitmap(
+            client, pool_manager_addr, tick_index, tick_spacing, bitmap_base_slot, ticks_base_slot, block_ref,
+        )
+
+        win = LocalTickWindow(
+            ticks=ticks, min_observed_tick=min_t, max_observed_tick=max_t,
+            tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=True,
+            last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+            init_reason="OK", sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+        )
+        self.windows[pool_id_hex] = win
+        return win
+
+    def _extsload(self, client: Any, pool_manager_addr: str, slot: bytes, block_ref: Any) -> Optional[str]:
+        calldata = SEL_EXTSLOAD + slot.hex()
+        return _eth_call(client, pool_manager_addr, calldata, block_ref)
+
+    def _scan_v4_bitmap(
+        self, client: Any, pool_manager_addr: str, tick_index: int, tick_spacing: int,
+        bitmap_base_slot: bytes, ticks_base_slot: bytes, block_ref: Any,
+    ) -> Tuple[Dict[int, int], int, int]:
+        center_word, _ = _word_pos(tick_index)
+        ticks: Dict[int, int] = {}
+        initialized_indices: List[int] = []
+        for w in range(center_word - self.half_width_words, center_word + self.half_width_words + 1):
+            key = (w & ((1 << 256) - 1)).to_bytes(32, "big")
+            slot = _keccak256(key + bitmap_base_slot)
+            raw = self._extsload(client, pool_manager_addr, slot, block_ref)
+            self.bootstrap_calls += 1
+            if raw is None:
+                continue
+            bitmap = int(raw, 16)
+            if bitmap == 0:
+                continue
+            for bit in range(256):
+                if (bitmap >> bit) & 1:
+                    initialized_indices.append(w * 256 + bit)
+
+        for idx in initialized_indices:
+            key = _int24_word(idx)
+            slot = _keccak256(key + ticks_base_slot)
+            raw = self._extsload(client, pool_manager_addr, slot, block_ref)
+            self.bootstrap_calls += 1
+            if raw is None:
+                continue
+            word_val = int(raw, 16)
+            # TickInfo.liquidityGross (low 128 bits) packs with
+            # TickInfo.liquidityNet (high 128 bits) in ONE storage slot
+            # (v4-core Pool.sol: the two uint128/int128 fields are declared
+            # consecutively and together fill exactly one 256-bit word).
+            liquidity_net = _to_signed((word_val >> 128) & ((1 << 128) - 1), 128)
+            ticks[idx * tick_spacing] = liquidity_net
+
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+        return ticks, min_observed, max_observed
+
+    # ---- incremental, zero-network updates ----
+
+    def needs_refresh(self, pool_key: str, current_block: Optional[int]) -> bool:
+        win = self.windows.get(pool_key.lower())
+        if win is None or not win.initialized:
+            return True
+        if win.last_refresh_monotonic_ns is None:
+            return True
+        age_s = (time.monotonic_ns() - win.last_refresh_monotonic_ns) / 1e9
+        return age_s >= self.refresh_interval_seconds
+
+    def apply_v3_mint(self, pool_key: str, tick_lower: int, tick_upper: int, amount: int) -> bool:
+        return self._apply_liquidity_delta(pool_key, tick_lower, tick_upper, amount)
+
+    def apply_v3_burn(self, pool_key: str, tick_lower: int, tick_upper: int, amount: int) -> bool:
+        return self._apply_liquidity_delta(pool_key, tick_lower, tick_upper, -amount)
+
+    def apply_v4_modify_liquidity(self, pool_key: str, tick_lower: int, tick_upper: int, liquidity_delta: int) -> bool:
+        return self._apply_liquidity_delta(pool_key, tick_lower, tick_upper, liquidity_delta)
+
+    def _apply_liquidity_delta(self, pool_key: str, tick_lower: int, tick_upper: int, delta: int) -> bool:
+        """Pool._updatePosition's tick-boundary bookkeeping (Uniswap V3/V4
+        core, identical in both): adding `delta` liquidity over
+        [tick_lower, tick_upper) flips liquidityNet at the lower bound by
+        +delta and at the upper bound by -delta. Zero network I/O. Returns
+        False (no-op) if this pool has no bootstrapped window yet -- the
+        event is simply not applicable until init_v3_window/init_v4_window
+        has run at least once (a subsequent periodic refresh will pick up
+        the pool's true state including this event's effect anyway)."""
+        win = self.windows.get(pool_key.lower())
+        if win is None or not win.initialized:
+            return False
+        win.ticks[tick_lower] = win.ticks.get(tick_lower, 0) + delta
+        win.ticks[tick_upper] = win.ticks.get(tick_upper, 0) - delta
+        self.mint_burn_applied += 1
+        return True
+
+    # ---- log decoding (pure, zero network) ----
+
+    @staticmethod
+    def decode_v3_mint_or_burn_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        topics = log.get("topics") or []
+        if not topics:
+            return None
+        t0 = topics[0].lower()
+        data_hex = (log.get("data") or "")[2:]
+        if t0 == V3_MINT_TOPIC:
+            if len(topics) < 4 or len(data_hex) < 192:
+                return None
+            tick_lower = _to_signed(int(topics[2], 16), 256)
+            tick_upper = _to_signed(int(topics[3], 16), 256)
+            amount = int(data_hex[64:128], 16)  # word[1] = amount (word[0] = sender)
+            return {"kind": "v3_mint", "pool": (log.get("address") or "").lower(),
+                    "tick_lower": tick_lower, "tick_upper": tick_upper, "amount": amount}
+        if t0 == V3_BURN_TOPIC:
+            if len(topics) < 4 or len(data_hex) < 64:
+                return None
+            tick_lower = _to_signed(int(topics[2], 16), 256)
+            tick_upper = _to_signed(int(topics[3], 16), 256)
+            amount = int(data_hex[0:64], 16)  # word[0] = amount
+            return {"kind": "v3_burn", "pool": (log.get("address") or "").lower(),
+                    "tick_lower": tick_lower, "tick_upper": tick_upper, "amount": amount}
+        return None
+
+    @staticmethod
+    def decode_v4_modify_liquidity_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        topics = log.get("topics") or []
+        if not topics or topics[0].lower() != V4_MODIFY_LIQUIDITY_TOPIC:
+            return None
+        if len(topics) < 2:
+            return None
+        data_hex = (log.get("data") or "")[2:]
+        if len(data_hex) < 192:
+            return None
+        pool_id = topics[1].lower()
+        tick_lower = _to_signed(int(data_hex[0:64], 16), 256)
+        tick_upper = _to_signed(int(data_hex[64:128], 16), 256)
+        liquidity_delta = _to_signed(int(data_hex[128:192], 16), 256)
+        return {"kind": "v4_modify_liquidity", "pool_id": pool_id,
+                "tick_lower": tick_lower, "tick_upper": tick_upper, "liquidity_delta": liquidity_delta}
+
+
+# ---------------------------------------------------------------------------
+# hooks / tax gating -- decide whether local quoting is trusted for a pool
+# ---------------------------------------------------------------------------
+
+def v4_hooks_nonzero(pool_meta: Dict[str, Any]) -> bool:
+    hooks = str(pool_meta.get("hooks", ZERO_ADDRESS) or ZERO_ADDRESS).lower()
+    return hooks not in (ZERO_ADDRESS, "0x0", "", "0")
+
+
+def token_has_cached_tax(
+    persistent_cache: Optional[Dict[str, Any]], token_addr: str, recipient_kind: str, recipient_addr: str,
+    rule_version: str, tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
+    ttl_seconds: float = tax_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
+) -> Tuple[bool, str]:
+    """Read-only lookup against the R15-TAXCACHE persistent cache (never
+    triggers a fresh probe -- if there is no cached verdict for this
+    (token, recipient) pair, this returns (False, 'NO_CACHED_VERDICT'), i.e.
+    local quoting proceeds; it is the eth_call quote/tax-probe path's job to
+    populate the cache, not this module's."""
+    if persistent_cache is None:
+        return False, "NO_PERSISTENT_CACHE_SUPPLIED"
+    rec = tax_cache_mod.get_cached_tax_result(
+        persistent_cache, token_addr, recipient_kind, recipient_addr, rule_version, ttl_seconds,
+    )
+    if rec is None:
+        return False, "NO_CACHED_VERDICT"
+    if rec.get("status") == "OK" and (rec.get("deficit_bps") or 0.0) > tolerance_bps:
+        return True, f"CACHED_TAX_DEFICIT_BPS={rec.get('deficit_bps')}"
+    return False, "CACHED_NO_TAX_OR_BELOW_TOLERANCE"
