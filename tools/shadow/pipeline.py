@@ -25,11 +25,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
+from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
-from tools.shadow.quote import quote_signal  # noqa: E402
+from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
 
@@ -79,6 +80,10 @@ class PipelineStats:
     cu_used: int = 0
     first_block: Optional[int] = None
     last_block: Optional[int] = None
+    governor_allowed: int = 0
+    governor_rejected: int = 0
+    governor_would_allow_if_live: int = 0
+    governor_stopped: int = 0
 
 
 class SignalPipeline:
@@ -89,6 +94,7 @@ class SignalPipeline:
         writer: AtomicRotatingJsonlWriter,
         config: PipelineConfig,
         on_signal: Optional[Any] = None,
+        governor: Optional[Governor] = None,
     ) -> None:
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
@@ -105,6 +111,7 @@ class SignalPipeline:
         # (both use the identical gap_bps/hurdle_bps/excess_bps judge), since
         # only a CU-budget-limited fraction of signals ever reach quote_signal.
         self.on_signal = on_signal
+        self.governor = governor
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         pool_addr_before = (log.get("address") or "").lower()
@@ -212,6 +219,7 @@ class SignalPipeline:
             size_asset=net.size_asset, flashloan_asset=net.size_asset,
             flashloan_amount_wei=quote.size_quote_units, flashloan_cap_wei=net.flashloan_cap_wei,
             gross_profit_usd=net.gross_profit_usd, gas_cost_usd=net.gas_cost_usd,
+            gas_estimate_units=DEFAULT_MEDIAN_GAS_USED, gas_price_wei=self.config.base_fee_wei,
             tax_cost_usd=net.tax_cost_usd, est_net_profit_usd=net.net_profit_usd,
             exec_sim_arb_v4_calldata=calldata,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
@@ -220,4 +228,17 @@ class SignalPipeline:
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+
+        if self.governor is not None:
+            order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"
+            decision = self.governor.evaluate(order, order_id)
+            if decision.allowed:
+                self.stats.governor_allowed += 1
+            else:
+                self.stats.governor_rejected += 1
+            if decision.would_allow_if_live:
+                self.stats.governor_would_allow_if_live += 1
+            if decision.stop:
+                self.stats.governor_stopped += 1
+
         return order

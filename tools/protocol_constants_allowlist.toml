@@ -54,6 +54,13 @@ impl_b35490d6 = { address = "0xb35490d6f9163de4f80d88dc75c3516eb64c5ae2", source
 # Minimal Flash Arbitrage Contract (local simulation state override target)
 minimal_flash_arb = { address = "0xdeadbeef00000000000000000000000000000001", source = "Local state-override target address in tools/flash_simulation.py" }
 
+# ArbExecutorV1 historical-replay verification: fixed placeholder "owner" address used ONLY
+# as the eth_call "from" field + storage-slot-0 override value in tools/exec0_verify_replay.py,
+# so the read-only eth_call simulation satisfies ArbExecutorV1's onlyOwner check. Never a real
+# on-chain entity, never deployed, never signed for; picked as an obviously-synthetic address
+# distinct from the TARGET_ADDR simulation target above (sim_override_4663).
+exec0_owner_placeholder = { address = "0x00000000000000000000000000000000000000a1", source = "Read-only eth_call state-override owner placeholder in tools/exec0_verify_replay.py (R16-EXEC0)" }
+
 # State override simulation contract address for Chain ID 4663
 sim_override_4663 = { address = "0x0000000000000000000000000000000000004663", source = "State override contract address for chain 4663" }
 
