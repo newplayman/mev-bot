@@ -1485,7 +1485,11 @@ def execute_precision_quotes(
     v2_adapter = V2QuoteAdapter()
 
     block_hash_cache: Dict[int, Tuple[str, int]] = {}
-    price_cache: Dict[str, float] = {}
+    # R15-DETAILS: value is (eth_price, source_label) so callers downstream can
+    # tell a real on-chain WETH/USDG slot0 price from the 2750.0 fallback
+    # constant used when that eth_call fails -- purely additive to what this
+    # cache already computed, no new RPC call.
+    price_cache: Dict[str, Tuple[float, str]] = {}
     v2_reserve_cache: Dict[Tuple[str, str], Optional[Tuple[int, int]]] = {}
     v2_tax_slot_cache: Dict[str, Tuple[Optional[int], str]] = {}
     v2_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -1694,21 +1698,30 @@ def execute_precision_quotes(
 
         # 2. Resolve ETH price at this blockHash
         if b_hash in price_cache:
-            eth_price = price_cache[b_hash]
+            eth_price, eth_price_source = price_cache[b_hash]
         else:
             slot0_call = client.eth_call(POOL_WETH_USDG, "0x3850c7bd", {"blockHash": b_hash})
             if slot0_call.get("ok") and slot0_call.get("result") and len(slot0_call["result"]) >= 66:
                 sqrt_p = int(slot0_call["result"][2:66], 16)
                 eth_price = ((sqrt_p ** 2) / (2 ** 192)) * 10**12
+                eth_price_source = "POOL_WETH_USDG_SLOT0_AT_BLOCK_HASH"
             else:
                 eth_price = 2750.0
-            price_cache[b_hash] = eth_price
+                eth_price_source = "FALLBACK_CONSTANT_2750"
+            price_cache[b_hash] = (eth_price, eth_price_source)
 
         # Gas cost in USDG
         gas_cost_usdg = (median_gas_used * base_fee / 1e18) * eth_price
 
         cand_res["block_hash"] = b_hash
         cand_res["gas_cost_usdg"] = round(gas_cost_usdg, 6)
+        # R15-DETAILS: persist the eth_price already computed above (and which
+        # blockHash it was priced at) so downstream execution-replay tooling
+        # can invert a WETH-denominated optimal_size_usdg back to raw wei
+        # without a new RPC call. Purely additive -- does not change any
+        # quoting decision or output value.
+        cand_res["eth_price"] = eth_price
+        cand_res["eth_price_source"] = eth_price_source
 
         # --- R14-V2 Requirement B.1: liquidity depth gate for V2 legs ---
         # Reserves are not already threaded through resolved_pools/candidate metadata
@@ -2005,6 +2018,13 @@ def execute_precision_quotes(
 
                 cand_res["status"] = "QUOTED"
                 cand_res["optimal_size_usdg"] = optimal_size_usdg
+                # R15-DETAILS: amt_in_raw is the exact integer amount (in
+                # tok_quote's native units) already passed into the on-chain
+                # quoter for this episode -- persisting it verbatim (not the
+                # lossy USD-converted optimal_size_usdg) lets downstream
+                # execution-replay tooling reproduce the ORIGINAL quoted size
+                # for every quote_type, USDG/USDC/WETH alike, with no new RPC.
+                cand_res["amount_in_raw"] = amt_in_raw
                 cand_res["direction"] = dir_code
                 cand_res["leg1_out_raw"] = "0x" + hex(leg1_out)[2:].zfill(64)
                 cand_res["leg2_out_raw"] = "0x" + hex(leg2_out)[2:].zfill(64)
@@ -2064,6 +2084,9 @@ def execute_precision_quotes(
 
                 cand_res["status"] = "QUOTED"
                 cand_res["optimal_size_usdg"] = optimal_size_usdg
+                # R15-DETAILS: see identical comment in the V2-inferred-fee
+                # branch above -- same amt_in_raw persistence rationale.
+                cand_res["amount_in_raw"] = amt_in_raw
                 cand_res["direction"] = dir_code
                 cand_res["leg1_out_raw"] = "0x" + hex(leg1_out)[2:].zfill(64)
                 cand_res["leg2_out_raw"] = "0x" + hex(leg2_out)[2:].zfill(64)

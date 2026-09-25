@@ -763,6 +763,12 @@ def _quoted_usdg_episode(**overrides: Any) -> Dict[str, Any]:
         "optimal_size_usdg": 500.0,
         "leg1_out_raw": "0x" + "2" * 64,
         "leg2_out_raw": "0x" + "3" * 64,
+        # amount_in_raw = 500.0 * 10**6 (USDG, 6 decimals) -- consistent with
+        # optimal_size_usdg above, matching what radar_full_scanner.py itself
+        # would have computed (amt_in_raw // 10**6 == 500).
+        "amount_in_raw": 500_000_000,
+        "eth_price": 2750.0,
+        "eth_price_source": "POOL_WETH_USDG_SLOT0_AT_BLOCK_HASH",
         "some_other_field_not_in_the_slim_schema": "ignored",
     }
     ep.update(overrides)
@@ -792,6 +798,9 @@ def test_episode_detail_record_extracts_documented_fields():
         "optimal_size_usdg": 500.0,
         "leg1_out_raw": "0x" + "2" * 64,
         "leg2_out_raw": "0x" + "3" * 64,
+        "amount_in_raw": 500_000_000,
+        "eth_price": 2750.0,
+        "eth_price_source": "POOL_WETH_USDG_SLOT0_AT_BLOCK_HASH",
     }
 
 
@@ -812,6 +821,9 @@ def test_episode_detail_record_missing_fields_are_none_not_fabricated():
     assert rec["optimal_size_usdg"] is None
     assert rec["leg1_out_raw"] is None
     assert rec["leg2_out_raw"] is None
+    assert rec["amount_in_raw"] is None
+    assert rec["eth_price"] is None
+    assert rec["eth_price_source"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -853,20 +865,58 @@ def test_build_execsim_arb_v4_params_usdg_episode_is_exactly_reconstructable():
     assert params["direction"] == 1
     assert params["block_number"] == 123456
     assert params["block_hash"] == "0x" + "1" * 64
-    # optimal_size_usdg=500.0, USDG is 6 decimals -> exact raw amount.
+    # amount_in_raw is present on the record -> used verbatim (priority 1),
+    # not re-derived from optimal_size_usdg.
     assert params["amount_in_raw"] == 500_000_000
-    assert "10**6" in params["amount_in_source"]
+    assert "persisted verbatim" in params["amount_in_source"]
 
 
-def test_build_execsim_arb_v4_params_weth_episode_flags_not_reconstructable():
-    ep = _quoted_usdg_episode(tokens=[WETH_ADDR, BASE_TOKEN_ADDR])
+def test_build_execsim_arb_v4_params_weth_episode_with_amount_in_raw_is_reconstructable():
+    """R15-DETAILS review follow-up: this is the exact gap the reviewer asked
+    to close -- a WETH-denominated episode IS reconstructable once
+    amount_in_raw is on the record, because amount_in_raw is used directly
+    and never needs the lossy optimal_size_usdg/eth_price round-trip."""
+    ep = _quoted_usdg_episode(tokens=[WETH_ADDR, BASE_TOKEN_ADDR], amount_in_raw=317_000_000_000_000_000)
     rec = episode_detail_record(ep)
     assert rec["quote_denomination"] == "WETH"
+    assert rec["amount_in_raw"] == 317_000_000_000_000_000
+    assert rec["eth_price"] == 2750.0
+    assert rec["eth_price_source"] == "POOL_WETH_USDG_SLOT0_AT_BLOCK_HASH"
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is True
+    assert params["reason"] is None
+    assert params["token_quote"] == WETH_ADDR
+    assert params["amount_in_raw"] == 317_000_000_000_000_000
+    assert "persisted verbatim" in params["amount_in_source"]
+
+
+def test_build_execsim_arb_v4_params_weth_episode_without_amount_in_raw_is_degenerate():
+    """Legacy-report fallback: an hourly report written before this field
+    existed has quote_denomination=WETH but amount_in_raw=None -- honestly
+    reported as not reconstructable (reason names eth_price/WETH), never
+    silently approximated."""
+    ep = _quoted_usdg_episode(tokens=[WETH_ADDR, BASE_TOKEN_ADDR], amount_in_raw=None)
+    rec = episode_detail_record(ep)
+    assert rec["quote_denomination"] == "WETH"
+    assert rec["amount_in_raw"] is None
     params = build_execsim_arb_v4_params(rec)
     assert params["reconstructable"] is False
     assert params["amount_in_raw"] is None
     assert "eth_price" in params["reason"]
     assert "WETH" in params["reason"]
+
+
+def test_build_execsim_arb_v4_params_usdg_episode_without_amount_in_raw_uses_exact_fallback():
+    """Legacy-report fallback for USDG/USDC: still exactly reconstructable
+    from optimal_size_usdg * 10**6 even without amount_in_raw."""
+    ep = _quoted_usdg_episode(amount_in_raw=None)
+    rec = episode_detail_record(ep)
+    assert rec["amount_in_raw"] is None
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is True
+    assert params["amount_in_raw"] == 500_000_000
+    assert "10**6" in params["amount_in_source"]
+    assert "fallback" in params["amount_in_source"]
 
 
 def test_build_execsim_arb_v4_params_non_quoted_episode_is_not_reconstructable():

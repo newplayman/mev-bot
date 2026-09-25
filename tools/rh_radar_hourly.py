@@ -9,12 +9,25 @@ report assembly with zero pre-baked conclusions), but targets the two-pool /
 cross-pool opportunity domain covered by tools/radar_full_scanner.py instead
 of the Robinhood-stock-token domain.
 
-Hard constraint for this task: tools/radar_full_scanner.py MUST NOT be
-modified. Every piece of scanning/quoting logic reused from it is imported,
-never copy-pasted-and-diverged. Where radar_full_scanner.py has no importable
-building block for something this tool needs (see load_resolved_pools()
-below), a small independent function is written here instead, with a comment
-explaining why it duplicates rather than imports.
+Hard constraint for this task (R14-RADARHOURLY): tools/radar_full_scanner.py
+MUST NOT be modified. Every piece of scanning/quoting logic reused from it is
+imported, never copy-pasted-and-diverged. Where radar_full_scanner.py has no
+importable building block for something this tool needs (see
+load_resolved_pools() below), a small independent function is written here
+instead, with a comment explaining why it duplicates rather than imports.
+
+R15-DETAILS review follow-up, explicit exception: reviewer-directed follow-up
+work on episode_detail_record() needed amount_in_raw and eth_price/
+eth_price_source, both of which were already local variables inside
+radar_full_scanner.py's execute_precision_quotes() but were never attached to
+its returned cand_res dict. Recovering them without a new RPC call was not
+possible from rh_radar_hourly.py alone, so radar_full_scanner.py received a
+small, purely additive change there (four `cand_res["..."] = <already-
+computed local>` assignments -- see execute_precision_quotes()'s own
+R15-DETAILS comments) -- no scanning/quoting control flow, RPC call, or
+computed value changed. This is the one deliberate exception to the "MUST NOT
+be modified" rule above; it is called out here rather than silently narrowing
+that rule's scope.
 
 Design summary (see also the project HANDOFF report for the full write-up):
 - Cursor (data/rh_radar_cursor.json by default, overridable with --cursor)
@@ -669,9 +682,8 @@ def episode_detail_record(ep: Dict[str, Any]) -> Dict[str, Any]:
     gap: R15-EXECCHK source B had to try both directions and substitute a
     fixed 25 USDG size because none of this was persisted -- see that script's
     own "KNOWN, HONESTLY-REPORTED DATA LIMITATION" docstring). Every one of
-    these was already sitting on the in-memory episode dict the moment
-    execute_precision_quotes() (radar_full_scanner.py, not modified here)
-    finished quoting it -- reading it here issues zero new RPC calls:
+    these was already computed in-memory the moment execute_precision_quotes()
+    finished quoting the episode -- reading it here issues zero new RPC calls:
       - block_hash / quote_block_number: the exact blockHash/blockNumber the
         on-chain quote eth_call was pinned to (cand_res["block_hash"],
         cand["open_block"]).
@@ -686,6 +698,23 @@ def episode_detail_record(ep: Dict[str, Any]) -> Dict[str, Any]:
         produced gross_profit_usdg/net_profit_usdg (cand_res["optimal_size_usdg"]).
       - leg1_out_raw / leg2_out_raw: each leg's raw on-chain quote output
         (cand_res["leg1_out_raw"/"leg2_out_raw"], already hex-encoded there).
+      - amount_in_raw / eth_price / eth_price_source (review follow-up): the
+        EXACT integer amount (in quote_token's native units) actually passed
+        into the on-chain quoter, and the eth_price/source used to convert it
+        to optimal_size_usdg. amt_in_raw and eth_price were already local
+        variables inside execute_precision_quotes() but were never attached
+        to cand_res before this follow-up -- unlike every other field listed
+        above, reading these required a small, PURELY ADDITIVE change to
+        radar_full_scanner.py (four `cand_res["..."] = <already-computed
+        local>` assignments; no control flow, RPC call, or computed value was
+        changed). This is a deliberate, reviewer-directed exception to this
+        module's original "radar_full_scanner.py is never modified" design
+        note further up this file -- flagged here explicitly rather than
+        silently narrowing that note's scope. Without amount_in_raw, a
+        WETH-denominated episode's original raw size could not be recovered
+        at all (optimal_size_usdg alone is a lossy, price-dependent
+        conversion); see build_execsim_arb_v4_params() below for how it is
+        used.
 
     An episode that was never actually quoted (candidate-only / liquidity-
     filtered / implausible-excess / CU-skipped) genuinely has none of these
@@ -715,6 +744,20 @@ def episode_detail_record(ep: Dict[str, Any]) -> Dict[str, Any]:
         "optimal_size_usdg": ep.get("optimal_size_usdg"),
         "leg1_out_raw": ep.get("leg1_out_raw"),
         "leg2_out_raw": ep.get("leg2_out_raw"),
+        # -- R15-DETAILS review follow-up: the exact raw quote-token amount
+        # (in tok_quote's native units, NOT the lossy USD-converted
+        # optimal_size_usdg) that was actually passed to the on-chain quoter,
+        # plus the eth_price radar_full_scanner.py computed at this episode's
+        # block_hash and where that price came from (real WETH/USDG slot0 vs
+        # the 2750.0 fallback constant). Both now persisted verbatim from
+        # radar_full_scanner.py's own in-memory values at quote time (see
+        # execute_precision_quotes(): cand_res["amount_in_raw"]/["eth_price"]/
+        # ["eth_price_source"]) -- zero new RPC calls. Reports written before
+        # this change genuinely do not have these keys on ep, so they still
+        # come back as None here, same "missing != fabricated" rule.
+        "amount_in_raw": ep.get("amount_in_raw"),
+        "eth_price": ep.get("eth_price"),
+        "eth_price_source": ep.get("eth_price_source"),
     }
 
 
@@ -740,26 +783,32 @@ def build_execsim_arb_v4_params(detail: Dict[str, Any]) -> Dict[str, Any]:
       - the episode's status != "QUOTED" (it was never actually sent to the
         on-chain quoter, so none of these values exist yet); or
       - any of block_hash / quote_block_number / direction / base_token /
-        quote_token / quote_denomination / optimal_size_usdg is missing on a
-        QUOTED episode (should not happen, but is checked rather than assumed); or
-      - quote_denomination == "WETH": radar_full_scanner.py computed
-        optimal_size_usdg for a WETH-quoted leg as
-        round((amt_in_raw / 1e18) * eth_price, 2) -- a lossy, price-dependent
-        conversion -- and eth_price at the quote block is never persisted
-        anywhere on the episode or report (only gas_cost_usdg is, which folds
-        eth_price together with gas price and gas used, and cannot be
-        inverted back to eth_price alone). There is therefore no way to
-        recover the exact original amount_in_raw for a WETH-denominated
-        episode without either a new RPC call (forbidden by this task) or
-        fabricating a price -- this is reported explicitly as a data-coverage
-        gap (WETH-denominated episodes), not papered over.
+        quote_token / quote_denomination is missing on a QUOTED episode
+        (should not happen, but is checked rather than assumed); or
+      - neither amount_in_raw nor a reconstructable optimal_size_usdg is
+        available (see the two size sources below).
 
-    For quote_denomination in ("USDG", "USDC"): radar_full_scanner.py's own
-    amounts_in were exact multiples of 10**6 (AMOUNT_GRID_USDG entries times
-    10**6) and optimal_size_usdg = amt_in_raw // 10**6 with no rounding loss
-    for these two denominations (both integer-USD-pegged at 6 decimals) -- so
-    amount_in_raw = optimal_size_usdg * 10**6 recovers the exact original raw
-    amount, not an approximation.
+    Size source, in priority order:
+      1. detail["amount_in_raw"] -- the EXACT integer amount (in
+         quote_token's native units) radar_full_scanner.py's
+         execute_precision_quotes() actually passed into the on-chain quoter
+         for this episode (cand_res["amount_in_raw"] = amt_in_raw, persisted
+         verbatim, zero conversion). Used whenever present, for ANY
+         quote_denomination including WETH -- this is what closes the
+         WETH-episode gap: the value was in memory at quote time all along,
+         it just was not being read out of the episode dict before.
+      2. Fallback, only when amount_in_raw is missing (e.g. an hourly report
+         written before this field existed) AND quote_denomination is USDG or
+         USDC: radar_full_scanner.py's own amounts_in were exact multiples of
+         10**6 (AMOUNT_GRID_USDG entries times 10**6) and
+         optimal_size_usdg = amt_in_raw // 10**6 with no rounding loss for
+         these two denominations (both integer-USD-pegged at 6 decimals) --
+         so amount_in_raw = optimal_size_usdg * 10**6 recovers the exact
+         original raw amount, not an approximation. For quote_denomination
+         WETH with no amount_in_raw, optimal_size_usdg was produced via a
+         lossy, price-dependent round((amt_in_raw/1e18)*eth_price, 2) and
+         cannot be inverted exactly -- reconstructable=False with that reason
+         stated, never a fabricated value.
     """
     status = detail.get("status")
     if status != "QUOTED":
@@ -782,7 +831,6 @@ def build_execsim_arb_v4_params(detail: Dict[str, Any]) -> Dict[str, Any]:
         "base_token",
         "quote_token",
         "quote_denomination",
-        "optimal_size_usdg",
     )
     missing = sorted(f for f in required_fields if detail.get(f) is None)
     if missing:
@@ -795,10 +843,8 @@ def build_execsim_arb_v4_params(detail: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     quote_denomination = detail["quote_denomination"]
-    decimals = _QUOTE_TOKEN_NATIVE_DECIMALS.get(quote_denomination)
 
-    if quote_denomination in ("USDG", "USDC"):
-        amount_in_raw = int(round(detail["optimal_size_usdg"] * (10 ** decimals)))
+    def _ok(amount_in_raw: int, amount_in_source: str) -> Dict[str, Any]:
         return {
             "reconstructable": True,
             "reason": None,
@@ -810,21 +856,51 @@ def build_execsim_arb_v4_params(detail: Dict[str, Any]) -> Dict[str, Any]:
             "block_number": detail["quote_block_number"],
             "block_hash": detail["block_hash"],
             "amount_in_raw": amount_in_raw,
-            "amount_in_source": (
-                f"exact: optimal_size_usdg * 10**{decimals} "
-                f"({quote_denomination} is integer-USD-pegged at this decimals "
-                "count in radar_full_scanner.py's own conversion; no eth_price "
-                "rounding was involved for this denomination)"
-            ),
+            "amount_in_source": amount_in_source,
         }
+
+    if detail.get("amount_in_raw") is not None:
+        return _ok(
+            int(detail["amount_in_raw"]),
+            "exact: detail['amount_in_raw'] persisted verbatim from "
+            "radar_full_scanner.py's cand_res['amount_in_raw'] at quote time "
+            f"(quote_denomination={quote_denomination}, no conversion applied)",
+        )
+
+    # No amount_in_raw on this record -- either an old report written before
+    # this field existed, or a corrupted record. USDG/USDC can still be
+    # exactly reconstructed from optimal_size_usdg; WETH cannot.
+    if detail.get("optimal_size_usdg") is None:
+        return {
+            "reconstructable": False,
+            "reason": (
+                "neither amount_in_raw nor optimal_size_usdg is present on this "
+                "QUOTED episode -- no size to replay with"
+            ),
+            "pool_a": detail.get("pool_a"),
+            "pool_b": detail.get("pool_b"),
+            "amount_in_raw": None,
+        }
+
+    decimals = _QUOTE_TOKEN_NATIVE_DECIMALS.get(quote_denomination)
+    if quote_denomination in ("USDG", "USDC"):
+        amount_in_raw = int(round(detail["optimal_size_usdg"] * (10 ** decimals)))
+        return _ok(
+            amount_in_raw,
+            f"exact fallback (amount_in_raw missing on this record): optimal_size_usdg * 10**{decimals} "
+            f"({quote_denomination} is integer-USD-pegged at this decimals count in "
+            "radar_full_scanner.py's own conversion; no eth_price rounding was "
+            "involved for this denomination)",
+        )
 
     if quote_denomination == "WETH":
         reason = (
-            "quote_denomination is WETH: optimal_size_usdg was derived from "
+            "amount_in_raw is missing on this record (report predates that field) "
+            "and quote_denomination is WETH: optimal_size_usdg was derived from "
             "amt_in_raw via a price-dependent round((amt_in_raw/1e18)*eth_price, 2) "
-            "in radar_full_scanner.py's quoting branch, and eth_price at the quote "
-            "block was never persisted onto the episode -- amount_in_raw cannot be "
-            "recovered without a new RPC call, which this task forbids"
+            "in radar_full_scanner.py's quoting branch, which cannot be inverted "
+            "exactly -- amount_in_raw cannot be recovered without a new RPC call, "
+            "which this task forbids"
         )
     else:
         reason = f"unrecognized quote_denomination {quote_denomination!r}"
