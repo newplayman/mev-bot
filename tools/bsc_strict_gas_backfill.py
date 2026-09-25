@@ -449,7 +449,7 @@ def main() -> None:
     print(f"[*] monthly guard OK: {json.dumps(guard)}", file=sys.stderr)
     print(
         f"[*] {reused_tx_count} tx reused from cache; {total_target_tx - reused_tx_count} NEW tx "
-        f"across {total_target_blocks_new} blocks need eth_getBlockReceipts",
+        f"across {total_target_blocks} blocks need eth_getBlockReceipts",
         file=sys.stderr,
     )
 
