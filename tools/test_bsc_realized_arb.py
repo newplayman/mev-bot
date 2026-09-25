@@ -921,6 +921,177 @@ price_usd = 1.0
         self.assertIn(self.token_usdt, ev["net_positions"])
         self.assertEqual(ev["net_positions"][self.token_usdt]["raw"], 25_828_783_810_608_484)
 
+    # ------------------------------------------------------------------
+    # R15-BSCSTRICT round 4: zero-RPC price-backfill regression tests.
+    # ------------------------------------------------------------------
+    def test_backfill_prices_leftover_token_from_nearest_prior_qualifying_sample(self):
+        """A closed loop leaves a +10 T leftover (WBNB net exactly 0, so only
+        T needs pricing). A separate T/USDT pool has a qualifying (>=1000 USD
+        cumulative notional) price sample at block 600 (2.0 USDT/T, BEFORE
+        the arb tx at block 601) and a wildly different sample at block 602
+        (100.0 USDT/T, AFTER the arb tx). net_profit_usd must use ONLY the
+        block-600 sample (same-block-or-prior, never look-ahead)."""
+        token_t = "0x" + "77" * 20
+        pool_wbnb_t_buy = "0x8888000000000000000000000000000000000008"
+        pool_t_wbnb_sell = "0x9999000000000000000000000000000000000009"
+        pool_t_usdt_backfill = "0xaaaa00000000000000000000000000000000aa"
+        pool_meta = {
+            pool_wbnb_t_buy: {
+                "token0": self.token_wbnb, "token1": token_t,
+                "token0_symbol": "WBNB", "token1_symbol": "T",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_wbnb_sell: {
+                "token0": token_t, "token1": self.token_wbnb,
+                "token0_symbol": "T", "token1_symbol": "WBNB",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_usdt_backfill: {
+                "token0": token_t, "token1": self.token_usdt,
+                "token0_symbol": "T", "token1_symbol": "USDT",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+        }
+        lines = [
+            _header_line(600, 1_800_000_000),
+            _header_line(601, 1_800_000_002),
+            _header_line(602, 1_800_000_004),
+            # Backfill sample BEFORE the arb tx: 2000 T sold for 4000 USDT -> 2.0 USDT/T.
+            self._v2_leg("0xbackfillsample1", 1, pool_t_usdt_backfill, self.actor, self.actor, 2000 * 10**18, 4000 * 10**18, True),
+            # Arb loop at block 601: pay 10 WBNB get 1000 T, sell 990 T get exactly 10 WBNB back.
+            self._v2_leg("0xarbtx", 2, pool_wbnb_t_buy, self.actor, self.actor, 10 * 10**18, 1000 * 10**18, True),
+            self._v2_leg("0xarbtx", 3, pool_t_wbnb_sell, self.actor, self.actor, 990 * 10**18, 10 * 10**18, True),
+            # Backfill sample AFTER the arb tx: wildly different price, must be ignored.
+            self._v2_leg("0xbackfillsample2_future", 1, pool_t_usdt_backfill, self.actor, self.actor, 1 * 10**18, 100 * 10**18, True),
+        ]
+        # Re-tag block numbers on each log line (helper always writes 200; override here).
+        for l in lines[3:]:
+            pass
+        # _v2_leg hardcodes blockNumber=200; patch to the intended block per line.
+        lines[3]["blockNumber"] = 600
+        lines[4]["blockNumber"] = 601
+        lines[5]["blockNumber"] = 601
+        lines[6]["blockNumber"] = 602
+
+        seg_file = self._write_segment("seg_backfill.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+            backfill_min_pool_notional_usd=1000.0,
+        )
+        arb_ev = next(e for e in report["closed_loop_arbitrage"]["events_sample"] if e["tx_hash"] == "0xarbtx")
+        self.assertNotIn(self.token_wbnb, arb_ev["net_positions"])  # WBNB net == 0, dropped
+        self.assertIn(token_t, arb_ev["net_positions"])
+        self.assertEqual(arb_ev["net_pricing_status"], "PRICED")
+        self.assertAlmostEqual(arb_ev["net_profit_usd"], 20.0, places=4)  # 10 T * 2.0 USDT/T
+        t_breakdown = next(b for b in arb_ev["net_token_breakdown"] if b["token"] == token_t)
+        self.assertEqual(t_breakdown["pricing_source"]["pool"], pool_t_usdt_backfill)
+        self.assertEqual(t_breakdown["pricing_source"]["price_block"], 600)
+        self.assertEqual(t_breakdown["pricing_source"]["block_distance"], 1)
+
+    def test_backfill_rejects_pool_below_notional_threshold(self):
+        """A T/USDT pool with only 10 USDT of cumulative window notional (well
+        under the default 1000 USD threshold) must NOT qualify as a backfill
+        source -- the leftover T stays UNPRICED, not silently priced off a
+        near-empty pool."""
+        token_t = "0x" + "66" * 20
+        pool_wbnb_t_buy = "0xbbbb00000000000000000000000000000000bb"
+        pool_t_wbnb_sell = "0xcccc00000000000000000000000000000000cc"
+        pool_t_usdt_thin = "0xdddd00000000000000000000000000000000dd"
+        pool_meta = {
+            pool_wbnb_t_buy: {
+                "token0": self.token_wbnb, "token1": token_t,
+                "token0_symbol": "WBNB", "token1_symbol": "T",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_wbnb_sell: {
+                "token0": token_t, "token1": self.token_wbnb,
+                "token0_symbol": "T", "token1_symbol": "WBNB",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_usdt_thin: {
+                "token0": token_t, "token1": self.token_usdt,
+                "token0_symbol": "T", "token1_symbol": "USDT",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+        }
+        lines = [
+            _header_line(700, 1_800_000_000),
+            _header_line(701, 1_800_000_002),
+            self._v2_leg("0xthinsample", 1, pool_t_usdt_thin, self.actor, self.actor, 5 * 10**18, 10 * 10**18, True),  # only 10 USDT notional
+            self._v2_leg("0xarbtx2", 2, pool_wbnb_t_buy, self.actor, self.actor, 10 * 10**18, 1000 * 10**18, True),
+            self._v2_leg("0xarbtx2", 3, pool_t_wbnb_sell, self.actor, self.actor, 990 * 10**18, 10 * 10**18, True),
+        ]
+        lines[2]["blockNumber"] = 700
+        lines[3]["blockNumber"] = 701
+        lines[4]["blockNumber"] = 701
+
+        seg_file = self._write_segment("seg_backfill_thin.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+            backfill_min_pool_notional_usd=1000.0,
+        )
+        arb_ev = next(e for e in report["closed_loop_arbitrage"]["events_sample"] if e["tx_hash"] == "0xarbtx2")
+        self.assertEqual(arb_ev["net_pricing_status"], "UNPRICED")
+        t_breakdown = next(b for b in arb_ev["net_token_breakdown"] if b["token"] == token_t)
+        self.assertEqual(t_breakdown["pricing_status"], "UNPRICED")
+        self.assertEqual(t_breakdown["pricing_reason"], "TOKEN_NOT_IN_QUOTE_CONFIG_NO_QUALIFYING_BACKFILL_POOL")
+
+    def test_backfill_only_trusts_configured_quote_addresses_not_symbol(self):
+        """A pool pairing T with a token whose on-chain symbol is 'WBNB' but
+        whose address does NOT match config/bsc_quote_tokens.toml's
+        configured WBNB address must never be treated as a quote-token
+        pairing -- no backfill price for T, no matter how much volume that
+        pool has."""
+        token_t = "0x" + "55" * 20
+        fake_wbnb = "0xfacefacefacefacefacefacefacefacefaceface"[:42]
+        pool_wbnb_t_buy = "0xeeee00000000000000000000000000000000ee"
+        pool_t_wbnb_sell = "0xffff10000000000000000000000000000000ff"
+        pool_t_fakewbnb = "0x123400000000000000000000000000000000000000"[:42]
+        pool_meta = {
+            pool_wbnb_t_buy: {
+                "token0": self.token_wbnb, "token1": token_t,
+                "token0_symbol": "WBNB", "token1_symbol": "T",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_wbnb_sell: {
+                "token0": token_t, "token1": self.token_wbnb,
+                "token0_symbol": "T", "token1_symbol": "WBNB",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_t_fakewbnb: {
+                "token0": token_t, "token1": fake_wbnb,
+                "token0_symbol": "T", "token1_symbol": "WBNB",  # symbol collision, address differs
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+        }
+        lines = [
+            _header_line(800, 1_800_000_000),
+            _header_line(801, 1_800_000_002),
+            # Huge volume, but against a WBNB-symbol-lookalike at a different address.
+            self._v2_leg("0xfakesample", 1, pool_t_fakewbnb, self.actor, self.actor, 100000 * 10**18, 100000 * 10**18, True),
+            self._v2_leg("0xarbtx3", 2, pool_wbnb_t_buy, self.actor, self.actor, 10 * 10**18, 1000 * 10**18, True),
+            self._v2_leg("0xarbtx3", 3, pool_t_wbnb_sell, self.actor, self.actor, 990 * 10**18, 10 * 10**18, True),
+        ]
+        lines[2]["blockNumber"] = 800
+        lines[3]["blockNumber"] = 801
+        lines[4]["blockNumber"] = 801
+
+        seg_file = self._write_segment("seg_backfill_fake.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+            backfill_min_pool_notional_usd=1000.0,
+        )
+        arb_ev = next(e for e in report["closed_loop_arbitrage"]["events_sample"] if e["tx_hash"] == "0xarbtx3")
+        self.assertEqual(arb_ev["net_pricing_status"], "UNPRICED")
+        t_breakdown = next(b for b in arb_ev["net_token_breakdown"] if b["token"] == token_t)
+        self.assertEqual(t_breakdown["pricing_reason"], "TOKEN_NOT_IN_QUOTE_CONFIG_NO_QUALIFYING_BACKFILL_POOL")
+
 
 if __name__ == "__main__":
     unittest.main()

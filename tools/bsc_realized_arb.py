@@ -95,6 +95,7 @@ R15-BSCSTRICT: STRICT / LOOSE / REJECTED tiering.
 """
 
 import argparse
+import bisect
 import gzip
 import json
 import sys
@@ -133,6 +134,13 @@ DEFAULT_MIN_CLOSED_LOOPS = 30
 # outage into "covered".
 DEFAULT_COVERAGE_GAP_THRESHOLD_SEC = 300.0
 DEFAULT_MIN_STRICT_SAMPLES = 10
+
+# R15-BSCSTRICT round 4: zero-RPC price backfill for non-quote tokens. A pool
+# pairing a token directly with WBNB/USDT/USDC (config-address-only) only
+# qualifies as a pricing source if its CUMULATIVE quote-side notional across
+# the whole capture window is >= this many USD -- guards against a near-empty
+# / manipulated pool setting the "price" off one dust trade.
+DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD = 1000.0
 
 # R15-BSCSTRICT round 2: amount-continuity tolerance band for
 # leg[i+1].amount_in / leg[i].amount_out. Floor is loose (0.95) to avoid
@@ -523,6 +531,7 @@ def compute_realized_arb(
     min_strict_samples: int = DEFAULT_MIN_STRICT_SAMPLES,
     continuity_ratio_min: float = DEFAULT_CONTINUITY_RATIO_MIN,
     continuity_ratio_max: float = DEFAULT_CONTINUITY_RATIO_MAX,
+    backfill_min_pool_notional_usd: float = DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD,
     events_sample_limit: int = 200,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
@@ -635,6 +644,56 @@ def compute_realized_arb(
                 wbnb_pool_stable_symbol[pool_addr] = sym
 
     # -------------------------------------------------------------------
+    # R15-BSCSTRICT round 4: zero-RPC price backfill sample collection. For
+    # every leg where exactly one side is a quote token (WBNB or a
+    # config-address-verified USD stable) and the other is some arbitrary
+    # token T, record (block, pool, price-in-quote-units) for T, and
+    # accumulate that pool's cumulative quote-side notional (used below as
+    # the pool-qualification gate). WBNB-denominated samples are converted to
+    # USD only after wbnb_median_price is known (below); stable-denominated
+    # samples are already USD. This never uses symbol()/ticker matching --
+    # only the config-address-verified wbnb_addr/usd_stable_addrs sets, so a
+    # scam token cannot get itself treated as a quote-token pairing.
+    # -------------------------------------------------------------------
+    token_quote_samples: Dict[str, List[Tuple[int, str, float, str]]] = defaultdict(list)
+    pool_quote_notional_raw: Dict[str, float] = defaultdict(float)
+    pool_quote_kind: Dict[str, str] = {}
+
+    def maybe_record_token_quote_sample(leg: Dict[str, Any], block_number: Optional[int]) -> None:
+        if block_number is None:
+            return
+        t_in, t_out = leg["token_in"], leg["token_out"]
+        in_is_quote = t_in in usd_stable_addrs or (wbnb_addr and t_in == wbnb_addr)
+        out_is_quote = t_out in usd_stable_addrs or (wbnb_addr and t_out == wbnb_addr)
+        if in_is_quote == out_is_quote:
+            return  # both quote (e.g. WBNB/USDT) or neither quote -> not a T/quote pricing pair
+        pool_addr = leg["pool"]
+        meta = pool_meta.get(pool_addr, {})
+
+        def _dec(tok: str) -> int:
+            if meta.get("token0", "").lower() == tok:
+                d = meta.get("token0_decimals")
+            elif meta.get("token1", "").lower() == tok:
+                d = meta.get("token1_decimals")
+            else:
+                d = None
+            return d if d is not None else 18
+
+        if in_is_quote:
+            quote_tok, quote_raw, token_tok, token_raw = t_in, leg["amount_in"], t_out, leg["amount_out"]
+        else:
+            quote_tok, quote_raw, token_tok, token_raw = t_out, leg["amount_out"], t_in, leg["amount_in"]
+
+        quote_human = quote_raw / (10 ** _dec(quote_tok))
+        token_human = token_raw / (10 ** _dec(token_tok))
+        if token_human <= 0 or quote_human <= 0:
+            return
+        quote_kind = "STABLE" if quote_tok in usd_stable_addrs else "WBNB"
+        token_quote_samples[token_tok].append((block_number, pool_addr, quote_human / token_human, quote_kind))
+        pool_quote_notional_raw[pool_addr] += quote_human
+        pool_quote_kind[pool_addr] = quote_kind
+
+    # -------------------------------------------------------------------
     # Pass 2: per-tx path reconstruction.
     # -------------------------------------------------------------------
     closed_loop_events: List[Dict[str, Any]] = []
@@ -659,6 +718,7 @@ def compute_realized_arb(
             steps.append((leg, reason, p_ev))
             if leg is not None:
                 maybe_record_wbnb_price(leg)
+                maybe_record_token_quote_sample(leg, p_ev.get("block_number"))
 
         if not steps:
             continue
@@ -901,35 +961,103 @@ def compute_realized_arb(
         wbnb_pricing["reason"] = "NO_WBNB_STABLE_TRADE_OBSERVED_IN_WINDOW"
 
     # -------------------------------------------------------------------
+    # R15-BSCSTRICT round 4: finalize the zero-RPC price-backfill index. Only
+    # now (after wbnb_median_price is known) can WBNB-denominated samples be
+    # converted to USD. A pool only qualifies as a backfill source if its
+    # cumulative quote-side notional across the WHOLE window is
+    # >= backfill_min_pool_notional_usd (default 1000 USD) -- this is
+    # deliberately checked on TOTAL window volume, not per-sample, so a
+    # single large wash trade in an otherwise-dead pool cannot qualify it.
+    # -------------------------------------------------------------------
+    pool_quote_notional_usd: Dict[str, float] = {}
+    for pool_addr, raw_notional in pool_quote_notional_raw.items():
+        kind = pool_quote_kind.get(pool_addr)
+        if kind == "STABLE":
+            pool_quote_notional_usd[pool_addr] = raw_notional
+        elif kind == "WBNB" and wbnb_median_price:
+            pool_quote_notional_usd[pool_addr] = raw_notional * wbnb_median_price
+        else:
+            pool_quote_notional_usd[pool_addr] = 0.0
+
+    backfill_qualifying_pools = {
+        p for p, usd in pool_quote_notional_usd.items() if usd >= backfill_min_pool_notional_usd
+    }
+
+    token_price_index: Dict[str, List[Tuple[int, float, str]]] = defaultdict(list)
+    for token_tok, samples in token_quote_samples.items():
+        for block_number, pool_addr, price_in_quote_units, quote_kind in samples:
+            if pool_addr not in backfill_qualifying_pools:
+                continue
+            if quote_kind == "STABLE":
+                price_usd = price_in_quote_units
+            elif wbnb_median_price:
+                price_usd = price_in_quote_units * wbnb_median_price
+            else:
+                continue
+            token_price_index[token_tok].append((block_number, price_usd, pool_addr))
+    for token_tok in token_price_index:
+        token_price_index[token_tok].sort(key=lambda x: x[0])
+
+    def _backfill_price(token: str, target_block: Optional[int]) -> Tuple[Optional[float], Optional[Dict[str, Any]]]:
+        """Same-block-or-most-recent-PRIOR lookup only (never a future block,
+        which would be look-ahead bias) in a qualifying pool's price samples."""
+        if target_block is None:
+            return None, None
+        samples = token_price_index.get(token)
+        if not samples:
+            return None, None
+        blocks = [s[0] for s in samples]
+        idx = bisect.bisect_right(blocks, target_block) - 1
+        if idx < 0:
+            return None, None
+        block_found, price_usd, pool_addr = samples[idx]
+        return price_usd, {
+            "pool": pool_addr,
+            "price_block": block_found,
+            "block_distance": target_block - block_found,
+            "pool_window_notional_usd": round(pool_quote_notional_usd.get(pool_addr, 0.0), 2),
+        }
+
+    # -------------------------------------------------------------------
     # Price each closed-loop event's profit into USD where possible.
     # -------------------------------------------------------------------
-    def _price_amount(token: str, amount_token: float) -> Tuple[Optional[float], str, Optional[str]]:
+    def _price_amount(
+        token: str, amount_token: float, block_number: Optional[int] = None
+    ) -> Tuple[Optional[float], str, Optional[str], Optional[Dict[str, Any]]]:
         """Shared address-only (never symbol-only) pricing rule, used for both
         the legacy start-token-only profit_usd and the round-3 net_profit_usd.
         Classifies `token` against the CANONICAL (configured-address-only)
         wbnb_addr/usd_stable_addrs sets, not quote_tokens_map's symbol field
-        (which can label an unrelated scam token "WBNB"/"USDT")."""
+        (which can label an unrelated scam token "WBNB"/"USDT"). Falls back to
+        the round-4 zero-RPC backfill index (see above) only for a token that
+        is neither a configured quote token itself nor a mispriced anchor."""
         if token in usd_stable_addrs:
             q_info = (quote_tokens_map or {}).get(token, {})
             price_usd = float(q_info.get("price_usd", 1.0) or 1.0)
-            return round(amount_token * price_usd, 6), "PRICED", None
+            return round(amount_token * price_usd, 6), "PRICED", None, None
         if wbnb_addr and token == wbnb_addr:
             if wbnb_median_price is not None and wbnb_median_price > 0:
-                return round(amount_token * wbnb_median_price, 6), "PRICED", None
-            return None, "UNPRICED", wbnb_pricing.get("reason") or "WBNB_PRICE_UNAVAILABLE"
+                return round(amount_token * wbnb_median_price, 6), "PRICED", None, None
+            return None, "UNPRICED", wbnb_pricing.get("reason") or "WBNB_PRICE_UNAVAILABLE", None
         if quote_tokens_map and token in quote_tokens_map:
             sym_upper = (quote_tokens_map[token].get("symbol") or "").upper()
-            return None, "UNPRICED", f"ANCHOR_NOT_USD_PEGGED_{sym_upper}"
-        return None, "UNPRICED", "TOKEN_NOT_IN_QUOTE_CONFIG"
+            return None, "UNPRICED", f"ANCHOR_NOT_USD_PEGGED_{sym_upper}", None
+        backfill_price, backfill_source = _backfill_price(token, block_number)
+        if backfill_price is not None:
+            return round(amount_token * backfill_price, 6), "PRICED", None, backfill_source
+        return None, "UNPRICED", "TOKEN_NOT_IN_QUOTE_CONFIG_NO_QUALIFYING_BACKFILL_POOL", None
 
     priced_usd: List[float] = []
     net_priced_usd: List[float] = []
     for ev in closed_loop_events:
         # Legacy field (round 1/2): start_token's first-in/last-out only.
-        profit_usd, pricing_status, pricing_reason = _price_amount(ev["start_token"], ev["profit_token"])
+        profit_usd, pricing_status, pricing_reason, profit_pricing_source = _price_amount(
+            ev["start_token"], ev["profit_token"], ev.get("block_number")
+        )
         ev["profit_usd"] = profit_usd
         ev["pricing_status"] = pricing_status
         ev["pricing_reason"] = pricing_reason
+        ev["pricing_source"] = profit_pricing_source
         ev["gas_accounting"] = "GROSS_BEFORE_GAS"
         if profit_usd is not None:
             priced_usd.append(profit_usd)
@@ -944,10 +1072,10 @@ def compute_realized_arb(
         all_priced = True
         net_sum = 0.0
         for tok, pos in ev["net_positions"].items():
-            usd, status, reason = _price_amount(tok, pos["amount_token"])
+            usd, status, reason, source = _price_amount(tok, pos["amount_token"], ev.get("block_number"))
             net_token_breakdown.append({
                 "token": tok, "symbol": pos["symbol"], "amount_token": round(pos["amount_token"], 10),
-                "usd": usd, "pricing_status": status, "pricing_reason": reason,
+                "usd": usd, "pricing_status": status, "pricing_reason": reason, "pricing_source": source,
             })
             if status == "PRICED":
                 net_sum += usd
@@ -1347,6 +1475,7 @@ def main() -> None:
     parser.add_argument("--min-strict-samples", type=int, default=DEFAULT_MIN_STRICT_SAMPLES)
     parser.add_argument("--continuity-ratio-min", type=float, default=DEFAULT_CONTINUITY_RATIO_MIN)
     parser.add_argument("--continuity-ratio-max", type=float, default=DEFAULT_CONTINUITY_RATIO_MAX)
+    parser.add_argument("--backfill-min-pool-notional-usd", type=float, default=DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD)
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -1366,6 +1495,7 @@ def main() -> None:
         min_strict_samples=args.min_strict_samples,
         continuity_ratio_min=args.continuity_ratio_min,
         continuity_ratio_max=args.continuity_ratio_max,
+        backfill_min_pool_notional_usd=args.backfill_min_pool_notional_usd,
     )
 
     output_file = Path(args.output)
