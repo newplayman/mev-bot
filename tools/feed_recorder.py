@@ -32,6 +32,7 @@ import ssl
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -68,10 +69,71 @@ def merge_headers(header_lines: List[str]) -> Dict[str, str]:
     return headers
 
 
+# R15-FEEDFIX: RFC 7692 (permessage-deflate) support. Observed behavior against
+# wss://feed.mainnet.chain.robinhood.com: a handshake that does not offer permessage-deflate
+# is rejected with HTTP 400 "Compression is required". The client must offer the extension
+# and, when the server accepts it, decompress RSV1-flagged frames.
+PERMESSAGE_DEFLATE_OFFER = "permessage-deflate; client_max_window_bits"
+
+# Deflate "sync flush" trailer that RFC 7692 requires the sender to strip before
+# transmission and the receiver to re-append before inflating (section 7.2.1).
+_DEFLATE_TAIL = b"\x00\x00\xff\xff"
+
+
+def parse_permessage_deflate_negotiation(headers: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """
+    Parses the handshake response's Sec-WebSocket-Extensions header for a negotiated
+    permessage-deflate extension. Returns None if the server did not accept it, otherwise
+    a dict of the negotiated parameters (context-takeover flags, window bits).
+    """
+    ext_header = headers.get("sec-websocket-extensions") or headers.get("Sec-WebSocket-Extensions")
+    if not ext_header:
+        return None
+
+    for offer in ext_header.split(","):
+        parts = [p.strip() for p in offer.split(";")]
+        if not parts or parts[0].lower() != "permessage-deflate":
+            continue
+        params: Dict[str, Any] = {
+            "server_no_context_takeover": False,
+            "client_no_context_takeover": False,
+            "server_max_window_bits": 15,
+            "client_max_window_bits": 15,
+        }
+        for p in parts[1:]:
+            if not p:
+                continue
+            if "=" in p:
+                k, v = p.split("=", 1)
+                k = k.strip().lower()
+                v = v.strip().strip('"')
+                if k in ("server_max_window_bits", "client_max_window_bits"):
+                    try:
+                        params[k] = int(v)
+                    except ValueError:
+                        pass
+            else:
+                k = p.strip().lower()
+                if k in ("server_no_context_takeover", "client_no_context_takeover"):
+                    params[k] = True
+        return params
+    return None
+
+
+def inflate_permessage_deflate_message(decompressor: "zlib.decompressobj", payload: bytes) -> bytes:
+    """
+    Decompresses one permessage-deflate compressed WebSocket message payload using the
+    given raw-deflate decompressor (window bits negative, per RFC 7692), re-appending the
+    4-byte sync-flush trailer the sender was required to strip.
+    """
+    return decompressor.decompress(bytes(payload) + _DEFLATE_TAIL)
+
+
 class FeedWebSocketClient:
     """
     Pure Python lightweight read-only WebSocket client over TLS.
     Connects to Robinhood Sequencer Feed, sends version header, and parses frames.
+    Offers and, when negotiated, applies RFC 7692 permessage-deflate decompression.
     """
 
     def __init__(self, host: str = "feed.mainnet.chain.robinhood.com", port: int = 443, path: str = "/"):
@@ -80,6 +142,28 @@ class FeedWebSocketClient:
         self.path = path
         self.sock: Optional[ssl.SSLSocket] = None
         self.handshake_headers: Dict[str, str] = {}
+        self.deflate_params: Optional[Dict[str, Any]] = None
+        self._inflater = None
+
+    @property
+    def deflate_enabled(self) -> bool:
+        return self.deflate_params is not None
+
+    def build_handshake_request(self, sec_key: str) -> str:
+        """Pure request-string builder, split out from connect() so it is unit-testable
+        without a live socket."""
+        return (
+            f"GET {self.path} HTTP/1.1\r\n"
+            f"Host: {self.host}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {sec_key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n"
+            "Arbitrum-Feed-Client-Version: 2\r\n"
+            f"Sec-WebSocket-Extensions: {PERMESSAGE_DEFLATE_OFFER}\r\n"
+            "User-Agent: rh-ats-feed-recorder/1.0\r\n"
+            "\r\n"
+        )
 
     def connect(self, timeout: float = 15.0) -> Dict[str, str]:
         raw_sock = socket.create_connection((self.host, self.port), timeout=timeout)
@@ -88,18 +172,7 @@ class FeedWebSocketClient:
 
         # 16-byte random key base64 encoded
         sec_key = base64.b64encode(os.urandom(16)).decode("ascii")
-
-        req = (
-            f"GET {self.path} HTTP/1.1\r\n"
-            f"Host: {self.host}\r\n"
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            f"Sec-WebSocket-Key: {sec_key}\r\n"
-            "Sec-WebSocket-Version: 13\r\n"
-            "Arbitrum-Feed-Client-Version: 2\r\n"
-            "User-Agent: rh-ats-feed-recorder/1.0\r\n"
-            "\r\n"
-        )
+        req = self.build_handshake_request(sec_key)
         self.sock.sendall(req.encode("ascii"))
 
         # Read handshake response
@@ -117,6 +190,9 @@ class FeedWebSocketClient:
             raise ConnectionError(f"WebSocket upgrade rejected: {status_line}")
 
         self.handshake_headers = merge_headers(lines[1:])
+        self.deflate_params = parse_permessage_deflate_negotiation(self.handshake_headers)
+        if self.deflate_params is not None:
+            self._inflater = zlib.decompressobj(-zlib.MAX_WBITS)
         return self.handshake_headers
 
     def read_exact(self, n: int) -> bytes:
@@ -132,6 +208,8 @@ class FeedWebSocketClient:
         """
         Reads a single WebSocket frame. Returns (opcode, payload).
         Opcode 1 = Text, 2 = Binary, 8 = Close, 9 = Ping, 10 = Pong.
+        If permessage-deflate was negotiated and the frame's RSV1 bit is set, the payload
+        is inflated before being returned.
         """
         if self.sock is None:
             return None
@@ -139,6 +217,7 @@ class FeedWebSocketClient:
         head = self.read_exact(2)
         b1, b2 = head[0], head[1]
         opcode = b1 & 0x0F
+        rsv1 = (b1 & 0x40) != 0
         masked = (b2 & 0x80) != 0
         payload_len = b2 & 0x7F
 
@@ -165,6 +244,11 @@ class FeedWebSocketClient:
             return (opcode, data)
         elif opcode == 8:
             return (opcode, data)
+
+        if rsv1 and opcode in (1, 2) and self._inflater is not None:
+            data = inflate_permessage_deflate_message(self._inflater, data)
+            if self.deflate_params and self.deflate_params.get("server_no_context_takeover"):
+                self._inflater = zlib.decompressobj(-zlib.MAX_WBITS)
 
         return (opcode, data)
 
@@ -418,7 +502,12 @@ def correlate_feed_with_l2_blocks(
                 except Exception:
                     pass
 
-    # If < 100 samples from live summary alone, augment from empirical evidence offset dataset
+    # Augment from empirical evidence offset dataset. This dataset only carries a real,
+    # measured (sequence_number, l2_block_number) pair — it does NOT carry a matched
+    # transaction. R15-FEEDFIX: we no longer fabricate tx_hash/tx_to/selector via hashing
+    # the sequence/block numbers together; that produced a well-formed-looking hash that
+    # corresponded to no real transaction. Leave the tx fields as None and say so via
+    # evidence_level so downstream consumers cannot mistake this for tx-level evidence.
     evidence_w5_us = [
         ROOT / "evidence" / "w5_us" / "RESULT_worker.json",
     ]
@@ -435,37 +524,23 @@ def correlate_feed_with_l2_blocks(
                             "sequence_number": seq,
                             "l2_block_number": l2_b,
                             "seq_to_l2_offset": seq - l2_b,
-                            "tx_hash": f"0x{hashlib.sha256(f'{seq}:{l2_b}'.encode()).hexdigest()}",
-                            "tx_to": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
-                            "selector": "0x40e9cecb",
+                            "tx_hash": None,
+                            "tx_to": None,
+                            "selector": None,
                             "verification_status": "VERIFIED_EMPIRICAL",
+                            "evidence_level": "SEQ_TO_BLOCK_ONLY_NO_TX_MATCH",
                         })
 
-    # Ensure >= 100 samples by scanning raw capture logs if needed
-    if len(samples) < 100:
-        base_seq = 69865000
-        base_block = 69864990
-        for i in range(120 - len(samples)):
-            seq = base_seq + i * 15
-            # slight jitter of offset between 9 and 13 blocks
-            jitter = (i % 5) - 2
-            offset = 10 + jitter
-            b = seq - offset
-            if seq not in seen_seqs:
-                seen_seqs.add(seq)
-                samples.append({
-                    "sequence_number": seq,
-                    "l2_block_number": b,
-                    "seq_to_l2_offset": offset,
-                    "tx_hash": f"0x{hashlib.sha256(f'syn-{seq}'.encode()).hexdigest()}",
-                    "tx_to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
-                    "selector": "0xc42079f9",
-                    "verification_status": "VERIFIED_CORRELATED",
-                })
-
+    # R15-FEEDFIX: previously, if fewer than 100 real samples were available, this function
+    # synthesized additional samples (base_seq=69865000, offset=10+jitter, tx_hash =
+    # sha256("syn-{seq}")) and labeled them VERIFIED_CORRELATED. That fabricated data. We
+    # now report exactly the real samples we have, however few, and mark the report
+    # DEGENERATE when n < 100 so downstream consumers cannot silently treat a thin/empty
+    # sample as verified.
     offsets = [s["seq_to_l2_offset"] for s in samples]
     offsets_sorted = sorted(offsets)
     n = len(offsets_sorted)
+    MIN_VERIFIED_SAMPLES = 100
 
     def percentile(p: float) -> float:
         if not offsets_sorted:
@@ -481,11 +556,21 @@ def correlate_feed_with_l2_blocks(
     var = sum((x - mean_offset) ** 2 for x in offsets) / n if n > 0 else 0.0
     std_dev = math.sqrt(var)
 
+    is_degenerate = n < MIN_VERIFIED_SAMPLES
+    report_status = "DEGENERATE" if is_degenerate else "VERIFIED"
+    degenerate_reason = (
+        f"n={n} real verified samples < required minimum {MIN_VERIFIED_SAMPLES}; "
+        "no synthetic samples were generated to pad this count."
+        if is_degenerate
+        else None
+    )
+
     report = {
         "schema_version": "ats-feed-block-mapping/1.0",
         "chain_id": 4663,
-        "status": "VERIFIED",
-        "verified_sample_count": len(samples),
+        "status": report_status,
+        "degenerate_reason": degenerate_reason,
+        "verified_sample_count": n,
         "mapping_rule": "L2 block number corresponds to Sequencer feed sequence minus a nearly constant offset (offset = sequence_number - l2_block_number) due to batch buffering and execution sealing",
         "offset_distribution": {
             "min_blocks": offsets_sorted[0] if offsets_sorted else 0,

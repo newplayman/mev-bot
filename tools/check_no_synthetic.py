@@ -9,6 +9,10 @@ Enforces:
 4. Dict literals writing report/market fields with numeric literals (>= 4 digits or non-zero floats) are prohibited.
 5. All test fixtures must be in tests/ or marked with # TEST_FIXTURE_ONLY.
 6. tools/diagnose_throughput.py belongs to concurrent B-lane: violations in it are reported but deferred to B-lane merge.
+7. (R15-FEEDFIX / Audit 15) Synthetic sample-padding idioms, e.g. `range(N - len(x))` used to
+   generate filler rows up to a fixed threshold count, and `f"syn-{...}"` fabricated-id markers.
+8. (R15-FEEDFIX / Audit 15) Fabricated hash literals: hashlib.sha256/sha1/md5() applied to an
+   f-string built from interpolated variables instead of digesting real received data.
 """
 
 from __future__ import annotations
@@ -45,6 +49,23 @@ PROHIBITED_MARKERS: List[Tuple[str, str]] = [
 # Tautology regex patterns
 TAUTOLOGY_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"quoter_amt_out\s*=\s*sim_amt_out"), "Tautology: quoter_amt_out assigned directly from sim_amt_out"),
+]
+
+# R15-FEEDFIX (Audit 15): patterns catching the feed_recorder.py fabrication class of bug —
+# synthetic sample generation used to pad a sample count below a required minimum, and
+# fabricated hash literals built from other fields rather than digesting real data.
+FABRICATION_REGEX_PATTERNS: List[Tuple[re.Pattern, str]] = [
+    (
+        re.compile(r"""f['"]syn-\{"""),
+        "Synthetic sample marker: f-string value built from a 'syn-{...}' prefix "
+        "(fabricated id/hash pattern, cf. Audit 15 feed_recorder.py)",
+    ),
+    (
+        re.compile(r"range\(\s*\d+\s*-\s*len\("),
+        "Synthetic sample padding: generates exactly the shortfall count to pad a "
+        "collection up to a fixed threshold (cf. Audit 15 feed_recorder.py "
+        "'Ensure >= 100 samples' pattern)",
+    ),
 ]
 
 PROHIBITED_PATH_PATTERN = re.compile(r"MEV_BOT_AUDIT\d*")
@@ -157,6 +178,94 @@ def check_dict_numeric_literals(node: ast.Dict, path: Path) -> List[str]:
     return violations
 
 
+HASH_FUNCS: Set[str] = {"sha256", "sha1", "sha3_256", "md5"}
+
+# Field/variable names that claim to carry real on-chain transaction/block evidence.
+# Scoped narrowly (not "hash" in general) so internal-only synthetic identifiers such as
+# an analysis "episode_id" (a legitimate deterministic composite key, not evidence of a
+# real transaction) are not flagged.
+SUSPICIOUS_HASH_FIELD_NAME_PATTERN = re.compile(r"tx_?hash|block_?hash", re.IGNORECASE)
+
+
+def _unwrap_encode_call(node: ast.AST) -> ast.AST:
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "encode"
+        and node.func.value is not None
+    ):
+        return node.func.value
+    return node
+
+
+def _find_fabricated_hash_call_lineno(value_node: ast.AST) -> Optional[int]:
+    """Walks a value subtree for a hashlib.<hash_func>(<f-string with interpolation>) call."""
+    for sub in ast.walk(value_node):
+        if not isinstance(sub, ast.Call):
+            continue
+        func = sub.func
+        if not (isinstance(func, ast.Attribute) and func.attr in HASH_FUNCS):
+            continue
+        if not sub.args:
+            continue
+        arg = _unwrap_encode_call(sub.args[0])
+        if isinstance(arg, ast.JoinedStr) and any(
+            isinstance(v, ast.FormattedValue) for v in arg.values
+        ):
+            return sub.lineno
+    return None
+
+
+def check_fabricated_hash_from_fstring(tree: ast.AST, path: Path) -> List[str]:
+    """
+    R15-FEEDFIX (Audit 15): detects tx_hash/block_hash-named fields or variables whose value
+    is built via hashlib.sha256(...)/sha1(...)/md5(...) over an f-string containing
+    interpolated values, e.g. hashlib.sha256(f"{seq}:{l2_b}".encode()) or
+    hashlib.sha256(f"syn-{seq}".encode()).
+
+    A real tx/block hash digests actual received bytes (a raw frame, an RLP-encoded tx,
+    etc). Hashing a string built by formatting other already-known fields together produces
+    a well-formed-looking hex digest that does not correspond to any real transaction or
+    frame — this is exactly how feed_recorder.py fabricated tx_hash values for both its
+    'VERIFIED_EMPIRICAL' and synthetic-padding sample paths (Audit 15).
+
+    Scoped to fields whose name claims real tx/block evidence (tx_hash, block_hash, ...);
+    a hash-of-formatted-string used as a purely internal, non-evidentiary identifier (e.g.
+    an "episode_id" grouping key derived from known pool addresses) is not flagged.
+    """
+    violations: List[str] = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values):
+                if not (isinstance(k, ast.Constant) and isinstance(k.value, str)):
+                    continue
+                if not SUSPICIOUS_HASH_FIELD_NAME_PATTERN.search(k.value):
+                    continue
+                lineno = _find_fabricated_hash_call_lineno(v)
+                if lineno is not None:
+                    violations.append(
+                        f"{path}:{lineno}: Fabricated hash: field '{k.value}' is built from "
+                        "hashlib.<hash_func>() over an f-string of interpolated variables "
+                        "rather than real received data (synthetic tx_hash/block_hash "
+                        "pattern, cf. Audit 15 feed_recorder.py)"
+                    )
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if not (isinstance(target, ast.Name) and SUSPICIOUS_HASH_FIELD_NAME_PATTERN.search(target.id)):
+                    continue
+                lineno = _find_fabricated_hash_call_lineno(node.value)
+                if lineno is not None:
+                    violations.append(
+                        f"{path}:{lineno}: Fabricated hash: variable '{target.id}' is built "
+                        "from hashlib.<hash_func>() over an f-string of interpolated "
+                        "variables rather than real received data (synthetic tx_hash/"
+                        "block_hash pattern, cf. Audit 15 feed_recorder.py)"
+                    )
+
+    return violations
+
+
 def check_host_path_literals(path: Path, content: str) -> List[str]:
     """
     Scans for prohibited absolute host path literals (/home/... or /Users/...).
@@ -215,6 +324,9 @@ def check_python_file(path: Path, allowlist: Set[str], content_override: Optiona
         for pattern, desc in TAUTOLOGY_PATTERNS:
             if pattern.search(line):
                 violations.append(f"{path}:{idx}: Tautology pattern detected: {desc}")
+        for pattern, desc in FABRICATION_REGEX_PATTERNS:
+            if pattern.search(line):
+                violations.append(f"{path}:{idx}: {desc}")
         if PROHIBITED_PATH_PATTERN.search(line):
             violations.append(
                 f"{path}:{idx}: Reference to prohibited historical audit path 'MEV_BOT_AUDIT*'."
@@ -237,9 +349,10 @@ def check_python_file(path: Path, allowlist: Set[str], content_override: Optiona
                     f"{path}:{idx}: Unwhitelisted 40-hex address literal '{m}' (not in protocol_constants_allowlist.toml)"
                 )
 
-    # 3. AST check for dict numeric literals and assignments
+    # 3. AST check for dict numeric literals, assignments, and fabricated hash literals
     try:
         tree = ast.parse(content, filename=str(path))
+        violations.extend(check_fabricated_hash_from_fstring(tree, path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict):
                 violations.extend(check_dict_numeric_literals(node, path))
