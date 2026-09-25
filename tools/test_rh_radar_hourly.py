@@ -25,7 +25,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR
+from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR
 from tools.rh_radar_hourly import (
     CU_MARGIN_PER_CANDIDATE,
     CURSOR_SCHEMA_VERSION,
@@ -34,6 +34,7 @@ from tools.rh_radar_hourly import (
     GUARD_FORCED_CU_LIMIT,
     MONTHLY_FREE_TIER_CU,
     REPORT_SCHEMA_VERSION,
+    build_execsim_arb_v4_params,
     compute_monthly_cu_guard,
     compute_naive_implausible_diagnostic,
     episode_detail_record,
@@ -42,6 +43,7 @@ from tools.rh_radar_hourly import (
     load_liquidity_state,
     load_resolved_pools,
     quote_new_episodes,
+    resolve_base_quote_tokens,
     run_incremental_hourly_rh_radar,
     save_cursor,
     save_liquidity_state,
@@ -734,7 +736,14 @@ def test_liquidity_filter_real_run_persists_state(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-def test_episode_detail_record_extracts_documented_fields():
+BASE_TOKEN_ADDR = "0x" + "c" * 40
+
+
+def _quoted_usdg_episode(**overrides: Any) -> Dict[str, Any]:
+    """A fully-quoted, USDG-denominated CROSS_POOL episode dict shaped exactly
+    like what execute_precision_quotes() (radar_full_scanner.py) leaves in
+    memory after a successful QUOTED result -- used to exercise every
+    R15-DETAILS field episode_detail_record() now persists."""
     ep = {
         "episode_id": "ep-x",
         "pool_a": "0xaaa",
@@ -747,9 +756,21 @@ def test_episode_detail_record_extracts_documented_fields():
         "net_profit_usdg": 9.5,
         "evidence_level": "V3_EXACT",
         "is_net_positive": True,
+        "tokens": [USDG_ADDR, BASE_TOKEN_ADDR],
+        "open_block": 123456,
+        "block_hash": "0x" + "1" * 64,
+        "direction": 1,
+        "optimal_size_usdg": 500.0,
+        "leg1_out_raw": "0x" + "2" * 64,
+        "leg2_out_raw": "0x" + "3" * 64,
         "some_other_field_not_in_the_slim_schema": "ignored",
     }
-    rec = episode_detail_record(ep)
+    ep.update(overrides)
+    return ep
+
+
+def test_episode_detail_record_extracts_documented_fields():
+    rec = episode_detail_record(_quoted_usdg_episode())
     assert rec == {
         "episode_id": "ep-x",
         "pool_a": "0xaaa",
@@ -762,6 +783,15 @@ def test_episode_detail_record_extracts_documented_fields():
         "net_profit_usdg": 9.5,
         "evidence_level": "V3_EXACT",
         "is_net_positive": True,
+        "block_hash": "0x" + "1" * 64,
+        "quote_block_number": 123456,
+        "base_token": BASE_TOKEN_ADDR,
+        "quote_token": USDG_ADDR,
+        "quote_denomination": "USDG",
+        "direction": 1,
+        "optimal_size_usdg": 500.0,
+        "leg1_out_raw": "0x" + "2" * 64,
+        "leg2_out_raw": "0x" + "3" * 64,
     }
 
 
@@ -771,6 +801,90 @@ def test_episode_detail_record_missing_fields_are_none_not_fabricated():
     assert rec["gross_profit_usdg"] is None
     assert rec["net_profit_usdg"] is None
     assert rec["evidence_level"] is None
+    # R15-DETAILS additions: also None, never fabricated, for a candidate
+    # that never reached the on-chain quoter.
+    assert rec["block_hash"] is None
+    assert rec["quote_block_number"] is None
+    assert rec["base_token"] is None
+    assert rec["quote_token"] is None
+    assert rec["quote_denomination"] is None
+    assert rec["direction"] is None
+    assert rec["optimal_size_usdg"] is None
+    assert rec["leg1_out_raw"] is None
+    assert rec["leg2_out_raw"] is None
+
+
+# ---------------------------------------------------------------------------
+# R15-DETAILS: resolve_base_quote_tokens() and build_execsim_arb_v4_params()
+# ---------------------------------------------------------------------------
+
+
+def test_resolve_base_quote_tokens_prefers_usdg_over_usdc_and_weth():
+    quote, base, denom = resolve_base_quote_tokens([BASE_TOKEN_ADDR, USDG_ADDR])
+    assert (quote, base, denom) == (USDG_ADDR, BASE_TOKEN_ADDR, "USDG")
+
+
+def test_resolve_base_quote_tokens_falls_back_to_usdc_then_weth():
+    quote, base, denom = resolve_base_quote_tokens([USDC_ADDR, BASE_TOKEN_ADDR])
+    assert (quote, base, denom) == (USDC_ADDR, BASE_TOKEN_ADDR, "USDC")
+
+    quote, base, denom = resolve_base_quote_tokens([WETH_ADDR, BASE_TOKEN_ADDR])
+    assert (quote, base, denom) == (WETH_ADDR, BASE_TOKEN_ADDR, "WETH")
+
+
+def test_resolve_base_quote_tokens_unpriced_or_missing_returns_all_none():
+    other_a = "0x" + "d" * 40
+    other_b = "0x" + "e" * 40
+    assert resolve_base_quote_tokens([other_a, other_b]) == (None, None, None)
+    assert resolve_base_quote_tokens([]) == (None, None, None)
+    assert resolve_base_quote_tokens(None) == (None, None, None)
+    assert resolve_base_quote_tokens([USDG_ADDR]) == (None, None, None)
+
+
+def test_build_execsim_arb_v4_params_usdg_episode_is_exactly_reconstructable():
+    rec = episode_detail_record(_quoted_usdg_episode())
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is True
+    assert params["reason"] is None
+    assert params["pool_a"] == "0xaaa"
+    assert params["pool_b"] == "0xbbb"
+    assert params["token_quote"] == USDG_ADDR
+    assert params["token_base"] == BASE_TOKEN_ADDR
+    assert params["direction"] == 1
+    assert params["block_number"] == 123456
+    assert params["block_hash"] == "0x" + "1" * 64
+    # optimal_size_usdg=500.0, USDG is 6 decimals -> exact raw amount.
+    assert params["amount_in_raw"] == 500_000_000
+    assert "10**6" in params["amount_in_source"]
+
+
+def test_build_execsim_arb_v4_params_weth_episode_flags_not_reconstructable():
+    ep = _quoted_usdg_episode(tokens=[WETH_ADDR, BASE_TOKEN_ADDR])
+    rec = episode_detail_record(ep)
+    assert rec["quote_denomination"] == "WETH"
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is False
+    assert params["amount_in_raw"] is None
+    assert "eth_price" in params["reason"]
+    assert "WETH" in params["reason"]
+
+
+def test_build_execsim_arb_v4_params_non_quoted_episode_is_not_reconstructable():
+    rec = episode_detail_record(
+        {"episode_id": "ep-skipped", "pool_a": "0xaaa", "pool_b": "0xbbb", "status": "V4_QUOTE_UNSUPPORTED"}
+    )
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is False
+    assert params["amount_in_raw"] is None
+    assert "V4_QUOTE_UNSUPPORTED" in params["reason"]
+
+
+def test_build_execsim_arb_v4_params_quoted_but_missing_field_is_not_reconstructable():
+    rec = episode_detail_record(_quoted_usdg_episode())
+    rec["block_hash"] = None  # simulate a corrupt/partial record
+    params = build_execsim_arb_v4_params(rec)
+    assert params["reconstructable"] is False
+    assert "block_hash" in params["reason"]
 
 
 def test_report_persists_episode_details_for_quoted_and_liquidity_filtered(tmp_path: Path):
