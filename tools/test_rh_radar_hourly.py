@@ -127,6 +127,39 @@ class MockRHQuoterClient:
     def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
         self.call_raw_calls += 1
         self.lane_cu_consumed += self.cu_per_call
+
+        # R15-TAXV34: any V3/V4 leg in the fixture episodes this mock serves now also
+        # gets a real probe_storage_slot()/test_transfer_tax() call
+        # (tools/r13h4_exec_sim.py) before ever reaching the roundtrip-quoter call this
+        # mock otherwise always simulates below. This suite is about CU/report/checkpoint
+        # plumbing, not tax behavior, so simulate a clean 0%-tax response (slot 0,
+        # sent==received) for those two calls specifically, rather than letting them
+        # fall through into the fixed roundtrip-quoter blob below, which would misparse
+        # into a false TAX_PROBE_FAILED/UNSUPPORTED_TRANSFER_TAX and silently change what
+        # this suite is testing.
+        if method == "eth_call" and params:
+            call_obj = params[0] if len(params) >= 1 else {}
+            data_norm = str(call_obj.get("data", "")).lower()
+            override = params[2] if len(params) >= 3 else None
+            to_norm = str(call_obj.get("to", "")).lower()
+            if data_norm.startswith("0x70a08231") and override and to_norm in override:
+                state_diff = override[to_norm].get("stateDiff", {})
+                addr_hex = "0x" + data_norm[-40:]
+                addr_b = bytes.fromhex(addr_hex[2:].zfill(40)).rjust(32, b"\x00")
+                slot_b = (0).to_bytes(32, "big")
+                from Crypto.Hash import keccak as _keccak
+                k = _keccak.new(digest_bits=256)
+                k.update(addr_b + slot_b)
+                expected_key = "0x" + k.hexdigest()
+                for key, val_hex in state_diff.items():
+                    if key.lower() == expected_key:
+                        return {"ok": True, "result": val_hex}
+                return {"ok": True, "result": "0x" + "00" * 32}
+            if data_norm.startswith("0xd48dba97") and override:
+                body = data_norm[10:]
+                amount = int(body[128:192], 16)
+                return {"ok": True, "result": "0x" + hex(amount)[2:].zfill(64) + hex(amount)[2:].zfill(64)}
+
         raw_ret = (
             "0x"
             + hex(self.amt_in_raw)[2:].zfill(64)
@@ -558,7 +591,15 @@ def test_report_schema_completeness_real_run(tmp_path: Path):
     assert not missing, f"real-run report missing required fields: {missing}"
     assert report["v4_breakdown"] == {"v4_episode_count": 0, "non_v4_episode_count": 1}
     assert report["quoted_count"] == 1
-    assert report["cu_consumed"] == CU_MARGIN_PER_CANDIDATE
+    # R15-TAXV34: FIXTURE_REGISTRY_V3's golden episode is a real V3-vs-V3 pool pair, so as
+    # of the V3 transfer-tax probe extension it now also spends real
+    # probe_storage_slot()/test_transfer_tax() calls (tools/r13h4_exec_sim.py) for both
+    # legs' tokens before ever reaching the 1 roundtrip-quoter call CU_MARGIN_PER_CANDIDATE
+    # (72 CU) was calibrated against alone -- previously an uncovered gap for V3 legs, not
+    # exercised by this fixture at all. Value measured empirically from this exact
+    # fixture/mock (not hand-derived): 228 CU (CU_MARGIN_PER_CANDIDATE's 72 + 6 additional
+    # call_raw calls x cu_per_call=26 for the new tax probe).
+    assert report["cu_consumed"] == 228
     # This golden episode's peak_excess_bps (1621.88) is well under the
     # default max_excess_bps (5000), so it must NOT be excluded.
     assert report["excluded_implausible_excess_count"] == 0

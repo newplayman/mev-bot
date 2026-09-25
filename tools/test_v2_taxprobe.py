@@ -204,10 +204,18 @@ def test_v2_tax_probe_cache_hit_avoids_repeated_calls():
 
     balance_calls = [c for c in client.call_history if c[1].startswith(BALANCE_OF_SELECTOR)]
     probe_calls = [c for c in client.call_history if c[1].startswith(PROBE_TRANSFER_SELECTOR)]
-    # Exactly one slot-discovery call per unique token (WETH, USDG) and one probeTransfer
-    # call per unique (token, pool) pair, REGARDLESS of the 2 candidates sharing them.
+    # Exactly one slot-discovery call per unique token (WETH, USDG) -- the slot cache is
+    # shared across V2/V3/V4 probes (R15-TAXV34), so this count is unaffected by pool_v3
+    # (this fixture's own leg B, a real is_v3=True pool per _v3_meta) ALSO now getting a
+    # real V3 tax probe of its own.
     assert len(balance_calls) == 2, f"expected 2 slot-discovery calls (WETH, USDG) cached across candidates, got {len(balance_calls)}"
-    assert len(probe_calls) == 2, f"expected 2 probeTransfer calls (WETH->pool, USDG->pool) cached across candidates, got {len(probe_calls)}"
+    # R15-TAXV34: pool_b in this fixture is a real V3 pool (_v3_meta sets is_v3=True), so
+    # since that change it ALSO gets a real V3 transfer-tax probe of its own two tokens
+    # (WETH->pool_v3, USDG->pool_v3) -- previously an uncovered gap, now correctly probed
+    # -- on top of the V2 probe's own 2 calls (WETH->pool_v2, USDG->pool_v2), for 4 total.
+    # The count under test here (cache genuinely hit, not doubled by the 2nd candidate)
+    # still holds: 4 calls for 2 candidates x 2 leg-types x 2 tokens each, not 8.
+    assert len(probe_calls) == 4, f"expected 4 probeTransfer calls (WETH/USDG -> V2 pool, WETH/USDG -> V3 pool) cached across candidates, got {len(probe_calls)}"
 
 
 # ---------------------------------------------------------------------------

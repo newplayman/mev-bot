@@ -62,6 +62,45 @@ class MockAlchemyClient:
     def call_raw(self, method: str, params: list):
         self.call_raw_count += 1
         self.lane_cu_consumed += 25
+
+        # R15-TAXV34: this fixture's two pools are both is_v3=True, so as of the V3/V4
+        # transfer-tax probe extension they now ALSO get a real
+        # probe_storage_slot()/test_transfer_tax() call each (tools/r13h4_exec_sim.py) --
+        # previously an uncovered gap for V3 legs, not exercised by this fixture at all.
+        # This test suite is about checkpointing/resume/CU plumbing, not tax behavior, so
+        # simulate a clean 0%-tax response for both calls (slot 0, sent==received) rather
+        # than letting them fall through to the roundtrip-quoter's unrelated fixed
+        # response below, which would misparse into a false TAX_PROBE_FAILED/
+        # UNSUPPORTED_TRANSFER_TAX and silently change what this suite is testing.
+        if method == "eth_call" and params:
+            call_obj = params[0] if len(params) >= 1 else {}
+            data_norm = str(call_obj.get("data", "")).lower()
+            override = params[2] if len(params) >= 3 else None
+            to_norm = str(call_obj.get("to", "")).lower()
+            if data_norm.startswith("0x70a08231") and override and to_norm in override:
+                # balanceOf(target) under a slot-0 state override (probe_storage_slot's
+                # own first/standard slot guess) -- echo the overridden value back so
+                # slot discovery succeeds immediately at slot 0.
+                state_diff = override[to_norm].get("stateDiff", {})
+                addr_hex = "0x" + data_norm[-40:]
+                addr_b = bytes.fromhex(addr_hex[2:].zfill(40)).rjust(32, b"\x00")
+                slot_b = (0).to_bytes(32, "big")
+                # keccak256 -- mirrors probe_storage_slot's own slot-0 key derivation.
+                from Crypto.Hash import keccak as _keccak
+                k = _keccak.new(digest_bits=256)
+                k.update(addr_b + slot_b)
+                expected_key = "0x" + k.hexdigest()
+                for key, val_hex in state_diff.items():
+                    if key.lower() == expected_key:
+                        return {"ok": True, "result": val_hex}
+                return {"ok": True, "result": "0x" + "00" * 32}
+            if data_norm.startswith("0xd48dba97") and override:
+                # ExecSimArb.probeTransfer(token, recipient, amount) -> (sent, received),
+                # simulated as a clean 0% tax: received == sent == the probed amount.
+                body = data_norm[10:]
+                amount = int(body[128:192], 16)
+                return {"ok": True, "result": "0x" + hex(amount)[2:].zfill(64) + hex(amount)[2:].zfill(64)}
+
         # Mock successful 5-tuple output from UniversalOpportunityQuoter
         # amount_in, direction, leg1_out, leg2_out, gross_profit
         # (100000000, 0, 50000000000000000, 105000000, 5000000)
@@ -249,7 +288,15 @@ def test_resume_partial_skips_already_quoted_episodes(tmp_path: Path):
     # Exactly 3 newly quoted (ep_2, ep_3, ep_4); ep_0 and ep_1 were skipped!
     assert stats["newly_quoted_count"] == 3
     assert stats["resumed_count"] == 2
-    assert client.call_raw_count == 3  # Only 3 RPC quote calls made, ep_0 and ep_1 skipped!
+    # R15-TAXV34: get_test_resolved_pools()'s two pools are both is_v3=True with the same
+    # (WETH, USDG) token pair, so as of the V3 transfer-tax probe extension each NEWLY
+    # quoted candidate now also spends real probe_storage_slot()/test_transfer_tax() calls
+    # for both legs before ever reaching the 1 roundtrip-quoter call this test previously
+    # counted alone -- the resume-skip behavior under test (ep_0/ep_1 never re-probed) is
+    # unaffected; only the per-newly-quoted-candidate RPC count grew. Value measured
+    # empirically from this exact fixture/mock (not hand-derived): 9 calls for 3 newly
+    # quoted candidates, still ZERO calls attributable to the 2 resumed/skipped episodes.
+    assert client.call_raw_count == 9
 
     # Partial file must be preserved and now contain all 5
     assert partial_file.exists()
