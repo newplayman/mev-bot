@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -60,7 +61,21 @@ def main() -> None:
     p.add_argument("--eth-price-usd", type=float, default=None)
     p.add_argument("--base-fee-gwei", type=float, default=None)
     p.add_argument("--run-id", type=str, default="live")
+    p.add_argument(
+        "--bytecode-dir", type=Path, default=None,
+        help=(
+            "R16-SHADOWBC: directory with precompiled UniversalOpportunityQuoter.bin-runtime.hex "
+            "and ExecSimArb.bin-runtime.hex. When set, quoting/tax-probe bytecode is read from "
+            "these files instead of invoking solc -- for hosts (e.g. an ARM64 VPS) with no "
+            "working solc for these contracts. Sets RH_BYTECODE_DIR for the whole process; see "
+            "tools/radar_full_scanner.py:_read_precompiled_bytecode and "
+            "tools/r13h4_exec_sim.py:_read_precompiled_exec_sim_bytecode."
+        ),
+    )
     args = p.parse_args()
+
+    if args.bytecode_dir is not None:
+        os.environ["RH_BYTECODE_DIR"] = str(args.bytecode_dir)
 
     watchlist, watchlist_report = build_watchlist(args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume)
     print(f"[*] watchlist: {watchlist_report}")
