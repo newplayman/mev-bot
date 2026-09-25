@@ -164,6 +164,40 @@ necessary at all). Every report (dry-run and real) now persists
 gross_profit_usdg/net_profit_usdg/evidence_level/is_net_positive) bucketed
 by disposition (quoted/unquoted/implausible_excess/liquidity_filtered or
 their would_* dry-run equivalents), via episode_detail_record().
+
+R15-RADARFIX ("insufficient CU reservation" + "cross-workspace CU ledger"):
+two fixes to resident production defects.
+(a) The static CU_MARGIN_PER_CANDIDATE (72 CU) reservation quote_new_
+episodes() used to gate quoting understated real per-candidate cost
+(observed production ratios up to ~230 CU/candidate, and one run
+overshot cu_limit outright: cu_consumed=16244 > cu_limit=15000, see
+rh_radar_hourly_20260925T025256Z.json). quote_new_episodes() now reserves
+max(CU_MARGIN_PER_CANDIDATE floor, empirical_mean_cu_per_candidate *
+DEFAULT_CU_RESERVE_SAFETY_MARGIN) before EACH candidate, where
+empirical_mean_cu_per_candidate prefers this run's own running
+cu_consumed/quoted-so-far average (once available) and falls back to the
+mean of recent real hourly reports' own ratios for a cold start -- see
+estimate_cu_reserve_per_candidate() and load_recent_cu_per_candidate_
+samples(). Every report now persists cu_reserve_estimate (source/sample_n/
+empirical_mean_cu_per_candidate/reserve_cu) for audit visibility into what
+gated this run's truncation.
+(b) compute_monthly_cu_guard() previously read only THIS workspace's own
+--rpc-audit-file, undercounting a physical Alchemy key's true month-to-date
+usage whenever the same key was also used from a different checkout/
+worktree on this machine (a real, observed pattern -- see
+tools/cu_ledger.py and tools/cu_ledger_backfill.py). The guard now
+additionally consults a shared, flock-guarded, cross-workspace ledger
+(tools/cu_ledger.py, keyed by the key's ENVIRONMENT-VARIABLE NAME, e.g.
+"ATS_ALCHEMY_KEY1" -- never the key value) when --cu-ledger-file/
+--cu-ledger-key-env are configured, taking max(ledger_month_to_date_cu,
+single_file_month_to_date_cu) so an incomplete ledger can only correct the
+single-file figure upward, never down. Every guard result and report now
+carries ledger_status ("NOT_CONFIGURED" / "MISSING" / "ERROR" / "OK") so a
+reader can see whether the ledger was actually consulted, distinct from
+whether it happened to agree with the single-file figure. A real run
+records its own cu_consumed into the ledger after quoting (best-effort;
+failure is caught and reported via cu_ledger_write_status, never allowed to
+abort the run).
 """
 
 from __future__ import annotations
@@ -203,6 +237,7 @@ from tools.pool_liquidity_proxy import (
     min_pool_usd_volume_for_episode,
     save_state as save_liquidity_state,
 )
+from tools import cu_ledger
 
 DEFAULT_CURSOR_FILE = ROOT / "data" / "rh_radar_cursor.json"
 DEFAULT_HOURLY_DIR = ROOT / "reports" / "audit8" / "rh_radar" / "hourly"
@@ -224,6 +259,25 @@ REPORT_SCHEMA_VERSION = "ats-rh-radar-hourly/1.1"
 CU_MARGIN_PER_CANDIDATE = (
     CU_WEIGHTS.get("eth_getBlockByNumber", 20) + 2 * CU_WEIGHTS.get("eth_call", 26)
 )
+
+# R15-RADARFIX ("insufficient CU reservation" fix): production data showed
+# CU_MARGIN_PER_CANDIDATE above (72, derived from the 3-RPC-call model in
+# its own comment) is now a STALE floor, not the real per-candidate cost --
+# resident hourly reports observed cu_consumed/quoted_count ratios well
+# above 72 (e.g. rh_radar_hourly_20260924T200953Z.json: 16112 CU /
+# 70 quoted = 230.2 CU/candidate), most recently overshooting cu_limit
+# itself (rh_radar_hourly_20260925T025256Z.json: cu_consumed=16244 >
+# cu_limit=15000). quote_new_episodes() below no longer gates solely on
+# this static constant -- it reserves max(CU_MARGIN_PER_CANDIDATE,
+# empirical_mean_cu_per_candidate * DEFAULT_CU_RESERVE_SAFETY_MARGIN),
+# where empirical_mean_cu_per_candidate prefers THIS run's own running
+# cu_consumed/quoted_count (once at least one candidate has been quoted
+# this run) and falls back to the mean of recent real hourly reports'
+# cu_consumed/quoted_count for a cold start. CU_MARGIN_PER_CANDIDATE is
+# kept as the FLOOR (never reserve less than the documented 3-RPC-call
+# minimum), not replaced -- see estimate_cu_reserve_per_candidate().
+DEFAULT_CU_RESERVE_SAFETY_MARGIN = 1.15
+DEFAULT_CU_RESERVE_LOOKBACK_REPORTS = 5
 
 # Implausible-excess guard (added post r14/v2b merge; see module docstring
 # "ordering & budget waste guard" and "DEFAULT_MAX_EXCESS_BPS parameter
@@ -254,6 +308,22 @@ DEFAULT_MONTHLY_CU_GUARD_PCT = 55.0
 # from CU_MARGIN_PER_CANDIDATE (per-candidate cost) -- this is a whole-run
 # budget ceiling, matching this tool's own --cu-limit default.
 GUARD_FORCED_CU_LIMIT = 10000
+
+# R15-RADARFIX ("cross-workspace CU ledger" fix): compute_monthly_cu_guard()
+# previously read ONLY rpc_audit_file (this workspace's own
+# reports/audit8/RPC_REQUEST_AUDIT.jsonl), undercounting true month-to-date
+# usage against a physical Alchemy key whenever the SAME key is also used
+# from a different checkout/worktree (see tools/cu_ledger.py module
+# docstring and tools/cu_ledger_backfill.py for the investigation that
+# found this). DEFAULT_CU_LEDGER_KEY_ENV is the environment-variable NAME
+# (never the key value) tools.alchemy_audit_client.AlchemyAuditClient
+# resolves its key from in this tool's normal (non-BSC) usage -- see that
+# module's _load_key(), which tries ATS_ALCHEMY_KEY1 then
+# ATS_ALCHEMY_RH_KEY; both aliases resolve to the SAME physical key
+# (audit_entry["endpoint_alias"] == "alchemy-rh-key1" regardless of which
+# env var supplied it), so "ATS_ALCHEMY_KEY1" is used here as the single
+# canonical ledger identifier for that key.
+DEFAULT_CU_LEDGER_KEY_ENV = "ATS_ALCHEMY_KEY1"
 
 
 def split_by_max_excess_bps(
@@ -326,7 +396,7 @@ def compute_naive_implausible_diagnostic(
     }
 
 
-def compute_monthly_cu_guard(
+def _compute_monthly_cu_guard_from_audit_file(
     rpc_audit_path: Path,
     now_utc: datetime,
     guard_pct: float,
@@ -436,6 +506,105 @@ def compute_monthly_cu_guard(
         "threshold_cu": threshold_cu,
         "monthly_free_tier_cu": monthly_free_tier_cu,
         "lines_parsed": lines_parsed,
+    }
+
+
+def compute_monthly_cu_guard(
+    rpc_audit_path: Path,
+    now_utc: datetime,
+    guard_pct: float,
+    monthly_free_tier_cu: float = MONTHLY_FREE_TIER_CU,
+    ledger_file: Optional[Path] = None,
+    key_env: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    R15-RADARFIX wrapper around _compute_monthly_cu_guard_from_audit_file()
+    (the original, unchanged single-audit-file logic -- see its docstring
+    for the extrapolation arithmetic, which is identical here).
+
+    Every returned dict now also carries ledger_status / ledger_key_env /
+    ledger_month_to_date_cu:
+    - ledger_status="NOT_CONFIGURED": ledger_file or key_env was not
+      supplied by the caller (the pre-ledger default for anyone calling
+      this function directly, e.g. every existing unit test) -- the
+      ORIGINAL single-audit-file result is returned unchanged except for
+      these three added keys. This is the documented fallback path: "账本
+      缺失时回退到原逻辑".
+    - ledger_status="MISSING": ledger_file/key_env were supplied but
+      tools.cu_ledger.month_to_date() found no ledger file on disk yet
+      (e.g. before tools/cu_ledger_backfill.py --apply has ever run) --
+      same fallback: the single-audit-file result is used, unchanged.
+    - ledger_status="OK": the shared ledger has data for key_env this
+      month. month_to_date_cu becomes
+      max(ledger_month_to_date_cu, single_audit_file_month_to_date_cu) --
+      the max (not the ledger alone) so an incompletely-backfilled ledger
+      can never make the guard's month-to-date figure go DOWN relative to
+      what the single-file logic already knew; it can only correct the
+      single file's undercount upward when the ledger has seen more. All
+      other fields (days_elapsed/days_in_month/extrapolated_month_cu/
+      threshold_cu/guard_triggered) are recomputed from that combined
+      month_to_date_cu, exactly as the single-file path computes them from
+      its own month_to_date_cu.
+    - ledger_status="ERROR": ledger_file/key_env were supplied but reading
+      the ledger raised an exception -- treated exactly like "MISSING"
+      (fall back to the single-file result) since an unreadable ledger
+      must never be treated as "confirms over budget" any more than an
+      unreadable single audit file is (see the original docstring's
+      UNKNOWN-is-not-over-budget rule).
+    """
+    ledger_status = "NOT_CONFIGURED"
+    ledger_month_to_date_cu: Optional[float] = None
+    ledger_reason: Optional[str] = None
+
+    if ledger_file is not None and key_env is not None:
+        try:
+            ledger_result = cu_ledger.month_to_date(key_env, now_utc, ledger_file)
+            ledger_status = ledger_result["status"]
+            if ledger_status == "OK":
+                ledger_month_to_date_cu = ledger_result["month_to_date_cu"]
+            else:
+                ledger_reason = ledger_result.get("reason")
+        except Exception as e:
+            ledger_status = "ERROR"
+            ledger_reason = str(e)
+
+    single_file_guard = _compute_monthly_cu_guard_from_audit_file(
+        rpc_audit_path, now_utc, guard_pct, monthly_free_tier_cu
+    )
+
+    if ledger_status != "OK" or ledger_month_to_date_cu is None:
+        result = dict(single_file_guard)
+        result["ledger_status"] = ledger_status
+        result["ledger_key_env"] = key_env
+        result["ledger_month_to_date_cu"] = ledger_month_to_date_cu
+        if ledger_reason is not None:
+            result["ledger_reason"] = ledger_reason
+        return result
+
+    single_file_mtd = single_file_guard.get("month_to_date_cu") or 0.0
+    month_to_date_cu = max(ledger_month_to_date_cu, single_file_mtd)
+    days_in_month = monthrange(now_utc.year, now_utc.month)[1]
+    days_elapsed = max(1, now_utc.day)
+    extrapolated_month_cu = month_to_date_cu * (days_in_month / days_elapsed)
+    threshold_cu = (guard_pct / 100.0) * monthly_free_tier_cu
+    guard_triggered = extrapolated_month_cu > threshold_cu
+
+    return {
+        "status": "OK",
+        "reason": None,
+        "guard_pct": guard_pct,
+        "guard_triggered": guard_triggered,
+        "month_to_date_cu": month_to_date_cu,
+        "days_elapsed": days_elapsed,
+        "days_in_month": days_in_month,
+        "extrapolated_month_cu": extrapolated_month_cu,
+        "threshold_cu": threshold_cu,
+        "monthly_free_tier_cu": monthly_free_tier_cu,
+        "lines_parsed": single_file_guard.get("lines_parsed"),
+        "ledger_status": "OK",
+        "ledger_key_env": key_env,
+        "ledger_month_to_date_cu": ledger_month_to_date_cu,
+        "single_file_month_to_date_cu": single_file_mtd,
     }
 
 
@@ -628,21 +797,145 @@ def scan_new_episodes(
     return completed_episodes, raw_ticks, stale_ticks, duration_dist, dict(pair_counts)
 
 
+def load_recent_cu_per_candidate_samples(
+    hourly_dir: Path,
+    lookback_n: int,
+    exclude_report_path: Optional[Path] = None,
+) -> List[float]:
+    """
+    Reads up to lookback_n most-recent REAL (dry_run=False) hourly reports
+    under hourly_dir (rh_radar_hourly_*.json, newest-filename-first -- the
+    timestamp embedded in the filename is sortable), and returns one
+    observed (cu_consumed / quoted_count) ratio per report that has
+    quoted_count > 0. This is the "recent hourly reports" empirical source
+    estimate_cu_reserve_per_candidate() falls back to for a cold-start run
+    (one with no in-run quoted candidates yet).
+
+    A report that cannot be read/parsed, has dry_run=True, or has
+    quoted_count in (0, None) is simply skipped -- never fabricated as a 0
+    or a copy of some other report's ratio. exclude_report_path lets a
+    caller avoid reading a report path it knows is not yet a completed,
+    on-disk report (defensive; this function is always called BEFORE this
+    run's own report is written, so in practice there is nothing to
+    exclude, but the parameter keeps the function safe to reuse from
+    contexts, e.g. tests, that share a hourly_dir with an in-progress
+    write).
+    """
+    if lookback_n <= 0 or not hourly_dir.is_dir():
+        return []
+
+    paths = sorted(hourly_dir.glob("rh_radar_hourly_*.json"), reverse=True)
+    samples: List[float] = []
+    for p in paths:
+        if len(samples) >= lookback_n:
+            break
+        if exclude_report_path is not None:
+            try:
+                if p.resolve() == Path(exclude_report_path).resolve():
+                    continue
+            except OSError:
+                pass
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                rec = json.load(f)
+        except Exception:
+            continue
+        if rec.get("dry_run"):
+            continue
+        quoted_count = rec.get("quoted_count")
+        cu_consumed = rec.get("cu_consumed")
+        if not quoted_count or cu_consumed is None:
+            continue
+        try:
+            samples.append(float(cu_consumed) / float(quoted_count))
+        except (TypeError, ZeroDivisionError):
+            continue
+    return samples
+
+
+def estimate_cu_reserve_per_candidate(
+    historical_samples: List[float],
+    current_run_consumed: float,
+    current_run_quoted_count: int,
+    floor: float = CU_MARGIN_PER_CANDIDATE,
+    safety_margin: float = DEFAULT_CU_RESERVE_SAFETY_MARGIN,
+) -> Tuple[float, Dict[str, Any]]:
+    """
+    Returns (reserve_cu, detail): the CU quote_new_episodes() should reserve
+    for the NEXT candidate before calling execute_precision_quotes() again.
+
+    reserve_cu = max(floor, empirical_mean_cu_per_candidate * safety_margin)
+
+    empirical_mean_cu_per_candidate source, in priority order (never
+    blended/averaged across sources -- always exactly one, recorded in
+    detail["source"] so the choice is auditable):
+    1. "in_run_running_average": current_run_consumed /
+       current_run_quoted_count, once at least one candidate has actually
+       been quoted THIS run -- the most current, run-specific signal
+       (adapts immediately if e.g. R15-TAXV34's transfer-tax probing makes
+       this run's real per-candidate cost differ from history).
+    2. "historical_report_average": mean(historical_samples) -- recent real
+       hourly reports' own cu_consumed/quoted_count ratios -- used ONLY
+       before this run has quoted anything (current_run_quoted_count == 0),
+       i.e. the cold-start case where there is no in-run signal yet.
+    3. "floor_only": neither source has data (first candidate of a run with
+       an empty/unreadable hourly_dir) -- reserve_cu == floor exactly,
+       empirical_mean_cu_per_candidate is reported as 0.0 (not fabricated
+       as floor itself, so the report is honest about "no empirical signal
+       was available" rather than implying one was observed).
+    """
+    if current_run_quoted_count > 0:
+        empirical_mean = current_run_consumed / current_run_quoted_count
+        source = "in_run_running_average"
+        sample_n = current_run_quoted_count
+    elif historical_samples:
+        empirical_mean = sum(historical_samples) / len(historical_samples)
+        source = "historical_report_average"
+        sample_n = len(historical_samples)
+    else:
+        empirical_mean = 0.0
+        source = "floor_only"
+        sample_n = 0
+
+    reserve_cu = max(float(floor), empirical_mean * safety_margin)
+    detail = {
+        "source": source,
+        "sample_n": sample_n,
+        "empirical_mean_cu_per_candidate": round(empirical_mean, 4),
+        "safety_margin": safety_margin,
+        "floor": floor,
+        "reserve_cu": round(reserve_cu, 4),
+    }
+    return reserve_cu, detail
+
+
 def quote_new_episodes(
     sorted_episodes: List[Dict[str, Any]],
     client: Any,
     resolved_pools: Dict[str, Any],
     cu_limit: int,
     quoter_sol_file: Path = QUOTER_SOL_FILE,
-) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    historical_cu_per_candidate_samples: Optional[List[float]] = None,
+    cu_reserve_floor: float = CU_MARGIN_PER_CANDIDATE,
+    cu_reserve_safety_margin: float = DEFAULT_CU_RESERVE_SAFETY_MARGIN,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
     """
     Quotes sorted_episodes (expected pre-sorted descending by
     peak_excess_bps) strictly in the given order, one candidate at a time
     via execute_precision_quotes(client, [episode], resolved_pools, ...),
     stopping BEFORE any candidate whose call could push
-    client.lane_cu_consumed past cu_limit (checked against
-    CU_MARGIN_PER_CANDIDATE, the real fixed per-call cost -- see its
-    docstring/comment above).
+    client.lane_cu_consumed past cu_limit.
+
+    R15-RADARFIX: the stop check no longer gates on the static
+    CU_MARGIN_PER_CANDIDATE constant alone (production data showed it
+    underestimates real per-candidate cost -- see the constant's own
+    comment). Before EACH candidate, the reserve is recomputed via
+    estimate_cu_reserve_per_candidate() from this run's own running
+    cu_consumed/quoted-so-far (once available) or a recent-hourly-reports
+    historical average (cold start), floored at cu_reserve_floor and
+    inflated by cu_reserve_safety_margin. The stop condition is: if
+    client.lane_cu_consumed + reserve_cu > cu_limit, do not call
+    execute_precision_quotes() again.
 
     execute_precision_quotes() itself has no cu_limit parameter: R13-H3's
     Neyman sampler is what bounds its RPC volume upstream in
@@ -654,19 +947,41 @@ def quote_new_episodes(
     stock_arb_hourly.quote_candidate_episodes() gets from a single loop with
     an inline budget check.
 
-    Returns (quoted, unquoted) where quoted is the concatenation of every
-    execute_precision_quotes() result (regardless of on-chain outcome --
-    QUOTED / QUOTER_REVERT / V4_QUOTE_UNSUPPORTED / etc. are all "quoted" in
-    the sense that an on-chain query was attempted), and unquoted is the
-    tail of sorted_episodes that never got a call because the CU budget was
-    (or would have been) exhausted first.
+    Returns (quoted, unquoted, cu_reserve_estimate) where quoted is the
+    concatenation of every execute_precision_quotes() result (regardless of
+    on-chain outcome -- QUOTED / QUOTER_REVERT / V4_QUOTE_UNSUPPORTED / etc.
+    are all "quoted" in the sense that an on-chain query was attempted),
+    unquoted is the tail of sorted_episodes that never got a call because
+    the CU budget was (or would have been) exhausted first, and
+    cu_reserve_estimate is the LAST reserve-detail dict computed (i.e. the
+    one that governed the stop/continue decision for the final candidate
+    examined) -- persisted into the report for audit visibility into which
+    source/value gated this run's truncation.
     """
     quoted: List[Dict[str, Any]] = []
     unquoted: List[Dict[str, Any]] = []
     budget_exhausted = False
+    historical_samples = historical_cu_per_candidate_samples or []
+    last_reserve_detail: Dict[str, Any] = {
+        "source": "floor_only",
+        "sample_n": 0,
+        "empirical_mean_cu_per_candidate": 0.0,
+        "safety_margin": cu_reserve_safety_margin,
+        "floor": cu_reserve_floor,
+        "reserve_cu": round(float(cu_reserve_floor), 4),
+    }
 
     for ep in sorted_episodes:
-        if budget_exhausted or (client.lane_cu_consumed + CU_MARGIN_PER_CANDIDATE > cu_limit):
+        reserve_cu, reserve_detail = estimate_cu_reserve_per_candidate(
+            historical_samples,
+            client.lane_cu_consumed,
+            len(quoted),
+            floor=cu_reserve_floor,
+            safety_margin=cu_reserve_safety_margin,
+        )
+        last_reserve_detail = reserve_detail
+
+        if budget_exhausted or (client.lane_cu_consumed + reserve_cu > cu_limit):
             budget_exhausted = True
             ep_unquoted = dict(ep)
             ep_unquoted["unquoted_reason"] = "CU_LIMIT_EXHAUSTED"
@@ -682,7 +997,7 @@ def quote_new_episodes(
         )
         quoted.extend(results)
 
-    return quoted, unquoted
+    return quoted, unquoted, last_reserve_detail
 
 
 def _venue_combo(ep: Dict[str, Any]) -> str:
@@ -707,15 +1022,21 @@ def build_dry_run_report(
     registry_file: Path,
     cursor_file: Path,
     liquidity_state_file: Path,
+    cu_reserve_estimate: Dict[str, Any],
 ) -> Dict[str, Any]:
     """Zero-RPC preview report. Never calls execute_precision_quotes() or any
     client method; the "would-quote" split below is an ESTIMATE derived from
-    CU_MARGIN_PER_CANDIDATE, not an observed cost. sorted_episodes here is
-    already the max-excess-bps-filtered, min-pool-usd-volume-filtered,
-    descending-peak_excess_bps ranking (see run_incremental_hourly_rh_radar);
-    implausible_episodes and liquidity_filtered_episodes are the two
-    excluded tails, reported separately, never merged into would_skip."""
-    max_candidates_est = (cu_limit // CU_MARGIN_PER_CANDIDATE) if CU_MARGIN_PER_CANDIDATE > 0 else 0
+    cu_reserve_estimate["reserve_cu"] (R15-RADARFIX: a caller-computed,
+    empirical-history-based reserve -- see estimate_cu_reserve_per_candidate;
+    dry-run always uses its "historical_report_average"/"floor_only" source
+    since it never quotes, so there is no in-run signal), not an observed
+    cost. sorted_episodes here is already the max-excess-bps-filtered,
+    min-pool-usd-volume-filtered, descending-peak_excess_bps ranking (see
+    run_incremental_hourly_rh_radar); implausible_episodes and
+    liquidity_filtered_episodes are the two excluded tails, reported
+    separately, never merged into would_skip."""
+    cu_reserve_cu = cu_reserve_estimate["reserve_cu"]
+    max_candidates_est = int(cu_limit // cu_reserve_cu) if cu_reserve_cu > 0 else 0
     would_quote = sorted_episodes[:max_candidates_est]
     would_skip = sorted_episodes[max_candidates_est:]
 
@@ -747,7 +1068,8 @@ def build_dry_run_report(
         + (f", max peak_excess_bps among excluded={excluded_liquidity_filtered_max_bps}"
            if excluded_liquidity_filtered_max_bps is not None else "")
         + f"). Of the remaining {len(sorted_episodes)} candidate(s), estimated at most "
-        f"{max_candidates_est} fit within cu_limit={cu_limit} (estimated {CU_MARGIN_PER_CANDIDATE} CU/candidate): "
+        f"{max_candidates_est} fit within cu_limit={cu_limit} (estimated {cu_reserve_cu:.2f} CU/candidate, "
+        f"source={cu_reserve_estimate['source']}, sample_n={cu_reserve_estimate['sample_n']}): "
         f"would attempt to quote {len(would_quote)}, {len(would_skip)} would remain CU-unquoted. "
         f"Naive (uncapped) diagnostic: of the top {naive_diagnostic['naive_top_n_actual_count']} candidates "
         f"ranked without the excess cap, {naive_diagnostic['naive_top_n_implausible_count']} would have exceeded "
@@ -797,6 +1119,7 @@ def build_dry_run_report(
         "naive_diagnostic": naive_diagnostic,
         "cu_limit": cu_limit,
         "cu_margin_per_candidate_estimate": CU_MARGIN_PER_CANDIDATE,
+        "cu_reserve_estimate": cu_reserve_estimate,
         "monthly_cu_guard": cu_guard,
         "dry_run_estimated_max_candidates": max_candidates_est,
         "dry_run_would_quote_count": len(would_quote),
@@ -844,12 +1167,15 @@ def build_report(
     registry_file: Path,
     cursor_file: Path,
     liquidity_state_file: Path,
+    cu_reserve_estimate: Dict[str, Any],
 ) -> Dict[str, Any]:
     """unquoted here is strictly the CU-truncated tail of the ranked
     (<=max_excess_bps AND >=min_pool_usd_volume) queue -- implausible_episodes
     and liquidity_filtered_episodes (each excluded from ranking entirely, for
     a different reason) are reported separately and must never be folded
-    into unquoted."""
+    into unquoted. cu_reserve_estimate is the last per-candidate reserve
+    detail quote_new_episodes() computed (R15-RADARFIX) -- persisted for
+    audit visibility into what source/value gated this run's truncation."""
     v4_count = sum(1 for ep in all_episodes if ep.get("is_v4"))
     venue_counter: Counter[str] = Counter(_venue_combo(ep) for ep in all_episodes)
 
@@ -895,7 +1221,9 @@ def build_report(
         f"(min pool usd volume < {min_pool_usd_volume}"
         + (f", max peak_excess_bps among excluded={excluded_liquidity_filtered_max_bps}"
            if excluded_liquidity_filtered_max_bps is not None else "")
-        + f"). Quoted {len(quoted)} candidate(s) consuming {cu_consumed} of {cu_limit} CU budget; "
+        + f"). Quoted {len(quoted)} candidate(s) consuming {cu_consumed} of {cu_limit} CU budget "
+        f"(last CU reserve/candidate={cu_reserve_estimate['reserve_cu']:.2f}, "
+        f"source={cu_reserve_estimate['source']}, sample_n={cu_reserve_estimate['sample_n']}); "
         f"{net_positive_count} net-positive totaling {net_positive_sum_usdg} USDG; "
         f"{len(unquoted)} CU-unquoted "
         f"(max peak_excess_bps={unquoted_max_excess if unquoted_max_excess is not None else 'N/A'}). "
@@ -945,6 +1273,7 @@ def build_report(
         "unquoted_max_excess_bps": unquoted_max_excess,
         "cu_consumed": cu_consumed,
         "cu_limit": cu_limit,
+        "cu_reserve_estimate": cu_reserve_estimate,
         "monthly_cu_guard": cu_guard,
         "evidence_level": dict(evidence_counter),
         "episode_details": {
@@ -972,13 +1301,40 @@ def run_incremental_hourly_rh_radar(
     rpc_audit_file: Path = DEFAULT_RPC_AUDIT_FILE,
     client: Optional[Any] = None,
     guard_now_utc: Optional[datetime] = None,
+    cu_reserve_lookback_n: int = DEFAULT_CU_RESERVE_LOOKBACK_REPORTS,
+    cu_reserve_safety_margin: float = DEFAULT_CU_RESERVE_SAFETY_MARGIN,
+    cu_reserve_lookback_dir: Optional[Path] = None,
+    cu_ledger_file: Optional[Path] = None,
+    cu_ledger_key_env: str = DEFAULT_CU_LEDGER_KEY_ENV,
 ) -> Dict[str, Any]:
     """guard_now_utc: injectable "current time" for the monthly CU guard's
     month-to-date/extrapolation computation ONLY (defaults to real
     datetime.now(timezone.utc) when None). Does not affect the report's own
     timestamp_utc field or any cursor/state timestamps -- exists solely so
     tests can exercise the guard's month-boundary/extrapolation arithmetic
-    deterministically, independent of the real wall-clock date."""
+    deterministically, independent of the real wall-clock date.
+
+    cu_reserve_lookback_n / cu_reserve_safety_margin / cu_reserve_lookback_dir
+    (R15-RADARFIX): govern the empirical per-candidate CU reserve estimate
+    (see estimate_cu_reserve_per_candidate) used both to gate real quoting
+    (quote_new_episodes) and to preview dry-run's would-quote count.
+    cu_reserve_lookback_dir defaults to out_dir (this tool's own hourly
+    report directory -- the natural, always-available history source);
+    overridable so a test/caller can point it at a different directory of
+    recorded hourly reports without changing where THIS run's own report is
+    written.
+
+    cu_ledger_file / cu_ledger_key_env (R15-RADARFIX): when cu_ledger_file
+    is not None, compute_monthly_cu_guard() additionally consults the
+    shared cross-workspace ledger (tools/cu_ledger.py) for cu_ledger_key_env
+    (default "ATS_ALCHEMY_KEY1"), and a real (non-dry-run) run records its
+    own cu_consumed into that ledger after quoting. Defaults to None
+    (disabled) here so every existing direct caller -- unit tests included
+    -- keeps the pre-ledger, single-audit-file-only behavior deterministic
+    regardless of what a REAL shared ledger file on this machine currently
+    contains; main()/the CLI supplies the real default ledger path (see
+    tools.cu_ledger.DEFAULT_LEDGER_FILE) so production runs opt in
+    automatically without any test depending on that real path's state."""
     print("=" * 72)
     print(f"  R14-RADARHOURLY: Incremental Hourly Two-Pool/Cross-Pool Radar (CU Limit: {cu_limit}, dry_run={dry_run})")
     print("=" * 72)
@@ -1037,7 +1393,13 @@ def run_incremental_hourly_rh_radar(
     # way; only the EFFECT (forcing cu_limit down) matters for dry-run vs
     # real, and both branches below use effective_cu_limit consistently.
     effective_now_utc = guard_now_utc if guard_now_utc is not None else datetime.now(timezone.utc)
-    cu_guard = compute_monthly_cu_guard(rpc_audit_file, effective_now_utc, monthly_cu_guard_pct)
+    cu_guard = compute_monthly_cu_guard(
+        rpc_audit_file,
+        effective_now_utc,
+        monthly_cu_guard_pct,
+        ledger_file=cu_ledger_file,
+        key_env=cu_ledger_key_env,
+    )
     effective_cu_limit = cu_limit
     if cu_guard.get("status") == "OK" and cu_guard.get("guard_triggered"):
         effective_cu_limit = min(cu_limit, GUARD_FORCED_CU_LIMIT)
@@ -1049,9 +1411,27 @@ def run_incremental_hourly_rh_radar(
     elif cu_guard.get("status") == "UNKNOWN":
         print(f"[!] Monthly CU guard status UNKNOWN ({cu_guard.get('reason')}); cu_limit NOT downgraded.")
 
-    max_candidates_est = (
-        effective_cu_limit // CU_MARGIN_PER_CANDIDATE
-    ) if CU_MARGIN_PER_CANDIDATE > 0 else 0
+    # R15-RADARFIX: historical per-candidate CU samples (recent real hourly
+    # reports' own cu_consumed/quoted_count ratios), read once here from
+    # cu_reserve_lookback_dir (defaults to out_dir). Used as the cold-start
+    # fallback source for BOTH the dry-run preview's estimate below and the
+    # real quote_new_episodes() loop's per-candidate reserve (see
+    # estimate_cu_reserve_per_candidate).
+    lookback_dir = cu_reserve_lookback_dir if cu_reserve_lookback_dir is not None else out_dir
+    historical_cu_samples = load_recent_cu_per_candidate_samples(lookback_dir, cu_reserve_lookback_n)
+
+    # naive_diagnostic's naive_top_n uses the SAME candidate-count estimate
+    # the dry-run preview reports (cold-start: no in-run quoting has
+    # happened yet at this point in either branch), so the two stay
+    # consistent with each other.
+    preview_reserve_cu, preview_reserve_detail = estimate_cu_reserve_per_candidate(
+        historical_cu_samples,
+        current_run_consumed=0,
+        current_run_quoted_count=0,
+        floor=CU_MARGIN_PER_CANDIDATE,
+        safety_margin=cu_reserve_safety_margin,
+    )
+    max_candidates_est = int(effective_cu_limit // preview_reserve_cu) if preview_reserve_cu > 0 else 0
     naive_diagnostic = compute_naive_implausible_diagnostic(all_episodes, max_candidates_est, max_excess_bps)
 
     prior_max_block = cursor.get("max_block_seen", 0)
@@ -1092,14 +1472,18 @@ def run_incremental_hourly_rh_radar(
             registry_file=registry_file,
             cursor_file=cursor_file,
             liquidity_state_file=liquidity_state_file,
+            cu_reserve_estimate=preview_reserve_detail,
         )
     else:
         active_client = client if client is not None else AlchemyAuditClient()
-        quoted, unquoted = quote_new_episodes(
+        quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
             sorted_episodes=sorted_episodes,
             client=active_client,
             resolved_pools=resolved_pools,
             cu_limit=effective_cu_limit,
+            historical_cu_per_candidate_samples=historical_cu_samples,
+            cu_reserve_floor=CU_MARGIN_PER_CANDIDATE,
+            cu_reserve_safety_margin=cu_reserve_safety_margin,
         )
         report = build_report(
             new_segments=new_segments,
@@ -1121,7 +1505,30 @@ def run_incremental_hourly_rh_radar(
             registry_file=registry_file,
             cursor_file=cursor_file,
             liquidity_state_file=liquidity_state_file,
+            cu_reserve_estimate=cu_reserve_estimate,
         )
+
+        # R15-RADARFIX: keep the shared cross-workspace CU ledger current so
+        # FUTURE runs' compute_monthly_cu_guard() (here or from any other
+        # workspace importing tools/cu_ledger.py) see this run's real
+        # consumption. Best-effort: a ledger write failure must never abort
+        # or corrupt this run's own report/cursor -- it is caught and
+        # recorded in the report's own cu_ledger_write_status field, never
+        # silently swallowed.
+        if cu_ledger_file is not None:
+            try:
+                cu_ledger.record(
+                    cu_ledger_key_env,
+                    report["cu_consumed"],
+                    source=str(report_path),
+                    ts=effective_now_utc,
+                    ledger_file=cu_ledger_file,
+                )
+                report["cu_ledger_write_status"] = "OK"
+            except Exception as e:
+                report["cu_ledger_write_status"] = f"ERROR: {e}"
+        else:
+            report["cu_ledger_write_status"] = "SKIPPED_NOT_CONFIGURED"
 
         # Only a real (non-dry-run) run advances the cursor or persists
         # liquidity_state: scanning newly sealed segments is 0 CU regardless
@@ -1222,6 +1629,51 @@ def main():
         default=str(DEFAULT_RPC_AUDIT_FILE),
         help="Path to RPC_REQUEST_AUDIT.jsonl used by the monthly CU guard.",
     )
+    parser.add_argument(
+        "--cu-reserve-lookback-n",
+        type=int,
+        default=DEFAULT_CU_RESERVE_LOOKBACK_REPORTS,
+        help=(
+            "R15-RADARFIX: number of recent real hourly reports (from --out-dir) whose "
+            "cu_consumed/quoted_count ratio feeds the cold-start (no in-run quoting yet) "
+            "empirical per-candidate CU reserve estimate. "
+            f"Default {DEFAULT_CU_RESERVE_LOOKBACK_REPORTS}."
+        ),
+    )
+    parser.add_argument(
+        "--cu-reserve-safety-margin",
+        type=float,
+        default=DEFAULT_CU_RESERVE_SAFETY_MARGIN,
+        help=(
+            "R15-RADARFIX: per-candidate CU reserve = max(CU_MARGIN_PER_CANDIDATE floor, "
+            "empirical_mean_cu_per_candidate * this margin). "
+            f"Default {DEFAULT_CU_RESERVE_SAFETY_MARGIN}."
+        ),
+    )
+    parser.add_argument(
+        "--cu-ledger-file",
+        type=str,
+        default=str(cu_ledger.DEFAULT_LEDGER_FILE),
+        help=(
+            "R15-RADARFIX: path to the shared cross-workspace CU ledger (tools/cu_ledger.py). "
+            "The monthly CU guard additionally consults this ledger for --cu-ledger-key-env "
+            "(taking max(ledger, this workspace's own --rpc-audit-file) so an incomplete "
+            "ledger can never under-report relative to the pre-ledger single-file logic), and "
+            "a real (non-dry-run) run records its own cu_consumed into it after quoting. Pass "
+            'an empty string ("") to disable the ledger entirely and fall back to the original '
+            f"single-audit-file-only guard. Default {cu_ledger.DEFAULT_LEDGER_FILE}."
+        ),
+    )
+    parser.add_argument(
+        "--cu-ledger-key-env",
+        type=str,
+        default=DEFAULT_CU_LEDGER_KEY_ENV,
+        help=(
+            "R15-RADARFIX: the API key's environment-variable NAME (never the key value) "
+            "this run's CU consumption is attributed to in the shared ledger. "
+            f"Default {DEFAULT_CU_LEDGER_KEY_ENV}."
+        ),
+    )
     args = parser.parse_args()
 
     run_incremental_hourly_rh_radar(
@@ -1237,6 +1689,10 @@ def main():
         liquidity_state_file=Path(args.liquidity_state),
         monthly_cu_guard_pct=args.monthly_cu_guard_pct,
         rpc_audit_file=Path(args.rpc_audit_file),
+        cu_reserve_lookback_n=args.cu_reserve_lookback_n,
+        cu_reserve_safety_margin=args.cu_reserve_safety_margin,
+        cu_ledger_file=Path(args.cu_ledger_file) if args.cu_ledger_file else None,
+        cu_ledger_key_env=args.cu_ledger_key_env,
     )
 
 
