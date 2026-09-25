@@ -255,6 +255,10 @@ from tools.pool_liquidity_proxy import (
     save_state as save_liquidity_state,
 )
 from tools import cu_ledger
+# R15-TAXCACHE: persistent cross-round/cross-candidate cache for the V2/V3/V4
+# transfer-tax probe -- see tools/rh_tax_probe_cache.py's module docstring for the
+# ~230 -> ~618.87 CU/candidate regression this closes.
+from tools import rh_tax_probe_cache
 
 DEFAULT_CURSOR_FILE = ROOT / "data" / "rh_radar_cursor.json"
 DEFAULT_HOURLY_DIR = ROOT / "reports" / "audit8" / "rh_radar" / "hourly"
@@ -347,6 +351,12 @@ GUARD_FORCED_CU_LIMIT = 10000
 # env var supplied it), so "ATS_ALCHEMY_KEY1" is used here as the single
 # canonical ledger identifier for that key.
 DEFAULT_CU_LEDGER_KEY_ENV = "ATS_ALCHEMY_KEY1"
+
+# R15-TAXCACHE: default path for the persistent transfer-tax-probe cache -- same
+# ATS_TAX_PROBE_CACHE_FILE env-var-override / explicit-argument precedent as
+# tools/cu_ledger.py's DEFAULT_LEDGER_FILE, re-exported here so this CLI's --help
+# shows the real default without importing tools.rh_tax_probe_cache twice.
+DEFAULT_TAX_PROBE_CACHE_FILE = rh_tax_probe_cache.DEFAULT_CACHE_FILE
 
 
 def split_by_max_excess_bps(
@@ -1206,7 +1216,9 @@ def quote_new_episodes(
     historical_cu_per_candidate_samples: Optional[List[float]] = None,
     cu_reserve_floor: float = CU_MARGIN_PER_CANDIDATE,
     cu_reserve_safety_margin: float = DEFAULT_CU_RESERVE_SAFETY_MARGIN,
-) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
+    tax_probe_cache: Optional[Dict[str, Any]] = None,
+    tax_result_ttl_seconds: float = rh_tax_probe_cache.DEFAULT_TAX_RESULT_TTL_SECONDS,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any], Dict[str, Any]]:
     """
     Quotes sorted_episodes (expected pre-sorted descending by
     peak_excess_bps) strictly in the given order, one candidate at a time
@@ -1259,6 +1271,25 @@ def quote_new_episodes(
         "reserve_cu": round(float(cu_reserve_floor), 4),
     }
 
+    # R15-TAXCACHE: this loop calls execute_precision_quotes() once PER CANDIDATE (see
+    # this function's own docstring above), so the tax_probe_cache dict -- passed by
+    # reference, mutated in place by each call's internal probe_transfer_tax_cached() --
+    # is what lets slot/tax-result hits carry over from one candidate to the next WITHIN
+    # this run, on top of carrying over ACROSS hourly runs via the caller's load/save of
+    # the same on-disk file. Each call's own tax_probe_cache_stats sub-dict is summed
+    # here into cache_stats_totals rather than kept per-candidate, since the report only
+    # needs this run's aggregate hit rate / CU-saved estimate, not a per-episode
+    # breakdown.
+    cache_stats_totals: Dict[str, Any] = {
+        "tax_result_cache_hits": 0,
+        "tax_result_cache_misses": 0,
+        "slot_cache_hits": 0,
+        "slot_cache_misses": 0,
+        "slot_cache_invalidations": 0,
+        "cu_saved_estimate_cu": 0.0,
+        "cu_saved_estimate_measured_calls": 0,
+    }
+
     for ep in sorted_episodes:
         reserve_cu, reserve_detail = estimate_cu_reserve_per_candidate(
             historical_samples,
@@ -1282,10 +1313,37 @@ def quote_new_episodes(
             resolved_pools=resolved_pools,
             checkpoint_path=None,
             quoter_sol_file=quoter_sol_file,
+            tax_probe_cache=tax_probe_cache,
+            tax_result_ttl_seconds=tax_result_ttl_seconds,
         )
         quoted.extend(results)
 
-    return quoted, unquoted, last_reserve_detail
+        cand_cache_stats = _stats.get("tax_probe_cache_stats") or {}
+        cache_stats_totals["tax_result_cache_hits"] += cand_cache_stats.get("tax_result_cache_hits", 0)
+        cache_stats_totals["tax_result_cache_misses"] += cand_cache_stats.get("tax_result_cache_misses", 0)
+        cache_stats_totals["slot_cache_hits"] += cand_cache_stats.get("slot_cache_hits", 0)
+        cache_stats_totals["slot_cache_misses"] += cand_cache_stats.get("slot_cache_misses", 0)
+        cache_stats_totals["slot_cache_invalidations"] += cand_cache_stats.get("slot_cache_invalidations", 0)
+        if cand_cache_stats.get("cu_saved_estimate_cu") is not None:
+            cache_stats_totals["cu_saved_estimate_cu"] += cand_cache_stats["cu_saved_estimate_cu"]
+            cache_stats_totals["cu_saved_estimate_measured_calls"] += 1
+
+    tax_lookups = cache_stats_totals["tax_result_cache_hits"] + cache_stats_totals["tax_result_cache_misses"]
+    if tax_lookups == 0:
+        cache_stats_totals["cache_hit_rate"] = None
+        cache_stats_totals["cache_hit_rate_status"] = "DEGENERATE: tax_result_cache_hits + tax_result_cache_misses == 0 this run (no V2/V3/V4 leg reached the tax probe)"
+    else:
+        cache_stats_totals["cache_hit_rate"] = round(cache_stats_totals["tax_result_cache_hits"] / tax_lookups, 4)
+        cache_stats_totals["cache_hit_rate_status"] = "OK"
+    if cache_stats_totals["cu_saved_estimate_measured_calls"] == 0:
+        cache_stats_totals["cu_saved_estimate_cu"] = None
+        cache_stats_totals["cu_saved_estimate_status"] = "UNMEASURED: no candidate this run produced a measured cu_saved_estimate_cu"
+    else:
+        cache_stats_totals["cu_saved_estimate_cu"] = round(cache_stats_totals["cu_saved_estimate_cu"], 2)
+        cache_stats_totals["cu_saved_estimate_status"] = "OK"
+    cache_stats_totals["tax_probe_cache_enabled"] = tax_probe_cache is not None
+
+    return quoted, unquoted, last_reserve_detail, cache_stats_totals
 
 
 def _venue_combo(ep: Dict[str, Any]) -> str:
@@ -1594,6 +1652,13 @@ def run_incremental_hourly_rh_radar(
     cu_reserve_lookback_dir: Optional[Path] = None,
     cu_ledger_file: Optional[Path] = None,
     cu_ledger_key_env: str = DEFAULT_CU_LEDGER_KEY_ENV,
+    # R15-TAXCACHE: mirrors cu_ledger_file's own precedent immediately above --
+    # function-level default is None (disabled/isolated, so a direct call from a test or
+    # another workspace never touches the real default cache file by accident); the real
+    # production default (DEFAULT_TAX_PROBE_CACHE_FILE) is applied only at the CLI layer
+    # (main()'s --tax-probe-cache-file argparse default), exactly like --cu-ledger-file.
+    tax_probe_cache_file: Optional[Path] = None,
+    tax_result_ttl_seconds: float = rh_tax_probe_cache.DEFAULT_TAX_RESULT_TTL_SECONDS,
 ) -> Dict[str, Any]:
     """guard_now_utc: injectable "current time" for the monthly CU guard's
     month-to-date/extrapolation computation ONLY (defaults to real
@@ -1764,7 +1829,19 @@ def run_incremental_hourly_rh_radar(
         )
     else:
         active_client = client if client is not None else AlchemyAuditClient()
-        quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+
+        # R15-TAXCACHE: load the persistent transfer-tax-probe cache once before this
+        # run's candidate loop (tax_probe_cache_file may be None -- explicitly disabled
+        # by a caller -- in which case tax_probe_cache_obj stays None and
+        # quote_new_episodes()/execute_precision_quotes() fall back to the pre-
+        # R15-TAXCACHE fresh-every-candidate behavior). load_cache() never raises (a
+        # missing/corrupt file yields an empty working cache), so this can never abort
+        # an otherwise-successful run.
+        tax_probe_cache_obj = None
+        if tax_probe_cache_file is not None:
+            tax_probe_cache_obj = rh_tax_probe_cache.load_cache(Path(tax_probe_cache_file))
+
+        quoted, unquoted, cu_reserve_estimate, tax_probe_cache_run_stats = quote_new_episodes(
             sorted_episodes=sorted_episodes,
             client=active_client,
             resolved_pools=resolved_pools,
@@ -1772,7 +1849,17 @@ def run_incremental_hourly_rh_radar(
             historical_cu_per_candidate_samples=historical_cu_samples,
             cu_reserve_floor=CU_MARGIN_PER_CANDIDATE,
             cu_reserve_safety_margin=cu_reserve_safety_margin,
+            tax_probe_cache=tax_probe_cache_obj,
+            tax_result_ttl_seconds=tax_result_ttl_seconds,
         )
+
+        tax_probe_cache_write_status = "SKIPPED_NOT_CONFIGURED"
+        if tax_probe_cache_file is not None:
+            try:
+                rh_tax_probe_cache.save_cache_atomic(tax_probe_cache_obj, Path(tax_probe_cache_file))
+                tax_probe_cache_write_status = "OK"
+            except Exception as e:
+                tax_probe_cache_write_status = f"ERROR: {e}"
         report = build_report(
             new_segments=new_segments,
             all_episodes=all_episodes,
@@ -1817,6 +1904,16 @@ def run_incremental_hourly_rh_radar(
                 report["cu_ledger_write_status"] = f"ERROR: {e}"
         else:
             report["cu_ledger_write_status"] = "SKIPPED_NOT_CONFIGURED"
+
+        # R15-TAXCACHE: cache hit rate / CU-saved estimate for this run (see
+        # quote_new_episodes()'s own docstring for how cache_hit_rate_status/
+        # cu_saved_estimate_status get set to a DEGENERATE/UNMEASURED reason instead of a
+        # fabricated number when the relevant denominator is 0), plus the persistent
+        # cache's own write status -- same best-effort, never-abort-the-run discipline as
+        # cu_ledger_write_status above.
+        report["tax_probe_cache"] = dict(tax_probe_cache_run_stats)
+        report["tax_probe_cache"]["cache_file"] = str(tax_probe_cache_file) if tax_probe_cache_file is not None else None
+        report["tax_probe_cache"]["write_status"] = tax_probe_cache_write_status
 
         # Only a real (non-dry-run) run advances the cursor or persists
         # liquidity_state: scanning newly sealed segments is 0 CU regardless
@@ -1962,6 +2059,32 @@ def main():
             f"Default {DEFAULT_CU_LEDGER_KEY_ENV}."
         ),
     )
+    parser.add_argument(
+        "--tax-probe-cache-file",
+        type=str,
+        default=str(DEFAULT_TAX_PROBE_CACHE_FILE),
+        help=(
+            "R15-TAXCACHE: path to the persistent, cross-round transfer-tax-probe cache "
+            "(tools/rh_tax_probe_cache.py) -- closes the ~230 -> ~618.87 CU/candidate "
+            "regression R15-TAXV34 (PR #39) introduced by letting a token's known balance "
+            "storage slot and (token, recipient) tax verdict survive across candidates in "
+            "this run AND across hourly runs, instead of being re-probed from scratch every "
+            "time. Pass an empty string (\"\") to disable it entirely and fall back to the "
+            f"pre-R15-TAXCACHE fresh-every-run behavior. Default {DEFAULT_TAX_PROBE_CACHE_FILE}."
+        ),
+    )
+    parser.add_argument(
+        "--tax-result-ttl-seconds",
+        type=float,
+        default=rh_tax_probe_cache.DEFAULT_TAX_RESULT_TTL_SECONDS,
+        help=(
+            "R15-TAXCACHE: max age (seconds) a cached (token, recipient) tax verdict is "
+            "trusted before being treated as a miss and re-probed fresh. The balance-"
+            "storage-slot half of the cache has no TTL (see tools/rh_tax_probe_cache.py's "
+            f"module docstring for why). Default {rh_tax_probe_cache.DEFAULT_TAX_RESULT_TTL_SECONDS} "
+            "(24 hours)."
+        ),
+    )
     args = parser.parse_args()
 
     run_incremental_hourly_rh_radar(
@@ -1981,6 +2104,8 @@ def main():
         cu_reserve_safety_margin=args.cu_reserve_safety_margin,
         cu_ledger_file=Path(args.cu_ledger_file) if args.cu_ledger_file else None,
         cu_ledger_key_env=args.cu_ledger_key_env,
+        tax_probe_cache_file=Path(args.tax_probe_cache_file) if args.tax_probe_cache_file else None,
+        tax_result_ttl_seconds=args.tax_result_ttl_seconds,
     )
 
 

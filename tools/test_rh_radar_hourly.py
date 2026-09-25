@@ -320,7 +320,7 @@ def test_cu_truncation_stops_when_budget_filled():
     # CU_MARGIN_PER_CANDIDATE here since MockRHQuoterClient costs exactly
     # that per candidate) -- i.e. bit-identical to the pre-R15-RADARFIX
     # static-constant behavior this test originally asserted.
-    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+    quoted, unquoted, cu_reserve_estimate, _tax_probe_cache_stats = quote_new_episodes(
         sorted_episodes=episodes,
         client=client,
         resolved_pools={},
@@ -345,7 +345,7 @@ def test_cu_truncation_stops_when_budget_filled():
 def test_cu_truncation_with_zero_budget_quotes_nothing():
     episodes = [_make_synthetic_episode(1, 500.0)]
     client = MockRHQuoterClient()
-    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+    quoted, unquoted, cu_reserve_estimate, _tax_probe_cache_stats = quote_new_episodes(
         sorted_episodes=episodes, client=client, resolved_pools={}, cu_limit=0
     )
     assert quoted == []
@@ -378,7 +378,7 @@ def test_cu_reserve_safety_margin_stops_earlier_than_static_floor():
     client = MockRHQuoterClient()
     cu_limit = 3 * CU_MARGIN_PER_CANDIDATE  # exactly enough for 3 under margin=1.0, NOT under 1.15
 
-    quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+    quoted, unquoted, cu_reserve_estimate, _tax_probe_cache_stats = quote_new_episodes(
         sorted_episodes=episodes,
         client=client,
         resolved_pools={},
@@ -1332,7 +1332,7 @@ def test_r15_radarfix_offline_replay_latest_round_now_stays_within_cu_limit(tmp_
         def __init__(self, cost):
             self.cost = cost
 
-        def __call__(self, client, sampled_candidates, resolved_pools, checkpoint_path, quoter_sol_file):
+        def __call__(self, client, sampled_candidates, resolved_pools, checkpoint_path, quoter_sol_file, tax_probe_cache=None, tax_result_ttl_seconds=None):
             client.lane_cu_consumed += self.cost
             ep = sampled_candidates[0]
             return [dict(ep, status="QUOTED", evidence_level="QUOTED")], {}
@@ -1343,7 +1343,7 @@ def test_r15_radarfix_offline_replay_latest_round_now_stays_within_cu_limit(tmp_
     rh_radar_hourly_mod.execute_precision_quotes = _StubExecute(real_avg_cu_per_candidate)
     try:
         client = ReplayClient()
-        quoted, unquoted, cu_reserve_estimate = quote_new_episodes(
+        quoted, unquoted, cu_reserve_estimate, _tax_probe_cache_stats = quote_new_episodes(
             sorted_episodes=episodes,
             client=client,
             resolved_pools={},

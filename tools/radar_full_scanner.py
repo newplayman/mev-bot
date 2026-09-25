@@ -67,6 +67,12 @@ from tools.r13h4_exec_sim import (
 # tools/flash_simulation.py does not import anything from this module, so this import
 # creates no cycle.
 from tools.flash_simulation import V4_POOL_MANAGER_ADDRESS
+# R15-TAXCACHE: persistent, cross-round cache for the same probe mechanism -- see
+# tools/rh_tax_probe_cache.py's module docstring for the full problem statement
+# (execute_precision_quotes()'s own in-memory caches are recreated empty on every
+# call, and tools/rh_radar_hourly.py calls it once PER CANDIDATE, so they saved
+# nothing across an hourly run's candidates, let alone across hourly runs).
+from tools import rh_tax_probe_cache as tax_probe_cache_mod
 # R14-LIQSCAN: tools/pool_liquidity_proxy.py itself imports FROM this module
 # (normalize_token_addr, parse_pool_price_from_log, decode_v4_swap_log, WETH_ADDR,
 # USDG_ADDR, USDC_ADDR, POOL_WETH_USDG) -- an eager, module-level import of it HERE
@@ -386,6 +392,152 @@ def probe_v4_token_transfer_to_poolmanager(
 
     deficit_bps = (sent - received) / sent * 10000.0
     return {"status": "OK", "sent": sent, "received": received, "deficit_bps": deficit_bps}
+
+
+
+def probe_transfer_tax_cached(
+    probe_fn: Any,
+    recipient_kind: str,
+    client: Any,
+    exec_sim_bytecode: str,
+    token_addr: str,
+    recipient_addr: str,
+    local_slot_cache: Dict[str, Tuple[Optional[int], str]],
+    local_result_cache: Dict[Tuple[str, str], Dict[str, Any]],
+    persistent_cache: Optional[Dict[str, Any]],
+    rule_version: int,
+    probe_amount: int,
+    tax_result_ttl_seconds: float,
+    cache_stats: Dict[str, Any],
+    probed_at_block: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    R15-TAXCACHE: wraps probe_v2_token_transfer_to_pool/probe_v3_token_transfer_to_pool/
+    probe_v4_token_transfer_to_poolmanager (passed as `probe_fn`, called as
+    probe_fn(client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache=...,
+    probe_amount=...) for V2/V3, or probe_fn(client, exec_sim_bytecode, token_addr,
+    slot_cache=..., probe_amount=...) for V4 -- callers pass a functools.partial or
+    lambda that already fixes the recipient_addr-less V4 signature) with two layers of
+    caching, in this priority order:
+
+    1. `local_result_cache` (the existing WITHIN-THIS-CALL in-memory cache, keyed
+       (token, recipient) exactly as before R15-TAXCACHE): unchanged behavior, a hit
+       here is not counted in cache_stats since it predates this feature and reflects no
+       cross-round/cross-candidate saving.
+    2. `persistent_cache` (tools/rh_tax_probe_cache.py's on-disk structure, possibly
+       shared across every candidate in this run AND across hourly runs -- see that
+       module's docstring): a fresh (TTL + rule_version matching) tax-result hit skips
+       BOTH the storage-slot search and the transfer probe entirely. A slot-only hit
+       (no fresh tax-result entry for this exact (token, recipient_kind, recipient), but
+       a persistent slot IS known for this token) seeds `local_slot_cache` before calling
+       probe_fn, so probe_fn's own `if token_norm not in slot_cache` check skips the
+       ~25-eth_call probe_storage_slot() search but a real test_transfer_tax() call is
+       still made (this token/recipient combination has never been measured, or its
+       cached entry expired/changed rule_version).
+
+    If a probe that used a PERSISTENT (not freshly-probed-this-call) slot comes back
+    TAX_PROBE_FAILED (sent==0/malformed -- see probe_v2_token_transfer_to_pool's
+    docstring), the cached slot is presumed stale (a genuine storage-layout change, or an
+    earlier bad probe that should never have been cached) and probe_transfer_tax_cached
+    invalidates it from BOTH local_slot_cache and persistent_cache, then retries once
+    with a forced fresh probe_storage_slot() search. This retry happens at most once per
+    call (never an unbounded loop): if the fresh probe also fails, that TAX_PROBE_FAILED
+    result is returned as-is (and, per put_tax_result()'s own rule, is not persisted --
+    next round retries fresh).
+
+    A successful (status == "OK") result is written back to persistent_cache: the slot
+    (if this call newly probed one, or to refresh probed_at_block/probed_at_utc even for
+    a slot that was already a persistent hit) and the tax result (token, recipient_kind,
+    recipient) -> result under the current rule_version.
+
+    cache_stats (mutated in place) accumulates, for the whole execute_precision_quotes()
+    call:
+    - "tax_result_cache_hits" / "tax_result_cache_misses"
+    - "slot_cache_hits" / "slot_cache_misses" (a "miss" here means probe_fn had to run
+      probe_storage_slot() for real -- either no persistent slot existed, or the
+      persistent slot was just invalidated by the sent==0 retry path)
+    - "slot_cache_invalidations" (count of the sent==0-on-cached-slot retry path)
+    - "observed_slot_probe_cu_deltas": a list of REAL client.lane_cu_consumed deltas
+      measured around each actual fresh probe_storage_slot()-triggering probe_fn call
+      this run (used both to update persistent_cache's meta ring buffer and to compute
+      this run's own cu_saved_estimate_cu -- see execute_precision_quotes()'s stats
+      assembly for how these are turned into a number, never a hardcoded constant).
+
+    persistent_cache may be None (feature disabled / no cache file configured): in that
+    case this function behaves exactly as the pre-R15-TAXCACHE inline code did --
+    local_result_cache only, no persistent read/write, no stats accumulated beyond what
+    local_result_cache already implies (cache_stats' persistent-* counters simply never
+    increment).
+    """
+    cache_key = (token_addr.lower(), recipient_addr.lower())
+    if cache_key in local_result_cache:
+        return local_result_cache[cache_key]
+
+    if persistent_cache is None:
+        result = probe_fn(client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache=local_slot_cache, probe_amount=probe_amount)
+        local_result_cache[cache_key] = result
+        return result
+
+    cached_result = tax_probe_cache_mod.get_cached_tax_result(
+        persistent_cache, token_addr, recipient_kind, recipient_addr, rule_version, tax_result_ttl_seconds,
+    )
+    if cached_result is not None:
+        cache_stats["tax_result_cache_hits"] += 1
+        local_result_cache[cache_key] = cached_result
+        return cached_result
+    cache_stats["tax_result_cache_misses"] += 1
+
+    token_norm = token_addr.lower()
+    used_persistent_slot = False
+    if token_norm not in local_slot_cache:
+        persistent_slot = tax_probe_cache_mod.get_cached_slot(persistent_cache, token_addr)
+        if persistent_slot is not None:
+            local_slot_cache[token_norm] = persistent_slot
+            used_persistent_slot = True
+            cache_stats["slot_cache_hits"] += 1
+
+    cu_before = getattr(client, "lane_cu_consumed", None)
+    slot_freshly_probed = token_norm not in local_slot_cache
+    result = probe_fn(client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache=local_slot_cache, probe_amount=probe_amount)
+    if slot_freshly_probed:
+        cache_stats["slot_cache_misses"] += 1
+        cu_after = getattr(client, "lane_cu_consumed", None)
+        if cu_before is not None and cu_after is not None and cu_after >= cu_before:
+            cache_stats["observed_slot_probe_cu_deltas"].append(float(cu_after - cu_before))
+
+    if result.get("status") == "TAX_PROBE_FAILED" and used_persistent_slot:
+        # The cached slot just failed a real measurement -- do not keep trusting it.
+        tax_probe_cache_mod.invalidate_slot(persistent_cache, token_addr)
+        local_slot_cache.pop(token_norm, None)
+        cache_stats["slot_cache_invalidations"] += 1
+        cu_before = getattr(client, "lane_cu_consumed", None)
+        result = probe_fn(client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache=local_slot_cache, probe_amount=probe_amount)
+        cache_stats["slot_cache_misses"] += 1
+        cu_after = getattr(client, "lane_cu_consumed", None)
+        if cu_before is not None and cu_after is not None and cu_after >= cu_before:
+            cache_stats["observed_slot_probe_cu_deltas"].append(float(cu_after - cu_before))
+
+    if result.get("status") == "OK":
+        slot_num, slot_key = local_slot_cache.get(token_norm, (None, None))
+        if slot_num is not None and slot_key:
+            tax_probe_cache_mod.put_slot(persistent_cache, token_addr, slot_num, slot_key, probed_at_block=probed_at_block)
+        tax_probe_cache_mod.put_tax_result(persistent_cache, token_addr, recipient_kind, recipient_addr, rule_version, result)
+
+    local_result_cache[cache_key] = result
+    return result
+
+
+def _v4_probe_fn_adapter(client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache, probe_amount):
+    """
+    Adapts probe_v4_token_transfer_to_poolmanager's signature (no recipient_addr -- see
+    its own docstring: the recipient is always V4_POOL_MANAGER_ADDRESS) to the
+    (client, exec_sim_bytecode, token_addr, recipient_addr, slot_cache=..., probe_amount=...)
+    shape probe_transfer_tax_cached() calls uniformly for V2/V3/V4. `recipient_addr` is
+    accepted and ignored (the caller always passes V4_POOL_MANAGER_ADDRESS for it, which
+    is exactly what probe_v4_token_transfer_to_poolmanager itself hardcodes internally,
+    so nothing is lost by ignoring the parameter here).
+    """
+    return probe_v4_token_transfer_to_poolmanager(client, exec_sim_bytecode, token_addr, slot_cache=slot_cache, probe_amount=probe_amount)
 
 
 def calc_selector(sig: str) -> str:
@@ -1559,6 +1711,8 @@ def execute_precision_quotes(
     v2_min_depth_usd: float = V2_MIN_DEPTH_USD_DEFAULT,
     v2_tax_probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
     v2_tax_tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
+    tax_probe_cache: Optional[Dict[str, Any]] = None,
+    tax_result_ttl_seconds: float = tax_probe_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Executes precision on-chain quotes on sampled candidates at open_block blockHash.
@@ -1606,6 +1760,22 @@ def execute_precision_quotes(
     v2_reserve_cache: Dict[Tuple[str, str], Optional[Tuple[int, int]]] = {}
     v2_tax_slot_cache: Dict[str, Tuple[Optional[int], str]] = {}
     v2_tax_probe_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    # R15-TAXCACHE: tax_probe_cache is the OPTIONAL persistent, cross-round/cross-
+    # candidate structure from tools/rh_tax_probe_cache.py (None disables it entirely --
+    # probe_transfer_tax_cached() then behaves exactly as the pre-R15-TAXCACHE inline
+    # code did). tax_probe_cache_stats accumulates real hit/miss/invalidation counts and
+    # observed CU deltas for THIS call only; the caller (run_full_radar() or
+    # tools/rh_radar_hourly.py's quote_new_episodes(), which calls this function once per
+    # candidate) is responsible for persisting tax_probe_cache back to disk and for
+    # merging tax_probe_cache_stats across repeated calls if it makes more than one.
+    tax_probe_cache_stats: Dict[str, Any] = {
+        "tax_result_cache_hits": 0,
+        "tax_result_cache_misses": 0,
+        "slot_cache_hits": 0,
+        "slot_cache_misses": 0,
+        "slot_cache_invalidations": 0,
+        "observed_slot_probe_cu_deltas": [],
+    }
     # R15-TAXV34: separate result caches for V3/V4, keyed (token, recipient) exactly like
     # v2_tax_probe_cache -- but they deliberately SHARE v2_tax_slot_cache above (the
     # storage slot is a token-only property, independent of venue/recipient). V4's
@@ -2003,19 +2173,22 @@ def execute_precision_quotes(
                 if not tok_norm:
                     continue
 
-                cache_key = (tok_norm, pool_leg)
-                if cache_key in v2_tax_probe_cache:
-                    probe_result = v2_tax_probe_cache[cache_key]
-                else:
-                    probe_result = probe_v2_token_transfer_to_pool(
-                        client=client,
-                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
-                        token_addr=tok_norm,
-                        recipient_addr=pool_leg,
-                        slot_cache=v2_tax_slot_cache,
-                        probe_amount=v2_tax_probe_amount,
-                    )
-                    v2_tax_probe_cache[cache_key] = probe_result
+                probe_result = probe_transfer_tax_cached(
+                    probe_fn=probe_v2_token_transfer_to_pool,
+                    recipient_kind="V2_PAIR",
+                    client=client,
+                    exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                    token_addr=tok_norm,
+                    recipient_addr=pool_leg,
+                    local_slot_cache=v2_tax_slot_cache,
+                    local_result_cache=v2_tax_probe_cache,
+                    persistent_cache=tax_probe_cache,
+                    rule_version=V2_TAX_PROBE_RULE_VERSION,
+                    probe_amount=v2_tax_probe_amount,
+                    tax_result_ttl_seconds=tax_result_ttl_seconds,
+                    cache_stats=tax_probe_cache_stats,
+                    probed_at_block=b_num,
+                )
 
                 token_stats = v2_tax_exclusions_by_token.setdefault(
                     tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
@@ -2088,19 +2261,22 @@ def execute_precision_quotes(
                 if not tok_norm:
                     continue
 
-                cache_key = (tok_norm, pool_leg)
-                if cache_key in v3_tax_probe_cache:
-                    probe_result = v3_tax_probe_cache[cache_key]
-                else:
-                    probe_result = probe_v3_token_transfer_to_pool(
-                        client=client,
-                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
-                        token_addr=tok_norm,
-                        recipient_addr=pool_leg,
-                        slot_cache=v2_tax_slot_cache,
-                        probe_amount=v2_tax_probe_amount,
-                    )
-                    v3_tax_probe_cache[cache_key] = probe_result
+                probe_result = probe_transfer_tax_cached(
+                    probe_fn=probe_v3_token_transfer_to_pool,
+                    recipient_kind="V3_POOL",
+                    client=client,
+                    exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                    token_addr=tok_norm,
+                    recipient_addr=pool_leg,
+                    local_slot_cache=v2_tax_slot_cache,
+                    local_result_cache=v3_tax_probe_cache,
+                    persistent_cache=tax_probe_cache,
+                    rule_version=TAXV34_PROBE_RULE_VERSION,
+                    probe_amount=v2_tax_probe_amount,
+                    tax_result_ttl_seconds=tax_result_ttl_seconds,
+                    cache_stats=tax_probe_cache_stats,
+                    probed_at_block=b_num,
+                )
 
                 token_stats = v3_tax_exclusions_by_token.setdefault(
                     tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
@@ -2172,18 +2348,22 @@ def execute_precision_quotes(
                 if not tok_norm or tok_norm == ETH_ZERO_ADDR:
                     continue
 
-                cache_key = (tok_norm, V4_POOL_MANAGER_ADDRESS)
-                if cache_key in v4_tax_probe_cache:
-                    probe_result = v4_tax_probe_cache[cache_key]
-                else:
-                    probe_result = probe_v4_token_transfer_to_poolmanager(
-                        client=client,
-                        exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
-                        token_addr=tok_norm,
-                        slot_cache=v2_tax_slot_cache,
-                        probe_amount=v2_tax_probe_amount,
-                    )
-                    v4_tax_probe_cache[cache_key] = probe_result
+                probe_result = probe_transfer_tax_cached(
+                    probe_fn=_v4_probe_fn_adapter,
+                    recipient_kind="V4_POOLMANAGER",
+                    client=client,
+                    exec_sim_bytecode=get_cached_exec_sim_runtime_bytecode(),
+                    token_addr=tok_norm,
+                    recipient_addr=V4_POOL_MANAGER_ADDRESS,
+                    local_slot_cache=v2_tax_slot_cache,
+                    local_result_cache=v4_tax_probe_cache,
+                    persistent_cache=tax_probe_cache,
+                    rule_version=TAXV34_PROBE_RULE_VERSION,
+                    probe_amount=v2_tax_probe_amount,
+                    tax_result_ttl_seconds=tax_result_ttl_seconds,
+                    cache_stats=tax_probe_cache_stats,
+                    probed_at_block=b_num,
+                )
 
                 token_stats = v4_tax_exclusions_by_token.setdefault(
                     tok_norm, {"excluded_count": 0, "probe_failed_count": 0, "samples": []}
@@ -2492,6 +2672,77 @@ def execute_precision_quotes(
         "net_positive_percentage_incl_v2_inferred": f"{(net_positive_count_incl_v2_inferred / n_total * 100):.2f}%" if n_total else "0.00%",
         "net_profit_distribution_incl_v2_inferred": compute_distribution(net_profits_incl_v2_inferred),
     }
+
+    # R15-TAXCACHE: fold real hit/miss/invalidation counts (and an honestly-derived CU
+    # savings estimate) into the report. cache_hit_rate's denominator is the number of
+    # (token, recipient_kind, recipient) tax-result lookups actually attempted this call
+    # (hits + misses) -- when that is 0 (e.g. no V2/V3/V4 leg ever reached the tax probe
+    # this call, such as a batch excluded earlier by the depth gate), the rate is
+    # reported as None with an explicit DEGENERATE reason rather than a fabricated 0.0 or
+    # 1.0, per this task's anti-fabrication requirement that a near-zero denominator be
+    # flagged and excluded from any overall verdict, never silently folded in.
+    tax_hits = tax_probe_cache_stats["tax_result_cache_hits"]
+    tax_misses = tax_probe_cache_stats["tax_result_cache_misses"]
+    tax_lookups = tax_hits + tax_misses
+    slot_hits = tax_probe_cache_stats["slot_cache_hits"]
+    slot_misses = tax_probe_cache_stats["slot_cache_misses"]
+    observed_deltas = tax_probe_cache_stats["observed_slot_probe_cu_deltas"]
+
+    if tax_probe_cache is not None:
+        for delta in observed_deltas:
+            tax_probe_cache_mod.record_observed_slot_probe_cu(tax_probe_cache, delta)
+
+    if tax_lookups == 0:
+        cache_hit_rate = None
+        cache_hit_rate_status = "DEGENERATE: tax_result_cache_hits + tax_result_cache_misses == 0 (no V2/V3/V4 leg reached the tax probe this call)"
+    else:
+        cache_hit_rate = round(tax_hits / tax_lookups, 4)
+        cache_hit_rate_status = "OK"
+
+    # cu_saved_estimate_cu: for each tax-result hit, the full slot-search + transfer-test
+    # cost was avoided; for each slot-only hit (a fresh transfer test still ran), only the
+    # slot-search cost was avoided. The transfer-test cost itself is an exact known
+    # constant (CU_WEIGHTS["eth_call"], one eth_call -- see tools/alchemy_audit_client.py)
+    # never an estimate. The slot-search cost is NOT a constant (probe_storage_slot makes
+    # up to ~25 eth_calls, stopping as soon as it finds the slot) -- it is taken from this
+    # call's own real observed_slot_probe_cu_deltas average when at least one fresh slot
+    # probe happened this call, else from tax_probe_cache's persisted historical average
+    # (tools/rh_tax_probe_cache.py's meta.observed_slot_probe_cu_avg, itself built only
+    # from real past measurements), else left unmeasured (no estimate fabricated).
+    eth_call_cu = 26  # tools/alchemy_audit_client.py CU_WEIGHTS["eth_call"] -- exact, not estimated
+    if observed_deltas:
+        slot_probe_cu_avg = sum(observed_deltas) / len(observed_deltas)
+        slot_probe_cu_avg_source = "this_call_observed"
+    elif tax_probe_cache is not None and tax_probe_cache.get("meta", {}).get("observed_slot_probe_cu_avg") is not None:
+        slot_probe_cu_avg = tax_probe_cache["meta"]["observed_slot_probe_cu_avg"]
+        slot_probe_cu_avg_source = "persistent_cache_historical_average"
+    else:
+        slot_probe_cu_avg = None
+        slot_probe_cu_avg_source = "UNMEASURED: no fresh slot probe observed this call or in cache history"
+
+    if slot_probe_cu_avg is None:
+        cu_saved_estimate_cu = None
+        cu_saved_estimate_status = "UNMEASURED: no real slot-probe CU cost observed yet this call or in cache history"
+    else:
+        cu_saved_estimate_cu = round(tax_hits * (slot_probe_cu_avg + eth_call_cu) + slot_hits * slot_probe_cu_avg, 2)
+        cu_saved_estimate_status = "OK"
+
+    stats["tax_probe_cache_stats"] = {
+        "tax_result_cache_hits": tax_hits,
+        "tax_result_cache_misses": tax_misses,
+        "slot_cache_hits": slot_hits,
+        "slot_cache_misses": slot_misses,
+        "slot_cache_invalidations": tax_probe_cache_stats["slot_cache_invalidations"],
+        "cache_hit_rate": cache_hit_rate,
+        "cache_hit_rate_status": cache_hit_rate_status,
+        "cu_saved_estimate_cu": cu_saved_estimate_cu,
+        "cu_saved_estimate_status": cu_saved_estimate_status,
+        "slot_probe_cu_avg_used": slot_probe_cu_avg,
+        "slot_probe_cu_avg_source": slot_probe_cu_avg_source,
+        "eth_call_cu_weight": eth_call_cu,
+        "tax_probe_cache_enabled": tax_probe_cache is not None,
+    }
+
     return quoted_results, stats
 
 
@@ -2680,8 +2931,20 @@ def run_full_radar(
     v2_tax_tolerance_bps: float = V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT,
     min_pool_usd_volume: float = MIN_POOL_USD_VOLUME_DEFAULT,
     liquidity_state_file: Optional[Path] = None,
+    tax_probe_cache_file: Optional[Path] = None,
+    tax_result_ttl_seconds: float = tax_probe_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
 ) -> Dict[str, Any]:
-    """Main pipeline execution for R13-H3 Full Market Opportunity Radar."""
+    """Main pipeline execution for R13-H3 Full Market Opportunity Radar.
+
+    R15-TAXCACHE: tax_probe_cache_file (None by default -- opt-in, so existing callers/
+    tests that never pass it keep the pre-R15-TAXCACHE fresh-every-run behavior exactly)
+    points at a tools/rh_tax_probe_cache.py persistent cache file. When set, it is loaded
+    once before precision quoting, threaded into execute_precision_quotes() so every
+    candidate in this batch shares it, and saved back to disk (atomically) once quoting
+    finishes -- a save failure is recorded in tax_probe_cache_write_status, never allowed
+    to crash an otherwise-successful run, mirroring cu_ledger_write_status's existing
+    pattern in tools/rh_radar_hourly.py.
+    """
     print("=" * 70)
     print("  ATS R13-H3: Full Market Opportunity Radar (Neyman Tail Stratification)")
     print("=" * 70)
@@ -2830,6 +3093,10 @@ def run_full_radar(
     # 7. Precision quoting
     if client is None:
         client = AlchemyAuditClient()
+    tax_probe_cache_obj = None
+    if tax_probe_cache_file is not None:
+        tax_probe_cache_obj = tax_probe_cache_mod.load_cache(Path(tax_probe_cache_file))
+
     quoted_results, quote_stats = execute_precision_quotes(
         client=client,
         sampled_candidates=sampled_candidates,
@@ -2842,7 +3109,17 @@ def run_full_radar(
         v2_min_depth_usd=v2_min_depth_usd,
         v2_tax_probe_amount=v2_tax_probe_amount,
         v2_tax_tolerance_bps=v2_tax_tolerance_bps,
+        tax_probe_cache=tax_probe_cache_obj,
+        tax_result_ttl_seconds=tax_result_ttl_seconds,
     )
+
+    tax_probe_cache_write_status = "SKIPPED_NOT_CONFIGURED"
+    if tax_probe_cache_file is not None:
+        try:
+            tax_probe_cache_mod.save_cache_atomic(tax_probe_cache_obj, Path(tax_probe_cache_file))
+            tax_probe_cache_write_status = "OK"
+        except Exception as e:
+            tax_probe_cache_write_status = f"ERROR: {e}"
 
     # 8. Persist quote details BEFORE extrapolation (so quotes are NEVER lost even on unhandled crash)
     valid_samples = [qr for qr in quoted_results if qr.get("status") == "QUOTED"][:3]
@@ -2900,6 +3177,7 @@ def run_full_radar(
         "strata_breakdown_table": [],
         "audit_verification_samples": audit_samples,
         "rpc_cu_consumed_by_lane": client.lane_cu_consumed,
+        "tax_probe_cache_write_status": tax_probe_cache_write_status,
         "sampled_episodes": quoted_results,
     }
     output_report.parent.mkdir(parents=True, exist_ok=True)
@@ -3081,6 +3359,7 @@ def run_full_radar(
         "strata_breakdown_table": extrapolation_results["strata_breakdown"] if extrapolation_results else [],
         "audit_verification_samples": audit_samples,
         "rpc_cu_consumed_by_lane": client.lane_cu_consumed,
+        "tax_probe_cache_write_status": tax_probe_cache_write_status,
         "sampled_episodes": quoted_results,
     }
 
@@ -3143,6 +3422,16 @@ if __name__ == "__main__":
                               "this run's one-shot liquidity computation from (and write the updated state "
                               "back to) -- never required; omitted, this run computes liquidity fresh over "
                               "the full --raw-dir every time.")
+    parser.add_argument("--tax-probe-cache-file", type=Path, default=None,
+                         help="R15-TAXCACHE: optional path to a persistent cross-round transfer-tax-probe "
+                              "cache (tools/rh_tax_probe_cache.py). Omitted (default): disabled, this run's "
+                              "tax probes are fresh every time, exactly as before R15-TAXCACHE. Set it to "
+                              "reuse a token's known balance-storage slot and (token, recipient) tax verdict "
+                              "across runs -- see tools/rh_tax_probe_cache.py's module docstring.")
+    parser.add_argument("--tax-result-ttl-seconds", type=float, default=tax_probe_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
+                         help="R15-TAXCACHE: max age (seconds) a cached (token, recipient) tax verdict is "
+                              "trusted before being treated as a miss and re-probed. Only relevant when "
+                              "--tax-probe-cache-file is set.")
     args = parser.parse_args()
 
     try:
@@ -3166,6 +3455,8 @@ if __name__ == "__main__":
             v2_tax_tolerance_bps=args.v2_tax_tolerance_bps,
             min_pool_usd_volume=args.min_pool_usd_volume,
             liquidity_state_file=args.liquidity_state,
+            tax_probe_cache_file=args.tax_probe_cache_file,
+            tax_result_ttl_seconds=args.tax_result_ttl_seconds,
         )
     except PreflightError as pe:
         print(f"[!] PREFLIGHT ERROR:\n{pe}", file=sys.stderr)
