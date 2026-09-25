@@ -1,0 +1,980 @@
+{
+  "schema_version": "bsc-latency-capture/1.0",
+  "task_code": "R15-BSCLAT",
+  "generated_at_utc": "2026-09-25T13:06:22.282851Z",
+  "source_strict_file": "/home/u00/r14_artifacts/bscstrict/BSC_REALIZED_STRICT_R15e.json",
+  "source_strict_file_note": "R15f.json existed at run time but its events_sample held only 200/13499 closed-loop-candidate records and lacked the tx_from/tx_to/gas fields this analysis requires, so R15e.json (full 11622-record events_sample, matching the task's stated 8366-positive/+1308.26 USD figures exactly) was used instead. This is a real limitation of the input data available at run time, not a preference.",
+  "coverage": {
+    "start_block": 123797708,
+    "end_block": 123931778,
+    "block_span": 134071,
+    "start_ts_utc": "2026-09-24T17:34:02+00:00",
+    "end_ts_utc": "2026-09-25T10:19:46+00:00",
+    "covered_hours": 14.4731,
+    "covered_hours_naive_span": 16.7622,
+    "coverage_gap_threshold_sec": 300.0,
+    "coverage_intervals": [
+      {
+        "start_block": 123797708,
+        "end_block": 123808730,
+        "start_ts_utc": "2026-09-24T17:34:02+00:00",
+        "end_ts_utc": "2026-09-24T18:56:42+00:00",
+        "hours": 1.3778
+      },
+      {
+        "start_block": 123827043,
+        "end_block": 123931778,
+        "start_ts_utc": "2026-09-24T21:14:03+00:00",
+        "end_ts_utc": "2026-09-25T10:19:46+00:00",
+        "hours": 13.0953
+      }
+    ],
+    "coverage_gaps": [
+      {
+        "gap_start_utc": "2026-09-24T18:56:42+00:00",
+        "gap_end_utc": "2026-09-24T21:14:03+00:00",
+        "gap_seconds": 8241,
+        "gap_start_block": 123808730,
+        "gap_end_block": 123827043
+      }
+    ],
+    "segment_files": [
+      "segment_20260924_17_seq0001.jsonl.gz.sealed",
+      "segment_20260924_18_seq0002.jsonl.gz.sealed",
+      "segment_20260924_18_seq0003.jsonl.gz.sealed",
+      "segment_20260924_19_seq0004.jsonl.gz.sealed",
+      "segment_20260924_21_seq0005.jsonl.gz.sealed",
+      "segment_20260924_22_seq0006.jsonl.gz.sealed",
+      "segment_20260924_22_seq0007.jsonl.gz.sealed",
+      "segment_20260924_23_seq0008.jsonl.gz.sealed",
+      "segment_20260925_00_seq0009.jsonl.gz.sealed",
+      "segment_20260925_01_seq0010.jsonl.gz.sealed",
+      "segment_20260925_02_seq0011.jsonl.gz.sealed",
+      "segment_20260925_03_seq0012.jsonl.gz.sealed",
+      "segment_20260925_03_seq0014.jsonl.gz.sealed",
+      "segment_20260925_04_seq0013.jsonl.gz.sealed",
+      "segment_20260925_04_seq0015.jsonl.gz.sealed",
+      "segment_20260925_05_seq0016.jsonl.gz.sealed",
+      "segment_20260925_06_seq0017.jsonl.gz.sealed",
+      "segment_20260925_07_seq0018.jsonl.gz.sealed",
+      "segment_20260925_07_seq0020.jsonl.gz.sealed",
+      "segment_20260925_08_seq0019.jsonl.gz.sealed",
+      "segment_20260925_08_seq0021.jsonl.gz.sealed",
+      "segment_20260925_09_seq0022.jsonl.gz.sealed",
+      "segment_20260925_09_seq0023.jsonl.gz.sealed",
+      "segment_20260925_10_seq0024.jsonl.gz.sealed"
+    ],
+    "segment_read_reports": [
+      {
+        "filename": "segment_20260924_17_seq0001.jsonl.gz.sealed",
+        "lines_read": 84150,
+        "logs_read": 80688,
+        "headers_read": 3462,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260924_18_seq0002.jsonl.gz.sealed",
+        "lines_read": 108679,
+        "logs_read": 103594,
+        "headers_read": 5085,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260924_18_seq0003.jsonl.gz.sealed",
+        "lines_read": 64930,
+        "logs_read": 62470,
+        "headers_read": 2460,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260924_19_seq0004.jsonl.gz.sealed",
+        "lines_read": 587,
+        "logs_read": 587,
+        "headers_read": 0,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260924_21_seq0005.jsonl.gz.sealed",
+        "lines_read": 139405,
+        "logs_read": 133279,
+        "headers_read": 6126,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260924_22_seq0006.jsonl.gz.sealed",
+        "lines_read": 74176,
+        "logs_read": 71725,
+        "headers_read": 2451,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260924_22_seq0007.jsonl.gz.sealed",
+        "lines_read": 142156,
+        "logs_read": 136621,
+        "headers_read": 5535,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260924_23_seq0008.jsonl.gz.sealed",
+        "lines_read": 224074,
+        "logs_read": 216084,
+        "headers_read": 7990,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_00_seq0009.jsonl.gz.sealed",
+        "lines_read": 280394,
+        "logs_read": 272399,
+        "headers_read": 7995,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_01_seq0010.jsonl.gz.sealed",
+        "lines_read": 306123,
+        "logs_read": 298125,
+        "headers_read": 7998,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_02_seq0011.jsonl.gz.sealed",
+        "lines_read": 448318,
+        "logs_read": 440335,
+        "headers_read": 7983,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_03_seq0012.jsonl.gz.sealed",
+        "lines_read": 341110,
+        "logs_read": 333121,
+        "headers_read": 7989,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_03_seq0014.jsonl.gz.sealed",
+        "lines_read": 1,
+        "logs_read": 0,
+        "headers_read": 1,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_04_seq0013.jsonl.gz.sealed",
+        "lines_read": 5,
+        "logs_read": 5,
+        "headers_read": 0,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_04_seq0015.jsonl.gz.sealed",
+        "lines_read": 338318,
+        "logs_read": 330323,
+        "headers_read": 7995,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_05_seq0016.jsonl.gz.sealed",
+        "lines_read": 363462,
+        "logs_read": 355464,
+        "headers_read": 7998,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_06_seq0017.jsonl.gz.sealed",
+        "lines_read": 355665,
+        "logs_read": 347683,
+        "headers_read": 7982,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_07_seq0018.jsonl.gz.sealed",
+        "lines_read": 316558,
+        "logs_read": 308564,
+        "headers_read": 7994,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_07_seq0020.jsonl.gz.sealed",
+        "lines_read": 1,
+        "logs_read": 0,
+        "headers_read": 1,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_08_seq0019.jsonl.gz.sealed",
+        "lines_read": 21,
+        "logs_read": 21,
+        "headers_read": 0,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_08_seq0021.jsonl.gz.sealed",
+        "lines_read": 336188,
+        "logs_read": 328192,
+        "headers_read": 7996,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_09_seq0022.jsonl.gz.sealed",
+        "lines_read": 250056,
+        "logs_read": 244423,
+        "headers_read": 5633,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260925_09_seq0023.jsonl.gz.sealed",
+        "lines_read": 72787,
+        "logs_read": 70437,
+        "headers_read": 2350,
+        "read_error": null,
+        "truncated": false
+      },
+      {
+        "filename": "segment_20260925_10_seq0024.jsonl.gz.sealed",
+        "lines_read": 101119,
+        "logs_read": 98484,
+        "headers_read": 2635,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      }
+    ],
+    "truncated_segment_count": 5,
+    "truncated_segments": [
+      {
+        "filename": "segment_20260924_18_seq0002.jsonl.gz.sealed",
+        "lines_read": 108679,
+        "logs_read": 103594,
+        "headers_read": 5085,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260924_19_seq0004.jsonl.gz.sealed",
+        "lines_read": 587,
+        "logs_read": 587,
+        "headers_read": 0,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260924_22_seq0006.jsonl.gz.sealed",
+        "lines_read": 74176,
+        "logs_read": 71725,
+        "headers_read": 2451,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260925_09_seq0022.jsonl.gz.sealed",
+        "lines_read": 250056,
+        "logs_read": 244423,
+        "headers_read": 5633,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      },
+      {
+        "filename": "segment_20260925_10_seq0024.jsonl.gz.sealed",
+        "lines_read": 101119,
+        "logs_read": 98484,
+        "headers_read": 2635,
+        "read_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+        "truncated": true
+      }
+    ],
+    "chunk_size_segments": 5,
+    "cross_chunk_split_tx_count": 7507,
+    "cross_chunk_split_tx_hashes_sample": [
+      "0x000314373342c1c8fe7e2627fee7101d937753e7bf307db5d2124e4f60848004",
+      "0x00031f5c3339615a801c6df5f86aaa7bf72bd15ba30d1b6ffa50784eeda085f4",
+      "0x0008a5d0e2b4c320c3e58f6851b426716f2428a366aae07f9da491fb7cc58456",
+      "0x0020d265da7d512c6aee28f857659da7693ebf069f9c51cf2f1e03364292c64d",
+      "0x00284fa41604a5de11e37760d7fd1c987b2081e94f30f6ec04384f36bd2a26b3",
+      "0x0048f60e8b63421c2c79bfaa1287b65fc47177272dd2d4800c6b45795532a798",
+      "0x00542535004634b12a993d91437a20da28cf291ab8b2fe086c5929b4c737bca6",
+      "0x005505c02603ef7d6c2b22e772350345d99535a5abca539063d3f53af61e2264",
+      "0x00609de4cd5be534c8a9de389d867dcd89b3c7c7debc16f421ea1b075a105bb5",
+      "0x0063fadc4be89501b0a7fe1a52fc6bf78c4910fbbba49b5aebf6fae38719a080",
+      "0x006864e62927cbf7152202c67d465ee50db2ffd24b1abb49f4cd9777139f7b45",
+      "0x007889f0056d65abd0bcc4eafb2c76039a60bb6e62639889771a840232a24c98",
+      "0x00838dc9d6ae165d18f9a7ba2e8c05990e8f19386547f2e8b65a56ade6f88149",
+      "0x0083a8fe397a8f100329edeae7a26e9f3513d4de740551e841815ca7bdd1926b",
+      "0x0087a8cb351dbd0b70f455e56785189c59d434fcfae1e8fbd8ada9baa23cede1",
+      "0x008e49a5017444eb6a2b899420df5ea9be28561864da65089f41a3e222bbc117",
+      "0x00a4850457871b8947a6448068880a0d654d9a2d2011683b61af5052a91ea738",
+      "0x00a6c2b184b84e265c92ddb5da57192b5024738e029a240438e294b2a45f4208",
+      "0x00ad87108529a083c1e2be9cbf931902a9e4db6531799e93510a748df0bb85aa",
+      "0x00b2bbbdfbe51847fb19c10bcd67e32b133c3b039fbeb73e7b5b2724dd2be9cb",
+      "0x00b61600f92d1606f99367ceba06bb4d35169f29137c0d37c9c02cbdb6f1c76f",
+      "0x00ba233e8f1ee5f5290aba01454e759a4afb7617438b3ec7ab2629f4e6a4061b",
+      "0x00be2f83b22773278f62916f6948f9bd6f75c19e6013dfb1e3deec4eb4b0e260",
+      "0x00c7dfb8aae176b662e9bf85773e6bc64b18e2ebb9c08347fa7e68c66ba21141",
+      "0x00c8e427194156dd117610ad4e57604f339bd8c42e2e13697b6f8bb1b5329d39",
+      "0x00c8fad84ceedcc77cf837165db5cb5cf71f220a5689489fe9776ccd681eab98",
+      "0x00ceeca148b1d23b04d6b7e6c3615c02bd9cba91d915b52d14de2873d4e5635b",
+      "0x00e36ccdbc6811788e1fdb21402c48b5c3b7900fa10a97bafcced72dd8944243",
+      "0x00ea8af7412170b6991907de8f2363b6777ed60b011f882308c375fc08925ff3",
+      "0x00f5bdf0907c158221c483811f5a2883a45326caee1524f6b079c338f2342563",
+      "0x00fa2dc20c02aa8c8b4490638c855747f3bb347a4e7a65697366d665a9385d7a",
+      "0x00fb7c9ec826f2e9b7833b5a88371ceaf07c41aea1beffca196008ae2aee7b2b",
+      "0x00fede47c2c8740df1d3eb5c6d66554f61e93b9c6f3e281eb0897d77eecd3aaa",
+      "0x011609f123ba7ed7d603d872d500712e1ccbb3c79132ce70add3ac5c131c50bd",
+      "0x0117fba4fad01d8ce7d37d87c1141ca998cf09e77f7c981edadc8a830504cc50",
+      "0x011a085841ede39bf5aaa1208806d194abff9bdbb5dbbe4258a8ebbfece3f2da",
+      "0x011e933ee2054858a30f2216a60b9259582f3d3cb8a6b7ecc8eca62503e9c4da",
+      "0x012f013ed602df90dab32f1cc1eda3adc02a9dcaf40864b7b7899be448c55aab",
+      "0x0134c75f442a5cc059ef01ad550c7de852e1eabbe5216282e8983967f7742e1f",
+      "0x01445b3ebae55fe6fb07574090d93b1e19e28a4fa801ebf14e633b2cb2e32bfa",
+      "0x014ea9884697d70e9a506f0fa4ea1f1439428cf0438aa36f1e26c2d1c2d5568f",
+      "0x016b01c2f756522545eec8cb74c9f6fa5310fbc85d3807fa09b89509e1461696",
+      "0x016e0b7ba7579d687d407204314163b3429fe2fb8ebcd38cefc58d65f7e9820e",
+      "0x0184f938ec83a12f56cdf68dfef2a78d84ec8c31a8528e1ec385619c2cbd7324",
+      "0x018c2abb62c9fc249bb28e7f6e64eda6a016bbab24972c8ca5b493eb0480d76d",
+      "0x0190aea6539af9701c6c6cd82c35935ebc5ff20cfc2b1e6c728661793f8a9cac",
+      "0x01927f5eb17c54b31ab4d2206cd92492e7fbb9088c48fa5a40ffb0d588ee20c6",
+      "0x0197e02480fd778bfff892c160f8ec470069850d31b4c39d0b49f42228abdbb7",
+      "0x01a04ffcdb56dcd90a0a4d8fb54693378a9f8deaef9173d7ca5048d55fce8bc5",
+      "0x01a5b81e40bd06e7815ea00e4b4bf4c26701843d2f9c9375ed6548d6abefb751"
+    ]
+  },
+  "n_strict_positive_trades": 8366,
+  "sum_net_profit_after_gas_usd": 1308.257704,
+  "sum_excl_flagged_losing_usd": 1308.147739,
+  "n_flagged_losing_excluded": 43,
+  "n_own_tx_index_not_found": 0,
+  "trigger_classification": {
+    "ii_same_block_gap_gt1": {
+      "n": 824,
+      "net_profit_usd": 266.3975,
+      "share_of_positive_trade_count": 0.0985,
+      "share_of_positive_net_profit_usd": 0.2036
+    },
+    "i_same_block_backrun_gap1": {
+      "n": 1021,
+      "net_profit_usd": 389.5927,
+      "share_of_positive_trade_count": 0.122,
+      "share_of_positive_net_profit_usd": 0.2978
+    },
+    "iv_no_trigger_found": {
+      "n": 1278,
+      "net_profit_usd": 49.3811,
+      "share_of_positive_trade_count": 0.1528,
+      "share_of_positive_net_profit_usd": 0.0377
+    },
+    "iii_cross_block_survive": {
+      "n": 5243,
+      "net_profit_usd": 602.8864,
+      "share_of_positive_trade_count": 0.6267,
+      "share_of_positive_net_profit_usd": 0.4608
+    }
+  },
+  "class_iii_survival_stats": {
+    "n": 5243,
+    "min_ms": 0.0,
+    "p25_ms": 1000.0,
+    "median_ms": 11000.0,
+    "p75_ms": 169000.0,
+    "p90_ms": 1775000.0,
+    "max_ms": 56063000.0,
+    "mean_ms": 1259482.47,
+    "median_survive_blocks": 24
+  },
+  "header_latency_stats_chengdu_via_publicnode_ws": {
+    "n": 115659,
+    "min_s": 0.2176833152770996,
+    "p10_s": 0.3877725601196289,
+    "median_s": 0.7862496376037598,
+    "mean_s": 0.8161,
+    "p90_s": 1.188072919845581,
+    "max_s": 49.806074380874634,
+    "caveat": "on-chain block timestamp has 1-second resolution; the actual sub-second production instant is unknown, so this measures (arrival - floor(production_time)) which upper-bounds true network+processing latency by up to 1.0s of quantization noise. min_s is the closest available proxy for the quantization-free floor."
+  },
+  "network_measurements": {
+    "egress_info": {
+      "ip": "27.89.107.162",
+      "ip_decimal": 458845090,
+      "country": "Japan",
+      "country_iso": "JP",
+      "country_eu": false,
+      "region_name": "Osaka",
+      "region_code": "27",
+      "zip_code": "530-0041",
+      "city": "Osaka",
+      "latitude": 34.6986,
+      "longitude": 135.5079,
+      "time_zone": "Asia/Tokyo",
+      "asn": "AS2516",
+      "asn_org": "KDDI CORPORATION",
+      "hostname": "KD027089107162.ppp-bb.dion.ne.jp",
+      "user_agent": {
+        "product": "curl",
+        "version": "8.18.0",
+        "raw_value": "curl/8.18.0"
+      }
+    },
+    "measured_at_utc": "2026-09-25T13:04:19.480269Z",
+    "publicnode_http": {
+      "url": "https://bsc.publicnode.com",
+      "samples": [
+        {
+          "http_code": 200,
+          "connect_s": 0.004387,
+          "appconnect_s": 0.422643,
+          "starttransfer_s": 0.617993,
+          "total_s": 1.263059
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.00477,
+          "appconnect_s": 0.443392,
+          "starttransfer_s": 0.638861,
+          "total_s": 1.337121
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004376,
+          "appconnect_s": 0.431871,
+          "starttransfer_s": 0.600491,
+          "total_s": 1.289344
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.01282,
+          "appconnect_s": 0.428269,
+          "starttransfer_s": 0.600164,
+          "total_s": 1.270061
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004296,
+          "appconnect_s": 0.397857,
+          "starttransfer_s": 0.567814,
+          "total_s": 1.215614
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.003263,
+          "appconnect_s": 0.410671,
+          "starttransfer_s": 0.596489,
+          "total_s": 1.241554
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004425,
+          "appconnect_s": 0.441918,
+          "starttransfer_s": 0.822033,
+          "total_s": 1.518635
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004456,
+          "appconnect_s": 0.659481,
+          "starttransfer_s": 0.846072,
+          "total_s": 1.50824
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004315,
+          "appconnect_s": 0.404764,
+          "starttransfer_s": 0.579889,
+          "total_s": 1.229489
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004545,
+          "appconnect_s": 0.425858,
+          "starttransfer_s": 0.617541,
+          "total_s": 1.29388
+        }
+      ]
+    },
+    "publicnode_rpc": {
+      "url": "https://bsc-rpc.publicnode.com",
+      "samples": [
+        {
+          "http_code": 302,
+          "connect_s": 0.00467,
+          "appconnect_s": 0.440304,
+          "starttransfer_s": 0.59383,
+          "total_s": 0.593934
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.003269,
+          "appconnect_s": 0.418349,
+          "starttransfer_s": 0.56738,
+          "total_s": 0.567479
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.004092,
+          "appconnect_s": 0.423527,
+          "starttransfer_s": 0.573652,
+          "total_s": 0.574696
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.004409,
+          "appconnect_s": 0.42675,
+          "starttransfer_s": 0.573652,
+          "total_s": 0.573745
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.003978,
+          "appconnect_s": 0.437207,
+          "starttransfer_s": 0.582371,
+          "total_s": 0.582465
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.004151,
+          "appconnect_s": 0.417626,
+          "starttransfer_s": 0.559871,
+          "total_s": 0.559992
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.003971,
+          "appconnect_s": 0.414067,
+          "starttransfer_s": 0.557521,
+          "total_s": 0.557617
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.003475,
+          "appconnect_s": 0.406996,
+          "starttransfer_s": 0.548093,
+          "total_s": 0.548209
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.004501,
+          "appconnect_s": 0.406429,
+          "starttransfer_s": 0.546003,
+          "total_s": 0.546062
+        },
+        {
+          "http_code": 302,
+          "connect_s": 0.004368,
+          "appconnect_s": 0.430283,
+          "starttransfer_s": 0.582898,
+          "total_s": 0.582996
+        }
+      ]
+    },
+    "bloxroute_api": {
+      "url": "https://api.blxrbdn.com",
+      "samples": [
+        {
+          "http_code": 400,
+          "connect_s": 0.004134,
+          "appconnect_s": 0.453278,
+          "starttransfer_s": 0.585829,
+          "total_s": 0.58592
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004444,
+          "appconnect_s": 0.461133,
+          "starttransfer_s": 0.600325,
+          "total_s": 0.600406
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.003734,
+          "appconnect_s": 0.439972,
+          "starttransfer_s": 0.574767,
+          "total_s": 0.574863
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004537,
+          "appconnect_s": 0.443729,
+          "starttransfer_s": 0.582473,
+          "total_s": 0.58256
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.003934,
+          "appconnect_s": 0.462035,
+          "starttransfer_s": 0.603827,
+          "total_s": 0.603911
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004804,
+          "appconnect_s": 0.441851,
+          "starttransfer_s": 0.584271,
+          "total_s": 0.584404
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004084,
+          "appconnect_s": 0.463856,
+          "starttransfer_s": 0.603204,
+          "total_s": 0.603329
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004922,
+          "appconnect_s": 0.45569,
+          "starttransfer_s": 0.627341,
+          "total_s": 0.627459
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004677,
+          "appconnect_s": 0.466641,
+          "starttransfer_s": 0.609133,
+          "total_s": 0.609235
+        },
+        {
+          "http_code": 400,
+          "connect_s": 0.004425,
+          "appconnect_s": 0.471642,
+          "starttransfer_s": 0.625459,
+          "total_s": 0.625554
+        }
+      ]
+    },
+    "blockrazor_bsc": {
+      "url": "https://bsc.blockrazor.xyz",
+      "samples": [
+        {
+          "http_code": 200,
+          "connect_s": 0.004537,
+          "appconnect_s": 0.481228,
+          "starttransfer_s": 0.627342,
+          "total_s": 0.627425
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004578,
+          "appconnect_s": 1.447851,
+          "starttransfer_s": 1.588318,
+          "total_s": 1.588417
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004644,
+          "appconnect_s": 0.415025,
+          "starttransfer_s": 0.813894,
+          "total_s": 0.814015
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004761,
+          "appconnect_s": 0.458146,
+          "starttransfer_s": 0.612848,
+          "total_s": 0.612928
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004148,
+          "appconnect_s": 0.460909,
+          "starttransfer_s": 0.623088,
+          "total_s": 0.623215
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004336,
+          "appconnect_s": 0.456746,
+          "starttransfer_s": 0.60811,
+          "total_s": 0.608187
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004337,
+          "appconnect_s": 0.471768,
+          "starttransfer_s": 0.63772,
+          "total_s": 0.637824
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004486,
+          "appconnect_s": 0.412471,
+          "starttransfer_s": 0.557183,
+          "total_s": 0.557314
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.004543,
+          "appconnect_s": 0.44515,
+          "starttransfer_s": 0.59333,
+          "total_s": 0.593409
+        },
+        {
+          "http_code": 200,
+          "connect_s": 0.003449,
+          "appconnect_s": 0.424819,
+          "starttransfer_s": 0.574299,
+          "total_s": 0.574373
+        }
+      ]
+    },
+    "blockrazor_rpc": {
+      "url": "https://rpc.blockrazor.io",
+      "samples": [
+        {
+          "http_code": 301,
+          "connect_s": 0.004324,
+          "appconnect_s": 0.569125,
+          "starttransfer_s": 0.708935,
+          "total_s": 0.709016
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.005102,
+          "appconnect_s": 0.442163,
+          "starttransfer_s": 0.581407,
+          "total_s": 0.581491
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.004369,
+          "appconnect_s": 0.4369,
+          "starttransfer_s": 0.576795,
+          "total_s": 0.576869
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.003719,
+          "appconnect_s": 0.441317,
+          "starttransfer_s": 0.588344,
+          "total_s": 0.588423
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.003876,
+          "appconnect_s": 0.479129,
+          "starttransfer_s": 0.608396,
+          "total_s": 0.608495
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.004412,
+          "appconnect_s": 0.442744,
+          "starttransfer_s": 0.590433,
+          "total_s": 0.590517
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.004315,
+          "appconnect_s": 0.421138,
+          "starttransfer_s": 0.565733,
+          "total_s": 0.565834
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.005595,
+          "appconnect_s": 0.413237,
+          "starttransfer_s": 0.540288,
+          "total_s": 0.540394
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.004614,
+          "appconnect_s": 0.416821,
+          "starttransfer_s": 0.56328,
+          "total_s": 0.563358
+        },
+        {
+          "http_code": 301,
+          "connect_s": 0.004434,
+          "appconnect_s": 0.432527,
+          "starttransfer_s": 0.577047,
+          "total_s": 0.577108
+        }
+      ]
+    },
+    "excluded_endpoints": {
+      "48club": "bundle-submission / privacy-RPC hostname not confirmed from docs.48.club or github.com/48Club within this task's scope (only a Telegram contact channel was found); excluded rather than guessed, per anti-fabrication constraint."
+    }
+  },
+  "scenarios": {
+    "chengdu_public_rpc": {
+      "definition": {
+        "header_delay_ms_source": "measured (this capture's own WS subscription to bsc-rpc.publicnode.com; see header_latency_stats)",
+        "header_delay_ms": 786.2496376037598,
+        "submit_rtt_ms_source": "measured (10x HTTP RTT to bsc-rpc.publicnode.com from u26d; see network_measurements.publicnode_rpc)",
+        "submit_rtt_ms": 570.61,
+        "assumed": false
+      },
+      "reaction_latency_ms": {
+        "low": 1811.85963760376,
+        "mid": 1811.85963760376,
+        "high": 1811.85963760376
+      },
+      "class_iii_capturable": {
+        "n_mid": 3452,
+        "n_low_latency_bracket": 3452,
+        "n_high_latency_bracket": 3452,
+        "net_profit_usd_mid": 179.759,
+        "share_of_all_positive_net_profit": 0.1374,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 3452,
+          "lo_usd": 142.4365,
+          "hi_usd": 219.0081,
+          "point_estimate_usd": 179.759,
+          "n_boot": 2000
+        },
+        "daily_rate_usd_extrapolated": 298.09,
+        "daily_rate_note": "point_estimate / covered_hours(14.4731) * 24, continuous-coverage hours only"
+      },
+      "class_i_ii_without_private_order_flow": {
+        "capturable_n": 0,
+        "capturable_net_profit_usd": 0.0,
+        "reason": "class (i)/(ii) require seeing the trigger tx before it lands on-chain (public mempool or private order flow) and winning same-block bundle inclusion; chengdu_public_rpc/chengdu_own_node/tokyo_or_sg_colocated as defined here have no private-order-flow input, so these are treated as 0 capturable regardless of scenario."
+      },
+      "class_i_ii_upper_bound_if_private_order_flow": {
+        "n": 1845,
+        "net_profit_usd": 655.9902,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 1845,
+          "lo_usd": 429.391,
+          "hi_usd": 938.6284,
+          "point_estimate_usd": 655.9902,
+          "n_boot": 2000
+        },
+        "caveat": "upper bound only: assumes 100% win rate on bundle inclusion IF private order flow made the trigger tx visible pre-confirmation; no such feed was measured or subscribed to in this task (read-only, no account registration)."
+      }
+    },
+    "chengdu_own_node": {
+      "definition": {
+        "header_delay_ms_source": "ASSUMED: typical P2P new-block-header propagation delay on a well-peered BSC full node is far below the WS-subscription-to-shared-public-RPC delay measured above, because it removes the RPC provider's own internal batching/relay hop; no direct P2P measurement was taken in this task (would require running a full node, out of scope/read-only). Documented low/high bracket only, not a point estimate.",
+        "header_delay_ms_low": 50.0,
+        "header_delay_ms_high": 200.0,
+        "submit_rtt_ms_source": "ASSUMED: local-node submission is a loopback/LAN call, effectively 0 network RTT, but the node still must gossip the tx over BSC P2P to reach the next block proposer, which is unmeasured.",
+        "submit_rtt_ms": 5.0,
+        "assumed": true
+      },
+      "reaction_latency_ms": {
+        "low": 510.0,
+        "mid": 585.0,
+        "high": 660.0
+      },
+      "class_iii_capturable": {
+        "n_mid": 4394,
+        "n_low_latency_bracket": 4394,
+        "n_high_latency_bracket": 4394,
+        "net_profit_usd_mid": 333.8828,
+        "share_of_all_positive_net_profit": 0.2552,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 4394,
+          "lo_usd": 219.3275,
+          "hi_usd": 515.4809,
+          "point_estimate_usd": 333.8828,
+          "n_boot": 2000
+        },
+        "daily_rate_usd_extrapolated": 553.66,
+        "daily_rate_note": "point_estimate / covered_hours(14.4731) * 24, continuous-coverage hours only"
+      },
+      "class_i_ii_without_private_order_flow": {
+        "capturable_n": 0,
+        "capturable_net_profit_usd": 0.0,
+        "reason": "class (i)/(ii) require seeing the trigger tx before it lands on-chain (public mempool or private order flow) and winning same-block bundle inclusion; chengdu_public_rpc/chengdu_own_node/tokyo_or_sg_colocated as defined here have no private-order-flow input, so these are treated as 0 capturable regardless of scenario."
+      },
+      "class_i_ii_upper_bound_if_private_order_flow": {
+        "n": 1845,
+        "net_profit_usd": 655.9902,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 1845,
+          "lo_usd": 422.4586,
+          "hi_usd": 932.6197,
+          "point_estimate_usd": 655.9902,
+          "n_boot": 2000
+        },
+        "caveat": "upper bound only: assumes 100% win rate on bundle inclusion IF private order flow made the trigger tx visible pre-confirmation; no such feed was measured or subscribed to in this task (read-only, no account registration)."
+      }
+    },
+    "tokyo_or_sg_colocated": {
+      "definition": {
+        "header_delay_ms_source": "ASSUMED: block-producer/validator-colocated infrastructure in Tokyo or Singapore (common low-latency siting for BSC due to validator geography); no direct measurement taken.",
+        "header_delay_ms_low": 5.0,
+        "header_delay_ms_high": 30.0,
+        "submit_rtt_ms_source": "ASSUMED: colocated with builder/relay, sub-10ms",
+        "submit_rtt_ms": 5.0,
+        "assumed": true
+      },
+      "reaction_latency_ms": {
+        "low": 465.0,
+        "mid": 477.5,
+        "high": 490.0
+      },
+      "class_iii_capturable": {
+        "n_mid": 4394,
+        "n_low_latency_bracket": 4394,
+        "n_high_latency_bracket": 4394,
+        "net_profit_usd_mid": 333.8828,
+        "share_of_all_positive_net_profit": 0.2552,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 4394,
+          "lo_usd": 218.4954,
+          "hi_usd": 516.4654,
+          "point_estimate_usd": 333.8828,
+          "n_boot": 2000
+        },
+        "daily_rate_usd_extrapolated": 553.66,
+        "daily_rate_note": "point_estimate / covered_hours(14.4731) * 24, continuous-coverage hours only"
+      },
+      "class_i_ii_without_private_order_flow": {
+        "capturable_n": 0,
+        "capturable_net_profit_usd": 0.0,
+        "reason": "class (i)/(ii) require seeing the trigger tx before it lands on-chain (public mempool or private order flow) and winning same-block bundle inclusion; chengdu_public_rpc/chengdu_own_node/tokyo_or_sg_colocated as defined here have no private-order-flow input, so these are treated as 0 capturable regardless of scenario."
+      },
+      "class_i_ii_upper_bound_if_private_order_flow": {
+        "n": 1845,
+        "net_profit_usd": 655.9902,
+        "bootstrap_95ci_usd": {
+          "degenerate": false,
+          "n": 1845,
+          "lo_usd": 432.2691,
+          "hi_usd": 947.9387,
+          "point_estimate_usd": 655.9902,
+          "n_boot": 2000
+        },
+        "caveat": "upper bound only: assumes 100% win rate on bundle inclusion IF private order flow made the trigger tx visible pre-confirmation; no such feed was measured or subscribed to in this task (read-only, no account registration)."
+      }
+    }
+  },
+  "assumptions": [
+    "COMPUTE_MS_ASSUMED=5ms per task spec, not measured.",
+    "BLOCK_TIME_S=0.45s used as the 'wait for next block' component of reaction latency L.",
+    "chengdu_own_node header delay bracket (50-200ms) and tokyo_or_sg_colocated bracket (5-30ms) are NOT measured in this task; they are documented brackets only, explicitly flagged assumed=true in each scenario's definition block.",
+    "class (iii) 'capturable' = survive_ms(actual, from real header timestamps or block-count*450ms fallback) > reaction_latency_ms(L) for that scenario; this assumes we would be the ONLY actor racing to capture it once visible, which is optimistic -- it is an upper bound on capture probability, not a guarantee, since the trade's own historical trigger shows survival across the observed gap but does not prove no other bot tried and failed within that window.",
+    "'non-arbitrage swap' when searching for a trigger = a preceding Swap whose tx_hash is not among the 11622 tx_hash values in R15e's full closed-loop-arbitrage candidate set (STRICT+LOOSE+REJECTED tiers combined).",
+    "Trigger search is bounded by the streamed capture window (2026-09-24T17:34Z to 2026-09-25T10:20Z, with one ~2h17m gap); class (iv) 'no trigger found' includes left-censored cases where the true trigger predates the capture window, which cannot be distinguished from a genuine absence of a preceding swap with the data collected here."
+  ],
+  "limitations": [
+    "STRICT tier here is a Swap-event sender/recipient approximation per R15e's own methodology note, NOT an ERC20-Transfer-receipt-based STRICT tier (Transfer logs are not captured by this WS/HTTP-whitelist stream).",
+    "Header latency is measured against this specific capture pipeline's WS subscription to bsc-rpc.publicnode.com, which is itself a shared public multi-tenant RPC; a dedicated low-latency feed could differ in either direction and was not measured.",
+    "u26d's public egress resolves to Osaka, Japan (KDDI, AS2516) per curl ifconfig.co, despite being physically in Chengdu per user-supplied context; all RTT/latency numbers in this report reflect whatever real network path was in effect at measurement time (likely involving a proxy/tunnel), not a raw Chengdu-to-endpoint path. This is reported as observed, not corrected for, since the actual production path is unverified from inside this task.",
+    "48club's public bundle-submission RPC hostname could not be confirmed from its own docs.48.club documentation or GitHub within this task's scope (only a Telegram contact channel was found); it was therefore excluded from network_measurements rather than guessed.",
+    "Only 4390 pools touched by the 8366 STRICT positive trades were indexed for trigger search; pools outside this set (e.g., if trigger were on an unrelated pool not part of the loop) are not searched, consistent with the task's 'touched the same pool' requirement."
+  ]
+}
