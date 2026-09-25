@@ -1133,14 +1133,21 @@ price_usd = 1.0
         self.assertEqual(report_chunked["coverage"]["cross_chunk_split_tx_count"], 0)
         self.assertEqual(report_unchunked["coverage"]["cross_chunk_split_tx_count"], 0)
 
-    def test_tx_split_across_chunk_boundary_is_detected_and_excluded(self):
+    # ------------------------------------------------------------------
+    # R15-BSCSTRICT round 8: carryover-buffer tests (主审 root-cause fix --
+    # HTTP-polled venues, polled ~300s, can land a tx's logs up to ~478s
+    # after its WS-sourced logs, often landing in the NEXT hour's segment).
+    # ------------------------------------------------------------------
+    def test_carryover_merges_tx_whose_legs_land_in_two_adjacent_chunks(self):
         """A single tx_hash's two legs are placed in TWO SEPARATE segment
-        files (simulating a transaction whose logs straddle an hour-boundary
-        segment rotation). With chunk_size=1, each file is its own chunk, so
-        this tx is seen with only a partial leg list in each chunk -- it
-        must be detected (tx_hash_category_count > 1) and EXCLUDED from
-        every category (not mis-classified as PATH_INCOMPLETE/NOT_CLOSED_LOOP
-        from a partial view), with the count explicitly reported."""
+        files (simulating the real pattern: WS leg in one hour's segment,
+        the HTTP-polled leg landing minutes later in the next hour's
+        segment), both at/near the same block. With chunk_size=1 (each file
+        its own chunk) and the default carryover_blocks (2000, far more than
+        the 1-block gap here), the FIRST chunk must carry leg1 forward
+        instead of settling it prematurely, and the LAST chunk (which always
+        settles everything) must merge it with leg2 into ONE correct
+        STRICT closed loop -- not silently excluded as a cross-chunk split."""
         leg1_line = self._v2_leg("0xsplittx", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
         leg1_line["blockNumber"] = 950
         leg2_line = self._v2_leg("0xsplittx", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
@@ -1154,12 +1161,85 @@ price_usd = 1.0
             quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
             min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1,
         )
+        self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 0)
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 1)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["tx_hash"], "0xsplittx")
+        self.assertEqual(ev["strict_verdict"], "STRICT")
+
+    def test_carryover_does_not_double_count_a_settled_tx(self):
+        """The same carried-over tx must be classified EXACTLY ONCE overall
+        (not once when first seen and again after carryover merges more of
+        its logs in) -- verified via tx_hash_category_count's effect: no
+        cross-chunk-split flag, exactly one closed_loop_arbitrage entry, and
+        the merged leg_count reflects BOTH legs (proving the carried-forward
+        logs were merged into the SAME settlement, not settled twice)."""
+        leg1_line = self._v2_leg("0xnodouble", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
+        leg1_line["blockNumber"] = 950
+        leg2_line = self._v2_leg("0xnodouble", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
+        leg2_line["blockNumber"] = 950
+        seg1 = self._write_segment("seg_nodouble_1.jsonl.gz.sealed", [_header_line(950, 1_800_000_000), leg1_line])
+        seg2 = self._write_segment("seg_nodouble_2.jsonl.gz.sealed", [_header_line(951, 1_800_000_003), leg2_line])
+
+        report = compute_realized_arb(
+            segment_files=[seg1, seg2], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1,
+        )
+        matching = [e for e in report["closed_loop_arbitrage"]["events_sample"] if e["tx_hash"] == "0xnodouble"]
+        self.assertEqual(len(matching), 1)  # not duplicated
+        self.assertEqual(matching[0]["leg_count"], 2)  # both legs merged into the one settlement
+        self.assertEqual(report["not_closed_loop_count"], 0)
+        self.assertEqual(report["single_swap_count"], 0)
+        self.assertEqual(report["path_incomplete"]["count"], 0)
+
+    def test_last_chunk_settles_everything_unconditionally(self):
+        """A tx sitting in the FINAL chunk must settle even though, in a
+        non-last chunk, its block would be within carryover_blocks of the
+        chunk's max (and thus normally carried forward) -- there is no next
+        chunk to carry into, so the last chunk always settles all of its
+        (possibly carryover-merged) tx, never silently drops them."""
+        legs = [
+            self._v2_leg("0xlastchunk", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True),
+            self._v2_leg("0xlastchunk", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True),
+        ]
+        legs[0]["blockNumber"] = 950
+        legs[1]["blockNumber"] = 950
+        seg_last = self._write_segment("seg_lastchunk.jsonl.gz.sealed", [_header_line(950, 1_800_000_000)] + legs)
+
+        report = compute_realized_arb(
+            segment_files=[seg_last], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1, carryover_blocks=2000,
+        )
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 1)
+        self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 0)
+
+    def test_residual_split_beyond_carryover_window_still_detected_and_excluded(self):
+        """If the delay between a tx's two segment-file appearances exceeds
+        carryover_blocks (forced here via carryover_blocks=0, simulating a
+        delay beyond the configured window), the existing safety net must
+        still catch it: excluded from every category, counted explicitly
+        -- never silently mis-classified from a partial leg list."""
+        leg1_line = self._v2_leg("0xresidual", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
+        leg1_line["blockNumber"] = 950
+        leg2_line = self._v2_leg("0xresidual", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
+        leg2_line["blockNumber"] = 950
+        seg1 = self._write_segment("seg_residual_1.jsonl.gz.sealed", [_header_line(950, 1_800_000_000), leg1_line])
+        seg2 = self._write_segment("seg_residual_2.jsonl.gz.sealed", [_header_line(951, 1_800_000_003), leg2_line])
+        seg3 = self._write_segment("seg_residual_3.jsonl.gz.sealed", [_header_line(952, 1_800_000_006)])
+
+        report = compute_realized_arb(
+            segment_files=[seg1, seg2, seg3], pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0, chunk_size=1, carryover_blocks=0,
+        )
         self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 0)
         self.assertEqual(report["path_incomplete"]["count"], 0)
         self.assertEqual(report["not_closed_loop_count"], 0)
         self.assertEqual(report["single_swap_count"], 0)
         self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 1)
-        self.assertIn("0xsplittx", report["coverage"]["cross_chunk_split_tx_hashes_sample"])
+        self.assertIn("0xresidual", report["coverage"]["cross_chunk_split_tx_hashes_sample"])
 
 
 if __name__ == "__main__":

@@ -469,6 +469,13 @@ def classify_strict_counterparty(
 
 
 DEFAULT_CHUNK_SIZE_SEGMENTS = 5
+# R15-BSCSTRICT round 8: HTTP-polled venues (PancakeV3/V4/Infinity) are
+# polled every ~300s and can land a tx's logs up to ~478s (observed max)
+# after that tx's WS-sourced logs. carryover_blocks is sized in BLOCKS, not
+# seconds, because settlement is keyed off the chunk's own max-seen block
+# number: at BSC's ~0.45s/block, 2000 blocks ~= 15 minutes, >2x the
+# observed max delay.
+DEFAULT_CARRYOVER_BLOCKS = 2000
 
 
 def _read_headers_only(segment_files: List[Path]) -> Dict[int, Dict[str, Any]]:
@@ -627,6 +634,7 @@ def compute_realized_arb(
     backfill_min_pool_notional_usd: float = DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD,
     events_sample_limit: int = 200,
     chunk_size: int = DEFAULT_CHUNK_SIZE_SEGMENTS,
+    carryover_blocks: int = DEFAULT_CARRYOVER_BLOCKS,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
@@ -821,25 +829,61 @@ def compute_realized_arb(
     amount_discontinuity_ratio_lt_0999_count = 0
     sandwich_candidates = 0
 
-    # R15-BSCSTRICT round 7: explicit per-chunk boundary (chunk_size segment
-    # files at a time) so peak memory is bounded to roughly one chunk's
-    # worth of logs, not the whole window's -- see this function's docstring
-    # note above `_read_headers_only` for the production-safety incident
-    # that made this necessary. A block is always fully contained within one
-    # chunk (segment files are never split mid-block by the capture
-    # service), so per-chunk sandwich-candidate counting (via
-    # _count_sandwiches()) is exact; a transaction's logs COULD in principle
-    # straddle a chunk boundary (an hour-boundary segment-file rotation) --
-    # tx_hash_category_count (incremented once per chunk a tx_hash appears
-    # in) detects this and such tx are explicitly excluded post-loop, not
-    # silently mis-classified from a partial leg list.
-    for chunk_start in range(0, len(segment_files), chunk_size):
+    # R15-BSCSTRICT round 8 (主审 root-cause finding, verified against real
+    # data: of a sample of split tx, 0 were ws-only/ws-only -- source pairs
+    # were (ws,http_whitelist)=5708, (http_whitelist,http_whitelist)=1681,
+    # mixed=1162, with a wall-clock delta of median ~194s/p90 ~352s/max
+    # ~478s between the two segments' records -- i.e. the HTTP-polled
+    # PancakeV3/V4/Infinity venues (polled every ~300s) genuinely land their
+    # logs for a tx up to several minutes AFTER that tx's WS-sourced logs,
+    # often late enough to fall in the NEXT hour's segment file): explicit
+    # per-chunk boundary (chunk_size segment files at a time) bounds peak
+    # memory, but a NAIVE chunk boundary would then wrongly split these tx.
+    # Fix: block-number-based settlement with a carryover buffer. Within
+    # each chunk (after merging in whatever the previous chunk carried
+    # over), a tx only gets classified once the chunk's OWN max-seen block
+    # number has advanced at least `carryover_blocks` past that tx's block
+    # (default 2000 blocks, ~15 min at BSC's ~0.45s/block -- comfortably
+    # above the observed ~478s max delay); otherwise its logs-so-far are
+    # carried into the NEXT chunk to be merged with whatever else arrives
+    # for that tx_hash. The LAST chunk settles everything unconditionally
+    # (no next chunk to carry into). tx_hash_category_count is still
+    # incremented once per SETTLEMENT (not per raw sighting), so a tx that
+    # carries over correctly settles exactly once, not twice; any tx whose
+    # delay still exceeds carryover_blocks (should be rare given the >2x
+    # margin) is still caught by the existing cross-chunk-split detection
+    # below as a residual, reported rather than silently mis-classified.
+    carryover_logs_by_tx: Dict[str, List[Dict[str, Any]]] = {}
+    num_chunk_starts = list(range(0, len(segment_files), chunk_size))
+    for chunk_pos, chunk_start in enumerate(num_chunk_starts):
+      is_last_chunk = chunk_pos == len(num_chunk_starts) - 1
       chunk_files = segment_files[chunk_start : chunk_start + chunk_size]
       _chunk_headers, chunk_logs_by_tx, chunk_reports = read_segments(chunk_files)
       segment_reports.extend(chunk_reports)
+
+      if carryover_logs_by_tx:
+          for h, prior_logs in carryover_logs_by_tx.items():
+              chunk_logs_by_tx[h] = prior_logs + chunk_logs_by_tx.get(h, [])
+          carryover_logs_by_tx = {}
+
+      if is_last_chunk:
+          logs_to_settle = chunk_logs_by_tx
+      else:
+          tx_block: Dict[str, int] = {
+              h: _hex_or_int(logs[0].get("blockNumber")) for h, logs in chunk_logs_by_tx.items()
+          }
+          max_block_this_chunk = max(tx_block.values()) if tx_block else 0
+          settle_threshold = max_block_this_chunk - carryover_blocks
+          logs_to_settle = {}
+          for h, logs in chunk_logs_by_tx.items():
+              if tx_block[h] <= settle_threshold:
+                  logs_to_settle[h] = logs
+              else:
+                  carryover_logs_by_tx[h] = logs
+
       chunk_logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
 
-      for tx_hash, tx_logs in chunk_logs_by_tx.items():
+      for tx_hash, tx_logs in logs_to_settle.items():
         tx_hash_category_count[tx_hash] += 1
         tx_logs_sorted = sorted(
             tx_logs,
@@ -1076,7 +1120,7 @@ def compute_realized_arb(
       # running total (exact, since blocks never span chunks) and free this
       # chunk's logs before the outer loop moves on to the next one.
       sandwich_candidates += _count_sandwiches(chunk_logs_by_block)
-      del chunk_logs_by_tx, chunk_logs_by_block, _chunk_headers
+      del chunk_logs_by_tx, logs_to_settle, chunk_logs_by_block, _chunk_headers
 
     # -------------------------------------------------------------------
     # R15-BSCSTRICT round 7: cross-chunk-boundary tx detection (see
@@ -1532,6 +1576,7 @@ def compute_realized_arb(
             "truncated_segment_count": len(truncated_segments),
             "truncated_segments": truncated_segments,
             "chunk_size_segments": chunk_size,
+            "carryover_blocks": carryover_blocks,
             "cross_chunk_split_tx_count": len(cross_chunk_split_tx_hashes),
             "cross_chunk_split_tx_hashes_sample": sorted(cross_chunk_split_tx_hashes)[:50],
         },
@@ -1604,6 +1649,7 @@ def main() -> None:
     parser.add_argument("--continuity-ratio-max", type=float, default=DEFAULT_CONTINUITY_RATIO_MAX)
     parser.add_argument("--backfill-min-pool-notional-usd", type=float, default=DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD)
     parser.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE_SEGMENTS, help="Segment files processed per memory-bounded chunk")
+    parser.add_argument("--carryover-blocks", type=int, default=DEFAULT_CARRYOVER_BLOCKS, help="Blocks a tx's partial logs wait for late HTTP-polled legs before settling")
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -1625,6 +1671,7 @@ def main() -> None:
         continuity_ratio_max=args.continuity_ratio_max,
         backfill_min_pool_notional_usd=args.backfill_min_pool_notional_usd,
         chunk_size=args.chunk_size,
+        carryover_blocks=args.carryover_blocks,
     )
 
     output_file = Path(args.output)

@@ -47,7 +47,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -255,22 +255,66 @@ def _enrich_and_aggregate(
     }
 
 
+def load_quote_addrs(quote_tokens_file: Path) -> Set[str]:
+    """Address-only (never symbol) set of configured quote/anchor tokens
+    (WBNB + all is_anchor_usd stables), exactly as bsc_realized_arb.py's own
+    wbnb_addr/usd_stable_addrs are built from config/bsc_quote_tokens.toml."""
+    import tomllib
+    with open(quote_tokens_file, "rb") as f:
+        cfg = tomllib.load(f)
+    addrs: Set[str] = set()
+    for entry in (cfg.get("quote_tokens", {}) or {}).values():
+        addr = entry.get("address", "")
+        if isinstance(addr, str) and addr.startswith("0x") and len(addr) >= 42:
+            addrs.add(addr.lower())
+    return addrs
+
+
+def dominant_middle_token(ev: Dict[str, Any], quote_addrs: Set[str]) -> Tuple[Optional[str], Optional[str]]:
+    """R15-BSCSTRICT round 8 (主审 finding: grouping by start_token has weak
+    discrimination since most closed loops trivially start/end on WBNB/USDT
+    -- nearly every contract would look "concentrated" on the same token by
+    definition). Groups by the loop's actual non-quote-token MIDDLE hop
+    instead (e.g. 0x6bc38558... in the 0xf72f6b24... finding), which is
+    exactly what a hook-drain pool would target. Picks the non-quote token
+    in net_positions with the largest absolute human amount (the
+    economically dominant middle leg); returns (token, symbol). If every
+    net-position token is itself a quote token (a real but rare case -- the
+    whole loop's residual sits directly in WBNB/a stable, no non-quote hop),
+    returns (None, None) rather than silently falling back to start_token."""
+    best_token = None
+    best_symbol = None
+    best_abs = -1.0
+    for tok, pos in (ev.get("net_positions") or {}).items():
+        if tok in quote_addrs:
+            continue
+        amt = abs(pos.get("amount_token", 0.0))
+        if amt > best_abs:
+            best_abs = amt
+            best_token = tok
+            best_symbol = pos.get("symbol")
+    return best_token, best_symbol
+
+
 def losing_contract_analysis(
     target_events: List[Dict[str, Any]],
     pool_meta: Dict[str, Any],
+    quote_addrs: Set[str],
     threshold: float,
 ) -> Dict[str, Any]:
-    """R15-BSCSTRICT round 6: transparent per-contract (real tx.to) layer.
-    主审 finding on R15d: 8 of the 12 <-10 USD STRICT losses all shared the
-    SAME contract (0xf72f6b24...) and the SAME middle token (0x6bc38558...)
-    via back-to-back InfinityCL legs, with one leg's Swap-event amount having
-    no matching Transfer log -- a real on-chain loss (suspected malicious/
-    fee-skimming hook pool), not a measurement error. This flags any
-    contract fitting that SAME pattern (net loss + its losing tx
-    overwhelmingly concentrated on one token) as LOSING_CONTRACT_SUSPECTED_
-    HOOK_DRAIN for transparency -- NEVER deletes or excludes those tx from
-    the underlying data; both with- and without-flagged summaries are
-    reported side by side so the reader chooses.
+    """R15-BSCSTRICT round 6 (round 8 revision, see dominant_middle_token()):
+    transparent per-contract (real tx.to) layer. 主审 finding on R15d: 8 of
+    the 12 <-10 USD STRICT losses all shared the SAME contract
+    (0xf72f6b24...) and the SAME middle token (0x6bc38558...) via
+    back-to-back InfinityCL legs, with one leg's Swap-event amount having no
+    matching Transfer log -- a real on-chain loss (suspected malicious/
+    fee-skimming hook pool), not a measurement error. Flags any contract
+    fitting that SAME pattern (net loss + its losing tx overwhelmingly
+    concentrated on one NON-QUOTE middle token) as
+    LOSING_CONTRACT_SUSPECTED_HOOK_DRAIN for transparency -- NEVER deletes
+    or excludes those tx from the underlying data; both with- and
+    without-flagged summaries are reported side by side so the reader
+    chooses.
     """
     strict_covered_priced = [
         e for e in target_events
@@ -286,17 +330,33 @@ def losing_contract_analysis(
         total = round(sum(e["net_profit_after_gas_usd"] for e in evs), 6)
         losing = [e for e in evs if e["net_profit_after_gas_usd"] < 0]
         dominant_token = None
+        dominant_symbol = None
         dominant_share = None
+        no_middle_token_count = 0
         if losing:
-            token_counts = Counter(e["start_token"] for e in losing)
-            dominant_token, dominant_count = token_counts.most_common(1)[0]
-            dominant_share = round(dominant_count / len(losing), 4)
+            middle_by_tx = {}
+            for e in losing:
+                mt, ms = dominant_middle_token(e, quote_addrs)
+                middle_by_tx[e["tx_hash"]] = (mt, ms)
+                if mt is None:
+                    no_middle_token_count += 1
+            # Concentration is computed only over losing tx that DO have a
+            # non-quote middle token (denominator excludes the "no middle
+            # token" tx, which is a distinct, separately-reported case, not
+            # silently folded into the concentration ratio either way).
+            tokens_with_middle = [mt for mt, _ in middle_by_tx.values() if mt is not None]
+            if tokens_with_middle:
+                token_counts = Counter(tokens_with_middle)
+                dominant_token, dominant_count = token_counts.most_common(1)[0]
+                dominant_symbol = next(ms for mt, ms in middle_by_tx.values() if mt == dominant_token)
+                dominant_share = round(dominant_count / len(tokens_with_middle), 4)
         flagged = bool(losing) and total < 0 and dominant_share is not None and dominant_share >= threshold
 
         involved_pool_ids: List[str] = []
         if flagged:
             for e in losing:
-                if e["start_token"] != dominant_token:
+                mt, _ = dominant_middle_token(e, quote_addrs)
+                if mt != dominant_token:
                     continue
                 for pool in e.get("pools", []):
                     if isinstance(pool, str) and len(pool) == 66 and pool not in involved_pool_ids:
@@ -317,8 +377,10 @@ def losing_contract_analysis(
             "count": len(evs),
             "net_profit_after_gas_usd_total": total,
             "losing_tx_count": len(losing),
-            "dominant_loss_start_token": dominant_token,
-            "dominant_loss_start_token_share_of_losses": dominant_share,
+            "losing_tx_with_no_non_quote_middle_token_count": no_middle_token_count,
+            "dominant_loss_middle_token": dominant_token,
+            "dominant_loss_middle_token_symbol": dominant_symbol,
+            "dominant_loss_middle_token_share_of_losses": dominant_share,
             "flagged_losing_contract_suspected_hook_drain": flagged,
             "involved_infinity_pool_ids": involved_pool_ids,
             "infinity_pool_hooks": hooks_info,
@@ -338,10 +400,13 @@ def losing_contract_analysis(
         "methodology": (
             "For every real tx.to (contract) among gas-covered, priced STRICT-tier tx: if the "
             "contract's own total net_profit_after_gas_usd is negative AND at least "
-            f"{threshold:.0%} of ITS OWN losing tx share the same start_token (the loop's "
-            "'middle' token), it is flagged LOSING_CONTRACT_SUSPECTED_HOOK_DRAIN. Flagged tx are "
-            "NEVER removed from any count or list -- only this section's with/without-flagged "
-            "totals differ; every other section in this report still includes them."
+            f"{threshold:.0%} of ITS OWN losing tx (excluding any with no non-quote middle token) "
+            "share the same NON-QUOTE middle token (the loop's actual intermediate hop, e.g. "
+            "0x6bc38558... in the round-6 finding -- NOT start_token, which is almost always "
+            "WBNB/USDT by construction and gives near-zero discrimination), it is flagged "
+            "LOSING_CONTRACT_SUSPECTED_HOOK_DRAIN. Flagged tx are NEVER removed from any count or "
+            "list -- only this section's with/without-flagged totals differ; every other section "
+            "in this report still includes them."
         ),
         "threshold": threshold,
         "contract_count": len(contracts),
@@ -556,8 +621,9 @@ def main() -> None:
     gas_section["receipt_cache_source"] = args.receipt_cache_from
     report["gas_and_actor_backfill"] = gas_section
 
+    quote_addrs = load_quote_addrs(Path(args.quote_tokens))
     losing_section = losing_contract_analysis(
-        target_events, pool_meta, args.losing_contract_threshold
+        target_events, pool_meta, quote_addrs, args.losing_contract_threshold
     )
     report["losing_contract_analysis"] = losing_section
 
