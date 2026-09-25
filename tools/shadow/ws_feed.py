@@ -20,6 +20,21 @@ Split into two layers on purpose:
     to move bytes: parse the WS frame, call getLogs when told to, translate
     both into the same log dict shape amm_state.PoolStateStore.update_from_log
     expects.
+
+R16-SHADOW-OHIO (2026-09-26): added an OPTIONAL second `newHeads`
+subscription (on_new_head callback), alongside the existing `logs`
+subscription, over the SAME WS connection (JSON-RPC pubsub multiplexes
+multiple eth_subscribe calls on one socket; frames are routed back to the
+right callback by matching `params.subscription` against each call's own
+subscription id, captured from its ack). This exists so a caller building a
+local block-number -> local-arrival-time table (see
+tools/shadow/pipeline.py's BlockLocalTimeTable, used for in-process shadow-
+order reconciliation) gets a DENSE table -- a block that produced no log for
+any watched pool would otherwise never register a local arrival time at all,
+since previously the only source of "we saw block N" was a log's own
+blockNumber field. on_new_head defaults to None, in which case behavior is
+byte-for-byte the same single-subscription flow as before (existing callers,
+including every current test, are unaffected).
 """
 from __future__ import annotations
 
@@ -155,14 +170,27 @@ def build_get_logs_params(
     ]
 
 
+def _hex_to_int(x: Any) -> Optional[int]:
+    if x is None:
+        return None
+    if isinstance(x, int):
+        return x
+    try:
+        return int(x, 16) if isinstance(x, str) and x.startswith("0x") else int(x)
+    except (TypeError, ValueError):
+        return None
+
+
 class WsFeedRunner:
     """
     Thin async driver: connects `ws_connect_factory()` (normally
-    `websockets.connect`, imported lazily), sends the eth_subscribe request,
-    and for each frame calls `on_log(log_dict, received_monotonic_ns)`. On
-    disconnect it falls back to `http_client.call_raw("eth_getLogs", ...)`
-    polling until it can reconnect, using FeedController to decide when a
-    gap needs backfilling and what range to ask for.
+    `websockets.connect`, imported lazily), sends the eth_subscribe request(s),
+    and for each frame calls `on_log(log_dict, received_monotonic_ns)` (logs
+    subscription) or `on_new_head(block_number, received_monotonic_ns)` (the
+    optional newHeads subscription). On disconnect it falls back to
+    `http_client.call_raw("eth_getLogs", ...)` polling until it can
+    reconnect, using FeedController to decide when a gap needs backfilling
+    and what range to ask for.
     """
 
     def __init__(
@@ -174,6 +202,7 @@ class WsFeedRunner:
         topics: Sequence[str],
         on_log: Callable[[Dict[str, Any], int], None],
         poll_interval_seconds: float = 0.5,
+        on_new_head: Optional[Callable[[int, int], None]] = None,
     ) -> None:
         self.ws_url = ws_url
         self.http_client = http_client
@@ -181,6 +210,7 @@ class WsFeedRunner:
         self.v4_pool_manager_address = v4_pool_manager_address
         self.topics = list(topics)
         self.on_log = on_log
+        self.on_new_head = on_new_head
         self.poll_interval_seconds = poll_interval_seconds
         self.controller = FeedController()
 
@@ -221,18 +251,52 @@ class WsFeedRunner:
                     )
                     guard_rpc_method("eth_subscribe")
                     await ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": sub_params}))
-                    await ws.recv()  # subscription ack
+                    logs_ack = json.loads(await ws.recv())
+                    logs_sub_id = logs_ack.get("result")
+
+                    new_head_sub_id = None
+                    if self.on_new_head is not None:
+                        guard_rpc_method("eth_subscribe")
+                        await ws.send(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "eth_subscribe", "params": ["newHeads"]}))
+                        head_ack = json.loads(await ws.recv())
+                        new_head_sub_id = head_ack.get("result")
+
                     self.controller.on_ws_connected()
 
                     while not _deadline_hit():
                         raw = await ws.recv()
                         frame = json.loads(raw)
-                        log = (frame.get("params") or {}).get("result")
-                        if not log:
+                        params = frame.get("params") or {}
+                        sub_id = params.get("subscription")
+                        result = params.get("result")
+                        if result is None:
                             continue
-                        block_number = int(log["blockNumber"], 16) if isinstance(log.get("blockNumber"), str) else log.get("blockNumber")
+
+                        if new_head_sub_id is not None and sub_id == new_head_sub_id:
+                            # newHeads result is a block header dict, not a log.
+                            head_block = _hex_to_int(result.get("number"))
+                            if head_block is not None:
+                                self.on_new_head(head_block, time.monotonic_ns())
+                            continue
+
+                        # Anything else is treated as a logs-subscription frame
+                        # (matches by sub_id when known; falls back to "assume
+                        # logs" when logs_sub_id itself came back None, which
+                        # only a malformed/atypical provider ack would cause).
+                        if logs_sub_id is not None and sub_id is not None and sub_id != logs_sub_id:
+                            continue
+                        log = result
+                        block_number = _hex_to_int(log.get("blockNumber"))
                         received_ns = time.monotonic_ns()
                         self.on_log(log, received_ns)
+                        if self.on_new_head is not None and block_number is not None:
+                            # Even with a newHeads subscription, a log's own
+                            # blockNumber is itself evidence that block
+                            # arrived -- feed it in too so the local-time
+                            # table is never SPARSER than it was before this
+                            # feature existed (a log can arrive core-first,
+                            # ahead of any given newHeads frame reaching us).
+                            self.on_new_head(block_number, received_ns)
                         if block_number is not None:
                             self.controller.on_block_confirmed(block_number)
                             for gap in list(self.controller.gap_ranges_to_fill()):

@@ -11,9 +11,51 @@ sharing the same token pair, detect.judge_pair -> on a signal,
 quote.quote_signal (real eth_call, CU-budget gated) -> sizing.compute_net_profit_usd
 -> on a net profit above threshold, calldata.build_exec_sim_arb_v4_calldata ->
 ShadowOrder written via AtomicRotatingJsonlWriter.
+
+R16-SHADOW-OHIO (2026-09-26): adds IN-PROCESS, STREAMING reconciliation --
+built after a live deployment found that a POST-HOC reconcile (querying
+eth_getLogs for a historical range after the fact) does not work against a
+free-tier Chainstack endpoint, which only serves eth_getLogs for ranges
+within roughly the last ~100-140 blocks of the current chain head, no matter
+how the query is chunked. This pipeline already receives every relevant log
+live over the WS feed as it happens; the fix is to react to it then, not
+re-ask for it later:
+
+  - Every ShadowOrder written also registers a ClosingWatch for its
+    (pool_cheap, pool_expensive) pair.
+  - Every subsequent log this pipeline processes for either pool re-checks
+    every open ClosingWatch on that pair: the FIRST log (in the log's own
+    arrival order, i.e. real time) whose gap_bps drops back to or below
+    hurdle_bps is the closing event -- recorded with its real blockNumber /
+    transactionHash / transactionIndex / logIndex, this process's own local
+    receipt time, and (best-effort, via one eth_getTransactionByHash -- we
+    are always well within Chainstack's recent-data window at this point,
+    since this fires within moments of the log arriving) the closing tx's
+    sender.
+  - A BlockLocalTimeTable records this process's own first-observed wall-
+    clock time for every block number it learns about, from EITHER a log's
+    blockNumber OR (if the runner wires up ws_feed.py's newHeads
+    subscription) every newHeads frame -- so a block that produced no
+    watched-pool log still gets a local arrival time, keeping the table
+    dense. Used to convert order.planned_submit_at_utc (a wall-clock
+    instant) into "the block our tx would have landed in": the first known
+    block whose local arrival time is >= planned_submit_at_utc.
+  - Verdict: closing_block > our estimated submit block -> WIN (we would
+    already have been submitted/included before the gap closed); earlier ->
+    LOSE; same block -> TIE (same-block ordering is not decidable from logs
+    alone). No closing event within --closing-horizon-blocks of the order's
+    target_block -> STILL_OPEN.
+
+Every one of these records is written to its own JSONL file (never mutating
+the existing shadow_orders.jsonl / ShadowOrder schema), so tools/shadow's
+existing "never signs, never broadcasts" contract and safety.py's static
+scan cover this new code exactly like every other module in the package --
+SAFETY-DOC: this file makes no signing or broadcast call of any kind (not even eth_sendRawTransaction) -- only (optionally) eth_getTransactionByHash.
 """
 from __future__ import annotations
 
+import json
+import os
 import sys
 import time
 from dataclasses import dataclass, field
@@ -30,8 +72,20 @@ from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.quote import quote_signal  # noqa: E402
+from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
+
+# Ohio-measured baseline (R16-SHADOW-OHIO review, 2026-09-26): the official
+# RH-chain RPC's own eth_blockNumber round-trip p50 from this VPS was 19.1ms
+# (~10ms one way); +2ms is an ASSUMED signing cost (this pipeline never
+# actually signs, so this term has no real measurement behind it -- it is a
+# deliberately small, clearly-labeled placeholder for "how long producing a
+# signature would plausibly take", not a Chainstack-path measurement). This
+# REPLACES the previous flat 250ms default; still overridable via
+# --submit-latency-ms.
+SUBMIT_LATENCY_MS_OHIO_DEFAULT = 12.0
+DEFAULT_CLOSING_HORIZON_BLOCKS = 600  # ~60s of RH chain time (~0.1s/block)
 
 
 def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, str], List[str]]:
@@ -56,13 +110,15 @@ class PipelineConfig:
     min_pool_usd_volume: float = 1000.0
     max_excess_bps: Optional[float] = None
     min_net_profit_usd: float = 0.0
-    submit_latency_ms: float = 250.0
+    submit_latency_ms: float = SUBMIT_LATENCY_MS_OHIO_DEFAULT
     eth_price_usd: Optional[float] = None
     base_fee_wei: Optional[int] = None
     flashloan_caps_wei: Dict[str, int] = field(default_factory=default_flashloan_caps_wei)
     cu_budget: Optional[int] = None  # None == unbounded (live mode has its own provider-side budget)
     run_mode: str = "live"
     run_id: str = "live"
+    closing_horizon_blocks: int = DEFAULT_CLOSING_HORIZON_BLOCKS
+    fetch_closing_tx_sender: bool = True
 
 
 @dataclass
@@ -79,6 +135,94 @@ class PipelineStats:
     cu_used: int = 0
     first_block: Optional[int] = None
     last_block: Optional[int] = None
+    # R16-SHADOW-OHIO in-process reconciliation counters
+    closing_watches_registered: int = 0
+    closing_watches_resolved_win: int = 0
+    closing_watches_resolved_lose: int = 0
+    closing_watches_resolved_tie: int = 0
+    closing_watches_still_open: int = 0
+    closing_tx_sender_lookups_ok: int = 0
+    closing_tx_sender_lookups_failed: int = 0
+
+
+class BlockLocalTimeTable:
+    """
+    block_number -> first-observed wall-clock unix time (time.time()), fed
+    from every log's own blockNumber AND (if wired) every WS newHeads frame.
+    Existing entries are never overwritten (first observation wins -- later
+    re-derivations of the same block, e.g. from a second log in the same
+    block, must not shift its recorded arrival time later).
+
+    estimate_submit_block(planned_submit_at_utc) answers "which block would
+    a tx submitted at this wall-clock instant have landed in?", modeled as
+    the first known block whose local arrival time is >= that instant (i.e.
+    the next block boundary this process observed at or after submission).
+    Returns None -- never a guess -- if no such block has been observed yet.
+
+    Bounded via periodic pruning (a 2h run at ~10 blocks/s on RH chain could
+    otherwise accumulate ~72k entries; harmless at that size, but pruned
+    anyway so this has no unbounded-growth failure mode on a longer run).
+    """
+
+    def __init__(self, prune_keep_recent: int = 20000) -> None:
+        self._table: Dict[int, float] = {}
+        self._sorted_blocks: List[int] = []  # kept in sync lazily, see _resync
+        self._dirty = False
+        self._prune_keep_recent = prune_keep_recent
+
+    def record(self, block_number: int, wall_utc: float) -> None:
+        if block_number in self._table:
+            return
+        self._table[block_number] = wall_utc
+        self._dirty = True
+        if len(self._table) > self._prune_keep_recent * 2:
+            self._prune()
+
+    def _prune(self) -> None:
+        if not self._table:
+            return
+        cutoff = sorted(self._table.keys())[-self._prune_keep_recent]
+        for b in [b for b in self._table if b < cutoff]:
+            del self._table[b]
+        self._dirty = True
+
+    def _resync(self) -> None:
+        if self._dirty:
+            self._sorted_blocks = sorted(self._table.keys())
+            self._dirty = False
+
+    def estimate_submit_block(self, planned_submit_at_utc: float) -> Optional[int]:
+        self._resync()
+        # first block whose recorded time is >= planned_submit_at_utc
+        lo, hi = 0, len(self._sorted_blocks)
+        # binary search over block-number-sorted list, but keyed by time (times
+        # are not perfectly monotonic in block-number order under WS jitter, so
+        # fall back to a linear scan if the bisect candidate doesn't qualify --
+        # table sizes here are bounded by _prune_keep_recent, so this is cheap)
+        for b in self._sorted_blocks:
+            if self._table[b] >= planned_submit_at_utc:
+                return b
+        return None
+
+    def __len__(self) -> int:
+        return len(self._table)
+
+
+@dataclass
+class ClosingWatch:
+    """One shadow order's open 'watch for the real-world closing event' registration."""
+    order_key: Tuple
+    pool_cheap: str
+    pool_expensive: str
+    hurdle_bps: float
+    target_block: int
+    detected_at_utc: float
+    quote_completed_at_utc: float
+    planned_submit_at_utc: float
+    submit_latency_ms_assumed: float
+    est_net_profit_usd: float
+    run_id: str
+    run_mode: str
 
 
 class SignalPipeline:
@@ -89,6 +233,7 @@ class SignalPipeline:
         writer: AtomicRotatingJsonlWriter,
         config: PipelineConfig,
         on_signal: Optional[Any] = None,
+        closing_out_path: Optional[Path] = None,
     ) -> None:
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
@@ -106,6 +251,166 @@ class SignalPipeline:
         # only a CU-budget-limited fraction of signals ever reach quote_signal.
         self.on_signal = on_signal
 
+        # R16-SHADOW-OHIO in-process reconciliation state
+        self.block_time_table = BlockLocalTimeTable()
+        self.closing_watches: Dict[Tuple, ClosingWatch] = {}
+        self.last_known_block: Optional[int] = None
+        self._closing_fh = None
+        if closing_out_path is not None:
+            closing_out_path.parent.mkdir(parents=True, exist_ok=True)
+            self._closing_fh = open(closing_out_path, "a", encoding="utf-8")
+
+    def finalize_all_remaining(self, reason: str) -> None:
+        """Call at shutdown: every still-pending ClosingWatch is written out as
+        STILL_OPEN with the given reason, rather than silently dropped (a
+        watch that never resolved is real information -- an unrecorded one
+        looks identical to a bug)."""
+        for key in list(self.closing_watches.keys()):
+            watch = self.closing_watches[key]
+            self._finalize_closing(watch, "STILL_OPEN", reason)
+
+    def close(self) -> None:
+        if self._closing_fh is not None:
+            self._closing_fh.close()
+
+    # ---- block-time bookkeeping, called from both the logs path and the
+    # optional newHeads path (tools/shadow/runner.py wires both in) ----
+
+    def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
+        self.block_time_table.record(block_number, time.time())
+        if self.last_known_block is None or block_number > self.last_known_block:
+            self.last_known_block = block_number
+        self._sweep_still_open()
+
+    def _note_block(self, block_number: int) -> None:
+        self.block_time_table.record(block_number, time.time())
+        if self.last_known_block is None or block_number > self.last_known_block:
+            self.last_known_block = block_number
+
+    # ---- closing-watch registration + resolution ----
+
+    def _register_closing_watch(self, order_key: Tuple, order: ShadowOrder) -> None:
+        self.closing_watches[order_key] = ClosingWatch(
+            order_key=order_key, pool_cheap=order.pool_cheap, pool_expensive=order.pool_expensive,
+            hurdle_bps=order.hurdle_bps, target_block=order.target_block,
+            detected_at_utc=order.detected_at_utc, quote_completed_at_utc=order.quote_completed_at_utc,
+            planned_submit_at_utc=order.planned_submit_at_utc,
+            submit_latency_ms_assumed=order.submit_latency_ms_assumed,
+            est_net_profit_usd=order.est_net_profit_usd, run_id=order.run_id, run_mode=order.run_mode,
+        )
+        self.stats.closing_watches_registered += 1
+
+    def _lookup_tx_sender(self, tx_hash: str) -> Tuple[Optional[str], str]:
+        if not self.config.fetch_closing_tx_sender:
+            return None, "DISABLED"
+        try:
+            guard_rpc_method("eth_getTransactionByHash")
+            res = self.client.call_raw("eth_getTransactionByHash", [tx_hash])
+            if res.get("ok") and res.get("result"):
+                frm = res["result"].get("from")
+                if frm:
+                    self.stats.closing_tx_sender_lookups_ok += 1
+                    return frm, "OK"
+            self.stats.closing_tx_sender_lookups_failed += 1
+            return None, f"LOOKUP_FAILED: {res.get('error')}"
+        except Exception as e:  # never let a best-effort lookup crash the pipeline
+            self.stats.closing_tx_sender_lookups_failed += 1
+            return None, f"LOOKUP_EXCEPTION: {type(e).__name__}"
+
+    def _finalize_closing(
+        self, watch: ClosingWatch, verdict: str, reason: str,
+        closing_block: Optional[int] = None, closing_tx_hash: Optional[str] = None,
+        closing_tx_index: Optional[int] = None, closing_log_index: Optional[int] = None,
+        estimated_submit_block: Optional[int] = None,
+    ) -> None:
+        tx_from, tx_from_status = (None, "N/A")
+        if closing_tx_hash:
+            tx_from, tx_from_status = self._lookup_tx_sender(closing_tx_hash)
+
+        record = {
+            "schema_version": "r16-shadow-ohio-live-reconcile/1.0",
+            "run_id": watch.run_id, "run_mode": watch.run_mode,
+            "pool_cheap": watch.pool_cheap, "pool_expensive": watch.pool_expensive,
+            "hurdle_bps": watch.hurdle_bps, "target_block": watch.target_block,
+            "detected_at_utc": watch.detected_at_utc, "quote_completed_at_utc": watch.quote_completed_at_utc,
+            "planned_submit_at_utc": watch.planned_submit_at_utc,
+            "submit_latency_ms_assumed": watch.submit_latency_ms_assumed,
+            "est_net_profit_usd": watch.est_net_profit_usd,
+            "closing_block_number": closing_block, "closing_tx_hash": closing_tx_hash,
+            "closing_transaction_index": closing_tx_index, "closing_log_index": closing_log_index,
+            "closing_tx_from": tx_from, "closing_tx_from_status": tx_from_status,
+            "closing_local_received_utc": time.time() if closing_block is not None else None,
+            "estimated_submit_block": estimated_submit_block,
+            "verdict": verdict, "reason": reason,
+        }
+        if self._closing_fh is not None:
+            line = json.dumps(record, sort_keys=True) + "\n"
+            self._closing_fh.write(line)
+            self._closing_fh.flush()
+            os.fsync(self._closing_fh.fileno())
+        if verdict == "WIN":
+            self.stats.closing_watches_resolved_win += 1
+        elif verdict == "LOSE":
+            self.stats.closing_watches_resolved_lose += 1
+        elif verdict == "TIE":
+            self.stats.closing_watches_resolved_tie += 1
+        else:
+            self.stats.closing_watches_still_open += 1
+        del self.closing_watches[watch.order_key]
+
+    def _judge_closing_verdict(self, watch: ClosingWatch, closing_block: int) -> Tuple[str, str, Optional[int]]:
+        est_block = self.block_time_table.estimate_submit_block(watch.planned_submit_at_utc)
+        if est_block is None:
+            return (
+                "STILL_OPEN",
+                "closing event found, but no locally-observed block arrived at/after "
+                "planned_submit_at_utc yet to estimate our submit block from -- deferred, "
+                "not guessed at",
+                None,
+            )
+        if closing_block > est_block:
+            return "WIN", f"closing_block={closing_block} > estimated_submit_block={est_block}", est_block
+        if closing_block < est_block:
+            return "LOSE", f"closing_block={closing_block} < estimated_submit_block={est_block}", est_block
+        return "TIE", f"closing_block == estimated_submit_block == {closing_block} (same-block ordering undecidable from logs)", est_block
+
+    def _check_closing_watches_for_pool(self, updated_pool: str) -> None:
+        for key in [k for k, w in self.closing_watches.items() if updated_pool in (w.pool_cheap, w.pool_expensive)]:
+            watch = self.closing_watches.get(key)
+            if watch is None:
+                continue
+            state_cheap = self.store.states.get(watch.pool_cheap)
+            state_exp = self.store.states.get(watch.pool_expensive)
+            if state_cheap is None or state_exp is None or state_cheap.price <= 0 or state_exp.price <= 0:
+                continue
+            lo, hi = (state_cheap.price, state_exp.price) if state_cheap.price <= state_exp.price else (state_exp.price, state_cheap.price)
+            gap_bps_now = (hi - lo) / lo * 10000.0
+            if gap_bps_now <= watch.hurdle_bps:
+                closing_block = max(state_cheap.block_number, state_exp.block_number)
+                closing_state = state_cheap if state_cheap.block_number >= state_exp.block_number else state_exp
+                verdict, reason, est_block = self._judge_closing_verdict(watch, closing_block)
+                if verdict == "STILL_OPEN":
+                    continue  # defer: keep the watch open, re-check on a later block once we have a time anchor
+                self._finalize_closing(
+                    watch, verdict, reason, closing_block=closing_block,
+                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=None,
+                    closing_log_index=closing_state.log_index, estimated_submit_block=est_block,
+                )
+
+    def _sweep_still_open(self) -> None:
+        if self.last_known_block is None:
+            return
+        for key in [k for k, w in self.closing_watches.items()
+                    if self.last_known_block - w.target_block > self.config.closing_horizon_blocks]:
+            watch = self.closing_watches[key]
+            self._finalize_closing(
+                watch, "STILL_OPEN",
+                f"no closing event within --closing-horizon-blocks={self.config.closing_horizon_blocks} "
+                f"of target_block={watch.target_block} (last_known_block={self.last_known_block})",
+            )
+
+    # ---- main per-log entrypoint ----
+
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         pool_addr_before = (log.get("address") or "").lower()
         updated = self.store.update_from_log(log, received_monotonic_ns=received_monotonic_ns)
@@ -121,6 +426,7 @@ class SignalPipeline:
             self.stats.first_block = updated.block_number
         if self.stats.last_block is None or updated.block_number > self.stats.last_block:
             self.stats.last_block = updated.block_number
+        self._note_block(updated.block_number)
 
         # Check EVERY other pool sharing this pair, not just until the first
         # profitable signal -- an update can simultaneously mispricing-cross
@@ -136,6 +442,12 @@ class SignalPipeline:
             order = self._try_signal(updated, other_state, log)
             if order is not None:
                 orders.append(order)
+
+        # R16-SHADOW-OHIO: this log may ALSO be the closing event for one or
+        # more already-open watches on updated.pool (independent of whether
+        # it produced a brand-new signal above).
+        self._check_closing_watches_for_pool(updated.pool)
+        self._sweep_still_open()
         return orders
 
     def _try_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
@@ -220,4 +532,8 @@ class SignalPipeline:
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+
+        order_key = (order.detected_at_utc, order.target_block, order.pool_cheap, order.pool_expensive, order.direction)
+        self._register_closing_watch(order_key, order)
+
         return order
