@@ -217,7 +217,8 @@ def _enrich_and_aggregate(
         )
 
     block_coverage_ratio = round(covered_blocks / total_target_blocks, 4) if total_target_blocks else 1.0
-    tx_coverage_ratio = round(covered_tx / total_target_tx, 4) if total_target_tx else 1.0
+    combined_covered_tx = sum(1 for e in target_events if e["gas_coverage"] == "COVERED")
+    tx_coverage_ratio = round(combined_covered_tx / total_target_tx, 4) if total_target_tx else 1.0
 
     return {
         "methodology": (
@@ -234,10 +235,11 @@ def _enrich_and_aggregate(
         "cu_used": cu_used,
         "stopped_reason": stopped_reason,
         "target_tx_total": total_target_tx,
-        "target_blocks_total": total_target_blocks,
-        "covered_blocks": covered_blocks,
-        "covered_tx": covered_tx,
-        "block_coverage_ratio": block_coverage_ratio,
+        "target_blocks_total_this_run": total_target_blocks,
+        "covered_blocks_this_run": covered_blocks,
+        "covered_tx_this_run": covered_tx,
+        "combined_covered_tx": combined_covered_tx,
+        "block_coverage_ratio_this_run": block_coverage_ratio,
         "tx_coverage_ratio": tx_coverage_ratio,
         "strict": strict_gas_stats,
         "loose": loose_gas_stats,
@@ -253,6 +255,104 @@ def _enrich_and_aggregate(
     }
 
 
+def losing_contract_analysis(
+    target_events: List[Dict[str, Any]],
+    pool_meta: Dict[str, Any],
+    threshold: float,
+) -> Dict[str, Any]:
+    """R15-BSCSTRICT round 6: transparent per-contract (real tx.to) layer.
+    主审 finding on R15d: 8 of the 12 <-10 USD STRICT losses all shared the
+    SAME contract (0xf72f6b24...) and the SAME middle token (0x6bc38558...)
+    via back-to-back InfinityCL legs, with one leg's Swap-event amount having
+    no matching Transfer log -- a real on-chain loss (suspected malicious/
+    fee-skimming hook pool), not a measurement error. This flags any
+    contract fitting that SAME pattern (net loss + its losing tx
+    overwhelmingly concentrated on one token) as LOSING_CONTRACT_SUSPECTED_
+    HOOK_DRAIN for transparency -- NEVER deletes or excludes those tx from
+    the underlying data; both with- and without-flagged summaries are
+    reported side by side so the reader chooses.
+    """
+    strict_covered_priced = [
+        e for e in target_events
+        if e["strict_verdict"] == "STRICT" and e["gas_coverage"] == "COVERED" and e.get("net_profit_after_gas_usd") is not None
+    ]
+    by_contract: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for e in strict_covered_priced:
+        by_contract[e["tx_to"]].append(e)
+
+    contracts: List[Dict[str, Any]] = []
+    flagged_tx_hashes: set = set()
+    for contract, evs in by_contract.items():
+        total = round(sum(e["net_profit_after_gas_usd"] for e in evs), 6)
+        losing = [e for e in evs if e["net_profit_after_gas_usd"] < 0]
+        dominant_token = None
+        dominant_share = None
+        if losing:
+            token_counts = Counter(e["start_token"] for e in losing)
+            dominant_token, dominant_count = token_counts.most_common(1)[0]
+            dominant_share = round(dominant_count / len(losing), 4)
+        flagged = bool(losing) and total < 0 and dominant_share is not None and dominant_share >= threshold
+
+        involved_pool_ids: List[str] = []
+        if flagged:
+            for e in losing:
+                if e["start_token"] != dominant_token:
+                    continue
+                for pool in e.get("pools", []):
+                    if isinstance(pool, str) and len(pool) == 66 and pool not in involved_pool_ids:
+                        involved_pool_ids.append(pool)
+            flagged_tx_hashes.update(e["tx_hash"] for e in evs)
+
+        hooks_info = []
+        for pool_id in involved_pool_ids:
+            meta = pool_meta.get(pool_id, {})
+            hooks_info.append({
+                "pool_id": pool_id,
+                "hooks_address": meta.get("hooks"),  # round 6: NOT present anywhere in bsc_pool_meta_v3.json (verified by field-name scan) -- always None/reported honestly, not fabricated.
+                "hooks_field_available_in_pool_meta": "hooks" in meta,
+            })
+
+        contracts.append({
+            "tx_to": contract,
+            "count": len(evs),
+            "net_profit_after_gas_usd_total": total,
+            "losing_tx_count": len(losing),
+            "dominant_loss_start_token": dominant_token,
+            "dominant_loss_start_token_share_of_losses": dominant_share,
+            "flagged_losing_contract_suspected_hook_drain": flagged,
+            "involved_infinity_pool_ids": involved_pool_ids,
+            "infinity_pool_hooks": hooks_info,
+        })
+
+    contracts.sort(key=lambda c: c["net_profit_after_gas_usd_total"])
+
+    net_including_flagged = round(sum(e["net_profit_after_gas_usd"] for e in strict_covered_priced), 6)
+    net_excluding_flagged = round(
+        sum(e["net_profit_after_gas_usd"] for e in strict_covered_priced if e["tx_hash"] not in flagged_tx_hashes), 6
+    )
+
+    for e in target_events:
+        e["flagged_losing_contract"] = e["tx_hash"] in flagged_tx_hashes
+
+    return {
+        "methodology": (
+            "For every real tx.to (contract) among gas-covered, priced STRICT-tier tx: if the "
+            "contract's own total net_profit_after_gas_usd is negative AND at least "
+            f"{threshold:.0%} of ITS OWN losing tx share the same start_token (the loop's "
+            "'middle' token), it is flagged LOSING_CONTRACT_SUSPECTED_HOOK_DRAIN. Flagged tx are "
+            "NEVER removed from any count or list -- only this section's with/without-flagged "
+            "totals differ; every other section in this report still includes them."
+        ),
+        "threshold": threshold,
+        "contract_count": len(contracts),
+        "flagged_contract_count": sum(1 for c in contracts if c["flagged_losing_contract_suspected_hook_drain"]),
+        "flagged_tx_count": len(flagged_tx_hashes),
+        "net_profit_after_gas_usd_including_flagged": net_including_flagged,
+        "net_profit_after_gas_usd_excluding_flagged": net_excluding_flagged,
+        "contracts": contracts,
+    }
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--pool-meta", required=True)
@@ -264,6 +364,19 @@ def main() -> None:
     p.add_argument("--min-coverage-hours", type=float, default=0.0)
     p.add_argument("--min-closed-loops", type=int, default=0)
     p.add_argument("--min-strict-samples", type=int, default=10)
+    p.add_argument(
+        "--receipt-cache-from", default=None,
+        help="Path to a prior BSC_REALIZED_STRICT_R15*.json (round 5+) whose gas_and_actor_backfill "
+             "already-fetched receipt data (gasUsed/effectiveGasPrice/tx_from/tx_to/tx_status, keyed "
+             "by tx_hash) is reused for any tx_hash still present in this run -- no CU re-spent on "
+             "already-covered tx, only NEW STRICT/LOOSE tx get a fresh eth_getBlockReceipts call.",
+    )
+    p.add_argument(
+        "--losing-contract-threshold", type=float, default=0.8,
+        help="A contract (real tx.to) is flagged LOSING_CONTRACT_SUSPECTED_HOOK_DRAIN when it has a "
+             "net loss (priced, after-gas) AND at least this fraction of its OWN losing tx share the "
+             "same start_token (the 'middle' token of the loop).",
+    )
     args = p.parse_args()
 
     pool_meta = load_pool_meta(Path(args.pool_meta))
@@ -282,23 +395,63 @@ def main() -> None:
 
     all_events = report["closed_loop_arbitrage"]["events_sample"]
     target_events = [e for e in all_events if e["strict_verdict"] in ("STRICT", "LOOSE")]
+    total_target_tx = len(target_events)
+
+    wbnb_median_price = report.get("wbnb_usd_pricing", {}).get("median_price_usd")
+
+    # -------------------------------------------------------------------
+    # Receipt cache reuse (round 6): a prior round-5+ report already paid the
+    # CU for any tx_hash it covered. Raw chain facts (gasUsed,
+    # effectiveGasPrice, tx.from/tx.to, tx.status) are immutable and reused
+    # verbatim; gas_usd is RECOMPUTED with THIS run's own wbnb_median_price
+    # (which can differ slightly as more data is captured) rather than
+    # trusted from the cache file.
+    # -------------------------------------------------------------------
+    tx_gas_data: Dict[str, Dict[str, Any]] = {}
+    if args.receipt_cache_from:
+        cache_path = Path(args.receipt_cache_from)
+        cache_report = json.loads(cache_path.read_text(encoding="utf-8"))
+        for ev in cache_report.get("closed_loop_arbitrage", {}).get("events_sample", []):
+            if ev.get("strict_verdict") in ("STRICT", "LOOSE") and ev.get("gas_coverage") == "COVERED":
+                tx_gas_data[ev["tx_hash"]] = {
+                    "gas_used": ev.get("gas_used"),
+                    "effective_gas_price_wei": ev.get("effective_gas_price_wei"),
+                    "tx_from": ev.get("tx_from"),
+                    "tx_to": ev.get("tx_to"),
+                    "tx_status": ev.get("tx_status"),
+                }
+        for gd in tx_gas_data.values():
+            cost = compute_gas_cost(gd["gas_used"] or 0, gd["effective_gas_price_wei"] or 0, wbnb_median_price)
+            gd["gas_bnb"] = cost["gas_bnb"]
+            gd["gas_usd"] = cost["gas_usd"]
+        print(
+            f"[*] receipt cache loaded from {cache_path}: {len(tx_gas_data)} tx_hash reusable "
+            f"(CU-free)",
+            file=sys.stderr,
+        )
+
+    # Only tx NOT already covered by the cache need a fresh eth_getBlockReceipts.
     events_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
     for ev in target_events:
-        events_by_block[ev["block_number"]].append(ev)
+        if ev["tx_hash"] not in tx_gas_data:
+            events_by_block[ev["block_number"]].append(ev)
+    reused_tx_count = total_target_tx - sum(len(v) for v in events_by_block.values())
 
     # Process blocks with the MOST qualifying tx first -- maximizes tx
     # covered per CU spent under a hard cap (documented prioritization, not
     # arbitrary: eth_getBlockReceipts costs the same whether the block has 1
     # or 20 qualifying tx).
     blocks_by_priority = sorted(events_by_block.keys(), key=lambda b: -len(events_by_block[b]))
-    total_target_tx = len(target_events)
     total_target_blocks = len(blocks_by_priority)
-
-    wbnb_median_price = report.get("wbnb_usd_pricing", {}).get("median_price_usd")
 
     client = BSCAlchemyClient(run_cu_cap=args.run_cu_cap)
     guard = client.check_monthly_guard(planned_additional_cu=args.run_cu_cap)
     print(f"[*] monthly guard OK: {json.dumps(guard)}", file=sys.stderr)
+    print(
+        f"[*] {reused_tx_count} tx reused from cache; {total_target_tx - reused_tx_count} NEW tx "
+        f"across {total_target_blocks_new} blocks need eth_getBlockReceipts",
+        file=sys.stderr,
+    )
 
     output_file = Path(args.output)
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -307,7 +460,6 @@ def main() -> None:
     covered_tx = 0
     stopped_reason: Optional[str] = None
     skipped_blocks_transient_error = 0
-    tx_gas_data: Dict[str, Dict[str, Any]] = {}
 
     for i, bn in enumerate(blocks_by_priority):
         resp = None
@@ -388,8 +540,9 @@ def main() -> None:
         )
 
     print(
-        f"[*] gas backfill final coverage: {covered_blocks}/{total_target_blocks} blocks, "
-        f"{covered_tx}/{total_target_tx} tx; CU used={client.run_cu_used}/{args.run_cu_cap}; "
+        f"[*] gas backfill this-run coverage: {covered_blocks}/{total_target_blocks} blocks, "
+        f"{covered_tx} tx newly fetched (+{reused_tx_count} reused from cache = "
+        f"{covered_tx + reused_tx_count}/{total_target_tx} total); CU used={client.run_cu_used}/{args.run_cu_cap}; "
         f"skipped_transient={skipped_blocks_transient_error}; stopped_reason={stopped_reason}",
         file=sys.stderr,
     )
@@ -399,7 +552,78 @@ def main() -> None:
         args.run_cu_cap, client.run_cu_used, stopped_reason,
         covered_blocks, covered_tx, total_target_tx, total_target_blocks,
     )
+    gas_section["reused_tx_count_from_cache"] = reused_tx_count
+    gas_section["receipt_cache_source"] = args.receipt_cache_from
     report["gas_and_actor_backfill"] = gas_section
+
+    losing_section = losing_contract_analysis(
+        target_events, pool_meta, args.losing_contract_threshold
+    )
+    report["losing_contract_analysis"] = losing_section
+
+    # -------------------------------------------------------------------
+    # R15-BSCSTRICT round 6: final R15e summary -- daily rate (continuous
+    # coverage hours only, per instruction), positive-profit concentration
+    # by real tx.to, single-tx top10, all cross-referenced with/without the
+    # flagged losing-contract set.
+    # -------------------------------------------------------------------
+    covered_hours = report["coverage"]["covered_hours"]
+    strict_priced = [
+        e for e in target_events
+        if e["strict_verdict"] == "STRICT" and e["gas_coverage"] == "COVERED" and e.get("net_profit_after_gas_usd") is not None
+    ]
+    strict_priced_excl_flagged = [e for e in strict_priced if not e["flagged_losing_contract"]]
+
+    def _daily_rate(evs: List[Dict[str, Any]]) -> Optional[float]:
+        if not covered_hours:
+            return None
+        total = sum(e["net_profit_after_gas_usd"] for e in evs)
+        return round(total / covered_hours * 24.0, 6)
+
+    positive_evs = [e for e in strict_priced if e["net_profit_after_gas_usd"] > 0]
+    positive_total = sum(e["net_profit_after_gas_usd"] for e in positive_evs)
+    pos_by_contract: Dict[str, float] = defaultdict(float)
+    for e in positive_evs:
+        pos_by_contract[e["tx_to"]] += e["net_profit_after_gas_usd"]
+    pos_ranked = sorted(pos_by_contract.items(), key=lambda kv: -kv[1])
+    top5_positive = [
+        {"tx_to": a, "positive_profit_usd": round(v, 6), "share_of_positive_total": round(v / positive_total, 4) if positive_total else None}
+        for a, v in pos_ranked[:5]
+    ]
+
+    top10_best = sorted(strict_priced, key=lambda e: -e["net_profit_after_gas_usd"])[:10]
+    top10_worst = sorted(strict_priced, key=lambda e: e["net_profit_after_gas_usd"])[:10]
+
+    def _tx_summary(e: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "tx_hash": e["tx_hash"], "tx_to": e["tx_to"], "start_token": e["start_token"],
+            "start_token_symbol": e.get("start_token_symbol"),
+            "net_profit_usd": e.get("net_profit_usd"), "gas_usd": e.get("gas_usd"),
+            "net_profit_after_gas_usd": e["net_profit_after_gas_usd"],
+            "flagged_losing_contract": e["flagged_losing_contract"],
+        }
+
+    n_strict_priced = len(strict_priced)
+    report["final_summary"] = {
+        "covered_hours": covered_hours,
+        "strict_priced_count": n_strict_priced,
+        "strict_priced_count_excl_flagged": len(strict_priced_excl_flagged),
+        "status": "DEGENERATE" if n_strict_priced < args.min_strict_samples else "OK",
+        "net_profit_after_gas_usd_including_flagged": round(sum(e["net_profit_after_gas_usd"] for e in strict_priced), 6) if strict_priced else None,
+        "net_profit_after_gas_usd_excluding_flagged": round(sum(e["net_profit_after_gas_usd"] for e in strict_priced_excl_flagged), 6) if strict_priced_excl_flagged else None,
+        "positive_count": len(positive_evs),
+        "positive_sum_usd": round(positive_total, 6) if positive_evs else None,
+        "daily_net_profit_after_gas_usd_including_flagged": _daily_rate(strict_priced),
+        "daily_net_profit_after_gas_usd_excluding_flagged": _daily_rate(strict_priced_excl_flagged),
+        "daily_rate_note": f"total / covered_hours({covered_hours}) * 24 -- continuous-coverage hours only, gap hours excluded from the denominator.",
+        "positive_profit_concentration_by_real_tx_to": {
+            "n_positive_tx": len(positive_evs),
+            "top1": top5_positive[0] if top5_positive else None,
+            "top5": top5_positive,
+        },
+        "top10_best_tx": [_tx_summary(e) for e in top10_best],
+        "top10_worst_tx": [_tx_summary(e) for e in top10_worst],
+    }
 
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)

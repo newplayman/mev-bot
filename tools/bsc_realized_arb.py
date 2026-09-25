@@ -493,7 +493,15 @@ def read_segments(
                     rec_type, row = parsed
                     if rec_type == "header":
                         bn = _hex_or_int(row.get("number") or row.get("blockNumber"))
-                        headers_by_block[bn] = row
+                        # R15-BSCSTRICT round 6 (memory): a real block header
+                        # carries ~1-1.5KB of fields (extraData, logsBloom,
+                        # nonce, parentHash, receiptsRoot, sha3Uncles, ...)
+                        # that nothing downstream ever reads -- only
+                        # number/timestamp are used anywhere in this module.
+                        # Keeping only those two cuts headers_by_block's
+                        # footprint by >95% with byte-identical downstream
+                        # behavior (this dict is never serialized back out).
+                        headers_by_block[bn] = {"number": row.get("number"), "timestamp": row.get("timestamp")}
                         headers_read += 1
                     elif rec_type == "log":
                         logs_read += 1
@@ -502,7 +510,27 @@ def read_segments(
                             continue
                         tx_h = (row.get("transactionHash") or "").lower()
                         if tx_h:
-                            logs_by_tx[tx_h].append(row)
+                            # R15-BSCSTRICT round 6 (memory): a captured log
+                            # record carries ~600+ extra bytes per entry that
+                            # nothing downstream reads (subscription_groups,
+                            # topic_set_sha256, wall_ns, source, sub_index --
+                            # see tools/bsc_event_topics.py:_extract_common_meta
+                            # for the exhaustive list of fields actually
+                            # consumed). Across millions of Swap-family logs
+                            # this dominates the process's peak RSS; storing
+                            # only the fields build_leg()/parse_event_log()
+                            # ever read is behavior-identical and much lighter.
+                            logs_by_tx[tx_h].append({
+                                "address": row.get("address"),
+                                "topics": row.get("topics"),
+                                "data": row.get("data"),
+                                "blockNumber": row.get("blockNumber"),
+                                "blockHash": row.get("blockHash"),
+                                "transactionHash": row.get("transactionHash"),
+                                "transactionIndex": row.get("transactionIndex"),
+                                "logIndex": row.get("logIndex"),
+                                "removed": row.get("removed"),
+                            })
         except Exception as e:  # noqa: BLE001 - deliberately broad: salvage partial reads
             error_str = f"{type(e).__name__}: {e}"
 
