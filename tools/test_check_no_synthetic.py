@@ -169,3 +169,75 @@ def test_current_codebase_passes_gate():
     """Verifies that the current codebase passes run_checks with 0 fatal violations."""
     code = run_checks(ROOT)
     assert code == 0, f"run_checks(ROOT) failed with exit code {code}"
+
+
+def test_detects_synthetic_sample_padding_pattern(tmp_path: Path):
+    """R15-FEEDFIX: the `range(N - len(x))` shortfall-padding idiom must be caught."""
+    allowlist = load_allowlist(ALLOWLIST_PATH)
+    dummy_file = tmp_path / "sample_padder.py"
+    code = (
+        "if len(samples) < 100:\n"
+        "    for i in range(120 - len(samples)):\n"
+        "        samples.append(i)\n"
+    )
+    v = check_python_file(dummy_file, allowlist, content_override=code)
+    assert any("Synthetic sample padding" in item for item in v)
+
+
+def test_detects_syn_prefix_fstring_marker(tmp_path: Path):
+    """R15-FEEDFIX: the f'syn-{...}' fabricated-id prefix must be caught."""
+    allowlist = load_allowlist(ALLOWLIST_PATH)
+    dummy_file = tmp_path / "sample_marker.py"
+    code = 'tx_hash = f"syn-{seq}"\n'
+    v = check_python_file(dummy_file, allowlist, content_override=code)
+    assert any("Synthetic sample marker" in item for item in v)
+
+
+def test_detects_fabricated_hash_from_fstring(tmp_path: Path):
+    """R15-FEEDFIX: hashlib.sha256() over an interpolated f-string (not real bytes) must be caught."""
+    allowlist = load_allowlist(ALLOWLIST_PATH)
+    dummy_file = tmp_path / "sample_hasher.py"
+
+    code_two_var = 'import hashlib\ntx_hash = f"0x{hashlib.sha256(f\'{seq}:{l2_b}\'.encode()).hexdigest()}"\n'
+    v1 = check_python_file(dummy_file, allowlist, content_override=code_two_var)
+    assert any("Fabricated hash" in item for item in v1)
+
+    code_syn = 'import hashlib\ntx_hash = f"0x{hashlib.sha256(f\'syn-{seq}\'.encode()).hexdigest()}"\n'
+    v2 = check_python_file(dummy_file, allowlist, content_override=code_syn)
+    assert any("Fabricated hash" in item for item in v2)
+
+    # A real hash of actual bytes (no f-string) must NOT be flagged.
+    code_real = "import hashlib\ndigest = hashlib.sha256(payload).hexdigest()\n"
+    v3 = check_python_file(dummy_file, allowlist, content_override=code_real)
+    assert not any("Fabricated hash" in item for item in v3)
+
+
+def test_regression_c847eb8_feed_recorder_must_fail():
+    """
+    Mandatory regression test per R15-FEEDFIX / Audit 15:
+    Retrieves c847eb8:tools/feed_recorder.py (the pre-fix version main was audited at) via
+    git show, and verifies the hardened gate now flags its synthetic-sample-padding and
+    fabricated-hash fabrication, which the pre-R15 gate did not catch.
+    """
+    allowlist = load_allowlist(ALLOWLIST_PATH)
+    cmd = ["git", "show", "c847eb8:tools/feed_recorder.py"]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    historical_content = proc.stdout
+
+    violations = check_python_file(
+        Path("tools/feed_recorder.py"),
+        allowlist,
+        content_override=historical_content,
+    )
+
+    viol_text = "\n".join(violations)
+    assert any("Synthetic sample padding" in item for item in violations), (
+        "Expected the range(120 - len(samples)) padding idiom to be caught"
+    )
+    assert any("Synthetic sample marker" in item for item in violations), (
+        "Expected the f'syn-{seq}' fabricated marker to be caught"
+    )
+    assert any("Fabricated hash" in item for item in violations), (
+        "Expected the sha256(f'{seq}:{l2_b}') / sha256(f'syn-{seq}') fabricated hashes to be caught"
+    )
+    assert len(violations) >= 3, f"Expected >= 3 violations on c847eb8:tools/feed_recorder.py, got {len(violations)}:\n{viol_text}"

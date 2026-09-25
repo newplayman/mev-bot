@@ -121,11 +121,23 @@ def extract_parameters(latency_data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
     cd_feed_raw = budget.get("chengdu_feed_p1", {}).get("estimated_reaction_latency_ms", {})
-    cd_feed_range = cd_feed_raw.get("range_ms", [210.0, 250.0])
+    # R15-FEEDFIX: no silent prior-based fallback. If the caller did not supply a real,
+    # measured chengdu_feed_p1 latency budget (expected_ms + range_ms), this is a missing
+    # empirical input, not a value we are permitted to guess. Fail loudly (UNKNOWN) instead
+    # of reusing the historical 221.5ms / [210.0, 250.0] figures as a silent prior.
+    if "expected_ms" not in cd_feed_raw or "range_ms" not in cd_feed_raw:
+        missing = [k for k in ("expected_ms", "range_ms") if k not in cd_feed_raw]
+        raise ValueError(
+            "UNKNOWN: chengdu_feed_p1.estimated_reaction_latency_ms is missing required "
+            f"empirically-measured field(s) {missing}. Refusing to fall back to a hardcoded "
+            "prior (formerly expected_ms=221.5, range_ms=[210.0, 250.0]); supply the real "
+            "measured budget in the --latency input (LATENCY_CAPTURE_CURVE.json) instead."
+        )
+    cd_feed_range = cd_feed_raw["range_ms"]
     cd_feed = {
         "infrastructure": "Chengdu LAN + Sequencer Feed Client",
         "min_ms": float(cd_feed_range[0]),
-        "median_ms": float(cd_feed_raw.get("expected_ms", 221.5)),
+        "median_ms": float(cd_feed_raw["expected_ms"]),
         "max_ms": float(cd_feed_range[1]),
         "assumed_markers": cd_feed_raw.get("assumed_markers", []),
     }
