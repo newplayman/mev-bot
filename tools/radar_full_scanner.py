@@ -807,9 +807,33 @@ def get_token_label(addr: str) -> str:
     return f"{norm[:6]}...{norm[-4:]}"
 
 
+def _read_precompiled_bytecode(filename: str) -> Optional[str]:
+    """R16-SHADOWBC: if RH_BYTECODE_DIR is set and contains `filename`, return its
+    contents as a 0x-prefixed hex string instead of invoking solc. Lets an ARM64 host
+    (no working solc for these contracts) reuse bytecode precompiled elsewhere for the
+    exact same .sol source, without ever needing solc installed locally. Returns None
+    if RH_BYTECODE_DIR is unset or the file is missing, so the existing live-solc path
+    is unchanged for every caller that does not opt in."""
+    bytecode_dir = os.environ.get("RH_BYTECODE_DIR")
+    if not bytecode_dir:
+        return None
+    path = Path(bytecode_dir) / filename
+    if not path.is_file():
+        return None
+    hex_str = path.read_text(encoding="utf-8").strip()
+    if not hex_str:
+        return None
+    return hex_str if hex_str.startswith("0x") else "0x" + hex_str
+
+
 def get_quoter_bytecode(sol_file: Path = QUOTER_SOL_FILE) -> str:
     global _RUNTIME_BYTECODE, _RUNTIME_BYTECODE_PATH
     if _RUNTIME_BYTECODE is not None and _RUNTIME_BYTECODE_PATH == Path(sol_file):
+        return _RUNTIME_BYTECODE
+    precompiled = _read_precompiled_bytecode("UniversalOpportunityQuoter.bin-runtime.hex")
+    if precompiled is not None:
+        _RUNTIME_BYTECODE = precompiled
+        _RUNTIME_BYTECODE_PATH = Path(sol_file)
         return _RUNTIME_BYTECODE
     solc_bin = resolve_solc()
     out = subprocess.check_output(

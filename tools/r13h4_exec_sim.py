@@ -14,6 +14,7 @@ Strictly complies with COMMON_RULES_CN.md and R13H4_exec_sim_CN.md:
 from __future__ import annotations
 
 import glob
+import os
 import json
 import math
 import subprocess
@@ -45,7 +46,27 @@ NET_ADDR = "0x116f00968269b7bfbad4109ce591d6e74c0601d4".lower()
 HARMONIC_ADDR = "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5".lower()
 
 
+def _read_precompiled_exec_sim_bytecode() -> Optional[str]:
+    """R16-SHADOWBC: mirrors tools.radar_full_scanner._read_precompiled_bytecode for
+    ExecSimArb.sol -- if RH_BYTECODE_DIR is set and contains
+    ExecSimArb.bin-runtime.hex, use it instead of invoking solc (needed on hosts with
+    no working solc for this contract, e.g. an ARM64 shadow-runner VPS)."""
+    bytecode_dir = os.environ.get("RH_BYTECODE_DIR")
+    if not bytecode_dir:
+        return None
+    path = Path(bytecode_dir) / "ExecSimArb.bin-runtime.hex"
+    if not path.is_file():
+        return None
+    hex_str = path.read_text(encoding="utf-8").strip()
+    if not hex_str:
+        return None
+    return hex_str if hex_str.startswith("0x") else "0x" + hex_str
+
+
 def get_exec_sim_runtime_bytecode() -> str:
+    precompiled = _read_precompiled_exec_sim_bytecode()
+    if precompiled is not None:
+        return precompiled
     solc_bin = resolve_solc()
     out = subprocess.check_output(
         [solc_bin, "--via-ir", "--optimize", "--bin-runtime", str(EXEC_SIM_SOL)]
