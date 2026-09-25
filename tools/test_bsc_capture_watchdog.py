@@ -200,6 +200,121 @@ class TestEvaluate(unittest.TestCase):
         self.assertIn("无法折算", chk["endpoint_error_ratio_detail"])
 
 
+class TestMainLoopStuck(unittest.TestCase):
+    """
+    R15-HBFIX: boundary/behavior tests for the new main_loop_stuck check,
+    which reads tools/bsc_forward_capture.py's new watchdog.main_loop block
+    (main_loop_phase / main_loop_phase_duration_sec) -- independent of
+    heartbeat_stale, since that field is now written by a thread decoupled
+    from the main loop it describes.
+    """
+
+    def setUp(self):
+        self.now = datetime(2026, 9, 25, 12, 0, 0, tzinfo=timezone.utc)
+
+    def _status(self, main_loop_phase, main_loop_phase_duration_sec, heartbeat_age_sec=2.0, last_header_age_sec=3.0):
+        return {
+            "updated_at_utc": iso(self.now - timedelta(seconds=heartbeat_age_sec)),
+            "disk_guard_tripped": False,
+            "watchdog": {
+                "last_header_age_sec": last_header_age_sec,
+                "reconnect_rate_per_min": 0.0,
+                "main_loop": {
+                    "main_loop_phase": main_loop_phase,
+                    "main_loop_phase_duration_sec": main_loop_phase_duration_sec,
+                },
+            },
+        }
+
+    def test_idle_phase_is_ok_regardless_of_duration(self):
+        """main_loop_phase == 'idle' means the loop isn't inside any of
+        discover/http_poll/backfill right now -- duration is meaningless and
+        must never itself trigger STALE."""
+        status = self._status("idle", 5000.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["main_loop_stuck"]["status"], "OK")
+        self.assertNotIn("main_loop_stuck", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_http_poll_within_threshold_is_ok(self):
+        status = self._status("http_poll", 899.9)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["main_loop_stuck"]["status"], "OK")
+        self.assertEqual(result["overall"], "OK")
+
+    def test_http_poll_past_threshold_is_stale_even_with_fresh_heartbeat_and_head(self):
+        """The exact scenario R15-HBFIX's new check exists for: heartbeat is
+        fresh (written by the independent thread) AND last_header_age_sec is
+        fresh (headers still arriving via the WS conn worker threads, which
+        don't depend on the main loop at all) -- but the main loop itself has
+        been wedged inside http_poll far longer than any real round should
+        take. Must be STALE purely from this check, with heartbeat_stale and
+        head_stale both still OK."""
+        status = self._status("http_poll", 900.1, heartbeat_age_sec=2.0, last_header_age_sec=3.0)
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["main_loop_stuck"]["status"], "STALE")
+        self.assertIn("main_loop_stuck", result["reasons"])
+        self.assertEqual(result["checks"]["heartbeat_stale"]["status"], "OK")
+        self.assertEqual(result["checks"]["head_stale"]["status"], "OK")
+        self.assertEqual(result["overall"], "STALE")
+
+    def test_boundary_is_computed_not_hardcoded(self):
+        """Flip the threshold and the verdict must flip with it."""
+        status = self._status("backfill", 500.0)
+        loose = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+                          reconnect_storm_per_min=10.0, main_loop_stuck_sec=900.0)
+        strict = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+                           reconnect_storm_per_min=10.0, main_loop_stuck_sec=100.0)
+        self.assertEqual(loose["checks"]["main_loop_stuck"]["status"], "OK")
+        self.assertEqual(strict["checks"]["main_loop_stuck"]["status"], "STALE")
+
+    def test_missing_main_loop_block_is_unknown_not_false_ok(self):
+        """Pre-R15-HBFIX status schema (no watchdog.main_loop at all): must
+        report UNKNOWN and must NOT be folded into the overall verdict as a
+        silent OK."""
+        status = {
+            "updated_at_utc": iso(self.now - timedelta(seconds=2)),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 1.0, "reconnect_rate_per_min": 0.0},
+        }
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["main_loop_stuck"]["status"], "UNKNOWN")
+        self.assertNotIn("main_loop_stuck", result["reasons"])
+        self.assertEqual(result["overall"], "OK")
+
+    def test_missing_phase_or_duration_fields_is_unknown(self):
+        status = self._status("http_poll", 900.1)
+        del status["watchdog"]["main_loop"]["main_loop_phase_duration_sec"]
+        result = evaluate(status, self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(result["checks"]["main_loop_stuck"]["status"], "UNKNOWN")
+        self.assertNotIn("main_loop_stuck", result["reasons"])
+
+
+class TestHeartbeatStaleBoundary(unittest.TestCase):
+    """R15-HBFIX explicit boundary test for heartbeat_stale (complements the
+    existing head_stale boundary test above), since since the heartbeat is now
+    independently threaded its threshold carries more weight (a stale
+    heartbeat is no longer explainable by "the main loop was just busy")."""
+
+    def setUp(self):
+        self.now = datetime(2026, 9, 25, 12, 0, 0, tzinfo=timezone.utc)
+
+    def _status(self, heartbeat_age_sec):
+        return {
+            "updated_at_utc": iso(self.now - timedelta(seconds=heartbeat_age_sec)),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 1.0, "reconnect_rate_per_min": 0.0},
+        }
+
+    def test_boundary_is_computed_not_hardcoded(self):
+        just_under = evaluate(self._status(179.9), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        just_over = evaluate(self._status(180.1), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0, reconnect_storm_per_min=10.0)
+        self.assertEqual(just_under["checks"]["heartbeat_stale"]["status"], "OK")
+        self.assertEqual(just_over["checks"]["heartbeat_stale"]["status"], "STALE")
+        self.assertEqual(just_under["overall"], "OK")
+        self.assertEqual(just_over["overall"], "STALE")
+
+
 class TestMainCli(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
