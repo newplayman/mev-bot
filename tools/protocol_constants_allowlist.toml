@@ -182,3 +182,13 @@ mock_fp_user = { address = "0x39381df3790d5ea056183d68e728700912fa16d3", source 
 mock_v4_pool_id = { hash = "0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4", source = "Mock V4 poolId in opportunity_radar.py" }
 mock_dummy_pool_1 = { address = "0x3456789012345678901234567890123456789012", source = "Mock pool in opportunity_radar.py" }
 mock_dummy_pool_2 = { address = "0x9999999999999999999999999999999999999999", source = "Mock pool in opportunity_radar.py" }
+
+# Arbitrum Nitro/Orbit ArbSys precompile, fixed address 100 decimal on every Arbitrum-derived
+# chain including RH. Official Arbitrum docs: https://docs.arbitrum.io/build-decentralized-apps/arbitrum-vs-ethereum/block-numbers-and-time
+# On-chain confirmed 2026-09-26: eth_getCode returns 0xfe (native precompile marker, not real bytecode).
+arbsys_precompile = { address = "0x0000000000000000000000000000000000000064", source = "Arbitrum Nitro/Orbit ArbSys precompile (fixed address 100 decimal), used by ArbExecutorV1 for arbBlockNumber()" }
+
+# GrossProfitProbe simulation-only harness (R16-EXEC0 round-2 review): fixed placeholder address
+# used ONLY as the state-override injection target for a read-only gross-profit-diff eth_call
+# in tools/exec0_verify_round2.py. Never deployed, never signed for.
+exec0_probe_placeholder = { address = "0x00000000000000000000000000000000000000a2", source = "Read-only eth_call state-override GrossProfitProbe target in tools/exec0_verify_round2.py (R16-EXEC0 round 2)" }
