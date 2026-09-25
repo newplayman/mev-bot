@@ -16,7 +16,11 @@ Modes:
      - COVERED_HTTP_BACKFILL: short gaps (<= max_backfill_blocks) backfilled via HTTP getLogs.
      - Long gaps (> max_backfill_blocks) or failed backfills remain GAP.
    Hourly rolling gzip JSONL segments sealed upon completion; never reopened.
-   Atomic status heartbeat every 60s written to reports/BSC_FORWARD_CAPTURE_STATUS.json.
+   Atomic status heartbeat written every heartbeat_interval_sec (default 20s, always
+   <= 30s) by an INDEPENDENT daemon thread (R15-HBFIX) to reports/
+   BSC_FORWARD_CAPTURE_STATUS.json -- decoupled from the main loop so a slow
+   discover/http_poll/backfill round can never itself cause a heartbeat-staleness
+   false alarm (see the DEFAULT_HEARTBEAT_INTERVAL_SEC comment below).
    Disk guard safety valve halts segment writing when free disk < min_free_gb.
    Zero signing, zero broadcast, zero transaction sending.
    Only Python standard library + pycryptodome.
@@ -187,6 +191,29 @@ DEFAULT_GLOBAL_RATE_LIMIT_PER_SEC: float = 0.2
 # that same recv() can never perform on itself.
 DEFAULT_STALL_SUPERVISOR_TICK_SEC: float = 1.0
 DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS: int = 3
+
+# --- R15-HBFIX: heartbeat/status write decoupled from the main loop ---
+# Two false-positive watchdog restarts, 2026-09-25 09:42 and 10:19 UTC: block
+# headers kept arriving at ~133/min the whole time (only ~13 blocks lost at the
+# restart instant itself), but reports/BSC_FORWARD_CAPTURE_STATUS.json's own
+# updated_at_utc went > 180s stale. Root cause: run_forward's main loop used to
+# call discover_addresses(), poll_http_events() and backfill_short_gaps()
+# SYNCHRONOUSLY and only wrote the heartbeat (write_status()) after all three
+# returned. With the HTTP whitelist at 236 addresses / 8 per batch = 30 batches
+# and the shared GlobalRateLimiter capped at 0.2 req/s, a single poll_http_events
+# round alone takes ~150s; stacked with discover/backfill in the same iteration,
+# the main loop can block well past the external watchdog's 180s
+# stale-heartbeat threshold even though the WS connection workers (separate
+# threads, see _conn_worker) are still receiving real headers/logs the entire
+# time. The fix: the heartbeat/status write now runs on its own daemon thread
+# (see _heartbeat_loop) on a fixed cadence independent of what the main loop is
+# doing, and the status file gains explicit main-loop-liveness fields
+# (main_loop_last_tick_utc, main_loop_phase, per-phase durations) so a genuinely
+# wedged main loop is still visible -- and distinguishable from "just busy
+# polling a large whitelist" -- without relying on the heartbeat itself going
+# stale. See bsc_capture_watchdog.py's main_loop_stuck check for the consumer
+# side of these new fields.
+DEFAULT_HEARTBEAT_INTERVAL_SEC: float = 20.0
 
 
 class GlobalRateLimiter:
@@ -1297,11 +1324,28 @@ class BlockCoverageTracker:
 
 
 def save_status_atomic(status_path: Path, payload: Dict[str, Any]):
+    """
+    Writes payload to status_path via a temp-file-then-os.replace atomic swap,
+    so a reader (this process's own next read, or the external
+    bsc_capture_watchdog.py) never observes a partially-written status file.
+    The temp filename is qualified by pid+thread-id (R15-HBFIX): now that
+    write_status() can be called concurrently from the heartbeat daemon thread
+    and from the main thread's own startup/shutdown writes, two writers must
+    never share one temp path (os.replace itself is atomic per-call, but two
+    writers racing to open/truncate the SAME temp file could still interleave
+    their writes before either replace() happens). Callers still serialize
+    actual writes via ForwardCollector._status_io_lock; this is defense in
+    depth, not a substitute for that lock.
+    """
     status_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = status_path.with_suffix(".tmp")
+    tmp = status_path.with_name(
+        f".{status_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    )
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
-    tmp.replace(status_path)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, status_path)
 
 
 # ---------------------------------------------------------------------------
@@ -1358,6 +1402,7 @@ class ForwardCollector:
         sleep_fn: Callable[[float], None] = time.sleep,
         stall_supervisor_tick_sec: float = DEFAULT_STALL_SUPERVISOR_TICK_SEC,
         max_consecutive_header_stalls: int = DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS,
+        heartbeat_interval_sec: float = DEFAULT_HEARTBEAT_INTERVAL_SEC,
     ):
         self.endpoint_alias = endpoint_alias
         self.http_url = http_url
@@ -1493,6 +1538,47 @@ class ForwardCollector:
         self.last_status_write_time: float = 0.0
         self.running: bool = False
 
+        # --- R15-HBFIX: heartbeat decoupled from the main loop ---
+        self.heartbeat_interval_sec = float(heartbeat_interval_sec)
+        # Guards the actual save_status_atomic() call specifically (not the
+        # broader self.lock, which is held only while snapshotting state into
+        # status_obj): the heartbeat thread and any direct write_status() call
+        # (startup, shutdown, tests) must never have two file writes for the
+        # same status_file in flight at once.
+        self._status_io_lock = threading.Lock()
+        self._heartbeat_thread: Optional[threading.Thread] = None
+        self._heartbeat_stop_event = threading.Event()
+        # Set only by _handle_sigterm (i.e. only means "a stop signal was
+        # actually received"), deliberately distinct from self.running: many
+        # existing unit tests call poll_http_events()/backfill_short_gaps()
+        # directly with self.running still at its default False (they are not
+        # exercising run_forward's loop lifecycle at all), so gating the
+        # in-progress-batch early-exit checks below on self.running itself
+        # would incorrectly short-circuit those calls to zero work.
+        self._stop_requested = threading.Event()
+
+        # --- R15-HBFIX: main-loop liveness/phase tracking ---
+        # Updated only by the main loop (run_forward), read (under self.lock)
+        # by write_status() so the status file can distinguish "the whole
+        # process is dead" (heartbeat thread itself stops -- genuinely fatal)
+        # from "the main loop is inside a long discover/http_poll/backfill
+        # round" (expected, and now harmless since the heartbeat thread keeps
+        # ticking regardless) from "the main loop has been stuck in one phase
+        # far longer than any real round should take" (main_loop_stuck --
+        # see bsc_capture_watchdog.py).
+        self.main_loop_phase: str = "idle"
+        self.main_loop_phase_started_at: float = self.clock_fn()
+        self.main_loop_last_tick_utc: Optional[str] = None
+        self.last_discover_duration_sec: Optional[float] = None
+        self.last_http_poll_duration_sec: Optional[float] = None
+        self.last_http_poll_batch_count: Optional[int] = None
+        self.last_backfill_duration_sec: Optional[float] = None
+
+        # Previous SIGTERM handler, saved/restored around run_forward() so
+        # installing ours doesn't leak into other code sharing this process
+        # (e.g. multiple collectors/tests in one interpreter).
+        self._prev_sigterm_handler = None
+
     def on_connection_connected(self, conn_idx: int):
         with self.lock:
             self.tracker.on_connection_connected(conn_idx)
@@ -1559,6 +1645,39 @@ class ForwardCollector:
             count_last_60s = sum(1 for t in self._reconnect_timestamps if now - t <= 60.0)
         return float(count_last_60s)
 
+    def _set_main_loop_phase(self, phase: str) -> None:
+        """
+        Records which main-loop phase (idle/discover/http_poll/backfill) is
+        currently executing, and when it started, under self.lock so
+        write_status() (running on the heartbeat thread) always reads a
+        consistent (phase, started_at) pair rather than a torn read.
+        """
+        with self.lock:
+            self.main_loop_phase = phase
+            self.main_loop_phase_started_at = self.clock_fn()
+
+    def _handle_sigterm(self, signum, frame) -> None:
+        """
+        SIGTERM handler (R15-HBFIX). Before this existed, this process had NO
+        signal.signal() registration for SIGTERM at all, so systemd's default
+        `systemctl stop` (SIGTERM) used Python's default disposition for that
+        signal, which terminates the process IMMEDIATELY -- the run_forward()
+        `finally` block (which calls segment_mgr.close() to gzip-flush and
+        seal the active segment) never ran, leaving the in-progress .gz
+        segment's tail truncated/unreadable. Setting self.running = False here
+        makes the main loop's `while self.running:` condition fail on its next
+        check, so it falls through to `finally` and closes the segment
+        properly instead of being killed out from under itself. This does NOT
+        preempt a discover/http_poll/backfill call already in progress (see
+        the internal self._stop_requested checks added to poll_http_events
+        and backfill_short_gaps' block loops for that -- best-effort, not a
+        hard preemption guarantee for a call already blocked inside a single
+        network request).
+        """
+        self._log_event(f"received signal {signum}; requesting graceful stop")
+        self._stop_requested.set()
+        self.running = False
+
     def write_status(self):
         now = self.clock_fn()
         with self.lock:
@@ -1616,6 +1735,33 @@ class ForwardCollector:
                     "give_up": self.give_up,
                     "give_up_reason": self.give_up_reason,
                 },
+                # R15-HBFIX: main-loop liveness, independent of the heartbeat
+                # thread that is now writing this very field. main_loop_phase_
+                # duration_sec is computed fresh HERE (now - phase_started_at),
+                # same discipline as last_header_age_sec above, so it always
+                # reflects true elapsed time in the current phase rather than a
+                # value that was only accurate at some earlier write.
+                "main_loop": {
+                    "heartbeat_interval_sec": self.heartbeat_interval_sec,
+                    "main_loop_last_tick_utc": self.main_loop_last_tick_utc,
+                    "main_loop_phase": self.main_loop_phase,
+                    "main_loop_phase_started_at_utc": (
+                        datetime.fromtimestamp(
+                            self.main_loop_phase_started_at, tz=timezone.utc
+                        ).isoformat()
+                        if self.main_loop_phase_started_at is not None
+                        else None
+                    ),
+                    "main_loop_phase_duration_sec": (
+                        round(now - self.main_loop_phase_started_at, 2)
+                        if self.main_loop_phase_started_at is not None
+                        else None
+                    ),
+                    "last_discover_duration_sec": self.last_discover_duration_sec,
+                    "last_http_poll_duration_sec": self.last_http_poll_duration_sec,
+                    "last_http_poll_batch_count": self.last_http_poll_batch_count,
+                    "last_backfill_duration_sec": self.last_backfill_duration_sec,
+                },
             }
 
             status_obj = {
@@ -1667,8 +1813,36 @@ class ForwardCollector:
                     "per_sub_counts": self.per_sub_counts,
                 },
             }
-        save_status_atomic(self.status_file, status_obj)
+        with self._status_io_lock:
+            save_status_atomic(self.status_file, status_obj)
         self.last_status_write_time = now
+
+    def _heartbeat_loop(self) -> None:
+        """
+        R15-HBFIX independent heartbeat/status-write thread. Runs on its own
+        schedule (every heartbeat_interval_sec, default 20s, always <= 30s per
+        spec), completely decoupled from whatever the main loop
+        (run_forward's while-loop) is currently doing -- this is the fix for
+        the 2026-09-25 09:42/10:19 UTC false-positive restarts, where the main
+        loop's own synchronous discover/http_poll/backfill sequence could
+        block past the external watchdog's 180s stale-heartbeat threshold even
+        while WS data was still flowing. Mirrors _stall_supervisor_loop's
+        pattern (own daemon thread, `while self.running`, clock_fn/sleep_fn
+        injectable for tests) for the same reason: it must keep ticking
+        regardless of what any other thread's call stack is doing.
+        """
+        while self.running:
+            try:
+                self.write_status()
+            except Exception as e:
+                # A heartbeat write failing must never kill the heartbeat
+                # thread itself (that would silently reintroduce the exact
+                # staleness this thread exists to prevent) -- log and keep
+                # ticking.
+                self._log_event(
+                    f"heartbeat write_status() failed: {type(e).__name__}: {e}"
+                )
+            self._heartbeat_stop_event.wait(self.heartbeat_interval_sec)
 
     def process_header(self, header_data: Dict[str, Any], source: str = "ws"):
         raw_num = header_data.get("number")
@@ -1837,6 +2011,13 @@ class ForwardCollector:
             batches = [SUBSCRIBED_TOPICS]
 
         for b in eligible_blocks:
+            if self._stop_requested.is_set():
+                # R15-HBFIX graceful stop: see the matching check in
+                # poll_http_events for why -- let a SIGTERM-triggered stop
+                # finish the segment close sooner instead of draining every
+                # remaining eligible backfill block first. Checks
+                # _stop_requested, not self.running, for the same reason.
+                break
             if self.segment_mgr.get_free_disk_gb() < self.min_free_gb:
                 self.segment_mgr.disk_guard_tripped = True
                 break
@@ -2334,7 +2515,18 @@ class ForwardCollector:
             curr = nxt + 1
 
         all_collected_logs = []
+        self.last_http_poll_batch_count = 0
         for c_from, c_to in block_chunks:
+            if self._stop_requested.is_set():
+                # R15-HBFIX graceful stop: a SIGTERM (see _handle_sigterm) may
+                # have fired while we were mid-poll -- stop starting new
+                # address batches so run_forward's finally block can close the
+                # segment sooner, instead of finishing every remaining
+                # chunk/batch of a large whitelist first. Deliberately checks
+                # _stop_requested, NOT self.running (see its definition):
+                # direct unit-test calls to poll_http_events() must still run
+                # to completion with self.running at its default False.
+                break
             chunk_logs = []
             c_from_hex = hex(c_from)
             c_to_hex = hex(c_to)
@@ -2353,6 +2545,8 @@ class ForwardCollector:
             chunk_error_samples: List[Dict[str, Any]] = []
 
             for batch in addr_batches:
+                if self._stop_requested.is_set():
+                    break
                 if self.segment_mgr.get_free_disk_gb() < self.min_free_gb:
                     self.segment_mgr.disk_guard_tripped = True
                     break
@@ -2360,6 +2554,7 @@ class ForwardCollector:
                 logs, ok_c, failed_c, errs = self._fetch_http_logs_batch(
                     c_from_hex, c_to_hex, batch, (c_from, c_to)
                 )
+                self.last_http_poll_batch_count += 1
                 chunk_ok_batches += ok_c
                 chunk_failed_batches += failed_c
                 if len(chunk_error_samples) < 3:
@@ -2489,11 +2684,44 @@ class ForwardCollector:
         except (ValueError, AttributeError, OSError) as e:
             self._log_event(f"faulthandler registration skipped: {type(e).__name__}: {e}")
 
+    def _install_sigterm_handler(self) -> None:
+        """
+        R15-HBFIX: install _handle_sigterm for SIGTERM. Before this, the
+        process had no signal.signal() registration for SIGTERM at all, so
+        systemd's default `systemctl stop` (SIGTERM) hit Python's default
+        disposition for that signal -- immediate termination, bypassing
+        run_forward's `finally` block entirely and leaving the in-progress gzip
+        segment unflushed/unsealed (truncated tail on read). signal.signal()
+        only works from the interpreter's main thread; several existing tests
+        (and any future caller) legitimately run run_forward() on a background
+        thread, so -- like _install_faulthandler_sigusr1 -- failures here are
+        logged and swallowed rather than fatal.
+        """
+        try:
+            self._prev_sigterm_handler = signal.signal(signal.SIGTERM, self._handle_sigterm)
+            self._log_event("SIGTERM handler installed for graceful segment close")
+        except (ValueError, OSError) as e:
+            self._prev_sigterm_handler = None
+            self._log_event(
+                f"SIGTERM handler registration skipped ({type(e).__name__}: {e}) -- "
+                "likely running on a non-main thread (e.g. a test); a real SIGTERM "
+                "would fall back to the interpreter default in that case"
+            )
+
+    def _restore_sigterm_handler(self) -> None:
+        if self._prev_sigterm_handler is not None:
+            try:
+                signal.signal(signal.SIGTERM, self._prev_sigterm_handler)
+            except (ValueError, OSError):
+                pass
+            self._prev_sigterm_handler = None
+
     def run_forward(self, max_runtime_sec: Optional[float] = None) -> int:
         """
         Main long-running loop spawning independent WS connection workers with
         per-connection backoff, plus the independent stall supervisor thread
-        (R14-BSCSTALL). Returns a process exit code: 0 for a normal stop
+        (R14-BSCSTALL) and the independent heartbeat/status thread (R15-HBFIX,
+        see _heartbeat_loop). Returns a process exit code: 0 for a normal stop
         (max_runtime_sec reached, or an external signal/self.running=False from
         outside), 1 if the supervisor gave up after too many consecutive header
         stalls (see _stall_supervisor_loop) -- the caller (main()) propagates
@@ -2503,6 +2731,7 @@ class ForwardCollector:
         self.running = True
         t0 = self.clock_fn()
         self._install_faulthandler_sigusr1()
+        self._install_sigterm_handler()
 
         print(
             f"[*] Starting BSC hybrid forward capture on {self.endpoint_alias}: "
@@ -2519,7 +2748,8 @@ class ForwardCollector:
             f"stall_sec={self.stall_sec} reconnect_base_backoff_sec={self.reconnect_base_backoff_sec} "
             f"reconnect_max_backoff_sec={self.reconnect_max_backoff_sec} "
             f"stall_supervisor_tick_sec={self.stall_supervisor_tick_sec} "
-            f"max_consecutive_header_stalls={self.max_consecutive_header_stalls}"
+            f"max_consecutive_header_stalls={self.max_consecutive_header_stalls} "
+            f"heartbeat_interval_sec={self.heartbeat_interval_sec}"
         )
         self.write_status()
 
@@ -2533,6 +2763,16 @@ class ForwardCollector:
             target=self._stall_supervisor_loop, daemon=True
         )
         self._supervisor_thread.start()
+
+        # R15-HBFIX: heartbeat/status now writes on its own daemon thread, on
+        # its own fixed real-time cadence, decoupled from whatever the main
+        # loop below is doing -- see _heartbeat_loop and the
+        # DEFAULT_HEARTBEAT_INTERVAL_SEC comment for the incident this fixes.
+        self._heartbeat_stop_event.clear()
+        self._heartbeat_thread = threading.Thread(
+            target=self._heartbeat_loop, daemon=True
+        )
+        self._heartbeat_thread.start()
 
         self.last_http_poll_time = self.clock_fn()
         self.last_discover_time = self.clock_fn()
@@ -2550,29 +2790,54 @@ class ForwardCollector:
                     break
 
                 now = self.clock_fn()
+                self.main_loop_last_tick_utc = datetime.now(timezone.utc).isoformat()
 
                 # Dynamic address discovery
                 if now - self.last_discover_time >= self.discover_every_sec:
+                    self._set_main_loop_phase("discover")
+                    _t_phase = self.clock_fn()
                     self.discover_addresses()
+                    self.last_discover_duration_sec = round(self.clock_fn() - _t_phase, 3)
                     self.last_discover_time = now
+                    self._set_main_loop_phase("idle")
 
                 # HTTP address whitelist polling
                 if now - self.last_http_poll_time >= self.http_poll_sec:
+                    self._set_main_loop_phase("http_poll")
+                    _t_phase = self.clock_fn()
                     self.poll_http_events()
+                    self.last_http_poll_duration_sec = round(self.clock_fn() - _t_phase, 3)
                     self.last_http_poll_time = now
+                    self._set_main_loop_phase("idle")
 
                 # Gap backfilling
                 if now - last_backfill_time >= 60.0:
+                    self._set_main_loop_phase("backfill")
+                    _t_phase = self.clock_fn()
                     self.backfill_short_gaps()
+                    self.last_backfill_duration_sec = round(self.clock_fn() - _t_phase, 3)
                     last_backfill_time = now
+                    self._set_main_loop_phase("idle")
 
-                # Periodic status heartbeat
-                if now - self.last_status_write_time >= 60.0:
-                    self.write_status()
+                # NOTE: the periodic status heartbeat that used to live here
+                # (a plain `if now - self.last_status_write_time >= 60.0:
+                # self.write_status()`) is REMOVED as of R15-HBFIX: it ran
+                # only after discover/http_poll/backfill above had already
+                # returned, so it could not write a fresh heartbeat WHILE one
+                # of those was still in flight -- exactly the false-positive
+                # restart mechanism this fix addresses. The independent
+                # _heartbeat_thread above now owns all periodic status writes.
 
                 time.sleep(1.0)
         finally:
             self.running = False
+            # Stop the heartbeat thread before the final write_status() below
+            # so that final, authoritative RUNNING->STOPPED write is not
+            # immediately raced/overwritten by one more heartbeat tick.
+            self._heartbeat_stop_event.set()
+            if self._heartbeat_thread is not None:
+                self._heartbeat_thread.join(timeout=2.0)
+
             with self.lock:
                 for ss in list(self.conn_sockets.values()):
                     try:
@@ -2587,6 +2852,7 @@ class ForwardCollector:
                 self._supervisor_thread.join(timeout=2.0)
             self.segment_mgr.close()
             self.write_status()
+            self._restore_sigterm_handler()
 
         if self.give_up:
             self._log_event(
@@ -3635,6 +3901,18 @@ Safety Notes:
             f"systemd Restart=on-failure can take over (default: {DEFAULT_MAX_CONSECUTIVE_HEADER_STALLS})"
         ),
     )
+    parser.add_argument(
+        "--heartbeat-interval-sec",
+        type=float,
+        default=DEFAULT_HEARTBEAT_INTERVAL_SEC,
+        help=(
+            "R15-HBFIX: how often the independent heartbeat/status thread writes "
+            "reports/BSC_FORWARD_CAPTURE_STATUS.json, decoupled from the main "
+            "loop's own discover/http_poll/backfill cadence (default: "
+            f"{DEFAULT_HEARTBEAT_INTERVAL_SEC}; keep <= 30s so bsc_capture_watchdog.py's "
+            "default --stale-heartbeat-sec=180 retains a wide safety margin)"
+        ),
+    )
     return parser.parse_args()
 
 
@@ -3694,6 +3972,7 @@ def main():
                 global_rate_limit_per_sec=args.global_rate_limit_per_sec,
                 stall_supervisor_tick_sec=args.stall_supervisor_tick_sec,
                 max_consecutive_header_stalls=args.max_consecutive_header_stalls,
+                heartbeat_interval_sec=args.heartbeat_interval_sec,
             )
             # run_forward's return code is 1 iff the supervisor gave up after
             # max_consecutive_header_stalls (R14-BSCSTALL) -- propagate it so

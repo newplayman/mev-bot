@@ -21,12 +21,26 @@ past the threshold despite recent updates, this script says STALE.
 Verdict logic (each check is independent and reported by name; the overall
 verdict is the worst of them -- never a canned string):
   - status_file_missing / status_file_unreadable  -> STALE (can't prove liveness)
-  - heartbeat_stale       -> STALE   (updated_at_utc itself is old: the process
-                                       may be hung, crashed, or never started)
+  - heartbeat_stale       -> STALE   (updated_at_utc itself is old: since R15-HBFIX
+                                       the heartbeat is written by a thread
+                                       decoupled from the main loop, so a stale
+                                       heartbeat now means the process is
+                                       genuinely hung/crashed, not just "the main
+                                       loop was busy polling a large whitelist")
   - head_stale            -> STALE   (heartbeat is fresh, but watchdog.last_header_age_sec
                                        exceeds threshold: the *exact* "heartbeat
                                        ticks but data doesn't move" failure mode
                                        from the round-4 incident)
+  - main_loop_stuck       -> STALE   (R15-HBFIX: heartbeat is fresh AND headers
+                                       are still arriving, but
+                                       watchdog.main_loop.main_loop_phase_duration_sec
+                                       exceeds threshold: the main loop itself
+                                       -- discover/http_poll/backfill -- has been
+                                       stuck in one phase far longer than any
+                                       real round should take, e.g. wedged inside
+                                       a single blocking network call that the
+                                       best-effort _stop_requested check cannot
+                                       preempt)
   - reconnect_storm       -> WARN    (watchdog.reconnect_rate_per_min over threshold)
   - disk_guard_tripped    -> WARN    (segment writing halted on low disk)
   - none of the above     -> OK
@@ -61,6 +75,19 @@ DEFAULT_STATUS_FILE = ROOT / "reports" / "BSC_FORWARD_CAPTURE_STATUS.json"
 DEFAULT_STALE_HEARTBEAT_SEC = 180.0
 DEFAULT_STALE_HEAD_SEC = 120.0
 DEFAULT_RECONNECT_STORM_PER_MIN = 10.0
+# R15-HBFIX: 2026-09-25 09:42 & 10:19 UTC false-positive watchdog restarts --
+# root cause and the heartbeat-thread fix are in tools/bsc_forward_capture.py
+# (see its DEFAULT_HEARTBEAT_INTERVAL_SEC comment). This threshold is this
+# EXTERNAL script's own, independent judgment of how long the main loop may
+# legitimately sit in one phase (discover/http_poll/backfill) before that
+# itself counts as evidence of a real hang, now that a stale heartbeat alone
+# no longer proves it. 900s (15min) is deliberately generous: at 236
+# whitelist addresses / 8 per batch under the 0.2 req/s global rate limit, one
+# poll_http_events round is ~150s: even several stacked slow rounds plus
+# discover/backfill in the same iteration should not plausibly reach 900s
+# unless the main loop is genuinely wedged (e.g. inside a single blocking
+# network call that never returns).
+DEFAULT_MAIN_LOOP_STUCK_SEC = 900.0
 # R14-BSCERR: publicnode.com's eth_getLogs returns HTTP 403 for address
 # arrays >= 10; before that fix, a failed HTTP poll round was recorded
 # identically to a genuine "zero logs found" round, so this ratio-based
@@ -104,6 +131,7 @@ def evaluate(
     reconnect_storm_per_min: float,
     http_poll_error_ratio: float = DEFAULT_HTTP_POLL_ERROR_RATIO,
     http_poll_error_min_samples: int = DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES,
+    main_loop_stuck_sec: float = DEFAULT_MAIN_LOOP_STUCK_SEC,
 ) -> Dict[str, Any]:
     """
     Computes each check from the actual status payload and derives the
@@ -208,6 +236,58 @@ def evaluate(
             "detail": "watchdog.reconnect_rate_per_min absent -- upgrade the capture code",
         }
 
+    # R15-HBFIX: main-loop liveness, independent of heartbeat_stale above --
+    # since the heartbeat is now written by its own thread (see
+    # tools/bsc_forward_capture.py's _heartbeat_loop), a fresh heartbeat no
+    # longer proves the MAIN LOOP (discover/http_poll/backfill) itself is
+    # making progress; this check reads that loop's own liveness fields
+    # directly, computed fresh at heartbeat-write time on the capture side.
+    main_loop = status.get("watchdog", {}).get("main_loop") if isinstance(status.get("watchdog"), dict) else None
+    if not isinstance(main_loop, dict):
+        checks["main_loop_stuck"] = {
+            "status": "UNKNOWN",
+            "detail": "watchdog.main_loop absent -- upgrade the capture code (pre-R15-HBFIX schema)",
+        }
+    else:
+        phase = main_loop.get("main_loop_phase")
+        phase_duration_sec = main_loop.get("main_loop_phase_duration_sec")
+        if phase is None or phase_duration_sec is None:
+            checks["main_loop_stuck"] = {
+                "status": "UNKNOWN",
+                "detail": "watchdog.main_loop.main_loop_phase / main_loop_phase_duration_sec missing",
+                "main_loop": main_loop,
+            }
+        elif phase == "idle":
+            checks["main_loop_stuck"] = {
+                "status": "OK",
+                "main_loop_phase": phase,
+                "main_loop_phase_duration_sec": phase_duration_sec,
+                "detail": f"main_loop_phase=idle (not inside discover/http_poll/backfill)",
+            }
+        else:
+            is_stuck = float(phase_duration_sec) > main_loop_stuck_sec
+            checks["main_loop_stuck"] = {
+                "status": "STALE" if is_stuck else "OK",
+                "main_loop_phase": phase,
+                "main_loop_phase_duration_sec": phase_duration_sec,
+                "threshold_sec": main_loop_stuck_sec,
+                "detail": (
+                    f"main_loop_phase={phase} has run for {float(phase_duration_sec):.1f}s vs "
+                    f"threshold {main_loop_stuck_sec:.1f}s (diff={float(phase_duration_sec) - main_loop_stuck_sec:+.1f}s)"
+                ),
+            }
+            if is_stuck:
+                reasons.append("main_loop_stuck")
+                suggested_actions.append(
+                    f"the main loop has been stuck inside phase={phase!r} for "
+                    f"{float(phase_duration_sec):.1f}s (> {main_loop_stuck_sec:.1f}s threshold) even though "
+                    "the heartbeat thread is still writing this status file. The heartbeat/conn-worker "
+                    "threads being alive does not by itself prove discover/http_poll/backfill are making "
+                    "progress -- inspect main_loop.last_http_poll_duration_sec / last_discover_duration_sec / "
+                    "last_backfill_duration_sec for the most recent COMPLETED round's timing, and consider a "
+                    "restart if this persists across several checks."
+                )
+
     disk_guard_tripped = bool(status.get("disk_guard_tripped", False))
     checks["disk_guard"] = {
         "status": "WARN" if disk_guard_tripped else "OK",
@@ -303,7 +383,7 @@ def evaluate(
                     "rate but does not by itself change this verdict."
                 )
 
-    if "head_stale" in reasons or "heartbeat_stale" in reasons:
+    if "head_stale" in reasons or "heartbeat_stale" in reasons or "main_loop_stuck" in reasons:
         overall = "STALE"
     elif reasons:
         overall = "WARN"
@@ -336,6 +416,11 @@ def main() -> int:
         "--http-poll-error-min-samples", type=int, default=DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES,
         help="Minimum recorded poll rounds before the failure ratio is judged instead of reported "
              f"DEGENERATE (default: {DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES})",
+    )
+    parser.add_argument(
+        "--main-loop-stuck-sec", type=float, default=DEFAULT_MAIN_LOOP_STUCK_SEC,
+        help="R15-HBFIX: STALE when watchdog.main_loop.main_loop_phase is not idle and its "
+             f"main_loop_phase_duration_sec exceeds this many seconds (default: {DEFAULT_MAIN_LOOP_STUCK_SEC})",
     )
     parser.add_argument("--json", action="store_true", help="Print the full evaluation as JSON instead of a human summary")
     parser.add_argument(
@@ -379,6 +464,7 @@ def main() -> int:
         reconnect_storm_per_min=args.reconnect_storm_per_min,
         http_poll_error_ratio=args.http_poll_error_ratio,
         http_poll_error_min_samples=args.http_poll_error_min_samples,
+        main_loop_stuck_sec=args.main_loop_stuck_sec,
     )
 
     if args.quiet_if_ok and result["overall"] == "OK":
