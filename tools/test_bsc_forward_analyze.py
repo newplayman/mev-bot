@@ -38,6 +38,7 @@ from tools.bsc_forward_analyze import (
     R3_SUBSCRIPTION_GROUPS,
     R3_TOPIC_SET_SHA256,
     resolve_quote_tokens,
+    load_quote_tokens_config,
 )
 from tools.bsc_pool_meta_fetch import (
     PoolMetaFetcher,
@@ -1266,6 +1267,231 @@ is_anchor_usd = false
             "WBNB's configured price_source.",
         )
 
+
+
+    def test_real_and_fake_wbnb_pools_mixed_same_input(self):
+        """R15-WBNBTEST regression (PR #27 / R14-BSCMETA2 fix): a REAL WBNB pool and
+        an IMITATION pool whose on-chain symbol() also returns "WBNB" but whose
+        contract address is NOT config/bsc_quote_tokens.toml's configured WBNB
+        address (0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c) are fed into
+        analyze_forward_data() together, in the SAME segment file / SAME call.
+        Asserts:
+        1. The imitation pool's token never enters resolve_quote_tokens()'s map,
+           so it can never be treated as the WBNB quote token for pairing/pricing.
+        2. A closed-loop arb starting/ending in the imitation token stays UNPRICED
+           (TOKEN_NOT_IN_QUOTE_CONFIG), never priced via the real WBNB's midprice.
+        3. A closed-loop arb starting/ending in the REAL WBNB is priced normally,
+           using the window WBNB/USDT anchor midprice computed strictly from the
+           REAL WBNB/USDT pool's reserves.
+        4. A second imitation pool paired directly against real USDT, whose Sync
+           reserves imply a wildly different (~50000) per-"WBNB" USD price, does
+           NOT get merged into the WBNB/USDT anchor price pool -- the real
+           profit_usd stays exactly at the value implied by the REAL anchor pool
+           alone, proving the imitation pool was excluded from pairing, not just
+           averaged in and diluted.
+        """
+        real_wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        real_usdt = "0x55d398326f99059ff775485246999027b3197955"
+        fake_wbnb = "0x" + "aa" * 20  # imitation contract, symbol() == "WBNB", NOT the real address
+        token_x = "0x" + "b1" * 20
+        token_y = "0x" + "c2" * 20
+
+        anchor_pool = "0x" + "d0" * 20          # real WBNB/USDT anchor
+        fake_anchor_pool = "0x" + "d9" * 20      # imitation-WBNB/real-USDT decoy anchor
+        pool_real_1 = "0x" + "e1" * 20
+        pool_real_2 = "0x" + "e2" * 20
+        pool_fake_1 = "0x" + "f1" * 20
+        pool_fake_2 = "0x" + "f2" * 20
+
+        attacker_real = "0x" + "11" * 20
+        attacker_fake = "0x" + "22" * 20
+
+        pool_meta = {
+            anchor_pool: {
+                "token0": real_usdt, "token1": real_wbnb,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "USDT", "token1_symbol": "WBNB",
+                "version": "V2", "fee": 2500,
+            },
+            fake_anchor_pool: {
+                "token0": fake_wbnb, "token1": real_usdt,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "WBNB", "token1_symbol": "USDT",  # symbol spoofed on token0
+                "version": "V2", "fee": 2500,
+            },
+            pool_real_1: {
+                "token0": real_wbnb, "token1": token_x,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "WBNB", "token1_symbol": "TOKX",
+                "version": "V2", "fee": 2500,
+            },
+            pool_real_2: {
+                "token0": token_x, "token1": real_wbnb,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "TOKX", "token1_symbol": "WBNB",
+                "version": "V2", "fee": 2500,
+            },
+            pool_fake_1: {
+                "token0": fake_wbnb, "token1": token_y,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "WBNB", "token1_symbol": "TOKY",  # spoofed symbol
+                "version": "V2", "fee": 2500,
+            },
+            pool_fake_2: {
+                "token0": token_y, "token1": fake_wbnb,
+                "token0_decimals": 18, "token1_decimals": 18,
+                "token0_symbol": "TOKY", "token1_symbol": "WBNB",  # spoofed symbol
+                "version": "V2", "fee": 2500,
+            },
+        }
+
+        quote_config_path = self.test_dir / "bsc_quote_tokens_mixed.toml"
+        quote_config_path.write_text(
+            f"""
+[quote_tokens.WBNB]
+symbol = "WBNB"
+address = "{real_wbnb}"
+decimals = 18
+is_anchor_usd = false
+
+[quote_tokens.USDT]
+symbol = "USDT"
+address = "{real_usdt}"
+decimals = 18
+is_anchor_usd = true
+price_usd = 1.0
+""",
+            encoding="utf-8",
+        )
+
+        # Direct config-resolution check: the imitation address must be absent
+        # from the resolved quote map even though pool_meta labels it "WBNB".
+        quote_config = load_quote_tokens_config(quote_config_path)
+        resolved = resolve_quote_tokens(quote_config, pool_meta)
+        self.assertIn(real_wbnb, resolved)
+        self.assertNotIn(fake_wbnb, resolved)
+
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+        topic_sync = get_event_topic("PancakeV2_Sync")
+
+        # REAL WBNB/USDT reserves: 600000 USDT vs 1000 WBNB -> anchor price = 600 USDT/WBNB.
+        real_usdt_reserve = 600_000 * 10**18
+        real_wbnb_reserve = 1_000 * 10**18
+        expected_wbnb_usd_midprice = real_usdt_reserve / real_wbnb_reserve  # 600.0, from real reserves only
+
+        # DECOY anchor reserves implying a wildly different (~50000) per-"WBNB" price.
+        # If the pre-fix bug (symbol-based matching) reappeared, this would corrupt
+        # the WBNB/USDT anchor pricing pool.
+        fake_wbnb_reserve = 1 * 10**18
+        fake_usdt_reserve = 50_000 * 10**18
+
+        real_wbnb_in = 10 * 10**18
+        real_tokx_out = 5_000 * 10**18
+        real_tokx_in = real_tokx_out
+        real_wbnb_out = 11 * 10**18
+        expected_real_profit_token = (real_wbnb_out - real_wbnb_in) / 10**18  # 1.0 WBNB
+        expected_real_profit_usd = round(expected_real_profit_token * expected_wbnb_usd_midprice, 6)
+
+        fake_wbnb_in = 10 * 10**18
+        fake_toky_out = 6_000 * 10**18
+        fake_toky_in = fake_toky_out
+        fake_wbnb_out = 11 * 10**18
+
+        def addr_topic(addr: str) -> str:
+            return "0x000000000000000000000000" + addr[2:]
+
+        lines = [
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 300,
+                "address": anchor_pool, "topics": [topic_sync],
+                "data": f"0x{real_usdt_reserve:064x}{real_wbnb_reserve:064x}",
+                "transactionHash": "0xanchor_real", "logIndex": 1, "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 300,
+                "address": fake_anchor_pool, "topics": [topic_sync],
+                "data": f"0x{fake_wbnb_reserve:064x}{fake_usdt_reserve:064x}",
+                "transactionHash": "0xanchor_fake", "logIndex": 2, "transactionIndex": 1,
+            },
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 301,
+                "address": pool_real_1,
+                "topics": [topic_v2_swap, addr_topic(attacker_real), addr_topic(attacker_real)],
+                "data": f"0x{real_wbnb_in:064x}{0:064x}{0:064x}{real_tokx_out:064x}",
+                "transactionHash": "0xarb_real_wbnb", "logIndex": 1, "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 301,
+                "address": pool_real_2,
+                "topics": [topic_v2_swap, addr_topic(attacker_real), addr_topic(attacker_real)],
+                "data": f"0x{real_tokx_in:064x}{0:064x}{0:064x}{real_wbnb_out:064x}",
+                "transactionHash": "0xarb_real_wbnb", "logIndex": 2, "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 302,
+                "address": pool_fake_1,
+                "topics": [topic_v2_swap, addr_topic(attacker_fake), addr_topic(attacker_fake)],
+                "data": f"0x{fake_wbnb_in:064x}{0:064x}{0:064x}{fake_toky_out:064x}",
+                "transactionHash": "0xarb_fake_wbnb", "logIndex": 1, "transactionIndex": 0,
+            },
+            {
+                "synthetic_test_fixture": True, "kind": "log", "blockNumber": 302,
+                "address": pool_fake_2,
+                "topics": [topic_v2_swap, addr_topic(attacker_fake), addr_topic(attacker_fake)],
+                "data": f"0x{fake_toky_in:064x}{0:064x}{0:064x}{fake_wbnb_out:064x}",
+                "transactionHash": "0xarb_fake_wbnb", "logIndex": 2, "transactionIndex": 0,
+            },
+        ]
+
+        seg_file = self.test_dir / "segment_real_and_fake_wbnb.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta=pool_meta,
+            min_blocks=1,
+            quote_tokens_file=quote_config_path,
+            manifest_data={
+                "topic_set_sha256": R3_TOPIC_SET_SHA256,
+                "subscription_groups": R3_SUBSCRIPTION_GROUPS,
+            },
+        )
+
+        cyclic = report["incumbent_behavior"]["cyclic_arbitrage"]
+        self.assertEqual(cyclic["candidate_count"], 2)
+
+        events_by_tx = {e["tx_hash"]: e for e in cyclic["events"]}
+        real_event = events_by_tx["0xarb_real_wbnb"]
+        fake_event = events_by_tx["0xarb_fake_wbnb"]
+
+        # The two candidates must key off genuinely different token addresses --
+        # the imitation pool's token is never conflated with the real WBNB address.
+        self.assertEqual(real_event["token"], real_wbnb)
+        self.assertEqual(fake_event["token"], fake_wbnb)
+        self.assertNotEqual(real_event["token"], fake_event["token"])
+
+        # Real WBNB loop: priced via the REAL WBNB/USDT anchor midprice, and that
+        # midprice is unaffected by the decoy anchor's wildly different reserves
+        # (proving the imitation pool never entered the WBNB/USDT pairing pool).
+        self.assertEqual(real_event["pricing_status"], "PRICED")
+        self.assertAlmostEqual(real_event["profit_usd"], expected_real_profit_usd, places=6)
+        self.assertAlmostEqual(real_event["profit_usd"], 600.0, places=6)
+
+        # Imitation-WBNB loop: must stay UNPRICED for the config-address reason,
+        # never silently priced off the real WBNB's anchor midprice by symbol match.
+        self.assertEqual(fake_event["pricing_status"], "UNPRICED")
+        self.assertEqual(fake_event["pricing_reason"], "TOKEN_NOT_IN_QUOTE_CONFIG")
+        self.assertIsNone(fake_event["profit_usd"])
+
+        dist = cyclic["profit_distribution_usd"]
+        self.assertEqual(dist["status"], "PRICED")
+        self.assertEqual(dist["priced_count"], 1)
+        self.assertEqual(dist["unpriced_count"], 1)
+        self.assertAlmostEqual(dist["total_profit_usd"], expected_real_profit_usd, places=4)
+        self.assertAlmostEqual(dist["max_usd"], expected_real_profit_usd, places=4)
+        self.assertAlmostEqual(dist["min_usd"], expected_real_profit_usd, places=4)
 
     def test_closed_loop_arbitrage_with_not_subscribed_events(self):
         """Tests compatibility between closed-loop arbitrage profit calculation and NOT_SUBSCRIBED semantics:
