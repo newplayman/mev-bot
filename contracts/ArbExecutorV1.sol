@@ -21,6 +21,15 @@ interface IMorphoFlashLoanCallback {
     function onMorphoFlashLoan(uint256 assets, bytes calldata data) external;
 }
 
+/// @notice Arbitrum Nitro/Orbit ArbSys precompile, fixed address 0x0000...0064 on every
+///         Arbitrum-derived chain (RH included). `arbBlockNumber()` returns the true L2
+///         sequencer block number. This is deliberately NOT the same as Solidity's own
+///         `block.number`, which on Arbitrum returns an L1-derived approximation instead
+///         (see ArbExecutorV1's `executeArb` for why this matters).
+interface IArbSys {
+    function arbBlockNumber() external view returns (uint256);
+}
+
 /// @title ArbExecutorV1: Hardened Flash-Loan Two-Leg Arbitrage Executor (V2 / V3 / V4)
 /// @notice Production-hardened sibling to `ExecSimArbV4` for atomic two-leg arbitrage funded via
 ///         Morpho Blue flash loans across Uniswap V2 forks, Uniswap V3 forks, and Uniswap V4.
@@ -51,6 +60,13 @@ interface IMorphoFlashLoanCallback {
 ///      5. NO ARBITRARY CALL / DELEGATECALL:
 ///         There is no generic `execute(address,bytes)` or `delegatecall` entry point. Owner actions
 ///         are strictly limited to `executeArb`, `withdraw`, `setPaused`, and `transferOwnership`.
+///      6. L2 BLOCK NUMBER VIA ArbSys, NOT `block.number`:
+///         `plan.maxBlockNumber` is checked against `IArbSys(ARBSYS).arbBlockNumber()`, not
+///         Solidity's own `block.number`. On Arbitrum Nitro/Orbit chains `block.number` returns
+///         an L1-derived approximation, not the true L2 height (verified on RH 2026-09-26: L1
+///         value 26,056,941 vs true L2 height 72,524,222 at the same instant) -- using
+///         `block.number` would have made the check permanently true for any L2-scale
+///         `maxBlockNumber` the caller supplies, silently disabling the protection.
 contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     // -------------------------------------------------------------------------
     // Canonical Robinhood Chain (chain_id 4663) Constants
@@ -59,6 +75,14 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     address public constant POOL_MANAGER = 0x8366a39CC670B4001A1121B8F6A443A643e40951;
     address public constant WETH_ADDR = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
     address public constant MORPHO_BLUE = 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010;
+
+    /// @dev Fixed Arbitrum Nitro/Orbit precompile address (100 decimal), identical on every
+    ///      Arbitrum-derived chain including RH. Not a deployed contract with real EVM
+    ///      bytecode (`eth_getCode` returns the single-byte Nitro precompile marker `0xfe`,
+    ///      confirmed on RH 2026-09-26) -- calls to it are dispatched natively by the node,
+    ///      so it cannot be overridden via eth_call state override the way ordinary
+    ///      contract code can.
+    address public constant ARBSYS = 0x0000000000000000000000000000000000000064;
 
     uint160 internal constant MIN_SQRT_RATIO = 4295128739 + 1;
     uint160 internal constant MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342 - 1;
@@ -101,8 +125,17 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         uint8 direction;        // 1 => legA then legB; otherwise legB then legA
         uint256 amountIn;       // must equal flash-loaned `assets`
         uint256 minProfit;      // hard floor: balanceAfter >= balanceBefore + minProfit
-        uint256 deadline;       // require(block.timestamp <= deadline)
-        uint256 maxBlockNumber; // require(block.number <= maxBlockNumber)
+        uint256 deadline;       // require(block.timestamp <= deadline) -- safe: Arbitrum block.timestamp
+                                 // is the L2 sequencer's own clock (monotonic, within [-24h,+1h] of real
+                                 // time per Arbitrum docs), not derived from the L1/parent chain.
+        uint256 maxBlockNumber; // require(IArbSys(ARBSYS).arbBlockNumber() <= maxBlockNumber) -- caller
+                                 // MUST populate this with the L2 (Arbitrum) block number, matching what
+                                 // eth_blockNumber / arbBlockNumber() report, NOT Solidity's own
+                                 // block.number, which on Arbitrum returns an L1-derived approximation.
+                                 // Verified on RH 2026-09-26 via eth_getBlockByNumber("latest"): L2
+                                 // "number" field = 72,524,222 vs "l1BlockNumber" field (what
+                                 // block.number would evaluate to inside a contract) = 26,056,941 --
+                                 // see NOTES.md for full evidence. See executeArb() for why this matters.
     }
 
     event ArbExecuted(
@@ -196,9 +229,16 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     ///         hard profit floor (`balanceAfter >= balanceBefore + plan.minProfit`).
     /// @dev All checks (expiry, block height, leg output non-zero, flash loan repayment, and
     ///      `minProfit` floor) are enforced atomically; any failure reverts the entire transaction.
+    ///      The block-height check deliberately uses `IArbSys(ARBSYS).arbBlockNumber()`, NOT
+    ///      Solidity's own `block.number`: on Arbitrum Nitro/Orbit chains (RH included),
+    ///      `block.number` returns an L1-derived approximation, not the true L2 block height
+    ///      (verified on RH 2026-09-26: L1-derived value 26,056,941 vs true L2 height
+    ///      72,524,222 at the same instant -- see NOTES.md). Using `block.number` here would
+    ///      have made this check permanently true for any caller-supplied `maxBlockNumber`
+    ///      filled in with an L2-scale target block, silently disabling the protection.
     function executeArb(ArbPlan calldata plan) external onlyOwner whenNotPaused nonReentrant {
         require(block.timestamp <= plan.deadline, "EXPIRED");
-        require(block.number <= plan.maxBlockNumber, "BLOCK_TOO_HIGH");
+        require(IArbSys(ARBSYS).arbBlockNumber() <= plan.maxBlockNumber, "BLOCK_TOO_HIGH");
         require(plan.amountIn > 0, "ZERO_AMOUNT_IN");
 
         uint256 balanceBefore = _balanceOf(plan.tokenQuote);
