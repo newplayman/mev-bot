@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""
+tools/shadow/quote.py -- R16-SHADOW0: real eth_call quoting + transfer-tax
+probing for a single detected mispricing signal.
+
+Every encode/decode/bytecode/probe/cache primitive used here is IMPORTED from
+tools.radar_full_scanner and tools.rh_tax_probe_cache -- this module builds
+ONE eth_call and interprets its result using those primitives; it does not
+reimplement ABI encoding, quoter bytecode compilation, transfer-tax probing,
+or the persistent cross-round cache (R15-TAXCACHE, PR #44), per the R16-
+SHADOW0 task's explicit "reuse, do not duplicate" instruction.
+
+quote_signal() pins its eth_call to the block the mispricing was observed in
+(block_hash) and offers the quoter the radar's own AMOUNT_GRID_USDG tiers,
+pre-filtered to whatever fits under the caller-supplied Morpho flashloan cap
+for the quote asset -- decode_roundtrip_result's first field is the SIZE THE
+QUOTER ITSELF PICKED AS BEST among the offered amounts (see
+tools.radar_full_scanner.decode_roundtrip_result's docstring: it returns one
+winning (sizeUsdg, direction, leg1Out, leg2Out, grossProfitUsdg) tuple, not
+one row per offered amount), so this module does not re-implement a sizing
+search of its own -- tools/shadow/sizing.py only turns that single winning
+result into a USD net-profit figure (gas, tax, flashloan-cap already
+accounted for by construction of the grid offered).
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.radar_full_scanner import (  # noqa: E402
+    AMOUNT_GRID_USDG,
+    QUOTER_SOL_FILE,
+    STATE_OVERRIDE_ADDR,
+    USDC_ADDR,
+    USDG_ADDR,
+    V2_TAX_PROBE_AMOUNT_DEFAULT,
+    WETH_ADDR,
+    decode_roundtrip_result,
+    encode_quote_roundtrip_universal,
+    encode_v4_pool_key_bytes,
+    get_cached_exec_sim_runtime_bytecode,
+    get_quoter_bytecode,
+    probe_transfer_tax_cached,
+    probe_v2_token_transfer_to_pool,
+    probe_v3_token_transfer_to_pool,
+    _v4_probe_fn_adapter,
+)
+from tools.radar_full_scanner import V2_TAX_PROBE_RULE_VERSION, TAXV34_PROBE_RULE_VERSION  # noqa: E402
+import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
+from tools.shadow.detect import MispriceSignal  # noqa: E402
+from tools.shadow.safety import guard_rpc_method  # noqa: E402
+
+DEFAULT_MEDIAN_GAS_USED = 474834  # same Lane-E empirical default radar_full_scanner.py uses
+
+
+@dataclass
+class QuoteResult:
+    ok: bool
+    reason: str
+    size_quote_units: int = 0
+    direction: int = 0
+    leg1_out: int = 0
+    leg2_out: int = 0
+    gross_profit_quote_units: int = 0
+    model_cheap: int = 1
+    model_expensive: int = 1
+    quote_calldata: str = ""
+    tok_quote: str = ""
+    tok_base: str = ""
+    tok_quote_decimals: int = 18
+
+
+def _key_bytes_for_pool(meta: Dict[str, Any], fee_bps_if_v2: int) -> bytes:
+    if meta.get("is_v4"):
+        return encode_v4_pool_key_bytes(meta)
+    if meta.get("is_v3"):
+        return b""
+    return int(fee_bps_if_v2).to_bytes(32, "big")
+
+
+def quote_signal(
+    client: Any,
+    signal: MispriceSignal,
+    pool_meta_cheap: Dict[str, Any],
+    pool_meta_expensive: Dict[str, Any],
+    fee_bps_cheap: int,
+    fee_bps_expensive: int,
+    eth_price_usd: Optional[float],
+    block_hash: str,
+    flashloan_cap_wei_by_asset: Dict[str, int],
+) -> QuoteResult:
+    pair = signal.pair
+    if USDG_ADDR in pair:
+        tok_quote = USDG_ADDR
+        tok_base = pair[0] if pair[1] == USDG_ADDR else pair[1]
+        asset_label, decimals = "USDG", 6
+    elif USDC_ADDR in pair:
+        tok_quote = USDC_ADDR
+        tok_base = pair[0] if pair[1] == USDC_ADDR else pair[1]
+        asset_label, decimals = "USDC", 6
+    elif WETH_ADDR in pair:
+        tok_quote = WETH_ADDR
+        tok_base = pair[0] if pair[1] == WETH_ADDR else pair[1]
+        asset_label, decimals = "WETH", 18
+    else:
+        return QuoteResult(ok=False, reason="UNPRICED_TOKEN_PAIR: pair has no USDG/USDC/WETH leg to price in")
+
+    if decimals == 6:
+        candidate_units = [s * 10**6 for s in AMOUNT_GRID_USDG]
+    else:
+        if not eth_price_usd or eth_price_usd <= 0:
+            return QuoteResult(
+                ok=False,
+                reason="MISSING_ETH_PRICE: cannot convert the USD amount grid to WETH wei without eth_price_usd",
+            )
+        candidate_units = [int((s / eth_price_usd) * 10**18) for s in AMOUNT_GRID_USDG]
+
+    cap = flashloan_cap_wei_by_asset.get(asset_label)
+    amounts_in = [a for a in candidate_units if cap is None or a <= cap]
+    if not amounts_in:
+        return QuoteResult(
+            ok=False,
+            reason=f"FLASHLOAN_CAP_TOO_LOW: no AMOUNT_GRID_USDG tier fits under cap={cap} for asset={asset_label}",
+        )
+
+    key_bytes_cheap = _key_bytes_for_pool(pool_meta_cheap, fee_bps_cheap)
+    key_bytes_expensive = _key_bytes_for_pool(pool_meta_expensive, fee_bps_expensive)
+
+    calldata = encode_quote_roundtrip_universal(
+        pool_a=signal.pool_cheap,
+        key_bytes_a=key_bytes_cheap,
+        pool_b=signal.pool_expensive,
+        key_bytes_b=key_bytes_expensive,
+        tok_quote=tok_quote,
+        tok_base=tok_base,
+        amounts_in=amounts_in,
+    )
+
+    guard_rpc_method("eth_call")
+    bin_hex = get_quoter_bytecode(QUOTER_SOL_FILE)
+    state_override = {STATE_OVERRIDE_ADDR: {"code": bin_hex}}
+    res = client.call_raw(
+        "eth_call",
+        [{"to": STATE_OVERRIDE_ADDR, "data": calldata}, {"blockHash": block_hash}, state_override],
+    )
+    if not res.get("ok"):
+        return QuoteResult(
+            ok=False, reason=f"ETH_CALL_FAILED: {res.get('error')}",
+            quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+        )
+
+    dec = decode_roundtrip_result(res.get("result", ""))
+    if not dec or dec[0] == 0:
+        return QuoteResult(
+            ok=False, reason="QUOTER_REVERT_OR_ZERO_SIZE",
+            quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+        )
+
+    size_units, direction, leg1_out, leg2_out, gross_profit_raw = dec
+    return QuoteResult(
+        ok=True,
+        reason="OK",
+        size_quote_units=size_units,
+        direction=direction,
+        leg1_out=leg1_out,
+        leg2_out=leg2_out,
+        gross_profit_quote_units=gross_profit_raw,
+        model_cheap=dec.model_a,
+        model_expensive=dec.model_b,
+        quote_calldata=calldata,
+        tok_quote=tok_quote,
+        tok_base=tok_base,
+        tok_quote_decimals=decimals,
+    )
+
+
+@dataclass
+class TaxProbeOutcome:
+    token_addr: str
+    recipient_kind: str  # "v2_pool" | "v3_pool" | "v4_poolmanager"
+    result: Dict[str, Any]
+
+
+def probe_transfer_tax_for_leg(
+    client: Any,
+    token_addr: str,
+    recipient_kind: str,
+    recipient_addr: str,
+    persistent_cache: Optional[Dict[str, Any]],
+    local_slot_cache: Dict[str, Any],
+    local_result_cache: Dict[Any, Any],
+    cache_stats: Dict[str, Any],
+    probed_at_block: Optional[int] = None,
+    probe_amount: int = V2_TAX_PROBE_AMOUNT_DEFAULT,
+) -> TaxProbeOutcome:
+    """
+    Thin reuse wrapper around tools.radar_full_scanner.probe_transfer_tax_cached
+    (which itself dispatches to probe_v2_token_transfer_to_pool /
+    probe_v3_token_transfer_to_pool / the V4 adapter, and reads/writes the
+    SAME persistent cross-round cache file R15-TAXCACHE (#44) introduced, via
+    tools.rh_tax_probe_cache). `persistent_cache` should be
+    tools.rh_tax_probe_cache.load_cache()'s return value; the caller is
+    responsible for save_cache_atomic()-ing it back (this function never
+    writes the cache file itself -- see tools/shadow/runner.py and
+    tools/shadow/replay.py for the load/save-once-per-run pattern, matching
+    how tools/rh_radar_hourly.py already does it).
+    """
+    guard_rpc_method("eth_call")
+    exec_sim_bytecode = get_cached_exec_sim_runtime_bytecode()
+
+    if recipient_kind == "v2_pool":
+        probe_fn, rule_version = probe_v2_token_transfer_to_pool, V2_TAX_PROBE_RULE_VERSION
+    elif recipient_kind == "v3_pool":
+        probe_fn, rule_version = probe_v3_token_transfer_to_pool, TAXV34_PROBE_RULE_VERSION
+    elif recipient_kind == "v4_poolmanager":
+        probe_fn, rule_version = _v4_probe_fn_adapter, TAXV34_PROBE_RULE_VERSION
+    else:
+        raise ValueError(f"unknown recipient_kind {recipient_kind!r}")
+
+    result = probe_transfer_tax_cached(
+        probe_fn=probe_fn,
+        recipient_kind=recipient_kind,
+        client=client,
+        exec_sim_bytecode=exec_sim_bytecode,
+        token_addr=token_addr,
+        recipient_addr=recipient_addr,
+        local_slot_cache=local_slot_cache,
+        local_result_cache=local_result_cache,
+        persistent_cache=persistent_cache,
+        rule_version=rule_version,
+        probe_amount=probe_amount,
+        tax_result_ttl_seconds=tax_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
+        cache_stats=cache_stats,
+        probed_at_block=probed_at_block,
+    )
+    return TaxProbeOutcome(token_addr=token_addr, recipient_kind=recipient_kind, result=result)
