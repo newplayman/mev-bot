@@ -1,0 +1,109 @@
+R15-BSCLAT run log (u26d, 2026-09-25)
+======================================
+
+Step 0 -- network probes (step0_probe.py)
+------------------------------------------
+$ python3 step0_probe.py
+done publicnode_http
+done publicnode_rpc
+done bloxroute_api
+done blockrazor_bsc
+done blockrazor_rpc
+wrote /home/u00/r14_artifacts/bsclat/step0_network_probes.json
+(First run had a bug -- curl invoked without the URL argument, giving
+"curl: (2) no URL specified" for every sample; fixed by appending `url` to
+the subprocess.run argv list, then re-run cleanly as above.)
+
+Endpoint provenance (WebSearch, 2026-09-25):
+- bloxroute_api = https://api.blxrbdn.com -- confirmed via
+  docs.bloxroute.com/bsc/submit-bundles/bsc-bundle-submission
+  (blxr_submit_bundle method).
+- blockrazor_bsc = https://bsc.blockrazor.xyz -- confirmed via
+  blockrazor.gitbook.io/blockrazor/transaction-submission/bundle/bsc/project-builder
+- blockrazor_rpc = https://rpc.blockrazor.io -- confirmed via
+  search result "MEV-Protected RPC for Ethereum & BSC | BlockRazor".
+- 48club: bundle-submission/privacy-RPC hostname NOT found in
+  docs.48.club or github.com/48Club within this task's search budget
+  (only a Telegram contact channel was found) -- excluded from
+  network_measurements rather than guessed. See
+  BSC_LATENCY_CAPTURE_R15.json -> network_measurements.excluded_endpoints.
+
+Step 1 -- extract STRICT positive trades (step1_extract.py)
+--------------------------------------------------------------
+$ python3 step1_extract.py
+n_strict_positive=8366 sum=1308.257704 target_blocks=7079 interesting_pools=4390 all_arb_tx=11622
+
+Source-file decision: BSC_REALIZED_STRICT_R15f.json existed at run time
+(mtime 20:46, newer than R15e's 20:02) but its closed_loop_arbitrage.
+events_sample held only 200 of its own reported 13499
+(11089 STRICT + 1943 LOOSE + 467 REJECTED) closed-loop-candidate records,
+and its per-event schema lacked tx_from/tx_to/gas_usd/net_profit_after_gas_usd
+(the gas-and-actor-backfill fields this task's trigger-tx analysis and
+net-of-gas profit figures require). R15e.json's events_sample held the full
+11622 records with all required fields, and its
+8366-positive/+1308.2577 USD/+1307.5165(excl. flagged) numbers match the
+task brief exactly. R15e.json was used for all downstream steps; this is a
+data-availability limitation at run time, not a preference for the older file.
+
+Step 2 -- streaming trigger classification (step2_classify.py)
+-------------------------------------------------------------------
+Launched via research_run.sh (--mem 5G) in the background, single streaming
+pass over the 24 .sealed segment files (850MB compressed) that R15e's own
+coverage.segment_files lists, decompressing and parsing each line once,
+keeping only (a) header records for all 115659 blocks in range and (b) Swap
+V2/V3-event log records on the 4390 "interesting" pools. Completed in 57s
+wall time (see run_step2.log, reproduced below in full).
+
+[1.1s] done segment_20260924_17_seq0001.jsonl.gz.sealed (1/24) lines=84150 logs=80688 matched_swap_logs=18259
+EOFError on segment_20260924_18_seq0002.jsonl.gz.sealed (expected, matches R15e truncated_segments): Compressed file ended before the end-of-stream marker was reached
+[2.5s] done segment_20260924_18_seq0002.jsonl.gz.sealed (2/24) lines=192829 logs=184282 matched_swap_logs=41370
+[3.4s] done segment_20260924_18_seq0003.jsonl.gz.sealed (3/24) lines=257759 logs=246752 matched_swap_logs=50336
+EOFError on segment_20260924_19_seq0004.jsonl.gz.sealed (expected, matches R15e truncated_segments): Compressed file ended before the end-of-stream marker was reached
+[3.4s] done segment_20260924_19_seq0004.jsonl.gz.sealed (4/24) lines=258346 logs=247339 matched_swap_logs=50336
+[5.2s] done segment_20260924_21_seq0005.jsonl.gz.sealed (5/24) lines=397751 logs=380618 matched_swap_logs=66968
+EOFError on segment_20260924_22_seq0006.jsonl.gz.sealed (expected, matches R15e truncated_segments): Compressed file ended before the end-of-stream marker was reached
+[6.2s] done segment_20260924_22_seq0006.jsonl.gz.sealed (6/24) lines=471927 logs=452343 matched_swap_logs=74479
+[8.1s] done segment_20260924_22_seq0007.jsonl.gz.sealed (7/24) lines=614083 logs=588964 matched_swap_logs=90409
+[11.2s] done segment_20260924_23_seq0008.jsonl.gz.sealed (8/24) lines=838157 logs=805048 matched_swap_logs=112087
+[15.0s] done segment_20260925_00_seq0009.jsonl.gz.sealed (9/24) lines=1118551 logs=1077447 matched_swap_logs=139072
+[19.1s] done segment_20260925_01_seq0010.jsonl.gz.sealed (10/24) lines=1424674 logs=1375572 matched_swap_logs=168888
+[24.8s] done segment_20260925_02_seq0011.jsonl.gz.sealed (11/24) lines=1872992 logs=1815907 matched_swap_logs=205842
+[29.2s] done segment_20260925_03_seq0012.jsonl.gz.sealed (12/24) lines=2214102 logs=2149028 matched_swap_logs=239027
+[29.2s] done segment_20260925_03_seq0014.jsonl.gz.sealed (13/24) lines=2214103 logs=2149028 matched_swap_logs=239027
+[29.2s] done segment_20260925_04_seq0013.jsonl.gz.sealed (14/24) lines=2214108 logs=2149033 matched_swap_logs=239029
+[33.4s] done segment_20260925_04_seq0015.jsonl.gz.sealed (15/24) lines=2552426 logs=2479356 matched_swap_logs=272983
+[38.0s] done segment_20260925_05_seq0016.jsonl.gz.sealed (16/24) lines=2915888 logs=2834820 matched_swap_logs=316803
+[42.9s] done segment_20260925_06_seq0017.jsonl.gz.sealed (17/24) lines=3271553 logs=3182503 matched_swap_logs=350905
+[46.9s] done segment_20260925_07_seq0018.jsonl.gz.sealed (18/24) lines=3588111 logs=3491067 matched_swap_logs=381849
+[46.9s] done segment_20260925_07_seq0020.jsonl.gz.sealed (19/24) lines=3588112 logs=3491067 matched_swap_logs=381849
+[46.9s] done segment_20260925_08_seq0019.jsonl.gz.sealed (20/24) lines=3588133 logs=3491088 matched_swap_logs=381849
+[51.2s] done segment_20260925_08_seq0021.jsonl.gz.sealed (21/24) lines=3924321 logs=3819280 matched_swap_logs=416504
+EOFError on segment_20260925_09_seq0022.jsonl.gz.sealed (expected, matches R15e truncated_segments): Compressed file ended before the end-of-stream marker was reached
+[54.5s] done segment_20260925_09_seq0022.jsonl.gz.sealed (22/24) lines=4174377 logs=4063703 matched_swap_logs=439712
+[55.5s] done segment_20260925_09_seq0023.jsonl.gz.sealed (23/24) lines=4247164 logs=4134140 matched_swap_logs=447638
+EOFError on segment_20260925_10_seq0024.jsonl.gz.sealed (expected, matches R15e truncated_segments): Compressed file ended before the end-of-stream marker was reached
+[56.8s] done segment_20260925_10_seq0024.jsonl.gz.sealed (24/24) lines=4348283 logs=4232624 matched_swap_logs=456850
+[57.1s] streaming done. headers=115659 own_tx_index=8366/8366
+[57.5s] classification done. missing_own_idx=0 header_latency_samples=115659
+class counts: {'ii_same_block_gap_gt1': 824, 'i_same_block_backrun_gap1': 1021, 'iv_no_trigger_found': 1278, 'iii_cross_block_survive': 5243}
+
+Step 3 -- scenario / bootstrap computation (step3_scenarios.py)
+--------------------------------------------------------------------
+$ python3 step3_scenarios.py
+wrote BSC_LATENCY_CAPTURE_R15.json
+class counts (n / net_profit_usd, of 8366 STRICT positive trades):
+  i_same_block_backrun_gap1:   1021 / +389.5927 USD
+  ii_same_block_gap_gt1:        824 / +266.3975 USD
+  iii_cross_block_survive:     5243 / +602.8864 USD
+  iv_no_trigger_found:         1278 / +49.3811 USD
+(sums to 8366 / +1308.2577 USD, matching step1's extraction exactly)
+
+Full methodology, all scenario numbers, assumptions and limitations are in
+reports/BSC_LATENCY_CAPTURE_R15.json. Large intermediate JSON files
+(step1_trades.json, step1_arb_tx_hashes.json, step1_interesting_pools.json,
+step1_target_blocks.json, step2_classified_trades.json,
+step2_header_latency_samples.json -- ~12MB total) were left on u26d under
+~/r14_artifacts/bsclat/ and are not committed to this repo; they are fully
+reproducible by re-running step1_extract.py -> step2_classify.py ->
+step3_scenarios.py in order (step0_probe.py is independent, network-facing,
+and best re-run fresh rather than reused).
