@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tools.bsc_event_topics import get_event_topic  # noqa: E402
-from tools.bsc_realized_arb import compute_realized_arb  # noqa: E402
+from tools.bsc_realized_arb import build_leg, compute_realized_arb  # noqa: E402
 
 FIXTURE_DIR = ROOT / "tools" / "fixtures" / "bscreal"
 
@@ -221,23 +221,31 @@ price_usd = 1.0
         singleton_infinity = "0xa0ffb9c1ce1fe56963b0321b32e7a0302114058b"
         sender = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
-        amt0_leg1 = 10 * 10**18
-        amt1_leg1_neg = (1 << 256) - int(4 * 10**18)
-        amt0_leg2 = 4 * 10**18
-        amt1_leg2_neg = (1 << 256) - int(4.5 * 10**18)
+        # R15-BSCSTRICT round 3: V4/Infinity amount0/amount1 are TRADER-perspective
+        # (positive = trader RECEIVES that token) -- see build_leg's
+        # POOL_ID_KEYED_VENUE_EVENTS branch. Leg1: trader pays 10 X (token0 of
+        # pool_id_1) so amount0 is NEGATIVE; receives 4 Y (token1) so amount1 is
+        # POSITIVE. Leg2 (pool_id_2, token0=Y/token1=X): trader pays ~4 Y (matches
+        # leg1's 4 Y output within the amount-continuity tolerance) so amount0 is
+        # NEGATIVE; receives 10.5 X so amount1 is POSITIVE -- closes the loop back
+        # to X with a 0.5 X profit.
+        amt0_leg1_neg = (1 << 256) - int(10 * 10**18)
+        amt1_leg1 = 4 * 10**18
+        amt0_leg2_neg = (1 << 256) - int(4 * 10**18)
+        amt1_leg2 = int(10.5 * 10**18)
 
         lines = [
             _header_line(400, 1_800_000_000),
             {
                 "record_type": "log", "blockNumber": 400, "address": singleton_v4,
                 "topics": [topic_v4, pool_id_1, "0x000000000000000000000000" + sender[2:]],
-                "data": f"0x{amt0_leg1:064x}{amt1_leg1_neg:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "data": f"0x{amt0_leg1_neg:064x}{amt1_leg1:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
                 "transactionHash": "0xv4infclosed", "logIndex": 1, "transactionIndex": 0,
             },
             {
                 "record_type": "log", "blockNumber": 400, "address": singleton_infinity,
                 "topics": [topic_infinity, pool_id_2, "0x000000000000000000000000" + sender[2:]],
-                "data": f"0x{amt0_leg2:064x}{amt1_leg2_neg:064x}{0:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "data": f"0x{amt0_leg2_neg:064x}{amt1_leg2:064x}{0:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
                 "transactionHash": "0xv4infclosed", "logIndex": 2, "transactionIndex": 0,
             },
         ]
@@ -809,6 +817,109 @@ price_usd = 1.0
         ev = report["closed_loop_arbitrage"]["events_sample"][0]
         self.assertEqual(ev["tx_hash"], "0xrealarb")
         self.assertEqual(ev["strict_verdict"], "STRICT")
+
+    # ------------------------------------------------------------------
+    # R15-BSCSTRICT round 3: 主审 receipt-verified V4/Infinity direction fix
+    # + actor net-position ("middle token") profit accounting.
+    # ------------------------------------------------------------------
+    def test_v4_infinity_amounts_are_trader_perspective_not_pool_perspective(self):
+        """Direct unit test on build_leg(), isolated from chain/loop logic.
+        Ground truth from a real receipt (tx 0x687823e5...): a PancakeInfinity
+        CL Swap event with amount0=+74,277,115,100,567,469,411 was immediately
+        followed, in the SAME tx, by a USDT Transfer log moving exactly that
+        many wei from 0x238a3588... INTO the actor 0xcfc344af... . A positive
+        amount0 therefore means the ACTOR received token0 (trader-perspective),
+        the opposite of a V2/V3 pool's own Swap event (positive = the POOL
+        receives it). build_leg's POOL_ID_KEYED_VENUE_EVENTS branch must
+        classify this as the actor RECEIVING token0 -- i.e. token_out=token0,
+        not token_in=token0."""
+        token_usdt = "0x55d398326f99059ff775485246999027b3197955"
+        token_x = "0x" + "58" * 20
+        pool_id = "0x1042eb7c" + "00" * 28
+        pool_meta = {
+            pool_id: {"pool_id": pool_id, "version": "Infinity_CL", "token0": token_usdt, "token1": token_x, "pool_status": "OK"},
+        }
+        parsed_ev = {
+            "event_name": "PancakeInfinity_CL_Swap",
+            "pool_id": pool_id,
+            "amount0": 74_277_115_100_567_469_411,   # actor RECEIVES USDT (token0)
+            "amount1": -500 * 10**18,                 # actor SENDS 500 X (token1)
+            "sender": "0xcfc344af0fecbbc7e14d05510992931a5e702213",
+            "to": "0xcfc344af0fecbbc7e14d05510992931a5e702213",
+        }
+        leg, reason = build_leg(parsed_ev, pool_meta)
+        self.assertIsNone(reason)
+        # Actor sent X, received USDT -> token_in=X, token_out=USDT.
+        self.assertEqual(leg["token_in"], token_x)
+        self.assertEqual(leg["amount_in"], 500 * 10**18)
+        self.assertEqual(leg["token_out"], token_usdt)
+        self.assertEqual(leg["amount_out"], 74_277_115_100_567_469_411)
+
+    def test_net_actor_position_captures_profit_left_in_middle_token(self):
+        """End-to-end regression on the real tx 0x687823e5... pattern: sell X
+        for USDT (Infinity CL leg1), buy the SAME quantity of X back with
+        USDT (Infinity CL leg2, pool_id e6082e46...). start_token=X nets to
+        EXACTLY ZERO (bought back the same amount sold), so the legacy
+        start_token-only profit_raw/profit_usd reports 0 -- completely
+        missing the real profit/loss, which sat in USDT the whole time. The
+        real receipt showed the actor's net USDT Transfer inflow was
+        +25,828,783,810,608,484 raw (+0.025828... USDT): a REAL PROFIT, the
+        opposite of what the pre-fix analyzer (with both the sign bug AND the
+        start_token-only view) reported. net_profit_usd must recover exactly
+        this figure via net-position accounting, address-verified USDT
+        pricing only."""
+        token_x = "0x" + "58" * 20
+        pool_id_1 = "0x1042eb7c" + "00" * 28
+        pool_id_2 = "0xe6082e46" + "00" * 28
+        pool_meta = {
+            pool_id_1: {"pool_id": pool_id_1, "version": "Infinity_CL", "token0": self.token_usdt, "token1": token_x, "pool_status": "OK"},
+            pool_id_2: {"pool_id": pool_id_2, "version": "Infinity_CL", "token0": self.token_usdt, "token1": token_x, "pool_status": "OK"},
+        }
+        topic_infinity = get_event_topic("PancakeInfinity_CL_Swap")
+        singleton_infinity = "0xa0ffb9c1ce1fe56963b0321b32e7a0302114058b"
+        actor = "0xcfc344af0fecbbc7e14d05510992931a5e702213"
+
+        amount0_leg1 = 74_277_115_100_567_469_411       # actor receives USDT
+        amount1_leg1_neg = (1 << 256) - 500 * 10**18     # actor sends 500 X
+        amount0_leg2_neg = (1 << 256) - 74_251_286_316_756_860_927  # actor sends USDT back
+        amount1_leg2 = 500 * 10**18                       # actor receives the same 500 X back
+
+        lines = [
+            _header_line(500, 1_800_000_000),
+            _header_line(501, 1_800_014_400),
+            {
+                "record_type": "log", "blockNumber": 500, "address": singleton_infinity,
+                "topics": [topic_infinity, pool_id_1, "0x000000000000000000000000" + actor[2:]],
+                "data": f"0x{amount0_leg1:064x}{amount1_leg1_neg:064x}{0:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "transactionHash": "0x687823e58383e2b5779f1c7552057ded0d83f772a18f9c4896fea8f6dcabb6d2",
+                "logIndex": 1, "transactionIndex": 0,
+            },
+            {
+                "record_type": "log", "blockNumber": 500, "address": singleton_infinity,
+                "topics": [topic_infinity, pool_id_2, "0x000000000000000000000000" + actor[2:]],
+                "data": f"0x{amount0_leg2_neg:064x}{amount1_leg2:064x}{0:064x}{0:064x}{0:064x}{0:064x}{0:064x}",
+                "transactionHash": "0x687823e58383e2b5779f1c7552057ded0d83f772a18f9c4896fea8f6dcabb6d2",
+                "logIndex": 2, "transactionIndex": 0,
+            },
+        ]
+        seg_file = self._write_segment("seg_v687823.jsonl.gz.sealed", lines)
+        report = compute_realized_arb(
+            segment_files=[seg_file], pool_meta=pool_meta,
+            quote_tokens_file=self.quote_config_path, http_whitelist_file=None,
+            min_coverage_hours=0.0, min_closed_loops=0,
+        )
+        self.assertEqual(report["closed_loop_arbitrage"]["candidate_count"], 1)
+        ev = report["closed_loop_arbitrage"]["events_sample"][0]
+        self.assertEqual(ev["start_token"], token_x)
+        # Legacy field: X nets to exactly 0 -> misses the real P&L entirely.
+        self.assertEqual(ev["profit_raw"], 0)
+        # New field: net-position accounting recovers the real USDT profit.
+        self.assertEqual(ev["net_pricing_status"], "PRICED")
+        self.assertAlmostEqual(ev["net_profit_usd"], 0.025828783810608484, places=6)
+        # X itself must not even appear in net_positions (net raw == 0, dropped).
+        self.assertNotIn(token_x, ev["net_positions"])
+        self.assertIn(self.token_usdt, ev["net_positions"])
+        self.assertEqual(ev["net_positions"][self.token_usdt]["raw"], 25_828_783_810_608_484)
 
 
 if __name__ == "__main__":

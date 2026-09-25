@@ -116,7 +116,7 @@ from tools.bsc_forward_analyze import (  # noqa: E402
     parse_segment_line,
     resolve_quote_tokens,
 )
-from tools.bsc_event_topics import parse_event_log  # noqa: E402
+from tools.bsc_event_topics import get_event_topic, parse_event_log  # noqa: E402
 from tools.probe_latency import percentile  # noqa: E402
 
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "BSC_REALIZED_ARB.json"
@@ -163,6 +163,18 @@ VENUE_SHORT_NAME = {
     "PancakeV4_Swap": "V4",
     "PancakeInfinity_CL_Swap": "InfinityCL",
 }
+
+# Memory optimization (17-segment batches were observed to OOM a 15GB host at
+# ~14GB RSS): logs_by_tx is ONLY ever consumed for Swap-family events (both
+# the main tx-reconstruction loop and the sandwich-candidate pass immediately
+# discard anything else via `parse_event_log(...).get("event_name") in
+# SWAP_EVENT_NAMES`), yet read_segments() used to retain every captured log
+# regardless of topic -- including Sync (which fires once per V2 swap,
+# roughly doubling V2-pool log volume for zero later use). Filtering by
+# topics[0] at read time (cheap: a set lookup, no ABI decode) instead of
+# after loading everything into logs_by_tx cuts memory with IDENTICAL
+# downstream behavior, since those logs were always filtered out anyway.
+SWAP_EVENT_TOPIC0_SET: Set[str] = {get_event_topic(name).lower() for name in VENUE_SHORT_NAME}
 
 
 def _hex_or_int(v: Any) -> int:
@@ -217,10 +229,26 @@ def build_leg(parsed_ev: Dict[str, Any], pool_meta: Dict[str, Dict[str, Any]]) -
         venue = VENUE_SHORT_NAME.get(ev_name, ev_name)
         a0 = parsed_ev.get("amount0", 0) or 0
         a1 = parsed_ev.get("amount1", 0) or 0
-        if a0 > 0 and a1 < 0:
-            token_in, amount_in, token_out, amount_out = t0, a0, t1, abs(a1)
-        elif a0 < 0 and a1 > 0:
-            token_in, amount_in, token_out, amount_out = t1, a1, t0, abs(a0)
+        # R15-BSCSTRICT round 3 (主审 receipt-verified root cause fix): the V4/
+        # PoolManager and PancakeInfinity CL Swap event's signed amount0/amount1
+        # are TRADER-perspective (positive = the trader RECEIVES that token),
+        # the opposite convention from a V2/V3 pool's own Swap event (positive
+        # = the POOL receives it). Proven on tx 0x687823e5...: its first
+        # Infinity CL Swap has amount0=+74,277,115,100,567,469,411 and the
+        # SAME transaction's USDT Transfer log for that same amount moves
+        # 0x238a3588...->0xcfc344af... (INTO the actor) -- i.e. amount0>0 means
+        # the actor received token0, not that the pool received it. The old
+        # code here reused the V3 pool-perspective branch verbatim (a0>0 ->
+        # token_in=t0), inverting every V4/Infinity leg's direction. Correct
+        # trader-perspective mapping: a0<0 (actor SENT token0, pool received
+        # it) -> token_in=t0; a1>0 (actor RECEIVED token1) -> token_out=t1 (and
+        # symmetrically for the opposite sign pair). RH's own
+        # tools/incumbent_reaccount.py already treats "amount0>0 = received" as
+        # the correct V4 convention -- this now matches that precedent.
+        if a0 < 0 and a1 > 0:
+            token_in, amount_in, token_out, amount_out = t0, abs(a0), t1, a1
+        elif a0 > 0 and a1 < 0:
+            token_in, amount_in, token_out, amount_out = t1, abs(a1), t0, a0
         else:
             return None, "ZERO_OR_AMBIGUOUS_AMOUNT"
 
@@ -461,6 +489,9 @@ def read_segments(
                         headers_read += 1
                     elif rec_type == "log":
                         logs_read += 1
+                        topics = row.get("topics") or []
+                        if not topics or topics[0].lower() not in SWAP_EVENT_TOPIC0_SET:
+                            continue
                         tx_h = (row.get("transactionHash") or "").lower()
                         if tx_h:
                             logs_by_tx[tx_h].append(row)
@@ -760,6 +791,46 @@ def compute_realized_arb(
 
         venue_path = "->".join(leg["venue"] for leg in resolved_legs)
 
+        # R15-BSCSTRICT round 3: actor net-position accounting. profit_raw
+        # above only looks at start_token's first-in/last-out -- it misses
+        # profit left sitting in a MIDDLE token of the loop (proven on tx
+        # 0x687823e5...: buys X with USDT then sells X back for slightly
+        # less USDT than started with -- start_token is X, whose own net
+        # delta is ~0, so old profit_raw reports ~nothing, but the actor's
+        # real P&L is the USDT shortfall/surplus). net_positions sums
+        # Sum(amount_out) - Sum(amount_in) PER TOKEN across every leg of the
+        # loop, so it captures P&L in whichever token(s) it actually settled
+        # in, not just start_token. Only non-zero-net tokens are kept (a
+        # token that nets to exactly 0 raw contributes nothing and needs no
+        # price). Decimals/symbol are taken from whichever leg's pool_meta
+        # entry it first appears in (V2/V3: the pool itself; V4/Infinity:
+        # the pool_id-keyed entry) -- the same source profit_token already uses.
+        net_positions_raw: Dict[str, int] = defaultdict(int)
+        net_positions_meta: Dict[str, Tuple[int, str]] = {}
+        for leg in resolved_legs:
+            net_positions_raw[leg["token_in"]] -= leg["amount_in"]
+            net_positions_raw[leg["token_out"]] += leg["amount_out"]
+            leg_pool_meta = pool_meta.get(leg["pool"], {})
+            for tok in (leg["token_in"], leg["token_out"]):
+                if tok in net_positions_meta:
+                    continue
+                if tok == (leg_pool_meta.get("token0") or "").lower():
+                    net_positions_meta[tok] = (leg_pool_meta.get("token0_decimals", 18) or 18, leg_pool_meta.get("token0_symbol") or "")
+                elif tok == (leg_pool_meta.get("token1") or "").lower():
+                    net_positions_meta[tok] = (leg_pool_meta.get("token1_decimals", 18) or 18, leg_pool_meta.get("token1_symbol") or "")
+                else:
+                    net_positions_meta[tok] = (18, "")
+        net_positions = {
+            tok: {
+                "raw": raw,
+                "decimals": net_positions_meta.get(tok, (18, ""))[0],
+                "symbol": net_positions_meta.get(tok, (18, ""))[1],
+                "amount_token": raw / (10 ** net_positions_meta.get(tok, (18, ""))[0]),
+            }
+            for tok, raw in net_positions_raw.items()
+            if raw != 0
+        }
+
         # R15-BSCSTRICT: counterparty-containment classification (see module
         # docstring). Computed for every closed-loop candidate; an impersonated
         # quote-token start_token overrides the counterparty verdict to REJECTED
@@ -800,6 +871,7 @@ def compute_realized_arb(
                 "evidence_level": strict["evidence_level"],
                 "counterparty_evidence": strict["counterparty_evidence"],
                 "strict_actor": strict.get("actor"),
+                "net_positions": net_positions,
             }
         )
 
@@ -831,40 +903,81 @@ def compute_realized_arb(
     # -------------------------------------------------------------------
     # Price each closed-loop event's profit into USD where possible.
     # -------------------------------------------------------------------
-    priced_usd: List[float] = []
-    for ev in closed_loop_events:
-        start_token = ev["start_token"]
-        profit_token = ev["profit_token"]
-        profit_usd = None
-        pricing_status = "UNPRICED"
-        pricing_reason = None
-        # Classify start_token against the CANONICAL (configured-address-only)
-        # wbnb_addr/usd_stable_addrs sets, not quote_tokens_map's symbol field
-        # (which can label an unrelated scam token "WBNB"/"USDT" -- see the
-        # comment above where wbnb_addr/usd_stable_addrs are built).
-        if start_token in usd_stable_addrs:
-            q_info = (quote_tokens_map or {}).get(start_token, {})
+    def _price_amount(token: str, amount_token: float) -> Tuple[Optional[float], str, Optional[str]]:
+        """Shared address-only (never symbol-only) pricing rule, used for both
+        the legacy start-token-only profit_usd and the round-3 net_profit_usd.
+        Classifies `token` against the CANONICAL (configured-address-only)
+        wbnb_addr/usd_stable_addrs sets, not quote_tokens_map's symbol field
+        (which can label an unrelated scam token "WBNB"/"USDT")."""
+        if token in usd_stable_addrs:
+            q_info = (quote_tokens_map or {}).get(token, {})
             price_usd = float(q_info.get("price_usd", 1.0) or 1.0)
-            profit_usd = round(profit_token * price_usd, 6)
-            pricing_status = "PRICED"
-        elif wbnb_addr and start_token == wbnb_addr:
+            return round(amount_token * price_usd, 6), "PRICED", None
+        if wbnb_addr and token == wbnb_addr:
             if wbnb_median_price is not None and wbnb_median_price > 0:
-                profit_usd = round(profit_token * wbnb_median_price, 6)
-                pricing_status = "PRICED"
-            else:
-                pricing_reason = wbnb_pricing.get("reason") or "WBNB_PRICE_UNAVAILABLE"
-        elif quote_tokens_map and start_token in quote_tokens_map:
-            sym_upper = (quote_tokens_map[start_token].get("symbol") or "").upper()
-            pricing_reason = f"ANCHOR_NOT_USD_PEGGED_{sym_upper}"
-        else:
-            pricing_reason = "TOKEN_NOT_IN_QUOTE_CONFIG"
+                return round(amount_token * wbnb_median_price, 6), "PRICED", None
+            return None, "UNPRICED", wbnb_pricing.get("reason") or "WBNB_PRICE_UNAVAILABLE"
+        if quote_tokens_map and token in quote_tokens_map:
+            sym_upper = (quote_tokens_map[token].get("symbol") or "").upper()
+            return None, "UNPRICED", f"ANCHOR_NOT_USD_PEGGED_{sym_upper}"
+        return None, "UNPRICED", "TOKEN_NOT_IN_QUOTE_CONFIG"
 
+    priced_usd: List[float] = []
+    net_priced_usd: List[float] = []
+    for ev in closed_loop_events:
+        # Legacy field (round 1/2): start_token's first-in/last-out only.
+        profit_usd, pricing_status, pricing_reason = _price_amount(ev["start_token"], ev["profit_token"])
         ev["profit_usd"] = profit_usd
         ev["pricing_status"] = pricing_status
         ev["pricing_reason"] = pricing_reason
         ev["gas_accounting"] = "GROSS_BEFORE_GAS"
         if profit_usd is not None:
             priced_usd.append(profit_usd)
+
+        # R15-BSCSTRICT round 3: net_profit_usd (primary field) -- sums EVERY
+        # token the loop nets a non-zero position in, priced independently.
+        # Anti-falsification: if ANY non-zero-net token can't be priced, the
+        # total is reported UNPRICED (None), never silently summed from only
+        # the tokens that happen to be priced -- see unpriced_tokens below.
+        net_token_breakdown = []
+        net_unpriced_tokens = []
+        all_priced = True
+        net_sum = 0.0
+        for tok, pos in ev["net_positions"].items():
+            usd, status, reason = _price_amount(tok, pos["amount_token"])
+            net_token_breakdown.append({
+                "token": tok, "symbol": pos["symbol"], "amount_token": round(pos["amount_token"], 10),
+                "usd": usd, "pricing_status": status, "pricing_reason": reason,
+            })
+            if status == "PRICED":
+                net_sum += usd
+            else:
+                all_priced = False
+                net_unpriced_tokens.append({"token": tok, "symbol": pos["symbol"], "reason": reason})
+
+        if net_token_breakdown and all_priced:
+            net_profit_usd = round(net_sum, 6)
+            net_pricing_status = "PRICED"
+            net_pricing_reason = None
+            net_priced_usd.append(net_profit_usd)
+        elif not net_token_breakdown:
+            # every leg's token nets to exactly 0 raw -- a real, exact zero,
+            # not "no data": price it as 0.0 rather than reporting UNPRICED.
+            net_profit_usd = 0.0
+            net_pricing_status = "PRICED"
+            net_pricing_reason = None
+            net_priced_usd.append(net_profit_usd)
+        else:
+            net_profit_usd = None
+            net_pricing_status = "UNPRICED"
+            names = ", ".join(sorted({u["symbol"] or u["token"] for u in net_unpriced_tokens}))
+            net_pricing_reason = f"无法折算，原因是以下币种缺少定价: {names}"
+
+        ev["net_profit_usd"] = net_profit_usd
+        ev["net_pricing_status"] = net_pricing_status
+        ev["net_pricing_reason"] = net_pricing_reason
+        ev["net_token_breakdown"] = net_token_breakdown
+        ev["net_unpriced_tokens"] = net_unpriced_tokens
 
     n_closed = len(closed_loop_events)
     n_incomplete = len(path_incomplete_events)
@@ -874,14 +987,21 @@ def compute_realized_arb(
     # -------------------------------------------------------------------
     def _tier_stats(verdict: str) -> Dict[str, Any]:
         evs = [ev for ev in closed_loop_events if ev["strict_verdict"] == verdict]
-        priced = [ev["profit_usd"] for ev in evs if ev.get("profit_usd") is not None]
+        # Primary (round 3): net-position accounting -- catches profit left in
+        # a middle token, not just start_token's first-in/last-out.
+        net_priced = [ev["net_profit_usd"] for ev in evs if ev.get("net_profit_usd") is not None]
+        # Legacy (round 1/2): start_token-only, kept alongside for comparison.
+        legacy_priced = [ev["profit_usd"] for ev in evs if ev.get("profit_usd") is not None]
         return {
             "tier": verdict,
             "count": len(evs),
-            "priced_count": len(priced),
-            "unpriced_count": len(evs) - len(priced),
-            "gross_profit_usd_before_gas": round(sum(priced), 6) if priced else None,
+            "priced_count": len(net_priced),
+            "unpriced_count": len(evs) - len(net_priced),
+            "gross_profit_usd_before_gas": round(sum(net_priced), 6) if net_priced else None,
+            "gross_profit_usd_before_gas_start_token_only_legacy": round(sum(legacy_priced), 6) if legacy_priced else None,
+            "legacy_priced_count": len(legacy_priced),
             "gas_accounting": "GROSS_BEFORE_GAS",
+            "profit_accounting": "NET_ACTOR_POSITION (sum of Sigma(out)-Sigma(in) per token across all legs, each token priced independently; see net_profit_usd)",
         }
 
     strict_stats = _tier_stats("STRICT")
@@ -960,7 +1080,7 @@ def compute_realized_arb(
             hour_key = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:00:00Z")
         bucket = strict_hourly.setdefault(hour_key, {"hour_utc": hour_key, "strict_count": 0, "positive_count": 0, "positive_profit_usd_sum": 0.0, "unpriced_count": 0})
         bucket["strict_count"] += 1
-        pu = ev.get("profit_usd")
+        pu = ev.get("net_profit_usd")  # R15-BSCSTRICT round 3: net-position accounting is primary
         if pu is None:
             bucket["unpriced_count"] += 1
         elif pu > 0:
@@ -985,7 +1105,14 @@ def compute_realized_arb(
             "quote-token start_token. evidence_level on every event states which "
             "signal backed that verdict -- this is a Swap-event sender/recipient "
             "approximation, NOT RH incmkt's ERC20-Transfer-receipt-based STRICT "
-            "(Transfer logs and tx.from/tx.to are not captured by this stream)."
+            "(Transfer logs and tx.from/tx.to are not captured by this stream). "
+            "Round 3: tier gross_profit_usd_before_gas is now NET-ACTOR-POSITION "
+            "accounting (Sigma(out)-Sigma(in) per token across every leg, each "
+            "priced independently, see each event's net_profit_usd/"
+            "net_token_breakdown) -- the round-1/2 start_token-only figure is kept "
+            "as gross_profit_usd_before_gas_start_token_only_legacy for comparison "
+            "but is no longer the primary number, since it missed profit settled "
+            "in a middle token of the loop."
         ),
         "strict": strict_stats,
         "loose": loose_stats,
