@@ -722,6 +722,27 @@ def main() -> None:
     parser.add_argument("--entrypoint-sample-limit", type=int, default=40)
     parser.add_argument("--verify-sample-size", type=int, default=5)
     parser.add_argument("--skip-monthly-guard", action="store_true", help="Skip the shared BSC key's monthly-projection guard (debugging only)")
+    parser.add_argument(
+        "--skip-v4-infinity-probe",
+        action="store_true",
+        help="R15-BSCMETA3: skip step [5/5] (PancakeV4 / Infinity-CL poolId->PoolKey probing) entirely -- "
+        "no RPC calls made for it and probe-evidence-output is written with empty v4/infinity_cl sections. "
+        "Use this when the run's only goal is filling V2/V3 pool_meta gaps (POOL_METADATA_MISSING) and "
+        "V4/Infinity poolId resolution is out of scope / owned by a different concurrent task, so this run's "
+        "CU budget is not spent probing pools this run does not need.",
+    )
+    parser.add_argument(
+        "--sealed-segments-only",
+        action="store_true",
+        help="R15-BSCMETA3: restrict segment discovery to *.sealed files only, explicitly excluding scan_segments()'s "
+        "default *.jsonl.gz fallback glob. Default (this flag omitted) preserves the original behavior unchanged. "
+        "Without this flag, a still-open (actively being written by the live bsc-forward-capture production service) "
+        "*.jsonl.gz segment can be listed at scan start and then get rotated/renamed away by the service before this "
+        "read-only scan reaches it minutes later, raising FileNotFoundError after burning the whole scan pass with "
+        "zero RPC/CU spent yet (observed in practice: a ~25min single-threaded scan over ~500MB of segments crossed "
+        "an hourly segment-rotation boundary of the live capture service). This flag has no effect on the CU spent -- "
+        "it only changes which files scan_segments() is given to read.",
+    )
     parser.add_argument("--live", action="store_true", help="Perform real Alchemy network calls (required; omission is a safety no-op)")
     args = parser.parse_args()
 
@@ -733,7 +754,12 @@ def main() -> None:
     print(f"[0/5] Singleton addresses from {args.http_whitelist}: infinity_cl={infinity_addr} pancake_v4={v4_addr}")
 
     print(f"[1/5] Scanning sealed segments in {args.segments_dir} ...")
-    scan = scan_segments(Path(args.segments_dir), infinity_addr, v4_addr)
+    if args.sealed_segments_only:
+        sealed_files = sorted(Path(args.segments_dir).glob("*.sealed"))
+        print(f"  --sealed-segments-only: restricting to {len(sealed_files)} *.sealed file(s) (excluding any open segment)")
+        scan = scan_segments(Path(args.segments_dir), infinity_addr, v4_addr, segment_files=sealed_files)
+    else:
+        scan = scan_segments(Path(args.segments_dir), infinity_addr, v4_addr)
     print(
         f"  total_log_records={scan.total_log_records} v2v3_pools={len(scan.v2v3_pool_addresses)} "
         f"v4_poolids={len(scan.v4_poolid_txs)} infinity_poolids={len(scan.infinity_poolid_txs)} "
@@ -790,15 +816,21 @@ def main() -> None:
 
         merged = assemble_merged_meta(v1_meta, new_pools, token_meta, v1_token_cache, block_number)
 
-        print("[5/5] Probing PancakeV4 / Infinity-CL poolId -> PoolKey resolution ...")
-        v4_resolved, v4_evidence = probe_and_resolve_poolkeys(
-            client, dict(scan.v4_poolid_txs), v4_addr, "V4",
-            args.entrypoint_sample_limit, args.verify_sample_size,
-        )
-        inf_resolved, inf_evidence = probe_and_resolve_poolkeys(
-            client, dict(scan.infinity_poolid_txs), infinity_addr, "Infinity_CL",
-            args.entrypoint_sample_limit, args.verify_sample_size,
-        )
+        if args.skip_v4_infinity_probe:
+            print("[5/5] Skipping PancakeV4 / Infinity-CL poolId -> PoolKey probing (--skip-v4-infinity-probe): "
+                  "0 RPC calls made for this step.")
+            v4_resolved, v4_evidence = {}, {"skipped": True, "reason": "--skip-v4-infinity-probe"}
+            inf_resolved, inf_evidence = {}, {"skipped": True, "reason": "--skip-v4-infinity-probe"}
+        else:
+            print("[5/5] Probing PancakeV4 / Infinity-CL poolId -> PoolKey resolution ...")
+            v4_resolved, v4_evidence = probe_and_resolve_poolkeys(
+                client, dict(scan.v4_poolid_txs), v4_addr, "V4",
+                args.entrypoint_sample_limit, args.verify_sample_size,
+            )
+            inf_resolved, inf_evidence = probe_and_resolve_poolkeys(
+                client, dict(scan.infinity_poolid_txs), infinity_addr, "Infinity_CL",
+                args.entrypoint_sample_limit, args.verify_sample_size,
+            )
     except RunBudgetExceeded as e:
         print(f"STOPPED (run CU cap reached): {e}", file=sys.stderr)
         print(json.dumps(client.cu_report(), indent=2))
