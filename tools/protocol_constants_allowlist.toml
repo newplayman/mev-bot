@@ -36,6 +36,12 @@ erc4337_entrypoint = { address = "0x4337084d9e255ff0702461cf8895ce9e3b5ff108", s
 ramses_factory = { address = "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", source = "Ramses V3 Factory deployment" }
 
 # PancakeSwap V3 Factory deployment on Robinhood Chain
+# PancakeSwap V3 Factory on BSC mainnet (R15-BSCCOV; on-chain verified via eth_getCode non-empty + factory() cross-check against 200 sampled V3 pools, 2026-09-25; see config/bsc_quote_tokens.toml pancake_v3_factory + config/bsc_http_whitelist.toml in ATS_R14BSCINT_wt for prior independent verification)
+pancake_v3_factory_bsc = { address = "0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865", source = "PancakeSwap V3 Factory on BSC mainnet" }
+
+# PancakeSwap V4 (CL singleton) PoolManager on BSC mainnet (R15-BSCCOV; on-chain verified via eth_getCode non-empty, 48020 hex chars, 2026-09-25, see config/bsc_http_whitelist.toml in ATS_R14BSCINT_wt)
+pancake_v4_pool_manager_bsc = { address = "0x28e2ea090877bf75740558f6bfb36a5ffee9e9df", source = "PancakeSwap V4 PoolManager singleton on BSC mainnet" }
+
 pancake_factory = { address = "0x0bfbcf9f749b5c54114250d0d36585d423809ecf", source = "PancakeSwap V3 Factory deployment" }
 
 # Factory for thin pool 0xc5a01c57 analyzed in R13-H4
