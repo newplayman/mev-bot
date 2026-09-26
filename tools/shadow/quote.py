@@ -84,6 +84,46 @@ def _key_bytes_for_pool(meta: Dict[str, Any], fee_bps_if_v2: int) -> bytes:
     return int(fee_bps_if_v2).to_bytes(32, "big")
 
 
+def build_eth_call_block_ref(block_hash: str, block_number: Optional[int], block_ref_mode: str) -> Dict[str, str]:
+    """
+    R17-SHADOW-403-FIX: picks the eth_call block-reference SHAPE.
+
+    "hash" (default, unchanged pre-R17 behavior): {"blockHash": block_hash} --
+    pins to the EXACT fork/state the signal was observed on, at the cost of
+    requiring archive-node support from the RPC provider (see below). This
+    remains the default so tools/shadow/replay.py -- which quotes via
+    tools.alchemy_audit_client.AlchemyAuditClient, a paid/archive-capable
+    provider, and wants byte-exact historical-fork determinism for its
+    audit/backtest role -- is completely unaffected unless it opts in.
+
+    "number" (opt-in, live runner default as of R17): {"blockNumber": hex(n)}.
+    ROOT CAUSE this exists for (R17_SHADOW_403_RCA, 2026-09-26): a live
+    Chainstack-free-plan smoke run (20260926T055748Z_r17smoke) found
+    quote_fail_reasons={"ETH_CALL_FAILED:HTTP_403": 585} out of 591 failed
+    quotes (99%), and an earlier 2h run at 92% failure -- reproduced directly
+    against the Chainstack free endpoint from the Ohio VPS: an eth_call whose
+    block parameter is ANY {"blockHash": ...} object -- independent of state
+    override presence/size/JSON-RPC batching, all ruled out by direct probe
+    -- is unconditionally rejected with HTTP 403 / JSON-RPC code -32002
+    ("Archive, Debug and Trace requests are not available on your current
+    plan"), because Chainstack cannot cheaply confirm a hash refers to a
+    recent block without an archive index. The SAME pool/method queried by
+    {"blockNumber": hex(n)} for n within roughly the last ~100-150 blocks of
+    the current head (empirically confirmed: head and head-50 -> 200 OK,
+    head-150 and head-500 -> the identical 403/-32002) succeeds, matching
+    this provider's documented eth_getLogs "~100-140 recent blocks" free-plan
+    window. Since quote_signal() is invoked moments after the triggering log
+    arrives (RH chain block time ~0.1s/block; the pipeline's own median
+    detect->quote latency was 102ms in the 2026-09-25 run), signal.block_number
+    is essentially always within that recent window in live mode -- switching
+    the live runner to "number" trades an unenforceable exact-fork pin (the
+    provider tier cannot honor it anyway) for one that actually works.
+    """
+    if block_ref_mode == "number" and block_number is not None:
+        return {"blockNumber": hex(block_number)}
+    return {"blockHash": block_hash}
+
+
 def quote_signal(
     client: Any,
     signal: MispriceSignal,
@@ -94,6 +134,8 @@ def quote_signal(
     eth_price_usd: Optional[float],
     block_hash: str,
     flashloan_cap_wei_by_asset: Dict[str, int],
+    block_number: Optional[int] = None,
+    block_ref_mode: str = "hash",
 ) -> QuoteResult:
     pair = signal.pair
     if USDG_ADDR in pair:
@@ -145,9 +187,10 @@ def quote_signal(
     guard_rpc_method("eth_call")
     bin_hex = get_quoter_bytecode(QUOTER_SOL_FILE)
     state_override = {STATE_OVERRIDE_ADDR: {"code": bin_hex}}
+    block_ref = build_eth_call_block_ref(block_hash, block_number, block_ref_mode)
     res = client.call_raw(
         "eth_call",
-        [{"to": STATE_OVERRIDE_ADDR, "data": calldata}, {"blockHash": block_hash}, state_override],
+        [{"to": STATE_OVERRIDE_ADDR, "data": calldata}, block_ref, state_override],
     )
     if not res.get("ok"):
         return QuoteResult(
