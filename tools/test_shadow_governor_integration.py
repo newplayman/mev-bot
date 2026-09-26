@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 import pytest
 
 from tools.live.governor import Governor, GovernorConfig
+from tools.radar_full_scanner import USDG_ADDR
 from tools.shadow.pipeline import PipelineConfig, PipelineStats, SignalPipeline
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder
@@ -38,9 +39,18 @@ def _setup_pipeline_fixture(
     This guarantees testing the exact pipeline wiring, ShadowOrder field
     construction, and Governor evaluation logic cleanly and deterministically.
     """
-    tok0 = "0x" + "1" * 40
+    # tok0 MUST be a real USDG/USDC/WETH address (not an arbitrary synthetic placeholder):
+    # main's pair_is_priceable() gate (added by R16-OHIO-DIAG, #51) now filters any signal
+    # whose pair contains none of those three BEFORE quote_signal/Governor ever run, so a
+    # fully-synthetic pair would never reach the code this test exercises.
+    tok0 = USDG_ADDR
     tok1 = "0x" + "2" * 40
-    pair = (tok0, tok1)
+    # pipeline.build_pair_index() canonicalizes each watchlist pair as (min(t0,t1), max(t0,t1))
+    # (see tools/shadow/pipeline.py) -- mirror that here rather than assuming (tok0, tok1) is
+    # already in that order, so this fixture's synthetic signal.pair actually matches the key
+    # SignalPipeline.handle_log looks up in self.pair_index (otherwise the pool-index lookup
+    # silently returns no counterparty pools and _try_signal is never even reached).
+    pair = (min(tok0, tok1), max(tok0, tok1))
     pool_a = "0x" + "a" * 40
     pool_b = "0x" + "b" * 40
 
