@@ -335,6 +335,37 @@ def records_from_execb(execb_file: Path) -> List[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# Direction-aware leg assignment (pure, zero network -- see
+# tools/test_shadow_verify_local_quote.py for its regression test)
+# ---------------------------------------------------------------------------
+
+def resolve_leg_order(
+    direction: Any, pool_a: str, meta_a: Dict[str, Any], pool_b: str, meta_b: Dict[str, Any],
+) -> Optional[Tuple[str, Dict[str, Any], str, Dict[str, Any]]]:
+    """
+    Returns (leg1_pool, leg1_meta, leg2_pool, leg2_meta), or None for an
+    unrecognized direction value (never guessed).
+
+    CONFIRMED against contracts/ExecSimArbV4.sol::executeArbMixed
+    (coordinator review, 2026-09-26): "Leg 1: swap tokenQuote -> tokenBase"
+    executes on `(direction == 1) ? legA : legB` (leg 2, tokenBase ->
+    tokenQuote, on whichever of legA/legB direction==1 did NOT pick) -- i.e.
+    WHICH POOL is leg1 vs leg2 flips with direction; the token roles (leg1
+    always spends quote_token, leg2 always spends base_token) do NOT. This
+    module's original version assumed pool_a=leg1 UNCONDITIONALLY, which is
+    only correct for direction==1 -- every direction==2 record was silently
+    comparing pool_a's quote-token-in output against the recorded leg1
+    (which was actually pool_b's), producing a real but WRONG "local is a
+    few percent low" appearance across this task's whole verification run.
+    """
+    if direction == 1:
+        return pool_a, meta_a, pool_b, meta_b
+    if direction == 2:
+        return pool_b, meta_b, pool_a, meta_a
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Main verification loop
 # ---------------------------------------------------------------------------
 
@@ -362,6 +393,12 @@ def verify_records(
             skipped_missing_pool_meta += 1
             continue
 
+        order = resolve_leg_order(rec.get("direction"), rec["pool_a"], meta_a, rec["pool_b"], meta_b)
+        if order is None:
+            skipped_missing_pool_meta += 1  # unrecognized direction value -- do not guess
+            continue
+        leg1_pool, leg1_meta, leg2_pool, leg2_meta = order
+
         # Conservative per-record CU estimate, before spending anything on
         # it, SKIPPING any leg whose (pool, block_hash) is already cached
         # (that leg costs zero further eth_call regardless of size).
@@ -381,31 +418,31 @@ def verify_records(
             words = 2 * half_width_words + 1
             return CU_WEIGHTS.get("eth_call", 26) * (3 + words + words * 25)
 
-        projected = client.cu_consumed + est_cu(meta_a, rec["pool_a"]) + est_cu(meta_b, rec["pool_b"])
+        projected = client.cu_consumed + est_cu(leg1_meta, leg1_pool) + est_cu(leg2_meta, leg2_pool)
         if projected > cu_budget:
             skipped_cu_budget += 1
             continue
 
         ok1, leg1_out, reason1, crossed1 = recompute_leg(
-            client, rec["pool_a"], meta_a, rec["quote_token"], rec["amount_in_raw"],
+            client, leg1_pool, leg1_meta, rec["quote_token"], rec["amount_in_raw"],
             rec["block_hash"], v2_fee_table, half_width_words, bootstrap_cache,
         )
         leg2_in = leg1_out if ok1 and leg1_out is not None else None
         if leg2_in is not None:
             ok2, leg2_out, reason2, crossed2 = recompute_leg(
-                client, rec["pool_b"], meta_b, rec["base_token"], leg2_in,
+                client, leg2_pool, leg2_meta, rec["base_token"], leg2_in,
                 rec["block_hash"], v2_fee_table, half_width_words, bootstrap_cache,
             )
         else:
             ok2, leg2_out, reason2, crossed2 = False, None, "LEG1_FAILED_NO_INPUT_FOR_LEG2", 0
 
-        kind_a, kind_b = venue_kind(meta_a), venue_kind(meta_b)
+        kind_leg1, kind_leg2 = venue_kind(leg1_meta), venue_kind(leg2_meta)
         leg1_match = ok1 and leg1_out == rec["exp_leg1_out"]
         leg2_match = ok2 and leg2_out == rec["exp_leg2_out"]
 
         for kind, ok, out_val, exp_val, match in (
-            (kind_a, ok1, leg1_out, rec["exp_leg1_out"], leg1_match),
-            (kind_b, ok2, leg2_out, rec["exp_leg2_out"], leg2_match),
+            (kind_leg1, ok1, leg1_out, rec["exp_leg1_out"], leg1_match),
+            (kind_leg2, ok2, leg2_out, rec["exp_leg2_out"], leg2_match),
         ):
             per_kind[kind]["n"] += 1
             if not ok:
@@ -420,7 +457,8 @@ def verify_records(
 
         details.append({
             "source": rec["source"], "pool_a": rec["pool_a"], "pool_b": rec["pool_b"],
-            "kind_a": kind_a, "kind_b": kind_b, "block_hash": rec["block_hash"],
+            "direction": direction, "leg1_pool": leg1_pool, "leg2_pool": leg2_pool,
+            "kind_leg1": kind_leg1, "kind_leg2": kind_leg2, "block_hash": rec["block_hash"],
             "amount_in_raw": rec["amount_in_raw"],
             "leg1_ok": ok1, "leg1_reason": reason1, "leg1_local": leg1_out, "leg1_expected": rec["exp_leg1_out"],
             "leg1_match": leg1_match, "leg1_ticks_crossed": crossed1,

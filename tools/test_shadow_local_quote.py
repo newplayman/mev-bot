@@ -131,3 +131,24 @@ def test_search_optimal_size_all_infeasible_reports_sentinel():
 
     best_x, best_p, evals = search_optimal_size(profit_fn, lo=1, hi=1000, min_step=1, max_evals=20)
     assert best_p == -1
+
+
+def test_direction_constant_matches_confirmed_contract_semantics():
+    """
+    Regression guard (coordinator-review finding, 2026-09-26): CONFIRMED
+    against contracts/ExecSimArbV4.sol::executeArbMixed -- "Leg 1: swap
+    tokenQuote -> tokenBase" executes on `(direction == 1) ? legA : legB`,
+    and tools.shadow.calldata.build_exec_sim_arb_v4_calldata always assigns
+    legA=pool_cheap, legB=pool_expensive. So direction=1 is REQUIRED for
+    leg1 to execute on pool_cheap (the only economically sensible order for
+    a same-pair two-pool spread, which tools.shadow.detect.judge_pair
+    already fixes). The original R16-LOCALQUOTE submission had this
+    constant wrong (set to 2, from an unverified guess), which silently made
+    tools/shadow/verify_local_quote.py compare the WRONG pool's output
+    against every direction=2 record's "leg1" -- see that module's
+    verify_records() docstring/comments for the full writeup. This test
+    exists so a future edit cannot silently flip it back without a failing
+    test forcing a second look.
+    """
+    from tools.shadow.local_quote import DIRECTION_QUOTE_ON_CHEAP_FIRST
+    assert DIRECTION_QUOTE_ON_CHEAP_FIRST == 1

@@ -47,20 +47,26 @@ from tools.shadow.amm_math.v2_math import V2FeeResolution, get_v2_amount_out, re
 from tools.shadow.local_state import LocalTickWindow, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, QuoteResult  # noqa: E402
 
-# A fixed, DOCUMENTED-AS-UNVERIFIED placeholder: the on-chain
-# UniversalOpportunityQuoter's `direction` enum (1 vs 2) is defined by that
-# contract's own source, which this module does not call and has not
-# independently decoded. Because tools.shadow.detect.judge_pair already
-# fixes the economically sensible order (spend tok_quote on pool_cheap,
-# receive tok_quote back from pool_expensive -- the only direction that can
-# be profitable for a same-pair two-pool spread), this constant only needs
-# to be SOME stable value pipeline.py can pass through to
-# calldata.build_exec_sim_arb_v4_calldata unchanged; it was set to 2 to
-# match the value observed in every sampled radar-hourly/EXECB record where
-# pool_a was the cheaper pool (see verify_local_quote.py's own per-record
-# direction, taken from the record rather than this constant, for the
-# actual correctness check).
-DIRECTION_QUOTE_ON_CHEAP_FIRST = 2
+# CONFIRMED against contracts/ExecSimArbV4.sol::executeArbMixed (coordinator
+# review follow-up, 2026-09-26): "Leg 1: swap tokenQuote -> tokenBase" is
+# executed on `(direction == 1) ? legA : legB` (and leg 2, tokenBase ->
+# tokenQuote, on whichever of legA/legB direction==1 did NOT pick). Every
+# caller of tools.shadow.calldata.build_exec_sim_arb_v4_calldata (see that
+# module: `leg_a = leg_bytes_for_pool(pool_cheap_key, ...)`,
+# `leg_b = leg_bytes_for_pool(pool_expensive_key, ...)`) assigns
+# legA=pool_cheap, legB=pool_expensive -- so direction=1 is the one that
+# makes leg 1 execute on pool_cheap, matching tools.shadow.detect.judge_pair's
+# already-fixed economically sensible order (spend tok_quote on pool_cheap
+# first, receive tok_quote back from pool_expensive). This constant was
+# WRONGLY set to 2 in the original R16-LOCALQUOTE submission (an unverified
+# guess from a small, misleading sample where pool_a happened to be cheap in
+# direction=2 records too) -- verify_local_quote.py's initial wei-exact
+# comparison silently used the WRONG pool for "leg1" on every direction=2
+# record because of this same error, which is what actually produced that
+# task's reported "local is 2-8% low" bias (not a local-math bug: see that
+# module's updated docstring and R16-LOCALQUOTE's PR #50 for the full
+# writeup of this finding).
+DIRECTION_QUOTE_ON_CHEAP_FIRST = 1
 
 
 @dataclass

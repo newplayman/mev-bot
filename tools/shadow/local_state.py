@@ -19,14 +19,21 @@ Two RPC touch points only, both BOOTSTRAP/refresh, never per-signal:
     StateLibrary.sol) -- this module extends that layout to the `ticks` and
     `tickBitmap` mappings the same struct holds (declared right after
     `liquidity` in Pool.State: slot+4 = ticks, slot+5 = tickBitmap).
-  - No RH StateView periphery contract is used or assumed deployed: the
-    prior-art probe (r14_artifacts/toppair/rpc_probe.py) already reads V4
-    pool state directly via PoolManager.extsload against the known
-    StateLibrary storage layout, with no separate StateView call anywhere
-    in that script or the rest of this repo (grepped: zero hits for
-    "StateView" outside this docstring) -- this module reuses that same,
-    already-working approach rather than re-probing for a StateView
-    deployment that nothing in this codebase has ever needed.
+  - CORRECTION (coordinator review, 2026-09-26): an earlier version of this
+    docstring claimed "no RH StateView periphery contract is deployed",
+    based only on grepping this repo (zero prior hits for "StateView") --
+    that claim was WRONG. A v4-periphery StateView IS deployed on RH (see
+    config/contracts.toml's [protocols.uniswap_v4].state_view -- address
+    sourced from docs.uniswap.org/contracts/v4/deployments, independently
+    re-confirmed here via eth_getCode returning non-empty bytecode). This
+    module still reads V4 state via PoolManager.extsload directly (the
+    approach r14_artifacts/toppair/rpc_probe.py already used and cross-
+    validated for slot0/liquidity), rather than StateView's getSlot0()/
+    getLiquidity()/getTickBitmap()/getTickLiquidity() -- both should read
+    identical underlying storage, but this has NOT been cross-checked
+    field-for-field against StateView due to this task's CU budget. That
+    cross-check (StateView vs this module's extsload reads, same pool, same
+    block) is flagged as the natural next validation step, not yet done.
 
 Incremental updates (the actual point of "local"): apply_v3_mint(),
 apply_v3_burn(), apply_v4_modify_liquidity() are PURE, ZERO-NETWORK
