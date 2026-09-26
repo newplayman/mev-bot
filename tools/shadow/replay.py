@@ -33,9 +33,11 @@ if str(ROOT) not in sys.path:
 from tools.alchemy_audit_client import AlchemyAuditClient  # noqa: E402
 from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolStateStore  # noqa: E402
-from tools.shadow.pipeline import PipelineConfig, SignalPipeline  # noqa: E402
+from tools.shadow.pipeline import PipelineConfig, QUOTE_MODES, SignalPipeline  # noqa: E402
 from tools.shadow.pool_watchlist import build_watchlist  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
+from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
+import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
 
 def iter_get_logs_responses(raw_dir: Path) -> Iterator[Tuple[Optional[str], int, list]]:
@@ -234,6 +236,14 @@ def main() -> None:
     p.add_argument("--signals-out", type=Path, default=None,
                     help="Optional: write every detected pre-quote MispriceSignal here (JSONL), "
                          "for comparison against the resident radar's own candidate ranking.")
+    p.add_argument("--quote-mode", choices=QUOTE_MODES, default="rpc",
+                    help="R16-LOCALQUOTE, see tools/shadow/runner.py's --quote-mode help. In replay "
+                         "mode, incremental Mint/Burn/ModifyLiquidity updates only apply if the "
+                         "replayed capture happened to include those topics (older captures, taken "
+                         "before this task, did not subscribe to them) -- local quoting in replay "
+                         "therefore leans more on the lazy-bootstrap eth_call path than a live run "
+                         "would; this is a real, documented limitation of replaying old captures, not "
+                         "a local-math correctness gap.")
     p.add_argument("--governor-audit-log", type=Path, default=None,
                     help="Path to governor audit log JSONL file (enables Governor if specified).")
     p.add_argument("--governor-kill-switch-file", type=Path, default=None,
@@ -310,10 +320,14 @@ def main() -> None:
     print(f"[*] eth_price_usd={eth_price_usd} (source={eth_price_source}); "
           f"base_fee_wei={base_fee_wei} (source={base_fee_source})")
 
+    v2_fee_table = load_v2_fee_table() if args.quote_mode != "rpc" else None
+    tax_probe_cache = tax_cache_mod.load_cache() if args.quote_mode != "rpc" else None
+
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="replay", run_id=args.run_id,
+        quote_mode=args.quote_mode, v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
     )
     result = run_replay(
         raw_dirs=args.raw_dir, registry_file=args.registry_file, liquidity_state_file=args.liquidity_state_file,

@@ -55,6 +55,30 @@ pool_manager = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
 position_manager = "0x58daec3116aae6d93017baaea7749052e8a04fa7"
 position_manager_code_hash = "0xc873e135dc9aaec88489cfbad146b4cb49d6a32e0d80326377784b7ba17670b2"
 source_url = "https://docs.uniswap.org/contracts/v4/reference/deployments"
+# R16-LOCALQUOTE coordinator-review follow-up (2026-09-26): a v4-periphery
+# StateView IS deployed on RH -- this repo's tools/shadow/local_state.py had
+# previously stated (based on grepping this repo alone, before this address
+# was known) that no StateView was deployed/used anywhere; that claim is
+# corrected as of this entry. Address sourced from
+# docs.uniswap.org/contracts/v4/deployments#robinhood-chain-4663; both
+# addresses below independently re-verified in this repo via eth_getCode
+# returning non-empty bytecode (3,531 bytes for state_view, 6,118 bytes for
+# v4_quoter). Cross-checked field-for-field against this repo's own
+# PoolManager.extsload reads at the same block: getSlot0()/getLiquidity()
+# matched exactly on 5/5 real V4 pools, getTickBitmap()/getTickLiquidity()
+# matched exactly on 3/3 real V4 pools (see
+# ~/r14_artifacts/localquote/STATEVIEW_CROSSCHECK_R16.json, sandbox, not
+# committed) -- this externally validates all four V4 storage offsets
+# tools/shadow/local_state.py relies on. V4Quoter.quoteExactInputSingle's
+# exact ABI could NOT be determined within this task's time/CU budget (every
+# guessed function signature reverted with empty data and none of the
+# candidate selectors appear in the deployed bytecode) -- single-leg
+# isolation against V4Quoter itself remains an open item for a future round
+# with access to the verified ABI.
+state_view = "0xf3334192d15450cdd385c8b70e03f9a6bd9e673b"
+v4_quoter = "0x8dc178efb8111bb0973dd9d722ebeff267c98f94"
+state_view_code_len_bytes_verified = 3531
+v4_quoter_code_len_bytes_verified = 6118
 
 [protocols.pancakeswap_v3]
 factory = "0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865"
