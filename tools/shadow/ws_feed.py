@@ -213,6 +213,18 @@ class WsFeedRunner:
         self.on_new_head = on_new_head
         self.poll_interval_seconds = poll_interval_seconds
         self.controller = FeedController()
+        # R17-SHADOW-FEEDCLOCK: per-subscription WS PUSH counters, so a run's
+        # final summary can report actual Chainstack RU usage (1 RU per WS
+        # push on the free plan) -- previously unmeasured. Counts only
+        # `eth_subscription` frames actually routed to a callback (matches
+        # RU-billed pushes); frames with result=None are not counted (not a
+        # billed content push).
+        self.logs_message_count = 0
+        self.new_head_message_count = 0
+
+    @property
+    def message_counts(self) -> Dict[str, int]:
+        return {"logs": self.logs_message_count, "newHeads": self.new_head_message_count}
 
     def _fallback_get_logs_step(self, from_block: int, to_block: int) -> int:
         """One eth_getLogs backfill call. Returns the number of logs applied."""
@@ -274,6 +286,7 @@ class WsFeedRunner:
 
                         if new_head_sub_id is not None and sub_id == new_head_sub_id:
                             # newHeads result is a block header dict, not a log.
+                            self.new_head_message_count += 1
                             head_block = _hex_to_int(result.get("number"))
                             if head_block is not None:
                                 self.on_new_head(head_block, time.monotonic_ns())
@@ -285,6 +298,7 @@ class WsFeedRunner:
                         # only a malformed/atypical provider ack would cause).
                         if logs_sub_id is not None and sub_id is not None and sub_id != logs_sub_id:
                             continue
+                        self.logs_message_count += 1
                         log = result
                         block_number = _hex_to_int(log.get("blockNumber"))
                         received_ns = time.monotonic_ns()

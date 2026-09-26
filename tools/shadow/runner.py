@@ -28,6 +28,20 @@ eth_getLogs query for history that will not be servable. It also now
 subscribes to WS newHeads (ws_feed.py's on_new_head, new in this change)
 alongside the existing logs subscription, so the closing-time block-mapping
 table stays dense even across blocks with no watched-pool activity.
+
+R17-SHADOW-FEEDCLOCK (2026-09-26): the above newHeads subscription cost
+~36,000 Chainstack RU/hour on the free plan (1 RU per WS push, ~9.92
+blocks/s 24/7) purely to keep the block-time table dense -- Chainstack's
+`logs` subscription (kept, unchanged, this run's detection source) and
+free-tier eth_getLogs budget were unaffected either way. --block-clock
+(default "feed") now drives that same table from
+tools/shadow/seq_feed.py's SeqFeedClient instead, a FREE public Arbitrum
+sequencer feed subscription that costs Chainstack nothing and (measured)
+arrives at soft-finality before Chainstack's own newHeads push for the same
+block. --block-clock newheads restores the pre-R17 Chainstack newHeads
+behavior; --block-clock none disables both (block_time_table then only gets
+whatever density the logs subscription's own blockNumber field provides, as
+before either feature existed).
 """
 from __future__ import annotations
 
@@ -55,6 +69,7 @@ from tools.shadow.pipeline import (  # noqa: E402
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
+from tools.shadow.seq_feed import SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import WsFeedRunner  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
@@ -117,6 +132,23 @@ def main() -> None:
                          "confirmed by direct probe (see R17_SHADOW_403_RCA_CN.md). 'hash' restores "
                          "the pre-R17 {\"blockHash\": ...} behavior (byte-for-byte exact-fork pin), for "
                          "use only against an archive-capable provider.")
+    p.add_argument("--block-clock", choices=["feed", "newheads", "none"], default="feed",
+                    help="R17-SHADOW-FEEDCLOCK: source for tools/shadow/pipeline.py's "
+                         "BlockLocalTimeTable (used by estimate_submit_block()). 'feed' (default) "
+                         "uses tools/shadow/seq_feed.py's FREE public RH sequencer feed subscription "
+                         "-- ~36,000 Chainstack RU/hour cheaper than 'newheads' and empirically "
+                         "arrives before Chainstack's own newHeads push for the same block. "
+                         "'newheads' restores the pre-R17 behavior (Chainstack WS newHeads "
+                         "subscription, billed). 'none' disables both -- the table then only gets "
+                         "whatever density the logs subscription's own blockNumber field provides. "
+                         "The `logs` subscription (detection source) is unaffected by this flag "
+                         "either way.")
+    p.add_argument("--block-clock-fallback-newheads", action="store_true", default=False,
+                    help="Only meaningful with --block-clock feed: ALSO subscribe Chainstack newHeads "
+                         "(billed) as a standing safety net, so the block-time table stays dense even "
+                         "if the free sequencer feed is unreachable for this whole run. Off by "
+                         "default (that is the entire point of --block-clock feed's RU savings); "
+                         "the feed disconnecting for >5s is logged either way (see seq_feed.py).")
     p.add_argument("--local-state-refresh-interval-seconds", type=float, default=300.0,
                     help="R16-LOCALQUOTE: periodic full re-init interval per pool, used when "
                          "incremental Mint/Burn/ModifyLiquidity updates are unavailable/stale.")
@@ -238,16 +270,33 @@ def main() -> None:
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")
 
+    # R17-SHADOW-FEEDCLOCK: which source(s) feed pipeline.on_new_head (and
+    # therefore BlockLocalTimeTable) is controlled by --block-clock, NOT
+    # hardcoded -- see runner.py module docstring and each flag's own help.
+    wire_newheads_on_chainstack = args.block_clock == "newheads" or (
+        args.block_clock == "feed" and args.block_clock_fallback_newheads
+    )
+    seq_client = SeqFeedClient(on_block=on_new_head) if args.block_clock == "feed" else None
+
     topics = SUBSCRIBE_TOPICS + LOCALQUOTE_EXTRA_TOPICS if args.quote_mode != "rpc" else SUBSCRIBE_TOPICS
     feed = WsFeedRunner(
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
         v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS if needs_v4 else None,
-        topics=topics, on_log=on_log, on_new_head=on_new_head,
+        topics=topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
     )
+    print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
+          f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
+          f"seq_feed_active={seq_client is not None})")
+
+    async def _run_clocks() -> None:
+        tasks = [feed.run_forever(max_runtime_seconds=args.max_runtime_seconds)]
+        if seq_client is not None:
+            tasks.append(seq_client.run_forever(max_runtime_seconds=args.max_runtime_seconds))
+        await asyncio.gather(*tasks)
 
     start = time.time()
     try:
-        asyncio.run(feed.run_forever(max_runtime_seconds=args.max_runtime_seconds))
+        asyncio.run(_run_clocks())
     finally:
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
@@ -258,6 +307,15 @@ def main() -> None:
         print(f"[*] http_client.request_count={http_client.request_count}")
         print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
               f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
+        # R17-SHADOW-FEEDCLOCK: measurable-RU-usage requirement -- per-
+        # subscription WS push counts for the Chainstack connection (1 RU
+        # each on the free plan), plus the free sequencer feed's own stats
+        # when it was the active clock, so a run's Chainstack RU spend and
+        # which block clock produced block_time_table's entries are both
+        # visible from this summary instead of only inferable.
+        print(f"[*] block_clock={args.block_clock} chainstack_ws_message_counts={json.dumps(feed.message_counts)}")
+        if seq_client is not None:
+            print(f"[*] seq_feed stats={json.dumps(seq_client.stats.as_dict())}")
         # R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h
         # window's quotes_failed=60,273/65,808 (91.6%) had no reason
         # breakdown at all -- print it explicitly every run from here on.
