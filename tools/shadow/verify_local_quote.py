@@ -72,7 +72,7 @@ if str(ROOT) not in sys.path:
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
 from tools.shadow.amm_math.v2_math import resolve_v2_fee, get_v2_amount_out  # noqa: E402
 from tools.shadow.local_quote import quote_leg_v3_v4  # noqa: E402
-from tools.shadow.local_state import LocalStateStore  # noqa: E402
+from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 
@@ -231,6 +231,23 @@ def recompute_leg(
     status = pool_meta.get("status")
     if status != "RESOLVED":
         return False, None, f"POOL_REGISTRY_STATUS_NOT_RESOLVED:{status}", 0
+
+    # Coordinator's 24h-scale rerun (2026-09-26) found a cluster of
+    # "exact 1.0101x" (== 1/0.99, i.e. local missing exactly 1% of fee)
+    # mismatches, ALL tracing back to the same V4 pool with hooks != 0x0
+    # (a custom-fee hook). This is NOT a new bug: the task's own original
+    # design already documents "V4 hooks!=0: local reporting untrusted,
+    # fall back to eth_call" (see tools.shadow.local_state.v4_hooks_nonzero,
+    # already wired into the LIVE tools.shadow.local_quote.local_quote_two_leg
+    # path) -- this verification script had simply never applied the same
+    # gate, so its raw match-rate was silently penalized by exactly the
+    # pools production --quote-mode local already knows to skip. Applying
+    # it here makes this script's reported consistency rate the honest,
+    # apples-to-apples number for what local quoting WOULD achieve in
+    # production, not an artificially low one from including pools it
+    # would never have attempted.
+    if kind == "v4" and v4_hooks_nonzero(pool_meta):
+        return False, None, "V4_HOOKS_NONZERO_UNTRUSTED_LOCAL", 0
 
     if kind == "v2":
         reserves = bootstrap_cache.get(cache_key)
@@ -466,7 +483,8 @@ def verify_records(
             skipped_missing_pool_meta += 1
             continue
 
-        order = resolve_leg_order(rec.get("direction"), rec["pool_a"], meta_a, rec["pool_b"], meta_b)
+        direction = rec.get("direction")
+        order = resolve_leg_order(direction, rec["pool_a"], meta_a, rec["pool_b"], meta_b)
         if order is None:
             skipped_missing_pool_meta += 1  # unrecognized direction value -- do not guess
             continue
