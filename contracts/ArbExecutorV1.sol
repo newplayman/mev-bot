@@ -59,7 +59,8 @@ interface IArbSys {
 ///         funds can only move to the current `owner` address.
 ///      5. NO ARBITRARY CALL / DELEGATECALL:
 ///         There is no generic `execute(address,bytes)` or `delegatecall` entry point. Owner actions
-///         are strictly limited to `executeArb`, `withdraw`, `setPaused`, and `transferOwnership`.
+///         are strictly limited to `executeArb`, `withdraw`, `setPaused`, `transferOwnership`, and
+///         `acceptOwnership` (the last callable only by the staged `pendingOwner`, not `owner`).
 ///      6. L2 BLOCK NUMBER VIA ArbSys, NOT `block.number`:
 ///         `plan.maxBlockNumber` is checked against `IArbSys(ARBSYS).arbBlockNumber()`, not
 ///         Solidity's own `block.number`. On Arbitrum Nitro/Orbit chains `block.number` returns
@@ -67,6 +68,21 @@ interface IArbSys {
 ///         value 26,056,941 vs true L2 height 72,524,222 at the same instant) -- using
 ///         `block.number` would have made the check permanently true for any L2-scale
 ///         `maxBlockNumber` the caller supplies, silently disabling the protection.
+///      7. V3 CALLBACK NEVER TRUSTS THE POOL'S OWN token0()/token1() (F1 FIX, 2026-09-26):
+///         Independent review (EXECREVIEW_R16.md, finding F1/High) found that gating the V3
+///         callback on `msg.sender == _expectedV3Callback` alone was insufficient: the pool
+///         address itself is owner-selected leg data, and the callback still re-queried
+///         `token0()`/`token1()` from that same pool and paid whatever delta it claimed, with no
+///         cap tied to the amount actually authorized. An owner-misconfigured or malicious pool
+///         could self-report an arbitrary different token and amount, draining the contract's
+///         full balance of that token. Fixed by recording `_expectedV3TokenIn`/`_expectedV3MaxPay`/
+///         `_expectedV3ZeroForOne` immediately before calling `swap` (same lifecycle as
+///         `_expectedV3Callback`) and validating the callback's delta against them instead of
+///         querying the pool again; the opposite-direction delta must be <= 0.
+///      8. TWO-STEP OWNERSHIP TRANSFER (F5 FIX, 2026-09-26):
+///         `transferOwnership` only stages `pendingOwner`; `owner` changes only once the staged
+///         address calls `acceptOwnership()` itself, preventing an irrecoverable transfer to an
+///         unreachable or mistyped address.
 contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     // -------------------------------------------------------------------------
     // Canonical Robinhood Chain (chain_id 4663) Constants
@@ -113,6 +129,26 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     /// @dev Transient guard set only while `_executeLeg` has an active V4 `POOL_MANAGER.unlock` in flight.
     bool private _inV4Unlock;
 
+    /// @dev F1 SECURITY FIX (2026-09-26, independent review EXECREVIEW_R16.md, finding F1/High):
+    ///      exact token and max payment authorized for the in-flight V3 swap, set with the SAME
+    ///      lifecycle as `_expectedV3Callback` above. `_handleV3Callback` validates against these
+    ///      instead of querying `token0()`/`token1()` from the callback's own `msg.sender`. The
+    ///      prior design (msg.sender == _expectedV3Callback only) still let the pool ITSELF -- if
+    ///      owner-misconfigured or malicious -- report an arbitrary different token()/token1() and
+    ///      an arbitrary delta amount inside its own callback, draining the contract's full balance
+    ///      of that token. Declared last (not interleaved with the original state variables above)
+    ///      so slots 0-2 (owner/paused, `_locked`, `_expectedV3Callback`+flags), which existing
+    ///      verification tooling hardcodes offsets for, remain byte-identical.
+    bool private _expectedV3ZeroForOne;
+    address private _expectedV3TokenIn;
+    uint256 private _expectedV3MaxPay;
+
+    /// @dev F5 SECURITY FIX (2026-09-26): two-step ownership transfer. `transferOwnership` only
+    ///      stages `pendingOwner`; `owner` changes only once the staged address itself calls
+    ///      `acceptOwnership()`, preventing an irrecoverable transfer to an unreachable/mistyped
+    ///      address. Declared last for the same storage-layout-stability reason as above.
+    address public pendingOwner;
+
     // -------------------------------------------------------------------------
     // Structs & Events
     // -------------------------------------------------------------------------
@@ -148,6 +184,7 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     );
 
     event PausedStateChanged(bool paused);
+    event OwnershipTransferStarted(address indexed previousOwner, address indexed newOwner);
     event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
     event Withdrawn(address indexed token, address indexed recipient, uint256 amount);
 
@@ -192,12 +229,24 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         emit PausedStateChanged(_paused);
     }
 
-    /// @notice Transfers contract ownership to a non-zero address.
+    /// @notice F5 FIX (2026-09-26): Stages a two-step ownership transfer to a non-zero address.
+    /// @dev Does NOT change `owner` yet -- `newOwner` must call `acceptOwnership()` itself to
+    ///      finalize. Prevents an irrecoverable transfer to an unreachable/mistyped address, which
+    ///      the previous single-step `owner = newOwner` design was exposed to.
     function transferOwnership(address newOwner) external onlyOwner {
         require(newOwner != address(0), "ZERO_OWNER");
+        pendingOwner = newOwner;
+        emit OwnershipTransferStarted(owner, newOwner);
+    }
+
+    /// @notice F5 FIX (2026-09-26): Finalizes a staged ownership transfer.
+    /// @dev Callable only by the staged `pendingOwner`, completing the two-step handoff.
+    function acceptOwnership() external {
+        require(msg.sender == pendingOwner, "ONLY_PENDING_OWNER");
         address prev = owner;
-        owner = newOwner;
-        emit OwnershipTransferred(prev, newOwner);
+        owner = pendingOwner;
+        pendingOwner = address(0);
+        emit OwnershipTransferred(prev, owner);
     }
 
     /// @notice Withdraws accumulated profits or rescued tokens exclusively to `owner`.
@@ -314,19 +363,34 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     // Hardened V3 & V4 Swap Callbacks
     // -------------------------------------------------------------------------
 
-    /// @dev Validates that `msg.sender` is the exact V3 pool address currently in flight, then settles
-    ///      the positive input delta requested by the pool.
+    /// @dev F1 SECURITY FIX (2026-09-26, independent review EXECREVIEW_R16.md, finding F1/High):
+    ///      Validates `msg.sender == _expectedV3Callback` (unchanged) AND, newly, that the delta on
+    ///      the side we pre-committed as `tokenIn` (`_expectedV3ZeroForOne`) exactly equals the
+    ///      amount we authorized before calling `swap` (`_expectedV3MaxPay`) -- our own exact-input
+    ///      `amountIn`, since `_executeLeg` always calls `swap` with a POSITIVE `amountSpecified`
+    ///      (V3 exact-input convention). The other side's delta must be <= 0 (the pool may only ever
+    ///      request payment on the side we said we were paying). `token0()`/`token1()` are NEVER
+    ///      queried here anymore -- the prior design re-queried them from `msg.sender` itself, so a
+    ///      malicious/misconfigured pool could self-report an arbitrary different token and an
+    ///      arbitrary amount, draining the contract's full balance of that token. Paying exactly
+    ///      `_expectedV3TokenIn` (recorded BEFORE the swap call, from the pool's token0()/token1()
+    ///      queried and cross-checked in `_executeLeg`) removes that trust entirely.
     function _handleV3Callback(int256 amount0Delta, int256 amount1Delta) internal {
         address expectedPool = _expectedV3Callback;
         require(expectedPool != address(0) && msg.sender == expectedPool, "UNEXPECTED_CALLBACK_POOL");
 
-        if (amount0Delta > 0) {
-            address t0 = IUniswapV3Pool(expectedPool).token0();
-            _safeTransfer(t0, expectedPool, uint256(amount0Delta));
-        } else if (amount1Delta > 0) {
-            address t1 = IUniswapV3Pool(expectedPool).token1();
-            _safeTransfer(t1, expectedPool, uint256(amount1Delta));
-        }
+        bool zeroForOne = _expectedV3ZeroForOne;
+        address tokenIn = _expectedV3TokenIn;
+        uint256 maxPay = _expectedV3MaxPay;
+
+        int256 payDelta = zeroForOne ? amount0Delta : amount1Delta;
+        int256 otherDelta = zeroForOne ? amount1Delta : amount0Delta;
+
+        require(payDelta > 0, "V3_CALLBACK_NO_PAY_DELTA");
+        require(uint256(payDelta) == maxPay, "V3_CALLBACK_AMOUNT_MISMATCH");
+        require(otherDelta <= 0, "V3_CALLBACK_UNEXPECTED_OTHER_DELTA");
+
+        _safeTransfer(tokenIn, expectedPool, uint256(payDelta));
     }
 
     function uniswapV3SwapCallback(int256 a0, int256 a1, bytes calldata) external {
@@ -401,8 +465,20 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         int128 deltaIn = zeroForOne ? delta0 : delta1;
         int128 deltaOut = zeroForOne ? delta1 : delta0;
 
-        uint256 amountToPay = deltaIn > 0 ? uint256(uint128(deltaIn)) : uint256(uint128(-deltaIn));
-        uint256 amountToTake = deltaOut > 0 ? uint256(uint128(deltaOut)) : uint256(uint128(-deltaOut));
+        // F2 FIX (2026-09-26, EXECREVIEW_R16.md, bundled with F1): explicit exact-input assertions.
+        // `params.amountSpecified` above is always NEGATIVE (`-int256(amountIn)`), i.e. V4's
+        // exact-input convention, so `deltaIn` (the side we pay) MUST come back negative with
+        // magnitude exactly `amountIn`, and `deltaOut` (the side we receive) MUST be strictly
+        // positive. The prior code silently accepted either sign via a ternary and derived
+        // `amountToPay`/`amountToTake` from whatever came back, with no cross-check against what
+        // was actually requested -- a misbehaving/malicious V4 hook attached to the pool could
+        // otherwise manipulate the settled amounts. Revert instead of silently adapting.
+        require(deltaIn < 0, "V4_DELTA_IN_NOT_NEGATIVE");
+        require(uint256(uint128(-deltaIn)) == amountIn, "V4_DELTA_IN_MISMATCH");
+        require(deltaOut > 0, "V4_DELTA_OUT_NOT_POSITIVE");
+
+        uint256 amountToPay = uint256(uint128(-deltaIn));
+        uint256 amountToTake = uint256(uint128(deltaOut));
 
         address currencyIn = zeroForOne ? key.currency0 : key.currency1;
         address currencyOut = zeroForOne ? key.currency1 : key.currency0;
@@ -572,7 +648,13 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
             uint256 balOutBefore = IERC20(v3Out).balanceOf(address(this));
 
             require(_expectedV3Callback == address(0), "CALLBACK_ALREADY_ACTIVE");
+            // F1 fix: record exactly which token and how much we authorize paying in the callback,
+            // with the SAME lifecycle as `_expectedV3Callback`, so `_handleV3Callback` never has to
+            // (and must not) trust the pool's own self-reported token0()/token1() during callback.
             _expectedV3Callback = v3Pool;
+            _expectedV3ZeroForOne = zeroForOne;
+            _expectedV3TokenIn = effectiveIn;
+            _expectedV3MaxPay = amountIn;
             IUniswapV3Pool(v3Pool).swap(
                 address(this),
                 zeroForOne,
@@ -581,6 +663,8 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
                 ""
             );
             _expectedV3Callback = address(0);
+            _expectedV3TokenIn = address(0);
+            _expectedV3MaxPay = 0;
 
             uint256 balOutAfter = IERC20(v3Out).balanceOf(address(this));
             uint256 received = balOutAfter > balOutBefore ? balOutAfter - balOutBefore : 0;

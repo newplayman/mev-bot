@@ -2,7 +2,8 @@
 
 ## (a) Owner-Only Functions
 - `setPaused(bool _paused)`: Sets the `paused` storage boolean via `onlyOwner`. Prevents subsequent calls to `executeArb`.
-- `transferOwnership(address newOwner)`: Reassigns `owner` via `onlyOwner`. Requires `newOwner != address(0)`.
+- `transferOwnership(address newOwner)`: **[F5 fix]** Stages a two-step ownership transfer via `onlyOwner`. Requires `newOwner != address(0)`. Sets `pendingOwner`; does NOT change `owner` yet.
+- `acceptOwnership()`: **[F5 fix]** Finalizes a staged ownership transfer. Callable only by `pendingOwner` (not `owner`).
 - `withdraw(address token, uint256 amount)`: Transfers `token` (ERC-20 via `_safeTransfer` or native ETH if `token == address(0)`) to `owner` via `onlyOwner nonReentrant`. Destination is hardcoded to `owner`; there is no caller-specified recipient parameter.
 - `executeArb(ArbPlan calldata plan)`: Initiates flash loan and swap execution via `onlyOwner whenNotPaused nonReentrant`. Enforces `deadline`, `maxBlockNumber` (via ArbSys, see round-2 fix below), `amountIn > 0`, and the post-repayment check `balanceAfter >= balanceBefore + plan.minProfit`.
 
@@ -67,3 +68,73 @@ Full per-record evidence: `~/r14_artifacts/exec0/EXEC0_ROUND2.json` (`gross_prof
 
 ### CU usage this round
 Round-2 script (deployability + ArbSys fix test + Morpho verify + 43-record gross-profit probe): **1,300 CU**. Full 60-record historical replay rerun against the fixed contract: see `~/r14_artifacts/exec0/EXEC0_HISTORICAL_REPLAY_ROUND2.json`. Both against a fresh 20,000 CU ceiling for this round, well under budget.
+
+## (g) Round-3 Review Findings (independent security review EXECREVIEW_R16.md, coordinator-endorsed)
+
+### F1 (High, MUST FIX before merge) — V3 callback trusted the pool's own token0()/token1() with no amount cap
+
+**Finding:** `_executeLeg` queried a V3 pool's `token0()`/`token1()` once, before calling `swap()`, purely to validate that the leg's `tokenIn` belonged to that pool. `_handleV3Callback` then independently re-queried `token0()`/`token1()` from the SAME pool (`msg.sender`) during the callback and paid whatever delta it claimed, with no check that the amount matched what was actually authorized for the leg. Because the pool address is owner-selected leg data, an owner-misconfigured or malicious "pool" contract could, purely inside its own callback, self-report an arbitrary different token and an arbitrary amount — draining the contract's entire balance of that token. The round-2 "hardening" (`require(msg.sender == _expectedV3Callback)`) only confirmed the callback was invoked BY the specific pool that was called; it never validated that the pool was behaving honestly once inside its own callback.
+
+**Fix applied:** Before calling `IUniswapV3Pool(v3Pool).swap(...)`, `_executeLeg` now also records `_expectedV3TokenIn` (the token this leg pays), `_expectedV3MaxPay` (the exact `amountIn` authorized), and `_expectedV3ZeroForOne` — new transient state with the identical set/clear lifecycle as `_expectedV3Callback`. `_handleV3Callback` no longer calls `token0()`/`token1()` on the callback's `msg.sender` at all. Instead it:
+1. Selects `payDelta` = the delta on the side we pre-committed as `tokenIn` (`amount0Delta` if `_expectedV3ZeroForOne`, else `amount1Delta`).
+2. Requires `payDelta > 0` and `uint256(payDelta) == _expectedV3MaxPay` exactly (safe because `_executeLeg` always calls `swap` with a POSITIVE `amountSpecified`, i.e. V3's exact-input convention, so the pool is contractually obligated to charge exactly `amountIn`).
+3. Requires the OTHER direction's delta `<= 0` (the pool may never demand payment on both sides).
+4. Pays exactly `_expectedV3TokenIn` (recorded before the swap call, from token0()/token1() queried and cross-checked against `tokenIn` in `_executeLeg` -- never re-queried from the pool during the callback).
+
+`fallback(bytes calldata data)` (the alternate-selector V3 callback catch-all) routes through the same `_handleV3Callback`, so it inherits this fix automatically with no separate logic needed (F1(b)).
+
+**Verification (`tools/exec0_verify_f1.py`, read-only eth_call + state override, never deployed, `contracts/MaliciousV3Pool.sol` harness):**
+- Historical record used: `ep-cp-70809143-414789` (both legs Uniswap V3, `tok_quote`/`tok_base` real ERC-20s, `amountIn` = 1,000,000,000 raw units).
+- **Scenario A (`excess_amount`)**: malicious pool demands 100x the authorized amount on the correct side → **reverted `V3_CALLBACK_AMOUNT_MISMATCH`** (exact decoded revert string, not inferred).
+- **Scenario B (`wrong_side_demand`)**: malicious pool demands the correct amount on the correct side but ALSO a positive delta on the other side → **reverted `V3_CALLBACK_UNEXPECTED_OTHER_DELTA`**.
+- **Scenario C (`well_formed_sanity`, no-false-positive check)**: malicious pool demands EXACTLY the authorized amount, non-positive on the other side → did **NOT** hit either new guard; reverted further downstream with the unrelated, expected `V3_ZERO_RECEIVED` (the fake pool never actually delivers `tokenBase`) — confirms the fix does not block a correctly-shaped delta.
+- **Scenario D (`old_contract_excess_amount`, comparison only)**: the SAME excess-amount attack replayed against the PRE-FIX bytecode (git commit `a6879a3`, compiled fresh from git history at test time, never persisted as a file in the repo) → reverted `TRANSFER_FAILED`. **Explicit caveat, stated directly rather than glossed over**: this reverts only because the synthetic placeholder executor address (`0x...4663`) holds zero REAL historical balance of `tokenQuote` at that block -- NOT because of any security check. The pre-fix code demonstrably REACHED and EXECUTED the uncapped `_safeTransfer(tokenQuote, maliciousPool, 100x_amount)` call; a real deployed executor holding flash-loaned or accumulated-profit balances would have been drained by this exact code path. This scenario is evidence of the vulnerable code PATH being exercised, not a demonstration of an actual historical fund loss (none occurred; nothing was ever deployed).
+- Full raw evidence: `~/r14_artifacts/exec0/EXEC0_F1_VERIFY.json`. CU used: 104.
+
+### F2 (bundled with F1) — V4 `unlockCallback` missing explicit delta assertions
+
+**Finding:** `unlockCallback` derived `amountToPay`/`amountToTake` from `deltaIn`/`deltaOut` via an unconditional ternary (`deltaIn > 0 ? ... : ...`) with no assertion that the signs/magnitudes matched what an exact-input swap actually requires. Since `_executeLeg` always requests exact input (`amountSpecified: -int256(amountIn)`, V4's exact-input convention), `deltaIn` MUST come back negative with magnitude exactly `amountIn`, and `deltaOut` MUST be strictly positive; the prior code silently accepted any sign combination the pool (or a malicious/misbehaving hook attached to the V4 pool) returned.
+
+**Fix applied:** `unlockCallback` now asserts, before computing `amountToPay`/`amountToTake`:
+```solidity
+require(deltaIn < 0, "V4_DELTA_IN_NOT_NEGATIVE");
+require(uint256(uint128(-deltaIn)) == amountIn, "V4_DELTA_IN_MISMATCH");
+require(deltaOut > 0, "V4_DELTA_OUT_NOT_POSITIVE");
+```
+Unlike V3 (where the pool address is owner-selected, untrusted leg data), `POOL_MANAGER` is a fixed, canonical, already-verified address, so this closes the residual risk from a misbehaving hook rather than a spoofed pool. Not independently re-verified via a separate malicious-hook simulation this round (would require constructing a fake `IPoolManager`, materially more complex than the V3 case) — the fix is a direct, mechanical translation of the coordinator's exact specification, and the existing 60-record replay (which includes V4 legs) confirms it does not regress any legitimate V4 execution path (60/60 still succeed).
+
+### F5 — single-step ownership transfer converted to two-step
+
+**Finding:** `transferOwnership(address newOwner)` set `owner = newOwner` immediately in one step. An irrecoverable transfer to a mistyped, unreachable, or otherwise wrong address would have been unrecoverable.
+
+**Fix applied:** `transferOwnership` now only stages `pendingOwner` (emits `OwnershipTransferStarted`); a new `acceptOwnership()`, callable only by the staged `pendingOwner`, finalizes the transfer (sets `owner`, clears `pendingOwner`, emits `OwnershipTransferred`). Standard two-step pattern. New state variable `pendingOwner` (public) declared at the END of the state-variable block (after `_inV4Unlock`) specifically to avoid shifting the storage slots of `owner`/`paused`/`_locked`/`_expectedV3Callback`/`_inFlashLoan`/`_inV4Unlock` that existing verification tooling hardcodes offsets for (see storage-layout confirmation below).
+
+### F6 (optional, not mandatory) — WETH<->ETH round-trip when `tokenQuote == address(0)` — DEFERRED
+
+Not fixed this round. The coordinator explicitly marked this optional ("可顺手修，不强制"). Removing it touches the same `onMorphoFlashLoan` region being hardened for F1/F2/F5 under this round's CU/time budget, and is a gas-optimization, not a security issue — deferring it avoids introducing new risk in security-critical code under time pressure. Flagged here for a future round if desired.
+
+### Storage layout impact of this round's fixes
+
+New state variables (`_expectedV3ZeroForOne`, `_expectedV3TokenIn`, `_expectedV3MaxPay`, `pendingOwner`) were deliberately declared LAST in the state-variable block, after `_inV4Unlock`. Confirmed via `solc --via-ir --optimize --storage-layout`:
+```
+slot 0: owner (offset 0), paused (offset 20)         <- unchanged
+slot 1: _locked (offset 0)                           <- unchanged
+slot 2: _expectedV3Callback (0), _inFlashLoan (20), _inV4Unlock (21), _expectedV3ZeroForOne (22)  <- existing three unchanged, one new bool packed in
+slot 3: _expectedV3TokenIn (offset 0)                <- new
+slot 4: _expectedV3MaxPay (offset 0)                 <- new
+slot 5: pendingOwner (offset 0)                      <- new
+```
+Slots 0-2's PRE-EXISTING variables retain byte-identical slot+offset, so the state-override `stateDiff` used by `tools/exec0_verify_replay.py` (`slot0 = owner_slot0_value`, `slot1 = _locked = 1`) needed no changes and was reused as-is for this round's rerun.
+
+### Bytecode size after this round's fixes
+
+`solc --via-ir --optimize --bin-runtime contracts/ArbExecutorV1.sol` = **13,051 bytes** (up from 12,322 bytes post-round-2; +729 bytes for the F1/F2/F5 logic) = 53.1% of the EIP-170 limit (24,576 bytes). Still comfortably under the limit; no size-reduction work needed.
+
+### Re-verification after F1/F2/F5 fixes
+
+- **Full pytest suite: 923 passed**, 0 failed (run twice, before and after the storage-layout confirmation step).
+- **60-record historical replay** (`tools/exec0_verify_replay.py`, unchanged script, rerun against the fixed contract): **60/60 succeeded** at the zero-profit floor, identical `deviation_bound` classification for all 60 records vs. the pre-F1 (round-2) run (26/43 USDG samples within the ±0.5% band, 17/43 wider -- same known gas-net-vs-gross-accounting artifact documented in round 2, section (f).2, unaffected by this round's fixes). `gas_used_estimate` increased for all 60 records (expected: the fix adds extra SSTORE/SLOAD operations for the new transient state) but success/failure outcome and profit classification are unchanged. Full evidence: `~/r14_artifacts/exec0/EXEC0_HISTORICAL_REPLAY_F1.json`. CU used: 5,798.
+- **Exact gross-profit diff re-run** (`tools/exec0_verify_round2.py`'s `GrossProfitProbe`-based direct diff, rerun against the fixed contract for the same 43 USDG/USDC records as round 2): **43/43 exact-zero raw diff**, byte-for-byte identical to the pre-F1 realized gross profit for every record. **Honesty note**: the first rerun attempt (`EXEC0_ROUND2_POSTF1.json`) hit a transient RPC failure ("Remote end closed connection without response") on exactly one record (`ep-cp-71467541-646816`), which is flagged here rather than silently discarded; a second, independent rerun (`EXEC0_ROUND2_POSTF1_RETRY.json`) succeeded on that record with `diff_raw == 0`, matching the pre-F1 value and bringing the full set back to 43/43. CU used: 1,300 + 1,300 (retry) = 2,600.
+
+### CU usage this round (F1/F2/F5 fix + verification)
+F1 malicious-pool scenarios (104) + 60-record replay rerun (5,798) + gross-profit-diff rerun (1,300) + gross-profit-diff retry for the one transient failure (1,300) = **8,502 CU**, against this round's 15,000 CU ceiling.
