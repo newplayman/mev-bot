@@ -204,3 +204,10 @@ exec0_f1_malicious_pool_placeholder = { address = "0x000000000000000000000000000
 # bytecode (commit a6879a3), to show the specific code path the F1 fix closed. Never deployed,
 # never signed for, never the real ArbExecutorV1 target address.
 exec0_f1_old_contract_placeholder = { address = "0x00000000000000000000000000000000000000a4", source = "Read-only eth_call state-override pre-F1 ArbExecutorV1 comparison target in tools/exec0_verify_f1.py (R16-EXEC0 F1 fix verification)" }
+
+# MaliciousV3PoolDoubleCall simulation-only harness (R16-EXEC0 F1 follow-up fix verification,
+# coordinator re-review of commit acc22d7): fixed placeholder address used ONLY as the
+# state-override injection target for a fake V3-style pool that calls back TWICE within a single
+# swap(), proving the follow-up fix (clearing _expectedV3MaxPay on first accepted payment) rejects
+# the second reentrant callback. Never deployed, never signed for.
+exec0_f1_malicious_pool_doublecall_placeholder = { address = "0x00000000000000000000000000000000000000a5", source = "Read-only eth_call state-override MaliciousV3PoolDoubleCall target in tools/exec0_verify_f1.py (R16-EXEC0 F1 follow-up fix verification)" }

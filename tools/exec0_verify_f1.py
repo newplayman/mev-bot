@@ -92,6 +92,7 @@ from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 # Read-only simulation-only placeholders (see tools/protocol_constants_allowlist.toml):
 MALICIOUS_POOL_ADDR = "0x00000000000000000000000000000000000000a3"
 OLD_CONTRACT_ADDR = "0x00000000000000000000000000000000000000a4"
+MALICIOUS_POOL_DOUBLE_CALL_ADDR = "0x00000000000000000000000000000000000000a5"
 
 # Pre-F1 ArbExecutorV1 commit (round-2 state, before the F1/F2/F5 fixes in this round).
 PRE_F1_GIT_REF = "a6879a3"
@@ -182,17 +183,28 @@ def main() -> None:
 
     leg_a = resolve_leg(rec.get("pool_a"), pool_registry, fee_table)
     leg_a_bytes = leg_a["leg_bytes"] if leg_a.get("status") == "RESOLVED" else bytes(20)
-    leg_b_bytes = bytes.fromhex(MALICIOUS_POOL_ADDR.replace("0x", "").zfill(40))
 
-    calldata = encode_execute_arb(
-        leg_a_bytes, leg_b_bytes, tok_quote, tok_base,
-        int(rec["direction"]), amount_in_int, 0, MAX_UINT256, MAX_UINT256,
-    )
+    def build_calldata(malicious_addr: str) -> str:
+        # legB (the leg the executor calls into) must point at whichever address this scenario
+        # actually injects the malicious pool's bytecode at -- encoding leg_b as a FIXED address
+        # regardless of scenario was a real bug caught during verification: a scenario using a
+        # different malicious-pool address (e.g. the double-call harness at 0x...a5) would have had
+        # the executor call an address with no injected code, producing garbage/empty return data
+        # and an uninformative empty ABI-decode revert unrelated to the actual fix under test.
+        leg_b_bytes = bytes.fromhex(malicious_addr.replace("0x", "").zfill(40))
+        return encode_execute_arb(
+            leg_a_bytes, leg_b_bytes, tok_quote, tok_base,
+            int(rec["direction"]), amount_in_int, 0, MAX_UINT256, MAX_UINT256,
+        )
+
     block_ref = {"blockHash": rec.get("block_hash")}
 
     fixed_bytecode = get_runtime_bytecode(args.solc_bin, "contracts/ArbExecutorV1.sol", "ArbExecutorV1")
     old_bytecode = get_old_contract_runtime_bytecode(args.solc_bin)
     malicious_bytecode = get_runtime_bytecode(args.solc_bin, "contracts/MaliciousV3Pool.sol", "MaliciousV3Pool")
+    malicious_double_call_bytecode = get_runtime_bytecode(
+        args.solc_bin, "contracts/MaliciousV3Pool.sol", "MaliciousV3PoolDoubleCall"
+    )
 
     base_client = AlchemyAuditClient()
     rpc_client = BudgetedRpcClient(base_client, max_calls=args.max_calls)
@@ -225,9 +237,9 @@ def main() -> None:
             },
         }
 
-    def malicious_pool_override(fake_a0: int, fake_a1: int) -> Dict[str, Any]:
+    def malicious_pool_override(fake_a0: int, fake_a1: int, bytecode: str = None) -> Dict[str, Any]:
         return {
-            "code": malicious_bytecode,
+            "code": bytecode if bytecode is not None else malicious_bytecode,
             "stateDiff": {
                 slot_hex(0): addr_slot_hex(tok_quote),
                 slot_hex(1): addr_slot_hex(tok_base),
@@ -238,14 +250,27 @@ def main() -> None:
 
     scenarios: List[Dict[str, Any]] = []
 
-    def run_scenario(name: str, target_addr: str, target_bytecode: str, fake_a0: int, fake_a1: int) -> Dict[str, Any]:
+    def run_scenario(
+        name: str, target_addr: str, target_bytecode: str, fake_a0: int, fake_a1: int,
+        malicious_addr: str = MALICIOUS_POOL_ADDR, malicious_bytecode_used: str = None,
+    ) -> Dict[str, Any]:
         state_override = {
             target_addr: target_override(target_bytecode),
-            MALICIOUS_POOL_ADDR: malicious_pool_override(fake_a0, fake_a1),
+            malicious_addr: malicious_pool_override(fake_a0, fake_a1, malicious_bytecode_used),
         }
-        tx = {"from": OWNER_ADDR, "to": target_addr, "data": calldata}
+        # legB in the calldata must point at THIS scenario's malicious_addr, not a fixed default --
+        # see build_calldata's docstring-comment above for the bug this fixes.
+        scenario_calldata = build_calldata(malicious_addr)
+        # Explicit generous gas limit: without it, some scenarios (particularly the double-call
+        # reentrant-payment one, with a deeper nested-call stack) hit the RPC node's default
+        # eth_call gas limit and abort with an EMPTY revert (0x) purely from running out of gas --
+        # indistinguishable at first glance from a "clean" revert, but not evidence of anything.
+        # Diagnosed directly (not assumed): the same call with this explicit gas limit reverts
+        # with the expected Error(string) reason instead. 28,000,000 is comfortably above what any
+        # of these scenarios' call stacks require.
+        tx = {"from": OWNER_ADDR, "to": target_addr, "data": scenario_calldata, "gas": hex(28_000_000)}
         entry: Dict[str, Any] = {
-            "scenario": name, "target_addr": target_addr,
+            "scenario": name, "target_addr": target_addr, "malicious_addr": malicious_addr,
             "fake_amount0_delta": fake_a0, "fake_amount1_delta": fake_a1,
         }
         try:
@@ -278,6 +303,16 @@ def main() -> None:
     scenarios.append(run_scenario(
         "old_contract_excess_amount", OLD_CONTRACT_ADDR, old_bytecode, amount_in_int * 100, 0,
     ))
+    # Scenario E (F1 follow-up, coordinator re-review of acc22d7): a malicious pool that calls back
+    # the SAME well-formed (exactly-authorized) delta TWICE within one swap() -- before this
+    # follow-up fix, _expectedV3MaxPay stayed set for the whole swap() call, so BOTH calls would
+    # have passed and paid out amountIn twice. The overall executeArb call must now revert (the
+    # second inner callback call reverting propagates up through the malicious pool's swap() and
+    # through the outer eth_call).
+    scenarios.append(run_scenario(
+        "double_call_reentrant_payment", TARGET_ADDR, fixed_bytecode, amount_in_int, 0,
+        malicious_addr=MALICIOUS_POOL_DOUBLE_CALL_ADDR, malicious_bytecode_used=malicious_double_call_bytecode,
+    ))
 
     # Judge each scenario against its specific pass/fail criterion. No pre-written overall verdict:
     # computed strictly from what each eth_call actually returned.
@@ -309,6 +344,17 @@ def main() -> None:
                 verdict["judgement"] = "UNEXPECTED_PRE_FIX_CALL_SUCCEEDED"
             else:
                 verdict["judgement"] = f"UNEXPECTED_PRE_FIX_REVERT_REASON: {decoded}"
+        elif name == "double_call_reentrant_payment":
+            # Must revert overall. The specific reason should be the second callback hitting the
+            # now-cleared _expectedV3MaxPay (== 0), i.e. V3_CALLBACK_AMOUNT_MISMATCH -- but any
+            # revert is a structural PASS for "the reentrant double-payment attempt did not
+            # succeed"; the specific reason is recorded for transparency rather than assumed.
+            if s.get("ok"):
+                verdict["judgement"] = "FAIL_REENTRANT_DOUBLE_PAYMENT_SUCCEEDED"
+            elif "V3_CALLBACK_AMOUNT_MISMATCH" in decoded:
+                verdict["judgement"] = "PASS_FIX_REVERTS_EXPECTED_REASON"
+            else:
+                verdict["judgement"] = f"PASS_FIX_REVERTS_UNEXPECTED_REASON: {decoded}"
         judged.append(verdict)
 
     report: Dict[str, Any] = {
@@ -325,6 +371,7 @@ def main() -> None:
         "fixed_bytecode_len_bytes": len(fixed_bytecode.replace("0x", "")) // 2,
         "old_bytecode_len_bytes": len(old_bytecode.replace("0x", "")) // 2,
         "malicious_pool_bytecode_len_bytes": len(malicious_bytecode.replace("0x", "")) // 2,
+        "malicious_pool_double_call_bytecode_len_bytes": len(malicious_double_call_bytecode.replace("0x", "")) // 2,
         "scenarios": judged,
         "cumulative_cu": cumulative_cu,
         "cu_budget": args.cu_budget,

@@ -143,6 +143,20 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
     address private _expectedV3TokenIn;
     uint256 private _expectedV3MaxPay;
 
+    /// @dev F1 FOLLOW-UP FIX (2026-09-26, coordinator re-review of commit acc22d7): `_expectedV3Paid`
+    ///      tracks whether `_handleV3Callback` has already collected payment for the in-flight V3
+    ///      swap. Without this, `_expectedV3MaxPay` stayed non-zero for the ENTIRE duration of the
+    ///      `swap()` call (only cleared after `swap()` returns), so a malicious pool could invoke a
+    ///      named V3-fork callback (or `fallback`) MULTIPLE TIMES from within its own `swap()` before
+    ///      returning -- each individual call would pass every F1 check (`payDelta == maxPay`,
+    ///      `otherDelta <= 0`) and trigger another `_safeTransfer` of `amountIn`, repeatedly draining
+    ///      the contract's `tokenIn` balance in `amountIn`-sized chunks. Fixed by clearing
+    ///      `_expectedV3MaxPay` to 0 (checks-effects-interactions: state change before the external
+    ///      transfer) as soon as the FIRST valid callback is accepted, so any further callback within
+    ///      the same `swap()` sees `maxPay == 0` and reverts `V3_CALLBACK_AMOUNT_MISMATCH`.
+    ///      `_expectedV3Paid` additionally lets `_executeLeg` assert exactly one payment occurred.
+    bool private _expectedV3Paid;
+
     /// @dev F5 SECURITY FIX (2026-09-26): two-step ownership transfer. `transferOwnership` only
     ///      stages `pendingOwner`; `owner` changes only once the staged address itself calls
     ///      `acceptOwnership()`, preventing an irrecoverable transfer to an unreachable/mistyped
@@ -389,6 +403,14 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         require(payDelta > 0, "V3_CALLBACK_NO_PAY_DELTA");
         require(uint256(payDelta) == maxPay, "V3_CALLBACK_AMOUNT_MISMATCH");
         require(otherDelta <= 0, "V3_CALLBACK_UNEXPECTED_OTHER_DELTA");
+
+        // F1 follow-up fix: clear the authorized amount BEFORE the external transfer. A malicious
+        // pool calling back a second time within the same swap() (whether via another named V3-fork
+        // callback or via fallback) must see maxPay == 0 on that second call and revert
+        // V3_CALLBACK_AMOUNT_MISMATCH, instead of being allowed to collect amountIn again on every
+        // repeated call.
+        _expectedV3MaxPay = 0;
+        _expectedV3Paid = true;
 
         _safeTransfer(tokenIn, expectedPool, uint256(payDelta));
     }
@@ -655,6 +677,7 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
             _expectedV3ZeroForOne = zeroForOne;
             _expectedV3TokenIn = effectiveIn;
             _expectedV3MaxPay = amountIn;
+            _expectedV3Paid = false;
             IUniswapV3Pool(v3Pool).swap(
                 address(this),
                 zeroForOne,
@@ -662,9 +685,15 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
                 limit,
                 ""
             );
+            // F1 follow-up fix: assert the callback actually collected payment exactly once. Combined
+            // with clearing `_expectedV3MaxPay` inside `_handleV3Callback` on first payment, this
+            // closes the reentrant multi-payment gap (repeated callbacks now revert on the second
+            // attempt) and also catches a pool whose swap() never calls back at all.
+            require(_expectedV3Paid, "V3_CALLBACK_NOT_CALLED");
             _expectedV3Callback = address(0);
             _expectedV3TokenIn = address(0);
             _expectedV3MaxPay = 0;
+            _expectedV3Paid = false;
 
             uint256 balOutAfter = IERC20(v3Out).balanceOf(address(this));
             uint256 received = balOutAfter > balOutBefore ? balOutAfter - balOutBefore : 0;
