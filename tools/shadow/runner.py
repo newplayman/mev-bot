@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 import time
@@ -45,7 +46,10 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
-from tools.shadow.pipeline import PipelineConfig, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS  # noqa: E402
+from tools.shadow.pipeline import (  # noqa: E402
+    PipelineConfig, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS,
+    aggregate_closing_verdicts_by_event,
+)
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
@@ -157,6 +161,20 @@ def main() -> None:
         print(f"[*] http_client.request_count={http_client.request_count}")
         print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
               f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
+        # R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h
+        # window's quotes_failed=60,273/65,808 (91.6%) had no reason
+        # breakdown at all -- print it explicitly every run from here on.
+        print(f"[*] signals_skipped_unpriced={pipeline.stats.signals_skipped_unpriced} "
+              f"(never reached eth_call -- not counted in quotes_failed)")
+        print(f"[*] quote_fail_reasons={json.dumps(pipeline.stats.quote_fail_reasons, sort_keys=True)}")
+        if closing_out_path.exists():
+            closing_records = [json.loads(line) for line in closing_out_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            event_agg = aggregate_closing_verdicts_by_event(closing_records)
+            print(f"[*] closing verdicts per-order={event_agg['per_order_counts']} "
+                  f"per-independent-event={event_agg['per_event_counts']} "
+                  f"(total_orders={event_agg['total_orders']}, "
+                  f"total_independent_events={event_agg['total_independent_events']}, "
+                  f"mixed_verdict_events={event_agg['mixed_verdict_events']})")
 
 
 if __name__ == "__main__":

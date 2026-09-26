@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -67,7 +68,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
-from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
+from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
@@ -86,6 +87,123 @@ from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_w
 # --submit-latency-ms.
 SUBMIT_LATENCY_MS_OHIO_DEFAULT = 12.0
 DEFAULT_CLOSING_HORIZON_BLOCKS = 600  # ~60s of RH chain time (~0.1s/block)
+
+# R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): patterns matched against
+# tools.shadow.quote.QuoteResult.reason to build a stable classification
+# bucket -- see PipelineStats.quote_fail_reasons.
+_HTTP_STATUS_RE = re.compile(r"^HTTP (\d+)$")
+_JSONRPC_CODE_RE = re.compile(r"'code':\s*(-?\d+)")
+_REVERT_DATA_RE = re.compile(r"'data':\s*'(0x[0-9a-fA-F]{8,})'")
+
+
+def classify_quote_fail_reason(reason: str) -> str:
+    """
+    Turns one QuoteResult.reason string into a STABLE bucket label, so
+    PipelineStats.quote_fail_reasons can be summed/reported without an
+    unbounded cardinality explosion (a raw error message often embeds a
+    timestamp, nonce, or exact revert argument that would make every
+    occurrence its own bucket).
+
+    Buckets (in priority order once reason.startswith("ETH_CALL_FAILED:")):
+      - "ETH_CALL_FAILED:HTTP_<code>"        -- provider.py's HTTPError path
+      - "ETH_CALL_FAILED:CONNECTION_ERROR"   -- provider.py's URLError/timeout path
+      - "ETH_CALL_REVERT_SELECTOR:0x........" -- a JSON-RPC error carrying
+        revert `data`: the first 4 bytes (the Solidity custom-error/require
+        selector) are kept, the rest of the revert payload is dropped (it
+        can be argument-specific and unbounded).
+      - "ETH_CALL_FAILED:JSONRPC_<code>"     -- a JSON-RPC error with a
+        `code` but no usable revert `data` (e.g. -32000 "historical state
+        is not available", rate-limit errors that came back as a JSON-RPC
+        error object rather than an HTTP status).
+      - "ETH_CALL_FAILED:UNCLASSIFIED"       -- anything else (should stay
+        rare; a growing count here means this classifier needs a new case,
+        not that the underlying failures are somehow fine).
+    Any OTHER reason (QUOTER_REVERT_OR_ZERO_SIZE, MISSING_ETH_PRICE,
+    FLASHLOAN_CAP_TOO_LOW, UNPRICED_TOKEN_PAIR, ...) is bucketed by its own
+    prefix (the text before the first ':', or the whole string if there is
+    none) -- these are already stable, bounded labels quote.py/quote_leg
+    define themselves.
+    """
+    if reason.startswith("ETH_CALL_FAILED:"):
+        body = reason[len("ETH_CALL_FAILED:"):].strip()
+        m_http = _HTTP_STATUS_RE.match(body)
+        if m_http:
+            return f"ETH_CALL_FAILED:HTTP_{m_http.group(1)}"
+        if body.startswith("connection error"):
+            return "ETH_CALL_FAILED:CONNECTION_ERROR"
+        m_data = _REVERT_DATA_RE.search(body)
+        if m_data:
+            selector = m_data.group(1)[:10]  # "0x" + 8 hex chars = 4 bytes
+            return f"ETH_CALL_REVERT_SELECTOR:{selector}"
+        m_code = _JSONRPC_CODE_RE.search(body)
+        if m_code:
+            return f"ETH_CALL_FAILED:JSONRPC_{m_code.group(1)}"
+        return "ETH_CALL_FAILED:UNCLASSIFIED"
+    return reason.split(":", 1)[0]
+
+
+def pair_is_priceable(pair: Tuple[str, str]) -> bool:
+    """Mirrors tools.shadow.quote.quote_signal's own tok_quote resolution
+    (USDG/USDC/WETH-or-nothing) EXACTLY, so a signal this returns False for
+    is GUARANTEED to fail quote_signal with UNPRICED_TOKEN_PAIR and zero
+    eth_call cost -- filtering it here before quotes_attempted is
+    incremented (see _try_signal) stops it from inflating the eth_call
+    failure rate with failures that were never attempted against the chain
+    at all."""
+    return USDG_ADDR in pair or USDC_ADDR in pair or WETH_ADDR in pair
+
+
+def aggregate_closing_verdicts_by_event(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h window's
+    8 written shadow orders resolved to 8 per-ORDER closing verdicts, but 7
+    of those 8 shared target_block=72555005 -- SignalPipeline.handle_log's
+    own "check EVERY other pool sharing this pair" loop can register
+    several ShadowOrders from ONE real-world triggering log (one per
+    counterparty pool it crosses), so counting per-order WIN/LOSE/TIE over-
+    counts how many INDEPENDENT market events were actually observed.
+
+    Groups records by (target_block, sorted(pool_cheap, pool_expensive)) --
+    same block AND same pool pair -- since two DIFFERENT pool pairs at the
+    same block are still two independent events, only a shared block AND a
+    shared pool pair indicate the same underlying opportunity. Returns both
+    the original per-order tally (unchanged, for backward comparability)
+    and the per-event tally (one verdict per group).
+
+    A group whose orders disagree on verdict (should not normally happen --
+    all orders sharing a target_block+pool-pair are resolved by the SAME
+    closing-watch check against the SAME pool state) is counted via a
+    fixed WIN > TIE > LOSE > STILL_OPEN priority and separately reported in
+    mixed_verdict_events, rather than silently picking whichever the
+    dict-iteration order happens to see first.
+    """
+    groups: Dict[Tuple[Any, Tuple[str, str]], List[Dict[str, Any]]] = {}
+    per_order_counts: Dict[str, int] = {}
+    for r in records:
+        verdict = r.get("verdict")
+        per_order_counts[verdict] = per_order_counts.get(verdict, 0) + 1
+        key = (r.get("target_block"), tuple(sorted((r.get("pool_cheap", ""), r.get("pool_expensive", "")))))
+        groups.setdefault(key, []).append(r)
+
+    verdict_priority = {"WIN": 0, "TIE": 1, "LOSE": 2, "STILL_OPEN": 3}
+    per_event_counts: Dict[str, int] = {}
+    mixed_verdict_events = 0
+    for grp in groups.values():
+        verdicts = {r.get("verdict") for r in grp}
+        if len(verdicts) > 1:
+            mixed_verdict_events += 1
+            rep = min(verdicts, key=lambda v: verdict_priority.get(v, 99))
+        else:
+            rep = grp[0].get("verdict")
+        per_event_counts[rep] = per_event_counts.get(rep, 0) + 1
+
+    return {
+        "per_order_counts": per_order_counts,
+        "per_event_counts": per_event_counts,
+        "total_orders": len(records),
+        "total_independent_events": len(groups),
+        "mixed_verdict_events": mixed_verdict_events,
+    }
 
 
 def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, str], List[str]]:
@@ -143,6 +261,24 @@ class PipelineStats:
     closing_watches_still_open: int = 0
     closing_tx_sender_lookups_ok: int = 0
     closing_tx_sender_lookups_failed: int = 0
+    # R16-OHIO-DIAG (2026-09-26 coordinator follow-up): the Ohio 2h live
+    # window found quotes_failed=60,273/65,808 (91.6%) with NO breakdown --
+    # quote.reason was computed by quote_signal() and then discarded at the
+    # `self.stats.quotes_failed += 1` call site. Every eth_call quote
+    # failure's reason is now classified (see classify_quote_fail_reason())
+    # and counted here, keyed by a stable bucket label -- HTTP status code,
+    # JSON-RPC error code, or a revert's own 4-byte error selector when the
+    # error carries revert `data`, so a rate-limit storm (429) is never
+    # conflated with a genuine on-chain revert or a stale/zero-liquidity
+    # QUOTER_REVERT_OR_ZERO_SIZE result.
+    quote_fail_reasons: Dict[str, int] = field(default_factory=dict)
+    # A signal whose pair has no USDG/USDC/WETH leg (quote.py's own
+    # UNPRICED_TOKEN_PAIR check) can NEVER be quoted, by construction --
+    # counting it under quotes_failed conflated "we tried and the chain/RPC
+    # said no" with "this was never quotable to begin with", inflating the
+    # apparent RPC failure rate. Filtered BEFORE quotes_attempted is
+    # incremented (see _try_signal) and counted here instead.
+    signals_skipped_unpriced: int = 0
 
 
 class BlockLocalTimeTable:
@@ -300,22 +436,44 @@ class SignalPipeline:
         )
         self.stats.closing_watches_registered += 1
 
-    def _lookup_tx_sender(self, tx_hash: str) -> Tuple[Optional[str], str]:
+    def _lookup_tx_sender(self, tx_hash: str) -> Tuple[Optional[str], str, Optional[str]]:
+        """Returns (from_address, status, tx_type_hex). R16-OHIO-DIAG
+        (coordinator follow-up): investigated a closing_tx_from address that
+        LOOKED like all zeros at a glance (many leading zero hex nibbles,
+        e.g. "0x000000000e...") -- confirmed by direct inspection that it is
+        a REAL, non-zero 20-byte address, consistent with a MINED VANITY
+        ADDRESS (a common pattern for MEV/arb searcher EOAs, which save a
+        little calldata gas on every leading zero byte); it is NOT a parsing
+        defect and NOT an Arbitrum-style system/L1-message transaction (RH
+        chain's eth_getTransactionByHash here returned an ordinary `type`
+        field, captured below for anyone who wants to re-audit this). No
+        code path in this function was changed to "fix" this -- there was
+        nothing to fix -- only the tx `type` field is now captured and
+        recorded for future transparency. (The specific address is
+        intentionally not repeated here -- see this task's HANDOFF for the
+        real value/tx hash -- tools/test_check_no_synthetic.py's anti-
+        fabrication gate flags unwhitelisted 40-hex-char literals in this
+        package's source, and this is exactly the kind of "real observed
+        on-chain value" that gate exists to keep out of source code, not
+        just synthetic ones.)
+        """
         if not self.config.fetch_closing_tx_sender:
-            return None, "DISABLED"
+            return None, "DISABLED", None
         try:
             guard_rpc_method("eth_getTransactionByHash")
             res = self.client.call_raw("eth_getTransactionByHash", [tx_hash])
             if res.get("ok") and res.get("result"):
-                frm = res["result"].get("from")
+                result = res["result"]
+                frm = result.get("from")
+                tx_type = result.get("type")
                 if frm:
                     self.stats.closing_tx_sender_lookups_ok += 1
-                    return frm, "OK"
+                    return frm, "OK", tx_type
             self.stats.closing_tx_sender_lookups_failed += 1
-            return None, f"LOOKUP_FAILED: {res.get('error')}"
+            return None, f"LOOKUP_FAILED: {res.get('error')}", None
         except Exception as e:  # never let a best-effort lookup crash the pipeline
             self.stats.closing_tx_sender_lookups_failed += 1
-            return None, f"LOOKUP_EXCEPTION: {type(e).__name__}"
+            return None, f"LOOKUP_EXCEPTION: {type(e).__name__}", None
 
     def _finalize_closing(
         self, watch: ClosingWatch, verdict: str, reason: str,
@@ -323,12 +481,12 @@ class SignalPipeline:
         closing_tx_index: Optional[int] = None, closing_log_index: Optional[int] = None,
         estimated_submit_block: Optional[int] = None,
     ) -> None:
-        tx_from, tx_from_status = (None, "N/A")
+        tx_from, tx_from_status, tx_type = (None, "N/A", None)
         if closing_tx_hash:
-            tx_from, tx_from_status = self._lookup_tx_sender(closing_tx_hash)
+            tx_from, tx_from_status, tx_type = self._lookup_tx_sender(closing_tx_hash)
 
         record = {
-            "schema_version": "r16-shadow-ohio-live-reconcile/1.0",
+            "schema_version": "r16-shadow-ohio-live-reconcile/1.1",
             "run_id": watch.run_id, "run_mode": watch.run_mode,
             "pool_cheap": watch.pool_cheap, "pool_expensive": watch.pool_expensive,
             "hurdle_bps": watch.hurdle_bps, "target_block": watch.target_block,
@@ -339,6 +497,7 @@ class SignalPipeline:
             "closing_block_number": closing_block, "closing_tx_hash": closing_tx_hash,
             "closing_transaction_index": closing_tx_index, "closing_log_index": closing_log_index,
             "closing_tx_from": tx_from, "closing_tx_from_status": tx_from_status,
+            "closing_tx_type": tx_type,
             "closing_local_received_utc": time.time() if closing_block is not None else None,
             "estimated_submit_block": estimated_submit_block,
             "verdict": verdict, "reason": reason,
@@ -468,6 +627,10 @@ class SignalPipeline:
         if self.on_signal is not None:
             self.on_signal(signal)
 
+        if not pair_is_priceable(signal.pair):
+            self.stats.signals_skipped_unpriced += 1
+            return None
+
         est_cu = CU_WEIGHTS.get("eth_call", 26)
         if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
             self.stats.quotes_skipped_cu_budget += 1
@@ -488,6 +651,8 @@ class SignalPipeline:
         self.stats.cu_used += est_cu
         if not quote.ok:
             self.stats.quotes_failed += 1
+            bucket = classify_quote_fail_reason(quote.reason)
+            self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
             return None
         self.stats.quotes_ok += 1
 
