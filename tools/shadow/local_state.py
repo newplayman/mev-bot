@@ -160,14 +160,35 @@ V3_BURN_TOPIC = compute_topic0("Burn(address,int24,int24,uint128,uint256,uint256
 V4_MODIFY_LIQUIDITY_TOPIC = compute_topic0("ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")
 
 
-def _eth_call(client: Any, to: str, data: str, block_ref: Any) -> Optional[str]:
+def _eth_call_raw(client: Any, to: str, data: str, block_ref: Any) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Returns (result_hex, error). R17-SHADOW-403-FIX (R17_SHADOW_403_RCA,
+    2026-09-26): the previous _eth_call() below discarded res.get("error")
+    on any RPC failure, collapsing TICKSPACING_CALL_FAILED /
+    SLOT0_CALL_FAILED / V4_SLOT0_EXTSLOAD_FAILED into an undiagnosable
+    boolean -- a live smoke run recorded 62 SLOT0_CALL_FAILED bootstrap
+    failures with no way to tell an HTTP 403 (e.g. the same archive-request
+    misclassification quote_signal's blockHash param triggered -- see
+    tools.shadow.quote.build_eth_call_block_ref) apart from a genuinely
+    stale/non-contract registry address or a transient connection error.
+    This helper (and the analogous _extsload_raw below) preserve the exact
+    same success/failure classification as before (a call that succeeds but
+    returns "0x" is still treated as "no data", not an error -- e.g. a
+    non-contract address), but now also surface *why* an RPC-level failure
+    happened, for every init_reason string a caller wants to enrich with it.
+    """
     guard_rpc_method("eth_call")
     res = client.call_raw("eth_call", [{"to": to, "data": data}, block_ref])
     if not res.get("ok"):
-        return None
+        return None, str(res.get("error"))
     result = res.get("result")
     if not result or result == "0x":
-        return None
+        return None, None
+    return result, None
+
+
+def _eth_call(client: Any, to: str, data: str, block_ref: Any) -> Optional[str]:
+    result, _err = _eth_call_raw(client, to, data, block_ref)
     return result
 
 
@@ -243,19 +264,21 @@ class LocalStateStore:
         """
         pool_addr = pool_addr.lower()
         if tick_spacing is None:
-            ts_raw = _eth_call(client, pool_addr, SEL_TICK_SPACING, block_ref)
+            ts_raw, ts_err = _eth_call_raw(client, pool_addr, SEL_TICK_SPACING, block_ref)
             self.bootstrap_calls += 1
             if ts_raw is None:
+                reason = "TICKSPACING_CALL_FAILED" + (f": {ts_err}" if ts_err else "")
                 win = LocalTickWindow(tick_spacing=1, fee_pips=fee_pips, initialized=False,
-                                       init_reason="TICKSPACING_CALL_FAILED")
+                                       init_reason=reason)
                 self.windows[pool_addr] = win
                 return win
             tick_spacing = _to_signed(int(ts_raw, 16), 24)
-        slot0_raw = _eth_call(client, pool_addr, SEL_SLOT0, block_ref)
+        slot0_raw, slot0_err = _eth_call_raw(client, pool_addr, SEL_SLOT0, block_ref)
         self.bootstrap_calls += 1
         if slot0_raw is None or len(slot0_raw) < 2 + 64:
+            reason = "SLOT0_CALL_FAILED" + (f": {slot0_err}" if slot0_err else "")
             win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
-                                   init_reason="SLOT0_CALL_FAILED")
+                                   init_reason=reason)
             self.windows[pool_addr] = win
             return win
         raw = bytes.fromhex(slot0_raw[2:])
@@ -388,11 +411,12 @@ class LocalStateStore:
         state_slot = _keccak256(pool_id_bytes + V4_POOLS_BASE_SLOT.to_bytes(32, "big"))
         state_slot_int = int.from_bytes(state_slot, "big")
 
-        slot0_raw = self._extsload(client, pool_manager_addr, state_slot, block_ref)
+        slot0_raw, slot0_err = self._extsload_raw(client, pool_manager_addr, state_slot, block_ref)
         self.bootstrap_calls += 1
         if slot0_raw is None:
+            reason = "V4_SLOT0_EXTSLOAD_FAILED" + (f": {slot0_err}" if slot0_err else "")
             win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
-                                   init_reason="V4_SLOT0_EXTSLOAD_FAILED")
+                                   init_reason=reason)
             self.windows[pool_id_hex] = win
             return win
         val = int(slot0_raw, 16)
@@ -437,8 +461,14 @@ class LocalStateStore:
         return win
 
     def _extsload(self, client: Any, pool_manager_addr: str, slot: bytes, block_ref: Any) -> Optional[str]:
+        result, _err = self._extsload_raw(client, pool_manager_addr, slot, block_ref)
+        return result
+
+    def _extsload_raw(
+        self, client: Any, pool_manager_addr: str, slot: bytes, block_ref: Any,
+    ) -> Tuple[Optional[str], Optional[str]]:
         calldata = SEL_EXTSLOAD + slot.hex()
-        return _eth_call(client, pool_manager_addr, calldata, block_ref)
+        return _eth_call_raw(client, pool_manager_addr, calldata, block_ref)
 
     def _scan_v4_bitmap(
         self, client: Any, pool_manager_addr: str, tick_index: int, tick_spacing: int,

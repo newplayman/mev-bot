@@ -86,6 +86,16 @@ from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_w
 # or "local+verify" (see tools/shadow/runner.py / replay.py --quote-mode).
 QUOTE_MODES = ("rpc", "local", "local+verify")
 
+# R17-SHADOW-403-FIX: valid --quote-block-ref-mode values, forwarded to
+# tools.shadow.quote.quote_signal's block_ref_mode -- see that function's
+# build_eth_call_block_ref() docstring for the full root-cause writeup.
+# "hash" is the default (byte-for-byte pre-R17 behavior, required by
+# tools/shadow/replay.py's archive-capable AlchemyAuditClient path for exact
+# historical-fork determinism); tools/shadow/runner.py's live entrypoint
+# passes "number" by default, since the free-tier Chainstack provider it
+# talks to rejects any blockHash-referenced eth_call as an archive request.
+QUOTE_BLOCK_REF_MODES = ("hash", "number")
+
 # Ohio-measured baseline (R16-SHADOW-OHIO review, 2026-09-26): the official
 # RH-chain RPC's own eth_blockNumber round-trip p50 from this VPS was 19.1ms
 # (~10ms one way); +2ms is an ASSUMED signing cost (this pipeline never
@@ -248,6 +258,8 @@ class PipelineConfig:
 
     # R16-LOCALQUOTE (default "rpc" -- unchanged pre-existing behavior)
     quote_mode: str = "rpc"
+    # R17-SHADOW-403-FIX (default "hash" -- unchanged pre-existing behavior)
+    quote_block_ref_mode: str = "hash"
     local_state_refresh_interval_seconds: float = 300.0
     local_state_half_width_words: int = 8
     v2_fee_table: Optional[Dict[str, Any]] = None
@@ -401,6 +413,11 @@ class SignalPipeline:
     ) -> None:
         if config.quote_mode not in QUOTE_MODES:
             raise ValueError(f"invalid quote_mode {config.quote_mode!r}, must be one of {QUOTE_MODES}")
+        if config.quote_block_ref_mode not in QUOTE_BLOCK_REF_MODES:
+            raise ValueError(
+                f"invalid quote_block_ref_mode {config.quote_block_ref_mode!r}, "
+                f"must be one of {QUOTE_BLOCK_REF_MODES}"
+            )
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
         self.store = PoolStateStore(watchlist)
@@ -789,6 +806,7 @@ class SignalPipeline:
                         client=self.client, signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
                         fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
                         eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
+                        block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                         flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
                     )
                     if verify_quote.ok and verify_quote.leg1_out == quote.leg1_out and verify_quote.leg2_out == quote.leg2_out:
@@ -818,6 +836,7 @@ class SignalPipeline:
                 pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
                 fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
                 eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
+                block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                 flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
             )
             self.stats.cu_used += est_cu

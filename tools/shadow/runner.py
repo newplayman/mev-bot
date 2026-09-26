@@ -48,7 +48,8 @@ from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
 from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC  # noqa: E402
 from tools.shadow.pipeline import (  # noqa: E402
-    PipelineConfig, QUOTE_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT, DEFAULT_CLOSING_HORIZON_BLOCKS,
+    PipelineConfig, QUOTE_MODES, QUOTE_BLOCK_REF_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT,
+    DEFAULT_CLOSING_HORIZON_BLOCKS,
     aggregate_closing_verdicts_by_event,
 )
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
@@ -108,6 +109,14 @@ def main() -> None:
                          "state, tick-range exhaustion, unknown V2 fee, cached transfer tax). "
                          "'local+verify' is 'local' plus a POST-HOC (non-gating) eth_call comparison "
                          "for every successful local quote, for audit purposes.")
+    p.add_argument("--quote-block-ref-mode", choices=QUOTE_BLOCK_REF_MODES, default="number",
+                    help="R17-SHADOW-403-FIX: eth_call block-reference shape for quote_signal(). "
+                         "'number' (default for this LIVE runner) sends {\"blockNumber\": hex(n)} -- "
+                         "required on free-tier Chainstack, which rejects any {\"blockHash\": ...} "
+                         "eth_call as an archive/debug/trace request (HTTP 403, JSON-RPC -32002), "
+                         "confirmed by direct probe (see R17_SHADOW_403_RCA_CN.md). 'hash' restores "
+                         "the pre-R17 {\"blockHash\": ...} behavior (byte-for-byte exact-fork pin), for "
+                         "use only against an archive-capable provider.")
     p.add_argument("--local-state-refresh-interval-seconds", type=float, default=300.0,
                     help="R16-LOCALQUOTE: periodic full re-init interval per pool, used when "
                          "incremental Mint/Burn/ModifyLiquidity updates are unavailable/stale.")
@@ -207,6 +216,7 @@ def main() -> None:
         closing_horizon_blocks=args.closing_horizon_blocks,
         fetch_closing_tx_sender=not args.no_fetch_closing_tx_sender,
         quote_mode=args.quote_mode,
+        quote_block_ref_mode=args.quote_block_ref_mode,
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
         local_state_half_width_words=args.local_state_half_width_words,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
