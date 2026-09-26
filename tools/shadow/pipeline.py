@@ -78,6 +78,7 @@ from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: 
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
+from tools.shadow.verify_local_quote import quote_at_exact_size  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
@@ -266,6 +267,19 @@ class PipelineConfig:
     # caps the per-pool ticks()/extsload cost of bootstrapping a window
     # whose tickBitmap scan alone shows more initialized ticks than this.
     local_state_max_initialized_ticks_per_window: int = 150
+    # R17-LOCALQUOTE-CORRECTNESS (P3): max age (in blocks, vs. the window's
+    # own last_refresh_block) a bootstrap-time window snapshot may be and
+    # still be trusted as the price/tick/liquidity source for a local quote
+    # when the live per-swap PoolState hasn't been populated for this pool
+    # yet -- see local_quote.py::_quote_one_leg. None disables the gate
+    # (pre-P3 behavior). Default chosen conservatively: RH chain's own
+    # observed block rate is ~10 blocks/s (R17_SHADOW_403_RCA), so 50 blocks
+    # is ~5s -- generous relative to the eager-bootstrap-to-first-signal gap
+    # this is meant to bound, while still well inside Chainstack free-plan's
+    # ~100-150-block recent-block eth_call window (so a legitimately-stale
+    # window fails closed to eth_call long before the RPC itself would
+    # start rejecting that block anyway).
+    local_state_max_snapshot_age_blocks: Optional[int] = 50
     v2_fee_table: Optional[Dict[str, Any]] = None
     tax_probe_cache: Optional[Dict[str, Any]] = None
 
@@ -302,6 +316,11 @@ class PipelineStats:
     quotes_local_verify_attempted: int = 0
     quotes_local_verify_match: int = 0
     quotes_local_verify_mismatch: int = 0
+    # R17-LOCALQUOTE-CORRECTNESS (P2): the local+verify audit's OWN eth_call
+    # is still cu_budget-gated (see _try_signal) -- counted separately from
+    # quotes_skipped_cu_budget (which is the rpc/fallback quote path's own
+    # gate) so the two budget-exhaustion sites are distinguishable in stats.
+    quotes_local_verify_skipped_cu_budget: int = 0
     local_fallback_reasons: Dict[str, int] = field(default_factory=dict)
     mint_burn_modify_liquidity_logs_applied: int = 0
     # R16-OHIO-DIAG (2026-09-26 coordinator follow-up): the Ohio 2h live
@@ -862,10 +881,21 @@ class SignalPipeline:
             self.stats.signals_skipped_unpriced += 1
             return None
 
+        # R17-LOCALQUOTE-CORRECTNESS (P2): est_cu is the cost of a REAL
+        # eth_call. Local quoting (quote_mode != "rpc") is pure in-memory
+        # computation with ZERO network I/O -- it must never be blocked by
+        # cu_budget, which exists only to bound actual RPC spend. The
+        # pre-fix code checked cu_budget HERE, before even looking at
+        # quote_mode, so a zero-cost local quote was skipped purely because
+        # an EARLIER eth_call (bootstrap, or a prior rpc-mode quote on a
+        # different signal) had already exhausted the budget -- a live run
+        # showed quotes_skipped_cu_budget=5584 while cu_used=39988/40000,
+        # the overwhelming majority of which would otherwise have been
+        # free local quotes (see R17_LOCALQUOTE_CORRECTNESS_CN.md P2). The
+        # budget is now checked individually at each of the two places that
+        # actually spend it below: the local+verify audit's own eth_call,
+        # and the rpc/fallback quote_signal eth_call.
         est_cu = CU_WEIGHTS.get("eth_call", 26)
-        if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
-            self.stats.quotes_skipped_cu_budget += 1
-            return None
 
         detected_at = time.time()
         block_hash = log.get("blockHash") or ""
@@ -880,7 +910,8 @@ class SignalPipeline:
                 signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
                 pool_states=self.store.states, local_windows=(self.local_state_store.windows if self.local_state_store else {}),
                 eth_price_usd=self.config.eth_price_usd, flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
-                v2_fee_table=self.config.v2_fee_table,
+                v2_fee_table=self.config.v2_fee_table, current_block=signal.block_number,
+                max_window_snapshot_age_blocks=self.config.local_state_max_snapshot_age_blocks,
             )
             local_quote_latency_ms = local_result.latency_ms
             if local_result.quote.ok:
@@ -888,23 +919,39 @@ class SignalPipeline:
                 quote = local_result.quote
                 if self.config.quote_mode == "local+verify":
                     # Post-hoc audit ONLY -- fired after the local result has
-                    # already been decided on; never gates the decision, and
-                    # its own eth_call CU cost is accounted for separately so
-                    # a "local+verify" run's CU usage is directly comparable
-                    # to an equivalent "rpc" run's.
-                    self.stats.quotes_local_verify_attempted += 1
-                    self.stats.cu_used += est_cu
-                    verify_quote = quote_signal(
-                        client=self.client, signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
-                        fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
-                        eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
-                        block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
-                        flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
-                    )
-                    if verify_quote.ok and verify_quote.leg1_out == quote.leg1_out and verify_quote.leg2_out == quote.leg2_out:
-                        self.stats.quotes_local_verify_match += 1
+                    # already been decided on; never gates the decision. Its
+                    # own eth_call CU cost IS a real RPC cost, so (unlike the
+                    # local decision above) it is still gated by cu_budget --
+                    # "decouple budget from local quoting" does not mean
+                    # "never enforce budget on the audit's own eth_call".
+                    if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
+                        self.stats.quotes_local_verify_skipped_cu_budget += 1
                     else:
-                        self.stats.quotes_local_verify_mismatch += 1
+                        self.stats.quotes_local_verify_attempted += 1
+                        self.stats.cu_used += est_cu
+                        # R17-LOCALQUOTE-CORRECTNESS (P1 root cause): verify
+                        # MUST price the SAME amount_in local already chose
+                        # (quote.size_quote_units) -- see
+                        # verify_local_quote.py::quote_at_exact_size's
+                        # module-level comment for why quote_signal() (a
+                        # fixed discrete AMOUNT_GRID_USDG, quoter picks its
+                        # own best tier) cannot be reused here: it verifies
+                        # a DIFFERENT trade size, which alone explained a
+                        # live run's 8/8 (100%) mismatch. tok_quote/tok_base/
+                        # decimals are taken from `quote` (local's own
+                        # result), never re-derived, so the two paths cannot
+                        # disagree on token order/zeroForOne either.
+                        verify_quote = quote_at_exact_size(
+                            client=self.client, signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
+                            fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+                            tok_quote=quote.tok_quote, tok_base=quote.tok_base, decimals=quote.tok_quote_decimals,
+                            amount_in=quote.size_quote_units, block_hash=block_hash,
+                            block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
+                        )
+                        if verify_quote.ok and verify_quote.leg1_out == quote.leg1_out and verify_quote.leg2_out == quote.leg2_out:
+                            self.stats.quotes_local_verify_match += 1
+                        else:
+                            self.stats.quotes_local_verify_mismatch += 1
             else:
                 reason = local_result.fallback_reason or local_result.quote.reason
                 self.stats.local_fallback_reasons[reason] = self.stats.local_fallback_reasons.get(reason, 0) + 1
@@ -931,6 +978,15 @@ class SignalPipeline:
                 # replacement for eth_call's ability to quote ANY pool.
 
         if quote is None:
+            # R17-LOCALQUOTE-CORRECTNESS (P2): this IS a real eth_call
+            # (either genuine "rpc" mode, or "local"/"local+verify" mode
+            # falling back after local quoting failed) -- gated by
+            # cu_budget exactly as before this task, just moved here from
+            # the top of the function so it no longer also blocks the
+            # zero-cost local decision above.
+            if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
+                self.stats.quotes_skipped_cu_budget += 1
+                return None
             self.stats.quotes_attempted += 1
             quote = quote_signal(
                 client=self.client, signal=signal,

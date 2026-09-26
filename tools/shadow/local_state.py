@@ -614,12 +614,37 @@ class LocalStateStore:
         False (no-op) if this pool has no bootstrapped window yet -- the
         event is simply not applicable until init_v3_window/init_v4_window
         has run at least once (a subsequent periodic refresh will pick up
-        the pool's true state including this event's effect anyway)."""
+        the pool's true state including this event's effect anyway).
+
+        R17-LOCALQUOTE-CORRECTNESS (P3): Uniswap V3/V4 core's own
+        Pool._updatePosition does ONE more thing this method must mirror:
+        when [tick_lower, tick_upper) STRADDLES the pool's CURRENT tick
+        (tickLower <= tick < tickUpper), the same `delta` is ALSO applied
+        immediately to the pool's in-range aggregate `liquidity` (the
+        active liquidity a swap starting at the current price actually
+        trades against) -- not just to the two boundary liquidityNet
+        entries used when CROSSING a tick later. This module only ever
+        patches win.ticks (the crossing map) here; win.liquidity (this
+        window's snapshotted aggregate, used as quote_leg_v3_v4's
+        curr_liq seed whenever the live per-swap PoolState hasn't been
+        populated yet -- see local_quote.py::_quote_one_leg) was left
+        UNCHANGED, so a Mint/Burn/ModifyLiquidity straddling the current
+        tick with no accompanying Swap silently made win.liquidity wrong
+        until the next bootstrap/refresh. Rather than replicate
+        Uniswap's full in-range bookkeeping here (a second place the same
+        bug class could hide), fail closed: mark win.liquidity untrusted
+        (None) so _quote_one_leg's existing "all three snapshot fields
+        must be present together" check falls back to eth_call for this
+        pool instead of quoting off a stale aggregate. win.tick/
+        win.sqrt_price_x96 are NOT touched -- a Mint/Burn/ModifyLiquidity
+        with no Swap does not move price, so those two stay valid."""
         win = self.windows.get(pool_key.lower())
         if win is None or not win.initialized:
             return False
         win.ticks[tick_lower] = win.ticks.get(tick_lower, 0) + delta
         win.ticks[tick_upper] = win.ticks.get(tick_upper, 0) - delta
+        if win.tick is not None and tick_lower <= win.tick < tick_upper:
+            win.liquidity = None
         self.mint_burn_applied += 1
         return True
 

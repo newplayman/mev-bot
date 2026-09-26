@@ -184,11 +184,19 @@ def local_quote_two_leg(
     local_windows: Dict[str, LocalTickWindow],
     v2_fee_table: Optional[Dict[str, Any]] = None,
     tok_quote_decimals: int = 18,
+    current_block: Optional[int] = None,
+    max_window_snapshot_age_blocks: Optional[int] = None,
 ) -> Tuple[QuoteResult, float]:
     """
     state_cheap/state_expensive: tools.shadow.amm_state.PoolState for each
     pool (current reserves for V2, sqrtPriceX96/tick/liquidity for V3/V4).
     local_windows: LocalStateStore.windows -- required for any V3/V4 leg.
+
+    current_block / max_window_snapshot_age_blocks: R17-LOCALQUOTE-
+    CORRECTNESS (P3) freshness gate on the window-bootstrap-snapshot
+    fallback inside _quote_one_leg -- see that function's docstring. Both
+    None (the default) disables the gate entirely (pre-existing behavior,
+    still exercised by every test that does not pass these two).
 
     Returns (QuoteResult, elapsed_ms). ok=False (with a specific `reason`)
     for any fallback case: hooks!=0, uninitialized state, tick-range
@@ -210,11 +218,13 @@ def local_quote_two_leg(
     if pool_meta_expensive.get("is_v4") and v4_hooks_nonzero(pool_meta_expensive):
         return _fail("V4_HOOKS_NONZERO_UNTRUSTED_LOCAL:expensive")
 
-    leg1 = _quote_one_leg(pool_meta_cheap, state_cheap, local_windows, tok_quote, amount_in, v2_fee_table)
+    leg1 = _quote_one_leg(pool_meta_cheap, state_cheap, local_windows, tok_quote, amount_in, v2_fee_table,
+                           current_block, max_window_snapshot_age_blocks)
     if not leg1.ok:
         return _fail(f"LEG1_{leg1.reason}")
 
-    leg2 = _quote_one_leg(pool_meta_expensive, state_expensive, local_windows, tok_base, leg1.amount_out, v2_fee_table)
+    leg2 = _quote_one_leg(pool_meta_expensive, state_expensive, local_windows, tok_base, leg1.amount_out, v2_fee_table,
+                           current_block, max_window_snapshot_age_blocks)
     if not leg2.ok:
         return _fail(f"LEG2_{leg2.reason}")
 
@@ -233,6 +243,8 @@ def local_quote_two_leg(
 def _quote_one_leg(
     pool_meta: Dict[str, Any], state: Any, local_windows: Dict[str, LocalTickWindow],
     token_in: str, amount_in: int, v2_fee_table: Optional[Dict[str, Any]],
+    current_block: Optional[int] = None,
+    max_window_snapshot_age_blocks: Optional[int] = None,
 ) -> LocalLegResult:
     is_v3 = bool(pool_meta.get("is_v3"))
     is_v4 = bool(pool_meta.get("is_v4"))
@@ -277,10 +289,31 @@ def _quote_one_leg(
     # taken from the SAME source together (never mixed) so a quote is never
     # computed from a live price paired with a stale window liquidity or
     # vice versa.
+    #
+    # R17-LOCALQUOTE-CORRECTNESS (P3): the window-snapshot fallback branch
+    # additionally requires the snapshot to be FRESH -- current_block minus
+    # window.last_refresh_block must be within max_window_snapshot_age_blocks
+    # (both None disables this gate, matching pre-P3 behavior). This was
+    # investigated as a candidate cause of a live run's 8/8 local-vs-verify
+    # mismatch; the ACTUAL primary cause of that mismatch was found to be a
+    # sizing mismatch between local's own continuously-searched amount_in
+    # and verify's fixed-grid on-chain quoter call (fixed separately in
+    # tools/shadow/pipeline.py's local+verify audit -- see
+    # R17_LOCALQUOTE_CORRECTNESS_CN.md), but this freshness gate is still a
+    # real, independent correctness requirement the task explicitly asked
+    # for and is added regardless.
     if state.sqrt_price_x96 is not None and state.tick is not None and state.liquidity is not None:
         sqrt_price_x96, tick, liquidity = state.sqrt_price_x96, state.tick, state.liquidity
     elif (window.initialized and window.sqrt_price_x96 is not None
           and window.tick is not None and window.liquidity is not None):
+        if (max_window_snapshot_age_blocks is not None and current_block is not None
+                and window.last_refresh_block is not None
+                and (current_block - window.last_refresh_block) > max_window_snapshot_age_blocks):
+            return LocalLegResult(
+                ok=False,
+                reason=(f"WINDOW_SNAPSHOT_STALE:age_blocks={current_block - window.last_refresh_block}"
+                        f">max={max_window_snapshot_age_blocks}"),
+            )
         sqrt_price_x96, tick, liquidity = window.sqrt_price_x96, window.tick, window.liquidity
     else:
         sqrt_price_x96, tick, liquidity = state.sqrt_price_x96, state.tick, state.liquidity
@@ -403,6 +436,8 @@ def local_quote_signal(
     v2_fee_table: Optional[Dict[str, Any]] = None,
     min_probe_amount_units: int = 1_000,
     max_search_evals: int = 40,
+    current_block: Optional[int] = None,
+    max_window_snapshot_age_blocks: Optional[int] = None,
 ) -> LocalQuoteSignalResult:
     """
     signal: tools.shadow.detect.MispriceSignal (pair, pool_cheap,
@@ -412,6 +447,10 @@ def local_quote_signal(
     tools.shadow.quote.quote_signal's asset-resolution logic (USDG/USDC/WETH
     quote-leg identification) so the two paths pick the identical
     tok_quote/tok_base/decimals for the same signal.
+
+    current_block / max_window_snapshot_age_blocks: forwarded unchanged to
+    local_quote_two_leg / _quote_one_leg -- see local_quote_two_leg's
+    docstring (R17-LOCALQUOTE-CORRECTNESS P3).
     """
     t0 = time.perf_counter_ns()
     from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR  # noqa: E402 (avoid import cycle at module load)
@@ -449,6 +488,7 @@ def local_quote_signal(
             pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
             state_cheap=state_cheap, state_expensive=state_expensive,
             local_windows=local_windows, v2_fee_table=v2_fee_table, tok_quote_decimals=decimals,
+            current_block=current_block, max_window_snapshot_age_blocks=max_window_snapshot_age_blocks,
         )
 
     hi = cap if (cap is not None and cap > min_probe_amount_units) else min_probe_amount_units * 1000

@@ -190,6 +190,121 @@ def test_eager_bootstrap_rate_limits_to_rps_cap(tmp_path: Path, monkeypatch):
     assert all(s <= (1.0 / 15.0) + 1e-6 for s in sleep_calls)
 
 
+def test_cu_budget_exhausted_does_not_block_pure_local_quote(tmp_path: Path):
+    """
+    R17-LOCALQUOTE-CORRECTNESS (P2) regression guard: local quoting is pure
+    in-memory computation with ZERO eth_call, so an already-exhausted
+    cu_budget must NOT block it. Before this fix, _try_signal checked
+    cu_budget BEFORE even looking at quote_mode, so cu_budget=0 silently
+    skipped every signal -- quotes_skipped_cu_budget would have been 1 and
+    ExplodingClient would never even be reached. Uses the same V2/V2 fixture
+    (and the same call_raw()-raises client) as
+    test_local_mode_quotes_v2_v2_signal_with_zero_rpc_calls to prove the
+    signal is STILL quoted (and an order STILL written) with cu_budget=0.
+    """
+    v2_fee_table = {"0xf1": {"fee_numerator": 30, "fee_denominator": 10_000, "source": "test", "verified": True}}
+    config = PipelineConfig(
+        eth_price_usd=2700.0, base_fee_wei=1_000_000_000, run_mode="live", run_id="test",
+        quote_mode="local", v2_fee_table=v2_fee_table, min_net_profit_usd=-1e18,
+        cu_budget=0,  # already exhausted BEFORE this signal is even detected
+    )
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_cubudget0.jsonl")
+    client = ExplodingClient()
+    pipeline = SignalPipeline(watchlist=WATCHLIST, client=client, writer=writer, config=config)
+
+    pipeline.handle_log(_sync_log(POOL_CHEAP, 100, reserve0=10_000 * 10**18, reserve1=20_000_000 * 10**6, tx_hash="0xa"), 1)
+    orders = pipeline.handle_log(_sync_log(POOL_EXP, 100, reserve0=10_000 * 10**18, reserve1=21_000_000 * 10**6, tx_hash="0xb"), 2)
+    writer.close()
+
+    assert len(orders) == 1, f"cu_budget=0 must not block a zero-cost local quote (stats={pipeline.stats})"
+    assert pipeline.stats.quotes_local_ok == 1
+    assert pipeline.stats.quotes_skipped_cu_budget == 0
+    assert client.request_count == 0
+
+
+def test_cu_budget_exhausted_skips_verify_audit_but_still_uses_local_quote(tmp_path: Path):
+    """
+    Companion case for quote_mode="local+verify": the AUDIT's own eth_call
+    IS a real RPC cost, so it must still respect cu_budget (decoupling
+    local quoting from the budget does not mean decoupling the audit's
+    eth_call from it too) -- but skipping the audit must not discard the
+    already-computed local result: the order is still written using it.
+    """
+    v2_fee_table = {"0xf1": {"fee_numerator": 30, "fee_denominator": 10_000, "source": "test", "verified": True}}
+    config = PipelineConfig(
+        eth_price_usd=2700.0, base_fee_wei=1_000_000_000, run_mode="live", run_id="test",
+        quote_mode="local+verify", v2_fee_table=v2_fee_table, min_net_profit_usd=-1e18,
+        cu_budget=0,
+    )
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_cubudget0_verify.jsonl")
+    client = ExplodingClient()
+    pipeline = SignalPipeline(watchlist=WATCHLIST, client=client, writer=writer, config=config)
+
+    pipeline.handle_log(_sync_log(POOL_CHEAP, 100, reserve0=10_000 * 10**18, reserve1=20_000_000 * 10**6, tx_hash="0xa"), 1)
+    orders = pipeline.handle_log(_sync_log(POOL_EXP, 100, reserve0=10_000 * 10**18, reserve1=21_000_000 * 10**6, tx_hash="0xb"), 2)
+    writer.close()
+
+    assert len(orders) == 1, f"stats={pipeline.stats}"
+    assert pipeline.stats.quotes_local_ok == 1
+    assert pipeline.stats.quotes_local_verify_skipped_cu_budget == 1
+    assert pipeline.stats.quotes_local_verify_attempted == 0
+    assert pipeline.stats.quotes_local_verify_match == 0
+    assert pipeline.stats.quotes_local_verify_mismatch == 0
+    assert client.request_count == 0  # the audit's own eth_call must never have fired
+
+
+def test_local_verify_audit_requests_the_exact_local_size_not_a_grid(tmp_path: Path):
+    """
+    R17-LOCALQUOTE-CORRECTNESS (P1 root cause) regression guard: the
+    local+verify audit must call quote_at_exact_size with EXACTLY the size
+    local's own search settled on (order.size_in_wei), never
+    tools.shadow.quote.quote_signal's independent AMOUNT_GRID_USDG. This
+    inspects the raw eth_call calldata's trailing 32-byte word (the single-
+    element amounts_in array's only entry per
+    encode_quote_roundtrip_universal's ABI layout) rather than asserting a
+    wei-exact leg-output match, so it is independent of whatever AMM math
+    the stub does or doesn't replicate.
+    """
+    v2_fee_table = {"0xf1": {"fee_numerator": 30, "fee_denominator": 10_000, "source": "test", "verified": True}}
+    config = PipelineConfig(
+        eth_price_usd=2700.0, base_fee_wei=1_000_000_000, run_mode="live", run_id="test",
+        quote_mode="local+verify", v2_fee_table=v2_fee_table, min_net_profit_usd=-1e18,
+        cu_budget=10**9, quote_block_ref_mode="number",
+    )
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_exactsize.jsonl")
+
+    class _CapturingZeroResultClient:
+        """Records every eth_call's calldata; always answers with a
+        structurally-valid but zero-size roundtrip result (this test only
+        cares about what was ASKED, not the match outcome)."""
+
+        def __init__(self):
+            self.calldatas = []
+
+        def call_raw(self, method, params):
+            assert method == "eth_call"
+            self.calldatas.append(params[0]["data"])
+            zero_word = "0" * 64
+            return {"ok": True, "result": "0x" + zero_word * 5}
+
+    client = _CapturingZeroResultClient()
+    pipeline = SignalPipeline(watchlist=WATCHLIST, client=client, writer=writer, config=config)
+
+    pipeline.handle_log(_sync_log(POOL_CHEAP, 100, reserve0=10_000 * 10**18, reserve1=20_000_000 * 10**6, tx_hash="0xa"), 1)
+    orders = pipeline.handle_log(_sync_log(POOL_EXP, 100, reserve0=10_000 * 10**18, reserve1=21_000_000 * 10**6, tx_hash="0xb"), 2)
+    writer.close()
+
+    assert len(orders) == 1, f"stats={pipeline.stats}"
+    assert len(client.calldatas) == 1, "exactly one audit eth_call expected for one local+verify signal"
+    requested_amount = int(client.calldatas[0][-64:], 16)
+    assert requested_amount == orders[0].size_in_wei, (
+        f"verify must be asked for local's own size ({orders[0].size_in_wei}), got {requested_amount}"
+    )
+    assert pipeline.stats.quotes_local_verify_attempted == 1
+    # QUOTER_REVERT_OR_ZERO_SIZE -> not ok -> counted as mismatch, not a crash.
+    assert pipeline.stats.quotes_local_verify_mismatch == 1
+
+
 def test_rpc_mode_default_is_unaffected(tmp_path: Path):
     """quote_mode defaults to 'rpc' -- confirms the new fields exist but are
     inert (quote_mode='rpc', local_quote_latency_ms=None) when local

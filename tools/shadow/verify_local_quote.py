@@ -70,9 +70,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
+from tools.radar_full_scanner import (  # noqa: E402
+    QUOTER_SOL_FILE, STATE_OVERRIDE_ADDR,
+    decode_roundtrip_result, encode_quote_roundtrip_universal, get_quoter_bytecode,
+)
 from tools.shadow.amm_math.v2_math import resolve_v2_fee, get_v2_amount_out  # noqa: E402
 from tools.shadow.local_quote import quote_leg_v3_v4  # noqa: E402
 from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
+from tools.shadow.quote import QuoteResult, _key_bytes_for_pool, build_eth_call_block_ref  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 
@@ -291,6 +296,110 @@ def recompute_leg(
     if not leg.ok:
         return False, None, leg.reason, leg.ticks_crossed
     return True, leg.amount_out, "OK", leg.ticks_crossed
+
+
+# ---------------------------------------------------------------------------
+# R17-LOCALQUOTE-CORRECTNESS (P1 root cause #1): exact-size on-chain
+# verification for the LIVE runner's --quote-mode local+verify audit
+# (tools/shadow/pipeline.py::_try_signal).
+#
+# tools.shadow.quote.quote_signal() offers the on-chain quoter a FIXED
+# discrete grid (AMOUNT_GRID_USDG = [25, 100, 300, 1000, 3000, 10000] USD
+# tiers) and reports whichever tier the quoter itself picked as best -- by
+# design (see that module's docstring: "this module does not re-implement a
+# sizing search of its own"), it never takes a caller-chosen amount_in. The
+# runtime "local+verify" audit was (before this fix) calling quote_signal()
+# to "verify" a LOCAL quote whose size was picked by
+# local_quote.py::search_optimal_size's own CONTINUOUS golden-section search
+# over [min_probe_amount_units, flashloan_cap] -- a size that, with
+# probability approximately 1, never lands exactly on one of the 6 grid
+# tiers. Comparing the two leg outputs wei-for-wei was therefore comparing
+# TWO DIFFERENT TRADE SIZES, not verifying the same trade -- sufficient on
+# its own to explain a live run's 8/8 (100%) local-vs-verify mismatch,
+# independent of state freshness or any math bug (see
+# R17_LOCALQUOTE_CORRECTNESS_CN.md P1 for the full writeup and the offline
+# harness that isolated this as the first diverging step).
+#
+# quote_at_exact_size() fixes this by offering the quoter contract a SINGLE
+# amount (amounts_in=[amount_in], the local result's own chosen size)
+# instead of the grid, so the returned leg1Out/leg2Out are for EXACTLY the
+# size being verified -- a true apples-to-apples check. tok_quote/tok_base/
+# decimals are taken from the CALLER's already-resolved local QuoteResult
+# (never re-derived here), so the two paths cannot silently disagree on
+# token order / zeroForOne / decimals either (hypothesis (b) in the task
+# background, fully closed by construction rather than by inspection).
+# ---------------------------------------------------------------------------
+
+def quote_at_exact_size(
+    client: Any,
+    signal: Any,
+    pool_meta_cheap: Dict[str, Any],
+    pool_meta_expensive: Dict[str, Any],
+    fee_bps_cheap: int,
+    fee_bps_expensive: int,
+    tok_quote: str,
+    tok_base: str,
+    decimals: int,
+    amount_in: int,
+    block_hash: str,
+    block_number: Optional[int],
+    block_ref_mode: str,
+) -> QuoteResult:
+    """Verifies ONE specific amount_in on-chain (never a grid/search of its
+    own) -- see the module-level comment above for why this exists instead
+    of reusing tools.shadow.quote.quote_signal for the local+verify audit."""
+    if amount_in <= 0:
+        return QuoteResult(ok=False, reason="ZERO_OR_NEGATIVE_AMOUNT_IN",
+                            tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals)
+
+    key_bytes_cheap = _key_bytes_for_pool(pool_meta_cheap, fee_bps_cheap)
+    key_bytes_expensive = _key_bytes_for_pool(pool_meta_expensive, fee_bps_expensive)
+
+    calldata = encode_quote_roundtrip_universal(
+        pool_a=signal.pool_cheap, key_bytes_a=key_bytes_cheap,
+        pool_b=signal.pool_expensive, key_bytes_b=key_bytes_expensive,
+        tok_quote=tok_quote, tok_base=tok_base, amounts_in=[amount_in],
+    )
+
+    guard_rpc_method("eth_call")
+    bin_hex = get_quoter_bytecode(QUOTER_SOL_FILE)
+    state_override = {STATE_OVERRIDE_ADDR: {"code": bin_hex}}
+    block_ref = build_eth_call_block_ref(block_hash, block_number, block_ref_mode)
+    res = client.call_raw(
+        "eth_call", [{"to": STATE_OVERRIDE_ADDR, "data": calldata}, block_ref, state_override],
+    )
+    if not res.get("ok"):
+        return QuoteResult(
+            ok=False, reason=f"ETH_CALL_FAILED: {res.get('error')}",
+            quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+        )
+
+    dec = decode_roundtrip_result(res.get("result", ""))
+    if not dec or dec[0] == 0:
+        return QuoteResult(
+            ok=False, reason="QUOTER_REVERT_OR_ZERO_SIZE",
+            quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+        )
+
+    size_units, direction, leg1_out, leg2_out, gross_profit_raw = dec
+    # The quoter was offered exactly ONE candidate size -- it MUST echo that
+    # same size back if it accepted it at all. If it doesn't, something
+    # about amount/units encoding disagrees between the two paths; failing
+    # loudly here (a distinct, greppable reason) is safer than silently
+    # comparing leg outputs for a size that was not actually the one asked
+    # for.
+    if size_units != amount_in:
+        return QuoteResult(
+            ok=False, reason=f"QUOTER_ECHOED_DIFFERENT_SIZE:{size_units}!={amount_in}",
+            quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+        )
+
+    return QuoteResult(
+        ok=True, reason="OK", size_quote_units=size_units, direction=direction,
+        leg1_out=leg1_out, leg2_out=leg2_out, gross_profit_quote_units=gross_profit_raw,
+        model_cheap=dec.model_a, model_expensive=dec.model_b,
+        quote_calldata=calldata, tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=decimals,
+    )
 
 
 # ---------------------------------------------------------------------------

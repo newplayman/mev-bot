@@ -99,6 +99,67 @@ def test_v3_leg_falls_back_to_window_snapshot_when_live_state_never_swapped():
     assert result.leg2_out > 0
 
 
+def test_v3_leg_window_snapshot_fallback_rejected_when_stale_beyond_max_age():
+    """
+    R17-LOCALQUOTE-CORRECTNESS (P3) regression guard: the window-snapshot
+    fallback path (previous test) must NOT be trusted indefinitely -- once
+    current_block - window.last_refresh_block exceeds
+    max_window_snapshot_age_blocks, this must fail closed with a specific
+    WINDOW_SNAPSHOT_STALE reason rather than silently quoting off a
+    possibly-outdated price/liquidity.
+    """
+    pool_v2 = {"pool": "0x" + "77" * 20, "token0": TOK_QUOTE, "token1": TOK_BASE,
+               "is_v3": False, "is_v4": False, "factory": "0xnofactory", "fee": 30}
+    pool_v3 = {"pool": "0x" + "88" * 20, "token0": TOK_BASE, "token1": TOK_QUOTE,
+               "is_v3": True, "is_v4": False, "fee": 3000, "tickSpacing": 60}
+    state_v2 = _v2_state(reserve0=10_000_000 * 10**6, reserve1=4000 * 10**18)
+    tick = -80000
+    state_v3_never_swapped = _v3_state(sqrt_price_x96=None, tick=None, liquidity=None)
+    window = LocalTickWindow(
+        ticks={}, min_observed_tick=tick - 100_000, max_observed_tick=tick + 100_000,
+        tick_spacing=60, fee_pips=3000, initialized=True, init_reason="OK",
+        sqrt_price_x96=get_sqrt_ratio_at_tick(tick), tick=tick, liquidity=5 * 10**18,
+        last_refresh_block=1000,
+    )
+
+    result, _ = local_quote_two_leg(
+        tok_quote=TOK_QUOTE, tok_base=TOK_BASE, amount_in=1000 * 10**6,
+        pool_meta_cheap=pool_v2, pool_meta_expensive=pool_v3,
+        state_cheap=state_v2, state_expensive=state_v3_never_swapped,
+        local_windows={pool_v3["pool"]: window}, v2_fee_table={},
+        current_block=1000 + 51, max_window_snapshot_age_blocks=50,
+    )
+    assert not result.ok
+    assert "WINDOW_SNAPSHOT_STALE" in result.reason
+
+
+def test_v3_leg_window_snapshot_fallback_accepted_within_max_age():
+    """Companion positive case: same setup, but within the age budget -- must
+    still succeed exactly like the no-gate case."""
+    pool_v2 = {"pool": "0x" + "79" * 20, "token0": TOK_QUOTE, "token1": TOK_BASE,
+               "is_v3": False, "is_v4": False, "factory": "0xnofactory", "fee": 30}
+    pool_v3 = {"pool": "0x" + "89" * 20, "token0": TOK_BASE, "token1": TOK_QUOTE,
+               "is_v3": True, "is_v4": False, "fee": 3000, "tickSpacing": 60}
+    state_v2 = _v2_state(reserve0=10_000_000 * 10**6, reserve1=4000 * 10**18)
+    tick = -80000
+    state_v3_never_swapped = _v3_state(sqrt_price_x96=None, tick=None, liquidity=None)
+    window = LocalTickWindow(
+        ticks={}, min_observed_tick=tick - 100_000, max_observed_tick=tick + 100_000,
+        tick_spacing=60, fee_pips=3000, initialized=True, init_reason="OK",
+        sqrt_price_x96=get_sqrt_ratio_at_tick(tick), tick=tick, liquidity=5 * 10**18,
+        last_refresh_block=1000,
+    )
+
+    result, _ = local_quote_two_leg(
+        tok_quote=TOK_QUOTE, tok_base=TOK_BASE, amount_in=1000 * 10**6,
+        pool_meta_cheap=pool_v2, pool_meta_expensive=pool_v3,
+        state_cheap=state_v2, state_expensive=state_v3_never_swapped,
+        local_windows={pool_v3["pool"]: window}, v2_fee_table={},
+        current_block=1000 + 10, max_window_snapshot_age_blocks=50,
+    )
+    assert result.ok, result.reason
+
+
 def test_v3_leg_still_fails_when_neither_live_state_nor_window_snapshot_available():
     """Companion negative case: an uninitialized window (no bootstrap-time
     snapshot either) must still fail closed with a diagnosable reason, not

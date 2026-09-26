@@ -122,6 +122,61 @@ def test_apply_on_uninitialized_pool_is_a_documented_noop():
 
 
 # ---------------------------------------------------------------------------
+# R17-LOCALQUOTE-CORRECTNESS (P3): a Mint/Burn/ModifyLiquidity range that
+# straddles the window's current tick changes the pool's IN-RANGE aggregate
+# liquidity too (Uniswap core's Pool._updatePosition), which this module's
+# ticks-boundary-only bookkeeping does not replicate -- win.liquidity must be
+# marked untrusted (None) rather than silently left stale. See
+# _apply_liquidity_delta's updated docstring.
+# ---------------------------------------------------------------------------
+
+def test_mint_straddling_current_tick_invalidates_window_liquidity():
+    store = LocalStateStore()
+    pool = "0x" + "aa" * 20
+    store.windows[pool] = LocalTickWindow(
+        ticks={}, min_observed_tick=-1000, max_observed_tick=1000, tick_spacing=10,
+        fee_pips=500, initialized=True, init_reason="OK",
+        sqrt_price_x96=12345, tick=0, liquidity=10**18,
+    )
+    ok = store.apply_v3_mint(pool, tick_lower=-100, tick_upper=100, amount=500)  # straddles tick=0
+    assert ok
+    win = store.windows[pool]
+    assert win.liquidity is None, "in-range mint must invalidate the stale aggregate liquidity snapshot"
+    # Price/tick themselves are untouched -- no Swap occurred, so they are
+    # still the correct on-chain values.
+    assert win.tick == 0
+    assert win.sqrt_price_x96 == 12345
+
+
+def test_burn_outside_current_tick_range_does_not_touch_liquidity():
+    store = LocalStateStore()
+    pool = "0x" + "bb" * 20
+    store.windows[pool] = LocalTickWindow(
+        ticks={}, min_observed_tick=-1000, max_observed_tick=1000, tick_spacing=10,
+        fee_pips=500, initialized=True, init_reason="OK",
+        sqrt_price_x96=999, tick=500, liquidity=10**18,
+    )
+    ok = store.apply_v3_burn(pool, tick_lower=-100, tick_upper=100, amount=200)  # current tick=500, outside range
+    assert ok
+    win = store.windows[pool]
+    assert win.liquidity == 10**18, "a position range NOT covering the current tick must not invalidate liquidity"
+
+
+def test_mint_at_unknown_current_tick_leaves_liquidity_as_is():
+    """A window whose current tick snapshot is still unknown (tick=None,
+    e.g. before its first bootstrap populated it) cannot be proven to
+    straddle -- the guard only fires when it can positively confirm an
+    overlap, never guesses."""
+    store = LocalStateStore()
+    pool = "0x" + "cc" * 20
+    store.windows[pool] = LocalTickWindow(ticks={}, min_observed_tick=-1000, max_observed_tick=1000,
+                                           tick_spacing=10, fee_pips=500, initialized=True, init_reason="OK")
+    ok = store.apply_v3_mint(pool, tick_lower=-100, tick_upper=100, amount=500)
+    assert ok
+    assert store.windows[pool].liquidity is None  # unchanged from the dataclass default, not newly invalidated
+
+
+# ---------------------------------------------------------------------------
 # hooks / tax gating
 # ---------------------------------------------------------------------------
 
