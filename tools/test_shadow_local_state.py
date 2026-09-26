@@ -342,7 +342,7 @@ def test_scan_v3_bitmap_queries_ticks_with_raw_tick_not_compressed_index():
         raw_tick_with_data=raw_tick_with_data, liquidity_gross=123456789, liquidity_net=-987654321,
     )
     store = LocalStateStore(half_width_words=1)
-    ticks, min_t, max_t = store._scan_v3_bitmap(client, "0xpool", compressed_idx, tick_spacing, "latest")
+    ticks, min_t, max_t, phantom_count = store._scan_v3_bitmap(client, "0xpool", compressed_idx, tick_spacing, "latest")
 
     # The buggy version queried ticks(1675) (compressed) and got all-zero
     # back, so the tick never made it into the dict at all.
@@ -351,7 +351,75 @@ def test_scan_v3_bitmap_queries_ticks_with_raw_tick_not_compressed_index():
         f"ticks() was called with {client.ticks_call_args} (should include the RAW tick {raw_tick_with_data})"
     )
     assert ticks[raw_tick_with_data] == -987654321
-    assert store.phantom_ticks_excluded == 0
+    assert phantom_count == 0
     # Decisive: the compressed index must NOT be the (only) argument used.
     assert raw_tick_with_data in client.ticks_call_args
     assert compressed_idx not in client.ticks_call_args or compressed_idx == raw_tick_with_data
+
+
+class _MockV3ClientStillPhantom:
+    """
+    Coordinator-review follow-up (2026-09-26), round 5: full init_v3_window
+    mock where a bitmap-flagged tick STILL reads back liquidityGross==0 even
+    with the correct raw-tick argument -- simulating "the raw-tick fix did
+    not make this specific anomaly go away" (whether because a genuinely
+    new on-chain oddity exists, or a future regression reintroduces a wrong
+    key). Answers slot0()/liquidity()/tickSpacing() with fixed, sane values
+    so init_v3_window's full bootstrap path (not just _scan_v3_bitmap in
+    isolation) can be exercised end-to-end.
+    """
+
+    def __init__(self, tick: int, tick_spacing: int, sqrt_price_x96: int, liquidity: int,
+                 tick_bitmap_word: int, tick_bitmap_bit: int):
+        from tools.shadow.local_state import SEL_LIQUIDITY, SEL_SLOT0, SEL_TICK_BITMAP, SEL_TICK_SPACING, SEL_TICKS
+        self._sel = dict(slot0=SEL_SLOT0, liquidity=SEL_LIQUIDITY, tick_spacing=SEL_TICK_SPACING,
+                          tick_bitmap=SEL_TICK_BITMAP, ticks=SEL_TICKS)
+        self.tick, self.tick_spacing, self.sqrt_price_x96, self.liquidity = tick, tick_spacing, sqrt_price_x96, liquidity
+        self.tick_bitmap_word, self.tick_bitmap_bit = tick_bitmap_word, tick_bitmap_bit
+
+    def call_raw(self, method, params):
+        data = params[0]["data"]
+        selector, arg_hex = data[:10], data[10:]
+        if selector == self._sel["slot0"]:
+            body = self.sqrt_price_x96.to_bytes(32, "big") + (self.tick & ((1 << 256) - 1)).to_bytes(32, "big")
+            return {"ok": True, "result": "0x" + body.hex()}
+        if selector == self._sel["liquidity"]:
+            return {"ok": True, "result": "0x" + self.liquidity.to_bytes(32, "big").hex()}
+        if selector == self._sel["tick_spacing"]:
+            return {"ok": True, "result": "0x" + (self.tick_spacing & ((1 << 256) - 1)).to_bytes(32, "big").hex()}
+        if selector == self._sel["tick_bitmap"]:
+            arg_int = int(arg_hex, 16)
+            if arg_int >= (1 << 255):
+                arg_int -= (1 << 256)
+            if arg_int == self.tick_bitmap_word:
+                return {"ok": True, "result": "0x" + (1 << self.tick_bitmap_bit).to_bytes(32, "big").hex()}
+            return {"ok": True, "result": "0x" + (0).to_bytes(32, "big").hex()}
+        if selector == self._sel["ticks"]:
+            # ALWAYS all-zero, regardless of argument -- the "still broken" scenario.
+            return {"ok": True, "result": "0x" + (0).to_bytes(32 * 8, "big").hex()}
+        return {"ok": False, "error": "unexpected call in mock"}
+
+
+def test_init_v3_window_fails_closed_when_phantom_tick_persists():
+    """
+    If a bitmap-flagged tick STILL reads back liquidityGross==0 (post
+    raw-tick-key fix), init_v3_window must fail the WHOLE window closed
+    (initialized=False, a TICK_BITMAP_TICKS_INCONSISTENT reason) so the
+    caller falls back to eth_call for this pool/block -- NOT silently
+    exclude just that one tick and keep computing locally around it, which
+    could walk past the true boundary using wrong liquidity on either side.
+    """
+    tick_spacing = 200
+    tick = 335242
+    word, bit = 6, 139  # reconstructs to compressed idx 1675 -> raw tick 335000, within the current tick's word range
+    client = _MockV3ClientStillPhantom(
+        tick=tick, tick_spacing=tick_spacing, sqrt_price_x96=1507349206044992858017494270144366507,
+        liquidity=146987236035053585, tick_bitmap_word=word, tick_bitmap_bit=bit,
+    )
+    store = LocalStateStore(half_width_words=1)
+    win = store.init_v3_window(client, "0xpool", tick_spacing, fee_pips=10000, block_ref="latest")
+
+    assert win.initialized is False
+    assert win.init_reason.startswith("TICK_BITMAP_TICKS_INCONSISTENT:")
+    assert "1_phantom_tick" in win.init_reason
+    assert store.phantom_ticks_excluded == 1
