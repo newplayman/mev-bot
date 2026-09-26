@@ -67,6 +67,21 @@ int256_sign_mask = { hash = "0x8000000000000000000000000000000000000000000000000
 erc1967_impl_slot = { hash = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc", source = "ERC-1967 implementation storage slot keccak256('eip1967.proxy.implementation') - 1" }
 erc1967_beacon_slot = { hash = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50", source = "ERC-1967 beacon storage slot keccak256('eip1967.proxy.beacon') - 1" }
 
+# Rialto Router Registry on Robinhood Chain (ID: 4663). Source: docs.rialto.xyz/developers/router-registries
+# (fetched 2026-09-26): "The Router Registry is deployed on RH Chain (chain ID 4663) at
+# 0x71a120CbBf3Ce7cD910a3c50fF77aFc62735687E". On-chain verified 2026-09-26 via eth_getCode:
+# contract present, runtime bytecode 4968 bytes (see tools/propamm_probe.py 'registry' probe /
+# ~/r14_artifacts/propamm/PROPAMM_PROBE.json .registry).
+rialto_router_registry = { address = "0x71a120CbBf3Ce7cD910a3c50fF77aFc62735687E", source = "docs.rialto.xyz/developers/router-registries (fetched 2026-09-26); on-chain eth_getCode-verified 2026-09-26, 4968-byte runtime bytecode, see tools/propamm_probe.py" }
+
+# Rialto Router (feature-2/feature-3 "current" router) on Robinhood Chain (ID: 4663). Source: on-chain
+# read of Rialto Router Registry (0x71a120CbBf3Ce7cD910a3c50fF77aFc62735687E) .getFeature(2) and
+# .getFeature(3), both returning this address as the current, non-paused router at block 72626274
+# (2026-09-26, RH chain 4663). Confirmed to be a contract via eth_getCode (24232-byte runtime
+# bytecode). See tools/propamm_probe.py 'rialto_router_feature2_current' /
+# ~/r14_artifacts/propamm/PROPAMM_PROBE.json.
+rialto_router_current = { address = "0xc94135b63772b91d79d0a2daab2a8801f32359bd", source = "On-chain: Rialto Router Registry getFeature(2)/getFeature(3) both returned this as current router at block 72626274 (2026-09-26, chain 4663); eth_getCode-confirmed contract, 24232-byte runtime bytecode, see tools/propamm_probe.py" }
+
 [tokens]
 # Canonical WETH token on Robinhood Chain (ID: 4663)
 weth = { address = "0x0bd7d308f8e1639fab988df18a8011f41eacad73", source = "Canonical WETH token on Robinhood Chain" }
