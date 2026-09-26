@@ -58,10 +58,12 @@ import json
 import os
 import re
 import sys
+import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -72,13 +74,31 @@ from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
-from tools.shadow.detect import judge_pair  # noqa: E402
+from tools.shadow.detect import (  # noqa: E402
+    DEFAULT_PERSISTENT_GAP_MIN_CONSECUTIVE_BLOCKS, DEFAULT_PERSISTENT_GAP_TOLERANCE_BPS,
+    GapStreakTracker, MispriceSignal, judge_pair,
+)
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
 from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
+from tools.shadow.pool_watchlist import (  # noqa: E402
+    DEFAULT_LOW_ACTIVITY_MIN_SWAPS, DEFAULT_MAX_POOL_FEE_BPS, classify_pool_risk,
+)
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
+
+# R17-FLOWCONTROL (2026-09-26): default bounded-queue depth and worker
+# concurrency for the off-event-loop quote worker pool -- see SignalPipeline
+# below and R17_FLOWCONTROL_CN.md for the design writeup. Kept small: this
+# is a shadow (non-signing) research runner, not a low-latency execution
+# path -- a small, bounded backlog that gets coalesced/dropped under load is
+# the explicit goal (replacing the pre-R17 unbounded, always-attempted
+# backlog that produced the 403 avalanche described in
+# R17_ORDERS_FORENSICS_CN.md / R17_SHADOW_403_RCA_CN.md).
+DEFAULT_QUOTE_QUEUE_MAXSIZE = 500
+DEFAULT_QUOTE_WORKER_CONCURRENCY = 2
+DEFAULT_MAX_SIGNAL_LAG_BLOCKS = 30
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
 # the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
@@ -269,6 +289,21 @@ class PipelineConfig:
     v2_fee_table: Optional[Dict[str, Any]] = None
     tax_probe_cache: Optional[Dict[str, Any]] = None
 
+    # R17-FLOWCONTROL: quote worker pool (off the asyncio event loop) + risky-
+    # pool suspect-routing config. See SignalPipeline / R17_FLOWCONTROL_CN.md.
+    max_signal_lag_blocks: int = DEFAULT_MAX_SIGNAL_LAG_BLOCKS
+    queue_maxsize: int = DEFAULT_QUOTE_QUEUE_MAXSIZE
+    quote_worker_concurrency: int = DEFAULT_QUOTE_WORKER_CONCURRENCY
+    hook_allowlist: FrozenSet[str] = field(default_factory=frozenset)
+    max_pool_fee_bps: float = DEFAULT_MAX_POOL_FEE_BPS
+    low_activity_min_swaps: Optional[int] = DEFAULT_LOW_ACTIVITY_MIN_SWAPS
+    persistent_gap_min_consecutive_blocks: int = DEFAULT_PERSISTENT_GAP_MIN_CONSECUTIVE_BLOCKS
+    persistent_gap_tolerance_bps: float = DEFAULT_PERSISTENT_GAP_TOLERANCE_BPS
+    # Off by default so replay.py / every pre-R17 unit test that constructs
+    # a PipelineConfig without this flag sees byte-for-byte unchanged
+    # behavior -- tools/shadow/runner.py's live entrypoint sets this True.
+    enable_risk_filtering: bool = False
+
 
 @dataclass
 class PipelineStats:
@@ -322,6 +357,24 @@ class PipelineStats:
     # apparent RPC failure rate. Filtered BEFORE quotes_attempted is
     # incremented (see _try_signal) and counted here instead.
     signals_skipped_unpriced: int = 0
+
+    # R17-FLOWCONTROL: signal-intake flow control + risky-pool suspect
+    # routing counters (see SignalPipeline._dispatch_signal /
+    # R17_FLOWCONTROL_CN.md). All of these are mutated ONLY from the single
+    # event-loop thread (handle_log's caller), so -- unlike the worker-pool
+    # counters below -- they need no lock.
+    signals_dropped_stale: int = 0
+    signals_coalesced: int = 0
+    queue_dropped_full: int = 0
+    queue_max_depth: int = 0
+    risky_pool_counts: Dict[str, int] = field(default_factory=dict)
+    persistent_gap_pairs_flagged: int = 0
+    shadow_orders_suspect_written: int = 0
+    # Populated once, at shutdown, from the worker pool's raw latency
+    # samples (see SignalPipeline.finalize_worker_latency_stats()).
+    worker_latency_p50_ms: Optional[float] = None
+    worker_latency_p90_ms: Optional[float] = None
+    worker_latency_samples: int = 0
 
 
 class BlockLocalTimeTable:
@@ -388,6 +441,101 @@ class BlockLocalTimeTable:
 
 
 @dataclass
+class _QueueItem:
+    """One dispatched-signal unit of work handed from the event-loop thread
+    (SignalPipeline._dispatch_signal, called from handle_log) to a quote
+    worker thread (SignalPipeline._worker_loop). state_a/state_b/signal are
+    all point-in-time snapshots (amm_state.PoolState / detect.MispriceSignal
+    are plain dataclasses that PoolStateStore.update_from_log REPLACES, never
+    mutates, in self.store.states -- see amm_state.py -- so holding a
+    reference here across the queueing delay is safe: it will never be
+    silently mutated out from under the worker by a later log)."""
+    state_a: PoolState
+    state_b: PoolState
+    log: Dict[str, Any]
+    signal: MispriceSignal
+    suspect_reason: Optional[str]
+    enqueued_monotonic: float
+
+
+class BoundedCoalescingQueue:
+    """
+    R17-FLOWCONTROL: the queue between signal-intake (event-loop thread) and
+    the quote worker pool (worker threads). Two behaviors beyond a plain
+    bounded queue.Queue, both required by this task's spec:
+
+      - COALESCING: put(key, item) with a key already pending REPLACES the
+        pending item (keeping only the newest signal for that key) instead
+        of appending a second entry -- this is what lets a persistently
+        mispriced pair (e.g. the R17_ORDERS_FORENSICS_CN.md artefact pool)
+        occupy only ONE queue slot no matter how many logs re-trigger it
+        before a worker gets to it, rather than flooding the queue with
+        near-duplicate stale-by-the-time-they're-processed signals.
+      - BOUNDED: once len(pending) == maxsize, a put() for a genuinely NEW
+        key is dropped (counted, never blocks the caller -- the caller is
+        the event-loop thread and must never block here) rather than
+        growing unboundedly, which is exactly the pre-R17 failure mode
+        (R17_SHADOW_403_RCA_CN.md Q4: unbounded backlog -> ever-more-stale
+        quotes -> 403 avalanche).
+
+    Thread-safe: put() is called only from the event-loop thread in this
+    pipeline's actual use, but get() is called concurrently by every worker
+    thread, so both take the same lock.
+    """
+
+    def __init__(self, maxsize: int) -> None:
+        self.maxsize = maxsize
+        self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
+        self._order: deque = deque()
+        self._pending: Dict[Tuple, _QueueItem] = {}
+        self._closed = False
+        self.max_depth = 0
+        self.coalesced_count = 0
+        self.dropped_full_count = 0
+
+    def put(self, key: Tuple, item: _QueueItem) -> str:
+        """Returns "enqueued" | "coalesced" | "dropped_full"."""
+        with self._cond:
+            if key in self._pending:
+                self._pending[key] = item
+                self.coalesced_count += 1
+                self._cond.notify()
+                return "coalesced"
+            if len(self._pending) >= self.maxsize:
+                self.dropped_full_count += 1
+                return "dropped_full"
+            self._pending[key] = item
+            self._order.append(key)
+            if len(self._pending) > self.max_depth:
+                self.max_depth = len(self._pending)
+            self._cond.notify()
+            return "enqueued"
+
+    def get(self, timeout: Optional[float] = None) -> Optional[_QueueItem]:
+        with self._cond:
+            deadline = None if timeout is None else time.monotonic() + timeout
+            while not self._order and not self._closed:
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    return None
+                self._cond.wait(timeout=remaining)
+            if not self._order:
+                return None
+            key = self._order.popleft()
+            return self._pending.pop(key)
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._pending)
+
+
+@dataclass
 class ClosingWatch:
     """One shadow order's open 'watch for the real-world closing event' registration."""
     order_key: Tuple
@@ -402,6 +550,16 @@ class ClosingWatch:
     est_net_profit_usd: float
     run_id: str
     run_mode: str
+    # R17-FLOWCONTROL ClosingWatch diagnostics (spec item 6): how many times
+    # EACH side of this watch's pool pair has been seen to update (any log
+    # applied to it, whether or not it moved the gap) since this watch was
+    # registered. Lets a STILL_OPEN record distinguish "waiting" (both sides
+    # keep trading, the gap just hasn't closed yet) from "structurally
+    # cannot close" (one side has produced zero updates -- e.g. a
+    # low-activity hook pool that may not trade again for a long time, see
+    # R17_ORDERS_FORENSICS_CN.md Q3's "design blind spot" finding).
+    updates_seen_cheap: int = 0
+    updates_seen_expensive: int = 0
 
 
 class SignalPipeline:
@@ -414,6 +572,7 @@ class SignalPipeline:
         on_signal: Optional[Any] = None,
         closing_out_path: Optional[Path] = None,
         governor: Optional[Governor] = None,
+        suspect_out_path: Optional[Path] = None,
     ) -> None:
         if config.quote_mode not in QUOTE_MODES:
             raise ValueError(f"invalid quote_mode {config.quote_mode!r}, must be one of {QUOTE_MODES}")
@@ -459,18 +618,103 @@ class SignalPipeline:
             closing_out_path.parent.mkdir(parents=True, exist_ok=True)
             self._closing_fh = open(closing_out_path, "a", encoding="utf-8")
 
+        # R17-FLOWCONTROL: quote worker pool (bounded queue + N worker
+        # threads pulling off it, see start_workers()/_worker_loop()) +
+        # risky-pool suspect routing. self._lock guards every piece of
+        # state a worker thread and the event-loop thread could BOTH touch
+        # (self.stats' quote-write/closing-watch fields, self.writer,
+        # self.suspect_writer, self.closing_watches) -- see _try_signal's
+        # tail and _check_closing_watches_for_pool/_sweep_still_open, which
+        # run on the event-loop thread and must not race a worker mid-
+        # registration. Everything _dispatch_signal itself mutates
+        # (signals_dropped_stale, signals_coalesced, risky_pool_counts, ...)
+        # is touched ONLY from the event-loop thread (handle_log's caller),
+        # so it deliberately does NOT need this lock.
+        self._lock = threading.RLock()
+        self._queue = BoundedCoalescingQueue(config.queue_maxsize)
+        self._workers: List[threading.Thread] = []
+        self._worker_stop = threading.Event()
+        self._worker_latencies_ms: List[float] = []
+        self.gap_tracker = GapStreakTracker(
+            min_consecutive_blocks=config.persistent_gap_min_consecutive_blocks,
+            tolerance_bps=config.persistent_gap_tolerance_bps,
+        )
+        self.suspect_writer: Optional[AtomicRotatingJsonlWriter] = (
+            AtomicRotatingJsonlWriter(suspect_out_path) if suspect_out_path is not None else None
+        )
+
+    # ---- quote worker pool lifecycle (spec item 1) ----
+
+    def start_workers(self) -> None:
+        """Spawns config.quote_worker_concurrency daemon threads, each
+        running _worker_loop(). Idempotent-ish: calling twice would spawn
+        extra threads, so callers (tools/shadow/runner.py) call this exactly
+        once, after construction and before feeding any logs."""
+        for i in range(max(1, self.config.quote_worker_concurrency)):
+            t = threading.Thread(target=self._worker_loop, name=f"quote-worker-{i}", daemon=True)
+            t.start()
+            self._workers.append(t)
+
+    def stop_workers(self, timeout: float = 10.0) -> None:
+        """Signals every worker to stop once the queue drains, wakes any
+        thread blocked in queue.get(), and joins them (bounded by timeout so
+        a stuck worker can never hang shutdown forever)."""
+        self._worker_stop.set()
+        self._queue.close()
+        for t in self._workers:
+            t.join(timeout=timeout)
+        self.finalize_worker_latency_stats()
+
+    def finalize_worker_latency_stats(self) -> None:
+        with self._lock:
+            samples = sorted(self._worker_latencies_ms)
+        self.stats.worker_latency_samples = len(samples)
+        if not samples:
+            return
+        def _pct(p: float) -> float:
+            idx = min(len(samples) - 1, max(0, int(round(p * (len(samples) - 1)))))
+            return samples[idx]
+        self.stats.worker_latency_p50_ms = _pct(0.50)
+        self.stats.worker_latency_p90_ms = _pct(0.90)
+
+    def _worker_loop(self) -> None:
+        while True:
+            item = self._queue.get(timeout=0.5)
+            if item is None:
+                if self._worker_stop.is_set():
+                    return
+                continue
+            start = time.monotonic()
+            try:
+                self._try_signal(
+                    item.state_a, item.state_b, item.log,
+                    signal=item.signal, suspect_reason=item.suspect_reason,
+                )
+            except Exception as e:  # a bad signal must never kill a worker thread
+                with self._lock:
+                    bucket = f"WORKER_EXCEPTION:{type(e).__name__}"
+                    self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
+            latency_ms = (time.monotonic() - start) * 1000.0
+            with self._lock:
+                self._worker_latencies_ms.append(latency_ms)
+
     def finalize_all_remaining(self, reason: str) -> None:
         """Call at shutdown: every still-pending ClosingWatch is written out as
         STILL_OPEN with the given reason, rather than silently dropped (a
         watch that never resolved is real information -- an unrecorded one
         looks identical to a bug)."""
-        for key in list(self.closing_watches.keys()):
-            watch = self.closing_watches[key]
-            self._finalize_closing(watch, "STILL_OPEN", reason)
+        with self._lock:
+            keys = list(self.closing_watches.keys())
+        for key in keys:
+            watch = self.closing_watches.get(key)
+            if watch is not None:
+                self._finalize_closing(watch, "STILL_OPEN", reason)
 
     def close(self) -> None:
         if self._closing_fh is not None:
             self._closing_fh.close()
+        if self.suspect_writer is not None:
+            self.suspect_writer.close()
 
     # ---- block-time bookkeeping, called from both the logs path and the
     # optional newHeads path (tools/shadow/runner.py wires both in) ----
@@ -489,15 +733,21 @@ class SignalPipeline:
     # ---- closing-watch registration + resolution ----
 
     def _register_closing_watch(self, order_key: Tuple, order: ShadowOrder) -> None:
-        self.closing_watches[order_key] = ClosingWatch(
-            order_key=order_key, pool_cheap=order.pool_cheap, pool_expensive=order.pool_expensive,
-            hurdle_bps=order.hurdle_bps, target_block=order.target_block,
-            detected_at_utc=order.detected_at_utc, quote_completed_at_utc=order.quote_completed_at_utc,
-            planned_submit_at_utc=order.planned_submit_at_utc,
-            submit_latency_ms_assumed=order.submit_latency_ms_assumed,
-            est_net_profit_usd=order.est_net_profit_usd, run_id=order.run_id, run_mode=order.run_mode,
-        )
-        self.stats.closing_watches_registered += 1
+        # R17-FLOWCONTROL: called from a quote-worker thread (via
+        # _try_signal's tail) while the event-loop thread may concurrently
+        # be iterating/mutating self.closing_watches in
+        # _check_closing_watches_for_pool / _sweep_still_open -- must hold
+        # self._lock, which those methods also take.
+        with self._lock:
+            self.closing_watches[order_key] = ClosingWatch(
+                order_key=order_key, pool_cheap=order.pool_cheap, pool_expensive=order.pool_expensive,
+                hurdle_bps=order.hurdle_bps, target_block=order.target_block,
+                detected_at_utc=order.detected_at_utc, quote_completed_at_utc=order.quote_completed_at_utc,
+                planned_submit_at_utc=order.planned_submit_at_utc,
+                submit_latency_ms_assumed=order.submit_latency_ms_assumed,
+                est_net_profit_usd=order.est_net_profit_usd, run_id=order.run_id, run_mode=order.run_mode,
+            )
+            self.stats.closing_watches_registered += 1
 
     def _lookup_tx_sender(self, tx_hash: str) -> Tuple[Optional[str], str, Optional[str]]:
         """Returns (from_address, status, tx_type_hex). R16-OHIO-DIAG
@@ -548,8 +798,26 @@ class SignalPipeline:
         if closing_tx_hash:
             tx_from, tx_from_status, tx_type = self._lookup_tx_sender(closing_tx_hash)
 
+        # R17-FLOWCONTROL ClosingWatch diagnostics (spec item 6): only
+        # meaningful to report for STILL_OPEN (a resolved WIN/LOSE/TIE
+        # already has an observed closing event on at least one side by
+        # definition). "one side never updated since this watch opened" is
+        # the concrete, checkable signal for "structurally cannot close"
+        # from R17_ORDERS_FORENSICS_CN.md Q3's design-blind-spot finding
+        # (a low-activity/hook-gated cheap pool whose price never refreshes
+        # means the gap-closing condition can never fire on that side).
+        closing_diagnosis = None
+        if verdict == "STILL_OPEN":
+            if watch.updates_seen_cheap == 0 or watch.updates_seen_expensive == 0:
+                closing_diagnosis = "STRUCTURALLY_CANNOT_CLOSE"
+            else:
+                closing_diagnosis = "WAITING"
+
         record = {
-            "schema_version": "r16-shadow-ohio-live-reconcile/1.1",
+            "schema_version": "r17-flowcontrol-live-reconcile/1.2",
+            "updates_seen_cheap": watch.updates_seen_cheap,
+            "updates_seen_expensive": watch.updates_seen_expensive,
+            "closing_diagnosis": closing_diagnosis,
             "run_id": watch.run_id, "run_mode": watch.run_mode,
             "pool_cheap": watch.pool_cheap, "pool_expensive": watch.pool_expensive,
             "hurdle_bps": watch.hurdle_bps, "target_block": watch.target_block,
@@ -570,15 +838,19 @@ class SignalPipeline:
             self._closing_fh.write(line)
             self._closing_fh.flush()
             os.fsync(self._closing_fh.fileno())
-        if verdict == "WIN":
-            self.stats.closing_watches_resolved_win += 1
-        elif verdict == "LOSE":
-            self.stats.closing_watches_resolved_lose += 1
-        elif verdict == "TIE":
-            self.stats.closing_watches_resolved_tie += 1
-        else:
-            self.stats.closing_watches_still_open += 1
-        del self.closing_watches[watch.order_key]
+        # R17-FLOWCONTROL: takes self._lock -- a quote-worker thread may
+        # concurrently be inserting an UNRELATED key into self.closing_watches
+        # via _register_closing_watch, which takes the same lock.
+        with self._lock:
+            if verdict == "WIN":
+                self.stats.closing_watches_resolved_win += 1
+            elif verdict == "LOSE":
+                self.stats.closing_watches_resolved_lose += 1
+            elif verdict == "TIE":
+                self.stats.closing_watches_resolved_tie += 1
+            else:
+                self.stats.closing_watches_still_open += 1
+            self.closing_watches.pop(watch.order_key, None)
 
     def _judge_closing_verdict(self, watch: ClosingWatch, closing_block: int) -> Tuple[str, str, Optional[int]]:
         est_block = self.block_time_table.estimate_submit_block(watch.planned_submit_at_utc)
@@ -597,7 +869,23 @@ class SignalPipeline:
         return "TIE", f"closing_block == estimated_submit_block == {closing_block} (same-block ordering undecidable from logs)", est_block
 
     def _check_closing_watches_for_pool(self, updated_pool: str) -> None:
-        for key in [k for k, w in self.closing_watches.items() if updated_pool in (w.pool_cheap, w.pool_expensive)]:
+        # R17-FLOWCONTROL: snapshot the affected keys under lock (a worker
+        # thread may concurrently register a new watch via
+        # _register_closing_watch, which takes the same lock) -- the actual
+        # per-watch price check below reads self.store.states, which is
+        # ONLY ever touched from this (event-loop) thread, so it is safe to
+        # do outside the lock.
+        with self._lock:
+            keys = [k for k, w in self.closing_watches.items() if updated_pool in (w.pool_cheap, w.pool_expensive)]
+            for k in keys:
+                w = self.closing_watches.get(k)
+                if w is None:
+                    continue
+                if updated_pool == w.pool_cheap:
+                    w.updates_seen_cheap += 1
+                if updated_pool == w.pool_expensive:
+                    w.updates_seen_expensive += 1
+        for key in keys:
             watch = self.closing_watches.get(key)
             if watch is None:
                 continue
@@ -622,9 +910,13 @@ class SignalPipeline:
     def _sweep_still_open(self) -> None:
         if self.last_known_block is None:
             return
-        for key in [k for k, w in self.closing_watches.items()
-                    if self.last_known_block - w.target_block > self.config.closing_horizon_blocks]:
-            watch = self.closing_watches[key]
+        with self._lock:
+            keys = [k for k, w in self.closing_watches.items()
+                    if self.last_known_block - w.target_block > self.config.closing_horizon_blocks]
+        for key in keys:
+            watch = self.closing_watches.get(key)
+            if watch is None:
+                continue
             self._finalize_closing(
                 watch, "STILL_OPEN",
                 f"no closing event within --closing-horizon-blocks={self.config.closing_horizon_blocks} "
@@ -691,6 +983,22 @@ class SignalPipeline:
         # profitable signal -- an update can simultaneously mispricing-cross
         # several counterparty pools, and stopping early would silently drop
         # otherwise-legitimate additional shadow orders in the same log.
+        #
+        # R17-FLOWCONTROL: this loop no longer calls _try_signal (and
+        # therefore no eth_call) directly -- it runs on the event-loop
+        # thread and must stay fast. Each candidate pair is judged, filtered
+        # (staleness/risky-pool/persistent-gap), deduped, and handed off to
+        # the bounded quote-worker queue IF start_workers() was called
+        # (tools/shadow/runner.py's live entrypoint does this); otherwise
+        # (no worker pool running -- e.g. tools/shadow/replay.py, or an
+        # existing unit test constructing SignalPipeline directly without
+        # calling start_workers()) _dispatch_signal falls back to the exact
+        # pre-R17 synchronous behavior: judge -> quote -> write, all inline,
+        # so handle_log's return type/semantics (List[ShadowOrder] actually
+        # WRITTEN by this log) are UNCHANGED for every existing caller. Only
+        # the live runner opts into "handle_log returns [] because quoting
+        # now happens later, on a worker thread" -- see _dispatch_signal's
+        # docstring.
         orders: List[ShadowOrder] = []
         for other_key in self.pair_index.get(updated.pair, []):
             if other_key == updated.pool:
@@ -698,7 +1006,7 @@ class SignalPipeline:
             other_state = self.store.states.get(other_key)
             if other_state is None:
                 continue
-            order = self._try_signal(updated, other_state, log)
+            order = self._dispatch_signal(updated, other_state, log)
             if order is not None:
                 orders.append(order)
 
@@ -708,6 +1016,106 @@ class SignalPipeline:
         self._check_closing_watches_for_pool(updated.pool)
         self._sweep_still_open()
         return orders
+
+    def _dispatch_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
+        """
+        R17-FLOWCONTROL signal-intake path (event-loop thread, no network
+        I/O other than the synchronous-fallback branch below): judges the
+        pair, then applies -- in this fixed order -- the staleness drop
+        (spec item 2), risky-pool + persistent-gap classification (spec
+        items 4-5, gated by config.enable_risk_filtering so pre-existing
+        callers that never opt in see byte-for-byte unchanged behavior), and
+        dedup/coalesce (spec item 3) before handing off to the quote worker
+        queue.
+
+        Returns the ShadowOrder if one was written SYNCHRONOUSLY on this
+        call (only possible when no worker pool is running -- see
+        handle_log's docstring); returns None otherwise (dropped, coalesced,
+        queued-for-later-async-processing, or simply not a signal).
+        """
+        meta_a = self.watchlist[state_a.pool]
+        meta_b = self.watchlist[state_b.pool]
+        signal = self._judge(state_a, state_b, meta_a, meta_b)
+        if signal is None:
+            return None
+        self.stats.signals_detected += 1
+        if self.on_signal is not None:
+            self.on_signal(signal)
+
+        # ---- spec item 2: staleness -- drop BEFORE any eth_call. Provably
+        # a no-op for synchronous same-thread processing (signal.block_number
+        # = max(state_a.block_number, state_b.block_number), and state_a IS
+        # `updated` -- the log that just set self.last_known_block moments
+        # earlier in this same handle_log call -- so lag <= 0 whenever there
+        # is no queueing delay); only bites once dispatch is decoupled from
+        # processing time via the async worker queue below. ----
+        if self.last_known_block is not None:
+            lag = self.last_known_block - signal.block_number
+            if lag > self.config.max_signal_lag_blocks:
+                self.stats.signals_dropped_stale += 1
+                return None
+
+        # ---- spec items 4-5: risky-pool + persistent-gap classification.
+        # Gated behind enable_risk_filtering (default False) so this is
+        # fully inert for any caller that hasn't explicitly opted in (kept
+        # OFF by default for tools/shadow/replay.py and every pre-R17 unit
+        # test -- tools/shadow/runner.py's live entrypoint turns it on). ----
+        risk_reason: Optional[str] = None
+        if self.config.enable_risk_filtering:
+            meta_cheap = self.watchlist[signal.pool_cheap]
+            meta_expensive = self.watchlist[signal.pool_expensive]
+            risk_reason = classify_pool_risk(
+                meta_cheap, self.config.hook_allowlist, self.config.max_pool_fee_bps, self.config.low_activity_min_swaps,
+            ) or classify_pool_risk(
+                meta_expensive, self.config.hook_allowlist, self.config.max_pool_fee_bps, self.config.low_activity_min_swaps,
+            )
+            newly_flagged = self.gap_tracker.update(signal.pool_cheap, signal.pool_expensive, signal.block_number, signal.gap_bps)
+            if newly_flagged:
+                self.stats.persistent_gap_pairs_flagged += 1
+            if risk_reason is None and self.gap_tracker.is_flagged(signal.pool_cheap, signal.pool_expensive):
+                risk_reason = "PERSISTENT_GAP"
+            if risk_reason is not None:
+                self.stats.risky_pool_counts[risk_reason] = self.stats.risky_pool_counts.get(risk_reason, 0) + 1
+
+        if not self._workers:
+            # No worker pool running: exact pre-R17 synchronous path.
+            return self._try_signal(state_a, state_b, log, signal=signal, suspect_reason=risk_reason)
+
+        # ---- spec item 3: dedup/coalesce per (pool_cheap, pool_expensive,
+        # direction). With exactly two pools, "direction" (buy the cheap
+        # leg, sell the expensive leg) is already fully determined by WHICH
+        # pool is pool_cheap vs pool_expensive -- there is no additional
+        # independent direction axis to key on, so the 2-tuple below is the
+        # non-redundant equivalent of the spec's 3-tuple. ----
+        key = (signal.pool_cheap, signal.pool_expensive)
+        item = _QueueItem(
+            state_a=state_a, state_b=state_b, log=log, signal=signal,
+            suspect_reason=risk_reason, enqueued_monotonic=time.monotonic(),
+        )
+        outcome = self._queue.put(key, item)
+        if outcome == "coalesced":
+            self.stats.signals_coalesced += 1
+        elif outcome == "dropped_full":
+            self.stats.queue_dropped_full += 1
+        if self._queue.max_depth > self.stats.queue_max_depth:
+            self.stats.queue_max_depth = self._queue.max_depth
+        return None  # queued for async processing -- no order to return synchronously
+
+    def _judge(self, state_a: PoolState, state_b: PoolState, meta_a: Dict[str, Any], meta_b: Dict[str, Any]) -> Optional[MispriceSignal]:
+        """Pure (no stats/callback side effects) judge_pair invocation,
+        shared by _dispatch_signal (the normal live path) and _try_signal's
+        signal=None fallback (kept for direct/back-compat callers, e.g.
+        existing unit tests that call _try_signal(state_a, state_b, log)
+        without going through handle_log's queue at all)."""
+        kwargs: Dict[str, Any] = dict(
+            state_a=state_a, state_b=state_b,
+            fee_a_bps=fee_bps_for(meta_a), fee_b_bps=fee_bps_for(meta_b),
+            usd_volume_a=meta_a["usd_volume"], usd_volume_b=meta_b["usd_volume"],
+            min_pool_usd_volume=self.config.min_pool_usd_volume,
+        )
+        if self.config.max_excess_bps is not None:
+            kwargs["max_excess_bps"] = self.config.max_excess_bps
+        return judge_pair(**kwargs)
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
         """R16-LOCALQUOTE: LAZY, on-demand bootstrap -- only called for a
@@ -840,23 +1248,38 @@ class SignalPipeline:
                 counters["initialized"] += 1
         return counters
 
-    def _try_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
+    def _try_signal(
+        self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any],
+        signal: Optional[MispriceSignal] = None, suspect_reason: Optional[str] = None,
+    ) -> Optional[ShadowOrder]:
+        """
+        R17-FLOWCONTROL: now called from a quote-worker thread for the
+        normal live path (see _worker_loop) -- handle_log/_dispatch_signal
+        already judged the signal and decided suspect_reason BEFORE this was
+        even enqueued, so the `signal is not None` branch below does NOT
+        recompute or re-count it. `signal=None` is kept as a back-compat
+        fallback (judges internally, exactly like pre-R17) purely so
+        existing direct callers (unit tests calling _try_signal(state_a,
+        state_b, log) without going through handle_log's queue) keep working
+        unmodified.
+
+        suspect_reason (spec item 4): when not None, a successfully-quoted
+        order is written to suspect_orders.jsonl instead of
+        shadow_orders.jsonl and does NOT get a closing-watch registered /
+        governor-evaluated / counted into shadow_orders_written -- it is
+        still fully quoted (real eth_call cost, same as any other signal)
+        so its economics are still observable for human review, just not
+        mixed into the "real" shadow-order / WIN-LOSE-TIE population.
+        """
         meta_a = self.watchlist[state_a.pool]
         meta_b = self.watchlist[state_b.pool]
-        kwargs: Dict[str, Any] = dict(
-            state_a=state_a, state_b=state_b,
-            fee_a_bps=fee_bps_for(meta_a), fee_b_bps=fee_bps_for(meta_b),
-            usd_volume_a=meta_a["usd_volume"], usd_volume_b=meta_b["usd_volume"],
-            min_pool_usd_volume=self.config.min_pool_usd_volume,
-        )
-        if self.config.max_excess_bps is not None:
-            kwargs["max_excess_bps"] = self.config.max_excess_bps
-        signal = judge_pair(**kwargs)
         if signal is None:
-            return None
-        self.stats.signals_detected += 1
-        if self.on_signal is not None:
-            self.on_signal(signal)
+            signal = self._judge(state_a, state_b, meta_a, meta_b)
+            if signal is None:
+                return None
+            self.stats.signals_detected += 1
+            if self.on_signal is not None:
+                self.on_signal(signal)
 
         if not pair_is_priceable(signal.pair):
             self.stats.signals_skipped_unpriced += 1
@@ -944,7 +1367,14 @@ class SignalPipeline:
             if not quote.ok:
                 self.stats.quotes_failed += 1
                 bucket = classify_quote_fail_reason(quote.reason)
-                self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
+                # R17-FLOWCONTROL: this dict is now mutated from concurrent
+                # quote-worker threads -- a dict resize race here (unlike a
+                # lost `int += 1`) can raise, not just undercount, so this
+                # one gets the lock even though most other stats increments
+                # in this quote_mode branch deliberately do not (see
+                # SignalPipeline.__init__'s self._lock docstring).
+                with self._lock:
+                    self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
                 return None
             self.stats.quotes_ok += 1
 
@@ -990,20 +1420,35 @@ class SignalPipeline:
             quote_mode=self.config.quote_mode,
             local_quote_latency_ms=local_quote_latency_ms,
         )
-        self.writer.write(order)
-        self.stats.shadow_orders_written += 1
+        # R17-FLOWCONTROL (spec item 4): a suspect-classified signal is still
+        # fully quoted above (real cost, real economics) but is written to
+        # suspect_orders.jsonl instead, and does NOT register a closing
+        # watch / get governor-evaluated / count into shadow_orders_written
+        # or the WIN-LOSE-TIE population -- see _try_signal's docstring.
+        if suspect_reason is not None:
+            order.notes = (order.notes + f" SUSPECT:{suspect_reason}").strip()
+            with self._lock:
+                if self.suspect_writer is not None:
+                    self.suspect_writer.write(order)
+                self.stats.shadow_orders_suspect_written += 1
+            return order
+
+        with self._lock:
+            self.writer.write(order)
+            self.stats.shadow_orders_written += 1
 
         if self.governor is not None:
             order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"
             decision = self.governor.evaluate(order, order_id)
-            if decision.allowed:
-                self.stats.governor_allowed += 1
-            else:
-                self.stats.governor_rejected += 1
-            if decision.would_allow_if_live:
-                self.stats.governor_would_allow_if_live += 1
-            if decision.stop:
-                self.stats.governor_stopped += 1
+            with self._lock:
+                if decision.allowed:
+                    self.stats.governor_allowed += 1
+                else:
+                    self.stats.governor_rejected += 1
+                if decision.would_allow_if_live:
+                    self.stats.governor_would_allow_if_live += 1
+                if decision.stop:
+                    self.stats.governor_stopped += 1
 
         order_key = (order.detected_at_utc, order.target_block, order.pool_cheap, order.pool_expensive, order.direction)
         self._register_closing_watch(order_key, order)

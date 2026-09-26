@@ -26,13 +26,29 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Optional, Tuple
 
 # Robinhood-chain V4 PoolManager singleton -- verified identical to
 # tools.flash_simulation.V4_POOL_MANAGER_ADDRESS.
 V4_POOL_MANAGER_ADDRESS = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
 
 DEFAULT_MIN_POOL_USD_VOLUME = 1000.0
+
+# R17-FLOWCONTROL (2026-09-26): risky-pool policy. R17_ORDERS_FORENSICS_CN.md
+# found 330/333 (99.1%) of one shadow run's "shadow orders" were a single
+# artefact -- a persistent, never-closing ~65bps gap between a V4 pool with a
+# non-zero, low-activity (17 historical swaps) hook and 16 otherwise-normal
+# counterparty pools. These three classes are default-EXCLUDED from
+# shadow_orders.jsonl / WIN-LOSE-TIE stats (routed to suspect_orders.jsonl
+# instead, see pipeline.py) until a human has explicitly vetted the pool
+# (hook allowlist) or its activity/fee looks legitimate.
+ZERO_HOOK_ADDR = "0x0000000000000000000000000000000000000000"
+DEFAULT_MAX_POOL_FEE_BPS = 100.0
+DEFAULT_LOW_ACTIVITY_MIN_SWAPS = 50
+
+RISK_UNVERIFIED_HOOK = "UNVERIFIED_HOOK"
+RISK_HIGH_FEE = "HIGH_FEE"
+RISK_LOW_ACTIVITY = "LOW_ACTIVITY"
 
 
 def load_json(path: Path) -> Dict[str, Any]:
@@ -117,3 +133,76 @@ def watchlist_addresses_for_subscription(watchlist: Dict[str, Dict[str, Any]]) -
         else:
             addrs.append(key)
     return addrs, needs_v4
+
+
+def load_hook_allowlist(path: Optional[Path]) -> FrozenSet[str]:
+    """
+    R17-FLOWCONTROL: --hook-allowlist file format is one lowercase hook
+    address per line (blank lines / '#' comments ignored). Default (path is
+    None, or the file is empty) is an EMPTY allowlist -- i.e. every non-zero
+    V4 hook is UNVERIFIED_HOOK until explicitly added here by a human who
+    has actually vetted that hook contract's behavior.
+    """
+    if path is None:
+        return frozenset()
+    p = Path(path)
+    if not p.exists():
+        return frozenset()
+    out = set()
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip().lower()
+        if not line or line.startswith("#"):
+            continue
+        out.add(line)
+    return frozenset(out)
+
+
+def classify_pool_risk(
+    meta: Dict[str, Any],
+    hook_allowlist: FrozenSet[str] = frozenset(),
+    max_pool_fee_bps: float = DEFAULT_MAX_POOL_FEE_BPS,
+    low_activity_min_swaps: Optional[int] = DEFAULT_LOW_ACTIVITY_MIN_SWAPS,
+) -> Optional[str]:
+    """
+    Classifies ONE pool (a watchlist meta dict, as produced by
+    build_watchlist / read straight from pool_registry_v4keys.json) into one
+    of RISK_UNVERIFIED_HOOK / RISK_HIGH_FEE / RISK_LOW_ACTIVITY, or None if
+    the pool clears all three checks. Checked in this fixed priority order
+    (a pool can only ever carry ONE class here -- pipeline.py's suspect
+    routing only needs "is this pool risky at all", not a full multi-label
+    set; the first-matched reason is the one recorded):
+
+      1. RISK_UNVERIFIED_HOOK: is_v4 and hooks is a non-zero address NOT
+         present (lowercased) in hook_allowlist. A V4 pool with hooks==zero
+         address is exactly as trusted as a plain V3/V2 pool (no hook
+         logic can alter swap behavior) and never gets this label.
+      2. RISK_HIGH_FEE: this pool's own fee, in the SAME bps convention
+         tools.shadow.pipeline.fee_bps_for() uses (fee/100 for v3/v4,
+         V2 has no per-pool fee field here so it is never flagged),
+         exceeds max_pool_fee_bps.
+      3. RISK_LOW_ACTIVITY: registry's own "swap_events_count" field (see
+         data/pool_registry_v4keys.json) is present and below
+         low_activity_min_swaps. Absent field (older registry snapshot
+         without this column) => never flagged -- "if available" per spec,
+         not treated as zero.
+
+    low_activity_min_swaps=None disables check 3 entirely.
+    """
+    if meta.get("is_v4"):
+        hooks = str(meta.get("hooks") or "").lower()
+        if hooks and hooks != ZERO_HOOK_ADDR and hooks not in hook_allowlist:
+            return RISK_UNVERIFIED_HOOK
+
+    if meta.get("is_v4") or meta.get("is_v3"):
+        fee = meta.get("fee")
+        if fee is not None:
+            fee_bps = float(fee) / 100.0
+            if fee_bps > max_pool_fee_bps:
+                return RISK_HIGH_FEE
+
+    if low_activity_min_swaps is not None:
+        swap_count = meta.get("swap_events_count")
+        if swap_count is not None and int(swap_count) < low_activity_min_swaps:
+            return RISK_LOW_ACTIVITY
+
+    return None

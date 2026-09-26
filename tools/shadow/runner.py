@@ -66,8 +66,10 @@ from tools.shadow.pipeline import (  # noqa: E402
     DEFAULT_CLOSING_HORIZON_BLOCKS,
     aggregate_closing_verdicts_by_event,
 )
-from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
-from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
+from tools.shadow.pool_watchlist import (  # noqa: E402
+    build_watchlist, load_hook_allowlist, watchlist_addresses_for_subscription,
+)
+from tools.shadow.provider import DEFAULT_RATE_LIMIT_RPS, JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.seq_feed import SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import WsFeedRunner  # noqa: E402
@@ -173,6 +175,50 @@ def main() -> None:
                     help="R17-LOCALQUOTE-BOOTSTRAP: hard cap on eth_call requests/sec during the "
                          "eager bootstrap pass, kept well under Chainstack free-plan's 25 RPS ceiling "
                          "to leave headroom for the live per-signal quote/verify path.")
+    p.add_argument("--quote-worker-concurrency", type=int, default=2,
+                    help="R17-FLOWCONTROL: number of worker threads pulling quote work off the bounded "
+                         "signal queue (see --queue-maxsize) and calling the (blocking) eth_call quote "
+                         "path off the asyncio event loop. Default 2 -- see R17_FLOWCONTROL_CN.md for "
+                         "why this alone (moving eth_call off the loop) fixes the 403 avalanche "
+                         "R17_SHADOW_403_RCA_CN.md/R17_ORDERS_FORENSICS_CN.md found.")
+    p.add_argument("--queue-maxsize", type=int, default=500,
+                    help="R17-FLOWCONTROL: bounded signal-queue depth between signal-intake (event-loop "
+                         "thread) and the quote worker pool. A NEW (pool_cheap, pool_expensive) key past "
+                         "this depth is dropped (counted as queue_dropped_full), never blocks intake.")
+    p.add_argument("--rpc-rate-limit-rps", type=float, default=DEFAULT_RATE_LIMIT_RPS,
+                    help="R17-FLOWCONTROL: hard cap on eth_call/eth_getLogs/etc. requests/sec across the "
+                         "WHOLE process (every thread shares one token bucket in provider.py's "
+                         "JsonRpcHttpClient) -- kept under Chainstack free-plan's ~25 RPS ceiling.")
+    p.add_argument("--max-signal-lag-blocks", type=int, default=30,
+                    help="R17-FLOWCONTROL: drop a signal BEFORE any eth_call if the current known chain "
+                         "head is more than this many blocks past signal.block_number -- prevents "
+                         "quoting against a block old enough to hit Chainstack free-plan's ~100-150 "
+                         "block eth_call window (403) or to be economically stale either way.")
+    p.add_argument("--hook-allowlist", type=Path, default=None,
+                    help="R17-FLOWCONTROL: file of vetted V4 hook addresses (one per line, lowercase), "
+                         "exempting them from the UNVERIFIED_HOOK risky-pool class. Default: empty -- "
+                         "every non-zero V4 hook is UNVERIFIED_HOOK until a human explicitly vets it.")
+    p.add_argument("--max-pool-fee-bps", type=float, default=100.0,
+                    help="R17-FLOWCONTROL: a pool whose own fee (v3/v4) exceeds this is classified "
+                         "HIGH_FEE and routed to suspect_orders.jsonl instead of shadow_orders.jsonl.")
+    p.add_argument("--low-activity-min-swaps", type=int, default=50,
+                    help="R17-FLOWCONTROL: a pool whose registry swap_events_count is below this is "
+                         "classified LOW_ACTIVITY. Pass -1 to disable this check (some registry "
+                         "snapshots lack the field entirely, in which case it is already a no-op).")
+    p.add_argument("--persistent-gap-min-blocks", type=int, default=20,
+                    help="R17-FLOWCONTROL: a (pool_cheap, pool_expensive) pair whose gap_bps stays "
+                         "within --persistent-gap-tolerance-bps of its own recent value for more than "
+                         "this many CONSECUTIVE distinct blocks is flagged PERSISTENT_GAP (see "
+                         "R17_ORDERS_FORENSICS_CN.md's artefact-pool finding) and routed to suspect "
+                         "output from then on.")
+    p.add_argument("--persistent-gap-tolerance-bps", type=float, default=5.0,
+                    help="R17-FLOWCONTROL: tolerance band (bps) for the persistent-gap streak check above.")
+    p.add_argument("--disable-risk-filtering", action="store_true", default=False,
+                    help="R17-FLOWCONTROL: turn OFF risky-pool + persistent-gap suspect routing entirely "
+                         "(staleness drop and queue coalescing/bounding stay on either way) -- restores "
+                         "byte-for-byte pre-R17 shadow_orders.jsonl population. Off by default: this LIVE "
+                         "runner opts IN to risk filtering (unlike tools/shadow/replay.py, which never "
+                         "sets PipelineConfig.enable_risk_filtering at all).")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -252,7 +298,7 @@ def main() -> None:
     from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
 
     provider_config = load_provider_config(args.secrets_file)
-    http_client = JsonRpcHttpClient(provider_config)
+    http_client = JsonRpcHttpClient(provider_config, rate_limit_rps=args.rpc_rate_limit_rps)
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
 
@@ -271,12 +317,27 @@ def main() -> None:
         local_state_half_width_words=args.local_state_half_width_words,
         local_state_max_initialized_ticks_per_window=args.local_state_max_ticks_per_window,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
+        max_signal_lag_blocks=args.max_signal_lag_blocks,
+        queue_maxsize=args.queue_maxsize,
+        quote_worker_concurrency=args.quote_worker_concurrency,
+        hook_allowlist=load_hook_allowlist(args.hook_allowlist),
+        max_pool_fee_bps=args.max_pool_fee_bps,
+        low_activity_min_swaps=(None if args.low_activity_min_swaps < 0 else args.low_activity_min_swaps),
+        persistent_gap_min_consecutive_blocks=args.persistent_gap_min_blocks,
+        persistent_gap_tolerance_bps=args.persistent_gap_tolerance_bps,
+        enable_risk_filtering=not args.disable_risk_filtering,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
+    suspect_out_path = args.out.with_name(args.out.stem + ".suspect_orders.jsonl")
     pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config,
-                               closing_out_path=closing_out_path, governor=governor)
+                               closing_out_path=closing_out_path, governor=governor,
+                               suspect_out_path=suspect_out_path)
     print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
+    print(f"[*] R17-FLOWCONTROL suspect-order output: {suspect_out_path} "
+          f"(risk_filtering={'ON' if config.enable_risk_filtering else 'OFF'}, "
+          f"hook_allowlist_size={len(config.hook_allowlist)}, max_pool_fee_bps={config.max_pool_fee_bps}, "
+          f"low_activity_min_swaps={config.low_activity_min_swaps})")
 
     if args.quote_mode != "rpc" and args.local_state_eager_bootstrap_top_n > 0:
         eager_start = time.time()
@@ -295,6 +356,16 @@ def main() -> None:
 
     def on_new_head(block_number, received_ns):
         pipeline.on_new_head(block_number, received_ns)
+
+    # R17-FLOWCONTROL: start the quote worker pool BEFORE consuming any WS
+    # log -- once this runs, handle_log's per-signal quoting happens off
+    # the asyncio event loop (see pipeline.py's SignalPipeline docstring /
+    # start_workers()/_dispatch_signal). Never started for replay.py, which
+    # relies on the exact synchronous fallback path instead.
+    pipeline.start_workers()
+    print(f"[*] R17-FLOWCONTROL quote worker pool started: concurrency={args.quote_worker_concurrency} "
+          f"queue_maxsize={args.queue_maxsize} rpc_rate_limit_rps={args.rpc_rate_limit_rps} "
+          f"max_signal_lag_blocks={args.max_signal_lag_blocks}")
 
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")
@@ -327,6 +398,12 @@ def main() -> None:
     try:
         asyncio.run(_run_clocks())
     finally:
+        # R17-FLOWCONTROL: drain + stop the quote worker pool BEFORE
+        # finalizing remaining closing watches -- otherwise a worker thread
+        # could still be mid-registration of a new watch (or writing an
+        # order whose watch hasn't been registered yet) while
+        # finalize_all_remaining is walking self.closing_watches.
+        pipeline.stop_workers(timeout=30.0)
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
         writer.close()
@@ -334,6 +411,23 @@ def main() -> None:
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
         print(f"[*] http_client.request_count={http_client.request_count}")
+        print(f"[*] R17-FLOWCONTROL requests_by_method={json.dumps(http_client.request_count_by_method, sort_keys=True)} "
+              f"status_counts={json.dumps(http_client.status_counts, sort_keys=True)} "
+              f"retries_429={http_client.retries_429} "
+              f"rate_limit_waited_s_total={http_client.rate_limit_waited_s_total:.2f}")
+        peak_rps = (http_client.request_count / elapsed) if elapsed > 0 else 0.0
+        print(f"[*] R17-FLOWCONTROL queue_max_depth={pipeline.stats.queue_max_depth} "
+              f"signals_dropped_stale={pipeline.stats.signals_dropped_stale} "
+              f"signals_coalesced={pipeline.stats.signals_coalesced} "
+              f"queue_dropped_full={pipeline.stats.queue_dropped_full} "
+              f"worker_latency_p50_ms={pipeline.stats.worker_latency_p50_ms} "
+              f"worker_latency_p90_ms={pipeline.stats.worker_latency_p90_ms} "
+              f"worker_latency_samples={pipeline.stats.worker_latency_samples} "
+              f"mean_rps_over_run={peak_rps:.2f}")
+        print(f"[*] R17-FLOWCONTROL risky_pool_counts={json.dumps(pipeline.stats.risky_pool_counts, sort_keys=True)} "
+              f"persistent_gap_pairs_flagged={pipeline.stats.persistent_gap_pairs_flagged} "
+              f"shadow_orders_written={pipeline.stats.shadow_orders_written} "
+              f"shadow_orders_suspect_written={pipeline.stats.shadow_orders_suspect_written}")
         print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
               f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
         # R17-SHADOW-FEEDCLOCK: measurable-RU-usage requirement -- per-

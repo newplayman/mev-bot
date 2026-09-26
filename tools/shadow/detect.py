@@ -18,9 +18,9 @@ profit (that is tools/shadow/quote.py + tools/shadow/sizing.py).
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -133,3 +133,86 @@ def judge_pair(
         block_number=block_number,
         detected_local_monotonic_ns=detected_ns,
     )
+
+
+# R17-FLOWCONTROL persistent-gap guard (2026-09-26): R17_ORDERS_FORENSICS_CN.md
+# found 330/333 orders in one run came from ONE (pool_cheap, pool_expensive)
+# pair whose gap_bps sat in a narrow 59.2-70.3bps band across 247 distinct
+# blocks spanning almost the entire run and never closed -- a real arbable
+# gap should be closed by SOME trader within a bounded number of blocks, or
+# at minimum wander (get crossed by other counterparty pools, widen, narrow
+# unevenly) rather than sit dead-flat. A pair whose gap stays within a small
+# tolerance of its own first-seen value for many consecutive DISTINCT blocks
+# is flagged PERSISTENT_GAP and should be routed to suspect output (see
+# pipeline.py), not counted as a tradable shadow order, regardless of
+# whether its pools also clear the hook/fee/activity checks in
+# pool_watchlist.classify_pool_risk.
+DEFAULT_PERSISTENT_GAP_MIN_CONSECUTIVE_BLOCKS = 20
+DEFAULT_PERSISTENT_GAP_TOLERANCE_BPS = 5.0
+
+
+@dataclass
+class _GapStreak:
+    anchor_gap_bps: float
+    last_block: int
+    consecutive_blocks: int = 1
+    flagged: bool = False
+
+
+class GapStreakTracker:
+    """
+    Stateful, per-(pool_cheap, pool_expensive) tracker of "how many
+    consecutive distinct blocks has this pair's gap_bps stayed within
+    tolerance_bps of the streak's anchor value". A NEW block number for an
+    already-tracked pair either extends the streak (gap within tolerance of
+    the anchor) or resets it (gap moved outside tolerance -- the new value
+    becomes the new anchor); the SAME block number seen again (this pipeline
+    can re-judge a pair more than once per block, e.g. via a later log in
+    the same block updating one side again) is a no-op, since it is not a
+    new independent observation of "did the gap persist".
+
+    update() returns True the FIRST time a pair crosses
+    min_consecutive_blocks (subsequent updates on an already-flagged pair
+    keep returning True, but the pair is only counted once by the caller --
+    see pipeline.py's persistent_gap_flagged counter). Once a pair is
+    flagged it stays flagged even if a later block resets the raw streak
+    counter (a gap that has already proven itself a persistent artefact once
+    does not become trustworthy again just because it wobbled briefly) --
+    query is_flagged() to check this independent of update()'s return.
+    """
+
+    def __init__(
+        self,
+        min_consecutive_blocks: int = DEFAULT_PERSISTENT_GAP_MIN_CONSECUTIVE_BLOCKS,
+        tolerance_bps: float = DEFAULT_PERSISTENT_GAP_TOLERANCE_BPS,
+    ) -> None:
+        self.min_consecutive_blocks = min_consecutive_blocks
+        self.tolerance_bps = tolerance_bps
+        self._streaks: Dict[Tuple[str, str], _GapStreak] = {}
+        self._flagged_pairs: set = set()
+
+    def is_flagged(self, pool_cheap: str, pool_expensive: str) -> bool:
+        return (pool_cheap, pool_expensive) in self._flagged_pairs
+
+    def update(self, pool_cheap: str, pool_expensive: str, block_number: int, gap_bps: float) -> bool:
+        """Returns True only the FIRST call that pushes this pair over the
+        threshold (for one-time counting) -- use is_flagged() to check
+        "should this signal be routed as suspect right now" on every call,
+        including later ones for an already-flagged pair."""
+        key = (pool_cheap, pool_expensive)
+        streak = self._streaks.get(key)
+        if streak is None:
+            self._streaks[key] = _GapStreak(anchor_gap_bps=gap_bps, last_block=block_number)
+            return False
+        if block_number == streak.last_block:
+            return False  # same block re-observation: not a new data point
+        if abs(gap_bps - streak.anchor_gap_bps) <= self.tolerance_bps:
+            streak.consecutive_blocks += 1
+        else:
+            streak.anchor_gap_bps = gap_bps
+            streak.consecutive_blocks = 1
+        streak.last_block = block_number
+        if streak.consecutive_blocks > self.min_consecutive_blocks and key not in self._flagged_pairs:
+            self._flagged_pairs.add(key)
+            return True
+        return False
