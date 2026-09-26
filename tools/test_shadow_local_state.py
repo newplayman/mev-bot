@@ -265,3 +265,93 @@ def test_phantom_tick_liquidity_gross_zero_is_excluded_not_trusted():
     assert store.phantom_ticks_excluded == 0
     store.phantom_ticks_excluded += 1
     assert store.phantom_ticks_excluded == 1
+
+
+# ---------------------------------------------------------------------------
+# Raw-tick vs compressed-index ticks() key (coordinator-review follow-up,
+# 2026-09-26): THE actual root cause of the two wei-mismatches this task
+# spent three review rounds chasing. Uniswap V3/V4 core's ticks mapping is
+# keyed by the RAW tick (a multiple of tickSpacing); the tick/tickSpacing
+# "compressed index" is purely a TickBitmap word/bit-packing detail. A mock
+# client here proves _scan_v3_bitmap queries ticks(int24) with the RAW tick,
+# not the compressed index -- confirmed on real chain data (a
+# tick_spacing=200 pool: ticks(1675) [compressed] returned an all-zero
+# struct; ticks(335000) [[=1675*200, raw]) returned real non-zero data,
+# same pool, same block) but a tick_spacing=1 pool can never distinguish the
+# two (compressed==raw there), which is exactly why this went undetected
+# through this task's earlier real-chain cross-checks.
+# ---------------------------------------------------------------------------
+
+class _MockV3Client:
+    """Enough of a JSON-RPC client to drive LocalStateStore._scan_v3_bitmap
+    in isolation: one initialized compressed tick index, and a ticks()
+    responder that ONLY returns non-zero data for the RAW-tick argument --
+    any other argument (e.g. the buggy compressed-index argument) gets an
+    all-zero struct, exactly mirroring what real chain data does for a
+    tick_spacing != 1 pool."""
+
+    def __init__(self, tick_bitmap_word: int, tick_bitmap_value: int, raw_tick_with_data: int,
+                 liquidity_gross: int, liquidity_net: int):
+        from tools.shadow.local_state import SEL_TICKS, SEL_TICK_BITMAP
+        self._sel_tick_bitmap = SEL_TICK_BITMAP
+        self._sel_ticks = SEL_TICKS
+        self.tick_bitmap_word = tick_bitmap_word
+        self.tick_bitmap_value = tick_bitmap_value
+        self.raw_tick_with_data = raw_tick_with_data
+        self.liquidity_gross = liquidity_gross
+        self.liquidity_net = liquidity_net
+        self.ticks_call_args: list = []
+
+    def call_raw(self, method, params):
+        assert method == "eth_call"
+        data = params[0]["data"]
+        selector, arg_hex = data[:10], data[10:]
+        arg_int = int(arg_hex, 16)
+        # ABI int24/int16 args are sign-extended two's complement over 256 bits.
+        if arg_int >= (1 << 255):
+            arg_int -= (1 << 256)
+
+        if selector == self._sel_tick_bitmap:
+            if arg_int == self.tick_bitmap_word:
+                return {"ok": True, "result": "0x" + self.tick_bitmap_value.to_bytes(32, "big").hex()}
+            return {"ok": True, "result": "0x" + (0).to_bytes(32, "big").hex()}
+
+        if selector == self._sel_ticks:
+            self.ticks_call_args.append(arg_int)
+            if arg_int == self.raw_tick_with_data:
+                gross = self.liquidity_gross.to_bytes(32, "big")
+                net = (self.liquidity_net & ((1 << 128) - 1)).to_bytes(32, "big") if self.liquidity_net >= 0 else \
+                    ((1 << 256) + self.liquidity_net).to_bytes(32, "big")
+                # 8-word Tick.Info struct: liquidityGross, liquidityNet, then 6 more zero words.
+                body = gross + net + (0).to_bytes(32 * 6, "big")
+                return {"ok": True, "result": "0x" + body.hex()}
+            return {"ok": True, "result": "0x" + (0).to_bytes(32 * 8, "big").hex()}
+
+        return {"ok": False, "error": "unexpected call in mock"}
+
+
+def test_scan_v3_bitmap_queries_ticks_with_raw_tick_not_compressed_index():
+    tick_spacing = 200
+    compressed_idx = 1675          # bit 139 of word 6 -- matches the real chain case this bug was found on
+    raw_tick_with_data = compressed_idx * tick_spacing  # 335000
+    word, bit = 6, 139
+    assert word * 256 + bit == compressed_idx
+
+    client = _MockV3Client(
+        tick_bitmap_word=word, tick_bitmap_value=(1 << bit),
+        raw_tick_with_data=raw_tick_with_data, liquidity_gross=123456789, liquidity_net=-987654321,
+    )
+    store = LocalStateStore(half_width_words=1)
+    ticks, min_t, max_t = store._scan_v3_bitmap(client, "0xpool", compressed_idx, tick_spacing, "latest")
+
+    # The buggy version queried ticks(1675) (compressed) and got all-zero
+    # back, so the tick never made it into the dict at all.
+    assert raw_tick_with_data in ticks, (
+        f"ticks dict missing {raw_tick_with_data} -- got {ticks}; "
+        f"ticks() was called with {client.ticks_call_args} (should include the RAW tick {raw_tick_with_data})"
+    )
+    assert ticks[raw_tick_with_data] == -987654321
+    assert store.phantom_ticks_excluded == 0
+    # Decisive: the compressed index must NOT be the (only) argument used.
+    assert raw_tick_with_data in client.ticks_call_args
+    assert compressed_idx not in client.ticks_call_args or compressed_idx == raw_tick_with_data

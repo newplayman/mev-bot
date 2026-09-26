@@ -43,27 +43,28 @@ Two RPC touch points only, both BOOTSTRAP/refresh, never per-signal:
     separate, V3-specific finding first (see below) and ran out before
     reaching this V4-specific check. Still an open item.
 
-  - OPEN FINDING, V3-specific (coordinator follow-up, same day): while
-    root-causing two near-exact ("parts per million") wei mismatches in
-    tools/shadow/verify_local_quote.py's replay, found at least one REAL,
-    reproducible case on a canonical `uniswap_v3`-venue pool (factory
-    0x1f7d7550b1b028f7571e69a784071f0205fd2efa) where tickBitmap(int16)
-    reports a bit SET for a compressed tick index, but ticks(int24) for
-    that exact index returns an ALL-ZERO 8-word struct (liquidityGross=0,
-    liquidityNet=0, ...) at the identical block. In a correctly-behaving
-    Uniswap V3 pool these two states should never coincide (Tick.clear()
-    flips the bitmap bit back to 0 in the same transaction liquidityGross
-    returns to 0). Confirmed NOT an ABI/selector bug: the ticks() response
-    is exactly the expected 256-byte (8-word) length, and a step-by-step
-    replay of the affected swap showed the FIRST segment (up to this
-    tick's price) matches the official on-chain QuoterV2 EXACTLY, while
-    the SECOND segment (after "crossing" this all-zero tick, using
-    liquidityNet=0 i.e. no change) does not -- consistent with this
-    module treating a phantom/misread tick as a real crossing boundary
-    and mis-splitting one continuous fee-rounding step into two. Root
-    cause (bitmap decode bug in this module vs. a genuine RH-chain/fork
-    data anomaly at that factory) NOT isolated before this round's CU
-    budget ran out -- flagged for the next round rather than guessed at.
+  - RESOLVED, V3/V4 (coordinator follow-up, 2026-09-26): the two near-exact
+    ("parts per million") wei mismatches this task originally reported were
+    traced to a real bug in THIS module, not a chain/fork data anomaly.
+    Uniswap V3/V4 core's `mapping(int24 => Tick.Info) ticks` is keyed by
+    the RAW tick (a multiple of tickSpacing) -- the tick/tickSpacing
+    "compressed index" is an implementation detail INTERNAL to
+    TickBitmap's word/bit packing only, never the ticks() mapping's own
+    key. This module's `ticks` dict was already correctly keyed by raw
+    tick everywhere it was CONSUMED (`ticks[idx * tick_spacing] = ...`),
+    but the eth_call/extsload argument used to POPULATE it was passing the
+    compressed index directly -- e.g. `ticks(1675)` instead of
+    `ticks(1675 * 200 = 335000)` for a tick_spacing=200 pool. This went
+    undetected by every earlier check because tick_spacing=1 pools have
+    compressed==raw (no observable difference), including this task's very
+    first successful real-chain cross-check against QuoterV2. Confirmed by
+    direct experiment: `ticks(1675)` (compressed) returned an all-zero
+    struct while `ticks(335000)` (raw), same pool, same block, returned
+    real non-zero liquidityGross/liquidityNet -- not a fork/fabricated-
+    layout deviation, and not the negative-tick sign-handling bug an
+    earlier round of this review also checked (and correctly found
+    innocent). Fixed in both _scan_v3_bitmap (eth_call argument) and
+    _scan_v4_bitmap (extsload storage-slot key derivation).
 
 Incremental updates (the actual point of "local"): apply_v3_mint(),
 apply_v3_burn(), apply_v4_modify_liquidity() are PURE, ZERO-NETWORK
@@ -301,7 +302,30 @@ class LocalStateStore:
 
         phantom_count = 0
         for idx in initialized_indices:
-            arg = (idx & ((1 << 256) - 1)).to_bytes(32, "big").hex()
+            # ROOT CAUSE FOUND (coordinator-review follow-up, 2026-09-26):
+            # Uniswap V3 core's `mapping(int24 => Tick.Info) public ticks`
+            # is keyed by the RAW tick (a multiple of tickSpacing) -- the
+            # tick/tickSpacing "compressed index" is an implementation
+            # detail INTERNAL to TickBitmap's word/bit packing only; outside
+            # TickBitmap, the pool always operates in raw-tick space (this
+            # module's own `ticks` dict was ALREADY keyed by raw tick
+            # everywhere else -- `ticks[idx * tick_spacing] = ...` below,
+            # and tools.wp3_precision_quotes.py's independently-written
+            # reference engine's ticks_data was raw-tick-keyed from the
+            # start). The bug was narrowly in THIS eth_call's own argument:
+            # it was passing the compressed `idx` straight to `ticks(int24)`
+            # instead of the raw tick `idx * tick_spacing`. This went
+            # unnoticed by every earlier cross-check because tick_spacing=1
+            # pools have compressed==raw (no observable difference), and
+            # this task's very first passing real-chain comparison happened
+            # to be a tick_spacing=1 pool. Confirmed empirically per the
+            # coordinator's suggested test: `ticks(1675)` (compressed) on a
+            # tick_spacing=200 pool returns an all-zero struct, while
+            # `ticks(335000)` (raw = 1675*200) on the SAME pool, SAME block,
+            # returns real non-zero liquidityGross/liquidityNet -- this was
+            # never a fork/factory-specific storage-layout deviation.
+            raw_tick = idx * tick_spacing
+            arg = (raw_tick & ((1 << 256) - 1)).to_bytes(32, "big").hex()
             calldata = SEL_TICKS + arg
             raw = _eth_call(client, pool_addr, calldata, block_ref)
             self.bootstrap_calls += 1
@@ -314,28 +338,15 @@ class LocalStateStore:
             # return encoding, unlike storage packing).
             liquidity_gross = int.from_bytes(data[0:32], "big")
             liquidity_net = _to_signed(int.from_bytes(data[32:64], "big"), 128)
-            # OPEN FINDING (coordinator-review follow-up, 2026-09-26): on a
-            # small number of real RH-chain V3 pools (same factory as many
-            # working pools -- confirmed NOT a selector/ABI/negative-tick
-            # bug in this module: verified against a real WETH/USDG pool
-            # with negative-tick, non-zero liquidityNet data extracted
-            # correctly), tickBitmap(int16) reports a bit SET for a
-            # compressed tick index while ticks(int24) for that EXACT index,
-            # same block, returns an all-zero struct (liquidityGross==0) --
-            # a state that should be impossible in a correctly-behaving
-            # Uniswap V3 pool (Tick.clear() flips the bitmap bit in the same
-            # transaction liquidityGross returns to 0). Root cause (a rare
-            # on-chain data/contract inconsistency, possibly specific to
-            # this chain's V3 fork) not isolated. FAIL SAFE rather than
-            # silently treating it as "liquidityNet=0, no real change" (which
-            # produced this task's originally-reported "few ppm off" wei
-            # mismatches): skip adding this index to `ticks` at all, so the
-            # swap loop either finds the next REAL initialized tick or hits
-            # STATE_RANGE_INCOMPLETE -- an honest failure, not a wrong number.
+            # Defensive fallback kept regardless: with the correct raw-tick
+            # key, a bitmap-flagged tick reading back liquidityGross==0
+            # would now be a genuine anomaly (not this module's own
+            # argument bug) -- still excluded rather than trusted with a
+            # fabricated liquidityNet=0, per the same fail-safe reasoning.
             if liquidity_gross == 0:
                 phantom_count += 1
                 continue
-            ticks[idx * tick_spacing] = liquidity_net
+            ticks[raw_tick] = liquidity_net
         self.phantom_ticks_excluded += phantom_count
 
         lo_word = center_word - self.half_width_words
@@ -413,7 +424,12 @@ class LocalStateStore:
 
         phantom_count = 0
         for idx in initialized_indices:
-            key = _int24_word(idx)
+            # SAME ROOT CAUSE AS _scan_v3_bitmap (see that method's comment
+            # for the full writeup): v4-core's `mapping(int24 => TickInfo)
+            # ticks` is ALSO keyed by the RAW tick, not the compressed
+            # tick/tickSpacing index used for TickBitmap's word/bit packing.
+            raw_tick = idx * tick_spacing
+            key = _int24_word(raw_tick)
             slot = _keccak256(key + ticks_base_slot)
             raw = self._extsload(client, pool_manager_addr, slot, block_ref)
             self.bootstrap_calls += 1
@@ -426,12 +442,11 @@ class LocalStateStore:
             # consecutively and together fill exactly one 256-bit word).
             liquidity_gross = word_val & ((1 << 128) - 1)
             liquidity_net = _to_signed((word_val >> 128) & ((1 << 128) - 1), 128)
-            # Same defensive check as _scan_v3_bitmap -- see that method's
-            # comment for the full writeup of this open finding.
+            # Defensive fallback kept regardless -- see _scan_v3_bitmap.
             if liquidity_gross == 0:
                 phantom_count += 1
                 continue
-            ticks[idx * tick_spacing] = liquidity_net
+            ticks[raw_tick] = liquidity_net
         self.phantom_ticks_excluded += phantom_count
 
         lo_word = center_word - self.half_width_words
