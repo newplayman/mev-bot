@@ -54,6 +54,13 @@ impl_b35490d6 = { address = "0xb35490d6f9163de4f80d88dc75c3516eb64c5ae2", source
 # Minimal Flash Arbitrage Contract (local simulation state override target)
 minimal_flash_arb = { address = "0xdeadbeef00000000000000000000000000000001", source = "Local state-override target address in tools/flash_simulation.py" }
 
+# ArbExecutorV1 historical-replay verification: fixed placeholder "owner" address used ONLY
+# as the eth_call "from" field + storage-slot-0 override value in tools/exec0_verify_replay.py,
+# so the read-only eth_call simulation satisfies ArbExecutorV1's onlyOwner check. Never a real
+# on-chain entity, never deployed, never signed for; picked as an obviously-synthetic address
+# distinct from the TARGET_ADDR simulation target above (sim_override_4663).
+exec0_owner_placeholder = { address = "0x00000000000000000000000000000000000000a1", source = "Read-only eth_call state-override owner placeholder in tools/exec0_verify_replay.py (R16-EXEC0)" }
+
 # State override simulation contract address for Chain ID 4663
 sim_override_4663 = { address = "0x0000000000000000000000000000000000004663", source = "State override contract address for chain 4663" }
 
@@ -190,3 +197,32 @@ mock_fp_user = { address = "0x39381df3790d5ea056183d68e728700912fa16d3", source 
 mock_v4_pool_id = { hash = "0x7e51b5caa723dbfbec8c849933d88c27d536809c8fd7ac417512415ef179f7e4", source = "Mock V4 poolId in opportunity_radar.py" }
 mock_dummy_pool_1 = { address = "0x3456789012345678901234567890123456789012", source = "Mock pool in opportunity_radar.py" }
 mock_dummy_pool_2 = { address = "0x9999999999999999999999999999999999999999", source = "Mock pool in opportunity_radar.py" }
+
+# Arbitrum Nitro/Orbit ArbSys precompile, fixed address 100 decimal on every Arbitrum-derived
+# chain including RH. Official Arbitrum docs: https://docs.arbitrum.io/build-decentralized-apps/arbitrum-vs-ethereum/block-numbers-and-time
+# On-chain confirmed 2026-09-26: eth_getCode returns 0xfe (native precompile marker, not real bytecode).
+arbsys_precompile = { address = "0x0000000000000000000000000000000000000064", source = "Arbitrum Nitro/Orbit ArbSys precompile (fixed address 100 decimal), used by ArbExecutorV1 for arbBlockNumber()" }
+
+# GrossProfitProbe simulation-only harness (R16-EXEC0 round-2 review): fixed placeholder address
+# used ONLY as the state-override injection target for a read-only gross-profit-diff eth_call
+# in tools/exec0_verify_round2.py. Never deployed, never signed for.
+exec0_probe_placeholder = { address = "0x00000000000000000000000000000000000000a2", source = "Read-only eth_call state-override GrossProfitProbe target in tools/exec0_verify_round2.py (R16-EXEC0 round 2)" }
+
+# MaliciousV3Pool simulation-only harness (R16-EXEC0 F1 security fix verification, EXECREVIEW_R16.md
+# finding F1/High): fixed placeholder address used ONLY as the state-override injection target for
+# a fake V3-style pool whose swap() callback demands an unauthorized token/amount, proving the F1 fix
+# in ArbExecutorV1._handleV3Callback reverts such a callback. Never deployed, never signed for.
+exec0_f1_malicious_pool_placeholder = { address = "0x00000000000000000000000000000000000000a3", source = "Read-only eth_call state-override MaliciousV3Pool target in tools/exec0_verify_f1.py (R16-EXEC0 F1 fix verification)" }
+
+# Pre-F1 (vulnerable) ArbExecutorV1 comparison target (R16-EXEC0 F1 fix verification): fixed
+# placeholder address used ONLY as the state-override injection target for the PRE-FIX contract
+# bytecode (commit a6879a3), to show the specific code path the F1 fix closed. Never deployed,
+# never signed for, never the real ArbExecutorV1 target address.
+exec0_f1_old_contract_placeholder = { address = "0x00000000000000000000000000000000000000a4", source = "Read-only eth_call state-override pre-F1 ArbExecutorV1 comparison target in tools/exec0_verify_f1.py (R16-EXEC0 F1 fix verification)" }
+
+# MaliciousV3PoolDoubleCall simulation-only harness (R16-EXEC0 F1 follow-up fix verification,
+# coordinator re-review of commit acc22d7): fixed placeholder address used ONLY as the
+# state-override injection target for a fake V3-style pool that calls back TWICE within a single
+# swap(), proving the follow-up fix (clearing _expectedV3MaxPay on first accepted payment) rejects
+# the second reentrant callback. Never deployed, never signed for.
+exec0_f1_malicious_pool_doublecall_placeholder = { address = "0x00000000000000000000000000000000000000a5", source = "Read-only eth_call state-override MaliciousV3PoolDoubleCall target in tools/exec0_verify_f1.py (R16-EXEC0 F1 follow-up fix verification)" }

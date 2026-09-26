@@ -68,11 +68,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
+from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
-from tools.shadow.quote import quote_signal  # noqa: E402
+from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
@@ -253,6 +254,10 @@ class PipelineStats:
     cu_used: int = 0
     first_block: Optional[int] = None
     last_block: Optional[int] = None
+    governor_allowed: int = 0
+    governor_rejected: int = 0
+    governor_would_allow_if_live: int = 0
+    governor_stopped: int = 0
     # R16-SHADOW-OHIO in-process reconciliation counters
     closing_watches_registered: int = 0
     closing_watches_resolved_win: int = 0
@@ -370,6 +375,7 @@ class SignalPipeline:
         config: PipelineConfig,
         on_signal: Optional[Any] = None,
         closing_out_path: Optional[Path] = None,
+        governor: Optional[Governor] = None,
     ) -> None:
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
@@ -386,6 +392,7 @@ class SignalPipeline:
         # (both use the identical gap_bps/hurdle_bps/excess_bps judge), since
         # only a CU-budget-limited fraction of signals ever reach quote_signal.
         self.on_signal = on_signal
+        self.governor = governor
 
         # R16-SHADOW-OHIO in-process reconciliation state
         self.block_time_table = BlockLocalTimeTable()
@@ -689,6 +696,7 @@ class SignalPipeline:
             size_asset=net.size_asset, flashloan_asset=net.size_asset,
             flashloan_amount_wei=quote.size_quote_units, flashloan_cap_wei=net.flashloan_cap_wei,
             gross_profit_usd=net.gross_profit_usd, gas_cost_usd=net.gas_cost_usd,
+            gas_estimate_units=DEFAULT_MEDIAN_GAS_USED, gas_price_wei=self.config.base_fee_wei,
             tax_cost_usd=net.tax_cost_usd, est_net_profit_usd=net.net_profit_usd,
             exec_sim_arb_v4_calldata=calldata,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
@@ -697,6 +705,18 @@ class SignalPipeline:
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+
+        if self.governor is not None:
+            order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"
+            decision = self.governor.evaluate(order, order_id)
+            if decision.allowed:
+                self.stats.governor_allowed += 1
+            else:
+                self.stats.governor_rejected += 1
+            if decision.would_allow_if_live:
+                self.stats.governor_would_allow_if_live += 1
+            if decision.stop:
+                self.stats.governor_stopped += 1
 
         order_key = (order.detected_at_utc, order.target_block, order.pool_cheap, order.pool_expensive, order.direction)
         self._register_closing_watch(order_key, order)
