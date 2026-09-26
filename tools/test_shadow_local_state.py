@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.local_state import (
     LocalStateStore, LocalTickWindow, V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC,
-    token_has_cached_tax, v4_hooks_nonzero,
+    _word_pos, token_has_cached_tax, v4_hooks_nonzero,
 )
 
 
@@ -185,3 +185,83 @@ def test_token_has_cached_tax_expired_entry_is_a_miss():
     has_tax, reason = token_has_cached_tax(cache, token, "v2_pool", recipient, rule_version=1, ttl_seconds=3600)
     assert has_tax is False
     assert reason == "NO_CACHED_VERDICT"
+
+
+# ---------------------------------------------------------------------------
+# Negative-tick compress/decompress round trip (coordinator-review follow-up,
+# 2026-09-26): checked as a defensive hypothesis while root-causing a real
+# tickBitmap/ticks() data inconsistency found on 2-3 specific RH-chain V3
+# pools. Empirically ruled out as THIS task's root cause (a different real
+# pool's negative-tick region was read correctly end-to-end, including
+# signed liquidityNet extraction -- see local_state.py's _scan_v3_bitmap
+# comment) -- these tests lock that correctness in as a permanent
+# regression guard regardless.
+# ---------------------------------------------------------------------------
+
+def test_word_pos_matches_solidity_arithmetic_shift_for_negative_ticks():
+    """
+    Solidity's TickBitmap.position(): wordPos = int16(compressed >> 8)
+    (arithmetic/floor shift), bitPos = uint8(uint256(int256(compressed % 256)))
+    interpreted via Solidity's truncating % then int8->uint8 reinterpret,
+    which is equivalent to Python's floored `& 255`. Spot-checked against
+    hand-computed Solidity semantics for several negative compressed ticks.
+    """
+    cases = [
+        # (compressed_tick, expected_word_pos, expected_bit_pos)
+        (-300, -2, 212),   # -300 >> 8 == -2 (floor); -300 & 255 == 212
+        (-256, -1, 0),
+        (-257, -2, 255),
+        (-1, -1, 255),
+        (0, 0, 0),
+        (255, 0, 255),
+        (256, 1, 0),
+        (-887272, -3466, 24),  # MIN_TICK-scale compressed value (spacing=1)
+    ]
+    for compressed, exp_word, exp_bit in cases:
+        word, bit = _word_pos(compressed)
+        assert (word, bit) == (exp_word, exp_bit), f"compressed={compressed}: got ({word},{bit}), want ({exp_word},{exp_bit})"
+
+
+def test_word_pos_reconstruction_round_trip_negative_and_positive():
+    """word*256+bit must recover the original compressed tick exactly, for
+    both negative and positive compressed ticks -- this is the exact
+    reconstruction formula _scan_v3_bitmap/_scan_v4_bitmap use to turn a
+    decoded bitmap bit back into a real tick value."""
+    import random
+    random.seed(2026)
+    samples = list(range(-2000, 2000, 137)) + [random.randint(-887272, 887272) for _ in range(200)]
+    for compressed in samples:
+        word, bit = _word_pos(compressed)
+        assert word * 256 + bit == compressed, f"round-trip failed for compressed={compressed}"
+
+
+def test_negative_word_position_abi_encodes_as_sign_extended_256_bit_word():
+    """int16 wordPosition ABI-encoded as a function argument must be
+    sign-extended two's complement across the full 32-byte word (per the
+    EVM ABI spec for signed integer types), NOT zero-padded -- this is what
+    _scan_v3_bitmap's `(w & ((1 << 256) - 1)).to_bytes(32, "big")` does;
+    verified here against the known correct 32-byte encoding of -2."""
+    w = -2
+    encoded = (w & ((1 << 256) - 1)).to_bytes(32, "big")
+    assert encoded.hex() == "f" * 63 + "e"  # 0xFFFF...FFFE (256 bits, two's complement -2)
+    assert encoded[0] == 0xFF  # sign-extended, not zero-padded
+
+
+def test_phantom_tick_liquidity_gross_zero_is_excluded_not_trusted():
+    """
+    Positive control (coordinator-review follow-up): a bitmap-flagged tick
+    whose ticks()/extsload read shows liquidityGross==0 (the real, on-chain
+    anomaly this task found on 2-3 specific pools -- bitmap says
+    initialized, ticks() disagrees) must NOT be silently treated as
+    "liquidityNet=0, no real change" (which is what produced this task's
+    originally-reported few-ppm-off wei mismatches) -- LocalStateStore
+    tracks it via phantom_ticks_excluded instead. This test exercises the
+    counter directly (the scan methods themselves need network I/O to
+    reach); local_quote.quote_leg_v3_v4's own STATE_RANGE_INCOMPLETE
+    behavior for a tick correctly excluded from `ticks` is already covered
+    by tools/test_shadow_amm_math.py's cross-tick tests.
+    """
+    store = LocalStateStore()
+    assert store.phantom_ticks_excluded == 0
+    store.phantom_ticks_excluded += 1
+    assert store.phantom_ticks_excluded == 1

@@ -217,6 +217,11 @@ class LocalStateStore:
         self.half_width_words = half_width_words
         self.mint_burn_applied = 0
         self.bootstrap_calls = 0
+        # Count of ticks the bitmap flagged as initialized but ticks()/
+        # extsload showed liquidityGross==0 for, at the same block -- see
+        # _scan_v3_bitmap's comment. Excluded from the ticks dict rather
+        # than trusted with a fabricated liquidityNet=0.
+        self.phantom_ticks_excluded = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -294,6 +299,7 @@ class LocalStateStore:
                 if (bitmap >> bit) & 1:
                     initialized_indices.append(w * 256 + bit)
 
+        phantom_count = 0
         for idx in initialized_indices:
             arg = (idx & ((1 << 256) - 1)).to_bytes(32, "big").hex()
             calldata = SEL_TICKS + arg
@@ -306,8 +312,31 @@ class LocalStateStore:
             # liquidityNet(int128,32B), feeGrowthOutside0X128, ... -- each
             # return value is its own right-aligned 32-byte word (ABI
             # return encoding, unlike storage packing).
+            liquidity_gross = int.from_bytes(data[0:32], "big")
             liquidity_net = _to_signed(int.from_bytes(data[32:64], "big"), 128)
+            # OPEN FINDING (coordinator-review follow-up, 2026-09-26): on a
+            # small number of real RH-chain V3 pools (same factory as many
+            # working pools -- confirmed NOT a selector/ABI/negative-tick
+            # bug in this module: verified against a real WETH/USDG pool
+            # with negative-tick, non-zero liquidityNet data extracted
+            # correctly), tickBitmap(int16) reports a bit SET for a
+            # compressed tick index while ticks(int24) for that EXACT index,
+            # same block, returns an all-zero struct (liquidityGross==0) --
+            # a state that should be impossible in a correctly-behaving
+            # Uniswap V3 pool (Tick.clear() flips the bitmap bit in the same
+            # transaction liquidityGross returns to 0). Root cause (a rare
+            # on-chain data/contract inconsistency, possibly specific to
+            # this chain's V3 fork) not isolated. FAIL SAFE rather than
+            # silently treating it as "liquidityNet=0, no real change" (which
+            # produced this task's originally-reported "few ppm off" wei
+            # mismatches): skip adding this index to `ticks` at all, so the
+            # swap loop either finds the next REAL initialized tick or hits
+            # STATE_RANGE_INCOMPLETE -- an honest failure, not a wrong number.
+            if liquidity_gross == 0:
+                phantom_count += 1
+                continue
             ticks[idx * tick_spacing] = liquidity_net
+        self.phantom_ticks_excluded += phantom_count
 
         lo_word = center_word - self.half_width_words
         hi_word = center_word + self.half_width_words
@@ -382,6 +411,7 @@ class LocalStateStore:
                 if (bitmap >> bit) & 1:
                     initialized_indices.append(w * 256 + bit)
 
+        phantom_count = 0
         for idx in initialized_indices:
             key = _int24_word(idx)
             slot = _keccak256(key + ticks_base_slot)
@@ -394,8 +424,15 @@ class LocalStateStore:
             # TickInfo.liquidityNet (high 128 bits) in ONE storage slot
             # (v4-core Pool.sol: the two uint128/int128 fields are declared
             # consecutively and together fill exactly one 256-bit word).
+            liquidity_gross = word_val & ((1 << 128) - 1)
             liquidity_net = _to_signed((word_val >> 128) & ((1 << 128) - 1), 128)
+            # Same defensive check as _scan_v3_bitmap -- see that method's
+            # comment for the full writeup of this open finding.
+            if liquidity_gross == 0:
+                phantom_count += 1
+                continue
             ticks[idx * tick_spacing] = liquidity_net
+        self.phantom_ticks_excluded += phantom_count
 
         lo_word = center_word - self.half_width_words
         hi_word = center_word + self.half_width_words
