@@ -61,6 +61,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -279,9 +280,19 @@ def recompute_leg(
 # Record extraction: a common shape from two very different source schemas
 # ---------------------------------------------------------------------------
 
-def records_from_radar_hourly(hourly_reports_dir: Path, max_records: Optional[int]) -> List[Dict[str, Any]]:
+def records_from_radar_hourly(
+    hourly_reports_dir: Path, max_records: Optional[int], min_file_timestamp: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    min_file_timestamp: e.g. "20260925T014000Z" -- only files whose embedded
+    timestamp (rh_radar_hourly_<timestamp>.json) sorts >= this are read, for
+    a "last N hours" style window (filenames are fixed-width ISO-ish
+    timestamps, so plain string comparison is a valid ordering).
+    """
     out: List[Dict[str, Any]] = []
     files = sorted(hourly_reports_dir.glob("rh_radar_hourly_*.json"), reverse=True)  # newest first
+    if min_file_timestamp is not None:
+        files = [f for f in files if f.name.split("hourly_", 1)[-1] >= min_file_timestamp]
     for f in files:
         try:
             doc = load_json(f)
@@ -313,6 +324,68 @@ def records_from_radar_hourly(hourly_reports_dir: Path, max_records: Optional[in
             if max_records is not None and len(out) >= max_records:
                 return out
     return out
+
+
+def stratify_and_sample(
+    records: List[Dict[str, Any]], registry: Dict[str, Any], sample_size: int, seed: int = 42,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    Coordinator-required sampling method (round-5 (d) task, 2026-09-26):
+    stratified random sampling by pool type, seed=42, documented here and
+    in the output JSON's `sampling_method` field rather than left implicit.
+
+    Stratifies by pool_a's OWN registry venue kind (v2/v3/v4) as a cheap,
+    PRE-PROCESSING approximation -- the true per-leg kind (leg1 vs leg2,
+    after direction-aware resolve_leg_order()) is only known once a record
+    is actually processed, and every sampled record still gets its exact
+    per-leg classification from verify_records() as before; this
+    stratification only decides WHICH records get pulled into the sample,
+    using an ordinary random.Random(seed).shuffle() within each stratum.
+    Splits the target sample_size as evenly as possible across the
+    non-empty strata, reallocating any leftover (e.g. because a small
+    stratum like "v2" ran out of records) to the other strata so the full
+    sample_size is used whenever enough records exist somewhere.
+    """
+    import random
+
+    strata: Dict[str, List[Dict[str, Any]]] = {"v2": [], "v3": [], "v4": [], "unknown": []}
+    for r in records:
+        meta = pool_meta_for(registry, r["pool_a"])
+        kind = venue_kind(meta) if meta else "unknown"
+        strata.setdefault(kind, []).append(r)
+
+    rng = random.Random(seed)
+    for bucket in strata.values():
+        rng.shuffle(bucket)
+
+    order = ["v2", "v3", "v4"]
+    n_nonempty = sum(1 for k in order if strata[k])
+    quota = sample_size // n_nonempty if n_nonempty else 0
+    sampled: List[Dict[str, Any]] = []
+    strata_report: Dict[str, Any] = {}
+    # Start leftover at the floor-division remainder too, so an
+    # unevenly-divisible sample_size (e.g. 5 // 3 == 1, remainder 2) doesn't
+    # silently under-fill the sample -- the remainder is redistributed by
+    # the same loop below as any per-stratum shortfall.
+    leftover = sample_size - quota * n_nonempty if n_nonempty else 0
+    for k in order:
+        take = min(quota, len(strata[k]))
+        sampled.extend(strata[k][:take])
+        strata_report[k] = {"population": len(strata[k]), "sampled": take}
+        leftover += quota - take
+    if leftover > 0:
+        for k in order:
+            already = strata_report[k]["sampled"]
+            more = min(leftover, len(strata[k]) - already)
+            if more > 0:
+                sampled.extend(strata[k][already:already + more])
+                strata_report[k]["sampled"] += more
+                leftover -= more
+            if leftover <= 0:
+                break
+    strata_report["unknown"] = {"population": len(strata["unknown"]), "sampled": 0}
+    rng.shuffle(sampled)
+    return sampled, strata_report
 
 
 def records_from_execb(execb_file: Path) -> List[Dict[str, Any]]:
@@ -502,7 +575,16 @@ def main() -> None:
     p.add_argument("--registry-file", type=Path, required=True, help="production data/pool_registry.json (read-only)")
     p.add_argument("--hourly-reports-dir", type=Path, required=True, help="production reports/audit8/rh_radar/hourly/ (read-only)")
     p.add_argument("--execb-file", type=Path, default=Path.home() / "r14_artifacts" / "execb" / "EXECB_R16.json")
-    p.add_argument("--max-radar-records", type=int, default=80)
+    p.add_argument("--max-radar-records", type=int, default=80,
+                    help="Ignored when --last-hours is set (that flag pulls ALL matching records, "
+                         "then --sample-size stratified-samples them).")
+    p.add_argument("--last-hours", type=float, default=None,
+                    help="Only read hourly report files whose embedded timestamp falls within this "
+                         "many hours of now (UTC) -- e.g. 24 for a 24h-scale rerun.")
+    p.add_argument("--sample-size", type=int, default=None,
+                    help="With --last-hours: stratified-random-sample (seed=42, see --sample-seed) "
+                         "down to at most this many radar-hourly records if the full window exceeds it.")
+    p.add_argument("--sample-seed", type=int, default=42)
     p.add_argument("--cu-budget", type=int, default=55000)
     p.add_argument("--half-width-words", type=int, default=4)
     p.add_argument("--out", type=Path, required=True, help="sandbox output path, e.g. ~/r14_artifacts/localquote/LOCALQUOTE_VERIFY_R16.json")
@@ -515,7 +597,28 @@ def main() -> None:
     registry = load_json(args.registry_file)
     v2_fee_table = load_v2_fee_table()
 
-    radar_records = records_from_radar_hourly(args.hourly_reports_dir, args.max_radar_records)
+    sampling_method = "none (--max-radar-records newest-first cap)"
+    strata_report = None
+    if args.last_hours is not None:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=args.last_hours)
+        min_file_timestamp = cutoff.strftime("%Y%m%dT%H%M%SZ")
+        radar_records_full = records_from_radar_hourly(args.hourly_reports_dir, None, min_file_timestamp)
+        if args.sample_size is not None and len(radar_records_full) > args.sample_size:
+            radar_records, strata_report = stratify_and_sample(
+                radar_records_full, registry, args.sample_size, seed=args.sample_seed,
+            )
+            sampling_method = (
+                f"stratified random sample (seed={args.sample_seed}) by pool_a's registry venue kind "
+                f"(v2/v3/v4), quota split as evenly as possible across non-empty strata with leftover "
+                f"reallocated -- see strata_report; population={len(radar_records_full)} over the last "
+                f"{args.last_hours}h of hourly reports (schema>=1.2), sampled_down_to={len(radar_records)}"
+            )
+        else:
+            radar_records = radar_records_full
+            sampling_method = f"full population, no sampling needed ({len(radar_records)} <= sample_size or no cap given)"
+    else:
+        radar_records = records_from_radar_hourly(args.hourly_reports_dir, args.max_radar_records)
+
     execb_records = records_from_execb(args.execb_file)
     all_records = execb_records + radar_records  # EXECB's fixed 49 first (explicit task requirement)
 
@@ -530,11 +633,13 @@ def main() -> None:
 
     verdict_line = build_verdict_line(result["per_kind"])
     output = {
-        "schema_version": "ats-r16-localquote-verify/1.0",
+        "schema_version": "ats-r16-localquote-verify/1.1",
         "generated_at_utc": time.time(),
         "elapsed_seconds": elapsed_s,
         "execb_records_available": len(execb_records),
         "radar_hourly_records_available": len(radar_records),
+        "sampling_method": sampling_method,
+        "strata_report": strata_report,
         "cu_consumed": client.cu_consumed,
         "cu_budget": args.cu_budget,
         "rpc_request_count": client.request_count,
