@@ -232,6 +232,19 @@ def main():
         help="Accepted for interface consistency (tax probe cache is not used here)",
     )
     parser.add_argument("--out", type=Path, required=True, help="Output JSON report file")
+    parser.add_argument(
+        "--quick-success-only",
+        action="store_true",
+        default=False,
+        help=(
+            "Default OFF (full behavior unchanged for comparability with prior runs). When set, "
+            "skips the low_bound/high_bound deviation-classification probes and the gas_estimate "
+            "call for every record, doing ONLY the zero_floor success/revert check. Reduces CU cost "
+            "from ~223 calls (~5,798 CU) to 60 calls (~1,560 CU), for rounds where only a binary "
+            "'did N/60 still succeed' regression check is needed and the full deviation-bound "
+            "classification was already established in a prior round."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -403,71 +416,77 @@ def main():
                         "revert_decoded": dec_rev,
                     }
 
-                # (b) minProfit = floor(0.995 * raw)
-                calldata_low = encode_execute_arb(
-                    leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
-                    direction, amount_in_int, low_raw, deadline, max_block_number
-                )
-                tx_low = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_low}
-                res_low = execute_rpc("eth_call", [tx_low, block_ref, state_override], ep_id, "low_bound")
-                low_ok = res_low.get("ok", False)
-                if low_ok:
-                    rec_probes["low_bound"] = {"ok": True, "result": res_low.get("result")}
+                if args.quick_success_only:
+                    deviation_bound = (
+                        "NOT_CLASSIFIED_QUICK_SUCCESS_ONLY_MODE" if sim_success_at_zero
+                        else "REVERTED_AT_ZERO_FLOOR"
+                    )
                 else:
-                    raw_rev, dec_rev = decode_revert_data(res_low.get("error"))
-                    rec_probes["low_bound"] = {
-                        "ok": False,
-                        "error": res_low.get("error"),
-                        "revert_raw": raw_rev,
-                        "revert_decoded": dec_rev,
-                    }
-
-                # (c) minProfit = ceil(1.005 * raw)
-                calldata_high = encode_execute_arb(
-                    leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
-                    direction, amount_in_int, high_raw, deadline, max_block_number
-                )
-                tx_high = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_high}
-                res_high = execute_rpc("eth_call", [tx_high, block_ref, state_override], ep_id, "high_bound")
-                high_ok = res_high.get("ok", False)
-                if high_ok:
-                    rec_probes["high_bound"] = {"ok": True, "result": res_high.get("result")}
-                else:
-                    raw_rev, dec_rev = decode_revert_data(res_high.get("error"))
-                    rec_probes["high_bound"] = {
-                        "ok": False,
-                        "error": res_high.get("error"),
-                        "revert_raw": raw_rev,
-                        "revert_decoded": dec_rev,
-                    }
-
-                # Determine deviation bound
-                if not sim_success_at_zero:
-                    deviation_bound = "REVERTED_AT_ZERO_FLOOR"
-                elif low_ok and not high_ok:
-                    deviation_bound = "[-0.5%, +0.5%]"
-                elif not low_ok and not high_ok:
-                    deviation_bound = "< -0.5%"
-                elif low_ok and high_ok:
-                    deviation_bound = "> +0.5%"
-                else:
-                    deviation_bound = "ANOMALOUS"
-
-                # Gas estimation if minProfit=0 succeeded
-                if sim_success_at_zero:
-                    res_gas = execute_rpc("eth_estimateGas", [tx_zero, block_ref, state_override], ep_id, "gas_estimate")
-                    if res_gas.get("ok"):
-                        gas_res = res_gas.get("result")
-                        gas_used = int(gas_res, 16) if isinstance(gas_res, str) else int(gas_res)
-                        rec_probes["gas_estimate"] = {"ok": True, "gas_used": gas_used}
+                    # (b) minProfit = floor(0.995 * raw)
+                    calldata_low = encode_execute_arb(
+                        leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
+                        direction, amount_in_int, low_raw, deadline, max_block_number
+                    )
+                    tx_low = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_low}
+                    res_low = execute_rpc("eth_call", [tx_low, block_ref, state_override], ep_id, "low_bound")
+                    low_ok = res_low.get("ok", False)
+                    if low_ok:
+                        rec_probes["low_bound"] = {"ok": True, "result": res_low.get("result")}
                     else:
-                        raw_rev, dec_rev = decode_revert_data(res_gas.get("error"))
-                        rec_probes["gas_estimate"] = {
+                        raw_rev, dec_rev = decode_revert_data(res_low.get("error"))
+                        rec_probes["low_bound"] = {
                             "ok": False,
-                            "error": res_gas.get("error"),
+                            "error": res_low.get("error"),
                             "revert_raw": raw_rev,
                             "revert_decoded": dec_rev,
                         }
+
+                    # (c) minProfit = ceil(1.005 * raw)
+                    calldata_high = encode_execute_arb(
+                        leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
+                        direction, amount_in_int, high_raw, deadline, max_block_number
+                    )
+                    tx_high = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_high}
+                    res_high = execute_rpc("eth_call", [tx_high, block_ref, state_override], ep_id, "high_bound")
+                    high_ok = res_high.get("ok", False)
+                    if high_ok:
+                        rec_probes["high_bound"] = {"ok": True, "result": res_high.get("result")}
+                    else:
+                        raw_rev, dec_rev = decode_revert_data(res_high.get("error"))
+                        rec_probes["high_bound"] = {
+                            "ok": False,
+                            "error": res_high.get("error"),
+                            "revert_raw": raw_rev,
+                            "revert_decoded": dec_rev,
+                        }
+
+                    # Determine deviation bound
+                    if not sim_success_at_zero:
+                        deviation_bound = "REVERTED_AT_ZERO_FLOOR"
+                    elif low_ok and not high_ok:
+                        deviation_bound = "[-0.5%, +0.5%]"
+                    elif not low_ok and not high_ok:
+                        deviation_bound = "< -0.5%"
+                    elif low_ok and high_ok:
+                        deviation_bound = "> +0.5%"
+                    else:
+                        deviation_bound = "ANOMALOUS"
+
+                    # Gas estimation if minProfit=0 succeeded
+                    if sim_success_at_zero:
+                        res_gas = execute_rpc("eth_estimateGas", [tx_zero, block_ref, state_override], ep_id, "gas_estimate")
+                        if res_gas.get("ok"):
+                            gas_res = res_gas.get("result")
+                            gas_used = int(gas_res, 16) if isinstance(gas_res, str) else int(gas_res)
+                            rec_probes["gas_estimate"] = {"ok": True, "gas_used": gas_used}
+                        else:
+                            raw_rev, dec_rev = decode_revert_data(res_gas.get("error"))
+                            rec_probes["gas_estimate"] = {
+                                "ok": False,
+                                "error": res_gas.get("error"),
+                                "revert_raw": raw_rev,
+                                "revert_decoded": dec_rev,
+                            }
 
             elif quote_type == "WETH":
                 deviation_bound = "UNKNOWN_NO_HISTORICAL_ETH_PRICE"
@@ -491,39 +510,40 @@ def main():
                         "revert_decoded": dec_rev,
                     }
 
-                # (b) minProfit = amount_in (high revert sanity probe)
-                calldata_high = encode_execute_arb(
-                    leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
-                    direction, amount_in_int, amount_in_int, deadline, max_block_number
-                )
-                tx_high = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_high}
-                res_high = execute_rpc("eth_call", [tx_high, block_ref, state_override], ep_id, "weth_high_revert_sanity")
-                if res_high.get("ok"):
-                    rec_probes["weth_high_revert_sanity"] = {"ok": True, "result": res_high.get("result")}
-                else:
-                    raw_rev, dec_rev = decode_revert_data(res_high.get("error"))
-                    rec_probes["weth_high_revert_sanity"] = {
-                        "ok": False,
-                        "error": res_high.get("error"),
-                        "revert_raw": raw_rev,
-                        "revert_decoded": dec_rev,
-                    }
-
-                # Gas estimate if zero_floor succeeded
-                if sim_success_at_zero:
-                    res_gas = execute_rpc("eth_estimateGas", [tx_zero, block_ref, state_override], ep_id, "gas_estimate")
-                    if res_gas.get("ok"):
-                        gas_res = res_gas.get("result")
-                        gas_used = int(gas_res, 16) if isinstance(gas_res, str) else int(gas_res)
-                        rec_probes["gas_estimate"] = {"ok": True, "gas_used": gas_used}
+                if not args.quick_success_only:
+                    # (b) minProfit = amount_in (high revert sanity probe)
+                    calldata_high = encode_execute_arb(
+                        leg_a["leg_bytes"], leg_b["leg_bytes"], tok_quote, tok_base,
+                        direction, amount_in_int, amount_in_int, deadline, max_block_number
+                    )
+                    tx_high = {"from": OWNER_ADDR, "to": TARGET_ADDR, "data": calldata_high}
+                    res_high = execute_rpc("eth_call", [tx_high, block_ref, state_override], ep_id, "weth_high_revert_sanity")
+                    if res_high.get("ok"):
+                        rec_probes["weth_high_revert_sanity"] = {"ok": True, "result": res_high.get("result")}
                     else:
-                        raw_rev, dec_rev = decode_revert_data(res_gas.get("error"))
-                        rec_probes["gas_estimate"] = {
+                        raw_rev, dec_rev = decode_revert_data(res_high.get("error"))
+                        rec_probes["weth_high_revert_sanity"] = {
                             "ok": False,
-                            "error": res_gas.get("error"),
+                            "error": res_high.get("error"),
                             "revert_raw": raw_rev,
                             "revert_decoded": dec_rev,
                         }
+
+                    # Gas estimate if zero_floor succeeded
+                    if sim_success_at_zero:
+                        res_gas = execute_rpc("eth_estimateGas", [tx_zero, block_ref, state_override], ep_id, "gas_estimate")
+                        if res_gas.get("ok"):
+                            gas_res = res_gas.get("result")
+                            gas_used = int(gas_res, 16) if isinstance(gas_res, str) else int(gas_res)
+                            rec_probes["gas_estimate"] = {"ok": True, "gas_used": gas_used}
+                        else:
+                            raw_rev, dec_rev = decode_revert_data(res_gas.get("error"))
+                            rec_probes["gas_estimate"] = {
+                                "ok": False,
+                                "error": res_gas.get("error"),
+                                "revert_raw": raw_rev,
+                                "revert_decoded": dec_rev,
+                            }
 
             else:
                 notes.append(f"Unexpected quote_type {quote_type}")
