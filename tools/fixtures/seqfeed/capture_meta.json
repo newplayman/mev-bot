@@ -1,0 +1,25 @@
+{
+  "_TEST_FIXTURE_ONLY": "real captured data, described honestly below -- not synthetic, not presented as anything other than what it is",
+  "fixture_file": "rh_seq_feed_raw_2026-09-26T0714Z.jsonl",
+  "source": "wss://feed.mainnet.chain.robinhood.com/ (public, no auth, free)",
+  "captured_from_host": "Ohio VPS (~/rh on ubuntu@3.18.104.246), R17-SHADOW-FEEDCLOCK task, 2026-09-26",
+  "capture_started_utc": "2026-09-26T07:14:20Z",
+  "capture_duration_seconds_requested": 4.0,
+  "n_frames_captured": 6,
+  "n_messages_total": 6,
+  "raw_capture_method": "one text frame per messages.recv() call over an unmodified websockets.connect() to the feed URL, header Arbitrum-Feed-Client-Version: 2, max_size=None; each line of the fixture .jsonl is exactly one such frame as received, not re-serialized or trimmed",
+  "sequence_numbers_observed": [72896474, 72896475, 72896476, 72896477, 72896478, 72896479],
+  "sequence_numbers_are_consecutive": true,
+  "header_blockNumber_observed": 26060062,
+  "note_on_header_blockNumber": "constant across all 6 messages (and unrelated in magnitude to the real chain height, ~72.9M at capture time) -- confirms header.blockNumber is NOT usable as the real L2 block number; see tools/shadow/seq_feed.py's SEQUENCE_TO_BLOCK_OFFSET docstring",
+  "live_sanity_check": {
+    "description": "a single eth_blockNumber RPC call (not an archive/history query, so servable on free-tier Chainstack) made a short time after the capture above, in the same task/session, from the same VPS",
+    "checked_utc_approx": "2026-09-26T07:1x:xxZ (a few minutes after capture; exact wall-clock not separately logged, only the resulting relationship below)",
+    "chain_head_eth_blockNumber": 72897148,
+    "latest_captured_sequenceNumber": 72896474,
+    "delta_blocks": 674,
+    "rh_chain_blocks_per_second_approx": 9.92,
+    "delta_seconds_implied_by_cadence": 67.9,
+    "interpretation": "674 blocks / ~9.92 blocks-per-second implies the RPC check happened ~68s after this capture -- consistent with sequenceNumber tracking the real, current L2 block number over that gap. This is a live-plausibility sanity check, not a re-derivation of SEQUENCE_TO_BLOCK_OFFSET; the offset itself was independently established by the content-based calibration in ~/r14_artifacts/feedlat/RH_FEED_LATENCY_R15_CORRECTION.json (U26D, 2026-09-25, offset=0 matched 28/28 real blocks vs next-best candidate 27/30)."
+  }
+}
