@@ -29,11 +29,41 @@ Two RPC touch points only, both BOOTSTRAP/refresh, never per-signal:
     module still reads V4 state via PoolManager.extsload directly (the
     approach r14_artifacts/toppair/rpc_probe.py already used and cross-
     validated for slot0/liquidity), rather than StateView's getSlot0()/
-    getLiquidity()/getTickBitmap()/getTickLiquidity() -- both should read
-    identical underlying storage, but this has NOT been cross-checked
-    field-for-field against StateView due to this task's CU budget. That
-    cross-check (StateView vs this module's extsload reads, same pool, same
-    block) is flagged as the natural next validation step, not yet done.
+    getLiquidity()/getTickBitmap()/getTickLiquidity().
+    CROSS-CHECKED (coordinator follow-up, same day): StateView.getSlot0()
+    and getLiquidity() were called directly for 5 real RESOLVED V4 pools and
+    compared field-for-field against this module's extsload reads at the
+    same block -- sqrtPriceX96, tick, and liquidity matched EXACTLY on
+    5/5 pools (see ~/r14_artifacts/localquote/STATEVIEW_CROSSCHECK_R16.json,
+    sandbox, not committed). This externally validates the POOLS_SLOT=6 /
+    slot0=+0 / liquidity=+3 portion of the offset table below.
+    getTickBitmap()/getTickLiquidity() (which would validate the ticks=+4 /
+    tickBitmap=+5 offsets used for the cross-tick liquidityNet map) were
+    NOT cross-checked -- this task's CU budget was exhausted investigating a
+    separate, V3-specific finding first (see below) and ran out before
+    reaching this V4-specific check. Still an open item.
+
+  - OPEN FINDING, V3-specific (coordinator follow-up, same day): while
+    root-causing two near-exact ("parts per million") wei mismatches in
+    tools/shadow/verify_local_quote.py's replay, found at least one REAL,
+    reproducible case on a canonical `uniswap_v3`-venue pool (factory
+    0x1f7d7550b1b028f7571e69a784071f0205fd2efa) where tickBitmap(int16)
+    reports a bit SET for a compressed tick index, but ticks(int24) for
+    that exact index returns an ALL-ZERO 8-word struct (liquidityGross=0,
+    liquidityNet=0, ...) at the identical block. In a correctly-behaving
+    Uniswap V3 pool these two states should never coincide (Tick.clear()
+    flips the bitmap bit back to 0 in the same transaction liquidityGross
+    returns to 0). Confirmed NOT an ABI/selector bug: the ticks() response
+    is exactly the expected 256-byte (8-word) length, and a step-by-step
+    replay of the affected swap showed the FIRST segment (up to this
+    tick's price) matches the official on-chain QuoterV2 EXACTLY, while
+    the SECOND segment (after "crossing" this all-zero tick, using
+    liquidityNet=0 i.e. no change) does not -- consistent with this
+    module treating a phantom/misread tick as a real crossing boundary
+    and mis-splitting one continuous fee-rounding step into two. Root
+    cause (bitmap decode bug in this module vs. a genuine RH-chain/fork
+    data anomaly at that factory) NOT isolated before this round's CU
+    budget ran out -- flagged for the next round rather than guessed at.
 
 Incremental updates (the actual point of "local"): apply_v3_mint(),
 apply_v3_burn(), apply_v4_modify_liquidity() are PURE, ZERO-NETWORK
