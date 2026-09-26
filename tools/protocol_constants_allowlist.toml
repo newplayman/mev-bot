@@ -192,3 +192,15 @@ arbsys_precompile = { address = "0x0000000000000000000000000000000000000064", so
 # used ONLY as the state-override injection target for a read-only gross-profit-diff eth_call
 # in tools/exec0_verify_round2.py. Never deployed, never signed for.
 exec0_probe_placeholder = { address = "0x00000000000000000000000000000000000000a2", source = "Read-only eth_call state-override GrossProfitProbe target in tools/exec0_verify_round2.py (R16-EXEC0 round 2)" }
+
+# MaliciousV3Pool simulation-only harness (R16-EXEC0 F1 security fix verification, EXECREVIEW_R16.md
+# finding F1/High): fixed placeholder address used ONLY as the state-override injection target for
+# a fake V3-style pool whose swap() callback demands an unauthorized token/amount, proving the F1 fix
+# in ArbExecutorV1._handleV3Callback reverts such a callback. Never deployed, never signed for.
+exec0_f1_malicious_pool_placeholder = { address = "0x00000000000000000000000000000000000000a3", source = "Read-only eth_call state-override MaliciousV3Pool target in tools/exec0_verify_f1.py (R16-EXEC0 F1 fix verification)" }
+
+# Pre-F1 (vulnerable) ArbExecutorV1 comparison target (R16-EXEC0 F1 fix verification): fixed
+# placeholder address used ONLY as the state-override injection target for the PRE-FIX contract
+# bytecode (commit a6879a3), to show the specific code path the F1 fix closed. Never deployed,
+# never signed for, never the real ArbExecutorV1 target address.
+exec0_f1_old_contract_placeholder = { address = "0x00000000000000000000000000000000000000a4", source = "Read-only eth_call state-override pre-F1 ArbExecutorV1 comparison target in tools/exec0_verify_f1.py (R16-EXEC0 F1 fix verification)" }
