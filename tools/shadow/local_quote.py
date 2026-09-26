@@ -257,8 +257,36 @@ def _quote_one_leg(
     fee_pips = int(pool_meta.get("fee", 0))
     tick_spacing = int(pool_meta.get("tickSpacing", 1) or 1)
 
+    # R17-LOCALQUOTE-BOOTSTRAP root cause: tools.shadow.amm_state.PoolState
+    # (state.sqrt_price_x96/tick/liquidity) is populated ONLY by observing a
+    # live Swap log on THIS EXACT pool (see amm_state.update_from_log) -- for
+    # a pool that has not itself swapped since this process started, those
+    # fields stay None indefinitely, even once local_state.py's bootstrap
+    # (init_v3_window/init_v4_window) has already fetched slot0()/liquidity()
+    # via eth_call for exactly this purpose and snapshotted them onto the
+    # LocalTickWindow itself (see that dataclass's docstring: "Snapshotted AT
+    # BOOTSTRAP TIME"). Before this fix, quote_leg_v3_v4 only ever looked at
+    # `state`, so a correctly-bootstrapped window with real ticks data was
+    # still reported as MISSING_V3V4_STATE and fell back to eth_call -- this
+    # was the dominant real-world fallback reason (LEG1_MISSING_V3V4_STATE,
+    # 384/639 signals in the pre-fix R17 smoke run). Prefer the live,
+    # continuously-updated state (freshest, reflects every swap since
+    # bootstrap); fall back to the window's own bootstrap-time snapshot
+    # (staler, refreshed every --local-state-refresh-interval-seconds) only
+    # when the live state has never been populated. All three fields are
+    # taken from the SAME source together (never mixed) so a quote is never
+    # computed from a live price paired with a stale window liquidity or
+    # vice versa.
+    if state.sqrt_price_x96 is not None and state.tick is not None and state.liquidity is not None:
+        sqrt_price_x96, tick, liquidity = state.sqrt_price_x96, state.tick, state.liquidity
+    elif (window.initialized and window.sqrt_price_x96 is not None
+          and window.tick is not None and window.liquidity is not None):
+        sqrt_price_x96, tick, liquidity = window.sqrt_price_x96, window.tick, window.liquidity
+    else:
+        sqrt_price_x96, tick, liquidity = state.sqrt_price_x96, state.tick, state.liquidity
+
     return quote_leg_v3_v4(
-        sqrt_price_x96=state.sqrt_price_x96, tick=state.tick, liquidity=state.liquidity,
+        sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
         fee_pips=fee_pips, tick_spacing=tick_spacing, window=window,
         zero_for_one=zero_for_one, amount_in=amount_in,
     )

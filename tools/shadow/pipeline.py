@@ -74,7 +74,7 @@ from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
-from tools.shadow.local_state import LocalStateStore  # noqa: E402
+from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
@@ -262,6 +262,10 @@ class PipelineConfig:
     quote_block_ref_mode: str = "hash"
     local_state_refresh_interval_seconds: float = 300.0
     local_state_half_width_words: int = 8
+    # R17-LOCALQUOTE-BOOTSTRAP: see LocalStateStore.__init__'s docstring --
+    # caps the per-pool ticks()/extsload cost of bootstrapping a window
+    # whose tickBitmap scan alone shows more initialized ticks than this.
+    local_state_max_initialized_ticks_per_window: int = 150
     v2_fee_table: Optional[Dict[str, Any]] = None
     tax_probe_cache: Optional[Dict[str, Any]] = None
 
@@ -432,6 +436,7 @@ class SignalPipeline:
             LocalStateStore(
                 refresh_interval_seconds=config.local_state_refresh_interval_seconds,
                 half_width_words=config.local_state_half_width_words,
+                max_initialized_ticks_per_window=config.local_state_max_initialized_ticks_per_window,
             )
             if config.quote_mode != "rpc" else None
         )
@@ -748,6 +753,93 @@ class SignalPipeline:
             )
         self.stats.cu_used += est_bootstrap_cu
 
+    def eager_bootstrap_local_state(
+        self, top_n: Optional[int] = None, rps_limit: float = 15.0,
+        current_block: Optional[int] = None, sleep_fn: Any = time.sleep,
+    ) -> Dict[str, int]:
+        """
+        R17-LOCALQUOTE-BOOTSTRAP: proactively bootstrap the local tick window
+        for the highest-usd_volume non-hooked V3/V4 watchlist pools BEFORE
+        their first signal, instead of relying solely on the reactive lazy
+        path in _try_signal (which only warms a pool's window AFTER its
+        first signal has already fallen back to eth_call once -- see that
+        method's comment). Combined with local_quote.py's window-snapshot
+        price fallback (see that module's _quote_one_leg), a pool bootstrapped
+        here can go local on its very first signal instead of needing a
+        second one.
+
+        Called once at startup (see tools/shadow/runner.py), NOT on the
+        per-log hot path. Rate-limited to <= rps_limit eth_call requests/sec
+        (default 15, well under Chainstack free-plan's 25 RPS cap, leaving
+        headroom for the live per-signal quote/verify path running
+        concurrently) via a simple monotonic-clock throttle -- sleep_fn is
+        injectable so tests can assert on call spacing without a real sleep.
+        Stops once self.config.cu_budget is exhausted (same ledger
+        _ensure_local_window uses) or top_n pools have been attempted,
+        whichever comes first; top_n=None attempts every eligible pool
+        (bounded only by the CU budget).
+
+        Returns a small counters dict for the caller to log -- this function
+        does no logging/printing itself.
+        """
+        counters = {
+            "attempted": 0, "initialized": 0, "skipped_not_due": 0,
+            "skipped_v2_or_hooked": 0, "skipped_missing_fee_or_spacing": 0,
+            "skipped_cu_budget": 0,
+        }
+        if self.local_state_store is None:
+            return counters
+
+        candidates = [
+            meta for meta in self.watchlist.values()
+            if (meta.get("is_v3") or meta.get("is_v4")) and not v4_hooks_nonzero(meta)
+        ]
+        counters["skipped_v2_or_hooked"] = len(self.watchlist) - len(candidates)
+        candidates.sort(key=lambda m: float(m.get("usd_volume") or 0.0), reverse=True)
+        if top_n is not None:
+            candidates = candidates[:top_n]
+
+        min_interval_s = (1.0 / rps_limit) if rps_limit and rps_limit > 0 else 0.0
+        last_call_monotonic: Optional[float] = None
+
+        for meta in candidates:
+            pool_key = meta.get("pool", "")
+            if not self.local_state_store.needs_refresh(pool_key, current_block):
+                counters["skipped_not_due"] += 1
+                continue
+            if meta.get("fee") is None or (meta.get("is_v4") and meta.get("tickSpacing") is None):
+                counters["skipped_missing_fee_or_spacing"] += 1
+                continue
+
+            est_bootstrap_cu = CU_WEIGHTS.get("eth_call", 26) * (2 * self.config.local_state_half_width_words + 4)
+            if self.config.cu_budget is not None and self.stats.cu_used + est_bootstrap_cu > self.config.cu_budget:
+                counters["skipped_cu_budget"] += 1
+                break  # budget exhausted: stop the eager scan entirely, same reasoning as the lazy path
+
+            if last_call_monotonic is not None and min_interval_s > 0:
+                elapsed = time.monotonic() - last_call_monotonic
+                if elapsed < min_interval_s:
+                    sleep_fn(min_interval_s - elapsed)
+            last_call_monotonic = time.monotonic()
+
+            fee_pips = int(meta["fee"])
+            pool_key_lower = pool_key.lower()
+            if meta.get("is_v4"):
+                from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+                win = self.local_state_store.init_v4_window(
+                    self.client, pool_key_lower, V4_POOL_MANAGER_ADDRESS, int(meta["tickSpacing"]), fee_pips,
+                    block_ref="latest", current_block=current_block,
+                )
+            else:
+                win = self.local_state_store.init_v3_window(
+                    self.client, pool_key_lower, None, fee_pips, block_ref="latest", current_block=current_block,
+                )
+            self.stats.cu_used += est_bootstrap_cu
+            counters["attempted"] += 1
+            if win.initialized:
+                counters["initialized"] += 1
+        return counters
+
     def _try_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
         meta_a = self.watchlist[state_a.pool]
         meta_b = self.watchlist[state_b.pool]
@@ -822,7 +914,16 @@ class SignalPipeline:
                 # now so a LATER signal on the same pool can go local. Never
                 # done for a hooks!=0 / unknown-fee reason (bootstrapping
                 # wouldn't fix those).
-                if "NOT_INITIALIZED" in reason or "NO_LOCAL_TICK_WINDOW" in reason or "STATE_RANGE_INCOMPLETE" in reason:
+                # R17-LOCALQUOTE-BOOTSTRAP: "MISSING_V3V4_STATE" added as a
+                # defensive net alongside the pre-existing three reasons --
+                # with local_quote.py's window-snapshot fallback (see that
+                # module's _quote_one_leg), a bootstrapped window's own
+                # sqrt_price_x96/tick/liquidity are never None, so this
+                # reason should now be effectively unreachable in practice;
+                # kept here in case a future edit reintroduces a path where
+                # window.initialized=True but its snapshot fields are absent.
+                if ("NOT_INITIALIZED" in reason or "NO_LOCAL_TICK_WINDOW" in reason
+                        or "STATE_RANGE_INCOMPLETE" in reason or "MISSING_V3V4_STATE" in reason):
                     self._ensure_local_window(meta_cheap, signal.block_number)
                     self._ensure_local_window(meta_expensive, signal.block_number)
                 # Fall through to the eth_call path below, exactly like "rpc"
