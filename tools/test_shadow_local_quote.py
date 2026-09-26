@@ -58,6 +58,72 @@ def test_two_leg_v2_to_v3_ok():
     assert elapsed_ms >= 0.0
 
 
+def test_v3_leg_falls_back_to_window_snapshot_when_live_state_never_swapped():
+    """
+    R17-LOCALQUOTE-BOOTSTRAP regression guard: tools.shadow.amm_state.
+    PoolState.sqrt_price_x96/tick/liquidity are populated ONLY by a live
+    Swap log on this exact pool -- a pool that has not itself swapped since
+    the process started has all three as None, even though local_state.py's
+    bootstrap already fetched slot0()/liquidity() via eth_call and
+    snapshotted them onto the LocalTickWindow ("Snapshotted AT BOOTSTRAP
+    TIME" in that dataclass's docstring). Before this fix, this was the
+    dominant real fallback reason (LEG1_MISSING_V3V4_STATE, 384/639 signals
+    in the pre-fix R17 smoke run) even for pools with a fully bootstrapped,
+    correctly-initialized window. quote_leg_v3_v4/local_quote_two_leg must
+    now succeed by falling back to the window's own snapshot.
+    """
+    pool_v2 = {"pool": "0x" + "77" * 20, "token0": TOK_QUOTE, "token1": TOK_BASE,
+               "is_v3": False, "is_v4": False, "factory": "0xnofactory", "fee": 30}
+    pool_v3 = {"pool": "0x" + "88" * 20, "token0": TOK_BASE, "token1": TOK_QUOTE,
+               "is_v3": True, "is_v4": False, "fee": 3000, "tickSpacing": 60}
+
+    state_v2 = _v2_state(reserve0=10_000_000 * 10**6, reserve1=4000 * 10**18)
+    tick = -80000
+    # Never-swapped-live V3 pool: PoolState carries no price/tick/liquidity
+    # at all (exactly what amm_state.PoolState defaults to before its first
+    # observed Swap log).
+    state_v3_never_swapped = _v3_state(sqrt_price_x96=None, tick=None, liquidity=None)
+    window = LocalTickWindow(
+        ticks={}, min_observed_tick=tick - 100_000, max_observed_tick=tick + 100_000,
+        tick_spacing=60, fee_pips=3000, initialized=True, init_reason="OK",
+        sqrt_price_x96=get_sqrt_ratio_at_tick(tick), tick=tick, liquidity=5 * 10**18,
+    )
+
+    result, _elapsed_ms = local_quote_two_leg(
+        tok_quote=TOK_QUOTE, tok_base=TOK_BASE, amount_in=1000 * 10**6,
+        pool_meta_cheap=pool_v2, pool_meta_expensive=pool_v3,
+        state_cheap=state_v2, state_expensive=state_v3_never_swapped,
+        local_windows={pool_v3["pool"]: window}, v2_fee_table={},
+    )
+    assert result.ok, result.reason
+    assert result.leg2_out > 0
+
+
+def test_v3_leg_still_fails_when_neither_live_state_nor_window_snapshot_available():
+    """Companion negative case: an uninitialized window (no bootstrap-time
+    snapshot either) must still fail closed with a diagnosable reason, not
+    silently compute from None."""
+    pool_v2 = {"pool": "0x" + "99" * 20, "token0": TOK_QUOTE, "token1": TOK_BASE,
+               "is_v3": False, "is_v4": False, "factory": "0xnofactory", "fee": 30}
+    pool_v3 = {"pool": "0x" + "ab" * 20, "token0": TOK_BASE, "token1": TOK_QUOTE,
+               "is_v3": True, "is_v4": False, "fee": 3000, "tickSpacing": 60}
+    state_v2 = _v2_state(reserve0=10_000_000 * 10**6, reserve1=4000 * 10**18)
+    state_v3_never_swapped = _v3_state(sqrt_price_x96=None, tick=None, liquidity=None)
+    window_not_initialized = LocalTickWindow(
+        ticks={}, min_observed_tick=0, max_observed_tick=0, tick_spacing=60, fee_pips=3000,
+        initialized=False, init_reason="SLOT0_CALL_FAILED: some rpc error",
+    )
+
+    result, _ = local_quote_two_leg(
+        tok_quote=TOK_QUOTE, tok_base=TOK_BASE, amount_in=1000 * 10**6,
+        pool_meta_cheap=pool_v2, pool_meta_expensive=pool_v3,
+        state_cheap=state_v2, state_expensive=state_v3_never_swapped,
+        local_windows={pool_v3["pool"]: window_not_initialized}, v2_fee_table={},
+    )
+    assert not result.ok
+    assert "LOCAL_STATE_NOT_INITIALIZED" in result.reason
+
+
 def test_v4_hooks_nonzero_forces_fallback():
     pool_cheap = {"pool": "0x" + "33" * 20, "token0": TOK_QUOTE, "token1": TOK_BASE,
                   "is_v3": False, "is_v4": True, "fee": 3000, "tickSpacing": 60,

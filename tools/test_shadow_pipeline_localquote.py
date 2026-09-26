@@ -81,6 +81,115 @@ def test_local_mode_quotes_v2_v2_signal_with_zero_rpc_calls(tmp_path: Path):
     assert ExplodingClient.request_count == 0
 
 
+class _StubV3BootstrapClient:
+    """Answers slot0()/liquidity()/tickSpacing()/tickBitmap(int16) the same
+    (trivial, always-empty-ticks) way for ANY pool address -- enough to
+    exercise eager_bootstrap_local_state's OWN scheduling/priority/budget/
+    rate-limit logic in isolation, without needing realistic per-pool tick
+    data (that math is already covered by tools/test_shadow_local_state.py).
+    Records the `to` address of each tickSpacing() call -- the first
+    eth_call init_v3_window makes per pool -- so tests can assert on
+    bootstrap ORDER without real chain data."""
+
+    def __init__(self):
+        self.bootstrap_order: list = []
+        from tools.shadow.local_state import SEL_LIQUIDITY, SEL_SLOT0, SEL_TICK_BITMAP, SEL_TICK_SPACING
+        self._sel_slot0, self._sel_liq = SEL_SLOT0, SEL_LIQUIDITY
+        self._sel_ts, self._sel_bitmap = SEL_TICK_SPACING, SEL_TICK_BITMAP
+
+    def call_raw(self, method, params):
+        assert method == "eth_call"
+        to, data = params[0]["to"], params[0]["data"]
+        selector = data[:10]
+        if selector == self._sel_ts:
+            self.bootstrap_order.append(to)
+            return {"ok": True, "result": "0x" + (60).to_bytes(32, "big").hex()}
+        if selector == self._sel_slot0:
+            body = (1 << 96).to_bytes(32, "big") + (0).to_bytes(32, "big")
+            return {"ok": True, "result": "0x" + body.hex()}
+        if selector == self._sel_liq:
+            return {"ok": True, "result": "0x" + (10**18).to_bytes(32, "big").hex()}
+        if selector == self._sel_bitmap:
+            return {"ok": True, "result": "0x" + (0).to_bytes(32, "big").hex()}
+        return {"ok": False, "error": f"unexpected selector {selector} in _StubV3BootstrapClient"}
+
+
+def _v3_meta(pool: str, usd_volume: float) -> dict:
+    return {"pool": pool, "token0": TOK0, "token1": TOK1, "fee": 3000, "tickSpacing": 60,
+            "is_v3": True, "is_v4": False, "usd_volume": usd_volume}
+
+
+def test_eager_bootstrap_prioritizes_by_usd_volume_and_respects_top_n(tmp_path: Path):
+    """R17-LOCALQUOTE-BOOTSTRAP: eager_bootstrap_local_state must warm the
+    HIGHEST-usd_volume pools first (most likely to signal) and stop at
+    top_n, never touching the lowest-volume pool when top_n < len(watchlist)."""
+    pool_low, pool_high, pool_mid = "0x" + "01" * 20, "0x" + "02" * 20, "0x" + "03" * 20
+    watchlist = {
+        pool_low: _v3_meta(pool_low, usd_volume=10.0),
+        pool_high: _v3_meta(pool_high, usd_volume=1_000.0),
+        pool_mid: _v3_meta(pool_mid, usd_volume=500.0),
+    }
+    config = PipelineConfig(eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="t",
+                             quote_mode="local", cu_budget=10**9)
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_eager.jsonl")
+    client = _StubV3BootstrapClient()
+    pipeline = SignalPipeline(watchlist=watchlist, client=client, writer=writer, config=config)
+
+    counters = pipeline.eager_bootstrap_local_state(top_n=2, rps_limit=0)  # rps_limit<=0 -> no throttling delay
+    writer.close()
+
+    assert counters["attempted"] == 2
+    assert counters["initialized"] == 2
+    assert client.bootstrap_order == [pool_high, pool_mid], (
+        f"expected highest-usd_volume pools bootstrapped first (and in volume order), got {client.bootstrap_order}"
+    )
+    assert pool_low not in client.bootstrap_order
+    assert pool_low not in pipeline.local_state_store.windows, "top_n=2 must never touch the lowest-volume pool"
+
+
+def test_eager_bootstrap_stops_at_cu_budget(tmp_path: Path):
+    """A tight --cu-budget must stop the eager scan (not silently overspend
+    it) -- same ledger/reasoning as the reactive lazy path in
+    pipeline._ensure_local_window."""
+    pools = ["0x" + f"{i:02x}" * 20 for i in range(1, 6)]
+    watchlist = {p: _v3_meta(p, usd_volume=float(100 - i)) for i, p in enumerate(pools)}
+    est_bootstrap_cu_per_pool = 26 * (2 * 8 + 4)  # CU_WEIGHTS["eth_call"]=26, default half_width_words=8
+    # Budget for exactly 2 pools' worth of bootstrap eth_calls.
+    config = PipelineConfig(eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="t",
+                             quote_mode="local", cu_budget=est_bootstrap_cu_per_pool * 2)
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_budget.jsonl")
+    pipeline = SignalPipeline(watchlist=watchlist, client=_StubV3BootstrapClient(), writer=writer, config=config)
+
+    counters = pipeline.eager_bootstrap_local_state(top_n=None, rps_limit=0)
+    writer.close()
+
+    assert counters["attempted"] == 2, counters
+    assert counters["skipped_cu_budget"] >= 1, counters
+    assert pipeline.stats.cu_used <= config.cu_budget
+
+
+def test_eager_bootstrap_rate_limits_to_rps_cap(tmp_path: Path, monkeypatch):
+    """rps_limit must throttle consecutive bootstraps -- verified via an
+    injected sleep_fn stub (no real wall-clock sleep in a unit test)."""
+    pools = ["0x" + f"{i:02x}" * 20 for i in range(1, 4)]
+    watchlist = {p: _v3_meta(p, usd_volume=float(i)) for i, p in enumerate(pools)}
+    config = PipelineConfig(eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="t",
+                             quote_mode="local", cu_budget=10**9)
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders_rps.jsonl")
+    pipeline = SignalPipeline(watchlist=watchlist, client=_StubV3BootstrapClient(), writer=writer, config=config)
+
+    sleep_calls = []
+    counters = pipeline.eager_bootstrap_local_state(top_n=None, rps_limit=15.0, sleep_fn=sleep_calls.append)
+    writer.close()
+
+    assert counters["attempted"] == 3
+    # 3 pools bootstrapped essentially back-to-back (no real network latency
+    # in this stub) -- the throttle must have fired at least once to keep
+    # the pace at <= 15/s (min spacing 1/15s ~= 0.0667s).
+    assert len(sleep_calls) >= 1
+    assert all(s <= (1.0 / 15.0) + 1e-6 for s in sleep_calls)
+
+
 def test_rpc_mode_default_is_unaffected(tmp_path: Path):
     """quote_mode defaults to 'rpc' -- confirms the new fields exist but are
     inert (quote_mode='rpc', local_quote_latency_ms=None) when local

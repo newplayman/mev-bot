@@ -123,6 +123,17 @@ def main() -> None:
     p.add_argument("--local-state-half-width-words", type=int, default=8,
                     help="R16-LOCALQUOTE: tickBitmap words scanned each side of the current tick "
                          "when bootstrapping/refreshing a pool's local tick window.")
+    p.add_argument("--local-state-eager-bootstrap-top-n", type=int, default=250,
+                    help="R17-LOCALQUOTE-BOOTSTRAP: at startup (before consuming the WS feed), "
+                         "proactively bootstrap the local tick window for the top-N non-hooked "
+                         "V3/V4 watchlist pools by usd_volume, instead of waiting for each pool's "
+                         "first signal to trigger the reactive lazy bootstrap in pipeline.py's "
+                         "_try_signal. Only takes effect for --quote-mode local/local+verify. "
+                         "0 disables eager bootstrap entirely (pure lazy/reactive, pre-R17 behavior).")
+    p.add_argument("--local-state-eager-bootstrap-rps", type=float, default=15.0,
+                    help="R17-LOCALQUOTE-BOOTSTRAP: hard cap on eth_call requests/sec during the "
+                         "eager bootstrap pass, kept well under Chainstack free-plan's 25 RPS ceiling "
+                         "to leave headroom for the live per-signal quote/verify path.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -227,6 +238,16 @@ def main() -> None:
                                closing_out_path=closing_out_path, governor=governor)
     print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
 
+    if args.quote_mode != "rpc" and args.local_state_eager_bootstrap_top_n > 0:
+        eager_start = time.time()
+        eager_counters = pipeline.eager_bootstrap_local_state(
+            top_n=args.local_state_eager_bootstrap_top_n,
+            rps_limit=args.local_state_eager_bootstrap_rps,
+        )
+        print(f"[*] R17-LOCALQUOTE-BOOTSTRAP eager bootstrap: {eager_counters} "
+              f"in {time.time() - eager_start:.1f}s, cu_used_so_far={pipeline.stats.cu_used}, "
+              f"http_requests_so_far={http_client.request_count}")
+
     def on_log(log, received_ns):
         if writer.base_path.exists() and writer.base_path.stat().st_size > args.disk_budget_mb * 1024 * 1024:
             return
@@ -264,6 +285,20 @@ def main() -> None:
         print(f"[*] signals_skipped_unpriced={pipeline.stats.signals_skipped_unpriced} "
               f"(never reached eth_call -- not counted in quotes_failed)")
         print(f"[*] quote_fail_reasons={json.dumps(pipeline.stats.quote_fail_reasons, sort_keys=True)}")
+        if pipeline.local_state_store is not None:
+            windows = pipeline.local_state_store.windows
+            n_init = sum(1 for w in windows.values() if w.initialized)
+            print(f"[*] R17-LOCALQUOTE-BOOTSTRAP local_state_store: windows_tracked={len(windows)} "
+                  f"initialized={n_init} bootstrap_calls={pipeline.local_state_store.bootstrap_calls} "
+                  f"mint_burn_applied={pipeline.local_state_store.mint_burn_applied} "
+                  f"phantom_ticks_excluded={pipeline.local_state_store.phantom_ticks_excluded}")
+            print(f"[*] quotes_local_ok={pipeline.stats.quotes_local_ok} "
+                  f"quotes_local_fallback_to_rpc={pipeline.stats.quotes_local_fallback_to_rpc} "
+                  f"local_fallback_reasons={json.dumps(pipeline.stats.local_fallback_reasons, sort_keys=True)}")
+            if args.quote_mode == "local+verify":
+                print(f"[*] quotes_local_verify_attempted={pipeline.stats.quotes_local_verify_attempted} "
+                      f"match={pipeline.stats.quotes_local_verify_match} "
+                      f"mismatch={pipeline.stats.quotes_local_verify_mismatch}")
         if closing_out_path.exists():
             closing_records = [json.loads(line) for line in closing_out_path.read_text(encoding="utf-8").splitlines() if line.strip()]
             event_agg = aggregate_closing_verdicts_by_event(closing_records)
