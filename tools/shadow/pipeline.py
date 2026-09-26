@@ -262,6 +262,10 @@ class PipelineConfig:
     quote_block_ref_mode: str = "hash"
     local_state_refresh_interval_seconds: float = 300.0
     local_state_half_width_words: int = 8
+    # R17-LOCALQUOTE-BOOTSTRAP: see LocalStateStore.__init__'s docstring --
+    # caps the per-pool ticks()/extsload cost of bootstrapping a window
+    # whose tickBitmap scan alone shows more initialized ticks than this.
+    local_state_max_initialized_ticks_per_window: int = 150
     v2_fee_table: Optional[Dict[str, Any]] = None
     tax_probe_cache: Optional[Dict[str, Any]] = None
 
@@ -432,6 +436,7 @@ class SignalPipeline:
             LocalStateStore(
                 refresh_interval_seconds=config.local_state_refresh_interval_seconds,
                 half_width_words=config.local_state_half_width_words,
+                max_initialized_ticks_per_window=config.local_state_max_initialized_ticks_per_window,
             )
             if config.quote_mode != "rpc" else None
         )

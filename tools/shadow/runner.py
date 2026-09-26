@@ -130,6 +130,13 @@ def main() -> None:
                          "first signal to trigger the reactive lazy bootstrap in pipeline.py's "
                          "_try_signal. Only takes effect for --quote-mode local/local+verify. "
                          "0 disables eager bootstrap entirely (pure lazy/reactive, pre-R17 behavior).")
+    p.add_argument("--local-state-max-ticks-per-window", type=int, default=150,
+                    help="R17-LOCALQUOTE-BOOTSTRAP: fail a pool's local tick window closed (fall back to "
+                         "eth_call for it) if its tickBitmap scan alone shows more than this many "
+                         "initialized ticks in range -- BEFORE spending a ticks()/extsload eth_call on any "
+                         "of them. Without this cap, a single heavily-concentrated-liquidity pool (a live "
+                         "trace found 500+ such calls for the single highest-usd_volume watchlist pool) can "
+                         "exhaust the whole run's --cu-budget and starve bootstrap for every other pool.")
     p.add_argument("--local-state-eager-bootstrap-rps", type=float, default=15.0,
                     help="R17-LOCALQUOTE-BOOTSTRAP: hard cap on eth_call requests/sec during the "
                          "eager bootstrap pass, kept well under Chainstack free-plan's 25 RPS ceiling "
@@ -230,6 +237,7 @@ def main() -> None:
         quote_block_ref_mode=args.quote_block_ref_mode,
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
         local_state_half_width_words=args.local_state_half_width_words,
+        local_state_max_initialized_ticks_per_window=args.local_state_max_ticks_per_window,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
@@ -291,7 +299,8 @@ def main() -> None:
             print(f"[*] R17-LOCALQUOTE-BOOTSTRAP local_state_store: windows_tracked={len(windows)} "
                   f"initialized={n_init} bootstrap_calls={pipeline.local_state_store.bootstrap_calls} "
                   f"mint_burn_applied={pipeline.local_state_store.mint_burn_applied} "
-                  f"phantom_ticks_excluded={pipeline.local_state_store.phantom_ticks_excluded}")
+                  f"phantom_ticks_excluded={pipeline.local_state_store.phantom_ticks_excluded} "
+                  f"too_many_ticks_excluded={pipeline.local_state_store.too_many_ticks_excluded}")
             print(f"[*] quotes_local_ok={pipeline.stats.quotes_local_ok} "
                   f"quotes_local_fallback_to_rpc={pipeline.stats.quotes_local_fallback_to_rpc} "
                   f"local_fallback_reasons={json.dumps(pipeline.stats.local_fallback_reasons, sort_keys=True)}")

@@ -342,7 +342,9 @@ def test_scan_v3_bitmap_queries_ticks_with_raw_tick_not_compressed_index():
         raw_tick_with_data=raw_tick_with_data, liquidity_gross=123456789, liquidity_net=-987654321,
     )
     store = LocalStateStore(half_width_words=1)
-    ticks, min_t, max_t, phantom_count = store._scan_v3_bitmap(client, "0xpool", compressed_idx, tick_spacing, "latest")
+    ticks, min_t, max_t, phantom_count, too_many_count = store._scan_v3_bitmap(
+        client, "0xpool", compressed_idx, tick_spacing, "latest",
+    )
 
     # The buggy version queried ticks(1675) (compressed) and got all-zero
     # back, so the tick never made it into the dict at all.
@@ -398,6 +400,62 @@ class _MockV3ClientStillPhantom:
             # ALWAYS all-zero, regardless of argument -- the "still broken" scenario.
             return {"ok": True, "result": "0x" + (0).to_bytes(32 * 8, "big").hex()}
         return {"ok": False, "error": "unexpected call in mock"}
+
+
+class _MockV3ClientDenseTicks:
+    """R17-LOCALQUOTE-BOOTSTRAP regression fixture: a pool whose tickBitmap
+    words are ALL-ONES (every bit set) within the scanned range -- modeling
+    a real heavily-concentrated-liquidity pool (a live trace on the Ohio VPS
+    found 500+ initialized ticks for the single highest-usd_volume
+    watchlist pool). ticks() itself asserts if ever called at all, so this
+    test proves the cap short-circuits BEFORE spending any of those calls,
+    not merely limits how many ticks end up in the dict."""
+
+    def __init__(self, tick: int, tick_spacing: int, sqrt_price_x96: int, liquidity: int):
+        from tools.shadow.local_state import SEL_LIQUIDITY, SEL_SLOT0, SEL_TICK_BITMAP, SEL_TICK_SPACING, SEL_TICKS
+        self._sel = dict(slot0=SEL_SLOT0, liquidity=SEL_LIQUIDITY, tick_spacing=SEL_TICK_SPACING,
+                          tick_bitmap=SEL_TICK_BITMAP, ticks=SEL_TICKS)
+        self.tick, self.tick_spacing, self.sqrt_price_x96, self.liquidity = tick, tick_spacing, sqrt_price_x96, liquidity
+        self.ticks_call_count = 0
+
+    def call_raw(self, method, params):
+        data = params[0]["data"]
+        selector = data[:10]
+        if selector == self._sel["slot0"]:
+            body = self.sqrt_price_x96.to_bytes(32, "big") + (self.tick & ((1 << 256) - 1)).to_bytes(32, "big")
+            return {"ok": True, "result": "0x" + body.hex()}
+        if selector == self._sel["liquidity"]:
+            return {"ok": True, "result": "0x" + self.liquidity.to_bytes(32, "big").hex()}
+        if selector == self._sel["tick_spacing"]:
+            return {"ok": True, "result": "0x" + (self.tick_spacing & ((1 << 256) - 1)).to_bytes(32, "big").hex()}
+        if selector == self._sel["tick_bitmap"]:
+            # Every bit set -- 256 "initialized" ticks in this one word alone.
+            return {"ok": True, "result": "0x" + ((1 << 256) - 1).to_bytes(32, "big").hex()}
+        if selector == self._sel["ticks"]:
+            self.ticks_call_count += 1
+            raise AssertionError("ticks() must never be called once the tickBitmap scan alone exceeds the cap")
+        return {"ok": False, "error": "unexpected call in mock"}
+
+
+def test_init_v3_window_fails_closed_before_spending_any_ticks_calls_when_too_dense():
+    """R17-LOCALQUOTE-BOOTSTRAP: a window whose tickBitmap scan alone shows
+    more initialized ticks than max_initialized_ticks_per_window must fail
+    closed (fall back to eth_call for this pool) WITHOUT issuing a single
+    ticks() eth_call -- not just cap how many end up in the ticks dict.
+    Without this, bootstrapping one such pool can burn hundreds of eth_calls
+    and exhaust the whole run's CU budget (see this module's docstring)."""
+    client = _MockV3ClientDenseTicks(
+        tick=1000, tick_spacing=60, sqrt_price_x96=1507349206044992858017494270144366507,
+        liquidity=146987236035053585,
+    )
+    store = LocalStateStore(half_width_words=1, max_initialized_ticks_per_window=50)
+    win = store.init_v3_window(client, "0xpool", None, fee_pips=3000, block_ref="latest")
+
+    assert win.initialized is False
+    assert win.init_reason.startswith("TOO_MANY_INITIALIZED_TICKS:")
+    assert client.ticks_call_count == 0, "ticks() must never be called past the cap"
+    assert store.too_many_ticks_excluded == 1
+    assert store.phantom_ticks_excluded == 0  # a distinct counter -- must not be conflated
 
 
 def test_init_v3_window_fails_closed_when_phantom_tick_persists():

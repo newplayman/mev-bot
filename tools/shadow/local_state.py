@@ -233,10 +233,29 @@ class LocalStateStore:
     PoolStateStore).
     """
 
-    def __init__(self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8) -> None:
+    def __init__(
+        self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8,
+        max_initialized_ticks_per_window: int = 150,
+    ) -> None:
         self.windows: Dict[str, LocalTickWindow] = {}
         self.refresh_interval_seconds = refresh_interval_seconds
         self.half_width_words = half_width_words
+        # R17-LOCALQUOTE-BOOTSTRAP: a live trace against the highest-
+        # usd_volume watchlist pool (Ohio VPS, 2026-09-26) found the
+        # tickBitmap scan (cheap, ~17 eth_calls for half_width_words=8)
+        # flagging 500+ initialized bits within that single window -- heavy
+        # concentrated-liquidity pools can have hundreds-to-thousands of
+        # initialized ticks, and this module fetches ticks()/extsload for
+        # EVERY one of them (one eth_call each). Left unbounded, bootstrapping
+        # ONE such pool can exhaust an entire run's --cu-budget and starve
+        # bootstrap for every other watchlist pool -- exactly the pools
+        # eager_bootstrap_local_state prioritizes first (highest usd_volume).
+        # Fail the window closed (before spending any of those per-tick
+        # calls) once the bitmap scan alone shows more than this many
+        # initialized ticks in range; the caller falls back to eth_call
+        # quoting for that pool, same fail-closed philosophy as the
+        # phantom-tick check below.
+        self.max_initialized_ticks_per_window = max_initialized_ticks_per_window
         self.mint_burn_applied = 0
         self.bootstrap_calls = 0
         # Count of ticks the bitmap flagged as initialized but ticks()/
@@ -244,6 +263,8 @@ class LocalStateStore:
         # _scan_v3_bitmap's comment. Excluded from the ticks dict rather
         # than trusted with a fabricated liquidityNet=0.
         self.phantom_ticks_excluded = 0
+        # Count of windows that failed closed because of the cap above.
+        self.too_many_ticks_excluded = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -290,7 +311,20 @@ class LocalStateStore:
         liquidity = int(liq_raw, 16) if liq_raw else 0
 
         tick_index = tick // tick_spacing if tick_spacing else tick
-        ticks, min_t, max_t, phantom_count = self._scan_v3_bitmap(client, pool_addr, tick_index, tick_spacing, block_ref)
+        ticks, min_t, max_t, phantom_count, too_many_count = self._scan_v3_bitmap(
+            client, pool_addr, tick_index, tick_spacing, block_ref,
+        )
+        if too_many_count > 0:
+            self.too_many_ticks_excluded += 1
+            win = LocalTickWindow(
+                ticks={}, min_observed_tick=min_t, max_observed_tick=max_t,
+                tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
+                last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+                init_reason=f"TOO_MANY_INITIALIZED_TICKS:{too_many_count}",
+                sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+            )
+            self.windows[pool_addr] = win
+            return win
         self.phantom_ticks_excluded += phantom_count
 
         # Coordinator-review follow-up (2026-09-26), post-raw-tick-key-fix:
@@ -324,7 +358,7 @@ class LocalStateStore:
 
     def _scan_v3_bitmap(
         self, client: Any, pool_addr: str, tick_index: int, tick_spacing: int, block_ref: Any,
-    ) -> Tuple[Dict[int, int], int, int, int]:
+    ) -> Tuple[Dict[int, int], int, int, int, int]:
         center_word, _ = _word_pos(tick_index)
         ticks: Dict[int, int] = {}
         initialized_indices: List[int] = []
@@ -343,6 +377,21 @@ class LocalStateStore:
             for bit in range(256):
                 if (bitmap >> bit) & 1:
                     initialized_indices.append(w * 256 + bit)
+
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+
+        # R17-LOCALQUOTE-BOOTSTRAP: bail out BEFORE spending a single ticks()
+        # eth_call once the (cheap, ~2*half_width_words+1 calls) bitmap scan
+        # alone shows more initialized ticks than this window is willing to
+        # pay for -- see max_initialized_ticks_per_window's docstring on
+        # __init__. Returning here, not after the loop below, is the whole
+        # point: a live trace found 500+ ticks() calls issued for one single
+        # high-usd_volume pool before this cap existed.
+        if len(initialized_indices) > self.max_initialized_ticks_per_window:
+            return {}, min_observed, max_observed, 0, len(initialized_indices)
 
         phantom_count = 0
         for idx in initialized_indices:
@@ -395,12 +444,7 @@ class LocalStateStore:
         # init_v4_window), which decides whether to fail the whole window
         # closed -- NOT accumulated into self.phantom_ticks_excluded here,
         # to avoid double-counting (the caller does that after deciding).
-
-        lo_word = center_word - self.half_width_words
-        hi_word = center_word + self.half_width_words
-        min_observed = lo_word * 256 * tick_spacing
-        max_observed = (hi_word * 256 + 255) * tick_spacing
-        return ticks, min_observed, max_observed, phantom_count
+        return ticks, min_observed, max_observed, phantom_count, 0
 
     def init_v4_window(
         self, client: Any, pool_id_hex: str, pool_manager_addr: str, tick_spacing: int, fee_pips: int,
@@ -432,9 +476,20 @@ class LocalStateStore:
         bitmap_base_slot = (state_slot_int + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
 
         tick_index = tick // tick_spacing if tick_spacing else tick
-        ticks, min_t, max_t, phantom_count = self._scan_v4_bitmap(
+        ticks, min_t, max_t, phantom_count, too_many_count = self._scan_v4_bitmap(
             client, pool_manager_addr, tick_index, tick_spacing, bitmap_base_slot, ticks_base_slot, block_ref,
         )
+        if too_many_count > 0:
+            self.too_many_ticks_excluded += 1
+            win = LocalTickWindow(
+                ticks={}, min_observed_tick=min_t, max_observed_tick=max_t,
+                tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
+                last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+                init_reason=f"TOO_MANY_INITIALIZED_TICKS:{too_many_count}",
+                sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+            )
+            self.windows[pool_id_hex] = win
+            return win
         self.phantom_ticks_excluded += phantom_count
 
         # See init_v3_window's identical comment for the full rationale:
@@ -473,7 +528,7 @@ class LocalStateStore:
     def _scan_v4_bitmap(
         self, client: Any, pool_manager_addr: str, tick_index: int, tick_spacing: int,
         bitmap_base_slot: bytes, ticks_base_slot: bytes, block_ref: Any,
-    ) -> Tuple[Dict[int, int], int, int, int]:
+    ) -> Tuple[Dict[int, int], int, int, int, int]:
         center_word, _ = _word_pos(tick_index)
         ticks: Dict[int, int] = {}
         initialized_indices: List[int] = []
@@ -490,6 +545,15 @@ class LocalStateStore:
             for bit in range(256):
                 if (bitmap >> bit) & 1:
                     initialized_indices.append(w * 256 + bit)
+
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+
+        # See _scan_v3_bitmap's identical comment for the full rationale.
+        if len(initialized_indices) > self.max_initialized_ticks_per_window:
+            return {}, min_observed, max_observed, 0, len(initialized_indices)
 
         phantom_count = 0
         for idx in initialized_indices:
@@ -520,12 +584,7 @@ class LocalStateStore:
         # init_v4_window), which decides whether to fail the whole window
         # closed -- NOT accumulated into self.phantom_ticks_excluded here,
         # to avoid double-counting (the caller does that after deciding).
-
-        lo_word = center_word - self.half_width_words
-        hi_word = center_word + self.half_width_words
-        min_observed = lo_word * 256 * tick_spacing
-        max_observed = (hi_word * 256 + 255) * tick_spacing
-        return ticks, min_observed, max_observed, phantom_count
+        return ticks, min_observed, max_observed, phantom_count, 0
 
     # ---- incremental, zero-network updates ----
 
