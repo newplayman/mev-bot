@@ -73,10 +73,18 @@ from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
+from tools.shadow.local_quote import local_quote_signal  # noqa: E402
+from tools.shadow.local_state import LocalStateStore  # noqa: E402
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, quote_signal  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
+
+# R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
+# the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
+# ShadowOrder field is unchanged unless a caller explicitly opts into "local"
+# or "local+verify" (see tools/shadow/runner.py / replay.py --quote-mode).
+QUOTE_MODES = ("rpc", "local", "local+verify")
 
 # Ohio-measured baseline (R16-SHADOW-OHIO review, 2026-09-26): the official
 # RH-chain RPC's own eth_blockNumber round-trip p50 from this VPS was 19.1ms
@@ -89,9 +97,8 @@ from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_w
 SUBMIT_LATENCY_MS_OHIO_DEFAULT = 12.0
 DEFAULT_CLOSING_HORIZON_BLOCKS = 600  # ~60s of RH chain time (~0.1s/block)
 
-# R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): patterns matched against
-# tools.shadow.quote.QuoteResult.reason to build a stable classification
-# bucket -- see PipelineStats.quote_fail_reasons.
+# R16-OHIO-DIAG: patterns matched against tools.shadow.quote.QuoteResult.reason
+# to build a stable classification bucket -- see PipelineStats.quote_fail_reasons.
 _HTTP_STATUS_RE = re.compile(r"^HTTP (\d+)$")
 _JSONRPC_CODE_RE = re.compile(r"'code':\s*(-?\d+)")
 _REVERT_DATA_RE = re.compile(r"'data':\s*'(0x[0-9a-fA-F]{8,})'")
@@ -141,6 +148,16 @@ def classify_quote_fail_reason(reason: str) -> str:
             return f"ETH_CALL_FAILED:JSONRPC_{m_code.group(1)}"
         return "ETH_CALL_FAILED:UNCLASSIFIED"
     return reason.split(":", 1)[0]
+
+
+def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, str], List[str]]:
+    pair_to_pools: Dict[Tuple[str, str], List[str]] = {}
+    for key, meta in watchlist.items():
+        t0 = normalize_token_addr(meta["token0"])
+        t1 = normalize_token_addr(meta["token1"])
+        pair = (min(t0, t1), max(t0, t1))
+        pair_to_pools.setdefault(pair, []).append(key)
+    return pair_to_pools
 
 
 def pair_is_priceable(pair: Tuple[str, str]) -> bool:
@@ -207,16 +224,6 @@ def aggregate_closing_verdicts_by_event(records: List[Dict[str, Any]]) -> Dict[s
     }
 
 
-def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, str], List[str]]:
-    pair_to_pools: Dict[Tuple[str, str], List[str]] = {}
-    for key, meta in watchlist.items():
-        t0 = normalize_token_addr(meta["token0"])
-        t1 = normalize_token_addr(meta["token1"])
-        pair = (min(t0, t1), max(t0, t1))
-        pair_to_pools.setdefault(pair, []).append(key)
-    return pair_to_pools
-
-
 def fee_bps_for(meta: Dict[str, Any]) -> float:
     fee = meta.get("fee", 0)
     if meta.get("is_v4") or meta.get("is_v3"):
@@ -238,6 +245,13 @@ class PipelineConfig:
     run_id: str = "live"
     closing_horizon_blocks: int = DEFAULT_CLOSING_HORIZON_BLOCKS
     fetch_closing_tx_sender: bool = True
+
+    # R16-LOCALQUOTE (default "rpc" -- unchanged pre-existing behavior)
+    quote_mode: str = "rpc"
+    local_state_refresh_interval_seconds: float = 300.0
+    local_state_half_width_words: int = 8
+    v2_fee_table: Optional[Dict[str, Any]] = None
+    tax_probe_cache: Optional[Dict[str, Any]] = None
 
 
 @dataclass
@@ -266,6 +280,14 @@ class PipelineStats:
     closing_watches_still_open: int = 0
     closing_tx_sender_lookups_ok: int = 0
     closing_tx_sender_lookups_failed: int = 0
+    # R16-LOCALQUOTE
+    quotes_local_ok: int = 0
+    quotes_local_fallback_to_rpc: int = 0
+    quotes_local_verify_attempted: int = 0
+    quotes_local_verify_match: int = 0
+    quotes_local_verify_mismatch: int = 0
+    local_fallback_reasons: Dict[str, int] = field(default_factory=dict)
+    mint_burn_modify_liquidity_logs_applied: int = 0
     # R16-OHIO-DIAG (2026-09-26 coordinator follow-up): the Ohio 2h live
     # window found quotes_failed=60,273/65,808 (91.6%) with NO breakdown --
     # quote.reason was computed by quote_signal() and then discarded at the
@@ -377,6 +399,8 @@ class SignalPipeline:
         closing_out_path: Optional[Path] = None,
         governor: Optional[Governor] = None,
     ) -> None:
+        if config.quote_mode not in QUOTE_MODES:
+            raise ValueError(f"invalid quote_mode {config.quote_mode!r}, must be one of {QUOTE_MODES}")
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
         self.store = PoolStateStore(watchlist)
@@ -384,6 +408,16 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+
+        # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
+        # (the default) never touches this, so its behavior/cost is unchanged.
+        self.local_state_store: Optional[LocalStateStore] = (
+            LocalStateStore(
+                refresh_interval_seconds=config.local_state_refresh_interval_seconds,
+                half_width_words=config.local_state_half_width_words,
+            )
+            if config.quote_mode != "rpc" else None
+        )
         # Optional callback(signal: detect.MispriceSignal) -> None, invoked for
         # EVERY detected mispricing signal, independent of whether it goes on
         # to be quoted or clears the net-profit threshold. Used by
@@ -577,7 +611,44 @@ class SignalPipeline:
 
     # ---- main per-log entrypoint ----
 
+    def _try_apply_liquidity_event(self, log: Dict[str, Any]) -> bool:
+        """R16-LOCALQUOTE: Mint/Burn(V3)/ModifyLiquidity(V4) logs carry no
+        price information (amm_state.classify_log_venue doesn't recognize
+        their topic0 at all), so in "rpc" mode they are simply uncounted,
+        exactly as before this task. In "local"/"local+verify" mode they are
+        the ONLY source of incremental liquidityNet updates (the alternative
+        being a full periodic re-init via eth_call) -- pure, zero-network
+        patches to self.local_state_store. Returns True if this log WAS one
+        of these three event kinds (whether or not its pool had a
+        bootstrapped window yet to apply to), so the caller can skip the
+        normal price-update path for it without silently mis-counting it as
+        "undecodable"."""
+        if self.local_state_store is None:
+            return False
+        dec = LocalStateStore.decode_v3_mint_or_burn_log(log)
+        if dec is not None:
+            applied = (
+                self.local_state_store.apply_v3_mint(dec["pool"], dec["tick_lower"], dec["tick_upper"], dec["amount"])
+                if dec["kind"] == "v3_mint" else
+                self.local_state_store.apply_v3_burn(dec["pool"], dec["tick_lower"], dec["tick_upper"], dec["amount"])
+            )
+            if applied:
+                self.stats.mint_burn_modify_liquidity_logs_applied += 1
+            return True
+        dec4 = LocalStateStore.decode_v4_modify_liquidity_log(log)
+        if dec4 is not None:
+            applied = self.local_state_store.apply_v4_modify_liquidity(
+                dec4["pool_id"], dec4["tick_lower"], dec4["tick_upper"], dec4["liquidity_delta"],
+            )
+            if applied:
+                self.stats.mint_burn_modify_liquidity_logs_applied += 1
+            return True
+        return False
+
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
+        if self._try_apply_liquidity_event(log):
+            return []
+
         pool_addr_before = (log.get("address") or "").lower()
         updated = self.store.update_from_log(log, received_monotonic_ns=received_monotonic_ns)
         if updated is None:
@@ -616,6 +687,50 @@ class SignalPipeline:
         self._sweep_still_open()
         return orders
 
+    def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
+        """R16-LOCALQUOTE: LAZY, on-demand bootstrap -- only called for a
+        pool that just produced a real detected signal (never eagerly for
+        the whole watchlist, which could be thousands of pools and blow the
+        eth_call CU budget for no benefit; most watchlist pools never signal
+        in a given run). Idempotent: LocalStateStore.needs_refresh() skips
+        pools that are already initialized and within the refresh interval.
+        Costs a handful of real eth_call requests (accounted into
+        self.stats.cu_used, same ledger the eth_call quote path uses), which
+        is why this is still gated by self.config.cu_budget below -- a
+        "local" mode run does NOT get a free pass on the CU budget just
+        because its per-signal hot path avoids eth_call."""
+        if self.local_state_store is None:
+            return
+        is_v3, is_v4 = bool(pool_meta.get("is_v3")), bool(pool_meta.get("is_v4"))
+        if not is_v3 and not is_v4:
+            return  # V2 has no tick window to bootstrap
+        pool_key = pool_meta.get("pool", "")
+        if not self.local_state_store.needs_refresh(pool_key, current_block):
+            return
+        est_bootstrap_cu = CU_WEIGHTS.get("eth_call", 26) * (2 * self.config.local_state_half_width_words + 4)
+        if self.config.cu_budget is not None and self.stats.cu_used + est_bootstrap_cu > self.config.cu_budget:
+            return  # budget-exhausted: stays uninitialized, local quoting keeps falling back to eth_call
+        if pool_meta.get("fee") is None:
+            return  # e.g. a V4_UNRESOLVED registry row -- nothing to bootstrap correctly from
+        fee_pips = int(pool_meta["fee"])
+        if is_v4:
+            if pool_meta.get("tickSpacing") is None:
+                return  # V4 tickSpacing is only ever known via the registry -- see local_state.py docstring
+            tick_spacing = int(pool_meta["tickSpacing"])
+            from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+            self.local_state_store.init_v4_window(
+                self.client, pool_key, V4_POOL_MANAGER_ADDRESS, tick_spacing, fee_pips,
+                block_ref="latest", current_block=current_block,
+            )
+        else:
+            # V3 rows in data/pool_registry.json never carry tickSpacing (see
+            # tools/shadow/local_state.py's init_v3_window docstring) -- pass
+            # None so it is fetched on-chain via the pool's own tickSpacing().
+            self.local_state_store.init_v3_window(
+                self.client, pool_key, None, fee_pips, block_ref="latest", current_block=current_block,
+            )
+        self.stats.cu_used += est_bootstrap_cu
+
     def _try_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
         meta_a = self.watchlist[state_a.pool]
         meta_b = self.watchlist[state_b.pool]
@@ -644,24 +759,74 @@ class SignalPipeline:
             return None
 
         detected_at = time.time()
-        self.stats.quotes_attempted += 1
         block_hash = log.get("blockHash") or ""
         meta_cheap = self.watchlist[signal.pool_cheap]
         meta_expensive = self.watchlist[signal.pool_expensive]
-        quote = quote_signal(
-            client=self.client, signal=signal,
-            pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
-            fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
-            eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
-            flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
-        )
-        self.stats.cu_used += est_cu
-        if not quote.ok:
-            self.stats.quotes_failed += 1
-            bucket = classify_quote_fail_reason(quote.reason)
-            self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
-            return None
-        self.stats.quotes_ok += 1
+
+        local_quote_latency_ms: Optional[float] = None
+        quote = None
+
+        if self.config.quote_mode != "rpc":
+            local_result = local_quote_signal(
+                signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
+                pool_states=self.store.states, local_windows=(self.local_state_store.windows if self.local_state_store else {}),
+                eth_price_usd=self.config.eth_price_usd, flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                v2_fee_table=self.config.v2_fee_table,
+            )
+            local_quote_latency_ms = local_result.latency_ms
+            if local_result.quote.ok:
+                self.stats.quotes_local_ok += 1
+                quote = local_result.quote
+                if self.config.quote_mode == "local+verify":
+                    # Post-hoc audit ONLY -- fired after the local result has
+                    # already been decided on; never gates the decision, and
+                    # its own eth_call CU cost is accounted for separately so
+                    # a "local+verify" run's CU usage is directly comparable
+                    # to an equivalent "rpc" run's.
+                    self.stats.quotes_local_verify_attempted += 1
+                    self.stats.cu_used += est_cu
+                    verify_quote = quote_signal(
+                        client=self.client, signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
+                        fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+                        eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
+                        flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                    )
+                    if verify_quote.ok and verify_quote.leg1_out == quote.leg1_out and verify_quote.leg2_out == quote.leg2_out:
+                        self.stats.quotes_local_verify_match += 1
+                    else:
+                        self.stats.quotes_local_verify_mismatch += 1
+            else:
+                reason = local_result.fallback_reason or local_result.quote.reason
+                self.stats.local_fallback_reasons[reason] = self.stats.local_fallback_reasons.get(reason, 0) + 1
+                self.stats.quotes_local_fallback_to_rpc += 1
+                # Lazy bootstrap: this pool just proved relevant (it produced
+                # a real signal) but had no/stale local tick window -- warm it
+                # now so a LATER signal on the same pool can go local. Never
+                # done for a hooks!=0 / unknown-fee reason (bootstrapping
+                # wouldn't fix those).
+                if "NOT_INITIALIZED" in reason or "NO_LOCAL_TICK_WINDOW" in reason or "STATE_RANGE_INCOMPLETE" in reason:
+                    self._ensure_local_window(meta_cheap, signal.block_number)
+                    self._ensure_local_window(meta_expensive, signal.block_number)
+                # Fall through to the eth_call path below, exactly like "rpc"
+                # mode -- local quoting is a fast-path optimization, not a
+                # replacement for eth_call's ability to quote ANY pool.
+
+        if quote is None:
+            self.stats.quotes_attempted += 1
+            quote = quote_signal(
+                client=self.client, signal=signal,
+                pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
+                fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+                eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
+                flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+            )
+            self.stats.cu_used += est_cu
+            if not quote.ok:
+                self.stats.quotes_failed += 1
+                bucket = classify_quote_fail_reason(quote.reason)
+                self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
+                return None
+            self.stats.quotes_ok += 1
 
         if self.config.base_fee_wei is None:
             return None  # cannot price gas in USD without a base-fee input; skip rather than fabricate
@@ -702,6 +867,8 @@ class SignalPipeline:
             run_mode=self.config.run_mode, run_id=self.config.run_id,
             quote_model_cheap=quote.model_cheap, quote_model_expensive=quote.model_expensive,
             notes="" if net.within_flashloan_cap else "WARNING: size exceeded flashloan cap check",
+            quote_mode=self.config.quote_mode,
+            local_quote_latency_ms=local_quote_latency_ms,
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
