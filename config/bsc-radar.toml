@@ -1,8 +1,17 @@
+# R18-O1: listen port moved 8788 -> 8789. 8788 collides with
+# deploy/systemd/ats-panel.service (tools/serve_panel.py --port 8788, the RH
+# read-only dashboard on U26D); config/observation.toml (a different,
+# unrelated RH profile) also declares 8788 but is out of this change's scope
+# per the R18 dispatch O1.7 -- only the bsc-radar/ats-panel collision was
+# flagged. No other file references bsc-radar's listen port (grepped for
+# "8788" across config/*.toml, tools/*.py, docs/*.md, systemd unit files at
+# R18-O1 time; the only other 8788 hits all belong to ats-panel/serve_panel.py
+# and config/observation.toml, neither of which reads this file's `listen`).
 schema_version = "ats-runtime/1.1"
 profile = "READONLY_CAPTURE"
 chain_id = 56
 database = "data/observation/bsc_ats.sqlite"
-listen = "127.0.0.1:8788"
+listen = "127.0.0.1:8789"
 
 [safety]
 network_authorized = true

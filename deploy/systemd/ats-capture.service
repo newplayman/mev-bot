@@ -2,11 +2,13 @@
 Description=ATS Real Capture Resident Supervisor Daemon (Robinhood Chain ID 4663)
 After=network-online.target
 Wants=network-online.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=simple
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+WorkingDirectory=%h/mev-bot
 EnvironmentFile=-%h/.config/ats/secrets.env
+EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 -u tools/capture_supervisor.py
 Restart=on-failure
 RestartSec=30

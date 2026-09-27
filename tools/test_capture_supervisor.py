@@ -30,6 +30,7 @@ from tools.capture_supervisor import (
     calculate_inter_round_wait,
     build_capture_command,
     run_supervisor,
+    EXIT_DISK_WATERMARK_EXCEEDED,
 )
 
 # Authentic slice from reports/audit8/overnight/overnight-w0014/CAPTURE_SUMMARY.json
@@ -176,7 +177,11 @@ def test_dry_run_cursor_missing(tmp_path):
 
 
 def test_disk_watermark_halt(tmp_path):
-    """Verifies that supervisor halts with exit 0 when available disk space is under watermark."""
+    """R18-O1: supervisor halts with a distinct non-zero exit code (not 0) when
+    available disk space is under watermark, so systemd's OnFailure=ats-notify@%n
+    actually fires once the unit's restart budget is exhausted -- unlike
+    HALTED_CONSECUTIVE_FAILURES / HALTED_CURSOR_LOST, which stay exit 0 by
+    design (see module docstring)."""
     setup_mock_workspace(tmp_path, with_w14_cursor=True)
 
     exit_code = run_supervisor(
@@ -184,7 +189,8 @@ def test_disk_watermark_halt(tmp_path):
         dry_run=False,
         min_disk_free_gb=999999.0
     )
-    assert exit_code == 0
+    assert exit_code == EXIT_DISK_WATERMARK_EXCEEDED
+    assert exit_code != 0
 
     sup_log = tmp_path / "logs" / "capture_supervisor.jsonl"
     assert sup_log.exists()
@@ -193,7 +199,7 @@ def test_disk_watermark_halt(tmp_path):
     rec = json.loads(lines[0])
     assert rec["stop_reason"] == "DISK_WATERMARK_EXCEEDED"
     assert rec["status"] == "HALTED"
-    assert rec["exit_code"] == 0
+    assert rec["exit_code"] == EXIT_DISK_WATERMARK_EXCEEDED
 
 
 def test_build_capture_command_validation(tmp_path):

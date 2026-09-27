@@ -1,11 +1,17 @@
 [Unit]
 Description=Robinhood Two-Pool/Cross-Pool Arbitrage Radar Hourly Incremental Runner
 After=network.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
-Environment=SOLC_BIN=/home/u00/.local/bin/solc
-ExecStart=/usr/bin/python3 -u /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/rh_radar_hourly.py --cu-limit 10000 --max-excess-bps 50000 --registry /home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/data/pool_registry_v4keys.json
+WorkingDirectory=%h/mev-bot
+# R18-O1: SOLC_BIN no longer hardcoded here -- set it in
+# %h/.config/ats/runtime.env instead (this unit's solc dependency is U26D-only;
+# Ohio's ARM64 shadow runner has no solc and uses --bytecode-dir, see
+# deploy/R18_RUNBOOK_CN.md O2).
+EnvironmentFile=-%h/.config/ats/runtime.env
+TimeoutStartSec=50min
+ExecStart=/usr/bin/python3 -u %h/mev-bot/tools/rh_radar_hourly.py --cu-limit 10000 --max-excess-bps 50000 --registry %h/mev-bot/data/pool_registry_v4keys.json
 StandardOutput=journal
 StandardError=journal

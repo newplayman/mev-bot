@@ -1,10 +1,13 @@
 [Unit]
 Description=RH ATS Read-Only Panel Periodic Data Refresh
 After=network.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+TimeoutStartSec=50min
 ExecStart=/usr/bin/python3 tools/update_runtime_status.py
 ExecStart=/usr/bin/python3 tools/generate_panel_data.py
 StandardOutput=journal

@@ -21,7 +21,18 @@ Enforces Audit 13 Tasks R13-B, R13-B2, and R13-F:
    - Preserves head cursor continuity independently across gapfill runs.
 4. Operational boundaries:
    - Non-destructive, read-only capture.
-   - Halts if available disk space < 20 GB with exit 0 (DISK_WATERMARK_EXCEEDED).
+   - Halts if available disk space < 20 GB (DISK_WATERMARK_EXCEEDED) with exit
+     code EXIT_DISK_WATERMARK_EXCEEDED (3) -- R18-O1: this halt is distinct
+     from HALTED_CONSECUTIVE_FAILURES / HALTED_CURSOR_LOST below. Those two
+     stay exit 0 by design (a genuinely bad cursor or a hard-failing capture
+     binary should not auto-restart-loop under systemd); low disk is
+     different -- it is usually transient (log rotation, retention sweep,
+     an operator freeing space) and an operator/alerting pipeline should be
+     told about it, so a non-zero, distinct exit code lets
+     `OnFailure=ats-notify@%n.service` fire once the unit's restart budget
+     is exhausted, instead of the supervisor quietly parking itself with a
+     "clean stop" exit code that systemd and any alerting keyed on unit
+     failure will never see.
    - Appends run execution metrics to logs/capture_supervisor.jsonl.
    - Provides --dry-run mode for preflight verification without subprocess launch.
 """
@@ -57,6 +68,11 @@ except ImportError:
 # Default workspace paths
 DEFAULT_LOCAL_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORKSPACE = DEFAULT_LOCAL_ROOT
+
+# R18-O1: distinct, non-zero exit code for the low-disk halt so systemd's
+# OnFailure=ats-notify@%n.service actually fires (see module docstring
+# "Operational boundaries" for why this halt, alone, is not exit 0).
+EXIT_DISK_WATERMARK_EXCEEDED = 3
 
 
 def get_workspace_root(custom_path: Optional[Path] = None) -> Path:
@@ -504,13 +520,13 @@ def run_supervisor(
             log_path=supervisor_log,
             run_id=planned_run_id,
             start_block=planned_start_b,
-            exit_code=0,
+            exit_code=EXIT_DISK_WATERMARK_EXCEEDED,
             stop_reason="DISK_WATERMARK_EXCEEDED",
             duration_seconds=0.0,
             status="HALTED",
             prev_run_id=prev_run_id,
         )
-        return 0
+        return EXIT_DISK_WATERMARK_EXCEEDED
 
     if not is_gapfill and not head_cursor_valid:
         err_msg = f"HALTED_CURSOR_LOST: Cannot determine trusted start_block from previous run ({prev_run_id}). Refusing unanchored capture."
@@ -565,13 +581,13 @@ def run_supervisor(
                 log_path=supervisor_log,
                 run_id=get_next_run_id(reports_dir, raw_dir),
                 start_block=current_head_cursor,
-                exit_code=0,
+                exit_code=EXIT_DISK_WATERMARK_EXCEEDED,
                 stop_reason="DISK_WATERMARK_EXCEEDED",
                 duration_seconds=0.0,
                 status="HALTED",
                 prev_run_id=last_completed_run_id,
             )
-            return 0
+            return EXIT_DISK_WATERMARK_EXCEEDED
 
         # Schedule run
         is_gapfill, cur_run_id, cur_start_b, cur_end_b, reason = schedule_next_capture_run(

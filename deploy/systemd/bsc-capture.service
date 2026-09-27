@@ -1,0 +1,41 @@
+[Unit]
+Description=BSC Forward Block & Log Capture Daemon (R14-BSCFWD, managed under R18-O1)
+After=network-online.target
+Wants=network-online.target
+OnFailure=ats-notify@%n.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+# --http-address-batch 8 is now also the code default (R18-O1, see
+# tools/bsc_forward_capture.py's DEFAULT_HTTP_ADDRESS_BATCH) -- kept explicit
+# here anyway so the operationally load-bearing value (PublicNode's
+# eth_getLogs 403s at an address-array length >= 10, see
+# config/bsc_http_whitelist.toml's CRITICAL OPERATIONAL FINDING) is visible
+# directly in the unit file, not only inferred from the tool's default.
+# --max-backfill-blocks / --min-free-gb match the values already used in
+# docs/BSC_FORWARD_CAPTURE_CN.md section 6's draft unit (paths there were
+# /home/d3/r14/... and are normalized to %h/mev-bot here per R18-O1).
+ExecStart=/usr/bin/python3 -u %h/mev-bot/tools/bsc_forward_capture.py --run --max-backfill-blocks 200 --min-free-gb 20.0 --http-address-batch 8
+Restart=always
+RestartSec=10s
+KillMode=process
+KillSignal=SIGTERM
+# R18-O1: give seal_active_segment() (gzip close + trailer fsync + sha256 of
+# the just-sealed file + atomic os.replace + directory fsync -- see
+# tools/bsc_forward_capture.py's SegmentManager) time to finish on a graceful
+# stop instead of being SIGKILLed mid-seal by systemd once TimeoutStopSec
+# elapses, which is exactly the truncation failure mode this round fixed
+# (reports/bsclat_run.log: 5/24 gzip-truncated ".sealed" segments). Captured
+# segments there averaged ~35MB (850MB over 24 hourly segments); hashing and
+# fsyncing a segment several times that size still finishes in a few seconds,
+# so 60s is generous headroom, not a tight budget it is expected to use.
+TimeoutStopSec=60s
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bsc-capture
+
+[Install]
+WantedBy=default.target

@@ -1,10 +1,12 @@
 [Unit]
 Description=RH ATS Read-Only Panel Static Web Service
 After=network.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=simple
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 tools/serve_panel.py --host 127.0.0.1 --port 8788
 Restart=always
 RestartSec=3
@@ -12,7 +14,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/panel
+ReadWritePaths=%h/mev-bot/reports/panel
 StandardOutput=journal
 StandardError=journal
 

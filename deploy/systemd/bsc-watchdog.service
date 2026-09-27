@@ -1,0 +1,21 @@
+[Unit]
+Description=BSC Forward Capture External Read-Only Watchdog (R14-BSCINT, R18-O1)
+After=network.target
+OnFailure=ats-notify@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+# tools/bsc_capture_watchdog.py already exits non-zero on a non-OK verdict
+# (0=OK, 1=WARN, 2=STALE, 3=UNKNOWN/cannot-determine -- see its module
+# docstring's "Exit codes" section and evaluate()/main()): no --exit-code
+# flag needed, it does not "only print". --quiet-if-ok keeps successful runs
+# silent in the journal, matching the script's own documented cron usage;
+# any non-OK run still prints its full verdict + evidence before this
+# process exits non-zero, which is what makes OnFailure=ats-notify@%n.service
+# fire and get that text into the systemctl --user status tail ats-notify
+# appends to alerts.log.
+ExecStart=/usr/bin/python3 %h/mev-bot/tools/bsc_capture_watchdog.py --quiet-if-ok
+StandardOutput=journal
+StandardError=journal
