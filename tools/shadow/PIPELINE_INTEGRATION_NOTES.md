@@ -18,14 +18,26 @@
   `False` in shadow/replay mode, since the `LIVE_TRADING` env/config flags
   are inert there; gating on `allowed` would mean a shadow run never
   reserves or records a single simulated outcome).
-- When that order's `ClosingWatch` later resolves to a WIN/LOSE/TIE verdict
-  (or is swept as STILL_OPEN), `SignalPipeline._record_governor_simulated_outcome`
-  calls `Governor.record_outcome()` with a verdict-derived simulated result
-  -- see `tools/live/GOVERNOR_NOTES.md` for exactly how each verdict maps to
-  a `result`/`realized_pnl_usd`/`gas_spent_wei` triple, and
-  `governor_sim_wins`/`governor_sim_losses`/`governor_sim_outcomes_recorded`
-  on `PipelineStats` for the resulting counters. STILL_OPEN records no
-  outcome at all (the reservation is left outstanding).
+- When that order's `ClosingWatch` later resolves to a WIN/LOSE/TIE/STILL_OPEN
+  verdict, `SignalPipeline._record_governor_simulated_outcome` calls
+  `Governor.record_outcome()` with a verdict-derived simulated result --
+  see `tools/live/GOVERNOR_NOTES.md` for exactly how each verdict maps to a
+  `result`/`realized_pnl_usd`/`gas_spent_wei` triple, and
+  `governor_sim_wins`/`governor_sim_losses`/`governor_sim_outcomes_recorded`/
+  `governor_expired_unknown` on `PipelineStats` for the resulting counters.
+  **Q1 review of PR #64**: STILL_OPEN (any `reason_code`) now calls
+  `record_outcome(result="expired_unknown")` immediately -- releasing the
+  reservation and charging its full gas estimate as a worst-case
+  `daily_gas_wei_used` spend -- rather than leaving it outstanding forever,
+  which was a genuine reservation leak (see `tools/live/GOVERNOR_NOTES.md`'s
+  "Reservation expiry" section). This also covers a watch finalized
+  STILL_OPEN at pipeline shutdown (`finalize_all_remaining` routes through
+  the same `_finalize_closing` call).
+- **Q1 review of PR #64 (M5)**: `ShadowOrder.to_json_line()` drops the 4
+  `governor_*` keys entirely from the written JSON when the order was never
+  evaluated by a Governor (`governor_decision == ""`), so a `governor=None`
+  run's on-disk schema stays byte-for-byte identical to the pre-R19-GOV field
+  list. Object-level access is unaffected.
 
 ## 2. Backward Compatibility with governor=None
 - `SignalPipeline.__init__` declares parameter `governor: Optional[Governor] = None`.
@@ -42,27 +54,30 @@
 - In `runner.py` and `replay.py`, omitting `--governor-audit-log` sets
   `governor = None` (via `tools.live.governor.build_governor_from_cli_args`).
 
-## 3. Deviations from Specification (R19-GOV)
+## 3. Deviations from Specification (R19-GOV, updated by Q1 review of PR #64)
 - See `tools/live/GOVERNOR_NOTES.md`'s "Spec Deviations and Unsure Points
   Flagged (R19-GOV)" section -- the failed-attempt gas fraction, the
   LOSE-vs-TIE `result` label choice, the fixed 3-flag per-asset CLI shape,
-  and the non-expiring reservation model are all flagged there, not
-  duplicated here.
+  the reservation-TTL default, and the "process never restarts" edge case
+  are all flagged there, not duplicated here. The originally-flagged
+  "reservations do not expire" gap is now FIXED (TTL expiry +
+  `"expired_unknown"`), not merely flagged.
 
-## 4. Test Execution (R19-GOV)
-- Unlike the note this superseded, `pytest` WAS run in this task's sandbox
-  (not headless-blocked) against:
-  - `tools/test_live_governor.py` (30 tests -- lifecycle, per-asset caps,
+## 4. Test Execution (R19-GOV, updated by Q1 review of PR #64)
+- `pytest` WAS run in this task's sandbox (not headless-blocked) against:
+  - `tools/test_live_governor.py` (lifecycle, per-asset caps,
     persistence-across-restart, day rollover, kill switch, consecutive
-    failures, total stop loss)
-  - `tools/test_shadow_governor_integration.py` (7 tests -- evaluate-before-
-    write ordering, decision/reasons recorded on the order, reservation
-    firing on `would_allow_if_live`, `governor=None` backward compatibility,
-    schema-shape equality with/without a Governor)
-  - `tools/test_shadow_governor_simulated_outcomes.py` (6 tests -- WIN/LOSE/
-    TIE/STILL_OPEN each driving `record_outcome` correctly via real
-    `ClosingWatch` resolution through `SignalPipeline.handle_log`, plus the
-    not-reserved and `governor=None` non-cases)
+    failures, total stop loss, reservation-leak regression, TTL expiry,
+    `expired_unknown` accounting, corrupt-state-file quarantine/reject-all)
+  - `tools/test_shadow_governor_integration.py` (evaluate-before-write
+    ordering, decision/reasons recorded on the order, reservation firing on
+    `would_allow_if_live`, `governor=None` backward compatibility,
+    JSON-schema superset/pre-PR-schema-exact-match with/without a Governor)
+  - `tools/test_shadow_governor_simulated_outcomes.py` (WIN/LOSE/TIE/
+    STILL_OPEN each driving `record_outcome` correctly via real
+    `ClosingWatch` resolution through `SignalPipeline.handle_log`, plus
+    pipeline-shutdown finalization, not-reserved, and `governor=None`
+    non-cases)
   - `tools/test_shadow_safety.py` and `tools/check_no_synthetic.py` (both
     still pass unmodified in behavior)
   All pass. `solc` is unavailable in this sandbox, producing 63 known,
