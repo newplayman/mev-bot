@@ -69,7 +69,7 @@ from tools.shadow.pipeline import (  # noqa: E402
 from tools.live.governor import add_governor_cli_arguments, build_governor_from_cli_args  # noqa: E402
 from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
-    build_watchlist, prune_watchlist_to_arb_pairs, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
+    build_runtime_watchlist, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
 )
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
@@ -281,30 +281,44 @@ def main() -> None:
 
     governor = build_governor_from_cli_args(p, args)
 
-    # R19-RU: build_watchlist() unchanged; --watchlist-mode arb-pairs (the
-    # new default) then drops pools that can never form a 2-pool arb or are
-    # unpriceable -- see prune_watchlist_to_arb_pairs's own docstring and
-    # --watchlist-mode's help above. before_prune/after_prune counts (V2/V3
-    # addresses, V4 pool_ids, watchlist size) are logged here AND written
-    # into run_summary.json's "watchlist" key at shutdown (see below).
-    watchlist, watchlist_report = build_watchlist(args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume)
-    before_addrs, _before_needs_v4 = watchlist_addresses_for_subscription(watchlist)
-    before_v4_pool_ids = watchlist_v4_pool_ids(watchlist)
-    watchlist_report["before_prune"] = {
-        "watchlist_size": len(watchlist), "v2v3_addresses": len(before_addrs), "v4_pool_ids": len(before_v4_pool_ids),
-    }
-    if args.watchlist_mode == WATCHLIST_MODE_ARB_PAIRS:
-        watchlist, prune_report = prune_watchlist_to_arb_pairs(watchlist)
-        watchlist_report["prune"] = prune_report
-    else:
-        watchlist_report["prune"] = None
-    watchlist_report["watchlist_mode"] = args.watchlist_mode
+    # R19-RU (Q1 review of PR #65, nit): build_runtime_watchlist is the
+    # single entry point (build_watchlist + mode-dependent
+    # prune_watchlist_to_arb_pairs, which ALWAYS retains pricing-reference
+    # pools -- see that function's own docstring) that
+    # tools/shadow/estimate_subscription.py also uses, so the counts a
+    # startup log line prints, the counts written into run_summary.json's
+    # "watchlist" key, and the counts the offline estimator prints can never
+    # drift apart from what this runner actually subscribes to.
+    watchlist, watchlist_report = build_runtime_watchlist(
+        args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
+    )
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
-    watchlist_report["after_prune"] = {
-        "watchlist_size": len(watchlist), "v2v3_addresses": len(addrs), "v4_pool_ids": len(v4_pool_ids),
-    }
     print(f"[*] watchlist: {watchlist_report}")
+
+    # R19-RU (Q1 review of PR #65): FAIL LOUD at startup, before opening any
+    # connection, rather than silently running a whole session that can
+    # never price anything -- see pool_watchlist.is_pricing_reference_pool's
+    # own docstring for exactly which pool SignalPipeline reads
+    # eth_price_usd from for free (WETH<->USDG / WETH<->USDC, incl. V4
+    # native-ETH variants). Without either a pricing-reference pool OR an
+    # explicit --eth-price-usd, eth_price_usd can NEVER be set, and every
+    # net-profit/tax-USD calculation this session makes would silently fail
+    # (MISSING_ETH_PRICE) for its entire duration -- previously discovered
+    # only after the fact, if at all.
+    pricing_ref_pools = watchlist_report["after_prune"]["pricing_ref_pools"]
+    if pricing_ref_pools == 0 and args.eth_price_usd is None:
+        print(
+            "[!] FATAL: no WETH/USDG or WETH/USDC pricing-reference pool in the final watchlist "
+            f"(--watchlist-mode={args.watchlist_mode}), and --eth-price-usd was not given -- this "
+            "session could NEVER set eth_price_usd, and every net-profit/tax-USD calculation would "
+            "silently fail (MISSING_ETH_PRICE) for its entire duration. Refusing to start. Pass "
+            "--eth-price-usd explicitly, or check whether --watchlist-mode arb-pairs is pruning the "
+            "pricing-reference pool unexpectedly (it should not -- see "
+            "pool_watchlist.prune_watchlist_to_arb_pairs).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     # R19-RU: None (the default) keeps ru_meter.py's module-level weights
     # (loaded from config/chainstack_ru_weights.toml, the operator's
@@ -521,6 +535,17 @@ def main() -> None:
         print(f"[*] signals_skipped_unpriced={pipeline.stats.signals_skipped_unpriced} "
               f"(never reached eth_call -- not counted in quotes_failed)")
         print(f"[*] quote_fail_reasons={json.dumps(pipeline.stats.quote_fail_reasons, sort_keys=True)}")
+        # R19-RU (Q1 review of PR #65): signals_warmup / eth_price_never_set
+        # -- see PipelineStats' own docstrings. Both are also in
+        # run_summary.json's "stats" key either way.
+        print(f"[*] signals_warmup={pipeline.stats.signals_warmup} eth_price_never_set={pipeline.stats.eth_price_never_set}")
+        if pipeline.stats.eth_price_never_set:
+            print(
+                "[!] WARNING: eth_price_usd was never established during this run -- every net-profit/"
+                "tax-USD calculation silently failed (MISSING_ETH_PRICE) for the affected window. "
+                "See run_summary.json's stats.eth_price_never_set.",
+                file=sys.stderr,
+            )
         if closing_out_path.exists():
             closing_records = [json.loads(line) for line in closing_out_path.read_text(encoding="utf-8").splitlines() if line.strip()]
             event_agg = aggregate_closing_verdicts_by_event(closing_records)

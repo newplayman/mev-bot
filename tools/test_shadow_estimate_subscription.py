@@ -51,8 +51,8 @@ def test_build_estimate_arb_pairs_mode_counts(tmp_path: Path):
     estimate = build_estimate(reg_path, liq_path, min_pool_usd_volume=1000.0,
                                watchlist_mode="arb-pairs", max_topics_per_filter=500)
 
-    assert estimate["before_prune"] == {"watchlist_size": 5, "v2v3_addresses": 3, "v4_pool_ids": 2}
-    assert estimate["after_prune"] == {"watchlist_size": 4, "v2v3_addresses": 2, "v4_pool_ids": 2}
+    assert estimate["before_prune"] == {"watchlist_size": 5, "v2v3_addresses": 3, "v4_pool_ids": 2, "pricing_ref_pools": 0}
+    assert estimate["after_prune"] == {"watchlist_size": 4, "v2v3_addresses": 2, "v4_pool_ids": 2, "pricing_ref_pools": 0}
     assert estimate["v2v3_addresses"] == 2
     assert estimate["v4_pool_ids"] == 2
     assert estimate["subscriptions"] == {"v2v3": 1, "v4": 1, "total": 2}

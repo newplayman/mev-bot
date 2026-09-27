@@ -542,6 +542,13 @@ class PipelineConfig:
     # for the whole run -- the pre-R18-C4 behavior, and what every existing
     # unit test that never calls maybe_refresh_market_refs continues to get).
     market_refs_refresh_interval_seconds: float = 60.0
+    # R19-RU (Q1 review of PR #65): if eth_price_usd is STILL None this many
+    # seconds after this pipeline was constructed, _maybe_check_eth_price_warmup_timeout
+    # logs an ERROR once and sets stats.eth_price_never_set -- a session that
+    # can never price anything should be LOUD about it, not just silently
+    # accumulate MISSING_ETH_PRICE quote failures for its whole run. <= 0
+    # disables the check entirely.
+    eth_price_warmup_timeout_seconds: float = 120.0
     # R18-C5: every distinct (block_number, source) arrival this process
     # observes is appended here as its own JSONL line -- see
     # BlockLocalTimeTable's docstring. None (default, used by every existing
@@ -698,6 +705,13 @@ class PipelineStats:
     # ShadowOrder.warmup / detect.MispriceSignal.warmup for the per-
     # signal/order flag this stat is derived from.
     signals_warmup: int = 0
+    # R19-RU (Q1 review of PR #65): set (once, logged as an ERROR) by
+    # SignalPipeline._maybe_check_eth_price_warmup_timeout when eth_price_usd
+    # is still None PipelineConfig.eth_price_warmup_timeout_seconds after
+    # this pipeline was constructed -- distinct from signals_warmup (which
+    # counts individual signals caught in the window before pricing became
+    # known): this flags a session that may never price anything at all.
+    eth_price_never_set: bool = False
 
 
 class BlockLocalTimeTable:
@@ -1004,6 +1018,10 @@ class SignalPipeline:
         # eth_gasPrice calls, exactly the pre-R18-C4 call-count behavior,
         # rather than an immediate refresh at construction time.
         self._last_market_refs_refresh_monotonic: Optional[float] = time.monotonic()
+        # R19-RU (Q1 review of PR #65): construction-time anchor for
+        # _maybe_check_eth_price_warmup_timeout -- see that method and
+        # PipelineConfig.eth_price_warmup_timeout_seconds.
+        self._start_monotonic: float = time.monotonic()
         self.last_market_refs: Dict[str, Any] = {
             "base_fee_wei": config.base_fee_wei, "eth_price_usd": config.eth_price_usd,
             "refreshed_at_utc": None, "eth_price_source_pool": None, "base_fee_source": None,
@@ -1249,6 +1267,7 @@ class SignalPipeline:
             self.pump_quote_results()
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
+        self._maybe_check_eth_price_warmup_timeout()
 
     def _note_block(self, block_number: int, received_monotonic_ns: Optional[int] = None) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
@@ -1317,6 +1336,39 @@ class SignalPipeline:
         except Exception:  # a failed refresh must never crash the pipeline
             self.stats.market_refs_refresh_failed += 1
         self.last_market_refs["refreshed_at_utc"] = time.time()
+
+    def _maybe_check_eth_price_warmup_timeout(self, now_monotonic: Optional[float] = None) -> None:
+        """R19-RU (Q1 review of PR #65): a session whose watchlist has no
+        WETH/USDG or WETH/USDC pricing-reference pool (and no --eth-price-usd
+        override) can NEVER set eth_price_usd -- runner.py now refuses to
+        even start in that case (see its own startup check), but this is a
+        second, cheap safety net for every OTHER way eth_price_usd could stay
+        None past startup (e.g. the reference pool exists but has produced no
+        log yet, or --eth-price-usd was never passed and refresh keeps
+        missing). Checked on every handle_log/on_new_head tick (same
+        cadence as _maybe_refresh_market_refs); logs ONCE (stats.eth_price_never_set
+        is sticky) rather than spamming on every subsequent tick. Never
+        fabricates a price -- purely a visibility flag, consumed by
+        run_summary.json (stats_summary() -> asdict(self.stats))."""
+        if self.stats.eth_price_never_set:
+            return
+        timeout = self.config.eth_price_warmup_timeout_seconds
+        if timeout is None or timeout <= 0:
+            return
+        if self.config.eth_price_usd is not None:
+            return
+        now = time.monotonic() if now_monotonic is None else now_monotonic
+        if now - self._start_monotonic < timeout:
+            return
+        self.stats.eth_price_never_set = True
+        logger.error(
+            "R19-RU: eth_price_usd has not been established %.0fs after startup "
+            "(--eth-price-warmup-timeout-seconds=%.0fs) -- every net-profit/tax-USD "
+            "calculation this session makes will silently fail (MISSING_ETH_PRICE) until "
+            "it is. Check --eth-price-usd, or whether the watchlist's WETH/USDG or "
+            "WETH/USDC pricing-reference pool(s) have produced a log yet.",
+            now - self._start_monotonic, timeout,
+        )
 
     # ---- closing-watch registration + resolution ----
 
@@ -1824,6 +1876,7 @@ class SignalPipeline:
             orders.extend(self.pump_quote_results())
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
+        self._maybe_check_eth_price_warmup_timeout()
         return orders
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:

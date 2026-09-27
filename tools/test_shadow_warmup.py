@@ -219,3 +219,63 @@ def test_daily_report_warmup_bucket_empty_when_no_warmup_orders(tmp_path: Path):
     assert report["orders"]["valid_samples_warmup"] == 0
     assert report["orders"]["valid_ratio_warmup"] == 0.0
     assert report["orders"]["total_orders"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Q1 review of PR #65: PipelineStats.eth_price_never_set
+# ---------------------------------------------------------------------------
+
+def _minimal_pipeline(tmp_path: Path, eth_price_usd, eth_price_warmup_timeout_seconds=120.0):
+    writer = AtomicRotatingJsonlWriter(tmp_path / "shadow_orders.jsonl")
+    config = PipelineConfig(
+        base_fee_wei=1, eth_price_usd=eth_price_usd, run_mode="test", run_id="test_run",
+        eth_price_warmup_timeout_seconds=eth_price_warmup_timeout_seconds,
+    )
+    return SignalPipeline(watchlist={}, client=SimpleNamespace(), writer=writer, config=config)
+
+
+def test_eth_price_never_set_flags_after_timeout_elapses(tmp_path: Path):
+    pipeline = _minimal_pipeline(tmp_path, eth_price_usd=None, eth_price_warmup_timeout_seconds=120.0)
+    start = pipeline._start_monotonic
+
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 60.0)
+    assert pipeline.stats.eth_price_never_set is False
+
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 121.0)
+    assert pipeline.stats.eth_price_never_set is True
+
+
+def test_eth_price_never_set_stays_false_once_price_is_known(tmp_path: Path):
+    pipeline = _minimal_pipeline(tmp_path, eth_price_usd=2500.0, eth_price_warmup_timeout_seconds=120.0)
+    start = pipeline._start_monotonic
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 500.0)
+    assert pipeline.stats.eth_price_never_set is False
+
+
+def test_eth_price_never_set_disabled_when_timeout_non_positive(tmp_path: Path):
+    pipeline = _minimal_pipeline(tmp_path, eth_price_usd=None, eth_price_warmup_timeout_seconds=0.0)
+    start = pipeline._start_monotonic
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 10_000.0)
+    assert pipeline.stats.eth_price_never_set is False
+
+
+def test_eth_price_never_set_recovering_price_after_flag_does_not_clear_it(tmp_path: Path):
+    """Sticky by design (see the method's own docstring: logs ONCE) -- a
+    later price becoming known does not retroactively un-flag a session that
+    already spent time unable to price anything."""
+    pipeline = _minimal_pipeline(tmp_path, eth_price_usd=None, eth_price_warmup_timeout_seconds=120.0)
+    start = pipeline._start_monotonic
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 121.0)
+    assert pipeline.stats.eth_price_never_set is True
+
+    pipeline.config.eth_price_usd = 2500.0
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 200.0)
+    assert pipeline.stats.eth_price_never_set is True  # stays flagged
+
+
+def test_eth_price_never_set_is_written_into_run_summary_stats(tmp_path: Path):
+    pipeline = _minimal_pipeline(tmp_path, eth_price_usd=None, eth_price_warmup_timeout_seconds=120.0)
+    start = pipeline._start_monotonic
+    pipeline._maybe_check_eth_price_warmup_timeout(now_monotonic=start + 200.0)
+    summary = pipeline.stats_summary()
+    assert summary["stats"]["eth_price_never_set"] is True

@@ -141,6 +141,38 @@ def watchlist_v4_pool_ids(watchlist: Dict[str, Dict[str, Any]]) -> list:
     return [key for key, meta in watchlist.items() if meta.get("is_v4")]
 
 
+def is_pricing_reference_pool(meta: Dict[str, Any]) -> bool:
+    """
+    R19-RU (Q1 review of PR #65): True for a WETH<->USDG or WETH<->USDC
+    pool -- tools.shadow.pipeline.SignalPipeline reads eth_price_usd for
+    FREE from exactly these pools' own live PoolState (see pipeline.py's
+    `self._weth_stable_pools`, built from the SAME watchlist this pipeline
+    is constructed with). WITHOUT at least one such pool surviving pruning,
+    eth_price_usd can never be set except via --eth-price-usd, and every
+    downstream net-profit/tax-USD calculation silently fails
+    (MISSING_ETH_PRICE) for the pipeline's entire run -- this is exactly the
+    Q1-review-caught bug: prune_watchlist_to_arb_pairs could previously drop
+    the ONLY such pool as a "single_pool_pair" (a pricing-reference pool is
+    often intentionally the sole WETH/USDG or WETH/USDC pool in a registry).
+
+    Uses tools.radar_full_scanner.normalize_token_addr, which maps the V4
+    native-ETH sentinel address to WETH_ADDR too, so a V4 native-ETH/USDG or
+    native-ETH/USDC pool counts as a pricing-reference pool as well.
+    """
+    from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr
+
+    t0 = normalize_token_addr(meta.get("token0", ""))
+    t1 = normalize_token_addr(meta.get("token1", ""))
+    return WETH_ADDR in (t0, t1) and (USDG_ADDR in (t0, t1) or USDC_ADDR in (t0, t1))
+
+
+def count_pricing_reference_pools(watchlist: Dict[str, Dict[str, Any]]) -> int:
+    """Count of is_pricing_reference_pool(meta) across the watchlist -- used
+    both in prune_watchlist_to_arb_pairs's own report and by
+    tools/shadow/runner.py's startup fail-loud check (see main())."""
+    return sum(1 for meta in watchlist.values() if is_pricing_reference_pool(meta))
+
+
 # R19-RU: --watchlist-mode values (tools/shadow/runner.py). "all" is the
 # pre-R19-RU behavior (every RESOLVED, liquid-enough pool from
 # build_watchlist, unpruned). "arb-pairs" (the runner's new default) additionally
@@ -164,6 +196,20 @@ def prune_watchlist_to_arb_pairs(
     filtered out THERE regardless, so watching it here buys nothing but RU:
     every log it produces still costs one ws_log_push).
 
+    EXCEPTION (Q1 review of PR #65): a pricing-reference pool
+    (is_pricing_reference_pool -- WETH<->USDG or WETH<->USDC, incl. V4
+    native-ETH variants) is ALWAYS retained regardless of its pair's
+    pool-count -- pruning rule (a) would otherwise routinely drop the ONLY
+    WETH/USDG or WETH/USDC pool in a registry as a "single_pool_pair" (that
+    IS often the whole point of a dedicated pricing-reference pool: exactly
+    one per stable leg), silently costing tools.shadow.pipeline.SignalPipeline
+    its ONLY zero-RPC source of eth_price_usd (see
+    is_pricing_reference_pool's own docstring) -- every downstream net-
+    profit/tax-USD calculation would then silently fail (MISSING_ETH_PRICE)
+    for the pipeline's entire run. (Rule (b), the priceability check, can
+    never fire against a pricing-reference pool anyway -- its pair always
+    contains WETH, which is itself one of the three priceable legs.)
+
     Import of pair_is_priceable is LAZY (inside this function, not at
     module scope) to avoid pool_watchlist.py importing the much heavier
     tools.shadow.pipeline module (and everything IT imports -- governor,
@@ -175,9 +221,10 @@ def prune_watchlist_to_arb_pairs(
 
     Returns (pruned_watchlist, report) where report is:
         {"pairs_total": int,  # distinct canonical (token0,token1) pairs seen
-         "pairs_kept": int,   # pairs with >=2 pools AND priceable
+         "pairs_kept": int,   # pairs with >=1 pool retained after pruning
          "pools_dropped_single_pool_pair": int,
-         "pools_dropped_unpriceable_pair": int}
+         "pools_dropped_unpriceable_pair": int,
+         "pricing_ref_pools_kept": int}  # see is_pricing_reference_pool
     """
     from tools.radar_full_scanner import normalize_token_addr
     from tools.shadow.pipeline import pair_is_priceable
@@ -194,9 +241,15 @@ def prune_watchlist_to_arb_pairs(
     pruned: Dict[str, Dict[str, Any]] = {}
     dropped_single_pool_pair = 0
     dropped_unpriceable_pair = 0
+    pricing_ref_pools_kept = 0
     kept_pairs = set()
     for key, meta in watchlist.items():
         pair = pair_of[key]
+        if is_pricing_reference_pool(meta):
+            pruned[key] = meta
+            kept_pairs.add(pair)
+            pricing_ref_pools_kept += 1
+            continue
         if len(pair_to_pools[pair]) < 2:
             dropped_single_pool_pair += 1
             continue
@@ -211,6 +264,7 @@ def prune_watchlist_to_arb_pairs(
         "pairs_kept": len(kept_pairs),
         "pools_dropped_single_pool_pair": dropped_single_pool_pair,
         "pools_dropped_unpriceable_pair": dropped_unpriceable_pair,
+        "pricing_ref_pools_kept": pricing_ref_pools_kept,
     }
     return pruned, report
 
@@ -218,7 +272,15 @@ def prune_watchlist_to_arb_pairs(
 def _subscription_counts(watchlist: Dict[str, Dict[str, Any]]) -> Dict[str, int]:
     addrs, _ = watchlist_addresses_for_subscription(watchlist)
     v4_ids = watchlist_v4_pool_ids(watchlist)
-    return {"watchlist_size": len(watchlist), "v2v3_addresses": len(addrs), "v4_pool_ids": len(v4_ids)}
+    return {
+        "watchlist_size": len(watchlist), "v2v3_addresses": len(addrs), "v4_pool_ids": len(v4_ids),
+        # R19-RU (Q1 review of PR #65): visible in BOTH before_prune and
+        # after_prune (not just prune_watchlist_to_arb_pairs's own report),
+        # so a reader in --watchlist-mode all (which never prunes at all,
+        # and therefore never even calls prune_watchlist_to_arb_pairs) can
+        # still see whether a pricing-reference pool exists at all.
+        "pricing_ref_pools": count_pricing_reference_pools(watchlist),
+    }
 
 
 def build_runtime_watchlist(
@@ -239,9 +301,10 @@ def build_runtime_watchlist(
     dict (watchlist_size/watchlist_v2_count/... kept in sync with the FINAL,
     possibly-pruned watchlist), PLUS:
         "watchlist_mode": str,
-        "before_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids"},
-        "after_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids"},
-        "prune": prune_watchlist_to_arb_pairs's own report, or None in "all" mode.
+        "before_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids", "pricing_ref_pools"},
+        "after_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids", "pricing_ref_pools"},
+        "prune": prune_watchlist_to_arb_pairs's own report (includes
+            "pricing_ref_pools_kept"), or None in "all" mode.
     """
     if watchlist_mode not in WATCHLIST_MODES:
         raise ValueError(f"unknown watchlist_mode: {watchlist_mode!r} (expected one of {WATCHLIST_MODES})")
