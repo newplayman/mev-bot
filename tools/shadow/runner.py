@@ -110,6 +110,13 @@ def main() -> None:
     p.add_argument("--closing-horizon-blocks", type=int, default=DEFAULT_CLOSING_HORIZON_BLOCKS,
                     help="R16-SHADOW-OHIO: give up on (mark STILL_OPEN) a shadow order's closing-event watch after "
                          "this many blocks past its target_block with no gap closure observed.")
+    p.add_argument("--log-stall-seconds", type=float, default=30.0,
+                    help="Q1 review fix (H4 follow-up): the horizon sweep's log clock can never advance "
+                         "on a genuinely quiet pool pair (no watched-pool log arrives at all), leaving a "
+                         "watch open forever even past its horizon. If no log has been processed for "
+                         "more than this many wall-clock seconds AND the async quote queue (if any) is "
+                         "empty, the sweep falls back to feed_head for that one check. Pass a negative "
+                         "value to disable (sweep then relies solely on the log clock).")
     p.add_argument("--no-fetch-closing-tx-sender", action="store_true",
                     help="R16-SHADOW-OHIO: skip the best-effort eth_getTransactionByHash lookup for each closing "
                          "event's tx sender (closing_tx_from is left null/UNKNOWN either way it fails).")
@@ -280,6 +287,7 @@ def main() -> None:
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
+        log_stall_seconds=args.log_stall_seconds if args.log_stall_seconds >= 0 else None,
         fetch_closing_tx_sender=not args.no_fetch_closing_tx_sender,
         quote_mode=args.quote_mode,
         quote_block_ref_mode=args.quote_block_ref_mode,
