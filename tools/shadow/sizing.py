@@ -53,15 +53,33 @@ class NetProfitResult:
     size_asset: str = ""
     flashloan_cap_wei: int = 0
     within_flashloan_cap: bool = True
+    # R18-C4 (M1): L1 data-fee (Arbitrum-Orbit-style calldata posting cost) is
+    # NOT modeled anywhere in this pipeline -- there is no in-repo measured
+    # constant for it, and inventing one would be exactly the kind of
+    # fabricated-number bug this task closes. Always False/0.0 today;
+    # surfaced explicitly (rather than silently omitted) so a consumer of
+    # this net-profit figure knows it is understated by an un-modeled,
+    # non-zero amount, not that L1 fees are zero on this chain.
+    l1_fee_modeled: bool = False
+    l1_fee_usd: float = 0.0
 
 
-def _quote_units_to_usd(units: int, decimals: int, tok_quote: str, eth_price_usd: Optional[float]) -> Optional[float]:
+def quote_units_to_usd(units: int, decimals: int, tok_quote: str, eth_price_usd: Optional[float]) -> Optional[float]:
+    """Public (R18-C4): converts a raw on-chain quote-asset amount to USD --
+    used both by compute_net_profit_usd (gross profit) and by
+    tools.shadow.pipeline's cache-only transfer-tax cost estimate (tax
+    deficit bps applied against the trade's own USD notional)."""
     value = units / (10**decimals)
     if tok_quote_is_usd_stable(tok_quote):
         return value
     if eth_price_usd:
         return value * eth_price_usd
     return None
+
+
+# Back-compat alias -- pre-R18-C4 internal name, kept so nothing importing it
+# under the old (leading-underscore) spelling breaks.
+_quote_units_to_usd = quote_units_to_usd
 
 
 def tok_quote_is_usd_stable(tok_quote: str) -> bool:
