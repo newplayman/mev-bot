@@ -414,6 +414,14 @@ class PipelineConfig:
     base_fee_wei: Optional[int] = None
     flashloan_caps_wei: Dict[str, int] = field(default_factory=default_flashloan_caps_wei)
     cu_budget: Optional[int] = None  # None == unbounded (live mode has its own provider-side budget)
+    # "live" | "replay" -- purely provenance metadata recorded on every
+    # ShadowOrder.run_mode, describing WHICH FEED drove this run (a live
+    # real-time WS connection vs. an offline historical replay). It does NOT
+    # mean real trading is enabled: that is governed exclusively by
+    # tools/live/governor.py's Governor (LIVE_TRADING env AND the CLI's
+    # --governor-live-trading-config-flag must BOTH be true -- see
+    # SignalPipeline.__init__'s own min_net_profit_usd assertion, which is
+    # keyed on that Governor gate, not on this field).
     run_mode: str = "live"
     run_id: str = "live"
     closing_horizon_blocks: int = DEFAULT_CLOSING_HORIZON_BLOCKS
@@ -816,6 +824,33 @@ class SignalPipeline:
             raise ValueError(
                 f"invalid quote_block_ref_mode {config.quote_block_ref_mode!r}, "
                 f"must be one of {QUOTE_BLOCK_REF_MODES}"
+            )
+        # R19-PLAN Q1 review (PR #63): a negative min_net_profit_usd deliberately
+        # admits net-LOSS signals through to _finalize_quote_result -- this is
+        # routine and intentional in shadow/replay (many existing tests pass
+        # run_mode="live" with min_net_profit_usd=-1e18 purely to accept any
+        # size; "live" here only means "real-time WS feed", NOT "real trading
+        # enabled" -- see PipelineConfig.run_mode's own docstring). Those
+        # net-negative orders still get an ArbPlan built (tools.live.arbplan):
+        # compute_min_profit then raises ArbPlanError("NON_POSITIVE_EST_PROFIT: ...")
+        # rather than fabricating a positive minProfit, and the order is
+        # written with that recorded in arbplan_error (see
+        # tools/test_shadow_arbplan_wiring.py). What must NEVER happen is a
+        # negative threshold on a pipeline whose Governor could actually let a
+        # trade through live (both LIVE_TRADING env AND
+        # live_trading_config_flag true, per tools/live/governor.py's two-key
+        # gate) -- asserted here, at construction, rather than only surfacing
+        # as a stream of arbplan_error entries once orders start flowing.
+        if (
+            governor is not None
+            and governor.config.live_trading_env_flag
+            and governor.config.live_trading_config_flag
+            and config.min_net_profit_usd < 0
+        ):
+            raise ValueError(
+                f"PipelineConfig.min_net_profit_usd must be >= 0 when the Governor's "
+                f"live-trading gate is fully armed (live_trading_env_flag and "
+                f"live_trading_config_flag both True), got {config.min_net_profit_usd}"
             )
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
@@ -2136,11 +2171,17 @@ class SignalPipeline:
         # quote-units<->USD ratio sizing.py used to convert
         # quote.gross_profit_quote_units into net.gross_profit_usd above --
         # i.e. it reuses that USD/raw scale rather than re-deriving one, and
-        # is 0 (-> compute_min_profit's floor) whenever that ratio is
-        # unavailable (ratio<=0, e.g. gross_profit_quote_units==0). A build
-        # failure here (ArbPlanError, or any other exception from the
-        # offline encoder) is recorded on the order as `arbplan_error` and
-        # NEVER drops the order itself or this function's return.
+        # is 0 whenever that ratio is unavailable (ratio<=0, e.g.
+        # gross_profit_quote_units==0). Q1 review (PR #63): a non-positive
+        # est_net_profit_raw (<= 0, including this 0-ratio fallback) is NOT
+        # floored to a fake positive minProfit -- tools.live.arbplan.compute_min_profit
+        # raises ArbPlanError("NON_POSITIVE_EST_PROFIT: ...") for it instead,
+        # same as any other build failure here (an unresolvable V4 pool key,
+        # an implausible target_l2_block, etc): caught below and recorded on
+        # the order as `arbplan_error`, which NEVER drops the order itself or
+        # this function's return -- shadow keeps full visibility into
+        # would-be-losing signals, it just never claims a fabricated minProfit
+        # for one.
         arb_executor_v1_calldata = ""
         arb_plan_json: Dict[str, Any] = {}
         arbplan_error = ""

@@ -387,7 +387,9 @@ def test_build_arb_plan_rejects_l1_scale_target_block():
 
 
 # ---------------------------------------------------------------------------
-# 5. minProfit: derived from est net profit, never <= 0
+# 5. minProfit: derived from est net profit, never <= 0 -- and NEVER
+#    fabricated (floored to a fake positive value) for a non-positive
+#    estimate either (Q1 review, PR #63).
 # ---------------------------------------------------------------------------
 
 
@@ -396,10 +398,42 @@ def test_min_profit_scales_by_safety_factor():
     assert compute_min_profit(1_000_000, safety_factor=0.5, floor_raw=1) == 500_000
 
 
-def test_min_profit_never_non_positive_on_zero_or_negative_estimate():
-    assert compute_min_profit(0) == compute_min_profit(0, floor_raw=1) == 1
-    assert compute_min_profit(-5_000_000) == 1
-    assert compute_min_profit(-1, floor_raw=42) == 42
+def test_min_profit_rejects_non_positive_estimate_rather_than_flooring_it():
+    """Q1 review (PR #63): a zero or negative est_net_profit_raw must raise
+    ArbPlanError("NON_POSITIVE_EST_PROFIT: ...") -- NOT be silently floored up
+    to floor_raw. Flooring a net-negative/breakeven estimate to a positive
+    minProfit would fabricate an on-chain profit guarantee for a plan this
+    pipeline itself never expected to be profitable."""
+    for bad_estimate in (0, -1, -5_000_000):
+        with pytest.raises(ArbPlanError, match="NON_POSITIVE_EST_PROFIT"):
+            compute_min_profit(bad_estimate)
+        with pytest.raises(ArbPlanError, match="NON_POSITIVE_EST_PROFIT"):
+            compute_min_profit(bad_estimate, floor_raw=42)
+
+
+def test_build_arb_plan_rejects_non_positive_est_net_profit_when_no_override():
+    """Same NON_POSITIVE_EST_PROFIT rejection surfaces through build_arb_plan
+    when no explicit min_profit_override is given -- this is exactly the path
+    tools/shadow/pipeline.py hits for a net-negative/breakeven order, and
+    tools/test_shadow_arbplan_wiring.py confirms it ends up in
+    ShadowOrder.arbplan_error, not a fabricated ShadowOrder.arb_plan."""
+    for bad_estimate in (0, -1_000_000):
+        with pytest.raises(ArbPlanError, match="NON_POSITIVE_EST_PROFIT"):
+            build_arb_plan(
+                leg_a=LegSpec(kind="v3", pool=V3_POOL), leg_b=LegSpec(kind="v3", pool=V2_PAIR),
+                token_quote=USDG, token_base=WETH, direction=1, amount_in=1,
+                est_net_profit_raw=bad_estimate, target_l2_block=REAL_L2_HEIGHT, deadline=1,
+            )
+    # An explicit min_profit_override bypasses compute_min_profit entirely,
+    # so a non-positive est_net_profit_raw alongside a valid positive
+    # override must still succeed (the override is exact, not derived).
+    plan = build_arb_plan(
+        leg_a=LegSpec(kind="v3", pool=V3_POOL), leg_b=LegSpec(kind="v3", pool=V2_PAIR),
+        token_quote=USDG, token_base=WETH, direction=1, amount_in=1,
+        est_net_profit_raw=-1_000_000, target_l2_block=REAL_L2_HEIGHT, deadline=1,
+        min_profit_override=5,
+    )
+    assert plan.min_profit == 5
 
 
 def test_min_profit_floor_dominates_when_scaled_value_is_smaller():

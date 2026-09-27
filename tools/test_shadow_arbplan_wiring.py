@@ -59,9 +59,17 @@ class ExplodingClient:
         raise AssertionError(f"unexpected RPC call while building arbplan calldata: {method}({params})")
 
 
-def _run_pipeline(tmp_path: Path, **config_kwargs) -> list:
+def _run_pipeline(tmp_path: Path, base_fee_wei: int = 1, **config_kwargs) -> list:
+    # base_fee_wei defaults to 1 (a negligible gas cost) so this fixture's
+    # trade nets a genuinely POSITIVE profit -- at the more realistic
+    # base_fee_wei=1_000_000_000 (1 gwei) used elsewhere in this repo's
+    # tests, this exact fixture's gas cost (~$1.28, see
+    # test_negative_net_profit_order_gets_arbplan_error_not_a_fabricated_min_profit
+    # below) exceeds its gross profit and the order is a real net LOSS --
+    # which is exactly the case tools.live.arbplan.compute_min_profit must
+    # now refuse to paper over with a fabricated minProfit (Q1 review, PR #63).
     config = PipelineConfig(
-        eth_price_usd=2700.0, base_fee_wei=1_000_000_000, run_mode="live", run_id="test",
+        eth_price_usd=2700.0, base_fee_wei=base_fee_wei, run_mode="live", run_id="test",
         quote_mode="local", v2_fee_table=V2_FEE_TABLE, min_net_profit_usd=-1e18,
         **config_kwargs,
     )
@@ -123,3 +131,24 @@ def test_arbplan_l2_block_used_is_the_signals_own_block_number(tmp_path: Path):
     order = orders[0]
     assert order.arb_plan["maxBlockNumber"] == order.target_block + 2
     assert order.target_block == REALISTIC_L2_BLOCK  # the fixture's own block_number
+
+
+def test_negative_net_profit_order_gets_arbplan_error_not_a_fabricated_min_profit(tmp_path: Path):
+    """Q1 review (PR #63): the SAME fixture trade, but at a realistic
+    base_fee_wei=1e9 (1 gwei) instead of this file's default 1 wei, costs
+    more gas (~$1.28) than its gross profit -- a genuine net LOSS. The
+    ShadowOrder must still be written (this pipeline's min_net_profit_usd is
+    deliberately -1e18 here, matching tools/test_shadow_pipeline_localquote.py's
+    own "accept any size" fixtures), but its ArbPlan build must fail closed
+    with arbplan_error, NEVER a fabricated positive minProfit."""
+    orders = _run_pipeline(tmp_path, base_fee_wei=1_000_000_000)
+    assert len(orders) == 1
+    order = orders[0]
+
+    assert order.est_net_profit_usd < 0
+    assert "NON_POSITIVE_EST_PROFIT" in order.arbplan_error
+    assert order.arb_executor_v1_calldata == ""
+    assert order.arb_plan == {}
+    # The pre-existing ExecSimArbV4 calldata path is entirely unaffected --
+    # only the NEW arbplan fields fail closed for a net-negative order.
+    assert order.exec_sim_arb_v4_calldata != ""

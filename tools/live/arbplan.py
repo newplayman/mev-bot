@@ -150,10 +150,27 @@ class LegSpec:
     pool: Optional[str] = None
     # v2 only
     fee_bps: Optional[int] = None
-    # v3 only: ArbExecutorV1._decodeV3Pool accepts either a raw 20-byte
-    # address or a 32-byte abi.encode(address); 20 matches what
-    # tools/exec0_verify_replay.py's resolve_leg already produces for the 60
-    # historical V3 replay records, so it is the default here too.
+    # v3 only: ArbExecutorV1._decodeV3Pool (contracts/ArbExecutorV1.sol)
+    # accepts a V3 leg in TWO distinct byte forms, dispatched purely by
+    # `legData.length`:
+    #   - length == 20: a RAW packed address (`shr(96, mload(add(legData, 32)))`
+    #     in assembly) -- i.e. the leg `bytes` value's own content IS the
+    #     20-byte address, no further ABI wrapping. This is the form
+    #     tools/exec0_verify_replay.py's `resolve_leg` already produces for
+    #     all 60 historical V3 replay records
+    #     (`bytes.fromhex(pool_id_norm...)[-40:]`, 20 bytes), so it is this
+    #     module's default too (v3_word_length=20).
+    #   - length == 32: `abi.decode(legData, (address))` -- the address
+    #     LEFT-PADDED to a full 32-byte word, the ordinary Solidity ABI
+    #     encoding of a bare `address`. This is the form
+    #     tools/shadow/calldata.py's `leg_bytes_for_pool` uses for
+    #     ExecSimArbV4's (differently-shaped) executeArbMixed V3 legs
+    #     (`bytes.fromhex(pool_key...zfill(64))`, 32 bytes) -- a DIFFERENT
+    #     contract's leg encoding, included here only as v3_word_length=32
+    #     for completeness/parity, not because ArbExecutorV1 itself prefers
+    #     it over the 20-byte form.
+    # Both forms decode to the exact same pool address on-chain; which one a
+    # given ArbPlan uses has no effect on execution, only on calldata size.
     v3_word_length: int = 20
     # v4 only (PoolKey fields)
     token0: Optional[str] = None
@@ -303,10 +320,21 @@ def compute_min_profit(
     net profit, scaled down by `safety_factor` (<= 1.0) so a slightly
     pessimistic realized profit still clears the on-chain
     `balanceAfter >= balanceBefore + plan.minProfit` floor, with a hard
-    `floor_raw` (must be > 0) so minProfit is NEVER <= 0 -- ArbExecutorV1's
-    profit floor is the ONLY on-chain guarantee that a trade wasn't a net
-    loss after flash-loan repayment, so a zero/negative minProfit would
-    silently disable it for a plan that reached real submission."""
+    `floor_raw` (must be > 0) so a genuinely positive-but-small estimate is
+    never floored to a `minProfit` of 0.
+
+    Q1 review (PR #63): a NON-positive `est_net_profit_raw` (<= 0) is NOT
+    floored up to `floor_raw` either -- doing so would fabricate a positive
+    minProfit for a trade this pipeline itself estimated as breakeven or a
+    net LOSS, i.e. it would make ArbExecutorV1's on-chain profit floor look
+    satisfiable for a plan that was never actually expected to be
+    profitable. Instead this raises ArbPlanError("NON_POSITIVE_EST_PROFIT: ...")
+    so the caller (tools/shadow/pipeline.py's arbplan block) records
+    ShadowOrder.arbplan_error and still writes the order -- shadow keeps
+    visibility into these would-be-losing signals (e.g. a run started with
+    --min-net-profit-usd < 0, which only makes sense in shadow/replay -- see
+    tools.shadow.pipeline.SignalPipeline's own live-mode assertion) without
+    ever synthesizing a fictitious minProfit for one."""
     if floor_raw <= 0:
         raise ArbPlanError(
             f"floor_raw must be > 0 (minProfit <= 0 disables ArbExecutorV1's atomic profit "
@@ -315,7 +343,12 @@ def compute_min_profit(
     if not (0.0 < safety_factor <= 1.0):
         raise ArbPlanError(f"safety_factor must be in (0.0, 1.0], got {safety_factor}")
     if est_net_profit_raw <= 0:
-        return floor_raw
+        raise ArbPlanError(
+            f"NON_POSITIVE_EST_PROFIT: est_net_profit_raw={est_net_profit_raw} <= 0 -- refusing "
+            f"to synthesize a minProfit floor for a plan with no positive estimated profit "
+            f"(a real submission of this plan would not be expected to clear ArbExecutorV1's "
+            f"on-chain profit floor at all)."
+        )
     scaled = int(est_net_profit_raw * safety_factor)
     return max(scaled, floor_raw)
 
