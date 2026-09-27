@@ -314,7 +314,26 @@ def pool_state_snapshot(state: PoolState) -> Dict[str, Any]:
         "sqrt_price_x96": getattr(state, "sqrt_price_x96", None), "liquidity": getattr(state, "liquidity", None),
         "tick": getattr(state, "tick", None),
         "updated_wall_utc": getattr(state, "updated_wall_utc", None),
+        # R19-LQ: see amm_state.PoolState.logs_in_block's docstring -- used
+        # by pipeline.py's local+verify block to flag
+        # verify_state_basis_mismatch_possible on a signal whose pool(s) saw
+        # more than one log within the signal's own block.
+        "logs_in_block": getattr(state, "logs_in_block", None),
     }
+
+
+def _verify_diff_stats(local_val: int, verify_val: int) -> Tuple[int, Optional[float]]:
+    """R19-LQ: abs/rel deviation of ONE eth_call-verified figure (leg1_out,
+    leg2_out, or gross_profit_quote_units) from local's own value for the
+    SAME size -- used by pipeline.py's local+verify block. rel_diff is None
+    only in the degenerate case local_val==0 and verify_val!=0 (a relative
+    deviation off a zero base is undefined, not infinite-but-real)."""
+    abs_diff = abs(local_val - verify_val)
+    if local_val != 0:
+        rel_diff: Optional[float] = abs_diff / abs(local_val)
+    else:
+        rel_diff = 0.0 if abs_diff == 0 else None
+    return abs_diff, rel_diff
 
 
 def aggregate_closing_verdicts_by_event(records: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -550,6 +569,21 @@ class PipelineStats:
     quotes_local_verify_attempted: int = 0
     quotes_local_verify_match: int = 0
     quotes_local_verify_mismatch: int = 0
+    # R19-LQ: quotes_local_verify_{attempted,match} broken down by pool-type
+    # pair (e.g. "v2/v2", "v3/v4" -- always "venue_cheap/venue_expensive",
+    # never sorted, so a run can distinguish "cheap leg is v3" from
+    # "expensive leg is v3" if that ever matters) -- a single pooled match
+    # rate can hide a venue this task's V3/V4 tick-decode fix didn't fully
+    # fix (e.g. V4 hooks!=0 legs, which never reach local+verify at all --
+    # see local_quote.py's V4_HOOKS_NONZERO_UNTRUSTED_LOCAL fallback).
+    quotes_local_verify_attempted_by_pool_type: Dict[str, int] = field(default_factory=dict)
+    quotes_local_verify_match_by_pool_type: Dict[str, int] = field(default_factory=dict)
+    # R19-LQ: count of local+verify orders where local's own PoolState (for
+    # either leg) had more than one log applied within the signal's block --
+    # see ShadowOrder.verify_state_basis_mismatch_possible's docstring for
+    # why that makes a mismatch on that specific order inconclusive rather
+    # than a proven local-math bug.
+    quotes_local_verify_state_basis_mismatch_possible: int = 0
     local_fallback_reasons: Dict[str, int] = field(default_factory=dict)
     mint_burn_modify_liquidity_logs_applied: int = 0
     # R18-C3 (H3): logs rejected by amm_state.PoolStateStore's (block,
@@ -1834,6 +1868,20 @@ class SignalPipeline:
                     # its own eth_call CU cost is accounted for separately so
                     # a "local+verify" run's CU usage is directly comparable
                     # to an equivalent "rpc" run's.
+                    #
+                    # R19-LQ: pinned to fixed_amount_in=quote.size_quote_units
+                    # -- the EXACT size local_quote_signal's golden-section
+                    # search chose -- and to the SAME block ref
+                    # (block_hash/signal.block_number via
+                    # self.config.quote_block_ref_mode, exactly like the
+                    # non-verify eth_call path below). Before this fix, this
+                    # eth_call re-offered the radar's whole AMOUNT_GRID_USDG
+                    # tier list and compared leg1_out/leg2_out against
+                    # whatever size the on-chain quoter's own best-of-grid
+                    # selection happened to land on -- a near-guaranteed
+                    # mismatch against local's independently golden-section-
+                    # optimized size (see local_quote.py's and quote.py's
+                    # docstrings for the full writeup).
                     self.stats.quotes_local_verify_attempted += 1
                     self.stats.cu_used += est_cu
                     self._record_ru("eth_call")
@@ -1843,11 +1891,87 @@ class SignalPipeline:
                         eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
                         block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                         flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                        fixed_amount_in=quote.size_quote_units,
                     )
-                    if verify_quote.ok and verify_quote.leg1_out == quote.leg1_out and verify_quote.leg2_out == quote.leg2_out:
+                    verify_match = bool(
+                        verify_quote.ok
+                        and verify_quote.leg1_out == quote.leg1_out
+                        and verify_quote.leg2_out == quote.leg2_out
+                    )
+                    if verify_match:
                         self.stats.quotes_local_verify_match += 1
                     else:
                         self.stats.quotes_local_verify_mismatch += 1
+
+                    # Aggregate match rate by (venue_cheap, venue_expensive)
+                    # pool-type pair -- a single pooled rate can hide a
+                    # venue combination this task's fix didn't fully cover
+                    # (e.g. hooks!=0 V4 legs never even reach here -- see
+                    # local_quote.py's V4_HOOKS_NONZERO_UNTRUSTED_LOCAL
+                    # fallback, unchanged by this task).
+                    pool_type = (
+                        ("v4" if meta_cheap.get("is_v4") else "v3" if meta_cheap.get("is_v3") else "v2")
+                        + "/"
+                        + ("v4" if meta_expensive.get("is_v4") else "v3" if meta_expensive.get("is_v3") else "v2")
+                    )
+                    stats_attempted = self.stats.quotes_local_verify_attempted_by_pool_type
+                    stats_attempted[pool_type] = stats_attempted.get(pool_type, 0) + 1
+                    if verify_match:
+                        stats_match = self.stats.quotes_local_verify_match_by_pool_type
+                        stats_match[pool_type] = stats_match.get(pool_type, 0) + 1
+
+                    # R19-LQ (audit note 3): local reads INTRA-block
+                    # (post-log, as of the triggering log) state; this
+                    # verify eth_call reads state as of
+                    # self.config.quote_block_ref_mode (end-of-block, by
+                    # block number/hash). Identical for a signal whose
+                    # pool(s) saw exactly one log in this block; for a
+                    # MULTI-swap block the two bases CAN legitimately differ
+                    # even when both sides' math is correct -- flagged here
+                    # rather than silently folded into "mismatch == bug".
+                    #
+                    # Q1 review (PR #61): logs_in_block can UNDER-count --
+                    # amm_state.PoolStateStore's (block, logIndex) monotonic
+                    # guard drops a log whose (block, logIndex) sorts at or
+                    # below the state already recorded (e.g. a lower-
+                    # logIndex log for this pool arriving late, after a
+                    # higher-logIndex one from the same block already
+                    # applied -- a reordered WS delivery or a reconnect
+                    # backfill race). A dropped log never increments
+                    # logs_in_block, so this flag can be a FALSE NEGATIVE
+                    # (state_basis_mismatch_possible=False when a second
+                    # same-block log genuinely existed on-chain but this
+                    # process never counted it) -- never a false positive.
+                    state_basis_mismatch_possible = bool(
+                        (pool_state_cheap_pre_quote.get("logs_in_block") or 0) > 1
+                        or (pool_state_expensive_pre_quote.get("logs_in_block") or 0) > 1
+                    )
+                    if state_basis_mismatch_possible:
+                        self.stats.quotes_local_verify_state_basis_mismatch_possible += 1
+
+                    if verify_quote.ok:
+                        leg1_abs_diff, leg1_rel_diff = _verify_diff_stats(quote.leg1_out, verify_quote.leg1_out)
+                        leg2_abs_diff, leg2_rel_diff = _verify_diff_stats(quote.leg2_out, verify_quote.leg2_out)
+                        # "gross", never "net" -- gross_profit_quote_units is
+                        # leg2_out - amount_in, NOT the USD est_net_profit_usd
+                        # figure (after gas/tax) this order also carries.
+                        gross_abs_diff, gross_rel_diff = _verify_diff_stats(
+                            quote.gross_profit_quote_units, verify_quote.gross_profit_quote_units,
+                        )
+                    else:
+                        leg1_abs_diff = leg1_rel_diff = leg2_abs_diff = leg2_rel_diff = None
+                        gross_abs_diff = gross_rel_diff = None
+
+                    record_extra.update(
+                        verify_attempted=True,
+                        verify_ok=verify_quote.ok,
+                        verify_reason="" if verify_quote.ok else verify_quote.reason,
+                        verify_match=verify_match,
+                        verify_leg1_abs_diff=leg1_abs_diff, verify_leg1_rel_diff=leg1_rel_diff,
+                        verify_leg2_abs_diff=leg2_abs_diff, verify_leg2_rel_diff=leg2_rel_diff,
+                        verify_gross_abs_diff=gross_abs_diff, verify_gross_rel_diff=gross_rel_diff,
+                        verify_state_basis_mismatch_possible=state_basis_mismatch_possible,
+                    )
             else:
                 reason = local_result.fallback_reason or local_result.quote.reason
                 self.stats.local_fallback_reasons[reason] = self.stats.local_fallback_reasons.get(reason, 0) + 1
@@ -2269,6 +2393,18 @@ class SignalPipeline:
             quote_calldata=getattr(quote, "quote_calldata", ""),
             # Q1 review (PR #60)
             ru_degrade_level_at_detection=record_extra.get("ru_degrade_level_at_detection", 0),
+            # R19-LQ (local+verify apples-to-apples audit)
+            verify_attempted=record_extra.get("verify_attempted", False),
+            verify_ok=record_extra.get("verify_ok"),
+            verify_reason=record_extra.get("verify_reason", ""),
+            verify_match=record_extra.get("verify_match"),
+            verify_leg1_abs_diff=record_extra.get("verify_leg1_abs_diff"),
+            verify_leg1_rel_diff=record_extra.get("verify_leg1_rel_diff"),
+            verify_leg2_abs_diff=record_extra.get("verify_leg2_abs_diff"),
+            verify_leg2_rel_diff=record_extra.get("verify_leg2_rel_diff"),
+            verify_gross_abs_diff=record_extra.get("verify_gross_abs_diff"),
+            verify_gross_rel_diff=record_extra.get("verify_gross_rel_diff"),
+            verify_state_basis_mismatch_possible=record_extra.get("verify_state_basis_mismatch_possible", False),
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
