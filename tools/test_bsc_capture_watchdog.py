@@ -16,7 +16,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tools.bsc_capture_watchdog import evaluate, main as watchdog_main
+from tools.bsc_capture_watchdog import (
+    evaluate,
+    main as watchdog_main,
+    load_truncated_segment_count,
+    load_watchdog_state,
+    save_watchdog_state_atomic,
+)
 
 
 def iso(dt: datetime) -> str:
@@ -425,6 +431,19 @@ class TestMainCli(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def _run(self, argv):
+        # R18-O1: default to nonexistent manifest/state paths under this
+        # test's own tmp dir unless the test explicitly overrides them --
+        # otherwise these tests would silently fall back to
+        # DEFAULT_MANIFEST_FILE/DEFAULT_STATE_FILE (real paths under this
+        # repo's data/bsc_forward/), reading/writing real repo state instead
+        # of staying hermetic. A nonexistent manifest path is exactly the
+        # "no manifest yet" case (UNKNOWN, does not affect overall), so this
+        # is a safe, inert default for every test that does not care about
+        # the truncated_segments check specifically.
+        if "--manifest-file" not in argv:
+            argv = argv + ["--manifest-file", str(self.temp_path / "no_manifest.json")]
+        if "--state-file" not in argv:
+            argv = argv + ["--state-file", str(self.temp_path / "watchdog_state.json")]
         old_argv = sys.argv
         sys.argv = ["bsc_capture_watchdog.py"] + argv
         try:
@@ -474,6 +493,177 @@ class TestMainCli(unittest.TestCase):
         self._run(["--status-file", str(status_file), "--json"])
         self.assertEqual(status_file.stat().st_mtime_ns, before_mtime)
         self.assertEqual(status_file.read_bytes(), before_bytes)
+
+
+class TestTruncatedSegmentsIncreased(unittest.TestCase):
+    """
+    R18-O1 (Q1 review): tools/bsc_forward_capture.py's SegmentManager records
+    a hard-kill-recovered, gzip-incomplete segment under manifest.json's
+    truncated_segments list instead of sealed_segments. Nothing previously
+    polled that list -- these tests cover the watchdog check that does.
+    """
+
+    def setUp(self):
+        self.now = datetime(2026, 9, 27, 12, 0, 0, tzinfo=timezone.utc)
+
+    def _status(self):
+        return {
+            "updated_at_utc": iso(self.now),
+            "disk_guard_tripped": False,
+            "watchdog": {"last_header_age_sec": 1.0, "reconnect_rate_per_min": 0.0},
+        }
+
+    # --- evaluate() pure-function behavior -------------------------------
+
+    def test_no_manifest_data_is_unknown_and_does_not_affect_overall(self):
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=None, last_seen_truncated_segments_count=None,
+        )
+        self.assertEqual(result["checks"]["truncated_segments"]["status"], "UNKNOWN")
+        self.assertEqual(result["overall"], "OK")
+        self.assertNotIn("truncated_segments_increased", result["reasons"])
+
+    def test_first_run_establishes_baseline_without_warning(self):
+        """No state file yet (last_seen=None): even a nonzero count on the
+        very first run is a baseline, not a fresh WARN -- see evaluate()'s
+        docstring for why main() persists it as the baseline right after."""
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=3, last_seen_truncated_segments_count=None,
+        )
+        chk = result["checks"]["truncated_segments"]
+        self.assertEqual(chk["status"], "OK")
+        self.assertEqual(chk["truncated_segments_count"], 3)
+        self.assertEqual(result["overall"], "OK")
+
+    def test_count_increased_warns(self):
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=2, last_seen_truncated_segments_count=1,
+        )
+        chk = result["checks"]["truncated_segments"]
+        self.assertEqual(chk["status"], "WARN")
+        self.assertIn("truncated_segments_increased", result["reasons"])
+        self.assertEqual(result["overall"], "WARN")
+
+    def test_count_unchanged_is_ok(self):
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=2, last_seen_truncated_segments_count=2,
+        )
+        self.assertEqual(result["checks"]["truncated_segments"]["status"], "OK")
+        self.assertEqual(result["overall"], "OK")
+
+    def test_count_decreased_is_ok_not_warn(self):
+        """A decrease (e.g. an operator archived/cleaned up old truncated
+        segments) is not itself alarming -- only a NEW truncation (an
+        increase) is."""
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=1, last_seen_truncated_segments_count=5,
+        )
+        self.assertEqual(result["checks"]["truncated_segments"]["status"], "OK")
+        self.assertEqual(result["overall"], "OK")
+
+    def test_increase_warn_does_not_escalate_to_stale(self):
+        """truncated_segments_increased is a WARN-class reason, like
+        disk_guard_tripped/reconnect_storm -- it must not push overall to
+        STALE on its own."""
+        result = evaluate(
+            self._status(), self.now, stale_heartbeat_sec=180.0, stale_head_sec=120.0,
+            reconnect_storm_per_min=10.0,
+            truncated_segments_count=9, last_seen_truncated_segments_count=1,
+        )
+        self.assertEqual(result["overall"], "WARN")
+
+    # --- load_truncated_segment_count() / state file I/O ------------------
+
+    def test_load_truncated_segment_count_missing_file_is_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(load_truncated_segment_count(Path(d) / "manifest.json"))
+
+    def test_load_truncated_segment_count_reads_real_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest_file = Path(d) / "manifest.json"
+            manifest_file.write_text(json.dumps({
+                "sealed_segments": [{"filename": "a.sealed"}],
+                "truncated_segments": [
+                    {"filename": "b.sealed.truncated"},
+                    {"filename": "c.sealed.truncated"},
+                ],
+            }))
+            self.assertEqual(load_truncated_segment_count(manifest_file), 2)
+
+    def test_load_truncated_segment_count_missing_key_is_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest_file = Path(d) / "manifest.json"
+            manifest_file.write_text(json.dumps({"sealed_segments": []}))
+            self.assertEqual(load_truncated_segment_count(manifest_file), 0)
+
+    def test_load_truncated_segment_count_corrupt_json_is_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest_file = Path(d) / "manifest.json"
+            manifest_file.write_text("{not valid json")
+            self.assertIsNone(load_truncated_segment_count(manifest_file))
+
+    def test_state_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            state_file = Path(d) / "sub" / "state.json"  # parent dir does not exist yet
+            self.assertEqual(load_watchdog_state(state_file), {})
+            save_watchdog_state_atomic(state_file, {"last_truncated_segments_count": 4})
+            self.assertEqual(load_watchdog_state(state_file)["last_truncated_segments_count"], 4)
+
+    # --- end-to-end via main() CLI ----------------------------------------
+
+    def test_cli_second_run_warns_and_exits_one_after_increase(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            status_file = tmp / "status.json"
+            status_file.write_text(json.dumps(self._status()))
+            manifest_file = tmp / "manifest.json"
+            state_file = tmp / "state.json"
+
+            def run():
+                old_argv = sys.argv
+                sys.argv = [
+                    "bsc_capture_watchdog.py",
+                    "--status-file", str(status_file),
+                    "--manifest-file", str(manifest_file),
+                    "--state-file", str(state_file),
+                    "--json",
+                ]
+                try:
+                    return watchdog_main()
+                finally:
+                    sys.argv = old_argv
+
+            # Run 1: 1 truncated segment, no state file yet -> baseline, OK.
+            manifest_file.write_text(json.dumps({"truncated_segments": [{"filename": "a.sealed.truncated"}]}))
+            rc1 = run()
+            self.assertEqual(rc1, 0)
+            self.assertTrue(state_file.exists())
+            self.assertEqual(json.loads(state_file.read_text())["last_truncated_segments_count"], 1)
+
+            # Run 2: a second truncated segment appears -> WARN, exit 1.
+            manifest_file.write_text(json.dumps({
+                "truncated_segments": [
+                    {"filename": "a.sealed.truncated"},
+                    {"filename": "b.sealed.truncated"},
+                ]
+            }))
+            rc2 = run()
+            self.assertEqual(rc2, 1)
+            self.assertEqual(json.loads(state_file.read_text())["last_truncated_segments_count"], 2)
+
+            # Run 3: unchanged at 2 -> back to OK (not a re-alert every tick).
+            rc3 = run()
+            self.assertEqual(rc3, 0)
 
 
 if __name__ == "__main__":

@@ -29,11 +29,16 @@ Ohio（ARM64 VPS）上跑的是 RH shadow runner（`tools/shadow/...`，由其�
 ### ats-capture.service（RH 采集，U26D）
 
 - **启动程序**：`/usr/bin/python3 -u tools/capture_supervisor.py`
-- **自动拉起机制**：`Restart=on-failure`，`RestartSec=30`。
-  - 主动停机中的**游标丢失**（`HALTED_CURSOR_LOST`）与**连续 5 次失败**（`HALTED_CONSECUTIVE_FAILURES`）仍然按设计以 **exit 0** 退出——这两种情况需要人工介入而非重试，让 systemd 反复重启只会在坏游标/坏参数上空转。
-  - **磁盘低于 20GB 水位**（`DISK_WATERMARK_EXCEEDED`）**从 R18-O1 起改为非 0 退出码**（`EXIT_DISK_WATERMARK_EXCEEDED = 3`，见 `tools/capture_supervisor.py`），因为这种情况通常是暂时性的（日志轮转、保留清扫、运维腾出空间），理应重启重试并在重试预算耗尽后触发 `OnFailure=ats-notify@%n.service` 告警，而不是安静地以"正常退出"姿态停在那里、不再被 systemd 或任何告警看到。
+- **自动拉起机制**：`Restart=on-failure`，`RestartSec=30`，`RestartPreventExitStatus=3`。
+  - 主动停机中的**游标丢失**（`HALTED_CURSOR_LOST`）与**连续 5 次失败**（`HALTED_CONSECUTIVE_FAILURES`）仍然按设计以 **exit 0** 退出——`Restart=on-failure` 本来就不会在 exit 0 上重启，这两种情况需要人工介入，不需要额外配置。
+  - **磁盘低于 20GB 水位**（`DISK_WATERMARK_EXCEEDED`）**从 R18-O1 起改为非 0 退出码**（`EXIT_DISK_WATERMARK_EXCEEDED = 3`，见 `tools/capture_supervisor.py`）。**光改退出码不够**：`RestartSec=30` 比 systemd 默认的 `StartLimitIntervalSec=10s` 长，每次重启都落在一个新的 10 秒计数窗口里，默认的 `StartLimitBurst=5` 永远数不到 5 次，服务会每 30 秒退出码 3、被拉起、再退出码 3，无限循环，**永远不会进入 `failed` 状态**，`OnFailure=ats-notify@%n.service` 也就永远不会触发——这是 Q1 审查发现的阻断项。修复：显式加 `RestartPreventExitStatus=3`，让 exit 3 直接跳过重启、单元立刻进入 `failed`，`OnFailure` 立刻触发一次，而不是安静地在磁盘水位上空转到没人发现。
 - **速率约束**：内置校验官方 RPC 最小间隔 ≥ 5.0 秒（≤ 0.20 req/s），配合 `monitor_head_lag.py`（0.033 req/s）确保出口 ≤ 0.233 req/s ≤ 0.25 req/s 硬限；轮次间强制等待 ≥ max(min_interval_ms/1000, 10) 秒，失败指数退避（60s..900s）。
 - **环境文件**：`EnvironmentFile=-%h/.config/ats/secrets.env`（官方公链 RPC 无需 API Key的历史文件，继续保留）叠加 `EnvironmentFile=-%h/.config/ats/runtime.env`（R18-O1 新增，统一的运行期配置：`SOLC_BIN`、`ATS_NOTIFY_CMD` 等）。
+
+### ats-panel.service（RH 只读面板，U26D）
+
+- **启动程序**：`tools/serve_panel.py --host 127.0.0.1 --port 8788`。
+- **自动拉起机制**：`Restart=always`，`RestartSec=3`，`RestartPreventExitStatus=1`（R18-O1 Q1 审查补充）。`serve_panel.py` 只在"拒绝绑定非回环地址"这一静态配置错误上 `sys.exit(1)`——只要这条 `ExecStart` 不被改动就不会触发，但一旦触发，不加 `RestartPreventExitStatus=1` 的话每 3 秒都会用同样的参数再失败一次，永远到不了 `failed` 状态。加上之后 exit 1 直接进入 `failed`，`OnFailure` 立刻触发；exit 0（正常的 SIGINT/SIGTERM 优雅停机）不受影响，`Restart=always` 照常拉起。
 
 ### bsc-capture.service（BSC 采集，U26D，R18-O1 新增）
 

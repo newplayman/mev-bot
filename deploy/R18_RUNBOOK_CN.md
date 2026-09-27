@@ -280,18 +280,37 @@ PY
 
 ### 2.10 验证 OnFailure 告警链路
 
+**不要**改动任何一个真实单元的 `ExecStart`（比如临时改成 `/bin/false`）来测试——改了忘记改回去，或者改的时候手滑，都会直接影响生产采集/面板服务。改用一个全新的、用完即删的一次性单元来验证整条链路，不碰任何现有单元：
+
 ```bash
-# 用一个会真正失败的场景触发 OnFailure（例如临时把 ats-panel 的端口改成一个
-# 已被占用的端口来源，或者直接对一个 oneshot 单元跑一次必然失败的命令）。
-# 最简单、无副作用的方式：手工对 ats-notify@ 模板本身跑一次，确认它能正确
-# 写 alerts.log（这一步不依赖任何真实单元真的失败）：
-systemctl --user start ats-notify@manual-test.service
-tail -5 ~/r14_artifacts/alerts.log
+cat > ~/.config/systemd/user/ats-onfailure-test.service <<'EOF'
+[Unit]
+Description=R18-O1 OnFailure chain smoke test (throwaway -- safe to delete any time)
+OnFailure=ats-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/false
+EOF
+
+systemctl --user daemon-reload
+systemctl --user start ats-onfailure-test.service
+# start 本身会因为 /bin/false 退出非 0 而报错返回，这是预期的，不代表告警链路坏了
+sleep 2
+tail -10 ~/r14_artifacts/alerts.log
 ```
 
-**期望**：`alerts.log` 里出现一条 `unit=manual-test.service` 的记录（因为 `ats-notify@.service` 本身设计为总是成功——见 `tools/ats_notify.py` 的 docstring——所以这一步只验证"写日志"这条链路，不代表某个具体单元真的失败过）。真正端到端验证 `OnFailure=` 触发，建议挑一个 oneshot 单元（例如临时把 `rh-radar-hourly.service` 的 `ExecStart` 改成 `/bin/false` 跑一次 `systemctl --user start rh-radar-hourly.service`），确认失败后 `alerts.log` 里出现对应记录，然后**把 `ExecStart` 改回来**。
+**期望**：`alerts.log` 里出现一条 `unit=ats-onfailure-test.service` 的记录，内容包含 `systemctl --user status` 的输出尾部（`Active: failed`那一类信息）。这条记录同时证明了：(a) `OnFailure=` 触发链路本身工作正常，(b) `ats-notify@.service` 能正确解析 `%i` 并写日志。
 
-**回滚**：如果为测试改过某单元的 `ExecStart`，改回 `deploy/systemd/` 里的原始内容，`systemctl --user daemon-reload`。
+清理（这个测试单元不需要保留）：
+
+```bash
+systemctl --user stop ats-onfailure-test.service 2>/dev/null || true
+rm -f ~/.config/systemd/user/ats-onfailure-test.service
+systemctl --user daemon-reload
+```
+
+**回滚**：就是上面的清理步骤——因为全程没有改动任何真实单元，没有别的东西需要回滚。
 
 ### 2.11 最终检查
 

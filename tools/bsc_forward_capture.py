@@ -841,6 +841,18 @@ class SegmentManager:
         other decode error) is treated as "not complete": the only two
         outcomes this feeds into are "seal it" and "do not seal it", so
         anything we cannot cleanly read to EOF must fall on the safe side.
+
+        Cost note (Q1 review): this is an O(file size) full decompress, but it
+        only ever runs once per leftover segment, at process startup, inside
+        _seal_prior_unsealed_segments() -- never on the write-hot-path.
+        Segments roll hourly, and reports/bsclat_run.log's real 24-segment
+        sample averaged ~35MB compressed each (850MB/24h); decompressing one
+        such segment is a sub-second operation, and startup normally finds at
+        most one leftover (unsealed) segment from the prior run, not the
+        whole history. This would need revisiting only if segments were ever
+        made to roll far less often (e.g. daily instead of hourly) or grew
+        far larger than that -- a multi-GB leftover segment would make this
+        a startup-latency line item worth measuring, not just assuming away.
         """
         try:
             with gzip.open(path, "rb") as f:

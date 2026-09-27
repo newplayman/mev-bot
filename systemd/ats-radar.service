@@ -27,6 +27,12 @@ EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 %h/mev-bot/tools/radar_scheduler.py --resident
 Restart=on-failure
 RestartSec=10
+# R18-O1 (Q1 review, kept in sync even though this unit is deprecated/not
+# installed): tools/radar_scheduler.py exits 1 for "another instance already
+# holds the lock" and for its own internal restart-rate check failing --
+# both are cases a blind restart will very plausibly repeat forever without
+# ever reaching "failed", same reasoning as ats-capture.service.
+RestartPreventExitStatus=1
 NoNewPrivileges=true
 MemoryMax=2G
 TasksMax=128

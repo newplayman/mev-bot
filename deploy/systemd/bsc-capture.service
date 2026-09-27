@@ -20,6 +20,17 @@ EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 -u %h/mev-bot/tools/bsc_forward_capture.py --run --max-backfill-blocks 200 --min-free-gb 20.0 --http-address-batch 8
 Restart=always
 RestartSec=10s
+# R18-O1 (Q1 review): audited for a "stop, don't retry" exit code that would
+# need RestartPreventExitStatus= like ats-capture.service/ats-panel.service
+# below -- run_forward()'s only non-zero exit (1, after
+# --max-consecutive-header-stalls) is explicitly documented in
+# tools/bsc_forward_capture.py as wanting Restart=on-failure to actually
+# retry it (a stall supervisor giving up is exactly the case a restart can
+# recover from, unlike a static misconfiguration). The disk guard
+# (disk_guard_tripped) does not exit the process at all -- it just pauses
+# segment writing and keeps the WS/heads subscriptions alive -- so it is not
+# an exit-code case either. No RestartPreventExitStatus needed here today;
+# revisit if a future change adds a genuinely permanent-stop exit code.
 KillMode=process
 KillSignal=SIGTERM
 # R18-O1: give seal_active_segment() (gzip close + trailer fsync + sha256 of
