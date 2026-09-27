@@ -63,7 +63,7 @@
 
 ### 1.4 这些数字“不是”什么（What These Numbers ARE NOT）
 1. **绝不是我方可执行利润（NOT Our Executable Profit）**：在位者获利不等于我方进场能获利。在位者已占有特定物理通道或出块捆绑中继，我方后到执行将面临机会已被抹平或 Revert 的风险。
-2. **绝不是净利润（NOT Net Profit After Gas）**：`tools/bsc_realized_arb.py` 内部计算的 `net_profit_usd` 字段本质是多代币净头寸市值（`NET_ACTOR_POSITION`），**未扣除任何链上 Gas 成本与转账税费**。按 R15 测算，单笔交易 Gas 成本通常在 0.05–0.22 USD 之间，大量微额毛利（<0.10 USD）扣除 Gas 后即转为净亏损。
+2. **绝不是净利润（NOT Net Profit After Gas）**：`tools/bsc_realized_arb.py` 内部计算的 `net_profit_usd` 字段本质是多代币净头寸市值（`NET_ACTOR_POSITION`），**未扣除任何链上 Gas 成本与转账税费**。据 `DECISION_GATE.json`（`observed_sample_facts.incumbent_gas_cost_per_tx_range_usd`，200 候选样本，评估时间 2026-09-23，**早于且独立于**本文档主用的 4 日 v2meta/R15 数据集，方法论不同，仅作方向性参考，见 §5 核验表），单笔交易 Gas 成本约在 0.05–0.22 USD 之间，大量微额毛利（<0.10 USD）扣除 Gas 后即可能转为净亏损。
 3. **未扣除转账税与滑点冲击**：Swap-only 日志无法感知代币自身的 Burn/Transfer 税费，未扣税的毛利存在虚高偏乐观偏差。
 
 ### 1.5 旧版数据与退化样本的对照警告（Caveats）
@@ -149,10 +149,10 @@
 | 门槛序号 | 判据分类 | 具体量化要求 | 对应数据依据 / 工具 | 决策意义 |
 | :--- | :--- | :--- | :--- | :--- |
 | **门槛 1** | **采样充分性与稳定性** | 连续 3 个完整 Shadow 会话中，至少有 2 个会话满足：**有效样本占比 ≥ 70%**，且每个会话包含的**独立有效样本事件数 ≥ 50 个**。 | BSC Shadow 日报生成器（`daily_report.py`） | 杜绝偶发孤立样本误导，确保统计显著性。 |
-| **门槛 2** | **基准延迟下的净收益与安全垫** | 在基准提交延迟假设下（本地/自建节点按 50ms，现有代理网络按实测中位），按事件统计的 **WIN 率 > 0**，且所有 WIN 事件的**预测净利润合计 > 同期总尝试 Gas 成本 × 3**（3 倍安全边际）。 | BSC 离线敏感性分析（`sensitivity.py`） | 确保真实执行中即使发生未捕获滑点或竞争丢包，仍能覆盖链上 Gas 损耗。 |
+| **门槛 2** | **基准延迟下的净收益与安全垫** | 在基准提交延迟假设下（本地/自建节点按 50ms，现有代理网络按 R15 实测中位 **1,811.86ms**——若重新测量以当次实测值为准），按事件统计的 **WIN 率 > 0**，且所有 WIN 事件的**预测净利润合计 > 同期总尝试 Gas 成本 × 3**（3 倍安全边际）。 | BSC 离线敏感性分析（`sensitivity.py`）；基准延迟值见 `reports/BSC_LATENCY_CAPTURE_R15.json` `scenarios.chengdu_public_rpc.reaction_latency_ms.mid` | 确保真实执行中即使发生未捕获滑点或竞争丢包，仍能覆盖链上 Gas 损耗。 |
 | **门槛 3** | **延迟阶梯鲁棒性** | 在 20ms、50ms、100ms 到 200ms 的提交延迟测试阶梯下，**WIN 率与净利结论方向不发生颠覆性翻转**。 | 多延迟分桶重判报告 | 确认策略并非处于刀刃脆弱边缘，防止网络微小抖动引发亏损崩塌。 |
 | **门槛 4** | **时钟与区块对齐率** | 区块到达时间（`received_ns`）与区块头 Header 时间戳对齐率 **≥ 99%**，无大规模区块回退（Reorg）引发的时序倒错。 | 类似 C6 的 BSC offset 校准冒烟 | 确保纳秒级排队与收敛锁定的时间戳真实可信。 |
-| **门槛 5** | **风控闭环与执行安全** | 1. BSC 版 Governor 生命周期（`evaluate` / `reserve` / `record_outcome`）在 Shadow 中跑通且故障隔离正常；<br>2. `ArbPlan` 构建器经形式化验证或单元测试全绿；<br>3. 用户书面签署并批准微实盘资金限额（借款上限、日损上限）。 | `tools/live/governor.py` + 用户书面授权文件 | **能力与权限边界**：严禁未经书面授权自动广播或动用资金。 |
+| **门槛 5** | **风控闭环与执行安全** | 1. BSC 版 Governor 生命周期（`evaluate` / `reserve` / `record_outcome`）在 Shadow 中跑通且故障隔离正常；<br>2. `ArbPlan` 构建器经形式化验证或单元测试全绿；<br>3. **执行合约（`ArbExecutorV1` 或 BSC 侧实际使用的对应合约）已完成独立第三方审计，或用户书面接受合约风险**——比照 `docs/r18/DISPATCH_R18_CN.md` §6 第 5 项；当前 `contracts/ArbExecutorV1_NOTES.md` 记录的仅为仓库内部多轮审查（round 1–3），非独立第三方审计（见 `docs/HANDOVER_CN.md` "ArbExecutorV1 第三方审计"一行）；<br>4. 用户书面签署并批准微实盘资金限额（借款上限、日损上限）。 | `tools/live/governor.py` + `contracts/ArbExecutorV1_NOTES.md` + 用户书面授权文件 | **能力与权限边界**：严禁未经书面授权自动广播或动用资金；严禁在合约未过审且用户未书面接受风险前签名/广播。 |
 
 ### 3.3 东京/新加坡机房共置（Tokyo/SG Colocation）前置决策规则
 
@@ -176,7 +176,8 @@
 
 - **量化依据**：
   1. R15 实测表明，在位者总利润的 **50.14%**（655.99 USD）来自 Class I/II 同块套利，这类交易的争夺发生在单块定序瞬间，成都现有经代理网络（反应延迟 ~1.8s）可捕获率**恒为 0**。若策略目标包含这 50.14% 利润，机房共置是物理前提；
-  2. 剩余 **46.08%**（602.89 USD）来自 Class III 跨块存活，其中位数存活长达 11 秒（24 个块）。若策略仅针对 Class III，在 U26D 本地网络上先跑通 Shadow；若测得真实 WIN 率与净利足以达成门槛 2，则**无需提前采购海外服务器**。
+  2. 剩余 **46.08%**（602.89 USD）来自 Class III 跨块存活，其中位数存活长达 11 秒（24 个块）。若策略仅针对 Class III，在 U26D 本地网络上先跑通 Shadow；若测得真实 WIN 率与净利足以达成门槛 2，则**无需提前采购海外服务器**；
+  3. **重要下界提醒**：R15 已基于历史存活时间对三种网络场景做过"事后可捕获性"估算（`scenarios.*.class_iii_capturable`，假设我方是唯一竞速者，为乐观上界，非胜率保证）——当前经代理网络（`chengdu_public_rpc`，反应延迟 1,811.86ms）下 Class III 中仅 **179.76 USD（占 Class III 净利的 29.82%，占全部在位者净利的 13.74%）** 理论可捕获；U26D 本地自建节点（`chengdu_own_node`，假设延迟 585ms）与东京/新加坡机房共置（`tokyo_or_sg_colocated`，假设延迟 477.5ms）在此历史样本下**捕获额相同**（333.88 USD，占 Class III 净利的 55.38%），即机房共置相对"本地自建节点"这一步**在本样本内未展现出增量收益**，真正的增量在"是否接入私有 order flow 以吃到 Class I/II"而非机房物理位置。上述数字均为已发生历史交易的事后重演（非未来胜率预测），机房共置决策仍需 Shadow 实测复核，不可仅凭本节流程图直接拍板。
 
 ---
 
@@ -266,3 +267,7 @@ flowchart TD
 | **48Club Bundle 提交端点连通性** | 同上 | `network_measurements.excluded_endpoints.48club` | **未证实** | 缺乏公开技术文档，显式标记排除，不得凭经验假设 |
 | **BSC_FORWARD_ANALYSIS_day_20260924 状态** | `bsc_inputs_tmp/BSC_FORWARD_ANALYSIS_day_20260924.json` | `overall_status` | **DEGENERATE** | 单日退化报告，禁止混入总判 |
 | **BSC_REALIZED_ARB_V2 状态** | `reports/BSC_REALIZED_ARB_V2.json` | `overall_status` | **DEGENERATE** | 覆盖仅 1.38h，早期退化报告 |
+| **单笔 Gas 成本区间 0.05–0.22 USD**（§1.4.2） | `DECISION_GATE.json` | `observed_sample_facts.incumbent_gas_cost_per_tx_range_usd` | 已证实（但非 R15/v2meta 数据集） | 源自更早（2026-09-23）、更小（200 候选样本）的独立评估，方法论与本文档主数据集不同，仅作方向性参考，不可与 §1 的 4 日 v2meta 数字混用 |
+| **Class III 当前网络下实际可捕获额 179.76 / 333.88 USD**（§3.3） | `reports/BSC_LATENCY_CAPTURE_R15.json` | `scenarios.chengdu_public_rpc/chengdu_own_node/tokyo_or_sg_colocated.class_iii_capturable.net_profit_usd_mid` | 已证实（历史重演口径，非胜率预测） | 假设我方为唯一竞速者，为乐观上界；三种延迟场景下的 `n_mid`/金额见对应字段 |
+| **旧元数据池数量 "3,158 个"**（§0、§1.5） | 未提供于本次复核数据范围 | — | **未核实** | 本次复核仅收到 `BSC_REALIZED_ARB_(v2meta_)day_*.json` 等分析产出，未包含旧版 `data/bsc_pool_meta.json` 原始文件；该具体池数量本次无法独立复核，仅可确认低估倍数（6.15x~9.46x）与闭环/STRICT 笔数本身可从产出文件复现（见上方"旧元数据低估"一行） |
+| **新增池元数据 "12,000+ 个"**（§4.1.2） | 未提供于本次复核数据范围 | `bsc_pool_meta_v2.json`（未随本 PR 附带） | **未核实** | 同上，`bsc_pool_meta_v2.json` 原始文件未在本次复核的数据集内，该数字待后续 PR（池元数据合流）落地时以实际 diff 复核 |
