@@ -336,6 +336,15 @@ def main() -> None:
         topics=topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
         ru_meter=pipeline.ru_meter,
     )
+    # Q1 re-verify fix: wires the small, explicit health interface
+    # (FeedController.health() via WsFeedRunner.health()) into the
+    # pipeline's horizon-sweep log-clock-stall fallback -- see
+    # PipelineConfig.log_stall_seconds / SignalPipeline.set_feed_health_check
+    # for why this must never trust feed_head as a "no backlog" proxy while
+    # Chainstack's own logs WS is disconnected/reconnecting/backfilling,
+    # even though --block-clock feed's feed_head is driven by an
+    # INDEPENDENT, still-healthy public seq_feed clock in that scenario.
+    pipeline.set_feed_health_check(feed.health)
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")

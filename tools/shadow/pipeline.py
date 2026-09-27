@@ -65,7 +65,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +86,7 @@ from tools.shadow.ru_meter import RuBudget, RuMeter  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
+from tools.shadow.ws_feed import FeedHealth  # noqa: E402
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
 # the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
@@ -361,6 +362,11 @@ class PipelineStats:
     still_open_no_close_within_horizon: int = 0
     still_open_pending_anchor_at_shutdown: int = 0
     still_open_pair_not_watched: int = 0
+    # Q1 re-verify fix: a horizon timeout whose window overlaps a KNOWN,
+    # still-unresolved WS logs data gap (a failed reconnect-path getLogs
+    # backfill) -- distinct from NO_CLOSE_WITHIN_HORIZON because a segment
+    # of the observation window was never actually backfilled successfully.
+    still_open_data_gap: int = 0
     # R18-C2 (H2): async-quoting stats.
     signals_dropped_stale: int = 0
     signals_dropped_queue_full: int = 0
@@ -613,6 +619,16 @@ class SignalPipeline:
         # etc.) -- used by _sweep_still_open's log-clock-stall fallback, see
         # PipelineConfig.log_stall_seconds.
         self._last_log_activity_wall_utc: float = time.time()
+        # Q1 re-verify fix: an optional callable, taking no arguments and
+        # returning a tools.shadow.ws_feed.FeedHealth, wired by
+        # runner.py via set_feed_health_check() (see that method's own
+        # docstring for why this is a callable/interface rather than a
+        # pushed value or a hidden global). None (the default -- every unit
+        # test, and replay mode, which has no WS feed at all) means "no
+        # health signal available"; _effective_sweep_clock then falls back
+        # to the log_stall_seconds+queue-empty-only gate exactly as before
+        # this fix.
+        self._feed_health_check: Optional[Callable[[], FeedHealth]] = None
         # R18-C2: diagnostics only -- which source actually produced each
         # block_time_table entry (first-observation-wins, see
         # BlockLocalTimeTable.record's return value).
@@ -711,6 +727,24 @@ class SignalPipeline:
         if self._signals_fh is not None:
             self._signals_fh.close()
         self.ru_meter.close()
+
+    def set_feed_health_check(self, fn: Optional[Callable[[], FeedHealth]]) -> None:
+        """Q1 re-verify fix: the small, explicit interface tools/shadow/
+        runner.py wires up (as `feed.health`, a bound WsFeedRunner method --
+        see ws_feed.py's WsFeedRunner.health/FeedController.health) so the
+        horizon sweep's log-clock-stall fallback (see
+        PipelineConfig.log_stall_seconds / _effective_sweep_clock) can tell
+        "the pool pair is genuinely quiet" apart from "Chainstack's own logs
+        WS is disconnected/reconnecting/backfilling" -- feed_head, if driven
+        by an INDEPENDENT block-clock source (e.g. --block-clock feed's free
+        public seq_feed), keeps advancing normally in the second case too,
+        so it must never be trusted as a "no backlog" proxy while unhealthy.
+        A plain callable (not a value pushed on every tick, and not a
+        module-level global) so this pipeline always reads the CURRENT
+        health at the moment of each sweep check, from whatever feed object
+        the caller wired -- replay mode and every unit test simply never
+        call this, leaving it None (see docstring on the field itself)."""
+        self._feed_health_check = fn
 
     # ---- block-time bookkeeping, called from both the logs path and the
     # optional newHeads path (tools/shadow/runner.py wires both in) ----
@@ -864,6 +898,8 @@ class SignalPipeline:
                 self.stats.still_open_pending_anchor_at_shutdown += 1
             elif reason_code == "PAIR_NOT_WATCHED":
                 self.stats.still_open_pair_not_watched += 1
+            elif reason_code == "DATA_GAP":
+                self.stats.still_open_data_gap += 1
         del self.closing_watches[watch.order_key]
 
     def _judge_closing_verdict(self, watch: ClosingWatch, closing_block: int) -> Tuple[str, str, Optional[int]]:
@@ -962,26 +998,57 @@ class SignalPipeline:
         all counts as empty (nothing TO be backlogged on)."""
         return self._quote_queue is None or self._quote_queue.empty()
 
-    def _effective_sweep_clock(self) -> Optional[int]:
-        """Q1 review fix (H4 follow-up): the log clock alone can never
-        advance on a genuinely QUIET pool pair (no watched-pool log arrives
-        at all), leaving any watch on it open forever even though real
-        wall-clock time -- and the block-clock feed_head, if wired -- both
-        keep moving well past any reasonable horizon. If no log has been
-        processed for more than --log-stall-seconds AND the async quote
-        queue is empty (no sign of a backlog this pipeline could instead be
-        behind on -- the scenario the log-clock fix itself guards against),
-        fall back to feed_head for this one sweep check. Otherwise
-        (log_stall_seconds disabled, still within it, or a backlog IS
-        plausible) stays exactly the H4 fix: the log clock alone."""
+    def _feed_health(self) -> Optional[FeedHealth]:
+        if self._feed_health_check is None:
+            return None
+        try:
+            return self._feed_health_check()
+        except Exception as e:  # a health-check callable must never crash the pipeline
+            logger.warning("feed_health_check raised %s: %s -- treating as unknown (no fallback gating)", type(e).__name__, e)
+            return None
+
+    def _effective_sweep_clock(self) -> Tuple[Optional[int], bool]:
+        """Q1 review fix (H4 follow-up) + Q1 RE-VERIFY fix: the log clock
+        alone can never advance on a genuinely QUIET pool pair (no watched-
+        pool log arrives at all), leaving any watch on it open forever even
+        though real wall-clock time -- and the block-clock feed_head, if
+        wired -- both keep moving well past any reasonable horizon. If no
+        log has been processed for more than --log-stall-seconds AND the
+        async quote queue is empty, fall back to feed_head for this one
+        sweep check -- BUT ONLY when a wired FeedHealth says logs ingestion
+        is actually healthy (WS_LIVE, no open gap, no unresolved failed-
+        backfill gap). Re-verify adversarial finding: feed_head can be driven
+        by an INDEPENDENT block-clock source (--block-clock feed's free
+        public seq_feed) that keeps advancing normally even while
+        Chainstack's OWN logs WS is disconnected/reconnecting/backfilling --
+        exactly the backlog scenario the log-clock fix (H4) exists to guard
+        against, and "the quote queue is empty" says nothing about THAT
+        kind of backlog at all. No FeedHealth wired at all (None -- every
+        unit test, and replay mode) preserves the log_stall_seconds+queue-
+        empty-only gate exactly as introduced by the first Q1 fix round.
+
+        Returns (sweep_clock, has_unresolved_data_gap) -- the second value
+        lets _sweep_still_open label a horizon timeout DATA_GAP instead of
+        NO_CLOSE_WITHIN_HORIZON when a known-unresolved gap could plausibly
+        be why no closing event was ever observed."""
+        health = self._feed_health()
+        has_unresolved_data_gap = bool(health.has_unresolved_data_gap) if health is not None else False
         if self.log_clock is None:
-            return self.feed_head
+            if health is not None and not health.healthy:
+                return None, has_unresolved_data_gap
+            return self.feed_head, has_unresolved_data_gap
+        if health is not None and not health.healthy:
+            # Logs ingestion is demonstrably NOT healthy (disconnected,
+            # reconnecting, or an unresolved data gap from a failed
+            # backfill) -- never trust feed_head as a "no backlog" signal
+            # while that is true, no matter how long log_clock has stalled.
+            return self.log_clock, has_unresolved_data_gap
         if self.config.log_stall_seconds is None:
-            return self.log_clock
+            return self.log_clock, has_unresolved_data_gap
         stalled = (time.time() - self._last_log_activity_wall_utc) > self.config.log_stall_seconds
         if stalled and self._quote_queue_is_empty() and self.feed_head is not None:
-            return max(self.log_clock, self.feed_head)
-        return self.log_clock
+            return max(self.log_clock, self.feed_head), has_unresolved_data_gap
+        return self.log_clock, has_unresolved_data_gap
 
     def _sweep_still_open(self) -> None:
         """R18-C1 (H4): uses the LOG clock (self.log_clock -- the max block
@@ -993,9 +1060,11 @@ class SignalPipeline:
         this process had not even READ yet -- an artifact of how far the
         feed clock had gotten, not of how long the order had actually gone
         unresolved in what this process has locally observed. See
-        _effective_sweep_clock for the narrow, guarded fallback to feed_head
-        that keeps a genuinely quiet pool pair from stalling forever."""
-        sweep_clock = self._effective_sweep_clock()
+        _effective_sweep_clock for the narrow, HEALTH-GATED fallback to
+        feed_head that keeps a genuinely quiet pool pair from stalling
+        forever without reintroducing H4 during a real Chainstack WS
+        reconnect/backfill window."""
+        sweep_clock, has_unresolved_data_gap = self._effective_sweep_clock()
         if sweep_clock is None:
             return
         for key in [k for k, w in self.closing_watches.items()
@@ -1011,6 +1080,21 @@ class SignalPipeline:
                     f"pool_cheap={watch.pool_cheap} / pool_expensive={watch.pool_expensive} is no longer on "
                     f"this run's watchlist -- closing convergence cannot be checked",
                     reason_code="PAIR_NOT_WATCHED",
+                )
+                continue
+            if has_unresolved_data_gap:
+                # Q1 re-verify fix: a KNOWN, still-unresolved data gap (a
+                # reconnect-path getLogs backfill failed and has not since
+                # succeeded) overlaps the window this watch was waiting on --
+                # "no closing event within horizon" would overstate what was
+                # actually observed, since a segment of it was never
+                # successfully backfilled.
+                self._finalize_closing(
+                    watch, "STILL_OPEN",
+                    f"unresolved WS logs data gap overlaps target_block={watch.target_block}'s "
+                    f"closing-horizon window (log_clock={self.log_clock}, sweep_clock={sweep_clock}) -- "
+                    f"a closing event may have been missed, not merely absent",
+                    reason_code="DATA_GAP",
                 )
                 continue
             self._finalize_closing(

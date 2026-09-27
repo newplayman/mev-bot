@@ -85,6 +85,33 @@ class FeedStatus(Enum):
     RECONNECTING = "RECONNECTING"
 
 
+@dataclass(frozen=True)
+class FeedHealth:
+    """Q1 re-verify fix: the small, explicit interface ws_feed.py exposes to
+    tools/shadow/pipeline.py (via FeedController.health() /
+    WsFeedRunner.health()) so the pipeline's own horizon-sweep log-clock-
+    stall fallback (see PipelineConfig.log_stall_seconds) can tell "no logs
+    ingestion activity because the pool pair is genuinely quiet" apart from
+    "no logs ingestion activity because Chainstack's WS is disconnected/
+    reconnecting/backfilling" -- the second case is exactly the kind of
+    backlog the fallback must NOT treat feed_head as a safe proxy for (a
+    Q1 re-verify adversarial finding: feed_head is driven by an INDEPENDENT
+    public seq_feed clock, per --block-clock feed's whole point, so it keeps
+    advancing normally even while Chainstack's own logs ingestion is stalled
+    -- a hidden global boolean would not have captured this distinction, so
+    it is passed explicitly, once per sweep check).
+
+    healthy: True only when the logs WS subscription is live, subscribed,
+        and there is no open AND no unresolved (failed-backfill) gap.
+    has_unresolved_data_gap: True from the moment a reconnect-path getLogs
+        backfill FAILS until a LATER backfill for that same gap actually
+        succeeds -- persists across an intervening successful WS reconnect
+        (reconnecting alone does not heal a gap a backfill failed to fill).
+    """
+    healthy: bool
+    has_unresolved_data_gap: bool
+
+
 @dataclass
 class GapRange:
     from_block: int
@@ -143,10 +170,32 @@ class FeedController:
         self.gaps = GapTracker()
         self.reconnect_attempts = 0
         self.last_disconnect_monotonic: Optional[float] = None
+        # Q1 re-verify fix: set True the instant a reconnect-path getLogs
+        # backfill FAILS; cleared only by a LATER backfill for that gap
+        # actually succeeding (see WsFeedRunner.run_forever's except-block)
+        # -- deliberately NOT cleared by on_ws_connected/reconnecting again,
+        # since reconnecting does not by itself heal a gap a backfill failed
+        # to fill.
+        self.has_unresolved_data_gap = False
 
     def on_ws_connected(self) -> None:
         self.status = FeedStatus.WS_LIVE
         self.reconnect_attempts = 0
+
+    def health(self) -> "FeedHealth":
+        """See FeedHealth's own docstring. The ONLY signal pipeline.py's
+        sweep-stall fallback is allowed to trust as "logs ingestion is not
+        backlogged" -- status alone (WS_LIVE) is not enough, since a failed
+        backfill can leave a real, unresolved gap behind even after a
+        subsequent reconnect succeeds."""
+        return FeedHealth(
+            healthy=(
+                self.status == FeedStatus.WS_LIVE
+                and not self.gaps.has_open_gap
+                and not self.has_unresolved_data_gap
+            ),
+            has_unresolved_data_gap=self.has_unresolved_data_gap,
+        )
 
     def on_ws_disconnected(self, now_monotonic: Optional[float] = None) -> None:
         self.status = FeedStatus.RECONNECTING
@@ -289,6 +338,12 @@ class WsFeedRunner:
     def message_counts(self) -> Dict[str, int]:
         return {"logs": self.logs_message_count, "newHeads": self.new_head_message_count}
 
+    def health(self) -> "FeedHealth":
+        """Q1 re-verify fix: the small, explicit interface runner.py wires
+        into tools/shadow/pipeline.py's SignalPipeline.set_feed_health_check
+        -- delegates entirely to self.controller.health()."""
+        return self.controller.health()
+
     def _fallback_get_logs_step(self, from_block: int, to_block: int) -> Tuple[int, bool]:
         """One eth_getLogs backfill call. Returns (logs_applied, ok) -- `ok`
         is False on ANY request-level failure (HTTP/JSON-RPC error), and the
@@ -412,12 +467,15 @@ class WsFeedRunner:
                         _applied, ok = self._fallback_get_logs_step(from_block, latest)
                         if ok:
                             self.controller.gaps.last_confirmed_block = latest
+                            self.controller.has_unresolved_data_gap = False
                             self.reconnect_backfills_ok += 1
                         else:
+                            self.controller.has_unresolved_data_gap = True
                             self.reconnect_backfills_failed += 1
                             logger.warning(
                                 "shadow ws_feed: reconnect getLogs backfill [%s, %s] FAILED -- "
-                                "gap NOT marked filled, will retry", from_block, latest,
+                                "gap NOT marked filled, will retry (has_unresolved_data_gap=True "
+                                "until a later backfill for this gap succeeds)", from_block, latest,
                             )
                 import asyncio
 
