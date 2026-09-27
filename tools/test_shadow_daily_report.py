@@ -16,8 +16,17 @@ if str(ROOT) not in sys.path:
 from tools.shadow.daily_report import compute_ru_degradation_windows, is_valid_sample
 
 
-def _order(lag=0, tax="KNOWN"):
-    return {"lag_blocks_at_quote": lag, "tax_status": tax}
+def _order(lag=0, tax="KNOWN", fee="VERIFIED"):
+    order = {"lag_blocks_at_quote": lag, "tax_status": tax}
+    if fee is not _NO_FEE_FIELD:
+        order["fee_status"] = fee
+    return order
+
+
+# Sentinel distinct from None -- `fee=None` on a real order means the field
+# was explicitly written as JSON null; a historical pre-R18-C4 record has NO
+# "fee_status" key AT ALL, which is the scenario this sentinel builds.
+_NO_FEE_FIELD = object()
 
 
 def _closing(verdict="WIN", reason_code=None):
@@ -64,6 +73,27 @@ def test_valid_sample_tax_unknown_is_not_valid():
 
 def test_valid_sample_no_closing_record_at_all_is_not_valid():
     assert is_valid_sample(_order(), None) is False
+
+
+def test_valid_sample_tax_known_fee_unverified_is_not_valid():
+    # Coordinator review, 2026-09-28: dispatch §4 requires BOTH tax_status
+    # AND fee_status known -- an UNVERIFIED fee (pool_registry.json
+    # fallback, or a v2_fee_table.toml entry with verified=false) must not
+    # be silently counted as a valid sample just because tax is KNOWN.
+    assert is_valid_sample(_order(tax="KNOWN", fee="UNVERIFIED"), _closing()) is False
+
+
+def test_valid_sample_missing_fee_status_field_is_not_valid():
+    # A historical record written before R18-C4 added fee_status has NO
+    # "fee_status" key at all -- order.get("fee_status") is None, which
+    # must be treated as unknown (never defaulted to KNOWN/VERIFIED).
+    order = _order(tax="KNOWN", fee=_NO_FEE_FIELD)
+    assert "fee_status" not in order
+    assert is_valid_sample(order, _closing()) is False
+
+
+def test_valid_sample_tax_and_fee_both_known_is_valid():
+    assert is_valid_sample(_order(tax="KNOWN", fee="VERIFIED"), _closing()) is True
 
 
 def test_compute_ru_degradation_windows_splits_by_level():
