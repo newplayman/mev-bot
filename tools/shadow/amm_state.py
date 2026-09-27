@@ -99,6 +99,13 @@ class PoolState:
     sqrt_price_x96: Optional[int] = None
     liquidity: Optional[int] = None
     tick: Optional[int] = None
+    # R19-LQ: how many logs have been applied to THIS pool within its own
+    # block_number (reset to 1 whenever a new log's block_number differs
+    # from the previous one recorded for this pool) -- lets a caller (see
+    # pipeline.py's local+verify audit) flag "more than one Swap/Sync log
+    # landed on this pool in the signal's block" cheaply, without having to
+    # scan raw logs again. Not itself used by any quote math.
+    logs_in_block: int = 1
     # Latency bookkeeping: est. block-produced unix ts (via BlockTimeIndex,
     # injected by the caller) vs. local receipt time. None when no estimator
     # was supplied or the block falls outside the estimator's anchor range.
@@ -215,6 +222,10 @@ class PoolStateStore:
                 self.skipped_stale_out_of_order += 1
                 return None
 
+        logs_in_block = 1
+        if prev is not None and prev.block_number == block_number:
+            logs_in_block = prev.logs_in_block + 1
+
         state = PoolState(
             pool=pool_addr,
             venue="v2" if venue_kind in ("v2_sync", "v2_swap") else venue_kind,
@@ -226,6 +237,7 @@ class PoolStateStore:
             updated_local_monotonic_ns=received_monotonic_ns,
             updated_wall_utc=wall_utc,
             update_count=prev_count + 1,
+            logs_in_block=logs_in_block,
         )
 
         if venue_kind in ("v2_sync",):
@@ -235,10 +247,24 @@ class PoolStateStore:
                 state.reserve1 = int(data_hex[64:128], 16)
         elif venue_kind == "v3":
             data_hex = (log.get("data") or "")[2:]
+            # Swap(address,address,int256,int256,uint160,uint128,int24):
+            # amount0 [0:64), amount1 [64:128), sqrtPriceX96 [128:192),
+            # liquidity [192:256), tick [256:320) -- an int24, but ABI-
+            # encoded as a full signed 32-byte word (the compiler already
+            # sign-extends it when writing the log), so a plain big-endian
+            # signed decode of the whole word is correct, exactly as
+            # tools.radar_full_scanner.decode_v4_swap_log already does for
+            # V4's own trailing int24 tick field. Before this fix, `tick`
+            # was never populated here (stayed at the PoolState default of
+            # None), which made every V3 leg in "local"/"local+verify"
+            # quote mode fail with MISSING_V3V4_STATE and fall back to
+            # eth_call -- see quote_leg_v3_v4's `tick is None` check.
             if len(data_hex) >= 192:
                 state.sqrt_price_x96 = int(data_hex[128:192], 16)
             if len(data_hex) >= 256:
                 state.liquidity = int(data_hex[192:256], 16)
+            if len(data_hex) >= 320:
+                state.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
         elif venue_kind == "v4":
             state.sqrt_price_x96 = v4dec["sqrtPriceX96"]
             state.liquidity = v4dec["liquidity"]
