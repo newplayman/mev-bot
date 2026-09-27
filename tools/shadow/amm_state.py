@@ -104,7 +104,12 @@ class PoolState:
     # from the previous one recorded for this pool) -- lets a caller (see
     # pipeline.py's local+verify audit) flag "more than one Swap/Sync log
     # landed on this pool in the signal's block" cheaply, without having to
-    # scan raw logs again. Not itself used by any quote math.
+    # scan raw logs again. Not itself used by any quote math. Can UNDER-
+    # count (never over-count): the (block, logIndex) monotonic guard below
+    # drops a log that arrives after a same-or-later one already applied
+    # (e.g. a reordered/backfilled lower-logIndex log), so a dropped log
+    # never increments this -- a consumer's "only one log" reading can be a
+    # false negative, never a false positive.
     logs_in_block: int = 1
     # Latency bookkeeping: est. block-produced unix ts (via BlockTimeIndex,
     # injected by the caller) vs. local receipt time. None when no estimator

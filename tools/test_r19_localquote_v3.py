@@ -393,7 +393,7 @@ def test_local_verify_pins_eth_call_to_local_chosen_size(tmp_path, monkeypatch):
     assert order.verify_leg1_abs_diff == 0
     assert order.verify_leg1_rel_diff == 0.0
     assert order.verify_leg2_abs_diff == 0
-    assert order.verify_net_abs_diff == 0
+    assert order.verify_gross_abs_diff == 0
     assert order.verify_state_basis_mismatch_possible is False
     assert pipeline.stats.quotes_local_verify_attempted == 1
     assert pipeline.stats.quotes_local_verify_match == 1

@@ -1874,6 +1874,19 @@ class SignalPipeline:
                     # MULTI-swap block the two bases CAN legitimately differ
                     # even when both sides' math is correct -- flagged here
                     # rather than silently folded into "mismatch == bug".
+                    #
+                    # Q1 review (PR #61): logs_in_block can UNDER-count --
+                    # amm_state.PoolStateStore's (block, logIndex) monotonic
+                    # guard drops a log whose (block, logIndex) sorts at or
+                    # below the state already recorded (e.g. a lower-
+                    # logIndex log for this pool arriving late, after a
+                    # higher-logIndex one from the same block already
+                    # applied -- a reordered WS delivery or a reconnect
+                    # backfill race). A dropped log never increments
+                    # logs_in_block, so this flag can be a FALSE NEGATIVE
+                    # (state_basis_mismatch_possible=False when a second
+                    # same-block log genuinely existed on-chain but this
+                    # process never counted it) -- never a false positive.
                     state_basis_mismatch_possible = bool(
                         (pool_state_cheap_pre_quote.get("logs_in_block") or 0) > 1
                         or (pool_state_expensive_pre_quote.get("logs_in_block") or 0) > 1
@@ -1884,12 +1897,15 @@ class SignalPipeline:
                     if verify_quote.ok:
                         leg1_abs_diff, leg1_rel_diff = _verify_diff_stats(quote.leg1_out, verify_quote.leg1_out)
                         leg2_abs_diff, leg2_rel_diff = _verify_diff_stats(quote.leg2_out, verify_quote.leg2_out)
-                        net_abs_diff, net_rel_diff = _verify_diff_stats(
+                        # "gross", never "net" -- gross_profit_quote_units is
+                        # leg2_out - amount_in, NOT the USD est_net_profit_usd
+                        # figure (after gas/tax) this order also carries.
+                        gross_abs_diff, gross_rel_diff = _verify_diff_stats(
                             quote.gross_profit_quote_units, verify_quote.gross_profit_quote_units,
                         )
                     else:
                         leg1_abs_diff = leg1_rel_diff = leg2_abs_diff = leg2_rel_diff = None
-                        net_abs_diff = net_rel_diff = None
+                        gross_abs_diff = gross_rel_diff = None
 
                     record_extra.update(
                         verify_attempted=True,
@@ -1898,7 +1914,7 @@ class SignalPipeline:
                         verify_match=verify_match,
                         verify_leg1_abs_diff=leg1_abs_diff, verify_leg1_rel_diff=leg1_rel_diff,
                         verify_leg2_abs_diff=leg2_abs_diff, verify_leg2_rel_diff=leg2_rel_diff,
-                        verify_net_abs_diff=net_abs_diff, verify_net_rel_diff=net_rel_diff,
+                        verify_gross_abs_diff=gross_abs_diff, verify_gross_rel_diff=gross_rel_diff,
                         verify_state_basis_mismatch_possible=state_basis_mismatch_possible,
                     )
             else:
@@ -2282,8 +2298,8 @@ class SignalPipeline:
             verify_leg1_rel_diff=record_extra.get("verify_leg1_rel_diff"),
             verify_leg2_abs_diff=record_extra.get("verify_leg2_abs_diff"),
             verify_leg2_rel_diff=record_extra.get("verify_leg2_rel_diff"),
-            verify_net_abs_diff=record_extra.get("verify_net_abs_diff"),
-            verify_net_rel_diff=record_extra.get("verify_net_rel_diff"),
+            verify_gross_abs_diff=record_extra.get("verify_gross_abs_diff"),
+            verify_gross_rel_diff=record_extra.get("verify_gross_rel_diff"),
             verify_state_basis_mismatch_possible=record_extra.get("verify_state_basis_mismatch_possible", False),
         )
         self.writer.write(order)

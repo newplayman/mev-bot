@@ -178,8 +178,12 @@ class ShadowOrder:
     verify_leg1_rel_diff: Optional[float] = None
     verify_leg2_abs_diff: Optional[int] = None
     verify_leg2_rel_diff: Optional[float] = None
-    verify_net_abs_diff: Optional[int] = None  # abs diff of gross_profit_quote_units (the "net" figure) at that size
-    verify_net_rel_diff: Optional[float] = None
+    # abs/rel diff of gross_profit_quote_units (leg2_out - amount_in) at that
+    # size -- named verify_gross_*, never verify_net_*, so it is never
+    # confused with est_net_profit_usd above (a USD figure, after gas/tax,
+    # computed once for the WHOLE order, not a local-vs-verify diff).
+    verify_gross_abs_diff: Optional[int] = None
+    verify_gross_rel_diff: Optional[float] = None
     # True when MORE THAN ONE log landed for either leg's pool in the
     # signal's own block (amm_state.PoolState.logs_in_block > 1) -- local
     # quoting reads INTRA-block (post-log, as of the triggering log) state,
