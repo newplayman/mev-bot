@@ -133,6 +133,12 @@ class PoolStateStore:
         self.last_seen_block: Optional[int] = None
         self.skipped_unknown_pool = 0
         self.skipped_undecodable = 0
+        # R18-C3 (H3): count of logs rejected by the (block, logIndex)
+        # monotonic guard below -- an older/duplicate log arriving after a
+        # newer one (e.g. via a WS reconnect-catchup getLogs backfill racing
+        # against the live subscription, or any out-of-order redelivery)
+        # must never overwrite the newer state.
+        self.skipped_stale_out_of_order = 0
 
     def _pair_for(self, pool_addr: str) -> Optional[Tuple[str, str]]:
         meta = self.pool_meta.get(pool_addr.lower())
@@ -190,8 +196,24 @@ class PoolStateStore:
             return None
 
         block_number = _hex_to_int(log.get("blockNumber")) or 0
+        log_index = _hex_to_int(log.get("logIndex"))
         prev = self.states.get(pool_addr)
         prev_count = prev.update_count if prev else 0
+
+        # R18-C3 (H3): monotonic (block, logIndex) guard -- an older log
+        # (lower (block_number, log_index) tuple than the state already
+        # recorded for this pool) must never overwrite newer state. Without
+        # this, a getLogs backfill racing the live WS subscription (or any
+        # other out-of-order redelivery) could silently roll a pool's price
+        # BACKWARDS, corrupting every closing-watch check that reads
+        # self.states afterward. A log_index of None (missing field) sorts
+        # as -1 -- never treated as "newer" than an already-known logIndex.
+        if prev is not None:
+            prev_key = (prev.block_number, prev.log_index if prev.log_index is not None else -1)
+            new_key = (block_number, log_index if log_index is not None else -1)
+            if new_key <= prev_key:
+                self.skipped_stale_out_of_order += 1
+                return None
 
         state = PoolState(
             pool=pool_addr,
@@ -200,7 +222,7 @@ class PoolStateStore:
             price=price,
             block_number=block_number,
             tx_hash=log.get("transactionHash"),
-            log_index=_hex_to_int(log.get("logIndex")),
+            log_index=log_index,
             updated_local_monotonic_ns=received_monotonic_ns,
             updated_wall_utc=wall_utc,
             update_count=prev_count + 1,

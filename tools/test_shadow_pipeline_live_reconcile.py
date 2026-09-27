@@ -203,20 +203,50 @@ def test_verdict_tie_when_same_block(tmp_path):
     assert records[0]["verdict"] == "TIE"
 
 
-def test_still_open_when_no_closing_within_horizon(tmp_path):
+def test_feed_head_alone_does_not_sweep_still_open_h4_fix(tmp_path):
+    """R18-C1 (H4): _sweep_still_open must use the LOG clock (max block
+    actually processed via handle_log), never the feed head -- the OLD
+    behavior (sweeping on last_known_block, fed by on_new_head too) is
+    exactly the H4 bug: a fast block-clock feed racing far ahead of actual
+    log processing during a backlog would mass-timeout orders whose own
+    closing log this process had not even read yet. Advancing ONLY the feed
+    head (via on_new_head, with zero logs ever processed for this pair)
+    must NOT sweep this watch, no matter how far past the horizon the feed
+    head goes."""
     pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
     _seed_states(pipeline, block=100)
     _register_order(pipeline, target_block=100, hurdle_bps=60.0)
     assert len(pipeline.closing_watches) == 1
 
-    # advance the known block far past target_block(100) + horizon(5) with NO
-    # closing log for this pair (on_new_head advances last_known_block exactly
-    # like a dense newHeads feed would, independent of any watched-pool log)
-    pipeline.on_new_head(200, 0)
+    pipeline.on_new_head(200, 0)  # feed head advances far past target_block+horizon
+
+    assert _read_closing_records(closing_path) == []
+    assert len(pipeline.closing_watches) == 1  # still open -- log clock never moved
+
+
+def test_still_open_when_no_closing_within_horizon(tmp_path):
+    """The log clock (not the feed head) driving the horizon sweep: a log
+    for a DIFFERENT, unrelated pool that nonetheless advances
+    stats.last_block/log_clock past target_block+horizon is what correctly
+    times this watch out."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+    assert len(pipeline.closing_watches) == 1
+
+    # Advance the LOG clock (the max block actually processed via
+    # handle_log) directly, past target_block(100) + horizon(5) -- WITHOUT
+    # touching POOL_CHEAP/POOL_EXP's own state (already at parity from
+    # _seed_states; touching either would trigger a real convergence check
+    # via _check_closing_watches_for_pool, which is not what this test is
+    # isolating).
+    pipeline._note_block(200, 0)
+    pipeline._sweep_still_open()  # handle_log always pairs these two calls; done explicitly here for isolation
 
     records = _read_closing_records(closing_path)
     assert len(records) == 1
     assert records[0]["verdict"] == "STILL_OPEN"
+    assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
     assert "closing-horizon-blocks" in records[0]["reason"]
     assert len(pipeline.closing_watches) == 0
 
@@ -286,3 +316,129 @@ def test_closing_deferred_when_no_time_anchor_yet(tmp_path):
     # must still be pending -- not finalized on a guess
     assert len(pipeline.closing_watches) == 1
     assert _read_closing_records(closing_path) == []
+
+
+# ---- R18-C1 (H1): the dispatch's own named regression --------------------
+#
+# "block 100 converged, our estimated submit block is 101 -> must be LOSE,
+# never WIN". Before this fix, a closing event observed while NO block-time
+# anchor yet existed to judge it (see test_closing_deferred_when_no_time_
+# anchor_yet above) stayed OPEN and unlocked; a LATER, unrelated log for the
+# same pool pair (also at/below the hurdle -- not a NEW closing, just
+# another observation of the SAME still-converged state) would cause
+# _check_closing_watches_for_pool to RECOMPUTE closing_block from current
+# price state, silently overwriting it with that later log's own block
+# number. If an anchor then made block 101 our estimated submit block, the
+# (wrongly) later closing_block would read as WIN (closing after our tx)
+# instead of the true LOSE (the real closing at block 100 happened BEFORE
+# our block-101 submission).
+
+def test_h1_regression_delayed_judgment_must_not_rewrite_closing_block_to_win(tmp_path):
+    pipeline, closing_path = _make_pipeline(tmp_path)
+    _seed_states(pipeline, block=100)  # POOL_CHEAP/POOL_EXP already at parity (gap=0) at block 100
+    order = _register_order(pipeline, target_block=100, hurdle_bps=60.0, submit_latency_ms=12.0)
+
+    # The REAL closing event: converges (stays at parity) at block 100,
+    # observed before any block-time anchor at/after planned_submit_at_utc
+    # exists -> LOCKED (closing_block=100) but deferred as PENDING_ANCHOR.
+    pipeline.handle_log(
+        _sync_log(POOL_EXP, 100, reserve0=10**24, reserve1=10**24, log_index=1, tx_hash="0xclosing100"), 0,
+    )
+    assert len(pipeline.closing_watches) == 1
+    watch = next(iter(pipeline.closing_watches.values()))
+    assert watch.pending_anchor is True
+    assert watch.locked_closing_block == 100
+    locked_tx_at_block_100 = watch.locked_closing_tx_hash
+    assert locked_tx_at_block_100 is not None
+
+    # A LATER, unrelated re-observation of the SAME already-converged pair
+    # (e.g. a heartbeat/duplicate Sync at block 105, gap still 0) must NOT
+    # move the lock -- this is exactly the H1 bug this fix closes.
+    pipeline.handle_log(
+        _sync_log(POOL_EXP, 105, reserve0=10**24, reserve1=10**24, log_index=0, tx_hash="0xlater105"), 0,
+    )
+    assert watch.locked_closing_block == 100  # UNCHANGED -- not rewritten to 105
+    assert watch.locked_closing_tx_hash == locked_tx_at_block_100  # UNCHANGED -- not rewritten to "0xlater105"
+    assert len(pipeline.closing_watches) == 1  # still pending -- no anchor yet
+
+    # Now an anchor arrives: our tx would have landed at block 101.
+    pipeline.block_time_table.record(101, order.planned_submit_at_utc + 0.001)
+    pipeline._retry_pending_anchor_watches()
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["closing_block_number"] == 100  # the LOCKED value, not 105
+    assert records[0]["estimated_submit_block"] == 101
+    assert records[0]["verdict"] == "LOSE"  # closing_block(100) < estimated_submit_block(101)
+    assert len(pipeline.closing_watches) == 0
+
+
+# ---- R18-C1: lag_blocks_at_signal/at_quote coverage across 0/2/50/700 -----
+
+def test_lag_blocks_recorded_on_shadow_order_at_various_magnitudes(tmp_path, monkeypatch):
+    """R18-C1: every ShadowOrder records lag_blocks_at_signal/_at_quote =
+    feed_head - signal.block_number (falling back to the log clock when no
+    block-clock source is wired). Covers 0/2/50/700 blocks of lag.
+    tools.shadow.pipeline.quote_signal is monkeypatched to a fast, always-ok
+    stub -- this environment has no solc, and the real quote_signal() needs
+    it just to build calldata regardless of what the RPC client returns
+    (see tools/test_shadow_pipeline_localquote.py's own solc-dependent
+    failure); this test is about lag accounting, not quoting mechanics."""
+    import tools.shadow.pipeline as pipeline_mod
+    from tools.shadow.quote import QuoteResult
+    from tools.shadow.shadow_order import read_shadow_orders
+    from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR
+
+    def fake_quote_signal(**kwargs):
+        return QuoteResult(
+            ok=True, reason="OK", size_quote_units=10**18, direction=0,
+            leg1_out=10**18, leg2_out=10**18, gross_profit_quote_units=10**16,
+            tok_quote=USDG_ADDR, tok_base=WETH_ADDR, tok_quote_decimals=6,
+        )
+
+    monkeypatch.setattr(pipeline_mod, "quote_signal", fake_quote_signal)
+
+    pool_cheap, pool_exp = "0x" + "c1" * 20, "0x" + "e2" * 20
+    watchlist = {
+        pool_cheap: {"pool": pool_cheap, "token0": WETH_ADDR, "token1": USDG_ADDR, "fee": 30,
+                     "is_v3": False, "is_v4": False, "usd_volume": 1_000_000.0},
+        pool_exp: {"pool": pool_exp, "token0": WETH_ADDR, "token1": USDG_ADDR, "fee": 30,
+                   "is_v3": False, "is_v4": False, "usd_volume": 1_000_000.0},
+    }
+
+    class UnusedClient:
+        def call_raw(self, method, params):  # pragma: no cover -- quote_signal is stubbed above
+            raise AssertionError("should never be reached -- quote_signal is monkeypatched")
+
+    for lag in (0, 2, 50, 700):
+        out_path = tmp_path / f"orders_lag{lag}.jsonl"
+        writer = AtomicRotatingJsonlWriter(out_path)
+        config = pipeline_mod.PipelineConfig(
+            eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="test", min_net_profit_usd=-1e18,
+        )
+        pipeline = pipeline_mod.SignalPipeline(watchlist=watchlist, client=UnusedClient(), writer=writer, config=config)
+        target_block = 1000
+        pipeline.on_new_head(target_block + lag, 0)  # feed_head set BEFORE the signal's own log
+        pipeline.handle_log(
+            _sync_log(pool_cheap, target_block, reserve0=10_000 * 10**18, reserve1=20_000_000 * 10**6, tx_hash="0xa"),
+            0,
+        )
+        orders = pipeline.handle_log(
+            _sync_log(pool_exp, target_block, reserve0=10_000 * 10**18, reserve1=21_000_000 * 10**6, tx_hash="0xb"),
+            0,
+        )
+        writer.close()
+        pipeline.close()
+
+        if lag > config.max_quote_lag_blocks:
+            assert pipeline.stats.signals_dropped_stale >= 1, f"lag={lag} should have been dropped as stale"
+            assert pipeline.stats.quotes_attempted == 0
+            assert orders == []
+        else:
+            assert pipeline.stats.signals_dropped_stale == 0
+            assert pipeline.stats.quotes_attempted == 1
+            assert len(orders) == 1
+            written = read_shadow_orders(out_path)
+            assert len(written) == 1
+            assert written[0]["lag_blocks_at_signal"] == lag
+            assert written[0]["lag_blocks_at_quote"] == lag
