@@ -63,7 +63,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -974,6 +974,28 @@ class SignalPipeline:
             self._signals_fh.close()
         self.ru_meter.close()
         self.block_time_table.close()
+
+    def stats_summary(self) -> Dict[str, Any]:
+        """
+        R18-C5: everything tools/shadow/daily_report.py needs about THIS
+        run that is not already recoverable by re-reading the run's own
+        JSONL files (quote_fail_reasons, ru_degradations,
+        signals_skipped_*, market-refs provenance, ...) -- callers
+        (runner.py/replay.py) write this to <run dir>/run_summary.json at
+        shutdown so a daily report never has to re-run anything to get it.
+        """
+        return {
+            "schema_version": "r18-run-summary/1.0",
+            "stats": asdict(self.stats),
+            "block_time_table_entries": len(self.block_time_table),
+            "block_time_table_source_counts": dict(self.block_time_table_source_counts),
+            "last_market_refs": dict(self.last_market_refs),
+            "gas_source": self.config.gas_source,
+            "median_gas_used": self.config.median_gas_used,
+            "run_mode": self.config.run_mode,
+            "run_id": self.config.run_id,
+            "open_closing_watches_at_write_time": len(self.closing_watches),
+        }
 
     # ---- block-time bookkeeping, called from both the logs path and the
     # optional newHeads path (tools/shadow/runner.py wires both in) ----

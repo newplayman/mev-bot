@@ -410,10 +410,19 @@ def main() -> None:
         pipeline.shutdown_quote_workers()
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
+        # R18-C5: persisted BEFORE writer.close()/pipeline.close() (neither
+        # of which touches pipeline.stats), so tools/shadow/daily_report.py
+        # can read a session's full stats (quote_fail_reasons,
+        # ru_degradations, signals_skipped_*, ...) without re-running
+        # anything -- none of that is otherwise recoverable from the JSONL
+        # artifacts alone.
+        run_summary_path = args.out.parent / "run_summary.json"
+        run_summary_path.write_text(json.dumps(pipeline.stats_summary(), indent=2, sort_keys=True, default=str), encoding="utf-8")
         writer.close()
         pipeline.close()
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
+        print(f"[*] run_summary written to {run_summary_path}")
         print(f"[*] http_client.request_count={http_client.request_count}")
         if config.async_quoting:
             depths = pipeline.stats.quote_queue_depth_samples

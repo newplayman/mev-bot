@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""
+tools/shadow/sensitivity.py -- R18-C5 offline (ZERO RPC) submit-latency
+sensitivity tool.
+
+Every WIN/LOSE/TIE verdict tools/shadow/pipeline.py's in-process
+reconciliation writes is conditioned on ONE assumed --submit-latency-ms
+value baked in at run time (see pipeline.SUBMIT_LATENCY_MS_OHIO_DEFAULT /
+ClosingWatch.planned_submit_at_utc). Re-running the whole shadow session
+against a different latency assumption would cost the exact RPC budget this
+R18 package exists to conserve -- this tool instead RE-DERIVES the verdict
+for every already-recorded order under a NEW submit-latency assumption,
+entirely from what a run already wrote to disk:
+
+  - shadow_orders.jsonl (+ rotated siblings): quote_completed_at_utc,
+    lag_blocks_at_quote, tax_status, fee_status, venue_cheap/venue_expensive
+    -- everything needed to bucket and to recompute planned_submit_at_utc.
+  - <stem>.live_reconcile.jsonl: the ALREADY-OBSERVED closing_block_number
+    for each order's ClosingWatch (or STILL_OPEN if none was ever observed
+    -- unresolvable at ANY latency assumption, not just this run's own).
+  - block_arrivals.jsonl: this process's own first-observed arrival time
+    for every block it ever saw, from EACH clock independently (see
+    pipeline.BlockLocalTimeTable) -- replayed into a fresh
+    BlockLocalTimeTable to answer "which block would a tx submitted at
+    planned_submit_at_utc_NEW have landed in?" exactly the way the live
+    pipeline itself would have, with zero further RPC.
+
+Verdict recomputation is IDENTICAL to pipeline.SignalPipeline._judge_closing_verdict:
+    closing_block > estimated_submit_block  -> WIN
+    closing_block < estimated_submit_block  -> LOSE
+    closing_block == estimated_submit_block -> TIE
+    no arrival recorded >= planned_submit_at_utc_NEW -> INDETERMINATE (never
+        guessed at -- this run's own block-arrival table simply does not
+        cover that far into hypothetical future time)
+    closing_block_number is None (order's own verdict was STILL_OPEN)
+        -> STILL_OPEN at every latency (no closing event was ever observed
+        at all, independent of submit-latency assumption)
+
+Per-order AND per-event tallies (the latter reusing
+pipeline.aggregate_closing_verdicts_by_event, per dispatch C5), each
+bucketed by lag_blocks_at_quote (0 / 1-2 / >2), tax_status, fee_status, and
+pool_type (sorted (venue_cheap, venue_expensive) pair).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.shadow.pipeline import BlockLocalTimeTable, aggregate_closing_verdicts_by_event  # noqa: E402
+from tools.shadow.shadow_order import read_shadow_orders  # noqa: E402
+
+DEFAULT_SUBMIT_LATENCIES_MS = (12.0, 30.0, 60.0, 100.0, 250.0)
+
+
+def lag_bucket(lag_blocks: Optional[int]) -> str:
+    if lag_blocks is None:
+        return "UNKNOWN"
+    if lag_blocks == 0:
+        return "0"
+    if 1 <= lag_blocks <= 2:
+        return "1-2"
+    return ">2"
+
+
+def pool_type_bucket(order: Dict[str, Any]) -> str:
+    venues = sorted([order.get("venue_cheap") or "unknown", order.get("venue_expensive") or "unknown"])
+    return "-".join(venues)
+
+
+def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
+    if not path.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def discover_run_files(run_dir: Path) -> Dict[str, Any]:
+    """
+    Locates every file this tool consumes from a run directory, by the
+    naming conventions tools/shadow/runner.py and tools/shadow/replay.py
+    both actually use -- never assumes a single fixed shadow_orders.jsonl
+    name (a caller may have passed --out anything).
+    """
+    all_jsonl = sorted(run_dir.glob("*.jsonl"))
+    closing_files = [p for p in all_jsonl if p.name.endswith(".live_reconcile.jsonl")]
+    block_arrivals_files = [p for p in all_jsonl if p.name == "block_arrivals.jsonl" or p.name.endswith(".block_arrivals.jsonl")]
+    excluded_suffixes = (
+        ".live_reconcile.jsonl", "ru_meter.jsonl", "block_arrivals.jsonl", ".block_arrivals.jsonl",
+        "feed_offset_check.jsonl", "dropped_signals.jsonl", "signals.jsonl",
+    )
+    order_base_candidates = [
+        p for p in all_jsonl
+        if not any(p.name.endswith(suf) for suf in excluded_suffixes) and "signals" not in p.name
+    ]
+    # A rotated shadow-orders sibling looks like "<base>.jsonl.<unix_ts>.jsonl"
+    # -- read_shadow_orders(base_path) already globs those itself given the
+    # BASE path, so only keep base-looking names (not already a rotated
+    # sibling of another candidate) to avoid double-counting.
+    order_bases = [p for p in order_base_candidates if not any(
+        p.name.startswith(other.name + ".") and p != other for other in order_base_candidates
+    )]
+    return {
+        "order_bases": order_bases,
+        "closing_file": closing_files[0] if closing_files else None,
+        "block_arrivals_file": block_arrivals_files[0] if block_arrivals_files else None,
+    }
+
+
+def load_block_time_table(block_arrivals_path: Optional[Path]) -> BlockLocalTimeTable:
+    table = BlockLocalTimeTable()
+    for rec in _read_jsonl(block_arrivals_path) if block_arrivals_path else []:
+        block_number, source, arrival_utc = rec.get("block_number"), rec.get("source"), rec.get("arrival_utc")
+        if block_number is None or arrival_utc is None:
+            continue
+        table.record(int(block_number), float(arrival_utc), source=source or "logs")
+    return table
+
+
+def _closing_join_key(rec: Dict[str, Any]) -> Tuple[Any, Any, Any, Any]:
+    return (rec.get("pool_cheap"), rec.get("pool_expensive"), rec.get("target_block"), rec.get("detected_at_utc"))
+
+
+def load_run_data(run_dir: Path) -> Dict[str, Any]:
+    files = discover_run_files(run_dir)
+    orders: List[Dict[str, Any]] = []
+    for base in files["order_bases"]:
+        orders.extend(read_shadow_orders(base))
+    closing_records = _read_jsonl(files["closing_file"]) if files["closing_file"] else []
+    closing_by_key = {_closing_join_key(r): r for r in closing_records}
+    block_time_table = load_block_time_table(files["block_arrivals_file"])
+
+    joined: List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]] = []
+    unmatched = 0
+    for order in orders:
+        key = (order.get("pool_cheap"), order.get("pool_expensive"), order.get("target_block"), order.get("detected_at_utc"))
+        closing = closing_by_key.get(key)
+        if closing is None:
+            unmatched += 1
+        joined.append((order, closing))
+
+    return {
+        "orders": orders,
+        "closing_records": closing_records,
+        "joined": joined,
+        "unmatched_orders": unmatched,
+        "block_time_table": block_time_table,
+        "files": {k: (str(v) if isinstance(v, Path) else [str(x) for x in v] if isinstance(v, list) else v)
+                  for k, v in files.items()},
+    }
+
+
+def rejudge_verdict(
+    order: Dict[str, Any], closing: Optional[Dict[str, Any]],
+    block_time_table: BlockLocalTimeTable, submit_latency_ms: float,
+) -> str:
+    if closing is None:
+        return "UNMATCHED"
+    closing_block = closing.get("closing_block_number")
+    if closing_block is None:
+        return "STILL_OPEN"
+    quote_completed_at = order.get("quote_completed_at_utc") or closing.get("quote_completed_at_utc")
+    if quote_completed_at is None:
+        return "INDETERMINATE"
+    planned_submit_at_new = float(quote_completed_at) + submit_latency_ms / 1000.0
+    est_block = block_time_table.estimate_submit_block(planned_submit_at_new)
+    if est_block is None:
+        return "INDETERMINATE"
+    if closing_block > est_block:
+        return "WIN"
+    if closing_block < est_block:
+        return "LOSE"
+    return "TIE"
+
+
+def _empty_tally() -> Dict[str, int]:
+    return {"WIN": 0, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}
+
+
+def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...]) -> Dict[str, Any]:
+    joined = run_data["joined"]
+    block_time_table = run_data["block_time_table"]
+    results: Dict[str, Any] = {}
+
+    for latency_ms in submit_latencies_ms:
+        per_order = _empty_tally()
+        buckets: Dict[str, Dict[str, Dict[str, int]]] = {
+            "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {},
+        }
+        event_input_records: List[Dict[str, Any]] = []
+
+        for order, closing in joined:
+            verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
+            per_order[verdict] = per_order.get(verdict, 0) + 1
+
+            for bucket_name, key in (
+                ("lag_blocks", lag_bucket(order.get("lag_blocks_at_quote"))),
+                ("tax_status", order.get("tax_status") or "UNKNOWN"),
+                ("fee_status", order.get("fee_status") or "UNVERIFIED"),
+                ("pool_type", pool_type_bucket(order)),
+            ):
+                tally = buckets[bucket_name].setdefault(key, _empty_tally())
+                tally[verdict] = tally.get(verdict, 0) + 1
+
+            if closing is not None:
+                event_input_records.append({
+                    "target_block": closing.get("target_block"),
+                    "pool_cheap": closing.get("pool_cheap"),
+                    "pool_expensive": closing.get("pool_expensive"),
+                    "verdict": verdict if verdict not in ("INDETERMINATE", "UNMATCHED") else "STILL_OPEN",
+                })
+
+        event_agg = aggregate_closing_verdicts_by_event(event_input_records) if event_input_records else {
+            "per_order_counts": {}, "per_event_counts": {}, "total_orders": 0,
+            "total_independent_events": 0, "mixed_verdict_events": 0,
+        }
+
+        results[str(latency_ms)] = {
+            "submit_latency_ms": latency_ms,
+            "per_order": per_order,
+            "per_event": event_agg["per_event_counts"],
+            "total_independent_events": event_agg["total_independent_events"],
+            "mixed_verdict_events": event_agg["mixed_verdict_events"],
+            "buckets": buckets,
+        }
+    return results
+
+
+def check_direction_stable(results: Dict[str, Any], low_ms: float = 12.0, high_ms: float = 60.0) -> Optional[bool]:
+    """
+    Dispatch §6 gate #3: "从 12ms 到 60ms，结论方向不翻转". "Direction" here
+    is WIN rate's sign (event-level WIN count > 0) -- returns True/False, or
+    None if either latency's results are unavailable in this report.
+    """
+    low = results.get(str(low_ms))
+    high = results.get(str(high_ms))
+    if low is None or high is None:
+        return None
+    low_win = low["per_event"].get("WIN", 0) > 0
+    high_win = high["per_event"].get("WIN", 0) > 0
+    return low_win == high_win
+
+
+def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any]) -> str:
+    lines = [
+        f"# Sensitivity report: {run_dir}",
+        "",
+        f"- Orders loaded: {len(run_data['orders'])}",
+        f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
+        f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
+        "",
+        "## Per-latency summary (per-order / per-independent-event)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        po, pe = r["per_order"], r["per_event"]
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} | "
+            f"{r['total_independent_events']} |"
+        )
+    direction_stable = check_direction_stable(results)
+    lines += [
+        "",
+        f"**12ms->60ms WIN-direction stable:** {direction_stable}",
+        "",
+        "## Buckets (per submit_latency_ms)",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        lines.append(f"\n### submit_latency_ms={latency_ms}")
+        for bucket_name, bucket_vals in r["buckets"].items():
+            lines.append(f"\n**{bucket_name}**")
+            lines.append("| value | WIN | LOSE | TIE | STILL_OPEN |")
+            lines.append("|---|---|---|---|---|")
+            for key, tally in sorted(bucket_vals.items()):
+                lines.append(f"| {key} | {tally.get('WIN', 0)} | {tally.get('LOSE', 0)} | {tally.get('TIE', 0)} | {tally.get('STILL_OPEN', 0)} |")
+    return "\n".join(lines) + "\n"
+
+
+def run_sensitivity(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS) -> Dict[str, Any]:
+    run_data = load_run_data(run_dir)
+    results = compute_sensitivity(run_data, submit_latencies_ms)
+    return {
+        "schema_version": "r18-sensitivity/1.0",
+        "run_dir": str(run_dir),
+        "files": run_data["files"],
+        "orders_loaded": len(run_data["orders"]),
+        "closing_records_loaded": len(run_data["closing_records"]),
+        "unmatched_orders": run_data["unmatched_orders"],
+        "submit_latency_ms_results": results,
+        "direction_stable_12_to_60ms": check_direction_stable(results),
+    }, run_data
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="R18-C5 offline (zero-RPC) submit-latency sensitivity tool")
+    p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--out-json", type=Path, default=None, help="Defaults to <run-dir>/sensitivity.json")
+    p.add_argument("--out-md", type=Path, default=None, help="Defaults to <run-dir>/sensitivity.md")
+    p.add_argument("--submit-latency-ms", type=float, action="append", default=None,
+                    help="May be given multiple times; defaults to 12,30,60,100,250.")
+    args = p.parse_args()
+
+    latencies = tuple(args.submit_latency_ms) if args.submit_latency_ms else DEFAULT_SUBMIT_LATENCIES_MS
+    report, run_data = run_sensitivity(args.run_dir, latencies)
+
+    out_json = args.out_json or (args.run_dir / "sensitivity.json")
+    out_md = args.out_md or (args.run_dir / "sensitivity.md")
+    out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
+    out_md.write_text(render_markdown(args.run_dir, run_data, report["submit_latency_ms_results"]), encoding="utf-8")
+    print(f"[*] wrote {out_json}")
+    print(f"[*] wrote {out_md}")
+
+
+if __name__ == "__main__":
+    main()

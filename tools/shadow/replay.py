@@ -155,6 +155,7 @@ def run_replay(
     disk_budget_mb: float = 512.0,
     signals_out_path: Optional[Path] = None,
     governor: Optional[Any] = None,
+    closing_out_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     raw_dirs: one Path, or a list of Paths processed IN ORDER (e.g. several
@@ -182,9 +183,14 @@ def run_replay(
             }
             signals_fh.write(json.dumps(rec) + "\n")
 
+    # R18-C5: without this, replay mode never produced a closing-verdict
+    # record at all (no in-process reconciliation output), leaving a
+    # replay-produced run dir with none of the WIN/LOSE/TIE evidence
+    # tools/shadow/sensitivity.py needs -- runner.py (live) has always
+    # wired this; replay gets the exact same treatment now.
     pipeline = SignalPipeline(
         watchlist=watchlist, client=client, writer=writer, config=config,
-        on_signal=on_signal, governor=governor,
+        on_signal=on_signal, governor=governor, closing_out_path=closing_out_path,
     )
 
     responses_read = 0
@@ -207,6 +213,18 @@ def run_replay(
         # config.async_quoting is False, replay's own default) BEFORE
         # closing the writer, so a late-completing order is not lost.
         pipeline.shutdown_quote_workers()
+        # R18-C5: mirror runner.py's live shutdown sequence -- any closing
+        # watch still open when this replay's captured window ends is real
+        # information (see finalize_all_remaining's own docstring), not
+        # something to silently drop.
+        pipeline.finalize_all_remaining(reason="replay window ended (raw_dirs exhausted) before this order's "
+                                                "closing-horizon check")
+        # R18-C5: see runner.py's identical write -- lets daily_report.py
+        # read a replay run's full stats without re-running the replay.
+        run_summary_path = out_path.parent / "run_summary.json"
+        run_summary_path.write_text(
+            json.dumps(pipeline.stats_summary(), indent=2, sort_keys=True, default=str), encoding="utf-8"
+        )
         writer.close()
         if signals_fh is not None:
             signals_fh.close()
@@ -373,13 +391,15 @@ def main() -> None:
         # preserving replay's pre-existing "fixed for the whole replay"
         # semantics exactly.
         market_refs_refresh_interval_seconds=0.0,
-        block_arrivals_jsonl_path=args.out.with_name(args.out.stem + ".block_arrivals.jsonl"),
+        block_arrivals_jsonl_path=args.out.parent / "block_arrivals.jsonl",
     )
+    closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
     result = run_replay(
         raw_dirs=args.raw_dir, registry_file=args.registry_file, liquidity_state_file=args.liquidity_state_file,
         out_path=args.out, config=config, disk_budget_mb=args.disk_budget_mb,
-        signals_out_path=args.signals_out, governor=governor,
+        signals_out_path=args.signals_out, governor=governor, closing_out_path=closing_out_path,
     )
+    result["closing_out_path"] = str(closing_out_path)
     result["eth_price_usd"] = eth_price_usd
     result["eth_price_source"] = eth_price_source
     result["base_fee_wei"] = base_fee_wei
