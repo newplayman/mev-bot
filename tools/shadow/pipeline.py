@@ -350,6 +350,18 @@ class PipelineConfig:
     run_id: str = "live"
     closing_horizon_blocks: int = DEFAULT_CLOSING_HORIZON_BLOCKS
     fetch_closing_tx_sender: bool = True
+    # Q1 review fix (H4 follow-up): the log clock alone can STALL forever on
+    # a genuinely quiet pool pair (no watched-pool log arrives at all, so
+    # self.log_clock never advances) even though real wall-clock time and
+    # the block-clock (feed_head) both keep moving -- a watch would then sit
+    # open indefinitely, never swept, even well past any reasonable horizon.
+    # If no log has been processed for more than log_stall_seconds AND the
+    # async quote queue (if any) is empty -- i.e. there is no evidence of a
+    # backlog this pipeline could be behind on -- _sweep_still_open falls
+    # back to feed_head for that one check. None disables the fallback
+    # entirely (sweep then relies solely on the log clock, the pre-fix
+    # behavior for this specific gap).
+    log_stall_seconds: Optional[float] = 30.0
 
     # R16-LOCALQUOTE (default "rpc" -- unchanged pre-existing behavior)
     quote_mode: str = "rpc"
@@ -663,6 +675,16 @@ class ClosingWatch:
 
 _QUOTE_WORKER_SHUTDOWN = object()
 
+# R18-C3 (Q1 review fix): the RU-budget degradation ladder, in priority
+# order -- see SignalPipeline._maybe_apply_ru_degradation. Level N means
+# steps [0, N) are all active.
+_RU_DEGRADE_STEPS = ("DISABLE_CLOSING_TX_SENDER_LOOKUPS", "RAISE_MIN_EXCESS_MULTIPLIER_1_5X")
+# Recover one degradation step once the token bucket has climbed back above
+# this fraction of its hourly cap -- a hysteresis band (vs. degrading again
+# right at >0 tokens) so the ladder doesn't oscillate on every RU-consuming
+# event right at the exhaustion boundary.
+_RU_DEGRADE_RECOVER_FRACTION = 0.8
+
 
 @dataclass
 class _QuoteJob:
@@ -785,6 +807,17 @@ class SignalPipeline:
         # at processing time instead of the frame's own arrival time" bug
         # this fixes. A single offset is valid for the life of one process
         # (both clocks tick at the same rate; only their epoch differs).
+        # TODO(Q1 review nit): this offset is computed ONCE at construction
+        # and never re-anchored. time.monotonic_ns() is immune to a wall-clock
+        # step (NTP correction, manual clock change) by design, but that also
+        # means this offset does NOT track one: a wall-clock step AFTER
+        # construction (rare on a well-behaved NTP-synced host, but not
+        # impossible on a long-running session) would leave every
+        # subsequently-recorded block_time_table wall_utc off by the size of
+        # that step until the process restarts. Re-anchoring periodically
+        # (e.g. re-deriving the offset every N minutes, or clamping to
+        # time.time() if the two disagree by more than a few seconds) would
+        # close this gap but isn't implemented here.
         self._monotonic_to_wall_offset_ns = time.time_ns() - time.monotonic_ns()
 
         # R16-SHADOW-OHIO in-process reconciliation state
@@ -808,6 +841,11 @@ class SignalPipeline:
         # wired at all (e.g. --block-clock none, or any unit test that never
         # calls on_new_head).
         self.feed_head: Optional[int] = None
+        # Q1 review fix: wall-clock time of the last handle_log() call
+        # (regardless of whether that log advanced log_clock, got skipped,
+        # etc.) -- used by _sweep_still_open's log-clock-stall fallback, see
+        # PipelineConfig.log_stall_seconds.
+        self._last_log_activity_wall_utc: float = time.time()
         # R18-C2: diagnostics only -- which source actually produced each
         # block_time_table entry (first-observation-wins, see
         # BlockLocalTimeTable.record's return value).
@@ -866,14 +904,22 @@ class SignalPipeline:
         """Call at shutdown: every still-pending ClosingWatch is written out as
         STILL_OPEN with the given reason, rather than silently dropped (a
         watch that never resolved is real information -- an unrecorded one
-        looks identical to a bug). R18-C1: every one of these is bucketed
-        under the stable PENDING_ANCHOR_AT_SHUTDOWN reason_code -- the run
-        stopped before this watch could be fully resolved, regardless of
-        whether it had already converged and was merely waiting on a block-
-        time anchor, or never converged at all."""
+        looks identical to a bug).
+
+        Q1 review fix: reason_code is PENDING_ANCHOR_AT_SHUTDOWN ONLY for a
+        watch that actually converged (locked a closing event) but was still
+        waiting on a block-time anchor to judge its verdict from
+        (watch.pending_anchor) -- a watch that never converged AT ALL is
+        genuinely "no closing event was observed", so it is bucketed as
+        NO_CLOSE_WITHIN_HORIZON instead, exactly like a horizon-sweep
+        timeout would have labeled it (the run simply ended before the
+        horizon check got there). The previous version labeled every
+        shutdown-time watch PENDING_ANCHOR_AT_SHUTDOWN regardless, which
+        mislabeled a pair that simply never converged."""
         for key in list(self.closing_watches.keys()):
             watch = self.closing_watches[key]
-            self._finalize_closing(watch, "STILL_OPEN", reason, reason_code="PENDING_ANCHOR_AT_SHUTDOWN")
+            reason_code = "PENDING_ANCHOR_AT_SHUTDOWN" if watch.pending_anchor else "NO_CLOSE_WITHIN_HORIZON"
+            self._finalize_closing(watch, "STILL_OPEN", reason, reason_code=reason_code)
 
     def shutdown_quote_workers(self, timeout: float = 5.0) -> List[ShadowOrder]:
         """R18-C2: stops every quote-worker thread (sending each one a
@@ -1175,8 +1221,24 @@ class SignalPipeline:
             lo, hi = (state_cheap.price, state_exp.price) if state_cheap.price <= state_exp.price else (state_exp.price, state_cheap.price)
             gap_bps_now = (hi - lo) / lo * 10000.0
             if gap_bps_now <= watch.hurdle_bps:
-                closing_block = max(state_cheap.block_number, state_exp.block_number)
-                closing_state = state_cheap if state_cheap.block_number >= state_exp.block_number else state_exp
+                # Q1 review fix: attribute the closing event to whichever
+                # pool's block is strictly the later one; on an EXACT tie
+                # (same block_number for both legs -- the only case genuinely
+                # ambiguous from block_number alone), attribute to
+                # `updated_pool` -- the pool whose log JUST caused this very
+                # check to run -- rather than always preferring pool_cheap
+                # via a blanket `>=`. A blanket `>=` silently misattributed
+                # closing_tx_hash/closing_log_index to pool_cheap's state
+                # even when it was pool_expensive's log, arriving in this
+                # SAME call, that actually closed the gap (adversarial Q1
+                # regression: test_same_block_tie_break_attributes_causal_pool).
+                if state_cheap.block_number == state_exp.block_number:
+                    closing_state = self.store.states[updated_pool]
+                elif state_cheap.block_number > state_exp.block_number:
+                    closing_state = state_cheap
+                else:
+                    closing_state = state_exp
+                closing_block = closing_state.block_number
                 # LOCK now, unconditionally -- before we even know whether we
                 # can judge a verdict yet (see docstring above).
                 watch.locked_closing_block = closing_block
@@ -1210,20 +1272,50 @@ class SignalPipeline:
                 closing_log_index=watch.locked_closing_log_index, estimated_submit_block=est_block,
             )
 
+    def _quote_queue_is_empty(self) -> bool:
+        """True when there is no evidence of an in-flight async-quoting
+        backlog this pipeline could be behind on. Not using async quoting at
+        all counts as empty (nothing TO be backlogged on)."""
+        return self._quote_queue is None or self._quote_queue.empty()
+
+    def _effective_sweep_clock(self) -> Optional[int]:
+        """Q1 review fix (H4 follow-up): the log clock alone can never
+        advance on a genuinely QUIET pool pair (no watched-pool log arrives
+        at all), leaving any watch on it open forever even though real
+        wall-clock time -- and the block-clock feed_head, if wired -- both
+        keep moving well past any reasonable horizon. If no log has been
+        processed for more than --log-stall-seconds AND the async quote
+        queue is empty (no sign of a backlog this pipeline could instead be
+        behind on -- the scenario the log-clock fix itself guards against),
+        fall back to feed_head for this one sweep check. Otherwise
+        (log_stall_seconds disabled, still within it, or a backlog IS
+        plausible) stays exactly the H4 fix: the log clock alone."""
+        if self.log_clock is None:
+            return self.feed_head
+        if self.config.log_stall_seconds is None:
+            return self.log_clock
+        stalled = (time.time() - self._last_log_activity_wall_utc) > self.config.log_stall_seconds
+        if stalled and self._quote_queue_is_empty() and self.feed_head is not None:
+            return max(self.log_clock, self.feed_head)
+        return self.log_clock
+
     def _sweep_still_open(self) -> None:
         """R18-C1 (H4): uses the LOG clock (self.log_clock -- the max block
-        actually processed through handle_log), NOT the feed head. Using the
-        feed head here was the H4 bug: during a real backlog (log
-        processing lagging behind the chain head reported by a fast newHeads/
-        seq_feed block clock), it could mass-timeout still-genuinely-pending
-        orders whose own closing log this process had not even READ yet --
-        an artifact of how far the feed clock had gotten, not of how long
-        the order had actually gone unresolved in what this process has
-        locally observed."""
-        if self.log_clock is None:
+        actually processed through handle_log), NOT the feed head, as its
+        PRIMARY clock. Using the feed head unconditionally was the H4 bug:
+        during a real backlog (log processing lagging behind the chain head
+        reported by a fast newHeads/seq_feed block clock), it could
+        mass-timeout still-genuinely-pending orders whose own closing log
+        this process had not even READ yet -- an artifact of how far the
+        feed clock had gotten, not of how long the order had actually gone
+        unresolved in what this process has locally observed. See
+        _effective_sweep_clock for the narrow, guarded fallback to feed_head
+        that keeps a genuinely quiet pool pair from stalling forever."""
+        sweep_clock = self._effective_sweep_clock()
+        if sweep_clock is None:
             return
         for key in [k for k, w in self.closing_watches.items()
-                    if not w.pending_anchor and self.log_clock - w.target_block > self.config.closing_horizon_blocks]:
+                    if not w.pending_anchor and sweep_clock - w.target_block > self.config.closing_horizon_blocks]:
             watch = self.closing_watches[key]
             if watch.pool_cheap not in self.watchlist or watch.pool_expensive not in self.watchlist:
                 # R18-C1: the pair is no longer on this run's watchlist at
@@ -1240,7 +1332,8 @@ class SignalPipeline:
             self._finalize_closing(
                 watch, "STILL_OPEN",
                 f"no closing event within --closing-horizon-blocks={self.config.closing_horizon_blocks} "
-                f"of target_block={watch.target_block} (log_clock={self.log_clock})",
+                f"of target_block={watch.target_block} (log_clock={self.log_clock}, "
+                f"sweep_clock={sweep_clock}, feed_head={self.feed_head})",
                 reason_code="NO_CLOSE_WITHIN_HORIZON",
             )
 
@@ -1281,6 +1374,7 @@ class SignalPipeline:
         return False
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
+        self._last_log_activity_wall_utc = time.time()
         if self._try_apply_liquidity_event(log):
             return []
 
@@ -1624,28 +1718,52 @@ class SignalPipeline:
             self.ru_budget.consume(ru)
             self._maybe_apply_ru_degradation()
 
+    def _apply_degrade_level(self, level: int) -> None:
+        """level 0 = no degradation; 1 = step 0 (closing-tx-sender lookups
+        disabled) active; 2 = steps 0+1 (also min-excess-multiplier raised
+        to 1.5x) active. Idempotent -- safe to call with the pipeline
+        already at that level."""
+        self.config.fetch_closing_tx_sender = level < 1
+        self._min_excess_multiplier = 1.5 if level >= 2 else 1.0
+
     def _maybe_apply_ru_degradation(self) -> None:
-        """R18-C3: once the hourly RU budget is exhausted, degrade OPTIONAL,
-        RU-heavy features in a fixed priority order -- never the `logs`
-        subscription itself (that lives in ws_feed.py and is never touched
-        here). Monotonic: once a step activates it stays active for the
-        rest of the run (the budget refilling later does not silently
-        re-enable a disabled feature mid-run)."""
-        if self.ru_budget is None or not self.ru_budget.exhausted():
+        """R18-C3 + Q1 review fix: once the hourly RU budget is exhausted,
+        degrade OPTIONAL, RU-heavy features in a fixed priority order --
+        never the `logs` subscription itself (that lives in ws_feed.py and
+        is never touched here). Level is RECOMPUTED on every call (every RU-
+        consuming event), with hysteresis: degrade one step further when the
+        budget is exhausted (tokens <= 0); RECOVER one step when tokens have
+        climbed back above _RU_DEGRADE_RECOVER_FRACTION (0.8) of the hourly
+        budget. This replaces the original monotonic latch (Q1 adversarial
+        finding: a single transient RU burst permanently degraded a whole
+        multi-hour session even after the bucket fully refilled) -- a
+        degrade->recover->degrade oscillation is possible under a genuinely
+        bursty RU load, which is intentional: the ladder should reflect
+        CURRENT budget health, not a one-way ratchet."""
+        if self.ru_budget is None:
             return
-        steps = ("DISABLE_CLOSING_TX_SENDER_LOOKUPS", "RAISE_MIN_EXCESS_MULTIPLIER_1_5X")
-        if self._ru_degrade_level >= len(steps):
+        exhausted = self.ru_budget.exhausted()  # refills internally before checking
+        tokens = self.ru_budget.tokens
+        recovered = tokens > _RU_DEGRADE_RECOVER_FRACTION * self.ru_budget.budget_per_hour
+        old_level = self._ru_degrade_level
+        new_level = old_level
+        if exhausted and old_level < len(_RU_DEGRADE_STEPS):
+            new_level = old_level + 1
+        elif recovered and old_level > 0:
+            new_level = old_level - 1
+        if new_level == old_level:
             return
-        step = steps[self._ru_degrade_level]
-        self._ru_degrade_level += 1
-        if step == "DISABLE_CLOSING_TX_SENDER_LOOKUPS":
-            self.config.fetch_closing_tx_sender = False
-        elif step == "RAISE_MIN_EXCESS_MULTIPLIER_1_5X":
-            self._min_excess_multiplier = 1.5
+        self._apply_degrade_level(new_level)
+        self._ru_degrade_level = new_level
+        direction = "degrade" if new_level > old_level else "recover"
+        step = _RU_DEGRADE_STEPS[max(old_level, new_level) - 1]
         self.stats.ru_degradations[step] = self.stats.ru_degradations.get(step, 0) + 1
         logger.warning(
-            "RU budget (%.0f/hour) exhausted -- degradation step activated: %s",
-            self.ru_budget.budget_per_hour, step,
+            "RU budget (%.0f/hour, %.1f tokens) -- degradation %s: level %d -> %d (%s)",
+            self.ru_budget.budget_per_hour, tokens, direction, old_level, new_level, step,
+        )
+        self.ru_meter.write_event(
+            "ru_degradation_change", direction=direction, level=new_level, tokens=tokens, step=step,
         )
 
     def _quote_worker_loop(self) -> None:

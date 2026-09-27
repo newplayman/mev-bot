@@ -116,6 +116,21 @@ class RuMeter:
         self._last_flush_monotonic = time.monotonic() if now_monotonic is None else now_monotonic
         return record
 
+    def write_event(self, event_type: str, **fields: Any) -> None:
+        """Q1 review addition: an immediate (not waiting for the next
+        periodic flush), out-of-band line for a discrete state-change event
+        -- currently used for RU-budget degradation level changes (ts,
+        level, tokens, direction, step), so a daily report can compute what
+        fraction of session time ran degraded without having to interpolate
+        between 60s-apart flush lines. A no-op when out_path was None (the
+        default for unit tests)."""
+        if self._fh is None:
+            return
+        record = {"schema_version": "r18-ru-meter-event/1.0", "event": event_type, "ts_utc": time.time(), **fields}
+        self._fh.write(json.dumps(record, sort_keys=True, default=str) + "\n")
+        self._fh.flush()
+        os.fsync(self._fh.fileno())
+
     def close(self) -> None:
         if self._fh is not None:
             if self.window_counts:  # avoid writing a meaningless all-zero final line

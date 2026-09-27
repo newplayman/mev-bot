@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 """
-tools/test_shadow_ru_degradation.py -- R18-C3: zero-network unit tests for
-tools/shadow/pipeline.py's RU-budget degradation ladder
+tools/test_shadow_ru_degradation.py -- R18-C3 (+ Q1 review fix): zero-network
+unit tests for tools/shadow/pipeline.py's RU-budget degradation ladder
 (SignalPipeline._maybe_apply_ru_degradation): once the hourly RU budget is
 exhausted, degrade in a FIXED priority order -- (1) disable closing-tx
 sender lookups, (2) raise the effective mispricing threshold to
 gap_bps >= 1.5x hurdle_bps -- and never touch the `logs` subscription
 (out of scope for pipeline.py entirely; enforced structurally, not tested
-here).
+here). The level is RECOMPUTED on every RU-consuming event with hysteresis
+(degrade at exhaustion, recover one step once tokens climb back above 80% of
+the hourly budget) -- an adversarial Q1 review found the original
+implementation was a one-way monotonic latch that never recovered even after
+the token bucket fully refilled (see
+test_degradation_recovers_one_step_once_budget_refills_above_80pct below,
+which replaces the old test_degradation_is_monotonic_does_not_undo_when_
+budget_recovers that pinned the since-fixed monotonic behavior).
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from tools.shadow.pipeline import PipelineConfig, SignalPipeline
@@ -72,17 +80,88 @@ def test_second_degradation_step_raises_min_excess_multiplier(tmp_path):
     assert len(pipeline.stats.ru_degradations) == 2
 
 
-def test_degradation_is_monotonic_does_not_undo_when_budget_recovers(tmp_path, monkeypatch):
+def test_degradation_recovers_one_step_once_budget_refills_above_80pct(tmp_path):
+    """Q1 review fix: replaces the old monotonic-latch test. Recovery is
+    checked (and applied) one step at a time, per call to
+    _maybe_apply_ru_degradation -- exactly like degradation itself."""
+    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)
+    pipeline._record_ru("eth_call")  # degrade step 1
+    pipeline._record_ru("eth_call")  # degrade step 2
+    assert pipeline._min_excess_multiplier == 1.5
+    assert pipeline.config.fetch_closing_tx_sender is False
+
+    # Below the 80% recovery threshold -- must NOT recover yet.
+    pipeline.ru_budget.tokens = 0.79 * pipeline.ru_budget.budget_per_hour
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline._min_excess_multiplier == 1.5
+    assert pipeline.config.fetch_closing_tx_sender is False
+
+    # Above 80% -- recovers ONE step (step 2 reverts; step 1 stays active).
+    pipeline.ru_budget.tokens = 0.9 * pipeline.ru_budget.budget_per_hour
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline._min_excess_multiplier == 1.0
+    assert pipeline.config.fetch_closing_tx_sender is False  # step 1 still active
+
+    # Still above 80% on the NEXT check -- recovers the last step too.
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline.config.fetch_closing_tx_sender is True
+    assert pipeline._ru_degrade_level == 0
+
+    # Fully recovered -- one more check must be a true no-op.
+    ru_degradations_before = dict(pipeline.stats.ru_degradations)
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline.stats.ru_degradations == ru_degradations_before
+
+
+def test_degradation_can_re_degrade_after_recovering_bursty_load(tmp_path):
+    """Confirms the ladder reflects CURRENT budget health, not a one-way
+    ratchet in either direction -- a second RU burst after a full recovery
+    degrades again."""
     pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)
     pipeline._record_ru("eth_call")
     pipeline._record_ru("eth_call")
-    assert pipeline._min_excess_multiplier == 1.5
-    # Simulate the budget having refilled well above exhaustion.
-    pipeline.ru_budget.tokens = pipeline.ru_budget.budget_per_hour
-    assert not pipeline.ru_budget.exhausted()
-    pipeline._maybe_apply_ru_degradation()  # must be a no-op -- already fully degraded, never un-degrades
+    assert pipeline._ru_degrade_level == 2
+
+    pipeline.ru_budget.tokens = pipeline.ru_budget.budget_per_hour  # fully refilled
+    pipeline._maybe_apply_ru_degradation()
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline._ru_degrade_level == 0
+    assert pipeline.config.fetch_closing_tx_sender is True
+
+    # A fresh burst degrades again from a clean slate.
+    pipeline.ru_budget.tokens = -50.0
+    pipeline._maybe_apply_ru_degradation()
+    assert pipeline._ru_degrade_level == 1
     assert pipeline.config.fetch_closing_tx_sender is False
-    assert pipeline._min_excess_multiplier == 1.5
+
+
+def test_degradation_change_writes_ru_meter_event_line(tmp_path):
+    """Each degrade/recover transition appends an immediate (ts, level,
+    tokens, direction, step) event line to ru_meter.jsonl -- distinct from
+    the periodic 60s window-summary lines -- so a daily report can compute
+    what fraction of session time ran degraded."""
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders.jsonl")
+    ru_meter_path = tmp_path / "ru_meter.jsonl"
+    config = PipelineConfig(
+        min_pool_usd_volume=1000.0, eth_price_usd=2000.0, base_fee_wei=1,
+        cu_budget=None, run_mode="live", run_id="test",
+        ru_budget_per_hour=10, ru_meter_out_path=ru_meter_path,
+    )
+    pipeline = SignalPipeline(watchlist=WATCHLIST, client=object(), writer=writer, config=config)
+    pipeline._record_ru("eth_call")  # degrade step 1 -- one event line
+    pipeline.ru_budget.tokens = pipeline.ru_budget.budget_per_hour
+    pipeline._maybe_apply_ru_degradation()  # recover step 1 -- another event line
+    pipeline.close()
+
+    lines = [json.loads(l) for l in ru_meter_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    events = [l for l in lines if l.get("event") == "ru_degradation_change"]
+    assert len(events) == 2
+    assert events[0]["direction"] == "degrade"
+    assert events[0]["level"] == 1
+    assert events[1]["direction"] == "recover"
+    assert events[1]["level"] == 0
+    for ev in events:
+        assert "tokens" in ev and "ts_utc" in ev and "step" in ev
 
 
 def test_ru_budget_none_disables_degradation_entirely(tmp_path):

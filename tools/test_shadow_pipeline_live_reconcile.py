@@ -263,7 +263,33 @@ def test_finalize_all_remaining_marks_still_open_at_shutdown(tmp_path):
     assert len(records) == 1
     assert records[0]["verdict"] == "STILL_OPEN"
     assert records[0]["reason"] == "runner stopped"
+    # Q1 review fix: this watch never converged at all (pending_anchor is
+    # False -- it was never even locked), so it must be NO_CLOSE_WITHIN_
+    # HORIZON, not PENDING_ANCHOR_AT_SHUTDOWN (that label is reserved for a
+    # watch that DID converge but was still waiting on a block-time anchor).
+    assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
     assert len(pipeline.closing_watches) == 0
+
+
+def test_finalize_all_remaining_labels_converged_pending_anchor_watch_correctly(tmp_path):
+    """The other half of the Q1 review fix: a watch that DID converge (gap
+    closed) but was still pending_anchor (no block-time anchor yet) when
+    shutdown hits IS correctly labeled PENDING_ANCHOR_AT_SHUTDOWN."""
+    pipeline, closing_path = _make_pipeline(tmp_path)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    # Converges at block 101 with NO block-time anchor recorded at all --
+    # locks the watch as pending_anchor (see test_closing_deferred_when_no_
+    # time_anchor_yet above).
+    pipeline.handle_log(_sync_log(POOL_EXP, 101, reserve0=10**24, reserve1=10**24, tx_hash="0xclosing"), 0)
+    watch = next(iter(pipeline.closing_watches.values()))
+    assert watch.pending_anchor is True
+
+    pipeline.finalize_all_remaining(reason="runner stopped")
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["reason_code"] == "PENDING_ANCHOR_AT_SHUTDOWN"
 
 
 def test_closing_tx_sender_best_effort_lookup_ok(tmp_path):
@@ -442,3 +468,116 @@ def test_lag_blocks_recorded_on_shadow_order_at_various_magnitudes(tmp_path, mon
             assert len(written) == 1
             assert written[0]["lag_blocks_at_signal"] == lag
             assert written[0]["lag_blocks_at_quote"] == lag
+
+
+# ---- Q1 review fixes: same-block tie-break attribution + log-clock stall --
+
+def test_same_block_tie_break_attributes_the_causal_pool(tmp_path):
+    """Ported from the reviewer's adversarial scratch test
+    (test_same_block_tie_break_attributes_wrong_pool), with the assertion
+    flipped to the now-CORRECT value: on an exact same-block tie, the
+    closing event must be attributed to whichever pool's log actually
+    caused THIS convergence check to run (updated_pool), not always to
+    pool_cheap via a blanket `>=` comparison."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=600)
+    _seed_states(pipeline, block=100)
+    order = _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+    submit_at = order.planned_submit_at_utc
+    pipeline.block_time_table.record(101, submit_at - 0.5)
+    pipeline.block_time_table.record(102, submit_at + 0.5)
+
+    # open the gap
+    pipeline.handle_log(_sync_log(POOL_EXP, 101, reserve0=10**24, reserve1=10**24 * 101 // 100), 0)
+
+    # SAME block 103: pool_cheap's log (log_index=1, earlier) arrives first
+    # and does NOT close the gap (pool_exp is still stale at its block-101
+    # diverged price); pool_exp's log (log_index=5) arrives second, in the
+    # SAME block, and IS what actually closes it.
+    pipeline.handle_log(_sync_log(POOL_CHEAP, 103, reserve0=10**24, reserve1=10**24, log_index=1, tx_hash="0xcheap_noncausal"), 0)
+    pipeline.handle_log(_sync_log(POOL_EXP, 103, reserve0=10**24, reserve1=10**24, log_index=5, tx_hash="0xexp_causal"), 0)
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    rec = records[0]
+    assert rec["closing_block_number"] == 103
+    # FIXED: attributed to pool_exp's log (the causal one), not pool_cheap's.
+    assert rec["closing_tx_hash"] == "0xexp_causal"
+    assert rec["closing_log_index"] == 5
+
+
+def test_log_clock_stall_falls_back_to_feed_head(tmp_path):
+    """Ported from the reviewer's adversarial scratch test
+    (test_log_clock_stall_prevents_horizon_sweep), with the assertion
+    flipped to the now-CORRECT behavior: once no log has been processed for
+    more than --log-stall-seconds AND the async quote queue is empty, the
+    sweep falls back to feed_head so a watch on a genuinely quiet pool pair
+    is not stuck open forever."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+    assert len(pipeline.closing_watches) == 1
+
+    # Simulate log_stall_seconds having elapsed with NO log activity for any
+    # watched pool (directly, rather than sleeping for real in a unit test).
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline.on_new_head(5000, 0)  # feed_head advances far past target_block(100)+horizon(5)
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "STILL_OPEN"
+    assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
+    assert len(pipeline.closing_watches) == 0
+
+
+def test_log_clock_stall_fallback_disabled_by_config(tmp_path):
+    """--log-stall-seconds=None restores the pre-fix behavior exactly (log
+    clock only, never falls back to feed_head)."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    pipeline.config.log_stall_seconds = None
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline.on_new_head(5000, 0)
+
+    assert _read_closing_records(closing_path) == []
+    assert len(pipeline.closing_watches) == 1
+
+
+def test_pair_not_watched_reason_code_when_pool_removed_from_watchlist(tmp_path):
+    """Q1 review: exercises the PAIR_NOT_WATCHED branch directly (a watch
+    whose pool is no longer on this run's watchlist by the time the horizon
+    sweep gets to it -- fundamentally undecidable, distinct from a genuine
+    NO_CLOSE_WITHIN_HORIZON timeout)."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+    assert len(pipeline.closing_watches) == 1
+
+    del pipeline.watchlist[POOL_EXP]  # the pair is no longer watched
+
+    pipeline._note_block(200, 0)
+    pipeline._sweep_still_open()
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "STILL_OPEN"
+    assert records[0]["reason_code"] == "PAIR_NOT_WATCHED"
+    assert pipeline.stats.still_open_pair_not_watched == 1
+    assert len(pipeline.closing_watches) == 0
+
+
+def test_log_clock_stall_fallback_suppressed_when_quote_queue_has_backlog(tmp_path):
+    """The fallback must NOT fire while there is evidence of an async-quote
+    backlog this pipeline could instead be behind on -- stubs
+    _quote_queue_is_empty() directly to isolate this one guard condition."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline._quote_queue_is_empty = lambda: False  # simulate a non-empty backlog
+    pipeline.on_new_head(5000, 0)
+
+    assert _read_closing_records(closing_path) == []
+    assert len(pipeline.closing_watches) == 1
