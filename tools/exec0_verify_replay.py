@@ -32,6 +32,14 @@ from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.radar_full_scanner import encode_v4_pool_key_bytes
 from tools.exec_verify_v4 import encode_v2_leg, resolve_v2_leg_fee_bps
 from tools.v2_quote_adapter import load_v2_fee_table
+# R19-PLAN: encode_execute_arb moved to tools/live/arbplan.py (byte-for-byte
+# unchanged logic -- see that module's docstring) so tools/shadow/pipeline.py
+# can build the identical ArbExecutorV1 calldata for shadow orders without
+# duplicating this encoder. Re-exported under the same name here so existing
+# `from tools.exec0_verify_replay import encode_execute_arb` call sites
+# (tools/exec0_verify_f1.py, tools/exec0_verify_round2.py) keep working
+# unchanged.
+from tools.live.arbplan import encode_execute_arb
 
 try:
     from tools.alchemy_audit_client import CU_WEIGHTS
@@ -98,59 +106,6 @@ def slot_hex(n: int) -> str:
 def owner_slot0_value(owner_addr: str) -> str:
     # paused defaults to False (0) at offset 20; owner occupies the low 20 bytes (offset 0).
     return "0x" + owner_addr.lower().replace("0x", "").zfill(64)
-
-
-def encode_execute_arb(
-    leg_a_bytes: bytes,
-    leg_b_bytes: bytes,
-    token_quote: str,
-    token_base: str,
-    direction: int,
-    amount_in: int,
-    min_profit: int,
-    deadline: int,
-    max_block_number: int,
-) -> str:
-    """
-    ABI-encodes executeArb((bytes,bytes,address,address,uint8,uint256,uint256,uint256,uint256))
-    Selector: 0x5e24f239 (confirmed via keccak256 of the signature AND by grepping the real
-    compiled runtime bytecode for this exact 4-byte value -- both independently agree).
-
-    executeArb takes a SINGLE struct (ArbPlan) parameter. Since the struct contains two
-    dynamic `bytes` members, the struct itself is a dynamic type, so per the ABI spec the
-    top-level call has exactly one head word (the offset to the tuple's own encoding,
-    always 0x20 since there is only one parameter), followed by the tuple's own encoding:
-    a 9-word head (one word per struct member, in declaration order) followed by a tail
-    carrying the two dynamic `bytes` payloads at the offsets given in the head.
-    """
-    selector = "0x5e24f239"
-    NUM_MEMBERS = 9
-    tuple_head_size = NUM_MEMBERS * 32
-
-    def encode_dynamic_bytes(b: bytes) -> bytes:
-        pad_len = ((len(b) + 31) // 32) * 32
-        return len(b).to_bytes(32, "big") + b.ljust(pad_len, b"\x00")
-
-    leg_a_encoded = encode_dynamic_bytes(leg_a_bytes)
-    leg_b_encoded = encode_dynamic_bytes(leg_b_bytes)
-    offset_leg_a = tuple_head_size
-    offset_leg_b = tuple_head_size + len(leg_a_encoded)
-
-    def addr_word(a: str) -> bytes:
-        return bytes.fromhex(a.lower().replace("0x", "").zfill(64))
-
-    def uint_word(n: int) -> bytes:
-        return int(n).to_bytes(32, "big")
-
-    tuple_head = (
-        uint_word(offset_leg_a) + uint_word(offset_leg_b)
-        + addr_word(token_quote) + addr_word(token_base)
-        + uint_word(direction) + uint_word(amount_in) + uint_word(min_profit)
-        + uint_word(deadline) + uint_word(max_block_number)
-    )
-    tuple_tail = leg_a_encoded + leg_b_encoded
-    top_level = uint_word(0x20) + tuple_head + tuple_tail
-    return selector + top_level.hex()
 
 
 def compute_percentiles(values: List[int]) -> Dict[str, Any]:
