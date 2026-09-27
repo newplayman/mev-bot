@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.shadow.sensitivity import (
-    discover_run_files, lag_bucket, load_block_time_table, pool_type_bucket, rejudge_verdict,
+    compute_sensitivity, discover_run_files, lag_bucket, load_block_time_table, pool_type_bucket, rejudge_verdict,
 )
 
 
@@ -97,3 +97,43 @@ def test_rejudge_verdict_missing_quote_completed_at_is_indeterminate():
     table = load_block_time_table(None)
     order = {}
     assert rejudge_verdict(order, {"closing_block_number": 105}, table, submit_latency_ms=10.0) == "INDETERMINATE"
+
+
+def test_compute_sensitivity_excludes_warmup_orders_from_level0_headline():
+    # Coordinator review 2026-09-28: a warmup order (market refs unknown at
+    # detection, R19-RU) must be split OUT of the level-0 headline the same
+    # way daily_report.py's is_valid_sample population already does --
+    # dispatch §4's valid-sample population is (non-degraded, non-warmup)
+    # only, and gate_check.py's gate 3 reads this module's "per_event"
+    # headline directly (tools/shadow/gate_check.py:evaluate_gate3). Before
+    # this fix, a warmup order's WIN/LOSE/TIE verdict was silently pooled
+    # into "per_event"/"per_order" alongside genuine level-0 orders.
+    table = load_block_time_table(None)
+    table.record(100, 100.5, source="block_clock")
+    table.record(200, 200.5, source="block_clock")
+
+    level0_order = {
+        "target_block": 100, "pool_cheap": "0xc0", "pool_expensive": "0xe0",
+        "quote_completed_at_utc": 100.0, "lag_blocks_at_quote": 0,
+        "tax_status": "KNOWN", "fee_status": "VERIFIED", "warmup": False, "ru_degrade_level_at_detection": 0,
+    }
+    level0_closing = {"target_block": 100, "pool_cheap": "0xc0", "pool_expensive": "0xe0", "closing_block_number": 101}
+    warmup_order = {
+        "target_block": 200, "pool_cheap": "0xc1", "pool_expensive": "0xe1",
+        "quote_completed_at_utc": 200.0, "lag_blocks_at_quote": 0,
+        "tax_status": "KNOWN", "fee_status": "VERIFIED", "warmup": True, "ru_degrade_level_at_detection": 0,
+    }
+    warmup_closing = {"target_block": 200, "pool_cheap": "0xc1", "pool_expensive": "0xe1", "closing_block_number": 201}
+
+    run_data = {"joined": [(level0_order, level0_closing), (warmup_order, warmup_closing)], "block_time_table": table}
+    results = compute_sensitivity(run_data, (30.0,))
+    r = results["30.0"]
+
+    assert r["per_order"] == {"WIN": 1, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}
+    assert r["per_event"].get("WIN", 0) == 1
+    # The warmup order's own WIN must show up in its OWN bucket, not the
+    # level-0 headline, and must not be silently dropped either.
+    assert r["per_order_warmup"] == {"WIN": 1, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}
+    assert r["per_event_warmup"].get("WIN", 0) == 1
+    # The fully-pooled "_all" view is unchanged -- still includes both.
+    assert r["per_order_all"] == {"WIN": 2, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}

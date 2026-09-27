@@ -167,15 +167,26 @@ def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GA
         win_profit_total_usd += chosen
 
     degenerate_gas_events: List[Dict[str, Any]] = []
+    missing_gas_provenance_events: List[Dict[str, Any]] = []
     gas_cost_total_usd = 0.0
-    gas_data_available = False
     orders_in_scope = 0
     for key, members in gas_groups.items():
         orders_in_scope += len(members)
-        if any(o.get("gas_source") for o in members):
-            gas_data_available = True
         members_sorted = sorted(members, key=lambda o: o.get("detected_at_utc") or 0.0)
-        chosen_gas = float(members_sorted[0].get("gas_cost_usd") or 0.0)
+        chosen = members_sorted[0]
+        chosen_gas = float(chosen.get("gas_cost_usd") or 0.0)
+        # Coordinator review 2026-09-28: provenance must be checked on the
+        # EVENT actually contributing to gas_cost_total_usd (`chosen`), not
+        # "does ANY order anywhere in this session have a gas_source" -- the
+        # old any()-over-every-group check let a single provenanced order
+        # mask hundreds of others silently defaulting gas_cost_usd to 0.0,
+        # understating total gas cost and overstating the profit/gas
+        # multiple (a session that truly nets 2x gas could misreport 8x and
+        # PASS gate 2). Every event without provenance on its chosen member
+        # is listed here and gate 2 is UNKNOWN whenever this list is
+        # non-empty (see evaluate_gate2) -- never averaged/masked away.
+        if not chosen.get("gas_source"):
+            missing_gas_provenance_events.append({"event_key": str(key), "gas_cost_usd": chosen_gas})
         gas_costs = [float(o.get("gas_cost_usd") or 0.0) for o in members]
         if max(gas_costs) - min(gas_costs) > max(_DEGENERATE_ABS_FLOOR, _DEGENERATE_REL_TOLERANCE * abs(chosen_gas)):
             degenerate_gas_events.append({"event_key": str(key), "member_gas_costs_usd": gas_costs})
@@ -188,9 +199,12 @@ def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GA
         "win_profit_total_usd": round(win_profit_total_usd, 6),
         "gas_cost_total_usd": round(gas_cost_total_usd, 6),
         "orders_in_scope": orders_in_scope,
-        "gas_data_available": gas_data_available,
+        # True only when EVERY in-scope event's chosen gas contributor has
+        # gas_source set -- see missing_gas_provenance_events above.
+        "gas_data_available": len(missing_gas_provenance_events) == 0,
         "degenerate_profit_events": degenerate_profit_events,
         "degenerate_gas_events": degenerate_gas_events,
+        "missing_gas_provenance_events": missing_gas_provenance_events,
     }
 
 
@@ -272,6 +286,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_gas_cost_usd = 0.0
     any_gas_missing = False
     degenerate_events: List[Dict[str, Any]] = []
+    missing_gas_provenance_events: List[Dict[str, Any]] = []
 
     for s in complete:
         gi = s["gate2_inputs"]
@@ -285,12 +300,14 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             "gas_cost_total_usd": gi["gas_cost_total_usd"],
             "orders_in_scope": gi["orders_in_scope"],
             "gas_data_available": gi["gas_data_available"],
+            "missing_gas_provenance_event_count": len(gi.get("missing_gas_provenance_events", [])),
         })
         total_win_events += gi["win_event_count"]
         total_win_profit_usd += gi["win_profit_total_usd"]
         total_gas_cost_usd += gi["gas_cost_total_usd"]
         degenerate_events.extend(gi["degenerate_profit_events"])
         degenerate_events.extend(gi["degenerate_gas_events"])
+        missing_gas_provenance_events.extend(gi.get("missing_gas_provenance_events", []))
 
     win_rate_positive = total_win_events > 0
     profit_to_gas_multiple: Optional[float] = None
@@ -302,8 +319,9 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     elif any_gas_missing:
         verdict = "UNKNOWN"
         note = (
-            "at least one in-scope session has orders with no gas-cost provenance "
-            "(empty gas_source on every order in scope) -- gate 2 cannot be judged, never defaults to PASS"
+            f"{len(missing_gas_provenance_events)} in-scope event(s), across one or more sessions, have no "
+            "gas-cost provenance on the member used for their gas figure (empty gas_source) -- gate 2 cannot "
+            "be judged, never defaults to PASS (see missing_gas_provenance_events)"
         )
     elif total_gas_cost_usd <= 0:
         verdict = "UNKNOWN"
@@ -331,6 +349,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         "profit_to_gas_multiple": profit_to_gas_multiple,
         "note": note,
         "degenerate_events": degenerate_events,
+        "missing_gas_provenance_events": missing_gas_provenance_events,
         "per_session": per_session,
     }
 

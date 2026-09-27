@@ -111,6 +111,61 @@ def test_compute_gate2_inputs_missing_gas_source_flagged_unavailable():
     assert gi["gas_data_available"] is False
 
 
+def test_compute_gate2_inputs_one_provenanced_order_never_masks_the_rest():
+    # Coordinator review 2026-09-28 (optimism-bias fix): gas_data_available
+    # must reflect the population actually summed into gas_cost_total_usd,
+    # not "does ANY order anywhere in the session have a gas_source". Four
+    # independent WIN events, profit $10 each (total $40). Three of the four
+    # have NO gas provenance (gas_source="", gas_cost_usd defaults to 0.0);
+    # only one genuinely-measured order (gas $5) is present. The TRUE
+    # profit/gas multiple, had all four events' gas actually been measured
+    # at $5 each ($20 total), would be 40/20 = 2.0x -- a gate-2 FAIL. Before
+    # the fix, the single provenanced order alone flipped gas_data_available
+    # to True for the whole session, understating gas to $5 total and
+    # reporting a spurious 40/5 = 8.0x PASS.
+    orders_closings = []
+    for i, (src, gas) in enumerate([
+        ("reports/audit8/INCUMBENT_REALIZED.json:test", 5.0), ("", 0.0), ("", 0.0), ("", 0.0),
+    ]):
+        block = 100 + i * 10
+        o = _order(target_block=block, quote_completed_at_utc=float(block), est_net_profit_usd=10.0, gas_cost_usd=gas, gas_source=src)
+        orders_closings.append((o, _closing(block + 1)))
+    run_data = _run_data_from(orders_closings, [(b, float(b) + 0.5) for b in (100, 110, 120, 130)])
+    gi = compute_gate2_inputs(run_data, submit_latency_ms=30.0)
+    assert gi["win_event_count"] == 4
+    assert gi["win_profit_total_usd"] == 40.0
+    assert gi["gas_cost_total_usd"] == 5.0  # only the one measured event's gas -- never silently backfilled
+    assert gi["gas_data_available"] is False  # must NOT be masked True by the one provenanced order
+    assert len(gi["missing_gas_provenance_events"]) == 3
+
+
+def test_evaluate_gate2_unknown_when_only_some_events_lack_gas_provenance(tmp_path: Path):
+    # End-to-end version of the above through evaluate_gate2/build_gate_report:
+    # a session that is honestly a gate-2 FAIL (2.0x < 3x) must not surface
+    # as a spurious PASS just because one of its four WIN events happens to
+    # carry gas provenance.
+    session_dir = tmp_path / "s1"
+    orders = []
+    closings = []
+    block_arrivals = []
+    for i, (src, gas) in enumerate([
+        ("reports/audit8/INCUMBENT_REALIZED.json:test", 5.0), ("", 0.0), ("", 0.0), ("", 0.0),
+    ]):
+        o = _go_case_order(i)
+        o["gas_cost_usd"] = gas
+        o["gas_source"] = src
+        orders.append(o)
+        closings.append(_go_case_closing(i))
+        block_arrivals.append({"block_number": 2000 + i, "source": "block_clock", "arrival_utc": i + 1.5})
+    _write_session_dir(session_dir, orders, closings, block_arrivals)
+
+    result = build_session_report(session_dir)
+    g2 = evaluate_gate2([result])
+    assert g2["verdict"] == "UNKNOWN", g2
+    assert len(g2["missing_gas_provenance_events"]) == 3
+    assert "gas-cost provenance" in g2["note"]
+
+
 def test_compute_gate2_inputs_duplicate_orders_same_event_deduplicated_not_summed():
     # Two orders sharing (target_block, pool pair) are the SAME real-world
     # opportunity (pipeline.aggregate_closing_verdicts_by_event's own

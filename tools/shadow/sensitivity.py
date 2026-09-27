@@ -218,24 +218,44 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
         # per_order_all/per_event_all below keep the previous (pre-review)
         # pooled-across-everything view for total visibility only -- NOT the
         # metric a GO/NO-GO decision should read.
+        #
+        # Coordinator review 2026-09-28: a warmup order (market refs unknown
+        # at detection, R19-RU -- see pipeline.PipelineStats.signals_warmup
+        # and daily_report.py's own level0/degraded/warmup split) was being
+        # silently pooled into per_order_level0/per_event ("level0") here,
+        # unlike daily_report.py's is_valid_sample population which already
+        # excludes it. That let gate_check.py's gate 3 (12ms->60ms direction
+        # stability) and daily_report.py's own headline sensitivity table
+        # read a WIN/LOSE/TIE mix that dispatch §4's valid-sample population
+        # does not include. warmup orders are now split out into their own
+        # per_order_warmup/per_event_warmup bucket, same principle as the
+        # degraded split -- reported for visibility, never pooled into the
+        # level0 headline.
         per_order_all = _empty_tally()
         per_order_level0 = _empty_tally()
         per_order_degraded = _empty_tally()
+        per_order_warmup = _empty_tally()
         buckets: Dict[str, Dict[str, Dict[str, int]]] = {
             "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {}, "ru_degrade_level": {},
         }
         event_input_all: List[Dict[str, Any]] = []
         event_input_level0: List[Dict[str, Any]] = []
         event_input_degraded: List[Dict[str, Any]] = []
+        event_input_warmup: List[Dict[str, Any]] = []
 
         for order, closing in joined:
             verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
             per_order_all[verdict] = per_order_all.get(verdict, 0) + 1
+            is_warmup = bool(order.get("warmup"))
             degrade_level = order.get("ru_degrade_level_at_detection") or 0
             is_degraded = degrade_level > 0
-            (per_order_degraded if is_degraded else per_order_level0)[verdict] = (
-                (per_order_degraded if is_degraded else per_order_level0).get(verdict, 0) + 1
-            )
+            if is_warmup:
+                target_order_tally = per_order_warmup
+            elif is_degraded:
+                target_order_tally = per_order_degraded
+            else:
+                target_order_tally = per_order_level0
+            target_order_tally[verdict] = target_order_tally.get(verdict, 0) + 1
 
             for bucket_name, key in (
                 ("lag_blocks", lag_bucket(order.get("lag_blocks_at_quote"))),
@@ -255,15 +275,22 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
                     "verdict": verdict if verdict not in ("INDETERMINATE", "UNMATCHED") else "STILL_OPEN",
                 }
                 event_input_all.append(event_rec)
-                (event_input_degraded if is_degraded else event_input_level0).append(event_rec)
+                if is_warmup:
+                    event_input_warmup.append(event_rec)
+                elif is_degraded:
+                    event_input_degraded.append(event_rec)
+                else:
+                    event_input_level0.append(event_rec)
 
         event_agg_all = _event_agg_for(event_input_all)
         event_agg_level0 = _event_agg_for(event_input_level0)
         event_agg_degraded = _event_agg_for(event_input_degraded)
+        event_agg_warmup = _event_agg_for(event_input_warmup)
 
         results[str(latency_ms)] = {
             "submit_latency_ms": latency_ms,
-            # HEADLINE (level 0 / no RU degradation active at detection):
+            # HEADLINE (level 0: no RU degradation active at detection, AND
+            # not a warmup order):
             "per_order": per_order_level0,
             "per_event": event_agg_level0["per_event_counts"],
             "total_independent_events": event_agg_level0["total_independent_events"],
@@ -272,7 +299,12 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
             "per_order_degraded": per_order_degraded,
             "per_event_degraded": event_agg_degraded["per_event_counts"],
             "total_independent_events_degraded": event_agg_degraded["total_independent_events"],
-            # Pooled-across-everything view, for total visibility only.
+            # Kept SEPARATE -- never pooled into the headline above (R19-RU).
+            "per_order_warmup": per_order_warmup,
+            "per_event_warmup": event_agg_warmup["per_event_counts"],
+            "total_independent_events_warmup": event_agg_warmup["total_independent_events"],
+            # Pooled-across-everything view (including warmup/degraded), for
+            # total visibility only.
             "per_order_all": per_order_all,
             "per_event_all": event_agg_all["per_event_counts"],
             "total_independent_events_all": event_agg_all["total_independent_events"],
