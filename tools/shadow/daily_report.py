@@ -206,6 +206,14 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
+            # R18-C1 (merged, "DATA_GAP" reason_code): a watch finalized
+            # STILL_OPEN while the logs WS was disconnected/backfilling (see
+            # pipeline.py's FeedHealth-gated stall fallback) is explicitly
+            # NOT a valid sample (is_valid_sample only accepts
+            # NO_CLOSE_WITHIN_HORIZON) -- broken out here so a reader cannot
+            # mistake a degraded-ingestion period's samples for genuine
+            # "ran the full horizon with nothing closing" ones.
+            "still_open_data_gap": still_open_by_reason.get("DATA_GAP", 0),
         },
         "closing_verdicts": {
             "still_open_by_reason_code": still_open_by_reason,
@@ -240,6 +248,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
+        f"- STILL_OPEN due to a logs-feed DATA_GAP (excluded from valid samples): {o['still_open_data_gap']}",
         "",
         "## Signals",
         "",
