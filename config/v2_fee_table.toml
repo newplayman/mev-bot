@@ -2,6 +2,21 @@
 # Generated 2026-09-24 from config/v2_fee_table.inferred.toml (R14-V2FEE round 2, full 12GB raw capture).
 # Inclusion rule (main reviewer): status CONSISTENT_TIGHT and tight_share >= 0.8.
 # verified=false: fees are inferred from on-chain swap/sync logs, not yet checked against router getAmountsOut.
+#
+# R20-V2FEEVERIFY (2026-09-28): tools/v2_fee_verify.py checked each factory's
+# inferred fee against a LIVE router's getAmountsOut(), at a pinned block,
+# compared to this repo's own constant-product integer formula
+# (tools/v2_quote_adapter.py::compute_v2_amount_out) at the table fee f and at
+# f-1/f+1 bps. Exact match at f and mismatch at both neighbours across every
+# sampled pair -> verified=true (see the `verification` field on that
+# factory). A factory below stayed verified=false because no router could be
+# confirmed for it within the task's 60-JSON-RPC-request budget (see
+# reports/r20/v2_fee_verify_20260928.json for the exact attempts): every
+# candidate contract discovered via a real historical Swap transaction's `to`
+# address reverted on factory() -- consistent with those factories' swap
+# volume in the capture window having gone through solver/aggregator
+# contracts rather than a plain IUniswapV2Router02. This is a negative result
+# under this task's budget, not a claim that no router exists.
 
 [factories]
 
@@ -10,24 +25,35 @@ fee_numerator = 30
 fee_denominator = 10000
 source = "inferred_from_logs: n_pools=11, n_swaps=118, min_f_max=30, tight_mode=30, tight_share=0.9492"
 verified = false
+# R20-V2FEEVERIFY (2026-09-28): router discovery attempted and inconclusive.
+# 6 candidate txs across 3 pools (0xf48e0fa8.., 0x00131fff.., 0x7d3e399f..)
+# all had a `to` that reverted on factory() -- see reports/r20/v2_fee_verify_20260928.json.
 
 [factories."0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e"]
 fee_numerator = 25
 fee_denominator = 10000
 source = "inferred_from_logs: n_pools=7, n_swaps=33, min_f_max=25, tight_mode=25, tight_share=0.9697"
 verified = false
+# R20-V2FEEVERIFY (2026-09-28): router discovery attempted and inconclusive.
+# 5 candidate txs across 2 pools (0xb535c95b.., 0x3ccfdbe7..) all had a `to`
+# that reverted on factory() -- see reports/r20/v2_fee_verify_20260928.json.
 
 [factories."0x3f9010f882f532e680a79875ab3e0e525e5e13fb"]
 fee_numerator = 30
 fee_denominator = 10000
 source = "inferred_from_logs: n_pools=7, n_swaps=19, min_f_max=30, tight_mode=30, tight_share=0.8947"
 verified = false
+# R20-V2FEEVERIFY (2026-09-28): router discovery attempted and inconclusive.
+# 5 candidate txs on the only pool with capture-visible Swap events
+# (0xabff3040..) all had a `to` that reverted on factory() -- see
+# reports/r20/v2_fee_verify_20260928.json.
 
 [factories."0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"]
 fee_numerator = 30
 fee_denominator = 10000
 source = "inferred_from_logs: n_pools=557, n_swaps=36905, min_f_max=30, tight_mode=30, tight_share=0.9867"
-verified = false
+verified = true
+verification = "R20-V2FEEVERIFY (2026-09-28): router 0x89e5db8b5aa49aa85ac63f691524311aeb649eba confirmed via router.factory()==this factory; 3/3 sampled pools (0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c, 0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007, 0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0) matched router.getAmountsOut() EXACTLY at 30bps and mismatched at both 29bps and 31bps, all at block 0x46afe11. Evidence: reports/r20/v2_fee_verify_20260928.json."
 # excluded 0xa95da9b9fcef09a07f99444fe9304457d6ecdcca: tight_share=0.2759 < 0.8 (inferred_from_logs: n_pools=1, n_swaps=87, min_f_max=25, tight_mode=25, tight_share=0.2759)
 
 [factories."0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9"]
@@ -35,3 +61,6 @@ fee_numerator = 30
 fee_denominator = 10000
 source = "inferred_from_logs: n_pools=1, n_swaps=14, min_f_max=30, tight_mode=30, tight_share=1.0"
 verified = false
+# R20-V2FEEVERIFY (2026-09-28): router discovery attempted and inconclusive.
+# 5 candidate txs on the only pool (0xc5c960aa..) all had a `to` that
+# reverted on factory() -- see reports/r20/v2_fee_verify_20260928.json.
