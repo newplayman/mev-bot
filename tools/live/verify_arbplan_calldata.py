@@ -561,6 +561,26 @@ def run_verification(
             entry["rpc_detail"] = f"BudgetExhaustedError: {exc}"
             results.append(entry)
             continue
+        except Exception as exc:  # noqa: BLE001 -- deliberate transport-boundary catch-all
+            # tools.shadow.provider.JsonRpcHttpClient.call_raw only catches
+            # HTTPError/URLError/TimeoutError/ConnectionError itself -- it does
+            # NOT catch e.g. a json.JSONDecodeError from a 200-status response
+            # body that is not actually JSON (a misbehaving proxy/rate-limiter
+            # returning an HTML page), so that (or any other unclassified
+            # exception at this exact network call site) would otherwise
+            # propagate up and crash the whole run, silently discarding every
+            # already-computed result for records already processed before it
+            # (this run's own anti-silent-data-loss requirement forbids a
+            # single bad response from doing that). Recorded as RPC_ERROR --
+            # never REVERT_OTHER/REVERT_MIN_PROFIT/REVERT_MAX_BLOCK, since this
+            # is not a contract revert at all -- with the exception's type and
+            # message (never the RPC URL, which no exception raised by
+            # provider.py's call path ever embeds) so it stays distinguishable
+            # from a classified transport failure or a real revert.
+            entry["rpc_class"] = "RPC_ERROR"
+            entry["rpc_detail"] = f"UNEXPECTED_TRANSPORT_ERROR: {type(exc).__name__}: {exc}"
+            results.append(entry)
+            continue
         n_calls_sent += 1
 
         if res.get("ok"):

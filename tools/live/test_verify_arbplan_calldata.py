@@ -455,6 +455,47 @@ def test_run_verification_reports_budget_exhausted_from_wrapped_client_as_rpc_er
     assert any("BudgetExhaustedError" in r["rpc_detail"] for r in outcome["results"] if r["rpc_class"] == "RPC_ERROR")
 
 
+class _UnexpectedlyBrokenRpcClient:
+    """Simulates the one failure mode tools.shadow.provider.JsonRpcHttpClient
+    itself does NOT catch (e.g. a json.JSONDecodeError from a 200-status
+    response body that is not valid JSON, from a misbehaving proxy) -- an
+    exception that is neither BudgetExhaustedError nor a value call_raw
+    normally returns."""
+
+    def __init__(self, n_ok_before_break: int = 0):
+        self.calls: List[Dict[str, Any]] = []
+        self._n_ok_before_break = n_ok_before_break
+
+    def call_raw(self, method: str, params: list) -> Dict[str, Any]:
+        self.calls.append({"method": method, "params": params})
+        if len(self.calls) <= self._n_ok_before_break:
+            return {"ok": True, "result": "0x"}
+        raise ValueError("Expecting value: line 1 column 1 (char 0)")
+
+
+def test_run_verification_survives_unclassified_exception_at_call_site():
+    """A single unexpected exception raised directly by call_raw (not
+    BudgetExhaustedError, and not one of the {"ok": False, "error": ...}
+    shapes classify_rpc_error handles) must NOT crash the whole run and
+    silently discard every record already processed -- it must be recorded
+    as RPC_ERROR (never REVERT_OTHER/REVERT_MIN_PROFIT/REVERT_MAX_BLOCK,
+    since it is not a contract revert), and the loop must continue on to
+    any remaining sampled records."""
+    records = [_shadow_record(run_id=f"r{i}") for i in range(3)]
+    broken = _UnexpectedlyBrokenRpcClient(n_ok_before_break=1)
+    outcome = vac.run_verification(
+        records=records, runtime_bytecode=RUNTIME_BYTECODE_FIXTURE, rpc_client=broken,
+        max_calls=3, dry_run=False,
+    )
+    classes = [r["rpc_class"] for r in outcome["results"]]
+    assert classes.count("OK_PROFIT") == 1
+    assert classes.count("RPC_ERROR") == 2
+    broken_entries = [r for r in outcome["results"] if r["rpc_class"] == "RPC_ERROR"]
+    assert all("UNEXPECTED_TRANSPORT_ERROR: ValueError" in r["rpc_detail"] for r in broken_entries)
+    # All 3 records got a final verdict -- nothing silently dropped.
+    assert len(outcome["results"]) == 3
+
+
 # ---------------------------------------------------------------------------
 # URL redaction (tools.shadow.provider.load_provider_config / ProviderConfig)
 # ---------------------------------------------------------------------------
