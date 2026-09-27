@@ -20,15 +20,52 @@ Lifecycle (R19-GOV):
        collectively blow through the cap.
     3. Once the order's real-world outcome is known, the caller calls
        record_outcome(order_id, result, realized_pnl_usd, gas_spent_wei) --
-       result is one of "success" / "revert" / "not_included". This is the
-       ONLY place daily_gas_wei_used, daily_loss_usd,
-       cumulative_loss_from_baseline_usd, and consecutive_failures actually
-       change. It also releases that order_id's reservation (if any).
+       result is one of "success" / "revert" / "not_included" /
+       "expired_unknown". This is the ONLY place daily_gas_wei_used,
+       daily_loss_usd, cumulative_loss_from_baseline_usd, and
+       consecutive_failures actually change. It also releases that
+       order_id's reservation (if any).
 
-Every state-mutating call (the day-rollover branch of evaluate(), reserve(),
-record_outcome()) persists GovernorState atomically to config.state_file (a
-temp-file-then-os.replace write, fsync'd) so a process restart does not reset
-a day's accumulated gas/loss or a live consecutive-failure/stop-loss trip.
+A reservation that is NEVER resolved by record_outcome() (a shadow closing
+watch that times out STILL_OPEN, a live tx whose receipt never arrives) would
+otherwise leak forever: daily_gas_wei_reserved would stay inflated by orders
+that spent zero real gas, permanently biasing max_gas_per_day against later,
+unrelated orders in the same session (Q1 review of PR #64, confirmed by a
+20-order reservation-leak repro that rejected orders from #4 onward on
+phantom reservations with daily_gas_wei_used == 0 the entire time). Two
+independent mechanisms close this:
+  - evaluate() expires any reservation older than
+    config.reservation_ttl_seconds (default 120s) BEFORE running its own
+    checks, via the same "expired_unknown" accounting record_outcome() uses:
+    releases the reservation and charges the FULL originally-reserved gas
+    estimate (the worst case) to daily_gas_wei_used, with NO pnl change and
+    NO change to consecutive_failures (an unknown outcome is neither a
+    success nor a failure). This also runs once whenever a Governor loads
+    persisted state from disk (a previous process's stale reservations).
+  - tools/shadow/pipeline.py calls record_outcome(result="expired_unknown")
+    directly the moment a closing watch resolves STILL_OPEN (any
+    reason_code) or is finalized at shutdown -- see
+    SignalPipeline._record_governor_simulated_outcome -- rather than waiting
+    out the TTL.
+
+If config.state_file exists but cannot be parsed as valid persisted state
+(corrupted, truncated, from an incompatible future format), the Governor
+does NOT crash and does NOT silently start fresh as if nothing had happened:
+the bad file is renamed aside (state_file.corrupt-<UTC timestamp>) and this
+Governor instance answers every evaluate() call with a hard
+reject+stop (reason STATE_CORRUPT) for its entire lifetime -- an operator
+must inspect the quarantined file and restart the process (see
+tools/live/GOVERNOR_NOTES.md's "Recovering from a corrupt state file"
+section) before trading resumes. This is a fail-closed choice: a real
+prior day's risk counters may be sitting in that quarantined file, and
+silently discarding them (starting a fresh GovernorState()) could re-open a
+kill-switch/stop-loss/consecutive-failure trip that was legitimately active.
+
+Every state-mutating call (the day-rollover/reservation-expiry branches of
+evaluate(), reserve(), record_outcome()) persists GovernorState atomically to
+config.state_file (a temp-file-then-os.replace write, fsync'd) so a process
+restart does not reset a day's accumulated gas/loss or a live
+consecutive-failure/stop-loss trip.
 """
 
 from __future__ import annotations
@@ -71,7 +108,13 @@ ASSET_LABEL_TO_ADDRESS: Dict[str, str] = {
     "USDC": USDC_ADDR,
 }
 
-VALID_OUTCOME_RESULTS = ("success", "revert", "not_included")
+VALID_OUTCOME_RESULTS = ("success", "revert", "not_included", "expired_unknown")
+
+# Q1 review of PR #64: a reservation whose real outcome never arrives (a
+# shadow closing watch that never resolves, a live tx whose receipt never
+# shows up) must not leak forever -- see the module docstring. This is the
+# default; configurable via --governor-reservation-ttl-seconds.
+DEFAULT_RESERVATION_TTL_SECONDS = 120.0
 
 
 def read_live_trading_env_flag() -> bool:
@@ -182,6 +225,13 @@ class GovernorConfig:
     audit_log_path: Path = field(default_factory=lambda: default_governor_state_dir() / "governor_audit.jsonl")
     state_file: Path = field(default_factory=lambda: default_governor_state_dir() / "governor_state.json")
     day_boundary_tz: str = "UTC"
+    # Q1 review of PR #64: how long a reservation (from reserve()) may sit
+    # unresolved before evaluate() force-expires it via the
+    # "expired_unknown" accounting path -- see the module docstring. A
+    # reservation this old almost certainly means its order's outcome will
+    # never arrive through normal channels (a live tx receipt query gave up,
+    # a shadow closing watch already timed out some other way).
+    reservation_ttl_seconds: float = DEFAULT_RESERVATION_TTL_SECONDS
 
 
 @dataclass
@@ -201,17 +251,34 @@ class GovernorState:
     # represent genuinely in-flight orders, independent of which day their
     # eventual outcome lands in.
     daily_gas_wei_reserved: int = 0
-    pending_orders: Dict[str, int] = field(default_factory=dict)
+    # Q1 review of PR #64: each entry is now
+    # {"gas_wei_estimate": int, "created_at_utc": float, "target_block": Optional[int]}
+    # (was a bare int) -- created_at_utc backs the TTL expiry described in
+    # the module docstring, target_block is optional caller-supplied context
+    # for audit/debugging only (never used in any gate calculation).
+    pending_orders: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    # Q1 review of PR #64: count of reservations force-expired as
+    # "expired_unknown" (via TTL or an explicit STILL_OPEN/shutdown call) --
+    # kept separate from consecutive_failures/daily_loss_usd since an
+    # expired-unknown outcome is neither a measured success nor a measured
+    # failure.
+    expired_unknown_count: int = 0
 
-    def record_outcome(self, gas_wei_used: int, realized_pnl_usd: float, success: bool) -> None:
-        """Record trade execution outcome and update running state."""
+    def record_outcome(self, gas_wei_used: int, realized_pnl_usd: float, success: Optional[bool]) -> None:
+        """Record trade execution outcome and update running state.
+
+        `success`: True resets consecutive_failures to 0, False increments
+        it, and None (the "expired_unknown" case -- see module docstring)
+        leaves it completely unchanged: an outcome that was never actually
+        observed is neither a measured success nor a measured failure.
+        """
         self.daily_gas_wei_used += gas_wei_used
         loss = max(0.0, -realized_pnl_usd)
         self.daily_loss_usd += loss
         self.cumulative_loss_from_baseline_usd -= realized_pnl_usd
-        if success:
+        if success is True:
             self.consecutive_failures = 0
-        else:
+        elif success is False:
             self.consecutive_failures += 1
 
     def to_dict(self) -> Dict[str, Any]:
@@ -222,11 +289,31 @@ class GovernorState:
             "cumulative_loss_from_baseline_usd": self.cumulative_loss_from_baseline_usd,
             "current_day": self.current_day.isoformat(),
             "daily_gas_wei_reserved": self.daily_gas_wei_reserved,
-            "pending_orders": dict(self.pending_orders),
+            "pending_orders": {k: dict(v) for k, v in self.pending_orders.items()},
+            "expired_unknown_count": self.expired_unknown_count,
         }
 
     @classmethod
     def from_dict(cls, payload: Dict[str, Any]) -> "GovernorState":
+        raw_pending = dict(payload.get("pending_orders", {}))
+        pending_orders: Dict[str, Dict[str, Any]] = {}
+        for order_id, entry in raw_pending.items():
+            if isinstance(entry, dict):
+                pending_orders[str(order_id)] = {
+                    "gas_wei_estimate": int(entry.get("gas_wei_estimate", 0)),
+                    "created_at_utc": float(entry.get("created_at_utc", 0.0)),
+                    "target_block": entry.get("target_block"),
+                }
+            else:
+                # Backward compat with the pre-TTL format (order_id ->
+                # bare gas_wei_estimate int, no created_at_utc). Treated as
+                # infinitely old (created_at_utc=0.0) so it is force-expired
+                # the moment TTL expiry next runs (on this load, or the next
+                # evaluate()) rather than silently kept around forever with
+                # no age to judge it by.
+                pending_orders[str(order_id)] = {
+                    "gas_wei_estimate": int(entry), "created_at_utc": 0.0, "target_block": None,
+                }
         return cls(
             daily_gas_wei_used=int(payload.get("daily_gas_wei_used", 0)),
             daily_loss_usd=float(payload.get("daily_loss_usd", 0.0)),
@@ -234,7 +321,8 @@ class GovernorState:
             cumulative_loss_from_baseline_usd=float(payload.get("cumulative_loss_from_baseline_usd", 0.0)),
             current_day=date.fromisoformat(payload["current_day"]) if payload.get("current_day") else get_current_utc_date(),
             daily_gas_wei_reserved=int(payload.get("daily_gas_wei_reserved", 0)),
-            pending_orders={str(k): int(v) for k, v in dict(payload.get("pending_orders", {})).items()},
+            pending_orders=pending_orders,
+            expired_unknown_count=int(payload.get("expired_unknown_count", 0)),
         )
 
 
@@ -268,31 +356,80 @@ def _resolve_asset_address(asset_identifier: str) -> Optional[str]:
     return None
 
 
+_ALL_CHECK_KEYS = (
+    "kill_switch", "live_trading_env", "live_trading_config", "max_borrow_per_trade",
+    "max_gas_per_trade", "max_gas_per_day", "max_loss_per_day", "max_consecutive_failures",
+    "total_stop_loss",
+)
+
+
 class Governor:
     """Risk gate evaluating order intents against pre-live risk limits."""
 
     def __init__(self, config: GovernorConfig, state: Optional[GovernorState] = None) -> None:
         self.config = config
+        # Q1 review of PR #64: set (and stays set for this instance's whole
+        # lifetime) the moment a persisted state file exists but cannot be
+        # parsed -- see _quarantine_corrupt_state_file and the module
+        # docstring. Bypassed entirely when the caller passes `state=`
+        # explicitly (matches the existing bypass-persisted-file behavior).
+        self._corrupt_state_reason: Optional[str] = None
         if state is not None:
             self.state = state
         else:
-            self.state = self._load_state() or GovernorState()
+            loaded = self._load_state()
+            if loaded is not None:
+                self.state = loaded
+                # "expiry must also run on Governor load" (Q1 review): a
+                # reservation from a previous process instance that already
+                # exceeded the TTL while this process was down/restarting
+                # must not sit there un-accounted-for indefinitely.
+                self._expire_stale_reservations()
+            else:
+                self.state = GovernorState()
 
     # -- persistence ---------------------------------------------------
 
     def _load_state(self) -> Optional[GovernorState]:
         """Load persisted state from config.state_file, if present.
         Returns None (fresh state) if the file does not exist. A corrupt/
-        unreadable state file raises rather than silently starting fresh --
-        silently forgetting a live day's accumulated gas/loss/consecutive-
-        failures on a restart is exactly the fail-open bug R19-GOV exists to
-        close."""
+        unreadable state file does NOT crash and does NOT silently start
+        fresh: it is quarantined (renamed aside) and this Governor instance
+        is put into a permanent reject-everything state -- see
+        _quarantine_corrupt_state_file and the module docstring."""
         state_path = Path(self.config.state_file)
         if not state_path.exists():
             return None
-        with open(state_path, "r", encoding="utf-8") as f:
-            payload = json.load(f)
-        return GovernorState.from_dict(payload)
+        try:
+            with open(state_path, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            return GovernorState.from_dict(payload)
+        except (json.JSONDecodeError, KeyError, ValueError, TypeError, OSError) as exc:
+            self._quarantine_corrupt_state_file(state_path, exc)
+            return None
+
+    def _quarantine_corrupt_state_file(self, state_path: Path, exc: Exception) -> None:
+        """Renames an unreadable/unparseable state file aside to
+        `<state_path>.corrupt-<UTC timestamp>` (never deletes it -- it may
+        hold real, recoverable risk-counter history) and records the reason
+        so evaluate() rejects everything from here on. See
+        tools/live/GOVERNOR_NOTES.md's "Recovering from a corrupt state
+        file" for the operator procedure."""
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        quarantine_path = state_path.with_name(f"{state_path.name}.corrupt-{ts}")
+        try:
+            os.replace(state_path, quarantine_path)
+            quarantine_note = str(quarantine_path)
+        except OSError as rename_exc:
+            # Even the rename failed (e.g. permissions) -- still refuse to
+            # proceed as if nothing were wrong; the reason string records
+            # both failures for whoever reads the audit log / logs.
+            quarantine_note = f"(could not rename aside: {type(rename_exc).__name__}: {rename_exc})"
+        self._corrupt_state_reason = (
+            f"state file {state_path} was unreadable/corrupt ({type(exc).__name__}: {exc}); "
+            f"quarantined to {quarantine_note}. An operator must inspect it and restart this "
+            f"process (see tools/live/GOVERNOR_NOTES.md) before trading resumes."
+        )
 
     def _persist_state(self) -> None:
         _atomic_write_json(Path(self.config.state_file), self.state.to_dict())
@@ -310,15 +447,94 @@ class Governor:
         self.state.current_day = utc_today
         return True
 
+    # -- reservation expiry (Q1 review of PR #64) -------------------------
+
+    def _apply_expired_unknown(self, order_id: str, audit_event: str) -> bool:
+        """Releases order_id's reservation (if any) and charges the FULL
+        originally-reserved gas estimate to daily_gas_wei_used (the worst
+        case -- we genuinely do not know what really happened), with no pnl
+        change and no effect on consecutive_failures. Returns False (no-op)
+        if order_id had no outstanding reservation. Does NOT persist by
+        itself -- callers persist once after (batching a whole TTL sweep
+        into one write)."""
+        reserved = self.state.pending_orders.pop(order_id, None)
+        if reserved is None:
+            return False
+        gas_wei_estimate = reserved["gas_wei_estimate"]
+        self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - gas_wei_estimate)
+        self.state.record_outcome(gas_wei_estimate, 0.0, None)
+        self.state.expired_unknown_count += 1
+        self._append_audit_log({
+            "event": audit_event,
+            "order_id": order_id,
+            "gas_wei_estimate_expired": gas_wei_estimate,
+            "reservation_created_at_utc": reserved.get("created_at_utc"),
+            "reservation_age_seconds": time.time() - reserved.get("created_at_utc", time.time()),
+            "target_block": reserved.get("target_block"),
+            "expired_at_utc": time.time(),
+            "daily_gas_wei_used": self.state.daily_gas_wei_used,
+            "daily_gas_wei_reserved": self.state.daily_gas_wei_reserved,
+            "expired_unknown_count": self.state.expired_unknown_count,
+        })
+        return True
+
+    def _expire_stale_reservations(self) -> None:
+        """Force-expires (as "expired_unknown") every reservation older than
+        config.reservation_ttl_seconds. Persists once at the end if anything
+        expired. A ttl of None or <= 0 disables this (never expires)."""
+        ttl = self.config.reservation_ttl_seconds
+        if not ttl or ttl <= 0:
+            return
+        now = time.time()
+        stale_ids = [
+            order_id for order_id, entry in self.state.pending_orders.items()
+            if now - entry.get("created_at_utc", now) > ttl
+        ]
+        if not stale_ids:
+            return
+        for order_id in stale_ids:
+            self._apply_expired_unknown(order_id, audit_event="RESERVATION_TTL_EXPIRED")
+        self._persist_state()
+
     # -- lifecycle -------------------------------------------------------
+
+    def _corrupt_state_decision(self, order_id: str) -> GovernorDecision:
+        """The permanent decision returned by evaluate() once
+        self._corrupt_state_reason is set -- see the module docstring and
+        _quarantine_corrupt_state_file. Every check reports False so a
+        caller inspecting `checks`/`reasons` sees a uniform, unambiguous
+        picture rather than a partially-populated one."""
+        evaluated_at = time.time()
+        checks = {key: False for key in _ALL_CHECK_KEYS}
+        reasons = {key: f"STATE_CORRUPT: {self._corrupt_state_reason}" for key in _ALL_CHECK_KEYS}
+        decision = GovernorDecision(
+            allowed=False, stop=True, stop_reason=f"STATE_CORRUPT: {self._corrupt_state_reason}",
+            checks=checks, reasons=reasons, would_allow_if_live=False,
+            order_id=order_id, evaluated_at_utc=evaluated_at,
+        )
+        self._append_audit_log({
+            "order_id": order_id, "evaluated_at_utc": evaluated_at, "event": "EVALUATE_BLOCKED_STATE_CORRUPT",
+            "allowed": False, "stop": True, "stop_reason": decision.stop_reason,
+        })
+        return decision
 
     def evaluate(self, order: ShadowOrderLike, order_id: str) -> GovernorDecision:
         """Evaluate an order intent against all gates without execution side
         effects. See the module docstring's lifecycle for the full picture:
         this is step 1, a PURE check -- it does not mutate
         daily_gas_wei_used, daily_loss_usd, consecutive_failures, or
-        cumulative_loss_from_baseline_usd. It only resets the daily counters
-        (and persists that reset) if a new UTC day is detected."""
+        cumulative_loss_from_baseline_usd for THIS order. It DOES first
+        force-expire any reservation older than
+        config.reservation_ttl_seconds (see _expire_stale_reservations --
+        a fact of the passage of time, not of the order under evaluation,
+        same rationale as the day-rollover reset below), and resets the
+        daily counters (persisting that reset) if a new UTC day is
+        detected."""
+        if self._corrupt_state_reason is not None:
+            return self._corrupt_state_decision(order_id)
+
+        self._expire_stale_reservations()
+
         if self._maybe_rollover_day():
             self._persist_state()
 
@@ -476,17 +692,27 @@ class Governor:
 
         return decision
 
-    def reserve(self, order_id: str, gas_wei_estimate: int) -> None:
+    def reserve(self, order_id: str, gas_wei_estimate: int, target_block: Optional[int] = None) -> None:
         """Step 2 of the lifecycle: reserve `gas_wei_estimate` against the
         daily gas cap for an order that evaluate() allowed (or would have
         allowed live), before its real outcome is known. Idempotent-ish per
         order_id: reserving the same order_id twice overwrites the earlier
-        reservation amount rather than double-counting it."""
+        reservation amount rather than double-counting it (and refreshes
+        created_at_utc, restarting that reservation's TTL clock).
+        `target_block` is optional caller-supplied context (the order's
+        target L2 block) recorded for audit/debugging only -- never
+        consulted by any gate or by TTL expiry, which is wall-clock based."""
+        self._expire_stale_reservations()
         if self._maybe_rollover_day():
             pass  # daily counters reset; reservation itself is day-independent
-        previous = self.state.pending_orders.get(order_id, 0)
-        self.state.daily_gas_wei_reserved += gas_wei_estimate - previous
-        self.state.pending_orders[order_id] = gas_wei_estimate
+        previous = self.state.pending_orders.get(order_id)
+        previous_gas = previous["gas_wei_estimate"] if previous is not None else 0
+        self.state.daily_gas_wei_reserved += gas_wei_estimate - previous_gas
+        self.state.pending_orders[order_id] = {
+            "gas_wei_estimate": gas_wei_estimate,
+            "created_at_utc": time.time(),
+            "target_block": target_block,
+        }
         self._persist_state()
 
     def record_outcome(
@@ -498,19 +724,31 @@ class Governor:
     ) -> None:
         """Step 3 of the lifecycle: record a completed order's real outcome.
 
-        `result` must be one of "success", "revert", or "not_included".
-        "success" resets consecutive_failures to 0; "revert" and
-        "not_included" both count as a failure toward
-        max_consecutive_failures. Releases order_id's reservation (from
+        `result` must be one of "success", "revert", "not_included", or
+        "expired_unknown". "success" resets consecutive_failures to 0;
+        "revert" and "not_included" both count as a failure toward
+        max_consecutive_failures. "expired_unknown" (Q1 review of PR #64 --
+        an outcome that will never actually be known, e.g. a shadow closing
+        watch resolved STILL_OPEN, or a live tx whose receipt never arrived)
+        is neither: it does NOT touch consecutive_failures at all, ignores
+        the caller-supplied `realized_pnl_usd`/`gas_spent_wei` (forced to
+        0.0 pnl / the order's own originally-reserved gas estimate --
+        Governor's own record is authoritative here, not a guess the caller
+        would have to reconstruct), and is counted separately in
+        state.expired_unknown_count. Releases order_id's reservation (from
         reserve()), if any, regardless of outcome. Persists state
         atomically afterward.
         """
         if result not in VALID_OUTCOME_RESULTS:
             raise ValueError(f"result must be one of {VALID_OUTCOME_RESULTS}, got {result!r}")
         self._maybe_rollover_day()
+        if result == "expired_unknown":
+            self._apply_expired_unknown(order_id, audit_event="RECORD_OUTCOME_EXPIRED_UNKNOWN")
+            self._persist_state()
+            return
         reserved = self.state.pending_orders.pop(order_id, None)
         if reserved is not None:
-            self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved)
+            self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved["gas_wei_estimate"])
         success = result == "success"
         self.state.record_outcome(gas_spent_wei, realized_pnl_usd, success)
         self._persist_state()
@@ -566,6 +804,12 @@ def add_governor_cli_arguments(p: Any) -> None:
                     help="Total stop loss in USD (required if governor enabled).")
     p.add_argument("--governor-stop-loss-baseline-usd", type=float, default=None,
                     help="Stop loss baseline in USD (required if governor enabled).")
+    p.add_argument("--governor-reservation-ttl-seconds", type=float, default=DEFAULT_RESERVATION_TTL_SECONDS,
+                    help="Q1 review of PR #64: how long (wall-clock seconds) a reserve()'d order may go "
+                         "without a record_outcome() before evaluate() force-expires it as "
+                         f"'expired_unknown' (default {DEFAULT_RESERVATION_TTL_SECONDS}s). Not in the "
+                         "required-if-enabled list -- it has a safe default and does not gate live "
+                         "trading the way the other limits do.")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False,
                     help="Config-side half of LIVE_TRADING gate (default False).")
 
@@ -616,6 +860,7 @@ def build_governor_from_cli_args(p: Any, args: Any) -> Optional["Governor"]:
         kill_switch_file=args.governor_kill_switch_file,
         audit_log_path=args.governor_audit_log,
         state_file=args.governor_state_file,
+        reservation_ttl_seconds=args.governor_reservation_ttl_seconds,
     )
     governor = Governor(governor_config)
     print(f"[*] Governor enabled: LIVE_TRADING env={live_env} config={args.governor_live_trading_config_flag} "

@@ -173,8 +173,29 @@ class ShadowOrder:
     governor_stop: bool = False
     governor_reasons: Dict[str, str] = field(default_factory=dict)
 
+    # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
+    # the JSON line entirely (not merely left at a neutral default value)
+    # whenever this order was never evaluated by a Governor -- see
+    # to_json_line. Object-level access (order.governor_decision, etc.) is
+    # unaffected; this only changes the on-disk/wire JSON shape.
+    _GOVERNOR_JSON_FIELDS = (
+        "governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons",
+    )
+
     def to_json_line(self) -> str:
-        return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
+        payload = asdict(self)
+        if not payload.get("governor_decision"):
+            # governor_decision is only ever set away from its "" default by
+            # tools/shadow/pipeline.py's `if self.governor is not None:`
+            # branch -- "" here means either no Governor was wired into this
+            # pipeline run at all, or (defensively) some other code path
+            # never reached evaluate(). Either way, dropping these 4 keys
+            # keeps a governor=None run's on-disk schema BYTE-FOR-BYTE
+            # identical to the pre-R19-GOV schema (the pre-PR field list),
+            # rather than merely "these 4 keys are present but empty".
+            for key in self._GOVERNOR_JSON_FIELDS:
+                payload.pop(key, None)
+        return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 
 class AtomicRotatingJsonlWriter:

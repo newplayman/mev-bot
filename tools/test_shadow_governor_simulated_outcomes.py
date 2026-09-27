@@ -181,28 +181,65 @@ def test_tie_verdict_counted_as_conservative_failure_never_a_win(tmp_path: Path)
     assert governor.state.daily_loss_usd > 0.0
 
 
-def test_still_open_records_no_outcome_and_leaves_reservation_pending(tmp_path: Path) -> None:
-    """A STILL_OPEN verdict must not call record_outcome at all -- the
-    reservation is simply left outstanding, since the governor genuinely
-    does not know what would have happened."""
+def test_still_open_records_expired_unknown_and_releases_reservation(tmp_path: Path) -> None:
+    """Q1 review of PR #64: a STILL_OPEN verdict must call
+    record_outcome(result="expired_unknown") immediately, releasing the
+    reservation and charging its full gas estimate as a worst-case
+    daily_gas_wei_used spend -- leaving it outstanding forever was a genuine
+    reservation leak (a 20-order repro rejected orders from #4 onward on
+    phantom reservations with zero real gas ever recorded; see
+    tools/test_live_governor.py's
+    test_reservation_leak_regression_20_unresolved_orders_never_falsely_reject).
+    No pnl change and no effect on consecutive_failures -- an outcome that
+    will never be known is neither a win nor a measured failure."""
     governor = _make_governor(tmp_path)
     pipeline = _make_pipeline(tmp_path, governor=governor, closing_horizon_blocks=2)
     _seed_states(pipeline, block=100)
     order = _register_order_with_governor(pipeline, governor, "ord_open", target_block=100)
     expected_gas_wei = order.gas_estimate_units * order.gas_price_wei
 
-    # Advance the LOG clock far past the closing horizon with no closing
-    # event ever appearing for this pair -> STILL_OPEN / NO_CLOSE_WITHIN_HORIZON.
-    for b in range(101, 106):
-        pipeline.handle_log(_sync_log(POOL_CHEAP, b, reserve0=10**24, reserve1=10**24), 0)
+    # Advance the LOG clock (the max block actually processed via
+    # handle_log) directly, past target_block(100) + horizon(2) -- exactly
+    # tools/test_shadow_pipeline_live_reconcile.py's own
+    # test_still_open_when_no_closing_within_horizon pattern -- so this
+    # watch times out with NO closing event ever appearing for this pair ->
+    # STILL_OPEN / NO_CLOSE_WITHIN_HORIZON.
+    pipeline._note_block(200, 0)
+    pipeline._sweep_still_open()
 
-    assert pipeline.stats.governor_sim_outcomes_recorded == 0
+    assert pipeline.stats.governor_sim_outcomes_recorded == 1
     assert pipeline.stats.governor_sim_wins == 0
     assert pipeline.stats.governor_sim_losses == 0
-    # Reservation is untouched -- record_outcome (which would release it)
-    # was never called.
-    assert governor.state.daily_gas_wei_reserved == expected_gas_wei
-    assert governor.state.pending_orders == {"ord_open": expected_gas_wei}
+    assert pipeline.stats.governor_expired_unknown == 1
+    # Reservation released, worst-case gas charged as used, no pnl/failure effect.
+    assert governor.state.daily_gas_wei_reserved == 0
+    assert governor.state.pending_orders == {}
+    assert governor.state.daily_gas_wei_used == expected_gas_wei
+    assert governor.state.daily_loss_usd == 0.0
+    assert governor.state.cumulative_loss_from_baseline_usd == 0.0
+    assert governor.state.consecutive_failures == 0
+    assert governor.state.expired_unknown_count == 1
+
+
+def test_pipeline_shutdown_finalizes_remaining_reservations_as_expired_unknown(tmp_path: Path) -> None:
+    """finalize_all_remaining (called at pipeline shutdown) marks any watch
+    still open as STILL_OPEN -- routed through the SAME _finalize_closing
+    call, so a reservation still outstanding at shutdown is force-finalized
+    as expired_unknown too, never silently abandoned."""
+    governor = _make_governor(tmp_path)
+    pipeline = _make_pipeline(tmp_path, governor=governor)
+    _seed_states(pipeline, block=100)
+    order = _register_order_with_governor(pipeline, governor, "ord_shutdown", target_block=100)
+    expected_gas_wei = order.gas_estimate_units * order.gas_price_wei
+
+    assert len(pipeline.closing_watches) == 1
+    pipeline.finalize_all_remaining(reason="test shutdown")
+
+    assert len(pipeline.closing_watches) == 0
+    assert pipeline.stats.governor_expired_unknown == 1
+    assert governor.state.daily_gas_wei_reserved == 0
+    assert governor.state.pending_orders == {}
+    assert governor.state.daily_gas_wei_used == expected_gas_wei
 
 
 def test_not_reserved_order_never_triggers_governor_call_on_win(tmp_path: Path) -> None:

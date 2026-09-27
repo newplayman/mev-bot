@@ -5,6 +5,7 @@ risk gate wiring and ShadowOrder gas fields in tools.shadow.pipeline.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -215,8 +216,16 @@ def test_governor_wired_increments_stats_on_reject(tmp_path: Path, monkeypatch: 
 
 def test_governor_does_not_mutate_shadow_order_stream_shape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Verifies that the presence of a Governor does not alter the schema or fields
-    of the emitted ShadowOrder.
+    Verifies that the presence of a Governor does not alter the underlying
+    ShadowOrder dataclass's fields (the 4 governor_* fields exist on every
+    order object either way, at their neutral defaults when unused) -- but
+    (Q1 review of PR #64, M5) the WRITTEN JSON is intentionally NOT identical
+    between the two: with no Governor wired, those 4 keys are omitted
+    entirely from the JSON so a governor=None run's on-disk schema stays
+    byte-for-byte identical to the pre-R19-GOV schema (see
+    test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none
+    below for that exact comparison) -- only a run with a Governor actually
+    wired gets the 4 extra keys, as a strict superset.
     """
     dir_a = tmp_path / "without_gov"
     dir_a.mkdir()
@@ -237,11 +246,40 @@ def test_governor_does_not_mutate_shadow_order_stream_shape(tmp_path: Path, monk
     dict_a = asdict(orders_a[0])
     dict_b = asdict(orders_b[0])
 
+    # Object-level dataclass structure is identical either way.
     assert set(dict_a.keys()) == set(dict_b.keys())
 
     json_a = json.loads(file_a.read_text(encoding="utf-8").strip().splitlines()[0])
     json_b = json.loads(file_b.read_text(encoding="utf-8").strip().splitlines()[0])
-    assert set(json_a.keys()) == set(json_b.keys())
+    governor_fields = {"governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons"}
+    assert governor_fields.isdisjoint(json_a.keys())
+    assert governor_fields <= json_b.keys()
+    assert set(json_b.keys()) - set(json_a.keys()) == governor_fields
+
+
+def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Q1 review of PR #64 (M5): with no Governor wired, the written
+    ShadowOrder JSON's key set must be EXACTLY the pre-R19-GOV field list --
+    R19-GOV added exactly 4 fields to the ShadowOrder dataclass
+    (governor_decision, governor_would_allow_if_live, governor_stop,
+    governor_reasons) and none of this task's other changes touched any
+    other ShadowOrder field, so the pre-PR field list is just today's
+    dataclass fields minus those 4."""
+    governor_fields_added_by_r19_gov = {
+        "governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons",
+    }
+    pre_pr_field_list = {f.name for f in dataclasses.fields(ShadowOrder)} - governor_fields_added_by_r19_gov
+
+    pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    writer.close()
+
+    assert len(orders) == 1
+    written = json.loads(out_file.read_text(encoding="utf-8").strip().splitlines()[0])
+    assert set(written.keys()) == pre_pr_field_list
 
 
 def test_governor_decision_and_reasons_recorded_on_order_when_rejected(

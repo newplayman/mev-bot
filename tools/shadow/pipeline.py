@@ -525,11 +525,16 @@ class PipelineStats:
     # R19-GOV: simulated-outcome trace -- see
     # SignalPipeline._record_governor_simulated_outcome. Counts only orders
     # that were reserved (would_allow_if_live at evaluate() time) AND whose
-    # closing verdict resolved (WIN/LOSE/TIE); a STILL_OPEN verdict records
-    # no simulated outcome at all.
+    # closing verdict resolved (WIN/LOSE/TIE/STILL_OPEN).
     governor_sim_outcomes_recorded: int = 0
     governor_sim_wins: int = 0
     governor_sim_losses: int = 0
+    # Q1 review of PR #64: a STILL_OPEN verdict (any reason_code) for a
+    # reserved order now records "expired_unknown" instead of leaving the
+    # reservation outstanding forever -- see the module-level
+    # GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION comment's sibling in
+    # tools/live/governor.py's module docstring for why that leak mattered.
+    governor_expired_unknown: int = 0
     # R16-SHADOW-OHIO in-process reconciliation counters
     closing_watches_registered: int = 0
     closing_watches_resolved_win: int = 0
@@ -1362,9 +1367,25 @@ class SignalPipeline:
             LOSE, never as a win. result="revert" (distinct from LOSE's
             "not_included" in the governor's own audit trail, same cost
             accounting).
-        STILL_OPEN: no outcome is recorded at all -- the reservation is
-            simply left outstanding, since we genuinely do not know what
-            would have happened.
+        STILL_OPEN (any reason_code -- NO_CLOSE_WITHIN_HORIZON, DATA_GAP,
+            PENDING_ANCHOR_AT_SHUTDOWN, PAIR_NOT_WATCHED): Q1 review of PR
+            #64 -- record_outcome(result="expired_unknown") is called
+            immediately rather than leaving the reservation outstanding
+            forever. Leaving it outstanding was a genuine reservation leak
+            (confirmed by a 20-order repro that falsely rejected orders from
+            #4 onward on phantom reservations, with zero real gas ever
+            recorded) -- daily_gas_wei_reserved is NOT reset by a day
+            rollover (see tools/live/governor.py's module docstring), so an
+            unresolved STILL_OPEN watch would otherwise inflate it
+            indefinitely, well past this session. "expired_unknown" releases
+            the reservation and charges the FULL originally-reserved gas
+            estimate (the worst case) to daily_gas_wei_used, with no pnl
+            change and no effect on consecutive_failures -- an outcome that
+            will genuinely never be known is neither a measured win nor a
+            measured failure. This same path also covers a watch finalized
+            STILL_OPEN at pipeline shutdown (finalize_all_remaining routes
+            through this same _finalize_closing call), so no reservation is
+            ever silently abandoned when a run ends with orders still open.
         """
         if verdict == "WIN":
             self.governor.record_outcome(
@@ -1385,6 +1406,14 @@ class SignalPipeline:
             )
             self.stats.governor_sim_outcomes_recorded += 1
             self.stats.governor_sim_losses += 1
+        else:
+            # STILL_OPEN (any reason_code) -- see docstring above.
+            self.governor.record_outcome(
+                order_id=watch.governor_order_id, result="expired_unknown",
+                realized_pnl_usd=0.0, gas_spent_wei=0,  # ignored by Governor for expired_unknown
+            )
+            self.stats.governor_sim_outcomes_recorded += 1
+            self.stats.governor_expired_unknown += 1
         # STILL_OPEN: intentionally no-op -- see docstring above.
 
     def _judge_closing_verdict(self, watch: ClosingWatch, closing_block: int) -> Tuple[str, str, Optional[int]]:
@@ -2294,7 +2323,7 @@ class SignalPipeline:
             # NEVER reserves or records a single simulated outcome.
             if decision.would_allow_if_live:
                 gas_wei_estimate = order.gas_estimate_units * order.gas_price_wei
-                self.governor.reserve(governor_order_id, gas_wei_estimate)
+                self.governor.reserve(governor_order_id, gas_wei_estimate, target_block=order.target_block)
                 governor_reserved = True
 
         self.writer.write(order)
