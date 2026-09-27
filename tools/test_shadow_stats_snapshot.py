@@ -117,6 +117,29 @@ def test_stats_snapshot_appended_at_interval(tmp_path: Path):
     pipeline.close()
 
 
+def test_stats_snapshot_interval_boundary_survives_large_monotonic_base(tmp_path: Path):
+    """R20 fix: `now - last < interval` is float-precision-fragile once
+    time.monotonic()'s baseline is large (e.g. a long-uptime CI runner or
+    host). This exact scenario (start_m=4194164.1105139875, +300.0s) was
+    observed to fail in CI: `(start_m + 300.0) - start_m` evaluates to
+    299.99999999953434, a few ULPs short of 300.0, so the old strict `<`
+    comparison silently skipped the write. Pins the fix with the exact
+    value that broke it, independent of whatever uptime the local/CI
+    machine running this test happens to have."""
+    pipeline = _build_dummy_pipeline(tmp_path, interval_seconds=300.0)
+    snap_path = tmp_path / "stats_snapshots.jsonl"
+
+    large_start_m = 4194164.1105139875
+    pipeline._start_monotonic = large_start_m
+    pipeline._last_stats_snapshot_monotonic = large_start_m
+
+    res = pipeline._maybe_write_stats_snapshot(now_monotonic=large_start_m + 300.0)
+    assert res is True
+    assert snap_path.exists()
+
+    pipeline.close()
+
+
 def test_stats_snapshot_driven_by_on_new_head_and_handle_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     pipeline = _build_dummy_pipeline(tmp_path, interval_seconds=300.0)
     snap_path = tmp_path / "stats_snapshots.jsonl"

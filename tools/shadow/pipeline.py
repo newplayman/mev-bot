@@ -1296,9 +1296,19 @@ class SignalPipeline:
         if self.config.stats_snapshot_path is None or self.config.stats_snapshot_interval_seconds <= 0:
             return False
         now = time.monotonic() if now_monotonic is None else now_monotonic
+        # R20 fix: `now - last < interval` is float-precision-fragile once
+        # time.monotonic()'s baseline is large (e.g. a long-uptime CI
+        # runner/host: `(t + 300.0) - t` is not always exactly 300.0 at
+        # ~1e6+ magnitudes -- observed for real in CI, not just theoretical:
+        # a value as small as start_m=4194164.11 makes the elapsed diff
+        # 299.99999999953434, one ULP-scale rounding error short of the
+        # threshold, silently skipping/delaying a snapshot by a whole
+        # interval. A 1e-6s tolerance (same convention as
+        # snapshot_delta.py's window-boundary epsilon) absorbs that without
+        # meaningfully changing the write cadence.
         if (
             self._last_stats_snapshot_monotonic is not None
-            and now - self._last_stats_snapshot_monotonic < self.config.stats_snapshot_interval_seconds
+            and now - self._last_stats_snapshot_monotonic < self.config.stats_snapshot_interval_seconds - 1e-6
         ):
             return False
         return self.write_stats_snapshot(now_monotonic=now) is not None
