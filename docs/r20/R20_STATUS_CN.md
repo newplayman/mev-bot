@@ -80,7 +80,7 @@ R20 轮次在 `main` 分支共合入 7 个 PR（PR #66 至 PR #72）。主运维
 ### 4.2 BSC 关键缺口（Gaps）
 1. **无在线 Shadow 模拟系统**：仅有事后重构，缺乏实时 WebSocket 报价与后续区块收敛判定管道；
 2. **无真实 Gas 与净利核算**：仅有 Swap 日志，无 Receipt 与 Transfer 日志，毛利虚高；
-3. **同块抢跑捕获能力为 0**：在位者 50.14% 净利来自 Class I/II 同块套利，而我体现行 PublicNode 公开节点订阅无法感知块前 Pending Tx；
+3. **同块抢跑捕获能力为 0**：在位者 50.14% 净利来自 Class I/II 同块套利，而我方现行 PublicNode 公开节点订阅无法感知块前 Pending Tx；
 4. **网络出口与机房未决**：U26D 实测出口 IP 落地日本大阪 KDDI（AS2516），为代理/隧道生效路径，公网反应延迟高达 1,811.86ms；私有中继（48Club）连通性未证实。
 
 ### 4.3 提案核心要点（`docs/r20/BSC_GATE_PROPOSAL_CN.md`）
@@ -192,10 +192,11 @@ python3 -m tools.shadow.snapshot_delta --run-dir ~/shadow_runs/$(date +%Y%m%d)_S
    python3 tools/shadow/gate_check.py --session-dir <当天会话目录>
    ```
    输出 `gate_check.md`，比对门槛 1–3 达标情况；
-3. 执行 ArbPlan calldata 只读 dry-run 验证：
+3. 若本机有 solc，编译 `solc --via-ir --optimize --bin-runtime contracts/ArbExecutorV1.sol` 得到 runtime bytecode，执行 ArbPlan calldata 只读 dry-run 验证（`--runtime-bytecode` 为必填参数，缺省会直接报 `error: the following arguments are required: --runtime-bytecode`，已实测确认）：
    ```bash
-   python3 tools/live/verify_arbplan_calldata.py --session-dir <dir> --dry-run
+   python3 tools/live/verify_arbplan_calldata.py --session-dir <dir> --runtime-bytecode <hex文件路径> --max-calls 20 --dry-run
    ```
+   若无 solc 则在报告中注明"跳过：无 solc"，不执行本步；
 4. 将日报摘要与分析文件归档至 `reports/r18/20260928/`，创建独立 PR 提请验收。
 
 ### 第五步：日常与 BSC 维护
