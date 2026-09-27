@@ -158,6 +158,44 @@ class ShadowOrder:
     # step only lets larger-than-normal gaps through).
     ru_degrade_level_at_detection: int = 0
 
+    # R19-LQ: local+verify apples-to-apples audit result. Populated ONLY
+    # when quote_mode == "local+verify" AND the local quote itself
+    # succeeded (an order whose local quote fell back to eth_call has
+    # nothing to verify against -- it IS the eth_call result); every other
+    # order leaves these at their neutral defaults (verify_attempted=False,
+    # verify_match=None). See pipeline.py's local+verify block in
+    # _try_signal for where these are computed, and
+    # tools/shadow/quote.py's quote_signal(fixed_amount_in=...) for how the
+    # verify eth_call is pinned to EXACTLY the local-chosen size (never the
+    # AMOUNT_GRID_USDG tier the un-pinned eth_call path would otherwise
+    # offer) -- comparing different sizes is exactly the near-guaranteed-
+    # mismatch bug this task fixes.
+    verify_attempted: bool = False
+    verify_ok: Optional[bool] = None  # whether the verify eth_call itself succeeded (False: e.g. reverted)
+    verify_reason: str = ""  # verify_quote.reason when verify_ok is False
+    verify_match: Optional[bool] = None  # leg1_out AND leg2_out both exact-matched, at the SAME size
+    verify_leg1_abs_diff: Optional[int] = None
+    verify_leg1_rel_diff: Optional[float] = None
+    verify_leg2_abs_diff: Optional[int] = None
+    verify_leg2_rel_diff: Optional[float] = None
+    # abs/rel diff of gross_profit_quote_units (leg2_out - amount_in) at that
+    # size -- named verify_gross_*, never verify_net_*, so it is never
+    # confused with est_net_profit_usd above (a USD figure, after gas/tax,
+    # computed once for the WHOLE order, not a local-vs-verify diff).
+    verify_gross_abs_diff: Optional[int] = None
+    verify_gross_rel_diff: Optional[float] = None
+    # True when MORE THAN ONE log landed for either leg's pool in the
+    # signal's own block (amm_state.PoolState.logs_in_block > 1) -- local
+    # quoting reads INTRA-block (post-log, as of the triggering log) state,
+    # while this verify eth_call reads state as of self.config.quote_block_ref_mode
+    # (end-of-block, by block number/hash -- see quote.build_eth_call_block_ref).
+    # For a single-swap-per-pool-per-block signal those two states are
+    # identical; for a multi-swap block they CAN legitimately differ even
+    # when both the local math and the eth_call are individually correct,
+    # so a mismatch on a flagged order is NOT on its own evidence of a
+    # local-math bug -- see pipeline.py's local+verify block docstring.
+    verify_state_basis_mismatch_possible: bool = False
+
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
 
