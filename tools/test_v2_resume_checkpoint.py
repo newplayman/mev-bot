@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 from tools.radar_full_scanner import execute_precision_quotes
+from tools.conftest import requires_solc
 
 
 class ZeroRpcMockClient:
@@ -48,6 +49,7 @@ class ZeroRpcMockClient:
         raise AssertionError(f"call_raw({method}) must not be called for a fully-resumed batch")
 
 
+@requires_solc
 def test_resume_restores_v2_counters_without_any_rpc():
     resumed_lookup = {
         # A previously-quoted V2 leg with an unverified (inferred) fee: must be restored

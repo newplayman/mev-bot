@@ -21,6 +21,7 @@ from pathlib import Path
 from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR
 from tools.shadow.pipeline import PipelineConfig, SignalPipeline
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter
+from tools.conftest import requires_solc
 
 POOL_CHEAP = "0x" + "c1" * 20
 POOL_EXP = "0x" + "e2" * 20
@@ -81,6 +82,7 @@ def test_local_mode_quotes_v2_v2_signal_with_zero_rpc_calls(tmp_path: Path):
     assert ExplodingClient.request_count == 0
 
 
+@requires_solc
 def test_rpc_mode_default_is_unaffected(tmp_path: Path):
     """quote_mode defaults to 'rpc' -- confirms the new fields exist but are
     inert (quote_mode='rpc', local_quote_latency_ms=None) when local

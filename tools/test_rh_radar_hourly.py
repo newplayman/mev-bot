@@ -51,6 +51,7 @@ from tools.rh_radar_hourly import (
     split_by_max_excess_bps,
     split_by_min_pool_usd_volume,
 )
+from tools.conftest import requires_solc
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "rh_radar"
 
@@ -298,6 +299,7 @@ def _make_synthetic_episode(idx: int, peak_excess_bps: float) -> Dict[str, Any]:
     }
 
 
+@requires_solc
 def test_cu_truncation_stops_when_budget_filled():
     episodes = [
         _make_synthetic_episode(1, 500.0),
@@ -356,6 +358,7 @@ def test_cu_truncation_with_zero_budget_quotes_nothing():
     assert cu_reserve_estimate["reserve_cu"] == CU_MARGIN_PER_CANDIDATE
 
 
+@requires_solc
 def test_cu_reserve_safety_margin_stops_earlier_than_static_floor():
     """
     R15-RADARFIX: with the DEFAULT safety margin (1.15) and no historical
@@ -402,6 +405,7 @@ def test_cu_reserve_safety_margin_stops_earlier_than_static_floor():
 # ---------------------------------------------------------------------------
 
 
+@requires_solc
 def test_real_run_v2_unsupported_factory_costs_zero_cu(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT)
     report = run_incremental_hourly_rh_radar(
@@ -469,6 +473,7 @@ def test_dry_run_never_constructs_client_or_quotes(tmp_path: Path, monkeypatch):
     assert not cursor_path.exists()
 
 
+@requires_solc
 def test_dry_run_does_not_advance_cursor_but_real_run_does(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     cursor_path = tmp_path / "cursor.json"
@@ -573,6 +578,7 @@ def test_report_schema_completeness_dry_run(tmp_path: Path):
     assert written["schema_version"] == REPORT_SCHEMA_VERSION
 
 
+@requires_solc
 def test_report_schema_completeness_real_run(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     report = run_incremental_hourly_rh_radar(
@@ -753,6 +759,7 @@ def test_liquidity_filter_dry_run_never_persists_state(tmp_path: Path):
     assert not liquidity_state_path.exists()
 
 
+@requires_solc
 def test_liquidity_filter_real_run_persists_state(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
     liquidity_state_path = tmp_path / "liquidity_state.json"
@@ -978,6 +985,7 @@ def test_build_execsim_arb_v4_params_quoted_but_missing_field_is_not_reconstruct
     assert "block_hash" in params["reason"]
 
 
+@requires_solc
 def test_report_persists_episode_details_for_quoted_and_liquidity_filtered(tmp_path: Path):
     raw_dir = _stage_fixture_run_dir(tmp_path, segment_source=FIXTURE_SEGMENT_V3)
 
@@ -1215,6 +1223,7 @@ def test_compute_monthly_cu_guard_ledger_never_reports_below_single_file(tmp_pat
     assert guard["month_to_date_cu"] == pytest.approx(5_000_000.0)
 
 
+@requires_solc
 def test_run_incremental_hourly_real_run_records_to_ledger_when_configured(tmp_path: Path):
     """End-to-end: a real (non-dry-run) run with cu_ledger_file configured
     must (1) report cu_ledger_write_status="OK" and (2) actually leave a

@@ -38,6 +38,7 @@ from tools.stock_token_radar_engine import (
     calc_selector as calc_selector_engine,
     decode_roundtrip_result as decode_rt_engine,
 )
+from tools.conftest import requires_solc
 
 
 def compute_keccak_selector(signature: str) -> str:
@@ -388,6 +389,7 @@ def test_anti_fraud_rules_dynamic_assembly_and_degenerate_isolation():
     assert "样本退化" in res_degen["conclusion"]
 
 
+@requires_solc
 def test_solidity_compilation_both_quoter_contracts():
     """
     SPEC requirement: Verify both UniversalV3Quoter.sol and UniversalOpportunityQuoter.sol

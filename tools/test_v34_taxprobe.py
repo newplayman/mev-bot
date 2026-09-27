@@ -81,6 +81,7 @@ from tools.test_v2_depth_gate import (
     DepthGateMockClient,
     _v3_meta,
 )
+from tools.conftest import requires_solc
 
 
 # _v3_meta (imported from tools.test_v2_depth_gate) hardcodes token0=WETH_ADDR,
@@ -143,6 +144,7 @@ def _v3_v4_candidate(pool_v3: str, pool_v4: str, open_block: int, episode_id: st
 #    real V3 pool address.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v3_measured_transfer_tax_excludes_candidate():
     pool_v3 = "0x" + "aa" * 20
     pool_v4 = "0x" + "bb" * 32  # PoolId-shaped placeholder, never used as an address
@@ -187,6 +189,7 @@ def test_v3_measured_transfer_tax_excludes_candidate():
 #    V4 PoolManager singleton -- never a pool_a/pool_b value.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v4_measured_transfer_tax_excludes_candidate():
     pool_v3 = "0x" + "cc" * 20
     pool_v4 = "0x" + "dd" * 32
@@ -224,6 +227,7 @@ def test_v4_measured_transfer_tax_excludes_candidate():
 # 3. Zero tax on both a V3 leg and a V4 leg does not block the candidate.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v3_and_v4_zero_tax_does_not_block_candidate():
     pool_v3 = "0x" + "ee" * 20
     pool_v4 = "0x" + "ff" * 32
@@ -254,6 +258,7 @@ def test_v3_and_v4_zero_tax_does_not_block_candidate():
 #    and, separately, on a V4 leg.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v3_sent_zero_is_probe_failed_not_passed():
     pool_v3 = "0x" + "11" * 20
     pool_v4 = "0x" + "22" * 32
@@ -280,6 +285,7 @@ def test_v3_sent_zero_is_probe_failed_not_passed():
     assert by_token["samples"] == []
 
 
+@requires_solc
 def test_v4_sent_zero_is_probe_failed_not_passed():
     pool_v3 = "0x" + "33" * 20
     pool_v4 = "0x" + "44" * 32
@@ -312,6 +318,7 @@ def test_v4_sent_zero_is_probe_failed_not_passed():
 #     does not double the V3 probe-related call count.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v3_tax_probe_cache_hit_avoids_repeated_calls():
     pool_v3 = "0x" + "55" * 20
     pool_v4 = "0x" + "66" * 32
@@ -349,6 +356,7 @@ def test_v3_tax_probe_cache_hit_avoids_repeated_calls():
 #     which real V4 pool is involved.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v4_tax_probe_cache_collapses_across_different_pools_same_token():
     pool_v3 = "0x" + "77" * 20
     pool_v4_first = "0x" + "88" * 32

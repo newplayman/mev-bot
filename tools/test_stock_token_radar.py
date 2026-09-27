@@ -51,6 +51,7 @@ from tools.stock_token_radar_engine import (
     get_exec_sim_runtime_bytecode,
     get_quoter_runtime_bytecode,
 )
+from tools.conftest import requires_solc
 
 
 def test_stock_token_registry_contents():
@@ -126,6 +127,7 @@ def test_market_session_classification():
     assert classify_market_session(dt_sat) == "WEEKEND"
 
 
+@requires_solc
 def test_quoter_bytecode_and_selector_encoding():
     bytecode = get_quoter_runtime_bytecode()
     assert bytecode.startswith("0x")
@@ -149,6 +151,7 @@ def test_quoter_bytecode_and_selector_encoding():
     assert calldata.startswith("0x2abd0d64")
 
 
+@requires_solc
 def test_exec_sim_compilation():
     bytecode = get_exec_sim_runtime_bytecode()
     assert bytecode.startswith("0x")
@@ -708,6 +711,7 @@ def test_r13l3_unquoted_tracking_in_cumulative_report(tmp_path):
     assert rep2["coverage_summary"]["unquoted_max_peak_excess_bps"] == 88.2
 
 
+@requires_solc
 def test_r13l3_end_to_end_scan_then_quote(tmp_path, monkeypatch):
     """
     R13-L3 Requirement 6 Item 1, 2, 3:

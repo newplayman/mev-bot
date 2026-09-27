@@ -31,6 +31,7 @@ from tools.radar_full_scanner import (
     run_full_radar,
     QUOTER_SOL_FILE,
 )
+from tools.conftest import requires_solc
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -187,6 +188,7 @@ def test_preflight_check_lists_all_missing_items_at_once(tmp_path: Path):
     assert "INCUMBENT_FILE missing" in err_msg
 
 
+@requires_solc
 def test_preflight_check_degrades_optional_inputs(tmp_path: Path):
     """Verifies preflight check passes when required inputs are present and notes optional degradations."""
     # Prepare dummy required inputs
@@ -214,6 +216,7 @@ def test_preflight_check_degrades_optional_inputs(tmp_path: Path):
     assert any("INCUMBENT_FILE" in d for d in res["degraded_inputs"])
 
 
+@requires_solc
 def test_incremental_checkpoint_writing(tmp_path: Path):
     """Verifies execute_precision_quotes writes atomic checkpoints every checkpoint_every quotes."""
     client = MockAlchemyClient()
@@ -245,6 +248,7 @@ def test_incremental_checkpoint_writing(tmp_path: Path):
     assert stats["resumed_count"] == 0
 
 
+@requires_solc
 def test_resume_partial_skips_already_quoted_episodes(tmp_path: Path):
     """Verifies that resuming from a partial file skips already quoted episodes without duplicate RPC."""
     client = MockAlchemyClient()
@@ -306,6 +310,7 @@ def test_resume_partial_skips_already_quoted_episodes(tmp_path: Path):
     assert ep_ids == ["test_ep_0", "test_ep_1", "test_ep_2", "test_ep_3", "test_ep_4"]
 
 
+@requires_solc
 def test_extrapolation_exception_preserves_quotes_and_records_failure(tmp_path: Path):
     """Verifies that an extrapolation exception records extrapolation_status=FAILED and preserves quotes."""
     client = MockAlchemyClient()
@@ -420,6 +425,7 @@ def _run_two_episode_radar(tmp_path: Path, output_report: Path, client, **run_kw
         return run_full_radar(**kwargs)
 
 
+@requires_solc
 def test_resume_consistency_matching_params_skips_rpc_and_succeeds(tmp_path: Path):
     """A resume with IDENTICAL seed/sampling parameters must be accepted and must
     issue zero new RPC calls for the already-quoted episodes."""
@@ -445,6 +451,7 @@ def test_resume_consistency_matching_params_skips_rpc_and_succeeds(tmp_path: Pat
     assert len(report["sampled_episodes"]) == 2
 
 
+@requires_solc
 def test_resume_consistency_seed_mismatch_is_rejected(tmp_path: Path):
     """Resuming with a DIFFERENT --seed than the run that produced the partial file
     must be refused (ResumeMismatchError), never silently mixed."""
@@ -468,6 +475,7 @@ def test_resume_consistency_seed_mismatch_is_rejected(tmp_path: Path):
     assert second_client.get_block_count == 0
 
 
+@requires_solc
 def test_resume_consistency_missing_sidecar_is_rejected(tmp_path: Path):
     """If a .partial.jsonl exists but its sampling-metadata sidecar is missing (e.g. a
     partial file produced before this guard existed), resuming must be refused rather

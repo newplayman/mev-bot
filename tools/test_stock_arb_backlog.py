@@ -30,6 +30,7 @@ from tools.stock_arb_backlog import (
     run_stock_arb_backlog,
 )
 from tools.stock_token_radar_engine import USDG_ADDR
+from tools.conftest import requires_solc
 
 
 class MockAlchemyClient:
@@ -189,6 +190,7 @@ def create_mock_environment(tmp_path: Path):
     }
 
 
+@requires_solc
 def test_backlog_set_equals_scanned_minus_quoted(tmp_path: Path):
     """
     Requirement 1 & 5:
@@ -256,6 +258,7 @@ def test_backlog_set_equals_scanned_minus_quoted(tmp_path: Path):
     assert disk_data["summary"]["total_backlog_episodes"] == 2
 
 
+@requires_solc
 def test_cu_limit_truncation(tmp_path: Path):
     """
     Requirement 2 & 5:
@@ -308,6 +311,7 @@ def test_cu_limit_truncation(tmp_path: Path):
         )
 
 
+@requires_solc
 def test_merge_creates_backup_and_never_overwrites(tmp_path: Path):
     """
     Requirement 3 & 5:
@@ -400,6 +404,7 @@ def test_merge_creates_backup_and_never_overwrites(tmp_path: Path):
     assert 70202 in ops_by_block
 
 
+@requires_solc
 def test_quoted_episode_fields_identical_to_hourly_radar(tmp_path: Path):
     """
     Requirement 2 & 4:
@@ -471,6 +476,7 @@ def test_quoted_episode_fields_identical_to_hourly_radar(tmp_path: Path):
         assert ep["net_profit"] == ep["net_profit_usdg"]
 
 
+@requires_solc
 def test_coverage_status_degenerate_when_trading_days_less_than_3(tmp_path: Path):
     """
     Requirement 4 & Anti-fabrication 3:
@@ -509,6 +515,7 @@ def test_coverage_status_degenerate_when_trading_days_less_than_3(tmp_path: Path
     assert "不做日化外推" in conclusion
 
 
+@requires_solc
 def test_block_range_filtering(tmp_path: Path):
     """
     Requirement 2:
@@ -543,6 +550,7 @@ def test_block_range_filtering(tmp_path: Path):
     assert result["quoted_episodes"][0]["open_block"] == 70102
 
 
+@requires_solc
 def test_global_descending_quoting_order_across_segments(tmp_path: Path):
     """
     R14-STOCKBL Round 2 Requirement 1 & 4:
@@ -635,6 +643,7 @@ def test_global_descending_quoting_order_across_segments(tmp_path: Path):
     assert quoted_blocks == [71102, 71302, 71202, 71002]
 
 
+@requires_solc
 def test_cu_truncation_max_excess_le_min_quoted_excess_and_skipped_separation(tmp_path: Path):
     """
     R14-STOCKBL Round 2 Requirement 1 & 4:
@@ -785,6 +794,7 @@ def test_cu_truncation_max_excess_le_min_quoted_excess_and_skipped_separation(tm
     assert min_quoted_excess > 650.0
 
 
+@requires_solc
 def test_anchor_fallback_when_anchors_file_missing(tmp_path: Path):
     """
     R14-STOCKBL Round 2 Requirement 2 & 4:
@@ -854,6 +864,7 @@ def test_anchor_fallback_when_anchors_file_missing(tmp_path: Path):
         assert ep.get("block_timestamp") is not None
 
 
+@requires_solc
 def test_resume_from_does_not_repeat_quoted_episodes(tmp_path: Path):
     """
     R14-STOCKBL Round 2 Requirement 3 & 4:

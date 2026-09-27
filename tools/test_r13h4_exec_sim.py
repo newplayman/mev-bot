@@ -24,8 +24,10 @@ from tools.r13h4_exec_sim import (
     NET_ADDR,
     HARMONIC_ADDR,
 )
+from tools.conftest import requires_solc
 
 
+@requires_solc
 def test_exec_sim_sol_compilation():
     bytecode = get_exec_sim_runtime_bytecode()
     assert bytecode.startswith("0x")

@@ -61,6 +61,7 @@ from tools.test_v2_depth_gate import (
     _v2_v3_candidate,
     _v3_meta,
 )
+from tools.conftest import requires_solc
 
 
 def _make_pool_and_candidate(pool_v2: str, pool_v3: str, open_block: int, episode_id: str):
@@ -77,6 +78,7 @@ def _make_pool_and_candidate(pool_v2: str, pool_v3: str, open_block: int, episod
 # 1. A measured 5% transfer tax excludes the candidate with the exact deficit recorded.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_measured_5pct_transfer_tax_excludes_candidate():
     pool_v2 = "0x" + "aa" * 20
     pool_v3 = "0x" + "bb" * 20
@@ -126,6 +128,7 @@ def _reserves(reserve0: int, reserve1: int) -> str:
 # 2. A measured 0% tax does not block the candidate.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_zero_tax_does_not_block_candidate():
     pool_v2 = "0x" + "cc" * 20
     pool_v3 = "0x" + "dd" * 20
@@ -154,6 +157,7 @@ def test_v2_zero_tax_does_not_block_candidate():
 # 3. sent=0 is TAX_PROBE_FAILED, never treated as "0% tax, safe to pass".
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_sent_zero_is_probe_failed_not_passed():
     pool_v2 = "0x" + "ee" * 20
     pool_v3 = "0x" + "ff11" + "22" * 18
@@ -186,6 +190,7 @@ def test_v2_sent_zero_is_probe_failed_not_passed():
 #    same pool does not double the probe-related call count.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_tax_probe_cache_hit_avoids_repeated_calls():
     pool_v2 = "0x" + "12" * 20
     pool_v3 = "0x" + "34" * 20

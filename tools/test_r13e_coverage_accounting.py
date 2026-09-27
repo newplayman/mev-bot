@@ -30,6 +30,7 @@ from tools.incumbent_realized import parse_receipt_token_deltas_and_volume
 
 
 from tools.solc_resolver import resolve_solc
+from tools.conftest import requires_solc
 
 
 def test_chain_id_from_config():
@@ -41,6 +42,7 @@ def test_chain_id_from_config():
     assert cfg["chain"]["chain_id"] == 4663
 
 
+@requires_solc
 def test_universal_quoter_compilation_and_bytecode():
     solc_path = resolve_solc()
     src_file = ROOT / "contracts" / "UniversalV3Quoter.sol"
