@@ -35,7 +35,7 @@ import resource
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple, Set
-from collections import defaultdict, Counter
+from collections import defaultdict, Counter, OrderedDict
 
 try:
     import tomllib
@@ -63,6 +63,15 @@ DEFAULT_OUTPUT_FILE = ROOT / "reports" / "BSC_FORWARD_ANALYSIS.json"
 DEFAULT_QUOTE_TOKENS_FILE = ROOT / "config" / "bsc_quote_tokens.toml"
 DEFAULT_MIN_BLOCKS = 10000
 DEFAULT_CHUNK_SIZE_SEGMENTS = 5
+# rev73 review fix: was hardcoded to 0 (never exposed on the CLI), which made the
+# carryover-merge below for cyclic-tx settlement a permanent no-op (chunk_max_block
+# - 0 == chunk_max_block, so `bn_val <= settle_threshold` is true for every tx in the
+# chunk by construction, i.e. nothing was ever actually carried into the next chunk).
+# 2000 blocks (~15 min at BSC's ~0.45s/block) matches bsc_realized_arb.py's
+# DEFAULT_CARRYOVER_BLOCKS, sized off the same measured WS-vs-HTTP-whitelist-venue
+# log-arrival delay on this dataset (p90 ~352s / max ~478s, see that module's Pass 0
+# docstring) -- comfortably above the observed max delay.
+DEFAULT_CARRYOVER_BLOCKS = 2000
 
 
 def get_current_rss_mb() -> float:
@@ -337,7 +346,7 @@ def analyze_forward_data(
     quote_tokens_file: Optional[Path] = DEFAULT_QUOTE_TOKENS_FILE,
     chunk_size: Optional[int] = DEFAULT_CHUNK_SIZE_SEGMENTS,
     max_rss_mb: Optional[float] = None,
-    carryover_blocks: int = 0,
+    carryover_blocks: int = DEFAULT_CARRYOVER_BLOCKS,
 ) -> Dict[str, Any]:
     """Performs full forward dataset analysis with memory-bounded streaming/chunking."""
 
@@ -454,8 +463,116 @@ def analyze_forward_data(
     sandwich_actors: Counter = Counter()
     liquidation_events: List[Dict[str, Any]] = []
     liq_actors: Counter = Counter()
-    cyclic_raw_candidates: List[Dict[str, Any]] = []
+    # rev73 review fix: cyclic_raw_candidates is keyed by tx_hash (not a plain list)
+    # so a residual cross-chunk-split tx_hash -- one whose logs are so late that even
+    # the (now-functional) carryover_blocks margin above doesn't merge them into the
+    # same settlement -- overwrites its own prior partial-leg entry instead of adding
+    # a SECOND, separately-counted candidate for the same real transaction. Any
+    # tx_hash settled more than once is additionally recorded in
+    # cross_chunk_split_tx_hashes and excluded entirely below (mirrors
+    # bsc_realized_arb.py's settled_tx_record policy: never guess which partial
+    # view was "more complete", exclude both).
+    cyclic_raw_candidates: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    cyclic_tx_settle_count: Counter = Counter()
     carryover_swap_logs_by_tx: Dict[str, List[Dict[str, Any]]] = {}
+
+    def _settle_cyclic_tx(tx_hash: str, tx_logs: List[Dict[str, Any]]) -> None:
+        """Parses one tx's swap-event legs and records/updates its cyclic-candidate
+        entry. Called once per (chunk, tx_hash) settlement; a tx_hash settled more
+        than once across chunks is a cross-chunk-split residual -- see comment above."""
+        cyclic_tx_settle_count[tx_hash] += 1
+        parsed_swaps = []
+        for l in tx_logs:
+            p_ev = parse_event_log(l)
+            if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
+                parsed_swaps.append(p_ev)
+        if not parsed_swaps:
+            return
+
+        tx_sha = tx_logs[0].get("_topic_set_sha256")
+        if not tx_sha and tx_logs[0].get("blockNumber") is not None:
+            b_val = tx_logs[0].get("blockNumber")
+            bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
+            tx_sha = block_to_sha.get(bn_val)
+        if not tx_sha:
+            tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
+
+        parsed_swaps.sort(
+            key=lambda s: (
+                int(s.get("tx_index", 0) or 0),
+                int(s.get("log_index", 0) or 0),
+            )
+        )
+
+        legs = []
+        for swap in parsed_swaps:
+            p_addr = swap.get("pool", "").lower()
+            meta = pool_meta.get(p_addr)
+            if not meta or not meta.get("token0") or not meta.get("token1"):
+                continue
+            t0 = meta["token0"].lower()
+            t1 = meta["token1"].lower()
+
+            # V2 Swap
+            if "amount0_in" in swap or "amount1_in" in swap:
+                a0_in = swap.get("amount0_in", 0) or 0
+                a1_in = swap.get("amount1_in", 0) or 0
+                a0_out = swap.get("amount0_out", 0) or 0
+                a1_out = swap.get("amount1_out", 0) or 0
+
+                if a0_in > 0 and a1_out > 0:
+                    legs.append({
+                        "pool": p_addr,
+                        "version": "V2",
+                        "token_in": t0,
+                        "amount_in": a0_in,
+                        "token_out": t1,
+                        "amount_out": a1_out,
+                        "swap": swap,
+                    })
+                elif a1_in > 0 and a0_out > 0:
+                    legs.append({
+                        "pool": p_addr,
+                        "version": "V2",
+                        "token_in": t1,
+                        "amount_in": a1_in,
+                        "token_out": t0,
+                        "amount_out": a0_out,
+                        "swap": swap,
+                    })
+            # V3 / PancakeV3 / V4 Swap (signed amounts)
+            elif "amount0" in swap or "amount1" in swap:
+                a0 = swap.get("amount0", 0) or 0
+                a1 = swap.get("amount1", 0) or 0
+
+                if a0 > 0 and a1 < 0:
+                    legs.append({
+                        "pool": p_addr,
+                        "version": swap.get("version", "V3"),
+                        "token_in": t0,
+                        "amount_in": a0,
+                        "token_out": t1,
+                        "amount_out": abs(a1),
+                        "swap": swap,
+                    })
+                elif a0 < 0 and a1 > 0:
+                    legs.append({
+                        "pool": p_addr,
+                        "version": swap.get("version", "V3"),
+                        "token_in": t1,
+                        "amount_in": a1,
+                        "token_out": t0,
+                        "amount_out": abs(a0),
+                        "swap": swap,
+                    })
+
+        is_cyclic = (len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"])
+        cyclic_raw_candidates[tx_hash] = {
+            "tx_hash": tx_hash,
+            "tx_sha": tx_sha,
+            "legs": legs,
+            "is_cyclic": is_cyclic,
+        }
 
     aborted_due_to_max_rss = False
     abort_rss_mb = 0.0
@@ -780,99 +897,7 @@ def analyze_forward_data(
 
         # Process swap transactions to extract cyclic candidate info
         for tx_hash, tx_logs in tx_to_settle.items():
-            parsed_swaps = []
-            for l in tx_logs:
-                p_ev = parse_event_log(l)
-                if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
-                    parsed_swaps.append(p_ev)
-
-            if not parsed_swaps:
-                continue
-
-            tx_sha = tx_logs[0].get("_topic_set_sha256")
-            if not tx_sha and tx_logs[0].get("blockNumber") is not None:
-                b_val = tx_logs[0].get("blockNumber")
-                bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
-                tx_sha = block_to_sha.get(bn_val)
-            if not tx_sha:
-                tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
-
-            parsed_swaps.sort(
-                key=lambda s: (
-                    int(s.get("tx_index", 0) or 0),
-                    int(s.get("log_index", 0) or 0),
-                )
-            )
-
-            legs = []
-            for swap in parsed_swaps:
-                p_addr = swap.get("pool", "").lower()
-                meta = pool_meta.get(p_addr)
-                if not meta or not meta.get("token0") or not meta.get("token1"):
-                    continue
-                t0 = meta["token0"].lower()
-                t1 = meta["token1"].lower()
-
-                # V2 Swap
-                if "amount0_in" in swap or "amount1_in" in swap:
-                    a0_in = swap.get("amount0_in", 0) or 0
-                    a1_in = swap.get("amount1_in", 0) or 0
-                    a0_out = swap.get("amount0_out", 0) or 0
-                    a1_out = swap.get("amount1_out", 0) or 0
-
-                    if a0_in > 0 and a1_out > 0:
-                        legs.append({
-                            "pool": p_addr,
-                            "version": "V2",
-                            "token_in": t0,
-                            "amount_in": a0_in,
-                            "token_out": t1,
-                            "amount_out": a1_out,
-                            "swap": swap,
-                        })
-                    elif a1_in > 0 and a0_out > 0:
-                        legs.append({
-                            "pool": p_addr,
-                            "version": "V2",
-                            "token_in": t1,
-                            "amount_in": a1_in,
-                            "token_out": t0,
-                            "amount_out": a0_out,
-                            "swap": swap,
-                        })
-                # V3 / PancakeV3 / V4 Swap (signed amounts)
-                elif "amount0" in swap or "amount1" in swap:
-                    a0 = swap.get("amount0", 0) or 0
-                    a1 = swap.get("amount1", 0) or 0
-
-                    if a0 > 0 and a1 < 0:
-                        legs.append({
-                            "pool": p_addr,
-                            "version": swap.get("version", "V3"),
-                            "token_in": t0,
-                            "amount_in": a0,
-                            "token_out": t1,
-                            "amount_out": abs(a1),
-                            "swap": swap,
-                        })
-                    elif a0 < 0 and a1 > 0:
-                        legs.append({
-                            "pool": p_addr,
-                            "version": swap.get("version", "V3"),
-                            "token_in": t1,
-                            "amount_in": a1,
-                            "token_out": t0,
-                            "amount_out": abs(a0),
-                            "swap": swap,
-                        })
-
-            is_cyclic = (len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"])
-            cyclic_raw_candidates.append({
-                "tx_hash": tx_hash,
-                "tx_sha": tx_sha,
-                "legs": legs,
-                "is_cyclic": is_cyclic,
-            })
+            _settle_cyclic_tx(tx_hash, tx_logs)
 
         del chunk_swap_logs_by_tx, tx_to_settle
 
@@ -888,53 +913,22 @@ def analyze_forward_data(
     # If aborted with leftover carryover, settle them now
     if carryover_swap_logs_by_tx:
         for tx_hash, tx_logs in carryover_swap_logs_by_tx.items():
-            parsed_swaps = []
-            for l in tx_logs:
-                p_ev = parse_event_log(l)
-                if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
-                    parsed_swaps.append(p_ev)
-            if not parsed_swaps:
-                continue
-            tx_sha = tx_logs[0].get("_topic_set_sha256")
-            if not tx_sha and tx_logs[0].get("blockNumber") is not None:
-                b_val = tx_logs[0].get("blockNumber")
-                bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
-                tx_sha = block_to_sha.get(bn_val)
-            if not tx_sha:
-                tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
-            parsed_swaps.sort(key=lambda s: (int(s.get("tx_index", 0) or 0), int(s.get("log_index", 0) or 0)))
-            legs = []
-            for swap in parsed_swaps:
-                p_addr = swap.get("pool", "").lower()
-                meta = pool_meta.get(p_addr)
-                if not meta or not meta.get("token0") or not meta.get("token1"):
-                    continue
-                t0 = meta["token0"].lower()
-                t1 = meta["token1"].lower()
-                if "amount0_in" in swap or "amount1_in" in swap:
-                    a0_in = swap.get("amount0_in", 0) or 0
-                    a1_in = swap.get("amount1_in", 0) or 0
-                    a0_out = swap.get("amount0_out", 0) or 0
-                    a1_out = swap.get("amount1_out", 0) or 0
-                    if a0_in > 0 and a1_out > 0:
-                        legs.append({"pool": p_addr, "version": "V2", "token_in": t0, "amount_in": a0_in, "token_out": t1, "amount_out": a1_out, "swap": swap})
-                    elif a1_in > 0 and a0_out > 0:
-                        legs.append({"pool": p_addr, "version": "V2", "token_in": t1, "amount_in": a1_in, "token_out": t0, "amount_out": a0_out, "swap": swap})
-                elif "amount0" in swap or "amount1" in swap:
-                    a0 = swap.get("amount0", 0) or 0
-                    a1 = swap.get("amount1", 0) or 0
-                    if a0 > 0 and a1 < 0:
-                        legs.append({"pool": p_addr, "version": swap.get("version", "V3"), "token_in": t0, "amount_in": a0, "token_out": t1, "amount_out": abs(a1), "swap": swap})
-                    elif a0 < 0 and a1 > 0:
-                        legs.append({"pool": p_addr, "version": swap.get("version", "V3"), "token_in": t1, "amount_in": a1, "token_out": t0, "amount_out": abs(a0), "swap": swap})
-            is_cyclic = (len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"])
-            cyclic_raw_candidates.append({
-                "tx_hash": tx_hash,
-                "tx_sha": tx_sha,
-                "legs": legs,
-                "is_cyclic": is_cyclic,
-            })
+            _settle_cyclic_tx(tx_hash, tx_logs)
         carryover_swap_logs_by_tx = {}
+
+    # rev73 review fix: a tx_hash settled more than once (cross_chunk_tx_settle_count > 1)
+    # was seen with only a partial leg list each time (the carryover-merge above only
+    # bridges ONE chunk boundary; a delay exceeding carryover_blocks, or a residual after
+    # a --max-rss-mb abort, can still split a tx across a settlement boundary). Neither
+    # partial view's is_cyclic/legs can be trusted, so -- exactly like
+    # bsc_realized_arb.py's cross_chunk_split_tx_hashes handling -- every such tx_hash is
+    # excluded entirely rather than silently kept under whichever partial view settled
+    # last (which would otherwise both mis-classify a real cyclic-arb tx as non-cyclic,
+    # from an incomplete leg chain, AND drop it from the coverage denominator silently).
+    cross_chunk_split_tx_hashes = {h for h, c in cyclic_tx_settle_count.items() if c > 1}
+    for h in cross_chunk_split_tx_hashes:
+        cyclic_raw_candidates.pop(h, None)
+    cyclic_raw_candidates = list(cyclic_raw_candidates.values())
 
     # Window metrics
     all_blocks_seen = sorted(seen_header_blocks | set(logs_per_block_counter.keys()))
@@ -1419,6 +1413,9 @@ def analyze_forward_data(
             "topic_set_group_list": list(topic_set_groups.values()),
             "per_event_subscription_windows": per_event_subscription_windows,
             "top_50_active_pools": top_50_pools,
+            "chunk_size_segments": effective_chunk_size,
+            "carryover_blocks": carryover_blocks,
+            "cross_chunk_split_tx_count": len(cross_chunk_split_tx_hashes),
         },
         "topic_set_coverage": topic_set_groups,
         "capture_coverage_status": {
@@ -1567,6 +1564,12 @@ def main():
         help="Maximum resident set size in MB; aborts cleanly with partial results if exceeded (default: disabled)",
     )
     parser.add_argument(
+        "--carryover-blocks",
+        type=int,
+        default=DEFAULT_CARRYOVER_BLOCKS,
+        help="Blocks a tx's partial swap logs wait for late HTTP-polled legs before settling (default: 2000)",
+    )
+    parser.add_argument(
         "--include-open",
         action="store_true",
         help="Include unsealed active segments in analysis",
@@ -1607,6 +1610,7 @@ def main():
         quote_tokens_file=quote_tokens_file,
         chunk_size=args.chunk_size,
         max_rss_mb=args.max_rss_mb,
+        carryover_blocks=args.carryover_blocks,
     )
 
     output_file.parent.mkdir(parents=True, exist_ok=True)

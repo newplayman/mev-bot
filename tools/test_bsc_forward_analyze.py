@@ -1927,6 +1927,127 @@ price_usd = 1.0
         self.assertIn("8860", res.stdout)
         self.assertIn("3158", res.stdout)
 
+    # 20. rev73 review fix regression: cyclic-arb tx whose 2 legs are split across a
+    # chunk boundary must be merged by the (now-functional) carryover_blocks margin
+    # and counted exactly once, matching a whole-window (single-chunk) run.
+    def test_cyclic_tx_split_across_chunk_boundary_matches_whole_window(self):
+        """Before this fix, analyze_forward_data()'s carryover_blocks default was
+        hardcoded to 0 (never exposed on the CLI), making the carryover-merge a
+        permanent no-op: chunk_max_block - 0 == chunk_max_block, so every tx in a
+        chunk always looked 'settleable now'. A 2-leg cyclic-arb tx whose legs land
+        in different segment files (a real, measured phenomenon on this dataset --
+        see bsc_realized_arb.py's Pass 0 docstring) would settle each leg alone as a
+        non-cyclic single-leg tx in whichever chunk it appeared, instead of once as
+        a real closed loop. This proves the chunked path now matches whole-window."""
+        wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        tokx = "0xcccc000000000000000000000000000000cccc"
+        pool_a = "0xaaaa000000000000000000000000000000aaaa"
+        pool_b = "0xbbbb000000000000000000000000000000bbbb"
+        meta = {
+            pool_a: {"token0": wbnb, "token1": tokx, "token0_decimals": 18, "token1_decimals": 18, "version": "V2"},
+            pool_b: {"token0": wbnb, "token1": tokx, "token0_decimals": 18, "token1_decimals": 18, "version": "V2"},
+        }
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+
+        def addr_topic(addr: str) -> str:
+            return "0x000000000000000000000000" + addr[2:]
+
+        actor = "0x9999000000000000000000000000000000009999"
+        wbnb_in = 10 * 10**18
+        tokx_out = 6000 * 10**18
+        tokx_in = tokx_out
+        wbnb_out = int(10.5 * 10**18)
+
+        # Leg 1 (pool_a, block 100) lands in segment/chunk 0.
+        seg0 = self._write_segment("seg_cx_0.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 100, "hash": "0x100", "timestamp": "0x65000000"},
+            {"record_type": "log", "blockNumber": 100, "transactionHash": "0xcyclearb",
+             "transactionIndex": 0, "logIndex": 0, "address": pool_a,
+             "topics": [topic_v2_swap, addr_topic(actor), addr_topic(actor)],
+             "data": f"0x{wbnb_in:064x}{0:064x}{0:064x}{tokx_out:064x}"},
+        ])
+        # Leg 2 (pool_b, SAME block 100 -- same tx -- but a late-arriving/HTTP-polled
+        # venue) lands in segment/chunk 1, a separate segment file/chunk from leg 1.
+        seg1 = self._write_segment("seg_cx_1.jsonl.gz.sealed", [
+            {"record_type": "log", "blockNumber": 100, "transactionHash": "0xcyclearb",
+             "transactionIndex": 0, "logIndex": 1, "address": pool_b,
+             "topics": [topic_v2_swap, addr_topic(actor), addr_topic(actor)],
+             "data": f"0x{0:064x}{tokx_in:064x}{wbnb_out:064x}{0:064x}"},
+        ])
+        # A much later filler block/chunk so chunk 1 is not the last chunk (forces
+        # the settle_threshold branch, not the unconditional last-chunk flush).
+        seg2 = self._write_segment("seg_cx_2.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 5000, "hash": "0x5000", "timestamp": "0x65001000"},
+        ])
+        seg_files = [seg0, seg1, seg2]
+
+        report_chunked = analyze_forward_data(
+            segment_files=seg_files, pool_meta=meta, min_blocks=1,
+            data_dir=self.test_dir, quote_tokens_file=None, chunk_size=1,
+        )
+        report_whole = analyze_forward_data(
+            segment_files=seg_files, pool_meta=meta, min_blocks=1,
+            data_dir=self.test_dir, quote_tokens_file=None, chunk_size=10,
+        )
+
+        self.assertEqual(report_chunked["coverage"]["cross_chunk_split_tx_count"], 0)
+        self.assertEqual(
+            report_chunked["incumbent_behavior"]["cyclic_arbitrage"],
+            report_whole["incumbent_behavior"]["cyclic_arbitrage"],
+        )
+        self.assertEqual(report_chunked["incumbent_behavior"]["cyclic_arbitrage"]["candidate_count"], 1)
+
+    # 21. rev73 review fix regression: a tx_hash settled more than once across
+    # non-adjacent chunks (a residual beyond the carryover_blocks margin) must be
+    # excluded entirely, never double-counted or kept under a partial-leg verdict.
+    def test_residual_cross_chunk_split_tx_excluded(self):
+        wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        tokx = "0xcccc000000000000000000000000000000cccc"
+        pool_a = "0xaaaa000000000000000000000000000000aaaa"
+        meta = {pool_a: {"token0": wbnb, "token1": tokx, "token0_decimals": 18, "token1_decimals": 18, "version": "V2"}}
+        topic_v2_swap = get_event_topic("PancakeV2_Swap")
+
+        def addr_topic(addr: str) -> str:
+            return "0x000000000000000000000000" + addr[2:]
+
+        actor = "0x9999000000000000000000000000000000009999"
+        wbnb_in = 10 * 10**18
+        tokx_out = 6000 * 10**18
+
+        # Chunk 0: leg 1 of "0xresid" at block 100.
+        seg0 = self._write_segment("seg_res_0.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 100, "hash": "0x100", "timestamp": "0x65000000"},
+            {"record_type": "log", "blockNumber": 100, "transactionHash": "0xresid",
+             "transactionIndex": 0, "logIndex": 0, "address": pool_a,
+             "topics": [topic_v2_swap, addr_topic(actor), addr_topic(actor)],
+             "data": f"0x{wbnb_in:064x}{0:064x}{0:064x}{tokx_out:064x}"},
+        ])
+        # Chunk 1: a header far enough past block 100 + carryover_blocks (500) that
+        # the carried-over "0xresid" leg 1 settles here alone (single-leg, non-cyclic)
+        # instead of waiting further -- this is the "settled once already" state.
+        seg1 = self._write_segment("seg_res_1.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 700, "hash": "0x700", "timestamp": "0x65000100"},
+        ])
+        # Chunk 2 (last chunk): a second, late-arriving log for the SAME tx_hash
+        # "0xresid" -- e.g. an HTTP-polled venue leg landing hours after the tx was
+        # already settled in chunk 1. Without the fix this silently adds a SECOND,
+        # separately-counted candidate for the same real transaction.
+        seg2 = self._write_segment("seg_res_2.jsonl.gz.sealed", [
+            {"record_type": "log", "blockNumber": 5000, "transactionHash": "0xresid",
+             "transactionIndex": 0, "logIndex": 1, "address": pool_a,
+             "topics": [topic_v2_swap, addr_topic(actor), addr_topic(actor)],
+             "data": f"0x{0:064x}{tokx_out:064x}{wbnb_in:064x}{0:064x}"},
+        ])
+
+        report = analyze_forward_data(
+            segment_files=[seg0, seg1, seg2], pool_meta=meta, min_blocks=1,
+            data_dir=self.test_dir, quote_tokens_file=None, chunk_size=1, carryover_blocks=500,
+        )
+
+        self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 1)
+        for ev in report["incumbent_behavior"]["cyclic_arbitrage"]["events"]:
+            self.assertNotEqual(ev.get("tx_hash"), "0xresid")
+
 
 if __name__ == "__main__":
     unittest.main()

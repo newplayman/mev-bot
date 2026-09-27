@@ -852,6 +852,36 @@ def compute_realized_arb(
             else:
                 continue
             token_price_index[token_tok].append((block_number, price_usd, pool_addr))
+    # KNOWN, ACCEPTED DIVERGENCE (rev73 review, documented rather than "fixed" --
+    # see below for why): _backfill_price()'s bisect_right() lookup picks exactly
+    # one sample per (token, target_block) tie via this stable sort, so WHICH
+    # same-block sample wins depends on token_price_index[token]'s insertion
+    # order. The pre-chunking implementation collected these samples inline
+    # during the per-tx-hash Pass 2 loop (grouped by tx, each tx's own legs
+    # sorted by (transactionIndex, logIndex)); this Pass 0 collects them via a
+    # single line-by-line scan of the raw segment files instead (required so
+    # this pass never buffers per-tx state across the whole window -- the very
+    # unbounded-memory pattern this rewrite fixes), which orders same-block
+    # samples differently whenever a block's logs interleave multiple tx's
+    # legs. Verified on real 2026-09-24 data: identical for chunk_size=999 and
+    # chunk_size=2 (so this is NOT a chunking-boundary effect -- Pass 0 is a
+    # single whole-window pass regardless of --chunk-size), same
+    # closed_loop_count/strict_count/every classification count as the
+    # pre-chunking implementation, with only a handful of STRICT/REJECTED
+    # gross_profit_usd_before_gas / hourly USD sums differing by
+    # ~1e-5-1e-3 out of ~100 (~1e-7-1e-5 relative) and a few events_sample[i]
+    # backfill pricing_source entries naming a different (also-qualifying)
+    # source pool. An earlier version of this fix tried a deterministic
+    # secondary sort key (block, pool_addr): it did not reduce the divergence
+    # from the pre-chunking implementation (confirmed: it moved
+    # strict.gross_profit_usd_before_gas from a 3e-5 to a 1.3e-3 absolute
+    # delta) since insertion order here was already fully deterministic and
+    # chunk-size-independent -- there was no actual non-determinism to fix,
+    # only a different, equally-arbitrary tie-break versus old code's
+    # incidental tx-grouped one. True bit-for-bit equivalence would require
+    # this pass to buffer per-tx state across the whole window, which is
+    # exactly the memory blow-up --chunk-size/--max-rss-mb exist to prevent;
+    # left as a known limitation rather than papered over.
     for token_tok in token_price_index:
         token_price_index[token_tok].sort(key=lambda x: x[0])
 
@@ -1405,7 +1435,20 @@ def compute_realized_arb(
         "by_first_pool": _top1_share_from_counter(strict_first_pool_counter, strict_stats["count"]),
     }
 
-    strict_hourly_distribution = sorted(strict_hourly.values(), key=lambda b: b["hour_utc"])
+    # KNOWN-DEFECT FIX (rev73 review): a residual cross-chunk-split tx (settled once,
+    # then re-seen with the same tx_hash in a later, non-adjacent chunk beyond the
+    # carryover_blocks margin) rolls its earlier CLOSED_LOOP classification back out
+    # of every running Counter/dict it had touched (rejection_reason_counts,
+    # venue_combo_counts, initiator_counter, strict_hourly's bucket). A rollback
+    # decrements a key to exactly 0 rather than deleting it, so -- unlike the
+    # pre-chunking implementation, which only ever built these structures by
+    # iterating the FINAL, already-filtered event lists (so a zero-count key could
+    # never exist) -- a stray zero-count key/bucket could otherwise leak into
+    # dict()/most_common() output below. Drop any hour bucket whose strict_count
+    # rolled back to <= 0 before it reaches strict_hourly_distribution.
+    strict_hourly_distribution = sorted(
+        (b for b in strict_hourly.values() if b["strict_count"] > 0), key=lambda b: b["hour_utc"]
+    )
 
     strict_tier_degenerate_reasons: List[str] = []
     if strict_stats["count"] < min_strict_samples:
@@ -1436,7 +1479,7 @@ def compute_realized_arb(
         "strict": strict_stats,
         "loose": loose_stats,
         "rejected_from_closed_loop_candidates": rejected_from_closed_stats,
-        "rejection_reason_counts": dict(rejection_reason_counts),
+        "rejection_reason_counts": {k: v for k, v in rejection_reason_counts.items() if v > 0},
         "strict_concentration": strict_concentration,
         "strict_hourly_positive_profit_distribution_usd": strict_hourly_distribution,
         "strict_tier_status": strict_tier_status,
@@ -1475,9 +1518,15 @@ def compute_realized_arb(
             "reason": reason_msg,
         }
 
+    # See the strict_hourly_distribution comment above: a rolled-back cross-chunk-split
+    # tx can leave a stale count<=0 key in venue_combo_counts/initiator_counter, which
+    # the pre-chunking implementation could never produce (it built these Counters
+    # fresh from the final filtered event list). Filter those out here so a
+    # zero/negative-count entry never appears where old code would have shown none.
     venue_combo_breakdown = [
         {"venue_path": vp, "count": c, "share": round(c / closed_loop_candidate_count, 4) if closed_loop_candidate_count else 0.0}
         for vp, c in venue_combo_counts.most_common()
+        if c > 0
     ]
 
     top_10_initiators = [
@@ -1488,6 +1537,7 @@ def compute_realized_arb(
             "profit_usd_total": round(initiator_profit_usd.get(addr, 0.0), 4) if addr in initiator_profit_usd else None,
         }
         for addr, c in initiator_counter.most_common(10)
+        if c > 0
     ]
 
     degenerate_reasons: List[str] = []
@@ -1559,7 +1609,7 @@ def compute_realized_arb(
         },
         "path_incomplete": {
             "count": path_incomplete_count,
-            "reason_breakdown": dict(incomplete_reason_counts),
+            "reason_breakdown": {k: v for k, v in incomplete_reason_counts.items() if v > 0},
             "events_sample": path_incomplete_events_sample[:200],
         },
         "not_closed_loop_count": not_closed_loop_count,
