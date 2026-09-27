@@ -22,7 +22,7 @@
 | `ats-notify@.service` | oneshot template | U26D | 被其余单元的 `OnFailure=ats-notify@%n.service` 触发，写 `~/r14_artifacts/alerts.log`（R18-O1 新增） |
 | `../../systemd/ats-radar.service` | resident (simple) | **不安装** | **已弃用**（见文件内头部注释：`radar_scheduler.run_cycle()` 无输入，产出空报告）；仅作历史记录保留，R18 runbook 不安装它 |
 
-Ohio（ARM64 VPS）上跑的是 RH shadow runner（`tools/shadow/...`，由其他工程师在 `r18/shadow-core` 等分支上改动，本 PR 不涉及其代码），**以会话模式（每交易日 13:25–20:05 UTC）用前台/nohup 方式手动启停，不通过 systemd 常驻**——原因和确切启动参数见 `deploy/R18_RUNBOOK_CN.md` O2 一节；Ohio 上没有 solc，shadow runner 用 `--bytecode-dir`。
+Ohio（ARM64 VPS）上跑的是 RH shadow runner（`tools/shadow/...`，由其他工程师在 PR #59 `r18/shadow-core` 及在其上 stacked 的 PR #60 `r18/shadow-c45` 上改动，本 PR 不涉及其代码，且部署只能在这两个 PR 都合并后进行——见 `deploy/R18_RUNBOOK_CN.md` §3.0 合并顺序），**以会话模式（每交易日 13:25–20:05 UTC）用前台/nohup 方式手动启停，不通过 systemd 常驻**——原因和确切启动参数见 `deploy/R18_RUNBOOK_CN.md` O2 一节；Ohio 上没有 solc，shadow runner 用 `--bytecode-dir`。
 
 ## 2. 关键单元特性
 

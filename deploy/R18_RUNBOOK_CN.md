@@ -326,35 +326,103 @@ du -sh ~/mev-bot/data/bsc_forward/* 2>/dev/null
 
 ## 3. O2：Ohio 部署与会话化运行
 
-### 3.1 前提：哪些参数已经能用，哪些还在等 R18 PR
+### 3.0 合并顺序（先决条件，必读）
 
-以 `main@5b25785`（本 PR 的基线）为准，`tools/shadow/runner.py` 现有的 CLI 参数：
+- **PR #58**（`r18/ops-units`，本文件所在分支）：运维文档/单元文件对齐，不依赖 #59/#60 的代码，**可以随时合并**。
+- **PR #59**（`r18/shadow-core`）：C1（收敛判定修正）+ C2（报价异步化：`--async-quoting`/`--no-async-quoting`、`--quote-queue-maxsize`、`--quote-worker-threads`、`--max-quote-lag-blocks`、`--signals-jsonl`）+ C3（RU 节流与计量：`--ru-budget-per-hour`、`--ru-meter-flush-interval-seconds`、`--log-stall-seconds`）。
+- **PR #60**（`r18/shadow-c45`，stacked on #59）：C4（净利口径：`--market-refs-refresh-interval-seconds`）+ C5（`run_summary.json`、`block_arrivals.jsonl`、`tools/shadow/sensitivity.py`、`tools/shadow/daily_report.py`）+ C6（runner 内联 `feed_offset_check.jsonl` 校验）+ Q1 审查修复（有效样本/敏感性表按 `ru_degrade_level_at_detection` 拆分 healthy/degraded，绝不混算作为 GO/NO-GO 依据）。**必须先合并 #59，再合并 #60**（#60 的分支就建在 #59 之上）。
+- **只有 #59 与 #60 都合并到 Ohio 实际要跑的 commit 之后，才能启动 §3.3 的正式采样会话。** 若到 9/28 13:00 UTC 仍未合并，走 §3.7"如果来不及"。
 
-| 参数 | 状态 |
-|---|---|
-| `--block-clock feed` | 已可用（main 已有，默认值就是 `feed`） |
-| `--quote-block-ref-mode number` | 已可用（main 已有，默认值就是 `number`） |
-| `--quote-mode rpc` | 已可用（main 已有，默认值就是 `rpc`） |
-| `--bytecode-dir <dir>` | 已可用（R16-SHADOWBC，Ohio ARM64 无 solc 必须用它） |
-| `--ru-budget-per-hour 80000` | **需 R18 PR 合入后可用**（C3，main 上尚不存在这个参数；合入前不要在命令行里加它，加了会因未知参数直接报错退出） |
-| `--max-quote-lag-blocks 3` | **需 R18 PR 合入后可用**（C2，同上） |
+### 3.1 #59+#60 合并后可用的完整 flag / 工具清单
 
-**在 C2/C3 合入之前启动 Ohio shadow**：先按 T0 第 1.5 步确认 Ohio 当前实际在跑的完整命令行（`t0_shadow_proc_ohio.txt`），只在那份实际命令行基础上叠加已确认可用的参数（`--block-clock`/`--quote-block-ref-mode`/`--quote-mode`/`--bytecode-dir`，如果原来就没有就不用加，它们的默认值已经是 dispatch 要求的值），**不要**加 `--ru-budget-per-hour`/`--max-quote-lag-blocks`，直到主脑确认对应 PR 已合并到这台机器要跑的 commit。C2/C3 合入后，回到这一节把这两个参数按 §3.2 的示例加上。
+| 参数 / 产物 | 默认值 | 来源 | 作用 |
+|---|---|---|---|
+| `--block-clock feed` | `feed` | main（R17-SHADOW-FEEDCLOCK，已有） | 块时钟用免费 RH sequencer feed，不用计费的 Chainstack newHeads |
+| `--quote-block-ref-mode number` | `number` | main（R17-SHADOW-403-FIX，已有） | eth_call 用 `{"blockNumber": hex(n)}`，免费档 Chainstack 对 `blockHash` 会 403 |
+| `--quote-mode rpc` | `rpc` | main（R16-LOCALQUOTE，已有） | 本轮不启用 `local`（V3 tick 解析未修，dispatch M2） |
+| `--bytecode-dir <dir>` | 无（`None`） | main（R16-SHADOWBC，已有） | Ohio ARM64 无 solc，走预编译字节码，设置 `RH_BYTECODE_DIR` |
+| `--ru-budget-per-hour` | `80000` | **PR #59**（C3） | 每小时 RU 令牌桶预算；超预算按顺序降级：① 关闭收尾 tx sender 查询 → ② 报价阈值提到 1.5× hurdle_bps；`logs` 订阅永不关闭。传 `<=0` 关闭预算强制（RU 仍会计量） |
+| `--ru-meter-flush-interval-seconds` | `60.0` | **PR #59**（C3） | 每隔这么久向 `<out目录>/ru_meter.jsonl` 追加一行估算+累计值 |
+| `--max-quote-lag-blocks` | `3` | **PR #59**（C2） | 出队时 `feed_head - signal.block` 超过此值直接丢弃不报价，计入 `signals_dropped_stale`，仍写入 `--signals-jsonl` |
+| `--async-quoting` / `--no-async-quoting` | 开启（`--async-quoting`） | **PR #59**（C2/H2） | 报价走有界队列+线程池，不阻塞 WS 帧处理；**正式会话不要传 `--no-async-quoting`** |
+| `--quote-queue-maxsize` | `256` | **PR #59**（C2） | 异步报价队列容量，满了丢弃并计入 `signals_dropped_queue_full` |
+| `--quote-worker-threads` | `4` | **PR #59**（C2） | 报价线程池大小（只跑阻塞的 eth_call，状态变更仍在主线程） |
+| `--signals-jsonl` | `<out目录>/dropped_signals.jsonl` | **PR #59**（C2） | 被丢弃信号的落盘位置，一般不用手动传 |
+| `--log-stall-seconds` | `DEFAULT_LOG_STALL_SECONDS`（见 `pipeline.py`，必须大于 `ws_feed.py` 的 ping 间隔+超时之和） | **PR #59**（C1/H4 follow-up） | 冷池 log 时钟长时间不推进且队列为空、feed 健康时，超时清理回退到 `feed_head` |
+| `--market-refs-refresh-interval-seconds` | `60.0` | **PR #60**（C4/M1） | `base_fee_wei`/`eth_price_usd` 每隔这么久刷新一次，不再整轮固定；传 `<=0` 关闭（恢复 C4 前行为） |
+| `run_summary.json`（自动写） | `<out目录>/run_summary.json` | **PR #60**（C5） | 会话结束（含 `--max-runtime-seconds` 到期或中断）时落盘完整 stats，供 `daily_report.py` 用 |
+| `block_arrivals.jsonl`（自动写） | `<out目录>/block_arrivals.jsonl` | **PR #60**（C5） | 每个块在各口径下的首次到达时间，供 `sensitivity.py` 零 RPC 重放 |
+| `feed_offset_check.jsonl`（runner 内联，自动写） | `<out目录>/feed_offset_check.jsonl`，仅当 `--block-clock feed` | **PR #60**（C6） | runner 自己也做 seq_feed↔logs 逐笔 offset 比对，不止 §3.2 的独立冒烟工具 |
+| `tools/shadow/sensitivity.py` | `--run-dir <目录>`（必填），`--submit-latency-ms` 可重复传（默认 12/30/60/100/250ms） | **PR #60**（C5，Q1 审查） | 零 RPC 重判 WIN/LOSE/TIE；healthy（`ru_degrade_level_at_detection==0`）与 degraded 分开统计，绝不混入同一 headline |
+| `tools/shadow/daily_report.py` | `--run-dir <目录>`（必填） | **PR #60**（C5，Q1 审查） | 汇总有效样本、RU 用量、STILL_OPEN 理由、敏感性表；headline 只读 `valid_ratio_level0` |
+| `tools/shadow/feed_offset_smoke.py` | `--minutes 10 --max-log-pushes 6000` | main（已有，PR #57） | 独立冒烟：只测 seq_feed↔logs 对齐率，不产出 shadow 单，见 §3.2 |
 
-`tools/shadow/sensitivity.py`（C5，敏感性分析）和 `tools/shadow/daily_report.py`（C5，日报生成器）**在 `main@5b25785` 上均不存在**——同样需 R18 PR 合入后可用。§3.3"每日收尾"里标注了对应占位。
+### 3.2 会话前 20 分钟冒烟（[Ohio]，13:00–13:20 UTC）
 
-### 3.2 [Ohio] 启动一个交易日会话（13:25–20:05 UTC）
+目的：在 13:25 正式会话前，用当天真实网络条件验证 §3.1 里新增参数确实达标，而不是等正式会话跑坏了才发现。分两段，各 10 分钟。
+
+**第一段（13:00–13:10 UTC）：独立 offset 冒烟**
 
 ```bash
 cd ~/mev-bot
-git fetch origin && git log -1 --oneline   # 确认 commit 与 T0/主脑要求的一致
+SMOKE_DIR=~/shadow_runs/$(date -u +%Y%m%d)_presmoke_offset
+python3 -m tools.shadow.feed_offset_smoke \
+  --registry-file        <T0_确认_registry_file_path> \
+  --liquidity-state-file <T0_确认_liquidity_state_file_path> \
+  --secrets-file         <T0_确认_secrets_file_path> \
+  --out                  "$SMOKE_DIR" \
+  --minutes 10 --max-log-pushes 6000
+echo "exit code: $?"   # 0 = 达标；2 = 未达标
+```
+
+**通过标准**（dispatch §C6）：`$SMOKE_DIR/feed_offset_smoke_summary.json` 里 `alignment_ok: true`（即 `alignment_rate_pct >= 99.0` 且 `offset_check.alert == false`）。
+
+**第二段（13:10–13:20 UTC）：正式参数下的短会话冒烟**
+
+```bash
+SMOKE_DIR2=~/shadow_runs/$(date -u +%Y%m%d)_presmoke_session
+mkdir -p "$SMOKE_DIR2"
+python3 -u -m tools.shadow.runner \
+  --registry-file        <T0_确认_registry_file_path> \
+  --liquidity-state-file <T0_确认_liquidity_state_file_path> \
+  --secrets-file         <T0_确认_secrets_file_path> \
+  --out                  "$SMOKE_DIR2/shadow_orders.jsonl" \
+  --max-runtime-seconds  600 \
+  --cu-budget            <T0_确认_或主脑给定的cu预算> \
+  --bytecode-dir          <T0_确认_bytecode_dir_path> \
+  --block-clock           feed \
+  --quote-block-ref-mode  number \
+  --quote-mode            rpc \
+  --ru-budget-per-hour    80000 \
+  --max-quote-lag-blocks  3 \
+  --run-id                "$(date -u +%Y%m%d)_presmoke" \
+  2>&1 | tee "$SMOKE_DIR2/nohup.log"
+```
+
+**通过标准**（对照 dispatch §C3 验收和 §3.6 盘中巡检同一批门槛，按 10 分钟折算）：
+
+- **403 占比 < 2%**：`nohup.log` 结尾一行 `quote_fail_reasons={...}` 里 `403`/`HTTP_403` 类原因占比；
+- **RU/小时估算 ≤ 80,000**：取 `$SMOKE_DIR2/ru_meter.jsonl` 最后一行 `cumulative_ru_estimate`，按 10 分钟运行折算成小时（× 6）；
+- **报价队列 p99 ≤ 100**：`nohup.log` 结尾一行 `quote_queue_depth_p99=...`；
+- **feed offset 对齐率 ≥ 99%**：本段 runner 自身在 `--block-clock feed` 下也会写 `$SMOKE_DIR2/feed_offset_check.jsonl`，`nohup.log` 里 `feed_offset_check summary={...}` 的 `alignment_rate` 应与第一段结果互相印证。
+
+任一项不达标：**不要**按 §3.3 启动正式会话；先按 C3 降级顺序排查（① 关收尾 tx 查询 → ② 阈值 1.5×）或通知主脑，除非改走 §3.7 的 fallback。
+
+### 3.3 [Ohio] 正式会话（13:25–20:05 UTC）
+
+```bash
+cd ~/mev-bot
+git fetch origin && git log -1 --oneline
+# 确认这个 commit 已经同时包含 #59（r18/shadow-core）和 #60（r18/shadow-c45），
+# 否则回到 §3.0 判断是否需要走 §3.7 的 fallback。
 
 DATE=$(date -u +%Y%m%d)
 SESSION_DIR=~/shadow_runs/${DATE}_S1   # S2/S3 按当天第几个会话手工改序号
 mkdir -p "$SESSION_DIR"
 
-# <T0_确认>：--registry-file / --liquidity-state-file / --secrets-file 用
-# T0 第 1.5 步记录的、Ohio 当前实际使用的路径，不要照抄 U26D 的路径。
+# <T0_确认>：--registry-file / --liquidity-state-file / --secrets-file /
+# --bytecode-dir / --cu-budget 用 T0 第 1.5 步记录的、Ohio 当前实际使用的
+# 路径/预算，不要照抄 U26D 的路径。
 nohup python3 -u -m tools.shadow.runner \
   --registry-file        <T0_确认_registry_file_path> \
   --liquidity-state-file <T0_确认_liquidity_state_file_path> \
@@ -366,6 +434,8 @@ nohup python3 -u -m tools.shadow.runner \
   --block-clock           feed \
   --quote-block-ref-mode  number \
   --quote-mode            rpc \
+  --ru-budget-per-hour    80000 \
+  --max-quote-lag-blocks  3 \
   --run-id                "${DATE}_S1" \
   > "$SESSION_DIR/nohup.log" 2>&1 &
 
@@ -373,78 +443,92 @@ echo $! > "$SESSION_DIR/runner.pid"
 echo "started shadow runner pid=$(cat "$SESSION_DIR/runner.pid"), output dir=$SESSION_DIR"
 ```
 
-**C2/C3 合入之后**，在上面的参数列表里加上：
+`--max-runtime-seconds 24300` = 6 小时 45 分钟（13:25–20:05 UTC），比目标时段略宽松几分钟，实际由下面的 SIGTERM 主动停止来控制真实收盘时间；如果 dispatch 或主脑给出更精确的秒数，以那个为准。`--async-quoting`/`--quote-queue-maxsize`/`--quote-worker-threads`/`--signals-jsonl`/`--log-stall-seconds`/`--ru-meter-flush-interval-seconds`/`--market-refs-refresh-interval-seconds` 均保持默认值即可，不需要在命令行里显式传（§3.1 表格列出的默认值就是 dispatch 要求的值）。
 
-```bash
-  --ru-budget-per-hour    80000 \
-  --max-quote-lag-blocks  3 \
-```
-
-`--max-runtime-seconds 24300` = 6 小时 45 分钟（13:25–20:05 UTC），比目标时段略宽松几分钟，实际由下面的 SIGTERM 主动停止来控制真实收盘时间；如果 dispatch 或主脑给出更精确的秒数，以那个为准。
-
-### 3.3 [Ohio] 收盘：优雅停止（SIGTERM，落盘挂起的 watch）
+### 3.4 [Ohio] 收盘：优雅停止（SIGTERM，落盘挂起的 watch）
 
 ```bash
 SESSION_DIR=~/shadow_runs/$(date -u +%Y%m%d)_S1   # 换成实际的会话目录
 kill -TERM "$(cat "$SESSION_DIR/runner.pid")"
 
-# 等待进程真正退出（run_forward 的 finally 块会 flush closing watches / 落盘）
+# 等待进程真正退出（finally 块会 drain 报价队列、flush closing watches、
+# 写 run_summary.json，再落盘）
 while kill -0 "$(cat "$SESSION_DIR/runner.pid")" 2>/dev/null; do
   sleep 2
 done
 echo "shadow runner stopped cleanly"
-tail -20 "$SESSION_DIR/nohup.log"
+tail -30 "$SESSION_DIR/nohup.log"
+ls -la "$SESSION_DIR"   # 期望看到 run_summary.json / block_arrivals.jsonl / ru_meter.jsonl / feed_offset_check.jsonl 都已生成
 ```
 
-**不要用 `kill -9`**——SIGTERM 才会走优雅停机路径（挂起的 closing watch 落盘、必要的输出文件收尾）；`kill -9` 对 shadow runner 的影响不在本 PR 审计范围内（`tools/shadow/*` 由其他工程师并行改动），但基于同类"硬杀导致数据不完整"的教训（本 PR 修的 BSC 段截断问题就是这一类），一律用 SIGTERM。
+**不要用 `kill -9`**——SIGTERM 才会走优雅停机路径（drain 报价队列 → 挂起的 closing watch 落盘 → 写 `run_summary.json` → 关闭输出文件）；基于同类"硬杀导致数据不完整"的教训（本仓库修过的 BSC 段截断问题就是这一类），一律用 SIGTERM，绝不用 `kill -9`。
 
-### 3.4 [U26D] 拉回数据 + 日报
+### 3.5 [U26D] 拉回数据 + 敏感性分析 + 日报 + 提交报告摘要
 
 ```bash
-# Ohio -> U26D，按 U26D 实际可用的传输方式（scp/rsync，示例用 rsync）；
-# <OHIO_HOST> 换成 T0 记录里的实际主机名/IP。
+# Ohio -> U26D，按 U26D 实际可用的传输方式（示例用 rsync）；
+# <OHIO_HOST> 换成 T0 记录里的实际主机名/IP（此处用 ssh config 别名 ohio 示意）。
 rsync -avz ohio:~/shadow_runs/$(date -u +%Y%m%d)_S1/ \
   ~/mev-bot/shadow_runs_pulled/$(date -u +%Y%m%d)_S1/
 
 cd ~/mev-bot
-# tools/shadow/daily_report.py 是 C5 交付物，main@5b25785 上尚不存在：
-if [ -f tools/shadow/daily_report.py ]; then
-  python3 -m tools.shadow.daily_report \
-    --session-dir shadow_runs_pulled/$(date -u +%Y%m%d)_S1 \
-    --out reports/r18/$(date -u +%Y%m%d)_S1_daily_report
-else
-  echo "tools/shadow/daily_report.py 不存在 -- 需 R18 PR (C5) 合入后可用；" \
-       "本次先只做数据拉回，日报手工/延后生成" \
-       | tee -a ~/r14_artifacts/r18/o2_pending_c5.txt
-fi
+RUN_DIR=shadow_runs_pulled/$(date -u +%Y%m%d)_S1
+
+python3 -m tools.shadow.sensitivity --run-dir "$RUN_DIR"
+python3 -m tools.shadow.daily_report --run-dir "$RUN_DIR"
+# 上面两条各自默认写 $RUN_DIR/sensitivity.{json,md} 和 $RUN_DIR/daily_report.{json,md}；
+# daily_report.py 会自动复用已存在的 sensitivity.json，不重复计算。
 ```
 
-日报摘要（不含原始数据）按 dispatch 要求提交到仓库 `reports/r18/`：
+**只提交报告摘要（json/md），绝不提交原始 jsonl**，走独立分支 + PR（不要直接 push 到 `main`）：
 
 ```bash
-git add reports/r18/
-git status   # 确认没有把原始 shadow_orders.jsonl 之类的大文件/敏感数据带进来
-git commit -m "R18-O2: daily report for $(date -u +%Y%m%d) S1"
-git push
+cd ~/mev-bot
+REPORT_DATE=$(date -u +%Y%m%d)
+REPORT_DIR="reports/r18/${REPORT_DATE}"
+mkdir -p "$REPORT_DIR"
+cp "$RUN_DIR/sensitivity.json"   "$REPORT_DIR/${REPORT_DATE}_S1_sensitivity.json"
+cp "$RUN_DIR/sensitivity.md"     "$REPORT_DIR/${REPORT_DATE}_S1_sensitivity.md"
+cp "$RUN_DIR/daily_report.json"  "$REPORT_DIR/${REPORT_DATE}_S1_daily_report.json"
+cp "$RUN_DIR/daily_report.md"    "$REPORT_DIR/${REPORT_DATE}_S1_daily_report.md"
+
+git checkout -b "report/r18-${REPORT_DATE}-s1"
+git add "$REPORT_DIR"
+git status   # 逐行确认：只有上面 4 个 json/md 文件，没有 shadow_orders.jsonl / .live_reconcile.jsonl /
+             # block_arrivals.jsonl / ru_meter.jsonl / feed_offset_check.jsonl 等任何原始数据
+git commit -m "R18-O2: daily report for ${REPORT_DATE} S1"
+git push -u origin "report/r18-${REPORT_DATE}-s1"
+# 然后开 PR 合入 main（不要在本步骤直接合并）。
 ```
 
-**回滚**：如果误提交了不该进仓库的原始数据，`git reset --soft HEAD~1` 撤销这次 commit（**没有 push 之前**）；已经 push 的话，联系主脑决定是否需要 `git revert`（历史记录里仍会保留过 blob，敏感数据要单独处理，不是简单 revert 能解决的——所以第一步的 `git status` 检查很重要）。
+**回滚**：如果误提交了不该进仓库的原始数据，未 push 之前 `git reset --soft HEAD~1` 撤销；已经 push 到这条报告分支但 PR 未合并，直接改分支重新提交即可；已合并到 main 才发现，联系主脑决定是否需要 `git revert`（历史记录里仍会保留过 blob，敏感数据要单独处理）。
 
-### 3.5 [Ohio] 盘中巡检（每 60 分钟）
+### 3.6 [Ohio] 盘中巡检（每 60 分钟）
 
 ```bash
 SESSION_DIR=~/shadow_runs/$(date -u +%Y%m%d)_S1
-tail -c 4000 "$SESSION_DIR"/ru_meter.jsonl 2>/dev/null || \
-  echo "ru_meter.jsonl 不存在 -- 需 R18 PR (C3) 合入后可用，本轮先靠 nohup.log 里的 http 请求计数估算"
+tail -c 4000 "$SESSION_DIR"/ru_meter.jsonl
 grep -o '"quote_fail_reasons":[^}]*}' "$SESSION_DIR/nohup.log" | tail -1
+grep -o 'quote_queue_depth_p99=[0-9]*' "$SESSION_DIR/nohup.log" | tail -1
+grep -o '"ru_degradations":[^}]*}' "$SESSION_DIR/nohup.log" | tail -1
 ```
 
-触发条件（任一满足，立即降级/暂停并通知主脑，具体动作见 `docs/r18/DISPATCH_R18_CN.md` C3 的降级顺序）：
-- 403 占比 > 5%
-- RU 超预算 20%（`--ru-budget-per-hour` 合入前，用 nohup.log 里的请求计数手工估算作为替代信号）
-- 队列 p99 > 100（`quote_queue_depth_p50/p99` 是 C2 交付物，合入前这一项暂不可判断，改为观察 `nohup.log` 有没有明显的报价延迟/阻塞迹象）
+触发条件（任一满足，立即降级/暂停并通知主脑，降级动作见 `docs/r18/DISPATCH_R18_CN.md` C3）：
+- 403 占比 > 5%（`quote_fail_reasons` 里 403 类原因 / 总失败数）；
+- RU 超预算 20%（`ru_meter.jsonl` 最后一行 `cumulative_ru_estimate` 折算成当前小时估算，超过 `80000 × 1.2`）；
+- 队列 p99 > 100（`quote_queue_depth_p99`，来自 `--async-quoting` 的统计，会话结束时也会打印一次）。
 
-**回滚 / 降级**：手工 `kill -TERM` 停止当前会话（同 §3.3），记录停止原因，等对应 PR 修复/参数调整后再重新按 §3.2 启动。
+**回滚 / 降级**：手工 `kill -TERM` 停止当前会话（同 §3.4），记录停止原因；C3 的自动降级（关闭收尾 tx 查询 → 阈值 1.5×）已经在 `--ru-budget-per-hour` 超预算时自动触发并写日志，巡检只是二次确认，不需要人工重复执行降级动作，除非自动降级仍未压住上述任一门槛。
+
+### 3.7 如果来不及：#59/#60 在 9/28 13:00 UTC 前仍未合并
+
+不要空等——按 dispatch §0 的原则（"宁可少一个样本，也不要一个不可复判的样本"）和 §1 时间线（"C1–C4 若未通过验收，S1 仍照跑，以采集原始记录为主"）执行：
+
+1. **用当前 `main`（不含 #59/#60）的 shadow build 原样跑 S1**，不要在命令行里加任何 `main` 上不存在的参数（`--ru-budget-per-hour`、`--max-quote-lag-blocks`、`--log-stall-seconds`、`--async-quoting`、`--quote-queue-maxsize`、`--quote-worker-threads`、`--signals-jsonl`、`--market-refs-refresh-interval-seconds` 一律不传，传了会因未知参数直接报错退出）——只用 §3.1 表格里标注"main（已有）"的那几项（`--block-clock feed`、`--quote-block-ref-mode number`、`--quote-mode rpc`、`--bytecode-dir`），其余沿用 T0 第 1.5 步记录的 Ohio 实际命令行。
+2. **明确标注本次 S1 的判定结果已知偏乐观、必须离线重判**：main 版本仍带有 dispatch §5 审计的 H1（延后判定可把 LOSE 判成 WIN）、H2/H4（时间戳与积压导致的 STILL_OPEN 误判）、H3（RU 浪费/403）等系统性偏差，**这次采到的 WIN/LOSE/TIE 和有效样本占比不能直接用于 §6 的 GO/NO-GO 判断**，必须在 #59/#60 合并后，用当次会话保留的原始 jsonl 重新走一遍（`sensitivity.py`/`daily_report.py` 在 main 上不存在，无法当场生成日报，只能事后补跑）。
+3. **原始日志必须完整保留，不得覆盖或提前清理**：`shadow_orders.jsonl`（含所有 rotated 分片）、`<out>.live_reconcile.jsonl`、`dropped_signals.jsonl`（如果有）、`nohup.log`，以及 main 版本本身就会写的任何输出，一律原样 rsync 回 U26D 并额外备份一份（例如 `~/r14_artifacts/r18/s1_main_fallback_raw_$(date -u +%Y%m%d)/`），**不要**因为当天生成不了 `daily_report.md` 就删除或用后续会话覆盖这批原始文件。
+4. 在提交给主脑的当日纪要里明确写明："本次 S1 使用 main（#59/#60 未合并）跑出，判定结果已知偏乐观，待 #59/#60 合并后离线重判"，避免被误当成正式门槛数据使用。
+5. #59/#60 一旦合并，立即按 §3.5 用保留的原始目录补跑 `sensitivity.py` + `daily_report.py`，把重判后的报告摘要提交到 `reports/r18/<date>/`，并在提交信息里注明"离线重判，原始数据采集于 main（#59/#60 未合并前）"。
 
 ---
 
@@ -458,8 +542,8 @@ grep -o '"quote_fail_reasons":[^}]*}' "$SESSION_DIR/nohup.log" | tail -1
 | `ats-radar.service` 停用 | `systemctl --user enable --now ats-radar.service`（不建议，见文件头部弃用说明） |
 | `bsc-radar.toml` 端口改动 | `git checkout <old_commit> -- config/bsc-radar.toml`，或手工改回 `8788`（需说明原因） |
 | 新启用的单元/定时器 | 逐个 `systemctl --user disable --now <unit>` |
-| Ohio shadow 会话 | `kill -TERM` 停止（§3.3），不留后台进程 |
-| 误提交的 `reports/r18/` 内容 | 未 push：`git reset --soft HEAD~1`；已 push：联系主脑，按需 `git revert` 并评估敏感数据处理 |
+| Ohio shadow 会话 | `kill -TERM` 停止（§3.4），不留后台进程 |
+| 误提交的 `reports/r18/` 内容 | 未 push：`git reset --soft HEAD~1`；已 push 到报告分支但未合并：直接改分支重提；已合并到 main：联系主脑，按需 `git revert` 并评估敏感数据处理 |
 
 ---
 
@@ -467,4 +551,5 @@ grep -o '"quote_fail_reasons":[^}]*}' "$SESSION_DIR/nohup.log" | tail -1
 
 - 本文件由无法登录 U26D/Ohio 的云端编码 agent 撰写：所有涉及"这台机器上到底在跑什么"的判断（真实工作目录、bsc-radar 端口是否真的有人在监听、Ohio 当前的确切命令行）都必须以 T0 盘点的**实际输出**为准，本文件里的示例路径/命令只是脚手架，不是确定值。
 - `systemd-analyze --user verify`（带 `--user`）在编写本 PR 的容器环境里不可用（没有可用的 `systemd --user` D-Bus 会话，`Failed to connect to bus`）；改用不带 `--user` 的系统模式 `systemd-analyze verify` 对全部 15 个单元文件做了语法/结构校验，全部通过（rc=0，无警告）。这**不等价于**在真实 `systemd --user` 实例上跑过 `daemon-reload` 或实际启动/`OnFailure=`/定时器触发验证——U26D 上这些都要按 §2.2/§2.8-2.10 重新跑一遍，不能假设本 PR 已经验证过运行时行为。
-- C2/C3/C5 的具体参数名/字段名以 `docs/r18/DISPATCH_R18_CN.md` 为准；如果对应 PR 合入时实际参数名与本文件不一致（比如改了个字符），以 PR 实际代码为准，本文件需要跟着更新。
+- §3 的 flag 名称/默认值已对照 PR #59（`r18/shadow-core`）与 PR #60（`r18/shadow-c45`，stacked on #59）的实际 `tools/shadow/runner.py`/`sensitivity.py`/`daily_report.py`/`feed_offset_smoke.py` 代码逐条核对（而非转抄 dispatch 文字），但如果这两个 PR 在合并前又被改动（比如参数改名、默认值调整），**以合并到 Ohio 实际要跑的 commit 上的代码为准**，本文件需要跟着更新，不要机械照抄。
+- §3.7 的 fallback 路径本身未在真实 Ohio 环境验证过（云端 agent 够不到 Ohio）；`main`（不含 #59/#60）版本能否顺利跑满 6 小时 45 分钟、原始文件是否齐全，需要执行方在现场确认。
