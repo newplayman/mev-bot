@@ -43,15 +43,49 @@ _handle_frame() is pure (no I/O, no sleeps) and fully unit-testable against
 recorded frames; run_forever() is the thin asyncio driver around it, with
 websockets imported lazily so importing this module for its pure pieces
 never requires the dependency installed.
+
+R18-C6 (2026-09-27, audit M4 "seq_feed offset evidence is only second-level,
++/-1 block indistinguishable"): this module now ALSO supports decoding each
+message's l2Msg (base64 Nitro BroadcastFeedMessage payload) into its
+contained L2 transaction(s) and computing each one's real tx hash
+(keccak256 of the raw signed-tx bytes), and cross-checking those hashes
+against Chainstack `logs` (blockNumber, transactionHash) via OffsetChecker
+below to verify SEQUENCE_TO_BLOCK_OFFSET per-transaction, not just per-second.
+This is strictly additive and opt-in: SeqFeedClient only decodes l2Msg when
+constructed with on_tx_hashes set, so the pre-existing "pure count-and-
+forward, never decodes l2Msg" hot path is unchanged by default.
+
+L2 message kinds (Nitro arbos/parse_l2.go numbering; see
+https://github.com/OffchainLabs/nitro's arbos/parse_l2.go for the reference
+implementation this decoder mirrors):
+    0 = unsigned user tx, 1 = contract tx, 2 = non-mutating call,
+    3 = batch (nested L2 messages, each framed as an 8-byte-big-endian
+        length prefix followed by that many bytes -- see
+        BytestringFromReader in the same Nitro source file),
+    4 = signed tx (the remaining bytes, after this 1-byte kind, ARE the raw
+        transaction encoding exactly as broadcast/RLP-decoded elsewhere --
+        legacy RLP-list bytes, or EIP-2718 typebyte+RLP for typed txs -- so
+        tx_hash = keccak256(those raw bytes), the same rule used everywhere
+        else a raw tx's hash is computed),
+    5 = heartbeat (deprecated, carries no tx), 6 = signed-compressed-tx
+        (brotli-compressed batch; NOT decoded here -- brotli is not among
+        this repo's deps and decompressing wrongly would risk fabricating a
+        tx hash from partially-wrong bytes, which is worse than reporting
+        "unsupported").
+Only kinds 3 (recursed) and 4 (hashed) are decoded into tx hashes; every
+other kind actually encountered is counted in the decode result's
+`unsupported_kinds`, never silently dropped.
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import sys
 import time
-from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
 FEED_URL = "wss://feed.mainnet.chain.robinhood.com/"
 FEED_CLIENT_VERSION = "2"  # value sent in the Arbitrum-Feed-Client-Version header
@@ -87,6 +121,268 @@ EXPECTED_MESSAGE_VERSION = 1  # value expected in each frame's top-level "versio
 SEQUENCE_TO_BLOCK_OFFSET = 0
 
 
+# ---------------------------------------------------------------------------
+# R18-C6: l2Msg decode (Nitro BroadcastFeedMessage -> tx hashes)
+# ---------------------------------------------------------------------------
+
+# Nitro arbos L2 message kind byte values (see module docstring).
+L2_MSG_KIND_UNSIGNED_USER_TX = 0
+L2_MSG_KIND_CONTRACT_TX = 1
+L2_MSG_KIND_NONMUTATING_CALL = 2
+L2_MSG_KIND_BATCH = 3
+L2_MSG_KIND_SIGNED_TX = 4
+L2_MSG_KIND_HEARTBEAT = 5
+L2_MSG_KIND_SIGNED_COMPRESSED_TX = 6
+
+_MAX_BATCH_NESTING_DEPTH = 16  # matches Nitro's own MaxL2MessageSize-style recursion guard intent
+
+
+def _keccak256(data: bytes) -> bytes:
+    """Real keccak256 (NOT sha3/NIST-SHA3) -- this repo already depends on
+    pycryptodome for exactly this (see tools/v2_fee_infer.py,
+    tools/exec_verify_v4.py, tools/radar_full_scanner.py, etc, all of which
+    import Crypto.Hash.keccak the same way)."""
+    from Crypto.Hash import keccak  # local import: keep seq_feed importable
+
+    k = keccak.new(digest_bits=256)
+    k.update(data)
+    return k.digest()
+
+
+@dataclass
+class L2MessageDecodeResult:
+    """Result of decoding one message's l2Msg payload. Pure data, no I/O."""
+
+    tx_hashes: List[str] = field(default_factory=list)  # "0x"-prefixed, lowercase, in encounter order
+    kind_counts: Dict[int, int] = field(default_factory=dict)  # every kind byte seen, incl. nested batch segments
+    unsupported_kinds: Dict[int, int] = field(default_factory=dict)  # kinds seen but NOT turned into a tx hash
+    decode_error: Optional[str] = None  # set (and tx_hashes/kind_counts reflect only the prefix decoded so far) on malformed input
+
+    @property
+    def ok(self) -> bool:
+        return self.decode_error is None
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "tx_hashes": list(self.tx_hashes),
+            "kind_counts": dict(self.kind_counts),
+            "unsupported_kinds": dict(self.unsupported_kinds),
+            "decode_error": self.decode_error,
+        }
+
+
+def _decode_l2_message_bytes(
+    raw: bytes,
+    kind_counts: Dict[int, int],
+    unsupported_kinds: Dict[int, int],
+    depth: int = 0,
+) -> List[bytes]:
+    """Recursively decodes one Nitro L2 message's raw bytes (kind byte +
+    payload) into a list of raw signed-tx byte strings (kind 4 leaves,
+    reached directly or nested inside kind-3 batches). Raises ValueError on
+    any structurally malformed input -- callers (decode_l2_msg_tx_hashes)
+    turn that into `decode_error` rather than propagating."""
+    if not raw:
+        raise ValueError("empty L2 message (no kind byte)")
+    if depth > _MAX_BATCH_NESTING_DEPTH:
+        raise ValueError(f"batch nesting exceeded max depth {_MAX_BATCH_NESTING_DEPTH}")
+
+    kind = raw[0]
+    kind_counts[kind] = kind_counts.get(kind, 0) + 1
+
+    if kind == L2_MSG_KIND_BATCH:
+        body = raw[1:]
+        tx_list: List[bytes] = []
+        offset = 0
+        while offset < len(body):
+            if offset + 8 > len(body):
+                raise ValueError("truncated batch: dangling bytes shorter than an 8-byte length prefix")
+            length = int.from_bytes(body[offset : offset + 8], "big")
+            offset += 8
+            if offset + length > len(body):
+                raise ValueError(
+                    f"truncated batch: segment declares length {length} but only "
+                    f"{len(body) - offset} bytes remain"
+                )
+            segment = body[offset : offset + length]
+            offset += length
+            tx_list.extend(_decode_l2_message_bytes(segment, kind_counts, unsupported_kinds, depth + 1))
+        return tx_list
+
+    if kind == L2_MSG_KIND_SIGNED_TX:
+        raw_tx_bytes = raw[1:]
+        if not raw_tx_bytes:
+            raise ValueError("signed-tx L2 message has no tx bytes after the kind byte")
+        return [raw_tx_bytes]
+
+    # Kinds 0, 1, 2, 5, 6, and anything else observed: not decoded into a tx
+    # hash (see module docstring for why -- notably kind 6 needs brotli,
+    # which this repo does not depend on, and guessing would risk a
+    # fabricated hash over wrongly-decompressed bytes).
+    unsupported_kinds[kind] = unsupported_kinds.get(kind, 0) + 1
+    return []
+
+
+def decode_l2_msg_tx_hashes(l2msg_b64: str) -> L2MessageDecodeResult:
+    """Decodes one message's base64 l2Msg field into its contained
+    transaction hash(es). Pure, zero-I/O, deterministic. Never raises --
+    malformed input is reported via the result's `decode_error` field so a
+    caller streaming a live feed can count decode failures without crashing."""
+    kind_counts: Dict[int, int] = {}
+    unsupported_kinds: Dict[int, int] = {}
+    try:
+        raw = base64.b64decode(l2msg_b64, validate=False)
+        tx_byte_list = _decode_l2_message_bytes(raw, kind_counts, unsupported_kinds)
+        tx_hashes = ["0x" + _keccak256(tx_bytes).hex() for tx_bytes in tx_byte_list]
+        return L2MessageDecodeResult(
+            tx_hashes=tx_hashes, kind_counts=kind_counts, unsupported_kinds=unsupported_kinds, decode_error=None
+        )
+    except Exception as ex:  # noqa: BLE001 -- deliberately broad, see docstring
+        return L2MessageDecodeResult(
+            tx_hashes=[], kind_counts=kind_counts, unsupported_kinds=unsupported_kinds, decode_error=repr(ex)
+        )
+
+
+# ---------------------------------------------------------------------------
+# R18-C6: block-offset cross-check (feed tx hashes vs. Chainstack logs)
+# ---------------------------------------------------------------------------
+
+
+class OffsetChecker:
+    """
+    Cross-checks the RH sequencer feed's l2Msg-derived tx hashes against
+    Chainstack `logs` (blockNumber, transactionHash) to verify
+    `block_number == sequence_number + SEQUENCE_TO_BLOCK_OFFSET` per
+    TRANSACTION, closing audit M4 (prior offset evidence was only
+    second-level timestamp matching, unable to distinguish a +/-1 block
+    error).
+
+    Zero RPC, zero I/O beyond optionally appending to a JSONL file the
+    caller names: this class only ever consumes tx hashes/sequence numbers
+    a caller already decoded (record_feed) and log dicts a caller already
+    received from its existing `logs` subscription (record_log). It never
+    fetches anything itself.
+
+    Feed-side and log-side records can arrive in either order (in practice
+    the feed is expected to lead Chainstack's logs push, per this module's
+    docstring, but nothing here assumes that) -- each record_* call tries to
+    complete a match against whichever side is still pending for that tx
+    hash, and emits (appends to the JSONL file, if configured, and updates
+    matched/mismatched counters) as soon as both sides are present. A tx
+    hash that never gets its other side, up to `max_pending` per side, is
+    evicted oldest-first and counted under unmatched_feed/unmatched_log
+    rather than held forever.
+    """
+
+    def __init__(
+        self,
+        jsonl_path: Optional[Union[str, "Path"]] = None,
+        mismatch_alert_threshold: float = 0.01,
+        max_pending: int = 20_000,
+    ) -> None:
+        self.jsonl_path = Path(jsonl_path) if jsonl_path is not None else None
+        self.mismatch_alert_threshold = mismatch_alert_threshold
+        self.max_pending = max_pending
+        self._feed_pending: Dict[str, int] = {}  # tx_hash -> sequenceNumber, insertion-ordered
+        self._log_pending: Dict[str, int] = {}  # tx_hash -> blockNumber, insertion-ordered
+        self.matched = 0
+        self.mismatched = 0
+        self.unmatched_feed = 0
+        self.unmatched_log = 0
+        self.records: List[Dict[str, Any]] = []  # last N emitted records kept in-memory too (bounded by caller use)
+
+    def record_feed(self, sequence_number: int, tx_hashes: Iterable[str]) -> List[Dict[str, Any]]:
+        """Call once per feed message with its decoded tx hashes (see
+        decode_l2_msg_tx_hashes). Returns any records this call completed."""
+        emitted: List[Dict[str, Any]] = []
+        for raw_hash in tx_hashes:
+            tx_hash = raw_hash.lower()
+            block_number = self._log_pending.pop(tx_hash, None)
+            if block_number is not None:
+                emitted.append(self._emit(tx_hash, sequence_number, block_number))
+            else:
+                self._feed_pending[tx_hash] = sequence_number
+        self._evict_stale()
+        return emitted
+
+    def record_log(self, block_number: int, tx_hash: str) -> Optional[Dict[str, Any]]:
+        """Call once per closing/observed log with its real blockNumber and
+        transactionHash. Returns the completed record, if this call matched
+        an already-recorded feed tx hash, else None (recorded as pending)."""
+        tx_hash = tx_hash.lower()
+        sequence_number = self._feed_pending.pop(tx_hash, None)
+        record = None
+        if sequence_number is not None:
+            record = self._emit(tx_hash, sequence_number, block_number)
+        else:
+            self._log_pending[tx_hash] = block_number
+        self._evict_stale()
+        return record
+
+    def _emit(self, tx_hash: str, sequence_number: int, block_number: int) -> Dict[str, Any]:
+        expected_block_number = sequence_number + SEQUENCE_TO_BLOCK_OFFSET
+        matched = block_number == expected_block_number
+        if matched:
+            self.matched += 1
+        else:
+            self.mismatched += 1
+        record = {
+            "tx_hash": tx_hash,
+            "sequence_number": sequence_number,
+            "block_number": block_number,
+            "expected_block_number": expected_block_number,
+            "observed_offset": block_number - sequence_number,
+            "matched": matched,
+        }
+        self.records.append(record)
+        if self.jsonl_path is not None:
+            self.jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.jsonl_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, sort_keys=True) + "\n")
+        return record
+
+    def _evict_stale(self) -> None:
+        while len(self._feed_pending) > self.max_pending:
+            self._feed_pending.pop(next(iter(self._feed_pending)))
+            self.unmatched_feed += 1
+        while len(self._log_pending) > self.max_pending:
+            self._log_pending.pop(next(iter(self._log_pending)))
+            self.unmatched_log += 1
+
+    @property
+    def total_checked(self) -> int:
+        return self.matched + self.mismatched
+
+    @property
+    def unmatched(self) -> int:
+        return self.unmatched_feed + self.unmatched_log
+
+    @property
+    def mismatch_rate(self) -> float:
+        total = self.total_checked
+        return (self.mismatched / total) if total else 0.0
+
+    @property
+    def alert(self) -> bool:
+        """True once matched+mismatched > 0 AND mismatch rate exceeds
+        mismatch_alert_threshold (default 1%, per R18 dispatch)."""
+        return self.total_checked > 0 and self.mismatch_rate > self.mismatch_alert_threshold
+
+    def summary(self) -> Dict[str, Any]:
+        return {
+            "matched": self.matched,
+            "mismatched": self.mismatched,
+            "unmatched_feed": self.unmatched_feed,
+            "unmatched_log": self.unmatched_log,
+            "unmatched": self.unmatched,
+            "total_checked": self.total_checked,
+            "mismatch_rate": self.mismatch_rate,
+            "alert": self.alert,
+            "pending_feed": len(self._feed_pending),
+            "pending_log": len(self._log_pending),
+        }
+
+
 @dataclass
 class SeqFeedStats:
     """Zero-I/O counters, mirroring what tools/shadow/ws_feed.py's
@@ -102,6 +398,24 @@ class SeqFeedStats:
     unexpected_version_count: int = 0
     long_disconnects_gt_5s: int = 0
     last_sequence_number: Optional[int] = None
+    # R18-C6 (audit M4 item 4): frames carrying ONLY a confirmedSequenceNumber
+    # (no "messages" field at all) are a normal, documented Nitro feed frame
+    # type -- not a parse failure -- so they get their own counter instead of
+    # inflating parse_errors (see _handle_frame's confirm-only branch below).
+    confirm_only_frames: int = 0
+    # Every parse_errors increment also bumps one bucket here, keyed by WHY
+    # (e.g. "invalid_json", "messages_not_list", "message_not_dict",
+    # "missing_sequence_number", "invalid_sequence_number") so a run's
+    # summary can show what kind of malformed frame actually occurred
+    # instead of one opaque total.
+    parse_error_reasons: Dict[str, int] = field(default_factory=dict)
+    # R18-C6 item 1: count of l2Msg payloads that failed to decode (when
+    # on_tx_hashes is wired) -- see decode_l2_msg_tx_hashes.decode_error.
+    l2msg_decode_errors: int = 0
+
+    def _bump_parse_error(self, reason: str) -> None:
+        self.parse_errors += 1
+        self.parse_error_reasons[reason] = self.parse_error_reasons.get(reason, 0) + 1
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -111,6 +425,9 @@ class SeqFeedStats:
             "missing_sequence_count": self.missing_sequence_count,
             "reconnects": self.reconnects,
             "parse_errors": self.parse_errors,
+            "parse_error_reasons": dict(self.parse_error_reasons),
+            "confirm_only_frames": self.confirm_only_frames,
+            "l2msg_decode_errors": self.l2msg_decode_errors,
             "unexpected_version_count": self.unexpected_version_count,
             "long_disconnects_gt_5s": self.long_disconnects_gt_5s,
             "last_sequence_number": self.last_sequence_number,
@@ -126,9 +443,18 @@ class SeqFeedClient:
     tools.shadow.pipeline.SignalPipeline.on_new_head interchangeably (see
     runner.py's --block-clock flag).
 
-    Pure count-and-forward: never decodes the l2Msg payload (this process
-    only needs "a block arrived", not its contents), never touches
-    Chainstack, never signs or sends anything.
+    Count-and-forward by default: unless constructed with on_tx_hashes set,
+    never decodes the l2Msg payload (this process only needs "a block
+    arrived", not its contents) -- never touches Chainstack, never signs or
+    sends anything either way.
+
+    R18-C6: when on_tx_hashes is provided, ALSO decodes each message's
+    l2Msg into its contained tx hash(es) (see decode_l2_msg_tx_hashes) and
+    calls on_tx_hashes(block_number, tx_hashes) -- callers feed that
+    straight into OffsetChecker.record_feed() to calibrate
+    SEQUENCE_TO_BLOCK_OFFSET per-transaction. A decode failure is counted in
+    stats.l2msg_decode_errors and otherwise ignored (block delivery via
+    on_block is unaffected either way).
     """
 
     def __init__(
@@ -137,11 +463,13 @@ class SeqFeedClient:
         feed_url: str = FEED_URL,
         expected_version: int = EXPECTED_MESSAGE_VERSION,
         long_disconnect_seconds: float = 5.0,
+        on_tx_hashes: Optional[Callable[[int, List[str]], None]] = None,
     ) -> None:
         self.on_block = on_block
         self.feed_url = feed_url
         self.expected_version = expected_version
         self.long_disconnect_seconds = long_disconnect_seconds
+        self.on_tx_hashes = on_tx_hashes
         self.stats = SeqFeedStats()
         self._last_message_monotonic: Optional[float] = None
         self._outage_logged = False
@@ -152,7 +480,7 @@ class SeqFeedClient:
         try:
             env = json.loads(raw)
         except Exception:
-            self.stats.parse_errors += 1
+            self.stats._bump_parse_error("invalid_json")
             return
 
         version = env.get("version")
@@ -160,22 +488,32 @@ class SeqFeedClient:
             self.stats.unexpected_version_count += 1
 
         messages = env.get("messages")
+        if messages is None:
+            # R18-C6 item 4: a real Nitro feed frame carrying ONLY
+            # confirmedSequenceNumber (no "messages" field) is a normal
+            # "here's the latest L1-confirmed sequence number" heartbeat,
+            # not a malformed frame -- do not count it as a parse error.
+            if "confirmedSequenceNumber" in env:
+                self.stats.confirm_only_frames += 1
+                return
+            self.stats._bump_parse_error("messages_missing_and_no_confirmed_sequence_number")
+            return
         if not isinstance(messages, list):
-            self.stats.parse_errors += 1
+            self.stats._bump_parse_error("messages_not_list")
             return
 
         for m in messages:
             if not isinstance(m, dict):
-                self.stats.parse_errors += 1
+                self.stats._bump_parse_error("message_not_dict")
                 continue
             seq_raw = m.get("sequenceNumber")
             if seq_raw is None:
-                self.stats.parse_errors += 1
+                self.stats._bump_parse_error("missing_sequence_number")
                 continue
             try:
                 seq = int(seq_raw)
             except (TypeError, ValueError):
-                self.stats.parse_errors += 1
+                self.stats._bump_parse_error("invalid_sequence_number")
                 continue
 
             self.stats.messages_received += 1
@@ -198,6 +536,15 @@ class SeqFeedClient:
             self.on_block(block_number, received_ns)
             self.stats.blocks_delivered += 1
 
+            if self.on_tx_hashes is not None:
+                l2msg_b64 = (m.get("message") or {}).get("message", {}).get("l2Msg")
+                if isinstance(l2msg_b64, str):
+                    decoded = decode_l2_msg_tx_hashes(l2msg_b64)
+                    if decoded.decode_error is not None:
+                        self.stats.l2msg_decode_errors += 1
+                    elif decoded.tx_hashes:
+                        self.on_tx_hashes(block_number, decoded.tx_hashes)
+
     async def run_forever(self, max_runtime_seconds: Optional[float] = None) -> None:
         """
         Lazily imports `websockets` -- kept out of module scope so importing
@@ -209,6 +556,12 @@ class SeqFeedClient:
 
         start = time.monotonic()
         connect_attempt = 0
+        # R18-C6 item 3: tracked separately from connect_attempt (which is
+        # reset to 0 on every successful connect, below, so backoff restarts
+        # from 1s) so the reconnects counter still means what it always
+        # meant: "connected again after having connected at least once
+        # before" -- not "connect_attempt happens to be > 1 right now".
+        ever_connected = False
 
         def _deadline_hit() -> bool:
             return max_runtime_seconds is not None and (time.monotonic() - start) >= max_runtime_seconds
@@ -227,8 +580,16 @@ class SeqFeedClient:
                     open_timeout=15,
                     max_size=None,  # feed frames can be large; never truncate/reject on size
                 ) as ws:
-                    if connect_attempt > 1:
+                    if ever_connected:
                         self.stats.reconnects += 1
+                    ever_connected = True
+                    # R18-C6 item 3: a successful connect means the backoff
+                    # ladder should start over -- without this reset,
+                    # connect_attempt only ever grows across the whole
+                    # run_forever() call, so a failure after many HOURS of
+                    # stable connection would start its backoff already near
+                    # the 30s cap instead of back at 1s.
+                    connect_attempt = 0
                     while not _deadline_hit():
                         try:
                             raw = await asyncio.wait_for(ws.recv(), timeout=30.0)
