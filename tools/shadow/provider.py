@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -103,13 +104,24 @@ class JsonRpcHttpClient:
         self.timeout = timeout
         self._id = 0
         self.request_count = 0
+        # R18-C2 (H2): this client is now shared across the async quote-
+        # worker thread pool (tools/shadow/pipeline.py's SignalPipeline,
+        # when --async-quoting is on) in addition to the caller's own
+        # thread -- a plain `+= 1` on these two counters is not atomic
+        # across threads (read-modify-write can race), so both are now
+        # guarded by a lock. The actual HTTP request itself needs no lock
+        # (urllib.request.urlopen is safe to call concurrently from
+        # multiple threads against the same client instance).
+        self._counter_lock = threading.Lock()
 
     def call_raw(self, method: str, params: list) -> dict:
         guard_rpc_method(method)
-        self._id += 1
-        self.request_count += 1
+        with self._counter_lock:
+            self._id += 1
+            request_id = self._id
+            self.request_count += 1
         body = json.dumps(
-            {"jsonrpc": "2.0", "id": self._id, "method": method, "params": params}
+            {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
         ).encode("utf-8")
         req = urllib.request.Request(
             self._url, data=body, headers={"Content-Type": "application/json"}
