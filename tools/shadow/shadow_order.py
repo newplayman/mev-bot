@@ -79,6 +79,14 @@ class ShadowOrder:
     quote_mode: str = "rpc"
     local_quote_latency_ms: Optional[float] = None
 
+    # R18-C1/C2: how far behind the known chain head (feed_head, falling
+    # back to the log-processing clock when no block-clock source is wired)
+    # this order's signal/quote were, in blocks -- None when no feed-head
+    # source was available at all yet. See tools/shadow/pipeline.py's
+    # SignalPipeline._compute_lag / PipelineConfig.max_quote_lag_blocks.
+    lag_blocks_at_signal: Optional[int] = None
+    lag_blocks_at_quote: Optional[int] = None
+
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
 

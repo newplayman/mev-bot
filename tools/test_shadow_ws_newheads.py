@@ -65,7 +65,10 @@ class FakeWs:
 def _install_fake_websockets(monkeypatch, fake_ws: FakeWs):
     fake_module = types.SimpleNamespace()
 
-    def _connect(url):
+    def _connect(url, **kwargs):
+        # **kwargs absorbs ping_interval/ping_timeout (see ws_feed.py's
+        # PING_INTERVAL_SECONDS/PING_TIMEOUT_SECONDS -- now passed
+        # explicitly to the real websockets.connect()).
         return fake_ws  # already an async context manager
 
     fake_module.connect = _connect

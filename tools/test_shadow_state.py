@@ -170,3 +170,50 @@ def test_last_seen_block_tracks_max():
     store.update_from_log(_v3_swap_log(2 * 2**96, block_number=105), received_monotonic_ns=2)
     store.update_from_log(_v2_sync_log(1000, 4001, block_number=103), received_monotonic_ns=3)
     assert store.last_seen_block == 105
+
+
+# ---- R18-C3 (H3): (block, logIndex) monotonic guard ----
+
+def _v2_sync_log_with_index(reserve0: int, reserve1: int, block_number: int, log_index: int) -> dict:
+    log = _v2_sync_log(reserve0, reserve1, block_number=block_number)
+    log["logIndex"] = hex(log_index)
+    return log
+
+
+def test_older_block_never_overwrites_newer_state():
+    store = PoolStateStore(_watchlist())
+    store.update_from_log(_v2_sync_log(1000, 4000, block_number=105), received_monotonic_ns=1)
+    # A stale/out-of-order redelivery of an OLDER block must not roll price backwards.
+    state = store.update_from_log(_v2_sync_log(1000, 9999, block_number=100), received_monotonic_ns=2)
+    assert state is None
+    assert store.skipped_stale_out_of_order == 1
+    assert store.states[V2_POOL].block_number == 105
+    assert store.states[V2_POOL].price == 4.0  # unchanged from the block-105 update
+
+
+def test_same_block_older_log_index_never_overwrites_newer_state():
+    store = PoolStateStore(_watchlist())
+    store.update_from_log(_v2_sync_log_with_index(1000, 4000, block_number=100, log_index=5), received_monotonic_ns=1)
+    state = store.update_from_log(_v2_sync_log_with_index(1000, 9999, block_number=100, log_index=2), received_monotonic_ns=2)
+    assert state is None
+    assert store.skipped_stale_out_of_order == 1
+    assert store.states[V2_POOL].price == 4.0
+
+
+def test_same_block_newer_log_index_does_overwrite():
+    store = PoolStateStore(_watchlist())
+    store.update_from_log(_v2_sync_log_with_index(1000, 4000, block_number=100, log_index=2), received_monotonic_ns=1)
+    state = store.update_from_log(_v2_sync_log_with_index(1000, 9999, block_number=100, log_index=5), received_monotonic_ns=2)
+    assert state is not None
+    assert store.skipped_stale_out_of_order == 0
+    assert store.states[V2_POOL].price == 9.999
+
+
+def test_exact_duplicate_log_is_treated_as_stale_not_reapplied():
+    store = PoolStateStore(_watchlist())
+    log = _v2_sync_log_with_index(1000, 4000, block_number=100, log_index=2)
+    store.update_from_log(log, received_monotonic_ns=1)
+    state = store.update_from_log(dict(log), received_monotonic_ns=2)
+    assert state is None
+    assert store.skipped_stale_out_of_order == 1
+    assert store.states[V2_POOL].update_count == 1
