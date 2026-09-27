@@ -6,16 +6,15 @@
 
 ## 先读什么
 
-- `01_DEVELOPMENT_SPEC_CN.md`：完整开发规格，§19多RPC，§20技术栈，§21面板。
-- `02_ACCEPTANCE_SPEC_CN.md`：原验收与新增MRP/ENG/UI测试矩阵。
-- `05_RUST_DATABASE_ENGINEERING_CN.md`：栈、11类表、运行与代码规范。
-- `06_DASHBOARD_API_SPEC_CN.md`：页面字段、只读API、空值与演示隔离。
-- `07_IMPLEMENTATION_STATUS_CN.md`：哪些源码已给、哪些未实现。
-- `03_AGENT_TASK_CN.md`：交给开发Agent继续推进的任务书。
+- **`docs/HANDOVER_CN.md`：运维交接手册（R19），当前状态的唯一入口——主机与角色、每日运行节奏、有效样本口径、微实盘门槛、已知问题、交接检查清单。新接手的人请从这里开始。**
+- `07_IMPLEMENTATION_STATUS_CN.md`：顶部"R14–R19 状态"一节按领域汇总现状与 PR 号；其下内容为历史记录（另一条 Rust 引擎路线）。
+- `docs/DECISION_GATE_NOTES_CN.md`：`DECISION_GATE.json` 现状判词与 S1–S3 需要产出的证据。
+- `docs/r18/DISPATCH_R18_CN.md` + `deploy/R18_RUNBOOK_CN.md`：R18 派发任务与逐条运维命令。
+- 以下为早期 v1.0/v1.1 规格文档，描述的是另一条已搁置的 Rust 引擎路线，仅作历史参考：`01_DEVELOPMENT_SPEC_CN.md`（§19多RPC，§20技术栈，§21面板）、`02_ACCEPTANCE_SPEC_CN.md`、`05_RUST_DATABASE_ENGINEERING_CN.md`、`06_DASHBOARD_API_SPEC_CN.md`、`03_AGENT_TASK_CN.md`。
 
 ## 交付状态
 
-**本地离线引擎已编译测试，正式市场采集/真实 Nitro/真实四品牌/168h 未运行或未实现。** 绝非 FULL_IMPLEMENTATION。本地已就绪 Rust 1.98.1 工具链，全部 113 项 Rust 单元、契约与审计回归测试（1项 store 单元 + 63项 ATS 与 V2 审计回归 + 35项契约 + 14项引擎集成）、41 项离线契约与模式测试均已通过。正式外部依赖、真实多源 Nitro Feed、四品牌 AMM 链上合约部署及 168 小时连续观测未运行或未实现，非 DEMO profile 的 CLI 命令严格拒绝并退出非 0。已有 Python 离线验证见 `PACKAGE_VALIDATION.json`。
+**本地离线引擎已编译测试，正式市场采集/真实 Nitro/真实四品牌/168h 未运行或未实现。** 绝非 FULL_IMPLEMENTATION。**当前测试通过数量以 CI 为准（`.github/workflows/ci.yml` 的实际运行结果），本文档不再列出固定测试计数——固定数字会随每次 PR 变化而过期，历史上已经出现过写死的计数落后于实际代码的情况。** 需要确认某次改动是否通过全部测试，请看该 PR 对应 CI run 的结果，不要依赖本文档里的旧数字。正式外部依赖、真实多源 Nitro Feed、四品牌 AMM 链上合约部署及 168 小时连续观测未运行或未实现，非 DEMO profile 的 CLI 命令严格拒绝并退出非 0。已有 Python 离线验证见 `PACKAGE_VALIDATION.json`。
 
 ## 快速预览与构建
 

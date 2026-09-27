@@ -1,4 +1,25 @@
-# 代码实施矩阵与验收状态 v1.1 (Work Packages A/B/C/D/E - Causal Online Scheduler, Decision Ledger & CI)
+# R14–R19 状态（2026-09-27）
+
+**本节是当前状态的入口；本节以下的 v1.1 内容（Work Packages A–E，Rust 引擎）为历史记录，描述的是另一条早期技术路线（Rust 因果调度器/决策账本），与 R14 起的 Python `tools/shadow`/`tools/live` 路线是两套不同的代码，不要混用两边的测试数/验收状态。** 完整的、面向运维交接的说明见 `docs/HANDOVER_CN.md`。
+
+自 R14 起，仓库的主线是 RH（chain 4663）+ BSC 两条链的雷达/影子（radar/shadow）基础设施：只做数据采集与模拟报价/模拟收敛判定，**从未签名、从未广播**任何交易（`tools/live/signer.py`/`submitter.py` 仍是未实现的抽象接口）。按领域汇总现状：
+
+| 领域 | 现状 | 关键 PR |
+|---|---|---|
+| RH 链采集与雷达 | 常驻采集（`ats-capture`）+ 逐小时雷达（`rh-radar-hourly`）+ 只读面板（`ats-panel`），R14 起持续迭代（V2/V4 报价、三角套利、股票代币雷达等） | #3–#28 等（R14 系列） |
+| BSC 链采集 | 前向采集（PublicNode，≤8 地址/批），R15 起扩展 PancakeV3/V4 覆盖、延迟捕获；R18-O1 新增原子封段（fsync+rename）修复截断段问题，但**尚未部署到生产采集器**（生产仍跑旧版，见 `docs/HANDOVER_CN.md` §9） | #14, #19, #32, #41, #58 |
+| RH shadow（影子模式核心） | R16 引入 zero-RPC 流式收敛判定（`ClosingWatch`）；R17 改用免费 sequencer feed 做块时钟、修 403；R18 修正收敛判定系统性偏乐观（H1/H4）、报价异步化、RU 节流与计量、可复判记录字段、seq_feed offset 校准（C1–C6）；R19-LQ 补齐 V3/V4 本地报价解码；R19-RU 上线 V4 poolId 服务端过滤、RU 权重、warmup 样本单独分桶 | #45, #55, #56, #57, #58, #59, #60, #61, #65 |
+| 风控 Governor | R19-GOV：`evaluate`/`reserve`/`record_outcome` 三段式生命周期，按资产设借款上限、日 gas/日亏损/连续失败/总止损五类硬门禁，状态持久化+预留 TTL 过期+损坏状态文件隔离；已接入 shadow pipeline 做模拟决策，从未接入真实下单路径。修复了 M3（`record_outcome` 无人调用）审计发现 | #64 |
+| ArbExecutorV1 执行合约 | 合约与 `ArbPlan` 构建器（R19-PLAN）已实现，shadow 记录已携带 `arb_executor_v1_calldata`；合约经过多轮**内部审查者复核**（F1 重入/多次支付漏洞、F2 V4 delta 校验、F5 两步转移所有权等已修复），**尚无第三方审计** | #63 |
+| 决策证据 | `DECISION_GATE.json` 判词 `INSUFFICIENT_EVIDENCE`（2026-09-23，早于 R14–R19），详见 `docs/DECISION_GATE_NOTES_CN.md` | — |
+
+微实盘（10/1 建议门槛）当前仍缺：ArbExecutorV1 第三方审计、Signer/Submitter 真实实现、限额书面批准；Governor 与 ArbPlan 两项已完成。完整门槛核对见 `docs/HANDOVER_CN.md` §8。
+
+测试数量以 CI 为准（见 `.github/workflows/ci.yml` 与仓库根 `pytest`/`cargo test` 的实际运行结果），本文档与 `README_CN.md` 不再列出会过期的固定测试计数。
+
+---
+
+# 代码实施矩阵与验收状态 v1.1（历史记录，Rust 引擎路线，与上方 R14–R19 Python 路线为两套不同代码）
 
 **交付状态：Work Package A（证据与边界证明选择器）、Work Package B（视界感知曲线持久化与 0006 加法迁移）、Work Package C（全网格因果在线调度器与不可变决策账本）、Work Package D（真实迁移回归与对抗性反例测试）、Work Package E（最小权限 GitHub Actions CI 自动化、语义属性验证与对抗性加固）已全部完成代码实施与测试套件补齐，当前处于 IN PROGRESS（整改就绪，等待独立审计验收）状态。ATS-01~12 核心缺陷、V2 离线引擎缺陷、Luna/xhigh 独立审计指出的全部可执行语义旁路及四审/复核综合指令均已通过真实调用路径与强数据库触发器硬门禁封死。正式市场采集/真实 Nitro/真实四品牌/168h 未运行或未实现。** 绝非 FULL_IMPLEMENTATION。本地离线测试环境（rustc 1.98.1 / cargo / clippy / rustfmt）、Rust 全量测试套件（覆盖 probe 探测、Luna 反例、C1~C9 调度与决策套件、ATS 与 V2 审计回归、契约测试、引擎集成测试共 148 项测试）与 41 项离线契约测试已全部通过。
 
