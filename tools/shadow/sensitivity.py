@@ -192,50 +192,91 @@ def _empty_tally() -> Dict[str, int]:
     return {"WIN": 0, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}
 
 
+def ru_degrade_bucket(order: Dict[str, Any]) -> str:
+    return str(order.get("ru_degrade_level_at_detection") or 0)
+
+
+def _event_agg_for(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not records:
+        return {"per_order_counts": {}, "per_event_counts": {}, "total_orders": 0,
+                "total_independent_events": 0, "mixed_verdict_events": 0}
+    return aggregate_closing_verdicts_by_event(records)
+
+
 def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...]) -> Dict[str, Any]:
     joined = run_data["joined"]
     block_time_table = run_data["block_time_table"]
     results: Dict[str, Any] = {}
 
     for latency_ms in submit_latencies_ms:
-        per_order = _empty_tally()
+        # Q1 review (PR #60): the headline WIN/LOSE/TIE and valid-sample
+        # counts must reflect a HEALTHY RU budget (ru_degrade_level_at_
+        # detection == 0) -- a degraded period's own signal population is
+        # itself biased (e.g. the raised min-excess-multiplier step only
+        # lets larger-than-normal gaps through), so it is tallied
+        # SEPARATELY, never silently pooled into the same headline figure.
+        # per_order_all/per_event_all below keep the previous (pre-review)
+        # pooled-across-everything view for total visibility only -- NOT the
+        # metric a GO/NO-GO decision should read.
+        per_order_all = _empty_tally()
+        per_order_level0 = _empty_tally()
+        per_order_degraded = _empty_tally()
         buckets: Dict[str, Dict[str, Dict[str, int]]] = {
-            "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {},
+            "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {}, "ru_degrade_level": {},
         }
-        event_input_records: List[Dict[str, Any]] = []
+        event_input_all: List[Dict[str, Any]] = []
+        event_input_level0: List[Dict[str, Any]] = []
+        event_input_degraded: List[Dict[str, Any]] = []
 
         for order, closing in joined:
             verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
-            per_order[verdict] = per_order.get(verdict, 0) + 1
+            per_order_all[verdict] = per_order_all.get(verdict, 0) + 1
+            degrade_level = order.get("ru_degrade_level_at_detection") or 0
+            is_degraded = degrade_level > 0
+            (per_order_degraded if is_degraded else per_order_level0)[verdict] = (
+                (per_order_degraded if is_degraded else per_order_level0).get(verdict, 0) + 1
+            )
 
             for bucket_name, key in (
                 ("lag_blocks", lag_bucket(order.get("lag_blocks_at_quote"))),
                 ("tax_status", order.get("tax_status") or "UNKNOWN"),
                 ("fee_status", order.get("fee_status") or "UNVERIFIED"),
                 ("pool_type", pool_type_bucket(order)),
+                ("ru_degrade_level", ru_degrade_bucket(order)),
             ):
                 tally = buckets[bucket_name].setdefault(key, _empty_tally())
                 tally[verdict] = tally.get(verdict, 0) + 1
 
             if closing is not None:
-                event_input_records.append({
+                event_rec = {
                     "target_block": closing.get("target_block"),
                     "pool_cheap": closing.get("pool_cheap"),
                     "pool_expensive": closing.get("pool_expensive"),
                     "verdict": verdict if verdict not in ("INDETERMINATE", "UNMATCHED") else "STILL_OPEN",
-                })
+                }
+                event_input_all.append(event_rec)
+                (event_input_degraded if is_degraded else event_input_level0).append(event_rec)
 
-        event_agg = aggregate_closing_verdicts_by_event(event_input_records) if event_input_records else {
-            "per_order_counts": {}, "per_event_counts": {}, "total_orders": 0,
-            "total_independent_events": 0, "mixed_verdict_events": 0,
-        }
+        event_agg_all = _event_agg_for(event_input_all)
+        event_agg_level0 = _event_agg_for(event_input_level0)
+        event_agg_degraded = _event_agg_for(event_input_degraded)
 
         results[str(latency_ms)] = {
             "submit_latency_ms": latency_ms,
-            "per_order": per_order,
-            "per_event": event_agg["per_event_counts"],
-            "total_independent_events": event_agg["total_independent_events"],
-            "mixed_verdict_events": event_agg["mixed_verdict_events"],
+            # HEADLINE (level 0 / no RU degradation active at detection):
+            "per_order": per_order_level0,
+            "per_event": event_agg_level0["per_event_counts"],
+            "total_independent_events": event_agg_level0["total_independent_events"],
+            "mixed_verdict_events": event_agg_level0["mixed_verdict_events"],
+            # Kept SEPARATE -- never pooled into the headline above.
+            "per_order_degraded": per_order_degraded,
+            "per_event_degraded": event_agg_degraded["per_event_counts"],
+            "total_independent_events_degraded": event_agg_degraded["total_independent_events"],
+            # Pooled-across-everything view, for total visibility only.
+            "per_order_all": per_order_all,
+            "per_event_all": event_agg_all["per_event_counts"],
+            "total_independent_events_all": event_agg_all["total_independent_events"],
+            "mixed_verdict_events_all": event_agg_all["mixed_verdict_events"],
             "buckets": buckets,
         }
     return results
@@ -264,7 +305,7 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
         "",
-        "## Per-latency summary (per-order / per-independent-event)",
+        "## Headline (ru_degrade_level_at_detection == 0 only -- see 'Degraded' below for the rest)",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -280,9 +321,34 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
     direction_stable = check_direction_stable(results)
     lines += [
         "",
-        f"**12ms->60ms WIN-direction stable:** {direction_stable}",
+        f"**12ms->60ms WIN-direction stable (headline, level 0 only):** {direction_stable}",
         "",
-        "## Buckets (per submit_latency_ms)",
+        "## Degraded (ru_degrade_level_at_detection > 0 -- kept separate, NEVER pooled into the headline above)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        po, pe = r["per_order_degraded"], r["per_event_degraded"]
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} | "
+            f"{r['total_independent_events_degraded']} |"
+        )
+    lines += [
+        "",
+        "## All (headline + degraded pooled -- total visibility only, NOT a GO/NO-GO input)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN |",
+        "|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        po = results[latency_ms]["per_order_all"]
+        lines.append(f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | {po.get('STILL_OPEN', 0)} |")
+    lines += [
+        "",
+        "## Buckets (per submit_latency_ms, over ALL orders regardless of ru_degrade_level)",
     ]
     for latency_ms in sorted(results.keys(), key=float):
         r = results[latency_ms]

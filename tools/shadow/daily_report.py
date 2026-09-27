@@ -135,23 +135,48 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
     run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
     stats = (run_summary or {}).get("stats", {})
 
-    valid_count = 0
+    # Q1 review (PR #60): valid-sample counts must be shown for a HEALTHY RU
+    # budget (ru_degrade_level_at_detection == 0) separately from a degraded
+    # period's own samples -- never silently pooled into one headline ratio,
+    # since a degraded period's signal population is itself biased (e.g. the
+    # raised min-excess-multiplier step only lets larger-than-normal gaps
+    # through).
+    valid_count_level0 = 0
+    valid_count_degraded = 0
+    total_orders_level0 = 0
+    total_orders_degraded = 0
     tax_unknown = 0
     fee_unverified = 0
+    tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
     for order, closing in joined:
+        is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
+        if is_degraded:
+            total_orders_degraded += 1
+        else:
+            total_orders_level0 += 1
         if is_valid_sample(order, closing):
-            valid_count += 1
+            if is_degraded:
+                valid_count_degraded += 1
+            else:
+                valid_count_level0 += 1
         if order.get("tax_status") != "KNOWN":
             tax_unknown += 1
         if order.get("fee_status") != "VERIFIED":
             fee_unverified += 1
+        tax_model = order.get("tax_model") or "UNKNOWN"
+        tax_models_seen[tax_model] = tax_models_seen.get(tax_model, 0) + 1
         if closing is not None and closing.get("verdict") == "STILL_OPEN":
             rc = closing.get("reason_code") or "UNKNOWN"
             still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
 
     total_orders = len(orders)
+    valid_count = valid_count_level0 + valid_count_degraded
     valid_ratio = (valid_count / total_orders) if total_orders else 0.0
+    # HEADLINE ratio: level-0 (healthy RU budget) samples only -- this is
+    # the number a GO/NO-GO decision should read, per dispatch §4/§6.
+    valid_ratio_level0 = (valid_count_level0 / total_orders_level0) if total_orders_level0 else 0.0
+    valid_ratio_degraded = (valid_count_degraded / total_orders_degraded) if total_orders_degraded else 0.0
 
     dropped_signals_path = run_dir / "dropped_signals.jsonl"
     dropped_signal_records = _read_jsonl(dropped_signals_path)
@@ -203,6 +228,15 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             "total_orders": total_orders,
             "valid_samples": valid_count,
             "valid_ratio": round(valid_ratio, 4),
+            # Q1 review (PR #60): HEADLINE = level-0 (healthy RU budget)
+            # only. A GO/NO-GO decision should read valid_ratio_level0, not
+            # the pooled valid_ratio above.
+            "total_orders_level0": total_orders_level0,
+            "valid_samples_level0": valid_count_level0,
+            "valid_ratio_level0": round(valid_ratio_level0, 4),
+            "total_orders_degraded": total_orders_degraded,
+            "valid_samples_degraded": valid_count_degraded,
+            "valid_ratio_degraded": round(valid_ratio_degraded, 4),
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
@@ -214,6 +248,21 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             # mistake a degraded-ingestion period's samples for genuine
             # "ran the full horizon with nothing closing" ones.
             "still_open_data_gap": still_open_by_reason.get("DATA_GAP", 0),
+        },
+        "caveats": {
+            # R18-C4 (PR #60 review): tax_cost_usd's methodology, surfaced
+            # explicitly so a report reader never mistakes it for an exact
+            # execution-trace simulation -- see pipeline.py's
+            # TAX_MODEL_CONSERVATIVE_BOTH_LEGS / _finalize_quote_result for
+            # exactly which transfers are summed and why it is deliberately
+            # pessimistic (never optimistic).
+            "tax_model_counts": tax_models_seen,
+            "tax_model_note": (
+                "CONSERVATIVE_BOTH_LEGS sums BOTH pool legs' measured transfer-tax deficit_bps against "
+                "tok_base against the trade's own USD notional -- an intentional OVER-count (only ever "
+                "makes net profit look worse, never better), not a wei-exact simulation. See "
+                "tools/shadow/pipeline.py's _finalize_quote_result for the full explanation."
+            ),
         },
         "closing_verdicts": {
             "still_open_by_reason_code": still_open_by_reason,
@@ -244,11 +293,20 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
         "",
-        f"- **Valid samples: {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})**",
+        f"- **Valid samples (level 0, healthy RU budget -- the GO/NO-GO number): "
+        f"{o['valid_samples_level0']} / {o['total_orders_level0']} (ratio {o['valid_ratio_level0']:.2%})**",
+        f"- Valid samples (degraded, ru_degrade_level_at_detection > 0 -- kept SEPARATE, never pooled above): "
+        f"{o['valid_samples_degraded']} / {o['total_orders_degraded']} (ratio {o['valid_ratio_degraded']:.2%})",
+        f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
         f"- STILL_OPEN due to a logs-feed DATA_GAP (excluded from valid samples): {o['still_open_data_gap']}",
+        "",
+        "## Caveats",
+        "",
+        f"- tax_model breakdown: {report['caveats']['tax_model_counts']}",
+        f"- {report['caveats']['tax_model_note']}",
         "",
         "## Signals",
         "",
@@ -277,9 +335,9 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"{json.dumps(report['feed_offset_check'], indent=2, sort_keys=True) if report['feed_offset_check'] else 'not available (this run did not use --block-clock feed, or no logs matched)'}",
         "",
-        "## Submit-latency sensitivity",
+        "## Submit-latency sensitivity (headline: ru_degrade_level_at_detection == 0 only)",
         "",
-        f"**12ms->60ms WIN-direction stable:** {report['direction_stable_12_to_60ms']}",
+        f"**12ms->60ms WIN-direction stable (headline, level 0 only):** {report['direction_stable_12_to_60ms']}",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
         "|---|---|---|---|---|---|---|---|",
@@ -287,6 +345,20 @@ def render_markdown(report: Dict[str, Any]) -> str:
     for latency_ms in sorted(report["sensitivity"].keys(), key=float):
         r = report["sensitivity"][latency_ms]
         po, pe = r["per_order"], r["per_event"]
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
+        )
+    lines += [
+        "",
+        "### Degraded (ru_degrade_level_at_detection > 0 -- kept separate, never pooled above)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+        r = report["sensitivity"][latency_ms]
+        po, pe = r.get("per_order_degraded", {}), r.get("per_event_degraded", {})
         lines.append(
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"

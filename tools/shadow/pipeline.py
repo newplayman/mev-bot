@@ -118,6 +118,19 @@ DEFAULT_LOG_STALL_SECONDS = float(PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS) 
 # unattributed literal, and reports/audit8/ itself is never modified by this
 # module (read-only).
 DEFAULT_GAS_EVIDENCE_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
+# Nit (PR #60 review): single constant for the "no real evidence file"
+# fallback gas_source string -- was a repeated f-string literal at both the
+# fallback return below and _finalize_quote_result's own `gas_source=`
+# default.
+DEFAULT_GAS_SOURCE_FALLBACK = f"DEFAULT_MEDIAN_GAS_USED:{DEFAULT_MEDIAN_GAS_USED}"
+
+# R18-C4 (PR #60 review): the tax-cost methodology tag recorded on every
+# order (see _finalize_quote_result's tax_cost_usd computation for the full
+# explanation of exactly which transfers this sums and why it is
+# deliberately pessimistic). A module-level constant (not an inline
+# literal) so a future second tax model, if one is ever added, has an
+# obvious place to be named alongside this one.
+TAX_MODEL_CONSERVATIVE_BOTH_LEGS = "CONSERVATIVE_BOTH_LEGS"
 
 
 def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -> Tuple[int, str]:
@@ -138,7 +151,7 @@ def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -
             return int(median), f"{evidence_file.relative_to(ROOT)}:summary.median_gas_used={int(median)}"
     except Exception:
         pass
-    return DEFAULT_MEDIAN_GAS_USED, f"DEFAULT_MEDIAN_GAS_USED:{DEFAULT_MEDIAN_GAS_USED}"
+    return DEFAULT_MEDIAN_GAS_USED, DEFAULT_GAS_SOURCE_FALLBACK
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
 # the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
@@ -1658,6 +1671,16 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        # Q1 review (PR #60): the RU-budget degradation ladder's CURRENT
+        # level at the exact moment this signal was detected -- 0 means no
+        # degradation was active; >0 means at least one degradation step
+        # (see _maybe_apply_ru_degradation/_apply_degrade_level) was already
+        # in effect, which can itself have changed whether this signal even
+        # cleared the excess-threshold gate below. Recorded on the order (and
+        # on a dropped-stale signal's own jsonl line) so a degraded period's
+        # samples can be identified and bucketed SEPARATELY rather than
+        # silently pooled with a healthy-budget period's samples.
+        ru_degrade_level_at_detection = self._ru_degrade_level
         if self.on_signal is not None:
             self.on_signal(signal)
 
@@ -1721,11 +1744,17 @@ class SignalPipeline:
             fee_status=fee_status,
             fee_status_cheap=fee_res_cheap.fee_status, fee_status_expensive=fee_res_expensive.fee_status,
             fee_source_cheap=fee_res_cheap.source, fee_source_expensive=fee_res_expensive.source,
+            # Nit (PR #60 review): computed ONCE here, reused by
+            # _finalize_quote_result for BOTH build_exec_sim_arb_v4_calldata
+            # and the final ShadowOrder -- previously recomputed a second
+            # time via a second fee_bps_for() call there.
+            fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
             pool_state_cheap_pre_quote=pool_state_cheap_pre_quote,
             pool_state_expensive_pre_quote=pool_state_expensive_pre_quote,
             signal_log_index=signal_log_index,
             signal_log_arrival_logs_utc=signal_log_arrival_logs_utc,
             signal_log_arrival_feed_utc=signal_log_arrival_feed_utc,
+            ru_degrade_level_at_detection=ru_degrade_level_at_detection,
         )
 
         local_quote_latency_ms: Optional[float] = None
@@ -1794,6 +1823,7 @@ class SignalPipeline:
                 self._write_signal_jsonl(
                     signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
+                    ru_degrade_level_at_detection=ru_degrade_level_at_detection,
                 )
                 return None
 
@@ -1964,6 +1994,7 @@ class SignalPipeline:
                 self._write_signal_jsonl(
                     job.signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
+                    ru_degrade_level_at_detection=job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
                 continue
             _, job, quote, lag_at_dequeue = item
@@ -2016,13 +2047,34 @@ class SignalPipeline:
         )
         tax_cost_usd = 0.0
         if tax_status_result.status == "KNOWN":
-            # ESTIMATE, not an exact execution-trace simulation (the on-chain
-            # UniversalOpportunityQuoter this pipeline calls does not itself
-            # model fee-on-transfer): applies the round-trip measured
-            # deficit (both legs' transfer-tax bps, since tok_base moves
-            # through BOTH pools once each way) against the quoted trade's
-            # own notional size, converted to USD the same way gross profit
-            # already is -- see sizing._quote_units_to_usd.
+            # CONSERVATIVE_BOTH_LEGS (tax_model, recorded on every order
+            # below) -- an intentionally pessimistic proxy, not an exact
+            # execution-trace simulation. What actually moves on-chain: the
+            # real trade transfers tok_base via TWO distinct real transfers
+            # -- pool_cheap -> executor (leg1's output, tok_base LEAVING the
+            # cheap pool) and executor -> pool_expensive (leg2's input,
+            # tok_base ENTERING the expensive pool). The persistent tax-
+            # probe cache (see quote.lookup_cached_tax_status /
+            # tools.radar_full_scanner's probe_v2/v3/v4_token_transfer_to_*)
+            # only ever measures "a transfer TO this specific recipient" --
+            # it has a real measurement for "transfer TO pool_expensive"
+            # (exactly leg2's real direction), but for pool_cheap it only
+            # has "transfer TO pool_cheap", not the real leg1 direction
+            # ("transfer FROM pool_cheap"). A fee-on-transfer token's tax
+            # logic is virtually always a property of the transfer() call
+            # itself (a flat cut applied on the call, occasionally with a
+            # per-address allowlist -- which is exactly why this cache keys
+            # per-recipient in the first place, to catch such an exemption),
+            # so the cached "TO pool_cheap" deficit is used as the best
+            # available proxy for leg1's real (unmeasured, opposite-
+            # direction) deficit. Summing BOTH legs' measured deficit_bps,
+            # rather than only the one leg (pool_expensive) whose direction
+            # was actually measured, is a deliberate over-count in the SAFE
+            # direction: it can only make this order's net profit look
+            # WORSE than reality, never better -- the correct failure mode
+            # for a number that feeds a GO/NO-GO decision. Applied against
+            # the quoted trade's own USD notional, the same way gross profit
+            # already is converted -- see sizing.quote_units_to_usd.
             from tools.shadow.sizing import quote_units_to_usd
             size_usd = quote_units_to_usd(quote.size_quote_units, quote.tok_quote_decimals, quote.tok_quote, self.config.eth_price_usd)
             if size_usd is not None:
@@ -2036,8 +2088,16 @@ class SignalPipeline:
         if not net.ok or net.net_profit_usd < self.config.min_net_profit_usd:
             return None
 
-        fee_bps_cheap_int = int(round(fee_bps_for(meta_cheap, self.config.v2_fee_table).fee_bps))
-        fee_bps_expensive_int = int(round(fee_bps_for(meta_expensive, self.config.v2_fee_table).fee_bps))
+        # Nit (PR #60 review): reuse the fee_bps _try_signal already
+        # resolved once (record_extra) instead of a second fee_bps_for()
+        # call -- falls back to recomputing only if a caller/test built
+        # record_extra without it (e.g. an older monkeypatched fixture).
+        fee_bps_cheap_int = record_extra.get("fee_bps_cheap")
+        if fee_bps_cheap_int is None:
+            fee_bps_cheap_int = int(round(fee_bps_for(meta_cheap, self.config.v2_fee_table).fee_bps))
+        fee_bps_expensive_int = record_extra.get("fee_bps_expensive")
+        if fee_bps_expensive_int is None:
+            fee_bps_expensive_int = int(round(fee_bps_for(meta_expensive, self.config.v2_fee_table).fee_bps))
         quote_completed_at = time.time()
         planned_submit_at = quote_completed_at + self.config.submit_latency_ms / 1000.0
         calldata = build_exec_sim_arb_v4_calldata(
@@ -2076,12 +2136,13 @@ class SignalPipeline:
             tax_status=tax_status_result.status,
             tax_deficit_bps_cheap=tax_status_result.deficit_bps_cheap,
             tax_deficit_bps_expensive=tax_status_result.deficit_bps_expensive,
+            tax_model=TAX_MODEL_CONSERVATIVE_BOTH_LEGS,
             fee_status=record_extra.get("fee_status", "UNVERIFIED"),
             fee_status_cheap=record_extra.get("fee_status_cheap", ""),
             fee_status_expensive=record_extra.get("fee_status_expensive", ""),
             fee_source_cheap=record_extra.get("fee_source_cheap", ""),
             fee_source_expensive=record_extra.get("fee_source_expensive", ""),
-            gas_source=self.config.gas_source or f"DEFAULT_MEDIAN_GAS_USED:{DEFAULT_MEDIAN_GAS_USED}",
+            gas_source=self.config.gas_source or DEFAULT_GAS_SOURCE_FALLBACK,
             base_fee_wei_source=self.last_market_refs.get("base_fee_source"),
             eth_price_usd_used=self.config.eth_price_usd,
             eth_price_usd_source=self.last_market_refs.get("eth_price_source_pool"),
@@ -2102,6 +2163,8 @@ class SignalPipeline:
             quote_raw_leg1_out=getattr(quote, "leg1_out", 0), quote_raw_leg2_out=getattr(quote, "leg2_out", 0),
             quote_raw_gross_profit_quote_units=getattr(quote, "gross_profit_quote_units", 0),
             quote_calldata=getattr(quote, "quote_calldata", ""),
+            # Q1 review (PR #60)
+            ru_degrade_level_at_detection=record_extra.get("ru_degrade_level_at_detection", 0),
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1

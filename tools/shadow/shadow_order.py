@@ -98,6 +98,11 @@ class ShadowOrder:
     tax_status: str = "UNKNOWN"
     tax_deficit_bps_cheap: Optional[float] = None
     tax_deficit_bps_expensive: Optional[float] = None
+    # R18-C4 (PR #60 review): the methodology tag for tax_cost_usd above --
+    # see pipeline.py's _finalize_quote_result / TAX_MODEL_CONSERVATIVE_BOTH_LEGS
+    # for exactly which transfers are summed and why it is a deliberately
+    # pessimistic (never-optimistic) proxy, not an exact simulation.
+    tax_model: str = "CONSERVATIVE_BOTH_LEGS"
     # R18-C4: V2 fee-table provenance. fee_status is "VERIFIED" only when
     # BOTH legs' fee came from config/v2_fee_table.toml's own verified=true
     # entry; V3/V4's on-chain fee tier is always "VERIFIED". "UNVERIFIED"
@@ -143,6 +148,15 @@ class ShadowOrder:
     quote_raw_leg2_out: int = 0
     quote_raw_gross_profit_quote_units: int = 0
     quote_calldata: str = ""
+    # R18-C4/C5 (PR #60 review): the RU-budget degradation ladder's level
+    # (see pipeline.SignalPipeline._maybe_apply_ru_degradation) at the exact
+    # instant THIS signal was detected -- 0 means no degradation was active.
+    # A daily report / sensitivity pass must bucket by this SEPARATELY
+    # (never silently pool a degraded-budget period's samples with a
+    # healthy-budget period's), since a degraded period's own signal
+    # population is itself biased (e.g. the raised min-excess-multiplier
+    # step only lets larger-than-normal gaps through).
+    ru_degrade_level_at_detection: int = 0
 
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
