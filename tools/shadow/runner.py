@@ -63,7 +63,7 @@ from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS,
 from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC  # noqa: E402
 from tools.shadow.pipeline import (  # noqa: E402
     PipelineConfig, QUOTE_MODES, QUOTE_BLOCK_REF_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT,
-    DEFAULT_CLOSING_HORIZON_BLOCKS,
+    DEFAULT_CLOSING_HORIZON_BLOCKS, DEFAULT_LOG_STALL_SECONDS,
     aggregate_closing_verdicts_by_event, load_default_gas_estimate,
 )
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
@@ -124,13 +124,20 @@ def main() -> None:
     p.add_argument("--closing-horizon-blocks", type=int, default=DEFAULT_CLOSING_HORIZON_BLOCKS,
                     help="R16-SHADOW-OHIO: give up on (mark STILL_OPEN) a shadow order's closing-event watch after "
                          "this many blocks past its target_block with no gap closure observed.")
-    p.add_argument("--log-stall-seconds", type=float, default=30.0,
+    p.add_argument("--log-stall-seconds", type=float, default=DEFAULT_LOG_STALL_SECONDS,
                     help="Q1 review fix (H4 follow-up): the horizon sweep's log clock can never advance "
                          "on a genuinely quiet pool pair (no watched-pool log arrives at all), leaving a "
                          "watch open forever even past its horizon. If no log has been processed for "
                          "more than this many wall-clock seconds AND the async quote queue (if any) is "
-                         "empty, the sweep falls back to feed_head for that one check. Pass a negative "
-                         "value to disable (sweep then relies solely on the log clock).")
+                         "empty AND the WS logs feed reports healthy (see FeedHealth), the sweep falls "
+                         "back to feed_head for that one check. Pass a negative value to disable (sweep "
+                         f"then relies solely on the log clock). Default ({DEFAULT_LOG_STALL_SECONDS:.0f}s) "
+                         "is derived from, and MUST stay greater than, ws_feed.py's own "
+                         "PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS (websockets' ping/pong watchdog, "
+                         "how long a SILENT WS death can go undetected -- FeedHealth still reports "
+                         "healthy until that watchdog gives up and on_ws_disconnected() finally fires) "
+                         "-- lowering it below that sum risks the fallback firing during a silent-death "
+                         "window FeedHealth hasn't caught up to yet.")
     p.add_argument("--no-fetch-closing-tx-sender", action="store_true",
                     help="R16-SHADOW-OHIO: skip the best-effort eth_getTransactionByHash lookup for each closing "
                          "event's tx sender (closing_tx_from is left null/UNKNOWN either way it fails).")
@@ -389,6 +396,15 @@ def main() -> None:
         topics=topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
         ru_meter=pipeline.ru_meter,
     )
+    # Q1 re-verify fix: wires the small, explicit health interface
+    # (FeedController.health() via WsFeedRunner.health()) into the
+    # pipeline's horizon-sweep log-clock-stall fallback -- see
+    # PipelineConfig.log_stall_seconds / SignalPipeline.set_feed_health_check
+    # for why this must never trust feed_head as a "no backlog" proxy while
+    # Chainstack's own logs WS is disconnected/reconnecting/backfilling,
+    # even though --block-clock feed's feed_head is driven by an
+    # INDEPENDENT, still-healthy public seq_feed clock in that scenario.
+    pipeline.set_feed_health_check(feed.health)
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")

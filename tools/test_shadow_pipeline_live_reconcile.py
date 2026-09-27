@@ -109,7 +109,12 @@ def _make_pipeline(tmp_path: Path, client=None, closing_horizon_blocks=600):
         min_pool_usd_volume=1000.0, eth_price_usd=2000.0, base_fee_wei=1,
         cu_budget=None, run_mode="live", run_id="test", closing_horizon_blocks=closing_horizon_blocks,
     )
-    pipeline = SignalPipeline(watchlist=WATCHLIST, client=client or FakeHttpClient(), writer=writer,
+    # A fresh copy every time -- WATCHLIST is a shared module-level dict, and
+    # at least one test (test_pair_not_watched_reason_code_when_pool_removed_
+    # from_watchlist) mutates pipeline.watchlist directly; sharing the same
+    # dict object across tests would otherwise leak that mutation into every
+    # test that runs afterward in the same session.
+    pipeline = SignalPipeline(watchlist=dict(WATCHLIST), client=client or FakeHttpClient(), writer=writer,
                                config=config, closing_out_path=closing_path)
     return pipeline, closing_path
 
@@ -581,3 +586,127 @@ def test_log_clock_stall_fallback_suppressed_when_quote_queue_has_backlog(tmp_pa
 
     assert _read_closing_records(closing_path) == []
     assert len(pipeline.closing_watches) == 1
+
+
+# ---- Q1 RE-VERIFY fix: the stall fallback must not reintroduce H4 during a
+# real Chainstack WS reconnect/backfill window, even though feed_head (from
+# an INDEPENDENT --block-clock feed public seq_feed) keeps advancing --------
+
+from tools.shadow.ws_feed import FeedHealth  # noqa: E402
+
+
+def test_q1_reverify_fix3_stall_fallback_suppressed_during_unhealthy_feed(tmp_path):
+    """Ported from the reviewer's re-verify reproducer
+    (test_fix3_stall_fallback_reintroduces_h4_during_independent_feed_head_advance,
+    /home/user/r18/review59/test_reverify_q1.py): simulates a 31s Chainstack
+    WS stall (log_clock stuck) while an INDEPENDENT seq_feed block-clock
+    keeps advancing normally to a head 700 blocks ahead -- entirely
+    plausible during a real reconnect/backfill window, per
+    --block-clock feed's whole design (see runner.py's own R17-SHADOW-
+    FEEDCLOCK docstring). With a wired, UNHEALTHY FeedHealth, the sweep must
+    NOT fall back to feed_head -- the watch must stay open."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=600)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+    assert len(pipeline.closing_watches) == 1
+
+    pipeline.set_feed_health_check(lambda: FeedHealth(healthy=False, has_unresolved_data_gap=False))
+    pipeline._last_log_activity_wall_utc = time.time() - 31.0  # Chainstack logs WS stalled for 31s
+    pipeline.on_new_head(800, 0)  # independent seq_feed clock advances normally regardless
+
+    assert _read_closing_records(closing_path) == [], (
+        "the stall fallback must not trust feed_head as a 'no backlog' proxy "
+        "while a wired FeedHealth reports the logs WS is not healthy -- this "
+        "would reintroduce H4-style false-STILL_OPEN during a genuine "
+        "Chainstack reconnect/backfill window"
+    )
+    assert len(pipeline.closing_watches) == 1
+
+
+def test_q1_reverify_fix3_stall_fallback_still_works_when_feed_reports_healthy(tmp_path):
+    """The other half: with a wired, HEALTHY FeedHealth, the fallback must
+    still fire during a genuinely quiet period (the original Q1 fix's own
+    scenario) -- confirms the health gate only SUPPRESSES the fallback when
+    actually unhealthy, it does not disable the feature outright."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    pipeline.set_feed_health_check(lambda: FeedHealth(healthy=True, has_unresolved_data_gap=False))
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline.on_new_head(5000, 0)
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "STILL_OPEN"
+    assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
+    assert len(pipeline.closing_watches) == 0
+
+
+def test_q1_reverify_unresolved_data_gap_labeled_distinctly(tmp_path):
+    """A horizon timeout whose window overlaps a KNOWN, still-unresolved WS
+    logs data gap (a failed reconnect-path getLogs backfill) is labeled
+    DATA_GAP, not NO_CLOSE_WITHIN_HORIZON -- even once logs ingestion is
+    reported healthy again (has_unresolved_data_gap can be True independent
+    of `healthy` only transiently around the moment of recovery, but this
+    test exercises the label directly via a stalled+healthy combination that
+    still reports an unresolved gap)."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    pipeline.set_feed_health_check(lambda: FeedHealth(healthy=True, has_unresolved_data_gap=True))
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline.on_new_head(5000, 0)
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "STILL_OPEN"
+    assert records[0]["reason_code"] == "DATA_GAP"
+    assert pipeline.stats.still_open_data_gap == 1
+
+
+def test_q1_reverify_health_check_exception_treated_as_unknown_not_fatal(tmp_path):
+    """A crashing feed_health_check callable must never crash the pipeline
+    -- treated as 'unknown' (no fallback gating either way, i.e. falls back
+    to the log_stall_seconds+queue-empty-only behavior)."""
+    pipeline, closing_path = _make_pipeline(tmp_path, closing_horizon_blocks=5)
+    _seed_states(pipeline, block=100)
+    _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    def _boom():
+        raise RuntimeError("simulated feed_health_check failure")
+
+    pipeline.set_feed_health_check(_boom)
+    pipeline._last_log_activity_wall_utc = time.time() - 100.0
+    pipeline.on_new_head(5000, 0)  # must not raise
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
+
+
+def test_default_log_stall_seconds_exceeds_ws_ping_watchdog_with_margin():
+    """Dispatcher hardening (post Q1 re-verify): a SILENT WS death (socket
+    dies without a clean close) is only detected once websockets' own
+    ping/pong watchdog gives up -- up to PING_INTERVAL_SECONDS +
+    PING_TIMEOUT_SECONDS after the last real traffic -- during which
+    FeedHealth still reports healthy (on_ws_disconnected() has not fired
+    yet). PipelineConfig.log_stall_seconds's default MUST stay strictly
+    greater than that sum, with margin, or the sweep's log-clock-stall
+    fallback could fire during a silent-death window FeedHealth hasn't
+    caught up to yet."""
+    from tools.shadow.pipeline import DEFAULT_LOG_STALL_SECONDS
+    from tools.shadow.ws_feed import PING_INTERVAL_SECONDS, PING_TIMEOUT_SECONDS
+
+    ping_watchdog_seconds = PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS
+    assert DEFAULT_LOG_STALL_SECONDS > ping_watchdog_seconds, (
+        f"log_stall_seconds default ({DEFAULT_LOG_STALL_SECONDS}) must exceed the WS ping/pong "
+        f"watchdog's own worst case ({ping_watchdog_seconds}s = PING_INTERVAL_SECONDS "
+        f"({PING_INTERVAL_SECONDS}) + PING_TIMEOUT_SECONDS ({PING_TIMEOUT_SECONDS}))"
+    )
+    # A real margin, not just "greater than by any amount".
+    assert DEFAULT_LOG_STALL_SECONDS >= 2 * ping_watchdog_seconds
+
+    config = PipelineConfig(min_pool_usd_volume=1000.0, eth_price_usd=2000.0, base_fee_wei=1)
+    assert config.log_stall_seconds == DEFAULT_LOG_STALL_SECONDS
