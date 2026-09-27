@@ -226,6 +226,35 @@ def pair_is_priceable(pair: Tuple[str, str]) -> bool:
     return USDG_ADDR in pair or USDC_ADDR in pair or WETH_ADDR in pair
 
 
+_KNOWN_TOKEN_DECIMALS = {WETH_ADDR: 18, USDG_ADDR: 6, USDC_ADDR: 6}
+
+
+def eth_price_usd_from_pool_state(state: PoolState) -> Optional[float]:
+    """
+    R18-C4 (M1): PoolState.price is a RAW ratio -- "raw pair[1] units per
+    raw pair[0] unit" (see amm_state.parse_pool_price_from_log's own
+    docstring), i.e. NOT decimal-adjusted; this is fine for judge_pair's
+    cross-pool gap_bps comparison (same pair, same decimals on both sides,
+    so the scaling factor cancels out) but is NOT directly usable as a
+    human/USD price. Converts it properly using each side's REAL, known
+    ERC20 decimals (WETH=18, USDG/USDC=6 -- the same convention
+    tools.shadow.quote.quote_signal's own `decimals` variable already uses)
+    -- returns None for any pair this pipeline does not already know both
+    sides' decimals for, rather than guessing.
+    """
+    pair0, pair1 = state.pair
+    dec0 = _KNOWN_TOKEN_DECIMALS.get(pair0)
+    dec1 = _KNOWN_TOKEN_DECIMALS.get(pair1)
+    if dec0 is None or dec1 is None or state.price <= 0:
+        return None
+    human_price = state.price * (10 ** (dec0 - dec1))  # human units of pair[1] per 1 unit of pair[0]
+    if pair0 == WETH_ADDR:
+        return human_price  # already "stable per 1 WETH"
+    if pair1 == WETH_ADDR:
+        return (1.0 / human_price) if human_price > 0 else None  # human_price is "WETH per 1 stable unit"
+    return None
+
+
 def pool_state_snapshot(state: PoolState) -> Dict[str, Any]:
     """R18-C5: everything an OFFLINE, zero-RPC re-judgment of this signal's
     quote would need to know about ONE pool's state at the instant the
@@ -1032,13 +1061,7 @@ class SignalPipeline:
                 best_pool, best_ts = pool_key, state.updated_wall_utc
         if best_pool is not None:
             state = self.store.states[best_pool]
-            meta = self.watchlist[best_pool]
-            t0 = normalize_token_addr(meta.get("token0", ""))
-            # PoolState.price is denominated "units of pair[1] per 1 unit of
-            # pair[0]" (see amm_state.PoolState docstring) -- invert if
-            # token0 is the stable leg so eth_price_usd always ends up as
-            # "USD per 1 WETH", regardless of which side WETH sits on.
-            eth_price = state.price if t0 == WETH_ADDR else (1.0 / state.price if state.price else None)
+            eth_price = eth_price_usd_from_pool_state(state)
             if eth_price is not None and eth_price > 0:
                 self.config.eth_price_usd = eth_price
                 self.last_market_refs["eth_price_usd"] = eth_price
