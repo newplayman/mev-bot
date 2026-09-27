@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""
+tools/shadow/gate_check.py -- R20 offline (ZERO RPC) multi-session micro-live
+gate checker for docs/r18/DISPATCH_R18_CN.md §6 (10/1 微实盘建议门槛).
+
+Reads one or more already-written shadow-session output directories (the
+same --out a run of tools/shadow/runner.py or tools/shadow/replay.py was
+given) and evaluates gates 1-3 of §6 against them:
+
+  1. >=2 COMPLETE sessions, each with valid-sample ratio >= 70% AND
+     >= 30 valid events (dispatch §4's valid-sample definition, level-0
+     i.e. non-degraded population only -- see daily_report.py).
+  2. At 30ms assumed submit latency: event-level WIN rate > 0, AND the
+     predicted net profit summed over WIN events > 3x the gas cost
+     incurred over the same (non-degraded, non-warmup) population.
+  3. The WIN/no-WIN direction does not flip between 12ms and 60ms assumed
+     submit latency (tools/shadow/sensitivity.check_direction_stable).
+
+Gates 4 (C6 feed-offset calibration) and 5 (Governor M3 fix / ArbExecutorV1
+audit / ArbPlan builder shadow-proven) are NOT computable from a session
+output directory at all -- they are always reported as MANUAL with a note
+pointing at the relevant dispatch item, never PASS/FAIL/UNKNOWN.
+
+This module deliberately REUSES, and never reimplements, the verdict and
+valid-sample logic that already lives in tools/shadow/sensitivity.py
+(rejudge_verdict, compute_sensitivity, check_direction_stable, load_run_data)
+and tools/shadow/daily_report.py (build_report, is_valid_sample). The one
+piece of new logic here is compute_gate2_inputs() below, which the existing
+modules do not expose: the event-level predicted-net-profit-of-WIN-events
+sum and the gas-cost-of-the-same-population sum that dispatch §6 gate 2
+needs, deduplicated onto INDEPENDENT market events the same way
+pipeline.aggregate_closing_verdicts_by_event already does for plain counts
+(see that function's docstring for why one real-world triggering log can
+register several ShadowOrders sharing one target_block+pool-pair).
+
+Anti-fabrication rules this module follows (see also its test file):
+  - No hardcoded verdict sentences. Every conclusion string is assembled
+    from the numbers that produced it, and a negative/NO-GO conclusion is
+    an expected, acceptable output, not something to soften.
+  - No adjective-only claims. Every comparison in the rendered Markdown is
+    printed with the actual numbers and their delta/ratio; where a ratio
+    cannot be computed (e.g. zero gas cost on record), the report says so
+    explicitly instead of guessing.
+  - Degenerate inputs are surfaced, not silently absorbed into a verdict:
+    a session with no data files is reported INCOMPLETE (never silently
+    skipped); missing gas-cost provenance makes gate 2 UNKNOWN (never
+    PASS); a multi-order event whose members disagree on profit/gas
+    beyond a small tolerance is listed under degenerate_*_events.
+
+Zero RPC: every input is a file some earlier run already wrote to disk.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.shadow.sensitivity import (  # noqa: E402
+    DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict,
+)
+from tools.shadow.daily_report import build_report  # noqa: E402
+
+SCHEMA_VERSION = "r20-gate-check/1.0"
+
+# ---- Dispatch §6 thresholds (docs/r18/DISPATCH_R18_CN.md §6, items 1-3) ----
+GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS = 2
+GATE1_MIN_VALID_RATIO = 0.70
+GATE1_MIN_VALID_EVENTS = 30
+GATE2_SUBMIT_LATENCY_MS = 30.0
+GATE2_MIN_PROFIT_TO_GAS_MULTIPLE = 3.0
+GATE3_LOW_MS = 12.0
+GATE3_HIGH_MS = 60.0
+
+# Same priority order pipeline.aggregate_closing_verdicts_by_event uses when
+# a group's members disagree on verdict -- reused here for the same reason
+# (a shared target_block+pool-pair group is resolved against the SAME pool
+# state, so disagreement should not normally happen; when it does, WIN is
+# never silently outvoted by a majority of STILL_OPEN/INDETERMINATE noise).
+_VERDICT_PRIORITY = {"WIN": 0, "TIE": 1, "LOSE": 2, "STILL_OPEN": 3, "INDETERMINATE": 4, "UNMATCHED": 5}
+
+# A multi-order event's members' profit/gas values are flagged as
+# DEGENERATE (reported, never averaged away) when they differ by more than
+# this relative tolerance (or this absolute floor, whichever is larger) --
+# same-block-and-pool-pair duplicates are resolved against identical pool
+# state (see pipeline.aggregate_closing_verdicts_by_event's docstring) so in
+# practice they should match closely; anything beyond this is real
+# disagreement worth a human look, not an offline-tool judgment call.
+_DEGENERATE_REL_TOLERANCE = 0.01
+_DEGENERATE_ABS_FLOOR = 0.01
+
+
+def _is_level0_nonwarmup(order: Dict[str, Any]) -> bool:
+    """Same population daily_report.py's headline valid_ratio_level0 uses:
+    excludes both a degraded-RU-budget order (ru_degrade_level_at_detection
+    > 0 -- that period's own signal population is itself biased) and a
+    warm-up order (market refs unknown at detection, R19-RU) -- never
+    pooled into a GO/NO-GO-relevant figure."""
+    return not order.get("warmup") and (order.get("ru_degrade_level_at_detection") or 0) == 0
+
+
+def _event_key(order: Dict[str, Any]) -> Tuple[Any, Tuple[str, str]]:
+    venues = tuple(sorted([order.get("pool_cheap") or "", order.get("pool_expensive") or ""]))
+    return (order.get("target_block"), venues)
+
+
+def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS) -> Dict[str, Any]:
+    """
+    Dispatch §6 gate 2's two missing numbers, computed from data
+    sensitivity.load_run_data() already loaded with zero further RPC.
+    Verdict determination is reused unchanged from
+    sensitivity.rejudge_verdict -- this function only aggregates.
+
+    Population: non-degraded, non-warmup orders only (see
+    _is_level0_nonwarmup), matching daily_report.py's own headline
+    population.
+
+    Event de-duplication: orders sharing (target_block, sorted pool pair)
+    are collapsed to ONE event, since they are the same real-world
+    opportunity (pipeline.aggregate_closing_verdicts_by_event's own
+    rationale) -- otherwise a repeated detection of one opportunity would
+    multiply its counted profit or gas cost. Profit for a WIN event takes
+    the MINIMUM est_net_profit_usd among its WIN-verdict members (never
+    overstates profit); gas cost for ANY event takes the value from its
+    earliest-detected member (arbitrary but deterministic -- duplicates
+    are resolved against the same pool state and should closely agree, see
+    below). A group whose members disagree beyond _DEGENERATE_REL_TOLERANCE
+    is listed in degenerate_profit_events / degenerate_gas_events rather
+    than silently averaged.
+    """
+    block_time_table = run_data["block_time_table"]
+    joined = run_data["joined"]
+
+    profit_groups: Dict[Any, List[Tuple[str, Dict[str, Any]]]] = {}
+    gas_groups: Dict[Any, List[Dict[str, Any]]] = {}
+
+    for order, closing in joined:
+        if not _is_level0_nonwarmup(order):
+            continue
+        key = _event_key(order)
+        gas_groups.setdefault(key, []).append(order)
+        if closing is None:
+            continue
+        verdict = rejudge_verdict(order, closing, block_time_table, submit_latency_ms)
+        profit_groups.setdefault(key, []).append((verdict, order))
+
+    degenerate_profit_events: List[Dict[str, Any]] = []
+    win_profit_total_usd = 0.0
+    win_event_count = 0
+    total_profit_events = 0
+    for key, members in profit_groups.items():
+        total_profit_events += 1
+        verdicts = {v for v, _ in members}
+        rep_verdict = min(verdicts, key=lambda v: _VERDICT_PRIORITY.get(v, 99))
+        if rep_verdict != "WIN":
+            continue
+        win_event_count += 1
+        profits = [float(o.get("est_net_profit_usd") or 0.0) for v, o in members if v == rep_verdict]
+        chosen = min(profits)
+        if max(profits) - min(profits) > max(_DEGENERATE_ABS_FLOOR, _DEGENERATE_REL_TOLERANCE * abs(chosen)):
+            degenerate_profit_events.append({"event_key": str(key), "member_profits_usd": profits})
+        win_profit_total_usd += chosen
+
+    degenerate_gas_events: List[Dict[str, Any]] = []
+    gas_cost_total_usd = 0.0
+    gas_data_available = False
+    orders_in_scope = 0
+    for key, members in gas_groups.items():
+        orders_in_scope += len(members)
+        if any(o.get("gas_source") for o in members):
+            gas_data_available = True
+        members_sorted = sorted(members, key=lambda o: o.get("detected_at_utc") or 0.0)
+        chosen_gas = float(members_sorted[0].get("gas_cost_usd") or 0.0)
+        gas_costs = [float(o.get("gas_cost_usd") or 0.0) for o in members]
+        if max(gas_costs) - min(gas_costs) > max(_DEGENERATE_ABS_FLOOR, _DEGENERATE_REL_TOLERANCE * abs(chosen_gas)):
+            degenerate_gas_events.append({"event_key": str(key), "member_gas_costs_usd": gas_costs})
+        gas_cost_total_usd += chosen_gas
+
+    return {
+        "submit_latency_ms": submit_latency_ms,
+        "win_event_count": win_event_count,
+        "total_profit_events": total_profit_events,
+        "win_profit_total_usd": round(win_profit_total_usd, 6),
+        "gas_cost_total_usd": round(gas_cost_total_usd, 6),
+        "orders_in_scope": orders_in_scope,
+        "gas_data_available": gas_data_available,
+        "degenerate_profit_events": degenerate_profit_events,
+        "degenerate_gas_events": degenerate_gas_events,
+    }
+
+
+def build_session_report(
+    session_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+) -> Dict[str, Any]:
+    """
+    Loads and evaluates ONE session directory. Never raises -- any failure
+    (missing directory, unreadable/corrupt file, exception anywhere in the
+    zero-RPC load path) is captured and reported as an INCOMPLETE session
+    with its reason, never silently dropped from the multi-session report.
+    """
+    session_dir = Path(session_dir)
+    result: Dict[str, Any] = {"session_dir": str(session_dir), "complete": False, "incomplete_reason": None}
+    if not session_dir.is_dir():
+        result["incomplete_reason"] = f"session directory does not exist: {session_dir}"
+        return result
+    try:
+        report = build_report(session_dir, submit_latencies_ms)
+        run_data = load_run_data(session_dir)
+    except Exception as exc:  # noqa: BLE001 -- one bad session must never crash the whole multi-session run
+        result["incomplete_reason"] = f"failed to load/parse session data: {exc!r}"
+        return result
+    if not report.get("run_summary_available"):
+        result["incomplete_reason"] = (
+            "run_summary.json missing from this session directory -- the run never wrote its shutdown "
+            "summary (did not finish cleanly, or is still in progress)"
+        )
+        return result
+    result.update({
+        "complete": True,
+        "daily_report": report,
+        "gate2_inputs": compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS),
+    })
+    return result
+
+
+def evaluate_gate1(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    per_session: List[Dict[str, Any]] = []
+    qualifying: List[str] = []
+    for s in sessions:
+        if not s["complete"]:
+            per_session.append({
+                "session_dir": s["session_dir"], "status": "INCOMPLETE", "reason": s["incomplete_reason"],
+            })
+            continue
+        o = s["daily_report"]["orders"]
+        ratio = o["valid_ratio_level0"]
+        count = o["valid_samples_level0"]
+        qualifies = ratio >= GATE1_MIN_VALID_RATIO and count >= GATE1_MIN_VALID_EVENTS
+        if qualifies:
+            qualifying.append(s["session_dir"])
+        per_session.append({
+            "session_dir": s["session_dir"], "status": "COMPLETE",
+            "valid_ratio_level0": ratio, "valid_samples_level0": count, "qualifies": qualifies,
+        })
+    verdict = "PASS" if len(qualifying) >= GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS else "FAIL"
+    note = (
+        f"{len(qualifying)}/{GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS} required qualifying sessions "
+        f"(ratio>={GATE1_MIN_VALID_RATIO:.0%} and valid_samples>={GATE1_MIN_VALID_EVENTS}): {qualifying}"
+    )
+    return {
+        "gate": 1, "verdict": verdict,
+        "required_qualifying_sessions": GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS,
+        "threshold_valid_ratio": GATE1_MIN_VALID_RATIO,
+        "threshold_valid_events": GATE1_MIN_VALID_EVENTS,
+        "qualifying_session_count": len(qualifying),
+        "qualifying_sessions": qualifying,
+        "note": note,
+        "per_session": per_session,
+    }
+
+
+def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    complete = [s for s in sessions if s["complete"]]
+    per_session: List[Dict[str, Any]] = []
+    total_win_events = 0
+    total_win_profit_usd = 0.0
+    total_gas_cost_usd = 0.0
+    any_gas_missing = False
+    degenerate_events: List[Dict[str, Any]] = []
+
+    for s in complete:
+        gi = s["gate2_inputs"]
+        gas_missing_here = gi["orders_in_scope"] > 0 and not gi["gas_data_available"]
+        if gas_missing_here:
+            any_gas_missing = True
+        per_session.append({
+            "session_dir": s["session_dir"],
+            "win_event_count": gi["win_event_count"],
+            "win_profit_total_usd": gi["win_profit_total_usd"],
+            "gas_cost_total_usd": gi["gas_cost_total_usd"],
+            "orders_in_scope": gi["orders_in_scope"],
+            "gas_data_available": gi["gas_data_available"],
+        })
+        total_win_events += gi["win_event_count"]
+        total_win_profit_usd += gi["win_profit_total_usd"]
+        total_gas_cost_usd += gi["gas_cost_total_usd"]
+        degenerate_events.extend(gi["degenerate_profit_events"])
+        degenerate_events.extend(gi["degenerate_gas_events"])
+
+    win_rate_positive = total_win_events > 0
+    profit_to_gas_multiple: Optional[float] = None
+    note = ""
+
+    if not complete:
+        verdict = "UNKNOWN"
+        note = "no complete session available to evaluate gate 2"
+    elif any_gas_missing:
+        verdict = "UNKNOWN"
+        note = (
+            "at least one in-scope session has orders with no gas-cost provenance "
+            "(empty gas_source on every order in scope) -- gate 2 cannot be judged, never defaults to PASS"
+        )
+    elif total_gas_cost_usd <= 0:
+        verdict = "UNKNOWN"
+        note = (
+            f"total gas cost over the scoped population is {total_gas_cost_usd} (<=0) -- "
+            "the >3x profit-to-gas multiple cannot be computed (division undefined), never defaults to PASS"
+        )
+    else:
+        profit_to_gas_multiple = total_win_profit_usd / total_gas_cost_usd
+        verdict = "PASS" if (win_rate_positive and profit_to_gas_multiple > GATE2_MIN_PROFIT_TO_GAS_MULTIPLE) else "FAIL"
+        note = (
+            f"WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
+            f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
+            f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
+            f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
+        )
+
+    return {
+        "gate": 2, "verdict": verdict,
+        "submit_latency_ms": GATE2_SUBMIT_LATENCY_MS,
+        "required_profit_to_gas_multiple": GATE2_MIN_PROFIT_TO_GAS_MULTIPLE,
+        "total_win_event_count": total_win_events,
+        "total_win_profit_total_usd": round(total_win_profit_usd, 6),
+        "total_gas_cost_total_usd": round(total_gas_cost_usd, 6),
+        "profit_to_gas_multiple": profit_to_gas_multiple,
+        "note": note,
+        "degenerate_events": degenerate_events,
+        "per_session": per_session,
+    }
+
+
+def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    complete = [s for s in sessions if s["complete"]]
+    per_session: List[Dict[str, Any]] = []
+    total_win_low = 0
+    total_win_high = 0
+    have_both_latencies = True
+
+    for s in complete:
+        sens = s["daily_report"]["sensitivity"]
+        low = sens.get(str(GATE3_LOW_MS))
+        high = sens.get(str(GATE3_HIGH_MS))
+        if low is None or high is None:
+            have_both_latencies = False
+            per_session.append({"session_dir": s["session_dir"], "status": "MISSING_LATENCY_RESULT"})
+            continue
+        win_low = low["per_event"].get("WIN", 0)
+        win_high = high["per_event"].get("WIN", 0)
+        total_win_low += win_low
+        total_win_high += win_high
+        per_session.append({
+            "session_dir": s["session_dir"],
+            "win_event_count_12ms": win_low, "win_event_count_60ms": win_high,
+            "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS),
+        })
+
+    if not complete:
+        verdict = "UNKNOWN"
+        note = "no complete session available to evaluate gate 3"
+        pooled_stable = None
+    elif not have_both_latencies:
+        verdict = "UNKNOWN"
+        note = (
+            f"at least one complete session has no sensitivity result at {GATE3_LOW_MS}ms and/or "
+            f"{GATE3_HIGH_MS}ms -- direction stability cannot be pooled"
+        )
+        pooled_stable = None
+    else:
+        low_win_positive = total_win_low > 0
+        high_win_positive = total_win_high > 0
+        pooled_stable = low_win_positive == high_win_positive
+        verdict = "PASS" if pooled_stable else "FAIL"
+        note = (
+            f"pooled event-level WIN count at {GATE3_LOW_MS}ms = {total_win_low} (positive: {low_win_positive}); "
+            f"at {GATE3_HIGH_MS}ms = {total_win_high} (positive: {high_win_positive}); direction stable: {pooled_stable}"
+        )
+
+    return {
+        "gate": 3, "verdict": verdict,
+        "low_ms": GATE3_LOW_MS, "high_ms": GATE3_HIGH_MS,
+        "pooled_win_event_count_low": total_win_low, "pooled_win_event_count_high": total_win_high,
+        "pooled_direction_stable": pooled_stable,
+        "note": note,
+        "per_session": per_session,
+    }
+
+
+def gate4_manual() -> Dict[str, Any]:
+    return {
+        "gate": 4, "verdict": "MANUAL",
+        "note": (
+            "dispatch §6 item 4: C6 的 offset 校准通过 -- not derivable from a shadow session output "
+            "directory offline; requires the C6 feed-offset calibration evidence to be reviewed separately."
+        ),
+    }
+
+
+def gate5_manual() -> Dict[str, Any]:
+    return {
+        "gate": 5, "verdict": "MANUAL",
+        "note": (
+            "dispatch §6 item 5: Governor 的 M3 修复完成（R19）；ArbExecutorV1 有第三方审计，或用户书面接受"
+            "风险；ArbPlan builder 已实现并在 shadow 中跑通 -- these are engineering/process/audit "
+            "prerequisites, not derivable from session output data; verify separately."
+        ),
+    }
+
+
+def build_gate_report(
+    session_dirs: List[Path], submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+) -> Dict[str, Any]:
+    sessions = [build_session_report(d, submit_latencies_ms) for d in session_dirs]
+    gate1 = evaluate_gate1(sessions)
+    gate2 = evaluate_gate2(sessions)
+    gate3 = evaluate_gate3(sessions)
+    gate4 = gate4_manual()
+    gate5 = gate5_manual()
+
+    gaps: List[str] = []
+    for g in (gate1, gate2, gate3):
+        if g["verdict"] != "PASS":
+            gaps.append(f"gate {g['gate']}: {g['verdict']} -- {g.get('note') or g}")
+    decision = "GO" if not gaps else "NO-GO"
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "session_dirs": [str(d) for d in session_dirs],
+        "sessions": sessions,
+        "gates": {"1": gate1, "2": gate2, "3": gate3, "4": gate4, "5": gate5},
+        "decision": decision,
+        "gaps": gaps,
+        "manual_prerequisites": [gate4["note"], gate5["note"]],
+    }
+
+
+def _fmt_pct(x: Optional[float]) -> str:
+    return "N/A" if x is None else f"{x:.2%}"
+
+
+def render_markdown(report: Dict[str, Any]) -> str:
+    g1, g2, g3, g4, g5 = (report["gates"][k] for k in ("1", "2", "3", "4", "5"))
+    lines = [
+        f"# 微实盘门槛检查（docs/r18/DISPATCH_R18_CN.md §6，门槛 1-3）",
+        "",
+        f"**总裁决：{report['decision']}**",
+        "",
+    ]
+    if report["gaps"]:
+        lines.append("未满足的门槛（缺口）：")
+        for gap in report["gaps"]:
+            lines.append(f"- {gap}")
+        lines.append("")
+    else:
+        lines.append("门槛 1-3 全部 PASS。")
+        lines.append("")
+
+    lines += [
+        "## 门槛判定表",
+        "",
+        "| 门槛 | 判定 | 证据 |",
+        "|---|---|---|",
+        f"| 1. >=2 完整会话，有效样本占比>=70%，有效样本>=30 | {g1['verdict']} | "
+        f"合格会话数 {g1['qualifying_session_count']}/{g1['required_qualifying_sessions']}（阈值：占比>= "
+        f"{g1['threshold_valid_ratio']:.0%}，样本>={g1['threshold_valid_events']}） |",
+        f"| 2. 30ms 延迟下 WIN 率>0 且 WIN 净利合计 > 3x 同期 gas 成本 | {g2['verdict']} | {g2['note']} |",
+        f"| 3. 12ms->60ms 结论方向不翻转 | {g3['verdict']} | {g3['note']} |",
+        f"| 4. C6 offset 校准（人工确认） | {g4['verdict']} | {g4['note']} |",
+        f"| 5. Governor/审计/ArbPlan（人工确认） | {g5['verdict']} | {g5['note']} |",
+        "",
+        "## 各会话明细",
+        "",
+        "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
+        "|---|---|---|---|---|---|",
+    ]
+    for s in report["sessions"]:
+        if not s["complete"]:
+            lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+            continue
+        o = s["daily_report"]["orders"]
+        sens30 = s["daily_report"]["sensitivity"].get(str(GATE2_SUBMIT_LATENCY_MS), {})
+        pe = sens30.get("per_event", {})
+        ru = s["daily_report"]["ru"]["cumulative_ru_estimate"]
+        lines.append(
+            f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
+            f"{_fmt_pct(o['valid_ratio_level0'])} | "
+            f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
+        )
+
+    lines += [
+        "",
+        "## 门槛 4/5（始终人工确认，非本工具可离线判定）",
+        "",
+        f"- 门槛 4：{g4['note']}",
+        f"- 门槛 5：{g5['note']}",
+        "",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="R20 offline (zero-RPC) multi-session micro-live gate checker")
+    p.add_argument("--session-dir", type=Path, action="append", required=True, dest="session_dirs",
+                    help="A shadow-session output directory. May be given multiple times.")
+    p.add_argument("--out-json", type=Path, default=None, help="Defaults to gate_check.json in the first session dir")
+    p.add_argument("--out-md", type=Path, default=None, help="Defaults to gate_check.md in the first session dir")
+    args = p.parse_args()
+
+    report = build_gate_report(args.session_dirs)
+
+    out_json = args.out_json or (args.session_dirs[0] / "gate_check.json")
+    out_md = args.out_md or (args.session_dirs[0] / "gate_check.md")
+    out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
+    out_md.write_text(render_markdown(report), encoding="utf-8")
+    print(f"[*] decision: {report['decision']}")
+    print(f"[*] wrote {out_json}")
+    print(f"[*] wrote {out_md}")
+
+
+if __name__ == "__main__":
+    main()
