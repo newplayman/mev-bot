@@ -72,6 +72,47 @@ def load_snapshots(snapshot_file: Path) -> List[Dict[str, Any]]:
     return snapshots
 
 
+def _missing_eth_price_counter(snap: Dict[str, Any]) -> int:
+    stats = snap.get("stats") or {}
+    fail_reasons = stats.get("quote_fail_reasons") or {}
+    return int(fail_reasons.get("MISSING_ETH_PRICE", 0))
+
+
+def _quotes_attempted_counter(snap: Dict[str, Any]) -> int:
+    stats = snap.get("stats") or {}
+    return int(stats.get("quotes_attempted", 0))
+
+
+def _reset_safe_increase(window_snapshots: List[Dict[str, Any]], counter_fn) -> Tuple[int, bool]:
+    """Sums max(0, curr - prev) across consecutive snapshots in the window
+    (Prometheus-style counter `increase()`), instead of a single
+    latest-minus-baseline subtraction. A live shadow run's PipelineStats
+    counters only ever go UP within one process -- but stats_snapshots.jsonl
+    is opened in append mode, so if the runner crashes and is restarted
+    against the same --out directory, the next process starts every counter
+    back at 0 and appends into the SAME file. A naive latest-baseline
+    subtraction spanning that restart produces a negative, silently-"OK"
+    delta that hides real failures accrued after the restart. Returns
+    (window_increase, counter_reset_detected)."""
+    if len(window_snapshots) < 2:
+        return 0, False
+    total = 0
+    reset_detected = False
+    prev = counter_fn(window_snapshots[0])
+    for snap in window_snapshots[1:]:
+        curr = counter_fn(snap)
+        if curr < prev:
+            # Counter dropped -- treat as a reset: the process (and its
+            # counters) restarted between these two snapshots, so whatever
+            # `curr` has accumulated since is a fresh increase from 0.
+            reset_detected = True
+            total += curr
+        else:
+            total += curr - prev
+        prev = curr
+    return total, reset_detected
+
+
 def compute_snapshot_delta(
     snapshots: List[Dict[str, Any]],
     window_seconds: float = 3600.0,
@@ -83,29 +124,31 @@ def compute_snapshot_delta(
     earliest_epoch = _snapshot_epoch_seconds(snapshots[0])
 
     if len(snapshots) < 2 or earliest_epoch > target_epoch + 1e-6:
-        baseline = snapshots[0]
+        baseline_idx = 0
         window_truncated = True
     else:
         window_truncated = False
-        baseline = min(snapshots, key=lambda s: abs(_snapshot_epoch_seconds(s) - target_epoch))
+        baseline_idx = min(
+            range(len(snapshots)),
+            key=lambda i: abs(_snapshot_epoch_seconds(snapshots[i]) - target_epoch),
+        )
+    baseline = snapshots[baseline_idx]
+    window_snapshots = snapshots[baseline_idx:]
 
     baseline_epoch = _snapshot_epoch_seconds(baseline)
     actual_window_seconds = max(0.0, latest_epoch - baseline_epoch)
 
     latest_stats = latest.get("stats") or {}
-    baseline_stats = baseline.get("stats") or {}
 
     eth_price_never_set = bool(latest_stats.get("eth_price_never_set", False))
 
-    latest_fail_reasons = latest_stats.get("quote_fail_reasons") or {}
-    baseline_fail_reasons = baseline_stats.get("quote_fail_reasons") or {}
-    latest_missing = int(latest_fail_reasons.get("MISSING_ETH_PRICE", 0))
-    baseline_missing = int(baseline_fail_reasons.get("MISSING_ETH_PRICE", 0))
-    missing_increase = latest_missing - baseline_missing
+    latest_missing = _missing_eth_price_counter(latest)
+    missing_increase, missing_reset = _reset_safe_increase(window_snapshots, _missing_eth_price_counter)
 
-    latest_quotes_attempted = int(latest_stats.get("quotes_attempted", 0))
-    baseline_quotes_attempted = int(baseline_stats.get("quotes_attempted", 0))
-    quotes_attempted_delta = latest_quotes_attempted - baseline_quotes_attempted
+    latest_quotes_attempted = _quotes_attempted_counter(latest)
+    quotes_attempted_delta, quotes_reset = _reset_safe_increase(window_snapshots, _quotes_attempted_counter)
+
+    counter_reset_detected = missing_reset or quotes_reset
 
     price_source_anomaly = bool(missing_increase > anomaly_threshold)
 
@@ -116,6 +159,11 @@ def compute_snapshot_delta(
     if window_truncated:
         degradation_notes.append(
             f"window truncated: requested {window_seconds:.1f}s, actual window spans {actual_window_seconds:.1f}s"
+        )
+    if counter_reset_detected:
+        degradation_notes.append(
+            "counter reset detected within window (process likely restarted against the same run-dir); "
+            "window increase computed reset-safe (sum of non-negative consecutive deltas)"
         )
 
     # ANTI-FABRICATION: conclusion strictly assembled from variables, flippable with data, no adjectives
@@ -143,6 +191,7 @@ def compute_snapshot_delta(
         "window_seconds_actual": round(actual_window_seconds, 3),
         "window_truncated": window_truncated,
         "insufficient_snapshots": insufficient_snapshots,
+        "counter_reset_detected": counter_reset_detected,
         "degraded_criteria": bool(degradation_notes),
         "degradation_notes": degradation_notes,
         "eth_price_never_set": eth_price_never_set,

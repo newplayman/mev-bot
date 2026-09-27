@@ -188,6 +188,37 @@ def test_stats_snapshot_write_error_handled_cleanly(tmp_path: Path, monkeypatch:
     pipeline.close()
 
 
+def test_stats_snapshot_record_build_error_handled_cleanly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """R20 fix: stats_summary()/timestamp math run OUTSIDE
+    _write_stats_snapshot_line()'s try/except (they build the record that
+    gets passed in), so they need their own exception guard. Simulates
+    stats_summary() raising (e.g. a pathological value deep in
+    PipelineStats) and asserts write_stats_snapshot still never raises,
+    still counts+logs exactly like a write-path failure, and never touches
+    the snapshot file."""
+    pipeline = _build_dummy_pipeline(tmp_path, interval_seconds=300.0)
+    snap_path = tmp_path / "stats_snapshots.jsonl"
+
+    def _boom():
+        raise RuntimeError("simulated stats_summary() failure")
+
+    monkeypatch.setattr(pipeline, "stats_summary", _boom)
+
+    assert pipeline.stats.stats_snapshot_write_errors == 0
+    res = pipeline.write_stats_snapshot()
+    assert res is None
+    assert pipeline.stats.stats_snapshot_write_errors == 1
+    assert pipeline._stats_snapshot_write_error_logged is True
+    assert not snap_path.exists()
+
+    # A second failure must not raise either, and keeps incrementing.
+    res = pipeline.write_stats_snapshot()
+    assert res is None
+    assert pipeline.stats.stats_snapshot_write_errors == 2
+
+    pipeline.close()
+
+
 def _patch_runner_common(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, interval: float = 300.0):
     from tools.shadow import runner as runner_mod
 
@@ -393,6 +424,47 @@ def test_snapshot_delta_anti_fabrication_rules():
     assert delta["missing_eth_price_window_increase"] == 0
     assert "CRITERIA_DEGRADED" in delta["conclusion"]
     assert "eth_price_never_set=True" in delta["conclusion"]
+
+
+def test_snapshot_delta_counter_reset_mid_window():
+    """stats_snapshots.jsonl is opened in append mode: if the runner crashes
+    and is restarted against the SAME --out directory, the new process's
+    PipelineStats counters restart at (near) 0 but keep appending into the
+    same file. A naive latest-minus-baseline subtraction across that
+    restart produces a negative, falsely-"OK" delta that HIDES real
+    failures accrued after the restart. This asserts snapshot_delta detects
+    the reset, reports it, and still surfaces the real (reset-safe,
+    non-negative) post-restart increase rather than a misleading negative
+    one -- proving the old naive subtraction (60 - 100 = -40, "OK") would
+    have masked a genuine anomaly (60 new MISSING_ETH_PRICE failures after
+    the restart, which IS over the threshold=50)."""
+    base_time = 1700000000.0
+    snapshots = [
+        {  # t0: before crash -- baseline for a 3600s window ending at t2
+            "ts_utc": datetime.fromtimestamp(base_time, tz=timezone.utc).isoformat(),
+            "stats": {"quotes_attempted": 1000, "quote_fail_reasons": {"MISSING_ETH_PRICE": 100}},
+        },
+        {  # t1: process restarted -- counters reset to small values
+            "ts_utc": datetime.fromtimestamp(base_time + 1800, tz=timezone.utc).isoformat(),
+            "stats": {"quotes_attempted": 50, "quote_fail_reasons": {"MISSING_ETH_PRICE": 5}},
+        },
+        {  # t2: latest, post-restart activity accumulated
+            "ts_utc": datetime.fromtimestamp(base_time + 3600, tz=timezone.utc).isoformat(),
+            "stats": {"quotes_attempted": 800, "quote_fail_reasons": {"MISSING_ETH_PRICE": 60}},
+        },
+    ]
+    delta = compute_snapshot_delta(snapshots, window_seconds=3600.0, anomaly_threshold=50.0)
+
+    assert delta["window_truncated"] is False
+    assert delta["counter_reset_detected"] is True
+    assert delta["degraded_criteria"] is True
+    assert any("counter reset" in note for note in delta["degradation_notes"])
+    # Reset-safe: 5 (from the reset point) + (60 - 5) = 60, NOT 60 - 100 = -40.
+    assert delta["missing_eth_price_window_increase"] == 60
+    assert delta["quotes_attempted_delta"] == 800  # 50 + (800 - 50) = 800, not 800 - 1000 = -200
+    assert delta["price_source_anomaly"] is True  # 60 > 50 -- would have been falsely False at -40
+    assert "ANOMALY" in delta["conclusion"]
+    assert "counter reset" in delta["conclusion"]
 
 
 def test_snapshot_delta_cli_execution(tmp_path: Path):

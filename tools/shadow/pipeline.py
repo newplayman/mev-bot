@@ -1262,16 +1262,33 @@ class SignalPipeline:
             return None
         now_m = time.monotonic() if now_monotonic is None else now_monotonic
         self._last_stats_snapshot_monotonic = now_m
-        elapsed = max(0.0, now_m - self._start_monotonic)
-        if now_monotonic is not None:
-            wall_ts = (int(now_m * 1e9) + self._monotonic_to_wall_offset_ns) / 1e9
-        else:
-            wall_ts = time.time()
-        record = {
-            "ts_utc": datetime.fromtimestamp(wall_ts, tz=timezone.utc).isoformat(),
-            "elapsed_s": round(elapsed, 3),
-            **self.stats_summary(),
-        }
+        # R20 hot-path-safety fix: building the record (stats_summary() --
+        # asdict() over PipelineStats, dict()/len() over a few more
+        # collections -- plus the wall-clock timestamp math) must be exactly
+        # as exception-safe as the write itself. Before this fix only
+        # _write_stats_snapshot_line()'s body was wrapped, so a failure here
+        # (e.g. a pathological wall_ts overflowing datetime.fromtimestamp)
+        # would propagate straight out of on_new_head/handle_log and could
+        # take down the live event loop -- never acceptable for a
+        # diagnostics side-channel. Never raises; counts+logs like the write
+        # path instead.
+        try:
+            elapsed = max(0.0, now_m - self._start_monotonic)
+            if now_monotonic is not None:
+                wall_ts = (int(now_m * 1e9) + self._monotonic_to_wall_offset_ns) / 1e9
+            else:
+                wall_ts = time.time()
+            record = {
+                "ts_utc": datetime.fromtimestamp(wall_ts, tz=timezone.utc).isoformat(),
+                "elapsed_s": round(elapsed, 3),
+                **self.stats_summary(),
+            }
+        except Exception as e:
+            self.stats.stats_snapshot_write_errors += 1
+            if not self._stats_snapshot_write_error_logged:
+                self._stats_snapshot_write_error_logged = True
+                logger.error("Failed to build stats snapshot record: %s", e)
+            return None
         ok = self._write_stats_snapshot_line(record)
         return record if ok else None
 
