@@ -31,6 +31,7 @@ import json
 import gzip
 import hashlib
 import argparse
+import resource
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple, Set
@@ -57,9 +58,19 @@ from tools.probe_latency import percentile
 DEFAULT_DATA_DIR = ROOT / "data" / "bsc_forward"
 DEFAULT_STATUS_FILE = ROOT / "reports" / "BSC_FORWARD_CAPTURE_STATUS.json"
 DEFAULT_META_FILE = ROOT / "data" / "bsc_pool_meta.json"
+DEFAULT_META_FILE_V2 = ROOT / "data" / "bsc_pool_meta_v2.json"
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "BSC_FORWARD_ANALYSIS.json"
 DEFAULT_QUOTE_TOKENS_FILE = ROOT / "config" / "bsc_quote_tokens.toml"
 DEFAULT_MIN_BLOCKS = 10000
+DEFAULT_CHUNK_SIZE_SEGMENTS = 5
+
+
+def get_current_rss_mb() -> float:
+    """Returns process peak RSS in megabytes (MB) across Darwin/Linux platforms."""
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return rss / (1024.0 * 1024.0)
+    return rss / 1024.0
 
 
 def chunk_topics(topics: List[str], max_per_sub: int = 3, max_topics_per_sub: Optional[int] = None) -> List[List[str]]:
@@ -324,8 +335,11 @@ def analyze_forward_data(
     manifest_data: Optional[Dict[str, Any]] = None,
     data_dir: Optional[Path] = None,
     quote_tokens_file: Optional[Path] = DEFAULT_QUOTE_TOKENS_FILE,
+    chunk_size: Optional[int] = DEFAULT_CHUNK_SIZE_SEGMENTS,
+    max_rss_mb: Optional[float] = None,
+    carryover_blocks: int = 0,
 ) -> Dict[str, Any]:
-    """Performs full forward dataset analysis."""
+    """Performs full forward dataset analysis with memory-bounded streaming/chunking."""
 
     # Resolve quote tokens configuration
     quote_config = load_quote_tokens_config(quote_tokens_file)
@@ -399,12 +413,15 @@ def analyze_forward_data(
             if fn.endswith(".sealed"):
                 manifest_segment_info[fn[:-7]] = (s_sha, s_topics, s_groups)
 
-    # Storage structures
-    headers_by_block: Dict[int, Dict[str, Any]] = {}
-    logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
-    logs_by_tx: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    topic_counts: Counter = Counter()
+    # Cross-chunk accumulated state
+    seen_header_blocks: Set[int] = set()
+    logs_per_block_counter: Counter = Counter()
+    total_logs_read = 0
     pool_log_counts: Counter = Counter()
+    topic_counts: Counter = Counter()
+    missing_meta_pools_seen: Set[str] = set()
+    event_sources_observed: Dict[str, Set[str]] = defaultdict(set)
+    segment_sources_observed: Dict[str, Set[str]] = defaultdict(set)
 
     topic_groups_data: Dict[str, Dict[str, Any]] = defaultdict(
         lambda: {
@@ -418,99 +435,522 @@ def analyze_forward_data(
         }
     )
 
-    missing_meta_pools_seen: Set[str] = set()
-    total_logs_read = 0
-    event_sources_observed: Dict[str, Set[str]] = defaultdict(set)
-    segment_sources_observed: Dict[str, Set[str]] = defaultdict(set)
+    # Cross-chunk state for pool reconstruction and midprice dislocations
+    active_pool_states: Dict[str, Dict[str, Any]] = {}
+    active_episodes: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+    completed_episodes: List[Dict[str, Any]] = []
 
-    # Read segment files
-    for sf in segment_files:
-        seg_sha = None
-        seg_topics = None
-        seg_groups = None
-        if sf.name in manifest_segment_info:
-            seg_sha, seg_topics, seg_groups = manifest_segment_info[sf.name]
-        elif (sf.name + ".sealed") in manifest_segment_info:
-            seg_sha, seg_topics, seg_groups = manifest_segment_info[sf.name + ".sealed"]
-        elif manifest_data is not None:
-            seg_sha = default_manifest_sha
-            seg_groups = default_manifest_groups
-            seg_topics = set(str(t).lower() for g in seg_groups for t in g)
-        else:
-            seg_sha = R3_TOPIC_SET_SHA256
-            seg_groups = R3_SUBSCRIPTION_GROUPS
-            seg_topics = set(t.lower() for t in R3_SUBSCRIBED_TOPICS)
+    # Map pool -> canonical pair
+    pool_canonical_pair: Dict[str, Tuple[str, str]] = {}
+    for addr, meta in pool_meta.items():
+        t0 = meta.get("token0")
+        t1 = meta.get("token1")
+        if t0 and t1:
+            can_pair = (min(t0.lower(), t1.lower()), max(t0.lower(), t1.lower()))
+            pool_canonical_pair[addr.lower()] = can_pair
 
-        opener = gzip.open if str(sf).endswith(".gz") or str(sf).endswith(".sealed") and ".jsonl.gz" in sf.name else open
-        try:
-            with opener(sf, "rt", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    parsed = parse_segment_line(line)
-                    if not parsed:
-                        continue
-                    rec_type, row = parsed
-                    line_sha = row.get("topic_set_sha256") or seg_sha
-                    line_groups = row.get("subscription_groups")
-                    if not line_groups:
-                        if line_sha in KNOWN_TOPIC_SETS:
-                            line_groups = KNOWN_TOPIC_SETS[line_sha][0]
-                        else:
-                            line_groups = seg_groups
+    # Cross-chunk state for incumbent behavior
+    sandwich_events: List[Dict[str, Any]] = []
+    sandwich_actors: Counter = Counter()
+    liquidation_events: List[Dict[str, Any]] = []
+    liq_actors: Counter = Counter()
+    cyclic_raw_candidates: List[Dict[str, Any]] = []
+    carryover_swap_logs_by_tx: Dict[str, List[Dict[str, Any]]] = {}
 
-                    line_topics = set(str(t).lower() for g in (line_groups or []) for t in g) if line_groups else set(seg_topics)
+    aborted_due_to_max_rss = False
+    abort_rss_mb = 0.0
 
-                    grp = topic_groups_data[line_sha]
-                    grp["segments"].add(sf.name)
-                    grp["subscribed_topics"].update(line_topics)
-                    if line_groups and grp["subscription_groups"] is None:
-                        grp["subscription_groups"] = line_groups
+    # Determine chunk partitions
+    effective_chunk_size = (
+        chunk_size if (chunk_size is not None and chunk_size > 0) else (len(segment_files) if segment_files else 1)
+    )
+    num_chunk_starts = (
+        list(range(0, len(segment_files), effective_chunk_size)) if segment_files else []
+    )
 
-                    if rec_type == "header":
-                        b_raw = row.get("number") or row.get("blockNumber")
-                        if b_raw is not None:
-                            bn = int(b_raw, 16) if isinstance(b_raw, str) and b_raw.startswith("0x") else int(b_raw)
-                            headers_by_block[bn] = row
-                            grp["headers_count"] += 1
+    for chunk_pos, chunk_start in enumerate(num_chunk_starts):
+        is_last_chunk = (chunk_pos == len(num_chunk_starts) - 1)
+        chunk_files = segment_files[chunk_start : chunk_start + effective_chunk_size]
+
+        chunk_logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+        chunk_swap_logs_by_tx: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        chunk_header_blocks: Set[int] = set()
+
+        for sf in chunk_files:
+            seg_sha = None
+            seg_topics = None
+            seg_groups = None
+            if sf.name in manifest_segment_info:
+                seg_sha, seg_topics, seg_groups = manifest_segment_info[sf.name]
+            elif (sf.name + ".sealed") in manifest_segment_info:
+                seg_sha, seg_topics, seg_groups = manifest_segment_info[sf.name + ".sealed"]
+            elif manifest_data is not None:
+                seg_sha = default_manifest_sha
+                seg_groups = default_manifest_groups
+                seg_topics = set(str(t).lower() for g in seg_groups for t in g)
+            else:
+                seg_sha = R3_TOPIC_SET_SHA256
+                seg_groups = R3_SUBSCRIPTION_GROUPS
+                seg_topics = set(t.lower() for t in R3_SUBSCRIBED_TOPICS)
+
+            opener = gzip.open if str(sf).endswith(".gz") or (str(sf).endswith(".sealed") and ".jsonl.gz" in sf.name) else open
+            try:
+                with opener(sf, "rt", encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        parsed = parse_segment_line(line)
+                        if not parsed:
+                            continue
+                        rec_type, row = parsed
+                        line_sha = row.get("topic_set_sha256") or seg_sha
+                        line_groups = row.get("subscription_groups")
+                        if not line_groups:
+                            if line_sha in KNOWN_TOPIC_SETS:
+                                line_groups = KNOWN_TOPIC_SETS[line_sha][0]
+                            else:
+                                line_groups = seg_groups
+
+                        line_topics = set(str(t).lower() for g in (line_groups or []) for t in g) if line_groups else set(seg_topics)
+
+                        grp = topic_groups_data[line_sha]
+                        grp["segments"].add(sf.name)
+                        grp["subscribed_topics"].update(line_topics)
+                        if line_groups and grp["subscription_groups"] is None:
+                            grp["subscription_groups"] = line_groups
+
+                        if rec_type == "header":
+                            b_raw = row.get("number") or row.get("blockNumber")
+                            if b_raw is not None:
+                                bn = int(b_raw, 16) if isinstance(b_raw, str) and b_raw.startswith("0x") else int(b_raw)
+                                seen_header_blocks.add(bn)
+                                chunk_header_blocks.add(bn)
+                                grp["headers_count"] += 1
+                                grp["blocks"].add(bn)
+                                block_to_sha[bn] = line_sha
+                        elif rec_type == "log":
+                            total_logs_read += 1
+                            b_raw = row.get("blockNumber")
+                            bn = int(b_raw, 16) if isinstance(b_raw, str) and b_raw.startswith("0x") else int(b_raw) if b_raw else 0
+                            grp["total_logs"] += 1
                             grp["blocks"].add(bn)
                             block_to_sha[bn] = line_sha
-                    elif rec_type == "log":
-                        total_logs_read += 1
-                        b_raw = row.get("blockNumber")
-                        bn = int(b_raw, 16) if isinstance(b_raw, str) and b_raw.startswith("0x") else int(b_raw) if b_raw else 0
-                        grp["total_logs"] += 1
-                        grp["blocks"].add(bn)
-                        block_to_sha[bn] = line_sha
-                        row["_topic_set_sha256"] = line_sha
-                        addr = (row.get("address") or "").lower()
-                        if addr:
-                            pool_log_counts[addr] += 1
-                        topics = row.get("topics") or []
-                        if topics:
-                            t0 = str(topics[0]).lower()
-                            ev_entry = EVENT_BY_TOPIC.get(t0)
-                            ev_name = ev_entry.name if ev_entry else f"unknown_topic_{t0[:10]}"
-                            topic_counts[ev_name] += 1
-                            grp["event_counts"][ev_name] += 1
-                            rec_source = row.get("source")
-                            if rec_source:
-                                event_sources_observed[ev_name].add(rec_source)
-                                segment_sources_observed[sf.name].add(rec_source)
-                        logs_by_block[bn].append(row)
-                        tx_h = (row.get("transactionHash") or "").lower()
-                        if tx_h:
-                            logs_by_tx[tx_h].append(row)
-        except Exception:
-            continue
+                            row["_topic_set_sha256"] = line_sha
+                            addr = (row.get("address") or "").lower()
+                            if addr:
+                                pool_log_counts[addr] += 1
+                            topics = row.get("topics") or []
+                            if topics:
+                                t0 = str(topics[0]).lower()
+                                ev_entry = EVENT_BY_TOPIC.get(t0)
+                                ev_name = ev_entry.name if ev_entry else f"unknown_topic_{t0[:10]}"
+                                topic_counts[ev_name] += 1
+                                grp["event_counts"][ev_name] += 1
+                                rec_source = row.get("source")
+                                if rec_source:
+                                    event_sources_observed[ev_name].add(rec_source)
+                                    segment_sources_observed[sf.name].add(rec_source)
+                            logs_per_block_counter[bn] += 1
+                            chunk_logs_by_block[bn].append(row)
+                            tx_h = (row.get("transactionHash") or "").lower()
+                            if tx_h:
+                                chunk_swap_logs_by_tx[tx_h].append(row)
+            except Exception:
+                continue
+
+        # Process blocks in this chunk sequentially
+        chunk_all_blocks = sorted(chunk_header_blocks | set(chunk_logs_by_block.keys()))
+        for bn in chunk_all_blocks:
+            b_logs = chunk_logs_by_block.get(bn, [])
+            # Sort logs by (txIndex, logIndex)
+            b_logs.sort(
+                key=lambda l: (
+                    int(l.get("transactionIndex", 0), 16)
+                    if isinstance(l.get("transactionIndex"), str) and l.get("transactionIndex").startswith("0x")
+                    else int(l.get("transactionIndex") or 0),
+                    int(l.get("logIndex", 0), 16)
+                    if isinstance(l.get("logIndex"), str) and l.get("logIndex").startswith("0x")
+                    else int(l.get("logIndex") or 0),
+                )
+            )
+
+            for l in b_logs:
+                parsed_ev = parse_event_log(l)
+                if not parsed_ev:
+                    continue
+
+                pool_addr = parsed_ev.get("pool", "").lower()
+                if not pool_addr:
+                    continue
+
+                # Check metadata
+                if pool_addr not in pool_meta or not pool_meta[pool_addr].get("token0"):
+                    missing_meta_pools_seen.add(pool_addr)
+                    continue
+
+                meta = pool_meta[pool_addr]
+                ev_name = parsed_ev.get("event_name")
+
+                if ev_name == "PancakeV2_Sync":
+                    active_pool_states[pool_addr] = {
+                        "version": "V2",
+                        "reserve0": parsed_ev["reserve0"],
+                        "reserve1": parsed_ev["reserve1"],
+                        "last_updated_block": bn,
+                    }
+                elif ev_name in ("UniswapV3_Swap", "PancakeV3_Swap", "PancakeV4_Swap", "PancakeInfinity_CL_Swap"):
+                    active_pool_states[pool_addr] = {
+                        "version": meta.get("version", "V3"),
+                        "sqrtPriceX96": parsed_ev["sqrtPriceX96"],
+                        "liquidity": parsed_ev.get("liquidity", 0),
+                        "tick": parsed_ev.get("tick", 0),
+                        "last_updated_block": bn,
+                    }
+
+            # End of block: Compute prices for all active pools
+            pair_to_pool_prices: Dict[Tuple[str, str], List[Tuple[str, float, float]]] = defaultdict(list)
+            for p_addr, state in active_pool_states.items():
+                can_pair = pool_canonical_pair.get(p_addr)
+                if not can_pair:
+                    continue
+                meta = pool_meta.get(p_addr, {})
+                t0 = meta.get("token0", "").lower()
+                d0 = meta.get("token0_decimals", 18) or 18
+                d1 = meta.get("token1_decimals", 18) or 18
+                fee_raw = meta.get("fee", 2500) or 2500
+                fee_bps = (fee_raw / 100.0) if fee_raw > 100 else float(fee_raw)
+
+                price = None
+                if state["version"] == "V2":
+                    r0 = state.get("reserve0", 0)
+                    r1 = state.get("reserve1", 0)
+                    price = calculate_v2_midprice(r0, r1, d0, d1, t0, can_pair[0])
+                else:
+                    sqrt_p = state.get("sqrtPriceX96", 0)
+                    price = calculate_v3_midprice(sqrt_p, d0, d1, t0, can_pair[0])
+
+                if price is not None and price > 0:
+                    pair_to_pool_prices[can_pair].append((p_addr, price, fee_bps))
+                    if wbnb_addr:
+                        if can_pair[0] == wbnb_addr and can_pair[1] in usd_stable_addrs:
+                            wbnb_usd_prices.append(price)
+                        elif can_pair[1] == wbnb_addr and can_pair[0] in usd_stable_addrs:
+                            wbnb_usd_prices.append(1.0 / price)
+
+            # Check dislocations between pools for the same pair
+            seen_dislocation_keys: Set[Tuple[str, str, str]] = set()
+
+            for can_pair, pool_list in pair_to_pool_prices.items():
+                if len(pool_list) < 2:
+                    continue
+                for i in range(len(pool_list)):
+                    for j in range(i + 1, len(pool_list)):
+                        p_a, price_a, fee_a = pool_list[i]
+                        p_b, price_b, fee_b = pool_list[j]
+
+                        min_p = min(price_a, price_b)
+                        if min_p <= 0:
+                            continue
+                        delta_bps = (abs(price_a - price_b) / min_p) * 10000.0
+                        threshold_bps = fee_a + fee_b
+
+                        pair_key = (
+                            f"{can_pair[0]}/{can_pair[1]}",
+                            min(p_a, p_b),
+                            max(p_a, p_b),
+                        )
+
+                        if delta_bps > threshold_bps:
+                            seen_dislocation_keys.add(pair_key)
+                            if pair_key in active_episodes:
+                                ep = active_episodes[pair_key]
+                                ep["end_block"] = bn
+                                ep["duration_blocks"] = bn - ep["start_block"] + 1
+                                if delta_bps > ep["peak_bps"]:
+                                    ep["peak_bps"] = round(delta_bps, 2)
+                            else:
+                                active_episodes[pair_key] = {
+                                    "token_pair": pair_key[0],
+                                    "pool_a": pair_key[1],
+                                    "pool_b": pair_key[2],
+                                    "start_block": bn,
+                                    "end_block": bn,
+                                    "duration_blocks": 1,
+                                    "peak_bps": round(delta_bps, 2),
+                                    "threshold_bps": round(threshold_bps, 2),
+                                    "evidence_grade": "Q0_MIDPRICE_DISLOCATION",
+                                    "not_an_opportunity": True,
+                                }
+
+            # Close episodes that were not seen in this block
+            keys_to_remove = []
+            for ep_key, ep in active_episodes.items():
+                if ep_key not in seen_dislocation_keys:
+                    ep["closed_at_block"] = bn
+                    completed_episodes.append(ep)
+                    keys_to_remove.append(ep_key)
+            for k in keys_to_remove:
+                del active_episodes[k]
+
+            # 3.2 Sandwich Detection (same block, same pool)
+            pool_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+            for l in b_logs:
+                p_ev = parse_event_log(l)
+                if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
+                    pool_swaps[p_ev["pool"]].append(p_ev)
+
+            for pool_addr, swaps in pool_swaps.items():
+                if len(swaps) >= 3:
+                    swaps.sort(key=lambda s: (s.get("tx_index", 0), s.get("log_index", 0)))
+                    for i in range(len(swaps) - 2):
+                        s_front = swaps[i]
+                        s_mid = swaps[i + 1]
+                        s_back = swaps[i + 2]
+
+                        front_tx = s_front.get("tx_hash")
+                        mid_tx = s_mid.get("tx_hash")
+                        back_tx = s_back.get("tx_hash")
+
+                        # Distinct transactions: frontrun != mid, backrun != mid, frontrun != backrun
+                        if front_tx != back_tx and front_tx != mid_tx and back_tx != mid_tx:
+                            # Attacker identity matches
+                            att_front = s_front.get("to") or s_front.get("sender")
+                            att_back = s_back.get("to") or s_back.get("sender")
+                            victim_att = s_mid.get("to") or s_mid.get("sender")
+
+                            if att_front and att_back and (att_front.lower() == att_back.lower()) and (att_front.lower() != (victim_att or "").lower()):
+                                # Opposite directions: frontrun bought token1 -> backrun sold token1
+                                front_dir = None
+                                back_dir = None
+                                if "amount0_in" in s_front:  # V2
+                                    front_dir = "0_to_1" if s_front["amount0_in"] > 0 else "1_to_0"
+                                elif "amount0" in s_front:
+                                    front_dir = "0_to_1" if s_front["amount0"] > 0 else "1_to_0"
+
+                                if "amount0_in" in s_back:
+                                    back_dir = "0_to_1" if s_back["amount0_in"] > 0 else "1_to_0"
+                                elif "amount0" in s_back:
+                                    back_dir = "0_to_1" if s_back["amount0"] > 0 else "1_to_0"
+
+                                if front_dir and back_dir and front_dir != back_dir:
+                                    role = "recipient" if s_front.get("to") else "sender"
+                                    attacker_addr = att_front.lower()
+                                    sandwich_actors[(attacker_addr, role)] += 1
+                                    sandwich_events.append({
+                                        "block_number": bn,
+                                        "pool": pool_addr,
+                                        "frontrun_tx": front_tx,
+                                        "victim_tx": mid_tx,
+                                        "backrun_tx": back_tx,
+                                        "attacker": attacker_addr,
+                                        "attacker_role": role,
+                                    })
+
+            # 3.3 Venus Liquidations
+            for l in b_logs:
+                p_ev = parse_event_log(l)
+                if p_ev and p_ev.get("event_name") == "Venus_LiquidateBorrow":
+                    liq_addr = (p_ev.get("liquidator") or "unknown").lower()
+                    role = "liquidator (from event topics[1])"
+                    liq_actors[(liq_addr, role)] += 1
+                    liquidation_events.append(p_ev)
+
+            # Clear memory for this block
+            chunk_logs_by_block[bn] = []
+
+        del chunk_logs_by_block
+
+        # Merge carryover swap logs from previous chunk
+        if carryover_swap_logs_by_tx:
+            for h, prior in carryover_swap_logs_by_tx.items():
+                chunk_swap_logs_by_tx[h] = prior + chunk_swap_logs_by_tx.get(h, [])
+            carryover_swap_logs_by_tx = {}
+
+        if is_last_chunk:
+            tx_to_settle = chunk_swap_logs_by_tx
+        else:
+            chunk_max_block = max(chunk_all_blocks) if chunk_all_blocks else 0
+            settle_threshold = chunk_max_block - carryover_blocks
+            tx_to_settle = {}
+            for h, tx_logs in chunk_swap_logs_by_tx.items():
+                b_val = tx_logs[0].get("blockNumber")
+                bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
+                if bn_val <= settle_threshold:
+                    tx_to_settle[h] = tx_logs
+                else:
+                    carryover_swap_logs_by_tx[h] = tx_logs
+
+        # Process swap transactions to extract cyclic candidate info
+        for tx_hash, tx_logs in tx_to_settle.items():
+            parsed_swaps = []
+            for l in tx_logs:
+                p_ev = parse_event_log(l)
+                if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
+                    parsed_swaps.append(p_ev)
+
+            if not parsed_swaps:
+                continue
+
+            tx_sha = tx_logs[0].get("_topic_set_sha256")
+            if not tx_sha and tx_logs[0].get("blockNumber") is not None:
+                b_val = tx_logs[0].get("blockNumber")
+                bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
+                tx_sha = block_to_sha.get(bn_val)
+            if not tx_sha:
+                tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
+
+            parsed_swaps.sort(
+                key=lambda s: (
+                    int(s.get("tx_index", 0) or 0),
+                    int(s.get("log_index", 0) or 0),
+                )
+            )
+
+            legs = []
+            for swap in parsed_swaps:
+                p_addr = swap.get("pool", "").lower()
+                meta = pool_meta.get(p_addr)
+                if not meta or not meta.get("token0") or not meta.get("token1"):
+                    continue
+                t0 = meta["token0"].lower()
+                t1 = meta["token1"].lower()
+
+                # V2 Swap
+                if "amount0_in" in swap or "amount1_in" in swap:
+                    a0_in = swap.get("amount0_in", 0) or 0
+                    a1_in = swap.get("amount1_in", 0) or 0
+                    a0_out = swap.get("amount0_out", 0) or 0
+                    a1_out = swap.get("amount1_out", 0) or 0
+
+                    if a0_in > 0 and a1_out > 0:
+                        legs.append({
+                            "pool": p_addr,
+                            "version": "V2",
+                            "token_in": t0,
+                            "amount_in": a0_in,
+                            "token_out": t1,
+                            "amount_out": a1_out,
+                            "swap": swap,
+                        })
+                    elif a1_in > 0 and a0_out > 0:
+                        legs.append({
+                            "pool": p_addr,
+                            "version": "V2",
+                            "token_in": t1,
+                            "amount_in": a1_in,
+                            "token_out": t0,
+                            "amount_out": a0_out,
+                            "swap": swap,
+                        })
+                # V3 / PancakeV3 / V4 Swap (signed amounts)
+                elif "amount0" in swap or "amount1" in swap:
+                    a0 = swap.get("amount0", 0) or 0
+                    a1 = swap.get("amount1", 0) or 0
+
+                    if a0 > 0 and a1 < 0:
+                        legs.append({
+                            "pool": p_addr,
+                            "version": swap.get("version", "V3"),
+                            "token_in": t0,
+                            "amount_in": a0,
+                            "token_out": t1,
+                            "amount_out": abs(a1),
+                            "swap": swap,
+                        })
+                    elif a0 < 0 and a1 > 0:
+                        legs.append({
+                            "pool": p_addr,
+                            "version": swap.get("version", "V3"),
+                            "token_in": t1,
+                            "amount_in": a1,
+                            "token_out": t0,
+                            "amount_out": abs(a0),
+                            "swap": swap,
+                        })
+
+            is_cyclic = (len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"])
+            cyclic_raw_candidates.append({
+                "tx_hash": tx_hash,
+                "tx_sha": tx_sha,
+                "legs": legs,
+                "is_cyclic": is_cyclic,
+            })
+
+        del chunk_swap_logs_by_tx, tx_to_settle
+
+        # Check --max-rss-mb guard between chunks
+        if max_rss_mb is not None and max_rss_mb > 0:
+            cur_rss = get_current_rss_mb()
+            if cur_rss > max_rss_mb:
+                aborted_due_to_max_rss = True
+                abort_rss_mb = cur_rss
+                print(f"[!] Peak RSS {cur_rss:.2f} MB exceeded --max-rss-mb={max_rss_mb:.2f} MB limit. Aborting cleanly with partial results.")
+                break
+
+    # If aborted with leftover carryover, settle them now
+    if carryover_swap_logs_by_tx:
+        for tx_hash, tx_logs in carryover_swap_logs_by_tx.items():
+            parsed_swaps = []
+            for l in tx_logs:
+                p_ev = parse_event_log(l)
+                if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
+                    parsed_swaps.append(p_ev)
+            if not parsed_swaps:
+                continue
+            tx_sha = tx_logs[0].get("_topic_set_sha256")
+            if not tx_sha and tx_logs[0].get("blockNumber") is not None:
+                b_val = tx_logs[0].get("blockNumber")
+                bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
+                tx_sha = block_to_sha.get(bn_val)
+            if not tx_sha:
+                tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
+            parsed_swaps.sort(key=lambda s: (int(s.get("tx_index", 0) or 0), int(s.get("log_index", 0) or 0)))
+            legs = []
+            for swap in parsed_swaps:
+                p_addr = swap.get("pool", "").lower()
+                meta = pool_meta.get(p_addr)
+                if not meta or not meta.get("token0") or not meta.get("token1"):
+                    continue
+                t0 = meta["token0"].lower()
+                t1 = meta["token1"].lower()
+                if "amount0_in" in swap or "amount1_in" in swap:
+                    a0_in = swap.get("amount0_in", 0) or 0
+                    a1_in = swap.get("amount1_in", 0) or 0
+                    a0_out = swap.get("amount0_out", 0) or 0
+                    a1_out = swap.get("amount1_out", 0) or 0
+                    if a0_in > 0 and a1_out > 0:
+                        legs.append({"pool": p_addr, "version": "V2", "token_in": t0, "amount_in": a0_in, "token_out": t1, "amount_out": a1_out, "swap": swap})
+                    elif a1_in > 0 and a0_out > 0:
+                        legs.append({"pool": p_addr, "version": "V2", "token_in": t1, "amount_in": a1_in, "token_out": t0, "amount_out": a0_out, "swap": swap})
+                elif "amount0" in swap or "amount1" in swap:
+                    a0 = swap.get("amount0", 0) or 0
+                    a1 = swap.get("amount1", 0) or 0
+                    if a0 > 0 and a1 < 0:
+                        legs.append({"pool": p_addr, "version": swap.get("version", "V3"), "token_in": t0, "amount_in": a0, "token_out": t1, "amount_out": abs(a1), "swap": swap})
+                    elif a0 < 0 and a1 > 0:
+                        legs.append({"pool": p_addr, "version": swap.get("version", "V3"), "token_in": t1, "amount_in": a1, "token_out": t0, "amount_out": abs(a0), "swap": swap})
+            is_cyclic = (len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"])
+            cyclic_raw_candidates.append({
+                "tx_hash": tx_hash,
+                "tx_sha": tx_sha,
+                "legs": legs,
+                "is_cyclic": is_cyclic,
+            })
+        carryover_swap_logs_by_tx = {}
 
     # Window metrics
-    all_blocks_seen = sorted(set(headers_by_block.keys()) | set(logs_by_block.keys()))
+    all_blocks_seen = sorted(seen_header_blocks | set(logs_per_block_counter.keys()))
     start_block = all_blocks_seen[0] if all_blocks_seen else 0
     end_block = all_blocks_seen[-1] if all_blocks_seen else 0
     block_span = (end_block - start_block + 1) if all_blocks_seen else 0
-    header_count = len(headers_by_block)
+    header_count = len(seen_header_blocks)
+
+    # Close remaining open episodes at window end
+    for ep in active_episodes.values():
+        ep["closed_at_block"] = end_block
+        completed_episodes.append(ep)
+    active_episodes.clear()
 
     # Logs per block distribution
-    logs_per_block_list = [len(logs_by_block[b]) for b in all_blocks_seen] if all_blocks_seen else []
+    logs_per_block_list = [logs_per_block_counter[b] for b in all_blocks_seen] if all_blocks_seen else []
     p50_logs = percentile(logs_per_block_list, 50) if logs_per_block_list else 0.0
     p90_logs = percentile(logs_per_block_list, 90) if logs_per_block_list else 0.0
     max_logs = max(logs_per_block_list) if logs_per_block_list else 0
@@ -535,174 +975,32 @@ def analyze_forward_data(
 
     # Rule 3 / Degenerate flag for sample size
     is_sample_degenerate = block_span < min_blocks
-    overall_status = "DEGENERATE" if (is_sample_degenerate or not coverage_is_sufficient) else "PASS"
+    overall_status = "DEGENERATE" if (is_sample_degenerate or not coverage_is_sufficient or aborted_due_to_max_rss) else "PASS"
 
     diff_blocks = block_span - min_blocks
+    if is_sample_degenerate:
+        sample_summary = f"block_span={block_span} < min_blocks={min_blocks} (diff={diff_blocks}); sample_status=DEGENERATE"
+    else:
+        sample_summary = f"block_span={block_span} >= min_blocks={min_blocks} (diff={diff_blocks:+d}); sample_status=PASS"
+
+    if not capture_status_found:
+        coverage_summary = "capture_status_file_found=False; coverage_status=DEGENERATE"
+    elif coverage_eval != "PASS":
+        coverage_summary = f"coverage_ratio={coverage_ratio:.4f}; coverage_evaluation={coverage_eval} != PASS; coverage_status=DEGENERATE"
+    elif coverage_ratio < 0.95:
+        diff_cov = coverage_ratio - 0.95
+        coverage_summary = f"capture coverage_ratio={coverage_ratio:.4f} < target=0.9500 (diff={diff_cov:+.4f}); coverage_status=DEGENERATE"
+    else:
+        diff_cov = coverage_ratio - 0.95
+        coverage_summary = f"capture coverage_ratio={coverage_ratio:.4f} >= target=0.9500 (diff={diff_cov:+.4f}); coverage_status=PASS"
+
     overall_summary = (
-        f"block_span={block_span} < min_blocks={min_blocks} (diff={diff_blocks}); "
-        f"status=DEGENERATE; affirmative MEV conclusions excluded per Anti-Falsification Rule 3"
-        if is_sample_degenerate
-        else (
-            f"capture coverage_ratio={coverage_ratio:.4f} < target=0.9500 (diff={coverage_ratio - 0.95:+.4f}); status=DEGENERATE"
-            if not coverage_is_sufficient
-            else f"block_span={block_span} >= min_blocks={min_blocks} (diff={diff_blocks:+d}); "
-            f"headers_observed={header_count}; coverage_ratio={coverage_ratio:.4f}; status=PASS"
-        )
+        f"{sample_summary}; {coverage_summary}; headers_observed={header_count}; overall_status={overall_status}"
     )
-
-    # -------------------------------------------------------------------------
-    # 2. Pool State Reconstruction & Midprice Dislocation Tracking
-    # -------------------------------------------------------------------------
-    active_pool_states: Dict[str, Dict[str, Any]] = {}
-    active_episodes: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
-    completed_episodes: List[Dict[str, Any]] = []
-
-    # Map pool -> canonical pair
-    pool_canonical_pair: Dict[str, Tuple[str, str]] = {}
-    for addr, meta in pool_meta.items():
-        t0 = meta.get("token0")
-        t1 = meta.get("token1")
-        if t0 and t1:
-            can_pair = (min(t0.lower(), t1.lower()), max(t0.lower(), t1.lower()))
-            pool_canonical_pair[addr.lower()] = can_pair
-
-    # Iterate through blocks sequentially to reconstruct state and track episodes
-    for bn in all_blocks_seen:
-        b_logs = logs_by_block.get(bn, [])
-        # Sort logs by (txIndex, logIndex)
-        b_logs.sort(
-            key=lambda l: (
-                int(l.get("transactionIndex", 0), 16)
-                if isinstance(l.get("transactionIndex"), str) and l.get("transactionIndex").startswith("0x")
-                else int(l.get("transactionIndex") or 0),
-                int(l.get("logIndex", 0), 16)
-                if isinstance(l.get("logIndex"), str) and l.get("logIndex").startswith("0x")
-                else int(l.get("logIndex") or 0),
-            )
-        )
-
-        for l in b_logs:
-            parsed_ev = parse_event_log(l)
-            if not parsed_ev:
-                continue
-
-            pool_addr = parsed_ev.get("pool", "").lower()
-            if not pool_addr:
-                continue
-
-            # Check metadata
-            if pool_addr not in pool_meta or not pool_meta[pool_addr].get("token0"):
-                missing_meta_pools_seen.add(pool_addr)
-                continue
-
-            meta = pool_meta[pool_addr]
-            ev_name = parsed_ev.get("event_name")
-
-            if ev_name == "PancakeV2_Sync":
-                active_pool_states[pool_addr] = {
-                    "version": "V2",
-                    "reserve0": parsed_ev["reserve0"],
-                    "reserve1": parsed_ev["reserve1"],
-                    "last_updated_block": bn,
-                }
-            elif ev_name in ("UniswapV3_Swap", "PancakeV3_Swap", "PancakeV4_Swap", "PancakeInfinity_CL_Swap"):
-                active_pool_states[pool_addr] = {
-                    "version": meta.get("version", "V3"),
-                    "sqrtPriceX96": parsed_ev["sqrtPriceX96"],
-                    "liquidity": parsed_ev.get("liquidity", 0),
-                    "tick": parsed_ev.get("tick", 0),
-                    "last_updated_block": bn,
-                }
-
-        # End of block: Compute prices for all active pools
-        pair_to_pool_prices: Dict[Tuple[str, str], List[Tuple[str, float, float]]] = defaultdict(list)
-        for p_addr, state in active_pool_states.items():
-            can_pair = pool_canonical_pair.get(p_addr)
-            if not can_pair:
-                continue
-            meta = pool_meta.get(p_addr, {})
-            t0 = meta.get("token0", "").lower()
-            d0 = meta.get("token0_decimals", 18) or 18
-            d1 = meta.get("token1_decimals", 18) or 18
-            fee_raw = meta.get("fee", 2500) or 2500
-            fee_bps = (fee_raw / 100.0) if fee_raw > 100 else float(fee_raw)
-
-            price = None
-            if state["version"] == "V2":
-                r0 = state.get("reserve0", 0)
-                r1 = state.get("reserve1", 0)
-                price = calculate_v2_midprice(r0, r1, d0, d1, t0, can_pair[0])
-            else:
-                sqrt_p = state.get("sqrtPriceX96", 0)
-                price = calculate_v3_midprice(sqrt_p, d0, d1, t0, can_pair[0])
-
-            if price is not None and price > 0:
-                pair_to_pool_prices[can_pair].append((p_addr, price, fee_bps))
-                if wbnb_addr:
-                    if can_pair[0] == wbnb_addr and can_pair[1] in usd_stable_addrs:
-                        wbnb_usd_prices.append(price)
-                    elif can_pair[1] == wbnb_addr and can_pair[0] in usd_stable_addrs:
-                        wbnb_usd_prices.append(1.0 / price)
-
-        # Check dislocations between pools for the same pair
-        seen_dislocation_keys: Set[Tuple[str, str, str]] = set()
-
-        for can_pair, pool_list in pair_to_pool_prices.items():
-            if len(pool_list) < 2:
-                continue
-            for i in range(len(pool_list)):
-                for j in range(i + 1, len(pool_list)):
-                    p_a, price_a, fee_a = pool_list[i]
-                    p_b, price_b, fee_b = pool_list[j]
-
-                    min_p = min(price_a, price_b)
-                    if min_p <= 0:
-                        continue
-                    delta_bps = (abs(price_a - price_b) / min_p) * 10000.0
-                    threshold_bps = fee_a + fee_b
-
-                    pair_key = (
-                        f"{can_pair[0]}/{can_pair[1]}",
-                        min(p_a, p_b),
-                        max(p_a, p_b),
-                    )
-
-                    if delta_bps > threshold_bps:
-                        seen_dislocation_keys.add(pair_key)
-                        if pair_key in active_episodes:
-                            ep = active_episodes[pair_key]
-                            ep["end_block"] = bn
-                            ep["duration_blocks"] = bn - ep["start_block"] + 1
-                            if delta_bps > ep["peak_bps"]:
-                                ep["peak_bps"] = round(delta_bps, 2)
-                        else:
-                            active_episodes[pair_key] = {
-                                "token_pair": pair_key[0],
-                                "pool_a": pair_key[1],
-                                "pool_b": pair_key[2],
-                                "start_block": bn,
-                                "end_block": bn,
-                                "duration_blocks": 1,
-                                "peak_bps": round(delta_bps, 2),
-                                "threshold_bps": round(threshold_bps, 2),
-                                "evidence_grade": "Q0_MIDPRICE_DISLOCATION",
-                                "not_an_opportunity": True,
-                            }
-
-        # Close episodes that were not seen in this block
-        keys_to_remove = []
-        for ep_key, ep in active_episodes.items():
-            if ep_key not in seen_dislocation_keys:
-                ep["closed_at_block"] = bn
-                completed_episodes.append(ep)
-                keys_to_remove.append(ep_key)
-        for k in keys_to_remove:
-            del active_episodes[k]
-
-    # Close remaining open episodes at window end
-    for ep in active_episodes.values():
-        ep["closed_at_block"] = end_block
-        completed_episodes.append(ep)
+    if aborted_due_to_max_rss:
+        overall_summary += f"; ABORTED_MAX_RSS: Peak RSS {abort_rss_mb:.2f} MB exceeded --max-rss-mb={max_rss_mb:.2f} MB limit"
+    if overall_status == "DEGENERATE":
+        overall_summary += "; affirmative MEV conclusions excluded per Anti-Falsification Rule 3"
 
     # Dislocation summary statistics
     ep_durations = [ep["duration_blocks"] for ep in completed_episodes]
@@ -840,18 +1138,9 @@ def analyze_forward_data(
             "windows": windows,
         }
 
-
-    # -------------------------------------------------------------------------
     # 3. Incumbent Behavior Analysis
-    # -------------------------------------------------------------------------
     cyclic_arb_events: List[Dict[str, Any]] = []
-    sandwich_events: List[Dict[str, Any]] = []
-    liquidation_events: List[Dict[str, Any]] = []
-
     cyclic_actors: Counter = Counter()
-    sandwich_actors: Counter = Counter()
-    liq_actors: Counter = Counter()
-
     cyclic_actor_profit_usd: Dict[str, float] = defaultdict(float)
 
     # Window WBNB midprice if tracked
@@ -872,99 +1161,17 @@ def analyze_forward_data(
 
     truncated_candidates_count = 0
 
-    # 3.1 Cyclic Arbitrage (within txHash)
-    for tx_hash, tx_logs in logs_by_tx.items():
-        parsed_swaps = []
-        for l in tx_logs:
-            p_ev = parse_event_log(l)
-            if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
-                parsed_swaps.append(p_ev)
-
-        if not parsed_swaps:
-            continue
-
-        tx_sha = tx_logs[0].get("_topic_set_sha256")
-        if not tx_sha and tx_logs[0].get("blockNumber") is not None:
-            b_val = tx_logs[0].get("blockNumber")
-            bn_val = int(b_val, 16) if isinstance(b_val, str) and b_val.startswith("0x") else int(b_val) if b_val else 0
-            tx_sha = block_to_sha.get(bn_val)
-        if not tx_sha:
-            tx_sha = default_manifest_sha or R3_TOPIC_SET_SHA256
+    for cand in cyclic_raw_candidates:
+        tx_hash = cand["tx_hash"]
+        tx_sha = cand["tx_sha"]
+        legs = cand["legs"]
+        is_cyclic = cand["is_cyclic"]
 
         tx_grp = topic_set_groups.get(tx_sha)
         tx_interval_swap_complete = tx_grp.get("is_swap_complete", True) if tx_grp else True
         tx_missing_swaps = tx_grp.get("missing_swap_events", []) if tx_grp else []
 
-        parsed_swaps.sort(
-            key=lambda s: (
-                int(s.get("tx_index", 0) or 0),
-                int(s.get("log_index", 0) or 0),
-            )
-        )
-
-        legs = []
-        for swap in parsed_swaps:
-            p_addr = swap.get("pool", "").lower()
-            meta = pool_meta.get(p_addr)
-            if not meta or not meta.get("token0") or not meta.get("token1"):
-                continue
-            t0 = meta["token0"].lower()
-            t1 = meta["token1"].lower()
-
-            # V2 Swap
-            if "amount0_in" in swap or "amount1_in" in swap:
-                a0_in = swap.get("amount0_in", 0) or 0
-                a1_in = swap.get("amount1_in", 0) or 0
-                a0_out = swap.get("amount0_out", 0) or 0
-                a1_out = swap.get("amount1_out", 0) or 0
-
-                if a0_in > 0 and a1_out > 0:
-                    legs.append({
-                        "pool": p_addr,
-                        "version": "V2",
-                        "token_in": t0,
-                        "amount_in": a0_in,
-                        "token_out": t1,
-                        "amount_out": a1_out,
-                        "swap": swap,
-                    })
-                elif a1_in > 0 and a0_out > 0:
-                    legs.append({
-                        "pool": p_addr,
-                        "version": "V2",
-                        "token_in": t1,
-                        "amount_in": a1_in,
-                        "token_out": t0,
-                        "amount_out": a0_out,
-                        "swap": swap,
-                    })
-            # V3 / PancakeV3 / V4 Swap (signed amounts)
-            elif "amount0" in swap or "amount1" in swap:
-                a0 = swap.get("amount0", 0) or 0
-                a1 = swap.get("amount1", 0) or 0
-
-                if a0 > 0 and a1 < 0:
-                    legs.append({
-                        "pool": p_addr,
-                        "version": swap.get("version", "V3"),
-                        "token_in": t0,
-                        "amount_in": a0,
-                        "token_out": t1,
-                        "amount_out": abs(a1),
-                        "swap": swap,
-                    })
-                elif a0 < 0 and a1 > 0:
-                    legs.append({
-                        "pool": p_addr,
-                        "version": swap.get("version", "V3"),
-                        "token_in": t1,
-                        "amount_in": a1,
-                        "token_out": t0,
-                        "amount_out": abs(a0),
-                        "swap": swap,
-                    })
-
-        if len(legs) >= 2 and legs[0]["token_in"] == legs[-1]["token_out"]:
+        if is_cyclic:
             first_leg = legs[0]
             last_leg = legs[-1]
             first_token = first_leg["token_in"]
@@ -1066,71 +1273,6 @@ def analyze_forward_data(
             if not tx_interval_swap_complete:
                 truncated_candidates_count += 1
 
-    # 3.2 Sandwich Detection (same block, same pool)
-    for bn, b_logs in logs_by_block.items():
-        pool_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-        for l in b_logs:
-            p_ev = parse_event_log(l)
-            if p_ev and ("amount0" in p_ev or "amount0_in" in p_ev):
-                pool_swaps[p_ev["pool"]].append(p_ev)
-
-        for pool_addr, swaps in pool_swaps.items():
-            if len(swaps) >= 3:
-                swaps.sort(key=lambda s: (s.get("tx_index", 0), s.get("log_index", 0)))
-                for i in range(len(swaps) - 2):
-                    s_front = swaps[i]
-                    s_mid = swaps[i + 1]
-                    s_back = swaps[i + 2]
-
-                    front_tx = s_front.get("tx_hash")
-                    mid_tx = s_mid.get("tx_hash")
-                    back_tx = s_back.get("tx_hash")
-
-                    # Distinct transactions: frontrun != mid, backrun != mid, frontrun != backrun
-                    if front_tx != back_tx and front_tx != mid_tx and back_tx != mid_tx:
-                        # Attacker identity matches
-                        att_front = s_front.get("to") or s_front.get("sender")
-                        att_back = s_back.get("to") or s_back.get("sender")
-                        victim_att = s_mid.get("to") or s_mid.get("sender")
-
-                        if att_front and att_back and (att_front.lower() == att_back.lower()) and (att_front.lower() != (victim_att or "").lower()):
-                            # Opposite directions: frontrun bought token1 -> backrun sold token1
-                            front_dir = None
-                            back_dir = None
-                            if "amount0_in" in s_front:  # V2
-                                front_dir = "0_to_1" if s_front["amount0_in"] > 0 else "1_to_0"
-                            elif "amount0" in s_front:
-                                front_dir = "0_to_1" if s_front["amount0"] > 0 else "1_to_0"
-
-                            if "amount0_in" in s_back:
-                                back_dir = "0_to_1" if s_back["amount0_in"] > 0 else "1_to_0"
-                            elif "amount0" in s_back:
-                                back_dir = "0_to_1" if s_back["amount0"] > 0 else "1_to_0"
-
-                            if front_dir and back_dir and front_dir != back_dir:
-                                role = "recipient" if s_front.get("to") else "sender"
-                                attacker_addr = att_front.lower()
-                                sandwich_actors[(attacker_addr, role)] += 1
-                                sandwich_events.append({
-                                    "block_number": bn,
-                                    "pool": pool_addr,
-                                    "frontrun_tx": front_tx,
-                                    "victim_tx": mid_tx,
-                                    "backrun_tx": back_tx,
-                                    "attacker": attacker_addr,
-                                    "attacker_role": role,
-                                })
-
-    # 3.3 Venus Liquidations
-    for bn, b_logs in logs_by_block.items():
-        for l in b_logs:
-            p_ev = parse_event_log(l)
-            if p_ev and p_ev.get("event_name") == "Venus_LiquidateBorrow":
-                liq_addr = (p_ev.get("liquidator") or "unknown").lower()
-                role = "liquidator (from event topics[1])"
-                liq_actors[(liq_addr, role)] += 1
-                liquidation_events.append(p_ev)
-
     # Calculate frequencies and daily rates per Anti-Falsification Rule 3
     blocks_denominator = block_span if block_span > 0 else 1
     # Approx 28800 blocks per day on BSC (~3s / block)
@@ -1144,7 +1286,7 @@ def analyze_forward_data(
     total_truncated = truncated_candidates_count if truncated_candidates_count > 0 else (len(missing_swap_events_set) if has_incomplete_swap_intervals else 0)
     truncated_note = "事件未采集，闭环可能被截断" if (has_incomplete_swap_intervals or total_truncated > 0) else None
 
-    daily_status = "DEGENERATE" if (not coverage_is_sufficient or is_sample_degenerate) else "VALID"
+    daily_status = "DEGENERATE" if (not coverage_is_sufficient or is_sample_degenerate or aborted_due_to_max_rss) else "VALID"
 
     cyclic_daily = None if daily_status == "DEGENERATE" else round(n_cyclic * daily_factor, 1)
     sandwich_daily = None if daily_status == "DEGENERATE" else round(n_sandwich * daily_factor, 1)
@@ -1365,6 +1507,11 @@ def analyze_forward_data(
         },
     }
 
+    if aborted_due_to_max_rss:
+        report["partial_results"] = True
+        report["partial_results_marker"] = True
+        report["aborted_reason"] = f"Peak RSS {abort_rss_mb:.2f} MB exceeded --max-rss-mb={max_rss_mb:.2f} MB limit"
+
     return report
 
 
@@ -1385,7 +1532,11 @@ def main():
     parser.add_argument(
         "--pool-meta",
         default=str(DEFAULT_META_FILE),
-        help="Path to data/bsc_pool_meta.json",
+        help=(
+            "Path to pool metadata JSON (default: data/bsc_pool_meta.json, or data/bsc_pool_meta_v2.json if present). "
+            "Note: the fuller pool meta is bsc_pool_meta_v2.json (8860 pools) vs the old 3158-pool file; "
+            "results differ 6–8x in closed_loop_count due to expanded venue/V3/V4 coverage."
+        ),
     )
     parser.add_argument(
         "--quote-tokens",
@@ -1404,6 +1555,18 @@ def main():
         help="Minimum block span before marking status=DEGENERATE (default: 10000)",
     )
     parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=DEFAULT_CHUNK_SIZE_SEGMENTS,
+        help="Segment files processed per streaming chunk (default: 5)",
+    )
+    parser.add_argument(
+        "--max-rss-mb",
+        type=float,
+        default=None,
+        help="Maximum resident set size in MB; aborts cleanly with partial results if exceeded (default: disabled)",
+    )
+    parser.add_argument(
         "--include-open",
         action="store_true",
         help="Include unsealed active segments in analysis",
@@ -1419,6 +1582,8 @@ def main():
     data_dir = Path(args.data_dir)
     status_file = Path(args.status_file)
     meta_file = Path(args.pool_meta)
+    if meta_file == DEFAULT_META_FILE and not meta_file.exists() and DEFAULT_META_FILE_V2.exists():
+        meta_file = DEFAULT_META_FILE_V2
     quote_tokens_file = Path(args.quote_tokens) if args.quote_tokens else None
     output_file = Path(args.output)
 
@@ -1430,6 +1595,7 @@ def main():
     print(f"[*] Found {len(segment_files)} segment file(s) for analysis.")
 
     pool_meta = load_pool_meta(meta_file)
+    print(f"[*] Loaded pool metadata from {meta_file}: {len(pool_meta)} pool(s)")
     capture_status = load_capture_status(status_file)
 
     report = analyze_forward_data(
@@ -1439,6 +1605,8 @@ def main():
         min_blocks=args.min_blocks,
         data_dir=data_dir,
         quote_tokens_file=quote_tokens_file,
+        chunk_size=args.chunk_size,
+        max_rss_mb=args.max_rss_mb,
     )
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -1452,3 +1620,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

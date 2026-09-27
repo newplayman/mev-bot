@@ -59,6 +59,13 @@ class TestBscForwardAnalyze(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    def _write_segment(self, name: str, lines: list) -> Path:
+        seg_file = self.test_dir / name
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            for item in lines:
+                f.write(json.dumps(item) + "\n")
+        return seg_file
+
     def test_v3_price_calculation_hand_calculated_vector(self):
         """
         Hand-calculated V3 sqrtPriceX96 -> price conversion test vector:
@@ -1716,12 +1723,211 @@ price_usd = 1.0
         self.assertEqual(cov["event_sources"]["PancakeV3_Swap"], "http_whitelist")
         self.assertEqual(cov["event_sources"]["PancakeV4_Swap"], "http_whitelist")
 
-        # Check per_event_subscription_windows
         windows = cov["per_event_subscription_windows"]
         self.assertEqual(windows["PancakeV3_Swap"]["source"], "http_whitelist")
         self.assertEqual(windows["PancakeV2_Swap"]["source"], "ws")
         self.assertEqual(windows["PancakeV3_Swap"]["windows"][0]["source"], "http_whitelist")
 
+    # 16. Chunked vs non-chunked equality test with dislocation episode spanning chunk boundary
+    def test_chunked_vs_non_chunked_equality_spanning_boundary(self):
+        """Proves streaming chunked processing produces identical numeric output and schema
+        to non-chunked processing on a synthetic multi-segment fixture, including a midprice
+        dislocation episode spanning across chunk boundaries."""
+        pool_v2 = "0x1111000000000000000000000000000000000001"
+        pool_v3 = "0x2222000000000000000000000000000000000002"
+        wbnb = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        usdt = "0x55d398326f99059ff775485246999027b3197955"
+        meta = {
+            pool_v2: {
+                "token0": wbnb, "token1": usdt,
+                "token0_symbol": "WBNB", "token1_symbol": "USDT",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V2",
+            },
+            pool_v3: {
+                "token0": wbnb, "token1": usdt,
+                "token0_symbol": "WBNB", "token1_symbol": "USDT",
+                "token0_decimals": 18, "token1_decimals": 18, "version": "V3",
+            },
+        }
+
+        topic_v2_sync = get_event_topic("PancakeV2_Sync")
+        topic_v3_swap = get_event_topic("UniswapV3_Swap")
+
+        # Encode sync logs: reserve0 (wbnb), reserve1 (usdt)
+        # Baseline price: 600 USDT / WBNB. (reserve0=100e18, reserve1=60000e18)
+        def _sync_data(r0: int, r1: int) -> str:
+            return f"0x{r0:064x}{r1:064x}"
+
+        # V3 swap data: amount0, amount1, sqrtPriceX96, liquidity, tick
+        def _v3_swap_data(sqrt_p: int) -> str:
+            return f"0x{0:064x}{0:064x}{sqrt_p:064x}{1000:064x}{0:064x}"
+
+        sqrt_600 = int((600.0 ** 0.5) * (1 << 96))
+        sqrt_700 = int((700.0 ** 0.5) * (1 << 96))  # dislocation > 50 bps
+
+        # Seg 1: blocks 100-110. Episode STARTS at block 105 (V2 price 600, V3 jumps to 700 -> >1500 bps dislocation)
+        seg1_lines = [
+            {"record_type": "header", "number": 100, "hash": "0x100", "parentHash": "0x99", "timestamp": "0x65000000"},
+            {"record_type": "log", "blockNumber": 100, "transactionHash": "0xtx1", "transactionIndex": 0, "logIndex": 0,
+             "address": pool_v2, "topics": [topic_v2_sync], "data": _sync_data(100 * 10**18, 60000 * 10**18)},
+            {"record_type": "log", "blockNumber": 100, "transactionHash": "0xtx1", "transactionIndex": 0, "logIndex": 1,
+             "address": pool_v3, "topics": [topic_v3_swap, "0x" + "00"*12 + "11"*20, "0x" + "00"*12 + "22"*20],
+             "data": _v3_swap_data(sqrt_600)},
+            {"record_type": "header", "number": 105, "hash": "0x105", "parentHash": "0x104", "timestamp": "0x6500000f"},
+            {"record_type": "log", "blockNumber": 105, "transactionHash": "0xtx2", "transactionIndex": 0, "logIndex": 0,
+             "address": pool_v3, "topics": [topic_v3_swap, "0x" + "00"*12 + "11"*20, "0x" + "00"*12 + "22"*20],
+             "data": _v3_swap_data(sqrt_700)},
+            {"record_type": "header", "number": 110, "hash": "0x110", "parentHash": "0x109", "timestamp": "0x6500001e"},
+        ]
+
+        # Seg 2: blocks 111-120. Episode CONTINUES and reaches peak at block 115 (V3 jumps to 750 -> >2200 bps)
+        sqrt_750 = int((750.0 ** 0.5) * (1 << 96))
+        seg2_lines = [
+            {"record_type": "header", "number": 111, "hash": "0x111", "parentHash": "0x110", "timestamp": "0x65000021"},
+            {"record_type": "header", "number": 115, "hash": "0x115", "parentHash": "0x114", "timestamp": "0x65000030"},
+            {"record_type": "log", "blockNumber": 115, "transactionHash": "0xtx3", "transactionIndex": 0, "logIndex": 0,
+             "address": pool_v3, "topics": [topic_v3_swap, "0x" + "00"*12 + "11"*20, "0x" + "00"*12 + "22"*20],
+             "data": _v3_swap_data(sqrt_750)},
+            {"record_type": "header", "number": 120, "hash": "0x120", "parentHash": "0x119", "timestamp": "0x6500003f"},
+        ]
+
+        # Seg 3: blocks 121-130. Episode RESOLVES at block 125 (V3 returns to 600 -> dislocation < 50 bps)
+        seg3_lines = [
+            {"record_type": "header", "number": 121, "hash": "0x121", "parentHash": "0x120", "timestamp": "0x65000042"},
+            {"record_type": "header", "number": 125, "hash": "0x125", "parentHash": "0x124", "timestamp": "0x65000051"},
+            {"record_type": "log", "blockNumber": 125, "transactionHash": "0xtx4", "transactionIndex": 0, "logIndex": 0,
+             "address": pool_v3, "topics": [topic_v3_swap, "0x" + "00"*12 + "11"*20, "0x" + "00"*12 + "22"*20],
+             "data": _v3_swap_data(sqrt_600)},
+            {"record_type": "header", "number": 130, "hash": "0x130", "parentHash": "0x129", "timestamp": "0x65000060"},
+        ]
+
+        seg1 = self._write_segment("seg_eq_1.jsonl.gz.sealed", seg1_lines)
+        seg2 = self._write_segment("seg_eq_2.jsonl.gz.sealed", seg2_lines)
+        seg3 = self._write_segment("seg_eq_3.jsonl.gz.sealed", seg3_lines)
+        seg_files = [seg1, seg2, seg3]
+
+        report_chunked = analyze_forward_data(
+            segment_files=seg_files,
+            pool_meta=meta,
+            min_blocks=1,
+            data_dir=self.test_dir,
+            quote_tokens_file=None,
+            chunk_size=1,
+        )
+
+        report_unchunked = analyze_forward_data(
+            segment_files=seg_files,
+            pool_meta=meta,
+            min_blocks=1,
+            data_dir=self.test_dir,
+            quote_tokens_file=None,
+            chunk_size=10,
+        )
+
+        # 1. Episode was correctly reconstructed across the 3 chunks
+        self.assertEqual(report_chunked["midprice_dislocation"]["total_episodes_observed"], 1)
+        self.assertEqual(report_unchunked["midprice_dislocation"]["total_episodes_observed"], 1)
+
+        # 2. Episode metrics are identical
+        self.assertEqual(
+            report_chunked["midprice_dislocation"]["duration_blocks_distribution"],
+            report_unchunked["midprice_dislocation"]["duration_blocks_distribution"],
+        )
+        self.assertEqual(
+            report_chunked["midprice_dislocation"]["peak_bps_distribution"],
+            report_unchunked["midprice_dislocation"]["peak_bps_distribution"],
+        )
+
+        # 3. Coverage metrics are identical
+        self.assertEqual(report_chunked["coverage"]["block_span"], report_unchunked["coverage"]["block_span"])
+        self.assertEqual(report_chunked["coverage"]["headers_count"], report_unchunked["coverage"]["headers_count"])
+        self.assertEqual(report_chunked["coverage"]["total_logs"], report_unchunked["coverage"]["total_logs"])
+        self.assertEqual(
+            report_chunked["coverage"]["logs_per_block_distribution"],
+            report_unchunked["coverage"]["logs_per_block_distribution"],
+        )
+
+        # 4. Summary statement is identical
+        self.assertEqual(report_chunked["summary_statement"], report_unchunked["summary_statement"])
+        self.assertEqual(report_chunked["overall_status"], report_unchunked["overall_status"])
+
+    # 17. Bug fix verification: summary_statement renders sub-statuses separately
+    def test_summary_statement_bug_fix_independent_sub_statuses(self):
+        """When overall DEGENERATE is caused by sample size (block_span < min_blocks) while
+        coverage PASSes (ratio >= 0.95), the summary_statement must separately render
+        sample_status=DEGENERATE and coverage_status=PASS, without printing a self-contradictory
+        'coverage_ratio=1.0000 < target=0.9500'."""
+        status_data = {
+            "status": "PASS",
+            "coverage_ratio": 1.0,
+            "missing_blocks_count": 0,
+        }
+        status_file = self.test_dir / "capture_status.json"
+        with open(status_file, "w", encoding="utf-8") as f:
+            json.dump(status_data, f)
+
+        seg_file = self.test_dir / "seg_status_test.jsonl.gz.sealed"
+        with gzip.open(seg_file, "wt", encoding="utf-8") as f:
+            f.write(json.dumps({"record_type": "header", "number": 100, "hash": "0x100", "timestamp": "0x65000000"}) + "\n")
+            f.write(json.dumps({"record_type": "header", "number": 110, "hash": "0x110", "timestamp": "0x6500001e"}) + "\n")
+
+        report = analyze_forward_data(
+            segment_files=[seg_file],
+            pool_meta={},
+            min_blocks=1000,  # block_span=11 < min_blocks=1000 -> sample_status=DEGENERATE
+            capture_status=status_data,
+            data_dir=self.test_dir,
+        )
+
+        self.assertEqual(report["overall_status"], "DEGENERATE")
+        summary = report["summary_statement"]
+        self.assertIn("sample_status=DEGENERATE", summary)
+        self.assertIn("coverage_status=PASS", summary)
+        self.assertIn("capture coverage_ratio=1.0000 >= target=0.9500", summary)
+        self.assertNotIn("coverage_ratio=1.0000 < target=0.9500", summary)
+        self.assertNotIn("coverage_status=DEGENERATE", summary)
+
+    # 18. Guard option: max_rss_mb cleanly aborts with partial results
+    def test_max_rss_mb_abort_cleanly(self):
+        """When max_rss_mb is set to a low threshold, processing terminates cleanly
+        with partial_results=True, partial_results_marker=True, and DEGENERATE status."""
+        seg1 = self._write_segment("seg_rss_1.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 100, "hash": "0x100", "timestamp": "0x65000000"},
+            {"record_type": "header", "number": 105, "hash": "0x105", "timestamp": "0x6500000f"},
+        ])
+        seg2 = self._write_segment("seg_rss_2.jsonl.gz.sealed", [
+            {"record_type": "header", "number": 106, "hash": "0x106", "timestamp": "0x65000012"},
+            {"record_type": "header", "number": 110, "hash": "0x110", "timestamp": "0x6500001e"},
+        ])
+
+        report = analyze_forward_data(
+            segment_files=[seg1, seg2],
+            pool_meta={},
+            min_blocks=1,
+            data_dir=self.test_dir,
+            chunk_size=1,
+            max_rss_mb=0.001,  # 1 KB limit -> guaranteed abort after chunk 1
+        )
+
+        self.assertTrue(report.get("partial_results"))
+        self.assertTrue(report.get("partial_results_marker"))
+        self.assertIn("exceeded --max-rss-mb", report.get("aborted_reason", ""))
+        self.assertEqual(report["overall_status"], "DEGENERATE")
+        self.assertIn("ABORTED_MAX_RSS", report["summary_statement"])
+
+    # 19. CLI help text notes bsc_pool_meta_v2.json
+    def test_pool_meta_help_note(self):
+        """Verifies CLI help text informs the user about bsc_pool_meta_v2.json (8860 vs 3158 pools)."""
+        import subprocess
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "bsc_forward_analyze.py"), "--help"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn("bsc_pool_meta_v2.json", res.stdout)
+        self.assertIn("8860", res.stdout)
+        self.assertIn("3158", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
+
