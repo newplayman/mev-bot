@@ -616,6 +616,12 @@ def main() -> int:
         "--quiet-if-ok", action="store_true",
         help="Print nothing (still sets exit code) when the overall verdict is OK -- convenient for cron",
     )
+    parser.add_argument(
+        "--now", type=str, default=None,
+        help="ISO 8601 UTC timestamp to use as 'now' instead of the real wall clock (e.g. "
+             "'2026-09-27T12:00:00Z'). For deterministic testing only -- a real run should never "
+             "pass this, since every freshness check below is measured against it.",
+    )
     args = parser.parse_args()
 
     if not args.status_file.exists():
@@ -644,7 +650,13 @@ def main() -> int:
         print(json.dumps(result, indent=2) if args.json else f"STATUS_UNKNOWN: {result['suggested_actions'][0]}")
         return EXIT_UNKNOWN
 
-    now = datetime.now(timezone.utc)
+    # Q1 review of PR #64 (ported to main): defaults to the real wall clock,
+    # exactly as before -- --now exists solely so a test can pin "now" to a
+    # fixed instant instead of comparing a hardcoded fixture timestamp
+    # against whatever the real clock happens to be when the test runs
+    # (which silently starts failing once real time drifts far enough past
+    # that hardcoded value -- see tools/test_bsc_capture_watchdog.py).
+    now = parse_iso8601(args.now) if args.now else datetime.now(timezone.utc)
 
     # R18-O1: truncated_segments_increased -- read-only against the manifest
     # (never touches the capture's own files), and the ONLY state this

@@ -637,6 +637,16 @@ class TestTruncatedSegmentsIncreased(unittest.TestCase):
                     "--manifest-file", str(manifest_file),
                     "--state-file", str(state_file),
                     "--json",
+                    # Q1 review (ported to main): this test's fixture status
+                    # file is timestamped at the CLASS's hardcoded self.now
+                    # (see setUp), not the real wall clock -- without --now,
+                    # main() compares that fixed timestamp against
+                    # datetime.now(timezone.utc) and this test starts failing
+                    # the moment real time drifts more than
+                    # stale_heartbeat_sec past self.now. Pinning --now to the
+                    # same fixture instant makes this test's own pass/fail
+                    # independent of when it happens to run.
+                    "--now", iso(self.now),
                 ]
                 try:
                     return watchdog_main()
