@@ -67,8 +67,23 @@ class _RecordingWsFeedRunner:
 
 def _patch_common(monkeypatch, tmp_path: Path, block_clock: str):
     _RecordingSeqFeedClient.last_instance = None  # class-level state -- reset between tests
-    monkeypatch.setattr(runner_mod, "build_watchlist", lambda *a, **kw: ({}, {"n": 0}))
+    # R19-RU (Q1 review of PR #65): runner.py now calls build_runtime_watchlist
+    # (the single entry point) instead of build_watchlist +
+    # prune_watchlist_to_arb_pairs directly -- patch THAT instead.
+    # after_prune.pricing_ref_pools=1 keeps the startup fail-loud check (no
+    # pricing-reference pool AND no --eth-price-usd) from firing in this
+    # test, which is not what it exercises.
+    monkeypatch.setattr(
+        runner_mod, "build_runtime_watchlist",
+        lambda *a, **kw: ({}, {
+            "watchlist_size": 0, "watchlist_v2_count": 0, "watchlist_v3_count": 0, "watchlist_v4_count": 0,
+            "watchlist_mode": "arb-pairs", "prune": None,
+            "before_prune": {"watchlist_size": 0, "v2v3_addresses": 0, "v4_pool_ids": 0, "pricing_ref_pools": 1},
+            "after_prune": {"watchlist_size": 0, "v2v3_addresses": 0, "v4_pool_ids": 0, "pricing_ref_pools": 1},
+        }),
+    )
     monkeypatch.setattr(runner_mod, "watchlist_addresses_for_subscription", lambda wl: ([], False))
+    monkeypatch.setattr(runner_mod, "watchlist_v4_pool_ids", lambda wl: [])
     monkeypatch.setattr(
         runner_mod, "load_provider_config",
         lambda *a, **kw: SimpleNamespace(ws_url="wss://fake"),

@@ -1,0 +1,59 @@
+# config/chainstack_ru_weights.toml -- R19-RU
+#
+# THIS IS THE OPERATOR'S OWN RU-ACCOUNTING CONVENTION (handoff doc v11), NOT
+# a Chainstack-published rate card. Chainstack does not publish a simple flat
+# per-method RU table the way some other providers do (their cost model
+# varies by plan/tier and, for some methods, by response size) -- see
+# tools/shadow/ru_meter.py's module docstring for the full caveat that
+# applied to the OLD placeholder weights this file replaces.
+#
+# R19-RU field evidence (90s live capture, Ohio, main@61de7e1): the shadow
+# runner's own hourly RU budget (--ru-budget-per-hour, default 80,000) was
+# set by the operator against THIS unit -- "1 RU per WS push and 1 RU per
+# standard RPC request" -- not against the placeholder weights the code
+# previously hardcoded (eth_call=20, eth_getLogs=20, ..., a DIFFERENT
+# provider's (Alchemy) compute-unit table reused only as an order-of-
+# magnitude reference point). Under the old placeholder weights, a 90s Ohio
+# capture recorded ws_log_push=2889 + eth_call=883 in 90s -- at eth_call=20
+# that is ~883*20 + 2889*1 =~ 20,549 RU in 90s =~ 821,960 RU/hour, ~10x the
+# 80,000/hour budget the operator actually intended, so the token-bucket
+# degradation ladder (tools/shadow/pipeline.py's
+# _maybe_apply_ru_degradation) was firing almost immediately on every
+# session regardless of real Chainstack spend. Restating the weights in the
+# operator's own unit (this file) is what makes --ru-budget-per-hour 80000
+# mean what the operator actually intended.
+#
+# Loaded automatically at import time by tools/shadow/ru_meter.py (see
+# DEFAULT_RU_WEIGHTS_TOML_PATH); pass --ru-weights-file to
+# tools/shadow/runner.py to point at a DIFFERENT weights file instead (e.g.
+# to test a hypothetical future Chainstack rate card without editing this
+# one). If Chainstack ever publishes (or Support confirms) a real per-method
+# rate card for the plan this project is on, THAT should replace the values
+# below -- until then this is the best-effort operating assumption the
+# --ru-budget-per-hour flag is calibrated against.
+
+[meta]
+description = "Operator's RU accounting convention (handoff doc v11): 1 RU per WS push, 1 RU per standard RPC request. NOT Chainstack's own published pricing."
+source = "R19-RU operator handoff doc v11"
+# Weight applied to any RPC method / WS push kind not listed in [weights]
+# below. Per the operator's convention this is 1 (a plain JSON-RPC request),
+# same as every method explicitly listed -- there is currently no known
+# Chainstack method that costs more than a flat "one request" under this
+# accounting.
+default_weight = 1
+
+[weights]
+# WS pushes (eth_subscribe "logs" / "newHeads" content frames).
+ws_log_push = 1
+ws_new_head_push = 1
+
+# The eth_subscribe call itself (one request, regardless of how many
+# subsequent pushes it produces).
+eth_subscribe = 1
+
+# Standard JSON-RPC requests.
+eth_call = 1
+eth_getLogs = 1
+eth_blockNumber = 1
+eth_getTransactionByHash = 1
+eth_gasPrice = 1

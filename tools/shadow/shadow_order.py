@@ -226,6 +226,16 @@ class ShadowOrder:
     governor_stop: bool = False
     governor_reasons: Dict[str, str] = field(default_factory=dict)
 
+    # R19-RU: True when this order's signal was first detected before
+    # eth_price_usd/base_fee_wei were known (see
+    # tools.shadow.pipeline.PipelineStats.signals_warmup /
+    # tools.shadow.detect.MispriceSignal.warmup). tools/shadow/daily_report.py
+    # excludes warmup orders from the valid-sample headline entirely (a
+    # separate bucket, never pooled with the level0/degraded split) --
+    # a market-refs-unknown sample is not evidence about steady-state
+    # session quality one way or the other.
+    warmup: bool = False
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see

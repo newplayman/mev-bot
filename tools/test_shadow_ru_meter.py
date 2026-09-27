@@ -10,13 +10,17 @@ import json
 import time
 from pathlib import Path
 
-from tools.shadow.ru_meter import CHAINSTACK_RU_WEIGHTS, RuBudget, RuMeter, ru_weight_for
+from tools.shadow.ru_meter import CHAINSTACK_RU_WEIGHTS, DEFAULT_RU_WEIGHT, RuBudget, RuMeter, ru_weight_for
 
 
 def test_ru_weight_for_known_and_unknown_methods():
+    # R19-RU: weights (and the fallback default) now come from
+    # config/chainstack_ru_weights.toml -- the operator's own "1 RU per WS
+    # push / 1 RU per standard RPC request" accounting convention -- not the
+    # old in-code placeholder (eth_call=20 etc). See that file's docstring.
     assert ru_weight_for("ws_log_push") == CHAINSTACK_RU_WEIGHTS["ws_log_push"]
     assert ru_weight_for("eth_call") == CHAINSTACK_RU_WEIGHTS["eth_call"]
-    assert ru_weight_for("some_unknown_method") == 10  # DEFAULT_RU_WEIGHT
+    assert ru_weight_for("some_unknown_method") == DEFAULT_RU_WEIGHT
 
 
 def test_record_accumulates_window_and_cumulative_counts():
