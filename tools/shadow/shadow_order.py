@@ -158,6 +158,21 @@ class ShadowOrder:
     # step only lets larger-than-normal gaps through).
     ru_degrade_level_at_detection: int = 0
 
+    # R19-GOV: the pre-trade risk gate's own decision for this order,
+    # recorded on the order itself (not just in a stats counter) so a daily
+    # report or a post-hoc audit can see exactly which orders the Governor
+    # would have blocked, and why -- without a Governor wired in (the
+    # default), these stay at their neutral/empty defaults, matching every
+    # order written before this field existed. Deliberately NOT gating: the
+    # order below is still written to the shadow stream on a governor
+    # rejection too (see tools/shadow/pipeline.py's _finalize_quote_result) --
+    # shadow mode wants the "what would the governor have done" data, not a
+    # filtered stream.
+    governor_decision: str = ""  # "" (no governor wired) | "ALLOWED" | "REJECTED"
+    governor_would_allow_if_live: Optional[bool] = None
+    governor_stop: bool = False
+    governor_reasons: Dict[str, str] = field(default_factory=dict)
+
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
 

@@ -124,21 +124,28 @@ def _setup_pipeline_fixture(
     return pipeline, writer, out_file
 
 
-def _build_test_governor(tmp_path: Path, live_trading_env_flag: bool = False) -> Governor:
+def _build_test_governor(
+    tmp_path: Path, live_trading_env_flag: bool = False, live_trading_config_flag: bool = False,
+) -> Governor:
     kill_switch = tmp_path / "kill.switch"
     audit_log = tmp_path / "governor_audit.jsonl"
+    state_file = tmp_path / "governor_state.json"
     config = GovernorConfig(
         live_trading_env_flag=live_trading_env_flag,
-        live_trading_config_flag=False,
-        max_borrow_wei_per_trade=10**18,
-        max_gas_wei_per_trade=10**16,
-        max_gas_wei_per_day=10**17,
+        live_trading_config_flag=live_trading_config_flag,
+        # fake_net (below) sets size_asset=tok0=USDG_ADDR, which becomes
+        # order.flashloan_asset -- keyed by address here, not label, to
+        # match that.
+        max_borrow_wei_per_trade_by_asset={USDG_ADDR: 10**18},
+        max_gas_wei_per_trade=10**17,
+        max_gas_wei_per_day=10**18,
         max_loss_usd_per_day=100.0,
         max_consecutive_failures=3,
         total_stop_loss_usd=500.0,
         stop_loss_baseline_usd=1000.0,
         kill_switch_file=kill_switch,
         audit_log_path=audit_log,
+        state_file=state_file,
     )
     return Governor(config)
 
@@ -235,3 +242,72 @@ def test_governor_does_not_mutate_shadow_order_stream_shape(tmp_path: Path, monk
     json_a = json.loads(file_a.read_text(encoding="utf-8").strip().splitlines()[0])
     json_b = json.loads(file_b.read_text(encoding="utf-8").strip().splitlines()[0])
     assert set(json_a.keys()) == set(json_b.keys())
+
+
+def test_governor_decision_and_reasons_recorded_on_order_when_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R19-GOV: evaluate() now runs BEFORE the order is written, and its
+    decision is recorded ON the order (governor_decision/governor_reasons/
+    governor_would_allow_if_live/governor_stop), not just in a stats
+    counter. Here the LIVE_TRADING flags are what reject the order (both
+    always inert in shadow mode) -- would_allow_if_live is still True
+    because every RISK check passes, and that is exactly what should have
+    triggered a reservation (see the next test)."""
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=False, live_trading_config_flag=False)
+    pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    assert order.governor_decision == "REJECTED"
+    assert order.governor_would_allow_if_live is True
+    assert order.governor_stop is False
+    assert "live_trading_env" in order.governor_reasons
+    assert "live_trading_config" in order.governor_reasons
+    assert "max_borrow_per_trade" not in order.governor_reasons
+
+    written = json.loads(out_file.read_text(encoding="utf-8").strip().splitlines()[0])
+    assert written["governor_decision"] == "REJECTED"
+    assert "live_trading_env" in written["governor_reasons"]
+    writer.close()
+
+
+def test_governor_reserves_gas_when_would_allow_if_live_even_though_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R19-GOV lifecycle: reserve() must fire whenever would_allow_if_live is
+    True -- NOT only when the overall decision is `allowed` -- because in
+    shadow/replay mode `allowed` is always False (LIVE_TRADING env/config
+    flags are inert there), so gating the reservation on `allowed` would
+    mean a shadow run never reserves or records a single simulated
+    outcome."""
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=False, live_trading_config_flag=False)
+    pipeline, writer, _ = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    expected_gas_wei = order.gas_estimate_units * order.gas_price_wei
+    assert governor.state.daily_gas_wei_reserved == expected_gas_wei
+    assert len(governor.state.pending_orders) == 1
+    writer.close()
+
+
+def test_governor_decision_allowed_when_all_flags_and_limits_satisfied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=True, live_trading_config_flag=True)
+    pipeline, writer, _ = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    assert order.governor_decision == "ALLOWED"
+    assert order.governor_would_allow_if_live is True
+    assert order.governor_reasons == {}
+    assert pipeline.stats.governor_allowed == 1
+    writer.close()

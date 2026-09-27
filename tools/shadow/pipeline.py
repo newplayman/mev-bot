@@ -132,6 +132,20 @@ DEFAULT_GAS_SOURCE_FALLBACK = f"DEFAULT_MEDIAN_GAS_USED:{DEFAULT_MEDIAN_GAS_USED
 # obvious place to be named alongside this one.
 TAX_MODEL_CONSERVATIVE_BOTH_LEGS = "CONSERVATIVE_BOTH_LEGS"
 
+# R19-GOV: shadow mode never executes anything, so a LOSE/TIE closing verdict
+# has no real on-chain gas spend to feed the wired Governor's
+# record_outcome() with (see _record_governor_simulated_outcome below). A
+# real submitted arbitrage tx that reverts or loses the block race still
+# burns SOME gas (calldata + whatever of the revert path executes before
+# reverting) -- never the full successful-execution estimate (that is a
+# WIN's number), and never zero (broadcast + a partial revert path is not
+# free). This fraction is an explicit ESTIMATE for the governor's own
+# simulated accounting, not a claimed measurement of any real transaction --
+# it exists so the governor's shadow-mode trace does not silently understate
+# (a 0.0 fraction) or overstate (a 1.0 fraction) what a live run's failed
+# attempts would actually have cost.
+GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION = 0.3
+
 
 def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -> Tuple[int, str]:
     """
@@ -508,6 +522,14 @@ class PipelineStats:
     governor_rejected: int = 0
     governor_would_allow_if_live: int = 0
     governor_stopped: int = 0
+    # R19-GOV: simulated-outcome trace -- see
+    # SignalPipeline._record_governor_simulated_outcome. Counts only orders
+    # that were reserved (would_allow_if_live at evaluate() time) AND whose
+    # closing verdict resolved (WIN/LOSE/TIE); a STILL_OPEN verdict records
+    # no simulated outcome at all.
+    governor_sim_outcomes_recorded: int = 0
+    governor_sim_wins: int = 0
+    governor_sim_losses: int = 0
     # R16-SHADOW-OHIO in-process reconciliation counters
     closing_watches_registered: int = 0
     closing_watches_resolved_win: int = 0
@@ -736,6 +758,17 @@ class ClosingWatch:
     locked_closing_log_index: Optional[int] = None
     locked_at_utc: Optional[float] = None
     pending_anchor: bool = False
+    # R19-GOV: set only when a Governor is wired AND evaluate() said
+    # would_allow_if_live (i.e. a live run would actually have gone on to
+    # attempt this order and reserve()'d its gas) -- see
+    # SignalPipeline._finalize_quote_result and
+    # tools/live/governor.py's module docstring for the reserve/
+    # record_outcome lifecycle this feeds.
+    governor_order_id: Optional[str] = None
+    governor_reserved: bool = False
+    gas_estimate_units: int = 0
+    gas_price_wei: int = 0
+    gas_cost_usd: float = 0.0
 
 
 _QUOTE_WORKER_SHUTDOWN = object()
@@ -1171,7 +1204,10 @@ class SignalPipeline:
 
     # ---- closing-watch registration + resolution ----
 
-    def _register_closing_watch(self, order_key: Tuple, order: ShadowOrder) -> None:
+    def _register_closing_watch(
+        self, order_key: Tuple, order: ShadowOrder,
+        governor_order_id: Optional[str] = None, governor_reserved: bool = False,
+    ) -> None:
         self.closing_watches[order_key] = ClosingWatch(
             order_key=order_key, pool_cheap=order.pool_cheap, pool_expensive=order.pool_expensive,
             hurdle_bps=order.hurdle_bps, target_block=order.target_block,
@@ -1179,6 +1215,10 @@ class SignalPipeline:
             planned_submit_at_utc=order.planned_submit_at_utc,
             submit_latency_ms_assumed=order.submit_latency_ms_assumed,
             est_net_profit_usd=order.est_net_profit_usd, run_id=order.run_id, run_mode=order.run_mode,
+            # R19-GOV
+            governor_order_id=governor_order_id, governor_reserved=governor_reserved,
+            gas_estimate_units=order.gas_estimate_units, gas_price_wei=order.gas_price_wei,
+            gas_cost_usd=order.gas_cost_usd,
         )
         self.stats.closing_watches_registered += 1
 
@@ -1291,7 +1331,61 @@ class SignalPipeline:
                 self.stats.still_open_pair_not_watched += 1
             elif reason_code == "DATA_GAP":
                 self.stats.still_open_data_gap += 1
+        if self.governor is not None and watch.governor_reserved and watch.governor_order_id:
+            self._record_governor_simulated_outcome(watch, verdict)
         del self.closing_watches[watch.order_key]
+
+    def _record_governor_simulated_outcome(self, watch: ClosingWatch, verdict: str) -> None:
+        """R19-GOV: shadow mode never executes anything, so there is no real
+        on-chain outcome to feed the wired Governor's record_outcome() with --
+        this derives a SIMULATED one from the same closing verdict
+        (WIN/LOSE/TIE/STILL_OPEN) _finalize_closing already judged, purely so
+        a shadow run produces a realistic "what the governor would have done
+        this session" trace (would-stop events, daily gas/loss used -- see
+        runner.py's end-of-run summary print). This never signs or
+        broadcasts anything; it only calls the same Governor.record_outcome()
+        a real live runner would call with real numbers, on the SAME
+        Governor instance already wired into this pipeline (there is no
+        separate "shadow Governor" object -- everything this pipeline does
+        with a Governor is inherently simulated in shadow/replay run_mode).
+
+        WIN: result="success", realized_pnl_usd=the order's own estimated
+            net profit (the best number shadow mode has -- there was no real
+            fill), gas_spent_wei=the order's full estimated gas (a WIN means
+            it would have gone through).
+        LOSE (a real closing event happened first -- this order's tx would
+            never have landed): result="not_included", a conservative
+            failed-attempt cost is charged (see
+            GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION).
+        TIE (same-block ordering is undecidable from logs): the audit's
+            explicit conservative choice -- counted as a failure, same as
+            LOSE, never as a win. result="revert" (distinct from LOSE's
+            "not_included" in the governor's own audit trail, same cost
+            accounting).
+        STILL_OPEN: no outcome is recorded at all -- the reservation is
+            simply left outstanding, since we genuinely do not know what
+            would have happened.
+        """
+        if verdict == "WIN":
+            self.governor.record_outcome(
+                order_id=watch.governor_order_id, result="success",
+                realized_pnl_usd=watch.est_net_profit_usd,
+                gas_spent_wei=watch.gas_estimate_units * watch.gas_price_wei,
+            )
+            self.stats.governor_sim_outcomes_recorded += 1
+            self.stats.governor_sim_wins += 1
+        elif verdict in ("LOSE", "TIE"):
+            failed_gas_wei = int(watch.gas_estimate_units * watch.gas_price_wei * GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION)
+            failed_cost_usd = watch.gas_cost_usd * GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION
+            self.governor.record_outcome(
+                order_id=watch.governor_order_id,
+                result="not_included" if verdict == "LOSE" else "revert",
+                realized_pnl_usd=-failed_cost_usd,
+                gas_spent_wei=failed_gas_wei,
+            )
+            self.stats.governor_sim_outcomes_recorded += 1
+            self.stats.governor_sim_losses += 1
+        # STILL_OPEN: intentionally no-op -- see docstring above.
 
     def _judge_closing_verdict(self, watch: ClosingWatch, closing_block: int) -> Tuple[str, str, Optional[int]]:
         est_block = self.block_time_table.estimate_submit_block(watch.planned_submit_at_utc)
@@ -2166,6 +2260,43 @@ class SignalPipeline:
             # Q1 review (PR #60)
             ru_degrade_level_at_detection=record_extra.get("ru_degrade_level_at_detection", 0),
         )
+        # R19-GOV (audit finding M3): evaluated BEFORE the order is written
+        # (previously this ran after -- purely cosmetic, since nothing ever
+        # consumed the decision) so the decision can be recorded ON the
+        # order itself. The order is still written to the shadow stream
+        # UNCONDITIONALLY either way -- shadow mode wants the "what would
+        # the governor have done" data, not a filtered stream -- only
+        # governor_decision/governor_reasons/governor_stop below change.
+        governor_order_id: Optional[str] = None
+        governor_reserved = False
+        if self.governor is not None:
+            governor_order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"
+            decision = self.governor.evaluate(order, governor_order_id)
+            order.governor_decision = "ALLOWED" if decision.allowed else "REJECTED"
+            order.governor_would_allow_if_live = decision.would_allow_if_live
+            order.governor_stop = decision.stop
+            order.governor_reasons = dict(decision.reasons)
+            if decision.allowed:
+                self.stats.governor_allowed += 1
+            else:
+                self.stats.governor_rejected += 1
+            if decision.would_allow_if_live:
+                self.stats.governor_would_allow_if_live += 1
+            if decision.stop:
+                self.stats.governor_stopped += 1
+            # R19-GOV lifecycle step 2 (see tools/live/governor.py's module
+            # docstring): reserve this order's estimated gas the instant a
+            # live run would actually have gone on to attempt it. Gated on
+            # would_allow_if_live (the RISK checks alone), never on
+            # `allowed` -- `allowed` also requires the LIVE_TRADING env/
+            # config flags, which are always effectively False in shadow/
+            # replay mode, so gating on `allowed` would mean a shadow run
+            # NEVER reserves or records a single simulated outcome.
+            if decision.would_allow_if_live:
+                gas_wei_estimate = order.gas_estimate_units * order.gas_price_wei
+                self.governor.reserve(governor_order_id, gas_wei_estimate)
+                governor_reserved = True
+
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
         if order.tax_status == "KNOWN":
@@ -2177,19 +2308,9 @@ class SignalPipeline:
         else:
             self.stats.orders_fee_status_unverified += 1
 
-        if self.governor is not None:
-            order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"
-            decision = self.governor.evaluate(order, order_id)
-            if decision.allowed:
-                self.stats.governor_allowed += 1
-            else:
-                self.stats.governor_rejected += 1
-            if decision.would_allow_if_live:
-                self.stats.governor_would_allow_if_live += 1
-            if decision.stop:
-                self.stats.governor_stopped += 1
-
         order_key = (order.detected_at_utc, order.target_block, order.pool_cheap, order.pool_expensive, order.direction)
-        self._register_closing_watch(order_key, order)
+        self._register_closing_watch(
+            order_key, order, governor_order_id=governor_order_id, governor_reserved=governor_reserved,
+        )
 
         return order

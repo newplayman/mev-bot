@@ -66,6 +66,7 @@ from tools.shadow.pipeline import (  # noqa: E402
     DEFAULT_CLOSING_HORIZON_BLOCKS, DEFAULT_LOG_STALL_SECONDS,
     aggregate_closing_verdicts_by_event, load_default_gas_estimate,
 )
+from tools.live.governor import add_governor_cli_arguments, build_governor_from_cli_args  # noqa: E402
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
@@ -232,67 +233,13 @@ def main() -> None:
                          "whole run. base_fee via one eth_gasPrice call (counted in the RU meter); "
                          "eth_price for free from the freshest already-live WETH/stable pool this "
                          "runner is already tracking. Pass <= 0 to disable (pre-R18-C4 behavior).")
-    p.add_argument("--governor-audit-log", type=Path, default=None,
-                    help="Path to governor audit log JSONL file (enables Governor if specified).")
-    p.add_argument("--governor-kill-switch-file", type=Path, default=None,
-                    help="Path to kill switch file (required if governor enabled).")
-    p.add_argument("--governor-max-borrow-wei-per-trade", type=int, default=None,
-                    help="Max borrow in wei per trade (required if governor enabled).")
-    p.add_argument("--governor-max-gas-wei-per-trade", type=int, default=None,
-                    help="Max gas in wei per trade (required if governor enabled).")
-    p.add_argument("--governor-max-gas-wei-per-day", type=int, default=None,
-                    help="Max gas in wei per day (required if governor enabled).")
-    p.add_argument("--governor-max-loss-usd-per-day", type=float, default=None,
-                    help="Max loss in USD per day (required if governor enabled).")
-    p.add_argument("--governor-max-consecutive-failures", type=int, default=None,
-                    help="Max consecutive failures before stopping (required if governor enabled).")
-    p.add_argument("--governor-total-stop-loss-usd", type=float, default=None,
-                    help="Total stop loss in USD (required if governor enabled).")
-    p.add_argument("--governor-stop-loss-baseline-usd", type=float, default=None,
-                    help="Stop loss baseline in USD (required if governor enabled).")
-    p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False,
-                    help="Config-side half of LIVE_TRADING gate (default False).")
+    add_governor_cli_arguments(p)
     args = p.parse_args()
 
     if args.bytecode_dir is not None:
         os.environ["RH_BYTECODE_DIR"] = str(args.bytecode_dir)
 
-    if args.governor_audit_log is not None:
-        required_gov_args = [
-            ("--governor-kill-switch-file", args.governor_kill_switch_file),
-            ("--governor-max-borrow-wei-per-trade", args.governor_max_borrow_wei_per_trade),
-            ("--governor-max-gas-wei-per-trade", args.governor_max_gas_wei_per_trade),
-            ("--governor-max-gas-wei-per-day", args.governor_max_gas_wei_per_day),
-            ("--governor-max-loss-usd-per-day", args.governor_max_loss_usd_per_day),
-            ("--governor-max-consecutive-failures", args.governor_max_consecutive_failures),
-            ("--governor-total-stop-loss-usd", args.governor_total_stop_loss_usd),
-            ("--governor-stop-loss-baseline-usd", args.governor_stop_loss_baseline_usd),
-        ]
-        missing = [flag for flag, val in required_gov_args if val is None]
-        if missing:
-            p.error(f"--governor-audit-log was provided, but the following required governor options are missing: {', '.join(missing)}")
-
-        from tools.live.governor import Governor, GovernorConfig, read_live_trading_env_flag
-        live_env = read_live_trading_env_flag()
-        governor_config = GovernorConfig(
-            live_trading_env_flag=live_env,
-            live_trading_config_flag=args.governor_live_trading_config_flag,
-            max_borrow_wei_per_trade=args.governor_max_borrow_wei_per_trade,
-            max_gas_wei_per_trade=args.governor_max_gas_wei_per_trade,
-            max_gas_wei_per_day=args.governor_max_gas_wei_per_day,
-            max_loss_usd_per_day=args.governor_max_loss_usd_per_day,
-            max_consecutive_failures=args.governor_max_consecutive_failures,
-            total_stop_loss_usd=args.governor_total_stop_loss_usd,
-            stop_loss_baseline_usd=args.governor_stop_loss_baseline_usd,
-            kill_switch_file=args.governor_kill_switch_file,
-            audit_log_path=args.governor_audit_log,
-        )
-        governor = Governor(governor_config)
-        print(f"[*] Governor enabled: LIVE_TRADING env={live_env} config={args.governor_live_trading_config_flag} "
-              f"-> effective={live_env and args.governor_live_trading_config_flag} (both must be True to ever allow a real trade)")
-    else:
-        governor = None
-        print("[*] Governor disabled (no --governor-audit-log given); no risk-layer statistics will be produced this run.")
+    governor = build_governor_from_cli_args(p, args)
 
     watchlist, watchlist_report = build_watchlist(args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume)
     print(f"[*] watchlist: {watchlist_report}")
@@ -495,6 +442,16 @@ def main() -> None:
                   f"rejected={pipeline.stats.governor_rejected}, "
                   f"would_allow_if_live={pipeline.stats.governor_would_allow_if_live}, "
                   f"stopped={pipeline.stats.governor_stopped}")
+            print(f"[*] Governor simulated-outcome trace (WHAT THE GOVERNOR WOULD HAVE DONE this "
+                  f"session, from shadow closing verdicts -- never a real execution): "
+                  f"sim_wins={pipeline.stats.governor_sim_wins}, "
+                  f"sim_losses={pipeline.stats.governor_sim_losses}, "
+                  f"sim_outcomes_recorded={pipeline.stats.governor_sim_outcomes_recorded} | "
+                  f"final state: daily_gas_wei_used={governor.state.daily_gas_wei_used}, "
+                  f"daily_gas_wei_reserved={governor.state.daily_gas_wei_reserved}, "
+                  f"daily_loss_usd={governor.state.daily_loss_usd:.2f}, "
+                  f"consecutive_failures={governor.state.consecutive_failures}, "
+                  f"cumulative_loss_from_baseline_usd={governor.state.cumulative_loss_from_baseline_usd:.2f}")
 
 
 if __name__ == "__main__":
