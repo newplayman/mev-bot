@@ -290,6 +290,27 @@ def test_pair_not_verified_when_router_output_does_not_match_table_fee():
     assert result["pair_verified"] is False
 
 
+def test_pair_degraded_ambiguous_when_amount_in_too_small_to_discriminate_fee():
+    # amount_in=1 against large reserves floors to the same integer output at
+    # f=29/30/31 -- an exact match at f would not actually discriminate f
+    # from its neighbours here, so this must be flagged AMBIGUOUS_RESOLUTION
+    # and excluded from the verdict, never silently counted as verified.
+    reserve0, reserve1, fee_bps = 10**12, 2 * 10**12, 30
+    amount_in = 1
+    router_out = compute_v2_amount_out(amount_in, reserve0, reserve1, fee_bps, 10000)
+    assert router_out == compute_v2_amount_out(amount_in, reserve0, reserve1, fee_bps - 1, 10000)
+    assert router_out == compute_v2_amount_out(amount_in, reserve0, reserve1, fee_bps + 1, 10000)
+
+    client = FakeRpcClient(_pair_script(POOL_A, reserve0, reserve1, router_out, amount_in))
+    budget = RpcBudget(max_requests=10, dry_run=False, client=client)
+    pool = {"pool": POOL_A, "token0": TOKEN0, "token1": TOKEN1}
+    result = _test_one_pair(budget, FACTORY, ROUTER, pool, fee_bps, "0x1", amount_in_override=amount_in)
+
+    assert "degraded" in result
+    assert "AMBIGUOUS_RESOLUTION" in result["degraded"]
+    assert "pair_verified" not in result
+
+
 def test_pair_degraded_when_pool_factory_mismatches():
     other_factory = "0x9999999999999999999999999999999999999999"
     client = FakeRpcClient({("eth_call", POOL_A.lower()): {"ok": True, "result": _word_addr(other_factory)}})
