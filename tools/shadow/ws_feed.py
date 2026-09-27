@@ -35,16 +35,48 @@ since previously the only source of "we saw block N" was a log's own
 blockNumber field. on_new_head defaults to None, in which case behavior is
 byte-for-byte the same single-subscription flow as before (existing callers,
 including every current test, are unaffected).
+
+R18-C3 (H3, 2026-09-27): three fixes, all aimed at the same problem --
+RU wasted on backfills the feed never actually needed, or that silently
+never happened:
+
+  1. REMOVED the per-frame synchronous getLogs backfill that used to fire
+     whenever two consecutive FILTERED (address+topic) log frames' block
+     numbers were non-contiguous. That is NOT evidence of a missed event --
+     these are per-topic filtered logs, and most blocks touch no watched
+     pool at all (per the R18 dispatch's own background, ~78-91% of blocks
+     DO touch one, meaning a meaningful fraction do not) -- so it was firing
+     an eth_getLogs call, and inflating the appearance of a "backlog", for
+     perfectly ordinary sparse traffic. Live per-frame block tracking now
+     goes through note_live_block() (no gap bookkeeping at all); the WS
+     connection is trusted not to silently drop messages while it stays up.
+     A real gap -- a WS disconnect/reconnect, where events genuinely COULD
+     have been missed -- is still backfilled, via the existing
+     on_ws_disconnected() reconnect path below, which is the ONLY caller of
+     FeedController.on_block_confirmed() (its own gap-detection logic) now.
+  2. A getLogs backfill call that FAILS (ok=False) no longer advances the
+     tracked "last confirmed block" -- the previous code called
+     on_block_confirmed(latest) unconditionally, which silently treated a
+     FAILED backfill as though it had succeeded, permanently losing that
+     range. The same range is now retried on the next reconnect/backoff
+     iteration instead.
+  3. The bare `except Exception:` around the WS receive loop now logs and
+     counts the exception BY TYPE (self.exceptions_by_type) instead of
+     silently swallowing it -- it still triggers the same reconnect/backoff
+     behavior as before, just visibly.
 """
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from tools.shadow.safety import guard_rpc_method
+
+logger = logging.getLogger(__name__)
 
 
 class FeedStatus(Enum):
@@ -121,15 +153,32 @@ class FeedController:
         self.reconnect_attempts += 1
         self.last_disconnect_monotonic = time.monotonic() if now_monotonic is None else now_monotonic
 
+    def note_live_block(self, block_number: int) -> None:
+        """R18-C3 (H3): called for every log frame's own blockNumber while
+        the WS connection is live. Deliberately does NOT run GapTracker's
+        gap-detection logic (mark_block_seen) -- a non-contiguous jump
+        between two FILTERED (address+topic) log frames is NOT evidence of
+        a missed event (most blocks touch no watched pool at all), so
+        treating every such jump as a gap needing an eth_getLogs backfill
+        wasted RU on calls that were essentially never actually necessary.
+        Only remembers the current tip (monotonically), so a LATER genuine
+        gap check -- around a WS disconnect/reconnect, see on_block_confirmed
+        below -- has an accurate starting point to backfill from."""
+        if self.gaps.last_confirmed_block is None or block_number > self.gaps.last_confirmed_block:
+            self.gaps.last_confirmed_block = block_number
+
     def on_block_confirmed(self, block_number: int) -> None:
-        """Called for every block a log (or an explicit heartbeat) confirms was observed."""
+        """R18-C3 (H3): ONLY meaningful around a WS disconnect/reconnect
+        cycle now (see WsFeedRunner.run_forever's except-block, the sole
+        caller) -- a genuine gap, since real events could have been missed
+        while the connection was down. No longer called for routine
+        per-frame processing (see note_live_block) and no longer
+        auto-transitions to GAP_FILLING on its own -- the reconnect path
+        drives backfilling explicitly and reports success/failure itself
+        (see _fallback_get_logs_step's (applied, ok) return)."""
         had_gap_before = self.gaps.has_open_gap
         self.gaps.mark_block_seen(block_number)
-        if self.gaps.has_open_gap and self.status == FeedStatus.WS_LIVE:
-            # A WS message just jumped ahead of last_confirmed_block -- the feed
-            # noticed its own gap and must backfill before it can be trusted again.
-            self.status = FeedStatus.GAP_FILLING
-        elif had_gap_before and not self.gaps.has_open_gap:
+        if had_gap_before and not self.gaps.has_open_gap:
             self.status = FeedStatus.WS_LIVE
 
     def gap_ranges_to_fill(self) -> List[GapRange]:
@@ -203,6 +252,7 @@ class WsFeedRunner:
         on_log: Callable[[Dict[str, Any], int], None],
         poll_interval_seconds: float = 0.5,
         on_new_head: Optional[Callable[[int, int], None]] = None,
+        ru_meter: Optional[Any] = None,
     ) -> None:
         self.ws_url = ws_url
         self.http_client = http_client
@@ -213,6 +263,14 @@ class WsFeedRunner:
         self.on_new_head = on_new_head
         self.poll_interval_seconds = poll_interval_seconds
         self.controller = FeedController()
+        # R18-C3: optional tools.shadow.ru_meter.RuMeter -- records ws_log_push
+        # / ws_new_head_push / eth_getLogs / eth_blockNumber calls this
+        # runner makes, so a run's ru_meter.jsonl reflects the WS layer's own
+        # RU spend too, not just the pipeline's eth_call/eth_getTransactionByHash.
+        self.ru_meter = ru_meter
+        # R18-C3 (H3): the previously-swallowed `except Exception:` around
+        # the receive loop is now logged and counted by exception TYPE.
+        self.exceptions_by_type: Dict[str, int] = {}
         # R17-SHADOW-FEEDCLOCK: per-subscription WS PUSH counters, so a run's
         # final summary can report actual Chainstack RU usage (1 RU per WS
         # push on the free plan) -- previously unmeasured. Counts only
@@ -221,26 +279,37 @@ class WsFeedRunner:
         # billed content push).
         self.logs_message_count = 0
         self.new_head_message_count = 0
+        # R18-C3: reconnect-path getLogs backfill outcomes (see run_forever's
+        # except-block) -- a FAILED backfill must never be treated as if the
+        # gap had been filled (H3 point 2).
+        self.reconnect_backfills_ok = 0
+        self.reconnect_backfills_failed = 0
 
     @property
     def message_counts(self) -> Dict[str, int]:
         return {"logs": self.logs_message_count, "newHeads": self.new_head_message_count}
 
-    def _fallback_get_logs_step(self, from_block: int, to_block: int) -> int:
-        """One eth_getLogs backfill call. Returns the number of logs applied."""
+    def _fallback_get_logs_step(self, from_block: int, to_block: int) -> Tuple[int, bool]:
+        """One eth_getLogs backfill call. Returns (logs_applied, ok) -- `ok`
+        is False on ANY request-level failure (HTTP/JSON-RPC error), and the
+        caller (run_forever's reconnect path) must NOT advance its tracked
+        'last confirmed block' when ok is False (R18-C3/H3 point 2: a failed
+        backfill must never be silently marked as having filled the gap)."""
         guard_rpc_method("eth_getLogs")
         params = build_get_logs_params(
             from_block, to_block, self.watch_addresses, self.v4_pool_manager_address, self.topics
         )
         res = self.http_client.call_raw("eth_getLogs", params)
+        if self.ru_meter is not None:
+            self.ru_meter.record("eth_getLogs")
         if not res.get("ok"):
-            return 0
+            return 0, False
         logs = res.get("result") or []
         applied = 0
         for log in logs:
             self.on_log(log, time.monotonic_ns())
             applied += 1
-        return applied
+        return applied, True
 
     async def run_forever(self, max_runtime_seconds: Optional[float] = None) -> None:
         """
@@ -287,6 +356,8 @@ class WsFeedRunner:
                         if new_head_sub_id is not None and sub_id == new_head_sub_id:
                             # newHeads result is a block header dict, not a log.
                             self.new_head_message_count += 1
+                            if self.ru_meter is not None:
+                                self.ru_meter.record("ws_new_head_push")
                             head_block = _hex_to_int(result.get("number"))
                             if head_block is not None:
                                 self.on_new_head(head_block, time.monotonic_ns())
@@ -299,6 +370,8 @@ class WsFeedRunner:
                         if logs_sub_id is not None and sub_id is not None and sub_id != logs_sub_id:
                             continue
                         self.logs_message_count += 1
+                        if self.ru_meter is not None:
+                            self.ru_meter.record("ws_log_push")
                         log = result
                         block_number = _hex_to_int(log.get("blockNumber"))
                         received_ns = time.monotonic_ns()
@@ -312,20 +385,40 @@ class WsFeedRunner:
                             # ahead of any given newHeads frame reaching us).
                             self.on_new_head(block_number, received_ns)
                         if block_number is not None:
-                            self.controller.on_block_confirmed(block_number)
-                            for gap in list(self.controller.gap_ranges_to_fill()):
-                                self._fallback_get_logs_step(gap.from_block, gap.to_block)
-                                self.controller.on_gap_backfilled(gap)
-            except Exception:
+                            # R18-C3 (H3): no more per-frame gap detection or
+                            # synchronous getLogs backfill here -- a
+                            # non-contiguous jump between two FILTERED log
+                            # frames is normal (most blocks touch no watched
+                            # pool), not evidence of a missed event. Only
+                            # remembers the tip for the reconnect path below.
+                            self.controller.note_live_block(block_number)
+            except Exception as e:
+                self.exceptions_by_type[type(e).__name__] = self.exceptions_by_type.get(type(e).__name__, 0) + 1
+                logger.warning(
+                    "shadow ws_feed: WS receive loop raised %s: %s -- reconnecting", type(e).__name__, e
+                )
                 self.controller.on_ws_disconnected()
                 backoff = self.controller.reconnect_backoff_seconds()
-                # Poll via getLogs while waiting to reconnect, so blocks are
-                # never silently missed during a prolonged WS outage.
+                # R18-C3 (H3): backfill ONLY here -- around a genuine WS
+                # disconnect/reconnect, where events could actually have been
+                # missed while the connection was down (point 1 of the H3
+                # fix). A FAILED getLogs call must NOT advance
+                # last_confirmed_block (point 2) -- the same range is simply
+                # retried on the next backoff/reconnect iteration.
                 if self.controller.gaps.last_confirmed_block is not None:
                     latest = self._fetch_latest_block_number()
                     if latest is not None and latest > self.controller.gaps.last_confirmed_block:
-                        self._fallback_get_logs_step(self.controller.gaps.last_confirmed_block + 1, latest)
-                        self.controller.on_block_confirmed(latest)
+                        from_block = self.controller.gaps.last_confirmed_block + 1
+                        _applied, ok = self._fallback_get_logs_step(from_block, latest)
+                        if ok:
+                            self.controller.gaps.last_confirmed_block = latest
+                            self.reconnect_backfills_ok += 1
+                        else:
+                            self.reconnect_backfills_failed += 1
+                            logger.warning(
+                                "shadow ws_feed: reconnect getLogs backfill [%s, %s] FAILED -- "
+                                "gap NOT marked filled, will retry", from_block, latest,
+                            )
                 import asyncio
 
                 await asyncio.sleep(backoff)
@@ -333,6 +426,8 @@ class WsFeedRunner:
     def _fetch_latest_block_number(self) -> Optional[int]:
         guard_rpc_method("eth_blockNumber")
         res = self.http_client.call_raw("eth_blockNumber", [])
+        if self.ru_meter is not None:
+            self.ru_meter.record("eth_blockNumber")
         if not res.get("ok"):
             return None
         try:

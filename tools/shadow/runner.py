@@ -166,6 +166,38 @@ def main() -> None:
             "tools/r13h4_exec_sim.py:_read_precompiled_exec_sim_bytecode."
         ),
     )
+    p.add_argument("--async-quoting", dest="async_quoting", action="store_true", default=True,
+                    help="R18-C2 (H2): quote via a bounded queue + thread pool instead of inline on "
+                         "this process's asyncio loop -- ON by default for the live runner (this is "
+                         "the whole point of the fix: a blocking eth_call must never stall WS frame "
+                         "processing, which is what fed BlockLocalTimeTable's accuracy). Use "
+                         "--no-async-quoting to restore the pre-R18 fully-synchronous behavior.")
+    p.add_argument("--no-async-quoting", dest="async_quoting", action="store_false")
+    p.add_argument("--quote-queue-maxsize", type=int, default=256,
+                    help="R18-C2: bounded async quote queue capacity; a signal enqueued when full is "
+                         "dropped and counted in signals_dropped_queue_full.")
+    p.add_argument("--quote-worker-threads", type=int, default=4,
+                    help="R18-C2: number of background threads running the blocking eth_call quote "
+                         "(ONLY the RPC call itself -- all pipeline-state mutation stays on this "
+                         "process's own thread, see pipeline.py's pump_quote_results()).")
+    p.add_argument("--max-quote-lag-blocks", type=int, default=3,
+                    help="R18-C2: at dequeue (or immediately, in --no-async-quoting mode), if "
+                         "feed_head - signal.block exceeds this, the signal is dropped rather than "
+                         "quoted (counted in signals_dropped_stale, still appended to --signals-jsonl "
+                         "if given) -- avoids spending RU on an eth_call that free-tier Chainstack "
+                         "would very likely 403 anyway (see quote.py's R17-SHADOW-403-FIX docstring).")
+    p.add_argument("--signals-jsonl", type=Path, default=None,
+                    help="R18-C2: where dropped-stale signals are recorded (JSONL). Defaults to "
+                         "<--out's directory>/dropped_signals.jsonl.")
+    p.add_argument("--ru-budget-per-hour", type=int, default=80000,
+                    help="R18-C3: hourly Chainstack RU token-bucket budget. On exhaustion, degrades "
+                         "in order: (1) disable closing-tx sender lookups, (2) raise the effective "
+                         "mispricing threshold to gap_bps >= 1.5x hurdle_bps; the `logs` subscription "
+                         "is never disabled. Pass 0 or a negative value to disable budget enforcement "
+                         "entirely (RU is still metered/reported either way).")
+    p.add_argument("--ru-meter-flush-interval-seconds", type=float, default=60.0,
+                    help="R18-C3: how often a line is appended to ru_meter.jsonl in the run's output "
+                         "directory (<--out's directory>/ru_meter.jsonl).")
     p.add_argument("--governor-audit-log", type=Path, default=None,
                     help="Path to governor audit log JSONL file (enables Governor if specified).")
     p.add_argument("--governor-kill-switch-file", type=Path, default=None,
@@ -241,6 +273,8 @@ def main() -> None:
     v2_fee_table = load_v2_fee_table() if args.quote_mode != "rpc" else None
     tax_probe_cache = tax_cache_mod.load_cache() if args.quote_mode != "rpc" else None
 
+    signals_jsonl_path = args.signals_jsonl or (args.out.parent / "dropped_signals.jsonl")
+    ru_meter_out_path = args.out.parent / "ru_meter.jsonl"
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
@@ -252,12 +286,21 @@ def main() -> None:
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
         local_state_half_width_words=args.local_state_half_width_words,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
+        async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
+        quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
+        signals_jsonl_path=signals_jsonl_path,
+        ru_meter_out_path=ru_meter_out_path, ru_meter_flush_interval_seconds=args.ru_meter_flush_interval_seconds,
+        ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
     pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config,
                                closing_out_path=closing_out_path, governor=governor)
     print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
+    print(f"[*] async_quoting={args.async_quoting} quote_worker_threads={args.quote_worker_threads} "
+          f"quote_queue_maxsize={args.quote_queue_maxsize} max_quote_lag_blocks={args.max_quote_lag_blocks} "
+          f"signals_jsonl={signals_jsonl_path}")
+    print(f"[*] ru_budget_per_hour={config.ru_budget_per_hour} ru_meter_out={ru_meter_out_path}")
 
     def on_log(log, received_ns):
         if writer.base_path.exists() and writer.base_path.stat().st_size > args.disk_budget_mb * 1024 * 1024:
@@ -283,6 +326,7 @@ def main() -> None:
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
         v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS if needs_v4 else None,
         topics=topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
+        ru_meter=pipeline.ru_meter,
     )
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
@@ -298,6 +342,11 @@ def main() -> None:
     try:
         asyncio.run(_run_clocks())
     finally:
+        # R18-C2: drain the async quote queue BEFORE finalize_all_remaining --
+        # any order still in flight when --max-runtime-seconds hit gets its
+        # closing watch registered in time to be flushed as STILL_OPEN below,
+        # rather than silently lost after shutdown.
+        pipeline.shutdown_quote_workers()
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
         writer.close()
@@ -305,6 +354,21 @@ def main() -> None:
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
         print(f"[*] http_client.request_count={http_client.request_count}")
+        if config.async_quoting:
+            depths = pipeline.stats.quote_queue_depth_samples
+            if depths:
+                sorted_depths = sorted(depths)
+                p50 = sorted_depths[len(sorted_depths) // 2]
+                p99 = sorted_depths[min(len(sorted_depths) - 1, int(len(sorted_depths) * 0.99))]
+            else:
+                p50 = p99 = 0
+            print(f"[*] quote_queue_depth_p50={p50} quote_queue_depth_p99={p99} "
+                  f"signals_dropped_stale={pipeline.stats.signals_dropped_stale} "
+                  f"signals_dropped_queue_full={pipeline.stats.signals_dropped_queue_full}")
+        print(f"[*] ru_degradations={json.dumps(pipeline.stats.ru_degradations, sort_keys=True)}")
+        print(f"[*] still_open reasons: NO_CLOSE_WITHIN_HORIZON={pipeline.stats.still_open_no_close_within_horizon} "
+              f"PENDING_ANCHOR_AT_SHUTDOWN={pipeline.stats.still_open_pending_anchor_at_shutdown} "
+              f"PAIR_NOT_WATCHED={pipeline.stats.still_open_pair_not_watched}")
         print(f"[*] block_time_table entries={len(pipeline.block_time_table)} "
               f"open_closing_watches_at_exit={len(pipeline.closing_watches)}")
         # R17-SHADOW-FEEDCLOCK: measurable-RU-usage requirement -- per-

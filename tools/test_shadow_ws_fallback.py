@@ -83,17 +83,25 @@ def test_feed_controller_disconnect_increments_attempts_and_backs_off():
     assert second_backoff <= 30.0  # capped
 
 
-def test_feed_controller_gap_then_fill_returns_to_live():
+def test_live_inline_jump_no_longer_triggers_synchronous_gap_fill():
+    """R18-C3 (H3): a block-number jump between two FILTERED (address+topic)
+    log frames while the WS connection stays live is NOT evidence of a
+    missed event -- most blocks touch no watched pool at all. This must no
+    longer flip the feed into GAP_FILLING or register anything to backfill;
+    only a genuine WS disconnect/reconnect does that now (see
+    test_feed_controller_reconnect_after_outage_then_backfill below, the
+    only scenario that still uses on_block_confirmed's gap-detection
+    logic). Routine live traffic goes through note_live_block instead, which
+    tracks no gaps at all."""
     c = FeedController()
     c.on_ws_connected()
-    c.on_block_confirmed(100)
+    c.note_live_block(100)
     assert c.status == FeedStatus.WS_LIVE
-    c.on_block_confirmed(105)  # jump -> gap detected mid-stream
-    assert c.status == FeedStatus.GAP_FILLING
-    assert c.gap_ranges_to_fill() == [GapRange(101, 104)]
-    c.on_gap_backfilled(GapRange(101, 104))
+    c.note_live_block(105)  # jump while still connected -- NOT treated as a gap
     assert c.status == FeedStatus.WS_LIVE
     assert c.gap_ranges_to_fill() == []
+    assert not c.gaps.has_open_gap
+    assert c.gaps.last_confirmed_block == 105
 
 
 def test_feed_controller_reconnect_after_outage_then_backfill():

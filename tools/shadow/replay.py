@@ -203,9 +203,14 @@ def run_replay(
                 for log in logs:
                     pipeline.handle_log(log, received_ns)
     finally:
+        # R18-C2: drain any in-flight async quote jobs (a no-op when
+        # config.async_quoting is False, replay's own default) BEFORE
+        # closing the writer, so a late-completing order is not lost.
+        pipeline.shutdown_quote_workers()
         writer.close()
         if signals_fh is not None:
             signals_fh.close()
+        pipeline.close()
 
     return {
         "watchlist_report": watchlist_report,
@@ -244,6 +249,28 @@ def main() -> None:
                          "therefore leans more on the lazy-bootstrap eth_call path than a live run "
                          "would; this is a real, documented limitation of replaying old captures, not "
                          "a local-math correctness gap.")
+    p.add_argument("--async-quoting", action="store_true", default=False,
+                    help="R18-C2 (H2): quote via a bounded queue + thread pool instead of inline. "
+                         "OFF by default in replay (single-pass, deterministic by design) -- opt in "
+                         "for the C2 validation scenario (a slow quote must not skew block-time "
+                         "recording) or to compare replay's own RU-savings behavior against live.")
+    p.add_argument("--quote-queue-maxsize", type=int, default=256)
+    p.add_argument("--quote-worker-threads", type=int, default=4)
+    p.add_argument("--max-quote-lag-blocks", type=int, default=3,
+                    help="R18-C2: see tools/shadow/runner.py's flag of the same name. In replay this "
+                         "compares against the log-processing clock unless a real block-clock source "
+                         "was wired (replay has none by default).")
+    p.add_argument("--signals-jsonl", type=Path, default=None,
+                    help="R18-C2: where dropped-stale signals are recorded (JSONL); distinct from "
+                         "--signals-out above (which records EVERY detected signal, not just dropped "
+                         "ones).")
+    p.add_argument("--ru-budget-per-hour", type=int, default=80000,
+                    help="R18-C3: see tools/shadow/runner.py's flag of the same name. Pass 0 or "
+                         "negative to disable budget enforcement.")
+    p.add_argument("--ru-meter-out", type=Path, default=None,
+                    help="R18-C3: where ru_meter.jsonl is written; omit to disable (replay's default "
+                         "-- a bounded single-pass run has little use for a periodic RU ticker, but "
+                         "the flag exists for parity/testing against live).")
     p.add_argument("--governor-audit-log", type=Path, default=None,
                     help="Path to governor audit log JSONL file (enables Governor if specified).")
     p.add_argument("--governor-kill-switch-file", type=Path, default=None,
@@ -328,6 +355,11 @@ def main() -> None:
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="replay", run_id=args.run_id,
         quote_mode=args.quote_mode, v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
+        async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
+        quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
+        signals_jsonl_path=args.signals_jsonl,
+        ru_meter_out_path=args.ru_meter_out,
+        ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
     )
     result = run_replay(
         raw_dirs=args.raw_dir, registry_file=args.registry_file, liquidity_state_file=args.liquidity_state_file,
