@@ -5,6 +5,7 @@ risk gate wiring and ShadowOrder gas fields in tools.shadow.pipeline.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -124,21 +125,28 @@ def _setup_pipeline_fixture(
     return pipeline, writer, out_file
 
 
-def _build_test_governor(tmp_path: Path, live_trading_env_flag: bool = False) -> Governor:
+def _build_test_governor(
+    tmp_path: Path, live_trading_env_flag: bool = False, live_trading_config_flag: bool = False,
+) -> Governor:
     kill_switch = tmp_path / "kill.switch"
     audit_log = tmp_path / "governor_audit.jsonl"
+    state_file = tmp_path / "governor_state.json"
     config = GovernorConfig(
         live_trading_env_flag=live_trading_env_flag,
-        live_trading_config_flag=False,
-        max_borrow_wei_per_trade=10**18,
-        max_gas_wei_per_trade=10**16,
-        max_gas_wei_per_day=10**17,
+        live_trading_config_flag=live_trading_config_flag,
+        # fake_net (below) sets size_asset=tok0=USDG_ADDR, which becomes
+        # order.flashloan_asset -- keyed by address here, not label, to
+        # match that.
+        max_borrow_wei_per_trade_by_asset={USDG_ADDR: 10**18},
+        max_gas_wei_per_trade=10**17,
+        max_gas_wei_per_day=10**18,
         max_loss_usd_per_day=100.0,
         max_consecutive_failures=3,
         total_stop_loss_usd=500.0,
         stop_loss_baseline_usd=1000.0,
         kill_switch_file=kill_switch,
         audit_log_path=audit_log,
+        state_file=state_file,
     )
     return Governor(config)
 
@@ -208,8 +216,16 @@ def test_governor_wired_increments_stats_on_reject(tmp_path: Path, monkeypatch: 
 
 def test_governor_does_not_mutate_shadow_order_stream_shape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Verifies that the presence of a Governor does not alter the schema or fields
-    of the emitted ShadowOrder.
+    Verifies that the presence of a Governor does not alter the underlying
+    ShadowOrder dataclass's fields (the 4 governor_* fields exist on every
+    order object either way, at their neutral defaults when unused) -- but
+    (Q1 review of PR #64, M5) the WRITTEN JSON is intentionally NOT identical
+    between the two: with no Governor wired, those 4 keys are omitted
+    entirely from the JSON so a governor=None run's on-disk schema stays
+    byte-for-byte identical to the pre-R19-GOV schema (see
+    test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none
+    below for that exact comparison) -- only a run with a Governor actually
+    wired gets the 4 extra keys, as a strict superset.
     """
     dir_a = tmp_path / "without_gov"
     dir_a.mkdir()
@@ -230,8 +246,106 @@ def test_governor_does_not_mutate_shadow_order_stream_shape(tmp_path: Path, monk
     dict_a = asdict(orders_a[0])
     dict_b = asdict(orders_b[0])
 
+    # Object-level dataclass structure is identical either way.
     assert set(dict_a.keys()) == set(dict_b.keys())
 
     json_a = json.loads(file_a.read_text(encoding="utf-8").strip().splitlines()[0])
     json_b = json.loads(file_b.read_text(encoding="utf-8").strip().splitlines()[0])
-    assert set(json_a.keys()) == set(json_b.keys())
+    governor_fields = {"governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons"}
+    assert governor_fields.isdisjoint(json_a.keys())
+    assert governor_fields <= json_b.keys()
+    assert set(json_b.keys()) - set(json_a.keys()) == governor_fields
+
+
+def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Q1 review of PR #64 (M5): with no Governor wired, the written
+    ShadowOrder JSON's key set must be EXACTLY the pre-R19-GOV field list --
+    R19-GOV added exactly 4 fields to the ShadowOrder dataclass
+    (governor_decision, governor_would_allow_if_live, governor_stop,
+    governor_reasons) and none of this task's other changes touched any
+    other ShadowOrder field, so the pre-PR field list is just today's
+    dataclass fields minus those 4."""
+    governor_fields_added_by_r19_gov = {
+        "governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons",
+    }
+    pre_pr_field_list = {f.name for f in dataclasses.fields(ShadowOrder)} - governor_fields_added_by_r19_gov
+
+    pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    writer.close()
+
+    assert len(orders) == 1
+    written = json.loads(out_file.read_text(encoding="utf-8").strip().splitlines()[0])
+    assert set(written.keys()) == pre_pr_field_list
+
+
+def test_governor_decision_and_reasons_recorded_on_order_when_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R19-GOV: evaluate() now runs BEFORE the order is written, and its
+    decision is recorded ON the order (governor_decision/governor_reasons/
+    governor_would_allow_if_live/governor_stop), not just in a stats
+    counter. Here the LIVE_TRADING flags are what reject the order (both
+    always inert in shadow mode) -- would_allow_if_live is still True
+    because every RISK check passes, and that is exactly what should have
+    triggered a reservation (see the next test)."""
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=False, live_trading_config_flag=False)
+    pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    assert order.governor_decision == "REJECTED"
+    assert order.governor_would_allow_if_live is True
+    assert order.governor_stop is False
+    assert "live_trading_env" in order.governor_reasons
+    assert "live_trading_config" in order.governor_reasons
+    assert "max_borrow_per_trade" not in order.governor_reasons
+
+    written = json.loads(out_file.read_text(encoding="utf-8").strip().splitlines()[0])
+    assert written["governor_decision"] == "REJECTED"
+    assert "live_trading_env" in written["governor_reasons"]
+    writer.close()
+
+
+def test_governor_reserves_gas_when_would_allow_if_live_even_though_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R19-GOV lifecycle: reserve() must fire whenever would_allow_if_live is
+    True -- NOT only when the overall decision is `allowed` -- because in
+    shadow/replay mode `allowed` is always False (LIVE_TRADING env/config
+    flags are inert there), so gating the reservation on `allowed` would
+    mean a shadow run never reserves or records a single simulated
+    outcome."""
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=False, live_trading_config_flag=False)
+    pipeline, writer, _ = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    expected_gas_wei = order.gas_estimate_units * order.gas_price_wei
+    assert governor.state.daily_gas_wei_reserved == expected_gas_wei
+    assert len(governor.state.pending_orders) == 1
+    writer.close()
+
+
+def test_governor_decision_allowed_when_all_flags_and_limits_satisfied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    governor = _build_test_governor(tmp_path, live_trading_env_flag=True, live_trading_config_flag=True)
+    pipeline, writer, _ = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=governor)
+
+    fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}
+    orders = pipeline.handle_log(fake_log, received_monotonic_ns=0)
+    order = orders[0]
+
+    assert order.governor_decision == "ALLOWED"
+    assert order.governor_would_allow_if_live is True
+    assert order.governor_reasons == {}
+    assert pipeline.stats.governor_allowed == 1
+    writer.close()
