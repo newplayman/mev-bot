@@ -52,6 +52,18 @@ verdict is the worst of them -- never a canned string):
                                        preempt)
   - reconnect_storm       -> WARN    (watchdog.reconnect_rate_per_min over threshold)
   - disk_guard_tripped    -> WARN    (segment writing halted on low disk)
+  - truncated_segments_increased -> WARN (R18-O1: data/bsc_forward/manifest.json's
+                                       truncated_segments list -- segments a hard
+                                       kill/OOM-kill left with an incomplete gzip
+                                       stream, see tools/bsc_forward_capture.py's
+                                       SegmentManager -- grew since the last time
+                                       this watchdog ran, per the small state file
+                                       at --state-file. Compares counts, not a
+                                       flat ">0" check: an already-known,
+                                       already-investigated backlog of truncated
+                                       segments should not WARN on every single
+                                       5-minute tick forever, only when a NEW one
+                                       appears)
   - none of the above     -> OK
 
 Exit codes: 0 = OK, 1 = WARN, 2 = STALE, 3 = cannot determine (bad/missing file).
@@ -76,6 +88,14 @@ from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STATUS_FILE = ROOT / "reports" / "BSC_FORWARD_CAPTURE_STATUS.json"
+# R18-O1 (Q1 review): tools/bsc_forward_capture.py's SegmentManager records a
+# leftover-from-a-hard-kill segment under manifest.json's truncated_segments
+# list instead of sealed_segments (see its class docstring) -- that list
+# growing is itself worth surfacing to this same external watchdog, since
+# nothing else polls for it. DEFAULT_MANIFEST_FILE/DEFAULT_STATE_FILE back
+# the truncated_segments_increased check further below.
+DEFAULT_MANIFEST_FILE = ROOT / "data" / "bsc_forward" / "manifest.json"
+DEFAULT_STATE_FILE = ROOT / "data" / "bsc_forward" / ".watchdog_state.json"
 
 # Defaults are deliberately looser than the in-process watchdog's own
 # stall_sec (30s default): this script polls on its own cadence (e.g. cron
@@ -132,6 +152,47 @@ def load_status(status_file: Path) -> Dict[str, Any]:
         return json.load(f)
 
 
+def load_truncated_segment_count(manifest_file: Path) -> Optional[int]:
+    """
+    R18-O1: returns len(manifest["truncated_segments"]), or None if the
+    manifest file does not exist or cannot be parsed. None is deliberately
+    distinct from 0 -- "no manifest to read yet" must not be reported as
+    "confirmed zero truncated segments" (see evaluate()'s truncated_segments
+    check, which treats None as UNKNOWN rather than OK).
+    """
+    if not manifest_file.exists():
+        return None
+    try:
+        with open(manifest_file, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+        return len(manifest.get("truncated_segments", []) or [])
+    except Exception:
+        return None
+
+
+def load_watchdog_state(state_file: Path) -> Dict[str, Any]:
+    """Best-effort read of the small state file this watchdog persists
+    between runs (currently just last_truncated_segments_count). A missing
+    or corrupt state file is treated as "no prior state" rather than an
+    error -- the truncated_segments check below already handles that as
+    "establish a baseline this run, do not WARN retroactively"."""
+    if not state_file.exists():
+        return {}
+    try:
+        with open(state_file, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_watchdog_state_atomic(state_file: Path, state: Dict[str, Any]) -> None:
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_file.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
+    tmp.replace(state_file)
+
+
 def evaluate(
     status: Dict[str, Any],
     now: datetime,
@@ -141,11 +202,23 @@ def evaluate(
     http_poll_error_ratio: float = DEFAULT_HTTP_POLL_ERROR_RATIO,
     http_poll_error_min_samples: int = DEFAULT_HTTP_POLL_ERROR_MIN_SAMPLES,
     main_loop_stuck_sec: float = DEFAULT_MAIN_LOOP_STUCK_SEC,
+    truncated_segments_count: Optional[int] = None,
+    last_seen_truncated_segments_count: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Computes each check from the actual status payload and derives the
     overall verdict from those results -- no check's outcome or the overall
     verdict is a fixed string independent of the numbers being compared.
+
+    truncated_segments_count / last_seen_truncated_segments_count (R18-O1):
+    the only two inputs NOT read from `status` -- they come from
+    data/bsc_forward/manifest.json's truncated_segments list and this
+    watchdog's own small state file (see load_truncated_segment_count() /
+    load_watchdog_state(), wired together by main()), because that
+    information lives in the capture's manifest, not its heartbeat status
+    file. Passed as plain values here (rather than read inside evaluate())
+    so this function stays a pure, easily-unit-tested function of its
+    arguments like every other check below.
     """
     checks: Dict[str, Dict[str, Any]] = {}
     reasons: List[str] = []
@@ -363,6 +436,50 @@ def evaluate(
             "being lost by the guard itself, but nothing new is being captured until space is freed."
         )
 
+    # R18-O1: truncated_segments_increased -- see load_truncated_segment_count()
+    # and this function's docstring for where these two numbers come from.
+    if truncated_segments_count is None:
+        checks["truncated_segments"] = {
+            "status": "UNKNOWN",
+            "detail": "data/bsc_forward/manifest.json absent/unreadable, or --manifest-file not configured",
+        }
+    elif last_seen_truncated_segments_count is None:
+        # First run ever (no state file yet): establish a baseline rather
+        # than WARN retroactively for segments this watchdog was never asked
+        # about before -- main() persists this count as the new baseline
+        # immediately after evaluate() returns, so the NEXT run compares
+        # against it.
+        checks["truncated_segments"] = {
+            "status": "OK",
+            "truncated_segments_count": truncated_segments_count,
+            "last_seen_count": None,
+            "detail": (
+                f"no prior state file -- {truncated_segments_count} truncated segment(s) recorded now become "
+                "this watchdog's baseline; future increases will WARN"
+            ),
+        }
+    else:
+        increased = truncated_segments_count > last_seen_truncated_segments_count
+        checks["truncated_segments"] = {
+            "status": "WARN" if increased else "OK",
+            "truncated_segments_count": truncated_segments_count,
+            "last_seen_count": last_seen_truncated_segments_count,
+            "detail": (
+                f"truncated_segments_count={truncated_segments_count} vs last_seen={last_seen_truncated_segments_count} "
+                f"(diff={truncated_segments_count - last_seen_truncated_segments_count:+d})"
+            ),
+        }
+        if increased:
+            reasons.append("truncated_segments_increased")
+            suggested_actions.append(
+                "manifest.json's truncated_segments count grew since the last watchdog run: at least one BSC "
+                "segment was recovered with an incomplete gzip stream (a hard kill/OOM-kill/crash mid-write -- "
+                "see tools/bsc_forward_capture.py's SegmentManager class docstring). No data was silently "
+                "accepted as complete (it is recorded under truncated_segments, not sealed_segments), but the "
+                "underlying interruption cause is worth investigating; inspect the new entries' filenames in "
+                "manifest.json and cross-reference the capture's own logs around their recovered_at_utc times."
+            )
+
     # R14-BSCERR: HTTP poll failure ratio (recent_polls[].is_error), plus the
     # same endpoint's overall errors/requests ratio read alongside it for
     # context. Both numbers are read from the status payload as-is -- neither
@@ -465,6 +582,17 @@ def main() -> int:
         "Never signals or otherwise touches the capture process -- prints a verdict and evidence only.",
     )
     parser.add_argument("--status-file", type=Path, default=DEFAULT_STATUS_FILE)
+    parser.add_argument(
+        "--manifest-file", type=Path, default=DEFAULT_MANIFEST_FILE,
+        help=f"BSC forward-capture manifest.json, read for truncated_segments (default: {DEFAULT_MANIFEST_FILE})",
+    )
+    parser.add_argument(
+        "--state-file", type=Path, default=DEFAULT_STATE_FILE,
+        help=(
+            "Where this watchdog persists the last-seen truncated_segments count between runs "
+            f"(default: {DEFAULT_STATE_FILE})"
+        ),
+    )
     parser.add_argument("--stale-heartbeat-sec", type=float, default=DEFAULT_STALE_HEARTBEAT_SEC)
     parser.add_argument("--stale-head-sec", type=float, default=DEFAULT_STALE_HEAD_SEC)
     parser.add_argument("--reconnect-storm-per-min", type=float, default=DEFAULT_RECONNECT_STORM_PER_MIN)
@@ -517,6 +645,14 @@ def main() -> int:
         return EXIT_UNKNOWN
 
     now = datetime.now(timezone.utc)
+
+    # R18-O1: truncated_segments_increased -- read-only against the manifest
+    # (never touches the capture's own files), and the ONLY state this
+    # otherwise-stateless watchdog persists between runs.
+    truncated_segments_count = load_truncated_segment_count(args.manifest_file)
+    prior_state = load_watchdog_state(args.state_file)
+    last_seen_truncated_segments_count = prior_state.get("last_truncated_segments_count")
+
     result = evaluate(
         status,
         now,
@@ -526,7 +662,24 @@ def main() -> int:
         http_poll_error_ratio=args.http_poll_error_ratio,
         http_poll_error_min_samples=args.http_poll_error_min_samples,
         main_loop_stuck_sec=args.main_loop_stuck_sec,
+        truncated_segments_count=truncated_segments_count,
+        last_seen_truncated_segments_count=last_seen_truncated_segments_count,
     )
+
+    if truncated_segments_count is not None:
+        try:
+            save_watchdog_state_atomic(
+                args.state_file,
+                {
+                    "last_truncated_segments_count": truncated_segments_count,
+                    "last_checked_at_utc": now.isoformat(),
+                },
+            )
+        except Exception as e:
+            # Never let state-file bookkeeping itself turn into the reason
+            # this read-only watchdog fails -- the verdict above is already
+            # computed and correct for this run regardless.
+            print(f"[bsc_capture_watchdog] WARNING: failed to persist {args.state_file}: {type(e).__name__}: {e}", file=sys.stderr)
 
     if args.quiet_if_ok and result["overall"] == "OK":
         pass

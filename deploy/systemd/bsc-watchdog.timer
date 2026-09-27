@@ -1,0 +1,11 @@
+[Unit]
+Description=BSC Forward Capture Watchdog Timer (every 5 minutes, R18-O1)
+Requires=bsc-watchdog.service
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

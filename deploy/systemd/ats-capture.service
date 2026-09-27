@@ -2,14 +2,30 @@
 Description=ATS Real Capture Resident Supervisor Daemon (Robinhood Chain ID 4663)
 After=network-online.target
 Wants=network-online.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=simple
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+WorkingDirectory=%h/mev-bot
 EnvironmentFile=-%h/.config/ats/secrets.env
+EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 -u tools/capture_supervisor.py
 Restart=on-failure
 RestartSec=30
+# R18-O1 (Q1 review fix): tools/capture_supervisor.py's DISK_WATERMARK_EXCEEDED
+# halt now exits EXIT_DISK_WATERMARK_EXCEEDED=3 instead of 0 specifically so
+# that halt is visible to systemd/alerting -- but Restart=on-failure alone
+# would just restart it every RestartSec=30 forever (the disk condition is
+# checked again on every restart and, until it clears, exits 3 again every
+# time), so the unit would loop indefinitely and never reach the "failed"
+# state that makes OnFailure=ats-notify@%n.service actually fire.
+# RestartPreventExitStatus=3 makes exit 3 skip the restart entirely: the unit
+# goes straight to "failed" on the first low-disk exit, OnFailure fires once,
+# and an operator/ATS_NOTIFY_CMD-wired channel finds out immediately instead
+# of after however many silent 30s-apart retries. HALTED_CURSOR_LOST and
+# HALTED_CONSECUTIVE_FAILURES stay exit 0, which Restart=on-failure already
+# never restarts on -- no additional directive needed for those.
+RestartPreventExitStatus=3
 KillMode=process
 StandardOutput=journal
 StandardError=journal

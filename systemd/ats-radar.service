@@ -1,13 +1,38 @@
+# =============================================================================
+# DEPRECATED (R18-O1, 2026-09-27) -- DO NOT INSTALL.
+#
+# This unit runs `tools/radar_scheduler.py --resident`, which calls
+# radar_scheduler.run_cycle() with no pool-registry / episode inputs wired in
+# (see tools/radar_scheduler.py:650-660) -- every ~60s cycle produces an
+# EMPTY report. It has been running as pure overhead: CPU/log churn with zero
+# collected data, and (per O1.1) it should already be disabled on U26D via
+# `systemctl --user disable --now ats-radar.service`.
+#
+# The file is kept only as a record of what U26D may still have installed;
+# deploy/R18_RUNBOOK_CN.md's O1 apply steps do NOT install or re-enable it,
+# and its WorkingDirectory/ExecStart below are normalized to %h/mev-bot only
+# for consistency with the other units in this repo, not because this unit
+# should ever run again. If the underlying radar functionality is wanted, it
+# needs to be wired to real inputs first (a new task, not this one).
+# =============================================================================
 [Unit]
-Description=RH ATS Opportunity Radar Resident Monitoring Scheduler
+Description=RH ATS Opportunity Radar Resident Monitoring Scheduler (DEPRECATED -- see header comment, do not install)
 After=network.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=simple
-WorkingDirectory=%h/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
-ExecStart=/usr/bin/python3 %h/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/tools/radar_scheduler.py --resident
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+ExecStart=/usr/bin/python3 %h/mev-bot/tools/radar_scheduler.py --resident
 Restart=on-failure
 RestartSec=10
+# R18-O1 (Q1 review, kept in sync even though this unit is deprecated/not
+# installed): tools/radar_scheduler.py exits 1 for "another instance already
+# holds the lock" and for its own internal restart-rate check failing --
+# both are cases a blind restart will very plausibly repeat forever without
+# ever reaching "failed", same reasoning as ats-capture.service.
+RestartPreventExitStatus=1
 NoNewPrivileges=true
 MemoryMax=2G
 TasksMax=128

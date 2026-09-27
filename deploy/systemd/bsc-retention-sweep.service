@@ -1,0 +1,18 @@
+[Unit]
+Description=BSC Raw Segment Retention Sweep (R18-O1 -- moves .sealed segments older than 14d to cold storage, never deletes)
+After=network.target
+OnFailure=ats-notify@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+TimeoutStartSec=50min
+# --apply is required here (the script's own CLI default is dry-run, on
+# purpose, for a human running it by hand) -- this timer's whole job is to
+# actually move data. tools/retention_sweep.py never deletes anything, only
+# moves ".sealed" segments into <data-dir>/cold_segments/ (default --days 14,
+# default --data-dir data/bsc_forward under this WorkingDirectory).
+ExecStart=/usr/bin/python3 %h/mev-bot/tools/retention_sweep.py --apply
+StandardOutput=journal
+StandardError=journal

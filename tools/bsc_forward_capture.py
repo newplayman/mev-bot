@@ -149,7 +149,17 @@ DEFAULT_HTTP_TOPICS: List[str] = [
 
 DEFAULT_HTTP_POLL_SEC: float = 60.0
 DEFAULT_CONFIRMATIONS: int = 3
-DEFAULT_HTTP_ADDRESS_BATCH: int = 200
+# R18-O1: bsc-rpc.publicnode.com's eth_getLogs rejects (HTTP 403) any request
+# whose "address" filter array has >= 10 entries (see config/bsc_http_whitelist.toml
+# CRITICAL OPERATIONAL FINDING, 2026-09-25 verification: 1/2/3/5/7/8/9 -> 200 OK,
+# 10/30 -> 403 every time). The former default of 200 silently assumed the tool
+# default collapses the whole whitelist into 1 getLogs call per poll, which is
+# false for PublicNode and guarantees 403s until an operator passes
+# --http-address-batch 8 by hand. Making 8 (a safety margin below the observed
+# hard cap of 9) the code default means a fresh deploy is PublicNode-safe out of
+# the box; --http-address-batch on the command line still overrides it for any
+# endpoint with a looser limit.
+DEFAULT_HTTP_ADDRESS_BATCH: int = 8
 DEFAULT_DISCOVER_EVERY_SEC: float = 600.0
 DEFAULT_MAX_HTTP_BLOCK_SPAN: int = 5000
 DEFAULT_WHITELIST_CONFIG: Path = ROOT / "config" / "bsc_http_whitelist.toml"
@@ -550,6 +560,26 @@ class SegmentManager:
     1. Segments once sealed (.sealed) cannot be reopened for writing.
     2. Process restart creates new segment and does not overwrite existing segments.
     3. Respects disk space guard; refuses to write if free GB < min_free_gb.
+    4. (R18-O1) A file is only ever named "<...>.sealed" once its gzip stream
+       is known-complete: on a graceful seal, the trailer is written and
+       fsynced to disk BEFORE the atomic os.replace() that gives it the
+       ".sealed" name; on recovery from a hard kill (SIGKILL/OOM/uncaught
+       crash -- anything that skips run_forward()'s `finally` block and
+       segment_mgr.close()), a leftover in-progress segment is validated by
+       fully decompressing it before being trusted as sealed. See
+       seal_active_segment() and _seal_prior_unsealed_segments() for why this
+       was needed: reports/bsclat_run.log (2026-09-25) recorded 5 of 24
+       ".sealed" segments raising "Compressed file ended before the
+       end-of-stream marker was reached" on read -- i.e. files that were
+       *not* gzip-complete had already been renamed to ".sealed" by a prior
+       version of _seal_prior_unsealed_segments, which renamed any leftover
+       unsealed file unconditionally. Root cause: a hard kill (not a
+       graceful SIGTERM -- R15-HBFIX already handles that path via
+       run_forward's `finally`) leaves the active segment's gzip stream
+       without its final deflate block + CRC32/ISIZE trailer; the old
+       recovery code could not tell that apart from a segment that was
+       merely never explicitly closed but is otherwise complete, and sealed
+       both alike.
     """
 
     def __init__(
@@ -598,6 +628,14 @@ class SegmentManager:
 
         self.active_file_path: Optional[Path] = None
         self.active_gzip_handle: Optional[gzip.GzipFile] = None
+        # R18-O1: the raw file object underneath active_gzip_handle, kept so
+        # seal_active_segment() can fsync it to disk AFTER the gzip trailer is
+        # written but BEFORE the file is renamed to ".sealed" -- gzip.GzipFile
+        # does not itself fsync, and once GzipFile.close() has run there is no
+        # longer a live fd to fsync through it. Opened with gzip.GzipFile(
+        # fileobj=...) instead of gzip.open() specifically so this reference
+        # survives independently of the GzipFile's own close().
+        self.active_raw_handle: Optional[Any] = None
         self.active_hour_key: Optional[str] = None
         self.active_seq: int = int(self.manifest.get("next_segment_seq", 1))
         self.records_in_active_segment: int = 0
@@ -718,27 +756,70 @@ class SegmentManager:
                 except Exception:
                     pass
 
-            if not p.name.endswith(".sealed"):
-                sealed_path = p.with_name(p.name + ".sealed")
-                if not sealed_path.exists():
-                    p.rename(sealed_path)
-                sha256 = self._compute_file_sha256(sealed_path)
-                size = sealed_path.stat().st_size
-                if sealed_path.name not in self.sealed_filenames:
-                    self.manifest.setdefault("sealed_segments", []).append(
+            if p.name.endswith(".sealed") or p.name.endswith(".sealed.truncated"):
+                continue
+
+            # R18-O1: this file was left behind by a prior run that never
+            # called seal_active_segment() (a hard kill / OOM-kill / uncaught
+            # crash -- a graceful SIGTERM already goes through run_forward's
+            # `finally` -> segment_mgr.close(), see R15-HBFIX). Its gzip
+            # stream may therefore be missing its final deflate block + CRC32/
+            # ISIZE trailer. Validate BEFORE trusting it as ".sealed": renaming
+            # an incomplete stream to ".sealed" unconditionally (the previous
+            # behavior) is exactly how reports/bsclat_run.log's 5/24
+            # gzip-truncated ".sealed" segments were produced.
+            is_complete = self._validate_gzip_complete(p)
+            suffix = ".sealed" if is_complete else ".sealed.truncated"
+            sealed_path = p.with_name(p.name + suffix)
+            if not sealed_path.exists():
+                os.replace(p, sealed_path)
+                self._fsync_dir(self.segments_dir)
+            sha256 = self._compute_file_sha256(sealed_path)
+            size = sealed_path.stat().st_size
+
+            if not is_complete:
+                print(
+                    f"[SegmentManager] WARNING: recovered segment {p.name} has an "
+                    "incomplete gzip stream (no end-of-stream trailer) -- almost "
+                    "certainly a hard kill/OOM-kill/crash mid-write. Sealed as "
+                    f"{sealed_path.name} and recorded under manifest."
+                    "truncated_segments, EXCLUDED from sealed_segments so it is "
+                    "never silently trusted as complete data.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                truncated_list = self.manifest.setdefault("truncated_segments", [])
+                if sealed_path.name not in {t.get("filename") for t in truncated_list}:
+                    truncated_list.append(
                         {
                             "filename": sealed_path.name,
                             "seq": extracted_seq if extracted_seq is not None else (highest_seq + 1),
-                            "sealed_at_utc": datetime.now(timezone.utc).isoformat(),
+                            "recovered_at_utc": datetime.now(timezone.utc).isoformat(),
                             "bytes_written": size,
                             "sha256": sha256,
-                            "prior_run_recovery": True,
+                            "reason": "gzip_stream_incomplete_at_recovery",
                             "topic_set_sha256": prior_active_sha,
                             "subscribed_topics": prior_active_topics,
                             "subscription_groups": prior_active_groups,
                         }
                     )
-                    self.sealed_filenames.add(sealed_path.name)
+                continue
+
+            if sealed_path.name not in self.sealed_filenames:
+                self.manifest.setdefault("sealed_segments", []).append(
+                    {
+                        "filename": sealed_path.name,
+                        "seq": extracted_seq if extracted_seq is not None else (highest_seq + 1),
+                        "sealed_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "bytes_written": size,
+                        "sha256": sha256,
+                        "prior_run_recovery": True,
+                        "topic_set_sha256": prior_active_sha,
+                        "subscribed_topics": prior_active_topics,
+                        "subscription_groups": prior_active_groups,
+                    }
+                )
+                self.sealed_filenames.add(sealed_path.name)
 
         self.active_seq = highest_seq + 1
         self._save_manifest_atomic()
@@ -750,19 +831,113 @@ class SegmentManager:
                 h.update(chunk)
         return h.hexdigest()
 
-    def seal_active_segment(self):
-        if self.active_gzip_handle:
+    def _validate_gzip_complete(self, path: Path) -> bool:
+        """
+        R18-O1: returns True iff `path` is a fully-decodable gzip stream (its
+        final deflate block + CRC32/ISIZE trailer are present and correct) --
+        i.e. safe to trust as sealed data. Any exception while decompressing
+        end-to-end (EOFError -- "Compressed file ended before the end-of-
+        stream marker was reached", gzip.BadGzipFile on a CRC mismatch, or any
+        other decode error) is treated as "not complete": the only two
+        outcomes this feeds into are "seal it" and "do not seal it", so
+        anything we cannot cleanly read to EOF must fall on the safe side.
+
+        Cost note (Q1 review): this is an O(file size) full decompress, but it
+        only ever runs once per leftover segment, at process startup, inside
+        _seal_prior_unsealed_segments() -- never on the write-hot-path.
+        Segments roll hourly, and reports/bsclat_run.log's real 24-segment
+        sample averaged ~35MB compressed each (850MB/24h); decompressing one
+        such segment is a sub-second operation, and startup normally finds at
+        most one leftover (unsealed) segment from the prior run, not the
+        whole history. This would need revisiting only if segments were ever
+        made to roll far less often (e.g. daily instead of hourly) or grew
+        far larger than that -- a multi-GB leftover segment would make this
+        a startup-latency line item worth measuring, not just assuming away.
+        """
+        try:
+            with gzip.open(path, "rb") as f:
+                while f.read(1 << 20):
+                    pass
+            return True
+        except Exception:
+            return False
+
+    def _fsync_dir(self, dir_path: Path) -> None:
+        """
+        R18-O1: best-effort fsync of a directory's own entry, so that an
+        os.replace() rename into it (e.g. "...jsonl.gz" -> "...jsonl.gz.sealed")
+        is not left recoverable-as-the-old-name by a crash immediately after
+        the rename. Failures are swallowed: not every filesystem/platform
+        supports fsync on a directory fd, and this is defense in depth on top
+        of the (already tested) gzip-completeness validation above, not the
+        only thing standing between a crash and data loss.
+        """
+        try:
+            dir_fd = os.open(str(dir_path), os.O_RDONLY)
             try:
-                self.active_gzip_handle.close()
-            except Exception:
-                pass
-            self.active_gzip_handle = None
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except Exception:
+            pass
+
+    def seal_active_segment(self):
+        """
+        R18-O1: atomic, fsync'd seal. The gzip trailer is written and fsynced
+        to disk BEFORE the file is renamed to its final ".sealed" name via
+        os.replace() (atomic on POSIX), and the containing directory is then
+        fsynced too -- "write [to the pre-seal name], flush+fsync, os.replace,
+        fsync dir". If closing the gzip stream or fsyncing it fails, the
+        segment is deliberately left un-renamed (still under its pre-seal
+        name) rather than risk producing a ".sealed" file we know may be
+        truncated; it will be picked up and validated by
+        _seal_prior_unsealed_segments() on the next startup.
+        """
+        gz = self.active_gzip_handle
+        raw = self.active_raw_handle
+        self.active_gzip_handle = None
+        self.active_raw_handle = None
+
+        sealed_ok = True
+        if gz is not None:
+            try:
+                gz.close()  # finalizes the deflate stream; writes CRC32/ISIZE trailer into `raw`
+            except Exception as e:
+                sealed_ok = False
+                print(
+                    f"[SegmentManager] ERROR: gzip close failed for {self.active_file_path}: "
+                    f"{type(e).__name__}: {e} -- leaving segment unsealed for next-startup "
+                    "gzip-integrity recovery instead of risking a truncated .sealed file",
+                    file=sys.stderr,
+                    flush=True,
+                )
+        if raw is not None:
+            try:
+                raw.flush()
+                os.fsync(raw.fileno())
+            except Exception as e:
+                sealed_ok = False
+                print(
+                    f"[SegmentManager] ERROR: fsync failed for {self.active_file_path}: "
+                    f"{type(e).__name__}: {e}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            finally:
+                try:
+                    raw.close()
+                except Exception:
+                    pass
+
+        if not sealed_ok:
+            return
 
         if self.active_file_path and self.active_file_path.exists():
             sealed_path = self.active_file_path.with_name(
                 self.active_file_path.name + ".sealed"
             )
-            self.active_file_path.rename(sealed_path)
+            os.replace(self.active_file_path, sealed_path)
+            self._fsync_dir(sealed_path.parent)
             sha256 = self._compute_file_sha256(sealed_path)
             size = sealed_path.stat().st_size
 
@@ -819,7 +994,12 @@ class SegmentManager:
         self.records_in_active_segment = 0
         self.bytes_in_active_segment = 0
 
-        self.active_gzip_handle = gzip.open(target_path, "wb")
+        # R18-O1: open the raw file ourselves (fileobj=) instead of letting
+        # gzip.open() own it -- see seal_active_segment()/class docstring for
+        # why: GzipFile.close() closes a fileobj it owns itself, leaving no
+        # live fd left for us to fsync after the trailer is written.
+        self.active_raw_handle = open(target_path, "wb")
+        self.active_gzip_handle = gzip.GzipFile(fileobj=self.active_raw_handle, mode="wb")
         self._save_manifest_atomic()
 
     def write_record(
@@ -3816,7 +3996,11 @@ Safety Notes:
         "--http-address-batch",
         type=int,
         default=DEFAULT_HTTP_ADDRESS_BATCH,
-        help="Maximum addresses per HTTP getLogs call (default: 200)",
+        help=(
+            "Maximum addresses per HTTP getLogs call "
+            f"(default: {DEFAULT_HTTP_ADDRESS_BATCH}, the PublicNode-safe batch size; "
+            "raise it explicitly for an endpoint with a looser address-array limit)"
+        ),
     )
     parser.add_argument(
         "--discover-every-sec",

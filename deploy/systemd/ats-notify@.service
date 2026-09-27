@@ -1,0 +1,20 @@
+[Unit]
+Description=ATS OnFailure notifier for %i
+# Instantiated by other units' `OnFailure=ats-notify@%n.service` (systemd
+# expands %n to the failing unit's own full name, which becomes this
+# template's instance). Deliberately carries no OnFailure= of its own: a
+# notifier that could recursively re-trigger itself on its own failure is a
+# loop, not a safety net -- see tools/ats_notify.py's docstring for why it
+# is written to never raise/exit non-zero in the first place.
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
+# %i is systemd's already-unescaped instance name (the failed unit, e.g.
+# "ats-capture.service") -- quoted here purely to survive a unit name that
+# were ever to contain shell-special characters, systemd unit names do not
+# today.
+ExecStart=/usr/bin/python3 %h/mev-bot/tools/ats_notify.py --unit "%i"
+StandardOutput=journal
+StandardError=journal

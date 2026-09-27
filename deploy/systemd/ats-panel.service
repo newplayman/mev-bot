@@ -1,18 +1,31 @@
 [Unit]
 Description=RH ATS Read-Only Panel Static Web Service
 After=network.target
+OnFailure=ats-notify@%n.service
 
 [Service]
 Type=simple
-WorkingDirectory=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1
+WorkingDirectory=%h/mev-bot
+EnvironmentFile=-%h/.config/ats/runtime.env
 ExecStart=/usr/bin/python3 tools/serve_panel.py --host 127.0.0.1 --port 8788
 Restart=always
 RestartSec=3
+# R18-O1 (Q1 review fix, same reasoning as ats-capture.service): tools/
+# serve_panel.py's run_server() exits 1 only for "refusing to bind to a
+# non-loopback host" -- a static misconfiguration (only reachable if this
+# unit's own --host argument above were ever edited away from 127.0.0.1)
+# that will exit 1 identically on every single restart. Restart=always
+# without this would retry it every RestartSec=3 forever and never reach
+# "failed", so OnFailure=ats-notify@%n.service would never fire. Exit 0 (a
+# graceful SIGINT/SIGTERM stop) is unaffected -- Restart=always still
+# restarts on that, matching a `systemctl restart` semantics for a resident
+# server; only exit 1's "restart would never help" case is excluded.
+RestartPreventExitStatus=1
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/u00/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1/reports/panel
+ReadWritePaths=%h/mev-bot/reports/panel
 StandardOutput=journal
 StandardError=journal
 

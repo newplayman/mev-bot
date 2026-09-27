@@ -285,8 +285,15 @@ class TestBscForwardCapture(unittest.TestCase):
         t0 = 1790244000.0
         mgr1.write_record({"record_type": "log", "seq": 1}, timestamp_s=t0)
         file1_name = mgr1.active_file_path.name
-        # Leave mgr1 without clean close (simulating process restart / crash)
+        # Leave mgr1 without clean close (simulating process restart / crash):
+        # the gzip stream itself is fully closed (so the file is a complete,
+        # valid gzip stream once its bytes reach the OS -- an abrupt-but-not-
+        # corrupting stop), but seal_active_segment()/manifest bookkeeping
+        # never ran, mirroring a process killed right after run_forward's
+        # `finally` closed the segment but before the process fully exited.
         mgr1.active_gzip_handle.close()
+        mgr1.active_raw_handle.flush()
+        mgr1.active_raw_handle.close()
 
         # Manager 2 starts up on the same directory
         mgr2 = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
@@ -300,6 +307,125 @@ class TestBscForwardCapture(unittest.TestCase):
         self.assertGreater(mgr2.active_seq, 1)
 
         mgr2.close()
+
+    # 9b. R18-O1: hard-kill interruption must never surface as a truncated
+    # ".sealed" segment (root cause of reports/bsclat_run.log's 5/24
+    # gzip-truncated sealed segments: a prior version of
+    # _seal_prior_unsealed_segments renamed ANY leftover unsealed file
+    # straight to ".sealed", including one whose gzip trailer was never
+    # written because the process was hard-killed mid-write).
+    def test_r18_hard_kill_never_seals_truncated_stream(self):
+        """
+        Simulates a genuine hard kill (SIGKILL/OOM/uncaught crash): the active
+        segment's raw fd is closed directly, WITHOUT ever calling
+        gzip.GzipFile.close() on it -- so the file on disk has real compressed
+        data blocks but is missing its final deflate block + CRC32/ISIZE
+        trailer, exactly reproducing "Compressed file ended before the
+        end-of-stream marker was reached". No path in the fixed code may ever
+        rename such a file to exactly "<...>.sealed".
+        """
+        mgr1 = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        t0 = 1790244000.0
+        # Write enough records that the gzip stream has genuine compressed
+        # data blocks flushed to the raw fd before the "kill" (a single tiny
+        # record can sit entirely inside zlib's internal buffer and never
+        # reach the raw fd at all, which would trivially satisfy "no trailer"
+        # without exercising the interesting case of a stream that looks
+        # substantially written).
+        for i in range(200):
+            mgr1.write_record({"record_type": "log", "seq": i, "pad": "x" * 200}, timestamp_s=t0)
+        active_name = mgr1.active_file_path.name
+        active_path = mgr1.segments_dir / active_name
+        self.assertTrue(active_path.exists())
+
+        # Hard kill: close only the raw fd, bypassing gzip's own close() (so
+        # no trailer is ever written) -- this is what happens when SIGKILL/
+        # OOM/an uncaught exception tears the process down without running
+        # run_forward's `finally` -> segment_mgr.close(). Do NOT go through
+        # seal_active_segment()/mgr1.close() here; that IS the graceful path
+        # this test exists to bypass.
+        mgr1.active_raw_handle.close()
+
+        # Sanity: confirm this actually reproduces the historical failure
+        # mode (EOFError on full decompression) before checking the fix.
+        with self.assertRaises(EOFError):
+            with gzip.open(active_path, "rb") as f:
+                while f.read(1 << 16):
+                    pass
+
+        # "Process restart": a new SegmentManager scans the segments dir.
+        mgr2 = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+
+        # The core assertion: no file named exactly "<...>.sealed" anywhere
+        # under segments_dir is a truncated gzip stream.
+        sealed_files = list(mgr2.segments_dir.glob("*.sealed"))
+        for sf in sealed_files:
+            try:
+                with gzip.open(sf, "rb") as f:
+                    while f.read(1 << 16):
+                        pass
+            except EOFError:
+                self.fail(f"{sf.name} is a truncated gzip stream but was sealed as '.sealed'")
+
+        # The truncated file must exist somewhere, just not under the trusted
+        # ".sealed" name -- it is not silently discarded, only distinctly
+        # marked, and recorded under manifest.truncated_segments rather than
+        # manifest.sealed_segments.
+        self.assertFalse((mgr2.segments_dir / (active_name + ".sealed")).exists())
+        truncated_path = mgr2.segments_dir / (active_name + ".sealed.truncated")
+        self.assertTrue(truncated_path.exists(), "truncated segment should be recovered under a distinct name")
+        self.assertNotIn(active_name + ".sealed", mgr2.sealed_filenames)
+
+        manifest_file = self.data_dir / "manifest.json"
+        with open(manifest_file, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+        sealed_names = {s["filename"] for s in manifest.get("sealed_segments", [])}
+        self.assertNotIn(active_name + ".sealed", sealed_names)
+        truncated_names = {s["filename"] for s in manifest.get("truncated_segments", [])}
+        self.assertIn(active_name + ".sealed.truncated", truncated_names)
+
+        # mgr2 must still be able to write new segments afterwards (recovery
+        # does not wedge the manager).
+        mgr2.write_record({"record_type": "log", "seq": 9999}, timestamp_s=t0)
+        self.assertIsNotNone(mgr2.active_file_path)
+        mgr2.close()
+
+        new_sealed = list(mgr2.segments_dir.glob("*.sealed"))
+        self.assertTrue(len(new_sealed) >= 1)
+        with gzip.open(new_sealed[-1], "rb") as f:
+            while f.read(1 << 16):
+                pass  # must not raise
+
+    # 9c. R18-O1: a graceful seal_active_segment() fsyncs the gzip trailer to
+    # disk before the atomic os.replace() that gives the file its ".sealed"
+    # name -- the "write to temp file, flush+fsync, os.replace, fsync dir"
+    # recipe from the R18 dispatch.
+    def test_r18_graceful_seal_is_atomic_and_complete(self):
+        """A normal seal_active_segment() call (segment roll or close()) never
+        leaves a ".sealed" file with a truncated gzip stream, and the
+        pre-seal filename never coexists with its sealed counterpart."""
+        mgr = SegmentManager(data_dir=self.data_dir, min_free_gb=1.0)
+        t0 = 1790244000.0
+        for i in range(50):
+            mgr.write_record({"record_type": "log", "seq": i}, timestamp_s=t0)
+        active_name = mgr.active_file_path.name
+        active_path = mgr.segments_dir / active_name
+
+        mgr.seal_active_segment()
+
+        sealed_path = mgr.segments_dir / (active_name + ".sealed")
+        self.assertTrue(sealed_path.exists())
+        self.assertFalse(active_path.exists(), "pre-seal filename must not survive os.replace()")
+        self.assertIsNone(mgr.active_gzip_handle)
+        self.assertIsNone(mgr.active_raw_handle)
+
+        with gzip.open(sealed_path, "rt", encoding="utf-8") as f:
+            lines = f.readlines()
+        self.assertEqual(len(lines), 50)
+        for i, line in enumerate(lines):
+            self.assertEqual(json.loads(line)["seq"], i)
+
+        mgr.close()
 
     # 10. Disk guard safety valve
     def test_disk_guard_safety_valve(self):
@@ -856,8 +982,14 @@ class TestBscForwardCapture(unittest.TestCase):
         t0 = 1790244000.0
         mgr1.write_record({"record_type": "log", "seq": 1}, timestamp_s=t0)
         file1_name = mgr1.active_file_path.name
-        # Leave mgr1 without clean close (crash simulation)
+        # Leave mgr1 without clean close (crash simulation); see the matching
+        # comment in test_restart_resumes_without_overwriting for why both
+        # handles are closed here (this test exercises manifest/topic-set
+        # recovery bookkeeping, not gzip-truncation recovery -- that has its
+        # own dedicated test, test_r18_hard_kill_never_seals_truncated_stream).
         mgr1.active_gzip_handle.close()
+        mgr1.active_raw_handle.flush()
+        mgr1.active_raw_handle.close()
 
         # Step 2: New version (R2) starts up on the same data-dir
         mgr2 = SegmentManager(
@@ -1559,6 +1691,14 @@ class TestBscForwardCapture(unittest.TestCase):
             rpc_client=client,
             segment_manager=mgr,
             whitelist_file=wl_file,
+            # R18-O1: isolate from the real config/bsc_http_whitelist.toml (a
+            # nonexistent path here loads as empty, see WhitelistManager.
+            # _load_config) so this test's assertions on RPC-call COUNT PER
+            # BLOCK-SPAN-CHUNK stay about chunking, not about how many address
+            # batches the production whitelist's ~116 addresses happen to
+            # split into under whatever --http-address-batch default is
+            # current (8, the PublicNode-safe default, as of R18-O1).
+            whitelist_config=self.temp_path / "empty_wl_config.toml",
             confirmations=3,
             clock_fn=mock_clock.time,
         )
@@ -1782,6 +1922,12 @@ class TestBscForwardCapture(unittest.TestCase):
             rpc_client=client,
             segment_manager=mgr,
             whitelist_file=wl_file,
+            # R18-O1: isolate from the real config/bsc_http_whitelist.toml, as
+            # in test_r5_http_polling_window_and_chunking above -- this test's
+            # single dynamic address must stay the only address in play so
+            # "1 poll = 1 request" continues to hold regardless of
+            # --http-address-batch's current default.
+            whitelist_config=self.temp_path / "empty_wl_config.toml",
             confirmations=3,
             clock_fn=mock_clock.time,
         )

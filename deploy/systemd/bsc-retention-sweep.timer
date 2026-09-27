@@ -1,0 +1,15 @@
+[Unit]
+Description=BSC Raw Segment Retention Sweep Timer (Daily, R18-O1)
+Requires=bsc-retention-sweep.service
+
+[Timer]
+# 03:30 UTC: off-peak for both U26D's home-host usage and the Ohio/BSC
+# session windows in docs/r18/DISPATCH_R18_CN.md (S1-S3 run 13:25-20:05 UTC).
+# Adjust the hour if U26D's local "quiet hours" differ; the exact time is not
+# load-bearing, only "not during a capture session" is.
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
