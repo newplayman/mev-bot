@@ -34,6 +34,7 @@ from tools.radar_full_scanner import (
     OUTPUT_REPORT,
     INTEGRITY_FILE,
 )
+from tools.conftest import requires_solc
 
 
 def test_venue_factories_loaded():
@@ -58,6 +59,7 @@ def test_v4_pool_key_encoding_and_keccak():
     assert computed.lower() == "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
 
 
+@requires_solc
 def test_resolver_compilation_and_bytecode():
     bin_hex = get_resolver_bytecode()
     assert bin_hex.startswith("0x")

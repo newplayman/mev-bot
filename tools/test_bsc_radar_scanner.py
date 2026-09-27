@@ -30,6 +30,7 @@ from tools.bsc_radar_scanner import (
     build_pool_key_bytes,
     build_conclusion,
 )
+from tools.conftest import requires_solc
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "bscradar"
 REAL_QUOTE_TOKENS_CONFIG = ROOT / "config" / "bsc_quote_tokens.toml"
@@ -417,6 +418,7 @@ def _base_quote_tokens():
     }
 
 
+@requires_solc
 def test_execute_precision_quotes_bsc_net_positive_v3_v3():
     pool_market = _base_pool_market()
     quote_tokens = _base_quote_tokens()
@@ -446,6 +448,7 @@ def test_execute_precision_quotes_bsc_net_positive_v3_v3():
     assert res["net_profit_usd"] == pytest.approx(5.0 - 0.28, abs=1e-9)
 
 
+@requires_solc
 def test_execute_precision_quotes_bsc_quoter_revert():
     pool_market = _base_pool_market()
     quote_tokens = _base_quote_tokens()
@@ -464,6 +467,7 @@ def test_execute_precision_quotes_bsc_quoter_revert():
     assert results[0]["status"] == "QUOTER_REVERT"
 
 
+@requires_solc
 def test_execute_precision_quotes_bsc_v2_transfer_tax_excludes_candidate():
     pool_market = _base_pool_market()
     # Add a V2 leg whose token0 (the taxed token, playing the role of base_token) charges
@@ -487,6 +491,7 @@ def test_execute_precision_quotes_bsc_v2_transfer_tax_excludes_candidate():
     assert stats["quoted_count"] == 0
 
 
+@requires_solc
 def test_execute_precision_quotes_bsc_block_unavailable():
     pool_market = _base_pool_market()
     quote_tokens = _base_quote_tokens()
@@ -532,6 +537,7 @@ def test_usd_grid_to_raw_amounts_usdt_price_is_unchanged_identity():
     assert raw == [int(usd * 10**18) for usd in grid]
 
 
+@requires_solc
 def test_execute_precision_quotes_bsc_wbnb_episode_sends_usd_converted_amounts():
     """Full integration check: for a WBNB-quoted episode, the calldata actually sent to
     the quoter must carry amounts computed from the USD grid divided by the real

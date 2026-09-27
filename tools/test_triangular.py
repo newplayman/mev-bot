@@ -37,6 +37,7 @@ from tools.triangular_quote import (
     stratified_sample_triangular,
 )
 from tools.triangular_scanner import build_triangular_graph
+from tools.conftest import requires_solc
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES_DIR = ROOT / "tools" / "fixtures" / "triangular"
@@ -242,6 +243,7 @@ def test_05_fee_unknown_exclusion_for_v2_pools():
     assert eligible["0xv3_standard"]["fee_bps"] == 5.0
 
 
+@requires_solc
 def test_06_contract_compiles_and_abi_contains_quotetriangular():
     """
     6. 合约编译成功且 ABI 含 quoteTriangular：
@@ -579,7 +581,7 @@ def test_11_q1_streaming_and_no_large_json_load(tmp_path, monkeypatch):
     # Mock stat to pretend file is 150 MB
     stat_mock = MagicMock()
     stat_mock.st_size = 150 * 1024 * 1024
-    monkeypatch.setattr(Path, "stat", lambda self: stat_mock)
+    monkeypatch.setattr(Path, "stat", lambda self, *args, **kwargs: stat_mock)
 
     with pytest.raises(ValueError, match="Q0 file is too large for json.load"):
         load_episodes_streaming(q0_path=fake_huge_json)

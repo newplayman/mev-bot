@@ -50,6 +50,7 @@ from tools.radar_full_scanner import (
     execute_precision_quotes,
 )
 from tools.v2_quote_adapter import SELECTOR_GET_RESERVES, V2QuoteAdapter, compute_v2_amount_out
+from tools.conftest import requires_solc
 
 PROBE_TRANSFER_SELECTOR = "0xd48dba97"  # ExecSimArb.probeTransfer(address,address,uint256)
 BALANCE_OF_SELECTOR = "0x70a08231"  # balanceOf(address)
@@ -258,6 +259,7 @@ def test_estimate_v2_leg_usd_depth_unpriced_token_returns_none():
 # 2. Both sides priceable: BOTH_SIDES basis, min() of the two sides is used.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_both_sides_priced_below_threshold_excluded_via_min():
     pool_v2 = "0x" + "aa" * 20
     pool_v3 = "0x" + "bb" * 20
@@ -308,6 +310,7 @@ def test_v2_both_sides_priced_below_threshold_excluded_via_min():
 #    UNSUPPORTED_V2_DEPTH_UNPRICED by the old "both sides must price" rule.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_one_side_priced_above_threshold_passes_gate_and_gets_real_quote():
     pool_v2 = "0x" + "11" * 20
     pool_v3 = "0x" + "22" * 20
@@ -379,6 +382,7 @@ def test_v2_one_side_priced_above_threshold_passes_gate_and_gets_real_quote():
     assert stats["v2_fee_inferred_quoted_count"] == 1
 
 
+@requires_solc
 def test_v2_one_side_priced_below_threshold_excluded():
     pool_v2 = "0x" + "33" * 20
     pool_v3 = "0x" + "44" * 20
@@ -417,6 +421,7 @@ def test_v2_one_side_priced_below_threshold_excluded():
 #    after the R14-V2DEPTH fix.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_depth_unpriced_when_neither_side_has_pricing_rule():
     pool_v2 = "0x" + "cc" * 20
     pool_v3 = "0x" + "dd" * 20
@@ -454,6 +459,7 @@ def test_v2_depth_unpriced_when_neither_side_has_pricing_rule():
 #    tally, present in the "including V2-inferred" parallel tally.
 # ---------------------------------------------------------------------------
 
+@requires_solc
 def test_v2_fee_inferred_quote_matches_hand_computation_and_is_isolated():
     pool_v2 = "0x" + "ee" * 20
     pool_v3 = "0x" + "ff11" + "22" * 18  # distinct fake V3 pool address

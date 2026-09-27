@@ -46,6 +46,7 @@ from tools.exec_verify_v4 import (
     run_v4_verification,
     simulate_candidate_execution_v4,
 )
+from tools.conftest import requires_solc
 
 
 class MockRpcClient:
@@ -69,6 +70,7 @@ class MockRpcClient:
         return {"ok": True, "result": "0x0"}
 
 
+@requires_solc
 def test_contract_compilation_and_abi():
     """Asserts ExecSimArbV4 compiles cleanly and exposes executeArbMixed and unlockCallback in ABI."""
     solc_bin = resolve_solc()

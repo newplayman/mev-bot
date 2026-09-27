@@ -53,6 +53,7 @@ from tools.test_v2_depth_gate import (
     _v3_meta,
     _v2_v3_candidate,
 )
+from tools.conftest import requires_solc
 
 
 def _reserves(r0: int, r1: int) -> str:
@@ -69,6 +70,7 @@ def _make_pool_and_candidate(pool_v2: str, pool_v3: str, open_block: int, episod
     return resolved_pools, cand
 
 
+@requires_solc
 def test_cross_round_same_judgment_and_fewer_calls(tmp_path):
     pool_v2 = "0x" + "aa" * 20
     pool_v3 = "0x" + "bb" * 20
@@ -139,6 +141,7 @@ def test_cross_round_same_judgment_and_fewer_calls(tmp_path):
     assert cache_stats_2["cache_hit_rate_status"] == "OK"
 
 
+@requires_solc
 def test_tax_probe_failed_not_persisted_retries_fresh_next_round(tmp_path):
     pool_v2 = "0x" + "cc" * 20
     pool_v3 = "0x" + "dd" * 20
@@ -188,6 +191,7 @@ def test_tax_probe_failed_not_persisted_retries_fresh_next_round(tmp_path):
     assert cache_stats_2["tax_result_cache_hits"] == 0
 
 
+@requires_solc
 def test_stale_cached_slot_triggers_one_invalidate_and_retry(tmp_path):
     """Simulates a persistent slot that no longer produces a trustworthy measurement
     (sent==0 every time, regardless of cause -- see module docstring point 4): the

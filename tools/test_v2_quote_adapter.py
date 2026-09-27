@@ -34,6 +34,7 @@ from tools.v2_quote_adapter import (
     SELECTOR_GET_RESERVES,
     SELECTOR_TOKEN0,
 )
+from tools.conftest import requires_solc
 
 
 class MockRpcClient:
@@ -434,6 +435,7 @@ verified = false
         tf_path.unlink(missing_ok=True)
 
 
+@requires_solc
 def test_radar_scanner_v2_handling():
     """
     Verifies that radar_full_scanner.execute_precision_quotes intercepts V2 candidates,

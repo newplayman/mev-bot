@@ -47,6 +47,7 @@ from tools.exec_verify_v4 import (
     resolve_v2_leg_fee_bps,
 )
 from tools.v2_quote_adapter import load_v2_fee_table, DEFAULT_FEE_TABLE_PATH
+from tools.conftest import requires_solc
 
 # Reference ABI shape captured from the V3/V4-only contract before R14-EXECV2 added the
 # V2 leg branch. Every entry must still be present, unchanged, after the V2 extension --
@@ -86,6 +87,7 @@ def _compile_abi() -> list:
     return json.loads(part.split("Contract JSON ABI\n")[1].strip())
 
 
+@requires_solc
 def test_contract_compiles_with_v2_leg_support():
     """Asserts ExecSimArbV4 still compiles to non-trivial runtime bytecode after the V2 leg branch was added."""
     solc_bin = resolve_solc()
@@ -97,6 +99,7 @@ def test_contract_compiles_with_v2_leg_support():
     assert len(bytecode) > 1000, f"Bytecode unexpectedly short: {len(bytecode)} hex chars"
 
 
+@requires_solc
 def test_abi_unchanged_after_v2_extension():
     """
     Asserts the compiled ABI's function set is byte-for-byte identical to the
