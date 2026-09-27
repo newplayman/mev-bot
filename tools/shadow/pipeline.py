@@ -515,6 +515,14 @@ class PipelineConfig:
     ru_meter_out_path: Optional[Path] = None
     ru_meter_flush_interval_seconds: float = 60.0
     ru_budget_per_hour: Optional[int] = 80000
+    # R19-RU: per-method RU weights override -- None (the default) means
+    # "use tools/shadow/ru_meter.py's module-level defaults", which are
+    # themselves loaded from config/chainstack_ru_weights.toml (the
+    # operator's own accounting convention -- see that file's docstring).
+    # runner.py sets these from --ru-weights-file when given; every existing
+    # caller/test that never sets them keeps getting the module defaults.
+    ru_weights: Optional[Dict[str, int]] = None
+    ru_weights_default: Optional[int] = None
 
     # R18-C4 (M1): gas units used for gas_cost_usd, and where that number
     # came from -- see load_default_gas_estimate(). None (the default) means
@@ -677,6 +685,19 @@ class PipelineStats:
     # available yet, or the eth_gasPrice call itself failed).
     market_refs_refreshed: int = 0
     market_refs_refresh_failed: int = 0
+    # R19-RU: a signal detected while EITHER config.eth_price_usd or
+    # config.base_fee_wei was still None (the startup/reconnect warm-up
+    # window, before the first successful market-refs refresh -- see
+    # PipelineConfig.market_refs_refresh_interval_seconds) is, by
+    # construction, guaranteed to either fail quoting with
+    # MISSING_ETH_PRICE (quote.py/sizing.py) or be dropped before a
+    # ShadowOrder is ever written (see _finalize_quote_result's
+    # base_fee_wei-is-None early return) -- counted here SEPARATELY so a
+    # daily report never silently mixes a "the market refs simply were not
+    # known yet" sample into the valid-sample denominator. See
+    # ShadowOrder.warmup / detect.MispriceSignal.warmup for the per-
+    # signal/order flag this stat is derived from.
+    signals_warmup: int = 0
 
 
 class BlockLocalTimeTable:
@@ -1070,7 +1091,8 @@ class SignalPipeline:
 
         # R18-C3: RU metering + hourly budget. See tools/shadow/ru_meter.py.
         self.ru_meter = RuMeter(
-            out_path=config.ru_meter_out_path, flush_interval_seconds=config.ru_meter_flush_interval_seconds
+            out_path=config.ru_meter_out_path, flush_interval_seconds=config.ru_meter_flush_interval_seconds,
+            weights=config.ru_weights, default_weight=config.ru_weights_default,
         )
         self.ru_budget: Optional[RuBudget] = (
             RuBudget(config.ru_budget_per_hour) if config.ru_budget_per_hour else None
@@ -1883,6 +1905,16 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        # R19-RU: mark (and count) a signal detected while market refs were
+        # still unknown -- see PipelineStats.signals_warmup's docstring. Set
+        # BEFORE the on_signal callback / unpriced-pair check below so every
+        # downstream consumer (on_signal, signals.jsonl, the eventual
+        # ShadowOrder) sees the flag from the moment of detection, even if
+        # eth_price_usd/base_fee_wei happen to get refreshed later while
+        # this exact signal is still in flight (async quoting).
+        signal.warmup = self.config.eth_price_usd is None or self.config.base_fee_wei is None
+        if signal.warmup:
+            self.stats.signals_warmup += 1
         # Q1 review (PR #60): the RU-budget degradation ladder's CURRENT
         # level at the exact moment this signal was detected -- 0 means no
         # degradation was active; >0 means at least one degradation step
@@ -2185,7 +2217,10 @@ class SignalPipeline:
         rec = {
             "status": status, "pool_cheap": signal.pool_cheap, "pool_expensive": signal.pool_expensive,
             "block_number": signal.block_number, "gap_bps": signal.gap_bps, "hurdle_bps": signal.hurdle_bps,
-            "excess_bps": signal.excess_bps, "recorded_at_utc": time.time(), **extra,
+            "excess_bps": signal.excess_bps, "recorded_at_utc": time.time(),
+            # R19-RU: see PipelineStats.signals_warmup's docstring.
+            "warmup": bool(getattr(signal, "warmup", False)),
+            **extra,
         }
         self._signals_fh.write(json.dumps(rec, sort_keys=True, default=str) + "\n")
         self._signals_fh.flush()
@@ -2477,6 +2512,9 @@ class SignalPipeline:
             arb_plan=arb_plan_json,
             arbplan_error=arbplan_error,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
+            # R19-RU: carried from the signal (set at detection time in
+            # _try_signal) -- see PipelineStats.signals_warmup's docstring.
+            warmup=bool(getattr(signal, "warmup", False)),
             quote_model_cheap=quote.model_cheap, quote_model_expensive=quote.model_expensive,
             notes="" if net.within_flashloan_cap else "WARNING: size exceeded flashloan cap check",
             quote_mode=self.config.quote_mode,

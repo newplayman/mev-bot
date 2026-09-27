@@ -49,6 +49,15 @@ class MispriceSignal:
     usd_volume_expensive: float
     block_number: int
     detected_local_monotonic_ns: int
+    # R19-RU: set by tools.shadow.pipeline.SignalPipeline._try_signal
+    # (judge_pair itself has no notion of market refs) when eth_price_usd or
+    # base_fee_wei was still None at the moment this signal was detected --
+    # see PipelineStats.signals_warmup's own docstring for why this signal
+    # is guaranteed unquotable/unpriced-gas regardless of gap_bps. Mutable
+    # (not frozen), defaults False so every existing construction site
+    # (including every pre-existing test) is unaffected until the pipeline
+    # explicitly marks it.
+    warmup: bool = False
 
 
 def judge_pair(

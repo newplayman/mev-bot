@@ -67,15 +67,25 @@ from tools.shadow.pipeline import (  # noqa: E402
     aggregate_closing_verdicts_by_event, load_default_gas_estimate,
 )
 from tools.live.governor import add_governor_cli_arguments, build_governor_from_cli_args  # noqa: E402
-from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
+from tools.shadow.pool_watchlist import (  # noqa: E402
+    V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
+    build_watchlist, prune_watchlist_to_arb_pairs, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
+)
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
+from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.seq_feed import OffsetChecker, SeqFeedClient  # noqa: E402
-from tools.shadow.ws_feed import WsFeedRunner  # noqa: E402
+from tools.shadow.ws_feed import DEFAULT_MAX_TOPICS_PER_FILTER, WsFeedRunner, build_v4_poolid_filters  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
-SUBSCRIBE_TOPICS = [V2_SYNC_TOPIC, V2_SWAP_TOPIC, *V3_SWAP_TOPICS, V4_SWAP_TOPIC]
+# R19-RU: split V2/V3 (filtered by pool ADDRESS) from V4 (filtered by the
+# PoolManager singleton address + topics[1] pool_id -- see
+# tools/shadow/ws_feed.py's build_v4_poolid_filters) -- these two lists are
+# no longer combined into one eth_subscribe/getLogs filter (see main()'s
+# `feed = WsFeedRunner(...)` wiring below).
+SUBSCRIBE_TOPICS_V2V3 = [V2_SYNC_TOPIC, V2_SWAP_TOPIC, *V3_SWAP_TOPICS]
+SUBSCRIBE_TOPICS_V4 = [V4_SWAP_TOPIC]
 
 
 def _hex_to_int(x):
@@ -92,8 +102,10 @@ def _hex_to_int(x):
         return None
 # R16-LOCALQUOTE: only subscribed in "local"/"local+verify" mode -- Mint/Burn
 # (V3) and ModifyLiquidity (V4) carry no price and were never subscribed to
-# before this task; "rpc" mode's subscription list is unchanged.
-LOCALQUOTE_EXTRA_TOPICS = [V3_MINT_TOPIC, V3_BURN_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC]
+# before this task; "rpc" mode's subscription list is unchanged. Split the
+# same way as SUBSCRIBE_TOPICS_V2V3/V4 above (R19-RU).
+LOCALQUOTE_EXTRA_TOPICS_V2V3 = [V3_MINT_TOPIC, V3_BURN_TOPIC]
+LOCALQUOTE_EXTRA_TOPICS_V4 = [V4_MODIFY_LIQUIDITY_TOPIC]
 
 
 def main() -> None:
@@ -238,6 +250,29 @@ def main() -> None:
                          "whole run. base_fee via one eth_gasPrice call (counted in the RU meter); "
                          "eth_price for free from the freshest already-live WETH/stable pool this "
                          "runner is already tracking. Pass <= 0 to disable (pre-R18-C4 behavior).")
+    p.add_argument("--ru-weights-file", type=Path, default=None,
+                    help="R19-RU: load per-method RU weights from THIS toml file instead of the "
+                         f"checked-in default ({DEFAULT_RU_WEIGHTS_TOML_PATH}), which already encodes the "
+                         "operator's own accounting convention (1 RU per WS push, 1 RU per standard RPC "
+                         "request -- see that file's own docstring). Use this only to test a DIFFERENT "
+                         "weights file (e.g. a future confirmed Chainstack rate card) without editing the "
+                         "checked-in one.")
+    p.add_argument("--watchlist-mode", choices=WATCHLIST_MODES, default=WATCHLIST_MODE_ARB_PAIRS,
+                    help="R19-RU: 'arb-pairs' (the default -- CHANGED from the pre-R19-RU implicit 'all') "
+                         "drops any pool whose canonical token pair has fewer than 2 pools in the "
+                         "watchlist (a lone pool can never itself form a 2-pool arb) or is not priceable "
+                         "(no USDG/USDC/WETH leg, the same rule tools.shadow.pipeline.pair_is_priceable "
+                         "already applies at signal time) -- see tools/shadow/pool_watchlist.py's "
+                         "prune_watchlist_to_arb_pairs. 'all' restores the pre-R19-RU behavior (every "
+                         "RESOLVED, liquid-enough pool from --registry-file/--liquidity-state-file, "
+                         "unpruned). Before/after counts are printed at startup and written into "
+                         "run_summary.json's \"watchlist\" key either way.")
+    p.add_argument("--max-topics-per-filter", type=int, default=DEFAULT_MAX_TOPICS_PER_FILTER,
+                    help="R19-RU: the V4 PoolManager subscription is filtered on topics[1]=[pool_id, ...] "
+                         "(server-side, per-pool -- see tools/shadow/ws_feed.py's build_v4_poolid_filters), "
+                         "chunked into multiple eth_subscribe/getLogs filters of at most this many pool_ids "
+                         "each. Chainstack does not publish a per-filter topics-list length limit -- this "
+                         "is a configurable, conservative default, not a verified vendor number.")
     add_governor_cli_arguments(p)
     args = p.parse_args()
 
@@ -246,10 +281,41 @@ def main() -> None:
 
     governor = build_governor_from_cli_args(p, args)
 
+    # R19-RU: build_watchlist() unchanged; --watchlist-mode arb-pairs (the
+    # new default) then drops pools that can never form a 2-pool arb or are
+    # unpriceable -- see prune_watchlist_to_arb_pairs's own docstring and
+    # --watchlist-mode's help above. before_prune/after_prune counts (V2/V3
+    # addresses, V4 pool_ids, watchlist size) are logged here AND written
+    # into run_summary.json's "watchlist" key at shutdown (see below).
     watchlist, watchlist_report = build_watchlist(args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume)
+    before_addrs, _before_needs_v4 = watchlist_addresses_for_subscription(watchlist)
+    before_v4_pool_ids = watchlist_v4_pool_ids(watchlist)
+    watchlist_report["before_prune"] = {
+        "watchlist_size": len(watchlist), "v2v3_addresses": len(before_addrs), "v4_pool_ids": len(before_v4_pool_ids),
+    }
+    if args.watchlist_mode == WATCHLIST_MODE_ARB_PAIRS:
+        watchlist, prune_report = prune_watchlist_to_arb_pairs(watchlist)
+        watchlist_report["prune"] = prune_report
+    else:
+        watchlist_report["prune"] = None
+    watchlist_report["watchlist_mode"] = args.watchlist_mode
+    addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
+    v4_pool_ids = watchlist_v4_pool_ids(watchlist)
+    watchlist_report["after_prune"] = {
+        "watchlist_size": len(watchlist), "v2v3_addresses": len(addrs), "v4_pool_ids": len(v4_pool_ids),
+    }
     print(f"[*] watchlist: {watchlist_report}")
-    addrs, needs_v4 = watchlist_addresses_for_subscription(watchlist)
-    from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+
+    # R19-RU: None (the default) keeps ru_meter.py's module-level weights
+    # (loaded from config/chainstack_ru_weights.toml, the operator's
+    # accounting convention -- see that file's docstring); --ru-weights-file
+    # loads a DIFFERENT file explicitly (raises loudly if it cannot be
+    # read/parsed, rather than silently falling back).
+    ru_weights: Optional[dict] = None
+    ru_weights_default: Optional[int] = None
+    if args.ru_weights_file is not None:
+        ru_weights, ru_weights_default = load_ru_weights(args.ru_weights_file)
+        print(f"[*] loaded RU weights from {args.ru_weights_file}: weights={ru_weights} default={ru_weights_default}")
 
     provider_config = load_provider_config(args.secrets_file)
     http_client = JsonRpcHttpClient(provider_config)
@@ -286,6 +352,7 @@ def main() -> None:
         signals_jsonl_path=signals_jsonl_path,
         ru_meter_out_path=ru_meter_out_path, ru_meter_flush_interval_seconds=args.ru_meter_flush_interval_seconds,
         ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
+        ru_weights=ru_weights, ru_weights_default=ru_weights_default,
         median_gas_used=median_gas_used, gas_source=gas_source,
         market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,
         block_arrivals_jsonl_path=block_arrivals_jsonl_path,
@@ -342,12 +409,26 @@ def main() -> None:
         if args.block_clock == "feed" else None
     )
 
-    topics = SUBSCRIBE_TOPICS + LOCALQUOTE_EXTRA_TOPICS if args.quote_mode != "rpc" else SUBSCRIBE_TOPICS
+    # R19-RU: V2/V3 (address-filtered) and V4 (PoolManager address +
+    # topics[1]=pool_id, server-side-filtered -- see build_v4_poolid_filters)
+    # are now two SEPARATE eth_subscribe filters multiplexed on the same WS
+    # connection (WsFeedRunner's extra_filters), instead of one filter that
+    # subscribed the whole V4 PoolManager wholesale and filtered
+    # logs_skipped_unknown_pool client-side (R19-RU field evidence: 40% of a
+    # 90s Ohio capture's ws_log_push volume was exactly that waste).
+    topics_v2v3 = SUBSCRIBE_TOPICS_V2V3 + (LOCALQUOTE_EXTRA_TOPICS_V2V3 if args.quote_mode != "rpc" else [])
+    topics_v4 = SUBSCRIBE_TOPICS_V4 + (LOCALQUOTE_EXTRA_TOPICS_V4 if args.quote_mode != "rpc" else [])
+    v4_filters = build_v4_poolid_filters(
+        v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=args.max_topics_per_filter,
+    )
+    print(f"[*] v4_pool_ids={len(v4_pool_ids)} v4_subscription_filters={len(v4_filters)} "
+          f"(max_topics_per_filter={args.max_topics_per_filter} -- Chainstack's real per-filter topics-list "
+          f"limit is unpublished/unknown, this is a configurable safety margin)")
     feed = WsFeedRunner(
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
-        v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS if needs_v4 else None,
-        topics=topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
-        ru_meter=pipeline.ru_meter,
+        v4_pool_manager_address=None,
+        topics=topics_v2v3, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
+        ru_meter=pipeline.ru_meter, extra_filters=v4_filters,
     )
     # Q1 re-verify fix: wires the small, explicit health interface
     # (FeedController.health() via WsFeedRunner.health()) into the
@@ -386,7 +467,12 @@ def main() -> None:
         # anything -- none of that is otherwise recoverable from the JSONL
         # artifacts alone.
         run_summary_path = args.out.parent / "run_summary.json"
-        run_summary_path.write_text(json.dumps(pipeline.stats_summary(), indent=2, sort_keys=True, default=str), encoding="utf-8")
+        run_summary = pipeline.stats_summary()
+        # R19-RU: before/after-prune watchlist counts (V2/V3 addresses, V4
+        # pool_ids, watchlist size) -- see the startup log line above for
+        # the same numbers.
+        run_summary["watchlist"] = watchlist_report
+        run_summary_path.write_text(json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8")
         writer.close()
         pipeline.close()
         elapsed = time.time() - start

@@ -145,21 +145,19 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
     valid_count_degraded = 0
     total_orders_level0 = 0
     total_orders_degraded = 0
+    # R19-RU: a warmup order (signal detected before eth_price_usd/
+    # base_fee_wei were known -- see pipeline.PipelineStats.signals_warmup)
+    # is kept in a bucket of its own, EXCLUDED from total_orders/valid_count
+    # (and therefore from total_orders_level0/degraded too) entirely --
+    # never pooled with either the level0 or the degraded split, same
+    # separation principle as that existing split already applies.
+    valid_count_warmup = 0
+    total_orders_warmup = 0
     tax_unknown = 0
     fee_unverified = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
     for order, closing in joined:
-        is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
-        if is_degraded:
-            total_orders_degraded += 1
-        else:
-            total_orders_level0 += 1
-        if is_valid_sample(order, closing):
-            if is_degraded:
-                valid_count_degraded += 1
-            else:
-                valid_count_level0 += 1
         if order.get("tax_status") != "KNOWN":
             tax_unknown += 1
         if order.get("fee_status") != "VERIFIED":
@@ -170,13 +168,34 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             rc = closing.get("reason_code") or "UNKNOWN"
             still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
 
-    total_orders = len(orders)
+        if order.get("warmup"):
+            total_orders_warmup += 1
+            if is_valid_sample(order, closing):
+                valid_count_warmup += 1
+            continue  # excluded from the level0/degraded split below
+
+        is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
+        if is_degraded:
+            total_orders_degraded += 1
+        else:
+            total_orders_level0 += 1
+        if is_valid_sample(order, closing):
+            if is_degraded:
+                valid_count_degraded += 1
+            else:
+                valid_count_level0 += 1
+
+    # R19-RU: total_orders/valid_count are the level0+degraded pool ONLY --
+    # warmup orders are reported separately (orders.warmup below), never
+    # folded into this headline denominator.
+    total_orders = total_orders_level0 + total_orders_degraded
     valid_count = valid_count_level0 + valid_count_degraded
     valid_ratio = (valid_count / total_orders) if total_orders else 0.0
     # HEADLINE ratio: level-0 (healthy RU budget) samples only -- this is
     # the number a GO/NO-GO decision should read, per dispatch §4/§6.
     valid_ratio_level0 = (valid_count_level0 / total_orders_level0) if total_orders_level0 else 0.0
     valid_ratio_degraded = (valid_count_degraded / total_orders_degraded) if total_orders_degraded else 0.0
+    valid_ratio_warmup = (valid_count_warmup / total_orders_warmup) if total_orders_warmup else 0.0
 
     dropped_signals_path = run_dir / "dropped_signals.jsonl"
     dropped_signal_records = _read_jsonl(dropped_signals_path)
@@ -223,6 +242,8 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             "signals_skipped_excess_threshold_degraded": stats.get("signals_skipped_excess_threshold_degraded"),
             "signals_dropped_stale_from_stats": stats.get("signals_dropped_stale"),
             "signals_dropped_stale_from_file": dropped_stale_from_file,
+            # R19-RU: see pipeline.PipelineStats.signals_warmup's docstring.
+            "signals_warmup": stats.get("signals_warmup"),
         },
         "orders": {
             "total_orders": total_orders,
@@ -237,6 +258,12 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             "total_orders_degraded": total_orders_degraded,
             "valid_samples_degraded": valid_count_degraded,
             "valid_ratio_degraded": round(valid_ratio_degraded, 4),
+            # R19-RU: warmup orders (market refs unknown at detection) --
+            # kept OUT of total_orders/valid_samples above entirely (see the
+            # loop above's `continue`), reported here only for visibility.
+            "total_orders_warmup": total_orders_warmup,
+            "valid_samples_warmup": valid_count_warmup,
+            "valid_ratio_warmup": round(valid_ratio_warmup, 4),
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
@@ -298,6 +325,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- Valid samples (degraded, ru_degrade_level_at_detection > 0 -- kept SEPARATE, never pooled above): "
         f"{o['valid_samples_degraded']} / {o['total_orders_degraded']} (ratio {o['valid_ratio_degraded']:.2%})",
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
+        f"- Valid samples (warmup -- market refs unknown at detection, EXCLUDED from every ratio above): "
+        f"{o['valid_samples_warmup']} / {o['total_orders_warmup']} (ratio {o['valid_ratio_warmup']:.2%})",
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
@@ -315,6 +344,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- signals_skipped_fee_unresolved: {s['signals_skipped_fee_unresolved']}",
         f"- signals_skipped_excess_threshold_degraded (RU-degradation ladder): {s['signals_skipped_excess_threshold_degraded']}",
         f"- signals_dropped_stale: {s['signals_dropped_stale_from_stats']} (dropped_signals.jsonl count: {s['signals_dropped_stale_from_file']})",
+        f"- signals_warmup (market refs unknown at detection -- excluded from valid samples): {s['signals_warmup']}",
         "",
         "## Closing verdicts",
         "",

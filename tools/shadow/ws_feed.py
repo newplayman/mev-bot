@@ -303,6 +303,66 @@ def _hex_to_int(x: Any) -> Optional[int]:
         return None
 
 
+# R19-RU: Chainstack does not publish a per-filter topics-list length limit
+# (as of this task); this default is this project's own conservative,
+# CONFIGURABLE cap (see tools/shadow/runner.py's --max-topics-per-filter),
+# not a verified vendor number -- chunking below this size is always safe
+# (it only ever means "one more subscription/getLogs call"), so erring low
+# is the safe direction if the real limit turns out to be smaller.
+DEFAULT_MAX_TOPICS_PER_FILTER = 500
+
+
+def build_v2v3_log_filter(addresses: Sequence[str], topics0: Sequence[str]) -> Dict[str, Any]:
+    """R19-RU: the V2/V3-only half of the split subscription -- filtered by
+    each pool's own contract address, topics[0] = the Sync/Swap/Mint/Burn
+    event set already in use (tools/shadow/runner.py's SUBSCRIBE_TOPICS_V2V3
+    /LOCALQUOTE_EXTRA_TOPICS). No topics[1] -- unlike V4, a V2/V3 pool IS its
+    own address, so the address filter alone already scopes it."""
+    return {"address": list(addresses), "topics": [list(topics0)]}
+
+
+def build_v4_poolid_filters(
+    pool_ids: Sequence[str],
+    pool_manager_address: str,
+    topics0: Sequence[str],
+    max_topics_per_filter: int = DEFAULT_MAX_TOPICS_PER_FILTER,
+) -> List[Dict[str, Any]]:
+    """
+    R19-RU: the V4-only half of the split subscription -- address is ALWAYS
+    just [pool_manager_address] (V4 has one singleton contract, never a
+    per-pool address), topics[0] = the V4 event set in use (Swap, and
+    ModifyLiquidity when quote_mode wires it -- see
+    tools/shadow/runner.py), topics[1] = the watched pool_id list (verified
+    against tools.radar_full_scanner.decode_v4_swap_log and
+    tools.shadow.local_state's ModifyLiquidity decode: PoolId is indexed
+    topic1 on BOTH events). THIS topics[1] restriction is the entire R19-RU
+    RU saving over the pre-existing "subscribe the whole PoolManager, filter
+    logs_skipped_unknown_pool client-side" behavior (R19-RU field evidence:
+    40% of a 90s Ohio capture's ws_log_push volume was exactly this
+    wholesale-subscription waste).
+
+    Returns a LIST of filter dicts, never a single dict, because a very
+    large pool_id list is chunked into multiple filters of at most
+    `max_topics_per_filter` pool_ids each (each filter becomes its own
+    eth_subscribe/getLogs call -- see WsFeedRunner's extra_filters) --
+    Chainstack's own actual per-filter topics-list limit is not published
+    (see DEFAULT_MAX_TOPICS_PER_FILTER's own comment), so this is a
+    configurable safety margin, not a verified vendor number. Returns []
+    (no filter at all, not a filter with an empty topics[1] -- whose match
+    semantics across providers are not something this task verifies) when
+    `pool_ids` is empty, i.e. the watchlist currently has no V4 pools at
+    all -- callers must skip subscribing/backfilling this filter entirely
+    in that case (see WsFeedRunner.extra_filters / runner.py's wiring)."""
+    ids = [str(pid).lower() for pid in pool_ids]
+    if not ids:
+        return []
+    filters: List[Dict[str, Any]] = []
+    for i in range(0, len(ids), max_topics_per_filter):
+        chunk = ids[i : i + max_topics_per_filter]
+        filters.append({"address": [pool_manager_address], "topics": [list(topics0), chunk]})
+    return filters
+
+
 class WsFeedRunner:
     """
     Thin async driver: connects `ws_connect_factory()` (normally
@@ -326,6 +386,7 @@ class WsFeedRunner:
         poll_interval_seconds: float = 0.5,
         on_new_head: Optional[Callable[[int, int], None]] = None,
         ru_meter: Optional[Any] = None,
+        extra_filters: Optional[Sequence[Dict[str, Any]]] = None,
     ) -> None:
         self.ws_url = ws_url
         self.http_client = http_client
@@ -336,6 +397,23 @@ class WsFeedRunner:
         self.on_new_head = on_new_head
         self.poll_interval_seconds = poll_interval_seconds
         self.controller = FeedController()
+        # R19-RU: additional {"address": [...], "topics": [[...], ...]} log
+        # filters, each subscribed via its OWN eth_subscribe call over this
+        # SAME WS connection (JSON-RPC pubsub multiplexes multiple
+        # subscriptions on one socket -- frames are routed back by matching
+        # params.subscription against each call's own ack'd id, same
+        # mechanism the pre-existing logs/newHeads split already used). Used
+        # by tools/shadow/runner.py to add the V4 poolId-scoped filter(s)
+        # from build_v4_poolid_filters ALONGSIDE the base
+        # watch_addresses/topics filter (now V2/V3-only in that wiring) --
+        # every filter here, and the base one, is treated identically by
+        # on_log (it does not matter which filter produced a given log) and
+        # is ALSO applied on the reconnect-path getLogs backfill (see
+        # _all_filters/_fallback_get_logs_step), so a backfill after a
+        # disconnect can never silently skip a filter the live subscription
+        # was watching. Empty by default -- every pre-existing caller/test
+        # (single base filter only) is unaffected.
+        self.extra_filters: List[Dict[str, Any]] = list(extra_filters) if extra_filters else []
         # R18-C3: optional tools.shadow.ru_meter.RuMeter -- records ws_log_push
         # / ws_new_head_push / eth_getLogs / eth_blockNumber calls this
         # runner makes, so a run's ru_meter.jsonl reflects the WS layer's own
@@ -368,26 +446,51 @@ class WsFeedRunner:
         -- delegates entirely to self.controller.health()."""
         return self.controller.health()
 
+    def _all_filters(self) -> List[Dict[str, Any]]:
+        """R19-RU: the base (watch_addresses + v4_pool_manager_address,
+        topics) filter PLUS every extra_filters entry -- the full set of
+        {"address", "topics"} filters this runner subscribes to AND
+        backfills via getLogs. With extra_filters empty (every pre-existing
+        caller), this is exactly the single base filter, unchanged from
+        before this task."""
+        base = build_eth_subscribe_params(self.watch_addresses, self.v4_pool_manager_address, self.topics)[1]
+        return [base] + list(self.extra_filters)
+
     def _fallback_get_logs_step(self, from_block: int, to_block: int) -> Tuple[int, bool]:
-        """One eth_getLogs backfill call. Returns (logs_applied, ok) -- `ok`
-        is False on ANY request-level failure (HTTP/JSON-RPC error), and the
-        caller (run_forever's reconnect path) must NOT advance its tracked
-        'last confirmed block' when ok is False (R18-C3/H3 point 2: a failed
-        backfill must never be silently marked as having filled the gap)."""
+        """One eth_getLogs backfill PASS, covering EVERY filter in
+        _all_filters() (one eth_getLogs call per filter -- a single
+        eth_getLogs call cannot express "OR" across two different address
+        lists with different topics[1] restrictions, which is exactly the
+        V2/V3-vs-V4-poolIds split R19-RU introduces). Returns
+        (logs_applied, ok) -- `ok` is False if ANY filter's call fails
+        (HTTP/JSON-RPC error); the caller (run_forever's reconnect path)
+        must NOT advance its tracked 'last confirmed block' when ok is
+        False (R18-C3/H3 point 2: a failed backfill must never be silently
+        marked as having filled the gap) -- a partial success (some filters
+        applied before one failed) still reports ok=False so the WHOLE
+        range is retried next time, never just the failed filter's share of
+        it, keeping this method's contract simple (one outcome for the
+        whole backfill attempt)."""
         guard_rpc_method("eth_getLogs")
-        params = build_get_logs_params(
-            from_block, to_block, self.watch_addresses, self.v4_pool_manager_address, self.topics
-        )
-        res = self.http_client.call_raw("eth_getLogs", params)
-        if self.ru_meter is not None:
-            self.ru_meter.record("eth_getLogs")
-        if not res.get("ok"):
-            return 0, False
-        logs = res.get("result") or []
         applied = 0
-        for log in logs:
-            self.on_log(log, time.monotonic_ns())
-            applied += 1
+        for filt in self._all_filters():
+            params = [
+                {
+                    "fromBlock": hex(from_block),
+                    "toBlock": hex(to_block),
+                    "address": filt["address"],
+                    "topics": filt["topics"],
+                }
+            ]
+            res = self.http_client.call_raw("eth_getLogs", params)
+            if self.ru_meter is not None:
+                self.ru_meter.record("eth_getLogs")
+            if not res.get("ok"):
+                return applied, False
+            logs = res.get("result") or []
+            for log in logs:
+                self.on_log(log, time.monotonic_ns())
+                applied += 1
         return applied, True
 
     async def run_forever(self, max_runtime_seconds: Optional[float] = None) -> None:
@@ -408,20 +511,38 @@ class WsFeedRunner:
                 async with websockets.connect(
                     self.ws_url, ping_interval=PING_INTERVAL_SECONDS, ping_timeout=PING_TIMEOUT_SECONDS,
                 ) as ws:
-                    sub_params = build_eth_subscribe_params(
-                        self.watch_addresses, self.v4_pool_manager_address, self.topics
-                    )
-                    guard_rpc_method("eth_subscribe")
-                    await ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": sub_params}))
-                    logs_ack = json.loads(await ws.recv())
-                    logs_sub_id = logs_ack.get("result")
+                    # R19-RU: one eth_subscribe("logs", filter) call PER
+                    # filter in _all_filters() (base + extra_filters),
+                    # multiplexed on this same WS connection -- frames from
+                    # ANY of them are routed to on_log identically (see
+                    # known_logs_sub_ids below); it never matters to on_log
+                    # which filter produced a given log.
+                    next_req_id = 1
+                    logs_sub_ids: List[Any] = []
+                    for filt in self._all_filters():
+                        guard_rpc_method("eth_subscribe")
+                        await ws.send(json.dumps({
+                            "jsonrpc": "2.0", "id": next_req_id, "method": "eth_subscribe",
+                            "params": ["logs", filt],
+                        }))
+                        ack = json.loads(await ws.recv())
+                        logs_sub_ids.append(ack.get("result"))
+                        next_req_id += 1
+                    # A malformed/atypical provider ack (result missing/None)
+                    # falls back to "assume every non-newHeads frame is a
+                    # logs frame" -- same fallback the pre-R19-RU single-
+                    # filter code already had.
+                    known_logs_sub_ids = {sid for sid in logs_sub_ids if sid is not None}
 
                     new_head_sub_id = None
                     if self.on_new_head is not None:
                         guard_rpc_method("eth_subscribe")
-                        await ws.send(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "eth_subscribe", "params": ["newHeads"]}))
+                        await ws.send(json.dumps({
+                            "jsonrpc": "2.0", "id": next_req_id, "method": "eth_subscribe", "params": ["newHeads"],
+                        }))
                         head_ack = json.loads(await ws.recv())
                         new_head_sub_id = head_ack.get("result")
+                        next_req_id += 1
 
                     self.controller.on_ws_connected()
 
@@ -445,10 +566,11 @@ class WsFeedRunner:
                             continue
 
                         # Anything else is treated as a logs-subscription frame
-                        # (matches by sub_id when known; falls back to "assume
-                        # logs" when logs_sub_id itself came back None, which
-                        # only a malformed/atypical provider ack would cause).
-                        if logs_sub_id is not None and sub_id is not None and sub_id != logs_sub_id:
+                        # (matches by sub_id against ANY of this connection's
+                        # logs subscriptions; falls back to "assume logs" when
+                        # every ack's own result came back None, which only a
+                        # malformed/atypical provider ack would cause).
+                        if known_logs_sub_ids and sub_id is not None and sub_id not in known_logs_sub_ids:
                             continue
                         self.logs_message_count += 1
                         if self.ru_meter is not None:

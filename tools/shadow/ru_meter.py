@@ -10,52 +10,104 @@ RU-heavy features once the budget is exhausted, in a fixed priority order
 that never touches the `logs` subscription itself (see
 SignalPipeline._maybe_apply_ru_degradation in pipeline.py).
 
-CHAINSTACK_RU_WEIGHTS IS AN ESTIMATE, NOT A BILLING GUARANTEE: Chainstack
-does not publish a simple flat per-method RU table the way some other
-providers do (their cost model varies by plan/tier and by response size for
-some methods); these weights are this project's own best-effort operating
-assumption, calibrated against the ballpark this package's other cost
-constants already use elsewhere (e.g. tools/alchemy_audit_client.py's
-CU_WEIGHTS, a DIFFERENT provider's own published compute-unit table, reused
-here only as a plausible order-of-magnitude reference point -- Chainstack's
-real RU cost per call is NOT identical to Alchemy's CU cost per call). Used
-for internal RU-budget bookkeeping and degradation decisions only; never
-presented anywhere as an exact Chainstack invoice figure.
+R19-RU: the weights below are loaded from config/chainstack_ru_weights.toml
+(see DEFAULT_RU_WEIGHTS_TOML_PATH), which documents the OPERATOR's own RU
+accounting convention (handoff doc v11: "1 RU per WS push, 1 RU per standard
+RPC request") -- NOT a Chainstack-published rate card. Chainstack does not
+publish a simple flat per-method RU table the way some other providers do
+(their cost model varies by plan/tier and by response size for some
+methods); this is this project's best-effort operating assumption, and
+--ru-budget-per-hour is calibrated against THIS unit (see the toml file's
+own module docstring for the R19-RU field evidence on why the PREVIOUS
+placeholder weights -- eth_call=20 etc, calibrated against
+tools/alchemy_audit_client.py's CU_WEIGHTS, a DIFFERENT provider's own
+published compute-unit table -- made the degradation ladder fire almost
+immediately on every session regardless of real Chainstack spend). Used for
+internal RU-budget bookkeeping and degradation decisions only; never
+presented anywhere as an exact Chainstack invoice figure. Pass
+--ru-weights-file (tools/shadow/runner.py) to load a DIFFERENT weights file
+without editing the checked-in default.
 """
 from __future__ import annotations
 
 import json
 import os
+import sys
 import time
+import tomllib
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
-# See module docstring: an ASSUMED estimate for internal budget accounting,
-# not a Chainstack-published rate card. "1 RU per WS push" (ws_log_push /
-# ws_new_head_push) matches the free-plan assumption already documented in
-# tools/shadow/runner.py's R17-SHADOW-FEEDCLOCK note (measured ~36,000
-# RU/hour from a 24/7 newHeads subscription at ~9.92 blocks/s == ~1 RU per
-# push). The eth_call/eth_getLogs/eth_getTransactionByHash weights below are
-# this project's own placeholder for "a full JSON-RPC method call", not a
-# per-provider-tier lookup.
-CHAINSTACK_RU_WEIGHTS: Dict[str, int] = {
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+# R19-RU: the checked-in default weights file -- see its own module
+# docstring for the operator's accounting convention and the field evidence
+# for why it replaces the old in-code placeholder dict.
+DEFAULT_RU_WEIGHTS_TOML_PATH = ROOT / "config" / "chainstack_ru_weights.toml"
+
+# Fallback used ONLY if DEFAULT_RU_WEIGHTS_TOML_PATH is missing/unreadable
+# (e.g. a stripped-down checkout) -- mirrors that file's own [weights]/
+# default_weight values exactly, so behavior is identical whenever the file
+# is present (the normal case in any real checkout of this repo).
+_FALLBACK_WEIGHTS: Dict[str, int] = {
     "ws_log_push": 1,
     "ws_new_head_push": 1,
     "eth_subscribe": 1,
-    "eth_call": 20,
-    "eth_getLogs": 20,
-    "eth_getTransactionByHash": 20,
-    "eth_blockNumber": 10,
-    # R18-C4: one cheap single-value read, used only to refresh base_fee_wei
-    # every --market-refs-refresh-interval-seconds (default 60s) -- same
-    # ballpark as eth_blockNumber, not a per-provider-tier lookup either.
-    "eth_gasPrice": 10,
+    "eth_call": 1,
+    "eth_getLogs": 1,
+    "eth_getTransactionByHash": 1,
+    "eth_blockNumber": 1,
+    "eth_gasPrice": 1,
 }
-DEFAULT_RU_WEIGHT = 10  # any method not listed above
+_FALLBACK_DEFAULT_WEIGHT = 1
 
 
-def ru_weight_for(method: str) -> int:
-    return CHAINSTACK_RU_WEIGHTS.get(method, DEFAULT_RU_WEIGHT)
+def load_ru_weights(path: Optional[Path] = None) -> Tuple[Dict[str, int], int]:
+    """
+    Loads a chainstack_ru_weights.toml file (see
+    config/chainstack_ru_weights.toml for the schema: a [weights] table of
+    method -> int RU cost, plus [meta].default_weight for any method not
+    listed). Returns (weights, default_weight).
+
+    `path=None` loads DEFAULT_RU_WEIGHTS_TOML_PATH (the checked-in default);
+    if that file does not exist, returns _FALLBACK_WEIGHTS/
+    _FALLBACK_DEFAULT_WEIGHT instead of raising, so importing this module
+    never breaks a stripped-down checkout. An EXPLICIT path
+    (--ru-weights-file) that does not exist DOES raise -- a caller who
+    explicitly asked for a specific weights file should be told loudly if it
+    could not be used, never silently ignored.
+    """
+    p = path or DEFAULT_RU_WEIGHTS_TOML_PATH
+    if not Path(p).exists():
+        if path is None:
+            return dict(_FALLBACK_WEIGHTS), _FALLBACK_DEFAULT_WEIGHT
+        raise FileNotFoundError(f"--ru-weights-file not found: {p}")
+    with open(p, "rb") as f:
+        data = tomllib.load(f)
+    weights = {str(k): int(v) for k, v in (data.get("weights") or {}).items()}
+    default_weight = int((data.get("meta") or {}).get("default_weight", _FALLBACK_DEFAULT_WEIGHT))
+    return weights, default_weight
+
+
+# Module-level defaults -- every existing call site (ru_weight_for(method),
+# RuMeter() constructed without explicit weights=/default_weight=) keeps
+# working unchanged, now sourced from config/chainstack_ru_weights.toml
+# instead of an in-code placeholder dict.
+CHAINSTACK_RU_WEIGHTS, DEFAULT_RU_WEIGHT = load_ru_weights(None)
+
+
+def ru_weight_for(
+    method: str, weights: Optional[Dict[str, int]] = None, default_weight: Optional[int] = None,
+) -> int:
+    """Returns the RU weight for `method`. With no `weights`/`default_weight`
+    override, uses the module-level defaults (CHAINSTACK_RU_WEIGHTS /
+    DEFAULT_RU_WEIGHT, loaded from config/chainstack_ru_weights.toml) --
+    unchanged call signature for every pre-existing caller."""
+    w = weights if weights is not None else CHAINSTACK_RU_WEIGHTS
+    d = default_weight if default_weight is not None else DEFAULT_RU_WEIGHT
+    return w.get(method, d)
 
 
 class RuMeter:
@@ -66,9 +118,20 @@ class RuMeter:
     unit test that does not care about this file).
     """
 
-    def __init__(self, out_path: Optional[Path] = None, flush_interval_seconds: float = 60.0) -> None:
+    def __init__(
+        self,
+        out_path: Optional[Path] = None,
+        flush_interval_seconds: float = 60.0,
+        weights: Optional[Dict[str, int]] = None,
+        default_weight: Optional[int] = None,
+    ) -> None:
         self.out_path = Path(out_path) if out_path is not None else None
         self.flush_interval_seconds = flush_interval_seconds
+        # R19-RU: per-instance weights override (e.g. --ru-weights-file) --
+        # None (the default) means "use the module-level defaults", which
+        # every pre-existing caller of RuMeter() relies on unchanged.
+        self.weights = weights
+        self.default_weight = default_weight
         self.window_counts: Dict[str, int] = {}
         self.cumulative_counts: Dict[str, int] = {}
         self.flushes_written = 0
@@ -78,17 +141,19 @@ class RuMeter:
             self._fh = open(self.out_path, "a", encoding="utf-8")
         self._last_flush_monotonic = time.monotonic()
 
+    def _weight_for(self, method: str) -> int:
+        return ru_weight_for(method, weights=self.weights, default_weight=self.default_weight)
+
     def record(self, method: str, n: int = 1) -> float:
         """Counts n calls to `method`; returns the estimated RU cost of
-        just this call (n * ru_weight_for(method)), for callers (e.g. an RU
-        token bucket) that want to consume it immediately."""
+        just this call (n * this meter's weight for method), for callers
+        (e.g. an RU token bucket) that want to consume it immediately."""
         self.window_counts[method] = self.window_counts.get(method, 0) + n
         self.cumulative_counts[method] = self.cumulative_counts.get(method, 0) + n
-        return n * ru_weight_for(method)
+        return n * self._weight_for(method)
 
-    @staticmethod
-    def _ru_total(counts: Dict[str, int]) -> int:
-        return sum(n * ru_weight_for(m) for m, n in counts.items())
+    def _ru_total(self, counts: Dict[str, int]) -> int:
+        return sum(n * self._weight_for(m) for m, n in counts.items())
 
     def maybe_flush(self, now_monotonic: Optional[float] = None) -> bool:
         now = time.monotonic() if now_monotonic is None else now_monotonic

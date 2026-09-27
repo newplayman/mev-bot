@@ -108,6 +108,14 @@ def watchlist_addresses_for_subscription(watchlist: Dict[str, Dict[str, Any]]) -
     V4_POOL_MANAGER_ADDRESS in the filter and then discriminate individual V4
     pools by topics[1] (pool_id) client-side, which is exactly what
     amm_state.PoolStateStore.update_from_log does.
+
+    R19-RU: this function is kept EXACTLY as-is (still used by
+    watchlist_v4_pool_ids/build_runtime_watchlist below, and by any caller
+    that still wants the pre-R19-RU "wholesale PoolManager subscription,
+    filter client-side" address list) -- the RU saving described in
+    tools/shadow/ws_feed.py's build_v4_poolid_filters comes from ALSO
+    passing topics[1]=[pool_id, ...] at subscribe/getLogs time (done by
+    tools/shadow/runner.py), not from changing this function's return shape.
     """
     addrs = []
     needs_v4 = False
@@ -117,3 +125,146 @@ def watchlist_addresses_for_subscription(watchlist: Dict[str, Dict[str, Any]]) -
         else:
             addrs.append(key)
     return addrs, needs_v4
+
+
+def watchlist_v4_pool_ids(watchlist: Dict[str, Dict[str, Any]]) -> list:
+    """
+    R19-RU: the V4 pool_id list this watchlist needs server-side filtered on
+    (topics[1] of the V4 PoolManager's Swap/ModifyLiquidity events -- see
+    tools/shadow/ws_feed.py's build_v4_poolid_filters, which chunks this
+    list into one-or-more subscribe/getLogs filters). Order is the
+    watchlist's own dict iteration order (Python 3.7+ dicts preserve
+    insertion order) -- callers that need a STABLE order across runs should
+    sort the watchlist (or this return value) themselves; this function
+    makes no ordering guarantee beyond "reflects the watchlist as given".
+    """
+    return [key for key, meta in watchlist.items() if meta.get("is_v4")]
+
+
+# R19-RU: --watchlist-mode values (tools/shadow/runner.py). "all" is the
+# pre-R19-RU behavior (every RESOLVED, liquid-enough pool from
+# build_watchlist, unpruned). "arb-pairs" (the runner's new default) additionally
+# drops any pool that CANNOT ever produce a 2-pool arb signal -- see
+# prune_watchlist_to_arb_pairs's own docstring.
+WATCHLIST_MODE_ALL = "all"
+WATCHLIST_MODE_ARB_PAIRS = "arb-pairs"
+WATCHLIST_MODES = (WATCHLIST_MODE_ALL, WATCHLIST_MODE_ARB_PAIRS)
+
+
+def prune_watchlist_to_arb_pairs(
+    watchlist: Dict[str, Dict[str, Any]],
+) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
+    """
+    R19-RU: drops any pool whose canonical token pair either (a) has only
+    ONE pool in the whole watchlist -- tools.shadow.detect.judge_pair needs
+    TWO same-pair pools to compare, so a lone pool can never itself produce
+    a mispricing signal -- or (b) is not "priceable" at all, per the EXACT
+    SAME rule tools.shadow.pipeline.pair_is_priceable already applies at
+    signal-judging time (a pool whose pair never clears that check is
+    filtered out THERE regardless, so watching it here buys nothing but RU:
+    every log it produces still costs one ws_log_push).
+
+    Import of pair_is_priceable is LAZY (inside this function, not at
+    module scope) to avoid pool_watchlist.py importing the much heavier
+    tools.shadow.pipeline module (and everything IT imports -- governor,
+    arbplan, quote, ...) just to build a watchlist; tools/shadow/runner.py
+    and tools/shadow/estimate_subscription.py both already import pipeline.py
+    (directly or transitively) by the time this runs in practice, but a
+    standalone caller of pool_watchlist.py alone should not have to pay that
+    import cost unless it actually asks for arb-pairs pruning.
+
+    Returns (pruned_watchlist, report) where report is:
+        {"pairs_total": int,  # distinct canonical (token0,token1) pairs seen
+         "pairs_kept": int,   # pairs with >=2 pools AND priceable
+         "pools_dropped_single_pool_pair": int,
+         "pools_dropped_unpriceable_pair": int}
+    """
+    from tools.radar_full_scanner import normalize_token_addr
+    from tools.shadow.pipeline import pair_is_priceable
+
+    pair_of: Dict[str, Tuple[str, str]] = {}
+    pair_to_pools: Dict[Tuple[str, str], list] = {}
+    for key, meta in watchlist.items():
+        t0 = normalize_token_addr(meta["token0"])
+        t1 = normalize_token_addr(meta["token1"])
+        pair = (min(t0, t1), max(t0, t1))
+        pair_of[key] = pair
+        pair_to_pools.setdefault(pair, []).append(key)
+
+    pruned: Dict[str, Dict[str, Any]] = {}
+    dropped_single_pool_pair = 0
+    dropped_unpriceable_pair = 0
+    kept_pairs = set()
+    for key, meta in watchlist.items():
+        pair = pair_of[key]
+        if len(pair_to_pools[pair]) < 2:
+            dropped_single_pool_pair += 1
+            continue
+        if not pair_is_priceable(pair):
+            dropped_unpriceable_pair += 1
+            continue
+        pruned[key] = meta
+        kept_pairs.add(pair)
+
+    report = {
+        "pairs_total": len(pair_to_pools),
+        "pairs_kept": len(kept_pairs),
+        "pools_dropped_single_pool_pair": dropped_single_pool_pair,
+        "pools_dropped_unpriceable_pair": dropped_unpriceable_pair,
+    }
+    return pruned, report
+
+
+def _subscription_counts(watchlist: Dict[str, Dict[str, Any]]) -> Dict[str, int]:
+    addrs, _ = watchlist_addresses_for_subscription(watchlist)
+    v4_ids = watchlist_v4_pool_ids(watchlist)
+    return {"watchlist_size": len(watchlist), "v2v3_addresses": len(addrs), "v4_pool_ids": len(v4_ids)}
+
+
+def build_runtime_watchlist(
+    registry_file: Path,
+    liquidity_state_file: Path,
+    min_pool_usd_volume: float = DEFAULT_MIN_POOL_USD_VOLUME,
+    watchlist_mode: str = WATCHLIST_MODE_ARB_PAIRS,
+) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
+    """
+    R19-RU: build_watchlist() + (mode-dependent) prune_watchlist_to_arb_pairs(),
+    in one call -- the single entry point tools/shadow/runner.py and
+    tools/shadow/estimate_subscription.py both use, so the counts a startup
+    log line prints, the counts written into run_summary.json, and the
+    counts the offline estimator prints can never drift apart from what the
+    live runner actually subscribes to.
+
+    Returns (watchlist, report) -- report is build_watchlist's own report
+    dict (watchlist_size/watchlist_v2_count/... kept in sync with the FINAL,
+    possibly-pruned watchlist), PLUS:
+        "watchlist_mode": str,
+        "before_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids"},
+        "after_prune": {"watchlist_size", "v2v3_addresses", "v4_pool_ids"},
+        "prune": prune_watchlist_to_arb_pairs's own report, or None in "all" mode.
+    """
+    if watchlist_mode not in WATCHLIST_MODES:
+        raise ValueError(f"unknown watchlist_mode: {watchlist_mode!r} (expected one of {WATCHLIST_MODES})")
+
+    watchlist, report = build_watchlist(registry_file, liquidity_state_file, min_pool_usd_volume)
+    report["before_prune"] = _subscription_counts(watchlist)
+
+    if watchlist_mode == WATCHLIST_MODE_ARB_PAIRS:
+        watchlist, prune_report = prune_watchlist_to_arb_pairs(watchlist)
+        report["prune"] = prune_report
+    else:
+        report["prune"] = None
+
+    report["watchlist_mode"] = watchlist_mode
+    report["after_prune"] = _subscription_counts(watchlist)
+
+    # Keep the top-level summary fields in sync with the FINAL (possibly
+    # pruned) watchlist -- a caller reading report["watchlist_size"] etc.
+    # (the pre-R19-RU keys) must see the watchlist it actually got, not the
+    # pre-prune one (that is what before_prune/after_prune are for).
+    report["watchlist_size"] = len(watchlist)
+    report["watchlist_v2_count"] = sum(1 for m in watchlist.values() if not m.get("is_v3") and not m.get("is_v4"))
+    report["watchlist_v3_count"] = sum(1 for m in watchlist.values() if m.get("is_v3"))
+    report["watchlist_v4_count"] = sum(1 for m in watchlist.values() if m.get("is_v4"))
+
+    return watchlist, report

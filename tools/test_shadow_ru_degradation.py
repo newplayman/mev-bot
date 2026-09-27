@@ -60,16 +60,16 @@ def test_no_degradation_while_budget_not_exhausted(tmp_path):
 
 
 def test_first_degradation_step_disables_closing_tx_sender_lookups(tmp_path):
-    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)  # tiny budget, easy to exhaust
+    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=0.5)  # R19-RU: tiny (sub-1-RU) budget -- a single eth_call now costs 1 RU under the operator weights, safely exhausting it regardless of tiny refill drift
     assert pipeline.config.fetch_closing_tx_sender is True
-    pipeline._record_ru("eth_call")  # 20 RU > 10/hour budget -- exhausts immediately
+    pipeline._record_ru("eth_call")  # 1 RU > 0.5/hour budget -- exhausts immediately
     assert pipeline.stats.ru_degradations.get("DISABLE_CLOSING_TX_SENDER_LOOKUPS") == 1
     assert pipeline.config.fetch_closing_tx_sender is False
     assert pipeline._min_excess_multiplier == 1.0  # step 2 not yet reached
 
 
 def test_second_degradation_step_raises_min_excess_multiplier(tmp_path):
-    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)
+    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=0.5)
     pipeline._record_ru("eth_call")  # step 1 activates
     assert pipeline.config.fetch_closing_tx_sender is False
     pipeline._record_ru("eth_call")  # still exhausted -- step 2 activates
@@ -84,7 +84,7 @@ def test_degradation_recovers_one_step_once_budget_refills_above_80pct(tmp_path)
     """Q1 review fix: replaces the old monotonic-latch test. Recovery is
     checked (and applied) one step at a time, per call to
     _maybe_apply_ru_degradation -- exactly like degradation itself."""
-    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)
+    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=0.5)
     pipeline._record_ru("eth_call")  # degrade step 1
     pipeline._record_ru("eth_call")  # degrade step 2
     assert pipeline._min_excess_multiplier == 1.5
@@ -117,7 +117,7 @@ def test_degradation_can_re_degrade_after_recovering_bursty_load(tmp_path):
     """Confirms the ladder reflects CURRENT budget health, not a one-way
     ratchet in either direction -- a second RU burst after a full recovery
     degrades again."""
-    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=10)
+    pipeline = _make_pipeline(tmp_path, ru_budget_per_hour=0.5)
     pipeline._record_ru("eth_call")
     pipeline._record_ru("eth_call")
     assert pipeline._ru_degrade_level == 2
@@ -145,7 +145,7 @@ def test_degradation_change_writes_ru_meter_event_line(tmp_path):
     config = PipelineConfig(
         min_pool_usd_volume=1000.0, eth_price_usd=2000.0, base_fee_wei=1,
         cu_budget=None, run_mode="live", run_id="test",
-        ru_budget_per_hour=10, ru_meter_out_path=ru_meter_path,
+        ru_budget_per_hour=0.5, ru_meter_out_path=ru_meter_path,
     )
     pipeline = SignalPipeline(watchlist=WATCHLIST, client=object(), writer=writer, config=config)
     pipeline._record_ru("eth_call")  # degrade step 1 -- one event line
