@@ -282,11 +282,13 @@ class _NullHttpClient:
 
 
 def _install_fake_websockets(monkeypatch, fake_ws: _FakeWs) -> None:
-    # R18-C1 (merged): ws_feed.py's real websockets.connect() call now also
-    # passes ping_interval/ping_timeout (WS ping/pong watchdog hardening) --
-    # accept and ignore any kwargs so this fake stays a drop-in regardless
-    # of which connect-time options the real caller adds in the future.
-    fake_module = types.SimpleNamespace(connect=lambda url, **_kwargs: fake_ws)
+    # **kwargs absorbs ping_interval/ping_timeout (tools/shadow/ws_feed.py's
+    # PING_INTERVAL_SECONDS/PING_TIMEOUT_SECONDS, passed explicitly to
+    # websockets.connect() by WsFeedRunner) and additional_headers
+    # (tools/shadow/seq_feed.py's own websockets.connect() call) alike, so
+    # this one fake stub works for whichever real caller uses it in a given
+    # test without needing to track every real connect()'s current kwargs.
+    fake_module = types.SimpleNamespace(connect=lambda url, **kwargs: fake_ws)
     monkeypatch.setitem(sys.modules, "websockets", fake_module)
 
 
