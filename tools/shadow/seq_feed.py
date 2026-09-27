@@ -83,6 +83,7 @@ import base64
 import json
 import sys
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
@@ -279,6 +280,7 @@ class OffsetChecker:
         jsonl_path: Optional[Union[str, "Path"]] = None,
         mismatch_alert_threshold: float = 0.01,
         max_pending: int = 20_000,
+        max_in_memory_records: int = 1000,
     ) -> None:
         self.jsonl_path = Path(jsonl_path) if jsonl_path is not None else None
         self.mismatch_alert_threshold = mismatch_alert_threshold
@@ -289,7 +291,20 @@ class OffsetChecker:
         self.mismatched = 0
         self.unmatched_feed = 0
         self.unmatched_log = 0
-        self.records: List[Dict[str, Any]] = []  # last N emitted records kept in-memory too (bounded by caller use)
+        # R18-C6 Q1 fix: a long-running (e.g. multi-hour Ohio) process must
+        # not grow this list without bound -- the JSONL file (below) is the
+        # durable, complete record; this in-memory deque is only a rolling
+        # "last N for a quick look" convenience, capped at
+        # max_in_memory_records (default 1000). Every emitted record is
+        # still counted in matched/mismatched/observed_offset_histogram
+        # regardless of whether it's still in this deque.
+        self.records: "deque[Dict[str, Any]]" = deque(maxlen=max_in_memory_records)
+        # Histogram of every emitted record's observed_offset (block_number -
+        # sequence_number), keyed by that integer -- NOT bounded by
+        # max_in_memory_records, so a long run's summary()/offset histogram
+        # stays complete even once `records` has started dropping old
+        # entries.
+        self.observed_offset_histogram: Dict[int, int] = {}
 
     def record_feed(self, sequence_number: int, tx_hashes: Iterable[str]) -> List[Dict[str, Any]]:
         """Call once per feed message with its decoded tx hashes (see
@@ -322,19 +337,21 @@ class OffsetChecker:
     def _emit(self, tx_hash: str, sequence_number: int, block_number: int) -> Dict[str, Any]:
         expected_block_number = sequence_number + SEQUENCE_TO_BLOCK_OFFSET
         matched = block_number == expected_block_number
+        observed_offset = block_number - sequence_number
         if matched:
             self.matched += 1
         else:
             self.mismatched += 1
+        self.observed_offset_histogram[observed_offset] = self.observed_offset_histogram.get(observed_offset, 0) + 1
         record = {
             "tx_hash": tx_hash,
             "sequence_number": sequence_number,
             "block_number": block_number,
             "expected_block_number": expected_block_number,
-            "observed_offset": block_number - sequence_number,
+            "observed_offset": observed_offset,
             "matched": matched,
         }
-        self.records.append(record)
+        self.records.append(record)  # bounded deque -- see __init__ (max_in_memory_records)
         if self.jsonl_path is not None:
             self.jsonl_path.parent.mkdir(parents=True, exist_ok=True)
             with self.jsonl_path.open("a", encoding="utf-8") as fh:
@@ -377,9 +394,12 @@ class OffsetChecker:
             "unmatched": self.unmatched,
             "total_checked": self.total_checked,
             "mismatch_rate": self.mismatch_rate,
+            "alignment_rate": (self.matched / self.total_checked) if self.total_checked else 0.0,
             "alert": self.alert,
             "pending_feed": len(self._feed_pending),
             "pending_log": len(self._log_pending),
+            "observed_offset_histogram": {str(k): v for k, v in sorted(self.observed_offset_histogram.items())},
+            "in_memory_records_kept": len(self.records),
         }
 
 

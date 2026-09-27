@@ -216,6 +216,51 @@ def test_offset_checker_writes_jsonl(tmp_path):
     assert row["matched"] is True
 
 
+def test_offset_checker_records_are_bounded_not_unbounded_growth():
+    """Q1 review fix: OffsetChecker.records must not grow without bound over
+    a long-running process -- only the last `max_in_memory_records` (default
+    1000) are kept in memory; the JSONL file (test_offset_checker_writes_jsonl
+    above) is the durable, complete record. Counters and the offset
+    histogram must still reflect EVERY emitted record, not just the ones
+    still held in memory."""
+    checker = OffsetChecker(max_in_memory_records=10)
+    for i in range(50):
+        tx = f"0x{i:064x}"
+        checker.record_feed(sequence_number=i, tx_hashes=[tx])
+        checker.record_log(block_number=i + SEQUENCE_TO_BLOCK_OFFSET, tx_hash=tx)
+
+    assert len(checker.records) == 10  # bounded, not 50
+    assert checker.matched == 50  # counters unaffected by the bound
+    assert checker.total_checked == 50
+    assert checker.summary()["in_memory_records_kept"] == 10
+    # The most recent record kept must be the last one emitted (a deque with
+    # maxlen drops from the LEFT, i.e. oldest first).
+    assert checker.records[-1]["tx_hash"] == f"0x{49:064x}"
+
+
+def test_offset_checker_default_bound_is_1000():
+    checker = OffsetChecker()
+    for i in range(1200):
+        tx = f"0x{i:064x}"
+        checker.record_feed(sequence_number=i, tx_hashes=[tx])
+        checker.record_log(block_number=i + SEQUENCE_TO_BLOCK_OFFSET, tx_hash=tx)
+    assert len(checker.records) == 1000
+    assert checker.matched == 1200
+
+
+def test_offset_checker_observed_offset_histogram_survives_record_eviction():
+    """The histogram is independent of the bounded `records` deque, so it
+    stays complete even once old records have been dropped from memory."""
+    checker = OffsetChecker(max_in_memory_records=5)
+    for i in range(20):
+        tx = f"0x{i:064x}"
+        checker.record_feed(sequence_number=i, tx_hashes=[tx])
+        checker.record_log(block_number=i + SEQUENCE_TO_BLOCK_OFFSET, tx_hash=tx)
+    assert len(checker.records) == 5
+    assert checker.observed_offset_histogram == {SEQUENCE_TO_BLOCK_OFFSET: 20}
+    assert checker.summary()["observed_offset_histogram"] == {str(SEQUENCE_TO_BLOCK_OFFSET): 20}
+
+
 def test_offset_checker_summary_shape():
     checker = OffsetChecker()
     checker.record_feed(sequence_number=1, tx_hashes=["0xa"])
@@ -223,7 +268,8 @@ def test_offset_checker_summary_shape():
     summary = checker.summary()
     for key in (
         "matched", "mismatched", "unmatched_feed", "unmatched_log", "unmatched",
-        "total_checked", "mismatch_rate", "alert", "pending_feed", "pending_log",
+        "total_checked", "mismatch_rate", "alignment_rate", "alert", "pending_feed", "pending_log",
+        "observed_offset_histogram", "in_memory_records_kept",
     ):
         assert key in summary
 
