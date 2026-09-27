@@ -21,6 +21,14 @@ one row per offered amount), so this module does not re-implement a sizing
 search of its own -- tools/shadow/sizing.py only turns that single winning
 result into a USD net-profit figure (gas, tax, flashloan-cap already
 accounted for by construction of the grid offered).
+
+R19-LQ: quote_signal() also accepts an optional `fixed_amount_in`, which
+replaces the whole AMOUNT_GRID_USDG offer with a single, caller-chosen size
+-- used by pipeline.py's "local+verify" audit to eth_call at EXACTLY the
+size tools.shadow.local_quote already picked for that signal, rather than
+whatever grid tier happens to be the quoter's own best-of-grid pick (an
+unrelated, near-always-different number -- see local_quote.py's module
+docstring for the mismatch this was producing before this fix).
 """
 from __future__ import annotations
 
@@ -136,7 +144,24 @@ def quote_signal(
     flashloan_cap_wei_by_asset: Dict[str, int],
     block_number: Optional[int] = None,
     block_ref_mode: str = "hash",
+    fixed_amount_in: Optional[int] = None,
 ) -> QuoteResult:
+    """
+    fixed_amount_in (R19-LQ, local+verify): when given, quote at EXACTLY
+    this one size instead of offering the radar's AMOUNT_GRID_USDG tiers for
+    the on-chain quoter to pick a winner from -- this is what
+    pipeline.py's local+verify audit needs: comparing the eth_call result at
+    the SAME size local quoting already chose (via
+    local_quote.search_optimal_size), not whatever grid tier the quoter's
+    own best-of-grid selection happens to land on (which, for an arbitrary
+    local-chosen size, is essentially never the same number -- see that
+    docstring's module-level background on why the original local+verify
+    comparison was near-guaranteed to mismatch). The flashloan cap is
+    intentionally NOT re-applied here: local_quote_signal already searched
+    under the same cap (flashloan_cap_wei_by_asset), so re-filtering the
+    single size it chose would only ever turn a legitimate audit into a
+    silent no-op.
+    """
     pair = signal.pair
     if USDG_ADDR in pair:
         tok_quote = USDG_ADDR
@@ -153,23 +178,28 @@ def quote_signal(
     else:
         return QuoteResult(ok=False, reason="UNPRICED_TOKEN_PAIR: pair has no USDG/USDC/WETH leg to price in")
 
-    if decimals == 6:
-        candidate_units = [s * 10**6 for s in AMOUNT_GRID_USDG]
+    if fixed_amount_in is not None:
+        if fixed_amount_in <= 0:
+            return QuoteResult(ok=False, reason="FIXED_AMOUNT_IN_NOT_POSITIVE")
+        amounts_in = [fixed_amount_in]
     else:
-        if not eth_price_usd or eth_price_usd <= 0:
+        if decimals == 6:
+            candidate_units = [s * 10**6 for s in AMOUNT_GRID_USDG]
+        else:
+            if not eth_price_usd or eth_price_usd <= 0:
+                return QuoteResult(
+                    ok=False,
+                    reason="MISSING_ETH_PRICE: cannot convert the USD amount grid to WETH wei without eth_price_usd",
+                )
+            candidate_units = [int((s / eth_price_usd) * 10**18) for s in AMOUNT_GRID_USDG]
+
+        cap = flashloan_cap_wei_by_asset.get(asset_label)
+        amounts_in = [a for a in candidate_units if cap is None or a <= cap]
+        if not amounts_in:
             return QuoteResult(
                 ok=False,
-                reason="MISSING_ETH_PRICE: cannot convert the USD amount grid to WETH wei without eth_price_usd",
+                reason=f"FLASHLOAN_CAP_TOO_LOW: no AMOUNT_GRID_USDG tier fits under cap={cap} for asset={asset_label}",
             )
-        candidate_units = [int((s / eth_price_usd) * 10**18) for s in AMOUNT_GRID_USDG]
-
-    cap = flashloan_cap_wei_by_asset.get(asset_label)
-    amounts_in = [a for a in candidate_units if cap is None or a <= cap]
-    if not amounts_in:
-        return QuoteResult(
-            ok=False,
-            reason=f"FLASHLOAN_CAP_TOO_LOW: no AMOUNT_GRID_USDG tier fits under cap={cap} for asset={asset_label}",
-        )
 
     key_bytes_cheap = _key_bytes_for_pool(pool_meta_cheap, fee_bps_cheap)
     key_bytes_expensive = _key_bytes_for_pool(pool_meta_expensive, fee_bps_expensive)
