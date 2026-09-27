@@ -1241,6 +1241,122 @@ price_usd = 1.0
         self.assertEqual(report["coverage"]["cross_chunk_split_tx_count"], 1)
         self.assertIn("0xresidual", report["coverage"]["cross_chunk_split_tx_hashes_sample"])
 
+    def test_chunked_vs_whole_window_full_schema_and_numeric_equality(self):
+        """Proves that chunk_size=1 (flushing finalized loop records per chunk while retaining
+        only in-flight state) produces identical schema and numeric results to a whole-window
+        run (chunk_size=100) across STRICT, REJECTED, carryover, incomplete, loop-integrity,
+        not-closed-loop, and single-swap categories."""
+        untracked_pool = "0x9999999999999999999999999999999999999999"
+
+        # Seg 0: block 1000
+        # - STRICT loop 1 (0xstrict1)
+        # - Leg 1 of cross-chunk carryover loop (0xcarryloop)
+        # - Single swap (0xsingle1)
+        s0_l1 = self._v2_leg("0xstrict1", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
+        s0_l2 = self._v2_leg("0xstrict1", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
+        c_l1 = self._v2_leg("0xcarryloop", 3, self.pool1, self.actor, self.actor, 20 * 10**18, 12000 * 10**18, True)
+        single_l = self._v2_leg("0xsingle1", 4, self.pool1, self.actor, self.actor, 1 * 10**18, 600 * 10**18, True)
+        for item in (s0_l1, s0_l2, c_l1, single_l):
+            item["blockNumber"] = 1000
+        seg0 = self._write_segment("seg_full_eq_0.jsonl.gz.sealed", [_header_line(1000, 1_800_000_000), s0_l1, s0_l2, c_l1, single_l])
+
+        # Seg 1: block 1005
+        # - Leg 2 of cross-chunk carryover loop (0xcarryloop)
+        # - REJECTED loop due to external party (0xreject_ext)
+        # - PATH_INCOMPLETE due to missing pool meta (0xincomplete1)
+        c_l2 = self._v2_leg("0xcarryloop", 5, self.pool2, self.actor, self.actor, 12000 * 10**18, int(21.0 * 10**18), True)
+        c_l2["blockNumber"] = 1000
+        r_l1 = self._v2_leg("0xreject_ext", 1, self.pool1, self.actor, self.external_eoa, 10 * 10**18, 6000 * 10**18, True)
+        r_l2 = self._v2_leg("0xreject_ext", 2, self.pool2, self.external_eoa, self.actor, 6000 * 10**18, int(10.2 * 10**18), True)
+        inc_l = self._v2_leg("0xincomplete1", 3, untracked_pool, self.actor, self.actor, 5 * 10**18, 3000 * 10**18, True)
+        for item in (r_l1, r_l2, inc_l):
+            item["blockNumber"] = 1005
+        seg1 = self._write_segment("seg_full_eq_1.jsonl.gz.sealed", [_header_line(1005, 1_800_000_015), c_l2, r_l1, r_l2, inc_l])
+
+        # Seg 2: block 4000 (advances > carryover_blocks=2000 so Seg 0 & Seg 1 txs settle!)
+        # - Same-pool roundtrip rejected by loop_integrity (0xroundtrip1)
+        # - STRICT loop 2 (0xstrict2)
+        rt_l1 = self._v2_leg("0xroundtrip1", 1, self.pool1, self.actor, self.actor, 5 * 10**18, 3000 * 10**18, True)
+        rt_l2 = self._v2_leg("0xroundtrip1", 2, self.pool1, self.actor, self.actor, 3000 * 10**18, int(4.9 * 10**18), False)
+        s2_l1 = self._v2_leg("0xstrict2", 3, self.pool1, self.actor, self.actor, 15 * 10**18, 9000 * 10**18, True)
+        s2_l2 = self._v2_leg("0xstrict2", 4, self.pool2, self.actor, self.actor, 9000 * 10**18, int(15.8 * 10**18), True)
+        for item in (rt_l1, rt_l2, s2_l1, s2_l2):
+            item["blockNumber"] = 4000
+        seg2 = self._write_segment("seg_full_eq_2.jsonl.gz.sealed", [_header_line(4000, 1_800_009_000), rt_l1, rt_l2, s2_l1, s2_l2])
+
+        seg_files = [seg0, seg1, seg2]
+
+        report_chunked = compute_realized_arb(
+            segment_files=seg_files,
+            pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path,
+            http_whitelist_file=None,
+            min_coverage_hours=0.0,
+            min_closed_loops=0,
+            chunk_size=1,
+            carryover_blocks=2000,
+        )
+        report_whole = compute_realized_arb(
+            segment_files=seg_files,
+            pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path,
+            http_whitelist_file=None,
+            min_coverage_hours=0.0,
+            min_closed_loops=0,
+            chunk_size=100,
+            carryover_blocks=2000,
+        )
+
+        self.assertEqual(report_chunked["closed_loop_arbitrage"], report_whole["closed_loop_arbitrage"])
+        self.assertEqual(report_chunked["strict_tiers"], report_whole["strict_tiers"])
+        self.assertEqual(report_chunked["loop_integrity"], report_whole["loop_integrity"])
+        self.assertEqual(report_chunked["path_incomplete"], report_whole["path_incomplete"])
+        self.assertEqual(report_chunked["not_closed_loop_count"], report_whole["not_closed_loop_count"])
+        self.assertEqual(report_chunked["single_swap_count"], report_whole["single_swap_count"])
+        self.assertEqual(report_chunked["sandwich_candidates"], report_whole["sandwich_candidates"])
+        self.assertEqual(report_chunked["wbnb_usd_pricing"], report_whole["wbnb_usd_pricing"])
+        self.assertEqual(report_chunked["summary_statement"], report_whole["summary_statement"])
+
+    def test_max_rss_mb_guard_aborts_cleanly_with_partial_results(self):
+        """When max_rss_mb is exceeded between chunks, compute_realized_arb aborts cleanly
+        with partial_results=True, partial_results_marker=True, and DEGENERATE status."""
+        s0_l1 = self._v2_leg("0xrssl1", 1, self.pool1, self.actor, self.actor, 10 * 10**18, 6000 * 10**18, True)
+        s0_l2 = self._v2_leg("0xrssl1", 2, self.pool2, self.actor, self.actor, 6000 * 10**18, int(10.5 * 10**18), True)
+        s0_l1["blockNumber"] = 1000
+        s0_l2["blockNumber"] = 1000
+        seg0 = self._write_segment("seg_rss_arb_0.jsonl.gz.sealed", [_header_line(1000, 1_800_000_000), s0_l1, s0_l2])
+        seg1 = self._write_segment("seg_rss_arb_1.jsonl.gz.sealed", [_header_line(4000, 1_800_009_000)])
+
+        report = compute_realized_arb(
+            segment_files=[seg0, seg1],
+            pool_meta=self.pool_meta,
+            quote_tokens_file=self.quote_config_path,
+            http_whitelist_file=None,
+            min_coverage_hours=0.0,
+            min_closed_loops=0,
+            chunk_size=1,
+            carryover_blocks=0,
+            max_rss_mb=0.001,  # 1 KB limit -> triggers clean abort
+        )
+
+        self.assertTrue(report.get("partial_results"))
+        self.assertTrue(report.get("partial_results_marker"))
+        self.assertIn("exceeded --max-rss-mb", report.get("aborted_reason", ""))
+        self.assertEqual(report["overall_status"], "DEGENERATE")
+        self.assertTrue(any("ABORTED_MAX_RSS_EXCEEDED" in r for r in report["degenerate_reasons"]))
+
+    def test_pool_meta_cli_help_note(self):
+        """Verifies CLI help text mentions bsc_pool_meta_v2.json (8860 pools) vs 3158-pool file."""
+        import subprocess
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "bsc_realized_arb.py"), "--help"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn("bsc_pool_meta_v2.json", res.stdout)
+        self.assertIn("8860", res.stdout)
+        self.assertIn("3158", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
+

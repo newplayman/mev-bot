@@ -110,8 +110,10 @@ sys.path.insert(0, str(ROOT))
 from tools.bsc_forward_analyze import (  # noqa: E402
     DEFAULT_DATA_DIR,
     DEFAULT_META_FILE,
+    DEFAULT_META_FILE_V2,
     DEFAULT_QUOTE_TOKENS_FILE,
     collect_segment_files,
+    get_current_rss_mb,
     load_pool_meta,
     load_quote_tokens_config,
     parse_segment_line,
@@ -478,14 +480,31 @@ DEFAULT_CHUNK_SIZE_SEGMENTS = 5
 DEFAULT_CARRYOVER_BLOCKS = 2000
 
 
-def _read_headers_only(segment_files: List[Path]) -> Dict[int, Dict[str, Any]]:
-    """R15-BSCSTRICT round 7: a full-window pass over EVERY segment that
-    extracts ONLY header records, never allocating a single log dict. Used to
-    compute coverage_intervals/covered_hours BEFORE any chunk of logs is
-    loaded (so chunked log processing below doesn't need to also track
-    headers). Tolerates truncated/corrupted segments the same way
-    read_segments() does (partial recovery, no raised exception)."""
+def _read_headers_and_price_samples(
+    segment_files: List[Path],
+    pool_meta: Dict[str, Dict[str, Any]],
+    wbnb_addr: Optional[str],
+    usd_stable_addrs: Set[str],
+    quote_tokens_map: Optional[Dict[str, Any]],
+) -> Tuple[
+    Dict[int, Dict[str, Any]],
+    Dict[str, List[float]],
+    Dict[str, str],
+    Dict[str, List[Tuple[int, str, float, str]]],
+    Dict[str, float],
+    Dict[str, str],
+]:
+    """A full-window pass over every segment that extracts headers AND collects WBNB
+    and token-quote price samples without storing raw log dicts. This allows computing
+    wbnb_median_price and token_price_index upfront so closed loops can be priced and
+    finalized immediately per chunk, keeping peak RSS bounded."""
     headers_by_block: Dict[int, Dict[str, Any]] = {}
+    wbnb_prices_by_pool: Dict[str, List[float]] = defaultdict(list)
+    wbnb_pool_stable_symbol: Dict[str, str] = {}
+    token_quote_samples: Dict[str, List[Tuple[int, str, float, str]]] = defaultdict(list)
+    pool_quote_notional_raw: Dict[str, float] = defaultdict(float)
+    pool_quote_kind: Dict[str, str] = {}
+
     for sf in segment_files:
         try:
             with gzip.open(sf, "rt", encoding="utf-8", errors="replace") as f:
@@ -497,8 +516,87 @@ def _read_headers_only(segment_files: List[Path]) -> Dict[int, Dict[str, Any]]:
                     if rec_type == "header":
                         bn = _hex_or_int(row.get("number") or row.get("blockNumber"))
                         headers_by_block[bn] = {"number": row.get("number"), "timestamp": row.get("timestamp")}
+                    elif rec_type == "log":
+                        topics = row.get("topics") or []
+                        if not topics or topics[0].lower() not in SWAP_EVENT_TOPIC0_SET:
+                            continue
+                        p_ev = parse_event_log(row)
+                        if not p_ev or p_ev.get("event_name") not in SWAP_EVENT_NAMES:
+                            continue
+                        leg, _ = build_leg(p_ev, pool_meta)
+                        if leg is None:
+                            continue
+                        t_in, t_out = leg["token_in"], leg["token_out"]
+                        pool_addr = leg["pool"]
+                        meta = pool_meta.get(pool_addr, {})
+                        # 1. WBNB/stable execution price
+                        if wbnb_addr:
+                            if t_in == wbnb_addr and t_out in usd_stable_addrs:
+                                dec_in = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_in else meta.get("token1_decimals")
+                                dec_out = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_out else meta.get("token1_decimals")
+                                dec_in = dec_in if dec_in is not None else 18
+                                dec_out = dec_out if dec_out is not None else 18
+                                human_in = leg["amount_in"] / (10 ** dec_in)
+                                human_out = leg["amount_out"] / (10 ** dec_out)
+                                if human_in > 0:
+                                    price = human_out / human_in
+                                    wbnb_prices_by_pool[pool_addr].append(price)
+                                    sym = next((q["symbol"] for a, q in (quote_tokens_map or {}).items() if a == t_out), "UNKNOWN")
+                                    wbnb_pool_stable_symbol[pool_addr] = sym
+                            elif t_out == wbnb_addr and t_in in usd_stable_addrs:
+                                dec_in = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_in else meta.get("token1_decimals")
+                                dec_out = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_out else meta.get("token1_decimals")
+                                dec_in = dec_in if dec_in is not None else 18
+                                dec_out = dec_out if dec_out is not None else 18
+                                human_in = leg["amount_in"] / (10 ** dec_in)
+                                human_out = leg["amount_out"] / (10 ** dec_out)
+                                if human_out > 0:
+                                    price = human_in / human_out
+                                    wbnb_prices_by_pool[pool_addr].append(price)
+                                    sym = next((q["symbol"] for a, q in (quote_tokens_map or {}).items() if a == t_in), "UNKNOWN")
+                                    wbnb_pool_stable_symbol[pool_addr] = sym
+                        # 2. Token / quote samples
+                        in_is_quote = t_in in usd_stable_addrs or (wbnb_addr and t_in == wbnb_addr)
+                        out_is_quote = t_out in usd_stable_addrs or (wbnb_addr and t_out == wbnb_addr)
+                        if in_is_quote != out_is_quote:
+                            b_num = p_ev.get("block_number")
+                            if b_num is not None:
+                                def _dec(tok: str) -> int:
+                                    if meta.get("token0", "").lower() == tok:
+                                        d = meta.get("token0_decimals")
+                                    elif meta.get("token1", "").lower() == tok:
+                                        d = meta.get("token1_decimals")
+                                    else:
+                                        d = None
+                                    return d if d is not None else 18
+                                if in_is_quote:
+                                    quote_tok, quote_raw, token_tok, token_raw = t_in, leg["amount_in"], t_out, leg["amount_out"]
+                                else:
+                                    quote_tok, quote_raw, token_tok, token_raw = t_out, leg["amount_out"], t_in, leg["amount_in"]
+                                quote_human = quote_raw / (10 ** _dec(quote_tok))
+                                token_human = token_raw / (10 ** _dec(token_tok))
+                                if token_human > 0 and quote_human > 0:
+                                    quote_kind = "STABLE" if quote_tok in usd_stable_addrs else "WBNB"
+                                    token_quote_samples[token_tok].append((b_num, pool_addr, quote_human / token_human, quote_kind))
+                                    pool_quote_notional_raw[pool_addr] += quote_human
+                                    pool_quote_kind[pool_addr] = quote_kind
         except Exception:  # noqa: BLE001 - tolerate truncation; the chunked log pass reports it per-segment separately
             pass
+    return (
+        headers_by_block,
+        wbnb_prices_by_pool,
+        wbnb_pool_stable_symbol,
+        token_quote_samples,
+        pool_quote_notional_raw,
+        pool_quote_kind,
+    )
+
+
+def _read_headers_only(segment_files: List[Path]) -> Dict[int, Dict[str, Any]]:
+    """Legacy helper: extracts ONLY header records, never allocating a log dict."""
+    headers_by_block, _, _, _, _, _ = _read_headers_and_price_samples(
+        segment_files, pool_meta={}, wbnb_addr=None, usd_stable_addrs=set(), quote_tokens_map=None
+    )
     return headers_by_block
 
 
@@ -635,14 +733,12 @@ def compute_realized_arb(
     events_sample_limit: int = 200,
     chunk_size: int = DEFAULT_CHUNK_SIZE_SEGMENTS,
     carryover_blocks: int = DEFAULT_CARRYOVER_BLOCKS,
+    max_rss_mb: Optional[float] = None,
 ) -> Dict[str, Any]:
     quote_config = load_quote_tokens_config(quote_tokens_file)
     quote_tokens_map = resolve_quote_tokens(quote_config, pool_meta)
     whitelist_data = load_http_whitelist(http_whitelist_file)
     v3_whitelist_count = len(whitelist_data.get("singleton_addresses", {}).get("PancakeV3_Swap", []))
-    # R14-BSCMETA2: count pool_id-keyed (32-byte hex, i.e. len==66) entries with
-    # usable token0/token1 so the coverage note below is derived from the actual
-    # pool_meta contents passed in, never a stale hardcoded claim.
     v4_infinity_resolved_poolid_count = sum(
         1
         for k, v in pool_meta.items()
@@ -650,17 +746,6 @@ def compute_realized_arb(
         and isinstance(v, dict) and v.get("token0") and v.get("token1")
     )
 
-    # IMPORTANT: do NOT derive wbnb_addr/usd_stable_addrs by scanning
-    # quote_tokens_map (resolve_quote_tokens()'s output). That map also infers
-    # extra addresses from pool_meta entries whose token symbol string merely
-    # *equals* "WBNB"/"USDT"/"USDC"/"BUSD" -- and BSC has many scam tokens
-    # ticker-named exactly that. Scanning the merged map for `symbol=="WBNB"`
-    # can silently overwrite wbnb_addr with a fake contract, which was
-    # verified against this dataset (see tools/test_bsc_realized_arb.py and
-    # BSC_REALIZED_ARB.json's wbnb_usd_pricing going UNPRICED despite real
-    # WBNB/USDT volume being present). Instead, take WBNB/anchor-USD identity
-    # only from the explicitly configured, human-verified addresses in
-    # config/bsc_quote_tokens.toml's [quote_tokens.*] tables.
     wbnb_addr = None
     usd_stable_addrs: Set[str] = set()
     if quote_config:
@@ -676,10 +761,6 @@ def compute_realized_arb(
             elif entry.get("is_anchor_usd"):
                 usd_stable_addrs.add(clean_addr)
 
-    # R15-BSCSTRICT: canonical SYMBOL->address map, address-verified only, for
-    # the IMPERSONATED_QUOTE_TOKEN check (a scam token whose on-chain symbol()
-    # string collides with a configured quote token's symbol but whose
-    # contract address does not match must never be treated as that anchor).
     canonical_symbol_to_addr: Dict[str, str] = {}
     if quote_config:
         for sym_key, entry in (quote_config.get("quote_tokens", {}) or {}).items():
@@ -690,20 +771,22 @@ def compute_realized_arb(
                 sym = (entry.get("symbol") or sym_key).upper()
                 canonical_symbol_to_addr[sym] = addr.lower()
 
-    # R15-BSCSTRICT round 7 (production-safety incident 2026-09-25: a
-    # non-chunked run holding all-segments' logs_by_tx in memory peaked at
-    # ~9GB RSS on a 15GB host that ALSO runs the production BSC capture
-    # service, triggering a real global OOM that killed the capture
-    # service's heartbeat and caused a live capture gap). headers are read
-    # in a separate, log-skipping pass first (cheap: headers are 2 tiny
-    # fields each after the round-6 slimming) so coverage_intervals can be
-    # computed before any chunk of logs is loaded; logs_by_tx is then built
-    # and consumed CHUNK BY CHUNK (chunk_size segment files at a time,
-    # default 5) via the explicit per-chunk loop below, bounding peak memory to
-    # roughly chunk_size/len(segment_files) of the full-window footprint
-    # instead of all of it at once.
-    headers_by_block = _read_headers_only(segment_files)
-    segment_reports: List[Dict[str, Any]] = []
+    # Pass 0: read headers AND collect WBNB/quote trade price samples across the whole window.
+    # This pass stores no raw log objects, only scalar price samples and lightweight headers.
+    (
+        headers_by_block,
+        wbnb_prices_by_pool,
+        wbnb_pool_stable_symbol,
+        token_quote_samples,
+        pool_quote_notional_raw,
+        pool_quote_kind,
+    ) = _read_headers_and_price_samples(
+        segment_files,
+        pool_meta=pool_meta,
+        wbnb_addr=wbnb_addr,
+        usd_stable_addrs=usd_stable_addrs,
+        quote_tokens_map=quote_tokens_map,
+    )
 
     all_blocks = sorted(headers_by_block.keys())
     start_block = all_blocks[0] if all_blocks else None
@@ -719,429 +802,7 @@ def compute_realized_arb(
         headers_by_block, gap_threshold_sec=coverage_gap_threshold_sec
     )
 
-    # -------------------------------------------------------------------
-    # Pass 1: WBNB/stable execution-price samples (from every resolvable leg,
-    # regardless of whether its tx ends up closed-loop / incomplete / other).
-    # -------------------------------------------------------------------
-    wbnb_prices_by_pool: Dict[str, List[float]] = defaultdict(list)
-    wbnb_pool_stable_symbol: Dict[str, str] = {}
-
-    def maybe_record_wbnb_price(leg: Dict[str, Any]) -> None:
-        if not wbnb_addr:
-            return
-        t_in, t_out = leg["token_in"], leg["token_out"]
-        pool_addr = leg["pool"]
-        meta = pool_meta.get(pool_addr, {})
-        if t_in == wbnb_addr and t_out in usd_stable_addrs:
-            dec_in = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_in else meta.get("token1_decimals")
-            dec_out = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_out else meta.get("token1_decimals")
-            dec_in = dec_in if dec_in is not None else 18
-            dec_out = dec_out if dec_out is not None else 18
-            human_in = leg["amount_in"] / (10 ** dec_in)
-            human_out = leg["amount_out"] / (10 ** dec_out)
-            if human_in > 0:
-                price = human_out / human_in
-                wbnb_prices_by_pool[pool_addr].append(price)
-                sym = next((q["symbol"] for a, q in (quote_tokens_map or {}).items() if a == t_out), "UNKNOWN")
-                wbnb_pool_stable_symbol[pool_addr] = sym
-        elif t_out == wbnb_addr and t_in in usd_stable_addrs:
-            meta = pool_meta.get(pool_addr, {})
-            dec_in = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_in else meta.get("token1_decimals")
-            dec_out = meta.get("token0_decimals") if meta.get("token0", "").lower() == t_out else meta.get("token1_decimals")
-            dec_in = dec_in if dec_in is not None else 18
-            dec_out = dec_out if dec_out is not None else 18
-            human_in = leg["amount_in"] / (10 ** dec_in)
-            human_out = leg["amount_out"] / (10 ** dec_out)
-            if human_out > 0:
-                price = human_in / human_out
-                wbnb_prices_by_pool[pool_addr].append(price)
-                sym = next((q["symbol"] for a, q in (quote_tokens_map or {}).items() if a == t_in), "UNKNOWN")
-                wbnb_pool_stable_symbol[pool_addr] = sym
-
-    # -------------------------------------------------------------------
-    # R15-BSCSTRICT round 4: zero-RPC price backfill sample collection. For
-    # every leg where exactly one side is a quote token (WBNB or a
-    # config-address-verified USD stable) and the other is some arbitrary
-    # token T, record (block, pool, price-in-quote-units) for T, and
-    # accumulate that pool's cumulative quote-side notional (used below as
-    # the pool-qualification gate). WBNB-denominated samples are converted to
-    # USD only after wbnb_median_price is known (below); stable-denominated
-    # samples are already USD. This never uses symbol()/ticker matching --
-    # only the config-address-verified wbnb_addr/usd_stable_addrs sets, so a
-    # scam token cannot get itself treated as a quote-token pairing.
-    # -------------------------------------------------------------------
-    token_quote_samples: Dict[str, List[Tuple[int, str, float, str]]] = defaultdict(list)
-    pool_quote_notional_raw: Dict[str, float] = defaultdict(float)
-    pool_quote_kind: Dict[str, str] = {}
-
-    def maybe_record_token_quote_sample(leg: Dict[str, Any], block_number: Optional[int]) -> None:
-        if block_number is None:
-            return
-        t_in, t_out = leg["token_in"], leg["token_out"]
-        in_is_quote = t_in in usd_stable_addrs or (wbnb_addr and t_in == wbnb_addr)
-        out_is_quote = t_out in usd_stable_addrs or (wbnb_addr and t_out == wbnb_addr)
-        if in_is_quote == out_is_quote:
-            return  # both quote (e.g. WBNB/USDT) or neither quote -> not a T/quote pricing pair
-        pool_addr = leg["pool"]
-        meta = pool_meta.get(pool_addr, {})
-
-        def _dec(tok: str) -> int:
-            if meta.get("token0", "").lower() == tok:
-                d = meta.get("token0_decimals")
-            elif meta.get("token1", "").lower() == tok:
-                d = meta.get("token1_decimals")
-            else:
-                d = None
-            return d if d is not None else 18
-
-        if in_is_quote:
-            quote_tok, quote_raw, token_tok, token_raw = t_in, leg["amount_in"], t_out, leg["amount_out"]
-        else:
-            quote_tok, quote_raw, token_tok, token_raw = t_out, leg["amount_out"], t_in, leg["amount_in"]
-
-        quote_human = quote_raw / (10 ** _dec(quote_tok))
-        token_human = token_raw / (10 ** _dec(token_tok))
-        if token_human <= 0 or quote_human <= 0:
-            return
-        quote_kind = "STABLE" if quote_tok in usd_stable_addrs else "WBNB"
-        token_quote_samples[token_tok].append((block_number, pool_addr, quote_human / token_human, quote_kind))
-        pool_quote_notional_raw[pool_addr] += quote_human
-        pool_quote_kind[pool_addr] = quote_kind
-
-    # -------------------------------------------------------------------
-    # Pass 2: per-tx path reconstruction.
-    # -------------------------------------------------------------------
-    closed_loop_events: List[Dict[str, Any]] = []
-    path_incomplete_events: List[Dict[str, Any]] = []
-    # R15-BSCSTRICT round 7: tracked as tx_hash SETS (not plain counters) so
-    # a cross-chunk-split tx_hash (see below) can be precisely subtracted
-    # rather than approximately over-counted.
-    not_closed_loop_tx_hashes: Set[str] = set()
-    single_swap_tx_hashes: Set[str] = set()
-    # R15-BSCSTRICT round 7: counts how many times EACH tx_hash gets
-    # classified (into any category) across all chunks. A tx_hash split
-    # across two chunks is classified twice (once per chunk, each time with
-    # a partial leg list); any count > 1 marks a cross-chunk-boundary tx --
-    # excluded from every category post-hoc (see below), not guessed at.
-    tx_hash_category_count: Counter = Counter()
-    loop_integrity_rejected_events: List[Dict[str, Any]] = []
-    loop_integrity_reason_counts: Counter = Counter()
-    amount_discontinuity_ratio_lt_0999_count = 0
-    sandwich_candidates = 0
-
-    # R15-BSCSTRICT round 8 (主审 root-cause finding, verified against real
-    # data: of a sample of split tx, 0 were ws-only/ws-only -- source pairs
-    # were (ws,http_whitelist)=5708, (http_whitelist,http_whitelist)=1681,
-    # mixed=1162, with a wall-clock delta of median ~194s/p90 ~352s/max
-    # ~478s between the two segments' records -- i.e. the HTTP-polled
-    # PancakeV3/V4/Infinity venues (polled every ~300s) genuinely land their
-    # logs for a tx up to several minutes AFTER that tx's WS-sourced logs,
-    # often late enough to fall in the NEXT hour's segment file): explicit
-    # per-chunk boundary (chunk_size segment files at a time) bounds peak
-    # memory, but a NAIVE chunk boundary would then wrongly split these tx.
-    # Fix: block-number-based settlement with a carryover buffer. Within
-    # each chunk (after merging in whatever the previous chunk carried
-    # over), a tx only gets classified once the chunk's OWN max-seen block
-    # number has advanced at least `carryover_blocks` past that tx's block
-    # (default 2000 blocks, ~15 min at BSC's ~0.45s/block -- comfortably
-    # above the observed ~478s max delay); otherwise its logs-so-far are
-    # carried into the NEXT chunk to be merged with whatever else arrives
-    # for that tx_hash. The LAST chunk settles everything unconditionally
-    # (no next chunk to carry into). tx_hash_category_count is still
-    # incremented once per SETTLEMENT (not per raw sighting), so a tx that
-    # carries over correctly settles exactly once, not twice; any tx whose
-    # delay still exceeds carryover_blocks (should be rare given the >2x
-    # margin) is still caught by the existing cross-chunk-split detection
-    # below as a residual, reported rather than silently mis-classified.
-    carryover_logs_by_tx: Dict[str, List[Dict[str, Any]]] = {}
-    num_chunk_starts = list(range(0, len(segment_files), chunk_size))
-    for chunk_pos, chunk_start in enumerate(num_chunk_starts):
-      is_last_chunk = chunk_pos == len(num_chunk_starts) - 1
-      chunk_files = segment_files[chunk_start : chunk_start + chunk_size]
-      _chunk_headers, chunk_logs_by_tx, chunk_reports = read_segments(chunk_files)
-      segment_reports.extend(chunk_reports)
-
-      if carryover_logs_by_tx:
-          for h, prior_logs in carryover_logs_by_tx.items():
-              chunk_logs_by_tx[h] = prior_logs + chunk_logs_by_tx.get(h, [])
-          carryover_logs_by_tx = {}
-
-      if is_last_chunk:
-          logs_to_settle = chunk_logs_by_tx
-      else:
-          tx_block: Dict[str, int] = {
-              h: _hex_or_int(logs[0].get("blockNumber")) for h, logs in chunk_logs_by_tx.items()
-          }
-          max_block_this_chunk = max(tx_block.values()) if tx_block else 0
-          settle_threshold = max_block_this_chunk - carryover_blocks
-          logs_to_settle = {}
-          for h, logs in chunk_logs_by_tx.items():
-              if tx_block[h] <= settle_threshold:
-                  logs_to_settle[h] = logs
-              else:
-                  carryover_logs_by_tx[h] = logs
-
-      chunk_logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
-
-      for tx_hash, tx_logs in logs_to_settle.items():
-        tx_hash_category_count[tx_hash] += 1
-        tx_logs_sorted = sorted(
-            tx_logs,
-            key=lambda l: (_hex_or_int(l.get("transactionIndex")), _hex_or_int(l.get("logIndex"))),
-        )
-        steps: List[Tuple[Optional[Dict[str, Any]], Optional[str], Dict[str, Any]]] = []
-        for l in tx_logs_sorted:
-            p_ev = parse_event_log(l)
-            if not p_ev or p_ev.get("event_name") not in SWAP_EVENT_NAMES:
-                continue
-            leg, reason = build_leg(p_ev, pool_meta)
-            steps.append((leg, reason, p_ev))
-            chunk_logs_by_block[p_ev.get("block_number", 0)].append(p_ev)
-            if leg is not None:
-                maybe_record_wbnb_price(leg)
-                maybe_record_token_quote_sample(leg, p_ev.get("block_number"))
-
-        if not steps:
-            continue
-
-        block_number = steps[0][2].get("block_number")
-        unresolved_reasons = sorted({reason for leg, reason, _ in steps if reason is not None})
-        resolved_legs = [leg for leg, reason, _ in steps if leg is not None]
-
-        if unresolved_reasons:
-            path_incomplete_events.append(
-                {
-                    "tx_hash": tx_hash,
-                    "block_number": block_number,
-                    "total_swap_logs": len(steps),
-                    "resolved_leg_count": len(resolved_legs),
-                    "reasons": unresolved_reasons,
-                }
-            )
-            continue
-
-        if len(resolved_legs) < 2:
-            single_swap_tx_hashes.add(tx_hash)
-            continue
-
-        chain_ok = all(
-            resolved_legs[i]["token_out"] == resolved_legs[i + 1]["token_in"]
-            for i in range(len(resolved_legs) - 1)
-        )
-        if not chain_ok:
-            path_incomplete_events.append(
-                {
-                    "tx_hash": tx_hash,
-                    "block_number": block_number,
-                    "total_swap_logs": len(steps),
-                    "resolved_leg_count": len(resolved_legs),
-                    "reasons": ["CHAIN_DISCONTINUITY_LIKELY_UNCAPTURED_VENUE"],
-                }
-            )
-            continue
-
-        if resolved_legs[0]["token_in"] != resolved_legs[-1]["token_out"]:
-            not_closed_loop_tx_hashes.add(tx_hash)
-            continue
-
-        # -------------------------------------------------------------
-        # R15-BSCSTRICT round 2 (主审 receipt-verified root cause fix):
-        # chain_ok above only checks token_out[i] == token_in[i+1] -- it never
-        # checks that the AMOUNT leg i+1 consumes is actually what leg i
-        # produced, and it never excludes a "loop" that is really just a
-        # buy-then-sell inside a single pool. Both were proven, with real
-        # transaction receipts, to misclassify non-arbitrage tx as CLOSED_LOOP:
-        #   - 0xccb22e51...: a user bought 956,413 tokens with 2.566 WBNB via a
-        #     router, then sold only 4.78 of them back in the SAME pool as an
-        #     unrelated honeypot/rug probe. token_in==token_out (WBNB) so the
-        #     old code called it a closed loop worth -1,996.85 USD.
-        #   - 0x807bdab6...: a real arbitrage tx whose two PancakeV3 legs
-        #     (pools 0x172fcd41.../0x6701b287...) are outside the HTTP
-        #     whitelist and were never captured; the remaining UniV3 leg
-        #     (0.562 WBNB->0.284 X) and V2 leg (0.00075 X->WBNB) do NOT
-        #     represent the same trade (huge amount gap) but chain_ok still
-        #     accepted them as one loop worth -436.32 USD.
-        # amount_continuity_ratios[i] = leg[i+1].amount_in / leg[i].amount_out
-        # (both sides are the same token by chain_ok, so decimals cancel and
-        # the raw-integer ratio is exact). A ratio must land in
-        # [continuity_ratio_min, continuity_ratio_max] (default 0.95 .. 1+1e-9)
-        # -- the 0.95 floor is deliberately loose so a legitimate
-        # transfer-tax/deflationary token (leg i+1 receives slightly less than
-        # leg i sent) is NOT misclassified as a fabricated loop; the samples
-        # with ratio < 0.999 are additionally counted separately
-        # (amount_discontinuity_ratio_lt_0999_count) since 0.95-0.999 is a
-        # wide enough band that some of it may still be tax-explainable and
-        # deserves manual review rather than blanket trust either way.
-        # same_pool_roundtrip is true iff every leg in the loop uses the exact
-        # same pool address (the 0xccb22e51 pattern above) -- a documented,
-        # narrower definition than "any repeated pool anywhere in a >=3-leg
-        # loop", which this check does NOT catch (see module limitations).
-        # -------------------------------------------------------------
-        amount_ratios: List[Optional[float]] = []
-        for i in range(len(resolved_legs) - 1):
-            prev_out = resolved_legs[i]["amount_out"]
-            if prev_out:
-                amount_ratios.append(resolved_legs[i + 1]["amount_in"] / prev_out)
-            else:
-                amount_ratios.append(None)
-        amount_discontinuity = any(
-            (r is None or r < continuity_ratio_min or r > continuity_ratio_max) for r in amount_ratios
-        )
-        same_pool_roundtrip = len({leg["pool"] for leg in resolved_legs}) == 1
-
-        if amount_discontinuity or same_pool_roundtrip:
-            integrity_reasons = []
-            if same_pool_roundtrip:
-                integrity_reasons.append("SAME_POOL_ROUNDTRIP")
-            if amount_discontinuity:
-                integrity_reasons.append("AMOUNT_DISCONTINUITY")
-            loop_integrity_rejected_events.append(
-                {
-                    "tx_hash": tx_hash,
-                    "block_number": block_number,
-                    "leg_count": len(resolved_legs),
-                    "pools": [leg["pool"] for leg in resolved_legs],
-                    "reasons": integrity_reasons,
-                    "ratios": [round(r, 6) if r is not None else None for r in amount_ratios],
-                }
-            )
-            for reason in integrity_reasons:
-                loop_integrity_reason_counts[reason] += 1
-            if amount_discontinuity and any(r is not None and r < 0.999 for r in amount_ratios):
-                amount_discontinuity_ratio_lt_0999_count += 1
-            continue
-
-        # CLOSED LOOP.
-        first_leg = resolved_legs[0]
-        last_leg = resolved_legs[-1]
-        start_token = first_leg["token_in"]
-        profit_raw = last_leg["amount_out"] - first_leg["amount_in"]
-
-        meta_first = pool_meta.get(first_leg["pool"], {})
-        if start_token == meta_first.get("token0", "").lower():
-            token_dec = meta_first.get("token0_decimals", 18) or 18
-            token_sym = meta_first.get("token0_symbol") or ""
-        else:
-            token_dec = meta_first.get("token1_decimals", 18) or 18
-            token_sym = meta_first.get("token1_symbol") or ""
-
-        profit_token = profit_raw / (10 ** token_dec)
-
-        initiator = (first_leg.get("to") or first_leg.get("sender") or "unknown").lower()
-        initiator_role = "to/recipient" if first_leg.get("to") else ("sender" if first_leg.get("sender") else "unknown")
-
-        venue_path = "->".join(leg["venue"] for leg in resolved_legs)
-
-        # R15-BSCSTRICT round 3: actor net-position accounting. profit_raw
-        # above only looks at start_token's first-in/last-out -- it misses
-        # profit left sitting in a MIDDLE token of the loop (proven on tx
-        # 0x687823e5...: buys X with USDT then sells X back for slightly
-        # less USDT than started with -- start_token is X, whose own net
-        # delta is ~0, so old profit_raw reports ~nothing, but the actor's
-        # real P&L is the USDT shortfall/surplus). net_positions sums
-        # Sum(amount_out) - Sum(amount_in) PER TOKEN across every leg of the
-        # loop, so it captures P&L in whichever token(s) it actually settled
-        # in, not just start_token. Only non-zero-net tokens are kept (a
-        # token that nets to exactly 0 raw contributes nothing and needs no
-        # price). Decimals/symbol are taken from whichever leg's pool_meta
-        # entry it first appears in (V2/V3: the pool itself; V4/Infinity:
-        # the pool_id-keyed entry) -- the same source profit_token already uses.
-        net_positions_raw: Dict[str, int] = defaultdict(int)
-        net_positions_meta: Dict[str, Tuple[int, str]] = {}
-        for leg in resolved_legs:
-            net_positions_raw[leg["token_in"]] -= leg["amount_in"]
-            net_positions_raw[leg["token_out"]] += leg["amount_out"]
-            leg_pool_meta = pool_meta.get(leg["pool"], {})
-            for tok in (leg["token_in"], leg["token_out"]):
-                if tok in net_positions_meta:
-                    continue
-                if tok == (leg_pool_meta.get("token0") or "").lower():
-                    net_positions_meta[tok] = (leg_pool_meta.get("token0_decimals", 18) or 18, leg_pool_meta.get("token0_symbol") or "")
-                elif tok == (leg_pool_meta.get("token1") or "").lower():
-                    net_positions_meta[tok] = (leg_pool_meta.get("token1_decimals", 18) or 18, leg_pool_meta.get("token1_symbol") or "")
-                else:
-                    net_positions_meta[tok] = (18, "")
-        net_positions = {
-            tok: {
-                "raw": raw,
-                "decimals": net_positions_meta.get(tok, (18, ""))[0],
-                "symbol": net_positions_meta.get(tok, (18, ""))[1],
-                "amount_token": raw / (10 ** net_positions_meta.get(tok, (18, ""))[0]),
-            }
-            for tok, raw in net_positions_raw.items()
-            if raw != 0
-        }
-
-        # R15-BSCSTRICT: counterparty-containment classification (see module
-        # docstring). Computed for every closed-loop candidate; an impersonated
-        # quote-token start_token overrides the counterparty verdict to REJECTED
-        # regardless of what the counterparty check itself found, since a
-        # mispriced-as-anchor sample must never surface as STRICT/LOOSE profit.
-        strict = classify_strict_counterparty(resolved_legs)
-        canonical_addr_for_symbol = canonical_symbol_to_addr.get((token_sym or "").upper())
-        if canonical_addr_for_symbol is not None and canonical_addr_for_symbol != start_token:
-            strict = {
-                "strict_verdict": "REJECTED",
-                "strict_reject_reason": "IMPERSONATED_QUOTE_TOKEN",
-                "strict_reason": (
-                    f"start_token symbol '{token_sym}' collides with configured quote-token symbol "
-                    f"but address {start_token} != configured {canonical_addr_for_symbol}; scam/impersonating token, not the real anchor."
-                ),
-                "evidence_level": "POOL_META_SYMBOL_VS_CONFIGURED_ADDRESS",
-                "counterparty_evidence": strict.get("counterparty_evidence", []),
-                "actor": strict.get("actor"),
-            }
-
-        closed_loop_events.append(
-            {
-                "tx_hash": tx_hash,
-                "block_number": block_number,
-                "leg_count": len(resolved_legs),
-                "venue_path": venue_path,
-                "start_token": start_token,
-                "start_token_symbol": token_sym,
-                "profit_raw": profit_raw,
-                "profit_token": profit_token,
-                "initiator_approx": initiator,
-                "initiator_approx_role": initiator_role,
-                "initiator_approx_note": "tx.to not captured (logs-only stream); approximated from first leg's to/sender",
-                "pools": [leg["pool"] for leg in resolved_legs],
-                "strict_verdict": strict["strict_verdict"],
-                "strict_reject_reason": strict["strict_reject_reason"],
-                "strict_reason": strict["strict_reason"],
-                "evidence_level": strict["evidence_level"],
-                "counterparty_evidence": strict["counterparty_evidence"],
-                "strict_actor": strict.get("actor"),
-                "net_positions": net_positions,
-            }
-        )
-
-      # End of this chunk's tx loop: fold its sandwich count into the
-      # running total (exact, since blocks never span chunks) and free this
-      # chunk's logs before the outer loop moves on to the next one.
-      sandwich_candidates += _count_sandwiches(chunk_logs_by_block)
-      del chunk_logs_by_tx, logs_to_settle, chunk_logs_by_block, _chunk_headers
-
-    # -------------------------------------------------------------------
-    # R15-BSCSTRICT round 7: cross-chunk-boundary tx detection (see
-    # the per-chunk loop's comments above). A tx_hash classified in MORE than
-    # one chunk was seen with only a partial leg list each time -- neither
-    # partial classification can be trusted, so every such tx_hash is
-    # explicitly excluded from every category below (never silently kept
-    # under a possibly-wrong verdict, never silently dropped without being
-    # counted).
-    # -------------------------------------------------------------------
-    cross_chunk_split_tx_hashes = {h for h, c in tx_hash_category_count.items() if c > 1}
-    if cross_chunk_split_tx_hashes:
-        closed_loop_events = [e for e in closed_loop_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
-        path_incomplete_events = [e for e in path_incomplete_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
-        loop_integrity_rejected_events = [e for e in loop_integrity_rejected_events if e["tx_hash"] not in cross_chunk_split_tx_hashes]
-    not_closed_loop_count = len(not_closed_loop_tx_hashes - cross_chunk_split_tx_hashes)
-    single_swap_count = len(single_swap_tx_hashes - cross_chunk_split_tx_hashes)
-
-    # -------------------------------------------------------------------
     # WBNB/USD conversion: pick the pool with the most trade samples as source.
-    # -------------------------------------------------------------------
     wbnb_pricing: Dict[str, Any] = {"status": "UNPRICED", "reason": None}
     wbnb_median_price: Optional[float] = None
     wbnb_source_pool: Optional[str] = None
@@ -1164,15 +825,7 @@ def compute_realized_arb(
     else:
         wbnb_pricing["reason"] = "NO_WBNB_STABLE_TRADE_OBSERVED_IN_WINDOW"
 
-    # -------------------------------------------------------------------
-    # R15-BSCSTRICT round 4: finalize the zero-RPC price-backfill index. Only
-    # now (after wbnb_median_price is known) can WBNB-denominated samples be
-    # converted to USD. A pool only qualifies as a backfill source if its
-    # cumulative quote-side notional across the WHOLE window is
-    # >= backfill_min_pool_notional_usd (default 1000 USD) -- this is
-    # deliberately checked on TOTAL window volume, not per-sample, so a
-    # single large wash trade in an otherwise-dead pool cannot qualify it.
-    # -------------------------------------------------------------------
+    # Finalize the zero-RPC price-backfill index upfront.
     pool_quote_notional_usd: Dict[str, float] = {}
     for pool_addr, raw_notional in pool_quote_notional_raw.items():
         kind = pool_quote_kind.get(pool_addr)
@@ -1199,12 +852,40 @@ def compute_realized_arb(
             else:
                 continue
             token_price_index[token_tok].append((block_number, price_usd, pool_addr))
+    # KNOWN, ACCEPTED DIVERGENCE (rev73 review, documented rather than "fixed" --
+    # see below for why): _backfill_price()'s bisect_right() lookup picks exactly
+    # one sample per (token, target_block) tie via this stable sort, so WHICH
+    # same-block sample wins depends on token_price_index[token]'s insertion
+    # order. The pre-chunking implementation collected these samples inline
+    # during the per-tx-hash Pass 2 loop (grouped by tx, each tx's own legs
+    # sorted by (transactionIndex, logIndex)); this Pass 0 collects them via a
+    # single line-by-line scan of the raw segment files instead (required so
+    # this pass never buffers per-tx state across the whole window -- the very
+    # unbounded-memory pattern this rewrite fixes), which orders same-block
+    # samples differently whenever a block's logs interleave multiple tx's
+    # legs. Verified on real 2026-09-24 data: identical for chunk_size=999 and
+    # chunk_size=2 (so this is NOT a chunking-boundary effect -- Pass 0 is a
+    # single whole-window pass regardless of --chunk-size), same
+    # closed_loop_count/strict_count/every classification count as the
+    # pre-chunking implementation, with only a handful of STRICT/REJECTED
+    # gross_profit_usd_before_gas / hourly USD sums differing by
+    # ~1e-5-1e-3 out of ~100 (~1e-7-1e-5 relative) and a few events_sample[i]
+    # backfill pricing_source entries naming a different (also-qualifying)
+    # source pool. An earlier version of this fix tried a deterministic
+    # secondary sort key (block, pool_addr): it did not reduce the divergence
+    # from the pre-chunking implementation (confirmed: it moved
+    # strict.gross_profit_usd_before_gas from a 3e-5 to a 1.3e-3 absolute
+    # delta) since insertion order here was already fully deterministic and
+    # chunk-size-independent -- there was no actual non-determinism to fix,
+    # only a different, equally-arbitrary tie-break versus old code's
+    # incidental tx-grouped one. True bit-for-bit equivalence would require
+    # this pass to buffer per-tx state across the whole window, which is
+    # exactly the memory blow-up --chunk-size/--max-rss-mb exist to prevent;
+    # left as a known limitation rather than papered over.
     for token_tok in token_price_index:
         token_price_index[token_tok].sort(key=lambda x: x[0])
 
     def _backfill_price(token: str, target_block: Optional[int]) -> Tuple[Optional[float], Optional[Dict[str, Any]]]:
-        """Same-block-or-most-recent-PRIOR lookup only (never a future block,
-        which would be look-ahead bias) in a qualifying pool's price samples."""
         if target_block is None:
             return None, None
         samples = token_price_index.get(token)
@@ -1222,19 +903,9 @@ def compute_realized_arb(
             "pool_window_notional_usd": round(pool_quote_notional_usd.get(pool_addr, 0.0), 2),
         }
 
-    # -------------------------------------------------------------------
-    # Price each closed-loop event's profit into USD where possible.
-    # -------------------------------------------------------------------
     def _price_amount(
         token: str, amount_token: float, block_number: Optional[int] = None
     ) -> Tuple[Optional[float], str, Optional[str], Optional[Dict[str, Any]]]:
-        """Shared address-only (never symbol-only) pricing rule, used for both
-        the legacy start-token-only profit_usd and the round-3 net_profit_usd.
-        Classifies `token` against the CANONICAL (configured-address-only)
-        wbnb_addr/usd_stable_addrs sets, not quote_tokens_map's symbol field
-        (which can label an unrelated scam token "WBNB"/"USDT"). Falls back to
-        the round-4 zero-RPC backfill index (see above) only for a token that
-        is neither a configured quote token itself nor a mispriced anchor."""
         if token in usd_stable_addrs:
             q_info = (quote_tokens_map or {}).get(token, {})
             price_usd = float(q_info.get("price_usd", 1.0) or 1.0)
@@ -1251,87 +922,469 @@ def compute_realized_arb(
             return round(amount_token * backfill_price, 6), "PRICED", None, backfill_source
         return None, "UNPRICED", "TOKEN_NOT_IN_QUOTE_CONFIG_NO_QUALIFYING_BACKFILL_POOL", None
 
+    # Running state & aggregates across chunks (bounding memory to in-flight carryover state only).
+    closed_loop_candidate_count = 0
+    closed_loop_events_sample: List[Dict[str, Any]] = []
     priced_usd: List[float] = []
     net_priced_usd: List[float] = []
-    for ev in closed_loop_events:
-        # Legacy field (round 1/2): start_token's first-in/last-out only.
-        profit_usd, pricing_status, pricing_reason, profit_pricing_source = _price_amount(
-            ev["start_token"], ev["profit_token"], ev.get("block_number")
-        )
-        ev["profit_usd"] = profit_usd
-        ev["pricing_status"] = pricing_status
-        ev["pricing_reason"] = pricing_reason
-        ev["pricing_source"] = profit_pricing_source
-        ev["gas_accounting"] = "GROSS_BEFORE_GAS"
-        if profit_usd is not None:
-            priced_usd.append(profit_usd)
+    path_incomplete_count = 0
+    incomplete_reason_counts: Counter = Counter()
+    path_incomplete_events_sample: List[Dict[str, Any]] = []
+    not_closed_loop_count = 0
+    single_swap_count = 0
+    loop_integrity_reason_counts: Counter = Counter()
+    amount_discontinuity_ratio_lt_0999_count = 0
+    loop_integrity_rejected_events_sample: List[Dict[str, Any]] = []
+    sandwich_candidates = 0
+    rejection_reason_counts: Counter = Counter()
+    venue_combo_counts: Counter = Counter()
+    initiator_counter: Counter = Counter()
+    initiator_profit_usd: Dict[str, float] = defaultdict(float)
+    strict_initiator_counter: Counter = Counter()
+    strict_first_pool_counter: Counter = Counter()
+    strict_hourly: Dict[str, Dict[str, Any]] = {}
+    tier_counts: Dict[str, int] = {"STRICT": 0, "LOOSE": 0, "REJECTED": 0}
+    tier_net_priced_count: Dict[str, int] = {"STRICT": 0, "LOOSE": 0, "REJECTED": 0}
+    tier_net_profit_sum: Dict[str, float] = {"STRICT": 0.0, "LOOSE": 0.0, "REJECTED": 0.0}
+    tier_legacy_priced_count: Dict[str, int] = {"STRICT": 0, "LOOSE": 0, "REJECTED": 0}
+    tier_legacy_profit_sum: Dict[str, float] = {"STRICT": 0.0, "LOOSE": 0.0, "REJECTED": 0.0}
 
-        # R15-BSCSTRICT round 3: net_profit_usd (primary field) -- sums EVERY
-        # token the loop nets a non-zero position in, priced independently.
-        # Anti-falsification: if ANY non-zero-net token can't be priced, the
-        # total is reported UNPRICED (None), never silently summed from only
-        # the tokens that happen to be priced -- see unpriced_tokens below.
-        net_token_breakdown = []
-        net_unpriced_tokens = []
-        all_priced = True
-        net_sum = 0.0
-        for tok, pos in ev["net_positions"].items():
-            usd, status, reason, source = _price_amount(tok, pos["amount_token"], ev.get("block_number"))
-            net_token_breakdown.append({
-                "token": tok, "symbol": pos["symbol"], "amount_token": round(pos["amount_token"], 10),
-                "usd": usd, "pricing_status": status, "pricing_reason": reason, "pricing_source": source,
-            })
-            if status == "PRICED":
-                net_sum += usd
-            else:
-                all_priced = False
-                net_unpriced_tokens.append({"token": tok, "symbol": pos["symbol"], "reason": reason})
+    # Tracking for cross-chunk splits and residual rollback:
+    settled_tx_record: Dict[str, Tuple[str, Any]] = {}
+    cross_chunk_split_tx_hashes: Set[str] = set()
 
-        if net_token_breakdown and all_priced:
-            net_profit_usd = round(net_sum, 6)
-            net_pricing_status = "PRICED"
-            net_pricing_reason = None
-            net_priced_usd.append(net_profit_usd)
-        elif not net_token_breakdown:
-            # every leg's token nets to exactly 0 raw -- a real, exact zero,
-            # not "no data": price it as 0.0 rather than reporting UNPRICED.
-            net_profit_usd = 0.0
-            net_pricing_status = "PRICED"
-            net_pricing_reason = None
-            net_priced_usd.append(net_profit_usd)
+    segment_reports: List[Dict[str, Any]] = []
+    carryover_logs_by_tx: Dict[str, List[Dict[str, Any]]] = {}
+    num_chunk_starts = list(range(0, len(segment_files), chunk_size))
+
+    aborted_due_to_max_rss = False
+    abort_rss_mb = 0.0
+
+    for chunk_pos, chunk_start in enumerate(num_chunk_starts):
+        is_last_chunk = chunk_pos == len(num_chunk_starts) - 1
+        chunk_files = segment_files[chunk_start : chunk_start + chunk_size]
+        _chunk_headers, chunk_logs_by_tx, chunk_reports = read_segments(chunk_files)
+        segment_reports.extend(chunk_reports)
+
+        if carryover_logs_by_tx:
+            merged_logs: Dict[str, List[Dict[str, Any]]] = {}
+            for h, prior_logs in carryover_logs_by_tx.items():
+                merged_logs[h] = prior_logs + chunk_logs_by_tx.pop(h, [])
+            merged_logs.update(chunk_logs_by_tx)
+            chunk_logs_by_tx = merged_logs
+            carryover_logs_by_tx = {}
+
+        if is_last_chunk:
+            logs_to_settle = chunk_logs_by_tx
         else:
-            net_profit_usd = None
-            net_pricing_status = "UNPRICED"
-            names = ", ".join(sorted({u["symbol"] or u["token"] for u in net_unpriced_tokens}))
-            net_pricing_reason = f"无法折算，原因是以下币种缺少定价: {names}"
+            tx_block: Dict[str, int] = {
+                h: _hex_or_int(logs[0].get("blockNumber")) for h, logs in chunk_logs_by_tx.items()
+            }
+            max_block_this_chunk = max(tx_block.values()) if tx_block else 0
+            settle_threshold = max_block_this_chunk - carryover_blocks
+            logs_to_settle = {}
+            for h, logs in chunk_logs_by_tx.items():
+                if tx_block[h] <= settle_threshold:
+                    logs_to_settle[h] = logs
+                else:
+                    carryover_logs_by_tx[h] = logs
 
-        ev["net_profit_usd"] = net_profit_usd
-        ev["net_pricing_status"] = net_pricing_status
-        ev["net_pricing_reason"] = net_pricing_reason
-        ev["net_token_breakdown"] = net_token_breakdown
-        ev["net_unpriced_tokens"] = net_unpriced_tokens
+        chunk_logs_by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
 
-    n_closed = len(closed_loop_events)
-    n_incomplete = len(path_incomplete_events)
+        for tx_hash, tx_logs in logs_to_settle.items():
+            # Check for cross-chunk split
+            if tx_hash in cross_chunk_split_tx_hashes:
+                continue
+            if tx_hash in settled_tx_record:
+                # Already settled in a prior chunk! Mark as cross-chunk split and rollback previous verdict
+                cross_chunk_split_tx_hashes.add(tx_hash)
+                prev_cat, prev_meta = settled_tx_record[tx_hash]
+                if prev_cat == "SINGLE_SWAP":
+                    single_swap_count -= 1
+                    rejection_reason_counts["SINGLE_SWAP"] -= 1
+                elif prev_cat == "NOT_CLOSED_LOOP":
+                    not_closed_loop_count -= 1
+                    rejection_reason_counts["NOT_CLOSED_LOOP"] -= 1
+                elif prev_cat == "PATH_INCOMPLETE":
+                    path_incomplete_count -= 1
+                    for r in prev_meta["reasons"]:
+                        incomplete_reason_counts[r] -= 1
+                        rejection_reason_counts[f"PATH_INCOMPLETE:{r}"] -= 1
+                    path_incomplete_events_sample = [e for e in path_incomplete_events_sample if e["tx_hash"] != tx_hash]
+                elif prev_cat == "LOOP_INTEGRITY":
+                    for r in prev_meta["reasons"]:
+                        loop_integrity_reason_counts[r] -= 1
+                        rejection_reason_counts[r] -= 1
+                    if prev_meta.get("lt_0999"):
+                        amount_discontinuity_ratio_lt_0999_count -= 1
+                    loop_integrity_rejected_events_sample = [e for e in loop_integrity_rejected_events_sample if e["tx_hash"] != tx_hash]
+                elif prev_cat == "CLOSED_LOOP":
+                    closed_loop_candidate_count -= 1
+                    verdict = prev_meta["verdict"]
+                    tier_counts[verdict] -= 1
+                    if prev_meta.get("profit_usd") is not None:
+                        pu = prev_meta["profit_usd"]
+                        try:
+                            priced_usd.remove(pu)
+                        except ValueError:
+                            pass
+                        tier_legacy_priced_count[verdict] -= 1
+                        tier_legacy_profit_sum[verdict] -= pu
+                        initiator_profit_usd[prev_meta["initiator"]] -= pu
+                    if prev_meta.get("net_profit_usd") is not None:
+                        npu = prev_meta["net_profit_usd"]
+                        try:
+                            net_priced_usd.remove(npu)
+                        except ValueError:
+                            pass
+                        tier_net_priced_count[verdict] -= 1
+                        tier_net_profit_sum[verdict] -= npu
+                    if verdict == "REJECTED" and prev_meta.get("reject_reason"):
+                        rejection_reason_counts[prev_meta["reject_reason"]] -= 1
+                    if verdict == "STRICT":
+                        strict_initiator_counter[prev_meta["initiator"]] -= 1
+                        if prev_meta.get("first_pool"):
+                            strict_first_pool_counter[prev_meta["first_pool"]] -= 1
+                        hour_key = prev_meta.get("hour_key")
+                        if hour_key in strict_hourly:
+                            strict_hourly[hour_key]["strict_count"] -= 1
+                            if prev_meta.get("net_profit_usd") is None:
+                                strict_hourly[hour_key]["unpriced_count"] -= 1
+                            elif prev_meta["net_profit_usd"] > 0:
+                                strict_hourly[hour_key]["positive_count"] -= 1
+                                strict_hourly[hour_key]["positive_profit_usd_sum"] = round(
+                                    strict_hourly[hour_key]["positive_profit_usd_sum"] - prev_meta["net_profit_usd"], 6
+                                )
+                    venue_combo_counts[prev_meta["venue_path"]] -= 1
+                    initiator_counter[prev_meta["initiator"]] -= 1
+                    closed_loop_events_sample = [e for e in closed_loop_events_sample if e["tx_hash"] != tx_hash]
+                continue
 
-    # -------------------------------------------------------------------
-    # R15-BSCSTRICT: STRICT / LOOSE / REJECTED tier aggregation.
-    # -------------------------------------------------------------------
+            tx_logs_sorted = sorted(
+                tx_logs,
+                key=lambda l: (_hex_or_int(l.get("transactionIndex")), _hex_or_int(l.get("logIndex"))),
+            )
+            steps: List[Tuple[Optional[Dict[str, Any]], Optional[str], Dict[str, Any]]] = []
+            for l in tx_logs_sorted:
+                p_ev = parse_event_log(l)
+                if not p_ev or p_ev.get("event_name") not in SWAP_EVENT_NAMES:
+                    continue
+                leg, reason = build_leg(p_ev, pool_meta)
+                steps.append((leg, reason, p_ev))
+                chunk_logs_by_block[p_ev.get("block_number", 0)].append(p_ev)
+
+            if not steps:
+                continue
+
+            block_number = steps[0][2].get("block_number")
+            unresolved_reasons = sorted({reason for leg, reason, _ in steps if reason is not None})
+            resolved_legs = [leg for leg, reason, _ in steps if leg is not None]
+
+            if unresolved_reasons:
+                path_incomplete_count += 1
+                for r in unresolved_reasons:
+                    incomplete_reason_counts[r] += 1
+                    rejection_reason_counts[f"PATH_INCOMPLETE:{r}"] += 1
+                if len(path_incomplete_events_sample) < 200:
+                    path_incomplete_events_sample.append(
+                        {
+                            "tx_hash": tx_hash,
+                            "block_number": block_number,
+                            "total_swap_logs": len(steps),
+                            "resolved_leg_count": len(resolved_legs),
+                            "reasons": unresolved_reasons,
+                        }
+                    )
+                settled_tx_record[tx_hash] = ("PATH_INCOMPLETE", {"reasons": unresolved_reasons})
+                continue
+
+            if len(resolved_legs) < 2:
+                single_swap_count += 1
+                rejection_reason_counts["SINGLE_SWAP"] += 1
+                settled_tx_record[tx_hash] = ("SINGLE_SWAP", None)
+                continue
+
+            chain_ok = all(
+                resolved_legs[i]["token_out"] == resolved_legs[i + 1]["token_in"]
+                for i in range(len(resolved_legs) - 1)
+            )
+            if not chain_ok:
+                path_incomplete_count += 1
+                chain_reasons = ["CHAIN_DISCONTINUITY_LIKELY_UNCAPTURED_VENUE"]
+                incomplete_reason_counts["CHAIN_DISCONTINUITY_LIKELY_UNCAPTURED_VENUE"] += 1
+                rejection_reason_counts["PATH_INCOMPLETE:CHAIN_DISCONTINUITY_LIKELY_UNCAPTURED_VENUE"] += 1
+                if len(path_incomplete_events_sample) < 200:
+                    path_incomplete_events_sample.append(
+                        {
+                            "tx_hash": tx_hash,
+                            "block_number": block_number,
+                            "total_swap_logs": len(steps),
+                            "resolved_leg_count": len(resolved_legs),
+                            "reasons": chain_reasons,
+                        }
+                    )
+                settled_tx_record[tx_hash] = ("PATH_INCOMPLETE", {"reasons": chain_reasons})
+                continue
+
+            if resolved_legs[0]["token_in"] != resolved_legs[-1]["token_out"]:
+                not_closed_loop_count += 1
+                rejection_reason_counts["NOT_CLOSED_LOOP"] += 1
+                settled_tx_record[tx_hash] = ("NOT_CLOSED_LOOP", None)
+                continue
+
+            amount_ratios: List[Optional[float]] = []
+            for i in range(len(resolved_legs) - 1):
+                prev_out = resolved_legs[i]["amount_out"]
+                if prev_out:
+                    amount_ratios.append(resolved_legs[i + 1]["amount_in"] / prev_out)
+                else:
+                    amount_ratios.append(None)
+            amount_discontinuity = any(
+                (r is None or r < continuity_ratio_min or r > continuity_ratio_max) for r in amount_ratios
+            )
+            same_pool_roundtrip = len({leg["pool"] for leg in resolved_legs}) == 1
+
+            if amount_discontinuity or same_pool_roundtrip:
+                integrity_reasons = []
+                if same_pool_roundtrip:
+                    integrity_reasons.append("SAME_POOL_ROUNDTRIP")
+                if amount_discontinuity:
+                    integrity_reasons.append("AMOUNT_DISCONTINUITY")
+                is_lt_0999 = amount_discontinuity and any(r is not None and r < 0.999 for r in amount_ratios)
+                for reason in integrity_reasons:
+                    loop_integrity_reason_counts[reason] += 1
+                    rejection_reason_counts[reason] += 1
+                if is_lt_0999:
+                    amount_discontinuity_ratio_lt_0999_count += 1
+                if len(loop_integrity_rejected_events_sample) < 200:
+                    loop_integrity_rejected_events_sample.append(
+                        {
+                            "tx_hash": tx_hash,
+                            "block_number": block_number,
+                            "leg_count": len(resolved_legs),
+                            "pools": [leg["pool"] for leg in resolved_legs],
+                            "reasons": integrity_reasons,
+                            "ratios": [round(r, 6) if r is not None else None for r in amount_ratios],
+                        }
+                    )
+                settled_tx_record[tx_hash] = ("LOOP_INTEGRITY", {"reasons": integrity_reasons, "lt_0999": is_lt_0999})
+                continue
+
+            # CLOSED LOOP
+            first_leg = resolved_legs[0]
+            last_leg = resolved_legs[-1]
+            start_token = first_leg["token_in"]
+            profit_raw = last_leg["amount_out"] - first_leg["amount_in"]
+
+            meta_first = pool_meta.get(first_leg["pool"], {})
+            if start_token == meta_first.get("token0", "").lower():
+                token_dec = meta_first.get("token0_decimals", 18) or 18
+                token_sym = meta_first.get("token0_symbol") or ""
+            else:
+                token_dec = meta_first.get("token1_decimals", 18) or 18
+                token_sym = meta_first.get("token1_symbol") or ""
+
+            profit_token = profit_raw / (10 ** token_dec)
+            initiator = (first_leg.get("to") or first_leg.get("sender") or "unknown").lower()
+            initiator_role = "to/recipient" if first_leg.get("to") else ("sender" if first_leg.get("sender") else "unknown")
+            venue_path = "->".join(leg["venue"] for leg in resolved_legs)
+
+            net_positions_raw: Dict[str, int] = defaultdict(int)
+            net_positions_meta: Dict[str, Tuple[int, str]] = {}
+            for leg in resolved_legs:
+                net_positions_raw[leg["token_in"]] -= leg["amount_in"]
+                net_positions_raw[leg["token_out"]] += leg["amount_out"]
+                leg_pool_meta = pool_meta.get(leg["pool"], {})
+                for tok in (leg["token_in"], leg["token_out"]):
+                    if tok in net_positions_meta:
+                        continue
+                    if tok == (leg_pool_meta.get("token0") or "").lower():
+                        net_positions_meta[tok] = (leg_pool_meta.get("token0_decimals", 18) or 18, leg_pool_meta.get("token0_symbol") or "")
+                    elif tok == (leg_pool_meta.get("token1") or "").lower():
+                        net_positions_meta[tok] = (leg_pool_meta.get("token1_decimals", 18) or 18, leg_pool_meta.get("token1_symbol") or "")
+                    else:
+                        net_positions_meta[tok] = (18, "")
+            net_positions = {
+                tok: {
+                    "raw": raw,
+                    "decimals": net_positions_meta.get(tok, (18, ""))[0],
+                    "symbol": net_positions_meta.get(tok, (18, ""))[1],
+                    "amount_token": raw / (10 ** net_positions_meta.get(tok, (18, ""))[0]),
+                }
+                for tok, raw in net_positions_raw.items()
+                if raw != 0
+            }
+
+            strict = classify_strict_counterparty(resolved_legs)
+            canonical_addr_for_symbol = canonical_symbol_to_addr.get((token_sym or "").upper())
+            if canonical_addr_for_symbol is not None and canonical_addr_for_symbol != start_token:
+                strict = {
+                    "strict_verdict": "REJECTED",
+                    "strict_reject_reason": "IMPERSONATED_QUOTE_TOKEN",
+                    "strict_reason": (
+                        f"start_token symbol '{token_sym}' collides with configured quote-token symbol "
+                        f"but address {start_token} != configured {canonical_addr_for_symbol}; scam/impersonating token, not the real anchor."
+                    ),
+                    "evidence_level": "POOL_META_SYMBOL_VS_CONFIGURED_ADDRESS",
+                    "counterparty_evidence": strict.get("counterparty_evidence", []),
+                    "actor": strict.get("actor"),
+                }
+
+            # Price closed-loop event immediately
+            profit_usd, pricing_status, pricing_reason, profit_pricing_source = _price_amount(
+                start_token, profit_token, block_number
+            )
+            net_token_breakdown = []
+            net_unpriced_tokens = []
+            all_priced = True
+            net_sum = 0.0
+            for tok, pos in net_positions.items():
+                usd, status, reason, source = _price_amount(tok, pos["amount_token"], block_number)
+                net_token_breakdown.append({
+                    "token": tok, "symbol": pos["symbol"], "amount_token": round(pos["amount_token"], 10),
+                    "usd": usd, "pricing_status": status, "pricing_reason": reason, "pricing_source": source,
+                })
+                if status == "PRICED":
+                    net_sum += usd
+                else:
+                    all_priced = False
+                    net_unpriced_tokens.append({"token": tok, "symbol": pos["symbol"], "reason": reason})
+
+            if net_token_breakdown and all_priced:
+                net_profit_usd = round(net_sum, 6)
+                net_pricing_status = "PRICED"
+                net_pricing_reason = None
+            elif not net_token_breakdown:
+                net_profit_usd = 0.0
+                net_pricing_status = "PRICED"
+                net_pricing_reason = None
+            else:
+                net_profit_usd = None
+                net_pricing_status = "UNPRICED"
+                names = ", ".join(sorted({u["symbol"] or u["token"] for u in net_unpriced_tokens}))
+                net_pricing_reason = f"无法折算，原因是以下币种缺少定价: {names}"
+
+            ev = {
+                "tx_hash": tx_hash,
+                "block_number": block_number,
+                "leg_count": len(resolved_legs),
+                "venue_path": venue_path,
+                "start_token": start_token,
+                "start_token_symbol": token_sym,
+                "profit_raw": profit_raw,
+                "profit_token": profit_token,
+                "profit_usd": profit_usd,
+                "pricing_status": pricing_status,
+                "pricing_reason": pricing_reason,
+                "pricing_source": profit_pricing_source,
+                "gas_accounting": "GROSS_BEFORE_GAS",
+                "net_profit_usd": net_profit_usd,
+                "net_pricing_status": net_pricing_status,
+                "net_pricing_reason": net_pricing_reason,
+                "net_token_breakdown": net_token_breakdown,
+                "net_unpriced_tokens": net_unpriced_tokens,
+                "initiator_approx": initiator,
+                "initiator_approx_role": initiator_role,
+                "initiator_approx_note": "tx.to not captured (logs-only stream); approximated from first leg's to/sender",
+                "pools": [leg["pool"] for leg in resolved_legs],
+                "strict_verdict": strict["strict_verdict"],
+                "strict_reject_reason": strict["strict_reject_reason"],
+                "strict_reason": strict["strict_reason"],
+                "evidence_level": strict["evidence_level"],
+                "counterparty_evidence": strict["counterparty_evidence"],
+                "strict_actor": strict.get("actor"),
+                "net_positions": net_positions,
+            }
+
+            # Update running state
+            closed_loop_candidate_count += 1
+            if profit_usd is not None:
+                priced_usd.append(profit_usd)
+            if net_profit_usd is not None:
+                net_priced_usd.append(net_profit_usd)
+
+            verdict = strict["strict_verdict"]
+            tier_counts[verdict] += 1
+            if net_profit_usd is not None:
+                tier_net_priced_count[verdict] += 1
+                tier_net_profit_sum[verdict] += net_profit_usd
+            if profit_usd is not None:
+                tier_legacy_priced_count[verdict] += 1
+                tier_legacy_profit_sum[verdict] += profit_usd
+
+            if verdict == "REJECTED":
+                rejection_reason_counts[strict["strict_reject_reason"]] += 1
+
+            hdr = headers_by_block.get(block_number) if block_number is not None else None
+            ts = _hex_or_int(hdr.get("timestamp")) if hdr else None
+            hour_key = (
+                datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:00:00Z")
+                if ts is not None
+                else "UNKNOWN_BLOCK_TIMESTAMP"
+            )
+
+            if verdict == "STRICT":
+                strict_initiator_counter[initiator] += 1
+                if resolved_legs:
+                    strict_first_pool_counter[first_leg["pool"]] += 1
+                bucket = strict_hourly.setdefault(
+                    hour_key,
+                    {"hour_utc": hour_key, "strict_count": 0, "positive_count": 0, "positive_profit_usd_sum": 0.0, "unpriced_count": 0},
+                )
+                bucket["strict_count"] += 1
+                if net_profit_usd is None:
+                    bucket["unpriced_count"] += 1
+                elif net_profit_usd > 0:
+                    bucket["positive_count"] += 1
+                    bucket["positive_profit_usd_sum"] = round(bucket["positive_profit_usd_sum"] + net_profit_usd, 6)
+
+            venue_combo_counts[venue_path] += 1
+            initiator_counter[initiator] += 1
+            if profit_usd is not None:
+                initiator_profit_usd[initiator] += profit_usd
+
+            if len(closed_loop_events_sample) < events_sample_limit:
+                closed_loop_events_sample.append(ev)
+
+            meta = {
+                "verdict": verdict,
+                "reject_reason": strict.get("strict_reject_reason"),
+                "profit_usd": profit_usd,
+                "net_profit_usd": net_profit_usd,
+                "initiator": initiator,
+                "first_pool": first_leg["pool"] if resolved_legs else None,
+                "venue_path": venue_path,
+                "hour_key": hour_key,
+            }
+            settled_tx_record[tx_hash] = ("CLOSED_LOOP", meta)
+
+        sandwich_candidates += _count_sandwiches(chunk_logs_by_block)
+        del chunk_logs_by_tx, logs_to_settle, chunk_logs_by_block, _chunk_headers
+
+        if max_rss_mb is not None:
+            current_rss = get_current_rss_mb()
+            if current_rss > max_rss_mb:
+                aborted_due_to_max_rss = True
+                abort_rss_mb = current_rss
+                print(
+                    f"[!] Memory limit exceeded: current RSS {current_rss:.2f} MB > limit {max_rss_mb:.2f} MB. "
+                    "Aborting cleanly with partial results."
+                )
+                break
+
+    # Build tier stats
     def _tier_stats(verdict: str) -> Dict[str, Any]:
-        evs = [ev for ev in closed_loop_events if ev["strict_verdict"] == verdict]
-        # Primary (round 3): net-position accounting -- catches profit left in
-        # a middle token, not just start_token's first-in/last-out.
-        net_priced = [ev["net_profit_usd"] for ev in evs if ev.get("net_profit_usd") is not None]
-        # Legacy (round 1/2): start_token-only, kept alongside for comparison.
-        legacy_priced = [ev["profit_usd"] for ev in evs if ev.get("profit_usd") is not None]
+        count = tier_counts[verdict]
+        priced_count = tier_net_priced_count[verdict]
+        legacy_count = tier_legacy_priced_count[verdict]
         return {
             "tier": verdict,
-            "count": len(evs),
-            "priced_count": len(net_priced),
-            "unpriced_count": len(evs) - len(net_priced),
-            "gross_profit_usd_before_gas": round(sum(net_priced), 6) if net_priced else None,
-            "gross_profit_usd_before_gas_start_token_only_legacy": round(sum(legacy_priced), 6) if legacy_priced else None,
-            "legacy_priced_count": len(legacy_priced),
+            "count": count,
+            "priced_count": priced_count,
+            "unpriced_count": count - priced_count,
+            "gross_profit_usd_before_gas": round(tier_net_profit_sum[verdict], 6) if priced_count else None,
+            "gross_profit_usd_before_gas_start_token_only_legacy": round(tier_legacy_profit_sum[verdict], 6) if legacy_count else None,
+            "legacy_priced_count": legacy_count,
             "gas_accounting": "GROSS_BEFORE_GAS",
             "profit_accounting": "NET_ACTOR_POSITION (sum of Sigma(out)-Sigma(in) per token across all legs, each token priced independently; see net_profit_usd)",
         }
@@ -1340,21 +1393,8 @@ def compute_realized_arb(
     loose_stats = _tier_stats("LOOSE")
     rejected_from_closed_stats = _tier_stats("REJECTED")
 
-    # Unified rejection-reason breakdown: pre-STRICT exclusions (NOT_CLOSED_LOOP,
-    # PATH_INCOMPLETE:<reason>, SINGLE_SWAP, SAME_POOL_ROUNDTRIP,
-    # AMOUNT_DISCONTINUITY) plus STRICT-stage rejections
-    # (COUNTERPARTY_EXTERNAL_SWAP_PARTY, IMPERSONATED_QUOTE_TOKEN).
-    rejection_reason_counts: Counter = Counter()
     rejection_reason_counts["NOT_CLOSED_LOOP"] = not_closed_loop_count
     rejection_reason_counts["SINGLE_SWAP"] = single_swap_count
-    for ev in path_incomplete_events:
-        for r in ev["reasons"]:
-            rejection_reason_counts[f"PATH_INCOMPLETE:{r}"] += 1
-    for reason, cnt in loop_integrity_reason_counts.items():
-        rejection_reason_counts[reason] += cnt
-    for ev in closed_loop_events:
-        if ev["strict_verdict"] == "REJECTED":
-            rejection_reason_counts[ev["strict_reject_reason"]] += 1
 
     loop_integrity = {
         "methodology": (
@@ -1373,19 +1413,14 @@ def compute_realized_arb(
         "same_pool_roundtrip_count": loop_integrity_reason_counts.get("SAME_POOL_ROUNDTRIP", 0),
         "amount_discontinuity_count": loop_integrity_reason_counts.get("AMOUNT_DISCONTINUITY", 0),
         "amount_discontinuity_ratio_lt_0999_count": amount_discontinuity_ratio_lt_0999_count,
-        "rejected_events_sample": loop_integrity_rejected_events[:200],
+        "rejected_events_sample": loop_integrity_rejected_events_sample[:200],
     }
 
-    # Concentration within STRICT: top-1 share by initiator_approx and by
-    # first-leg pool address.
-    strict_events = [ev for ev in closed_loop_events if ev["strict_verdict"] == "STRICT"]
-
-    def _top1_share(key_fn) -> Dict[str, Any]:
-        n = len(strict_events)
+    # Concentration within STRICT
+    def _top1_share_from_counter(counter: Counter, n: int) -> Dict[str, Any]:
         if n == 0:
             return {"n": 0, "top1_key": None, "top1_count": 0, "top1_share": None, "status": "DEGENERATE (n=0)"}
-        counts: Counter = Counter(key_fn(ev) for ev in strict_events)
-        top_key, top_count = counts.most_common(1)[0]
+        top_key, top_count = counter.most_common(1)[0]
         status = "DEGENERATE" if n < min_strict_samples else "OK"
         return {
             "n": n,
@@ -1396,29 +1431,24 @@ def compute_realized_arb(
         }
 
     strict_concentration = {
-        "by_initiator_approx": _top1_share(lambda ev: ev["initiator_approx"]),
-        "by_first_pool": _top1_share(lambda ev: ev["pools"][0] if ev["pools"] else None),
+        "by_initiator_approx": _top1_share_from_counter(strict_initiator_counter, strict_stats["count"]),
+        "by_first_pool": _top1_share_from_counter(strict_first_pool_counter, strict_stats["count"]),
     }
 
-    # Hourly (UTC) positive-profit distribution within STRICT.
-    strict_hourly: Dict[str, Dict[str, Any]] = {}
-    for ev in strict_events:
-        bn = ev.get("block_number")
-        hdr = headers_by_block.get(bn) if bn is not None else None
-        ts = _hex_or_int(hdr.get("timestamp")) if hdr else None
-        if ts is None:
-            hour_key = "UNKNOWN_BLOCK_TIMESTAMP"
-        else:
-            hour_key = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:00:00Z")
-        bucket = strict_hourly.setdefault(hour_key, {"hour_utc": hour_key, "strict_count": 0, "positive_count": 0, "positive_profit_usd_sum": 0.0, "unpriced_count": 0})
-        bucket["strict_count"] += 1
-        pu = ev.get("net_profit_usd")  # R15-BSCSTRICT round 3: net-position accounting is primary
-        if pu is None:
-            bucket["unpriced_count"] += 1
-        elif pu > 0:
-            bucket["positive_count"] += 1
-            bucket["positive_profit_usd_sum"] = round(bucket["positive_profit_usd_sum"] + pu, 6)
-    strict_hourly_distribution = sorted(strict_hourly.values(), key=lambda b: b["hour_utc"])
+    # KNOWN-DEFECT FIX (rev73 review): a residual cross-chunk-split tx (settled once,
+    # then re-seen with the same tx_hash in a later, non-adjacent chunk beyond the
+    # carryover_blocks margin) rolls its earlier CLOSED_LOOP classification back out
+    # of every running Counter/dict it had touched (rejection_reason_counts,
+    # venue_combo_counts, initiator_counter, strict_hourly's bucket). A rollback
+    # decrements a key to exactly 0 rather than deleting it, so -- unlike the
+    # pre-chunking implementation, which only ever built these structures by
+    # iterating the FINAL, already-filtered event lists (so a zero-count key could
+    # never exist) -- a stray zero-count key/bucket could otherwise leak into
+    # dict()/most_common() output below. Drop any hour bucket whose strict_count
+    # rolled back to <= 0 before it reaches strict_hourly_distribution.
+    strict_hourly_distribution = sorted(
+        (b for b in strict_hourly.values() if b["strict_count"] > 0), key=lambda b: b["hour_utc"]
+    )
 
     strict_tier_degenerate_reasons: List[str] = []
     if strict_stats["count"] < min_strict_samples:
@@ -1449,7 +1479,7 @@ def compute_realized_arb(
         "strict": strict_stats,
         "loose": loose_stats,
         "rejected_from_closed_loop_candidates": rejected_from_closed_stats,
-        "rejection_reason_counts": dict(rejection_reason_counts),
+        "rejection_reason_counts": {k: v for k, v in rejection_reason_counts.items() if v > 0},
         "strict_concentration": strict_concentration,
         "strict_hourly_positive_profit_distribution_usd": strict_hourly_distribution,
         "strict_tier_status": strict_tier_status,
@@ -1461,7 +1491,7 @@ def compute_realized_arb(
         profit_distribution_usd = {
             "status": "PRICED",
             "priced_count": len(priced_usd),
-            "unpriced_count": n_closed - len(priced_usd),
+            "unpriced_count": closed_loop_candidate_count - len(priced_usd),
             "total_profit_usd": round(sum(priced_usd), 6),
             "p50_usd": round(percentile(priced_usd, 50), 6),
             "p90_usd": round(percentile(priced_usd, 90), 6),
@@ -1471,14 +1501,14 @@ def compute_realized_arb(
         }
     else:
         reason_msg = (
-            f"无法折算，原因是无有效闭环套利样本 (n={n_closed})"
-            if n_closed == 0
+            f"无法折算，原因是无有效闭环套利样本 (n={closed_loop_candidate_count})"
+            if closed_loop_candidate_count == 0
             else "无法折算，原因是锚定代币配置表缺失或同窗口内未观测到WBNB/USDT等主池成交价"
         )
         profit_distribution_usd = {
             "status": "UNPRICED",
             "priced_count": 0,
-            "unpriced_count": n_closed,
+            "unpriced_count": closed_loop_candidate_count,
             "total_profit_usd": None,
             "p50_usd": None,
             "p90_usd": None,
@@ -1488,60 +1518,47 @@ def compute_realized_arb(
             "reason": reason_msg,
         }
 
-    # Venue-combination breakdown.
-    venue_combo_counts = Counter(ev["venue_path"] for ev in closed_loop_events)
+    # See the strict_hourly_distribution comment above: a rolled-back cross-chunk-split
+    # tx can leave a stale count<=0 key in venue_combo_counts/initiator_counter, which
+    # the pre-chunking implementation could never produce (it built these Counters
+    # fresh from the final filtered event list). Filter those out here so a
+    # zero/negative-count entry never appears where old code would have shown none.
     venue_combo_breakdown = [
-        {"venue_path": vp, "count": c, "share": round(c / n_closed, 4) if n_closed else 0.0}
+        {"venue_path": vp, "count": c, "share": round(c / closed_loop_candidate_count, 4) if closed_loop_candidate_count else 0.0}
         for vp, c in venue_combo_counts.most_common()
+        if c > 0
     ]
-
-    # PATH_INCOMPLETE reason breakdown.
-    incomplete_reason_counts: Counter = Counter()
-    for ev in path_incomplete_events:
-        for r in ev["reasons"]:
-            incomplete_reason_counts[r] += 1
-
-    # Top-10 by initiator (approximate).
-    initiator_counter: Counter = Counter()
-    initiator_profit_usd: Dict[str, float] = defaultdict(float)
-    for ev in closed_loop_events:
-        initiator_counter[ev["initiator_approx"]] += 1
-        if ev.get("profit_usd") is not None:
-            initiator_profit_usd[ev["initiator_approx"]] += ev["profit_usd"]
 
     top_10_initiators = [
         {
             "address_approx": addr,
             "count": c,
-            "share": round(c / n_closed, 4) if n_closed else 0.0,
+            "share": round(c / closed_loop_candidate_count, 4) if closed_loop_candidate_count else 0.0,
             "profit_usd_total": round(initiator_profit_usd.get(addr, 0.0), 4) if addr in initiator_profit_usd else None,
         }
         for addr, c in initiator_counter.most_common(10)
+        if c > 0
     ]
 
-    # -------------------------------------------------------------------
-    # Sandwich candidates (accumulated per-chunk during Pass 2 above -- see
-    # _count_sandwiches() and the per-chunk call site; blocks never span a
-    # chunk boundary, so this is exact, not an approximation).
-    # -------------------------------------------------------------------
-
-    # -------------------------------------------------------------------
-    # DEGENERATE gating (Anti-Falsification Rule 3).
-    # -------------------------------------------------------------------
     degenerate_reasons: List[str] = []
     if covered_hours < min_coverage_hours:
         degenerate_reasons.append(
             f"covered_hours={covered_hours} < min_coverage_hours={min_coverage_hours} (diff={round(covered_hours - min_coverage_hours, 4)})"
         )
-    if n_closed < min_closed_loops:
+    if closed_loop_candidate_count < min_closed_loops:
         degenerate_reasons.append(
-            f"closed_loop_count={n_closed} < min_closed_loops={min_closed_loops} (diff={n_closed - min_closed_loops})"
+            f"closed_loop_count={closed_loop_candidate_count} < min_closed_loops={min_closed_loops} (diff={closed_loop_candidate_count - min_closed_loops})"
+        )
+    if aborted_due_to_max_rss:
+        degenerate_reasons.append(
+            f"ABORTED_MAX_RSS_EXCEEDED (rss={abort_rss_mb:.2f}MB > limit={max_rss_mb:.2f}MB)"
         )
     overall_status = "DEGENERATE" if degenerate_reasons else "PASS"
+
     summary_statement = (
         f"block_range=[{start_block}..{end_block}] (span={block_span}); covered_hours={covered_hours} "
         f"(continuous intervals, gap_threshold_sec={coverage_gap_threshold_sec}, naive_span_hours={covered_hours_naive_span}); "
-        f"closed_loop_count={n_closed}; path_incomplete_count={n_incomplete}; "
+        f"closed_loop_count={closed_loop_candidate_count}; path_incomplete_count={path_incomplete_count}; "
         f"not_closed_loop_count={not_closed_loop_count}; single_swap_count={single_swap_count}; "
         f"cross_chunk_split_tx_count={len(cross_chunk_split_tx_hashes)}; "
         f"same_pool_roundtrip_count={loop_integrity['same_pool_roundtrip_count']}; "
@@ -1554,7 +1571,7 @@ def compute_realized_arb(
 
     truncated_segments = [s for s in segment_reports if s["truncated"]]
 
-    return {
+    report = {
         "schema_version": "bsc-realized-arb/1.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "overall_status": overall_status,
@@ -1583,17 +1600,17 @@ def compute_realized_arb(
         "strict_tiers": strict_tiers,
         "loop_integrity": loop_integrity,
         "closed_loop_arbitrage": {
-            "candidate_count": n_closed,
+            "candidate_count": closed_loop_candidate_count,
             "gas_accounting": "GROSS_BEFORE_GAS",
             "profit_distribution_usd": profit_distribution_usd,
             "venue_combo_breakdown": venue_combo_breakdown,
             "top_10_initiators_approx": top_10_initiators,
-            "events_sample": closed_loop_events[:events_sample_limit],
+            "events_sample": closed_loop_events_sample[:events_sample_limit],
         },
         "path_incomplete": {
-            "count": n_incomplete,
-            "reason_breakdown": dict(incomplete_reason_counts),
-            "events_sample": path_incomplete_events[:200],
+            "count": path_incomplete_count,
+            "reason_breakdown": {k: v for k, v in incomplete_reason_counts.items() if v > 0},
+            "events_sample": path_incomplete_events_sample[:200],
         },
         "not_closed_loop_count": not_closed_loop_count,
         "single_swap_count": single_swap_count,
@@ -1633,11 +1650,26 @@ def compute_realized_arb(
         },
     }
 
+    if aborted_due_to_max_rss:
+        report["partial_results"] = True
+        report["partial_results_marker"] = True
+        report["aborted_reason"] = f"Peak RSS {abort_rss_mb:.2f} MB exceeded --max-rss-mb={max_rss_mb:.2f} MB limit"
+
+    return report
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="R14-BSCREAL: BSC realized closed-loop arbitrage reconstruction (Zero RPC).")
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
-    parser.add_argument("--pool-meta", default=str(DEFAULT_META_FILE))
+    parser.add_argument(
+        "--pool-meta",
+        default=str(DEFAULT_META_FILE),
+        help=(
+            "Path to pool metadata JSON (default: data/bsc_pool_meta.json). "
+            "NOTE: the fuller pool meta is bsc_pool_meta_v2.json (8860 pools) vs the old 3158-pool file; "
+            "results differ 6–8x in closed_loop_count."
+        ),
+    )
     parser.add_argument("--quote-tokens", default=str(DEFAULT_QUOTE_TOKENS_FILE))
     parser.add_argument("--http-whitelist", default=str(DEFAULT_HTTP_WHITELIST_FILE))
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT_FILE))
@@ -1650,6 +1682,12 @@ def main() -> None:
     parser.add_argument("--backfill-min-pool-notional-usd", type=float, default=DEFAULT_BACKFILL_MIN_POOL_NOTIONAL_USD)
     parser.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE_SEGMENTS, help="Segment files processed per memory-bounded chunk")
     parser.add_argument("--carryover-blocks", type=int, default=DEFAULT_CARRYOVER_BLOCKS, help="Blocks a tx's partial logs wait for late HTTP-polled legs before settling")
+    parser.add_argument(
+        "--max-rss-mb",
+        type=float,
+        default=None,
+        help="Maximum resident set size in MB; aborts cleanly with partial results if exceeded (default: disabled)",
+    )
     parser.add_argument("--segments", nargs="*", help="Explicit sealed segment files to process")
     args = parser.parse_args()
 
@@ -1657,7 +1695,12 @@ def main() -> None:
     segment_files = collect_segment_files(data_dir=data_dir, explicit_segments=args.segments, include_open=False)
     print(f"[*] Found {len(segment_files)} sealed segment file(s) for analysis.")
 
-    pool_meta = load_pool_meta(Path(args.pool_meta))
+    meta_file = Path(args.pool_meta)
+    if meta_file == DEFAULT_META_FILE and not meta_file.exists() and DEFAULT_META_FILE_V2.exists():
+        meta_file = DEFAULT_META_FILE_V2
+    pool_meta = load_pool_meta(meta_file)
+    print(f"[*] Loaded pool metadata from {meta_file}: {len(pool_meta)} pool(s)")
+
     report = compute_realized_arb(
         segment_files=segment_files,
         pool_meta=pool_meta,
@@ -1672,6 +1715,7 @@ def main() -> None:
         backfill_min_pool_notional_usd=args.backfill_min_pool_notional_usd,
         chunk_size=args.chunk_size,
         carryover_blocks=args.carryover_blocks,
+        max_rss_mb=args.max_rss_mb,
     )
 
     output_file = Path(args.output)
