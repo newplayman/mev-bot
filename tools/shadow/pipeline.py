@@ -54,6 +54,7 @@ SAFETY-DOC: this file makes no signing or broadcast call of any kind (not even e
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -565,6 +566,11 @@ class PipelineConfig:
     # (tools/shadow/runner.py) turns it off entirely if ever needed.
     emit_arbplan: bool = True
 
+    # R20: periodic stats snapshots appended to stats_snapshots.jsonl.
+    # None disables writing (unit tests default to this); live runner sets a real path.
+    stats_snapshot_path: Optional[Path] = None
+    stats_snapshot_interval_seconds: float = 300.0
+
 
 @dataclass
 class PipelineStats:
@@ -712,6 +718,8 @@ class PipelineStats:
     # counts individual signals caught in the window before pricing became
     # known): this flags a session that may never price anything at all.
     eth_price_never_set: bool = False
+    # R20: periodic stats snapshots write failure counter
+    stats_snapshot_write_errors: int = 0
 
 
 class BlockLocalTimeTable:
@@ -1112,6 +1120,11 @@ class SignalPipeline:
             out_path=config.ru_meter_out_path, flush_interval_seconds=config.ru_meter_flush_interval_seconds,
             weights=config.ru_weights, default_weight=config.ru_weights_default,
         )
+
+        # R20: periodic stats snapshots state
+        self._last_stats_snapshot_monotonic: Optional[float] = self._start_monotonic
+        self._stats_snapshot_fh: Optional[Any] = None
+        self._stats_snapshot_write_error_logged: bool = False
         self.ru_budget: Optional[RuBudget] = (
             RuBudget(config.ru_budget_per_hour) if config.ru_budget_per_hour else None
         )
@@ -1185,6 +1198,12 @@ class SignalPipeline:
             self._closing_fh.close()
         if self._signals_fh is not None:
             self._signals_fh.close()
+        if self._stats_snapshot_fh is not None:
+            try:
+                self._stats_snapshot_fh.close()
+            except Exception:
+                pass
+            self._stats_snapshot_fh = None
         self.ru_meter.close()
         self.block_time_table.close()
 
@@ -1209,6 +1228,90 @@ class SignalPipeline:
             "run_id": self.config.run_id,
             "open_closing_watches_at_write_time": len(self.closing_watches),
         }
+
+    def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
+        if self.config.stats_snapshot_path is None:
+            return False
+        try:
+            line = json.dumps(record, sort_keys=True, default=str) + "\n"
+            if self._stats_snapshot_fh is None:
+                self.config.stats_snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+                self._stats_snapshot_fh = open(self.config.stats_snapshot_path, "a", encoding="utf-8")
+            self._stats_snapshot_fh.write(line)
+            self._stats_snapshot_fh.flush()
+            return True
+        except Exception as e:
+            self.stats.stats_snapshot_write_errors += 1
+            if not self._stats_snapshot_write_error_logged:
+                self._stats_snapshot_write_error_logged = True
+                logger.error("Failed to write stats snapshot to %s: %s", self.config.stats_snapshot_path, e)
+            try:
+                if self._stats_snapshot_fh is not None:
+                    self._stats_snapshot_fh.close()
+            except Exception:
+                pass
+            self._stats_snapshot_fh = None
+            return False
+
+    def write_stats_snapshot(self, now_monotonic: Optional[float] = None) -> Optional[Dict[str, Any]]:
+        """R20: writes ONE in-memory stats snapshot line to stats_snapshot_path
+        (stats_snapshots.jsonl) in append mode. Zero extra RPC. Returns the
+        written dict, or None if disabled or on error (write error is logged
+        once and counted in stats.stats_snapshot_write_errors, never raises)."""
+        if self.config.stats_snapshot_path is None or self.config.stats_snapshot_interval_seconds <= 0:
+            return None
+        now_m = time.monotonic() if now_monotonic is None else now_monotonic
+        self._last_stats_snapshot_monotonic = now_m
+        # R20 hot-path-safety fix: building the record (stats_summary() --
+        # asdict() over PipelineStats, dict()/len() over a few more
+        # collections -- plus the wall-clock timestamp math) must be exactly
+        # as exception-safe as the write itself. Before this fix only
+        # _write_stats_snapshot_line()'s body was wrapped, so a failure here
+        # (e.g. a pathological wall_ts overflowing datetime.fromtimestamp)
+        # would propagate straight out of on_new_head/handle_log and could
+        # take down the live event loop -- never acceptable for a
+        # diagnostics side-channel. Never raises; counts+logs like the write
+        # path instead.
+        try:
+            elapsed = max(0.0, now_m - self._start_monotonic)
+            if now_monotonic is not None:
+                wall_ts = (int(now_m * 1e9) + self._monotonic_to_wall_offset_ns) / 1e9
+            else:
+                wall_ts = time.time()
+            record = {
+                "ts_utc": datetime.fromtimestamp(wall_ts, tz=timezone.utc).isoformat(),
+                "elapsed_s": round(elapsed, 3),
+                **self.stats_summary(),
+            }
+        except Exception as e:
+            self.stats.stats_snapshot_write_errors += 1
+            if not self._stats_snapshot_write_error_logged:
+                self._stats_snapshot_write_error_logged = True
+                logger.error("Failed to build stats snapshot record: %s", e)
+            return None
+        ok = self._write_stats_snapshot_line(record)
+        return record if ok else None
+
+    def _maybe_write_stats_snapshot(self, now_monotonic: Optional[float] = None) -> bool:
+        if self.config.stats_snapshot_path is None or self.config.stats_snapshot_interval_seconds <= 0:
+            return False
+        now = time.monotonic() if now_monotonic is None else now_monotonic
+        # R20 fix: `now - last < interval` is float-precision-fragile once
+        # time.monotonic()'s baseline is large (e.g. a long-uptime CI
+        # runner/host: `(t + 300.0) - t` is not always exactly 300.0 at
+        # ~1e6+ magnitudes -- observed for real in CI, not just theoretical:
+        # a value as small as start_m=4194164.11 makes the elapsed diff
+        # 299.99999999953434, one ULP-scale rounding error short of the
+        # threshold, silently skipping/delaying a snapshot by a whole
+        # interval. A 1e-6s tolerance (same convention as
+        # snapshot_delta.py's window-boundary epsilon) absorbs that without
+        # meaningfully changing the write cadence.
+        if (
+            self._last_stats_snapshot_monotonic is not None
+            and now - self._last_stats_snapshot_monotonic < self.config.stats_snapshot_interval_seconds - 1e-6
+        ):
+            return False
+        return self.write_stats_snapshot(now_monotonic=now) is not None
 
     def set_feed_health_check(self, fn: Optional[Callable[[], FeedHealth]]) -> None:
         """Q1 re-verify fix: the small, explicit interface tools/shadow/
@@ -1268,6 +1371,7 @@ class SignalPipeline:
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
         self._maybe_check_eth_price_warmup_timeout()
+        self._maybe_write_stats_snapshot()
 
     def _note_block(self, block_number: int, received_monotonic_ns: Optional[int] = None) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
@@ -1821,6 +1925,7 @@ class SignalPipeline:
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         self._last_log_activity_wall_utc = time.time()
         if self._try_apply_liquidity_event(log):
+            self._maybe_write_stats_snapshot()
             return []
 
         pool_addr_before = (log.get("address") or "").lower()
@@ -1837,6 +1942,7 @@ class SignalPipeline:
                 self.stats.logs_skipped_undecodable += 1
             else:
                 self.stats.logs_skipped_unknown_pool += 1
+            self._maybe_write_stats_snapshot()
             return []
 
         self.stats.logs_applied += 1
@@ -1877,6 +1983,7 @@ class SignalPipeline:
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
         self._maybe_check_eth_price_warmup_timeout()
+        self._maybe_write_stats_snapshot()
         return orders
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:

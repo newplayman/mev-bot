@@ -273,6 +273,10 @@ def main() -> None:
                          "chunked into multiple eth_subscribe/getLogs filters of at most this many pool_ids "
                          "each. Chainstack does not publish a per-filter topics-list length limit -- this "
                          "is a configurable, conservative default, not a verified vendor number.")
+    p.add_argument("--stats-snapshot-interval-seconds", type=float, default=300.0,
+                    help="R20: how often an in-memory stats snapshot line is appended to "
+                         "<--out's directory>/stats_snapshots.jsonl (default 300s; 0 disables). "
+                         "Zero extra RPC, append mode.")
     add_governor_cli_arguments(p)
     args = p.parse_args()
 
@@ -349,6 +353,7 @@ def main() -> None:
     signals_jsonl_path = args.signals_jsonl or (args.out.parent / "dropped_signals.jsonl")
     ru_meter_out_path = args.out.parent / "ru_meter.jsonl"
     block_arrivals_jsonl_path = args.out.parent / "block_arrivals.jsonl"
+    stats_snapshot_path = (args.out.parent / "stats_snapshots.jsonl") if args.stats_snapshot_interval_seconds > 0 else None
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
@@ -371,6 +376,8 @@ def main() -> None:
         market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,
         block_arrivals_jsonl_path=block_arrivals_jsonl_path,
         emit_arbplan=args.emit_arbplan,
+        stats_snapshot_path=stats_snapshot_path,
+        stats_snapshot_interval_seconds=args.stats_snapshot_interval_seconds,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
@@ -474,6 +481,8 @@ def main() -> None:
         pipeline.shutdown_quote_workers()
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
+        # R20: write one final snapshot line at shutdown before run_summary.json
+        pipeline.write_stats_snapshot()
         # R18-C5: persisted BEFORE writer.close()/pipeline.close() (neither
         # of which touches pipeline.stats), so tools/shadow/daily_report.py
         # can read a session's full stats (quote_fail_reasons,
