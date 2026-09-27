@@ -475,12 +475,16 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         "## 各会话明细",
         "",
-        "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
-        "|---|---|---|---|---|---|",
+        "注：fee_status UNVERIFIED（含缺失该字段的历史记录）桶单独计数，从不计入有效样本"
+        "（dispatch §4 要求 tax_status 与 fee_status 均已知才算有效样本，coordinator review "
+        "2026-09-28 修复）。",
+        "",
+        "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for s in report["sessions"]:
         if not s["complete"]:
-            lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+            lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
             continue
         o = s["daily_report"]["orders"]
         sens30 = s["daily_report"]["sensitivity"].get(str(GATE2_SUBMIT_LATENCY_MS), {})
@@ -488,7 +492,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         ru = s["daily_report"]["ru"]["cumulative_ru_estimate"]
         lines.append(
             f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
-            f"{_fmt_pct(o['valid_ratio_level0'])} | "
+            f"{_fmt_pct(o['valid_ratio_level0'])} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
             f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
         )
 

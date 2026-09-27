@@ -69,11 +69,26 @@ def _read_jsonl(path: Optional[Path]) -> List[Dict[str, Any]]:
 def is_valid_sample(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) -> bool:
     """Dispatch §4's exact four-part definition. `order` already existing
     means the quote succeeded (a failed quote never produces a written
-    ShadowOrder -- see pipeline._finalize_quote_result)."""
+    ShadowOrder -- see pipeline._finalize_quote_result).
+
+    §4 requires BOTH tax_status AND fee_status to be known (UNVERIFIED
+    bucketed separately -- coordinator review, 2026-09-28: this function
+    previously checked tax_status only, which was an optimistic gap since
+    fee_status can be "UNVERIFIED" (a pool_registry.json fallback fee, or a
+    config/v2_fee_table.toml entry with verified=false -- see
+    pipeline.py:FeeResolution / shadow_order.py's fee_status docstring)
+    while still producing a WIN/LOSE/TIE verdict. order.fee_status only
+    ever takes "VERIFIED" or "UNVERIFIED" on a record this pipeline itself
+    wrote (pipeline.py:1995-1998); a historical record written before
+    R18-C4 added this field has NO "fee_status" key at all, and
+    order.get("fee_status") on it returns None -- treated the same as
+    UNVERIFIED here (never defaulted to KNOWN/VERIFIED)."""
     lag = order.get("lag_blocks_at_quote")
     if lag is None or lag > 2:
         return False
     if order.get("tax_status") != "KNOWN":
+        return False
+    if order.get("fee_status") != "VERIFIED":
         return False
     if closing is None:
         return False  # no closing evidence at all yet -- cannot classify as valid
