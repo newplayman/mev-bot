@@ -70,7 +70,12 @@ def _slot0_storage_key(target_addr: str) -> str:
 # Real factory entry from config/v2_fee_table.toml (tracked file, not data/ or reports/):
 # inferred 30 bps / 10000 denominator, verified=false. Read it live so this test tracks
 # the real config rather than a copy that could silently drift out of sync.
-_KNOWN_UNVERIFIED_FACTORY = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+# R20-V2FEEVERIFY (2026-09-28) verified 0x8bceaa40... on-chain (see
+# config/v2_fee_table.toml); switched this fixture to another
+# still-unverified factory with the SAME fee_numerator/fee_denominator
+# (30 / 10000), so every downstream numeric expectation in this file is
+# unchanged.
+_KNOWN_UNVERIFIED_FACTORY = "0x002ec9782d70f4e79396c58964d4691ca648fb49"
 _FEE_TABLE = V2QuoteAdapter().fee_table
 assert _KNOWN_UNVERIFIED_FACTORY in _FEE_TABLE, (
     f"Test fixture assumption violated: {_KNOWN_UNVERIFIED_FACTORY} must be present in "

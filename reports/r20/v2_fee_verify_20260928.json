@@ -1,0 +1,1018 @@
+{
+  "schema_version": "v2-fee-verify/1.0",
+  "task": "R20-V2FEEVERIFY: verify config/v2_fee_table.toml V2 factory fees against live router.getAmountsOut()",
+  "chain_id": 4663,
+  "generated_at_utc": "2026-09-27T17:46:45.148578+00:00",
+  "runs": [
+    {
+      "label": "main",
+      "requests_used": 40,
+      "total_cu_cost": 934,
+      "candidates_input_file": "reports/r20/v2_fee_verify_candidates_input.json"
+    },
+    {
+      "label": "retry1_single_pool_factories",
+      "requests_used": 12,
+      "total_cu_cost": 276,
+      "candidates_input_file": "/tmp/candidates_retry_single.json"
+    },
+    {
+      "label": "retry2_02a84c1b",
+      "requests_used": 4,
+      "total_cu_cost": 92,
+      "candidates_input_file": "/tmp/candidates_retry_02a84c1b.json"
+    }
+  ],
+  "total_requests_used_across_all_runs": 56,
+  "max_requests_budget": 60,
+  "total_cu_cost_across_all_runs": 1302,
+  "swap_event_topic0": "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",
+  "factories": {
+    "0x002ec9782d70f4e79396c58964d4691ca648fb49": {
+      "factory": "0x002ec9782d70f4e79396c58964d4691ca648fb49",
+      "table_fee_bps": 30,
+      "router_discovery": {
+        "router": null,
+        "attempts": [
+          {
+            "pool": "0xf48e0fa84e91ddc38a568eb8f6c5bbad8cc2cda9",
+            "tx_hash": "0x90648a96c1af0f9e92f571ca982bc9aa6e4829287f720eaf69a3a4a94b43807f",
+            "source_block": "0x42a8206",
+            "candidate_router": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xf48e0fa84e91ddc38a568eb8f6c5bbad8cc2cda9",
+            "tx_hash": "0x5e23f234ada341f514635a1894bbe0cd1453052374e3feb83f922b8def449a79",
+            "source_block": "0x43559d1",
+            "candidate_router": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+            "tx_hash": "0xfea7a78073ba70d2fd59bdc2af0d7d0678500c77e02db54774bc4d6b6b5a5e2e",
+            "source_block": "0x42b8256",
+            "candidate_router": "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+            "tx_hash": "0x2ba891218fed5c28c579f5d3cd0bb3f5031a51be255bd1815e3e2ac85567e2db",
+            "source_block": "0x43ccc9e",
+            "candidate_router": "0x58c8073a08f76f2b9c3c18a430f988afbb27f911",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x7d3e399f919ef7d10672f3517e52fb8b8a1d9c07",
+            "tx_hash": "0x9059e31b409950feaf575b74d464038367d107d2ae1e2cde771e4e25cc0db810",
+            "source_block": "0x4288dfe",
+            "candidate_router": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x7d3e399f919ef7d10672f3517e52fb8b8a1d9c07",
+            "tx_hash": "0x7876931637772417d6ca642a7e73ed6c1430901a7afab28a252ccd724639c593",
+            "source_block": "0x445ca1d",
+            "candidate_router": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          }
+        ],
+        "found": false
+      },
+      "degraded": "NO_ROUTER_FOUND: no candidate transaction's `to` resolved to a contract whose factory() matches this factory",
+      "verified": false
+    },
+    "0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e": {
+      "factory": "0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e",
+      "table_fee_bps": 25,
+      "router_discovery": {
+        "router": null,
+        "attempts": [
+          {
+            "pool": "0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+            "tx_hash": "0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664",
+            "source_block": "0x4355608",
+            "candidate_router": "0x97caca78ac2a94c67643d07843f85afaa44a3ea5",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+            "tx_hash": "0x62cd4bdcd37766e722231e235c54a5fe0801f5eda3e29ac5e06583dcbee5a8ca",
+            "source_block": "0x43f8577",
+            "candidate_router": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+            "tx_hash": "0xe5b695212f223a424436b39b906fbcc30ecf397f2b35d200d5ed724f2bae8d03",
+            "source_block": "0x466f47e",
+            "candidate_router": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+            "tx_hash": "0x2e80c527e6e9cee66aa07a5cbde70d748639ac581d4d7f6c270027a23da13704",
+            "source_block": "0x43e7daa",
+            "candidate_router": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+            "tx_hash": "0x20807da8014a30de4cb48e19297741441a9eff7675fad7bfc0c4d436b012b977",
+            "source_block": "0x43cd458",
+            "candidate_router": "0xb300000b72deaeb607a12d5f54773d1c19c7028d",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0xa9ad62f8'}"
+          },
+          {
+            "pool": "0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+            "tx_hash": "0x710b0440d65448d4832ae86a3061efc1155bc501dd3c86b8967d24d6677a96d1",
+            "source_block": "0x4595237",
+            "candidate_router": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          }
+        ],
+        "found": false
+      },
+      "degraded": "NO_ROUTER_FOUND: no candidate transaction's `to` resolved to a contract whose factory() matches this factory",
+      "verified": false
+    },
+    "0x3f9010f882f532e680a79875ab3e0e525e5e13fb": {
+      "factory": "0x3f9010f882f532e680a79875ab3e0e525e5e13fb",
+      "table_fee_bps": 30,
+      "router_discovery": {
+        "router": null,
+        "attempts": [
+          {
+            "pool": "0xabff3040590cc30133d162cb50c92a1332ac0a01",
+            "tx_hash": "0x31424659c71c85b80a919912aa5256fab65a76479b14e26337fe1a7bf454b5ff",
+            "source_block": "0x4354c17",
+            "candidate_router": "0x9e413fe5104c4fb28f5d69a53b90d0551ce2ad9d",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0xf7a632f5'}"
+          },
+          {
+            "pool": "0xabff3040590cc30133d162cb50c92a1332ac0a01",
+            "tx_hash": "0x4796d87c6c91d469cf7729f4a834bae58a060ee562baee93ec18ef63c408b145",
+            "source_block": "0x4354d77",
+            "candidate_router": "0xe174d02351656a883f6626497c86684e849efb35",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xabff3040590cc30133d162cb50c92a1332ac0a01",
+            "tx_hash": "0xc2549b6e85b87af8eb66ad20814964688888587752188e693231e2dcc2f2103b",
+            "source_block": "0x44d978c",
+            "candidate_router": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xabff3040590cc30133d162cb50c92a1332ac0a01",
+            "tx_hash": "0x52bd5527df940aceb0c571c620918fcbdf884bbb8eb89cf9c6d721ee117c0db8",
+            "source_block": "0x44d8b45",
+            "candidate_router": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xabff3040590cc30133d162cb50c92a1332ac0a01",
+            "tx_hash": "0x72d81f719493fbaceb4edd4032ce4203fbb7129658f4ffddd5df1d56aac7850f",
+            "source_block": "0x44d8f02",
+            "candidate_router": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          }
+        ],
+        "found": false
+      },
+      "degraded": "NO_ROUTER_FOUND: no candidate transaction's `to` resolved to a contract whose factory() matches this factory",
+      "verified": false
+    },
+    "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f": {
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "table_fee_bps": 30,
+      "router_discovery": {
+        "router": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+        "attempts": [
+          {
+            "pool": "0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c",
+            "tx_hash": "0x6497b6dba65cf9cf8b1e9a15d1e56ee8332e6e387aa3a13af7c4de800dd61316",
+            "source_block": "0x42b91ac",
+            "candidate_router": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+            "router_factory_onchain": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+            "router_confirmed": true
+          }
+        ],
+        "found": true
+      },
+      "router": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+      "verification_method": "distinct_pools",
+      "pairs": [
+        {
+          "pool": "0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0xb6a906d2d95e862cf4fd43b9e30162aee19eed8d",
+          "block": "0x46afe11",
+          "pool_factory_onchain": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+          "reserve0": 5048321368076424019,
+          "reserve1": 728778883453672714,
+          "amount_in": 5048321368076424,
+          "router_out": 725868855554324,
+          "local_out": {
+            "f_minus_1": 725941588333929,
+            "f": 725868855554324,
+            "f_plus_1": 725796122760186
+          },
+          "match_at_f": true,
+          "mismatch_at_f_minus_1": true,
+          "mismatch_at_f_plus_1": true,
+          "pair_verified": true
+        },
+        {
+          "pool": "0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x5b81efe5e0ba2b31c0ed843b908a2c45fe6e14c5",
+          "block": "0x46afe11",
+          "pool_factory_onchain": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+          "reserve0": 117896216091530978322,
+          "reserve1": 17681150402220354,
+          "amount_in": 117896216091530978,
+          "router_out": 17610549233427,
+          "local_out": {
+            "f_minus_1": 17612313827936,
+            "f": 17610549233427,
+            "f_plus_1": 17608784638567
+          },
+          "match_at_f": true,
+          "mismatch_at_f_minus_1": true,
+          "mismatch_at_f_plus_1": true,
+          "pair_verified": true
+        },
+        {
+          "pool": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x20024e485c0b22b42855589700721b28320a7777",
+          "block": "0x46afe11",
+          "pool_factory_onchain": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+          "reserve0": 108437592803580769887,
+          "reserve1": 19763026187362504422969165,
+          "amount_in": 108437592803580769,
+          "router_out": 19684112049087476534582,
+          "local_out": {
+            "f_minus_1": 19686084416647313962362,
+            "f": 19684112049087476534582,
+            "f_plus_1": 19682139681133558453838
+          },
+          "match_at_f": true,
+          "mismatch_at_f_minus_1": true,
+          "mismatch_at_f_plus_1": true,
+          "pair_verified": true
+        }
+      ],
+      "n_samples": 3,
+      "n_clean_samples": 3,
+      "n_pair_verified": 3,
+      "verified": true,
+      "verdict_reason": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f: VERIFIED via router 0x89e5db8b5aa49aa85ac63f691524311aeb649eba -- 3/3 sampled pairs (distinct_pools) matched router.getAmountsOut() EXACTLY at table fee 30bps and mismatched at both 29bps and 31bps"
+    },
+    "0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9": {
+      "factory": "0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9",
+      "table_fee_bps": 30,
+      "router_discovery": {
+        "router": null,
+        "attempts": [
+          {
+            "pool": "0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+            "tx_hash": "0x1cfab2730d0fc5d588eea4f26ba308341f5ad3258de55621c2fa226e466bcefc",
+            "source_block": "0x43e8845",
+            "candidate_router": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+            "tx_hash": "0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664",
+            "source_block": "0x4355608",
+            "candidate_router": "0x97caca78ac2a94c67643d07843f85afaa44a3ea5",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+            "tx_hash": "0x9e514fe259e4ccbc5a60831bcbf6a6af8fece794df35115697db2c26b96bdb64",
+            "source_block": "0x43f7a8c",
+            "candidate_router": "0xf5307745c61de69bf033edfe6a8771256275a323",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          },
+          {
+            "pool": "0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+            "tx_hash": "0xa1471e71470560d8f9e4fcc29bc5ec02e486e597993634afb69be88b234d96b3",
+            "source_block": "0x4580a73",
+            "candidate_router": "0xb477751b76cf82d00a686a1232f5fcd772414af3",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0xa9ad62f8'}"
+          },
+          {
+            "pool": "0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+            "tx_hash": "0xe7e6755604883bb744405cb90d082d1a71e2cab357ecaf05a0b0bcadbdfe30a8",
+            "source_block": "0x469626b",
+            "candidate_router": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+            "degraded": "candidate_router.factory() call failed or empty: ok=False error={'code': 3, 'message': 'execution reverted', 'data': '0x'}"
+          }
+        ],
+        "found": false
+      },
+      "degraded": "NO_ROUTER_FOUND: no candidate transaction's `to` resolved to a contract whose factory() matches this factory",
+      "verified": false
+    }
+  },
+  "request_logs": {
+    "main": [
+      {
+        "seq": 1,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xf48e0fa84e91ddc38a568eb8f6c5bbad8cc2cda9",
+        "target": "0x90648a96c1af0f9e92f571ca982bc9aa6e4829287f720eaf69a3a4a94b43807f",
+        "params_summary": "[\"0x90648a96c1af0f9e92f571ca982bc9aa6e4829287f720eaf69a3a4a94b43807f\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "43d2486c8712f6592bc126685e6f810be79798e445a05dc00827f01b390a65bb"
+      },
+      {
+        "seq": 2,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+        "params_summary": "[{\"to\": \"0x50c4e75a512f2a14a7b304787adf79c4531a5909\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "58420947dcbeb7d8a9c3fe275acb242c97a5eb109b09b21ffdbe5c9e5e816132"
+      },
+      {
+        "seq": 3,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xf48e0fa84e91ddc38a568eb8f6c5bbad8cc2cda9",
+        "target": "0x5e23f234ada341f514635a1894bbe0cd1453052374e3feb83f922b8def449a79",
+        "params_summary": "[\"0x5e23f234ada341f514635a1894bbe0cd1453052374e3feb83f922b8def449a79\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "e7e6c860175726cab91b44c75faa305d823900d676cef2627722c261a3754985"
+      },
+      {
+        "seq": 4,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+        "params_summary": "[{\"to\": \"0x6352a56caadc4f1e25cd6c75970fa768a3304e64\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "c5342bfb20bc1c97afab3201fe4d8b967a61c48793012652bf45fed881c9b9bf"
+      },
+      {
+        "seq": 5,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+        "target": "0xfea7a78073ba70d2fd59bdc2af0d7d0678500c77e02db54774bc4d6b6b5a5e2e",
+        "params_summary": "[\"0xfea7a78073ba70d2fd59bdc2af0d7d0678500c77e02db54774bc4d6b6b5a5e2e\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "30d376a821a393fad0e0f232cf12c6871a1ab5bb134d7705d9690de587fb8598"
+      },
+      {
+        "seq": 6,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "params_summary": "[{\"to\": \"0x6131b5fae19ea4f9d964eac0408e4408b66337b5\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "d19dbfc7003126ae356f46904e866c27ce325ee01243751051fd347ac480c099"
+      },
+      {
+        "seq": 7,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+        "target": "0x2ba891218fed5c28c579f5d3cd0bb3f5031a51be255bd1815e3e2ac85567e2db",
+        "params_summary": "[\"0x2ba891218fed5c28c579f5d3cd0bb3f5031a51be255bd1815e3e2ac85567e2db\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "dd27cfc4a294dc7c6679fd5f5dffe622a928381f3a3acbb004513976e6d30123"
+      },
+      {
+        "seq": 8,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x58c8073a08f76f2b9c3c18a430f988afbb27f911",
+        "params_summary": "[{\"to\": \"0x58c8073a08f76f2b9c3c18a430f988afbb27f911\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "e5c0df74e197229d8e72b5fd765fcedd37add22905b3a4d0a0f6cea1fe8bff7c"
+      },
+      {
+        "seq": 9,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x7d3e399f919ef7d10672f3517e52fb8b8a1d9c07",
+        "target": "0x9059e31b409950feaf575b74d464038367d107d2ae1e2cde771e4e25cc0db810",
+        "params_summary": "[\"0x9059e31b409950feaf575b74d464038367d107d2ae1e2cde771e4e25cc0db810\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "f23b15cc9e1e00368d7192940f2e5ea8feec94f79bd1fc8b63cdb3e877a26a3e"
+      },
+      {
+        "seq": 10,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+        "params_summary": "[{\"to\": \"0x1521027b665fa38fa4a642991607ad708376dd7b\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "162cc50c47275fcc6f4a44c3500fe94b64d25ebe9775daadfc5486834c4775d5"
+      },
+      {
+        "seq": 11,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x7d3e399f919ef7d10672f3517e52fb8b8a1d9c07",
+        "target": "0x7876931637772417d6ca642a7e73ed6c1430901a7afab28a252ccd724639c593",
+        "params_summary": "[\"0x7876931637772417d6ca642a7e73ed6c1430901a7afab28a252ccd724639c593\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "db755de70180b131e601332a34a67395fea09d711f3c413bb61b0164519ffefd"
+      },
+      {
+        "seq": 12,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "params_summary": "[{\"to\": \"0x4337084d9e255ff0702461cf8895ce9e3b5ff108\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "f35c231d14ef04746bf0938537d0230413673a9e4061a0a6f27b3f5d4a5e7313"
+      },
+      {
+        "seq": 13,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+        "target": "0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664",
+        "params_summary": "[\"0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "b31b92a8f66f89f34d8126e9512dddc47cbe6913aae7d3c60c67c974858ac78c"
+      },
+      {
+        "seq": 14,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x97caca78ac2a94c67643d07843f85afaa44a3ea5",
+        "params_summary": "[{\"to\": \"0x97caca78ac2a94c67643d07843f85afaa44a3ea5\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "1057a405936d1ca4e44959e4d603f59fe5889b5ca1a0d11c5c6c762577aa425d"
+      },
+      {
+        "seq": 15,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+        "target": "0x62cd4bdcd37766e722231e235c54a5fe0801f5eda3e29ac5e06583dcbee5a8ca",
+        "params_summary": "[\"0x62cd4bdcd37766e722231e235c54a5fe0801f5eda3e29ac5e06583dcbee5a8ca\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "b919cc0e99cdaa76560b191f6171327827d4934e99ca5f8f0a75a523ce81e859"
+      },
+      {
+        "seq": 16,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+        "params_summary": "[{\"to\": \"0x50c4e75a512f2a14a7b304787adf79c4531a5909\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "315a803c62d805389b4d87c714be46f390a89df9cdef0862b60dcda39e884f01"
+      },
+      {
+        "seq": 17,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+        "target": "0xe5b695212f223a424436b39b906fbcc30ecf397f2b35d200d5ed724f2bae8d03",
+        "params_summary": "[\"0xe5b695212f223a424436b39b906fbcc30ecf397f2b35d200d5ed724f2bae8d03\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "581d8f0df9454a3df685efaf1fc546f9361b0e046d14523320cd8ed0a0598fc8"
+      },
+      {
+        "seq": 18,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+        "params_summary": "[{\"to\": \"0x6352a56caadc4f1e25cd6c75970fa768a3304e64\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "818e37ba45261e7a54b6c67a8460758c92f781421d181494f3e239f8d4c97375"
+      },
+      {
+        "seq": 19,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+        "target": "0x2e80c527e6e9cee66aa07a5cbde70d748639ac581d4d7f6c270027a23da13704",
+        "params_summary": "[\"0x2e80c527e6e9cee66aa07a5cbde70d748639ac581d4d7f6c270027a23da13704\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "53ae266d7d122a1e6887f2c28edc2e2af1f30a2f6212ddfc7f8f50626103ac6d"
+      },
+      {
+        "seq": 20,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
+        "params_summary": "[{\"to\": \"0x6352a56caadc4f1e25cd6c75970fa768a3304e64\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "3e59dd3903b9490f89f545c0e90f07d7650e537bc7b70a7aa31a584ff406de75"
+      },
+      {
+        "seq": 21,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xabff3040590cc30133d162cb50c92a1332ac0a01",
+        "target": "0x31424659c71c85b80a919912aa5256fab65a76479b14e26337fe1a7bf454b5ff",
+        "params_summary": "[\"0x31424659c71c85b80a919912aa5256fab65a76479b14e26337fe1a7bf454b5ff\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "0a48f6260b3067a04ffb14d0e03b401a7f607685a7be64ba15010197378399e2"
+      },
+      {
+        "seq": 22,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x9e413fe5104c4fb28f5d69a53b90d0551ce2ad9d",
+        "params_summary": "[{\"to\": \"0x9e413fe5104c4fb28f5d69a53b90d0551ce2ad9d\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "5081fca653a04b459cc33429c2083790be8e57d81c9aa5581a2a86674e2e4cbe"
+      },
+      {
+        "seq": 23,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xabff3040590cc30133d162cb50c92a1332ac0a01",
+        "target": "0x4796d87c6c91d469cf7729f4a834bae58a060ee562baee93ec18ef63c408b145",
+        "params_summary": "[\"0x4796d87c6c91d469cf7729f4a834bae58a060ee562baee93ec18ef63c408b145\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "147d4ed6b8f4b9ebc3f27cf12c8b1402866449b31bb122fc1b9f848632286f23"
+      },
+      {
+        "seq": 24,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xe174d02351656a883f6626497c86684e849efb35",
+        "params_summary": "[{\"to\": \"0xe174d02351656a883f6626497c86684e849efb35\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "95829f15aef55a107bbb192199e01c6b0ef979d0e1206644ecc133cd9937d4f9"
+      },
+      {
+        "seq": 25,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c",
+        "target": "0x6497b6dba65cf9cf8b1e9a15d1e56ee8332e6e387aa3a13af7c4de800dd61316",
+        "params_summary": "[\"0x6497b6dba65cf9cf8b1e9a15d1e56ee8332e6e387aa3a13af7c4de800dd61316\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "9a10860b90e36fe642da8085e1db3bb6799c4e0d0bbb9c18470fa8a6c15b5e7e"
+      },
+      {
+        "seq": 26,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+        "params_summary": "[{\"to\": \"0x89e5db8b5aa49aa85ac63f691524311aeb649eba\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "39b9a96d69c5b4418073da15b7c49d91312b259bcbb65c87e63cc944f8628eb5"
+      },
+      {
+        "seq": 27,
+        "method": "eth_blockNumber",
+        "purpose": "pin block for 0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f pair checks",
+        "target": null,
+        "params_summary": "[]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 10,
+        "response_sha256": "450806f4194b697d851e371ec63bd5a87a7b7abc5f59b59c3a184f1093cd4040"
+      },
+      {
+        "seq": 28,
+        "method": "eth_call",
+        "purpose": "pool.factory() cross-check",
+        "target": "0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c",
+        "params_summary": "[{\"to\": \"0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c\", \"data\": \"0xc45a0155\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "fedad75e1fab8a7f87ab4e3dda64e09d3f67ce2f9759f3ecb30c6ae9f9d7101d"
+      },
+      {
+        "seq": 29,
+        "method": "eth_call",
+        "purpose": "pair.getReserves()",
+        "target": "0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c",
+        "params_summary": "[{\"to\": \"0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c\", \"data\": \"0x0902f1ac\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "b214fe2467df54719b52eae1280acd919c22b2ddf271b20472d078ad5b6ed4e8"
+      },
+      {
+        "seq": 30,
+        "method": "eth_call",
+        "purpose": "router.getAmountsOut(amountIn, [token0, token1])",
+        "target": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+        "params_summary": "[{\"to\": \"0x89e5db8b5aa49aa85ac63f691524311aeb649eba\", \"data\": \"0xd06ca61f0000000000000000000000000000000000000000000000000011ef6be9db3088000000000000000000000000000000000000000000000000000000000000004...(truncated)",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "26b6962f6e29bfd6886480a64760a58f743e4b8fe5aa5ccfa730a57812ed1280"
+      },
+      {
+        "seq": 31,
+        "method": "eth_call",
+        "purpose": "pool.factory() cross-check",
+        "target": "0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007",
+        "params_summary": "[{\"to\": \"0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007\", \"data\": \"0xc45a0155\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "e5dcf85ac28a43db73b3171a82584e89ee15401945f73b8896221910377cf828"
+      },
+      {
+        "seq": 32,
+        "method": "eth_call",
+        "purpose": "pair.getReserves()",
+        "target": "0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007",
+        "params_summary": "[{\"to\": \"0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007\", \"data\": \"0x0902f1ac\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "4ca1c8740cb72aeaef795a29856ab6d79166a9acbf57f8b6227cb0803665ec9b"
+      },
+      {
+        "seq": 33,
+        "method": "eth_call",
+        "purpose": "router.getAmountsOut(amountIn, [token0, token1])",
+        "target": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+        "params_summary": "[{\"to\": \"0x89e5db8b5aa49aa85ac63f691524311aeb649eba\", \"data\": \"0xd06ca61f00000000000000000000000000000000000000000000000001a2d9fbe07f96e2000000000000000000000000000000000000000000000000000000000000004...(truncated)",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "472ea3bb578273c7bfb7ff7d953ae7ac81cbeca52f2fc5c35e675229998672fa"
+      },
+      {
+        "seq": 34,
+        "method": "eth_call",
+        "purpose": "pool.factory() cross-check",
+        "target": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+        "params_summary": "[{\"to\": \"0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0\", \"data\": \"0xc45a0155\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "18f9b0ffb453e9bc03baf37c5ece3464574060bcc10c5995063587ccf2808ae6"
+      },
+      {
+        "seq": 35,
+        "method": "eth_call",
+        "purpose": "pair.getReserves()",
+        "target": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+        "params_summary": "[{\"to\": \"0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0\", \"data\": \"0x0902f1ac\"}, \"0x46afe11\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "9ddfba9c813580b753921d6931a3e1937063a28ffc6a169f4cdb13cc9302a08f"
+      },
+      {
+        "seq": 36,
+        "method": "eth_call",
+        "purpose": "router.getAmountsOut(amountIn, [token0, token1])",
+        "target": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+        "params_summary": "[{\"to\": \"0x89e5db8b5aa49aa85ac63f691524311aeb649eba\", \"data\": \"0xd06ca61f00000000000000000000000000000000000000000000000001813f6a875b1b61000000000000000000000000000000000000000000000000000000000000004...(truncated)",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "ea5eebf3726fa4a69952a71ac8b60a7c39a1aaba04102a17eac05166bc38bcd3"
+      },
+      {
+        "seq": 37,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+        "target": "0x1cfab2730d0fc5d588eea4f26ba308341f5ad3258de55621c2fa226e466bcefc",
+        "params_summary": "[\"0x1cfab2730d0fc5d588eea4f26ba308341f5ad3258de55621c2fa226e466bcefc\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "ec19118437d9bcdaae14e0cfbcf5668e585f284e57e342783627c271083fd2b5"
+      },
+      {
+        "seq": 38,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "params_summary": "[{\"to\": \"0xccc88a9d1b4ed6b0eaba998850414b24f1c315be\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "90c8ae28c504a5afd04c5a6126f525a84d32ba758264ee96af5395168f5e6b50"
+      },
+      {
+        "seq": 39,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+        "target": "0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664",
+        "params_summary": "[\"0x0926d44b8c361a4e3cd40ff6b7eae32c42e0ab3de3c25331e1f7df82449ad664\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "97df9a6b75860c8dd25ff1232316113ca43cf39b22e2441bd4590cc99d47447f"
+      },
+      {
+        "seq": 40,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x97caca78ac2a94c67643d07843f85afaa44a3ea5",
+        "params_summary": "[{\"to\": \"0x97caca78ac2a94c67643d07843f85afaa44a3ea5\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "1db275abf2a08a42d4f42dfc9575f9d20708e6382b77db3914d86cd370ab787f"
+      }
+    ],
+    "retry1_single_pool_factories": [
+      {
+        "seq": 1,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xabff3040590cc30133d162cb50c92a1332ac0a01",
+        "target": "0xc2549b6e85b87af8eb66ad20814964688888587752188e693231e2dcc2f2103b",
+        "params_summary": "[\"0xc2549b6e85b87af8eb66ad20814964688888587752188e693231e2dcc2f2103b\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "2d27f887b4c2175767c07d63d473f37303340d505a158fcc90a26d26b9020bde"
+      },
+      {
+        "seq": 2,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x1521027b665fa38fa4a642991607ad708376dd7b",
+        "params_summary": "[{\"to\": \"0x1521027b665fa38fa4a642991607ad708376dd7b\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "58420947dcbeb7d8a9c3fe275acb242c97a5eb109b09b21ffdbe5c9e5e816132"
+      },
+      {
+        "seq": 3,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xabff3040590cc30133d162cb50c92a1332ac0a01",
+        "target": "0x52bd5527df940aceb0c571c620918fcbdf884bbb8eb89cf9c6d721ee117c0db8",
+        "params_summary": "[\"0x52bd5527df940aceb0c571c620918fcbdf884bbb8eb89cf9c6d721ee117c0db8\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "ad34cfa02ace3155af18968c82c32fa3bb32f6cd154be8a8521c376bbda1c9e6"
+      },
+      {
+        "seq": 4,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+        "params_summary": "[{\"to\": \"0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "c5342bfb20bc1c97afab3201fe4d8b967a61c48793012652bf45fed881c9b9bf"
+      },
+      {
+        "seq": 5,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xabff3040590cc30133d162cb50c92a1332ac0a01",
+        "target": "0x72d81f719493fbaceb4edd4032ce4203fbb7129658f4ffddd5df1d56aac7850f",
+        "params_summary": "[\"0x72d81f719493fbaceb4edd4032ce4203fbb7129658f4ffddd5df1d56aac7850f\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "9463e639bed1d6bc82d40cd5d16035426338f74291b9b00c26101eb444d78012"
+      },
+      {
+        "seq": 6,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+        "params_summary": "[{\"to\": \"0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "d19dbfc7003126ae356f46904e866c27ce325ee01243751051fd347ac480c099"
+      },
+      {
+        "seq": 7,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+        "target": "0x9e514fe259e4ccbc5a60831bcbf6a6af8fece794df35115697db2c26b96bdb64",
+        "params_summary": "[\"0x9e514fe259e4ccbc5a60831bcbf6a6af8fece794df35115697db2c26b96bdb64\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "6a1dac976c41460719a5ad83a71d6edc1a77a586d46b2536a0c3de09487fa327"
+      },
+      {
+        "seq": 8,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xf5307745c61de69bf033edfe6a8771256275a323",
+        "params_summary": "[{\"to\": \"0xf5307745c61de69bf033edfe6a8771256275a323\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "e5c0df74e197229d8e72b5fd765fcedd37add22905b3a4d0a0f6cea1fe8bff7c"
+      },
+      {
+        "seq": 9,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+        "target": "0xa1471e71470560d8f9e4fcc29bc5ec02e486e597993634afb69be88b234d96b3",
+        "params_summary": "[\"0xa1471e71470560d8f9e4fcc29bc5ec02e486e597993634afb69be88b234d96b3\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "84b434d641984d9fd3f6d4c955cb9b15900bf1a5fcb78db47e01560a2a499c25"
+      },
+      {
+        "seq": 10,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xb477751b76cf82d00a686a1232f5fcd772414af3",
+        "params_summary": "[{\"to\": \"0xb477751b76cf82d00a686a1232f5fcd772414af3\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "fe00767a48ee8caa5b4c510f9c01064cbe1dc76a9aa9ba2ace877788ba2a9c54"
+      },
+      {
+        "seq": 11,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xc5c960aaaf36119c9de74e693fcc500c88b491ad",
+        "target": "0xe7e6755604883bb744405cb90d082d1a71e2cab357ecaf05a0b0bcadbdfe30a8",
+        "params_summary": "[\"0xe7e6755604883bb744405cb90d082d1a71e2cab357ecaf05a0b0bcadbdfe30a8\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "98dc6eeb88ceef0c343b061b746395428230b9087d7d149d59ce97c5ed4a2b0e"
+      },
+      {
+        "seq": 12,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+        "params_summary": "[{\"to\": \"0x50c4e75a512f2a14a7b304787adf79c4531a5909\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "f35c231d14ef04746bf0938537d0230413673a9e4061a0a6f27b3f5d4a5e7313"
+      }
+    ],
+    "retry2_02a84c1b": [
+      {
+        "seq": 1,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0xb535c95b61440eeb62a8a83a333a983fa712bc86",
+        "target": "0x20807da8014a30de4cb48e19297741441a9eff7675fad7bfc0c4d436b012b977",
+        "params_summary": "[\"0x20807da8014a30de4cb48e19297741441a9eff7675fad7bfc0c4d436b012b977\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "0b5a8bd1072b956593f95904b0f17a53601ed18228ab91320649591f0719f38c"
+      },
+      {
+        "seq": 2,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0xb300000b72deaeb607a12d5f54773d1c19c7028d",
+        "params_summary": "[{\"to\": \"0xb300000b72deaeb607a12d5f54773d1c19c7028d\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "99d7d0ba76e597f2b040c7cf8803735a27652bc47e08fcd092eb5852ab108c49"
+      },
+      {
+        "seq": 3,
+        "method": "eth_getTransactionByHash",
+        "purpose": "router discovery via real historical Swap tx on pool 0x3ccfdbe7e881c12ddd42c5f5e441ccc3bd5af515",
+        "target": "0x710b0440d65448d4832ae86a3061efc1155bc501dd3c86b8967d24d6677a96d1",
+        "params_summary": "[\"0x710b0440d65448d4832ae86a3061efc1155bc501dd3c86b8967d24d6677a96d1\"]",
+        "executed": true,
+        "ok": true,
+        "http_status": 200,
+        "cu_cost": 20,
+        "response_sha256": "ed10092747dd758a859be74bcdd9cc1c01c1b2177cf4329658501d392f5ec9cc"
+      },
+      {
+        "seq": 4,
+        "method": "eth_call",
+        "purpose": "candidate_router.factory() confirmation",
+        "target": "0x50c4e75a512f2a14a7b304787adf79c4531a5909",
+        "params_summary": "[{\"to\": \"0x50c4e75a512f2a14a7b304787adf79c4531a5909\", \"data\": \"0xc45a0155\"}, \"latest\"]",
+        "executed": true,
+        "ok": false,
+        "http_status": 200,
+        "cu_cost": 26,
+        "response_sha256": "c5342bfb20bc1c97afab3201fe4d8b967a61c48793012652bf45fed881c9b9bf"
+      }
+    ]
+  },
+  "manual_reconnaissance_requests_before_script": {
+    "count": 2,
+    "detail": [
+      {
+        "method": "eth_blockNumber",
+        "purpose": "establish current RH chain head before building the verification script"
+      },
+      {
+        "method": "eth_getLogs",
+        "purpose": "probe whether a wide historical block-range eth_getLogs call was feasible; it was not (Alchemy free tier: max 10-block range), which is why router discovery instead mines already-captured raw JSON-RPC log files offline (see candidates_input_file provenance)",
+        "http_status": 400,
+        "cu_cost": 60
+      }
+    ],
+    "note": "These 2 requests were sent manually against the same RH Alchemy endpoint BEFORE tools/v2_fee_verify.py existed, as reconnaissance to design the script. They count against the tasks overall 60-request budget even though they are not part of any script run above."
+  },
+  "total_requests_used_including_manual_reconnaissance": 58
+}
