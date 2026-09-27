@@ -202,6 +202,11 @@ def main() -> None:
                          "processing, which is what fed BlockLocalTimeTable's accuracy). Use "
                          "--no-async-quoting to restore the pre-R18 fully-synchronous behavior.")
     p.add_argument("--no-async-quoting", dest="async_quoting", action="store_false")
+    p.add_argument("--emit-arbplan", dest="emit_arbplan", action="store_true", default=True,
+                    help="R19-PLAN: also build the LIVE ArbExecutorV1.executeArb calldata "
+                         "(tools.live.arbplan) for every ShadowOrder -- pure/offline, zero RPC. "
+                         "ON by default. Use --no-emit-arbplan to skip it entirely.")
+    p.add_argument("--no-emit-arbplan", dest="emit_arbplan", action="store_false")
     p.add_argument("--quote-queue-maxsize", type=int, default=256,
                     help="R18-C2: bounded async quote queue capacity; a signal enqueued when full is "
                          "dropped and counted in signals_dropped_queue_full.")
@@ -284,6 +289,7 @@ def main() -> None:
         median_gas_used=median_gas_used, gas_source=gas_source,
         market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,
         block_arrivals_jsonl_path=block_arrivals_jsonl_path,
+        emit_arbplan=args.emit_arbplan,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")

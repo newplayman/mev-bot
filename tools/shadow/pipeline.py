@@ -74,6 +74,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
+from tools.live.arbplan import (  # noqa: E402
+    build_arb_plan, encode_execute_arb_calldata, leg_spec_from_pool_meta,
+)
 from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_math.v2_math import resolve_v2_fee  # noqa: E402
@@ -145,6 +148,14 @@ TAX_MODEL_CONSERVATIVE_BOTH_LEGS = "CONSERVATIVE_BOTH_LEGS"
 # (a 0.0 fraction) or overstate (a 1.0 fraction) what a live run's failed
 # attempts would actually have cost.
 GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION = 0.3
+
+# R19-PLAN: how far past a ShadowOrder's own planned_submit_at_utc the
+# recorded ArbPlan.deadline is set to. This is a SHADOW-ONLY calldata
+# capture (nothing here is ever signed or submitted -- see
+# tools.live.arbplan's module docstring), so any reasonable fixed buffer is
+# fine; 120s comfortably covers the assumed --submit-latency-ms plus normal
+# RPC/mempool jitter without the deadline field itself needing to be exact.
+ARBPLAN_DEADLINE_BUFFER_SECONDS = 120.0
 
 
 def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -> Tuple[int, str]:
@@ -436,6 +447,14 @@ class PipelineConfig:
     base_fee_wei: Optional[int] = None
     flashloan_caps_wei: Dict[str, int] = field(default_factory=default_flashloan_caps_wei)
     cu_budget: Optional[int] = None  # None == unbounded (live mode has its own provider-side budget)
+    # "live" | "replay" -- purely provenance metadata recorded on every
+    # ShadowOrder.run_mode, describing WHICH FEED drove this run (a live
+    # real-time WS connection vs. an offline historical replay). It does NOT
+    # mean real trading is enabled: that is governed exclusively by
+    # tools/live/governor.py's Governor (LIVE_TRADING env AND the CLI's
+    # --governor-live-trading-config-flag must BOTH be true -- see
+    # SignalPipeline.__init__'s own min_net_profit_usd assertion, which is
+    # keyed on that Governor gate, not on this field).
     run_mode: str = "live"
     run_id: str = "live"
     closing_horizon_blocks: int = DEFAULT_CLOSING_HORIZON_BLOCKS
@@ -521,6 +540,15 @@ class PipelineConfig:
     # unit test) disables the file entirely; the live runner always sets a
     # real path.
     block_arrivals_jsonl_path: Optional[Path] = None
+
+    # R19-PLAN: also compute the LIVE ArbExecutorV1.executeArb calldata (see
+    # tools.live.arbplan) for every ShadowOrder this pipeline writes, purely
+    # off-chain and zero-RPC. Default True -- it is pure/offline and a
+    # per-order build failure (ArbPlanError, an unresolvable V4 pool key,
+    # etc) only sets that one order's `arbplan_error` field, it never drops
+    # the order or raises out of _finalize_quote_result. --no-emit-arbplan
+    # (tools/shadow/runner.py) turns it off entirely if ever needed.
+    emit_arbplan: bool = True
 
 
 @dataclass
@@ -868,6 +896,33 @@ class SignalPipeline:
             raise ValueError(
                 f"invalid quote_block_ref_mode {config.quote_block_ref_mode!r}, "
                 f"must be one of {QUOTE_BLOCK_REF_MODES}"
+            )
+        # R19-PLAN Q1 review (PR #63): a negative min_net_profit_usd deliberately
+        # admits net-LOSS signals through to _finalize_quote_result -- this is
+        # routine and intentional in shadow/replay (many existing tests pass
+        # run_mode="live" with min_net_profit_usd=-1e18 purely to accept any
+        # size; "live" here only means "real-time WS feed", NOT "real trading
+        # enabled" -- see PipelineConfig.run_mode's own docstring). Those
+        # net-negative orders still get an ArbPlan built (tools.live.arbplan):
+        # compute_min_profit then raises ArbPlanError("NON_POSITIVE_EST_PROFIT: ...")
+        # rather than fabricating a positive minProfit, and the order is
+        # written with that recorded in arbplan_error (see
+        # tools/test_shadow_arbplan_wiring.py). What must NEVER happen is a
+        # negative threshold on a pipeline whose Governor could actually let a
+        # trade through live (both LIVE_TRADING env AND
+        # live_trading_config_flag true, per tools/live/governor.py's two-key
+        # gate) -- asserted here, at construction, rather than only surfacing
+        # as a stream of arbplan_error entries once orders start flowing.
+        if (
+            governor is not None
+            and governor.config.live_trading_env_flag
+            and governor.config.live_trading_config_flag
+            and config.min_net_profit_usd < 0
+        ):
+            raise ValueError(
+                f"PipelineConfig.min_net_profit_usd must be >= 0 when the Governor's "
+                f"live-trading gate is fully armed (live_trading_env_flag and "
+                f"live_trading_config_flag both True), got {config.min_net_profit_usd}"
             )
         self.watchlist = watchlist
         self.pair_index = build_pair_index(watchlist)
@@ -2355,6 +2410,52 @@ class SignalPipeline:
             tok_quote=quote.tok_quote, tok_base=quote.tok_base,
             direction=quote.direction, amount_in=quote.size_quote_units,
         )
+
+        # R19-PLAN: also build the LIVE ArbExecutorV1.executeArb calldata for
+        # this exact order (pure/offline, zero RPC -- see tools.live.arbplan).
+        # `est_net_profit_raw` (minProfit's basis, raw tokenQuote units) is
+        # derived from the already-computed net.net_profit_usd via the same
+        # quote-units<->USD ratio sizing.py used to convert
+        # quote.gross_profit_quote_units into net.gross_profit_usd above --
+        # i.e. it reuses that USD/raw scale rather than re-deriving one, and
+        # is 0 whenever that ratio is unavailable (ratio<=0, e.g.
+        # gross_profit_quote_units==0). Q1 review (PR #63): a non-positive
+        # est_net_profit_raw (<= 0, including this 0-ratio fallback) is NOT
+        # floored to a fake positive minProfit -- tools.live.arbplan.compute_min_profit
+        # raises ArbPlanError("NON_POSITIVE_EST_PROFIT: ...") for it instead,
+        # same as any other build failure here (an unresolvable V4 pool key,
+        # an implausible target_l2_block, etc): caught below and recorded on
+        # the order as `arbplan_error`, which NEVER drops the order itself or
+        # this function's return -- shadow keeps full visibility into
+        # would-be-losing signals, it just never claims a fabricated minProfit
+        # for one.
+        arb_executor_v1_calldata = ""
+        arb_plan_json: Dict[str, Any] = {}
+        arbplan_error = ""
+        if self.config.emit_arbplan:
+            try:
+                leg_a_spec = leg_spec_from_pool_meta(signal.pool_cheap, meta_cheap, fee_bps_cheap_int)
+                leg_b_spec = leg_spec_from_pool_meta(signal.pool_expensive, meta_expensive, fee_bps_expensive_int)
+                raw_to_usd_ratio = (
+                    net.gross_profit_usd / quote.gross_profit_quote_units
+                    if quote.gross_profit_quote_units else 0.0
+                )
+                est_net_profit_raw = (
+                    int(round(net.net_profit_usd / raw_to_usd_ratio)) if raw_to_usd_ratio > 0 else 0
+                )
+                arb_plan = build_arb_plan(
+                    leg_a=leg_a_spec, leg_b=leg_b_spec,
+                    token_quote=quote.tok_quote, token_base=quote.tok_base,
+                    direction=quote.direction, amount_in=quote.size_quote_units,
+                    est_net_profit_raw=est_net_profit_raw,
+                    target_l2_block=signal.block_number,
+                    deadline=int(planned_submit_at) + int(ARBPLAN_DEADLINE_BUFFER_SECONDS),
+                )
+                arb_executor_v1_calldata = encode_execute_arb_calldata(arb_plan)
+                arb_plan_json = arb_plan.as_dict()
+            except Exception as exc:  # noqa: BLE001 -- pure/offline only (incl. ArbPlanError); never abort order emission
+                arbplan_error = f"{type(exc).__name__}: {exc}"
+
         order = ShadowOrder(
             detected_at_utc=detected_at, detected_at_block=signal.block_number,
             quote_completed_at_utc=quote_completed_at, planned_submit_at_utc=planned_submit_at,
@@ -2372,6 +2473,9 @@ class SignalPipeline:
             gas_price_wei=self.config.base_fee_wei,
             tax_cost_usd=net.tax_cost_usd, est_net_profit_usd=net.net_profit_usd,
             exec_sim_arb_v4_calldata=calldata,
+            arb_executor_v1_calldata=arb_executor_v1_calldata,
+            arb_plan=arb_plan_json,
+            arbplan_error=arbplan_error,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
             quote_model_cheap=quote.model_cheap, quote_model_expensive=quote.model_expensive,
             notes="" if net.within_flashloan_cap else "WARNING: size exceeded flashloan cap check",
