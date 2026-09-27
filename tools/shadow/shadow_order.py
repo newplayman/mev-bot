@@ -65,6 +65,21 @@ class ShadowOrder:
     exec_sim_arb_v4_calldata: str = ""
     exec_sim_arb_v4_target: str = ""
 
+    # R19-PLAN: the exact unsigned calldata the LIVE ArbExecutorV1 contract
+    # (contracts/ArbExecutorV1.sol) would receive for this same order, built
+    # purely off-chain via tools.live.arbplan (zero RPC calls) -- so shadow
+    # coverage extends to the REAL execution path, not only ExecSimArbV4's
+    # own (differently-shaped) executeArbMixed calldata above. Never signed,
+    # never broadcast, never deployed. `arb_plan` is the JSON-serializable
+    # ArbPlan struct fields (see tools.live.arbplan.ArbPlan.as_dict) used to
+    # build that calldata. `arbplan_error` is set (and the other two left at
+    # their default "") when the pure/offline ArbPlan build itself raised --
+    # e.g. an implausible target_l2_block or an unresolvable V4 pool key --
+    # this NEVER drops the ShadowOrder itself, only this one extra field.
+    arb_executor_v1_calldata: str = ""
+    arb_plan: Dict[str, Any] = field(default_factory=dict)
+    arbplan_error: str = ""
+
     # Provenance / run metadata
     run_mode: str = ""  # "live" | "replay"
     run_id: str = ""
