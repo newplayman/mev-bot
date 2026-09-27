@@ -684,3 +684,29 @@ def test_q1_reverify_health_check_exception_treated_as_unknown_not_fatal(tmp_pat
     records = _read_closing_records(closing_path)
     assert len(records) == 1
     assert records[0]["reason_code"] == "NO_CLOSE_WITHIN_HORIZON"
+
+
+def test_default_log_stall_seconds_exceeds_ws_ping_watchdog_with_margin():
+    """Dispatcher hardening (post Q1 re-verify): a SILENT WS death (socket
+    dies without a clean close) is only detected once websockets' own
+    ping/pong watchdog gives up -- up to PING_INTERVAL_SECONDS +
+    PING_TIMEOUT_SECONDS after the last real traffic -- during which
+    FeedHealth still reports healthy (on_ws_disconnected() has not fired
+    yet). PipelineConfig.log_stall_seconds's default MUST stay strictly
+    greater than that sum, with margin, or the sweep's log-clock-stall
+    fallback could fire during a silent-death window FeedHealth hasn't
+    caught up to yet."""
+    from tools.shadow.pipeline import DEFAULT_LOG_STALL_SECONDS
+    from tools.shadow.ws_feed import PING_INTERVAL_SECONDS, PING_TIMEOUT_SECONDS
+
+    ping_watchdog_seconds = PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS
+    assert DEFAULT_LOG_STALL_SECONDS > ping_watchdog_seconds, (
+        f"log_stall_seconds default ({DEFAULT_LOG_STALL_SECONDS}) must exceed the WS ping/pong "
+        f"watchdog's own worst case ({ping_watchdog_seconds}s = PING_INTERVAL_SECONDS "
+        f"({PING_INTERVAL_SECONDS}) + PING_TIMEOUT_SECONDS ({PING_TIMEOUT_SECONDS}))"
+    )
+    # A real margin, not just "greater than by any amount".
+    assert DEFAULT_LOG_STALL_SECONDS >= 2 * ping_watchdog_seconds
+
+    config = PipelineConfig(min_pool_usd_volume=1000.0, eth_price_usd=2000.0, base_fee_wei=1)
+    assert config.log_stall_seconds == DEFAULT_LOG_STALL_SECONDS

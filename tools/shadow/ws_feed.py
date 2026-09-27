@@ -78,6 +78,30 @@ from tools.shadow.safety import guard_rpc_method
 
 logger = logging.getLogger(__name__)
 
+# Dispatcher hardening (post Q1 re-verify): websockets 17.1 defaults to
+# ping_interval=20s/ping_timeout=20s, so a SILENT WS death (the socket dies
+# without a clean close -- no exception raised, no on_ws_disconnected() call)
+# is only detected up to ping_interval + ping_timeout =~ 40s later, when the
+# library gives up waiting for a pong and finally raises. Passed explicitly
+# to websockets.connect() below (not left as an unstated library default)
+# specifically so tools/shadow/pipeline.py's PipelineConfig.log_stall_seconds
+# -- the sweep's log-clock-stall fallback threshold, see
+# SignalPipeline._effective_sweep_clock -- can be set with a known, tight
+# upper bound on "how long a genuinely-dead-but-undetected WS connection can
+# look identical to a merely-quiet pool pair": that upper bound is
+# PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS, and log_stall_seconds must
+# exceed it with a safety margin (runner.py's --log-stall-seconds default is
+# derived from these two constants, not chosen independently -- see its own
+# docstring). While a real connection is down (RECONNECTING/backfilling),
+# tools/shadow/pipeline.py's FeedHealth gate (see FeedController.health())
+# already suppresses the sweep fallback regardless of this margin; this
+# tightens the OTHER edge -- the up-to-ping-interval-plus-timeout window
+# where the connection is dead but WsFeedRunner does not know it yet, so
+# on_ws_disconnected() has not been called and FeedHealth still reports
+# WS_LIVE.
+PING_INTERVAL_SECONDS = 10
+PING_TIMEOUT_SECONDS = 10
+
 
 class FeedStatus(Enum):
     WS_LIVE = "WS_LIVE"
@@ -381,7 +405,9 @@ class WsFeedRunner:
 
         while not _deadline_hit():
             try:
-                async with websockets.connect(self.ws_url) as ws:
+                async with websockets.connect(
+                    self.ws_url, ping_interval=PING_INTERVAL_SECONDS, ping_timeout=PING_TIMEOUT_SECONDS,
+                ) as ws:
                     sub_params = build_eth_subscribe_params(
                         self.watch_addresses, self.v4_pool_manager_address, self.topics
                     )

@@ -86,7 +86,21 @@ from tools.shadow.ru_meter import RuBudget, RuMeter  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
 from tools.shadow.sizing import compute_net_profit_usd, default_flashloan_caps_wei  # noqa: E402
-from tools.shadow.ws_feed import FeedHealth  # noqa: E402
+from tools.shadow.ws_feed import PING_INTERVAL_SECONDS, PING_TIMEOUT_SECONDS, FeedHealth  # noqa: E402
+
+# Dispatcher hardening (post Q1 re-verify): a SILENT WS death (socket dies
+# without a clean close) is only detected once websockets' ping/pong
+# watchdog gives up, i.e. up to PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS
+# after the last real traffic -- during that window on_ws_disconnected() has
+# NOT been called yet, so FeedHealth still reports WS_LIVE/healthy even
+# though the connection is already dead. log_stall_seconds must exceed that
+# window with margin, or the sweep's log-clock-stall fallback (see
+# PipelineConfig.log_stall_seconds / SignalPipeline._effective_sweep_clock)
+# could fire during a silent-death window FeedHealth hasn't caught up to
+# yet. 3x the ping watchdog's own worst case -- generous margin, still a
+# small fraction of a typical --closing-horizon-blocks window (~60s of RH
+# chain time at the default 600 blocks).
+DEFAULT_LOG_STALL_SECONDS = float(PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS) * 3
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
 # the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
@@ -271,10 +285,13 @@ class PipelineConfig:
     # If no log has been processed for more than log_stall_seconds AND the
     # async quote queue (if any) is empty -- i.e. there is no evidence of a
     # backlog this pipeline could be behind on -- _sweep_still_open falls
-    # back to feed_head for that one check. None disables the fallback
+    # back to feed_head for that one check (also gated on FeedHealth, see
+    # SignalPipeline.set_feed_health_check). None disables the fallback
     # entirely (sweep then relies solely on the log clock, the pre-fix
-    # behavior for this specific gap).
-    log_stall_seconds: Optional[float] = 30.0
+    # behavior for this specific gap). Default derived from, and must stay
+    # greater than, ws_feed.py's PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS
+    # -- see DEFAULT_LOG_STALL_SECONDS's own comment.
+    log_stall_seconds: Optional[float] = DEFAULT_LOG_STALL_SECONDS
 
     # R16-LOCALQUOTE (default "rpc" -- unchanged pre-existing behavior)
     quote_mode: str = "rpc"
