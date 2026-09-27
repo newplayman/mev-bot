@@ -33,7 +33,7 @@ if str(ROOT) not in sys.path:
 from tools.alchemy_audit_client import AlchemyAuditClient  # noqa: E402
 from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_state import PoolStateStore  # noqa: E402
-from tools.shadow.pipeline import PipelineConfig, QUOTE_MODES, SignalPipeline  # noqa: E402
+from tools.shadow.pipeline import PipelineConfig, QUOTE_MODES, SignalPipeline, load_default_gas_estimate  # noqa: E402
 from tools.shadow.pool_watchlist import build_watchlist  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
@@ -155,6 +155,7 @@ def run_replay(
     disk_budget_mb: float = 512.0,
     signals_out_path: Optional[Path] = None,
     governor: Optional[Any] = None,
+    closing_out_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     raw_dirs: one Path, or a list of Paths processed IN ORDER (e.g. several
@@ -182,9 +183,14 @@ def run_replay(
             }
             signals_fh.write(json.dumps(rec) + "\n")
 
+    # R18-C5: without this, replay mode never produced a closing-verdict
+    # record at all (no in-process reconciliation output), leaving a
+    # replay-produced run dir with none of the WIN/LOSE/TIE evidence
+    # tools/shadow/sensitivity.py needs -- runner.py (live) has always
+    # wired this; replay gets the exact same treatment now.
     pipeline = SignalPipeline(
         watchlist=watchlist, client=client, writer=writer, config=config,
-        on_signal=on_signal, governor=governor,
+        on_signal=on_signal, governor=governor, closing_out_path=closing_out_path,
     )
 
     responses_read = 0
@@ -207,6 +213,18 @@ def run_replay(
         # config.async_quoting is False, replay's own default) BEFORE
         # closing the writer, so a late-completing order is not lost.
         pipeline.shutdown_quote_workers()
+        # R18-C5: mirror runner.py's live shutdown sequence -- any closing
+        # watch still open when this replay's captured window ends is real
+        # information (see finalize_all_remaining's own docstring), not
+        # something to silently drop.
+        pipeline.finalize_all_remaining(reason="replay window ended (raw_dirs exhausted) before this order's "
+                                                "closing-horizon check")
+        # R18-C5: see runner.py's identical write -- lets daily_report.py
+        # read a replay run's full stats without re-running the replay.
+        run_summary_path = out_path.parent / "run_summary.json"
+        run_summary_path.write_text(
+            json.dumps(pipeline.stats_summary(), indent=2, sort_keys=True, default=str), encoding="utf-8"
+        )
         writer.close()
         if signals_fh is not None:
             signals_fh.close()
@@ -347,8 +365,13 @@ def main() -> None:
     print(f"[*] eth_price_usd={eth_price_usd} (source={eth_price_source}); "
           f"base_fee_wei={base_fee_wei} (source={base_fee_source})")
 
-    v2_fee_table = load_v2_fee_table() if args.quote_mode != "rpc" else None
-    tax_probe_cache = tax_cache_mod.load_cache() if args.quote_mode != "rpc" else None
+    # R18-C4 (M1): loaded UNCONDITIONALLY now -- pipeline.fee_bps_for()/
+    # quote.lookup_cached_tax_status() consult them in "rpc" mode too (both
+    # are zero-RPC local file reads).
+    v2_fee_table = load_v2_fee_table()
+    tax_probe_cache = tax_cache_mod.load_cache()
+    median_gas_used, gas_source = load_default_gas_estimate()
+    print(f"[*] gas_source={gas_source}")
 
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
@@ -360,12 +383,23 @@ def main() -> None:
         signals_jsonl_path=args.signals_jsonl,
         ru_meter_out_path=args.ru_meter_out,
         ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
+        median_gas_used=median_gas_used, gas_source=gas_source,
+        # R18-C4: replay's eth_price_usd/base_fee_wei are already resolved
+        # ONCE above (discovered from the capture / fetched at replay start)
+        # for byte-exact historical-fork determinism -- the periodic 60s
+        # live-refresh (Chainstack-budget-motivated) is OFF by default here,
+        # preserving replay's pre-existing "fixed for the whole replay"
+        # semantics exactly.
+        market_refs_refresh_interval_seconds=0.0,
+        block_arrivals_jsonl_path=args.out.parent / "block_arrivals.jsonl",
     )
+    closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
     result = run_replay(
         raw_dirs=args.raw_dir, registry_file=args.registry_file, liquidity_state_file=args.liquidity_state_file,
         out_path=args.out, config=config, disk_budget_mb=args.disk_budget_mb,
-        signals_out_path=args.signals_out, governor=governor,
+        signals_out_path=args.signals_out, governor=governor, closing_out_path=closing_out_path,
     )
+    result["closing_out_path"] = str(closing_out_path)
     result["eth_price_usd"] = eth_price_usd
     result["eth_price_source"] = eth_price_source
     result["base_fee_wei"] = base_fee_wei

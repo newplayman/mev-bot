@@ -63,7 +63,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -76,12 +76,15 @@ if str(ROOT) not in sys.path:
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
 from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
+from tools.shadow.amm_math.v2_math import resolve_v2_fee  # noqa: E402
 from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
 from tools.shadow.local_state import LocalStateStore  # noqa: E402
-from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, QuoteResult, quote_signal  # noqa: E402
+from tools.shadow.quote import (  # noqa: E402
+    DEFAULT_MEDIAN_GAS_USED, QuoteResult, lookup_cached_tax_status, quote_signal,
+)
 from tools.shadow.ru_meter import RuBudget, RuMeter  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder  # noqa: E402
@@ -101,6 +104,54 @@ from tools.shadow.ws_feed import PING_INTERVAL_SECONDS, PING_TIMEOUT_SECONDS, Fe
 # small fraction of a typical --closing-horizon-blocks window (~60s of RH
 # chain time at the default 600 blocks).
 DEFAULT_LOG_STALL_SECONDS = float(PING_INTERVAL_SECONDS + PING_TIMEOUT_SECONDS) * 3
+
+# R18-C4 (M1): the ONLY in-repo committed source of a REAL, execution-derived
+# median gas figure for this arb shape -- reports/audit8/INCUMBENT_REALIZED.json
+# (STRICT_CYCLIC_NET_DELTA_ACCOUNTING over 625 real, receipt-verified cyclic
+# arbitrages, see that file's own `summary`/`samples`) records
+# summary.median_gas_used=474834, which is the SAME number
+# tools.shadow.quote.DEFAULT_MEDIAN_GAS_USED already carries as its own
+# "Lane-E empirical default" -- i.e. the existing hardcoded default already
+# IS the real measured figure this task asked to source from execution
+# evidence; this loader makes that provenance explicit (gas_source records
+# exactly which file/field it came from) instead of leaving it as an
+# unattributed literal, and reports/audit8/ itself is never modified by this
+# module (read-only).
+DEFAULT_GAS_EVIDENCE_FILE = ROOT / "reports" / "audit8" / "INCUMBENT_REALIZED.json"
+# Nit (PR #60 review): single constant for the "no real evidence file"
+# fallback gas_source string -- was a repeated f-string literal at both the
+# fallback return below and _finalize_quote_result's own `gas_source=`
+# default.
+DEFAULT_GAS_SOURCE_FALLBACK = f"DEFAULT_MEDIAN_GAS_USED:{DEFAULT_MEDIAN_GAS_USED}"
+
+# R18-C4 (PR #60 review): the tax-cost methodology tag recorded on every
+# order (see _finalize_quote_result's tax_cost_usd computation for the full
+# explanation of exactly which transfers this sums and why it is
+# deliberately pessimistic). A module-level constant (not an inline
+# literal) so a future second tax model, if one is ever added, has an
+# obvious place to be named alongside this one.
+TAX_MODEL_CONSERVATIVE_BOTH_LEGS = "CONSERVATIVE_BOTH_LEGS"
+
+
+def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -> Tuple[int, str]:
+    """
+    Returns (median_gas_used, gas_source). Tries the committed, real-
+    execution-evidence file first; falls back to
+    tools.shadow.quote.DEFAULT_MEDIAN_GAS_USED (clearly labeled as such, NOT
+    silently presented as measured) if that file is missing/unreadable or
+    its median_gas_used field is absent/non-positive. Never invents a
+    number: the fallback is the pre-existing constant this codebase already
+    used everywhere, unchanged.
+    """
+    try:
+        with open(evidence_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        median = data.get("summary", {}).get("median_gas_used")
+        if median is not None and int(median) > 0:
+            return int(median), f"{evidence_file.relative_to(ROOT)}:summary.median_gas_used={int(median)}"
+    except Exception:
+        pass
+    return DEFAULT_MEDIAN_GAS_USED, DEFAULT_GAS_SOURCE_FALLBACK
 
 # R16-LOCALQUOTE: valid --quote-mode values. "rpc" (default) is BYTE-FOR-BYTE
 # the pre-R16-LOCALQUOTE behavior -- every eth_call quote path, cost, and
@@ -203,6 +254,58 @@ def pair_is_priceable(pair: Tuple[str, str]) -> bool:
     return USDG_ADDR in pair or USDC_ADDR in pair or WETH_ADDR in pair
 
 
+_KNOWN_TOKEN_DECIMALS = {WETH_ADDR: 18, USDG_ADDR: 6, USDC_ADDR: 6}
+
+
+def eth_price_usd_from_pool_state(state: PoolState) -> Optional[float]:
+    """
+    R18-C4 (M1): PoolState.price is a RAW ratio -- "raw pair[1] units per
+    raw pair[0] unit" (see amm_state.parse_pool_price_from_log's own
+    docstring), i.e. NOT decimal-adjusted; this is fine for judge_pair's
+    cross-pool gap_bps comparison (same pair, same decimals on both sides,
+    so the scaling factor cancels out) but is NOT directly usable as a
+    human/USD price. Converts it properly using each side's REAL, known
+    ERC20 decimals (WETH=18, USDG/USDC=6 -- the same convention
+    tools.shadow.quote.quote_signal's own `decimals` variable already uses)
+    -- returns None for any pair this pipeline does not already know both
+    sides' decimals for, rather than guessing.
+    """
+    pair0, pair1 = state.pair
+    dec0 = _KNOWN_TOKEN_DECIMALS.get(pair0)
+    dec1 = _KNOWN_TOKEN_DECIMALS.get(pair1)
+    if dec0 is None or dec1 is None or state.price <= 0:
+        return None
+    human_price = state.price * (10 ** (dec0 - dec1))  # human units of pair[1] per 1 unit of pair[0]
+    if pair0 == WETH_ADDR:
+        return human_price  # already "stable per 1 WETH"
+    if pair1 == WETH_ADDR:
+        return (1.0 / human_price) if human_price > 0 else None  # human_price is "WETH per 1 stable unit"
+    return None
+
+
+def pool_state_snapshot(state: PoolState) -> Dict[str, Any]:
+    """R18-C5: everything an OFFLINE, zero-RPC re-judgment of this signal's
+    quote would need to know about ONE pool's state at the instant the
+    signal fired -- sqrtPriceX96/tick/liquidity (V3/V4) or reserve0/reserve1
+    (V2), plus the block/tx/logIndex that produced it. Snapshotted (never a
+    live reference into PoolStateStore, which keeps mutating) at signal-
+    detection time, before quote_signal/local_quote_signal ever runs."""
+    # getattr(..., None) throughout: some existing unit tests construct a
+    # lightweight fake/partial state object (not a full amm_state.PoolState)
+    # for their own narrow purpose -- this snapshot must never crash on one
+    # of those, it just carries whatever fields the object actually has.
+    return {
+        "pool": getattr(state, "pool", None), "venue": getattr(state, "venue", None),
+        "block_number": getattr(state, "block_number", None),
+        "tx_hash": getattr(state, "tx_hash", None), "log_index": getattr(state, "log_index", None),
+        "price": getattr(state, "price", None),
+        "reserve0": getattr(state, "reserve0", None), "reserve1": getattr(state, "reserve1", None),
+        "sqrt_price_x96": getattr(state, "sqrt_price_x96", None), "liquidity": getattr(state, "liquidity", None),
+        "tick": getattr(state, "tick", None),
+        "updated_wall_utc": getattr(state, "updated_wall_utc", None),
+    }
+
+
 def aggregate_closing_verdicts_by_event(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h window's
@@ -256,11 +359,38 @@ def aggregate_closing_verdicts_by_event(records: List[Dict[str, Any]]) -> Dict[s
     }
 
 
-def fee_bps_for(meta: Dict[str, Any]) -> float:
-    fee = meta.get("fee", 0)
+@dataclass
+class FeeResolution:
+    """R18-C4 (M1): replaces the pre-existing bare-float fee_bps_for(), which
+    hardcoded EVERY V2 pool's fee at 30bps regardless of its real,
+    per-factory fee -- a systematically optimistic bug for the (documented,
+    non-trivial) share of V2 forks that do NOT charge 30bps: an inflated
+    fee inflates hurdle_bps, which can silently suppress a real signal, and
+    a deflated one does the opposite (a fabricated-optimistic false
+    signal)."""
+    ok: bool
+    fee_bps: float
+    fee_status: str  # "VERIFIED" | "UNVERIFIED" | "UNRESOLVED"
+    source: str
+
+
+def fee_bps_for(meta: Dict[str, Any], v2_fee_table: Optional[Dict[str, Any]] = None) -> FeeResolution:
     if meta.get("is_v4") or meta.get("is_v3"):
-        return fee / 100.0  # fee is in pips (e.g. 100 -> 1 bp), same convention tools.radar_full_scanner.scan_episodes uses
-    return 30.0  # V2 default 30 bps, same convention scan_episodes uses
+        fee = meta.get("fee", 0)
+        # V3/V4's `fee` field is the pool's OWN on-chain fee tier (pips),
+        # read straight from the registry -- an exact, known value, not an
+        # assumption the way V2's factory-fee guess is. Always "VERIFIED".
+        return FeeResolution(
+            ok=True, fee_bps=fee / 100.0, fee_status="VERIFIED",
+            source="pool_registry.json.fee (on-chain fee tier, pips)",
+        )
+    res = resolve_v2_fee(meta, fee_table=v2_fee_table)
+    if not res.ok:
+        return FeeResolution(ok=False, fee_bps=0.0, fee_status="UNRESOLVED", source=res.reason)
+    fee_bps = res.fee_numerator / res.fee_denominator * 10000.0
+    return FeeResolution(
+        ok=True, fee_bps=fee_bps, fee_status=("VERIFIED" if res.verified else "UNVERIFIED"), source=res.source,
+    )
 
 
 @dataclass
@@ -333,6 +463,31 @@ class PipelineConfig:
     ru_meter_out_path: Optional[Path] = None
     ru_meter_flush_interval_seconds: float = 60.0
     ru_budget_per_hour: Optional[int] = 80000
+
+    # R18-C4 (M1): gas units used for gas_cost_usd, and where that number
+    # came from -- see load_default_gas_estimate(). None (the default) means
+    # "resolve it once at SignalPipeline construction time" rather than
+    # forcing every caller (including every existing unit test) to know
+    # about this; runner.py/replay.py both resolve it explicitly up front
+    # instead so their own startup log line can print it.
+    median_gas_used: Optional[int] = None
+    gas_source: Optional[str] = None
+    # R18-C4: base_fee_wei/eth_price_usd are refreshed on this cadence (see
+    # SignalPipeline._maybe_refresh_market_refs) instead of staying fixed
+    # for the whole run -- base_fee_wei via one eth_gasPrice call (counted
+    # in the RU meter), eth_price_usd from the freshest already-live
+    # WETH/stable-pool price this pipeline is already tracking for free (no
+    # extra RPC at all). Set <= 0 to disable (keeps whatever
+    # base_fee_wei/eth_price_usd were passed in at construction, unchanged,
+    # for the whole run -- the pre-R18-C4 behavior, and what every existing
+    # unit test that never calls maybe_refresh_market_refs continues to get).
+    market_refs_refresh_interval_seconds: float = 60.0
+    # R18-C5: every distinct (block_number, source) arrival this process
+    # observes is appended here as its own JSONL line -- see
+    # BlockLocalTimeTable's docstring. None (default, used by every existing
+    # unit test) disables the file entirely; the live runner always sets a
+    # real path.
+    block_arrivals_jsonl_path: Optional[Path] = None
 
 
 @dataclass
@@ -413,6 +568,26 @@ class PipelineStats:
     # degradation ladder had already raised the effective threshold to
     # gap_bps >= 1.5x hurdle_bps (see _maybe_apply_ru_degradation).
     signals_skipped_excess_threshold_degraded: int = 0
+    # R18-C4 (M1): a pool pair where EITHER side's V2 fee could not be
+    # resolved at all (factory not in config/v2_fee_table.toml AND no usable
+    # pool_registry.json `fee` field) -- skipped BEFORE judge_pair even
+    # runs, since a hurdle computed from a made-up fee would be exactly the
+    # systematic-optimism bug this fix closes. Never counted under
+    # signals_detected (judge_pair was never even called).
+    signals_skipped_fee_unresolved: int = 0
+    # R18-C4: written-order tallies by tax/fee status, so a daily report can
+    # compute "valid sample" (dispatch's own definition requires both
+    # tax_status and fee_status known/UNVERIFIED-bucketed) without re-
+    # scanning every ShadowOrder itself.
+    orders_tax_status_known: int = 0
+    orders_tax_status_unknown: int = 0
+    orders_fee_status_verified: int = 0
+    orders_fee_status_unverified: int = 0
+    # R18-C4: how many times base_fee_wei/eth_price_usd were actually
+    # refreshed (vs. skipped because no fresh WETH/stable pool price was
+    # available yet, or the eth_gasPrice call itself failed).
+    market_refs_refreshed: int = 0
+    market_refs_refresh_failed: int = 0
 
 
 class BlockLocalTimeTable:
@@ -434,25 +609,72 @@ class BlockLocalTimeTable:
     anyway so this has no unbounded-growth failure mode on a longer run).
     """
 
-    def __init__(self, prune_keep_recent: int = 20000) -> None:
+    def __init__(self, prune_keep_recent: int = 20000, out_path: Optional[Path] = None) -> None:
         self._table: Dict[int, float] = {}
         self._sorted_blocks: List[int] = []  # kept in sync lazily, see _resync
         self._dirty = False
         self._prune_keep_recent = prune_keep_recent
+        # R18-C5: per-SOURCE arrival times, kept SEPARATELY from the combined
+        # first-observation-wins self._table above (which only answers "the
+        # earliest local arrival time this process saw for this block, from
+        # ANY source" -- exactly what estimate_submit_block wants, but not
+        # enough for offline re-judgment, which needs BOTH the logs
+        # subscription's own arrival and the free block-clock's own arrival
+        # for the SAME block, since they can and do differ). Each dict is
+        # itself first-observation-wins per source. Pruned in lockstep with
+        # self._table (same cutoff block number) so this cannot grow
+        # unbounded on a long run either.
+        self._per_source: Dict[str, Dict[int, float]] = {"logs": {}, "block_clock": {}}
+        self._out_fh = None
+        if out_path is not None:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            self._out_fh = open(out_path, "a", encoding="utf-8")
 
-    def record(self, block_number: int, wall_utc: float) -> bool:
-        """Returns True if this call actually inserted a new entry (first
-        observation for this block_number), False if it was a no-op because
-        an entry already existed -- callers (SignalPipeline) use this to
-        attribute WHICH source (logs vs. the block-clock feed) actually
-        produced each entry, see R18-C2's block_time_table_source_counts."""
-        if block_number in self._table:
-            return False
-        self._table[block_number] = wall_utc
-        self._dirty = True
-        if len(self._table) > self._prune_keep_recent * 2:
-            self._prune()
-        return True
+    def record(self, block_number: int, wall_utc: float, source: str = "logs") -> bool:
+        """Returns True if this call actually inserted a new entry into the
+        COMBINED table (first observation for this block_number from ANY
+        source), False if it was a no-op because an entry already existed --
+        callers (SignalPipeline) use this to attribute WHICH source (logs
+        vs. the block-clock feed) actually produced each entry, see R18-C2's
+        block_time_table_source_counts. Independently of that, if THIS
+        source has not yet recorded an arrival for this block, it is
+        recorded in the per-source table and (if out_path was given at
+        construction) appended to the block-arrivals JSONL as its own line
+        -- so an offline sensitivity pass can see both clocks' arrival times
+        for the same block without any RPC."""
+        is_new_combined = block_number not in self._table
+        if is_new_combined:
+            self._table[block_number] = wall_utc
+            self._dirty = True
+            if len(self._table) > self._prune_keep_recent * 2:
+                self._prune()
+
+        per_source_table = self._per_source.setdefault(source, {})
+        if block_number not in per_source_table:
+            per_source_table[block_number] = wall_utc
+            if self._out_fh is not None:
+                line = json.dumps(
+                    {"block_number": block_number, "source": source, "arrival_utc": wall_utc},
+                    sort_keys=True,
+                ) + "\n"
+                self._out_fh.write(line)
+                self._out_fh.flush()
+
+        return is_new_combined
+
+    def source_arrival(self, block_number: int, source: str) -> Optional[float]:
+        """R18-C5: this process's own first-observed arrival time for
+        `block_number` from EXACTLY `source` ("logs" or "block_clock"), or
+        None if that source never delivered this block. Used to populate a
+        ShadowOrder's/closing-record's own re-judgeable arrival-time fields
+        without re-deriving anything from the combined (source-blended)
+        table above."""
+        return self._per_source.get(source, {}).get(block_number)
+
+    def close(self) -> None:
+        if self._out_fh is not None:
+            self._out_fh.close()
+            self._out_fh = None
 
     def _prune(self) -> None:
         if not self._table:
@@ -460,6 +682,9 @@ class BlockLocalTimeTable:
         cutoff = sorted(self._table.keys())[-self._prune_keep_recent]
         for b in [b for b in self._table if b < cutoff]:
             del self._table[b]
+        for per_source_table in self._per_source.values():
+            for b in [b for b in per_source_table if b < cutoff]:
+                del per_source_table[b]
         self._dirty = True
 
     def _resync(self) -> None:
@@ -539,6 +764,19 @@ class _QuoteJob:
     detected_at: float
     est_cu: int
     lag_blocks_at_signal: Optional[int]
+    # R18-C4 (fee resolution)/R18-C5 (re-judgeable fields): everything
+    # already resolved/snapshotted on the CALLER's thread at signal-
+    # detection time (fee table lookups and pool-state snapshots are pure
+    # dict reads, not RPC calls) -- never recomputed on the worker thread,
+    # so a worker thread touches nothing but self.client/self.config (see
+    # _quote_worker_loop's own docstring). fee_bps_cheap/expensive are the
+    # resolved integer bps actually passed to quote_signal.
+    fee_bps_cheap: int = 0
+    fee_bps_expensive: int = 0
+    record_extra: Dict[str, Any] = field(default_factory=dict)
+    # Set on the WORKER thread, immediately before its own quote_signal call
+    # -- the one field here that genuinely cannot be known until dequeue.
+    quote_started_at_utc: Optional[float] = None
 
 
 class SignalPipeline:
@@ -586,6 +824,43 @@ class SignalPipeline:
         self.on_signal = on_signal
         self.governor = governor
 
+        # R18-C4 (M1): resolved ONCE here (not per-order) if the caller left
+        # config.median_gas_used/gas_source unset -- see
+        # load_default_gas_estimate(). Every existing unit test that builds
+        # a PipelineConfig without these two fields gets exactly the
+        # pre-existing DEFAULT_MEDIAN_GAS_USED behavior, just now with an
+        # explicit, honest gas_source string recorded on every order instead
+        # of an unattributed constant.
+        if config.median_gas_used is None or config.gas_source is None:
+            resolved_gas, resolved_source = load_default_gas_estimate()
+            if config.median_gas_used is None:
+                config.median_gas_used = resolved_gas
+            if config.gas_source is None:
+                config.gas_source = resolved_source
+
+        # R18-C4: base_fee_wei/eth_price_usd refresh bookkeeping. eth_price
+        # is read for free from whichever watchlist pool(s) pair WETH against
+        # a USDG/USDC stable leg -- this pipeline already tracks their price
+        # live via the `logs` subscription it is already paying for, so this
+        # costs zero additional RPC. base_fee needs one real eth_gasPrice
+        # call per refresh (counted in the RU meter).
+        self._weth_stable_pools: List[str] = [
+            key for key, meta in watchlist.items()
+            if WETH_ADDR in (normalize_token_addr(meta.get("token0", "")), normalize_token_addr(meta.get("token1", "")))
+            and (USDG_ADDR in (normalize_token_addr(meta.get("token0", "")), normalize_token_addr(meta.get("token1", "")))
+                 or USDC_ADDR in (normalize_token_addr(meta.get("token0", "")), normalize_token_addr(meta.get("token1", ""))))
+        ]
+        # Seeded to "now" (not None) so the FIRST refresh only fires after a
+        # full interval has elapsed -- a short-lived run (including nearly
+        # every existing unit test, which runs in milliseconds) sees ZERO
+        # eth_gasPrice calls, exactly the pre-R18-C4 call-count behavior,
+        # rather than an immediate refresh at construction time.
+        self._last_market_refs_refresh_monotonic: Optional[float] = time.monotonic()
+        self.last_market_refs: Dict[str, Any] = {
+            "base_fee_wei": config.base_fee_wei, "eth_price_usd": config.eth_price_usd,
+            "refreshed_at_utc": None, "eth_price_source_pool": None, "base_fee_source": None,
+        }
+
         # R18-C2 (H2): a FIXED anchor computed ONCE, mapping time.monotonic_ns()
         # (what every received_monotonic_ns argument this class receives is
         # measured in -- see ws_feed.py/seq_feed.py, both capture it the
@@ -611,7 +886,7 @@ class SignalPipeline:
         self._monotonic_to_wall_offset_ns = time.time_ns() - time.monotonic_ns()
 
         # R16-SHADOW-OHIO in-process reconciliation state
-        self.block_time_table = BlockLocalTimeTable()
+        self.block_time_table = BlockLocalTimeTable(out_path=config.block_arrivals_jsonl_path)
         self.closing_watches: Dict[Tuple, ClosingWatch] = {}
         # R18-C1 (H4): kept SEPARATE from self.feed_head below on purpose --
         # conflating them was the H4 bug (_sweep_still_open using the feed's
@@ -744,6 +1019,29 @@ class SignalPipeline:
         if self._signals_fh is not None:
             self._signals_fh.close()
         self.ru_meter.close()
+        self.block_time_table.close()
+
+    def stats_summary(self) -> Dict[str, Any]:
+        """
+        R18-C5: everything tools/shadow/daily_report.py needs about THIS
+        run that is not already recoverable by re-reading the run's own
+        JSONL files (quote_fail_reasons, ru_degradations,
+        signals_skipped_*, market-refs provenance, ...) -- callers
+        (runner.py/replay.py) write this to <run dir>/run_summary.json at
+        shutdown so a daily report never has to re-run anything to get it.
+        """
+        return {
+            "schema_version": "r18-run-summary/1.0",
+            "stats": asdict(self.stats),
+            "block_time_table_entries": len(self.block_time_table),
+            "block_time_table_source_counts": dict(self.block_time_table_source_counts),
+            "last_market_refs": dict(self.last_market_refs),
+            "gas_source": self.config.gas_source,
+            "median_gas_used": self.config.median_gas_used,
+            "run_mode": self.config.run_mode,
+            "run_id": self.config.run_id,
+            "open_closing_watches_at_write_time": len(self.closing_watches),
+        }
 
     def set_feed_health_check(self, fn: Optional[Callable[[], FeedHealth]]) -> None:
         """Q1 re-verify fix: the small, explicit interface tools/shadow/
@@ -787,7 +1085,7 @@ class SignalPipeline:
 
     def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
-        if self.block_time_table.record(block_number, wall_utc):
+        if self.block_time_table.record(block_number, wall_utc, source="block_clock"):
             self.block_time_table_source_counts["block_clock"] += 1
         if self.feed_head is None or block_number > self.feed_head:
             self.feed_head = block_number
@@ -801,14 +1099,75 @@ class SignalPipeline:
         if self._quote_queue is not None:
             self.pump_quote_results()
         self.ru_meter.maybe_flush()
+        self._maybe_refresh_market_refs()
 
     def _note_block(self, block_number: int, received_monotonic_ns: Optional[int] = None) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
-        if self.block_time_table.record(block_number, wall_utc):
+        if self.block_time_table.record(block_number, wall_utc, source="logs"):
             self.block_time_table_source_counts["logs"] += 1
         if self.log_clock is None or block_number > self.log_clock:
             self.log_clock = block_number
         self._retry_pending_anchor_watches()
+
+    def _maybe_refresh_market_refs(self, now_monotonic: Optional[float] = None) -> None:
+        """
+        R18-C4 (M1): refreshes config.base_fee_wei/eth_price_usd every
+        market_refs_refresh_interval_seconds (default 60s) instead of
+        leaving them fixed at whatever --base-fee-gwei/--eth-price-usd was
+        passed at process start for the ENTIRE run -- the audit's own
+        complaint (M1: "gas、base fee、ETH 价格整轮不变"). Disabled (a no-op)
+        when the interval is <= 0.
+
+        eth_price_usd: read for FREE from the freshest already-live
+        WETH/stable-pool PoolState this pipeline is already updating via the
+        `logs` subscription it already pays for -- zero extra RPC. Picks the
+        pool with the most recently observed update (updated_wall_utc) among
+        every WETH<->USDG/USDC pool on the watchlist, so a stale/never-
+        updated pool never silently wins.
+
+        base_fee_wei: one real eth_call-free eth_gasPrice call (counted in
+        the RU meter under its own method name). A failure leaves the prior
+        value in place (never fabricates a number) and is counted in
+        market_refs_refresh_failed.
+        """
+        if self.config.market_refs_refresh_interval_seconds <= 0:
+            return
+        now = time.monotonic() if now_monotonic is None else now_monotonic
+        if (
+            self._last_market_refs_refresh_monotonic is not None
+            and now - self._last_market_refs_refresh_monotonic < self.config.market_refs_refresh_interval_seconds
+        ):
+            return
+        self._last_market_refs_refresh_monotonic = now
+
+        best_pool, best_ts = None, -1.0
+        for pool_key in self._weth_stable_pools:
+            state = self.store.states.get(pool_key)
+            if state is not None and state.price > 0 and state.updated_wall_utc > best_ts:
+                best_pool, best_ts = pool_key, state.updated_wall_utc
+        if best_pool is not None:
+            state = self.store.states[best_pool]
+            eth_price = eth_price_usd_from_pool_state(state)
+            if eth_price is not None and eth_price > 0:
+                self.config.eth_price_usd = eth_price
+                self.last_market_refs["eth_price_usd"] = eth_price
+                self.last_market_refs["eth_price_source_pool"] = best_pool
+
+        try:
+            guard_rpc_method("eth_gasPrice")
+            res = self.client.call_raw("eth_gasPrice", [])
+            self._record_ru("eth_gasPrice")
+            if res.get("ok") and res.get("result"):
+                base_fee_wei = int(res["result"], 16) if isinstance(res["result"], str) else int(res["result"])
+                self.config.base_fee_wei = base_fee_wei
+                self.last_market_refs["base_fee_wei"] = base_fee_wei
+                self.last_market_refs["base_fee_source"] = "eth_gasPrice"
+                self.stats.market_refs_refreshed += 1
+            else:
+                self.stats.market_refs_refresh_failed += 1
+        except Exception:  # a failed refresh must never crash the pipeline
+            self.stats.market_refs_refresh_failed += 1
+        self.last_market_refs["refreshed_at_utc"] = time.time()
 
     # ---- closing-watch registration + resolution ----
 
@@ -873,8 +1232,20 @@ class SignalPipeline:
         if closing_tx_hash:
             tx_from, tx_from_status, tx_type = self._lookup_tx_sender(closing_tx_hash)
 
+        # R18-C5: the closing block's own re-judgeable arrival time(s) --
+        # looked up (never re-derived) from BlockLocalTimeTable's per-source
+        # tables, DISTINCT from closing_local_received_utc below (which is
+        # merely "when this process got around to calling _finalize_closing",
+        # a value that can lag arbitrarily far under backlog and is NOT a
+        # substitute for the block's actual observed arrival time).
+        closing_block_arrival_logs_utc = (
+            self.block_time_table.source_arrival(closing_block, "logs") if closing_block is not None else None
+        )
+        closing_block_arrival_feed_utc = (
+            self.block_time_table.source_arrival(closing_block, "block_clock") if closing_block is not None else None
+        )
         record = {
-            "schema_version": "r18-shadow-closing-verdict/1.2",
+            "schema_version": "r18-shadow-closing-verdict/1.3",
             "run_id": watch.run_id, "run_mode": watch.run_mode,
             "pool_cheap": watch.pool_cheap, "pool_expensive": watch.pool_expensive,
             "hurdle_bps": watch.hurdle_bps, "target_block": watch.target_block,
@@ -887,6 +1258,9 @@ class SignalPipeline:
             "closing_tx_from": tx_from, "closing_tx_from_status": tx_from_status,
             "closing_tx_type": tx_type,
             "closing_local_received_utc": time.time() if closing_block is not None else None,
+            # R18-C5
+            "closing_block_arrival_logs_utc": closing_block_arrival_logs_utc,
+            "closing_block_arrival_feed_utc": closing_block_arrival_feed_utc,
             "estimated_submit_block": estimated_submit_block,
             "verdict": verdict, "reason": reason,
             # R18-C1 (H1/H4): stable STILL_OPEN bucket for verdict=="STILL_OPEN"
@@ -1197,7 +1571,7 @@ class SignalPipeline:
             other_state = self.store.states.get(other_key)
             if other_state is None:
                 continue
-            order = self._try_signal(updated, other_state, log)
+            order = self._try_signal(updated, other_state, log, received_monotonic_ns)
             if order is not None:
                 orders.append(order)
 
@@ -1215,6 +1589,7 @@ class SignalPipeline:
         if self._quote_queue is not None:
             orders.extend(self.pump_quote_results())
         self.ru_meter.maybe_flush()
+        self._maybe_refresh_market_refs()
         return orders
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
@@ -1262,12 +1637,31 @@ class SignalPipeline:
         self.stats.cu_used += est_bootstrap_cu
         self._record_ru("eth_call", n=2 * self.config.local_state_half_width_words + 4)
 
-    def _try_signal(self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any]) -> Optional[ShadowOrder]:
+    def _try_signal(
+        self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any],
+        received_monotonic_ns: Optional[int] = None,
+    ) -> Optional[ShadowOrder]:
         meta_a = self.watchlist[state_a.pool]
         meta_b = self.watchlist[state_b.pool]
+
+        # R18-C4 (M1): resolve BOTH pools' real fee BEFORE judge_pair --
+        # never the pre-existing hardcoded-30bps-for-every-V2-pool behavior
+        # (see FeeResolution's docstring). A pool whose fee cannot be
+        # resolved at all (neither config/v2_fee_table.toml nor
+        # pool_registry.json's own `fee` field has an answer) makes the
+        # WHOLE pair unjudgeable -- a hurdle computed from a guessed fee
+        # would be exactly the systematic-optimism bug this closes, so this
+        # is skipped BEFORE judge_pair ever runs (never counted under
+        # signals_detected).
+        fee_res_a = fee_bps_for(meta_a, self.config.v2_fee_table)
+        fee_res_b = fee_bps_for(meta_b, self.config.v2_fee_table)
+        if not fee_res_a.ok or not fee_res_b.ok:
+            self.stats.signals_skipped_fee_unresolved += 1
+            return None
+
         kwargs: Dict[str, Any] = dict(
             state_a=state_a, state_b=state_b,
-            fee_a_bps=fee_bps_for(meta_a), fee_b_bps=fee_bps_for(meta_b),
+            fee_a_bps=fee_res_a.fee_bps, fee_b_bps=fee_res_b.fee_bps,
             usd_volume_a=meta_a["usd_volume"], usd_volume_b=meta_b["usd_volume"],
             min_pool_usd_volume=self.config.min_pool_usd_volume,
         )
@@ -1277,12 +1671,48 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        # Q1 review (PR #60): the RU-budget degradation ladder's CURRENT
+        # level at the exact moment this signal was detected -- 0 means no
+        # degradation was active; >0 means at least one degradation step
+        # (see _maybe_apply_ru_degradation/_apply_degrade_level) was already
+        # in effect, which can itself have changed whether this signal even
+        # cleared the excess-threshold gate below. Recorded on the order (and
+        # on a dropped-stale signal's own jsonl line) so a degraded period's
+        # samples can be identified and bucketed SEPARATELY rather than
+        # silently pooled with a healthy-budget period's samples.
+        ru_degrade_level_at_detection = self._ru_degrade_level
         if self.on_signal is not None:
             self.on_signal(signal)
 
         if not pair_is_priceable(signal.pair):
             self.stats.signals_skipped_unpriced += 1
             return None
+
+        # signal.pool_cheap/pool_expensive is whichever of state_a.pool/
+        # state_b.pool judge_pair decided was cheaper -- map the ALREADY-
+        # resolved fee (never re-resolved) onto whichever side it turned
+        # out to be.
+        fee_res_by_pool = {state_a.pool: fee_res_a, state_b.pool: fee_res_b}
+        fee_res_cheap = fee_res_by_pool[signal.pool_cheap]
+        fee_res_expensive = fee_res_by_pool[signal.pool_expensive]
+        fee_status = (
+            "VERIFIED" if fee_res_cheap.fee_status == "VERIFIED" and fee_res_expensive.fee_status == "VERIFIED"
+            else "UNVERIFIED"
+        )
+        state_by_pool = {state_a.pool: state_a, state_b.pool: state_b}
+        pool_state_cheap_pre_quote = pool_state_snapshot(state_by_pool[signal.pool_cheap])
+        pool_state_expensive_pre_quote = pool_state_snapshot(state_by_pool[signal.pool_expensive])
+        # R18-C5: re-judgeable arrival times for the SIGNAL's own triggering
+        # log/block -- BOTH clocks, looked up (never re-derived) from
+        # BlockLocalTimeTable's per-source tables.
+        signal_log_index = log.get("logIndex")
+        if isinstance(signal_log_index, str):
+            try:
+                signal_log_index = int(signal_log_index, 16) if signal_log_index.startswith("0x") else int(signal_log_index)
+            except ValueError:
+                signal_log_index = None
+        signal_log_arrival_logs_utc = self.block_time_table.source_arrival(signal.block_number, "logs")
+        signal_log_arrival_feed_utc = self.block_time_table.source_arrival(signal.block_number, "block_clock")
 
         # R18-C3: RU-budget degradation step 2 (see _maybe_apply_ru_degradation)
         # raises this from a mathematical no-op (1.0x -- gap_bps > hurdle_bps
@@ -1303,11 +1733,36 @@ class SignalPipeline:
         block_hash = log.get("blockHash") or ""
         meta_cheap = self.watchlist[signal.pool_cheap]
         meta_expensive = self.watchlist[signal.pool_expensive]
+        fee_bps_cheap_int = int(fee_res_cheap.fee_bps)
+        fee_bps_expensive_int = int(fee_res_expensive.fee_bps)
+
+        # R18-C5: everything needed for a zero-RPC offline re-judgment of
+        # THIS signal that is already known before quoting even starts --
+        # bundled once here and carried unchanged through every quoting
+        # path (local, sync rpc, async rpc) into the final ShadowOrder.
+        record_extra: Dict[str, Any] = dict(
+            fee_status=fee_status,
+            fee_status_cheap=fee_res_cheap.fee_status, fee_status_expensive=fee_res_expensive.fee_status,
+            fee_source_cheap=fee_res_cheap.source, fee_source_expensive=fee_res_expensive.source,
+            # Nit (PR #60 review): computed ONCE here, reused by
+            # _finalize_quote_result for BOTH build_exec_sim_arb_v4_calldata
+            # and the final ShadowOrder -- previously recomputed a second
+            # time via a second fee_bps_for() call there.
+            fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
+            pool_state_cheap_pre_quote=pool_state_cheap_pre_quote,
+            pool_state_expensive_pre_quote=pool_state_expensive_pre_quote,
+            signal_log_index=signal_log_index,
+            signal_log_arrival_logs_utc=signal_log_arrival_logs_utc,
+            signal_log_arrival_feed_utc=signal_log_arrival_feed_utc,
+            ru_degrade_level_at_detection=ru_degrade_level_at_detection,
+        )
 
         local_quote_latency_ms: Optional[float] = None
         quote = None
 
+        quote_started_at: Optional[float] = None
         if self.config.quote_mode != "rpc":
+            quote_started_at = time.time()
             local_result = local_quote_signal(
                 signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
                 pool_states=self.store.states, local_windows=(self.local_state_store.windows if self.local_state_store else {}),
@@ -1329,7 +1784,7 @@ class SignalPipeline:
                     self._record_ru("eth_call")
                     verify_quote = quote_signal(
                         client=self.client, signal=signal, pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
-                        fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+                        fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
                         eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
                         block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                         flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
@@ -1368,6 +1823,7 @@ class SignalPipeline:
                 self._write_signal_jsonl(
                     signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
+                    ru_degrade_level_at_detection=ru_degrade_level_at_detection,
                 )
                 return None
 
@@ -1376,6 +1832,8 @@ class SignalPipeline:
                     signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
                     block_hash=block_hash, detected_at=detected_at, est_cu=est_cu,
                     lag_blocks_at_signal=lag_blocks_at_signal,
+                    fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
+                    record_extra=record_extra,
                 )
                 try:
                     self._quote_queue.put_nowait(job)
@@ -1387,10 +1845,11 @@ class SignalPipeline:
                 return None  # result (if any) surfaces later via pump_quote_results()
 
             self.stats.quotes_attempted += 1
+            quote_started_at = time.time()
             quote = quote_signal(
                 client=self.client, signal=signal,
                 pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
-                fee_bps_cheap=int(fee_bps_for(meta_cheap)), fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+                fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
                 eth_price_usd=self.config.eth_price_usd, block_hash=block_hash,
                 block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                 flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
@@ -1402,6 +1861,7 @@ class SignalPipeline:
                 signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
                 quote=quote, local_quote_latency_ms=local_quote_latency_ms,
                 lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
+                quote_started_at_utc=quote_started_at, record_extra=record_extra,
             )
 
         # A local-mode quote (ok or verified) never touched an async queue.
@@ -1410,6 +1870,7 @@ class SignalPipeline:
             signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
             quote=quote, local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
+            quote_started_at_utc=quote_started_at, record_extra=record_extra,
         )
 
     def _compute_lag(self, block_number: int) -> Optional[int]:
@@ -1497,11 +1958,12 @@ class SignalPipeline:
             if lag_at_dequeue is not None and lag_at_dequeue > self.config.max_quote_lag_blocks:
                 self._quote_results.put(("STALE", job, lag_at_dequeue))
                 continue
+            job.quote_started_at_utc = time.time()
             try:
                 quote = quote_signal(
                     client=self.client, signal=job.signal,
                     pool_meta_cheap=job.meta_cheap, pool_meta_expensive=job.meta_expensive,
-                    fee_bps_cheap=int(fee_bps_for(job.meta_cheap)), fee_bps_expensive=int(fee_bps_for(job.meta_expensive)),
+                    fee_bps_cheap=job.fee_bps_cheap, fee_bps_expensive=job.fee_bps_expensive,
                     eth_price_usd=self.config.eth_price_usd, block_hash=job.block_hash,
                     block_number=job.signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                     flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
@@ -1532,6 +1994,7 @@ class SignalPipeline:
                 self._write_signal_jsonl(
                     job.signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
+                    ru_degrade_level_at_detection=job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
                 continue
             _, job, quote, lag_at_dequeue = item
@@ -1541,6 +2004,7 @@ class SignalPipeline:
                 signal=job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive,
                 detected_at=job.detected_at, quote=quote, local_quote_latency_ms=None,
                 lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
+                quote_started_at_utc=job.quote_started_at_utc, record_extra=job.record_extra,
             )
             if order is not None:
                 orders.append(order)
@@ -1550,6 +2014,7 @@ class SignalPipeline:
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any], detected_at: float,
         quote: Any, local_quote_latency_ms: Optional[float],
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int],
+        quote_started_at_utc: Optional[float] = None, record_extra: Optional[Dict[str, Any]] = None,
     ) -> Optional[ShadowOrder]:
         """The shared post-quote tail for BOTH the synchronous path
         (_try_signal calling quote_signal/local_quote_signal inline) and the
@@ -1557,6 +2022,7 @@ class SignalPipeline:
         result comes back) -- net-profit sizing, ShadowOrder construction,
         writing, governor evaluation, and closing-watch registration, in one
         place so the two paths cannot silently drift apart."""
+        record_extra = record_extra or {}
         if not quote.ok:
             self.stats.quotes_failed += 1
             bucket = classify_quote_fail_reason(quote.reason)
@@ -1567,20 +2033,78 @@ class SignalPipeline:
         if self.config.base_fee_wei is None:
             return None  # cannot price gas in USD without a base-fee input; skip rather than fabricate
 
+        # R18-C4 (M1): ZERO-RPC cache-only tax lookup -- see
+        # quote.lookup_cached_tax_status's docstring. A miss on either leg
+        # (tax_status=="UNKNOWN") deliberately passes tax_cost_usd=0.0 into
+        # compute_net_profit_usd (an UNKNOWN cost is not the same claim as a
+        # KNOWN zero cost) -- the order is still written below, just tagged
+        # so a daily report / sensitivity pass can exclude it from any
+        # "net-positive" tally, per dispatch C4's explicit rule.
+        tax_status_result = lookup_cached_tax_status(
+            persistent_cache=self.config.tax_probe_cache, tok_base=quote.tok_base,
+            pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
+            pool_addr_cheap=signal.pool_cheap, pool_addr_expensive=signal.pool_expensive,
+        )
+        tax_cost_usd = 0.0
+        if tax_status_result.status == "KNOWN":
+            # CONSERVATIVE_BOTH_LEGS (tax_model, recorded on every order
+            # below) -- an intentionally pessimistic proxy, not an exact
+            # execution-trace simulation. What actually moves on-chain: the
+            # real trade transfers tok_base via TWO distinct real transfers
+            # -- pool_cheap -> executor (leg1's output, tok_base LEAVING the
+            # cheap pool) and executor -> pool_expensive (leg2's input,
+            # tok_base ENTERING the expensive pool). The persistent tax-
+            # probe cache (see quote.lookup_cached_tax_status /
+            # tools.radar_full_scanner's probe_v2/v3/v4_token_transfer_to_*)
+            # only ever measures "a transfer TO this specific recipient" --
+            # it has a real measurement for "transfer TO pool_expensive"
+            # (exactly leg2's real direction), but for pool_cheap it only
+            # has "transfer TO pool_cheap", not the real leg1 direction
+            # ("transfer FROM pool_cheap"). A fee-on-transfer token's tax
+            # logic is virtually always a property of the transfer() call
+            # itself (a flat cut applied on the call, occasionally with a
+            # per-address allowlist -- which is exactly why this cache keys
+            # per-recipient in the first place, to catch such an exemption),
+            # so the cached "TO pool_cheap" deficit is used as the best
+            # available proxy for leg1's real (unmeasured, opposite-
+            # direction) deficit. Summing BOTH legs' measured deficit_bps,
+            # rather than only the one leg (pool_expensive) whose direction
+            # was actually measured, is a deliberate over-count in the SAFE
+            # direction: it can only make this order's net profit look
+            # WORSE than reality, never better -- the correct failure mode
+            # for a number that feeds a GO/NO-GO decision. Applied against
+            # the quoted trade's own USD notional, the same way gross profit
+            # already is converted -- see sizing.quote_units_to_usd.
+            from tools.shadow.sizing import quote_units_to_usd
+            size_usd = quote_units_to_usd(quote.size_quote_units, quote.tok_quote_decimals, quote.tok_quote, self.config.eth_price_usd)
+            if size_usd is not None:
+                tax_cost_usd = size_usd * (tax_status_result.total_deficit_bps / 10000.0)
+
         net = compute_net_profit_usd(
             quote=quote, eth_price_usd=self.config.eth_price_usd, base_fee_wei=self.config.base_fee_wei,
             flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+            tax_cost_usd=tax_cost_usd, median_gas_used=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
         )
         if not net.ok or net.net_profit_usd < self.config.min_net_profit_usd:
             return None
 
+        # Nit (PR #60 review): reuse the fee_bps _try_signal already
+        # resolved once (record_extra) instead of a second fee_bps_for()
+        # call -- falls back to recomputing only if a caller/test built
+        # record_extra without it (e.g. an older monkeypatched fixture).
+        fee_bps_cheap_int = record_extra.get("fee_bps_cheap")
+        if fee_bps_cheap_int is None:
+            fee_bps_cheap_int = int(round(fee_bps_for(meta_cheap, self.config.v2_fee_table).fee_bps))
+        fee_bps_expensive_int = record_extra.get("fee_bps_expensive")
+        if fee_bps_expensive_int is None:
+            fee_bps_expensive_int = int(round(fee_bps_for(meta_expensive, self.config.v2_fee_table).fee_bps))
         quote_completed_at = time.time()
         planned_submit_at = quote_completed_at + self.config.submit_latency_ms / 1000.0
         calldata = build_exec_sim_arb_v4_calldata(
             pool_cheap_key=signal.pool_cheap, pool_cheap_meta=meta_cheap,
-            fee_bps_cheap=int(fee_bps_for(meta_cheap)),
+            fee_bps_cheap=fee_bps_cheap_int,
             pool_expensive_key=signal.pool_expensive, pool_expensive_meta=meta_expensive,
-            fee_bps_expensive=int(fee_bps_for(meta_expensive)),
+            fee_bps_expensive=fee_bps_expensive_int,
             tok_quote=quote.tok_quote, tok_base=quote.tok_base,
             direction=quote.direction, amount_in=quote.size_quote_units,
         )
@@ -1597,7 +2121,8 @@ class SignalPipeline:
             size_asset=net.size_asset, flashloan_asset=net.size_asset,
             flashloan_amount_wei=quote.size_quote_units, flashloan_cap_wei=net.flashloan_cap_wei,
             gross_profit_usd=net.gross_profit_usd, gas_cost_usd=net.gas_cost_usd,
-            gas_estimate_units=DEFAULT_MEDIAN_GAS_USED, gas_price_wei=self.config.base_fee_wei,
+            gas_estimate_units=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
+            gas_price_wei=self.config.base_fee_wei,
             tax_cost_usd=net.tax_cost_usd, est_net_profit_usd=net.net_profit_usd,
             exec_sim_arb_v4_calldata=calldata,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
@@ -1607,9 +2132,50 @@ class SignalPipeline:
             local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal,
             lag_blocks_at_quote=lag_blocks_at_quote,
+            # R18-C4 (M1)
+            tax_status=tax_status_result.status,
+            tax_deficit_bps_cheap=tax_status_result.deficit_bps_cheap,
+            tax_deficit_bps_expensive=tax_status_result.deficit_bps_expensive,
+            tax_model=TAX_MODEL_CONSERVATIVE_BOTH_LEGS,
+            fee_status=record_extra.get("fee_status", "UNVERIFIED"),
+            fee_status_cheap=record_extra.get("fee_status_cheap", ""),
+            fee_status_expensive=record_extra.get("fee_status_expensive", ""),
+            fee_source_cheap=record_extra.get("fee_source_cheap", ""),
+            fee_source_expensive=record_extra.get("fee_source_expensive", ""),
+            gas_source=self.config.gas_source or DEFAULT_GAS_SOURCE_FALLBACK,
+            base_fee_wei_source=self.last_market_refs.get("base_fee_source"),
+            eth_price_usd_used=self.config.eth_price_usd,
+            eth_price_usd_source=self.last_market_refs.get("eth_price_source_pool"),
+            market_refs_refreshed_at_utc=self.last_market_refs.get("refreshed_at_utc"),
+            # getattr-guarded: some existing unit tests monkeypatch
+            # compute_net_profit_usd with a lightweight fake NetProfitResult
+            # (a SimpleNamespace) that predates these two R18-C4 fields.
+            l1_fee_modeled=getattr(net, "l1_fee_modeled", False), l1_fee_usd=getattr(net, "l1_fee_usd", 0.0),
+            # R18-C5 (re-judgeable record fields)
+            signal_log_index=record_extra.get("signal_log_index"),
+            signal_log_arrival_logs_utc=record_extra.get("signal_log_arrival_logs_utc"),
+            signal_log_arrival_feed_utc=record_extra.get("signal_log_arrival_feed_utc"),
+            quote_block_number_used=signal.block_number,
+            quote_block_ref_mode=self.config.quote_block_ref_mode,
+            quote_started_at_utc=quote_started_at_utc,
+            pool_state_cheap_pre_quote=record_extra.get("pool_state_cheap_pre_quote", {}),
+            pool_state_expensive_pre_quote=record_extra.get("pool_state_expensive_pre_quote", {}),
+            quote_raw_leg1_out=getattr(quote, "leg1_out", 0), quote_raw_leg2_out=getattr(quote, "leg2_out", 0),
+            quote_raw_gross_profit_quote_units=getattr(quote, "gross_profit_quote_units", 0),
+            quote_calldata=getattr(quote, "quote_calldata", ""),
+            # Q1 review (PR #60)
+            ru_degrade_level_at_detection=record_extra.get("ru_degrade_level_at_detection", 0),
         )
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+        if order.tax_status == "KNOWN":
+            self.stats.orders_tax_status_known += 1
+        else:
+            self.stats.orders_tax_status_unknown += 1
+        if order.fee_status == "VERIFIED":
+            self.stats.orders_fee_status_verified += 1
+        else:
+            self.stats.orders_fee_status_unverified += 1
 
         if self.governor is not None:
             order_id = f"{self.config.run_id}:{signal.block_number}:{detected_at:.6f}"

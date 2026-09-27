@@ -46,6 +46,10 @@ CHAINSTACK_RU_WEIGHTS: Dict[str, int] = {
     "eth_getLogs": 20,
     "eth_getTransactionByHash": 20,
     "eth_blockNumber": 10,
+    # R18-C4: one cheap single-value read, used only to refresh base_fee_wei
+    # every --market-refs-refresh-interval-seconds (default 60s) -- same
+    # ballpark as eth_blockNumber, not a per-provider-tier lookup either.
+    "eth_gasPrice": 10,
 }
 DEFAULT_RU_WEIGHT = 10  # any method not listed above
 

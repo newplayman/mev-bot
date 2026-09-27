@@ -224,6 +224,89 @@ def quote_signal(
 
 
 @dataclass
+class CachedTaxStatus:
+    """R18-C4 (M1): result of a ZERO-RPC, cache-ONLY lookup of the persistent
+    transfer-tax probe cache (tools.rh_tax_probe_cache, R15-TAXCACHE) for one
+    signal's non-quote leg (tok_base), for BOTH pools it would actually
+    transfer through. Never probes live -- see lookup_cached_tax_status."""
+    status: str  # "KNOWN" | "UNKNOWN"
+    deficit_bps_cheap: Optional[float] = None
+    deficit_bps_expensive: Optional[float] = None
+    recipient_kind_cheap: str = ""
+    recipient_kind_expensive: str = ""
+
+    @property
+    def total_deficit_bps(self) -> float:
+        return (self.deficit_bps_cheap or 0.0) + (self.deficit_bps_expensive or 0.0)
+
+
+def _recipient_kind_and_addr_for_leg(pool_meta: Dict[str, Any], pool_addr: str) -> "tuple[str, str, int]":
+    """Returns (recipient_kind, recipient_addr, rule_version) using the SAME
+    recipient_kind string literals tools.radar_full_scanner.execute_precision_quotes
+    actually writes into the persistent cache ("V2_PAIR"/"V3_POOL"/
+    "V4_POOLMANAGER") -- NOT tools.shadow.quote.probe_transfer_tax_for_leg's
+    own lowercase kind strings above, which key a probe this module never
+    calls from the hot path and which would otherwise silently miss every
+    real cache entry rh_radar_hourly.py's production runs actually wrote."""
+    if pool_meta.get("is_v4"):
+        from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+        return "V4_POOLMANAGER", V4_POOL_MANAGER_ADDRESS, TAXV34_PROBE_RULE_VERSION
+    if pool_meta.get("is_v3"):
+        return "V3_POOL", pool_addr, TAXV34_PROBE_RULE_VERSION
+    return "V2_PAIR", pool_addr, V2_TAX_PROBE_RULE_VERSION
+
+
+def lookup_cached_tax_status(
+    persistent_cache: Optional[Dict[str, Any]],
+    tok_base: str,
+    pool_meta_cheap: Dict[str, Any],
+    pool_meta_expensive: Dict[str, Any],
+    pool_addr_cheap: str,
+    pool_addr_expensive: str,
+) -> CachedTaxStatus:
+    """
+    R18-C4 (M1 fix): the hot detect->quote->size path must NEVER issue a
+    fresh on-chain transfer-tax probe (that is exactly the eth_call cost the
+    R15-TAXCACHE persistent cache exists to amortize away, and doing it here
+    would put an unbudgeted eth_call on every single signal). This function
+    performs ONLY a local dict lookup against an already-loaded
+    tools.rh_tax_probe_cache cache (see tools/shadow/runner.py: loaded once
+    at process start, never re-probed inline) for tok_base (the arb's non-
+    stable leg -- the token that actually moves through both pools) against
+    EACH pool leg's own recipient (a V2 pair's own address, a V3 pool's own
+    address, or the singleton V4 PoolManager). A miss on EITHER leg makes
+    the whole signal's tax_status UNKNOWN -- callers must still write the
+    order (see ShadowOrder.tax_status), just exclude it from net-positive
+    stats (dispatch C4 rule), rather than silently treating a miss as
+    "0% tax" (which is exactly the systematic-optimism bug this closes).
+    """
+    if persistent_cache is None:
+        return CachedTaxStatus(status="UNKNOWN")
+
+    kind_cheap, recipient_cheap, rule_cheap = _recipient_kind_and_addr_for_leg(pool_meta_cheap, pool_addr_cheap)
+    kind_exp, recipient_exp, rule_exp = _recipient_kind_and_addr_for_leg(pool_meta_expensive, pool_addr_expensive)
+
+    cached_cheap = tax_cache_mod.get_cached_tax_result(persistent_cache, tok_base, kind_cheap, recipient_cheap, rule_cheap)
+    cached_exp = tax_cache_mod.get_cached_tax_result(persistent_cache, tok_base, kind_exp, recipient_exp, rule_exp)
+
+    deficit_cheap = cached_cheap.get("deficit_bps") if cached_cheap else None
+    deficit_exp = cached_exp.get("deficit_bps") if cached_exp else None
+    if deficit_cheap is None or deficit_exp is None:
+        # Either leg missing (never probed, expired, rule_version bumped, or
+        # cached as a non-OK status with no numeric deficit e.g.
+        # SLOT_PROBE_FAILED) -- the whole signal's tax cost is unknown, not
+        # zero.
+        return CachedTaxStatus(
+            status="UNKNOWN", deficit_bps_cheap=deficit_cheap, deficit_bps_expensive=deficit_exp,
+            recipient_kind_cheap=kind_cheap, recipient_kind_expensive=kind_exp,
+        )
+    return CachedTaxStatus(
+        status="KNOWN", deficit_bps_cheap=float(deficit_cheap), deficit_bps_expensive=float(deficit_exp),
+        recipient_kind_cheap=kind_cheap, recipient_kind_expensive=kind_exp,
+    )
+
+
+@dataclass
 class TaxProbeOutcome:
     token_addr: str
     recipient_kind: str  # "v2_pool" | "v3_pool" | "v4_poolmanager"

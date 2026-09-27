@@ -41,6 +41,15 @@ class V2FeeResolution:
     fee_numerator: int = 0
     fee_denominator: int = 1_000_000
     source: str = ""
+    # R18-C4 (M1): True only when this fee came from config/v2_fee_table.toml's
+    # own verified=true entry (i.e. checked against the factory's real
+    # router.getAmountsOut, per that file's header comment) -- False for
+    # every table entry with verified=false AND for the pool_registry.json
+    # fallback below (an inferred/registry figure, never independently
+    # checked). Callers (tools/shadow/pipeline.py) surface this as
+    # ShadowOrder.fee_status so a UNVERIFIED V2 fee is never silently
+    # conflated with a checked one.
+    verified: bool = False
 
 
 def resolve_v2_fee(
@@ -64,6 +73,7 @@ def resolve_v2_fee(
             ok=True, reason="OK",
             fee_numerator=entry["fee_numerator"], fee_denominator=entry["fee_denominator"],
             source=f"v2_fee_table.toml:{factory}(verified={entry['verified']})",
+            verified=bool(entry["verified"]),
         )
 
     registry_fee_bps = pool_meta.get("fee")
@@ -80,6 +90,7 @@ def resolve_v2_fee(
                 ok=True, reason="OK",
                 fee_numerator=fee_bps_int, fee_denominator=10_000,
                 source=f"pool_registry.json.fee={fee_bps_int}bps (factory {factory or 'UNKNOWN'} not in v2_fee_table.toml)",
+                verified=False,
             )
 
     return V2FeeResolution(

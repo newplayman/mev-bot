@@ -87,6 +87,77 @@ class ShadowOrder:
     lag_blocks_at_signal: Optional[int] = None
     lag_blocks_at_quote: Optional[int] = None
 
+    # R18-C4 (M1, audit): transfer-tax status. "KNOWN" means BOTH pool legs
+    # had a fresh, cached (zero-RPC) transfer-tax measurement for tok_base
+    # (see tools.shadow.quote.lookup_cached_tax_status) -- tax_cost_usd
+    # above is a REAL estimate in that case. "UNKNOWN" (a cache miss on
+    # either leg) means tax_cost_usd is 0.0 by construction (never probed
+    # live on this hot path) and this order must be EXCLUDED from any
+    # "net-positive" tally -- an unknown cost is not the same claim as a
+    # measured zero cost.
+    tax_status: str = "UNKNOWN"
+    tax_deficit_bps_cheap: Optional[float] = None
+    tax_deficit_bps_expensive: Optional[float] = None
+    # R18-C4 (PR #60 review): the methodology tag for tax_cost_usd above --
+    # see pipeline.py's _finalize_quote_result / TAX_MODEL_CONSERVATIVE_BOTH_LEGS
+    # for exactly which transfers are summed and why it is a deliberately
+    # pessimistic (never-optimistic) proxy, not an exact simulation.
+    tax_model: str = "CONSERVATIVE_BOTH_LEGS"
+    # R18-C4: V2 fee-table provenance. fee_status is "VERIFIED" only when
+    # BOTH legs' fee came from config/v2_fee_table.toml's own verified=true
+    # entry; V3/V4's on-chain fee tier is always "VERIFIED". "UNVERIFIED"
+    # covers a table entry with verified=false and the pool_registry.json
+    # fallback fee alike -- neither is a hardcoded guess, but neither is
+    # independently checked either.
+    fee_status: str = "UNVERIFIED"
+    fee_status_cheap: str = ""
+    fee_status_expensive: str = ""
+    fee_source_cheap: str = ""
+    fee_source_expensive: str = ""
+    # R18-C4: where gas_estimate_units/gas_price_wei/eth_price actually came
+    # from on THIS order, so a later re-judgment never has to guess whether
+    # a number was measured, refreshed, or a last-resort default.
+    gas_source: str = ""
+    base_fee_wei_source: Optional[str] = None
+    eth_price_usd_used: Optional[float] = None
+    eth_price_usd_source: Optional[str] = None
+    market_refs_refreshed_at_utc: Optional[float] = None
+    # R18-C4: L1 data-fee is not modeled anywhere in this pipeline -- see
+    # sizing.NetProfitResult's docstring. Always False/0.0 today.
+    l1_fee_modeled: bool = False
+    l1_fee_usd: float = 0.0
+
+    # R18-C5: everything below exists SOLELY so an offline pass
+    # (tools/shadow/sensitivity.py) can re-judge this order under a
+    # different --submit-latency-ms assumption with ZERO further RPC calls.
+    signal_log_index: Optional[int] = None
+    # This process's own first-observed arrival time for detected_at_block,
+    # from EACH clock independently (see pipeline.BlockLocalTimeTable).
+    signal_log_arrival_logs_utc: Optional[float] = None
+    signal_log_arrival_feed_utc: Optional[float] = None
+    quote_block_number_used: int = 0
+    quote_block_ref_mode: str = "hash"
+    quote_started_at_utc: Optional[float] = None
+    # Both pools' raw on-chain state immediately before this quote ran (see
+    # pipeline.pool_state_snapshot) -- sqrtPriceX96/tick/liquidity (V3/V4)
+    # or reserve0/reserve1 (V2), plus the block/tx/logIndex that produced it.
+    pool_state_cheap_pre_quote: Dict[str, Any] = field(default_factory=dict)
+    pool_state_expensive_pre_quote: Dict[str, Any] = field(default_factory=dict)
+    # The quoter's raw return, before sizing.py ever converts anything to USD.
+    quote_raw_leg1_out: int = 0
+    quote_raw_leg2_out: int = 0
+    quote_raw_gross_profit_quote_units: int = 0
+    quote_calldata: str = ""
+    # R18-C4/C5 (PR #60 review): the RU-budget degradation ladder's level
+    # (see pipeline.SignalPipeline._maybe_apply_ru_degradation) at the exact
+    # instant THIS signal was detected -- 0 means no degradation was active.
+    # A daily report / sensitivity pass must bucket by this SEPARATELY
+    # (never silently pool a degraded-budget period's samples with a
+    # healthy-budget period's), since a degraded period's own signal
+    # population is itself biased (e.g. the raised min-excess-multiplier
+    # step only lets larger-than-normal gaps through).
+    ru_degrade_level_at_detection: int = 0
+
     def to_json_line(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
 

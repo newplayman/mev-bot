@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""
+tools/shadow/daily_report.py -- R18-C5 daily/session summary generator.
+
+Reads ONE session's output directory (whatever --out tools/shadow/runner.py
+or tools/shadow/replay.py was given for that run) and produces a single
+JSON + Markdown report covering:
+
+  - signal / order counts, and the dispatch (DISPATCH_R18_CN.md) §4 "valid
+    sample" definition: report success AND lag_blocks_at_quote<=2 AND
+    tax_status=="KNOWN" AND (verdict in {WIN,LOSE,TIE} OR (verdict ==
+    STILL_OPEN and reason_code == NO_CLOSE_WITHIN_HORIZON)). The primary
+    headline metric is the VALID sample count/ratio, never the raw order
+    count (per that same section: "日报的首要指标是有效样本数和有效样本占
+    比，不看总单数").
+  - RU usage (from ru_meter.jsonl's periodic flush lines) and the fraction
+    of session wall time spent under each RU-degradation level (from
+    ru_meter.jsonl's "ru_degradation_change" event lines, written by
+    tools/shadow/pipeline.py's _maybe_apply_ru_degradation).
+  - STILL_OPEN counts by reason_code, quote_fail_reasons, and every other
+    signals_skipped_*/degradation counter (from run_summary.json --
+    written by runner.py/replay.py at shutdown; see
+    SignalPipeline.stats_summary -- NOT recoverable from the per-order
+    JSONL files alone).
+  - signals_dropped_stale (cross-checked against dropped_signals.jsonl's
+    own DROPPED_STALE line count when that file is present).
+  - feed_offset_check.jsonl's alignment summary, when present (only
+    written when the live runner ran with --block-clock feed).
+  - the full submit-latency sensitivity table (tools/shadow/sensitivity.py),
+    computed inline unless a pre-existing sensitivity.json is found in the
+    same directory.
+
+Zero RPC: every input is a file this session's own run already wrote to
+disk.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.shadow.sensitivity import (  # noqa: E402
+    DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
+)
+
+
+def _read_jsonl(path: Optional[Path]) -> List[Dict[str, Any]]:
+    if path is None or not path.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def is_valid_sample(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) -> bool:
+    """Dispatch §4's exact four-part definition. `order` already existing
+    means the quote succeeded (a failed quote never produces a written
+    ShadowOrder -- see pipeline._finalize_quote_result)."""
+    lag = order.get("lag_blocks_at_quote")
+    if lag is None or lag > 2:
+        return False
+    if order.get("tax_status") != "KNOWN":
+        return False
+    if closing is None:
+        return False  # no closing evidence at all yet -- cannot classify as valid
+    verdict = closing.get("verdict")
+    if verdict in ("WIN", "LOSE", "TIE"):
+        return True
+    if verdict == "STILL_OPEN" and closing.get("reason_code") == "NO_CLOSE_WITHIN_HORIZON":
+        return True
+    return False
+
+
+def compute_ru_degradation_windows(
+    events: List[Dict[str, Any]], session_start: Optional[float], session_end: Optional[float],
+) -> Dict[str, Any]:
+    """
+    Computes wall-clock seconds spent at each RU-degradation level (0 = no
+    degradation) from ru_meter.jsonl's "ru_degradation_change" event lines
+    (schema: {"event": "ru_degradation_change", "ts_utc", "level", "tokens",
+    "direction", "step"} -- see tools/shadow/ru_meter.py's write_event and
+    pipeline.py's _maybe_apply_ru_degradation). Returns {} if there is not
+    enough information (no events at all, or no session bounds) to say
+    anything -- never guesses a session length.
+    """
+    change_events = sorted(
+        [e for e in events if e.get("event") == "ru_degradation_change"], key=lambda e: e.get("ts_utc", 0.0),
+    )
+    if session_start is None or session_end is None or session_end <= session_start:
+        return {"seconds_by_level": {}, "pct_by_level": {}, "note": "insufficient session bounds"}
+
+    seconds_by_level: Dict[int, float] = {}
+    current_level = 0
+    current_ts = session_start
+    for ev in change_events:
+        ts = ev.get("ts_utc")
+        if ts is None or ts < current_ts:
+            continue
+        seconds_by_level[current_level] = seconds_by_level.get(current_level, 0.0) + (ts - current_ts)
+        current_level = int(ev.get("level", current_level))
+        current_ts = ts
+    if current_ts < session_end:
+        seconds_by_level[current_level] = seconds_by_level.get(current_level, 0.0) + (session_end - current_ts)
+
+    total = session_end - session_start
+    pct_by_level = {str(k): round(100.0 * v / total, 4) for k, v in seconds_by_level.items()} if total > 0 else {}
+    return {
+        "seconds_by_level": {str(k): round(v, 3) for k, v in seconds_by_level.items()},
+        "pct_by_level": pct_by_level,
+        "session_seconds": round(total, 3),
+        "degradation_events": len(change_events),
+    }
+
+
+def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS) -> Dict[str, Any]:
+    run_data = load_run_data(run_dir)
+    orders = run_data["orders"]
+    joined = run_data["joined"]
+
+    run_summary_path = run_dir / "run_summary.json"
+    run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
+    stats = (run_summary or {}).get("stats", {})
+
+    # Q1 review (PR #60): valid-sample counts must be shown for a HEALTHY RU
+    # budget (ru_degrade_level_at_detection == 0) separately from a degraded
+    # period's own samples -- never silently pooled into one headline ratio,
+    # since a degraded period's signal population is itself biased (e.g. the
+    # raised min-excess-multiplier step only lets larger-than-normal gaps
+    # through).
+    valid_count_level0 = 0
+    valid_count_degraded = 0
+    total_orders_level0 = 0
+    total_orders_degraded = 0
+    tax_unknown = 0
+    fee_unverified = 0
+    tax_models_seen: Dict[str, int] = {}
+    still_open_by_reason: Dict[str, int] = {}
+    for order, closing in joined:
+        is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
+        if is_degraded:
+            total_orders_degraded += 1
+        else:
+            total_orders_level0 += 1
+        if is_valid_sample(order, closing):
+            if is_degraded:
+                valid_count_degraded += 1
+            else:
+                valid_count_level0 += 1
+        if order.get("tax_status") != "KNOWN":
+            tax_unknown += 1
+        if order.get("fee_status") != "VERIFIED":
+            fee_unverified += 1
+        tax_model = order.get("tax_model") or "UNKNOWN"
+        tax_models_seen[tax_model] = tax_models_seen.get(tax_model, 0) + 1
+        if closing is not None and closing.get("verdict") == "STILL_OPEN":
+            rc = closing.get("reason_code") or "UNKNOWN"
+            still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
+
+    total_orders = len(orders)
+    valid_count = valid_count_level0 + valid_count_degraded
+    valid_ratio = (valid_count / total_orders) if total_orders else 0.0
+    # HEADLINE ratio: level-0 (healthy RU budget) samples only -- this is
+    # the number a GO/NO-GO decision should read, per dispatch §4/§6.
+    valid_ratio_level0 = (valid_count_level0 / total_orders_level0) if total_orders_level0 else 0.0
+    valid_ratio_degraded = (valid_count_degraded / total_orders_degraded) if total_orders_degraded else 0.0
+
+    dropped_signals_path = run_dir / "dropped_signals.jsonl"
+    dropped_signal_records = _read_jsonl(dropped_signals_path)
+    dropped_stale_from_file = sum(1 for r in dropped_signal_records if r.get("status") == "DROPPED_STALE")
+
+    ru_meter_records = _read_jsonl(run_dir / "ru_meter.jsonl")
+    ru_flush_lines = [r for r in ru_meter_records if r.get("schema_version", "").startswith("r18-ru-meter/")]
+    ru_events = [r for r in ru_meter_records if r.get("event") is not None]
+    ru_cumulative_estimate = ru_flush_lines[-1]["cumulative_ru_estimate"] if ru_flush_lines else None
+
+    detected_ats = [o.get("detected_at_utc") for o in orders if o.get("detected_at_utc") is not None]
+    quote_completed_ats = [o.get("quote_completed_at_utc") for o in orders if o.get("quote_completed_at_utc") is not None]
+    ru_ts = [r.get("ts_utc") for r in ru_meter_records if r.get("ts_utc") is not None]
+    all_ts = detected_ats + quote_completed_ats + ru_ts
+    session_start = min(all_ts) if all_ts else None
+    session_end = max(all_ts) if all_ts else None
+    ru_degradation_windows = compute_ru_degradation_windows(ru_events, session_start, session_end)
+
+    feed_offset_records = _read_jsonl(run_dir / "feed_offset_check.jsonl")
+    feed_offset_summary: Optional[Dict[str, Any]] = None
+    if feed_offset_records:
+        matched = sum(1 for r in feed_offset_records if r.get("matched"))
+        total_checked = len(feed_offset_records)
+        feed_offset_summary = {
+            "total_checked": total_checked, "matched": matched, "mismatched": total_checked - matched,
+            "alignment_rate": (matched / total_checked) if total_checked else 0.0,
+        }
+
+    sensitivity_path = run_dir / "sensitivity.json"
+    if sensitivity_path.exists():
+        sensitivity_report = json.loads(sensitivity_path.read_text(encoding="utf-8"))
+        sensitivity_results = sensitivity_report.get("submit_latency_ms_results", {})
+    else:
+        sensitivity_results = compute_sensitivity(run_data, submit_latencies_ms)
+
+    report: Dict[str, Any] = {
+        "schema_version": "r18-daily-report/1.0",
+        "run_dir": str(run_dir),
+        "run_summary_available": run_summary is not None,
+        "signals": {
+            "signals_detected": stats.get("signals_detected"),
+            "signals_skipped_unpriced": stats.get("signals_skipped_unpriced"),
+            "signals_skipped_fee_unresolved": stats.get("signals_skipped_fee_unresolved"),
+            "signals_skipped_excess_threshold_degraded": stats.get("signals_skipped_excess_threshold_degraded"),
+            "signals_dropped_stale_from_stats": stats.get("signals_dropped_stale"),
+            "signals_dropped_stale_from_file": dropped_stale_from_file,
+        },
+        "orders": {
+            "total_orders": total_orders,
+            "valid_samples": valid_count,
+            "valid_ratio": round(valid_ratio, 4),
+            # Q1 review (PR #60): HEADLINE = level-0 (healthy RU budget)
+            # only. A GO/NO-GO decision should read valid_ratio_level0, not
+            # the pooled valid_ratio above.
+            "total_orders_level0": total_orders_level0,
+            "valid_samples_level0": valid_count_level0,
+            "valid_ratio_level0": round(valid_ratio_level0, 4),
+            "total_orders_degraded": total_orders_degraded,
+            "valid_samples_degraded": valid_count_degraded,
+            "valid_ratio_degraded": round(valid_ratio_degraded, 4),
+            "tax_status_unknown": tax_unknown,
+            "fee_status_unverified": fee_unverified,
+            "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
+            # R18-C1 (merged, "DATA_GAP" reason_code): a watch finalized
+            # STILL_OPEN while the logs WS was disconnected/backfilling (see
+            # pipeline.py's FeedHealth-gated stall fallback) is explicitly
+            # NOT a valid sample (is_valid_sample only accepts
+            # NO_CLOSE_WITHIN_HORIZON) -- broken out here so a reader cannot
+            # mistake a degraded-ingestion period's samples for genuine
+            # "ran the full horizon with nothing closing" ones.
+            "still_open_data_gap": still_open_by_reason.get("DATA_GAP", 0),
+        },
+        "caveats": {
+            # R18-C4 (PR #60 review): tax_cost_usd's methodology, surfaced
+            # explicitly so a report reader never mistakes it for an exact
+            # execution-trace simulation -- see pipeline.py's
+            # TAX_MODEL_CONSERVATIVE_BOTH_LEGS / _finalize_quote_result for
+            # exactly which transfers are summed and why it is deliberately
+            # pessimistic (never optimistic).
+            "tax_model_counts": tax_models_seen,
+            "tax_model_note": (
+                "CONSERVATIVE_BOTH_LEGS sums BOTH pool legs' measured transfer-tax deficit_bps against "
+                "tok_base against the trade's own USD notional -- an intentional OVER-count (only ever "
+                "makes net profit look worse, never better), not a wei-exact simulation. See "
+                "tools/shadow/pipeline.py's _finalize_quote_result for the full explanation."
+            ),
+        },
+        "closing_verdicts": {
+            "still_open_by_reason_code": still_open_by_reason,
+            "per_order_counts": {
+                v: sum(1 for _, c in joined if c is not None and c.get("verdict") == v)
+                for v in ("WIN", "LOSE", "TIE", "STILL_OPEN")
+            },
+        },
+        "quote_fail_reasons": stats.get("quote_fail_reasons", {}),
+        "ru": {
+            "cumulative_ru_estimate": ru_cumulative_estimate,
+            "ru_degradations_activation_counts": stats.get("ru_degradations", {}),
+            "ru_degradation_time": ru_degradation_windows,
+        },
+        "feed_offset_check": feed_offset_summary,
+        "sensitivity": sensitivity_results,
+        "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
+        "files": run_data["files"],
+    }
+    return report
+
+
+def render_markdown(report: Dict[str, Any]) -> str:
+    o = report["orders"]
+    s = report["signals"]
+    lines = [
+        f"# Daily / session report: {report['run_dir']}",
+        "",
+        "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
+        "",
+        f"- **Valid samples (level 0, healthy RU budget -- the GO/NO-GO number): "
+        f"{o['valid_samples_level0']} / {o['total_orders_level0']} (ratio {o['valid_ratio_level0']:.2%})**",
+        f"- Valid samples (degraded, ru_degrade_level_at_detection > 0 -- kept SEPARATE, never pooled above): "
+        f"{o['valid_samples_degraded']} / {o['total_orders_degraded']} (ratio {o['valid_ratio_degraded']:.2%})",
+        f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
+        f"- tax_status != KNOWN: {o['tax_status_unknown']}",
+        f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
+        f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
+        f"- STILL_OPEN due to a logs-feed DATA_GAP (excluded from valid samples): {o['still_open_data_gap']}",
+        "",
+        "## Caveats",
+        "",
+        f"- tax_model breakdown: {report['caveats']['tax_model_counts']}",
+        f"- {report['caveats']['tax_model_note']}",
+        "",
+        "## Signals",
+        "",
+        f"- signals_detected: {s['signals_detected']}",
+        f"- signals_skipped_unpriced: {s['signals_skipped_unpriced']}",
+        f"- signals_skipped_fee_unresolved: {s['signals_skipped_fee_unresolved']}",
+        f"- signals_skipped_excess_threshold_degraded (RU-degradation ladder): {s['signals_skipped_excess_threshold_degraded']}",
+        f"- signals_dropped_stale: {s['signals_dropped_stale_from_stats']} (dropped_signals.jsonl count: {s['signals_dropped_stale_from_file']})",
+        "",
+        "## Closing verdicts",
+        "",
+        f"- per-order counts: {report['closing_verdicts']['per_order_counts']}",
+        f"- STILL_OPEN by reason_code: {report['closing_verdicts']['still_open_by_reason_code']}",
+        "",
+        "## quote_fail_reasons",
+        "",
+        f"{json.dumps(report['quote_fail_reasons'], indent=2, sort_keys=True)}",
+        "",
+        "## RU usage",
+        "",
+        f"- cumulative_ru_estimate: {report['ru']['cumulative_ru_estimate']}",
+        f"- degradation activation counts: {report['ru']['ru_degradations_activation_counts']}",
+        f"- % session time by degradation level: {report['ru']['ru_degradation_time'].get('pct_by_level', {})}",
+        "",
+        "## Feed offset check (C6/M4)",
+        "",
+        f"{json.dumps(report['feed_offset_check'], indent=2, sort_keys=True) if report['feed_offset_check'] else 'not available (this run did not use --block-clock feed, or no logs matched)'}",
+        "",
+        "## Submit-latency sensitivity (headline: ru_degrade_level_at_detection == 0 only)",
+        "",
+        f"**12ms->60ms WIN-direction stable (headline, level 0 only):** {report['direction_stable_12_to_60ms']}",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+        r = report["sensitivity"][latency_ms]
+        po, pe = r["per_order"], r["per_event"]
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
+        )
+    lines += [
+        "",
+        "### Degraded (ru_degrade_level_at_detection > 0 -- kept separate, never pooled above)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+        r = report["sensitivity"][latency_ms]
+        po, pe = r.get("per_order_degraded", {}), r.get("per_event_degraded", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="R18-C5 daily/session report generator")
+    p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--out-json", type=Path, default=None, help="Defaults to <run-dir>/daily_report.json")
+    p.add_argument("--out-md", type=Path, default=None, help="Defaults to <run-dir>/daily_report.md")
+    args = p.parse_args()
+
+    report = build_report(args.run_dir)
+    out_json = args.out_json or (args.run_dir / "daily_report.json")
+    out_md = args.out_md or (args.run_dir / "daily_report.md")
+    out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
+    out_md.write_text(render_markdown(report), encoding="utf-8")
+    print(f"[*] wrote {out_json}")
+    print(f"[*] wrote {out_md}")
+
+
+if __name__ == "__main__":
+    main()

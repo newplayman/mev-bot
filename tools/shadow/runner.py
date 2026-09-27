@@ -64,17 +64,31 @@ from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQ
 from tools.shadow.pipeline import (  # noqa: E402
     PipelineConfig, QUOTE_MODES, QUOTE_BLOCK_REF_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT,
     DEFAULT_CLOSING_HORIZON_BLOCKS, DEFAULT_LOG_STALL_SECONDS,
-    aggregate_closing_verdicts_by_event,
+    aggregate_closing_verdicts_by_event, load_default_gas_estimate,
 )
 from tools.shadow.pool_watchlist import build_watchlist, watchlist_addresses_for_subscription  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
-from tools.shadow.seq_feed import SeqFeedClient  # noqa: E402
+from tools.shadow.seq_feed import OffsetChecker, SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import WsFeedRunner  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
 SUBSCRIBE_TOPICS = [V2_SYNC_TOPIC, V2_SWAP_TOPIC, *V3_SWAP_TOPICS, V4_SWAP_TOPIC]
+
+
+def _hex_to_int(x):
+    """R18-C6 wiring: local copy of the same trivial 0x-hex-or-int coercion
+    used throughout tools/shadow/ (see tools/shadow/feed_offset_smoke.py's
+    own copy of this exact helper)."""
+    if x is None:
+        return None
+    if isinstance(x, int):
+        return x
+    try:
+        return int(x, 16) if isinstance(x, str) and x.startswith("0x") else int(x)
+    except (TypeError, ValueError):
+        return None
 # R16-LOCALQUOTE: only subscribed in "local"/"local+verify" mode -- Mint/Burn
 # (V3) and ModifyLiquidity (V4) carry no price and were never subscribed to
 # before this task; "rpc" mode's subscription list is unchanged.
@@ -212,6 +226,12 @@ def main() -> None:
     p.add_argument("--ru-meter-flush-interval-seconds", type=float, default=60.0,
                     help="R18-C3: how often a line is appended to ru_meter.jsonl in the run's output "
                          "directory (<--out's directory>/ru_meter.jsonl).")
+    p.add_argument("--market-refs-refresh-interval-seconds", type=float, default=60.0,
+                    help="R18-C4 (M1): how often base_fee_wei/eth_price_usd are refreshed instead of "
+                         "staying fixed at their --base-fee-gwei/--eth-price-usd startup value for the "
+                         "whole run. base_fee via one eth_gasPrice call (counted in the RU meter); "
+                         "eth_price for free from the freshest already-live WETH/stable pool this "
+                         "runner is already tracking. Pass <= 0 to disable (pre-R18-C4 behavior).")
     p.add_argument("--governor-audit-log", type=Path, default=None,
                     help="Path to governor audit log JSONL file (enables Governor if specified).")
     p.add_argument("--governor-kill-switch-file", type=Path, default=None,
@@ -284,11 +304,19 @@ def main() -> None:
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
 
-    v2_fee_table = load_v2_fee_table() if args.quote_mode != "rpc" else None
-    tax_probe_cache = tax_cache_mod.load_cache() if args.quote_mode != "rpc" else None
+    # R18-C4 (M1): v2_fee_table/tax_probe_cache are now loaded UNCONDITIONALLY
+    # -- pipeline.fee_bps_for()/quote.lookup_cached_tax_status() consult them
+    # in "rpc" mode too (the mode this live runner actually runs), not just
+    # "local"/"local+verify" as before this task. Both are zero-RPC, local
+    # file reads.
+    v2_fee_table = load_v2_fee_table()
+    tax_probe_cache = tax_cache_mod.load_cache()
+    median_gas_used, gas_source = load_default_gas_estimate()
+    print(f"[*] gas_source={gas_source}")
 
     signals_jsonl_path = args.signals_jsonl or (args.out.parent / "dropped_signals.jsonl")
     ru_meter_out_path = args.out.parent / "ru_meter.jsonl"
+    block_arrivals_jsonl_path = args.out.parent / "block_arrivals.jsonl"
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
@@ -306,6 +334,9 @@ def main() -> None:
         signals_jsonl_path=signals_jsonl_path,
         ru_meter_out_path=ru_meter_out_path, ru_meter_flush_interval_seconds=args.ru_meter_flush_interval_seconds,
         ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
+        median_gas_used=median_gas_used, gas_source=gas_source,
+        market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,
+        block_arrivals_jsonl_path=block_arrivals_jsonl_path,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
@@ -317,9 +348,25 @@ def main() -> None:
           f"signals_jsonl={signals_jsonl_path}")
     print(f"[*] ru_budget_per_hour={config.ru_budget_per_hour} ru_meter_out={ru_meter_out_path}")
 
+    # R18-C6 wiring: OffsetChecker cross-checks the free RH sequencer feed's
+    # l2Msg-decoded tx hashes against Chainstack `logs` (blockNumber,
+    # transactionHash) per-TRANSACTION, closing audit M4 (see
+    # tools/shadow/seq_feed.py's OffsetChecker docstring and
+    # tools/shadow/feed_offset_smoke.py, the standalone tool this mirrors).
+    # Only meaningful when the free feed is actually running (--block-clock
+    # feed) -- it is the only source that decodes l2Msg tx hashes at all.
+    offset_checker: Optional[OffsetChecker] = None
+    if args.block_clock == "feed":
+        offset_checker = OffsetChecker(jsonl_path=args.out.parent / "feed_offset_check.jsonl")
+
     def on_log(log, received_ns):
         if writer.base_path.exists() and writer.base_path.stat().st_size > args.disk_budget_mb * 1024 * 1024:
             return
+        if offset_checker is not None:
+            block_number = _hex_to_int(log.get("blockNumber"))
+            tx_hash = log.get("transactionHash")
+            if block_number is not None and isinstance(tx_hash, str):
+                offset_checker.record_log(block_number=block_number, tx_hash=tx_hash)
         pipeline.handle_log(log, received_ns)
 
     def on_new_head(block_number, received_ns):
@@ -334,7 +381,13 @@ def main() -> None:
     wire_newheads_on_chainstack = args.block_clock == "newheads" or (
         args.block_clock == "feed" and args.block_clock_fallback_newheads
     )
-    seq_client = SeqFeedClient(on_block=on_new_head) if args.block_clock == "feed" else None
+    seq_client = (
+        SeqFeedClient(
+            on_block=on_new_head,
+            on_tx_hashes=offset_checker.record_feed if offset_checker is not None else None,
+        )
+        if args.block_clock == "feed" else None
+    )
 
     topics = SUBSCRIBE_TOPICS + LOCALQUOTE_EXTRA_TOPICS if args.quote_mode != "rpc" else SUBSCRIBE_TOPICS
     feed = WsFeedRunner(
@@ -373,10 +426,19 @@ def main() -> None:
         pipeline.shutdown_quote_workers()
         pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
                                                 "before this order's closing-horizon check")
+        # R18-C5: persisted BEFORE writer.close()/pipeline.close() (neither
+        # of which touches pipeline.stats), so tools/shadow/daily_report.py
+        # can read a session's full stats (quote_fail_reasons,
+        # ru_degradations, signals_skipped_*, ...) without re-running
+        # anything -- none of that is otherwise recoverable from the JSONL
+        # artifacts alone.
+        run_summary_path = args.out.parent / "run_summary.json"
+        run_summary_path.write_text(json.dumps(pipeline.stats_summary(), indent=2, sort_keys=True, default=str), encoding="utf-8")
         writer.close()
         pipeline.close()
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
+        print(f"[*] run_summary written to {run_summary_path}")
         print(f"[*] http_client.request_count={http_client.request_count}")
         if config.async_quoting:
             depths = pipeline.stats.quote_queue_depth_samples
@@ -404,6 +466,16 @@ def main() -> None:
         print(f"[*] block_clock={args.block_clock} chainstack_ws_message_counts={json.dumps(feed.message_counts)}")
         if seq_client is not None:
             print(f"[*] seq_feed stats={json.dumps(seq_client.stats.as_dict())}")
+        if offset_checker is not None:
+            offset_summary = offset_checker.summary()
+            print(f"[*] feed_offset_check summary={json.dumps(offset_summary, sort_keys=True)}")
+            if offset_summary["alert"]:
+                print(
+                    f"[!] WARNING: feed_offset_check mismatch_rate={offset_summary['mismatch_rate']:.4f} "
+                    f"exceeds alert threshold -- SEQUENCE_TO_BLOCK_OFFSET may no longer be correct, see "
+                    f"{args.out.parent / 'feed_offset_check.jsonl'}",
+                    file=sys.stderr,
+                )
         # R16-OHIO-DIAG (coordinator follow-up, 2026-09-26): the Ohio 2h
         # window's quotes_failed=60,273/65,808 (91.6%) had no reason
         # breakdown at all -- print it explicitly every run from here on.
