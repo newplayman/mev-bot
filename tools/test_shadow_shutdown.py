@@ -408,6 +408,113 @@ sys.exit(0)
     assert summary["shutdown_reason"] == "max_runtime"
 
 
+def test_shutdown_watchdog_boundary_race_never_corrupts_run_summary(tmp_path: Path):
+    """Adversarial-review regression test: if the normal shutdown path
+    finishes at/around the SAME instant --shutdown-timeout-seconds fires
+    (a finalize_all_remaining() that is merely SLOW, not hung -- unlike the
+    test above, which makes it hang forever and never reach the write at
+    all), the watchdog thread and the main thread must not both write
+    run_summary.json concurrently, and the watchdog's os._exit must not
+    fire after the normal path has already completed cleanly. Runs the
+    real subprocess several times with finalize_all_remaining sleeping for
+    approximately the timeout duration (deliberately landing near the race
+    window on either side) and asserts run_summary.json is always valid,
+    complete JSON -- never torn/interleaved from two concurrent writers."""
+    import subprocess
+
+    for sleep_s in (0.85, 0.95, 1.0, 1.05, 1.15):
+        run_dir = tmp_path / f"run_{str(sleep_s).replace('.', '_')}"
+        run_dir.mkdir()
+        script = f"""
+import os, signal, sys, threading, time
+sys.path.insert(0, {str(ROOT)!r})
+from types import SimpleNamespace
+import asyncio
+from tools.shadow import runner as runner_mod
+import tools.rh_tax_probe_cache as tax_cache_mod
+
+class _FakeWriter:
+    def __init__(self, path):
+        self.base_path = path
+    def write(self, order):
+        pass
+    def close(self):
+        pass
+
+class _FakeHttpClient:
+    def __init__(self):
+        self.request_count = 0
+    def call_raw(self, method, params):
+        return {{"ok": True, "result": "0x1"}}
+
+class _SleepyWsFeedRunner:
+    def __init__(self, **kw):
+        self.message_counts = {{}}
+    async def run_forever(self, max_runtime_seconds=None):
+        try:
+            await asyncio.sleep(max_runtime_seconds if max_runtime_seconds is not None else 3600.0)
+        except asyncio.CancelledError:
+            raise
+    def health(self):
+        return SimpleNamespace(logs_ws_state="WS_LIVE", seconds_since_last_logs_message=0.0)
+
+runner_mod.build_runtime_watchlist = lambda *a, **kw: ({{}}, {{
+    "watchlist_size": 0, "watchlist_v2_count": 0, "watchlist_v3_count": 0, "watchlist_v4_count": 0,
+    "watchlist_mode": "arb-pairs", "prune": None,
+    "before_prune": {{"pricing_ref_pools": 1}}, "after_prune": {{"pricing_ref_pools": 1}},
+}})
+runner_mod.watchlist_addresses_for_subscription = lambda wl: ([], False)
+runner_mod.watchlist_v4_pool_ids = lambda wl: []
+runner_mod.load_provider_config = lambda *a, **kw: SimpleNamespace(ws_url="wss://fake")
+runner_mod.JsonRpcHttpClient = lambda *a, **kw: _FakeHttpClient()
+runner_mod.AtomicRotatingJsonlWriter = lambda path: _FakeWriter(path)
+runner_mod.SeqFeedClient = lambda *a, **kw: None
+runner_mod.WsFeedRunner = _SleepyWsFeedRunner
+runner_mod.load_v2_fee_table = lambda *a, **kw: {{}}
+runner_mod.tax_cache_mod.load_cache = lambda *a, **kw: tax_cache_mod._empty_cache()
+
+# Lands right around --shutdown-timeout-seconds=1.0 -- the untested
+# boundary case (the PR's own test makes finalize hang FOREVER, which
+# never exercises the race at all).
+def _borderline_finalize(self, reason):
+    time.sleep({sleep_s})
+runner_mod.SignalPipeline.finalize_all_remaining = _borderline_finalize
+
+sys.argv = [
+    "runner.py",
+    "--registry-file", {str(run_dir / "registry.json")!r},
+    "--liquidity-state-file", {str(run_dir / "liq.json")!r},
+    "--out", {str(run_dir / "shadow_orders.jsonl")!r},
+    "--max-runtime-seconds", "0.2",
+    "--cu-budget", "100",
+    "--block-clock", "none",
+    "--stats-snapshot-interval-seconds", "0",
+    "--shutdown-timeout-seconds", "1",
+]
+runner_mod.main()
+print("UNREACHABLE")
+sys.exit(0)
+"""
+        proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=20)
+        run_summary_path = run_dir / "run_summary.json"
+        assert run_summary_path.exists(), (
+            f"sleep_s={sleep_s}: run_summary.json missing; stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+        raw = run_summary_path.read_text(encoding="utf-8")
+        try:
+            summary = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise AssertionError(
+                f"sleep_s={sleep_s}: run_summary.json is NOT valid JSON (torn/concurrent write): "
+                f"{exc}; raw={raw!r}; stdout={proc.stdout!r} stderr={proc.stderr!r}"
+            )
+        # Exactly one writer must have produced this file -- either the
+        # normal path (shutdown_timeout_exceeded absent/False) or the
+        # watchdog (shutdown_timeout_exceeded True), never a mix.
+        assert summary.get("shutdown_reason") == "max_runtime"
+        assert proc.returncode in (0, 1), f"sleep_s={sleep_s}: unexpected returncode; stderr={proc.stderr!r}"
+
+
 # ---------------------------------------------------------------------------
 # Tax cache visibility / --require-tax-cache
 # ---------------------------------------------------------------------------

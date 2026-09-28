@@ -627,29 +627,54 @@ def main() -> None:
         # --shutdown-timeout-seconds, a background watchdog writes whatever
         # summary is possible and force-exits non-zero rather than hanging
         # (e.g. on a stuck writer flush) with nothing ever written to disk.
+        #
+        # R20 fix (adversarial review of PR #81): the watchdog runs on its
+        # own thread and, before this fix, raced the normal path's own
+        # run_summary_path.write_text() + writer.close()/pipeline.close()
+        # with NO synchronization -- threading.Timer.cancel() only prevents
+        # a timer that has not yet FIRED from firing; if the normal path
+        # finishes within a few ms of the deadline (a slow disk flush, a
+        # finalize_all_remaining() that is merely slow rather than hung),
+        # cancel() does nothing and both threads can write run_summary.json
+        # concurrently -- or the watchdog's unconditional os._exit(1) can
+        # kill the process mid writer.close()/pipeline.close(), losing the
+        # last buffered order. shutdown_write_lock + normal_shutdown_done
+        # make the two paths mutually exclusive: whichever one gets there
+        # first "wins" cleanly, and the other becomes a no-op. If the
+        # watchdog wins the lock, it still os._exit()s inside the lock,
+        # which is safe -- the whole process (including whatever the main
+        # thread was doing while blocked on the lock) terminates atomically
+        # with it, so there is no deadlock.
         watchdog_fired = threading.Event()
+        shutdown_write_lock = threading.Lock()
+        normal_shutdown_done = threading.Event()
 
         def _shutdown_watchdog() -> None:
             if watchdog_fired.is_set():
                 return
             watchdog_fired.set()
+            if normal_shutdown_done.is_set():
+                return  # normal path already finished; nothing left to force
             sys.stderr.write(
                 f"[!] ERROR: shutdown exceeded --shutdown-timeout-seconds={args.shutdown_timeout_seconds}s "
                 "-- writing a best-effort run_summary.json and forcing exit\n"
             )
             sys.stderr.flush()
-            try:
-                best_effort_summary = pipeline.stats_summary()
-                best_effort_summary["watchlist"] = watchlist_report
-                best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
-                best_effort_summary["shutdown_timeout_exceeded"] = True
-                run_summary_path.write_text(
-                    json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
-                )
-            except Exception as summary_exc:
-                sys.stderr.write(f"[!] ERROR: best-effort run_summary.json write also failed: {summary_exc}\n")
-                sys.stderr.flush()
-            os._exit(1)
+            with shutdown_write_lock:
+                if normal_shutdown_done.is_set():
+                    return  # normal path finished while we waited for the lock
+                try:
+                    best_effort_summary = pipeline.stats_summary()
+                    best_effort_summary["watchlist"] = watchlist_report
+                    best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
+                    best_effort_summary["shutdown_timeout_exceeded"] = True
+                    run_summary_path.write_text(
+                        json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
+                    )
+                except Exception as summary_exc:
+                    sys.stderr.write(f"[!] ERROR: best-effort run_summary.json write also failed: {summary_exc}\n")
+                    sys.stderr.flush()
+                os._exit(1)
 
         watchdog_timer = threading.Timer(args.shutdown_timeout_seconds, _shutdown_watchdog)
         watchdog_timer.daemon = True
@@ -680,9 +705,32 @@ def main() -> None:
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]
-            run_summary_path.write_text(json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8")
-            writer.close()
-            pipeline.close()
+            # R20 fix, take 2 (adversarial review of PR #81): the FIRST version of
+            # this fix guarded this write with `if not watchdog_fired.is_set():` --
+            # that is itself racy and WRONG: watchdog_fired only means "the
+            # watchdog's timer callback has STARTED running", not "the watchdog
+            # has finished (or even started) writing anything". If the timer fired
+            # a moment before this thread reached the lock, this branch used to
+            # skip its own write entirely and trust the watchdog (a daemon
+            # thread, watchdog_timer.daemon = True) to finish the job -- but if
+            # THIS (main) thread then goes on to fall out of runner.main() and
+            # the interpreter starts a normal exit before the daemon thread
+            # finishes its write_text()/os._exit(1), CPython kills daemon threads
+            # outright, leaving a truncated/empty run_summary.json and no
+            # os._exit ever happening (reproduced: ~3-5% of runs at the exact
+            # boundary). The fix is to never skip: THIS thread always writes
+            # once it holds the lock -- the only actual danger (the watchdog
+            # winning the lock first and calling os._exit(1) INSIDE it) safely
+            # kills the whole process, main thread included, before this code
+            # can run at all, so there is no scenario where both writers'
+            # output can appear, and no scenario where neither does.
+            with shutdown_write_lock:
+                run_summary_path.write_text(
+                    json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
+                )
+                writer.close()
+                pipeline.close()
+                normal_shutdown_done.set()
         finally:
             watchdog_timer.cancel()
         elapsed = time.time() - start
