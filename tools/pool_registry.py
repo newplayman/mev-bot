@@ -34,6 +34,7 @@ from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.topic_categories import load_topics_and_categories
 from tools.solc_resolver import resolve_solc
+from tools.segment_io import iter_segment_files, open_segment_text
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
 DEFAULT_CACHE_FILE = ROOT / "data" / "pool_registry.json"
@@ -133,7 +134,12 @@ def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str,
       pool_swap_counts: {pool_address_or_id: count}
       v4_pool_txs: {"ur": {pool_id: [tx_hashes]}, "other": {pool_id: [tx_hashes]}}
     """
-    files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
+    files: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            files.extend(iter_segment_files(r_sub))
+        if not files:
+            files = iter_segment_files(raw_dir)
     print(f"[*] Scanning {len(files)} raw capture segments for swap events...")
 
     topic_map = {
@@ -151,7 +157,7 @@ def scan_raw_capture_for_swaps(raw_dir: Path) -> Tuple[Dict[str, int], Dict[str,
     pool_other_txs: Dict[str, List[str]] = defaultdict(list)
 
     for idx, fpath in enumerate(files):
-        with open(fpath, "r", encoding="utf-8") as f:
+        with open_segment_text(fpath, "r", encoding="utf-8") as f:
             for line in f:
                 if "eth_getLogs" not in line:
                     continue

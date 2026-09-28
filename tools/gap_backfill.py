@@ -24,6 +24,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from tools.segment_io import iter_segment_files
+except ImportError:
+    from segment_io import iter_segment_files
+
 ROOT = Path(__file__).resolve().parent.parent
 ATS_BIN = ROOT / "rust" / "target" / "debug" / "ats"
 CONFIG_FILE = ROOT / "config" / "rh-observation.live.toml"
@@ -164,7 +169,7 @@ def run_gap(gap_id: str, start_block: int, end_block: int, out_base_dir: Path) -
         except Exception as e:
             print(f"[!] Warning reading {run_manifest_file}: {e}")
 
-    segment_files = sorted([f.name for f in raw_dir.glob("segment_*.jsonl")]) if raw_dir.exists() else []
+    segment_files = sorted([f.name for f in iter_segment_files(raw_dir)]) if raw_dir.exists() else []
 
     coverage_complete = (last_durable is not None and last_durable >= end_block)
 
