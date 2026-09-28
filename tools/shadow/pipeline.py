@@ -871,6 +871,10 @@ class ClosingWatch:
     locked_closing_block: Optional[int] = None
     locked_closing_tx_hash: Optional[str] = None
     locked_closing_log_index: Optional[int] = None
+    # R20-FIX (closing_transaction_index): locked alongside
+    # locked_closing_log_index for the same reason (see that field's
+    # docstring above) -- see PoolState.tx_index / amm_state.py.
+    locked_closing_tx_index: Optional[int] = None
     locked_at_utc: Optional[float] = None
     pending_anchor: bool = False
     # R19-GOV: set only when a Governor is wired AND evaluate() said
@@ -1752,6 +1756,7 @@ class SignalPipeline:
                 watch.locked_closing_block = closing_block
                 watch.locked_closing_tx_hash = closing_state.tx_hash
                 watch.locked_closing_log_index = closing_state.log_index
+                watch.locked_closing_tx_index = closing_state.tx_index
                 watch.locked_at_utc = time.time()
                 verdict, reason, est_block = self._judge_closing_verdict(watch, closing_block)
                 if verdict == "STILL_OPEN":
@@ -1759,7 +1764,7 @@ class SignalPipeline:
                     continue
                 self._finalize_closing(
                     watch, verdict, reason, closing_block=closing_block,
-                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=None,
+                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=closing_state.tx_index,
                     closing_log_index=closing_state.log_index, estimated_submit_block=est_block,
                 )
 
@@ -1776,7 +1781,7 @@ class SignalPipeline:
                 continue
             self._finalize_closing(
                 watch, verdict, reason, closing_block=watch.locked_closing_block,
-                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=None,
+                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=watch.locked_closing_tx_index,
                 closing_log_index=watch.locked_closing_log_index, estimated_submit_block=est_block,
             )
 

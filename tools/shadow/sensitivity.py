@@ -123,8 +123,37 @@ def discover_run_files(run_dir: Path) -> Dict[str, Any]:
 
 
 def load_block_time_table(block_arrivals_path: Optional[Path]) -> BlockLocalTimeTable:
-    table = BlockLocalTimeTable()
-    for rec in _read_jsonl(block_arrivals_path) if block_arrivals_path else []:
+    """R20-FIX (verdict-consistency): BlockLocalTimeTable.record() prunes
+    down to its `prune_keep_recent` most-recent (by block number) entries
+    once the table exceeds 2x that count -- correct and necessary for
+    pipeline.SignalPipeline's live, multi-hour, memory-bounded process, but
+    catastrophic here: this loader replays a run's ENTIRE block_arrivals.jsonl
+    (every block the run ever saw, hours' worth) into a table built with the
+    class's default prune_keep_recent=20000 in one shot. Any run with more
+    than ~40000 distinct blocks (a 2h+ run at ~10 blocks/s on RH chain, e.g.
+    the 2026-09-28 S1 session's ~49000 blocks) blows straight through that
+    threshold mid-replay and silently discards every block before the last
+    ~20000 -- so estimate_submit_block() for an order from earlier in the
+    run finds no table entry anywhere near its actual planned_submit_at_utc
+    and instead returns the SMALLEST surviving (and wildly later) block
+    number, fabricating a false LOSE/TIE for what pipeline.py's live,
+    incrementally-built (and correctly un-pruned-at-the-time) table judged a
+    true WIN. Confirmed root cause of the 2026-09-28 S1 rejudge divergence
+    (250/453 closing verdicts flipped, all live-better -- see
+    tools/test_shadow_sensitivity.py's regression test and
+    /Users/bendu/work/mev-bot-artifacts/competitors/20260929/ for the
+    worked examples). Fix: size this OFFLINE, one-shot table to the run's
+    own distinct block count (never a fixed live-process budget), so
+    record()'s prune() trigger is mathematically unreachable here."""
+    records = _read_jsonl(block_arrivals_path) if block_arrivals_path else []
+    distinct_blocks = {
+        int(rec["block_number"]) for rec in records
+        if rec.get("block_number") is not None and rec.get("arrival_utc") is not None
+    }
+    # +1 for headroom, floored at the class default so tiny runs are unaffected.
+    prune_keep_recent = max(len(distinct_blocks) + 1, 20000)
+    table = BlockLocalTimeTable(prune_keep_recent=prune_keep_recent)
+    for rec in records:
         block_number, source, arrival_utc = rec.get("block_number"), rec.get("source"), rec.get("arrival_utc")
         if block_number is None or arrival_utc is None:
             continue
