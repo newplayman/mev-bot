@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.shadow.pipeline import BlockLocalTimeTable
 from tools.shadow.sensitivity import (
     compute_sensitivity, discover_run_files, lag_bucket, load_block_time_table, pool_type_bucket, rejudge_verdict,
 )
@@ -97,6 +98,116 @@ def test_rejudge_verdict_missing_quote_completed_at_is_indeterminate():
     table = load_block_time_table(None)
     order = {}
     assert rejudge_verdict(order, {"closing_block_number": 105}, table, submit_latency_ms=10.0) == "INDETERMINATE"
+
+
+# ---------- R20-FIX: 2026-09-28 S1 live-vs-rejudge verdict divergence ----------
+#
+# Root cause: BlockLocalTimeTable.record() (tools/shadow/pipeline.py) prunes
+# down to its `prune_keep_recent` most-recent (by block number) entries once
+# the table exceeds 2x that count -- correct for pipeline.SignalPipeline's
+# own long-running, memory-bounded LIVE process, but load_block_time_table()
+# used to build a table with the class's fixed default (prune_keep_recent=
+# 20000) and replay an ENTIRE run's block_arrivals.jsonl into it in one
+# shot. Any run whose block_arrivals.jsonl covers more than ~40000 distinct
+# blocks (the 2026-09-28 S1 session covered ~48994, a ~2h run at RH chain's
+# ~10 blocks/s) blows through that fixed threshold mid-replay and silently
+# discards every block before the last ~20000 -- so estimate_submit_block()
+# for an order from earlier in the run returns the smallest SURVIVING (and
+# wildly later) block number instead of None or the true nearby block,
+# fabricating a false LOSE/TIE for what pipeline.py's own live,
+# incrementally-built table (never pruned that early, since it had not yet
+# seen 40000 blocks at judgment time) correctly judged WIN. Confirmed via
+# byte-for-byte replay of the real S1 run: 250/453 closing verdicts flipped
+# offline, 100% in the live-was-better direction, and 0/453 flipped once
+# load_block_time_table sizes the table to the run's own distinct block
+# count instead of the class's live-process default.
+#
+# The fixture below uses ONE real disagreeing order from that run verbatim
+# (order/closing values below are copied from
+# 20260928_S1/shadow_orders.jsonl + shadow_orders.live_reconcile.jsonl):
+#   target_block=74831381, quote_completed_at_utc=1790601934.1604426,
+#   submit_latency_ms=12.0 -> planned_submit_at_utc=1790601934.1724427,
+#   live estimated_submit_block=74831387, closing_block_number=74831444,
+#   live verdict="WIN" (74831444 > 74831387).
+
+_S1_REAL_ORDER = {"quote_completed_at_utc": 1790601934.1604426}
+_S1_REAL_CLOSING = {
+    "closing_block_number": 74831444,
+    "quote_completed_at_utc": 1790601934.1604426,
+    "planned_submit_at_utc": 1790601934.1724427,
+    "estimated_submit_block": 74831387,  # what LIVE judged, from the same table, un-pruned at that time
+    "verdict": "WIN",  # LIVE's own recorded verdict -- the ground truth this test defends
+}
+_S1_SUBMIT_LATENCY_MS = 12.0
+_S1_FIRST_QUALIFYING_BLOCK = 74831387  # first block whose arrival_utc >= planned_submit_at_utc, matching LIVE
+
+
+def _s1_synthetic_block_arrivals_path(tmp_path: Path, n_blocks: int) -> Path:
+    """Builds a synthetic block_arrivals.jsonl anchored on the real S1
+    order/closing pair above: block 74831386 arrives just BEFORE
+    planned_submit_at_utc, block 74831387 (LIVE's own estimated_submit_block)
+    arrives just after -- then `n_blocks` total distinct blocks are laid
+    down at a realistic ~100ms cadence (matching the real run's block_clock
+    spacing) so a caller can push the file past the 40000-block prune
+    trigger while keeping the anchor blocks' arrival times exactly
+    consistent with the real recorded planned_submit_at_utc."""
+    planned_submit_at = _S1_REAL_CLOSING["planned_submit_at_utc"]
+    start_block = _S1_FIRST_QUALIFYING_BLOCK - 1  # 74831386, arrives just before threshold
+    lines = []
+    for i in range(n_blocks):
+        block_number = start_block + i
+        arrival_utc = (planned_submit_at - 0.001) + i * 0.1
+        lines.append(json.dumps({"block_number": block_number, "source": "block_clock", "arrival_utc": arrival_utc}))
+    p = tmp_path / "block_arrivals.jsonl"
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return p
+
+
+def test_load_block_time_table_survives_a_run_longer_than_the_live_prune_budget(tmp_path: Path):
+    """The fix: replaying a run with MORE than ~40000 distinct blocks (S1
+    had ~48994) must not lose the early blocks a real early-run order needs
+    to be rejudged correctly -- load_block_time_table must size its table to
+    the run's own history, not pipeline.py's fixed live-process budget."""
+    n_blocks = 45000  # > 40000 -- would have triggered BlockLocalTimeTable's default prune mid-replay
+    path = _s1_synthetic_block_arrivals_path(tmp_path, n_blocks)
+
+    table = load_block_time_table(path)
+
+    assert len(table) == n_blocks  # nothing pruned
+    est_block = table.estimate_submit_block(_S1_REAL_CLOSING["planned_submit_at_utc"])
+    assert est_block == _S1_FIRST_QUALIFYING_BLOCK == _S1_REAL_CLOSING["estimated_submit_block"]
+
+    verdict = rejudge_verdict(_S1_REAL_ORDER, _S1_REAL_CLOSING, table, _S1_SUBMIT_LATENCY_MS)
+    assert verdict == _S1_REAL_CLOSING["verdict"] == "WIN"  # matches LIVE, not the pre-fix false LOSE
+
+
+def test_pre_fix_fixed_prune_budget_reproduces_the_s1_false_lose(tmp_path: Path):
+    """Documents the actual bug being fixed: replaying the SAME real S1
+    fixture into a table built with BlockLocalTimeTable's bare default (what
+    load_block_time_table used to do, unconditionally) discards block
+    74831387 -- the block LIVE actually used -- well before the replay
+    finishes, and estimate_submit_block silently returns the smallest
+    SURVIVING block number instead (far later than the true one), flipping
+    this real order's verdict from LIVE's true WIN to a false LOSE. This
+    must keep failing (i.e. keep proving the bug existed) even after the
+    load_block_time_table fix, since it exercises the raw class default
+    directly rather than the now-fixed loader."""
+    n_blocks = 45000
+    path = _s1_synthetic_block_arrivals_path(tmp_path, n_blocks)
+
+    table = BlockLocalTimeTable()  # the old load_block_time_table's unconditional default
+    for line in path.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(line)
+        table.record(rec["block_number"], rec["arrival_utc"], source=rec["source"])
+
+    assert len(table) < n_blocks  # premature pruning actually occurred
+    est_block = table.estimate_submit_block(_S1_REAL_CLOSING["planned_submit_at_utc"])
+    assert est_block is not None
+    assert est_block > _S1_REAL_CLOSING["estimated_submit_block"]  # the false, far-later estimate
+
+    verdict = rejudge_verdict(_S1_REAL_ORDER, _S1_REAL_CLOSING, table, _S1_SUBMIT_LATENCY_MS)
+    assert verdict == "LOSE"  # the false verdict the S1 offline rejudge actually produced
+    assert verdict != _S1_REAL_CLOSING["verdict"]  # diverges from LIVE's true WIN -- this was the bug
 
 
 def test_compute_sensitivity_excludes_warmup_orders_from_level0_headline():
