@@ -551,3 +551,101 @@ def test_cli_end_to_end_smoke(tmp_path: Path):
     data = json.loads(out_json.read_text(encoding="utf-8"))
     assert data["decision"] == "GO"
     assert out_md.exists()
+
+
+def test_gate_check_unchanged_without_flag(tmp_path: Path):
+    """Without --pool-registry, output dict and markdown are 100% unchanged."""
+    n = 32
+    for label in ("s1", "s2"):
+        session_dir = tmp_path / label
+        orders = [_go_case_order(i) for i in range(n)]
+        closings = [_go_case_closing(i) for i in range(n)]
+        block_arrivals = [{"block_number": 2000 + i, "source": "block_clock", "arrival_utc": i + 1.5} for i in range(n)]
+        _write_session_dir(session_dir, orders, closings, block_arrivals)
+
+    report = build_gate_report([tmp_path / "s1", tmp_path / "s2"])
+    assert "pool_registry" not in report
+    assert "qualifying_ex_hook_session_count" not in report["gates"]["1"]
+    assert "all_orders" not in report["gates"]["2"]
+    for s in report["sessions"]:
+        assert "gate2_inputs_all" not in s
+        assert "gate2_inputs_ex_hook" not in s
+        assert "hook_risk_orders" not in s["daily_report"]["orders"]
+
+    md = render_markdown(report)
+    assert "有效(排除Hook)" not in md
+    assert "[EX-HOOK-RISK]" not in md
+
+
+def test_gate2_excludes_hook_orders_when_flag_given(tmp_path: Path):
+    """When --pool-registry is given, Gate 2 PASS is evaluated on the population
+    EXCLUDING HOOK_RISK and HOOK_UNKNOWN orders, while retaining all-orders numbers."""
+    n = 32
+    reg_path = tmp_path / "pool_registry.json"
+    reg_path.write_text(json.dumps({
+        "pools": {
+            "0xhook_pool": {"venue": "uniswap_v4", "hooks": "0x" + "1" * 39 + "0"},
+            "0xclean_v4": {"venue": "uniswap_v4", "hooks": "0x" + "0" * 40},
+        }
+    }), encoding="utf-8")
+
+    for label in ("s1", "s2"):
+        session_dir = tmp_path / label
+        orders = []
+        closings = []
+        for i in range(n):
+            o = _go_case_order(i)
+            c = _go_case_closing(i)
+            if i < 2:
+                # Only 2 clean orders with very small profit (0.2 USD vs 1.0 USD gas -> 0.2x < 3x)
+                o["pool_cheap"] = "0xclean_v4"
+                o["venue_cheap"] = "uniswap_v4"
+                o["est_net_profit_usd"] = 0.2
+                o["gas_cost_usd"] = 1.0
+            elif i < 30:
+                # 28 hooked orders with massive pseudo-profit (100 USD vs 1.0 USD gas -> 100x)
+                o["pool_cheap"] = "0xhook_pool"
+                o["venue_cheap"] = "uniswap_v4"
+                o["est_net_profit_usd"] = 100.0
+                o["gas_cost_usd"] = 1.0
+            else:
+                # 2 unknown V4 pools (missing from registry) with massive pseudo-profit
+                o["pool_cheap"] = "0xunregistered_v4"
+                o["venue_cheap"] = "uniswap_v4"
+                o["est_net_profit_usd"] = 100.0
+                o["gas_cost_usd"] = 1.0
+            c["pool_cheap"] = o["pool_cheap"]
+            orders.append(o)
+            closings.append(c)
+        block_arrivals = [{"block_number": 2000 + i, "source": "block_clock", "arrival_utc": i + 1.5} for i in range(n)]
+
+        _write_session_dir(session_dir, orders, closings, block_arrivals)
+
+    # 1) Without --pool-registry: Gate 2 sees all 32 orders per session -> massive profit -> PASS
+    rep_no_flag = build_gate_report([tmp_path / "s1", tmp_path / "s2"])
+    assert rep_no_flag["gates"]["2"]["verdict"] == "PASS"
+    assert rep_no_flag["decision"] == "GO"
+
+    # 2) With --pool-registry: Gate 2 excludes 28 HOOK_RISK + 2 HOOK_UNKNOWN per session.
+    # Remaining clean orders have profit 0.4 USD vs 2.0 USD gas per session (0.2x <= 3.0x) -> FAIL!
+    rep_with_flag = build_gate_report([tmp_path / "s1", tmp_path / "s2"], pool_registry=reg_path)
+    g2 = rep_with_flag["gates"]["2"]
+    assert g2["verdict"] == "FAIL"
+    assert rep_with_flag["decision"] == "NO-GO"
+
+    # Ex-hook numbers (2 clean orders per session x 2 sessions = 4 WIN events, 0.8 USD profit, 4.0 USD gas)
+    assert g2["total_win_event_count"] == 4
+    assert abs(g2["total_win_profit_total_usd"] - 0.8) < 1e-6
+    assert abs(g2["total_gas_cost_total_usd"] - 4.0) < 1e-6
+
+    # All-orders numbers still preserved (32 orders per session x 2 sessions = 64 WIN events)
+    assert "all_orders" in g2
+    assert g2["all_orders"]["total_win_event_count"] == 64
+    assert abs(g2["all_orders"]["total_win_profit_total_usd"] - 6000.8) < 1e-6
+    assert "[EX-HOOK-RISK]" in g2["note"]
+    assert "[ALL ORDERS]" in g2["note"]
+
+    md = render_markdown(rep_with_flag)
+    assert "有效(排除Hook)" in md
+    assert "[EX-HOOK-RISK]" in md
+

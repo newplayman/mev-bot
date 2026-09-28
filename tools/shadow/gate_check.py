@@ -65,6 +65,7 @@ from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict,
 )
 from tools.shadow.daily_report import build_report  # noqa: E402
+from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 
 SCHEMA_VERSION = "r20-gate-check/1.0"
 
@@ -109,7 +110,12 @@ def _event_key(order: Dict[str, Any]) -> Tuple[Any, Tuple[str, str]]:
     return (order.get("target_block"), venues)
 
 
-def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS) -> Dict[str, Any]:
+def compute_gate2_inputs(
+    run_data: Dict[str, Any],
+    submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS,
+    registry_pools: Optional[Dict[str, Any]] = None,
+    exclude_hook_risk: bool = False,
+) -> Dict[str, Any]:
     """
     Dispatch §6 gate 2's two missing numbers, computed from data
     sensitivity.load_run_data() already loaded with zero further RPC.
@@ -118,7 +124,8 @@ def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GA
 
     Population: non-degraded, non-warmup orders only (see
     _is_level0_nonwarmup), matching daily_report.py's own headline
-    population.
+    population. When exclude_hook_risk=True and registry_pools is provided,
+    orders touching a V4 hooks!=0 or unknown-hooks leg are excluded.
 
     Event de-duplication: orders sharing (target_block, sorted pool pair)
     are collapsed to ONE event, since they are the same real-world
@@ -142,6 +149,10 @@ def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GA
     for order, closing in joined:
         if not _is_level0_nonwarmup(order):
             continue
+        if exclude_hook_risk and registry_pools is not None:
+            tag = classify_order_hooks(order, registry_pools)
+            if tag in ("HOOK_RISK", "HOOK_UNKNOWN"):
+                continue
         key = _event_key(order)
         gas_groups.setdefault(key, []).append(order)
         if closing is None:
@@ -209,7 +220,9 @@ def compute_gate2_inputs(run_data: Dict[str, Any], submit_latency_ms: float = GA
 
 
 def build_session_report(
-    session_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    session_dir: Path,
+    submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    pool_registry: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     Loads and evaluates ONE session directory. Never raises -- any failure
@@ -223,7 +236,7 @@ def build_session_report(
         result["incomplete_reason"] = f"session directory does not exist: {session_dir}"
         return result
     try:
-        report = build_report(session_dir, submit_latencies_ms)
+        report = build_report(session_dir, submit_latencies_ms, pool_registry=pool_registry)
         run_data = load_run_data(session_dir)
     except Exception as exc:  # noqa: BLE001 -- one bad session must never crash the whole multi-session run
         result["incomplete_reason"] = f"failed to load/parse session data: {exc!r}"
@@ -234,17 +247,33 @@ def build_session_report(
             "summary (did not finish cleanly, or is still in progress)"
         )
         return result
-    result.update({
-        "complete": True,
-        "daily_report": report,
-        "gate2_inputs": compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS),
-    })
+
+    if pool_registry is not None:
+        registry_pools = load_pool_registry(pool_registry)
+        gate2_all = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=False)
+        gate2_ex = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True)
+        result.update({
+            "complete": True,
+            "daily_report": report,
+            "gate2_inputs": gate2_ex,
+            "gate2_inputs_all": gate2_all,
+            "gate2_inputs_ex_hook": gate2_ex,
+        })
+    else:
+        result.update({
+            "complete": True,
+            "daily_report": report,
+            "gate2_inputs": compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS),
+        })
     return result
 
 
 def evaluate_gate1(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     per_session: List[Dict[str, Any]] = []
     qualifying: List[str] = []
+    qualifying_ex: List[str] = []
+    has_hook_data = False
+
     for s in sessions:
         if not s["complete"]:
             per_session.append({
@@ -257,16 +286,36 @@ def evaluate_gate1(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         qualifies = ratio >= GATE1_MIN_VALID_RATIO and count >= GATE1_MIN_VALID_EVENTS
         if qualifies:
             qualifying.append(s["session_dir"])
-        per_session.append({
+        sess_entry = {
             "session_dir": s["session_dir"], "status": "COMPLETE",
             "valid_ratio_level0": ratio, "valid_samples_level0": count, "qualifies": qualifies,
-        })
+        }
+        if "valid_samples_level0_ex_hook_risk" in o:
+            has_hook_data = True
+            r_ex = o["valid_ratio_level0_ex_hook_risk"]
+            c_ex = o["valid_samples_level0_ex_hook_risk"]
+            q_ex = r_ex >= GATE1_MIN_VALID_RATIO and c_ex >= GATE1_MIN_VALID_EVENTS
+            if q_ex:
+                qualifying_ex.append(s["session_dir"])
+            sess_entry.update({
+                "valid_ratio_level0_ex_hook_risk": r_ex,
+                "valid_samples_level0_ex_hook_risk": c_ex,
+                "qualifies_ex_hook_risk": q_ex,
+            })
+        per_session.append(sess_entry)
+
     verdict = "PASS" if len(qualifying) >= GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS else "FAIL"
-    note = (
-        f"{len(qualifying)}/{GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS} required qualifying sessions "
-        f"(ratio>={GATE1_MIN_VALID_RATIO:.0%} and valid_samples>={GATE1_MIN_VALID_EVENTS}): {qualifying}"
-    )
-    return {
+    if has_hook_data:
+        note = (
+            f"{len(qualifying)}/{GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS} required qualifying sessions "
+            f"(all orders: {len(qualifying)}, ex-hook-risk: {len(qualifying_ex)} qualifying): {qualifying}"
+        )
+    else:
+        note = (
+            f"{len(qualifying)}/{GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS} required qualifying sessions "
+            f"(ratio>={GATE1_MIN_VALID_RATIO:.0%} and valid_samples>={GATE1_MIN_VALID_EVENTS}): {qualifying}"
+        )
+    res = {
         "gate": 1, "verdict": verdict,
         "required_qualifying_sessions": GATE1_MIN_COMPLETE_QUALIFYING_SESSIONS,
         "threshold_valid_ratio": GATE1_MIN_VALID_RATIO,
@@ -276,6 +325,10 @@ def evaluate_gate1(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         "note": note,
         "per_session": per_session,
     }
+    if has_hook_data:
+        res["qualifying_ex_hook_session_count"] = len(qualifying_ex)
+        res["qualifying_ex_hook_sessions"] = qualifying_ex
+    return res
 
 
 def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -288,12 +341,18 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     degenerate_events: List[Dict[str, Any]] = []
     missing_gas_provenance_events: List[Dict[str, Any]] = []
 
+    has_hook_data = any("gate2_inputs_all" in s for s in complete)
+    total_all_win_events = 0
+    total_all_win_profit_usd = 0.0
+    total_all_gas_cost_usd = 0.0
+
     for s in complete:
         gi = s["gate2_inputs"]
         gas_missing_here = gi["orders_in_scope"] > 0 and not gi["gas_data_available"]
         if gas_missing_here:
             any_gas_missing = True
-        per_session.append({
+
+        sess_entry = {
             "session_dir": s["session_dir"],
             "win_event_count": gi["win_event_count"],
             "win_profit_total_usd": gi["win_profit_total_usd"],
@@ -301,7 +360,21 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             "orders_in_scope": gi["orders_in_scope"],
             "gas_data_available": gi["gas_data_available"],
             "missing_gas_provenance_event_count": len(gi.get("missing_gas_provenance_events", [])),
-        })
+        }
+        if "gate2_inputs_all" in s:
+            gi_all = s["gate2_inputs_all"]
+            sess_entry["all_orders"] = {
+                "win_event_count": gi_all["win_event_count"],
+                "win_profit_total_usd": gi_all["win_profit_total_usd"],
+                "gas_cost_total_usd": gi_all["gas_cost_total_usd"],
+                "orders_in_scope": gi_all["orders_in_scope"],
+                "gas_data_available": gi_all["gas_data_available"],
+            }
+            total_all_win_events += gi_all["win_event_count"]
+            total_all_win_profit_usd += gi_all["win_profit_total_usd"]
+            total_all_gas_cost_usd += gi_all["gas_cost_total_usd"]
+
+        per_session.append(sess_entry)
         total_win_events += gi["win_event_count"]
         total_win_profit_usd += gi["win_profit_total_usd"]
         total_gas_cost_usd += gi["gas_cost_total_usd"]
@@ -332,14 +405,27 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     else:
         profit_to_gas_multiple = total_win_profit_usd / total_gas_cost_usd
         verdict = "PASS" if (win_rate_positive and profit_to_gas_multiple > GATE2_MIN_PROFIT_TO_GAS_MULTIPLE) else "FAIL"
-        note = (
-            f"WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
-            f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
-            f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
-            f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
-        )
+        if has_hook_data:
+            all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
+            all_mult_str = f" -- multiple {all_mult:.4f}x" if all_mult is not None else ""
+            note = (
+                f"[EX-HOOK-RISK] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
+                f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
+                f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
+                f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x) | "
+                f"[ALL ORDERS] WIN events: {total_all_win_events}; "
+                f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
+                f"{all_mult_str}"
+            )
+        else:
+            note = (
+                f"WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
+                f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
+                f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
+                f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
+            )
 
-    return {
+    res = {
         "gate": 2, "verdict": verdict,
         "submit_latency_ms": GATE2_SUBMIT_LATENCY_MS,
         "required_profit_to_gas_multiple": GATE2_MIN_PROFIT_TO_GAS_MULTIPLE,
@@ -352,6 +438,15 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         "missing_gas_provenance_events": missing_gas_provenance_events,
         "per_session": per_session,
     }
+    if has_hook_data:
+        all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
+        res["all_orders"] = {
+            "total_win_event_count": total_all_win_events,
+            "total_win_profit_total_usd": round(total_all_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(total_all_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(all_mult, 4) if all_mult is not None else None,
+        }
+    return res
 
 
 def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -432,9 +527,11 @@ def gate5_manual() -> Dict[str, Any]:
 
 
 def build_gate_report(
-    session_dirs: List[Path], submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    session_dirs: List[Path],
+    submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    pool_registry: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    sessions = [build_session_report(d, submit_latencies_ms) for d in session_dirs]
+    sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry) for d in session_dirs]
     gate1 = evaluate_gate1(sessions)
     gate2 = evaluate_gate2(sessions)
     gate3 = evaluate_gate3(sessions)
@@ -447,7 +544,7 @@ def build_gate_report(
             gaps.append(f"gate {g['gate']}: {g['verdict']} -- {g.get('note') or g}")
     decision = "GO" if not gaps else "NO-GO"
 
-    return {
+    rep = {
         "schema_version": SCHEMA_VERSION,
         "session_dirs": [str(d) for d in session_dirs],
         "sessions": sessions,
@@ -456,6 +553,9 @@ def build_gate_report(
         "gaps": gaps,
         "manual_prerequisites": [gate4["note"], gate5["note"]],
     }
+    if pool_registry is not None:
+        rep["pool_registry"] = str(pool_registry)
+    return rep
 
 
 def _fmt_pct(x: Optional[float]) -> str:
@@ -498,22 +598,45 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "（dispatch §4 要求 tax_status 与 fee_status 均已知才算有效样本，coordinator review "
         "2026-09-28 修复）。",
         "",
-        "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
-        "|---|---|---|---|---|---|---|---|",
     ]
+    has_registry = "pool_registry" in report
+    if has_registry:
+        lines += [
+            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | 有效(排除Hook) | 占比(排除Hook) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+    else:
+        lines += [
+            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+
     for s in report["sessions"]:
         if not s["complete"]:
-            lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+            if has_registry:
+                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+            else:
+                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
             continue
         o = s["daily_report"]["orders"]
         sens30 = s["daily_report"]["sensitivity"].get(str(GATE2_SUBMIT_LATENCY_MS), {})
         pe = sens30.get("per_event", {})
         ru = s["daily_report"]["ru"]["cumulative_ru_estimate"]
-        lines.append(
-            f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
-            f"{_fmt_pct(o['valid_ratio_level0'])} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
-            f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
-        )
+        if has_registry:
+            cnt_ex = o.get("valid_samples_level0_ex_hook_risk", "-")
+            tot_ex = o.get("total_orders_level0_ex_hook_risk", "-")
+            rat_ex = _fmt_pct(o.get("valid_ratio_level0_ex_hook_risk"))
+            lines.append(
+                f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
+                f"{_fmt_pct(o['valid_ratio_level0'])} | {cnt_ex}/{tot_ex} | {rat_ex} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
+                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
+            )
+        else:
+            lines.append(
+                f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
+                f"{_fmt_pct(o['valid_ratio_level0'])} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
+                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
+            )
 
     lines += [
         "",
@@ -530,11 +653,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description="R20 offline (zero-RPC) multi-session micro-live gate checker")
     p.add_argument("--session-dir", type=Path, action="append", required=True, dest="session_dirs",
                     help="A shadow-session output directory. May be given multiple times.")
+    p.add_argument("--pool-registry", type=Path, default=None, help="Optional pool registry JSON to filter V4 hook risk")
     p.add_argument("--out-json", type=Path, default=None, help="Defaults to gate_check.json in the first session dir")
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to gate_check.md in the first session dir")
     args = p.parse_args()
 
-    report = build_gate_report(args.session_dirs)
+    report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry)
 
     out_json = args.out_json or (args.session_dirs[0] / "gate_check.json")
     out_md = args.out_md or (args.session_dirs[0] / "gate_check.md")
