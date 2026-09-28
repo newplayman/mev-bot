@@ -48,6 +48,7 @@ if str(ROOT) not in sys.path:
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
 )
+from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 
 
 def _read_jsonl(path: Optional[Path]) -> List[Dict[str, Any]]:
@@ -141,10 +142,16 @@ def compute_ru_degradation_windows(
     }
 
 
-def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS) -> Dict[str, Any]:
+def build_report(
+    run_dir: Path,
+    submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    pool_registry: Optional[Path] = None,
+) -> Dict[str, Any]:
     run_data = load_run_data(run_dir)
     orders = run_data["orders"]
     joined = run_data["joined"]
+
+    registry_pools = load_pool_registry(pool_registry) if pool_registry is not None else None
 
     run_summary_path = run_dir / "run_summary.json"
     run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
@@ -170,6 +177,14 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
     total_orders_warmup = 0
     tax_unknown = 0
     fee_unverified = 0
+    hook_risk_orders = 0
+    hook_unknown_orders = 0
+    hook_risk_orders_level0 = 0
+    hook_unknown_orders_level0 = 0
+    hook_risk_valid_samples_level0 = 0
+    hook_unknown_valid_samples_level0 = 0
+    hook_risk_valid_count = 0
+    hook_unknown_valid_count = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
     for order, closing in joined:
@@ -183,6 +198,17 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             rc = closing.get("reason_code") or "UNKNOWN"
             still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
 
+        hook_tag = classify_order_hooks(order, registry_pools) if pool_registry is not None else None
+        if pool_registry is not None:
+            if hook_tag == "HOOK_RISK":
+                hook_risk_orders += 1
+                if is_valid_sample(order, closing):
+                    hook_risk_valid_count += 1
+            elif hook_tag == "HOOK_UNKNOWN":
+                hook_unknown_orders += 1
+                if is_valid_sample(order, closing):
+                    hook_unknown_valid_count += 1
+
         if order.get("warmup"):
             total_orders_warmup += 1
             if is_valid_sample(order, closing):
@@ -194,6 +220,16 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
             total_orders_degraded += 1
         else:
             total_orders_level0 += 1
+            if pool_registry is not None:
+                if hook_tag == "HOOK_RISK":
+                    hook_risk_orders_level0 += 1
+                    if is_valid_sample(order, closing):
+                        hook_risk_valid_samples_level0 += 1
+                elif hook_tag == "HOOK_UNKNOWN":
+                    hook_unknown_orders_level0 += 1
+                    if is_valid_sample(order, closing):
+                        hook_unknown_valid_samples_level0 += 1
+
         if is_valid_sample(order, closing):
             if is_degraded:
                 valid_count_degraded += 1
@@ -324,6 +360,32 @@ def build_report(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT
         "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
         "files": run_data["files"],
     }
+
+    if pool_registry is not None:
+        total_orders_level0_ex_hook_risk = total_orders_level0 - (hook_risk_orders_level0 + hook_unknown_orders_level0)
+        valid_samples_level0_ex_hook_risk = valid_count_level0 - (hook_risk_valid_samples_level0 + hook_unknown_valid_samples_level0)
+        valid_ratio_level0_ex_hook_risk = (valid_samples_level0_ex_hook_risk / total_orders_level0_ex_hook_risk) if total_orders_level0_ex_hook_risk else 0.0
+
+        total_orders_ex_hook_risk = total_orders - (hook_risk_orders + hook_unknown_orders)
+        valid_samples_ex_hook_risk = valid_count - (hook_risk_valid_count + hook_unknown_valid_count)
+        valid_ratio_ex_hook_risk = (valid_samples_ex_hook_risk / total_orders_ex_hook_risk) if total_orders_ex_hook_risk else 0.0
+
+        report["pool_registry"] = str(pool_registry)
+        report["orders"].update({
+            "hook_risk_orders": hook_risk_orders,
+            "hook_unknown_orders": hook_unknown_orders,
+            "hook_risk_orders_level0": hook_risk_orders_level0,
+            "hook_unknown_orders_level0": hook_unknown_orders_level0,
+            "hook_risk_valid_samples_level0": hook_risk_valid_samples_level0,
+            "hook_unknown_valid_samples_level0": hook_unknown_valid_samples_level0,
+            "total_orders_level0_ex_hook_risk": total_orders_level0_ex_hook_risk,
+            "valid_samples_level0_ex_hook_risk": valid_samples_level0_ex_hook_risk,
+            "valid_ratio_level0_ex_hook_risk": round(valid_ratio_level0_ex_hook_risk, 4),
+            "total_orders_ex_hook_risk": total_orders_ex_hook_risk,
+            "valid_samples_ex_hook_risk": valid_samples_ex_hook_risk,
+            "valid_ratio_ex_hook_risk": round(valid_ratio_ex_hook_risk, 4),
+        })
+
     return report
 
 
@@ -337,6 +399,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"- **Valid samples (level 0, healthy RU budget -- the GO/NO-GO number): "
         f"{o['valid_samples_level0']} / {o['total_orders_level0']} (ratio {o['valid_ratio_level0']:.2%})**",
+    ]
+    if "pool_registry" in report:
+        lines += [
+            f"- **Valid samples (level 0, EXCLUDING hook risk/unknown): "
+            f"{o['valid_samples_level0_ex_hook_risk']} / {o['total_orders_level0_ex_hook_risk']} (ratio {o['valid_ratio_level0_ex_hook_risk']:.2%})**",
+            f"- HOOK_RISK orders (touching V4 hooks!=0): {o['hook_risk_orders']} (level 0 valid: {o['hook_risk_valid_samples_level0']})",
+            f"- HOOK_UNKNOWN orders (touching V4 unknown hooks): {o['hook_unknown_orders']} (level 0 valid: {o['hook_unknown_valid_samples_level0']})",
+        ]
+    lines += [
         f"- Valid samples (degraded, ru_degrade_level_at_detection > 0 -- kept SEPARATE, never pooled above): "
         f"{o['valid_samples_degraded']} / {o['total_orders_degraded']} (ratio {o['valid_ratio_degraded']:.2%})",
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
@@ -414,11 +485,12 @@ def render_markdown(report: Dict[str, Any]) -> str:
 def main() -> None:
     p = argparse.ArgumentParser(description="R18-C5 daily/session report generator")
     p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--pool-registry", type=Path, default=None, help="Optional pool registry JSON to filter V4 hook risk")
     p.add_argument("--out-json", type=Path, default=None, help="Defaults to <run-dir>/daily_report.json")
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to <run-dir>/daily_report.md")
     args = p.parse_args()
 
-    report = build_report(args.run_dir)
+    report = build_report(args.run_dir, pool_registry=args.pool_registry)
     out_json = args.out_json or (args.run_dir / "daily_report.json")
     out_md = args.out_md or (args.run_dir / "daily_report.md")
     out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
