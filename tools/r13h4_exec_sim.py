@@ -119,7 +119,8 @@ def probe_storage_slot(
     k_oz = keccak.new(digest_bits=256)
     k_oz.update(addr_b + oz_slot_b)
     oz_key = "0x" + k_oz.hexdigest()
-    override = {token_addr: {"stateDiff": {oz_key: hex(test_amount)[2:].zfill(64)}}}
+    val_hex = "0x" + hex(test_amount)[2:].zfill(64)
+    override = {token_addr: {"stateDiff": {oz_key: val_hex}}}
     res = client.call_raw("eth_call", [{"to": token_addr, "data": bal_data}, "latest", override])
     if res.get("ok") and res.get("result"):
         try:
