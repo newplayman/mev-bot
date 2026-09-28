@@ -413,10 +413,70 @@ def build_report(
     valid_samples_ex_sat = valid_count - size_grid_saturated_valid_samples
     valid_ratio_ex_sat = (valid_samples_ex_sat / total_orders_ex_sat) if total_orders_ex_sat else 0.0
 
+    signals_by_type = dict(stats.get("signals_detected_by_type") or {})
+    stale_drops_by_type = dict(stats.get("signals_dropped_stale_by_type") or {})
+    queue_full_drops_by_type = dict(stats.get("signals_dropped_queue_full_by_type") or {})
+    orders_by_type = dict(stats.get("orders_written_by_type") or {})
+    stale_by_hour = dict(stats.get("signals_dropped_stale_by_hour") or {})
+    queue_full_by_hour = dict(stats.get("signals_dropped_queue_full_by_hour") or {})
+
+    total_signals_type = sum(signals_by_type.values())
+    total_stale_drops_type = sum(stale_drops_by_type.values())
+    total_queue_full_drops_type = sum(queue_full_drops_by_type.values())
+    total_orders_type = sum(orders_by_type.values())
+
+    all_drop_buckets = sorted(
+        set(signals_by_type.keys())
+        | set(stale_drops_by_type.keys())
+        | set(queue_full_drops_by_type.keys())
+        | set(orders_by_type.keys())
+    )
+
+    drop_selection_by_bucket: Dict[str, Dict[str, Any]] = {}
+    max_abs_diff_pp = 0.0
+    for b in all_drop_buckets:
+        s_cnt = int(signals_by_type.get(b, 0))
+        st_cnt = int(stale_drops_by_type.get(b, 0))
+        qf_cnt = int(queue_full_drops_by_type.get(b, 0))
+        ord_cnt = int(orders_by_type.get(b, 0))
+
+        s_share = (s_cnt / total_signals_type) if total_signals_type > 0 else 0.0
+        st_share = (st_cnt / total_stale_drops_type) if total_stale_drops_type > 0 else 0.0
+        qf_share = (qf_cnt / total_queue_full_drops_type) if total_queue_full_drops_type > 0 else 0.0
+        ord_share = (ord_cnt / total_orders_type) if total_orders_type > 0 else 0.0
+
+        diff_pp = abs(ord_share - s_share) * 100.0
+        if diff_pp > max_abs_diff_pp:
+            max_abs_diff_pp = diff_pp
+
+        drop_selection_by_bucket[b] = {
+            "signals_count": s_cnt,
+            "signals_share": round(s_share, 4),
+            "stale_drops_count": st_cnt,
+            "stale_drops_share": round(st_share, 4),
+            "queue_full_drops_count": qf_cnt,
+            "queue_full_drops_share": round(qf_share, 4),
+            "orders_count": ord_cnt,
+            "orders_share": round(ord_share, 4),
+            "abs_share_diff_orders_signals_pp": round(diff_pp, 4),
+        }
+
     report: Dict[str, Any] = {
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
+        # R20: additive-only -- surfaced straight from run_summary.json
+        # (None if that file is missing/older-schema, never fabricated).
+        # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
+        # | "signal:SIGHUP" | "exception:<type>" | None (no run_summary.json,
+        # or a pre-R20 run that predates this field).
+        # tax_cache_missing_or_empty: True if the resolved transfer-tax
+        # probe cache was missing/empty at this session's startup -- see
+        # runner.py's TAX_CACHE_MISSING_OR_EMPTY gate; every order in a
+        # session with this flag True is expected to have tax_status
+        # UNKNOWN, not a data quality bug of this report.
+        "shutdown_reason": (run_summary or {}).get("shutdown_reason"),
+        "tax_cache_missing_or_empty": stats.get("tax_cache_missing_or_empty"),
         "signals": {
             "signals_detected": stats.get("signals_detected"),
             "signals_skipped_unpriced": stats.get("signals_skipped_unpriced"),
@@ -506,6 +566,18 @@ def build_report(
         "feed_offset_check": feed_offset_summary,
         "sensitivity": sensitivity_results,
         "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
+        "drop_selection_bias": {
+            "total_signals": total_signals_type,
+            "total_stale_drops": total_stale_drops_type,
+            "total_queue_full_drops": total_queue_full_drops_type,
+            "total_orders": total_orders_type,
+            "max_absolute_share_diff_pp": round(max_abs_diff_pp, 4),
+            "by_bucket": drop_selection_by_bucket,
+            "hourly_drops": {
+                "signals_dropped_stale_by_hour": stale_by_hour,
+                "signals_dropped_queue_full_by_hour": queue_full_by_hour,
+            },
+        },
         "files": run_data["files"],
     }
 
@@ -551,6 +623,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
     s = report["signals"]
     lines = [
         f"# Daily / session report: {report['run_dir']}",
+        "",
+        # R20: shutdown_reason/tax_cache_missing_or_empty surfaced right at
+        # the top -- both are exactly the kind of "silently wrong all
+        # session" condition (see runner.py's TAX_CACHE_MISSING_OR_EMPTY
+        # gate) a reader must see before trusting any ratio below.
+        f"- shutdown_reason: {report.get('shutdown_reason')}",
+        f"- tax_cache_missing_or_empty: {report.get('tax_cache_missing_or_empty')}"
+        + (" -- ALL tax_status=UNKNOWN this session is expected, not a data quality bug"
+           if report.get("tax_cache_missing_or_empty") else ""),
         "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
         "",
@@ -640,6 +721,48 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
         )
+
+    bias = report.get("drop_selection_bias", {})
+    by_bucket = bias.get("by_bucket", {})
+    lines += [
+        "",
+        "## 丢弃选择偏差",
+        "",
+    ]
+    if not by_bucket:
+        lines.append("- 暂无分桶丢弃数据 (no drop counter data available)")
+    else:
+        max_diff = bias.get("max_absolute_share_diff_pp", 0.0)
+        lines += [
+            f"- **最大绝对份额偏差 (orders vs signals): {max_diff:.2f} pp**",
+            "",
+            "| 类别 (bucket) | 信号 (signals) | 信号份额 | 过期丢弃 (stale) | 过期丢弃份额 | 队列满丢弃 (queue_full) | 队列满丢弃份额 | 订单 (orders) | 订单份额 | 偏差 (pp) |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for b in sorted(by_bucket.keys()):
+            row = by_bucket[b]
+            lines.append(
+                f"| {b} | {row['signals_count']} | {row['signals_share']:.2%} | "
+                f"{row['stale_drops_count']} | {row['stale_drops_share']:.2%} | "
+                f"{row['queue_full_drops_count']} | {row['queue_full_drops_share']:.2%} | "
+                f"{row['orders_count']} | {row['orders_share']:.2%} | "
+                f"{row['abs_share_diff_orders_signals_pp']:.2f} |"
+            )
+        hourly = bias.get("hourly_drops", {})
+        stale_hr = hourly.get("signals_dropped_stale_by_hour", {})
+        qf_hr = hourly.get("signals_dropped_queue_full_by_hour", {})
+        all_hours = sorted(set(stale_hr.keys()) | set(qf_hr.keys()))
+        if all_hours:
+            lines += [
+                "",
+                "### 按小时丢弃统计",
+                "",
+                "| UTC 小时 | 过期丢弃 (stale) | 队列满丢弃 (queue_full) |",
+                "|---|---|---|",
+            ]
+            for hr in all_hours:
+                lines.append(f"| {hr} | {stale_hr.get(hr, 0)} | {qf_hr.get(hr, 0)} |")
+
     return "\n".join(lines) + "\n"
 
 

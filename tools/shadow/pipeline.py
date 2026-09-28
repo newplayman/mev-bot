@@ -269,6 +269,83 @@ def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, st
     return pair_to_pools
 
 
+def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
+    """
+    Returns True iff a V4 pool meta's registry 'hooks' field parses to a
+    well-formed, non-zero hex value -- i.e. iff tools.rh_radar_rollup's
+    classify_v4_hook would tag this leg HOOK_RISK (not CLEAN, not
+    UNKNOWN_HOOKS).
+
+    Deliberately does NOT use tools.shadow.local_state.v4_hooks_nonzero: that
+    classifier fails open (treats a missing/blank/non-hex 'hooks' value as
+    hooked whenever it isn't in its own narrow zero-value string set, e.g.
+    a malformed or whitespace-only field), which silently disagrees with
+    classify_v4_hook's conservative UNKNOWN_HOOKS-for-anything-unparseable
+    behavior -- exactly the live/offline hook-risk drift PR #80 (a4a1028)
+    fixed for --exclude-hooked-v4's own hooks-field parser
+    (pool_watchlist._v4_hooks_field_status). This is a field-for-field
+    mirror of THAT parser (isinstance/strip/int(s, 16)), kept local rather
+    than importing tools.rh_radar_rollup.classify_v4_hook or reaching into
+    pool_watchlist's private helper, so a pool this function calls
+    hook-risk is always the SAME pool the offline HOOK_RISK/HOOK_UNKNOWN
+    gate tagging (tools/shadow/gate_check.py, tools/shadow/daily_report.py)
+    would call HOOK_RISK -- a missing/blank/non-hex hooks value is
+    UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
+    either.
+    """
+    hooks = meta.get("hooks")
+    if not isinstance(hooks, str) or not hooks.strip():
+        return False
+    try:
+        val = int(hooks.strip().lower(), 16)
+    except ValueError:
+        return False
+    return val != 0
+
+
+def pool_venue_label(meta: Optional[Dict[str, Any]]) -> str:
+    """
+    Returns the venue label for a pool's metadata: 'v2', 'v3', 'v4', or 'v4h'
+    (if V4 with a hooks field that classify_v4_hook would call HOOK_RISK --
+    see _hooks_field_is_hook_risk), or 'unknown' if metadata is absent.
+    """
+    if not meta:
+        return "unknown"
+    venue_str = str(meta.get("venue") or meta.get("venue_cheap") or meta.get("venue_expensive") or "").strip().lower()
+    if meta.get("is_v4") or "v4" in venue_str:
+        if _hooks_field_is_hook_risk(meta):
+            return "v4h"
+        return "v4"
+    if meta.get("is_v3") or "v3" in venue_str:
+        return "v3"
+    if "v2" in venue_str:
+        return "v2"
+    if venue_str == "unknown":
+        return "unknown"
+    return "v2"
+
+
+def pool_type_bucket_for_pair(
+    meta_a: Optional[Dict[str, Any]],
+    meta_b: Optional[Dict[str, Any]],
+) -> str:
+    """
+    Computes the pool-type pair bucket label (e.g. 'v2/v3', 'v3/v4', 'v2/v4h'),
+    sorting the two legs' venue labels exactly as tools/shadow/sensitivity.py
+    pool_type_bucket sorts venues, with 'v4h' tagging a V4 leg whose hooks
+    field classify_v4_hook would call HOOK_RISK (see
+    _hooks_field_is_hook_risk).
+    """
+    venues = sorted([pool_venue_label(meta_a), pool_venue_label(meta_b)])
+    return "/".join(venues)
+
+
+def utc_hour_key(ts: Optional[float] = None) -> str:
+    """Returns the UTC hour string in 'YYYY-MM-DDTHH' format."""
+    t = time.time() if ts is None else ts
+    return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H")
+
+
 def pair_is_priceable(pair: Tuple[str, str]) -> bool:
     """Mirrors tools.shadow.quote.quote_signal's own tok_quote resolution
     (USDG/USDC/WETH-or-nothing) EXACTLY, so a signal this returns False for
@@ -571,6 +648,9 @@ class PipelineConfig:
     stats_snapshot_path: Optional[Path] = None
     stats_snapshot_interval_seconds: float = 300.0
 
+    # R20: set True when --tax-cache-file is missing or has zero tax_results entries
+    tax_cache_missing_or_empty: bool = False
+
 
 @dataclass
 class PipelineStats:
@@ -720,6 +800,15 @@ class PipelineStats:
     eth_price_never_set: bool = False
     # R20: periodic stats snapshots write failure counter
     stats_snapshot_write_errors: int = 0
+    # R20: transfer-tax cache visibility flag -- True if cache file missing or empty
+    tax_cache_missing_or_empty: bool = False
+    # R20 drop counters & selection bias tracking
+    signals_detected_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_type: Dict[str, int] = field(default_factory=dict)
+    orders_written_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_hour: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_hour: Dict[str, int] = field(default_factory=dict)
 
 
 class BlockLocalTimeTable:
@@ -866,6 +955,10 @@ class ClosingWatch:
     locked_closing_block: Optional[int] = None
     locked_closing_tx_hash: Optional[str] = None
     locked_closing_log_index: Optional[int] = None
+    # R20-FIX (closing_transaction_index): locked alongside
+    # locked_closing_log_index for the same reason (see that field's
+    # docstring above) -- see PoolState.tx_index / amm_state.py.
+    locked_closing_tx_index: Optional[int] = None
     locked_at_utc: Optional[float] = None
     pending_anchor: bool = False
     # R19-GOV: set only when a Governor is wired AND evaluate() said
@@ -974,6 +1067,7 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+        self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) never touches this, so its behavior/cost is unchanged.
@@ -1227,6 +1321,7 @@ class SignalPipeline:
             "run_mode": self.config.run_mode,
             "run_id": self.config.run_id,
             "open_closing_watches_at_write_time": len(self.closing_watches),
+            "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
@@ -1745,6 +1840,7 @@ class SignalPipeline:
                 watch.locked_closing_block = closing_block
                 watch.locked_closing_tx_hash = closing_state.tx_hash
                 watch.locked_closing_log_index = closing_state.log_index
+                watch.locked_closing_tx_index = closing_state.tx_index
                 watch.locked_at_utc = time.time()
                 verdict, reason, est_block = self._judge_closing_verdict(watch, closing_block)
                 if verdict == "STILL_OPEN":
@@ -1752,7 +1848,7 @@ class SignalPipeline:
                     continue
                 self._finalize_closing(
                     watch, verdict, reason, closing_block=closing_block,
-                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=None,
+                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=closing_state.tx_index,
                     closing_log_index=closing_state.log_index, estimated_submit_block=est_block,
                 )
 
@@ -1769,7 +1865,7 @@ class SignalPipeline:
                 continue
             self._finalize_closing(
                 watch, verdict, reason, closing_block=watch.locked_closing_block,
-                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=None,
+                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=watch.locked_closing_tx_index,
                 closing_log_index=watch.locked_closing_log_index, estimated_submit_block=est_block,
             )
 
@@ -2065,6 +2161,8 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        st_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_a, meta_expensive=meta_b)
+        self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
         # R19-RU: mark (and count) a signal detected while market refs were
         # still unknown -- see PipelineStats.signals_warmup's docstring. Set
         # BEFORE the on_signal callback / unpriced-pair check below so every
@@ -2314,6 +2412,10 @@ class SignalPipeline:
             lag_at_quote_gate = self._compute_lag(signal.block_number)
             if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
@@ -2334,6 +2436,10 @@ class SignalPipeline:
                     self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
                 except queue.Full:
                     self.stats.signals_dropped_queue_full += 1
+                    b_qf = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                    self.stats.signals_dropped_queue_full_by_type[b_qf] = self.stats.signals_dropped_queue_full_by_type.get(b_qf, 0) + 1
+                    hr_qf = utc_hour_key()
+                    self.stats.signals_dropped_queue_full_by_hour[hr_qf] = self.stats.signals_dropped_queue_full_by_hour.get(hr_qf, 0) + 1
                     logger.warning("shadow quote queue full (maxsize=%s) -- signal dropped, not quoted",
                                    self.config.quote_queue_maxsize)
                 return None  # result (if any) surfaces later via pump_quote_results()
@@ -2370,6 +2476,13 @@ class SignalPipeline:
     def _compute_lag(self, block_number: int) -> Optional[int]:
         head = self._current_feed_head()
         return (head - block_number) if head is not None else None
+
+    def _signal_pool_type_bucket(
+        self, signal: Any, meta_cheap: Optional[Dict[str, Any]] = None, meta_expensive: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        mc = meta_cheap if meta_cheap is not None else self.watchlist.get(getattr(signal, "pool_cheap", ""))
+        me = meta_expensive if meta_expensive is not None else self.watchlist.get(getattr(signal, "pool_expensive", ""))
+        return pool_type_bucket_for_pair(mc, me)
 
     def _write_signal_jsonl(self, signal: Any, status: str, **extra: Any) -> None:
         if self._signals_fh is None:
@@ -2488,6 +2601,10 @@ class SignalPipeline:
             if item[0] == "STALE":
                 _, job, lag_at_dequeue = item
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     job.signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
@@ -2766,6 +2883,8 @@ class SignalPipeline:
 
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+        ord_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.orders_written_by_type[ord_bucket] = self.stats.orders_written_by_type.get(ord_bucket, 0) + 1
         if order.tax_status == "KNOWN":
             self.stats.orders_tax_status_known += 1
         else:

@@ -158,6 +158,75 @@ def load_cache(cache_file: Path = DEFAULT_CACHE_FILE) -> Dict[str, Any]:
     }
 
 
+def inspect_cache(
+    cache_file: Path = DEFAULT_CACHE_FILE,
+    cache: Optional[Dict[str, Any]] = None,
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Inspects the persistent tax-probe cache for startup visibility and preflight
+    checks. Never mutates or writes anything. Returns a dict with:
+      - resolved_path: str
+      - exists: bool
+      - entry_count: int (number of entries in tax_results)
+      - slot_count: int (number of entries in slots)
+      - rule_version: int | List[int] | None
+      - rule_versions: List[int]
+      - newest_entry_age_s: float | None
+      - oldest_entry_age_s: float | None
+      - missing_or_empty: bool
+    """
+    resolved_path = Path(cache_file).resolve()
+    exists = resolved_path.is_file()
+    if cache is None:
+        cache = load_cache(resolved_path)
+    tax_results = cache.get("tax_results") if isinstance(cache, dict) else {}
+    if not isinstance(tax_results, dict):
+        tax_results = {}
+    slots = cache.get("slots") if isinstance(cache, dict) else {}
+    if not isinstance(slots, dict):
+        slots = {}
+    entry_count = len(tax_results)
+    slot_count = len(slots)
+    now = now_utc or _now_utc()
+    rule_versions_set = set()
+    ages = []
+    for rec in tax_results.values():
+        if not isinstance(rec, dict):
+            continue
+        rv = rec.get("rule_version")
+        if rv is not None:
+            try:
+                rule_versions_set.add(int(rv))
+            except (TypeError, ValueError):
+                pass
+        probed_raw = rec.get("probed_at_utc")
+        if probed_raw:
+            try:
+                dt = datetime.fromisoformat(str(probed_raw))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                ages.append(max(0.0, (now - dt).total_seconds()))
+            except Exception:
+                pass
+    rule_versions = sorted(rule_versions_set)
+    rule_version: Any = rule_versions[0] if len(rule_versions) == 1 else (rule_versions if rule_versions else None)
+    newest_age_s = round(min(ages), 3) if ages else None
+    oldest_age_s = round(max(ages), 3) if ages else None
+    missing_or_empty = entry_count == 0
+    return {
+        "resolved_path": str(resolved_path),
+        "exists": exists,
+        "entry_count": entry_count,
+        "slot_count": slot_count,
+        "rule_version": rule_version,
+        "rule_versions": rule_versions,
+        "newest_entry_age_s": newest_age_s,
+        "oldest_entry_age_s": oldest_age_s,
+        "missing_or_empty": missing_or_empty,
+    }
+
+
 @contextlib.contextmanager
 def _lock_sidecar(cache_file: Path):
     """
