@@ -33,6 +33,12 @@ import tomllib
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools.segment_io import (
+    compute_uncompressed_sha256,
+    iter_segment_files,
+    normalized_segment_key,
+    open_segment_text,
+)
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.block_time_index import (
     BlockTimeIndex,
@@ -238,7 +244,7 @@ def get_segment_last_block(seg_path: Path) -> int:
     """Reads max blockNumber from eth_getLogs records in seg_path."""
     max_b = 0
     try:
-        with open(seg_path, "r", encoding="utf-8") as fp:
+        with open_segment_text(seg_path, "r", encoding="utf-8") as fp:
             for line in fp:
                 if "eth_getLogs" not in line:
                     continue
@@ -259,7 +265,7 @@ def get_segment_last_block(seg_path: Path) -> int:
 
 
 def get_segment_meta(seg_path: Path, manifest_entry: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Computes or retrieves sha256 and byte size for seg_path."""
+    """Computes or retrieves sha256 and byte size for seg_path (sha256 refers to uncompressed bytes)."""
     if manifest_entry and manifest_entry.get("sha256"):
         raw_sha = manifest_entry.get("sha256", "")
         clean_sha = raw_sha.lower().replace("0x", "")
@@ -267,13 +273,10 @@ def get_segment_meta(seg_path: Path, manifest_entry: Optional[Dict[str, Any]] = 
             "sha256": clean_sha,
             "size": manifest_entry.get("byte_size", seg_path.stat().st_size),
         }
-    h = hashlib.sha256()
+    clean_sha = compute_uncompressed_sha256(seg_path).lower().replace("0x", "")
     size = seg_path.stat().st_size
-    with open(seg_path, "rb") as f:
-        while chunk := f.read(65536):
-            h.update(chunk)
     return {
-        "sha256": h.hexdigest(),
+        "sha256": clean_sha,
         "size": size,
     }
 
@@ -294,7 +297,7 @@ def is_run_active(run_dir: Path, now_ts: Optional[float] = None) -> bool:
         pass
 
     try:
-        for f in run_dir.glob("segment_*.jsonl"):
+        for f in iter_segment_files(run_dir):
             if (now - f.stat().st_mtime) < 600:
                 return True
     except Exception:
@@ -331,11 +334,57 @@ def is_segment_sealed(
 
     active_fn = is_active_check or is_run_active
     if active_fn(run_dir):
-        all_segs = sorted(run_dir.glob("segment_*.jsonl"))
-        if all_segs and seg_path == all_segs[-1]:
+        all_segs = iter_segment_files(run_dir)
+        if all_segs and normalized_segment_key(seg_path.name) == normalized_segment_key(all_segs[-1].name):
             return False
 
     return True
+
+
+def find_newly_sealed_segments(
+    raw_dir: Path,
+    processed_set: Dict[str, Any] | Set[str],
+    official_runs: Optional[List[str]] = None,
+) -> List[Tuple[int, Path, str, Dict[str, Any]]]:
+    """
+    Returns [(last_b, seg_path, rel_path, meta), ...] for official sealed segments
+    not present in processed_set.
+    """
+    if isinstance(processed_set, dict) and "processed_segments" in processed_set and isinstance(processed_set["processed_segments"], dict):
+        processed_set = processed_set["processed_segments"]
+
+    if official_runs is None:
+        official_runs, _ = find_official_and_ignored_runs(raw_dir)
+
+    sealed_unprocessed_segments: List[Tuple[int, Path, str, Dict[str, Any]]] = []
+
+    for r_name in official_runs:
+        run_dir = raw_dir / r_name
+        seg_files = iter_segment_files(run_dir)
+        manifest_map: Dict[str, Any] = {}
+        manifest_file = run_dir / "MANIFEST.json"
+        if manifest_file.exists():
+            try:
+                with open(manifest_file, "r", encoding="utf-8") as mf:
+                    entries = json.load(mf)
+                    for item in entries:
+                        fn = item.get("file_name") or (item.get("segment_id", "") + ".jsonl")
+                        manifest_map[normalized_segment_key(fn)] = item
+            except Exception:
+                pass
+
+        for seg in seg_files:
+            rel_path = normalized_segment_key(str(seg.relative_to(raw_dir)))
+            if rel_path in processed_set:
+                continue
+
+            if is_segment_sealed(seg, run_dir):
+                last_b = get_segment_last_block(seg)
+                meta = get_segment_meta(seg, manifest_map.get(normalized_segment_key(seg.name)))
+                sealed_unprocessed_segments.append((last_b, seg, rel_path, meta))
+
+    sealed_unprocessed_segments.sort(key=lambda x: (x[0], x[2]))
+    return sealed_unprocessed_segments
 
 
 def get_radar_window_end_block(radar_report_path: Path) -> int:
@@ -369,6 +418,11 @@ def load_cursor(cursor_path: Path = CURSOR_FILE) -> Dict[str, Any]:
             with open(cursor_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
+                    if "processed_segments" in data and isinstance(data["processed_segments"], dict):
+                        data["processed_segments"] = {
+                            normalized_segment_key(k): v
+                            for k, v in data["processed_segments"].items()
+                        }
                     return data
         except Exception as e:
             print(f"[!] Warning reading cursor {cursor_path}: {e}")
@@ -420,7 +474,7 @@ def migrate_legacy_cursor_if_needed(
 
     for r_name in official_runs:
         run_dir = raw_dir / r_name
-        seg_files = sorted(run_dir.glob("segment_*.jsonl"))
+        seg_files = iter_segment_files(run_dir)
         manifest_map: Dict[str, Any] = {}
         manifest_file = run_dir / "MANIFEST.json"
         if manifest_file.exists():
@@ -429,17 +483,17 @@ def migrate_legacy_cursor_if_needed(
                     entries = json.load(mf)
                     for item in entries:
                         fn = item.get("file_name") or (item.get("segment_id", "") + ".jsonl")
-                        manifest_map[fn] = item
+                        manifest_map[normalized_segment_key(fn)] = item
             except Exception:
                 pass
 
         for seg in seg_files:
             total_official_segments += 1
-            rel_path = str(seg.relative_to(raw_dir))
+            rel_path = normalized_segment_key(str(seg.relative_to(raw_dir)))
             seg_last_b = get_segment_last_block(seg)
 
             if seg_last_b <= radar_end_block:
-                meta = get_segment_meta(seg, manifest_map.get(seg.name))
+                meta = get_segment_meta(seg, manifest_map.get(normalized_segment_key(seg.name)))
                 processed_segments[rel_path] = meta
                 migrated_runs.add(r_name)
                 if seg_last_b > max_migrated_block:
@@ -651,7 +705,7 @@ def scan_sealed_segments(
             max_block_seen = seg_last_b
 
         try:
-            with open(seg_path, "r", encoding="utf-8") as fp:
+            with open_segment_text(seg_path, "r", encoding="utf-8") as fp:
                 for line in fp:
                     if "eth_getLogs" not in line:
                         continue
@@ -1177,34 +1231,9 @@ def run_incremental_hourly_radar(
         print(f"[*] Ignored {len(ignored_runs)} non-official directories: {sorted(ignored_runs)}")
 
     # 3. Find newly sealed segments not in processed_set
-    sealed_unprocessed_segments: List[Tuple[int, Path, str, Dict[str, Any]]] = []
-
-    for r_name in official_runs:
-        run_dir = raw_dir / r_name
-        seg_files = sorted(run_dir.glob("segment_*.jsonl"))
-        manifest_map: Dict[str, Any] = {}
-        manifest_file = run_dir / "MANIFEST.json"
-        if manifest_file.exists():
-            try:
-                with open(manifest_file, "r", encoding="utf-8") as mf:
-                    entries = json.load(mf)
-                    for item in entries:
-                        fn = item.get("file_name") or (item.get("segment_id", "") + ".jsonl")
-                        manifest_map[fn] = item
-            except Exception:
-                pass
-
-        for seg in seg_files:
-            rel_path = str(seg.relative_to(raw_dir))
-            if rel_path in processed_set:
-                continue
-
-            if is_segment_sealed(seg, run_dir):
-                last_b = get_segment_last_block(seg)
-                meta = get_segment_meta(seg, manifest_map.get(seg.name))
-                sealed_unprocessed_segments.append((last_b, seg, rel_path, meta))
-
-    sealed_unprocessed_segments.sort(key=lambda x: (x[0], x[2]))
+    sealed_unprocessed_segments = find_newly_sealed_segments(
+        raw_dir, processed_set, official_runs=official_runs
+    )
     print(f"[*] Found {len(sealed_unprocessed_segments)} newly sealed segment files to process.")
 
     # Load registries

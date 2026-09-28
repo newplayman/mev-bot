@@ -247,6 +247,11 @@ from tools.stock_arb_hourly import (
     get_segment_meta,
     is_segment_sealed,
 )
+from tools.segment_io import (
+    iter_segment_files,
+    normalized_segment_key,
+    open_segment_text,
+)
 from tools.pool_liquidity_proxy import (
     DEFAULT_STATE_FILE as DEFAULT_LIQUIDITY_STATE_FILE,
     apply_segment_files,
@@ -968,6 +973,11 @@ def load_cursor(cursor_path: Path) -> Dict[str, Any]:
             with open(cursor_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
+                    if "processed_segments" in data and isinstance(data["processed_segments"], dict):
+                        data["processed_segments"] = {
+                            normalized_segment_key(k): v
+                            for k, v in data["processed_segments"].items()
+                        }
                     return data
         except Exception as e:
             print(f"[!] Warning reading cursor {cursor_path}: {e}")
@@ -989,7 +999,7 @@ def save_cursor(cursor_data: Dict[str, Any], cursor_path: Path) -> None:
 
 def enumerate_all_segment_files(raw_dir: Path) -> List[Tuple[Path, Path]]:
     """
-    Returns [(seg_path, run_dir), ...] for every segment_*.jsonl file under
+    Returns [(seg_path, run_dir), ...] for every segment file (.jsonl and .jsonl.gz) under
     raw_dir, covering exactly the same two glob shapes
     radar_full_scanner.scan_episodes() itself uses internally
     (raw_dir/*/segment_*.jsonl and raw_dir/segment_*.jsonl).
@@ -1005,28 +1015,32 @@ def enumerate_all_segment_files(raw_dir: Path) -> List[Tuple[Path, Path]]:
     if not raw_dir.exists():
         return pairs
     for run_dir in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
-        for seg in sorted(run_dir.glob("segment_*.jsonl")):
+        for seg in iter_segment_files(run_dir):
             pairs.append((seg, run_dir))
-    for seg in sorted(raw_dir.glob("segment_*.jsonl")):
+    for seg in iter_segment_files(raw_dir):
         pairs.append((seg, raw_dir))
     return pairs
 
 
 def find_newly_sealed_segments(
     raw_dir: Path,
-    processed_set: Dict[str, Any],
+    processed_set: Dict[str, Any] | Set[str],
 ) -> List[Tuple[str, Path, int, Dict[str, Any]]]:
     """
     Returns [(rel_path, seg_path, last_block, meta), ...] for every segment
     file under raw_dir that is (a) not already present in processed_set and
     (b) sealed per tools.stock_arb_hourly.is_segment_sealed() -- imported
     verbatim, not reimplemented, per this task's brief.
+    Normalizes cursor rel_path keys by stripping .gz suffix.
     """
+    if isinstance(processed_set, dict) and "processed_segments" in processed_set and isinstance(processed_set["processed_segments"], dict):
+        processed_set = processed_set["processed_segments"]
+
     results: List[Tuple[str, Path, int, Dict[str, Any]]] = []
     manifest_cache: Dict[Path, Dict[str, Any]] = {}
 
     for seg_path, run_dir in enumerate_all_segment_files(raw_dir):
-        rel_path = str(seg_path.relative_to(raw_dir))
+        rel_path = normalized_segment_key(str(seg_path.relative_to(raw_dir)))
         if rel_path in processed_set:
             continue
         if not is_segment_sealed(seg_path, run_dir):
@@ -1040,13 +1054,13 @@ def find_newly_sealed_segments(
                     with open(manifest_file, "r", encoding="utf-8") as mf:
                         for item in json.load(mf):
                             fn = item.get("file_name") or (item.get("segment_id", "") + ".jsonl")
-                            manifest_map[fn] = item
+                            manifest_map[normalized_segment_key(fn)] = item
                 except Exception:
                     pass
             manifest_cache[run_dir] = manifest_map
 
         last_block = get_segment_last_block(seg_path)
-        meta = get_segment_meta(seg_path, manifest_cache[run_dir].get(seg_path.name))
+        meta = get_segment_meta(seg_path, manifest_cache[run_dir].get(normalized_segment_key(seg_path.name)))
         results.append((rel_path, seg_path, last_block, meta))
 
     results.sort(key=lambda x: (x[2], x[0]))
@@ -1082,7 +1096,9 @@ def scan_new_episodes(
     with tempfile.TemporaryDirectory(prefix="rh_radar_stage_") as stage_dir_str:
         stage_dir = Path(stage_dir_str)
         for rel_path, seg_path, _last_block, _meta in new_segments:
-            target = stage_dir / rel_path
+            # Preserve .gz in stage directory symlink name so decompression works
+            stage_rel = rel_path + ".gz" if str(seg_path).endswith(".gz") and not rel_path.endswith(".gz") else rel_path
+            target = stage_dir / stage_rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.symlink_to(seg_path.resolve())
 
