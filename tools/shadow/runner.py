@@ -49,7 +49,9 @@ import argparse
 import asyncio
 import json
 import os
+import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -277,6 +279,24 @@ def main() -> None:
                     help="R20: how often an in-memory stats snapshot line is appended to "
                          "<--out's directory>/stats_snapshots.jsonl (default 300s; 0 disables). "
                          "Zero extra RPC, append mode.")
+    p.add_argument("--tax-cache-file", type=Path, default=None,
+                    help="R20: path to the persistent transfer-tax probe cache (see "
+                         "tools/rh_tax_probe_cache.py). Defaults to that module's own "
+                         "DEFAULT_CACHE_FILE, which itself resolves the ATS_TAX_PROBE_CACHE_FILE "
+                         "env var if set (else data/rh_tax_probe_cache.json) -- leaving this flag "
+                         "unset keeps EXACTLY today's resolution (env var still respected), only "
+                         "adding the startup visibility log line/ERROR below.")
+    p.add_argument("--require-tax-cache", action="store_true", default=False,
+                    help="R20: exit non-zero at startup (before subscribing to anything) if the "
+                         "resolved tax cache is missing or has zero tax_results entries. Off by "
+                         "default, so current behavior (every order tax_status=UNKNOWN, silently, "
+                         "if the cache is missing) is unchanged unless explicitly opted in -- see "
+                         "TAX_CACHE_MISSING_OR_EMPTY below either way.")
+    p.add_argument("--shutdown-timeout-seconds", type=float, default=60.0,
+                    help="R20: hard bound on the shutdown sequence (drain the async quote queue, "
+                         "finalize remaining closing watches, final stats snapshot, write "
+                         "run_summary.json). If exceeded, a best-effort run_summary.json is "
+                         "written and the process force-exits non-zero rather than hanging.")
     add_governor_cli_arguments(p)
     args = p.parse_args()
 
@@ -335,18 +355,54 @@ def main() -> None:
         ru_weights, ru_weights_default = load_ru_weights(args.ru_weights_file)
         print(f"[*] loaded RU weights from {args.ru_weights_file}: weights={ru_weights} default={ru_weights_default}")
 
+    # R20: live-incident follow-up (2026-09-28 Ohio S1, code 4ced66b) -- ALL
+    # 860 orders that session had tax_status=UNKNOWN because the resolved
+    # cache file was missing and load_cache() silently returned an empty
+    # skeleton, with zero visibility at startup. inspect_cache() is
+    # read-only (never mutates/writes) and gives the operator resolved
+    # path/existence/entry_count/rule_version/entry-age BEFORE this session
+    # opens any provider/network connection or writes a single order --
+    # loaded/checked here, BEFORE load_provider_config below, so
+    # --require-tax-cache can refuse to start without needing RH_SHADOW_RPC_*
+    # to be configured at all (same "fail loud before touching anything
+    # else" precedent as the pricing-reference-pool gate above).
+    tax_cache_file = args.tax_cache_file if args.tax_cache_file is not None else tax_cache_mod.DEFAULT_CACHE_FILE
+    tax_probe_cache = tax_cache_mod.load_cache(tax_cache_file)
+    tax_cache_info = tax_cache_mod.inspect_cache(tax_cache_file, cache=tax_probe_cache)
+    print(
+        f"[*] tax_cache_file={tax_cache_info['resolved_path']} exists={tax_cache_info['exists']} "
+        f"entry_count={tax_cache_info['entry_count']} rule_version={tax_cache_info['rule_version']} "
+        f"newest_entry_age_s={tax_cache_info['newest_entry_age_s']} "
+        f"oldest_entry_age_s={tax_cache_info['oldest_entry_age_s']}"
+    )
+    tax_cache_missing_or_empty = bool(tax_cache_info["missing_or_empty"])
+    if tax_cache_missing_or_empty:
+        print(
+            f"[!] ERROR: TAX_CACHE_MISSING_OR_EMPTY -- {tax_cache_info['resolved_path']} is missing "
+            "or has zero tax_results entries. Every order this session writes will have "
+            "tax_status=UNKNOWN and be excluded from net-positive stats (dispatch §4) until the "
+            "cache is populated. Run tools/shadow/preflight_tax_cache.py before a live session to "
+            "catch this ahead of time.",
+            file=sys.stderr,
+        )
+        if args.require_tax_cache:
+            print(
+                "[!] FATAL: --require-tax-cache is set -- refusing to start with a missing/empty tax "
+                "cache.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
     provider_config = load_provider_config(args.secrets_file)
     http_client = JsonRpcHttpClient(provider_config)
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
 
-    # R18-C4 (M1): v2_fee_table/tax_probe_cache are now loaded UNCONDITIONALLY
-    # -- pipeline.fee_bps_for()/quote.lookup_cached_tax_status() consult them
-    # in "rpc" mode too (the mode this live runner actually runs), not just
-    # "local"/"local+verify" as before this task. Both are zero-RPC, local
-    # file reads.
+    # R18-C4 (M1): v2_fee_table is loaded UNCONDITIONALLY -- pipeline.fee_bps_for()
+    # consults it in "rpc" mode too (the mode this live runner actually
+    # runs), not just "local"/"local+verify" as before this task. Zero-RPC,
+    # local file read.
     v2_fee_table = load_v2_fee_table()
-    tax_probe_cache = tax_cache_mod.load_cache()
     median_gas_used, gas_source = load_default_gas_estimate()
     print(f"[*] gas_source={gas_source}")
 
@@ -378,6 +434,7 @@ def main() -> None:
         emit_arbplan=args.emit_arbplan,
         stats_snapshot_path=stats_snapshot_path,
         stats_snapshot_interval_seconds=args.stats_snapshot_interval_seconds,
+        tax_cache_missing_or_empty=tax_cache_missing_or_empty,
     )
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
@@ -464,42 +521,221 @@ def main() -> None:
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
 
-    async def _run_clocks() -> None:
-        tasks = [feed.run_forever(max_runtime_seconds=args.max_runtime_seconds)]
+    # R20: live-incident follow-up (2026-09-28 Ohio S1) -- the operator
+    # stopped this runner with a plain SIGTERM and, because nothing here
+    # installed a signal handler, the process died immediately: the
+    # finally-block below never ran, run_summary.json was never written, and
+    # 406 pending closing watches were never finalized/flushed. SIGTERM,
+    # SIGINT, and SIGHUP now all request the SAME clean stop that a normal
+    # --max-runtime-seconds deadline already produces (this reuses the
+    # existing finally-block shutdown path unchanged, below -- it does not
+    # duplicate it), by cancelling the running feed/seq_client tasks so
+    # asyncio.run() returns normally instead of the process dying. A SECOND
+    # signal (of any of the three) during shutdown force-exits immediately
+    # (os._exit) rather than waiting -- an operator who sends a second
+    # SIGTERM/SIGINT/SIGHUP is explicitly asking not to wait any longer.
+    shutdown_state = {
+        "signal_count": 0,
+        "reason": None,   # e.g. "signal:SIGTERM" -- None means "not signal-triggered"
+        "loop": None,
+        "stop_event": None,
+    }
+
+    def _handle_shutdown_signal(signum, _frame):
+        try:
+            name = signal.Signals(signum).name
+        except ValueError:
+            name = str(signum)
+        shutdown_state["signal_count"] += 1
+        if shutdown_state["signal_count"] == 1:
+            shutdown_state["reason"] = f"signal:{name}"
+            sys.stderr.write(
+                f"[!] received {name} -- initiating graceful shutdown (finalize pending closing "
+                f"watches, flush writers, write run_summary.json; bounded by "
+                f"--shutdown-timeout-seconds={args.shutdown_timeout_seconds}s). A second "
+                f"SIGTERM/SIGINT/SIGHUP forces an immediate, non-graceful exit.\n"
+            )
+            sys.stderr.flush()
+            loop = shutdown_state["loop"]
+            stop_event = shutdown_state["stop_event"]
+            if loop is not None and stop_event is not None:
+                try:
+                    loop.call_soon_threadsafe(stop_event.set)
+                except RuntimeError:
+                    pass  # loop already closed/closing -- nothing left to wake up
+        else:
+            sys.stderr.write(f"[!] received second signal ({name}) -- forcing immediate exit\n")
+            sys.stderr.flush()
+            os._exit(1)
+
+    for _sig_name in ("SIGTERM", "SIGINT", "SIGHUP"):
+        _signum = getattr(signal, _sig_name, None)
+        if _signum is not None:
+            signal.signal(_signum, _handle_shutdown_signal)
+
+    async def _run_clocks(stop_event: asyncio.Event) -> None:
+        tasks = [asyncio.ensure_future(feed.run_forever(max_runtime_seconds=args.max_runtime_seconds))]
         if seq_client is not None:
-            tasks.append(seq_client.run_forever(max_runtime_seconds=args.max_runtime_seconds))
-        await asyncio.gather(*tasks)
+            tasks.append(asyncio.ensure_future(seq_client.run_forever(max_runtime_seconds=args.max_runtime_seconds)))
+        stop_waiter = asyncio.ensure_future(stop_event.wait())
+        await asyncio.wait([*tasks, stop_waiter], return_when=asyncio.FIRST_COMPLETED)
+        if not stop_waiter.done():
+            stop_waiter.cancel()
+        for t in tasks:
+            if not t.done():
+                t.cancel()
+        # Awaiting each task individually (rather than a plain
+        # asyncio.gather(*tasks)) still lets every task finish
+        # cancelling/cleaning up, while surfacing the first REAL exception
+        # (if any) so a genuine crash (e.g. an unhandled feed error, not a
+        # signal-requested stop) still propagates out of asyncio.run() below
+        # exactly like the pre-R20 single asyncio.gather(*tasks) call did --
+        # shutdown_state["reason"] then records "exception:<type>".
+        for t in tasks:
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+
+    async def _run_with_shutdown_wiring() -> None:
+        loop = asyncio.get_running_loop()
+        stop_event = asyncio.Event()
+        shutdown_state["loop"] = loop
+        shutdown_state["stop_event"] = stop_event
+        if shutdown_state["signal_count"] > 0:
+            # A signal arrived in the tiny window between process start and
+            # this coroutine actually running -- honor it immediately rather
+            # than starting the feed/seq_client connections at all.
+            stop_event.set()
+        await _run_clocks(stop_event)
 
     start = time.time()
     try:
-        asyncio.run(_run_clocks())
+        asyncio.run(_run_with_shutdown_wiring())
+    except Exception as exc:
+        if shutdown_state["reason"] is None:
+            shutdown_state["reason"] = f"exception:{type(exc).__name__}"
+        raise
     finally:
-        # R18-C2: drain the async quote queue BEFORE finalize_all_remaining --
-        # any order still in flight when --max-runtime-seconds hit gets its
-        # closing watch registered in time to be flushed as STILL_OPEN below,
-        # rather than silently lost after shutdown.
-        pipeline.shutdown_quote_workers()
-        pipeline.finalize_all_remaining(reason="runner stopped (--max-runtime-seconds reached or interrupted) "
-                                                "before this order's closing-horizon check")
-        # R20: write one final snapshot line at shutdown before run_summary.json
-        pipeline.write_stats_snapshot()
-        # R18-C5: persisted BEFORE writer.close()/pipeline.close() (neither
-        # of which touches pipeline.stats), so tools/shadow/daily_report.py
-        # can read a session's full stats (quote_fail_reasons,
-        # ru_degradations, signals_skipped_*, ...) without re-running
-        # anything -- none of that is otherwise recoverable from the JSONL
-        # artifacts alone.
+        if shutdown_state["reason"] is None:
+            shutdown_state["reason"] = "max_runtime"
         run_summary_path = args.out.parent / "run_summary.json"
-        run_summary = pipeline.stats_summary()
-        # R19-RU: before/after-prune watchlist counts (V2/V3 addresses, V4
-        # pool_ids, watchlist size) -- see the startup log line above for
-        # the same numbers.
-        run_summary["watchlist"] = watchlist_report
-        run_summary_path.write_text(json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8")
-        writer.close()
-        pipeline.close()
+
+        # R20: bound the shutdown sequence itself -- drain the async quote
+        # queue, finalize remaining closing watches, final stats snapshot,
+        # write run_summary.json. If it does not complete within
+        # --shutdown-timeout-seconds, a background watchdog writes whatever
+        # summary is possible and force-exits non-zero rather than hanging
+        # (e.g. on a stuck writer flush) with nothing ever written to disk.
+        #
+        # R20 fix (adversarial review of PR #81): the watchdog runs on its
+        # own thread and, before this fix, raced the normal path's own
+        # run_summary_path.write_text() + writer.close()/pipeline.close()
+        # with NO synchronization -- threading.Timer.cancel() only prevents
+        # a timer that has not yet FIRED from firing; if the normal path
+        # finishes within a few ms of the deadline (a slow disk flush, a
+        # finalize_all_remaining() that is merely slow rather than hung),
+        # cancel() does nothing and both threads can write run_summary.json
+        # concurrently -- or the watchdog's unconditional os._exit(1) can
+        # kill the process mid writer.close()/pipeline.close(), losing the
+        # last buffered order. shutdown_write_lock + normal_shutdown_done
+        # make the two paths mutually exclusive: whichever one gets there
+        # first "wins" cleanly, and the other becomes a no-op. If the
+        # watchdog wins the lock, it still os._exit()s inside the lock,
+        # which is safe -- the whole process (including whatever the main
+        # thread was doing while blocked on the lock) terminates atomically
+        # with it, so there is no deadlock.
+        watchdog_fired = threading.Event()
+        shutdown_write_lock = threading.Lock()
+        normal_shutdown_done = threading.Event()
+
+        def _shutdown_watchdog() -> None:
+            if watchdog_fired.is_set():
+                return
+            watchdog_fired.set()
+            if normal_shutdown_done.is_set():
+                return  # normal path already finished; nothing left to force
+            sys.stderr.write(
+                f"[!] ERROR: shutdown exceeded --shutdown-timeout-seconds={args.shutdown_timeout_seconds}s "
+                "-- writing a best-effort run_summary.json and forcing exit\n"
+            )
+            sys.stderr.flush()
+            with shutdown_write_lock:
+                if normal_shutdown_done.is_set():
+                    return  # normal path finished while we waited for the lock
+                try:
+                    best_effort_summary = pipeline.stats_summary()
+                    best_effort_summary["watchlist"] = watchlist_report
+                    best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
+                    best_effort_summary["shutdown_timeout_exceeded"] = True
+                    run_summary_path.write_text(
+                        json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
+                    )
+                except Exception as summary_exc:
+                    sys.stderr.write(f"[!] ERROR: best-effort run_summary.json write also failed: {summary_exc}\n")
+                    sys.stderr.flush()
+                os._exit(1)
+
+        watchdog_timer = threading.Timer(args.shutdown_timeout_seconds, _shutdown_watchdog)
+        watchdog_timer.daemon = True
+        watchdog_timer.start()
+        try:
+            # R18-C2: drain the async quote queue BEFORE finalize_all_remaining --
+            # any order still in flight when shutdown was requested gets its
+            # closing watch registered in time to be flushed as STILL_OPEN below,
+            # rather than silently lost after shutdown.
+            pipeline.shutdown_quote_workers()
+            pipeline.finalize_all_remaining(
+                reason=f"runner stopped (shutdown_reason={shutdown_state['reason']}) "
+                       "before this order's closing-horizon check",
+            )
+            # R20: write one final snapshot line at shutdown before run_summary.json
+            pipeline.write_stats_snapshot()
+            # R18-C5: persisted BEFORE writer.close()/pipeline.close() (neither
+            # of which touches pipeline.stats), so tools/shadow/daily_report.py
+            # can read a session's full stats (quote_fail_reasons,
+            # ru_degradations, signals_skipped_*, ...) without re-running
+            # anything -- none of that is otherwise recoverable from the JSONL
+            # artifacts alone.
+            run_summary = pipeline.stats_summary()
+            # R19-RU: before/after-prune watchlist counts (V2/V3 addresses, V4
+            # pool_ids, watchlist size) -- see the startup log line above for
+            # the same numbers.
+            run_summary["watchlist"] = watchlist_report
+            # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
+            # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
+            run_summary["shutdown_reason"] = shutdown_state["reason"]
+            # R20 fix, take 2 (adversarial review of PR #81): the FIRST version of
+            # this fix guarded this write with `if not watchdog_fired.is_set():` --
+            # that is itself racy and WRONG: watchdog_fired only means "the
+            # watchdog's timer callback has STARTED running", not "the watchdog
+            # has finished (or even started) writing anything". If the timer fired
+            # a moment before this thread reached the lock, this branch used to
+            # skip its own write entirely and trust the watchdog (a daemon
+            # thread, watchdog_timer.daemon = True) to finish the job -- but if
+            # THIS (main) thread then goes on to fall out of runner.main() and
+            # the interpreter starts a normal exit before the daemon thread
+            # finishes its write_text()/os._exit(1), CPython kills daemon threads
+            # outright, leaving a truncated/empty run_summary.json and no
+            # os._exit ever happening (reproduced: ~3-5% of runs at the exact
+            # boundary). The fix is to never skip: THIS thread always writes
+            # once it holds the lock -- the only actual danger (the watchdog
+            # winning the lock first and calling os._exit(1) INSIDE it) safely
+            # kills the whole process, main thread included, before this code
+            # can run at all, so there is no scenario where both writers'
+            # output can appear, and no scenario where neither does.
+            with shutdown_write_lock:
+                run_summary_path.write_text(
+                    json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
+                )
+                writer.close()
+                pipeline.close()
+                normal_shutdown_done.set()
+        finally:
+            watchdog_timer.cancel()
         elapsed = time.time() - start
-        print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
+        print(f"[*] runner stopped after {elapsed:.1f}s (shutdown_reason={shutdown_state['reason']}); "
+              f"stats={pipeline.stats}")
         print(f"[*] run_summary written to {run_summary_path}")
         print(f"[*] http_client.request_count={http_client.request_count}")
         if config.async_quoting:
