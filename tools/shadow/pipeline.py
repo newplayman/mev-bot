@@ -85,7 +85,7 @@ from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
-from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
+from tools.shadow.local_state import LocalStateStore  # noqa: E402
 from tools.shadow.quote import (  # noqa: E402
     DEFAULT_MEDIAN_GAS_USED, QuoteResult, lookup_cached_tax_status, quote_signal,
 )
@@ -269,17 +269,51 @@ def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, st
     return pair_to_pools
 
 
+def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
+    """
+    Returns True iff a V4 pool meta's registry 'hooks' field parses to a
+    well-formed, non-zero hex value -- i.e. iff tools.rh_radar_rollup's
+    classify_v4_hook would tag this leg HOOK_RISK (not CLEAN, not
+    UNKNOWN_HOOKS).
+
+    Deliberately does NOT use tools.shadow.local_state.v4_hooks_nonzero: that
+    classifier fails open (treats a missing/blank/non-hex 'hooks' value as
+    hooked whenever it isn't in its own narrow zero-value string set, e.g.
+    a malformed or whitespace-only field), which silently disagrees with
+    classify_v4_hook's conservative UNKNOWN_HOOKS-for-anything-unparseable
+    behavior -- exactly the live/offline hook-risk drift PR #80 (a4a1028)
+    fixed for --exclude-hooked-v4's own hooks-field parser
+    (pool_watchlist._v4_hooks_field_status). This is a field-for-field
+    mirror of THAT parser (isinstance/strip/int(s, 16)), kept local rather
+    than importing tools.rh_radar_rollup.classify_v4_hook or reaching into
+    pool_watchlist's private helper, so a pool this function calls
+    hook-risk is always the SAME pool the offline HOOK_RISK/HOOK_UNKNOWN
+    gate tagging (tools/shadow/gate_check.py, tools/shadow/daily_report.py)
+    would call HOOK_RISK -- a missing/blank/non-hex hooks value is
+    UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
+    either.
+    """
+    hooks = meta.get("hooks")
+    if not isinstance(hooks, str) or not hooks.strip():
+        return False
+    try:
+        val = int(hooks.strip().lower(), 16)
+    except ValueError:
+        return False
+    return val != 0
+
+
 def pool_venue_label(meta: Optional[Dict[str, Any]]) -> str:
     """
     Returns the venue label for a pool's metadata: 'v2', 'v3', 'v4', or 'v4h'
-    (if V4 with non-zero hooks address via tools.shadow.local_state.v4_hooks_nonzero),
-    or 'unknown' if metadata is absent.
+    (if V4 with a hooks field that classify_v4_hook would call HOOK_RISK --
+    see _hooks_field_is_hook_risk), or 'unknown' if metadata is absent.
     """
     if not meta:
         return "unknown"
     venue_str = str(meta.get("venue") or meta.get("venue_cheap") or meta.get("venue_expensive") or "").strip().lower()
     if meta.get("is_v4") or "v4" in venue_str:
-        if v4_hooks_nonzero(meta):
+        if _hooks_field_is_hook_risk(meta):
             return "v4h"
         return "v4"
     if meta.get("is_v3") or "v3" in venue_str:
@@ -298,8 +332,9 @@ def pool_type_bucket_for_pair(
     """
     Computes the pool-type pair bucket label (e.g. 'v2/v3', 'v3/v4', 'v2/v4h'),
     sorting the two legs' venue labels exactly as tools/shadow/sensitivity.py
-    pool_type_bucket sorts venues, with 'v4h' tagging V4 pools whose hooks
-    address is non-zero (via tools.shadow.local_state.v4_hooks_nonzero).
+    pool_type_bucket sorts venues, with 'v4h' tagging a V4 leg whose hooks
+    field classify_v4_hook would call HOOK_RISK (see
+    _hooks_field_is_hook_risk).
     """
     venues = sorted([pool_venue_label(meta_a), pool_venue_label(meta_b)])
     return "/".join(venues)

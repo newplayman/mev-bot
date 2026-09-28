@@ -104,6 +104,44 @@ def test_pool_venue_label_and_pair_bucketing():
     assert pool_type_bucket_for_pair(meta_v4_hooked, meta_v4_hooked) == "v4h/v4h"
 
 
+def test_pool_venue_label_hook_risk_matches_classify_v4_hook():
+    """
+    Adversarial-review fix: pool_venue_label's 'v4h' bucket must agree with
+    tools.rh_radar_rollup.classify_v4_hook's HOOK_RISK/CLEAN/UNKNOWN_HOOKS
+    classification for EVERY hooks-field value, not just well-formed ones --
+    otherwise the drop-selection-bias report's 'v4h' bucket silently drifts
+    from what the offline S2 gate tooling actually tags HOOK_RISK, exactly
+    the live/offline drift PR #80 (a4a1028) fixed for --exclude-hooked-v4's
+    own hooks-field parser. Mirrors
+    test_shadow_watchlist.test_v4_hooks_field_status_matches_classify_v4_hook's
+    case battery, including the previously-mishandled "" / whitespace-only /
+    non-hex cases that tools.shadow.local_state.v4_hooks_nonzero gets wrong
+    (it fails open to "hooked" for anything not in its own narrow zero-value
+    set, e.g. "" or "   " or "not-an-address").
+    """
+    from tools.rh_radar_rollup import classify_v4_hook
+
+    cases = [
+        "0x" + "00" * 20, "0x0", "0", "", "   ", None, "not-an-address",
+        "0x" + "12" * 20, "0x" + "34" * 19 + "01", "0x",
+        "0X0000000000000000000000000000000000000000",
+    ]
+    for hooks_val in cases:
+        meta = {"is_v4": True, "is_v3": False}
+        if hooks_val is not None:
+            meta["hooks"] = hooks_val
+        label = pool_venue_label(meta)
+        assert label in ("v4", "v4h")
+
+        registry = {"0xp": {"is_v4": True, **({"hooks": hooks_val} if hooks_val is not None else {})}}
+        gate_status = classify_v4_hook("0xp", "uniswap_v4", registry)
+        expected_label = "v4h" if gate_status == "HOOK_RISK" else "v4"
+        assert label == expected_label, (
+            f"hooks={hooks_val!r}: pool_venue_label says {label!r} but "
+            f"gate_check's classify_v4_hook says {gate_status!r} (expected label {expected_label!r})"
+        )
+
+
 def test_utc_hour_key_format():
     hr = utc_hour_key(1790632800.0)  # 2026-09-28T22:00:00Z
     assert hr == "2026-09-28T22"
