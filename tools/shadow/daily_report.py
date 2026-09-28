@@ -417,6 +417,18 @@ def build_report(
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
+        # R20: additive-only -- surfaced straight from run_summary.json
+        # (None if that file is missing/older-schema, never fabricated).
+        # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
+        # | "signal:SIGHUP" | "exception:<type>" | None (no run_summary.json,
+        # or a pre-R20 run that predates this field).
+        # tax_cache_missing_or_empty: True if the resolved transfer-tax
+        # probe cache was missing/empty at this session's startup -- see
+        # runner.py's TAX_CACHE_MISSING_OR_EMPTY gate; every order in a
+        # session with this flag True is expected to have tax_status
+        # UNKNOWN, not a data quality bug of this report.
+        "shutdown_reason": (run_summary or {}).get("shutdown_reason"),
+        "tax_cache_missing_or_empty": stats.get("tax_cache_missing_or_empty"),
         "signals": {
             "signals_detected": stats.get("signals_detected"),
             "signals_skipped_unpriced": stats.get("signals_skipped_unpriced"),
@@ -551,6 +563,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
     s = report["signals"]
     lines = [
         f"# Daily / session report: {report['run_dir']}",
+        "",
+        # R20: shutdown_reason/tax_cache_missing_or_empty surfaced right at
+        # the top -- both are exactly the kind of "silently wrong all
+        # session" condition (see runner.py's TAX_CACHE_MISSING_OR_EMPTY
+        # gate) a reader must see before trusting any ratio below.
+        f"- shutdown_reason: {report.get('shutdown_reason')}",
+        f"- tax_cache_missing_or_empty: {report.get('tax_cache_missing_or_empty')}"
+        + (" -- ALL tax_status=UNKNOWN this session is expected, not a data quality bug"
+           if report.get("tax_cache_missing_or_empty") else ""),
         "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
         "",

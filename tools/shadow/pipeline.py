@@ -571,6 +571,9 @@ class PipelineConfig:
     stats_snapshot_path: Optional[Path] = None
     stats_snapshot_interval_seconds: float = 300.0
 
+    # R20: set True when --tax-cache-file is missing or has zero tax_results entries
+    tax_cache_missing_or_empty: bool = False
+
 
 @dataclass
 class PipelineStats:
@@ -720,6 +723,8 @@ class PipelineStats:
     eth_price_never_set: bool = False
     # R20: periodic stats snapshots write failure counter
     stats_snapshot_write_errors: int = 0
+    # R20: transfer-tax cache visibility flag -- True if cache file missing or empty
+    tax_cache_missing_or_empty: bool = False
 
 
 class BlockLocalTimeTable:
@@ -866,6 +871,10 @@ class ClosingWatch:
     locked_closing_block: Optional[int] = None
     locked_closing_tx_hash: Optional[str] = None
     locked_closing_log_index: Optional[int] = None
+    # R20-FIX (closing_transaction_index): locked alongside
+    # locked_closing_log_index for the same reason (see that field's
+    # docstring above) -- see PoolState.tx_index / amm_state.py.
+    locked_closing_tx_index: Optional[int] = None
     locked_at_utc: Optional[float] = None
     pending_anchor: bool = False
     # R19-GOV: set only when a Governor is wired AND evaluate() said
@@ -974,6 +983,7 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+        self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) never touches this, so its behavior/cost is unchanged.
@@ -1227,6 +1237,7 @@ class SignalPipeline:
             "run_mode": self.config.run_mode,
             "run_id": self.config.run_id,
             "open_closing_watches_at_write_time": len(self.closing_watches),
+            "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
@@ -1745,6 +1756,7 @@ class SignalPipeline:
                 watch.locked_closing_block = closing_block
                 watch.locked_closing_tx_hash = closing_state.tx_hash
                 watch.locked_closing_log_index = closing_state.log_index
+                watch.locked_closing_tx_index = closing_state.tx_index
                 watch.locked_at_utc = time.time()
                 verdict, reason, est_block = self._judge_closing_verdict(watch, closing_block)
                 if verdict == "STILL_OPEN":
@@ -1752,7 +1764,7 @@ class SignalPipeline:
                     continue
                 self._finalize_closing(
                     watch, verdict, reason, closing_block=closing_block,
-                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=None,
+                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=closing_state.tx_index,
                     closing_log_index=closing_state.log_index, estimated_submit_block=est_block,
                 )
 
@@ -1769,7 +1781,7 @@ class SignalPipeline:
                 continue
             self._finalize_closing(
                 watch, verdict, reason, closing_block=watch.locked_closing_block,
-                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=None,
+                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=watch.locked_closing_tx_index,
                 closing_log_index=watch.locked_closing_log_index, estimated_submit_block=est_block,
             )
 

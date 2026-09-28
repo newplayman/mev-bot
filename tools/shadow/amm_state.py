@@ -116,6 +116,19 @@ class PoolState:
     # was supplied or the block falls outside the estimator's anchor range.
     block_to_local_latency_ms: Optional[float] = None
     update_count: int = 0
+    # R20-FIX (closing_transaction_index): the log's own transactionIndex,
+    # captured alongside tx_hash/log_index for the same reason -- so a
+    # downstream consumer (pipeline._finalize_closing's
+    # closing_transaction_index field) never has to re-derive it or make a
+    # new RPC call for same-block tie-breaking ordering. Previously not
+    # captured at all: every closing_transaction_index ever written was a
+    # hardcoded None (see pipeline.py's two _finalize_closing call sites).
+    # Fixed forward only -- does NOT retroactively populate already-written
+    # closing records (the raw log's transactionIndex was never persisted
+    # anywhere for those, so it cannot be recovered without new RPC).
+    # Trailing + defaulted so this is purely additive: no existing
+    # PoolState(...) call site (production or test) needs to change.
+    tx_index: Optional[int] = None
 
 
 class PoolStateStore:
@@ -209,6 +222,7 @@ class PoolStateStore:
 
         block_number = _hex_to_int(log.get("blockNumber")) or 0
         log_index = _hex_to_int(log.get("logIndex"))
+        tx_index = _hex_to_int(log.get("transactionIndex"))
         prev = self.states.get(pool_addr)
         prev_count = prev.update_count if prev else 0
 
@@ -239,6 +253,7 @@ class PoolStateStore:
             block_number=block_number,
             tx_hash=log.get("transactionHash"),
             log_index=log_index,
+            tx_index=tx_index,
             updated_local_monotonic_ns=received_monotonic_ns,
             updated_wall_utc=wall_utc,
             update_count=prev_count + 1,
