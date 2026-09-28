@@ -21,6 +21,9 @@ import sys
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from segment_io import iter_segment_files, normalized_segment_key, open_segment_text
+
 DEFAULT_INTEGRITY_PATH = ROOT / "reports" / "audit8" / "CAPTURE_INTEGRITY.json"
 DEFAULT_ANCHORS_PATH = ROOT / "data" / "block_time_anchors.json"
 
@@ -52,7 +55,7 @@ def build_anchors(
             continue
         file_anchors_map: Dict[int, int] = {}
         try:
-            with open(seg_file, "r", encoding="utf-8") as fp:
+            with open_segment_text(seg_file) as fp:
                 for line in fp:
                     line_s = line.strip()
                     if not line_s:
@@ -489,12 +492,21 @@ def find_sealed_segment_files(raw_dir: Path) -> List[Path]:
             except Exception:
                 pass
 
-        seg_files = sorted(sdir.glob("segment_*.jsonl"))
+        seg_files = iter_segment_files(sdir)
         for sfile in seg_files:
             if manifest_data is not None:
                 # If manifest explicitly marks file as unsealed
                 if isinstance(manifest_data, list):
-                    match_item = next((item for item in manifest_data if isinstance(item, dict) and item.get("file_name") == sfile.name), None)
+                    norm_sfile = normalized_segment_key(sfile.name)
+                    match_item = next(
+                        (
+                            item
+                            for item in manifest_data
+                            if isinstance(item, dict)
+                            and normalized_segment_key(str(item.get("file_name", ""))) == norm_sfile
+                        ),
+                        None,
+                    )
                     if match_item is not None and match_item.get("sealed") is False:
                         continue
                 elif isinstance(manifest_data, dict):

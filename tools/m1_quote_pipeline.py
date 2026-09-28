@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+from tools.segment_io import iter_segment_files, open_segment_text
 
 TARGET_POOLS = {
     "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": {
@@ -73,24 +74,23 @@ SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67
 
 def run_m1_pipeline(run_id="continuous-smoke-900s", segments_dir=None, out_dir=None):
     if segments_dir is not None:
-        segment_pattern = str(Path(segments_dir) / "segment_*.jsonl")
+        segments = iter_segment_files(Path(segments_dir))
     else:
-        cand1 = str(ROOT / f"data/raw_capture/{run_id}/segment_*.jsonl")
-        if glob.glob(cand1):
-            segment_pattern = cand1
-        else:
-            segment_pattern = str(ROOT / f"reports/m0_real_capture/{run_id}/segment_*.jsonl")
+        cand1 = ROOT / f"data/raw_capture/{run_id}"
+        segments = iter_segment_files(cand1)
+        if not segments:
+            cand2 = ROOT / f"reports/m0_real_capture/{run_id}"
+            segments = iter_segment_files(cand2)
 
-    segments = sorted(glob.glob(segment_pattern))
     if not segments:
-        print(f"No segments found for run {run_id} at pattern {segment_pattern}")
+        print(f"No segments found for run {run_id}")
         return None
 
     decoded_swaps = []
     pool_state_by_block = {}
 
     for seg in segments:
-        with open(seg, "r") as f:
+        with open_segment_text(seg) as f:
             for line in f:
                 line = line.strip()
                 if not line:

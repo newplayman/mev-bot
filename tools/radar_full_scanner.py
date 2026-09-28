@@ -46,6 +46,7 @@ from Crypto.Hash import keccak
 
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
+from tools.segment_io import iter_segment_files, open_segment_text
 from tools.v2_quote_adapter import V2QuoteAdapter, SELECTOR_GET_RESERVES
 # R14-TAXPROBE: reuses the SAME state-override probe mechanism already reviewed and
 # shipped for R14-EXECV (tools/exec_verify_candidates.py imports these same three names
@@ -715,7 +716,10 @@ def preflight_check(
     if not r_dir.exists() or not r_dir.is_dir():
         missing_required.append(f"raw_dir missing or not a directory: {raw_dir}")
     else:
-        segments = list(r_dir.glob("*/segment_*.jsonl")) + list(r_dir.glob("segment_*.jsonl"))
+        segments = []
+        for r_sub in sorted(p for p in r_dir.iterdir() if p.is_dir()):
+            segments.extend(iter_segment_files(r_sub))
+        segments.extend(iter_segment_files(r_dir))
         if not segments:
             missing_required.append(f"raw_dir contains zero sealed segments (segment_*.jsonl): {raw_dir}")
 
@@ -1429,13 +1433,18 @@ def scan_episodes(
 
     print(f"[*] Monitoring {len(triangles)} triangular token loops.")
 
-    raw_files = sorted(set(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")) + glob.glob(str(raw_dir / "segment_*.jsonl"))))
+    raw_files_list: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            raw_files_list.extend(iter_segment_files(r_sub))
+        raw_files_list.extend(iter_segment_files(raw_dir))
+    raw_files = sorted(set(raw_files_list))
     seg_metas = []
     for s_path in raw_files:
         first_b = None
         date_str = None
         try:
-            with open(s_path, "r", encoding="utf-8") as f:
+            with open_segment_text(s_path, "r", encoding="utf-8") as f:
                 for line in f:
                     if not line.strip() or "eth_getLogs" not in line:
                         continue
@@ -1473,7 +1482,7 @@ def scan_episodes(
     seg_date_str = "2026-09-23"
 
     for seg_idx, fpath in enumerate(files):
-        with open(fpath, "r", encoding="utf-8") as f:
+        with open_segment_text(fpath, "r", encoding="utf-8") as f:
             for line in f:
                 if "eth_getLogs" not in line:
                     continue

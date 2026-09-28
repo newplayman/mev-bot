@@ -35,6 +35,7 @@ from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.block_time_index import BlockTimeIndex
 from tools.solc_resolver import resolve_solc
+from tools.segment_io import iter_segment_files, open_segment_text
 
 
 def calc_selector(sig: str) -> str:
@@ -941,7 +942,12 @@ def scan_stock_token_episodes(
     }
     monitored_pools = set(p for plist in stock_pairs.values() for p in plist)
 
-    files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
+    files: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            files.extend(iter_segment_files(r_sub))
+        if not files:
+            files = iter_segment_files(raw_dir)
     print(f"[*] Monitoring {len(stock_pairs)} multi-pool pairs across {len(monitored_pools)} pools.")
     print(f"[*] Ingesting raw events across {len(files)} segment files...")
 
@@ -954,7 +960,7 @@ def scan_stock_token_episodes(
     episode_counter = 0
 
     for seg_idx, fpath in enumerate(files):
-        with open(fpath, "r", encoding="utf-8") as fp:
+        with open_segment_text(fpath, "r", encoding="utf-8") as fp:
             for line in fp:
                 if "eth_getLogs" not in line:
                     continue

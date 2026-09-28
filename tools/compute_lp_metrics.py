@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from tools.segment_io import iter_segment_files, open_segment_text
 
 CHAIN_ID = 4663
 SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
@@ -40,9 +41,16 @@ KNOWN_POOLS = {
 
 
 def main():
-    segments = sorted(glob.glob(str(ROOT / "data/raw_capture/overnight-*/segment_*.jsonl")))
-    if not segments:
-        segments = sorted(glob.glob(str(ROOT / "data/raw_capture/**/segment_*.jsonl"), recursive=True))
+    raw_dir = ROOT / "data/raw_capture"
+    segments = []
+    if raw_dir.is_dir():
+        for d in sorted(raw_dir.glob("overnight-*")):
+            if d.is_dir():
+                segments.extend(iter_segment_files(d))
+        if not segments:
+            for d in sorted(raw_dir.iterdir()):
+                if d.is_dir():
+                    segments.extend(iter_segment_files(d))
 
     manifest_hasher = hashlib.sha256()
     pool_stats = defaultdict(lambda: {
@@ -60,8 +68,8 @@ def main():
     max_block = 0
 
     for seg in segments:
-        manifest_hasher.update(seg.encode())
-        with open(seg, "r", encoding="utf-8") as f:
+        manifest_hasher.update(str(seg).encode())
+        with open_segment_text(seg) as f:
             for line in f:
                 if not line.strip():
                     continue

@@ -56,6 +56,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools.segment_io import iter_segment_files, open_segment_text
 from tools.radar_full_scanner import (
     DEFAULT_RAW_DIR,
     REGISTRY_FILE,
@@ -459,9 +460,12 @@ def scan_triangular_episodes(
     pool_pairs = {p: info["pair"] for p, info in eligible_pools.items()}
 
     # Discover raw files
-    raw_files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
-    if not raw_files:
-        raw_files = sorted(glob.glob(str(raw_dir / "segment_*.jsonl")))
+    raw_files: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            raw_files.extend(iter_segment_files(r_sub))
+        if not raw_files:
+            raw_files = iter_segment_files(raw_dir)
     print(f"[*] Found {len(raw_files)} raw capture segment files in {raw_dir}.")
 
     pool_prices: Dict[str, float] = {}
@@ -509,7 +513,7 @@ def scan_triangular_episodes(
             gz_file.write(json.dumps(ep) + "\n")
 
     for seg_idx, fpath in enumerate(raw_files):
-        with open(fpath, "r", encoding="utf-8") as f:
+        with open_segment_text(fpath, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip() or "eth_getLogs" not in line:
                     continue

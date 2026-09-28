@@ -82,6 +82,12 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools.segment_io import (
+    compute_uncompressed_sha256,
+    iter_segment_files,
+    normalized_segment_key,
+    open_segment_text,
+)
 from tools.radar_full_scanner import (  # import only -- radar_full_scanner.py is frozen
     DEFAULT_RAW_DIR,
     REGISTRY_FILE,
@@ -165,11 +171,8 @@ def swap_leg_usd_volume(
 
 def _file_fingerprint(path: Path) -> Dict[str, Any]:
     st = path.stat()
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return {"sha256": h.hexdigest(), "size": st.st_size}
+    clean_sha = compute_uncompressed_sha256(path).lower().replace("0x", "")
+    return {"sha256": clean_sha, "size": st.st_size}
 
 
 def new_state() -> Dict[str, Any]:
@@ -190,6 +193,11 @@ def load_state(state_path: Path) -> Dict[str, Any]:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict) and "pool_usd_volume" in data:
+                    if "processed_segments" in data and isinstance(data["processed_segments"], dict):
+                        data["processed_segments"] = {
+                            normalized_segment_key(k): v
+                            for k, v in data["processed_segments"].items()
+                        }
                     return data
         except Exception as e:
             print(f"[!] Warning reading liquidity-proxy state {path}: {e}")
@@ -222,7 +230,7 @@ def apply_segment_file(
     pools; omitted in production incremental use, where every RESOLVED pool
     is tracked)."""
     seg_path = Path(seg_path)
-    rel_key = str(seg_path.resolve())
+    rel_key = normalized_segment_key(str(seg_path.resolve()))
     fp = _file_fingerprint(seg_path)
     prior = state["processed_segments"].get(rel_key)
     if prior is not None and prior.get("sha256") == fp["sha256"] and prior.get("size") == fp["size"]:
@@ -236,7 +244,7 @@ def apply_segment_file(
     weth_usdg_meta = resolved_pools.get(POOL_WETH_USDG)
     updates = 0
 
-    with open(seg_path, "r", encoding="utf-8") as f:
+    with open_segment_text(seg_path, "r", encoding="utf-8") as f:
         for line in f:
             if "eth_getLogs" not in line:
                 continue
@@ -354,9 +362,12 @@ def enumerate_all_segment_files(raw_dir: Path) -> List[Path]:
     """Same two glob shapes radar_full_scanner.scan_episodes() and
     rh_radar_hourly.enumerate_all_segment_files() use."""
     raw_dir = Path(raw_dir)
-    return sorted(set(
-        glob.glob(str(raw_dir / "*" / "segment_*.jsonl")) + glob.glob(str(raw_dir / "segment_*.jsonl"))
-    ))
+    res: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            res.extend(iter_segment_files(r_sub))
+        res.extend(iter_segment_files(raw_dir))
+    return sorted(set(res))
 
 
 def load_resolved_pools(registry_file: Path) -> Dict[str, Any]:

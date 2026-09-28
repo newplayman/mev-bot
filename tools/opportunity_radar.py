@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CHAIN_ID = 4663
 DEFAULT_TOPICS_PATH = ROOT / "config" / "topics.toml"
 from tools.topic_categories import load_topics_and_categories, get_category_for_topic_hash
+from tools.segment_io import normalized_segment_key, open_segment_text
 DEFAULT_RADAR_REPORT = ROOT / "reports" / "audit8" / "OPPORTUNITY_RADAR.json"
 DEFAULT_EPISODES_FILE = ROOT / "data" / "observation" / "episodes.jsonl"
 DEFAULT_VENUE_REGISTRY = ROOT / "reports" / "audit8" / "VENUE_REGISTRY.json"
@@ -514,14 +515,21 @@ def run_pipeline(
     else:
         # Ingest directly from all sealed F1 raw segments in data/raw_capture
         seg_dir = segments_dir or (ROOT / "data" / "raw_capture")
-        all_raw_segs = list(seg_dir.rglob("segment_*.jsonl"))
+        raw_cands = sorted(list(seg_dir.rglob("segment_*.jsonl")) + list(seg_dir.rglob("segment_*.jsonl.gz"))) if seg_dir.exists() else []
+        seen_stems = set()
+        all_raw_segs = []
+        for p in raw_cands:
+            nk = normalized_segment_key(p)
+            if nk not in seen_stems:
+                seen_stems.add(nk)
+                all_raw_segs.append(p)
 
         # Inspect initial block number and received timestamp for each segment
         seg_metas = []
         for s_path in all_raw_segs:
             first_b = None
             date_str = None
-            with open(s_path, "r", encoding="utf-8") as f:
+            with open_segment_text(s_path, "r", encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
                         continue
@@ -547,7 +555,7 @@ def run_pipeline(
         total_swaps = 0
 
         for first_b, seg_date, seg_path in seg_metas:
-            with open(seg_path, "r", encoding="utf-8") as f:
+            with open_segment_text(seg_path, "r", encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
                         continue

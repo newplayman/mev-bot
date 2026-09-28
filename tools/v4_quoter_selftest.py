@@ -29,6 +29,7 @@ import tomllib
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
+from tools.segment_io import iter_segment_files, open_segment_text
 
 SELFTEST_OUTPUT = ROOT / "reports" / "audit8" / "V4_QUOTER_SELFTEST.json"
 QUOTER_SOL = ROOT / "contracts" / "UniversalOpportunityQuoter.sol"
@@ -72,13 +73,18 @@ def find_v4_test_cases(
     }
 
     v4_swap_topic = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
-    files = sorted(glob.glob(str(raw_dir / "*" / "segment_*.jsonl")))
+    files: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            files.extend(iter_segment_files(r_sub))
+        if not files:
+            files = iter_segment_files(raw_dir)
 
     found_cases: List[Dict[str, Any]] = []
     seen_pools = set()
 
     for fpath in files:
-        with open(fpath, "r", encoding="utf-8") as fp:
+        with open_segment_text(fpath, "r", encoding="utf-8") as fp:
             for line in fp:
                 if v4_swap_topic not in line:
                     continue

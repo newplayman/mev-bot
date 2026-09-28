@@ -24,6 +24,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from segment_io import iter_segment_files, open_segment_text
+
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = ROOT / "config" / "rh-observation.live.toml"
 PROGRESS_FILE = ROOT / "reports" / "audit8" / "OVERNIGHT_PROGRESS.json"
@@ -67,25 +70,20 @@ def fetch_latest_durable_block() -> tuple[int | None, str | None]:
     active_overnight_dirs = sorted(RAW_CAPTURE_DIR.glob("overnight-*"))
     if active_overnight_dirs:
         latest_dir = active_overnight_dirs[-1]
-        segments = sorted(latest_dir.glob("segment_*.jsonl"))
+        segments = iter_segment_files(latest_dir)
         if segments:
             newest_seg = segments[-1]
             try:
-                import subprocess
-                res = subprocess.run(
-                    ["grep", "-a", "-oE", "toBlock=0x[0-9a-fA-F]+", str(newest_seg)],
-                    capture_output=True,
-                    text=True,
-                    timeout=2,
-                )
-                if res.returncode == 0 and res.stdout.strip():
-                    last_match = res.stdout.strip().split("\n")[-1]
-                    m = re.search(r"toBlock=0x([0-9a-fA-F]+)", last_match)
-                    if m:
-                        b_val = int(m.group(1), 16)
-                        if max_durable is None or b_val > max_durable:
-                            max_durable = b_val
-                            source = f"{latest_dir.name}/{newest_seg.name}"
+                last_block_hex = None
+                with open_segment_text(newest_seg) as f:
+                    for line in f:
+                        for m in re.finditer(r"toBlock=0x([0-9a-fA-F]+)", line):
+                            last_block_hex = m.group(1)
+                if last_block_hex:
+                    b_val = int(last_block_hex, 16)
+                    if max_durable is None or b_val > max_durable:
+                        max_durable = b_val
+                        source = f"{latest_dir.name}/{newest_seg.name}"
             except Exception:
                 pass
 
