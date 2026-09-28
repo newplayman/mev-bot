@@ -49,6 +49,66 @@ from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
+from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
+
+GRID_MAX_USDG = float(max(AMOUNT_GRID_USDG))
+GRID_SATURATED_REL_TOL = 1e-6
+
+
+def classify_order_size_grid(order: Dict[str, Any]) -> str:
+    """
+    R20 grid saturation detector: tags an order as SIZE_GRID_SATURATED if its
+    chosen size equals the grid maximum (10,000 USDG equivalent) within 1e-6 relative tolerance.
+
+    Quote paths not using the grid (e.g. quote_mode != "rpc", such as local
+    golden-section search) are recognized from order["quote_mode"] and NOT tagged ("CLEAN").
+
+    If size conversion to USDG-equivalent is impossible (e.g. missing size_in_wei/size_asset,
+    WETH with missing/non-positive eth_price_usd_used, or unhandled asset), tags "SIZE_UNKNOWN".
+
+    Otherwise returns "SIZE_GRID_SATURATED" if within 1e-6 rel tol of GRID_MAX_USDG, else "CLEAN".
+    """
+    quote_mode = str(order.get("quote_mode") or "rpc").strip().lower()
+    if quote_mode != "rpc":
+        return "CLEAN"
+
+    size_in_wei = order.get("size_in_wei")
+    size_asset = order.get("size_asset")
+    if size_in_wei is None or size_asset is None:
+        return "SIZE_UNKNOWN"
+
+    try:
+        size_wei = int(size_in_wei)
+        if size_wei <= 0:
+            return "SIZE_UNKNOWN"
+    except (ValueError, TypeError):
+        return "SIZE_UNKNOWN"
+
+    asset = str(size_asset).strip().upper()
+    if not asset:
+        return "SIZE_UNKNOWN"
+
+    if asset in ("USDG", "USDC"):
+        size_usdg = size_wei / 1e6
+    elif asset in ("WETH", "ETH"):
+        eth_price = order.get("eth_price_usd_used")
+        if eth_price is None:
+            eth_price = order.get("eth_price")
+        if eth_price is None:
+            return "SIZE_UNKNOWN"
+        try:
+            eth_price_val = float(eth_price)
+            if eth_price_val <= 0:
+                return "SIZE_UNKNOWN"
+        except (ValueError, TypeError):
+            return "SIZE_UNKNOWN"
+        size_usdg = (size_wei / 1e18) * eth_price_val
+    else:
+        return "SIZE_UNKNOWN"
+
+    if abs(size_usdg - GRID_MAX_USDG) <= (GRID_MAX_USDG * GRID_SATURATED_REL_TOL):
+        return "SIZE_GRID_SATURATED"
+    return "CLEAN"
 
 
 def _read_jsonl(path: Optional[Path]) -> List[Dict[str, Any]]:
@@ -185,6 +245,20 @@ def build_report(
     hook_unknown_valid_samples_level0 = 0
     hook_risk_valid_count = 0
     hook_unknown_valid_count = 0
+    size_grid_saturated_orders = 0
+    size_grid_saturated_valid_samples = 0
+    size_grid_saturated_profit_usd_sum = 0.0
+    size_unknown_orders = 0
+    size_unknown_valid_samples = 0
+    size_grid_saturated_orders_level0 = 0
+    size_grid_saturated_valid_samples_level0 = 0
+    size_grid_saturated_profit_usd_sum_level0 = 0.0
+    size_unknown_orders_level0 = 0
+    size_unknown_valid_samples_level0 = 0
+    ex_hook_and_sat_orders = 0
+    ex_hook_and_sat_valid_count = 0
+    ex_hook_and_sat_orders_level0 = 0
+    ex_hook_and_sat_valid_samples_level0 = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
     for order, closing in joined:
@@ -199,6 +273,7 @@ def build_report(
             still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
 
         hook_tag = classify_order_hooks(order, registry_pools) if pool_registry is not None else None
+        size_tag = classify_order_size_grid(order)
 
         if order.get("warmup"):
             total_orders_warmup += 1
@@ -208,6 +283,19 @@ def build_report(
             # therefore also from hook_risk_orders/hook_unknown_orders below
             # (which must mirror the total_orders/valid_count population --
             # see R19-RU note above compute of total_orders/valid_count).
+
+        valid_here = is_valid_sample(order, closing)
+        profit_usd = float(order.get("est_net_profit_usd") or 0.0)
+
+        if size_tag == "SIZE_GRID_SATURATED":
+            size_grid_saturated_orders += 1
+            size_grid_saturated_profit_usd_sum += profit_usd
+            if valid_here:
+                size_grid_saturated_valid_samples += 1
+        elif size_tag == "SIZE_UNKNOWN":
+            size_unknown_orders += 1
+            if valid_here:
+                size_unknown_valid_samples += 1
 
         # hook_risk_orders/hook_unknown_orders/*_valid_count are the
         # ex-hook-risk counterparts of total_orders/valid_count (level0+
@@ -223,29 +311,49 @@ def build_report(
         if pool_registry is not None:
             if hook_tag == "HOOK_RISK":
                 hook_risk_orders += 1
-                if is_valid_sample(order, closing):
+                if valid_here:
                     hook_risk_valid_count += 1
             elif hook_tag == "HOOK_UNKNOWN":
                 hook_unknown_orders += 1
-                if is_valid_sample(order, closing):
+                if valid_here:
                     hook_unknown_valid_count += 1
+
+            if hook_tag not in ("HOOK_RISK", "HOOK_UNKNOWN") and size_tag != "SIZE_GRID_SATURATED":
+                ex_hook_and_sat_orders += 1
+                if valid_here:
+                    ex_hook_and_sat_valid_count += 1
 
         is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
         if is_degraded:
             total_orders_degraded += 1
         else:
             total_orders_level0 += 1
+            if size_tag == "SIZE_GRID_SATURATED":
+                size_grid_saturated_orders_level0 += 1
+                size_grid_saturated_profit_usd_sum_level0 += profit_usd
+                if valid_here:
+                    size_grid_saturated_valid_samples_level0 += 1
+            elif size_tag == "SIZE_UNKNOWN":
+                size_unknown_orders_level0 += 1
+                if valid_here:
+                    size_unknown_valid_samples_level0 += 1
+
             if pool_registry is not None:
                 if hook_tag == "HOOK_RISK":
                     hook_risk_orders_level0 += 1
-                    if is_valid_sample(order, closing):
+                    if valid_here:
                         hook_risk_valid_samples_level0 += 1
                 elif hook_tag == "HOOK_UNKNOWN":
                     hook_unknown_orders_level0 += 1
-                    if is_valid_sample(order, closing):
+                    if valid_here:
                         hook_unknown_valid_samples_level0 += 1
 
-        if is_valid_sample(order, closing):
+                if hook_tag not in ("HOOK_RISK", "HOOK_UNKNOWN") and size_tag != "SIZE_GRID_SATURATED":
+                    ex_hook_and_sat_orders_level0 += 1
+                    if valid_here:
+                        ex_hook_and_sat_valid_samples_level0 += 1
+
+        if valid_here:
             if is_degraded:
                 valid_count_degraded += 1
             else:
@@ -297,6 +405,14 @@ def build_report(
     else:
         sensitivity_results = compute_sensitivity(run_data, submit_latencies_ms)
 
+    total_orders_level0_ex_sat = total_orders_level0 - size_grid_saturated_orders_level0
+    valid_samples_level0_ex_sat = valid_count_level0 - size_grid_saturated_valid_samples_level0
+    valid_ratio_level0_ex_sat = (valid_samples_level0_ex_sat / total_orders_level0_ex_sat) if total_orders_level0_ex_sat else 0.0
+
+    total_orders_ex_sat = total_orders - size_grid_saturated_orders
+    valid_samples_ex_sat = valid_count - size_grid_saturated_valid_samples
+    valid_ratio_ex_sat = (valid_samples_ex_sat / total_orders_ex_sat) if total_orders_ex_sat else 0.0
+
     report: Dict[str, Any] = {
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
@@ -341,6 +457,23 @@ def build_report(
             # mistake a degraded-ingestion period's samples for genuine
             # "ran the full horizon with nothing closing" ones.
             "still_open_data_gap": still_open_by_reason.get("DATA_GAP", 0),
+            # R20 grid saturation reporting (default ON, no extra input file needed)
+            "size_grid_saturated_orders": size_grid_saturated_orders,
+            "size_grid_saturated_valid_samples": size_grid_saturated_valid_samples,
+            "size_grid_saturated_profit_usd_sum": round(size_grid_saturated_profit_usd_sum, 6),
+            "size_unknown_orders": size_unknown_orders,
+            "size_unknown_valid_samples": size_unknown_valid_samples,
+            "size_grid_saturated_orders_level0": size_grid_saturated_orders_level0,
+            "size_grid_saturated_valid_samples_level0": size_grid_saturated_valid_samples_level0,
+            "size_grid_saturated_profit_usd_sum_level0": round(size_grid_saturated_profit_usd_sum_level0, 6),
+            "size_unknown_orders_level0": size_unknown_orders_level0,
+            "size_unknown_valid_samples_level0": size_unknown_valid_samples_level0,
+            "total_orders_level0_ex_grid_saturated": total_orders_level0_ex_sat,
+            "valid_samples_level0_ex_grid_saturated": valid_samples_level0_ex_sat,
+            "valid_ratio_level0_ex_grid_saturated": round(valid_ratio_level0_ex_sat, 4),
+            "total_orders_ex_grid_saturated": total_orders_ex_sat,
+            "valid_samples_ex_grid_saturated": valid_samples_ex_sat,
+            "valid_ratio_ex_grid_saturated": round(valid_ratio_ex_sat, 4),
         },
         "caveats": {
             # R18-C4 (PR #60 review): tax_cost_usd's methodology, surfaced
@@ -385,6 +518,9 @@ def build_report(
         valid_samples_ex_hook_risk = valid_count - (hook_risk_valid_count + hook_unknown_valid_count)
         valid_ratio_ex_hook_risk = (valid_samples_ex_hook_risk / total_orders_ex_hook_risk) if total_orders_ex_hook_risk else 0.0
 
+        valid_ratio_level0_ex_both = (ex_hook_and_sat_valid_samples_level0 / ex_hook_and_sat_orders_level0) if ex_hook_and_sat_orders_level0 else 0.0
+        valid_ratio_ex_both = (ex_hook_and_sat_valid_count / ex_hook_and_sat_orders) if ex_hook_and_sat_orders else 0.0
+
         report["pool_registry"] = str(pool_registry)
         report["orders"].update({
             "hook_risk_orders": hook_risk_orders,
@@ -399,6 +535,12 @@ def build_report(
             "total_orders_ex_hook_risk": total_orders_ex_hook_risk,
             "valid_samples_ex_hook_risk": valid_samples_ex_hook_risk,
             "valid_ratio_ex_hook_risk": round(valid_ratio_ex_hook_risk, 4),
+            "total_orders_level0_ex_hook_and_grid_saturated": ex_hook_and_sat_orders_level0,
+            "valid_samples_level0_ex_hook_and_grid_saturated": ex_hook_and_sat_valid_samples_level0,
+            "valid_ratio_level0_ex_hook_and_grid_saturated": round(valid_ratio_level0_ex_both, 4),
+            "total_orders_ex_hook_and_grid_saturated": ex_hook_and_sat_orders,
+            "valid_samples_ex_hook_and_grid_saturated": ex_hook_and_sat_valid_count,
+            "valid_ratio_ex_hook_and_grid_saturated": round(valid_ratio_ex_both, 4),
         })
 
     return report
@@ -419,10 +561,14 @@ def render_markdown(report: Dict[str, Any]) -> str:
         lines += [
             f"- **Valid samples (level 0, EXCLUDING hook risk/unknown): "
             f"{o['valid_samples_level0_ex_hook_risk']} / {o['total_orders_level0_ex_hook_risk']} (ratio {o['valid_ratio_level0_ex_hook_risk']:.2%})**",
+            f"- **Valid samples (level 0, EXCLUDING hook risk and grid saturation): "
+            f"{o['valid_samples_level0_ex_hook_and_grid_saturated']} / {o['total_orders_level0_ex_hook_and_grid_saturated']} (ratio {o['valid_ratio_level0_ex_hook_and_grid_saturated']:.2%})**",
             f"- HOOK_RISK orders (touching V4 hooks!=0): {o['hook_risk_orders']} (level 0 valid: {o['hook_risk_valid_samples_level0']})",
             f"- HOOK_UNKNOWN orders (touching V4 unknown hooks): {o['hook_unknown_orders']} (level 0 valid: {o['hook_unknown_valid_samples_level0']})",
         ]
     lines += [
+        f"- SIZE_GRID_SATURATED orders (chosen size = grid max {GRID_MAX_USDG:,.0f} USDG): {o['size_grid_saturated_orders']} (level 0 valid: {o['size_grid_saturated_valid_samples_level0']}, sum profit ${o['size_grid_saturated_profit_usd_sum']:.4f})",
+        f"- SIZE_UNKNOWN orders (conversion impossible): {o['size_unknown_orders']} (level 0 valid: {o['size_unknown_valid_samples_level0']})",
         f"- Valid samples (degraded, ru_degrade_level_at_detection > 0 -- kept SEPARATE, never pooled above): "
         f"{o['valid_samples_degraded']} / {o['total_orders_degraded']} (ratio {o['valid_ratio_degraded']:.2%})",
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
