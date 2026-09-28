@@ -571,6 +571,9 @@ class PipelineConfig:
     stats_snapshot_path: Optional[Path] = None
     stats_snapshot_interval_seconds: float = 300.0
 
+    # R20: set True when --tax-cache-file is missing or has zero tax_results entries
+    tax_cache_missing_or_empty: bool = False
+
 
 @dataclass
 class PipelineStats:
@@ -720,6 +723,8 @@ class PipelineStats:
     eth_price_never_set: bool = False
     # R20: periodic stats snapshots write failure counter
     stats_snapshot_write_errors: int = 0
+    # R20: transfer-tax cache visibility flag -- True if cache file missing or empty
+    tax_cache_missing_or_empty: bool = False
 
 
 class BlockLocalTimeTable:
@@ -974,6 +979,7 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+        self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) never touches this, so its behavior/cost is unchanged.
@@ -1227,6 +1233,7 @@ class SignalPipeline:
             "run_mode": self.config.run_mode,
             "run_id": self.config.run_id,
             "open_closing_watches_at_write_time": len(self.closing_watches),
+            "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
