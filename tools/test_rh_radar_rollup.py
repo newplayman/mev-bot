@@ -25,7 +25,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.rh_radar_rollup import (
+    GRID_MAX_USDG,
     build_radar_rollup,
+    classify_opportunity_size_grid,
     classify_pair_hooks,
     classify_v4_hook,
     deduplicate_radar_episodes,
@@ -401,3 +403,135 @@ def test_cli_e2e_execution(tmp_path: Path):
     saved_json = json.loads(out_json.read_text(encoding="utf-8"))
     assert saved_json["schema_version"] == "ats-rh-radar-rollup/1.0"
     assert saved_json["headline_unflagged"]["count"] == 1
+
+
+# ============================================================================
+# 7. Grid Saturation & Older-Schema SIZE_UNKNOWN Tests (R20)
+# ============================================================================
+
+def test_classify_opportunity_size_grid_boundaries():
+    assert GRID_MAX_USDG == 10000.0
+
+    # Grid max: 10,000 USDG
+    assert classify_opportunity_size_grid(10000) == "GRID_SATURATED"
+    assert classify_opportunity_size_grid(10000.0) == "GRID_SATURATED"
+    assert classify_opportunity_size_grid("10000") == "GRID_SATURATED"
+
+    # Within 1e-6 relative tolerance (10,000 * 1e-6 = 0.01)
+    assert classify_opportunity_size_grid(10000.009) == "GRID_SATURATED"
+    assert classify_opportunity_size_grid(9999.991) == "GRID_SATURATED"
+
+    # Outside tolerance
+    assert classify_opportunity_size_grid(10000.02) == "CLEAN"
+    assert classify_opportunity_size_grid(9999.98) == "CLEAN"
+
+    # Other grid points
+    assert classify_opportunity_size_grid(25.0) == "CLEAN"
+    assert classify_opportunity_size_grid(300.0) == "CLEAN"
+    assert classify_opportunity_size_grid(3000.0) == "CLEAN"
+
+    # Older-schema / missing / invalid
+    assert classify_opportunity_size_grid(None) == "SIZE_UNKNOWN"
+    assert classify_opportunity_size_grid(0.0) == "SIZE_UNKNOWN"
+    assert classify_opportunity_size_grid(-50.0) == "SIZE_UNKNOWN"
+    assert classify_opportunity_size_grid("invalid") == "SIZE_UNKNOWN"
+
+
+def test_rollup_grid_saturated_excluded_from_headline(tmp_path: Path):
+    """Grid saturated opportunity (optimal_size_usdg = 10,000 USDG) must be
+    tagged GRID_SATURATED and EXCLUDED from headline_unflagged."""
+    reports_dir = tmp_path / "hourly"
+    reports_dir.mkdir()
+
+    # Opportunity 1: Clean non-saturated (3,000 USDG size, profit 15.0)
+    q1 = _make_quote(
+        pool_a="0xclean_a", pool_b="0xclean_b", net_profit_usdg=15.0,
+    )
+    q1["optimal_size_usdg"] = 3000.0
+
+    # Opportunity 2: Grid saturated (10,000 USDG size, profit 200.0)
+    q2 = _make_quote(
+        pool_a="0xsat_a", pool_b="0xsat_b", net_profit_usdg=200.0,
+    )
+    q2["optimal_size_usdg"] = 10000.0
+
+    rep = _make_report("2026-09-24T10:00:00Z", [q1, q2])
+    (reports_dir / "rep_0.json").write_text(json.dumps(rep), encoding="utf-8")
+
+    rollup = build_radar_rollup(reports_dir)
+    assert rollup["status"] == "OK"
+    assert rollup["unique_opportunities_total"]["count"] == 2
+
+    # Headline EXCLUDES the grid-saturated opportunity
+    assert rollup["headline_unflagged"]["count"] == 1
+    assert rollup["headline_unflagged"]["sum_usdg"] == 15.0
+
+    # Separate bucket counts and sums
+    fb = rollup["flagged_buckets"]
+    assert fb["grid_saturated"]["count"] == 1
+    assert fb["grid_saturated"]["sum_usdg"] == 200.0
+    assert fb["grid_saturated_only"]["count"] == 1
+    assert fb["grid_saturated_only"]["sum_usdg"] == 200.0
+
+    # Unique opportunity has flags and size attributes
+    opps = rollup["top20_unique_opportunities"]
+    sat_opp = next(o for o in opps if o["pool_a"] == "0xsat_a")
+    assert "GRID_SATURATED" in sat_opp["flags"]
+    assert sat_opp["is_grid_saturated"] is True
+    assert sat_opp["size_flag"] == "GRID_SATURATED"
+    assert sat_opp["optimal_size_usdg"] == 10000.0
+
+    clean_opp = next(o for o in opps if o["pool_a"] == "0xclean_a")
+    assert not clean_opp["flags"]
+    assert clean_opp["is_grid_saturated"] is False
+    assert clean_opp["size_flag"] == "CLEAN"
+
+
+def test_rollup_size_unknown_older_schema_not_excluded_from_headline(tmp_path: Path):
+    """Older-schema entries lacking optimal_size_usdg must be marked SIZE_UNKNOWN,
+    reported in separate bucket, not silently dropped, and NOT excluded from headline."""
+    reports_dir = tmp_path / "hourly"
+    reports_dir.mkdir()
+
+    # Opportunity 1: Older schema lacking optimal_size_usdg entirely (profit 10.0)
+    q1 = _make_quote(
+        pool_a="0xolder_a", pool_b="0xolder_b", net_profit_usdg=10.0,
+    )
+    assert "optimal_size_usdg" not in q1
+
+    # Opportunity 2: Another older schema lacking optimal_size_usdg with hook risk (profit 50.0)
+    q2 = _make_quote(
+        pool_a="0xhook_a", pool_b="0xolder_b", venue_a="uniswap_v4", net_profit_usdg=50.0,
+    )
+
+    reg_file = tmp_path / "registry.json"
+    reg_file.write_text(json.dumps({
+        "pools": {"0xhook_a": {"venue": "uniswap_v4", "hooks": "0x" + "1" * 40}}
+    }), encoding="utf-8")
+
+    rep = _make_report("2026-09-24T10:00:00Z", [q1, q2])
+    (reports_dir / "rep_0.json").write_text(json.dumps(rep), encoding="utf-8")
+
+    rollup = build_radar_rollup(reports_dir, registry_path=reg_file)
+    assert rollup["status"] == "OK"
+    assert rollup["unique_opportunities_total"]["count"] == 2
+
+    # Older-schema entry lacking optimal_size_usdg is NOT excluded from headline (if clean of hooks/stale)
+    assert rollup["headline_unflagged"]["count"] == 1
+    assert rollup["headline_unflagged"]["sum_usdg"] == 10.0
+
+    # Both older-schema entries are tracked in size_unknown bucket
+    fb = rollup["flagged_buckets"]
+    assert fb["size_unknown"]["count"] == 2
+    assert fb["size_unknown"]["sum_usdg"] == 60.0
+
+    # Rule is stated in the output
+    assert "size_unknown_rule" in rollup
+    assert "not excluded from headline" in rollup["size_unknown_rule"]
+
+    md = render_markdown(rollup)
+    assert "SIZE_UNKNOWN 规则" in md
+    assert "GRID_SATURATED 判据" in md
+    assert "含 GRID_SATURATED" in md
+    assert "含 SIZE_UNKNOWN" in md
+

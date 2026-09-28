@@ -64,7 +64,7 @@ if str(ROOT) not in sys.path:
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict,
 )
-from tools.shadow.daily_report import build_report  # noqa: E402
+from tools.shadow.daily_report import build_report, classify_order_size_grid  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 
 SCHEMA_VERSION = "r20-gate-check/1.0"
@@ -115,6 +115,7 @@ def compute_gate2_inputs(
     submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS,
     registry_pools: Optional[Dict[str, Any]] = None,
     exclude_hook_risk: bool = False,
+    exclude_grid_saturated: bool = False,
 ) -> Dict[str, Any]:
     """
     Dispatch §6 gate 2's two missing numbers, computed from data
@@ -126,6 +127,8 @@ def compute_gate2_inputs(
     _is_level0_nonwarmup), matching daily_report.py's own headline
     population. When exclude_hook_risk=True and registry_pools is provided,
     orders touching a V4 hooks!=0 or unknown-hooks leg are excluded.
+    When exclude_grid_saturated=True, orders tagged SIZE_GRID_SATURATED
+    (chosen size equal to grid max) are excluded.
 
     Event de-duplication: orders sharing (target_block, sorted pool pair)
     are collapsed to ONE event, since they are the same real-world
@@ -152,6 +155,10 @@ def compute_gate2_inputs(
         if exclude_hook_risk and registry_pools is not None:
             tag = classify_order_hooks(order, registry_pools)
             if tag in ("HOOK_RISK", "HOOK_UNKNOWN"):
+                continue
+        if exclude_grid_saturated:
+            size_tag = classify_order_size_grid(order)
+            if size_tag == "SIZE_GRID_SATURATED":
                 continue
         key = _event_key(order)
         gas_groups.setdefault(key, []).append(order)
@@ -250,20 +257,23 @@ def build_session_report(
 
     if pool_registry is not None:
         registry_pools = load_pool_registry(pool_registry)
-        gate2_all = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=False)
-        gate2_ex = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True)
+        gate2_all = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=False, exclude_grid_saturated=False)
+        gate2_ex_hook = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=False)
+        gate2_ex_both = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True)
         result.update({
             "complete": True,
             "daily_report": report,
-            "gate2_inputs": gate2_ex,
+            "gate2_inputs": gate2_ex_both,
             "gate2_inputs_all": gate2_all,
-            "gate2_inputs_ex_hook": gate2_ex,
+            "gate2_inputs_ex_hook": gate2_ex_hook,
+            "gate2_inputs_ex_hook_and_sat": gate2_ex_both,
         })
     else:
+        gate2_ex_sat = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True)
         result.update({
             "complete": True,
             "daily_report": report,
-            "gate2_inputs": compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS),
+            "gate2_inputs": gate2_ex_sat,
         })
     return result
 
@@ -346,6 +356,10 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_all_win_profit_usd = 0.0
     total_all_gas_cost_usd = 0.0
 
+    total_ex_hook_win_events = 0
+    total_ex_hook_win_profit_usd = 0.0
+    total_ex_hook_gas_cost_usd = 0.0
+
     for s in complete:
         gi = s["gate2_inputs"]
         gas_missing_here = gi["orders_in_scope"] > 0 and not gi["gas_data_available"]
@@ -373,6 +387,19 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             total_all_win_events += gi_all["win_event_count"]
             total_all_win_profit_usd += gi_all["win_profit_total_usd"]
             total_all_gas_cost_usd += gi_all["gas_cost_total_usd"]
+
+        if "gate2_inputs_ex_hook" in s:
+            gi_ex_hook = s["gate2_inputs_ex_hook"]
+            sess_entry["hook_only_excluded"] = {
+                "win_event_count": gi_ex_hook["win_event_count"],
+                "win_profit_total_usd": gi_ex_hook["win_profit_total_usd"],
+                "gas_cost_total_usd": gi_ex_hook["gas_cost_total_usd"],
+                "orders_in_scope": gi_ex_hook["orders_in_scope"],
+                "gas_data_available": gi_ex_hook["gas_data_available"],
+            }
+            total_ex_hook_win_events += gi_ex_hook["win_event_count"]
+            total_ex_hook_win_profit_usd += gi_ex_hook["win_profit_total_usd"]
+            total_ex_hook_gas_cost_usd += gi_ex_hook["gas_cost_total_usd"]
 
         per_session.append(sess_entry)
         total_win_events += gi["win_event_count"]
@@ -408,11 +435,16 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         if has_hook_data:
             all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
             all_mult_str = f" -- multiple {all_mult:.4f}x" if all_mult is not None else ""
+            ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
+            ex_hook_mult_str = f" -- multiple {ex_hook_mult:.4f}x" if ex_hook_mult is not None else ""
             note = (
-                f"[EX-HOOK-RISK] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
+                f"[EX-HOOK-AND-SAT] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
                 f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
                 f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
                 f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x) | "
+                f"[EX-HOOK-RISK] WIN events: {total_ex_hook_win_events}; "
+                f"sum WIN predicted net profit ${total_ex_hook_win_profit_usd:.4f} vs. gas cost ${total_ex_hook_gas_cost_usd:.4f}"
+                f"{ex_hook_mult_str} | "
                 f"[ALL ORDERS] WIN events: {total_all_win_events}; "
                 f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
                 f"{all_mult_str}"
@@ -445,6 +477,13 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             "total_win_profit_total_usd": round(total_all_win_profit_usd, 6),
             "total_gas_cost_total_usd": round(total_all_gas_cost_usd, 6),
             "profit_to_gas_multiple": round(all_mult, 4) if all_mult is not None else None,
+        }
+        ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
+        res["hook_only_excluded"] = {
+            "total_win_event_count": total_ex_hook_win_events,
+            "total_win_profit_total_usd": round(total_ex_hook_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(total_ex_hook_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(ex_hook_mult, 4) if ex_hook_mult is not None else None,
         }
     return res
 

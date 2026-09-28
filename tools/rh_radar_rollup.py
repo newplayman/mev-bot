@@ -34,9 +34,35 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
+
 SCHEMA_VERSION = "ats-rh-radar-rollup/1.0"
 DEFAULT_STALE_K = 3
 DEFAULT_STALE_EPS_BPS = 1.0
+GRID_MAX_USDG = float(max(AMOUNT_GRID_USDG))
+GRID_SATURATED_REL_TOL = 1e-6
+HEADLINE_EXCLUDE_FLAGS = {"STALE_PERSISTENT", "HOOK_RISK", "UNKNOWN_HOOKS", "GRID_SATURATED"}
+
+
+def classify_opportunity_size_grid(optimal_size_usdg: Any) -> str:
+    """
+    R20 radar roll-up grid saturation detector.
+    Returns:
+      - "SIZE_UNKNOWN" if optimal_size_usdg is None, cannot be converted to float, or <= 0
+      - "GRID_SATURATED" if within 1e-6 relative tolerance of GRID_MAX_USDG (10,000 USDG)
+      - "CLEAN" otherwise
+    """
+    if optimal_size_usdg is None:
+        return "SIZE_UNKNOWN"
+    try:
+        val = float(optimal_size_usdg)
+        if val <= 0:
+            return "SIZE_UNKNOWN"
+    except (ValueError, TypeError):
+        return "SIZE_UNKNOWN"
+    if abs(val - GRID_MAX_USDG) <= (GRID_MAX_USDG * GRID_SATURATED_REL_TOL):
+        return "GRID_SATURATED"
+    return "CLEAN"
 
 
 def load_pool_registry(registry_path: Optional[Path]) -> Optional[Dict[str, Dict[str, Any]]]:
@@ -312,6 +338,7 @@ def deduplicate_radar_episodes(
                 "timestamp_utc": report_ts,
                 "net_profit_usdg": net_prof,
                 "peak_excess_bps": float(ep.get("peak_excess_bps") or 0.0),
+                "optimal_size_usdg": ep.get("optimal_size_usdg"),
                 "pool_a": p_a,
                 "pool_b": p_b,
                 "venue_a": str(ep.get("venue_a") or ""),
@@ -366,11 +393,24 @@ def deduplicate_radar_episodes(
                 p_a, p_b, rep_quote["venue_a"], rep_quote["venue_b"], registry_pools,
             )
 
+            opt_size = rep_quote.get("optimal_size_usdg")
+            if opt_size is None:
+                for q in run_quotes:
+                    if q.get("optimal_size_usdg") is not None:
+                        opt_size = q["optimal_size_usdg"]
+                        break
+
+            size_tag = classify_opportunity_size_grid(opt_size)
+
             flags: List[str] = []
             if is_stale:
                 flags.append("STALE_PERSISTENT")
             if hook_flag is not None:
                 flags.append(hook_flag)
+            if size_tag == "GRID_SATURATED":
+                flags.append("GRID_SATURATED")
+            elif size_tag == "SIZE_UNKNOWN":
+                flags.append("SIZE_UNKNOWN")
 
             unique_opportunities.append({
                 "pool_a": p_a,
@@ -394,16 +434,22 @@ def deduplicate_radar_episodes(
                 "hook_flag": hook_flag,
                 "hook_status_a": hook_st_a,
                 "hook_status_b": hook_st_b,
+                "optimal_size_usdg": opt_size,
+                "size_flag": size_tag,
+                "is_grid_saturated": (size_tag == "GRID_SATURATED"),
+                "is_size_unknown": (size_tag == "SIZE_UNKNOWN"),
             })
 
     unique_opportunities.sort(key=lambda opp: opp["net_profit_usdg"], reverse=True)
 
     # Bucketing
-    headline_opps = [o for o in unique_opportunities if not o["flags"]]
+    headline_opps = [o for o in unique_opportunities if not any(f in HEADLINE_EXCLUDE_FLAGS for f in o["flags"])]
     hook_risk_opps = [o for o in unique_opportunities if "HOOK_RISK" in o["flags"]]
     unknown_hooks_opps = [o for o in unique_opportunities if "UNKNOWN_HOOKS" in o["flags"]]
     stale_opps = [o for o in unique_opportunities if "STALE_PERSISTENT" in o["flags"]]
-    flagged_opps = [o for o in unique_opportunities if o["flags"]]
+    grid_saturated_opps = [o for o in unique_opportunities if "GRID_SATURATED" in o["flags"]]
+    size_unknown_opps = [o for o in unique_opportunities if "SIZE_UNKNOWN" in o["flags"]]
+    flagged_opps = [o for o in unique_opportunities if any(f in HEADLINE_EXCLUDE_FLAGS for f in o["flags"])]
 
     def _bucket_stats(opp_list: List[Dict[str, Any]]) -> Dict[str, Any]:
         profits = [o["net_profit_usdg"] for o in opp_list]
@@ -483,6 +529,10 @@ def deduplicate_radar_episodes(
                 "unknown_hooks_sum_usdg": 0.0,
                 "stale_persistent_count": 0,
                 "stale_persistent_sum_usdg": 0.0,
+                "grid_saturated_count": 0,
+                "grid_saturated_sum_usdg": 0.0,
+                "size_unknown_count": 0,
+                "size_unknown_sum_usdg": 0.0,
             }
         d = days_data[day_str]
         d["reports_count"] += 1
@@ -513,11 +563,15 @@ def deduplicate_radar_episodes(
                 "unknown_hooks_sum_usdg": 0.0,
                 "stale_persistent_count": 0,
                 "stale_persistent_sum_usdg": 0.0,
+                "grid_saturated_count": 0,
+                "grid_saturated_sum_usdg": 0.0,
+                "size_unknown_count": 0,
+                "size_unknown_sum_usdg": 0.0,
             }
         d = days_data[day_str]
         d["unique_opp_count"] += 1
         d["unique_opp_sum_usdg"] += o["net_profit_usdg"]
-        if not o["flags"]:
+        if not any(f in HEADLINE_EXCLUDE_FLAGS for f in o["flags"]):
             d["headline_count"] += 1
             d["headline_sum_usdg"] += o["net_profit_usdg"]
         if "HOOK_RISK" in o["flags"]:
@@ -529,6 +583,12 @@ def deduplicate_radar_episodes(
         if "STALE_PERSISTENT" in o["flags"]:
             d["stale_persistent_count"] += 1
             d["stale_persistent_sum_usdg"] += o["net_profit_usdg"]
+        if "GRID_SATURATED" in o["flags"]:
+            d["grid_saturated_count"] += 1
+            d["grid_saturated_sum_usdg"] += o["net_profit_usdg"]
+        if "SIZE_UNKNOWN" in o["flags"]:
+            d["size_unknown_count"] += 1
+            d["size_unknown_sum_usdg"] += o["net_profit_usdg"]
 
     per_day_table = [
         {
@@ -547,6 +607,10 @@ def deduplicate_radar_episodes(
             "unknown_hooks_sum_usdg": round(d["unknown_hooks_sum_usdg"], 6),
             "stale_persistent_count": d["stale_persistent_count"],
             "stale_persistent_sum_usdg": round(d["stale_persistent_sum_usdg"], 6),
+            "grid_saturated_count": d.get("grid_saturated_count", 0),
+            "grid_saturated_sum_usdg": round(d.get("grid_saturated_sum_usdg", 0.0), 6),
+            "size_unknown_count": d.get("size_unknown_count", 0),
+            "size_unknown_sum_usdg": round(d.get("size_unknown_sum_usdg", 0.0), 6),
         }
         for d in sorted(days_data.values(), key=lambda x: x["day_utc"])
     ]
@@ -565,11 +629,16 @@ def deduplicate_radar_episodes(
             "hook_risk": _bucket_stats(hook_risk_opps),
             "unknown_hooks": _bucket_stats(unknown_hooks_opps),
             "stale_persistent": _bucket_stats(stale_opps),
-            "hook_risk_only": _bucket_stats([o for o in unique_opportunities if o["flags"] == ["HOOK_RISK"]]),
-            "stale_only": _bucket_stats([o for o in unique_opportunities if o["flags"] == ["STALE_PERSISTENT"]]),
-            "unknown_hooks_only": _bucket_stats([o for o in unique_opportunities if o["flags"] == ["UNKNOWN_HOOKS"]]),
+            "grid_saturated": _bucket_stats(grid_saturated_opps),
+            "size_unknown": _bucket_stats(size_unknown_opps),
+            "hook_risk_only": _bucket_stats([o for o in unique_opportunities if set(o["flags"]) - {"SIZE_UNKNOWN"} == {"HOOK_RISK"}]),
+            "stale_only": _bucket_stats([o for o in unique_opportunities if set(o["flags"]) - {"SIZE_UNKNOWN"} == {"STALE_PERSISTENT"}]),
+            "unknown_hooks_only": _bucket_stats([o for o in unique_opportunities if set(o["flags"]) - {"SIZE_UNKNOWN"} == {"UNKNOWN_HOOKS"}]),
+            "grid_saturated_only": _bucket_stats([o for o in unique_opportunities if set(o["flags"]) - {"SIZE_UNKNOWN"} == {"GRID_SATURATED"}]),
             "hook_risk_and_stale": _bucket_stats([o for o in unique_opportunities if "HOOK_RISK" in o["flags"] and "STALE_PERSISTENT" in o["flags"]]),
             "unknown_hooks_and_stale": _bucket_stats([o for o in unique_opportunities if "UNKNOWN_HOOKS" in o["flags"] and "STALE_PERSISTENT" in o["flags"]]),
+            "grid_saturated_and_hook_risk": _bucket_stats([o for o in unique_opportunities if "GRID_SATURATED" in o["flags"] and "HOOK_RISK" in o["flags"]]),
+            "grid_saturated_and_stale": _bucket_stats([o for o in unique_opportunities if "GRID_SATURATED" in o["flags"] and "STALE_PERSISTENT" in o["flags"]]),
         },
         "concentration": {
             "top1_share": round(top1_share, 4) if top1_share is not None else None,
@@ -642,6 +711,10 @@ def build_radar_rollup(
             "sorted by timestamp_utc are grouped by report index. Consecutive report "
             "indices (gap <= 1) collapse into a single opportunity valued at MAX(net_profit_usdg)."
         ),
+        "size_unknown_rule": (
+            "Older-schema entries lacking optimal_size_usdg are marked SIZE_UNKNOWN "
+            "(reported in separate bucket, not silently dropped, not excluded from headline)."
+        ),
         "raw_totals": stats["raw_totals"],
         "unique_opportunities_total": stats["unique_opportunities_total"],
         "headline_unflagged": stats["headline_unflagged"],
@@ -690,6 +763,8 @@ def render_markdown(rollup: Dict[str, Any]) -> str:
         f"- STALE_PERSISTENT 判据：连续 >= {rollup.get('stale_k', 3)} 份报告间 |Δpeak_excess_bps| < {rollup.get('stale_eps_bps', 1.0)} bps",
         "- HOOK_RISK 判据：任一腿为 Uniswap V4 池且注册表 hooks != 0x0",
         "- UNKNOWN_HOOKS 判据：任一腿为 Uniswap V4 池但无注册表或缺失 hooks 字段",
+        f"- GRID_SATURATED 判据：最优规模等于网格上限（{GRID_MAX_USDG:,.0f} USDG，相对容差 1e-6），真实最优点可能更高且报价存疑，Headline 予以剔除",
+        "- SIZE_UNKNOWN 规则：旧 schema 记录缺少 optimal_size_usdg 标记为 SIZE_UNKNOWN（独立分桶报告，不静默丢弃，不从 Headline 剔除）",
         "",
         "## 2. 原始报告 vs 去重独立机会 对比表",
         "",
@@ -709,13 +784,18 @@ def render_markdown(rollup: Dict[str, Any]) -> str:
     buckets_to_display = [
         ("Headline（无风险标记）", headline),
         ("所有被标记机会（All Flagged）", flagged.get("all_flagged", {})),
+        ("含 GRID_SATURATED（网格达上限）", flagged.get("grid_saturated", {})),
+        ("含 SIZE_UNKNOWN（旧schema缺少规模）", flagged.get("size_unknown", {})),
         ("含 HOOK_RISK（任意腿 hooks!=0）", flagged.get("hook_risk", {})),
         ("含 UNKNOWN_HOOKS（V4 hooks未知）", flagged.get("unknown_hooks", {})),
         ("含 STALE_PERSISTENT（持续钝化）", flagged.get("stale_persistent", {})),
+        ("纯 GRID_SATURATED 独占", flagged.get("grid_saturated_only", {})),
         ("纯 HOOK_RISK 独占", flagged.get("hook_risk_only", {})),
         ("纯 STALE_PERSISTENT 独占", flagged.get("stale_only", {})),
         ("HOOK_RISK + STALE 复合", flagged.get("hook_risk_and_stale", {})),
         ("UNKNOWN_HOOKS + STALE 复合", flagged.get("unknown_hooks_and_stale", {})),
+        ("GRID_SATURATED + HOOK_RISK 复合", flagged.get("grid_saturated_and_hook_risk", {})),
+        ("GRID_SATURATED + STALE 复合", flagged.get("grid_saturated_and_stale", {})),
     ]
 
     for label, b in buckets_to_display:
