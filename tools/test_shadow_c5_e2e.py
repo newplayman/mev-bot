@@ -32,6 +32,7 @@ import pytest
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR
 from tools.rh_tax_probe_cache import _empty_cache, put_tax_result, save_cache_atomic
 from tools.shadow import daily_report, sensitivity
+from tools.shadow import pipeline as pipeline_mod
 from tools.shadow.pipeline import PipelineConfig, SignalPipeline
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter
 
@@ -80,6 +81,38 @@ def _stub_quoter_bytecode(monkeypatch):
     monkeypatch.setattr("tools.shadow.quote.get_quoter_bytecode", lambda *_a, **_kw: "0x600160015b")
 
 
+def _freeze_wall_clock(monkeypatch) -> None:
+    """Pins tools.shadow.pipeline's time.time()/time.time_ns() to a single
+    fixed instant for the rest of the test.
+
+    Root cause of the observed CI flake (assert 'STILL_OPEN' == 'WIN',
+    tools/test_shadow_c5_e2e.py::test_c5_end_to_end_pipeline_to_sensitivity_and_daily_report):
+    this test's block-arrival timeline (on_new_head/_sync_log fed via
+    ns_at(), all synthetic offsets from one time.monotonic_ns() anchor --
+    zero REAL wall-clock time actually elapses between them) is compared
+    against SignalPipeline._try_signal's quote_completed_at, which is a
+    genuine `time.time()` call (pipeline.py) capturing whatever REAL
+    wall-clock instant this process happens to reach that line at --
+    correct and required for live trading (an order's own submit-timing
+    estimate must reflect how long this process really took to quote it),
+    but NOT tied to the synthetic ns_at() timeline this test built. Under
+    normal/idle conditions that gap is sub-millisecond and invisible; under
+    CI scheduling jitter/GC pauses it can exceed the ~38ms margin between
+    the 12ms submit-latency assumption and the next synthetic block
+    arrival (+50ms), silently pushing the WIN order's estimated submit
+    block past every recorded arrival -> estimate_submit_block() returns
+    None -> the watch stays "deferred" -> STILL_OPEN instead of WIN. This
+    is a test-only timing assumption, not a live-pipeline bug: freezing
+    time.time()/time.time_ns() to one fixed instant (matching the test's
+    own "quoted at ~t=0" intent, see comments below) makes the SUT's own
+    wall-clock capture immune to real host speed, without touching any
+    assertion.
+    """
+    frozen_wall = time.time()
+    monkeypatch.setattr(pipeline_mod.time, "time", lambda: frozen_wall)
+    monkeypatch.setattr(pipeline_mod.time, "time_ns", lambda: int(frozen_wall * 1e9))
+
+
 def _build_tax_cache(pools: List[str]) -> Dict[str, Any]:
     cache = _empty_cache()
     for pool in pools:
@@ -90,7 +123,8 @@ def _build_tax_cache(pools: List[str]) -> Dict[str, Any]:
     return cache
 
 
-def test_c5_end_to_end_pipeline_to_sensitivity_and_daily_report(tmp_path: Path):
+def test_c5_end_to_end_pipeline_to_sensitivity_and_daily_report(tmp_path: Path, monkeypatch):
+    _freeze_wall_clock(monkeypatch)
     run_dir = tmp_path / "shadow_run"
     run_dir.mkdir()
     out_path = run_dir / "shadow_orders.jsonl"
@@ -232,6 +266,87 @@ def test_c5_end_to_end_pipeline_to_sensitivity_and_daily_report(tmp_path: Path):
     sources = {a["source"] for a in arrivals}
     assert "logs" in sources
     assert "block_clock" in sources
+
+
+def test_c5_end_to_end_verdict_is_immune_to_real_wall_clock_jitter(tmp_path: Path, monkeypatch):
+    """Regression test for the CI flake seen in run 36430283358
+    (assert 'STILL_OPEN' == 'WIN' in the test above): reproduces the exact
+    mechanism -- a real (not synthetic-ns_at) wall-clock delay landing
+    between the LOSE scenario and the WIN scenario's quote -- and asserts
+    the verdict is unaffected once time.time()/time.time_ns() are frozen
+    via _freeze_wall_clock. Before that helper existed, this same
+    real-time.sleep(0.1) injection reliably flipped the WIN order's verdict
+    to STILL_OPEN (verified locally against the pre-fix test body), because
+    quote_completed_at_utc = time.time() [tools/shadow/pipeline.py] would
+    land ~100ms after the synthetic block-arrival timeline's last known
+    point (block 205, recorded at anchor+0.2s), pushing
+    estimate_submit_block() [tools/shadow/pipeline.py:827] past every
+    recorded arrival -> None -> the watch stays deferred -> STILL_OPEN.
+    """
+    _freeze_wall_clock(monkeypatch)
+    run_dir = tmp_path / "shadow_run_jitter"
+    run_dir.mkdir()
+    out_path = run_dir / "shadow_orders.jsonl"
+    closing_out_path = run_dir / "shadow_orders.live_reconcile.jsonl"
+    block_arrivals_path = run_dir / "block_arrivals.jsonl"
+
+    factory = "0x" + "f1" * 20
+    v2_fee_table = {factory: {"fee_numerator": 5, "fee_denominator": 10_000, "source": "test", "verified": True}}
+    pool_cheap_lose = "0x" + "c1" * 20
+    pool_exp_lose = "0x" + "e1" * 20
+    pool_cheap_win = "0x" + "c2" * 20
+    pool_exp_win = "0x" + "e2" * 20
+    watchlist = {
+        pool_cheap_lose: _v2_meta(pool_cheap_lose, factory), pool_exp_lose: _v2_meta(pool_exp_lose, factory),
+        pool_cheap_win: _v2_meta(pool_cheap_win, factory, tok_quote=USDC_ADDR),
+        pool_exp_win: _v2_meta(pool_exp_win, factory, tok_quote=USDC_ADDR),
+    }
+    tax_cache = _build_tax_cache([pool_cheap_lose, pool_exp_lose, pool_cheap_win, pool_exp_win])
+
+    config = PipelineConfig(
+        eth_price_usd=2000.0, base_fee_wei=1, run_mode="live", run_id="e2e_jitter_test",
+        min_net_profit_usd=0.0, v2_fee_table=v2_fee_table, tax_probe_cache=tax_cache,
+        fetch_closing_tx_sender=False, market_refs_refresh_interval_seconds=0.0,
+        closing_horizon_blocks=600, block_arrivals_jsonl_path=block_arrivals_path,
+    )
+    client = _FakeClient()
+    writer = AtomicRotatingJsonlWriter(out_path)
+    pipeline = SignalPipeline(
+        watchlist=watchlist, client=client, writer=writer, config=config, closing_out_path=closing_out_path,
+    )
+
+    anchor_ns = time.monotonic_ns()
+
+    def ns_at(seconds_from_anchor: float) -> int:
+        return anchor_ns + int(seconds_from_anchor * 1e9)
+
+    pipeline.handle_log(_sync_log(pool_cheap_lose, 100, 10 * 10**18, 20_000 * 10**6, "0xa1"), ns_at(0.0))
+    pipeline.handle_log(_sync_log(pool_exp_lose, 100, 10 * 10**18, 20_200 * 10**6, "0xb1"), ns_at(0.0))
+
+    # A REAL wall-clock delay (not a synthetic ns_at() offset) landing right
+    # before the WIN scenario's quote completes -- this is exactly what CI
+    # scheduling jitter/GC pauses inject nondeterministically. With the
+    # wall clock frozen, this has zero effect on quote_completed_at_utc.
+    time.sleep(0.1)
+
+    orders2 = pipeline.handle_log(_sync_log(pool_cheap_win, 200, 10 * 10**18, 20_000 * 10**6, "0xa2"), ns_at(0.0))
+    orders2 = pipeline.handle_log(_sync_log(pool_exp_win, 200, 10 * 10**18, 20_200 * 10**6, "0xb2"), ns_at(0.0))
+    assert len(orders2) == 1
+
+    pipeline.on_new_head(101, ns_at(0.005))
+    pipeline.on_new_head(102, ns_at(0.05))
+    pipeline.handle_log(_sync_log(pool_exp_lose, 101, 10 * 10**18, 20_000 * 10**6, "0xc1"), ns_at(0.005))
+    pipeline.on_new_head(205, ns_at(0.2))
+    pipeline.handle_log(_sync_log(pool_exp_win, 205, 10 * 10**18, 20_000 * 10**6, "0xc2"), ns_at(0.2))
+
+    pipeline.finalize_all_remaining(reason="test run ended")
+    writer.close()
+    pipeline.close()
+
+    closing_records = [json.loads(line) for line in closing_out_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    verdicts_by_target_block = {r["target_block"]: r["verdict"] for r in closing_records}
+    assert verdicts_by_target_block[100] == "LOSE"
+    assert verdicts_by_target_block[200] == "WIN"
 
 
 def test_c5_end_to_end_lag_at_quote_known_makes_a_valid_sample(tmp_path: Path):
