@@ -85,7 +85,7 @@ from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
-from tools.shadow.local_state import LocalStateStore  # noqa: E402
+from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.quote import (  # noqa: E402
     DEFAULT_MEDIAN_GAS_USED, QuoteResult, lookup_cached_tax_status, quote_signal,
 )
@@ -267,6 +267,48 @@ def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, st
         pair = (min(t0, t1), max(t0, t1))
         pair_to_pools.setdefault(pair, []).append(key)
     return pair_to_pools
+
+
+def pool_venue_label(meta: Optional[Dict[str, Any]]) -> str:
+    """
+    Returns the venue label for a pool's metadata: 'v2', 'v3', 'v4', or 'v4h'
+    (if V4 with non-zero hooks address via tools.shadow.local_state.v4_hooks_nonzero),
+    or 'unknown' if metadata is absent.
+    """
+    if not meta:
+        return "unknown"
+    venue_str = str(meta.get("venue") or meta.get("venue_cheap") or meta.get("venue_expensive") or "").strip().lower()
+    if meta.get("is_v4") or "v4" in venue_str:
+        if v4_hooks_nonzero(meta):
+            return "v4h"
+        return "v4"
+    if meta.get("is_v3") or "v3" in venue_str:
+        return "v3"
+    if "v2" in venue_str:
+        return "v2"
+    if venue_str == "unknown":
+        return "unknown"
+    return "v2"
+
+
+def pool_type_bucket_for_pair(
+    meta_a: Optional[Dict[str, Any]],
+    meta_b: Optional[Dict[str, Any]],
+) -> str:
+    """
+    Computes the pool-type pair bucket label (e.g. 'v2/v3', 'v3/v4', 'v2/v4h'),
+    sorting the two legs' venue labels exactly as tools/shadow/sensitivity.py
+    pool_type_bucket sorts venues, with 'v4h' tagging V4 pools whose hooks
+    address is non-zero (via tools.shadow.local_state.v4_hooks_nonzero).
+    """
+    venues = sorted([pool_venue_label(meta_a), pool_venue_label(meta_b)])
+    return "/".join(venues)
+
+
+def utc_hour_key(ts: Optional[float] = None) -> str:
+    """Returns the UTC hour string in 'YYYY-MM-DDTHH' format."""
+    t = time.time() if ts is None else ts
+    return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H")
 
 
 def pair_is_priceable(pair: Tuple[str, str]) -> bool:
@@ -725,6 +767,13 @@ class PipelineStats:
     stats_snapshot_write_errors: int = 0
     # R20: transfer-tax cache visibility flag -- True if cache file missing or empty
     tax_cache_missing_or_empty: bool = False
+    # R20 drop counters & selection bias tracking
+    signals_detected_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_type: Dict[str, int] = field(default_factory=dict)
+    orders_written_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_hour: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_hour: Dict[str, int] = field(default_factory=dict)
 
 
 class BlockLocalTimeTable:
@@ -2077,6 +2126,8 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        st_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_a, meta_expensive=meta_b)
+        self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
         # R19-RU: mark (and count) a signal detected while market refs were
         # still unknown -- see PipelineStats.signals_warmup's docstring. Set
         # BEFORE the on_signal callback / unpriced-pair check below so every
@@ -2326,6 +2377,10 @@ class SignalPipeline:
             lag_at_quote_gate = self._compute_lag(signal.block_number)
             if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
@@ -2346,6 +2401,10 @@ class SignalPipeline:
                     self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
                 except queue.Full:
                     self.stats.signals_dropped_queue_full += 1
+                    b_qf = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                    self.stats.signals_dropped_queue_full_by_type[b_qf] = self.stats.signals_dropped_queue_full_by_type.get(b_qf, 0) + 1
+                    hr_qf = utc_hour_key()
+                    self.stats.signals_dropped_queue_full_by_hour[hr_qf] = self.stats.signals_dropped_queue_full_by_hour.get(hr_qf, 0) + 1
                     logger.warning("shadow quote queue full (maxsize=%s) -- signal dropped, not quoted",
                                    self.config.quote_queue_maxsize)
                 return None  # result (if any) surfaces later via pump_quote_results()
@@ -2382,6 +2441,13 @@ class SignalPipeline:
     def _compute_lag(self, block_number: int) -> Optional[int]:
         head = self._current_feed_head()
         return (head - block_number) if head is not None else None
+
+    def _signal_pool_type_bucket(
+        self, signal: Any, meta_cheap: Optional[Dict[str, Any]] = None, meta_expensive: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        mc = meta_cheap if meta_cheap is not None else self.watchlist.get(getattr(signal, "pool_cheap", ""))
+        me = meta_expensive if meta_expensive is not None else self.watchlist.get(getattr(signal, "pool_expensive", ""))
+        return pool_type_bucket_for_pair(mc, me)
 
     def _write_signal_jsonl(self, signal: Any, status: str, **extra: Any) -> None:
         if self._signals_fh is None:
@@ -2500,6 +2566,10 @@ class SignalPipeline:
             if item[0] == "STALE":
                 _, job, lag_at_dequeue = item
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     job.signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
@@ -2778,6 +2848,8 @@ class SignalPipeline:
 
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+        ord_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.orders_written_by_type[ord_bucket] = self.stats.orders_written_by_type.get(ord_bucket, 0) + 1
         if order.tax_status == "KNOWN":
             self.stats.orders_tax_status_known += 1
         else:
