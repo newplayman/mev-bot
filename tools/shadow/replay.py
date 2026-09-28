@@ -39,6 +39,7 @@ from tools.shadow.pool_watchlist import build_watchlist  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
+from tools.segment_io import iter_segment_files, open_segment_text, resolve_segment_path  # noqa: E402
 
 
 def iter_get_logs_responses(raw_dir: Path) -> Iterator[Tuple[Optional[str], int, list]]:
@@ -46,14 +47,19 @@ def iter_get_logs_responses(raw_dir: Path) -> Iterator[Tuple[Optional[str], int,
     manifest_path = raw_dir / "MANIFEST.json"
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        segment_files = [raw_dir / seg["file_name"] for seg in manifest if seg.get("sealed")]
+        segment_files = []
+        for seg in manifest:
+            if seg.get("sealed"):
+                resolved = resolve_segment_path(raw_dir, seg["file_name"])
+                if resolved:
+                    segment_files.append(resolved)
     else:
-        segment_files = sorted(raw_dir.glob("segment_*.jsonl"))
+        segment_files = iter_segment_files(raw_dir)
 
     for seg_path in segment_files:
         if not seg_path.exists():
             continue
-        with open(seg_path, "r", encoding="utf-8") as f:
+        with open_segment_text(seg_path, "r", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -199,7 +205,7 @@ def run_replay(
     segments_processed = 0
     try:
         for raw_dir in dirs:
-            segments_processed += len(list(raw_dir.glob("segment_*.jsonl")))
+            segments_processed += len(iter_segment_files(raw_dir))
             for received_utc, received_ns, logs in iter_get_logs_responses(raw_dir):
                 responses_read += 1
                 if first_received_utc is None:

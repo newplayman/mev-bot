@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 from Crypto.Hash import keccak
 from tools.alchemy_audit_client import AlchemyAuditClient
 from tools.solc_resolver import resolve_solc
+from tools.segment_io import iter_segment_files, open_segment_text
 
 RAW_DIR = ROOT / "data" / "raw_capture"
 REGISTRY_FILE = ROOT / "data" / "pool_registry.json"
@@ -498,12 +499,16 @@ def execute_h4_verification() -> Dict[str, Any]:
     tvl_c5a0 = usdg_res + weth_res * pool_price
 
     # Scan swap count in raw capture
-    files = sorted(glob.glob(str(RAW_DIR / "*" / "segment_*.jsonl")))
+    files = []
+    if RAW_DIR.is_dir():
+        for r_dir in sorted(RAW_DIR.iterdir()):
+            if r_dir.is_dir():
+                files.extend(iter_segment_files(r_dir))
     swap_count_c5a0 = 0
     first_b = None
     last_b = None
     for fpath in files:
-        with open(fpath, "r", encoding="utf-8") as fp:
+        with open_segment_text(fpath) as fp:
             for line in fp:
                 if POOL_THIN_OBSERVATION in line.lower():
                     try:

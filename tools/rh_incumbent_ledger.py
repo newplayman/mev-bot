@@ -33,6 +33,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.segment_io import iter_segment_files, open_segment_text
 CHAIN_ID = 4663
 
 DEFAULT_RAW_DIR = ROOT / "data" / "raw_capture"
@@ -348,13 +350,17 @@ def correlate_arbs_with_episodes(
 
 def ingest_from_raw_segments(raw_dir: Path) -> List[Dict[str, Any]]:
     tx_map: Dict[str, Any] = {}
-    seg_files = sorted(raw_dir.glob("overnight-*/segment_*.jsonl"))
-    if not seg_files:
-        seg_files = sorted(raw_dir.glob("segment_*.jsonl"))
+    seg_files: List[Path] = []
+    if raw_dir.exists():
+        for r_sub in sorted(raw_dir.glob("overnight-*")):
+            if r_sub.is_dir():
+                seg_files.extend(iter_segment_files(r_sub))
+        if not seg_files:
+            seg_files = iter_segment_files(raw_dir)
 
     print(f"[T5] Ingesting authentic F1 transaction logs from {len(seg_files)} segments...")
     for sf in seg_files[:35]:
-        with open(sf, "r", encoding="utf-8") as fp:
+        with open_segment_text(sf, "r", encoding="utf-8") as fp:
             for line in fp:
                 if not line.strip():
                     continue

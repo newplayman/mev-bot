@@ -43,6 +43,7 @@ def compute_sha256(file_path: Path) -> str:
 
 
 from tools.topic_categories import load_topics_and_categories
+from tools.segment_io import iter_segment_files, open_segment_text, compute_uncompressed_sha256
 
 
 def load_topics_config(topics_path: Path) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
@@ -132,16 +133,18 @@ def run_diagnostics(
     for r in target_runs:
         r_dir = raw_capture_dir / r
         if r_dir.exists():
-            segment_files.extend(sorted(r_dir.glob("segment_*.jsonl")))
+            segment_files.extend(iter_segment_files(r_dir))
 
     if not segment_files and raw_capture_dir.exists():
-        segment_files = sorted(raw_capture_dir.glob("overnight-*/segment_*.jsonl"))
+        for r_dir in sorted(raw_capture_dir.glob("overnight-*")):
+            if r_dir.is_dir():
+                segment_files.extend(iter_segment_files(r_dir))
 
     print(f"[*] Found {len(segment_files)} capture segment files in {raw_capture_dir}")
 
     input_manifest: List[Dict[str, Any]] = []
     for fpath in segment_files:
-        sha = compute_sha256(fpath)
+        sha = compute_uncompressed_sha256(fpath) if fpath.name.endswith(".gz") else compute_sha256(fpath)
         sz = fpath.stat().st_size
         input_manifest.append({
             "path": str(fpath),
@@ -182,7 +185,7 @@ def run_diagnostics(
         f_size = fpath.stat().st_size
         total_bytes += f_size
 
-        with open(fpath, "r", encoding="utf-8") as sf:
+        with open_segment_text(fpath) as sf:
             for line in sf:
                 if not line.strip():
                     continue

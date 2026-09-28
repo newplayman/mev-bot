@@ -31,6 +31,21 @@ try:
 except ImportError:  # executed as a script / imported with tools/ on sys.path
     from topic_categories import load_topics_and_categories, classify_topic_key
 
+try:
+    from tools.segment_io import (
+        compute_uncompressed_sha256,
+        find_run_segments_with_duplicates,
+        normalized_segment_key,
+        open_segment_text,
+    )
+except ImportError:
+    from segment_io import (
+        compute_uncompressed_sha256,
+        find_run_segments_with_duplicates,
+        normalized_segment_key,
+        open_segment_text,
+    )
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LOCAL_RAW = ROOT / "data" / "raw_capture"
 DEFAULT_WORKSPACE_RAW = ROOT / "data" / "raw_capture"
@@ -45,17 +60,13 @@ _SHA256_CACHE: Dict[Tuple[str, float, int], str] = {}
 
 
 def compute_file_sha256(path: Path) -> str:
-    """Computes standard sha256 hex digest for a file, cached by (path, mtime, size)."""
+    """Computes standard sha256 hex digest for a file (over decompressed bytes if .gz), cached by (path, mtime, size)."""
     stat = path.stat()
     cache_key = (str(path.resolve()), stat.st_mtime, stat.st_size)
     if cache_key in _SHA256_CACHE:
         return _SHA256_CACHE[cache_key]
 
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while chunk := f.read(65536):
-            h.update(chunk)
-    digest = "0x" + h.hexdigest()
+    digest = compute_uncompressed_sha256(path)
     _SHA256_CACHE[cache_key] = digest
     return digest
 
@@ -151,9 +162,12 @@ def resolve_raw_dir(
 
 def scan_raw_capture(
     raw_dir: Path,
+    stats: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[Tuple[int, int]], List[Dict[str, Any]]]:
     """
-    Scans all segment_*.jsonl files in raw_dir subdirectories.
+    Scans all segment_*.jsonl and segment_*.jsonl.gz files in raw_dir subdirectories.
+    When both X.jsonl and X.jsonl.gz exist, counts once (prefers .jsonl) and records duplicate.
+    Computes uncompressed sha256. Corrupt files surface as segment errors.
     Returns:
       intervals: list of (from_block, to_block)
       manifest_entries: list of file metadata dicts
@@ -161,44 +175,99 @@ def scan_raw_capture(
     intervals: List[Tuple[int, int]] = []
     manifest_entries: List[Dict[str, Any]] = []
 
+    if stats is not None:
+        stats.setdefault("duplicate_segment_forms", 0)
+        stats.setdefault("segment_errors", [])
+
     if not raw_dir.exists():
         return intervals, manifest_entries
 
     run_dirs = sorted([d for d in raw_dir.iterdir() if d.is_dir()])
 
     for run_dir in run_dirs:
-        segment_files = sorted(run_dir.glob("segment_*.jsonl"))
+        segment_files, dup_count = find_run_segments_with_duplicates(
+            run_dir, prefer_uncompressed=True
+        )
+        if stats is not None:
+            stats["duplicate_segment_forms"] += dup_count
+
+        # Check for MANIFEST.json to verify sha256 consistency if available
+        manifest_map: Dict[str, Any] = {}
+        manifest_path = run_dir / "MANIFEST.json"
+        if manifest_path.is_file():
+            try:
+                with open(manifest_path, "r", encoding="utf-8") as mf:
+                    mf_entries = json.load(mf)
+                    if isinstance(mf_entries, list):
+                        for m_item in mf_entries:
+                            if isinstance(m_item, dict):
+                                fn = m_item.get("file_name")
+                                if fn:
+                                    manifest_map[normalized_segment_key(fn)] = m_item
+            except Exception:
+                pass
+
         for seg_file in segment_files:
-            file_sha = compute_file_sha256(seg_file)
             file_size = seg_file.stat().st_size
             rec_count = 0
             log_records = 0
+            file_sha = None
+            seg_error: Optional[str] = None
 
-            with open(seg_file, "r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    line_str = line.strip()
-                    if not line_str:
-                        continue
-                    rec_count += 1
-                    try:
-                        record = json.loads(line_str)
-                    except Exception:
-                        continue
+            try:
+                file_sha = compute_file_sha256(seg_file)
+            except Exception as exc:
+                seg_error = f"Checksum / decompression error: {exc}"
 
-                    if record.get("method") == "eth_getLogs":
-                        iv = extract_log_interval(record)
-                        if iv is not None:
-                            intervals.append(iv)
-                            log_records += 1
+            norm_name = normalized_segment_key(seg_file.name)
+            if not seg_error and norm_name in manifest_map:
+                exp_entry = manifest_map[norm_name]
+                exp_sha = exp_entry.get("sha256")
+                if exp_sha and file_sha:
+                    clean_exp = exp_sha.lower() if exp_sha.startswith("0x") else ("0x" + exp_sha.lower())
+                    if file_sha.lower() != clean_exp:
+                        seg_error = f"Uncompressed sha256 mismatch against MANIFEST: {file_sha} != {clean_exp}"
+
+            if not seg_error:
+                try:
+                    with open_segment_text(seg_file, "r", encoding="utf-8", errors="replace") as f:
+                        for line in f:
+                            line_str = line.strip()
+                            if not line_str:
+                                continue
+                            rec_count += 1
+                            try:
+                                record = json.loads(line_str)
+                            except Exception:
+                                continue
+
+                            if record.get("method") == "eth_getLogs":
+                                iv = extract_log_interval(record)
+                                if iv is not None:
+                                    intervals.append(iv)
+                                    log_records += 1
+                except Exception as exc:
+                    seg_error = f"Read / decompression error: {exc}"
+
+            if seg_error:
+                err_dict = {
+                    "file_path": str(seg_file),
+                    "run_id": run_dir.name,
+                    "file_name": seg_file.name,
+                    "error": seg_error,
+                }
+                if stats is not None:
+                    stats["segment_errors"].append(err_dict)
 
             manifest_entries.append({
                 "file_path": str(seg_file),
                 "run_id": run_dir.name,
                 "file_name": seg_file.name,
                 "byte_size": file_size,
-                "sha256": file_sha,
+                "sha256": file_sha or "UNREADABLE",
                 "record_count": rec_count,
                 "eth_getlogs_count": log_records,
+                "error": seg_error,
             })
 
     return intervals, manifest_entries
@@ -216,16 +285,27 @@ def inspect_capture_integrity(
     resolved_raw = resolve_raw_dir(custom_raw_dir=raw_dir, workspace_root=workspace_root)
     out_path = output_file or DEFAULT_OUTPUT_FILE
 
-    intervals, manifest = scan_raw_capture(resolved_raw)
+    scan_stats: Dict[str, Any] = {
+        "duplicate_segment_forms": 0,
+        "segment_errors": [],
+    }
+    intervals, manifest = scan_raw_capture(resolved_raw, stats=scan_stats)
+    dup_counter = scan_stats["duplicate_segment_forms"]
+    segment_errors = scan_stats["segment_errors"]
 
     merged = merge_intervals(intervals)
 
     if not merged:
+        report_status = "SEGMENT_CORRUPTION_ERROR" if segment_errors else "DEGENERATE_NO_RAW_DATA"
         report: Dict[str, Any] = {
             "schema_version": "ats-capture-integrity/1.0",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "raw_capture_dir": str(resolved_raw),
-            "status": "DEGENERATE_NO_RAW_DATA",
+            "status": report_status,
+            "duplicate_segment_forms": dup_counter,
+            "DUPLICATE_SEGMENT_FORMS": dup_counter,
+            "segment_errors_count": len(segment_errors),
+            "segment_errors": segment_errors,
             "files_scanned_count": len(manifest),
             "eth_getlogs_records_count": 0,
             "earliest_block": None,
@@ -272,11 +352,16 @@ def inspect_capture_integrity(
         for s, e in merged
     ]
 
+    report_status = "SEGMENT_CORRUPTION_ERROR" if segment_errors else "VERIFIED_OFFLINE"
     report = {
         "schema_version": "ats-capture-integrity/1.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "raw_capture_dir": str(resolved_raw),
-        "status": "VERIFIED_OFFLINE",
+        "status": report_status,
+        "duplicate_segment_forms": dup_counter,
+        "DUPLICATE_SEGMENT_FORMS": dup_counter,
+        "segment_errors_count": len(segment_errors),
+        "segment_errors": segment_errors,
         "files_scanned_count": len(manifest),
         "eth_getlogs_records_count": len(intervals),
         "earliest_block": earliest,
@@ -348,6 +433,12 @@ def main() -> int:
         print(f"  Covered Blocks:     {report['total_covered_blocks']:,} blocks" if report['total_covered_blocks'] else "  Covered Blocks: 0")
         print(f"  Coverage:           {report['coverage_percentage']} ({report['covered_intervals_count']} intervals)")
         print(f"  Gaps Detected:      {report['gaps_count']} (total {report['total_gap_blocks']:,} blocks)" if report['total_gap_blocks'] else f"  Gaps Detected: {report['gaps_count']}")
+        if report.get("duplicate_segment_forms"):
+            print(f"  Duplicate Forms:    {report['duplicate_segment_forms']}")
+        if report.get("segment_errors_count"):
+            print(f"  Segment Errors:     {report['segment_errors_count']}")
+            for err in report["segment_errors"]:
+                print(f"    - {err['file_name']}: {err['error']}")
         if report["gaps"]:
             print("\n  Top Gaps (Earliest to Latest):")
             for g in report["gaps"][:10]:

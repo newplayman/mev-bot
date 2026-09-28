@@ -40,6 +40,10 @@ import tomllib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.segment_io import normalized_segment_key, open_segment_text
+
 # Ensure repository root and pydeps are on sys.path regardless of invocation CWD
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -1021,11 +1025,18 @@ def process_raw_logs_offline(
     # Pool swap observations: pool_addr -> list of (block_num, raw_ratio_token1_over_token0, tx_hash)
     pool_swap_observations: Dict[str, List[Tuple[int, float, str]]] = {}
 
-    segment_files = sorted(list(raw_dir.rglob("segment_*.jsonl"))) if raw_dir.exists() else []
+    all_candidates = sorted(list(raw_dir.rglob("segment_*.jsonl")) + list(raw_dir.rglob("segment_*.jsonl.gz"))) if raw_dir.exists() else []
+    seen_stems = set()
+    segment_files = []
+    for p in all_candidates:
+        nk = normalized_segment_key(p)
+        if nk not in seen_stems:
+            seen_stems.add(nk)
+            segment_files.append(p)
 
     for seg_path in segment_files:
         total_segments += 1
-        with open(seg_path, "r", encoding="utf-8") as f:
+        with open_segment_text(seg_path, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue

@@ -22,6 +22,11 @@ sys.path.insert(0, str(ROOT))
 
 from Crypto.Hash import keccak
 
+try:
+    from tools.segment_io import normalized_segment_key, open_segment_text
+except ImportError:
+    from segment_io import normalized_segment_key, open_segment_text
+
 CHAIN_ID = 4663
 MORPHO_BLUE_ADDRESS = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010".lower()
 DEFAULT_OUTPUT_FILE = ROOT / "reports" / "audit8" / "MORPHO_SCAN_SUMMARY.json"
@@ -51,8 +56,14 @@ def scan_raw_capture_for_morpho(raw_dir: Path) -> int:
     """Scans all raw capture segments for Morpho Blue contract logs."""
     hits = 0
     m_addr = MORPHO_BLUE_ADDRESS.lower()
-    for s_path in raw_dir.rglob("segment_*.jsonl"):
-        with open(s_path, "r", encoding="utf-8") as f:
+    all_segs = sorted(list(raw_dir.rglob("segment_*.jsonl")) + list(raw_dir.rglob("segment_*.jsonl.gz")))
+    seen_stems = set()
+    for s_path in all_segs:
+        norm_key = normalized_segment_key(s_path)
+        if norm_key in seen_stems:
+            continue
+        seen_stems.add(norm_key)
+        with open_segment_text(s_path, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue

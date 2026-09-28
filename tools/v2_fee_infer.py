@@ -23,6 +23,11 @@ try:
 except ImportError:
     keccak = None
 
+try:
+    from tools.segment_io import normalized_segment_key, open_segment_text
+except ImportError:
+    from segment_io import normalized_segment_key, open_segment_text
+
 
 def compute_keccak256_hex(signature_str: str) -> str:
     """Computes keccak-256 hash of an event signature string. Topic hashes must never be hardcoded."""
@@ -118,18 +123,26 @@ def scan_raw_captures(
     }
 
     file_list: List[Path] = []
+    seen_keys: Set[str] = set()
     for rdir in raw_dirs:
         if not rdir.exists():
             continue
-        if rdir.is_file() and rdir.suffix == ".jsonl":
-            file_list.append(rdir)
+        if rdir.is_file() and (rdir.name.endswith(".jsonl") or rdir.name.endswith(".jsonl.gz")):
+            nk = normalized_segment_key(str(rdir))
+            if nk not in seen_keys:
+                seen_keys.add(nk)
+                file_list.append(rdir)
         elif rdir.is_dir():
-            for p in sorted(rdir.rglob("*.jsonl")):
-                file_list.append(p)
+            candidates = sorted(list(rdir.rglob("*.jsonl")) + list(rdir.rglob("*.jsonl.gz")))
+            for p in candidates:
+                nk = normalized_segment_key(str(p))
+                if nk not in seen_keys:
+                    seen_keys.add(nk)
+                    file_list.append(p)
 
     for file_path in file_list:
         stats["raw_files_scanned"] += 1
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open_segment_text(file_path, "r", encoding="utf-8") as f:
             for line in f:
                 if "eth_getLogs" not in line:
                     continue

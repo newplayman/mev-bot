@@ -51,6 +51,7 @@ from tools.stock_arb_hourly import (
     refresh_stock_radar_report,
     scan_sealed_segments,
 )
+from tools.segment_io import iter_segment_files, normalized_segment_key
 from tools.stock_token_radar_engine import (
     OUTPUT_RADAR_REPORT,
     RAW_DIR,
@@ -271,23 +272,23 @@ def find_sealed_segments_for_backlog(
                             entries = json.load(mf)
                             for item in entries:
                                 fn = item.get("file_name") or (item.get("segment_id", "") + ".jsonl")
-                                manifest_map[fn] = item
+                                manifest_map[normalized_segment_key(fn)] = item
                     except Exception:
                         pass
-                for seg in sorted(run_dir.glob("segment_*.jsonl")):
+                for seg in iter_segment_files(run_dir):
                     if is_segment_sealed(seg, run_dir):
                         last_b = get_segment_last_block(seg)
                         if block_from is not None and last_b < block_from:
                             continue
-                        rel_p = str(seg.relative_to(raw_dir))
-                        meta = get_segment_meta(seg, manifest_map.get(seg.name))
+                        rel_p = normalized_segment_key(str(seg.relative_to(raw_dir)))
+                        meta = get_segment_meta(seg, manifest_map.get(normalized_segment_key(seg.name)))
                         sealed_segments.append((last_b, seg, rel_p, meta))
         else:
-            for seg in sorted(raw_dir.glob("segment_*.jsonl")):
+            for seg in iter_segment_files(raw_dir):
                 last_b = get_segment_last_block(seg)
                 if block_from is not None and last_b < block_from:
                     continue
-                rel_p = str(seg.relative_to(raw_dir))
+                rel_p = normalized_segment_key(str(seg.relative_to(raw_dir)))
                 meta = get_segment_meta(seg)
                 sealed_segments.append((last_b, seg, rel_p, meta))
 

@@ -12,6 +12,8 @@ from pathlib import Path
 from collections import Counter, defaultdict
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.segment_io import iter_segment_files, open_segment_text
 
 SWAP_TOPICS = {
     "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",  # univ3
@@ -23,14 +25,19 @@ SWAP_TOPICS = {
 
 def main():
     print("[+] Scanning data/raw_capture/ for multi-swap transactions...")
-    segment_files = sorted(glob(str(ROOT / "data" / "raw_capture" / "*" / "segment_*.jsonl")))
+    raw_dir = ROOT / "data" / "raw_capture"
+    segment_files = []
+    if raw_dir.is_dir():
+        for d in sorted(raw_dir.iterdir()):
+            if d.is_dir():
+                segment_files.extend(iter_segment_files(d))
     print(f"[+] Found {len(segment_files)} raw capture segment files.")
 
     tx_swaps = Counter()
     tx_meta = {}  # tx_hash -> {"block_number": b_num, "date": date_str, "swap_count": c}
 
     for idx, sf in enumerate(segment_files):
-        with open(sf, "r", encoding="utf-8") as f:
+        with open_segment_text(sf) as f:
             for line in f:
                 if not line.strip():
                     continue

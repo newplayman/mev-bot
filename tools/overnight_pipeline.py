@@ -28,6 +28,7 @@ from fractions import Fraction
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from tools.segment_io import iter_segment_files, open_segment_text, resolve_segment_path
 
 ATS_BIN = ROOT / "rust" / "target" / "debug" / "ats"
 CONFIG_FILE = ROOT / "config" / "rh-observation.live.toml"
@@ -191,7 +192,7 @@ def resolve_segments(report_dir: Path) -> list:
 
     for seg_dir in [DATA_DIR / window_name, DATA_DIR / "overnight" / window_name]:
         if seg_dir.exists():
-            files = sorted(seg_dir.glob("segment_*.jsonl"))
+            files = iter_segment_files(seg_dir)
             if files:
                 return [{"file_path": str(f), "sealed": True} for f in files]
 
@@ -234,17 +235,19 @@ def process_capture_segments(report_dir: Path) -> dict:
                 seg_file = cand
             elif (ROOT / cand).exists():
                 seg_file = ROOT / cand
+            elif Path(str(cand) + ".gz").exists():
+                seg_file = Path(str(cand) + ".gz")
         if seg_file is None and seg.get("file_name"):
             for cand_dir in [DATA_DIR / report_dir.name, DATA_DIR / "overnight" / report_dir.name]:
-                cand = cand_dir / seg["file_name"]
-                if cand.exists():
+                cand = resolve_segment_path(cand_dir, seg["file_name"])
+                if cand and cand.exists():
                     seg_file = cand
                     break
         if seg_file is None or not seg_file.exists():
             continue
 
         try:
-            with open(seg_file, "r", encoding="utf-8") as sf:
+            with open_segment_text(seg_file, "r", encoding="utf-8") as sf:
                 for line in sf:
                     line = line.strip()
                     if not line:
