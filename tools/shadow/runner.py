@@ -277,6 +277,14 @@ def main() -> None:
                     help="R20: how often an in-memory stats snapshot line is appended to "
                          "<--out's directory>/stats_snapshots.jsonl (default 300s; 0 disables). "
                          "Zero extra RPC, append mode.")
+    p.add_argument("--exclude-hooked-v4", action="store_true",
+                    help="R20: opt-in (default OFF -- behavior byte-identical when off). Removes V4 "
+                         "pools whose registry hooks field is a non-zero address from the watchlist, "
+                         "except pricing-reference pools (always kept, see "
+                         "tools/shadow/pool_watchlist.py's is_pricing_reference_pool). V4 pools with a "
+                         "missing/unknown hooks field are kept and counted separately "
+                         "(hooks_unknown_kept_count); see "
+                         "tools/shadow/pool_watchlist.py's prune_watchlist_exclude_hooked_v4.")
     add_governor_cli_arguments(p)
     args = p.parse_args()
 
@@ -295,10 +303,19 @@ def main() -> None:
     # drift apart from what this runner actually subscribes to.
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
+        exclude_hooked_v4=args.exclude_hooked_v4,
     )
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
     print(f"[*] watchlist: {watchlist_report}")
+    # R20: .get(..., 0) tolerates pre-R20 test doubles/mocks of
+    # build_runtime_watchlist (several existing tests monkeypatch it with a
+    # hand-built report dict) that don't carry these R20-added keys -- the
+    # real build_runtime_watchlist always sets them (see its own docstring).
+    print(f"[*] exclude_hooked_v4={args.exclude_hooked_v4} "
+          f"hooked_v4_removed={watchlist_report.get('hooked_v4_removed_count', 0)} "
+          f"hooks_unknown_kept={watchlist_report.get('hooks_unknown_kept_count', 0)} "
+          f"pricing_ref_hooked_kept={watchlist_report.get('pricing_ref_hooked_kept_count', 0)}")
 
     # R19-RU (Q1 review of PR #65): FAIL LOUD at startup, before opening any
     # connection, rather than silently running a whole session that can
