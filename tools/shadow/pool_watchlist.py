@@ -273,28 +273,43 @@ def _v4_hooks_field_status(meta: Dict[str, Any]) -> str:
     """
     R20 (--exclude-hooked-v4): classifies a V4 pool meta's registry 'hooks'
     field into one of three states:
-      - "zero": no hook -- the field is the zero address, "0x0", "", or "0",
-        the SAME zero-value convention tools.shadow.local_state.v4_hooks_nonzero
-        already uses (that helper is 2-way -- nonzero-or-not -- this one is
-        kept separate, as a 3-way classifier, rather than importing it, to
-        avoid pool_watchlist.py depending on tools.shadow.local_state).
-      - "unknown": the field is missing/None, or is not a well-formed hex
-        address -- callers MUST treat this conservatively (keep the pool),
-        it is not the same as "zero". This mirrors
-        tools.rh_radar_rollup.classify_v4_hook's own "UNKNOWN_HOOKS" case
-        (registry entry has no valid 'hooks' field) and
-        tools/shadow/gate_check.py's offline HOOK_UNKNOWN gating.
-      - "nonzero": a real, non-zero hook address.
+      - "zero": a well-formed hex value that parses to 0 (the zero address,
+        "0x0", "0", ...).
+      - "unknown": the field is missing/None, not a string, an empty/blank
+        string, or not parseable as hex -- callers MUST treat this
+        conservatively (keep the pool), it is NOT the same as "zero".
+      - "nonzero": a well-formed hex value that parses to a non-zero int.
+
+    This is a DELIBERATE, field-for-field mirror of
+    tools.rh_radar_rollup.classify_v4_hook's own hooks-field parsing (the
+    "reg_entry['hooks']" branch of that function, which is what
+    tools/shadow/gate_check.py's and tools/shadow/daily_report.py's offline
+    HOOK_RISK/HOOK_UNKNOWN tagging ultimately runs on the SAME pool_registry
+    rows) -- consistency with THAT function, not with
+    tools.shadow.local_state.v4_hooks_nonzero (a different existing
+    zero/nonzero classifier used for quoting-trust, not gate stats, and
+    which is NOT hooks-field-equivalent to classify_v4_hook: e.g. an empty
+    string "" is "zero" to v4_hooks_nonzero but UNKNOWN_HOOKS to
+    classify_v4_hook), is what matters here: whatever pool this function
+    calls "nonzero" (and therefore removes from the live watchlist) must be
+    the SAME pool classify_v4_hook calls "HOOK_RISK" (and therefore excludes
+    from S2 gate stats offline) -- otherwise a pool could be excluded live
+    but not offline-tagged, or vice versa, and the two tools' pool-level
+    hook-risk counts would silently drift apart. Kept as a separate
+    function (rather than importing classify_v4_hook) so pool_watchlist.py
+    does not depend on tools.rh_radar_rollup for this narrow parsing step;
+    it takes a raw hooks value instead of (pool_id, venue, registry) because
+    the caller already knows meta["is_v4"] is truthy.
     """
     hooks = meta.get("hooks")
-    if hooks is None:
+    if not isinstance(hooks, str) or not hooks.strip():
         return "unknown"
-    hooks_str = str(hooks).strip().lower()
-    if hooks_str in ("", "0", "0x0", "0x0000000000000000000000000000000000000000"):
-        return "zero"
-    if not hooks_str.startswith("0x") or len(hooks_str) < 3 or not all(c in "0123456789abcdef" for c in hooks_str[2:]):
+    hooks_str = hooks.strip().lower()
+    try:
+        val = int(hooks_str, 16)
+    except ValueError:
         return "unknown"
-    return "nonzero"
+    return "zero" if val == 0 else "nonzero"
 
 
 def prune_watchlist_exclude_hooked_v4(

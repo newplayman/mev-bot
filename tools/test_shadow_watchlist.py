@@ -355,11 +355,53 @@ def test_v4_hooks_field_status_classification():
     assert _v4_hooks_field_status({"hooks": ZERO_HOOKS}) == "zero"
     assert _v4_hooks_field_status({"hooks": "0x0"}) == "zero"
     assert _v4_hooks_field_status({"hooks": "0"}) == "zero"
-    assert _v4_hooks_field_status({"hooks": ""}) == "zero"
     assert _v4_hooks_field_status({}) == "unknown"
     assert _v4_hooks_field_status({"hooks": None}) == "unknown"
+    # R20 fix: an empty/blank string is "unknown", NOT "zero" -- must match
+    # tools.rh_radar_rollup.classify_v4_hook, which treats "" (fails
+    # `hooks_val.strip()`) as UNKNOWN_HOOKS, not CLEAN. Getting this wrong
+    # would let this watchlist filter silently keep-and-treat-as-safe a pool
+    # that the offline S2 gate tooling (gate_check.py/daily_report.py, via
+    # classify_v4_hook) tags HOOK_UNKNOWN -- exactly the live/offline
+    # hook-risk drift this function's docstring says it must avoid.
+    assert _v4_hooks_field_status({"hooks": ""}) == "unknown"
+    assert _v4_hooks_field_status({"hooks": "   "}) == "unknown"
     assert _v4_hooks_field_status({"hooks": "not-an-address"}) == "unknown"
+    # Non-string hooks values (e.g. a registry that encodes hooks as a JSON
+    # int) are also "unknown" -- classify_v4_hook explicitly rejects
+    # non-str hooks_val the same way.
+    assert _v4_hooks_field_status({"hooks": 0}) == "unknown"
     assert _v4_hooks_field_status({"hooks": NONZERO_HOOKS_1}) == "nonzero"
+
+
+def test_v4_hooks_field_status_matches_classify_v4_hook(tmp_path: Path):
+    """
+    R20: direct parity check against tools.rh_radar_rollup.classify_v4_hook
+    -- the offline gate tool's own hooks-field classifier -- across a battery
+    of hooks-field values (including the "" case that previously diverged:
+    see the R20 fix note above). For every value, this watchlist filter's
+    "nonzero" must line up with classify_v4_hook's "HOOK_RISK", and
+    "zero"/"unknown" must line up with its "CLEAN"/"UNKNOWN_HOOKS" -- this is
+    exactly the property PR #80's own review flagged as required for S2 gate
+    stats not to drift from the live watchlist's exclusions.
+    """
+    from tools.rh_radar_rollup import classify_v4_hook
+    from tools.shadow.pool_watchlist import _v4_hooks_field_status
+
+    cases = [
+        ZERO_HOOKS, "0x0", "0", "", "   ", None, "not-an-address",
+        0, NONZERO_HOOKS_1, NONZERO_HOOKS_2, "0x", "0X0000000000000000000000000000000000000000",
+    ]
+    for hooks_val in cases:
+        meta = {"hooks": hooks_val} if hooks_val is not None else {}
+        watchlist_status = _v4_hooks_field_status(meta)
+        registry = {"0xp": {"is_v4": True, **({"hooks": hooks_val} if hooks_val is not None else {})}}
+        gate_status = classify_v4_hook("0xp", "uniswap_v4", registry)
+        expected = {"zero": "CLEAN", "unknown": "UNKNOWN_HOOKS", "nonzero": "HOOK_RISK"}[watchlist_status]
+        assert gate_status == expected, (
+            f"hooks={hooks_val!r}: watchlist says {watchlist_status!r} but "
+            f"gate_check's classify_v4_hook says {gate_status!r} (expected {expected!r})"
+        )
 
 
 def test_prune_watchlist_exclude_hooked_v4_direct(tmp_path: Path):
