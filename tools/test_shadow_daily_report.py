@@ -218,3 +218,66 @@ def test_daily_report_with_pool_registry(tmp_path: Path):
     assert "HOOK_RISK orders (touching V4 hooks!=0): 1" in md
     assert "HOOK_UNKNOWN orders (touching V4 unknown hooks): 1" in md
 
+
+def test_daily_report_warmup_hook_risk_order_excluded_from_ex_hook_totals(tmp_path: Path):
+    """Regression test (R20 PR #75 review finding): a warmup order that touches
+    a HOOK_RISK/HOOK_UNKNOWN pool must NOT be subtracted from
+    total_orders_ex_hook_risk/valid_samples_ex_hook_risk, since warmup orders
+    are already excluded from total_orders/valid_count entirely (R19-RU). The
+    original implementation counted the warmup order's hook tag anyway,
+    under-counting total_orders_ex_hook_risk below the true level0+degraded
+    ex-hook-risk population."""
+    reg_path = tmp_path / "registry.json"
+    reg_path.write_text(json.dumps({
+        "pools": {
+            "0xhook_v4": {"venue": "uniswap_v4", "hooks": "0x" + "2" * 40},
+            "0xclean_v4": {"venue": "uniswap_v4", "hooks": "0x" + "0" * 40},
+        }
+    }), encoding="utf-8")
+
+    session_dir = tmp_path / "sess"
+    orders = [
+        # A warmup order that happens to touch the hooked V4 pool -- excluded
+        # from total_orders/valid_count entirely, and must stay excluded from
+        # the ex-hook-risk aggregates too (they mirror the same population).
+        {
+            "target_block": 99, "pool_cheap": "0xhook_v4", "pool_expensive": "0xpool2",
+            "venue_cheap": "uniswap_v4", "venue_expensive": "v2",
+            "detected_at_utc": 9.0, "quote_completed_at_utc": 9.0,
+            "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+            "ru_degrade_level_at_detection": 0, "warmup": True,
+        },
+        # One clean, non-warmup, level0 order.
+        {
+            "target_block": 100, "pool_cheap": "0xclean_v4", "pool_expensive": "0xpool2",
+            "venue_cheap": "uniswap_v4", "venue_expensive": "v2",
+            "detected_at_utc": 10.0, "quote_completed_at_utc": 10.0,
+            "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+            "ru_degrade_level_at_detection": 0, "warmup": False,
+        },
+    ]
+    closings = [
+        {"target_block": 99, "pool_cheap": "0xhook_v4", "pool_expensive": "0xpool2", "detected_at_utc": 9.0, "verdict": "WIN", "closing_block_number": 100},
+        {"target_block": 100, "pool_cheap": "0xclean_v4", "pool_expensive": "0xpool2", "detected_at_utc": 10.0, "verdict": "WIN", "closing_block_number": 101},
+    ]
+    _write_minimal_session(session_dir, orders, closings)
+
+    rep = build_report(session_dir, pool_registry=reg_path)
+    o = rep["orders"]
+
+    # Warmup order excluded from total_orders/valid_count entirely (R19-RU).
+    assert o["total_orders_warmup"] == 1
+    assert o["total_orders"] == 1
+    assert o["valid_samples"] == 1
+
+    # The warmup order's HOOK_RISK tag must NOT leak into hook_risk_orders
+    # (which is meant to mirror the total_orders/valid_count population).
+    assert o["hook_risk_orders"] == 0
+
+    # So total_orders_ex_hook_risk/valid_samples_ex_hook_risk must equal
+    # total_orders/valid_count exactly (the only order in that population is
+    # clean), NOT total_orders - 1 (which the pre-fix bug would have produced).
+    assert o["total_orders_ex_hook_risk"] == o["total_orders"] == 1
+    assert o["valid_samples_ex_hook_risk"] == o["valid_samples"] == 1
+    assert o["valid_ratio_ex_hook_risk"] == 1.0
+

@@ -199,6 +199,27 @@ def build_report(
             still_open_by_reason[rc] = still_open_by_reason.get(rc, 0) + 1
 
         hook_tag = classify_order_hooks(order, registry_pools) if pool_registry is not None else None
+
+        if order.get("warmup"):
+            total_orders_warmup += 1
+            if is_valid_sample(order, closing):
+                valid_count_warmup += 1
+            continue  # excluded from the level0/degraded split below, and
+            # therefore also from hook_risk_orders/hook_unknown_orders below
+            # (which must mirror the total_orders/valid_count population --
+            # see R19-RU note above compute of total_orders/valid_count).
+
+        # hook_risk_orders/hook_unknown_orders/*_valid_count are the
+        # ex-hook-risk counterparts of total_orders/valid_count (level0+
+        # degraded pool ONLY). They must be accumulated over exactly that
+        # same population, so this block sits after the warmup `continue`
+        # above -- a warmup order that happens to touch a hook-risk/unknown
+        # pool must NOT be subtracted from total_orders/valid_count, since
+        # it was never included in them to begin with (bug found in R20
+        # PR #75 review: the original placement counted warmup orders here,
+        # which could under/over-count total_orders_ex_hook_risk /
+        # valid_samples_ex_hook_risk whenever a warmup order touched a
+        # hook-risk/unknown-hooks pool).
         if pool_registry is not None:
             if hook_tag == "HOOK_RISK":
                 hook_risk_orders += 1
@@ -208,12 +229,6 @@ def build_report(
                 hook_unknown_orders += 1
                 if is_valid_sample(order, closing):
                     hook_unknown_valid_count += 1
-
-        if order.get("warmup"):
-            total_orders_warmup += 1
-            if is_valid_sample(order, closing):
-                valid_count_warmup += 1
-            continue  # excluded from the level0/degraded split below
 
         is_degraded = (order.get("ru_degrade_level_at_detection") or 0) > 0
         if is_degraded:
