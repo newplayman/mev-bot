@@ -1,0 +1,78 @@
+{
+  "decision": "NO-GO",
+  "gaps": [
+    "gate 1: FAIL -- 0/2 required qualifying sessions (ratio>=70% and valid_samples>=30): []",
+    "gate 2: UNKNOWN -- no complete session available to evaluate gate 2",
+    "gate 3: UNKNOWN -- no complete session available to evaluate gate 3"
+  ],
+  "gates": {
+    "1": {
+      "gate": 1,
+      "note": "0/2 required qualifying sessions (ratio>=70% and valid_samples>=30): []",
+      "per_session": [
+        {
+          "reason": "run_summary.json missing from this session directory -- the run never wrote its shutdown summary (did not finish cleanly, or is still in progress)",
+          "session_dir": "/home/u00/r14_artifacts/r18/shadow_runs/20260928_S1",
+          "status": "INCOMPLETE"
+        }
+      ],
+      "qualifying_session_count": 0,
+      "qualifying_sessions": [],
+      "required_qualifying_sessions": 2,
+      "threshold_valid_events": 30,
+      "threshold_valid_ratio": 0.7,
+      "verdict": "FAIL"
+    },
+    "2": {
+      "degenerate_events": [],
+      "gate": 2,
+      "missing_gas_provenance_events": [],
+      "note": "no complete session available to evaluate gate 2",
+      "per_session": [],
+      "profit_to_gas_multiple": null,
+      "required_profit_to_gas_multiple": 3.0,
+      "submit_latency_ms": 30.0,
+      "total_gas_cost_total_usd": 0.0,
+      "total_win_event_count": 0,
+      "total_win_profit_total_usd": 0.0,
+      "verdict": "UNKNOWN"
+    },
+    "3": {
+      "gate": 3,
+      "high_ms": 60.0,
+      "low_ms": 12.0,
+      "note": "no complete session available to evaluate gate 3",
+      "per_session": [],
+      "pooled_direction_stable": null,
+      "pooled_win_event_count_high": 0,
+      "pooled_win_event_count_low": 0,
+      "verdict": "UNKNOWN"
+    },
+    "4": {
+      "gate": 4,
+      "note": "dispatch \u00a76 item 4: C6 \u7684 offset \u6821\u51c6\u901a\u8fc7 -- not derivable from a shadow session output directory offline; requires the C6 feed-offset calibration evidence to be reviewed separately.",
+      "verdict": "MANUAL"
+    },
+    "5": {
+      "gate": 5,
+      "note": "dispatch \u00a76 item 5: Governor \u7684 M3 \u4fee\u590d\u5b8c\u6210\uff08R19\uff09\uff1bArbExecutorV1 \u6709\u7b2c\u4e09\u65b9\u5ba1\u8ba1\uff0c\u6216\u7528\u6237\u4e66\u9762\u63a5\u53d7\u98ce\u9669\uff1bArbPlan builder \u5df2\u5b9e\u73b0\u5e76\u5728 shadow \u4e2d\u8dd1\u901a -- these are engineering/process/audit prerequisites, not derivable from session output data; verify separately.",
+      "verdict": "MANUAL"
+    }
+  },
+  "manual_prerequisites": [
+    "dispatch \u00a76 item 4: C6 \u7684 offset \u6821\u51c6\u901a\u8fc7 -- not derivable from a shadow session output directory offline; requires the C6 feed-offset calibration evidence to be reviewed separately.",
+    "dispatch \u00a76 item 5: Governor \u7684 M3 \u4fee\u590d\u5b8c\u6210\uff08R19\uff09\uff1bArbExecutorV1 \u6709\u7b2c\u4e09\u65b9\u5ba1\u8ba1\uff0c\u6216\u7528\u6237\u4e66\u9762\u63a5\u53d7\u98ce\u9669\uff1bArbPlan builder \u5df2\u5b9e\u73b0\u5e76\u5728 shadow \u4e2d\u8dd1\u901a -- these are engineering/process/audit prerequisites, not derivable from session output data; verify separately."
+  ],
+  "pool_registry": "/home/u00/r14_artifacts/r18/inputs/pool_registry_v4keys.json",
+  "schema_version": "r20-gate-check/1.0",
+  "session_dirs": [
+    "/home/u00/r14_artifacts/r18/shadow_runs/20260928_S1"
+  ],
+  "sessions": [
+    {
+      "complete": false,
+      "incomplete_reason": "run_summary.json missing from this session directory -- the run never wrote its shutdown summary (did not finish cleanly, or is still in progress)",
+      "session_dir": "/home/u00/r14_artifacts/r18/shadow_runs/20260928_S1"
+    }
+  ]
+}
