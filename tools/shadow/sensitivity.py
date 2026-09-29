@@ -371,18 +371,26 @@ def compute_sensitivity(
     return results
 
 
-def check_direction_stable(results: Dict[str, Any], low_ms: float = 12.0, high_ms: float = 60.0) -> Optional[bool]:
+def check_direction_stable(
+    results: Dict[str, Any], low_ms: float = 12.0, high_ms: float = 60.0, event_key: str = "per_event",
+) -> Optional[bool]:
     """
     Dispatch §6 gate #3: "从 12ms 到 60ms，结论方向不翻转". "Direction" here
     is WIN rate's sign (event-level WIN count > 0) -- returns True/False, or
     None if either latency's results are unavailable in this report.
+
+    R20-S3FIX: `event_key` picks the population -- "per_event" (all level-0
+    orders, the historical default) or "per_event_valid" (§4 valid samples
+    only; None is returned when a pre-fix sensitivity.json lacks that key).
     """
     low = results.get(str(low_ms))
     high = results.get(str(high_ms))
     if low is None or high is None:
         return None
-    low_win = low["per_event"].get("WIN", 0) > 0
-    high_win = high["per_event"].get("WIN", 0) > 0
+    if event_key not in low or event_key not in high:
+        return None
+    low_win = low[event_key].get("WIN", 0) > 0
+    high_win = high[event_key].get("WIN", 0) > 0
     return low_win == high_win
 
 

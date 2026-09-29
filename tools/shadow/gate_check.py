@@ -550,31 +550,57 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     return res
 
 
+GATE3_CRITERION_CAVEAT = (
+    "判据说明（如实）：门槛 3 的判据只要求 12ms 与 60ms 下「事件级 WIN 数是否 >0」这一布尔值方向一致，"
+    "不比较 WIN 数量或利润的大小变化；只要两个延迟下各自至少有 1 个 WIN 事件（或都没有），就判 PASS，"
+    "因此在有任何 WIN 事件的会话上基本必然 PASS，区分力很弱。本次仅把判定人群切到 §4 有效样本，判据本身未改；"
+    "若要收紧判据（例如比较 WIN 数/利润的相对变化），需另行裁决。"
+)
+
+
 def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """R20-S3FIX: the DECISION reads sensitivity's per_event_valid (§4 valid
+    samples: level0, non-warmup, is_valid_sample -- tax KNOWN, fee VERIFIED,
+    lag in [0,2]); the old all-level0 per_event is carried as a REFERENCE
+    (never judged). A session whose sensitivity result has no per_event_valid
+    (a pre-fix sensitivity.json) makes the gate UNKNOWN -- it never silently
+    falls back to the all-orders population. The criterion itself (WIN>0
+    boolean direction) is unchanged; see GATE3_CRITERION_CAVEAT."""
     complete = [s for s in sessions if s["complete"]]
     per_session: List[Dict[str, Any]] = []
     total_win_low = 0
     total_win_high = 0
+    ref_win_low = 0
+    ref_win_high = 0
     have_both_latencies = True
 
     for s in complete:
         sens = s["daily_report"]["sensitivity"]
         low = sens.get(str(GATE3_LOW_MS))
         high = sens.get(str(GATE3_HIGH_MS))
-        if low is None or high is None:
+        if low is None or high is None or "per_event_valid" not in low or "per_event_valid" not in high:
             have_both_latencies = False
             per_session.append({"session_dir": s["session_dir"], "status": "MISSING_LATENCY_RESULT"})
             continue
-        win_low = low["per_event"].get("WIN", 0)
-        win_high = high["per_event"].get("WIN", 0)
+        win_low = low["per_event_valid"].get("WIN", 0)
+        win_high = high["per_event_valid"].get("WIN", 0)
+        r_low = low["per_event"].get("WIN", 0)
+        r_high = high["per_event"].get("WIN", 0)
         total_win_low += win_low
         total_win_high += win_high
+        ref_win_low += r_low
+        ref_win_high += r_high
         per_session.append({
             "session_dir": s["session_dir"],
             "win_event_count_12ms": win_low, "win_event_count_60ms": win_high,
-            "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS),
+            "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS, "per_event_valid"),
+            "reference_all_level0_not_for_decision": {
+                "win_event_count_12ms": r_low, "win_event_count_60ms": r_high,
+                "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS),
+            },
         })
 
+    ref_stable: Optional[bool] = None
     if not complete:
         verdict = "UNKNOWN"
         note = "no complete session available to evaluate gate 3"
@@ -582,25 +608,37 @@ def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     elif not have_both_latencies:
         verdict = "UNKNOWN"
         note = (
-            f"at least one complete session has no sensitivity result at {GATE3_LOW_MS}ms and/or "
-            f"{GATE3_HIGH_MS}ms -- direction stability cannot be pooled"
+            f"at least one complete session has no valid-sample (per_event_valid) sensitivity result at "
+            f"{GATE3_LOW_MS}ms and/or {GATE3_HIGH_MS}ms (e.g. a pre-fix sensitivity.json -- re-run "
+            f"tools/shadow/sensitivity.py) -- direction stability cannot be pooled"
         )
         pooled_stable = None
     else:
         low_win_positive = total_win_low > 0
         high_win_positive = total_win_high > 0
         pooled_stable = low_win_positive == high_win_positive
+        ref_stable = (ref_win_low > 0) == (ref_win_high > 0)
         verdict = "PASS" if pooled_stable else "FAIL"
         note = (
-            f"pooled event-level WIN count at {GATE3_LOW_MS}ms = {total_win_low} (positive: {low_win_positive}); "
-            f"at {GATE3_HIGH_MS}ms = {total_win_high} (positive: {high_win_positive}); direction stable: {pooled_stable}"
+            f"[判定口径: 仅 §4 有效样本] pooled event-level WIN count at {GATE3_LOW_MS}ms = {total_win_low} "
+            f"(positive: {low_win_positive}); at {GATE3_HIGH_MS}ms = {total_win_high} (positive: {high_win_positive}); "
+            f"direction stable: {pooled_stable} | "
+            f"[参考, 不作判定: 全部 level0 订单(含 tax UNKNOWN)] WIN at {GATE3_LOW_MS}ms = {ref_win_low}, "
+            f"at {GATE3_HIGH_MS}ms = {ref_win_high}; direction stable: {ref_stable}"
         )
+    note += " | " + GATE3_CRITERION_CAVEAT
 
     return {
         "gate": 3, "verdict": verdict,
         "low_ms": GATE3_LOW_MS, "high_ms": GATE3_HIGH_MS,
+        "population": "valid_samples_only (dispatch §4 is_valid_sample, level0, non-warmup)",
         "pooled_win_event_count_low": total_win_low, "pooled_win_event_count_high": total_win_high,
         "pooled_direction_stable": pooled_stable,
+        "reference_all_level0_not_for_decision": {
+            "pooled_win_event_count_low": ref_win_low, "pooled_win_event_count_high": ref_win_high,
+            "pooled_direction_stable": ref_stable,
+        },
+        "criterion_caveat": GATE3_CRITERION_CAVEAT,
         "note": note,
         "per_session": per_session,
     }
@@ -689,7 +727,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"合格会话数 {g1['qualifying_session_count']}/{g1['required_qualifying_sessions']}（阈值：占比>= "
         f"{g1['threshold_valid_ratio']:.0%}，样本>={g1['threshold_valid_events']}） |",
         f"| 2. 30ms 延迟下 WIN 率>0 且 WIN 净利合计 > 3x 同期 gas 成本（仅 §4 有效样本） | {g2['verdict']} | {g2['note']} |",
-        f"| 3. 12ms->60ms 结论方向不翻转 | {g3['verdict']} | {g3['note']} |",
+        f"| 3. 12ms->60ms 结论方向不翻转（仅 §4 有效样本；判据仅为 WIN>0 布尔方向） | {g3['verdict']} | {g3['note']} |",
         f"| 4. C6 offset 校准（人工确认） | {g4['verdict']} | {g4['note']} |",
         f"| 5. Governor/审计/ArbPlan（人工确认） | {g5['verdict']} | {g5['note']} |",
         "",
@@ -752,6 +790,18 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {ref2.get('orders_in_scope')} | {ref2.get('total_win_event_count')} | "
         f"{ref2.get('total_win_profit_total_usd')} | {ref2.get('total_gas_cost_total_usd')} | "
         f"{('%.4fx' % ref2['profit_to_gas_multiple']) if ref2.get('profit_to_gas_multiple') is not None else 'N/A'} | 否（仅参考） |",
+        "",
+        "## 门槛 3 口径对照与判据说明",
+        "",
+        "| 口径 | 12ms WIN 事件 | 60ms WIN 事件 | 方向稳定 | 是否用于判定 |",
+        "|---|---|---|---|---|",
+        f"| §4 有效样本 | {g3['pooled_win_event_count_low']} | {g3['pooled_win_event_count_high']} | "
+        f"{g3['pooled_direction_stable']} | 是 |",
+        f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {g3['reference_all_level0_not_for_decision']['pooled_win_event_count_low']} | "
+        f"{g3['reference_all_level0_not_for_decision']['pooled_win_event_count_high']} | "
+        f"{g3['reference_all_level0_not_for_decision']['pooled_direction_stable']} | 否（仅参考） |",
+        "",
+        f"- {g3['criterion_caveat']}",
         "",
         "## 门槛 4/5（始终人工确认，非本工具可离线判定）",
         "",

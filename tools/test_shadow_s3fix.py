@@ -465,3 +465,77 @@ def test_gate2_verdict_ignores_unknown_tax_wins_and_reports_both_populations(tmp
     assert "参考, 不作判定" in g2["note"]
     md = render_markdown(report)
     assert "门槛 2 口径对照" in md and "否（仅参考）" in md
+
+
+# ---------------------------------------------------------------------------
+# (g) gate 3 decides on §4 valid samples; all-level0 is reference; caveat printed
+# ---------------------------------------------------------------------------
+
+def _g3_session(sens: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "session_dir": "s", "complete": True,
+        "daily_report": {"orders": {"valid_ratio_level0": 0.9, "valid_samples_level0": 40, "total_orders_level0": 40},
+                         "sensitivity": sens, "ru": {"cumulative_ru_estimate": None}},
+        "gate2_inputs": {"win_event_count": 0, "win_profit_total_usd": 0.0, "gas_cost_total_usd": 0.0,
+                         "orders_in_scope": 0, "gas_data_available": True,
+                         "degenerate_profit_events": [], "degenerate_gas_events": []},
+    }
+
+
+def test_gate3_decision_uses_valid_samples_not_all_level0_orders():
+    from tools.shadow.gate_check import evaluate_gate3
+    # all-level0 says "WIN exists at both latencies" (stable) but the valid-sample population has WIN
+    # only at 12ms -> the decision (valid) must FAIL; the reference is reported, not judged.
+    sens = {
+        "12.0": {"per_event": {"WIN": 5}, "per_event_valid": {"WIN": 1}},
+        "60.0": {"per_event": {"WIN": 4}, "per_event_valid": {"WIN": 0}},
+    }
+    g3 = evaluate_gate3([_g3_session(sens)])
+    assert g3["verdict"] == "FAIL" and g3["pooled_direction_stable"] is False
+    assert g3["pooled_win_event_count_low"] == 1 and g3["pooled_win_event_count_high"] == 0
+    ref = g3["reference_all_level0_not_for_decision"]
+    assert ref["pooled_win_event_count_low"] == 5 and ref["pooled_win_event_count_high"] == 4
+    assert ref["pooled_direction_stable"] is True
+    # and the reverse: valid stable, all-level0 flipping -> PASS on the decision population
+    sens2 = {
+        "12.0": {"per_event": {"WIN": 5}, "per_event_valid": {"WIN": 2}},
+        "60.0": {"per_event": {"WIN": 0}, "per_event_valid": {"WIN": 1}},
+    }
+    g3b = evaluate_gate3([_g3_session(sens2)])
+    assert g3b["verdict"] == "PASS"
+    assert g3b["reference_all_level0_not_for_decision"]["pooled_direction_stable"] is False
+
+
+def test_gate3_unknown_when_sensitivity_lacks_valid_group_never_falls_back():
+    from tools.shadow.gate_check import evaluate_gate3
+    sens = {"12.0": {"per_event": {"WIN": 3}}, "60.0": {"per_event": {"WIN": 3}}}  # pre-fix sensitivity.json
+    g3 = evaluate_gate3([_g3_session(sens)])
+    assert g3["verdict"] == "UNKNOWN"
+    assert g3["per_session"][0]["status"] == "MISSING_LATENCY_RESULT"
+
+
+def test_check_direction_stable_event_key_selects_population():
+    from tools.shadow.sensitivity import check_direction_stable
+    res = {"12.0": {"per_event": {"WIN": 2}, "per_event_valid": {"WIN": 0}},
+           "60.0": {"per_event": {"WIN": 2}, "per_event_valid": {"WIN": 1}}}
+    assert check_direction_stable(res) is True                       # default unchanged
+    assert check_direction_stable(res, event_key="per_event_valid") is False
+    assert check_direction_stable({"12.0": {"per_event": {}}, "60.0": {"per_event": {}}},
+                                  event_key="per_event_valid") is None
+
+
+def test_gate3_md_lists_both_populations_and_states_the_weak_criterion(tmp_path: Path):
+    # real files: 32 valid WIN orders + 32 tax-UNKNOWN WIN orders per session
+    for label in ("s1", "s2"):
+        orders = [_gate_order(1000 + i) for i in range(32)]
+        orders += [_gate_order(2000 + i, tax_status="UNKNOWN") for i in range(32)]
+        _write_session(tmp_path / label, orders)
+    report = build_gate_report([tmp_path / "s1", tmp_path / "s2"])
+    g3 = report["gates"]["3"]
+    assert g3["verdict"] == "PASS"
+    assert g3["pooled_win_event_count_low"] == 64                       # valid only
+    assert g3["reference_all_level0_not_for_decision"]["pooled_win_event_count_low"] == 128
+    md = render_markdown(report)
+    assert "门槛 3 口径对照与判据说明" in md
+    assert "否（仅参考）" in md
+    assert "基本必然 PASS" in md and "判据本身未改" in md
