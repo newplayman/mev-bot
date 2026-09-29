@@ -152,6 +152,7 @@ def _order(level: int, verdict: str = "WIN") -> tuple:
     quote_completed_at = 1000.0 + level
     closing_block = 105 if verdict == "WIN" else 95
     order = {
+        "schema_version": "r16-shadow0/1.0",
         "pool_cheap": "0xc", "pool_expensive": "0xe", "target_block": 100, "detected_at_utc": quote_completed_at,
         "quote_completed_at_utc": quote_completed_at, "lag_blocks_at_quote": 0, "tax_status": "KNOWN",
         "fee_status": "VERIFIED", "venue_cheap": "v2", "venue_expensive": "v2",

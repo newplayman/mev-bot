@@ -119,27 +119,23 @@ def _peek_first_record(paths: List[Path]) -> Optional[Dict[str, Any]]:
 
 def _is_shadow_order_record(rec: Dict[str, Any]) -> bool:
     """R20-DISCOVER: Validates whether a parsed JSON record is a ShadowOrder.
-    Primary check: schema_version starts with 'r16-shadow0/'.
-    Fallback check: has 'order_id' (or legacy test order fields) and lacks
-    stats-snapshot / arbplan-verify characteristic fields."""
+    Order qualification strictly checks that schema_version starts with 'r16-shadow0/'.
+    Evaluates schema_version first: if matched, returns True immediately, avoiding
+    false exclusions if ShadowOrder gains new fields in the future.
+    All non-matching records are rejected (fallbacks on order_id or field heuristics removed)."""
     if not isinstance(rec, dict):
-        return False
-    non_order_feature_keys = {
-        "elapsed_s", "stats", "decode_ok", "rpc_class", "decoded_selector",
-        "decode_mismatches", "sampled", "dry_run_request",
-    }
-    if any(k in rec for k in non_order_feature_keys):
         return False
 
     schema_ver = str(rec.get("schema_version") or "")
     if schema_ver.startswith("r16-shadow0/"):
         return True
 
-    if "order_id" in rec:
-        return True
-
-    if ("target_block" in rec or "quote_completed_at_utc" in rec) and ("pool_cheap" in rec or "venue_cheap" in rec):
-        return True
+    non_order_feature_keys = {
+        "elapsed_s", "stats", "decode_ok", "rpc_class", "decoded_selector",
+        "decode_mismatches", "sampled", "dry_run_request",
+    }
+    if any(k in rec for k in non_order_feature_keys):
+        return False
 
     return False
 
@@ -160,14 +156,15 @@ def discover_run_files(run_dir: Path) -> Dict[str, Any]:
         "feed_offset_check.jsonl", "dropped_signals.jsonl", "signals.jsonl",
     )
     # R20-DISCOVER: non-order JSONL files in run_dir that must be excluded and logged in skipped_non_order_files
-    non_order_blacklist_suffixes = (
-        "stats_snapshots.jsonl", "arbplan_verify.jsonl",
+    excluded_suffixes = (
+        "stats_snapshots.jsonl", "arbplan_verify.jsonl", "governor_audit.jsonl",
     )
+    non_order_blacklist_suffixes = excluded_suffixes
 
     skipped_non_order_files: List[str] = []
     order_base_candidates: List[Path] = []
     for p in all_jsonl:
-        if any(p.name.endswith(suf) for suf in non_order_blacklist_suffixes):
+        if any(p.name.endswith(suf) for suf in excluded_suffixes):
             skipped_non_order_files.append(p.name)
             continue
         if any(p.name.endswith(suf) for suf in infrastructure_suffixes) or "signals" in p.name:

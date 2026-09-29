@@ -157,7 +157,9 @@ def _write_session_files(session_dir: Path, orders: List[Dict[str, Any]], closin
     session_dir.mkdir(parents=True, exist_ok=True)
     with open(session_dir / "shadow_orders.jsonl", "w", encoding="utf-8") as f:
         for o in orders:
-            f.write(json.dumps(o) + "\n")
+            rec = dict(o)
+            rec.setdefault("schema_version", "r16-shadow0/1.0")
+            f.write(json.dumps(rec) + "\n")
     with open(session_dir / "shadow_orders.live_reconcile.jsonl", "w", encoding="utf-8") as f:
         for c in closings:
             f.write(json.dumps(c) + "\n")

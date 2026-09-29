@@ -111,8 +111,8 @@ def test_discover_run_files_regression_r20_excludes_non_orders(tmp_path: Path):
 
 
 def test_discover_run_files_edge_cases(tmp_path: Path):
-    """R20-DISCOVER: tests order_id fallback, snapshot field rejection even with order_id,
-    and base being empty while sibling contains valid orders."""
+    """R20-DISCOVER: tests base being empty while sibling contains valid orders,
+    rejection of non-schema files with order_id into skipped list, and snapshot/verify field exclusion."""
     # Subtest 1: base file is empty, rotated sibling has valid orders
     d1 = tmp_path / "d1"
     d1.mkdir()
@@ -125,7 +125,7 @@ def test_discover_run_files_edge_cases(tmp_path: Path):
     assert [p.name for p in disc1["order_bases"]] == ["shadow_orders.jsonl"]
     assert disc1["skipped_non_order_files"] == []
 
-    # Subtest 2: order_id fallback works when schema_version is absent
+    # Subtest 2: file with order_id but without schema_version is rejected and skipped
     d2 = tmp_path / "d2"
     d2.mkdir()
     (d2 / "legacy_orders.jsonl").write_text(
@@ -133,8 +133,8 @@ def test_discover_run_files_edge_cases(tmp_path: Path):
         encoding="utf-8",
     )
     disc2 = discover_run_files(d2)
-    assert [p.name for p in disc2["order_bases"]] == ["legacy_orders.jsonl"]
-    assert disc2["skipped_non_order_files"] == []
+    assert disc2["order_bases"] == []
+    assert disc2["skipped_non_order_files"] == ["legacy_orders.jsonl"]
 
     # Subtest 3: non-order file with fake order_id but has stats snapshot or arbplan verify field
     d3 = tmp_path / "d3"
@@ -150,6 +150,40 @@ def test_discover_run_files_edge_cases(tmp_path: Path):
     disc3 = discover_run_files(d3)
     assert disc3["order_bases"] == []
     assert sorted(disc3["skipped_non_order_files"]) == ["fake_snapshot.jsonl", "fake_verify.jsonl"]
+
+
+def test_discover_run_files_governor_audit_regression(tmp_path: Path):
+    """R20-DISCOVER: regression test ensuring governor_audit.jsonl (with order_id, allowed,
+    checks, target_block) is excluded from order_bases and captured in skipped_non_order_files;
+    order_bases contains only shadow_orders.jsonl; and custom files with order_id but without
+    schema_version entering skipped_non_order_files."""
+    run_dir = tmp_path / "sess_with_governor"
+    run_dir.mkdir()
+
+    (run_dir / "shadow_orders.jsonl").write_text(
+        json.dumps({"schema_version": "r16-shadow0/1.0", "target_block": 100, "quote_completed_at_utc": 1000.0}) + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "governor_audit.jsonl").write_text(
+        json.dumps({"order_id": "x", "allowed": True, "checks": {}, "target_block": 1}) + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "custom_audit.jsonl").write_text(
+        json.dumps({"order_id": "custom_audit_1", "target_block": 100}) + "\n",
+        encoding="utf-8",
+    )
+
+    discovered = discover_run_files(run_dir)
+
+    # 1. order_bases contains ONLY shadow_orders.jsonl
+    assert [p.name for p in discovered["order_bases"]] == ["shadow_orders.jsonl"]
+    # 2. governor_audit.jsonl is NOT in order_bases
+    assert "governor_audit.jsonl" not in [p.name for p in discovered["order_bases"]]
+    # 3. governor_audit.jsonl is captured in skipped_non_order_files (via excluded_suffixes)
+    assert "governor_audit.jsonl" in discovered["skipped_non_order_files"]
+    # 4. custom file with order_id but no schema_version is captured in skipped_non_order_files
+    assert "custom_audit.jsonl" not in [p.name for p in discovered["order_bases"]]
+    assert "custom_audit.jsonl" in discovered["skipped_non_order_files"]
 
 
 def test_load_block_time_table_replays_jsonl_in_order(tmp_path: Path):

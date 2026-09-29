@@ -124,8 +124,12 @@ def test_compute_ru_degradation_windows_insufficient_bounds_returns_empty():
 
 def _write_minimal_session(session_dir: Path, orders: list, closings: list) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
+    normalized_orders = [
+        (dict(schema_version="r16-shadow0/1.0", **o) if isinstance(o, dict) and "schema_version" not in o else o)
+        for o in orders
+    ]
     (session_dir / "shadow_orders.jsonl").write_text(
-        "\n".join(json.dumps(o) for o in orders) + ("\n" if orders else ""), encoding="utf-8"
+        "\n".join(json.dumps(o) for o in normalized_orders) + ("\n" if normalized_orders else ""), encoding="utf-8"
     )
     (session_dir / "shadow_orders.live_reconcile.jsonl").write_text(
         "\n".join(json.dumps(c) for c in closings) + ("\n" if closings else ""), encoding="utf-8"

@@ -52,6 +52,7 @@ def _order(
     # existing behavior in sensitivity.py (out of scope to change here) --
     # fixtures just avoid the zero timestamp.
     return {
+        "schema_version": "r16-shadow0/1.0",
         "target_block": target_block, "pool_cheap": pool_cheap, "pool_expensive": pool_expensive,
         "detected_at_utc": detected_at_utc, "quote_completed_at_utc": quote_completed_at_utc,
         "est_net_profit_usd": est_net_profit_usd, "gas_cost_usd": gas_cost_usd, "gas_source": gas_source,
@@ -362,7 +363,12 @@ def _write_session_dir(
     block_arrivals: List[Dict[str, Any]], write_run_summary: bool = True,
 ) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
-    _write_jsonl(session_dir / "shadow_orders.jsonl", orders)
+    normalized_orders = []
+    for o in orders:
+        rec = dict(o)
+        rec.setdefault("schema_version", "r16-shadow0/1.0")
+        normalized_orders.append(rec)
+    _write_jsonl(session_dir / "shadow_orders.jsonl", normalized_orders)
     _write_jsonl(session_dir / "shadow_orders.live_reconcile.jsonl", closings)
     _write_jsonl(session_dir / "block_arrivals.jsonl", block_arrivals)
     if write_run_summary:

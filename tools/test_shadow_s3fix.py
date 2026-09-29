@@ -534,10 +534,15 @@ def _write_jsonl(path: Path, records: List[Dict[str, Any]]) -> None:
 
 def _write_session(session_dir: Path, orders: List[Dict[str, Any]]) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
-    _write_jsonl(session_dir / "shadow_orders.jsonl", orders)
-    _write_jsonl(session_dir / "shadow_orders.live_reconcile.jsonl", [_sens_closing(o["target_block"]) for o in orders])
+    normalized_orders = []
+    for o in orders:
+        rec = dict(o)
+        rec.setdefault("schema_version", "r16-shadow0/1.0")
+        normalized_orders.append(rec)
+    _write_jsonl(session_dir / "shadow_orders.jsonl", normalized_orders)
+    _write_jsonl(session_dir / "shadow_orders.live_reconcile.jsonl", [_sens_closing(o["target_block"]) for o in normalized_orders])
     _write_jsonl(session_dir / "block_arrivals.jsonl", [
-        {"block_number": o["target_block"], "source": "block_clock", "arrival_utc": 100.5} for o in orders
+        {"block_number": o["target_block"], "source": "block_clock", "arrival_utc": 100.5} for o in normalized_orders
     ])
     (session_dir / "run_summary.json").write_text(json.dumps({"stats": {}}), encoding="utf-8")
 
