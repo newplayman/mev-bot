@@ -144,21 +144,64 @@ def is_valid_sample(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) ->
     R18-C4 added this field has NO "fee_status" key at all, and
     order.get("fee_status") on it returns None -- treated the same as
     UNVERIFIED here (never defaulted to KNOWN/VERIFIED)."""
+    return sample_invalid_reason(order, closing) is None
+
+
+def _effective_raw_lag(order: Dict[str, Any], which: str) -> Optional[int]:
+    """R20-S3FIX: the unclamped lag for `which` in ("signal", "quote"):
+    lag_at_<which>_raw when the record has it, else the legacy
+    lag_blocks_at_<which> field itself."""
+    raw = order.get(f"lag_at_{which}_raw")
+    return raw if raw is not None else order.get(f"lag_blocks_at_{which}")
+
+
+def lag_class(order: Dict[str, Any]) -> Optional[str]:
+    """R20-S3FIX: "FEED_STALLED" if either effective raw lag is <= -2,
+    "CLAMPED_NEGATIVE" if either is exactly -1 (and none <= -2), else None."""
+    vals = [v for v in (_effective_raw_lag(order, "signal"), _effective_raw_lag(order, "quote")) if v is not None]
+    if any(v <= -2 for v in vals):
+        return "FEED_STALLED"
+    if any(v == -1 for v in vals):
+        return "CLAMPED_NEGATIVE"
+    return None
+
+
+def sample_invalid_reason(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) -> Optional[str]:
+    """R20-S3FIX: None when (order, closing) is a dispatch §4 valid sample,
+    else the FIRST failing condition's label -- is_valid_sample() is exactly
+    `sample_invalid_reason(...) is None`, so every consumer (daily_report,
+    sensitivity, gate_check) shares one definition.
+
+    FEED_STALLED_LAG (coordinator ruling): the recorded lag is judged on its
+    UNCLAMPED value (lag_at_signal_raw / lag_at_quote_raw; for records that
+    only have the lag fields, on lag_blocks_at_signal / lag_blocks_at_quote
+    themselves):
+      - raw == -1: the log reached us before its newHeads frame -- normal
+        ordering, treated as 0, may be valid;
+      - raw <= -2: the feed's read loop was stalled (S2b: -1..-73 while it
+        was blocked inside handle_log), so the head was stale and the order's
+        freshness is unknown -> FEED_STALLED_LAG, not a valid sample. Applies
+        to historical records too, so a recompute excludes them.
+    A missing (None) signal-side lag (pre-R18 records) is NOT penalised."""
+    if lag_class(order) == "FEED_STALLED":
+        return "FEED_STALLED_LAG"
     lag = order.get("lag_blocks_at_quote")
+    if lag is not None:
+        lag = max(0, lag)  # a legacy -1 record == 0 (see above)
     if lag is None or lag > 2:
-        return False
+        return "LAG_MISSING_OR_HIGH"
     if order.get("tax_status") != "KNOWN":
-        return False
+        return "TAX_NOT_KNOWN"
     if order.get("fee_status") != "VERIFIED":
-        return False
+        return "FEE_NOT_VERIFIED"
     if closing is None:
-        return False  # no closing evidence at all yet -- cannot classify as valid
+        return "NO_CLOSING_EVIDENCE"  # no closing evidence at all yet -- cannot classify as valid
     verdict = closing.get("verdict")
     if verdict in ("WIN", "LOSE", "TIE"):
-        return True
+        return None
     if verdict == "STILL_OPEN" and closing.get("reason_code") == "NO_CLOSE_WITHIN_HORIZON":
-        return True
-    return False
+        return None
+    return "VERDICT_NOT_QUALIFYING"
 
 
 def compute_ru_degradation_windows(
@@ -261,7 +304,14 @@ def build_report(
     ex_hook_and_sat_valid_samples_level0 = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
+    lag_clamped_negative_orders = 0
+    feed_stalled_lag_orders = 0
     for order, closing in joined:
+        _lag_cls = lag_class(order)
+        if _lag_cls == "FEED_STALLED":
+            feed_stalled_lag_orders += 1
+        elif _lag_cls == "CLAMPED_NEGATIVE":
+            lag_clamped_negative_orders += 1
         if order.get("tax_status") != "KNOWN":
             tax_unknown += 1
         if order.get("fee_status") != "VERIFIED":
@@ -413,10 +463,70 @@ def build_report(
     valid_samples_ex_sat = valid_count - size_grid_saturated_valid_samples
     valid_ratio_ex_sat = (valid_samples_ex_sat / total_orders_ex_sat) if total_orders_ex_sat else 0.0
 
+    signals_by_type = dict(stats.get("signals_detected_by_type") or {})
+    stale_drops_by_type = dict(stats.get("signals_dropped_stale_by_type") or {})
+    queue_full_drops_by_type = dict(stats.get("signals_dropped_queue_full_by_type") or {})
+    orders_by_type = dict(stats.get("orders_written_by_type") or {})
+    stale_by_hour = dict(stats.get("signals_dropped_stale_by_hour") or {})
+    queue_full_by_hour = dict(stats.get("signals_dropped_queue_full_by_hour") or {})
+
+    total_signals_type = sum(signals_by_type.values())
+    total_stale_drops_type = sum(stale_drops_by_type.values())
+    total_queue_full_drops_type = sum(queue_full_drops_by_type.values())
+    total_orders_type = sum(orders_by_type.values())
+
+    all_drop_buckets = sorted(
+        set(signals_by_type.keys())
+        | set(stale_drops_by_type.keys())
+        | set(queue_full_drops_by_type.keys())
+        | set(orders_by_type.keys())
+    )
+
+    drop_selection_by_bucket: Dict[str, Dict[str, Any]] = {}
+    max_abs_diff_pp = 0.0
+    for b in all_drop_buckets:
+        s_cnt = int(signals_by_type.get(b, 0))
+        st_cnt = int(stale_drops_by_type.get(b, 0))
+        qf_cnt = int(queue_full_drops_by_type.get(b, 0))
+        ord_cnt = int(orders_by_type.get(b, 0))
+
+        s_share = (s_cnt / total_signals_type) if total_signals_type > 0 else 0.0
+        st_share = (st_cnt / total_stale_drops_type) if total_stale_drops_type > 0 else 0.0
+        qf_share = (qf_cnt / total_queue_full_drops_type) if total_queue_full_drops_type > 0 else 0.0
+        ord_share = (ord_cnt / total_orders_type) if total_orders_type > 0 else 0.0
+
+        diff_pp = abs(ord_share - s_share) * 100.0
+        if diff_pp > max_abs_diff_pp:
+            max_abs_diff_pp = diff_pp
+
+        drop_selection_by_bucket[b] = {
+            "signals_count": s_cnt,
+            "signals_share": round(s_share, 4),
+            "stale_drops_count": st_cnt,
+            "stale_drops_share": round(st_share, 4),
+            "queue_full_drops_count": qf_cnt,
+            "queue_full_drops_share": round(qf_share, 4),
+            "orders_count": ord_cnt,
+            "orders_share": round(ord_share, 4),
+            "abs_share_diff_orders_signals_pp": round(diff_pp, 4),
+        }
+
     report: Dict[str, Any] = {
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
+        # R20: additive-only -- surfaced straight from run_summary.json
+        # (None if that file is missing/older-schema, never fabricated).
+        # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
+        # | "signal:SIGHUP" | "exception:<type>" | None (no run_summary.json,
+        # or a pre-R20 run that predates this field).
+        # tax_cache_missing_or_empty: True if the resolved transfer-tax
+        # probe cache was missing/empty at this session's startup -- see
+        # runner.py's TAX_CACHE_MISSING_OR_EMPTY gate; every order in a
+        # session with this flag True is expected to have tax_status
+        # UNKNOWN, not a data quality bug of this report.
+        "shutdown_reason": (run_summary or {}).get("shutdown_reason"),
+        "tax_cache_missing_or_empty": stats.get("tax_cache_missing_or_empty"),
         "signals": {
             "signals_detected": stats.get("signals_detected"),
             "signals_skipped_unpriced": stats.get("signals_skipped_unpriced"),
@@ -448,6 +558,16 @@ def build_report(
             "valid_ratio_warmup": round(valid_ratio_warmup, 4),
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
+            # R20-S3FIX (all orders incl. warmup/degraded; see lag_class):
+            # raw lag == -1 (log before newHeads, treated as 0, still
+            # eligible as a valid sample) vs raw lag <= -2 (feed stalled,
+            # FEED_STALLED_LAG, excluded from valid samples).
+            "lag_clamped_negative_orders": lag_clamped_negative_orders,
+            "feed_stalled_lag_orders": feed_stalled_lag_orders,
+            # session-wide measurement counters from run_summary stats
+            # (per recorded lag measurement, signal- and quote-time).
+            "lag_clamped_negative_measurements": stats.get("lag_clamped_negative"),
+            "lag_feed_stalled_measurements": stats.get("lag_feed_stalled"),
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
             # R18-C1 (merged, "DATA_GAP" reason_code): a watch finalized
             # STILL_OPEN while the logs WS was disconnected/backfilling (see
@@ -506,6 +626,18 @@ def build_report(
         "feed_offset_check": feed_offset_summary,
         "sensitivity": sensitivity_results,
         "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
+        "drop_selection_bias": {
+            "total_signals": total_signals_type,
+            "total_stale_drops": total_stale_drops_type,
+            "total_queue_full_drops": total_queue_full_drops_type,
+            "total_orders": total_orders_type,
+            "max_absolute_share_diff_pp": round(max_abs_diff_pp, 4),
+            "by_bucket": drop_selection_by_bucket,
+            "hourly_drops": {
+                "signals_dropped_stale_by_hour": stale_by_hour,
+                "signals_dropped_queue_full_by_hour": queue_full_by_hour,
+            },
+        },
         "files": run_data["files"],
     }
 
@@ -552,6 +684,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
     lines = [
         f"# Daily / session report: {report['run_dir']}",
         "",
+        # R20: shutdown_reason/tax_cache_missing_or_empty surfaced right at
+        # the top -- both are exactly the kind of "silently wrong all
+        # session" condition (see runner.py's TAX_CACHE_MISSING_OR_EMPTY
+        # gate) a reader must see before trusting any ratio below.
+        f"- shutdown_reason: {report.get('shutdown_reason')}",
+        f"- tax_cache_missing_or_empty: {report.get('tax_cache_missing_or_empty')}"
+        + (" -- ALL tax_status=UNKNOWN this session is expected, not a data quality bug"
+           if report.get("tax_cache_missing_or_empty") else ""),
+        "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
         "",
         f"- **Valid samples (level 0, healthy RU budget -- the GO/NO-GO number): "
@@ -574,6 +715,10 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
         f"- Valid samples (warmup -- market refs unknown at detection, EXCLUDED from every ratio above): "
         f"{o['valid_samples_warmup']} / {o['total_orders_warmup']} (ratio {o['valid_ratio_warmup']:.2%})",
+        f"- raw-lag -1 orders (log arrived before newHeads; treated as lag 0, still eligible): {o['lag_clamped_negative_orders']} "
+        f"(run_summary lag_clamped_negative measurements: {o['lag_clamped_negative_measurements']})",
+        f"- FEED_STALLED_LAG orders (raw lag <= -2, feed stalled; EXCLUDED from valid samples): {o['feed_stalled_lag_orders']} "
+        f"(run_summary lag_feed_stalled measurements: {o['lag_feed_stalled_measurements']})",
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
@@ -612,9 +757,24 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"{json.dumps(report['feed_offset_check'], indent=2, sort_keys=True) if report['feed_offset_check'] else 'not available (this run did not use --block-clock feed, or no logs matched)'}",
         "",
-        "## Submit-latency sensitivity (headline: ru_degrade_level_at_detection == 0 only)",
+        "## Submit-latency sensitivity -- VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup: the decision basis)",
         "",
-        f"**12ms->60ms WIN-direction stable (headline, level 0 only):** {report['direction_stable_12_to_60ms']}",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+        r = report["sensitivity"][latency_ms]
+        po, pe = r.get("per_order_valid", {}), r.get("per_event_valid", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
+        )
+    lines += [
+        "",
+        "## Submit-latency sensitivity -- ALL level-0 orders (includes tax UNKNOWN / fee UNVERIFIED / negative-lag "
+        "orders: REFERENCE ONLY, NOT a decision basis)",
+        "",
+        f"**12ms->60ms WIN-direction stable (all level-0 orders, reference):** {report['direction_stable_12_to_60ms']}",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
         "|---|---|---|---|---|---|---|---|",
@@ -640,6 +800,48 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
         )
+
+    bias = report.get("drop_selection_bias", {})
+    by_bucket = bias.get("by_bucket", {})
+    lines += [
+        "",
+        "## 丢弃选择偏差",
+        "",
+    ]
+    if not by_bucket:
+        lines.append("- 暂无分桶丢弃数据 (no drop counter data available)")
+    else:
+        max_diff = bias.get("max_absolute_share_diff_pp", 0.0)
+        lines += [
+            f"- **最大绝对份额偏差 (orders vs signals): {max_diff:.2f} pp**",
+            "",
+            "| 类别 (bucket) | 信号 (signals) | 信号份额 | 过期丢弃 (stale) | 过期丢弃份额 | 队列满丢弃 (queue_full) | 队列满丢弃份额 | 订单 (orders) | 订单份额 | 偏差 (pp) |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for b in sorted(by_bucket.keys()):
+            row = by_bucket[b]
+            lines.append(
+                f"| {b} | {row['signals_count']} | {row['signals_share']:.2%} | "
+                f"{row['stale_drops_count']} | {row['stale_drops_share']:.2%} | "
+                f"{row['queue_full_drops_count']} | {row['queue_full_drops_share']:.2%} | "
+                f"{row['orders_count']} | {row['orders_share']:.2%} | "
+                f"{row['abs_share_diff_orders_signals_pp']:.2f} |"
+            )
+        hourly = bias.get("hourly_drops", {})
+        stale_hr = hourly.get("signals_dropped_stale_by_hour", {})
+        qf_hr = hourly.get("signals_dropped_queue_full_by_hour", {})
+        all_hours = sorted(set(stale_hr.keys()) | set(qf_hr.keys()))
+        if all_hours:
+            lines += [
+                "",
+                "### 按小时丢弃统计",
+                "",
+                "| UTC 小时 | 过期丢弃 (stale) | 队列满丢弃 (queue_full) |",
+                "|---|---|---|",
+            ]
+            for hr in all_hours:
+                lines.append(f"| {hr} | {stale_hr.get(hr, 0)} | {qf_hr.get(hr, 0)} |")
+
     return "\n".join(lines) + "\n"
 
 
