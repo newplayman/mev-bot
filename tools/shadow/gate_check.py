@@ -64,7 +64,7 @@ if str(ROOT) not in sys.path:
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict,
 )
-from tools.shadow.daily_report import build_report, classify_order_size_grid  # noqa: E402
+from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 
 SCHEMA_VERSION = "r20-gate-check/1.0"
@@ -116,8 +116,18 @@ def compute_gate2_inputs(
     registry_pools: Optional[Dict[str, Any]] = None,
     exclude_hook_risk: bool = False,
     exclude_grid_saturated: bool = False,
+    valid_only: bool = False,
 ) -> Dict[str, Any]:
     """
+    R20-S3FIX: valid_only=True restricts the population to dispatch §4 valid
+    samples (daily_report.is_valid_sample: tax KNOWN, fee VERIFIED, lag in
+    [0,2] and not negative, qualifying closing verdict). Gate 2's DECISION
+    must use valid_only=True: tax-UNKNOWN orders carry tax_cost_usd=0.0
+    (pipeline.py), so their profit is not tax-adjusted, and DISPATCH §C4 says
+    UNKNOWN must not count toward net-positive statistics (S2b at 30ms: 58%
+    of WIN orders were tax UNKNOWN). valid_only=False is the old all-level0
+    population, kept as a REFERENCE output only.
+
     Dispatch §6 gate 2's two missing numbers, computed from data
     sensitivity.load_run_data() already loaded with zero further RPC.
     Verdict determination is reused unchanged from
@@ -151,6 +161,8 @@ def compute_gate2_inputs(
 
     for order, closing in joined:
         if not _is_level0_nonwarmup(order):
+            continue
+        if valid_only and not is_valid_sample(order, closing):
             continue
         if exclude_hook_risk and registry_pools is not None:
             tag = classify_order_hooks(order, registry_pools)
@@ -212,6 +224,7 @@ def compute_gate2_inputs(
 
     return {
         "submit_latency_ms": submit_latency_ms,
+        "valid_only": valid_only,
         "win_event_count": win_event_count,
         "total_profit_events": total_profit_events,
         "win_profit_total_usd": round(win_profit_total_usd, 6),
@@ -257,22 +270,28 @@ def build_session_report(
 
     if pool_registry is not None:
         registry_pools = load_pool_registry(pool_registry)
-        gate2_all = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=False, exclude_grid_saturated=False)
-        gate2_ex_hook = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=False)
-        gate2_ex_both = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True)
+        gate2_all = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=False, exclude_grid_saturated=False, valid_only=True)
+        gate2_ex_hook = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=False, valid_only=True)
+        gate2_ex_both = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True, valid_only=True)
+        # R20-S3FIX: same exclusions as the decision population, but ALL
+        # level0 orders (tax UNKNOWN etc. included) -- reference only.
+        gate2_ref = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True, valid_only=False)
         result.update({
             "complete": True,
             "daily_report": report,
+            "gate2_inputs_ref_all_level0": gate2_ref,
             "gate2_inputs": gate2_ex_both,
             "gate2_inputs_all": gate2_all,
             "gate2_inputs_ex_hook": gate2_ex_hook,
             "gate2_inputs_ex_hook_and_sat": gate2_ex_both,
         })
     else:
-        gate2_ex_sat = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True)
+        gate2_ex_sat = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True, valid_only=True)
+        gate2_ref = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True, valid_only=False)
         result.update({
             "complete": True,
             "daily_report": report,
+            "gate2_inputs_ref_all_level0": gate2_ref,
             "gate2_inputs": gate2_ex_sat,
         })
     return result
@@ -360,8 +379,23 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_ex_hook_win_profit_usd = 0.0
     total_ex_hook_gas_cost_usd = 0.0
 
+    # R20-S3FIX: reference-only totals over ALL level-0 orders (tax UNKNOWN
+    # included) -- NOT used for the verdict.
+    ref_win_events = 0
+    ref_win_profit_usd = 0.0
+    ref_gas_cost_usd = 0.0
+    ref_orders_in_scope = 0
+    total_valid_orders_in_scope = 0
+
     for s in complete:
         gi = s["gate2_inputs"]
+        total_valid_orders_in_scope += gi["orders_in_scope"]
+        gi_ref = s.get("gate2_inputs_ref_all_level0")
+        if gi_ref is not None:
+            ref_win_events += gi_ref["win_event_count"]
+            ref_win_profit_usd += gi_ref["win_profit_total_usd"]
+            ref_gas_cost_usd += gi_ref["gas_cost_total_usd"]
+            ref_orders_in_scope += gi_ref["orders_in_scope"]
         gas_missing_here = gi["orders_in_scope"] > 0 and not gi["gas_data_available"]
         if gas_missing_here:
             any_gas_missing = True
@@ -375,6 +409,13 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             "gas_data_available": gi["gas_data_available"],
             "missing_gas_provenance_event_count": len(gi.get("missing_gas_provenance_events", [])),
         }
+        if gi_ref is not None:
+            sess_entry["reference_all_level0_not_for_decision"] = {
+                "win_event_count": gi_ref["win_event_count"],
+                "win_profit_total_usd": gi_ref["win_profit_total_usd"],
+                "gas_cost_total_usd": gi_ref["gas_cost_total_usd"],
+                "orders_in_scope": gi_ref["orders_in_scope"],
+            }
         if "gate2_inputs_all" in s:
             gi_all = s["gate2_inputs_all"]
             sess_entry["all_orders"] = {
@@ -438,6 +479,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
             ex_hook_mult_str = f" -- multiple {ex_hook_mult:.4f}x" if ex_hook_mult is not None else ""
             note = (
+                "(三组均为 §4 有效样本口径，区别只在 Hook/网格饱和排除；[VALID ONLY]=不做这两项排除) "
                 f"[EX-HOOK-AND-SAT] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
                 f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
                 f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
@@ -445,7 +487,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
                 f"[EX-HOOK-RISK] WIN events: {total_ex_hook_win_events}; "
                 f"sum WIN predicted net profit ${total_ex_hook_win_profit_usd:.4f} vs. gas cost ${total_ex_hook_gas_cost_usd:.4f}"
                 f"{ex_hook_mult_str} | "
-                f"[ALL ORDERS] WIN events: {total_all_win_events}; "
+                f"[VALID ONLY] WIN events: {total_all_win_events}; "
                 f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
                 f"{all_mult_str}"
             )
@@ -457,9 +499,30 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
                 f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
             )
 
+    # R20-S3FIX: both populations always printed side by side; only the
+    # valid-sample one decided the verdict above.
+    ref_mult = (ref_win_profit_usd / ref_gas_cost_usd) if ref_gas_cost_usd > 0 else None
+    ref_mult_str = f"{ref_mult:.4f}x" if ref_mult is not None else "N/A"
+    note += (
+        f" | [判定口径: 仅 §4 有效样本, in-scope orders {total_valid_orders_in_scope}] "
+        f"| [参考, 不作判定: 全部 level0 订单(含 tax UNKNOWN), in-scope orders {ref_orders_in_scope}] "
+        f"WIN events: {ref_win_events}; sum WIN predicted net profit ${ref_win_profit_usd:.4f} vs. gas cost "
+        f"${ref_gas_cost_usd:.4f} -- multiple {ref_mult_str}"
+    )
+
     res = {
         "gate": 2, "verdict": verdict,
         "submit_latency_ms": GATE2_SUBMIT_LATENCY_MS,
+        "population": "valid_samples_only (dispatch §4 is_valid_sample, level0, non-warmup)",
+        "reference_all_level0_not_for_decision": {
+            "total_win_event_count": ref_win_events,
+            "total_win_profit_total_usd": round(ref_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(ref_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(ref_mult, 4) if ref_mult is not None else None,
+            "orders_in_scope": ref_orders_in_scope,
+            "note": "all level-0 orders incl. tax UNKNOWN (tax_cost_usd=0.0); reference only, never judged",
+        },
+        "valid_orders_in_scope": total_valid_orders_in_scope,
         "required_profit_to_gas_multiple": GATE2_MIN_PROFIT_TO_GAS_MULTIPLE,
         "total_win_event_count": total_win_events,
         "total_win_profit_total_usd": round(total_win_profit_usd, 6),
@@ -488,31 +551,57 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     return res
 
 
+GATE3_CRITERION_CAVEAT = (
+    "判据说明（如实）：门槛 3 的判据只要求 12ms 与 60ms 下「事件级 WIN 数是否 >0」这一布尔值方向一致，"
+    "不比较 WIN 数量或利润的大小变化；只要两个延迟下各自至少有 1 个 WIN 事件（或都没有），就判 PASS，"
+    "因此在有任何 WIN 事件的会话上基本必然 PASS，区分力很弱。本次仅把判定人群切到 §4 有效样本，判据本身未改；"
+    "若要收紧判据（例如比较 WIN 数/利润的相对变化），需另行裁决。"
+)
+
+
 def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """R20-S3FIX: the DECISION reads sensitivity's per_event_valid (§4 valid
+    samples: level0, non-warmup, is_valid_sample -- tax KNOWN, fee VERIFIED,
+    lag in [0,2]); the old all-level0 per_event is carried as a REFERENCE
+    (never judged). A session whose sensitivity result has no per_event_valid
+    (a pre-fix sensitivity.json) makes the gate UNKNOWN -- it never silently
+    falls back to the all-orders population. The criterion itself (WIN>0
+    boolean direction) is unchanged; see GATE3_CRITERION_CAVEAT."""
     complete = [s for s in sessions if s["complete"]]
     per_session: List[Dict[str, Any]] = []
     total_win_low = 0
     total_win_high = 0
+    ref_win_low = 0
+    ref_win_high = 0
     have_both_latencies = True
 
     for s in complete:
         sens = s["daily_report"]["sensitivity"]
         low = sens.get(str(GATE3_LOW_MS))
         high = sens.get(str(GATE3_HIGH_MS))
-        if low is None or high is None:
+        if low is None or high is None or "per_event_valid" not in low or "per_event_valid" not in high:
             have_both_latencies = False
             per_session.append({"session_dir": s["session_dir"], "status": "MISSING_LATENCY_RESULT"})
             continue
-        win_low = low["per_event"].get("WIN", 0)
-        win_high = high["per_event"].get("WIN", 0)
+        win_low = low["per_event_valid"].get("WIN", 0)
+        win_high = high["per_event_valid"].get("WIN", 0)
+        r_low = low["per_event"].get("WIN", 0)
+        r_high = high["per_event"].get("WIN", 0)
         total_win_low += win_low
         total_win_high += win_high
+        ref_win_low += r_low
+        ref_win_high += r_high
         per_session.append({
             "session_dir": s["session_dir"],
             "win_event_count_12ms": win_low, "win_event_count_60ms": win_high,
-            "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS),
+            "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS, "per_event_valid"),
+            "reference_all_level0_not_for_decision": {
+                "win_event_count_12ms": r_low, "win_event_count_60ms": r_high,
+                "direction_stable_this_session": check_direction_stable(sens, GATE3_LOW_MS, GATE3_HIGH_MS),
+            },
         })
 
+    ref_stable: Optional[bool] = None
     if not complete:
         verdict = "UNKNOWN"
         note = "no complete session available to evaluate gate 3"
@@ -520,25 +609,37 @@ def evaluate_gate3(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     elif not have_both_latencies:
         verdict = "UNKNOWN"
         note = (
-            f"at least one complete session has no sensitivity result at {GATE3_LOW_MS}ms and/or "
-            f"{GATE3_HIGH_MS}ms -- direction stability cannot be pooled"
+            f"at least one complete session has no valid-sample (per_event_valid) sensitivity result at "
+            f"{GATE3_LOW_MS}ms and/or {GATE3_HIGH_MS}ms (e.g. a pre-fix sensitivity.json -- re-run "
+            f"tools/shadow/sensitivity.py) -- direction stability cannot be pooled"
         )
         pooled_stable = None
     else:
         low_win_positive = total_win_low > 0
         high_win_positive = total_win_high > 0
         pooled_stable = low_win_positive == high_win_positive
+        ref_stable = (ref_win_low > 0) == (ref_win_high > 0)
         verdict = "PASS" if pooled_stable else "FAIL"
         note = (
-            f"pooled event-level WIN count at {GATE3_LOW_MS}ms = {total_win_low} (positive: {low_win_positive}); "
-            f"at {GATE3_HIGH_MS}ms = {total_win_high} (positive: {high_win_positive}); direction stable: {pooled_stable}"
+            f"[判定口径: 仅 §4 有效样本] pooled event-level WIN count at {GATE3_LOW_MS}ms = {total_win_low} "
+            f"(positive: {low_win_positive}); at {GATE3_HIGH_MS}ms = {total_win_high} (positive: {high_win_positive}); "
+            f"direction stable: {pooled_stable} | "
+            f"[参考, 不作判定: 全部 level0 订单(含 tax UNKNOWN)] WIN at {GATE3_LOW_MS}ms = {ref_win_low}, "
+            f"at {GATE3_HIGH_MS}ms = {ref_win_high}; direction stable: {ref_stable}"
         )
+    note += " | " + GATE3_CRITERION_CAVEAT
 
     return {
         "gate": 3, "verdict": verdict,
         "low_ms": GATE3_LOW_MS, "high_ms": GATE3_HIGH_MS,
+        "population": "valid_samples_only (dispatch §4 is_valid_sample, level0, non-warmup)",
         "pooled_win_event_count_low": total_win_low, "pooled_win_event_count_high": total_win_high,
         "pooled_direction_stable": pooled_stable,
+        "reference_all_level0_not_for_decision": {
+            "pooled_win_event_count_low": ref_win_low, "pooled_win_event_count_high": ref_win_high,
+            "pooled_direction_stable": ref_stable,
+        },
+        "criterion_caveat": GATE3_CRITERION_CAVEAT,
         "note": note,
         "per_session": per_session,
     }
@@ -626,8 +727,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"| 1. >=2 完整会话，有效样本占比>=70%，有效样本>=30 | {g1['verdict']} | "
         f"合格会话数 {g1['qualifying_session_count']}/{g1['required_qualifying_sessions']}（阈值：占比>= "
         f"{g1['threshold_valid_ratio']:.0%}，样本>={g1['threshold_valid_events']}） |",
-        f"| 2. 30ms 延迟下 WIN 率>0 且 WIN 净利合计 > 3x 同期 gas 成本 | {g2['verdict']} | {g2['note']} |",
-        f"| 3. 12ms->60ms 结论方向不翻转 | {g3['verdict']} | {g3['note']} |",
+        f"| 2. 30ms 延迟下 WIN 率>0 且 WIN 净利合计 > 3x 同期 gas 成本（仅 §4 有效样本） | {g2['verdict']} | {g2['note']} |",
+        f"| 3. 12ms->60ms 结论方向不翻转（仅 §4 有效样本；判据仅为 WIN>0 布尔方向） | {g3['verdict']} | {g3['note']} |",
         f"| 4. C6 offset 校准（人工确认） | {g4['verdict']} | {g4['note']} |",
         f"| 5. Governor/审计/ArbPlan（人工确认） | {g5['verdict']} | {g5['note']} |",
         "",
@@ -677,7 +778,31 @@ def render_markdown(report: Dict[str, Any]) -> str:
                 f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
             )
 
+    ref2 = g2.get("reference_all_level0_not_for_decision") or {}
     lines += [
+        "",
+        "## 门槛 2 口径对照（判定只用 §4 有效样本；tax UNKNOWN 单的利润未扣税，DISPATCH §C4 要求不计入净正统计）",
+        "",
+        "| 口径 | in-scope 订单 | WIN 事件 | WIN 净利合计 USD | 同期 gas USD | 倍数 | 是否用于判定 |",
+        "|---|---|---|---|---|---|---|",
+        f"| §4 有效样本 | {g2.get('valid_orders_in_scope')} | {g2['total_win_event_count']} | "
+        f"{g2['total_win_profit_total_usd']} | {g2['total_gas_cost_total_usd']} | "
+        f"{('%.4fx' % g2['profit_to_gas_multiple']) if g2['profit_to_gas_multiple'] is not None else 'N/A'} | 是 |",
+        f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {ref2.get('orders_in_scope')} | {ref2.get('total_win_event_count')} | "
+        f"{ref2.get('total_win_profit_total_usd')} | {ref2.get('total_gas_cost_total_usd')} | "
+        f"{('%.4fx' % ref2['profit_to_gas_multiple']) if ref2.get('profit_to_gas_multiple') is not None else 'N/A'} | 否（仅参考） |",
+        "",
+        "## 门槛 3 口径对照与判据说明",
+        "",
+        "| 口径 | 12ms WIN 事件 | 60ms WIN 事件 | 方向稳定 | 是否用于判定 |",
+        "|---|---|---|---|---|",
+        f"| §4 有效样本 | {g3['pooled_win_event_count_low']} | {g3['pooled_win_event_count_high']} | "
+        f"{g3['pooled_direction_stable']} | 是 |",
+        f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {g3['reference_all_level0_not_for_decision']['pooled_win_event_count_low']} | "
+        f"{g3['reference_all_level0_not_for_decision']['pooled_win_event_count_high']} | "
+        f"{g3['reference_all_level0_not_for_decision']['pooled_direction_stable']} | 否（仅参考） |",
+        "",
+        f"- {g3['criterion_caveat']}",
         "",
         "## 门槛 4/5（始终人工确认，非本工具可离线判定）",
         "",
@@ -698,6 +823,10 @@ def main() -> None:
     args = p.parse_args()
 
     report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry)
+    for s in report.get("sessions", []):
+        skipped = s.get("daily_report", {}).get("files", {}).get("skipped_non_order_files") or []
+        if skipped:
+            print(f"[R20-DISCOVER] skipped non-order files under {s.get('session_dir')}: {skipped}")
 
     out_json = args.out_json or (args.session_dirs[0] / "gate_check.json")
     out_md = args.out_md or (args.session_dirs[0] / "gate_check.md")

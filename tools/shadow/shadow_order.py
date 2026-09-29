@@ -101,6 +101,13 @@ class ShadowOrder:
     # SignalPipeline._compute_lag / PipelineConfig.max_quote_lag_blocks.
     lag_blocks_at_signal: Optional[int] = None
     lag_blocks_at_quote: Optional[int] = None
+    # R20-S3FIX: the UNCLAMPED lag (feed_head - block) behind the two fields
+    # above, which are truncated at 0 for gating. -1 = the log arrived
+    # before its newHeads frame (normal); <= -2 = feed read loop stalled,
+    # freshness unknown (daily_report: FEED_STALLED_LAG, not a valid
+    # sample). None on records written before R20-S3FIX.
+    lag_at_signal_raw: Optional[int] = None
+    lag_at_quote_raw: Optional[int] = None
 
     # R18-C4 (M1, audit): transfer-tax status. "KNOWN" means BOTH pool legs
     # had a fresh, cached (zero-RPC) transfer-tax measurement for tok_base
