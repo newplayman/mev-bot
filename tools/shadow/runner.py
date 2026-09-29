@@ -102,6 +102,18 @@ def _hex_to_int(x):
         return int(x, 16) if isinstance(x, str) and x.startswith("0x") else int(x)
     except (TypeError, ValueError):
         return None
+
+
+def _ws_feed_diagnostics(feed):
+    """R20-S3FIX: WsFeedRunner.diagnostics() for run_summary.json's "ws_feed"
+    key; {} for a feed object without it (test doubles), never raises."""
+    try:
+        fn = getattr(feed, "diagnostics", None)
+        return fn() if callable(fn) else {}
+    except Exception:
+        return {}
+
+
 # R16-LOCALQUOTE: only subscribed in "local"/"local+verify" mode -- Mint/Burn
 # (V3) and ModifyLiquidity (V4) carry no price and were never subscribed to
 # before this task; "rpc" mode's subscription list is unchanged. Split the
@@ -683,6 +695,7 @@ def main() -> None:
                 try:
                     best_effort_summary = pipeline.stats_summary()
                     best_effort_summary["watchlist"] = watchlist_report
+                    best_effort_summary["ws_feed"] = _ws_feed_diagnostics(feed)
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
                     run_summary_path.write_text(
@@ -719,6 +732,9 @@ def main() -> None:
             # pool_ids, watchlist size) -- see the startup log line above for
             # the same numbers.
             run_summary["watchlist"] = watchlist_report
+            # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
+            # diagnostics (see WsFeedRunner.diagnostics).
+            run_summary["ws_feed"] = _ws_feed_diagnostics(feed)
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]
@@ -779,6 +795,7 @@ def main() -> None:
         # which block clock produced block_time_table's entries are both
         # visible from this summary instead of only inferable.
         print(f"[*] block_clock={args.block_clock} chainstack_ws_message_counts={json.dumps(feed.message_counts)}")
+        print(f"[*] ws_feed diagnostics={json.dumps(_ws_feed_diagnostics(feed), sort_keys=True, default=str)}")
         if seq_client is not None:
             print(f"[*] seq_feed stats={json.dumps(seq_client.stats.as_dict())}")
         if offset_checker is not None:

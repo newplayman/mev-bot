@@ -62,6 +62,10 @@ DEFAULT_SUBMIT_LATENCIES_MS = (12.0, 30.0, 60.0, 100.0, 250.0)
 def lag_bucket(lag_blocks: Optional[int]) -> str:
     if lag_blocks is None:
         return "UNKNOWN"
+    if lag_blocks < 0:
+        # R20-S3FIX: a negative lag (feed head behind the signal's own block)
+        # is a measurement artifact, not ">2" -- own bucket, never valid.
+        return "negative"
     if lag_blocks == 0:
         return "0"
     if 1 <= lag_blocks <= 2:
@@ -232,7 +236,18 @@ def _event_agg_for(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     return aggregate_closing_verdicts_by_event(records)
 
 
-def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...]) -> Dict[str, Any]:
+def compute_sensitivity(
+    run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...], valid_predicate: Any = None,
+) -> Dict[str, Any]:
+    # R20-S3FIX: per_order_valid/per_event_valid -- level0, non-warmup orders
+    # that ALSO pass dispatch §4's is_valid_sample (tax KNOWN, fee VERIFIED,
+    # lag in [0,2], ...). The plain per_order/per_event headline still counts
+    # every level0 order (incl. tax UNKNOWN, whose profit is not tax-adjusted:
+    # S2b at 30ms had 58% of WIN orders from UNKNOWN-tax orders), so it is a
+    # REFERENCE view only; GO/NO-GO reads the *_valid figures. Lazy import:
+    # daily_report imports this module at top level.
+    if valid_predicate is None:
+        from tools.shadow.daily_report import is_valid_sample as valid_predicate
     joined = run_data["joined"]
     block_time_table = run_data["block_time_table"]
     results: Dict[str, Any] = {}
@@ -264,6 +279,7 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
         per_order_level0 = _empty_tally()
         per_order_degraded = _empty_tally()
         per_order_warmup = _empty_tally()
+        per_order_valid = _empty_tally()
         buckets: Dict[str, Dict[str, Dict[str, int]]] = {
             "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {}, "ru_degrade_level": {},
         }
@@ -271,6 +287,7 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
         event_input_level0: List[Dict[str, Any]] = []
         event_input_degraded: List[Dict[str, Any]] = []
         event_input_warmup: List[Dict[str, Any]] = []
+        event_input_valid: List[Dict[str, Any]] = []
 
         for order, closing in joined:
             verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
@@ -285,6 +302,9 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
             else:
                 target_order_tally = per_order_level0
             target_order_tally[verdict] = target_order_tally.get(verdict, 0) + 1
+            is_valid_here = (not is_warmup) and (not is_degraded) and bool(valid_predicate(order, closing))
+            if is_valid_here:
+                per_order_valid[verdict] = per_order_valid.get(verdict, 0) + 1
 
             for bucket_name, key in (
                 ("lag_blocks", lag_bucket(order.get("lag_blocks_at_quote"))),
@@ -310,11 +330,14 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
                     event_input_degraded.append(event_rec)
                 else:
                     event_input_level0.append(event_rec)
+                if is_valid_here:
+                    event_input_valid.append(event_rec)
 
         event_agg_all = _event_agg_for(event_input_all)
         event_agg_level0 = _event_agg_for(event_input_level0)
         event_agg_degraded = _event_agg_for(event_input_degraded)
         event_agg_warmup = _event_agg_for(event_input_warmup)
+        event_agg_valid = _event_agg_for(event_input_valid)
 
         results[str(latency_ms)] = {
             "submit_latency_ms": latency_ms,
@@ -324,6 +347,11 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
             "per_event": event_agg_level0["per_event_counts"],
             "total_independent_events": event_agg_level0["total_independent_events"],
             "mixed_verdict_events": event_agg_level0["mixed_verdict_events"],
+            # R20-S3FIX: the GO/NO-GO population (level0 + non-warmup +
+            # is_valid_sample); "per_order"/"per_event" above are reference.
+            "per_order_valid": per_order_valid,
+            "per_event_valid": event_agg_valid["per_event_counts"],
+            "total_independent_events_valid": event_agg_valid["total_independent_events"],
             # Kept SEPARATE -- never pooled into the headline above.
             "per_order_degraded": per_order_degraded,
             "per_event_degraded": event_agg_degraded["per_event_counts"],
@@ -366,7 +394,22 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
         "",
-        "## Headline (ru_degrade_level_at_detection == 0 only -- see 'Degraded' below for the rest)",
+        "## VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup -- the decision basis)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        po, pe = r.get("per_order_valid", {}), r.get("per_event_valid", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} | "
+            f"{r.get('total_independent_events_valid', 0)} |"
+        )
+    lines += [
+        "",
+        "## Headline, ALL level-0 orders (ru_degrade_level_at_detection == 0; includes tax UNKNOWN -- REFERENCE ONLY, NOT a decision basis)",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
         "|---|---|---|---|---|---|---|---|---|",

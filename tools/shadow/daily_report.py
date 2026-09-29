@@ -144,21 +144,41 @@ def is_valid_sample(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) ->
     R18-C4 added this field has NO "fee_status" key at all, and
     order.get("fee_status") on it returns None -- treated the same as
     UNVERIFIED here (never defaulted to KNOWN/VERIFIED)."""
+    return sample_invalid_reason(order, closing) is None
+
+
+def sample_invalid_reason(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) -> Optional[str]:
+    """R20-S3FIX: None when (order, closing) is a dispatch §4 valid sample,
+    else the FIRST failing condition's label -- is_valid_sample() is exactly
+    `sample_invalid_reason(...) is None`, so every consumer (daily_report,
+    sensitivity, gate_check) shares one definition.
+
+    NEGATIVE_LAG (new): lag_blocks_at_signal < 0 or lag_blocks_at_quote < 0.
+    A negative lag means the recorded feed head was BEHIND the signal's own
+    block (S2b: -1..-73 on 72 signal-lag / 29 quote-lag orders, written while
+    the feed read loop was blocked inside handle_log), so the "lag <= 2"
+    freshness claim is not evidence of anything -- yet such an order used to
+    pass the `lag > 2` check. Excluded here so historical data is excluded on
+    recompute too, not only sessions run with the pipeline fix. A missing
+    (None) lag_blocks_at_signal (pre-R18 records) is NOT penalised."""
+    lag_signal = order.get("lag_blocks_at_signal")
     lag = order.get("lag_blocks_at_quote")
+    if (lag_signal is not None and lag_signal < 0) or (lag is not None and lag < 0):
+        return "NEGATIVE_LAG"
     if lag is None or lag > 2:
-        return False
+        return "LAG_MISSING_OR_HIGH"
     if order.get("tax_status") != "KNOWN":
-        return False
+        return "TAX_NOT_KNOWN"
     if order.get("fee_status") != "VERIFIED":
-        return False
+        return "FEE_NOT_VERIFIED"
     if closing is None:
-        return False  # no closing evidence at all yet -- cannot classify as valid
+        return "NO_CLOSING_EVIDENCE"  # no closing evidence at all yet -- cannot classify as valid
     verdict = closing.get("verdict")
     if verdict in ("WIN", "LOSE", "TIE"):
-        return True
+        return None
     if verdict == "STILL_OPEN" and closing.get("reason_code") == "NO_CLOSE_WITHIN_HORIZON":
-        return True
-    return False
+        return None
+    return "VERDICT_NOT_QUALIFYING"
 
 
 def compute_ru_degradation_windows(
@@ -261,7 +281,10 @@ def build_report(
     ex_hook_and_sat_valid_samples_level0 = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
+    negative_lag_orders = 0
     for order, closing in joined:
+        if sample_invalid_reason(order, closing) == "NEGATIVE_LAG":
+            negative_lag_orders += 1
         if order.get("tax_status") != "KNOWN":
             tax_unknown += 1
         if order.get("fee_status") != "VERIFIED":
@@ -508,6 +531,9 @@ def build_report(
             "valid_ratio_warmup": round(valid_ratio_warmup, 4),
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
+            # R20-S3FIX: orders excluded from valid samples for NEGATIVE_LAG
+            # (see sample_invalid_reason) -- all orders incl. warmup/degraded.
+            "negative_lag_orders": negative_lag_orders,
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
             # R18-C1 (merged, "DATA_GAP" reason_code): a watch finalized
             # STILL_OPEN while the logs WS was disconnected/backfilling (see
@@ -655,6 +681,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
         f"- Valid samples (warmup -- market refs unknown at detection, EXCLUDED from every ratio above): "
         f"{o['valid_samples_warmup']} / {o['total_orders_warmup']} (ratio {o['valid_ratio_warmup']:.2%})",
+        f"- NEGATIVE_LAG orders (lag_blocks_at_signal/at_quote < 0 -- excluded from valid samples): {o['negative_lag_orders']}",
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
@@ -693,9 +720,24 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"{json.dumps(report['feed_offset_check'], indent=2, sort_keys=True) if report['feed_offset_check'] else 'not available (this run did not use --block-clock feed, or no logs matched)'}",
         "",
-        "## Submit-latency sensitivity (headline: ru_degrade_level_at_detection == 0 only)",
+        "## Submit-latency sensitivity -- VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup: the decision basis)",
         "",
-        f"**12ms->60ms WIN-direction stable (headline, level 0 only):** {report['direction_stable_12_to_60ms']}",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+        r = report["sensitivity"][latency_ms]
+        po, pe = r.get("per_order_valid", {}), r.get("per_event_valid", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
+        )
+    lines += [
+        "",
+        "## Submit-latency sensitivity -- ALL level-0 orders (includes tax UNKNOWN / fee UNVERIFIED / negative-lag "
+        "orders: REFERENCE ONLY, NOT a decision basis)",
+        "",
+        f"**12ms->60ms WIN-direction stable (all level-0 orders, reference):** {report['direction_stable_12_to_60ms']}",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) |",
         "|---|---|---|---|---|---|---|---|",

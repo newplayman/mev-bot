@@ -213,6 +213,41 @@ _JSONRPC_CODE_RE = re.compile(r"'code':\s*(-?\d+)")
 _REVERT_DATA_RE = re.compile(r"'data':\s*'(0x[0-9a-fA-F]{8,})'")
 
 
+_JSONRPC_MESSAGE_RE = re.compile(r"""['"]message['"]:\s*(?:'([^']*)'|"([^"]*)")""")
+QUOTE_FAIL_MESSAGE_MAX_CHARS = 80
+QUOTE_FAIL_MESSAGE_MAX_KEYS = 50
+
+
+def extract_quote_fail_message(reason: str) -> Optional[str]:
+    """R20-S3FIX: the human-readable error message (first
+    QUOTE_FAIL_MESSAGE_MAX_CHARS chars) behind an "ETH_CALL_FAILED:" quote
+    reason, or None for any other reason. classify_quote_fail_reason() keeps
+    only the JSON-RPC CODE, so S2b's 14,520 ETH_CALL_FAILED:JSONRPC_-32000
+    failures could not be told apart (historical-state-missing vs. execution
+    timeout vs. ...); this preserves the message for a bounded counter
+    (PipelineStats.quote_fail_messages) WITHOUT changing the bucket string.
+    Uses the JSON-RPC error object's own "message" when present, else the
+    raw text after the prefix."""
+    if not reason.startswith("ETH_CALL_FAILED:"):
+        return None
+    body = reason[len("ETH_CALL_FAILED:"):].strip()
+    m = _JSONRPC_MESSAGE_RE.search(body)
+    msg = next((g for g in m.groups() if g is not None), body) if m else body
+    return msg[:QUOTE_FAIL_MESSAGE_MAX_CHARS]
+
+
+def count_quote_fail_message(counts: Dict[str, int], reason: str) -> None:
+    """R20-S3FIX: bumps `counts` (PipelineStats.quote_fail_messages) for
+    `reason`'s error message; at most QUOTE_FAIL_MESSAGE_MAX_KEYS distinct
+    keys, every further new message is folded into "__other__"."""
+    msg = extract_quote_fail_message(reason)
+    if msg is None:
+        return
+    if msg not in counts and len(counts) >= QUOTE_FAIL_MESSAGE_MAX_KEYS:
+        msg = "__other__"
+    counts[msg] = counts.get(msg, 0) + 1
+
+
 def classify_quote_fail_reason(reason: str) -> str:
     """
     Turns one QuoteResult.reason string into a STABLE bucket label, so
@@ -746,6 +781,12 @@ class PipelineStats:
     # conflated with a genuine on-chain revert or a stale/zero-liquidity
     # QUOTER_REVERT_OR_ZERO_SIZE result.
     quote_fail_reasons: Dict[str, int] = field(default_factory=dict)
+    # R20-S3FIX: S2b showed 14,520 x ETH_CALL_FAILED:JSONRPC_-32000 with the
+    # original error message discarded by classify_quote_fail_reason (it keeps
+    # only the code). Counts the first 80 chars of the error message of every
+    # ETH_CALL_FAILED quote failure, max 50 distinct keys (overflow ->
+    # "__other__"); quote_fail_reasons' bucket strings are unchanged.
+    quote_fail_messages: Dict[str, int] = field(default_factory=dict)
     # A signal whose pair has no USDG/USDC/WETH leg (quote.py's own
     # UNPRICED_TOKEN_PAIR check) can NEVER be quoted, by construction --
     # counting it under quotes_failed conflated "we tried and the chain/RPC
@@ -1445,8 +1486,20 @@ class SignalPipeline:
     def _current_feed_head(self) -> Optional[int]:
         """R18-C2: the freshest known chain head for lag-block accounting --
         prefers the explicit block-clock (self.feed_head), falls back to the
-        log-processing clock when no block-clock source is wired at all."""
-        return self.feed_head if self.feed_head is not None else self.log_clock
+        log-processing clock when no block-clock source is wired at all.
+
+        R20-S3FIX: when BOTH are known, returns the max. A log carries its own
+        blockNumber, so a processed log proves the chain head is at least that
+        block; feed_head can trail log_clock when the feed's read loop is
+        blocked inside handle_log (S2b: lag_blocks_at_signal of -1..-73 on
+        ~72 orders, which were then counted as valid §4 samples). Taking the
+        max keeps lag >= 0 by construction. Read-only (safe from the quote
+        worker thread too)."""
+        feed_head = self.feed_head
+        log_clock = self.log_clock
+        if feed_head is not None and log_clock is not None:
+            return max(feed_head, log_clock)
+        return feed_head if feed_head is not None else log_clock
 
     def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
@@ -2639,6 +2692,7 @@ class SignalPipeline:
         record_extra = record_extra or {}
         if not quote.ok:
             self.stats.quotes_failed += 1
+            count_quote_fail_message(self.stats.quote_fail_messages, quote.reason)
             bucket = classify_quote_fail_reason(quote.reason)
             self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
             return None

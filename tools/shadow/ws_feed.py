@@ -435,6 +435,58 @@ class WsFeedRunner:
         # gap had been filled (H3 point 2).
         self.reconnect_backfills_ok = 0
         self.reconnect_backfills_failed = 0
+        # R20-S3FIX: WS subscribe-ack diagnostics. The S2b live shadow session
+        # had 598 V4 pools subscribed yet ZERO V4 frames were ever routed: the
+        # subscribe loop took "the next frame" as each ack, so a push from an
+        # already-live earlier subscription (20+/s) could be mistaken for a
+        # later filter's ack, the real ack was then dropped by the main loop,
+        # and that subscription's id never reached known_logs_sub_ids -- its
+        # frames were silently discarded by the unknown-sub_id branch. Acks are
+        # now matched by JSON-RPC request id (see _await_subscribe_ack) and
+        # these counters make any recurrence VISIBLE in run_summary.json.
+        #  - ws_pushes_by_sub: every eth_subscription frame with a non-null
+        #    result, keyed by a STABLE role label ("logs[0]" = base filter,
+        #    "logs[i]" = i-th extra filter, "newHeads", "unknown:<id>"), never
+        #    the raw sub id (ids change on every reconnect). Distinct keys are
+        #    capped at MAX_WS_PUSH_LABELS, overflow goes to "__other__".
+        #  - unknown_sub_id_frames_dropped: frames discarded because their
+        #    subscription id matched none of this connection's logs/newHeads acks.
+        #  - subscribe_ack_errors: eth_subscribe acks that carried a JSON-RPC
+        #    error (or no usable result), by role label; samples keeps the first
+        #    few raw error objects for the post-mortem.
+        #  - ack_wait_pushes_buffered/replayed: pushes that arrived while still
+        #    waiting for a later subscription's ack (the race above) and were
+        #    replayed through the normal routing path afterwards.
+        self.ws_pushes_by_sub: Dict[str, int] = {}
+        self.unknown_sub_id_frames_dropped = 0
+        self.subscribe_ack_errors: Dict[str, int] = {}
+        self.subscribe_ack_error_samples: List[str] = []
+        self.ack_wait_pushes_buffered = 0
+        self.ack_wait_pushes_replayed = 0
+        self.logs_sub_ids_expected = 0
+        self.logs_sub_ids_acked = 0
+
+    MAX_WS_PUSH_LABELS = 50
+    MAX_ACK_ERROR_SAMPLES = 5
+
+    def _count_push(self, label: str) -> None:
+        if label not in self.ws_pushes_by_sub and len(self.ws_pushes_by_sub) >= self.MAX_WS_PUSH_LABELS:
+            label = "__other__"
+        self.ws_pushes_by_sub[label] = self.ws_pushes_by_sub.get(label, 0) + 1
+
+    def diagnostics(self) -> Dict[str, Any]:
+        """R20-S3FIX: JSON-serialisable subscribe/routing diagnostics for
+        run_summary.json (runner.py adds it under the "ws_feed" key)."""
+        return {
+            "logs_sub_ids_expected": self.logs_sub_ids_expected,
+            "logs_sub_ids_acked": self.logs_sub_ids_acked,
+            "ws_pushes_by_sub": dict(self.ws_pushes_by_sub),
+            "unknown_sub_id_frames_dropped": self.unknown_sub_id_frames_dropped,
+            "subscribe_ack_errors": dict(self.subscribe_ack_errors),
+            "subscribe_ack_error_samples": list(self.subscribe_ack_error_samples),
+            "ack_wait_pushes_buffered": self.ack_wait_pushes_buffered,
+            "ack_wait_pushes_replayed": self.ack_wait_pushes_replayed,
+        }
 
     @property
     def message_counts(self) -> Dict[str, int]:
@@ -519,20 +571,40 @@ class WsFeedRunner:
                     # which filter produced a given log.
                     next_req_id = 1
                     logs_sub_ids: List[Any] = []
-                    for filt in self._all_filters():
+                    # R20-S3FIX: pushes that arrive while we are still waiting
+                    # for a later subscription's ack are buffered here (never
+                    # dropped, never mistaken for an ack) and replayed below.
+                    pending_pushes: List[Dict[str, Any]] = []
+                    sub_labels: Dict[Any, str] = {}
+                    for idx, filt in enumerate(self._all_filters()):
                         guard_rpc_method("eth_subscribe")
                         await ws.send(json.dumps({
                             "jsonrpc": "2.0", "id": next_req_id, "method": "eth_subscribe",
                             "params": ["logs", filt],
                         }))
-                        ack = json.loads(await ws.recv())
-                        logs_sub_ids.append(ack.get("result"))
+                        sid = await self._await_subscribe_ack(ws, next_req_id, f"logs[{idx}]", pending_pushes)
+                        logs_sub_ids.append(sid)
+                        if sid is not None:
+                            sub_labels[sid] = f"logs[{idx}]"
                         next_req_id += 1
                     # A malformed/atypical provider ack (result missing/None)
                     # falls back to "assume every non-newHeads frame is a
                     # logs frame" -- same fallback the pre-R19-RU single-
                     # filter code already had.
                     known_logs_sub_ids = {sid for sid in logs_sub_ids if sid is not None}
+                    self.logs_sub_ids_expected = len(logs_sub_ids)
+                    self.logs_sub_ids_acked = len(known_logs_sub_ids)
+                    if self.logs_sub_ids_acked != self.logs_sub_ids_expected:
+                        logger.warning(
+                            "shadow ws_feed: logs subscription ids acked=%d != expected=%d -- some filters "
+                            "(likely the V4 poolId ones) are NOT delivering frames; see run_summary "
+                            "ws_feed.subscribe_ack_errors", self.logs_sub_ids_acked, self.logs_sub_ids_expected,
+                        )
+                    else:
+                        logger.info(
+                            "shadow ws_feed: logs subscription ids acked=%d expected=%d",
+                            self.logs_sub_ids_acked, self.logs_sub_ids_expected,
+                        )
 
                     new_head_sub_id = None
                     if self.on_new_head is not None:
@@ -540,61 +612,24 @@ class WsFeedRunner:
                         await ws.send(json.dumps({
                             "jsonrpc": "2.0", "id": next_req_id, "method": "eth_subscribe", "params": ["newHeads"],
                         }))
-                        head_ack = json.loads(await ws.recv())
-                        new_head_sub_id = head_ack.get("result")
+                        new_head_sub_id = await self._await_subscribe_ack(ws, next_req_id, "newHeads", pending_pushes)
+                        if new_head_sub_id is not None:
+                            sub_labels[new_head_sub_id] = "newHeads"
                         next_req_id += 1
+
+                    # R20-S3FIX: replay the pushes buffered during the ack waits
+                    # through the exact same routing path as live frames.
+                    for buffered in pending_pushes:
+                        self.ack_wait_pushes_replayed += 1
+                        self._route_push_frame(buffered, known_logs_sub_ids, new_head_sub_id, sub_labels)
+                    pending_pushes = []
 
                     self.controller.on_ws_connected()
 
                     while not _deadline_hit():
                         raw = await ws.recv()
                         frame = json.loads(raw)
-                        params = frame.get("params") or {}
-                        sub_id = params.get("subscription")
-                        result = params.get("result")
-                        if result is None:
-                            continue
-
-                        if new_head_sub_id is not None and sub_id == new_head_sub_id:
-                            # newHeads result is a block header dict, not a log.
-                            self.new_head_message_count += 1
-                            if self.ru_meter is not None:
-                                self.ru_meter.record("ws_new_head_push")
-                            head_block = _hex_to_int(result.get("number"))
-                            if head_block is not None:
-                                self.on_new_head(head_block, time.monotonic_ns())
-                            continue
-
-                        # Anything else is treated as a logs-subscription frame
-                        # (matches by sub_id against ANY of this connection's
-                        # logs subscriptions; falls back to "assume logs" when
-                        # every ack's own result came back None, which only a
-                        # malformed/atypical provider ack would cause).
-                        if known_logs_sub_ids and sub_id is not None and sub_id not in known_logs_sub_ids:
-                            continue
-                        self.logs_message_count += 1
-                        if self.ru_meter is not None:
-                            self.ru_meter.record("ws_log_push")
-                        log = result
-                        block_number = _hex_to_int(log.get("blockNumber"))
-                        received_ns = time.monotonic_ns()
-                        self.on_log(log, received_ns)
-                        if self.on_new_head is not None and block_number is not None:
-                            # Even with a newHeads subscription, a log's own
-                            # blockNumber is itself evidence that block
-                            # arrived -- feed it in too so the local-time
-                            # table is never SPARSER than it was before this
-                            # feature existed (a log can arrive core-first,
-                            # ahead of any given newHeads frame reaching us).
-                            self.on_new_head(block_number, received_ns)
-                        if block_number is not None:
-                            # R18-C3 (H3): no more per-frame gap detection or
-                            # synchronous getLogs backfill here -- a
-                            # non-contiguous jump between two FILTERED log
-                            # frames is normal (most blocks touch no watched
-                            # pool), not evidence of a missed event. Only
-                            # remembers the tip for the reconnect path below.
-                            self.controller.note_live_block(block_number)
+                        self._route_push_frame(frame, known_logs_sub_ids, new_head_sub_id, sub_labels)
             except Exception as e:
                 self.exceptions_by_type[type(e).__name__] = self.exceptions_by_type.get(type(e).__name__, 0) + 1
                 logger.warning(
@@ -628,6 +663,99 @@ class WsFeedRunner:
                 import asyncio
 
                 await asyncio.sleep(backoff)
+
+    async def _await_subscribe_ack(
+        self, ws: Any, req_id: int, label: str, pending_pushes: List[Dict[str, Any]],
+    ) -> Any:
+        """R20-S3FIX: waits for the JSON-RPC response to eth_subscribe request
+        `req_id` and returns its subscription id (None if the ack carried an
+        error / no usable result -- counted in subscribe_ack_errors and logged,
+        never silent). While waiting, `method == "eth_subscription"` pushes from
+        subscriptions that are already live are appended to `pending_pushes`
+        for replay; any other frame with a non-matching id is ignored. A
+        response frame with NO id at all is accepted as the ack (the legacy
+        behavior, kept for atypical providers)."""
+        while True:
+            frame = json.loads(await ws.recv())
+            if not isinstance(frame, dict):
+                continue
+            if frame.get("method") == "eth_subscription":
+                self.ack_wait_pushes_buffered += 1
+                pending_pushes.append(frame)
+                continue
+            if frame.get("id") is not None and frame.get("id") != req_id:
+                continue
+            break
+        sid = frame.get("result")
+        if frame.get("error") is not None or sid is None:
+            err = frame.get("error")
+            self.subscribe_ack_errors[label] = self.subscribe_ack_errors.get(label, 0) + 1
+            if len(self.subscribe_ack_error_samples) < self.MAX_ACK_ERROR_SAMPLES:
+                self.subscribe_ack_error_samples.append(f"{label}: {json.dumps(err, default=str)[:300]}")
+            logger.warning(
+                "shadow ws_feed: eth_subscribe ack for %s (request id %s) had no subscription id "
+                "(error=%r) -- this subscription will deliver NO frames", label, req_id, err,
+            )
+            return None
+        return sid
+
+    def _route_push_frame(
+        self, frame: Dict[str, Any], known_logs_sub_ids: Any, new_head_sub_id: Any, sub_labels: Dict[Any, str],
+    ) -> None:
+        """One eth_subscription frame -> on_log / on_new_head (extracted
+        verbatim from run_forever's receive loop in R20-S3FIX so the frames
+        buffered during subscribe-ack waits take the identical path)."""
+        params = frame.get("params") or {}
+        sub_id = params.get("subscription")
+        result = params.get("result")
+        if result is None:
+            return
+
+        if new_head_sub_id is not None and sub_id == new_head_sub_id:
+            # newHeads result is a block header dict, not a log.
+            self._count_push("newHeads")
+            self.new_head_message_count += 1
+            if self.ru_meter is not None:
+                self.ru_meter.record("ws_new_head_push")
+            head_block = _hex_to_int(result.get("number"))
+            if head_block is not None:
+                self.on_new_head(head_block, time.monotonic_ns())
+            return
+
+        # Anything else is treated as a logs-subscription frame
+        # (matches by sub_id against ANY of this connection's
+        # logs subscriptions; falls back to "assume logs" when
+        # every ack's own result came back None, which only a
+        # malformed/atypical provider ack would cause).
+        if known_logs_sub_ids and sub_id is not None and sub_id not in known_logs_sub_ids:
+            # R20-S3FIX: no longer silent.
+            self._count_push(f"unknown:{sub_id}")
+            self.unknown_sub_id_frames_dropped += 1
+            return
+        self._count_push(sub_labels.get(sub_id, "logs[?]"))
+        self.logs_message_count += 1
+        if self.ru_meter is not None:
+            self.ru_meter.record("ws_log_push")
+        log = result
+        block_number = _hex_to_int(log.get("blockNumber"))
+        received_ns = time.monotonic_ns()
+        self.on_log(log, received_ns)
+        if self.on_new_head is not None and block_number is not None:
+            # Even with a newHeads subscription, a log's own
+            # blockNumber is itself evidence that block
+            # arrived -- feed it in too so the local-time
+            # table is never SPARSER than it was before this
+            # feature existed (a log can arrive core-first,
+            # ahead of any given newHeads frame reaching us).
+            self.on_new_head(block_number, received_ns)
+        if block_number is not None:
+            # R18-C3 (H3): no more per-frame gap detection or
+            # synchronous getLogs backfill here -- a
+            # non-contiguous jump between two FILTERED log
+            # frames is normal (most blocks touch no watched
+            # pool), not evidence of a missed event. Only
+            # remembers the tip for the reconnect path below.
+            self.controller.note_live_block(block_number)
 
     def _fetch_latest_block_number(self) -> Optional[int]:
         guard_rpc_method("eth_blockNumber")
