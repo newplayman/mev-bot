@@ -363,6 +363,12 @@ def build_v4_poolid_filters(
     return filters
 
 
+class SubscribeAckError(Exception):
+    """R20-S3FIX: an eth_subscribe ack wait hit its time or buffer bound
+    (WsFeedRunner._await_subscribe_ack). Caught by run_forever's generic
+    receive-loop handler like any other connection failure -> reconnect."""
+
+
 class WsFeedRunner:
     """
     Thin async driver: connects `ws_connect_factory()` (normally
@@ -468,6 +474,9 @@ class WsFeedRunner:
 
     MAX_WS_PUSH_LABELS = 50
     MAX_ACK_ERROR_SAMPLES = 5
+    # R20-S3FIX: bounds on one subscribe-ack wait (see _await_subscribe_ack).
+    ACK_WAIT_TIMEOUT_SECONDS = 10.0
+    MAX_PENDING_PUSHES = 5000
 
     def _count_push(self, label: str) -> None:
         if label not in self.ws_pushes_by_sub and len(self.ws_pushes_by_sub) >= self.MAX_WS_PUSH_LABELS:
@@ -664,6 +673,11 @@ class WsFeedRunner:
 
                 await asyncio.sleep(backoff)
 
+    def _record_ack_error(self, label: str, detail: str) -> None:
+        self.subscribe_ack_errors[label] = self.subscribe_ack_errors.get(label, 0) + 1
+        if len(self.subscribe_ack_error_samples) < self.MAX_ACK_ERROR_SAMPLES:
+            self.subscribe_ack_error_samples.append(f"{label}: {detail}"[:300])
+
     async def _await_subscribe_ack(
         self, ws: Any, req_id: int, label: str, pending_pushes: List[Dict[str, Any]],
     ) -> Any:
@@ -672,32 +686,59 @@ class WsFeedRunner:
         error / no usable result -- counted in subscribe_ack_errors and logged,
         never silent). While waiting, `method == "eth_subscription"` pushes from
         subscriptions that are already live are appended to `pending_pushes`
-        for replay; any other frame with a non-matching id is ignored. A
-        response frame with NO id at all is accepted as the ack (the legacy
-        behavior, kept for atypical providers)."""
+        for replay; any other frame with a non-matching id is ignored. The id is
+        compared as str (a provider may echo a string id). A response frame with
+        NO id at all is accepted as the ack (the legacy behavior, kept for
+        atypical providers).
+
+        The wait is BOUNDED: at most ACK_WAIT_TIMEOUT_SECONDS in total, and at
+        most MAX_PENDING_PUSHES buffered pushes. Either limit being hit is
+        counted in subscribe_ack_errors, logged at WARNING, and raised as
+        SubscribeAckError -- run_forever's existing except-block then takes the
+        normal reconnect path (never an endless wait / unbounded buffer)."""
+        deadline = time.monotonic() + self.ACK_WAIT_TIMEOUT_SECONDS
+        import asyncio  # local, like websockets: keep module import light
+
         while True:
-            frame = json.loads(await ws.recv())
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise self._ack_failure(label, req_id, f"ack timeout after {self.ACK_WAIT_TIMEOUT_SECONDS}s")
+            try:
+                raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
+            except asyncio.TimeoutError:
+                raise self._ack_failure(label, req_id, f"ack timeout after {self.ACK_WAIT_TIMEOUT_SECONDS}s") from None
+            frame = json.loads(raw)
             if not isinstance(frame, dict):
                 continue
             if frame.get("method") == "eth_subscription":
+                if len(pending_pushes) >= self.MAX_PENDING_PUSHES:
+                    raise self._ack_failure(
+                        label, req_id, f"pending push buffer exceeded {self.MAX_PENDING_PUSHES} while waiting for ack",
+                    )
                 self.ack_wait_pushes_buffered += 1
                 pending_pushes.append(frame)
                 continue
-            if frame.get("id") is not None and frame.get("id") != req_id:
+            if frame.get("id") is not None and str(frame.get("id")) != str(req_id):
                 continue
             break
         sid = frame.get("result")
         if frame.get("error") is not None or sid is None:
             err = frame.get("error")
-            self.subscribe_ack_errors[label] = self.subscribe_ack_errors.get(label, 0) + 1
-            if len(self.subscribe_ack_error_samples) < self.MAX_ACK_ERROR_SAMPLES:
-                self.subscribe_ack_error_samples.append(f"{label}: {json.dumps(err, default=str)[:300]}")
+            self._record_ack_error(label, json.dumps(err, default=str))
             logger.warning(
                 "shadow ws_feed: eth_subscribe ack for %s (request id %s) had no subscription id "
                 "(error=%r) -- this subscription will deliver NO frames", label, req_id, err,
             )
             return None
         return sid
+
+    def _ack_failure(self, label: str, req_id: int, detail: str) -> "SubscribeAckError":
+        self._record_ack_error(label, detail)
+        logger.warning(
+            "shadow ws_feed: eth_subscribe ack for %s (request id %s) failed: %s -- dropping the connection "
+            "and reconnecting", label, req_id, detail,
+        )
+        return SubscribeAckError(f"{label} (request id {req_id}): {detail}")
 
     def _route_push_frame(
         self, frame: Dict[str, Any], known_logs_sub_ids: Any, new_head_sub_id: Any, sub_labels: Dict[Any, str],

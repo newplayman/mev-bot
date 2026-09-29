@@ -6,10 +6,13 @@ tools/test_shadow_s3fix.py -- R20-S3FIX regression tests (zero network):
           request id; pushes that arrive while a later ack is still pending
           are buffered and replayed (never mistaken for an ack, never lost);
           ack errors / unknown sub ids are counted and visible.
-  (c)     pipeline._current_feed_head takes max(feed_head, log_clock) so the
-          recorded lag is never negative.
-  (d)     daily_report.is_valid_sample excludes negative-lag orders
-          (NEGATIVE_LAG); sensitivity has a separate "negative" lag bucket.
+  (c)     pipeline._current_feed_head keeps its original formula; the gating lag
+          is the raw lag truncated at 0, the raw lag is stored on the order
+          (lag_at_signal_raw/lag_at_quote_raw) and counted in stats
+          (lag_clamped_negative for -1, lag_feed_stalled for <= -2).
+  (d)     daily_report.is_valid_sample: raw -1 is valid, raw <= -2 is
+          FEED_STALLED_LAG (also for legacy records with lag fields only);
+          sensitivity has a separate "negative" lag bucket.
   (e)     PipelineStats.quote_fail_messages counts the first 80 chars of the
           ETH_CALL_FAILED error message, capped at 50 distinct keys.
   (f)     gate 2 (gate_check) judges on §4 valid samples only; the
@@ -247,28 +250,94 @@ def _bare_pipeline(tmp_path: Path) -> SignalPipeline:
 
 
 # ---------------------------------------------------------------------------
-# (c) lag never negative
+# (c) raw lag kept, gating lag clamped at 0; -1 vs feed-stalled counters
 # ---------------------------------------------------------------------------
 
-def test_current_feed_head_is_max_of_feed_head_and_log_clock(tmp_path: Path):
+def test_current_feed_head_formula_is_restored_and_lag_is_clamped_for_gating(tmp_path: Path):
+    """The unconditional max(feed_head, log_clock) is gone: feed_head is preferred as before, and the
+    raw lag = feed_head - block is kept; only the GATING/stored lag is truncated at 0."""
     p = _bare_pipeline(tmp_path)
     assert p._current_feed_head() is None
     p.log_clock = 100
-    assert p._current_feed_head() == 100          # only log_clock known
+    assert p._current_feed_head() == 100          # no block-clock source: falls back to log_clock
     p.feed_head = 60                               # feed read loop blocked: feed_head behind the log
-    assert p._current_feed_head() == 100
-    assert p._compute_lag(100) == 0                # was -40 before the fix
-    assert p._compute_lag(98) == 2
-    p.feed_head = 105                              # normal case: feed ahead of logs
-    assert p._current_feed_head() == 105
-    assert p._compute_lag(100) == 5
-    p.log_clock = None
-    assert p._current_feed_head() == 105           # only feed_head known
+    assert p._current_feed_head() == 60            # NOT max(60, 100)
+    assert p._compute_lag_raw(100) == -40          # raw kept
+    assert p._compute_lag(100) == 0                # gating lag truncated at 0
+    p.feed_head = 99
+    assert p._compute_lag_raw(100) == -1 and p._compute_lag(100) == 0
+    p.feed_head = 105
+    assert p._compute_lag_raw(100) == 5 and p._compute_lag(100) == 5
+    p.close()
+
+
+def test_lag_counters_split_minus_one_from_feed_stalled(tmp_path: Path):
+    p = _bare_pipeline(tmp_path)
+    fail = types.SimpleNamespace(ok=False, reason="QUOTER_REVERT_OR_ZERO_SIZE")
+    p._finalize_quote_result(None, None, None, 0.0, fail, None, 0, 0, lag_at_signal_raw=-1, lag_at_quote_raw=-1)
+    p._finalize_quote_result(None, None, None, 0.0, fail, None, 0, 0, lag_at_signal_raw=-2, lag_at_quote_raw=-73)
+    p._finalize_quote_result(None, None, None, 0.0, fail, None, 0, 0, lag_at_signal_raw=0, lag_at_quote_raw=None)
+    assert p.stats.lag_clamped_negative == 2
+    assert p.stats.lag_feed_stalled == 2
+    summary = p.stats_summary()["stats"]
+    assert summary["lag_clamped_negative"] == 2 and summary["lag_feed_stalled"] == 2  # run_summary / snapshot
+    p.close()
+
+
+def _pipeline_order_with_feed_head(tmp_path: Path, monkeypatch, feed_head_block: int):
+    """Real pipeline (fake eth_call): feed_head is primed BEHIND the block the logs report."""
+    import time as _time
+    from tools.test_shadow_c5_e2e import _FakeClient, _build_tax_cache, _sync_log, _v2_meta
+    from tools.radar_full_scanner import WETH_ADDR  # noqa: F401
+    monkeypatch.setattr("tools.shadow.quote.get_quoter_bytecode", lambda *_a, **_kw: "0x600160015b")
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    factory = "0x" + "f1" * 20
+    cheap, exp = "0x" + "c1" * 20, "0x" + "e1" * 20
+    config = PipelineConfig(
+        eth_price_usd=2000.0, base_fee_wei=1, run_mode="live", run_id="s3fix_lag",
+        min_net_profit_usd=0.0,
+        v2_fee_table={factory: {"fee_numerator": 5, "fee_denominator": 10_000, "source": "test", "verified": True}},
+        tax_probe_cache=_build_tax_cache([cheap, exp]), fetch_closing_tx_sender=False,
+        market_refs_refresh_interval_seconds=0.0, closing_horizon_blocks=600,
+        max_quote_lag_blocks=1000,
+    )
+    p = SignalPipeline(
+        watchlist={cheap: _v2_meta(cheap, factory), exp: _v2_meta(exp, factory)}, client=_FakeClient(),
+        writer=AtomicRotatingJsonlWriter(tmp_path / "shadow_orders.jsonl"), config=config,
+        closing_out_path=tmp_path / "shadow_orders.live_reconcile.jsonl",
+    )
+    now = _time.monotonic_ns()
+    p.on_new_head(feed_head_block, now)
+    p.handle_log(_sync_log(cheap, 100, 10 * 10**18, 20_000 * 10**6, "0xa1"), now)
+    orders = p.handle_log(_sync_log(exp, 100, 10 * 10**18, 20_200 * 10**6, "0xb1"), now)
+    assert len(orders) == 1
+    return p, orders[0]
+
+
+@pytest.mark.parametrize("feed_head_block,raw,valid", [(99, -1, True), (95, -5, False), (100, 0, True), (102, 2, True)])
+def test_order_stores_clamped_lag_plus_raw_and_validity_follows_raw(
+    tmp_path: Path, monkeypatch, feed_head_block, raw, valid,
+):
+    from dataclasses import asdict
+    p, order = _pipeline_order_with_feed_head(tmp_path, monkeypatch, feed_head_block)
+    assert order.lag_at_signal_raw == raw and order.lag_at_quote_raw == raw
+    assert order.lag_blocks_at_signal == max(0, raw) and order.lag_blocks_at_quote == max(0, raw)
+    rec = asdict(order)
+    rec.update(tax_status="KNOWN", fee_status="VERIFIED")
+    assert is_valid_sample(rec, _WIN) is valid
+    if not valid:
+        assert sample_invalid_reason(rec, _WIN) == "FEED_STALLED_LAG"
+    if raw == -1:
+        assert p.stats.lag_clamped_negative == 2 and p.stats.lag_feed_stalled == 0
+    elif raw <= -2:
+        assert p.stats.lag_feed_stalled == 2 and p.stats.lag_clamped_negative == 0
+    else:
+        assert p.stats.lag_clamped_negative == 0 and p.stats.lag_feed_stalled == 0
     p.close()
 
 
 # ---------------------------------------------------------------------------
-# (d) is_valid_sample / sensitivity: negative lag
+# (d) is_valid_sample / sensitivity: lag rules
 # ---------------------------------------------------------------------------
 
 def _valid_order(**over) -> Dict[str, Any]:
@@ -280,21 +349,50 @@ def _valid_order(**over) -> Dict[str, Any]:
 _WIN = {"verdict": "WIN"}
 
 
-def test_is_valid_sample_excludes_negative_lag_with_named_reason():
+def test_is_valid_sample_raw_minus_one_is_valid_raw_minus_five_is_feed_stalled():
     assert is_valid_sample(_valid_order(), _WIN) is True
     assert sample_invalid_reason(_valid_order(), _WIN) is None
-    # negative at quote
-    assert is_valid_sample(_valid_order(lag_blocks_at_quote=-1), _WIN) is False
-    assert sample_invalid_reason(_valid_order(lag_blocks_at_quote=-73), _WIN) == "NEGATIVE_LAG"
-    # negative only at signal (quote lag looks fine)
-    assert is_valid_sample(_valid_order(lag_blocks_at_signal=-3), _WIN) is False
-    assert sample_invalid_reason(_valid_order(lag_blocks_at_signal=-3), _WIN) == "NEGATIVE_LAG"
+    # new-format records: raw fields decide (stored lag already clamped to 0)
+    assert is_valid_sample(_valid_order(lag_at_signal_raw=-1, lag_at_quote_raw=-1), _WIN) is True
+    for kw in (dict(lag_at_quote_raw=-5), dict(lag_at_signal_raw=-2), dict(lag_at_signal_raw=-73, lag_at_quote_raw=-1)):
+        o = _valid_order(**kw)
+        assert is_valid_sample(o, _WIN) is False
+        assert sample_invalid_reason(o, _WIN) == "FEED_STALLED_LAG"
+    # legacy records (lag fields only, no raw): the lag value itself gets the same rule
+    assert is_valid_sample(_valid_order(lag_blocks_at_quote=-1), _WIN) is True
+    assert is_valid_sample(_valid_order(lag_blocks_at_signal=-1, lag_blocks_at_quote=-1), _WIN) is True
+    assert sample_invalid_reason(_valid_order(lag_blocks_at_quote=-73), _WIN) == "FEED_STALLED_LAG"
+    assert sample_invalid_reason(_valid_order(lag_blocks_at_signal=-3), _WIN) == "FEED_STALLED_LAG"
     # a missing lag_blocks_at_signal (older records) is not penalised; other reasons keep their labels
     o = _valid_order()
     del o["lag_blocks_at_signal"]
     assert is_valid_sample(o, _WIN) is True
     assert sample_invalid_reason(_valid_order(lag_blocks_at_quote=3), _WIN) == "LAG_MISSING_OR_HIGH"
     assert sample_invalid_reason(_valid_order(tax_status="UNKNOWN"), _WIN) == "TAX_NOT_KNOWN"
+
+
+def test_daily_report_lists_minus_one_and_feed_stalled_orders_separately(tmp_path: Path):
+    from tools.shadow.daily_report import build_report, lag_class
+    assert lag_class(_valid_order(lag_at_quote_raw=-1)) == "CLAMPED_NEGATIVE"
+    assert lag_class(_valid_order(lag_at_quote_raw=-9, lag_at_signal_raw=-1)) == "FEED_STALLED"
+    assert lag_class(_valid_order()) is None
+    orders = [
+        _gate_order(100),
+        _gate_order(101, lag_at_signal_raw=-1, lag_at_quote_raw=-1),
+        _gate_order(102, lag_at_signal_raw=-4, lag_at_quote_raw=-4),
+        _gate_order(103, lag_blocks_at_quote=-1, lag_blocks_at_signal=-1),   # legacy -1
+    ]
+    _write_session(tmp_path / "s", orders)
+    (tmp_path / "s" / "run_summary.json").write_text(
+        json.dumps({"stats": {"lag_clamped_negative": 4, "lag_feed_stalled": 2}}), encoding="utf-8")
+    rep = build_report(tmp_path / "s")
+    o = rep["orders"]
+    assert o["lag_clamped_negative_orders"] == 2 and o["feed_stalled_lag_orders"] == 1
+    assert o["lag_clamped_negative_measurements"] == 4 and o["lag_feed_stalled_measurements"] == 2
+    assert o["valid_samples"] == 3  # -1 orders valid, feed-stalled one not
+    from tools.shadow.daily_report import render_markdown as dr_md
+    md = dr_md(rep)
+    assert "FEED_STALLED_LAG orders" in md and "raw-lag -1 orders" in md
 
 
 def test_lag_bucket_negative_has_its_own_bucket():
@@ -539,3 +637,128 @@ def test_gate3_md_lists_both_populations_and_states_the_weak_criterion(tmp_path:
     assert "门槛 3 口径对照与判据说明" in md
     assert "否（仅参考）" in md
     assert "基本必然 PASS" in md and "判据本身未改" in md
+
+
+# ---------------------------------------------------------------------------
+# (h) bounded ack wait, str ids, replay-before-live ordering
+# ---------------------------------------------------------------------------
+
+class _HangingWs(FakeWs):
+    """recv() blocks forever once the scripted frames are used up (a provider that never acks)."""
+
+    async def recv(self) -> str:
+        if not self._recvs:
+            await asyncio.sleep(3600)
+        return self._recvs.pop(0)
+
+
+def _install_sequenced_websockets(monkeypatch, sessions: List[FakeWs]):
+    """Each websockets.connect() call hands out the next scripted session (the last one repeats)."""
+    connects: List[int] = []
+
+    def _connect(url, **kw):
+        idx = min(len(connects), len(sessions) - 1)
+        connects.append(idx)
+        return sessions[idx]
+
+    monkeypatch.setitem(sys.modules, "websockets", types.SimpleNamespace(connect=_connect))
+    return connects
+
+
+def _fast_reconnect(runner) -> None:
+    runner.controller.reconnect_backoff_seconds = lambda *a, **k: 0.01
+
+
+def test_ack_timeout_is_counted_warned_and_triggers_reconnect(monkeypatch, caplog):
+    monkeypatch.setattr(ws_feed_mod.WsFeedRunner, "ACK_WAIT_TIMEOUT_SECONDS", 0.05)
+    hanging = _HangingWs([_ack(1, "0xBASE")])          # 2nd (V4) ack never comes
+    healthy = FakeWs([_ack(1, "0xB2"), _ack(2, "0xV42"), _push("0xV42", "0x300")])
+    connects = _install_sequenced_websockets(monkeypatch, [hanging, healthy])
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    _fast_reconnect(runner)
+    with caplog.at_level("WARNING", logger="tools.shadow.ws_feed"):
+        asyncio.run(runner.run_forever(max_runtime_seconds=1.0))
+
+    assert len(connects) >= 2, "an ack timeout must go through the normal reconnect path, not hang"
+    d = runner.diagnostics()
+    assert d["subscribe_ack_errors"].get("logs[1]", 0) >= 1
+    assert any("timeout" in x for x in d["subscribe_ack_error_samples"])
+    assert runner.exceptions_by_type.get("SubscribeAckError", 0) >= 1
+    assert any("ack timeout" in r.getMessage() for r in caplog.records)
+    # the reconnected session works and its V4 frame is delivered
+    assert any(l["blockNumber"] == "0x300" for l in logs)
+
+
+def test_pending_push_overflow_is_counted_warned_and_reconnects(monkeypatch, caplog):
+    monkeypatch.setattr(ws_feed_mod.WsFeedRunner, "MAX_PENDING_PUSHES", 3)
+    flood = FakeWs([_ack(1, "0xBASE")] + [_push("0xBASE", hex(100 + i)) for i in range(4)] + [_ack(2, "0xV4")])
+    healthy = FakeWs([_ack(1, "0xB2"), _ack(2, "0xV42"), _push("0xV42", "0x300")])
+    connects = _install_sequenced_websockets(monkeypatch, [flood, healthy])
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    _fast_reconnect(runner)
+    with caplog.at_level("WARNING", logger="tools.shadow.ws_feed"):
+        asyncio.run(runner.run_forever(max_runtime_seconds=1.0))
+
+    assert len(connects) >= 2
+    d = runner.diagnostics()
+    assert d["subscribe_ack_errors"].get("logs[1]", 0) >= 1
+    assert any("pending push buffer exceeded 3" in x for x in d["subscribe_ack_error_samples"])
+    assert d["ack_wait_pushes_buffered"] == 3           # the 4th was refused, buffer never grows past the cap
+    assert runner.exceptions_by_type.get("SubscribeAckError", 0) >= 1
+    assert any("pending push buffer exceeded" in r.getMessage() for r in caplog.records)
+    # frames buffered on the abandoned connection were NOT replayed (the connection was dropped);
+    # only the healthy reconnected session's frame reached on_log
+    assert [l["blockNumber"] for l in logs] == ["0x300"]
+
+
+def test_pending_pushes_at_exactly_the_cap_are_still_accepted(monkeypatch):
+    monkeypatch.setattr(ws_feed_mod.WsFeedRunner, "MAX_PENDING_PUSHES", 3)
+    ws = FakeWs([_ack(1, "0xBASE")] + [_push("0xBASE", hex(100 + i)) for i in range(3)] + [_ack(2, "0xV4")])
+    _install_fake_websockets(monkeypatch, ws)
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    asyncio.run(runner.run_forever(max_runtime_seconds=0.05))
+    assert runner.diagnostics()["subscribe_ack_errors"] == {}
+    assert len(logs) == 3
+
+
+def test_replayed_pushes_are_delivered_before_later_live_frames(monkeypatch):
+    frames = [
+        _ack(1, "0xBASE"),
+        _push("0xBASE", "0x64"), _push("0xBASE", "0x65"),   # arrive during the 2nd ack wait
+        _ack(2, "0xV4"),
+        _push("0xV4", "0x66"), _push("0xBASE", "0x67"),     # live, after all acks
+    ]
+    _install_fake_websockets(monkeypatch, FakeWs(frames))
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    asyncio.run(runner.run_forever(max_runtime_seconds=0.05))
+    assert [l["blockNumber"] for l in logs] == ["0x64", "0x65", "0x66", "0x67"]
+
+
+def test_string_request_ids_in_acks_are_matched(monkeypatch):
+    frames = [
+        json.dumps({"jsonrpc": "2.0", "id": "1", "result": "0xBASE"}),      # id echoed as a string
+        _push("0xBASE", "0x64"),
+        json.dumps({"jsonrpc": "2.0", "id": "2", "result": "0xV4"}),
+        _push("0xV4", "0x65"),
+    ]
+    _install_fake_websockets(monkeypatch, FakeWs(frames))
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    asyncio.run(runner.run_forever(max_runtime_seconds=0.05))
+    d = runner.diagnostics()
+    assert d["logs_sub_ids_acked"] == 2 and d["subscribe_ack_errors"] == {}
+    assert [l["blockNumber"] for l in logs] == ["0x64", "0x65"]
+
+
+def test_frame_with_a_different_id_is_not_taken_as_the_ack(monkeypatch):
+    frames = [_ack(1, "0xBASE"), _ack(99, "0xSTRAY"), _ack(2, "0xV4"), _push("0xV4", "0x65")]
+    _install_fake_websockets(monkeypatch, FakeWs(frames))
+    logs: List[Dict[str, Any]] = []
+    runner = _runner(logs)
+    asyncio.run(runner.run_forever(max_runtime_seconds=0.05))
+    assert runner.diagnostics()["logs_sub_ids_acked"] == 2
+    assert [l["blockNumber"] for l in logs] == ["0x65"]

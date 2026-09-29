@@ -426,10 +426,10 @@ def test_gate2_excludes_grid_saturated_orders_flips_verdict(tmp_path: Path):
     # Note contains all three populations
     assert "[EX-HOOK-AND-SAT]" in g2["note"]
     assert "[EX-HOOK-RISK]" in g2["note"]
-    assert "[ALL ORDERS]" in g2["note"]
+    assert "[VALID ONLY]" in g2["note"]
 
     # Markdown rendering displays Gate 2 verdict and note
     md = render_gate_md(rep)
     assert "[EX-HOOK-AND-SAT]" in md
     assert "[EX-HOOK-RISK]" in md
-    assert "[ALL ORDERS]" in md
+    assert "[VALID ONLY]" in md

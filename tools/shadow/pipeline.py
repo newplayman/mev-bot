@@ -766,6 +766,14 @@ class PipelineStats:
     still_open_data_gap: int = 0
     # R18-C2 (H2): async-quoting stats.
     signals_dropped_stale: int = 0
+    # R20-S3FIX: raw (unclamped) lag = feed_head - signal_block < 0 at a
+    # recorded lag measurement of a quoted signal (signal-time or
+    # quote-time). lag_clamped_negative: raw == -1 (log arrived before its
+    # newHeads frame -- normal ordering, treated as 0). lag_feed_stalled:
+    # raw <= -2 (feed read loop stalled, head stale; those orders are NOT
+    # valid samples, see daily_report FEED_STALLED_LAG).
+    lag_clamped_negative: int = 0
+    lag_feed_stalled: int = 0
     signals_dropped_queue_full: int = 0
     quote_queue_depth_samples: List[int] = field(default_factory=list)
     # R18-C3: RU-budget degradation ladder activation counts.
@@ -1054,6 +1062,8 @@ class _QuoteJob:
     # Set on the WORKER thread, immediately before its own quote_signal call
     # -- the one field here that genuinely cannot be known until dequeue.
     quote_started_at_utc: Optional[float] = None
+    # R20-S3FIX: unclamped signal-time lag (lag_blocks_at_signal is clamped at 0).
+    lag_at_signal_raw: Optional[int] = None
 
 
 class SignalPipeline:
@@ -1486,20 +1496,8 @@ class SignalPipeline:
     def _current_feed_head(self) -> Optional[int]:
         """R18-C2: the freshest known chain head for lag-block accounting --
         prefers the explicit block-clock (self.feed_head), falls back to the
-        log-processing clock when no block-clock source is wired at all.
-
-        R20-S3FIX: when BOTH are known, returns the max. A log carries its own
-        blockNumber, so a processed log proves the chain head is at least that
-        block; feed_head can trail log_clock when the feed's read loop is
-        blocked inside handle_log (S2b: lag_blocks_at_signal of -1..-73 on
-        ~72 orders, which were then counted as valid §4 samples). Taking the
-        max keeps lag >= 0 by construction. Read-only (safe from the quote
-        worker thread too)."""
-        feed_head = self.feed_head
-        log_clock = self.log_clock
-        if feed_head is not None and log_clock is not None:
-            return max(feed_head, log_clock)
-        return feed_head if feed_head is not None else log_clock
+        log-processing clock when no block-clock source is wired at all."""
+        return self.feed_head if self.feed_head is not None else self.log_clock
 
     def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
@@ -2283,7 +2281,8 @@ class SignalPipeline:
             self.stats.quotes_skipped_cu_budget += 1
             return None
 
-        lag_blocks_at_signal = self._compute_lag(signal.block_number)
+        lag_at_signal_raw = self._compute_lag_raw(signal.block_number)
+        lag_blocks_at_signal = None if lag_at_signal_raw is None else max(0, lag_at_signal_raw)
         detected_at = time.time()
         block_hash = log.get("blockHash") or ""
         meta_cheap = self.watchlist[signal.pool_cheap]
@@ -2480,7 +2479,7 @@ class SignalPipeline:
                 job = _QuoteJob(
                     signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
                     block_hash=block_hash, detected_at=detected_at, est_cu=est_cu,
-                    lag_blocks_at_signal=lag_blocks_at_signal,
+                    lag_blocks_at_signal=lag_blocks_at_signal, lag_at_signal_raw=lag_at_signal_raw,
                     fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
                     record_extra=record_extra,
                 )
@@ -2509,26 +2508,58 @@ class SignalPipeline:
             )
             self.stats.cu_used += est_cu
             self._record_ru("eth_call")
-            lag_blocks_at_quote = self._compute_lag(signal.block_number)
+            lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
+            lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
             return self._finalize_quote_result(
                 signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
                 quote=quote, local_quote_latency_ms=local_quote_latency_ms,
                 lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
                 quote_started_at_utc=quote_started_at, record_extra=record_extra,
+                lag_at_signal_raw=lag_at_signal_raw, lag_at_quote_raw=lag_at_quote_raw,
             )
 
         # A local-mode quote (ok or verified) never touched an async queue.
-        lag_blocks_at_quote = self._compute_lag(signal.block_number)
+        lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
+        lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
         return self._finalize_quote_result(
             signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
             quote=quote, local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
             quote_started_at_utc=quote_started_at, record_extra=record_extra,
+            lag_at_signal_raw=lag_at_signal_raw, lag_at_quote_raw=lag_at_quote_raw,
         )
 
-    def _compute_lag(self, block_number: int) -> Optional[int]:
+    def _compute_lag_raw(self, block_number: int) -> Optional[int]:
+        """R20-S3FIX: the original, UNCLAMPED lag = feed_head - block_number
+        (None when no head is known yet). Negative when the feed head is
+        behind the block a log just reported: -1 is the normal "the log
+        arrived before its newHeads frame" ordering; <= -2 means the feed's
+        read loop was stalled (S2b saw -1..-73 while it was blocked inside
+        handle_log), i.e. the head is stale and freshness is UNKNOWN."""
         head = self._current_feed_head()
         return (head - block_number) if head is not None else None
+
+    def _compute_lag(self, block_number: int) -> Optional[int]:
+        """R20-S3FIX: the lag used for GATING (stale drop) and stored as
+        lag_blocks_at_signal/_at_quote: the raw lag truncated at 0 (a
+        negative raw lag never makes a signal look 'fresher than fresh').
+        The raw value is kept separately -- see _compute_lag_raw and
+        ShadowOrder.lag_at_signal_raw/lag_at_quote_raw."""
+        raw = self._compute_lag_raw(block_number)
+        return None if raw is None else max(0, raw)
+
+    def _count_lag_raw(self, raw: Optional[int]) -> None:
+        """R20-S3FIX: stats for raw lag measurements that went into a quoted
+        signal (one call per recorded measurement: signal-time and
+        quote-time, so one order can add up to two). Caller thread only
+        (called from _finalize_quote_result). raw == -1 ->
+        lag_clamped_negative; raw <= -2 -> lag_feed_stalled."""
+        if raw is None or raw >= 0:
+            return
+        if raw == -1:
+            self.stats.lag_clamped_negative += 1
+        else:
+            self.stats.lag_feed_stalled += 1
 
     def _signal_pool_type_bucket(
         self, signal: Any, meta_cheap: Optional[Dict[str, Any]] = None, meta_expensive: Optional[Dict[str, Any]] = None,
@@ -2617,7 +2648,10 @@ class SignalPipeline:
             if job is _QUOTE_WORKER_SHUTDOWN:
                 return
             feed_head_now = self._current_feed_head()
-            lag_at_dequeue = (feed_head_now - job.signal.block_number) if feed_head_now is not None else None
+            # R20-S3FIX: raw lag carried back to the caller thread (which counts it);
+            # the gating/stored lag is the raw value truncated at 0.
+            lag_raw_dequeue = (feed_head_now - job.signal.block_number) if feed_head_now is not None else None
+            lag_at_dequeue = None if lag_raw_dequeue is None else max(0, lag_raw_dequeue)
             if lag_at_dequeue is not None and lag_at_dequeue > self.config.max_quote_lag_blocks:
                 self._quote_results.put(("STALE", job, lag_at_dequeue))
                 continue
@@ -2633,7 +2667,7 @@ class SignalPipeline:
                 )
             except Exception as e:  # a worker thread must never crash silently or take the process down
                 quote = QuoteResult(ok=False, reason=f"ETH_CALL_FAILED:QUOTE_WORKER_EXCEPTION_{type(e).__name__}")
-            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue))
+            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
 
     def pump_quote_results(self) -> List[ShadowOrder]:
         """R18-C2 (H2): drains every quote-worker result that has arrived
@@ -2664,7 +2698,7 @@ class SignalPipeline:
                     ru_degrade_level_at_detection=job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
                 continue
-            _, job, quote, lag_at_dequeue = item
+            _, job, quote, lag_at_dequeue, lag_raw_dequeue = item
             self.stats.cu_used += job.est_cu
             self._record_ru("eth_call")
             order = self._finalize_quote_result(
@@ -2672,6 +2706,7 @@ class SignalPipeline:
                 detected_at=job.detected_at, quote=quote, local_quote_latency_ms=None,
                 lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
                 quote_started_at_utc=job.quote_started_at_utc, record_extra=job.record_extra,
+                lag_at_signal_raw=job.lag_at_signal_raw, lag_at_quote_raw=lag_raw_dequeue,
             )
             if order is not None:
                 orders.append(order)
@@ -2682,6 +2717,7 @@ class SignalPipeline:
         quote: Any, local_quote_latency_ms: Optional[float],
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int],
         quote_started_at_utc: Optional[float] = None, record_extra: Optional[Dict[str, Any]] = None,
+        lag_at_signal_raw: Optional[int] = None, lag_at_quote_raw: Optional[int] = None,
     ) -> Optional[ShadowOrder]:
         """The shared post-quote tail for BOTH the synchronous path
         (_try_signal calling quote_signal/local_quote_signal inline) and the
@@ -2690,6 +2726,8 @@ class SignalPipeline:
         writing, governor evaluation, and closing-watch registration, in one
         place so the two paths cannot silently drift apart."""
         record_extra = record_extra or {}
+        self._count_lag_raw(lag_at_signal_raw)
+        self._count_lag_raw(lag_at_quote_raw)
         if not quote.ok:
             self.stats.quotes_failed += 1
             count_quote_fail_message(self.stats.quote_fail_messages, quote.reason)
@@ -2852,6 +2890,8 @@ class SignalPipeline:
             local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal,
             lag_blocks_at_quote=lag_blocks_at_quote,
+            lag_at_signal_raw=lag_at_signal_raw,
+            lag_at_quote_raw=lag_at_quote_raw,
             # R18-C4 (M1)
             tax_status=tax_status_result.status,
             tax_deficit_bps_cheap=tax_status_result.deficit_bps_cheap,

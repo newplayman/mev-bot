@@ -479,6 +479,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
             ex_hook_mult_str = f" -- multiple {ex_hook_mult:.4f}x" if ex_hook_mult is not None else ""
             note = (
+                "(三组均为 §4 有效样本口径，区别只在 Hook/网格饱和排除；[VALID ONLY]=不做这两项排除) "
                 f"[EX-HOOK-AND-SAT] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
                 f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
                 f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
@@ -486,7 +487,7 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
                 f"[EX-HOOK-RISK] WIN events: {total_ex_hook_win_events}; "
                 f"sum WIN predicted net profit ${total_ex_hook_win_profit_usd:.4f} vs. gas cost ${total_ex_hook_gas_cost_usd:.4f}"
                 f"{ex_hook_mult_str} | "
-                f"[ALL ORDERS] WIN events: {total_all_win_events}; "
+                f"[VALID ONLY] WIN events: {total_all_win_events}; "
                 f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
                 f"{all_mult_str}"
             )

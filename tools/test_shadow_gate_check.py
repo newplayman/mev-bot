@@ -648,7 +648,7 @@ def test_gate2_excludes_hook_orders_when_flag_given(tmp_path: Path):
     assert g2["all_orders"]["total_win_event_count"] == 64
     assert abs(g2["all_orders"]["total_win_profit_total_usd"] - 6000.8) < 1e-6
     assert "[EX-HOOK-RISK]" in g2["note"]
-    assert "[ALL ORDERS]" in g2["note"]
+    assert "[VALID ONLY]" in g2["note"]
 
     md = render_markdown(rep_with_flag)
     assert "有效(排除Hook)" in md

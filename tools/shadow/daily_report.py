@@ -147,24 +147,47 @@ def is_valid_sample(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) ->
     return sample_invalid_reason(order, closing) is None
 
 
+def _effective_raw_lag(order: Dict[str, Any], which: str) -> Optional[int]:
+    """R20-S3FIX: the unclamped lag for `which` in ("signal", "quote"):
+    lag_at_<which>_raw when the record has it, else the legacy
+    lag_blocks_at_<which> field itself."""
+    raw = order.get(f"lag_at_{which}_raw")
+    return raw if raw is not None else order.get(f"lag_blocks_at_{which}")
+
+
+def lag_class(order: Dict[str, Any]) -> Optional[str]:
+    """R20-S3FIX: "FEED_STALLED" if either effective raw lag is <= -2,
+    "CLAMPED_NEGATIVE" if either is exactly -1 (and none <= -2), else None."""
+    vals = [v for v in (_effective_raw_lag(order, "signal"), _effective_raw_lag(order, "quote")) if v is not None]
+    if any(v <= -2 for v in vals):
+        return "FEED_STALLED"
+    if any(v == -1 for v in vals):
+        return "CLAMPED_NEGATIVE"
+    return None
+
+
 def sample_invalid_reason(order: Dict[str, Any], closing: Optional[Dict[str, Any]]) -> Optional[str]:
     """R20-S3FIX: None when (order, closing) is a dispatch §4 valid sample,
     else the FIRST failing condition's label -- is_valid_sample() is exactly
     `sample_invalid_reason(...) is None`, so every consumer (daily_report,
     sensitivity, gate_check) shares one definition.
 
-    NEGATIVE_LAG (new): lag_blocks_at_signal < 0 or lag_blocks_at_quote < 0.
-    A negative lag means the recorded feed head was BEHIND the signal's own
-    block (S2b: -1..-73 on 72 signal-lag / 29 quote-lag orders, written while
-    the feed read loop was blocked inside handle_log), so the "lag <= 2"
-    freshness claim is not evidence of anything -- yet such an order used to
-    pass the `lag > 2` check. Excluded here so historical data is excluded on
-    recompute too, not only sessions run with the pipeline fix. A missing
-    (None) lag_blocks_at_signal (pre-R18 records) is NOT penalised."""
-    lag_signal = order.get("lag_blocks_at_signal")
+    FEED_STALLED_LAG (coordinator ruling): the recorded lag is judged on its
+    UNCLAMPED value (lag_at_signal_raw / lag_at_quote_raw; for records that
+    only have the lag fields, on lag_blocks_at_signal / lag_blocks_at_quote
+    themselves):
+      - raw == -1: the log reached us before its newHeads frame -- normal
+        ordering, treated as 0, may be valid;
+      - raw <= -2: the feed's read loop was stalled (S2b: -1..-73 while it
+        was blocked inside handle_log), so the head was stale and the order's
+        freshness is unknown -> FEED_STALLED_LAG, not a valid sample. Applies
+        to historical records too, so a recompute excludes them.
+    A missing (None) signal-side lag (pre-R18 records) is NOT penalised."""
+    if lag_class(order) == "FEED_STALLED":
+        return "FEED_STALLED_LAG"
     lag = order.get("lag_blocks_at_quote")
-    if (lag_signal is not None and lag_signal < 0) or (lag is not None and lag < 0):
-        return "NEGATIVE_LAG"
+    if lag is not None:
+        lag = max(0, lag)  # a legacy -1 record == 0 (see above)
     if lag is None or lag > 2:
         return "LAG_MISSING_OR_HIGH"
     if order.get("tax_status") != "KNOWN":
@@ -281,10 +304,14 @@ def build_report(
     ex_hook_and_sat_valid_samples_level0 = 0
     tax_models_seen: Dict[str, int] = {}
     still_open_by_reason: Dict[str, int] = {}
-    negative_lag_orders = 0
+    lag_clamped_negative_orders = 0
+    feed_stalled_lag_orders = 0
     for order, closing in joined:
-        if sample_invalid_reason(order, closing) == "NEGATIVE_LAG":
-            negative_lag_orders += 1
+        _lag_cls = lag_class(order)
+        if _lag_cls == "FEED_STALLED":
+            feed_stalled_lag_orders += 1
+        elif _lag_cls == "CLAMPED_NEGATIVE":
+            lag_clamped_negative_orders += 1
         if order.get("tax_status") != "KNOWN":
             tax_unknown += 1
         if order.get("fee_status") != "VERIFIED":
@@ -531,9 +558,16 @@ def build_report(
             "valid_ratio_warmup": round(valid_ratio_warmup, 4),
             "tax_status_unknown": tax_unknown,
             "fee_status_unverified": fee_unverified,
-            # R20-S3FIX: orders excluded from valid samples for NEGATIVE_LAG
-            # (see sample_invalid_reason) -- all orders incl. warmup/degraded.
-            "negative_lag_orders": negative_lag_orders,
+            # R20-S3FIX (all orders incl. warmup/degraded; see lag_class):
+            # raw lag == -1 (log before newHeads, treated as 0, still
+            # eligible as a valid sample) vs raw lag <= -2 (feed stalled,
+            # FEED_STALLED_LAG, excluded from valid samples).
+            "lag_clamped_negative_orders": lag_clamped_negative_orders,
+            "feed_stalled_lag_orders": feed_stalled_lag_orders,
+            # session-wide measurement counters from run_summary stats
+            # (per recorded lag measurement, signal- and quote-time).
+            "lag_clamped_negative_measurements": stats.get("lag_clamped_negative"),
+            "lag_feed_stalled_measurements": stats.get("lag_feed_stalled"),
             "unmatched_orders_no_closing_record": run_data["unmatched_orders"],
             # R18-C1 (merged, "DATA_GAP" reason_code): a watch finalized
             # STILL_OPEN while the logs WS was disconnected/backfilling (see
@@ -681,7 +715,10 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- Valid samples (all, pooled -- total visibility only): {o['valid_samples']} / {o['total_orders']} (ratio {o['valid_ratio']:.2%})",
         f"- Valid samples (warmup -- market refs unknown at detection, EXCLUDED from every ratio above): "
         f"{o['valid_samples_warmup']} / {o['total_orders_warmup']} (ratio {o['valid_ratio_warmup']:.2%})",
-        f"- NEGATIVE_LAG orders (lag_blocks_at_signal/at_quote < 0 -- excluded from valid samples): {o['negative_lag_orders']}",
+        f"- raw-lag -1 orders (log arrived before newHeads; treated as lag 0, still eligible): {o['lag_clamped_negative_orders']} "
+        f"(run_summary lag_clamped_negative measurements: {o['lag_clamped_negative_measurements']})",
+        f"- FEED_STALLED_LAG orders (raw lag <= -2, feed stalled; EXCLUDED from valid samples): {o['feed_stalled_lag_orders']} "
+        f"(run_summary lag_feed_stalled measurements: {o['lag_feed_stalled_measurements']})",
         f"- tax_status != KNOWN: {o['tax_status_unknown']}",
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
