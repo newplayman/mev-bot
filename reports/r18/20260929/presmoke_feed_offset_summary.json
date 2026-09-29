@@ -1,0 +1,49 @@
+{
+  "alignment_ok": true,
+  "alignment_rate_pct": 100.0,
+  "elapsed_seconds": 600.0879135869909,
+  "log_extract_stats": {
+    "accepted": 6004,
+    "unusable": 0
+  },
+  "logs_message_counts": {
+    "logs": 6004,
+    "newHeads": 0
+  },
+  "logs_push_cap_reached": true,
+  "max_log_pushes": 6000,
+  "minutes_requested": 10.0,
+  "offset_check": {
+    "alert": false,
+    "alignment_rate": 1.0,
+    "in_memory_records_kept": 1000,
+    "matched": 4619,
+    "mismatch_rate": 0.0,
+    "mismatched": 0,
+    "observed_offset_histogram": {
+      "0": 4619
+    },
+    "pending_feed": 20000,
+    "pending_log": 721,
+    "total_checked": 4619,
+    "unmatched": 30194,
+    "unmatched_feed": 30194,
+    "unmatched_log": 0
+  },
+  "seq_feed_stats": {
+    "blocks_delivered": 5964,
+    "confirm_only_frames": 0,
+    "gaps_detected": 0,
+    "l2msg_decode_errors": 0,
+    "last_sequence_number": 75681210,
+    "long_disconnects_gt_5s": 0,
+    "messages_received": 5964,
+    "missing_sequence_count": 0,
+    "parse_error_reasons": {
+      "messages_missing_and_no_confirmed_sequence_number": 22
+    },
+    "parse_errors": 22,
+    "reconnects": 0,
+    "unexpected_version_count": 0
+  }
+}

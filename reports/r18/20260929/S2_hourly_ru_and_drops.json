@@ -1,0 +1,33 @@
+{
+  "drops_by_hour": {
+    "13": {
+      "queue_full_pct": 3.2,
+      "quotes_failed": 631,
+      "quotes_ok": 4849,
+      "signals_detected": 47450,
+      "signals_dropped_queue_full": 1519,
+      "signals_dropped_stale": 40451,
+      "stale_pct": 85.2
+    }
+  },
+  "ru_by_hour": {
+    "13": {
+      "eth_call": 41100,
+      "other": 202,
+      "raw": {
+        "eth_call": 5480,
+        "other": 27,
+        "ws_push": 13431
+      },
+      "total": 142034,
+      "window_s": 480,
+      "ws_push": 100732
+    }
+  },
+  "ru_cumulative": {
+    "eth_call": 5480,
+    "eth_gasPrice": 7,
+    "eth_getTransactionByHash": 20,
+    "ws_log_push": 13431
+  }
+}
