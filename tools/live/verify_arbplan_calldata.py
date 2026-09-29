@@ -184,12 +184,16 @@ def load_session_records(session_dir: Path) -> List[Dict[str, Any]]:
     if not session_dir.exists() or not session_dir.is_dir():
         raise VerifyArbplanError(f"--session-dir not found or not a directory: {session_dir}")
     discovered = discover_run_files(session_dir)
+    skipped = discovered.get("skipped_non_order_files") or []
+    if skipped:
+        print(f"[R20-DISCOVER] skipped non-order files under {session_dir}: {skipped}", file=sys.stderr)
     order_bases = discovered.get("order_bases") or []
     if not order_bases:
         present = sorted(p.name for p in session_dir.glob("*.jsonl"))
         raise VerifyArbplanError(
             f"No shadow-order JSONL base file found under {session_dir} "
-            f"(tools.shadow.sensitivity.discover_run_files found none among *.jsonl present: {present})"
+            f"(tools.shadow.sensitivity.discover_run_files found none among *.jsonl present: {present}; "
+            f"skipped_non_order_files: {skipped})"
         )
     records: List[Dict[str, Any]] = []
     for base in order_bases:

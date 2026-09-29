@@ -94,6 +94,56 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
     return out
 
 
+def _peek_first_record(paths: List[Path]) -> Optional[Dict[str, Any]]:
+    """R20-DISCOVER: Reads the first parseable JSON object line across a base file
+    and any of its rotated siblings, returning None if all files are empty or unparseable."""
+    for path in paths:
+        if not path.exists():
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                        if isinstance(obj, dict):
+                            return obj
+                    except json.JSONDecodeError:
+                        continue
+        except OSError:
+            continue
+    return None
+
+
+def _is_shadow_order_record(rec: Dict[str, Any]) -> bool:
+    """R20-DISCOVER: Validates whether a parsed JSON record is a ShadowOrder.
+    Primary check: schema_version starts with 'r16-shadow0/'.
+    Fallback check: has 'order_id' (or legacy test order fields) and lacks
+    stats-snapshot / arbplan-verify characteristic fields."""
+    if not isinstance(rec, dict):
+        return False
+    non_order_feature_keys = {
+        "elapsed_s", "stats", "decode_ok", "rpc_class", "decoded_selector",
+        "decode_mismatches", "sampled", "dry_run_request",
+    }
+    if any(k in rec for k in non_order_feature_keys):
+        return False
+
+    schema_ver = str(rec.get("schema_version") or "")
+    if schema_ver.startswith("r16-shadow0/"):
+        return True
+
+    if "order_id" in rec:
+        return True
+
+    if ("target_block" in rec or "quote_completed_at_utc" in rec) and ("pool_cheap" in rec or "venue_cheap" in rec):
+        return True
+
+    return False
+
+
 def discover_run_files(run_dir: Path) -> Dict[str, Any]:
     """
     Locates every file this tool consumes from a run directory, by the
@@ -104,25 +154,49 @@ def discover_run_files(run_dir: Path) -> Dict[str, Any]:
     all_jsonl = sorted(run_dir.glob("*.jsonl"))
     closing_files = [p for p in all_jsonl if p.name.endswith(".live_reconcile.jsonl")]
     block_arrivals_files = [p for p in all_jsonl if p.name == "block_arrivals.jsonl" or p.name.endswith(".block_arrivals.jsonl")]
-    excluded_suffixes = (
+    # R20-DISCOVER: standard runner/harness sidecar files (never orders, not unexpected)
+    infrastructure_suffixes = (
         ".live_reconcile.jsonl", "ru_meter.jsonl", "block_arrivals.jsonl", ".block_arrivals.jsonl",
         "feed_offset_check.jsonl", "dropped_signals.jsonl", "signals.jsonl",
     )
-    order_base_candidates = [
-        p for p in all_jsonl
-        if not any(p.name.endswith(suf) for suf in excluded_suffixes) and "signals" not in p.name
-    ]
+    # R20-DISCOVER: non-order JSONL files in run_dir that must be excluded and logged in skipped_non_order_files
+    non_order_blacklist_suffixes = (
+        "stats_snapshots.jsonl", "arbplan_verify.jsonl",
+    )
+
+    skipped_non_order_files: List[str] = []
+    order_base_candidates: List[Path] = []
+    for p in all_jsonl:
+        if any(p.name.endswith(suf) for suf in non_order_blacklist_suffixes):
+            skipped_non_order_files.append(p.name)
+            continue
+        if any(p.name.endswith(suf) for suf in infrastructure_suffixes) or "signals" in p.name:
+            continue
+        order_base_candidates.append(p)
+
     # A rotated shadow-orders sibling looks like "<base>.jsonl.<unix_ts>.jsonl"
     # -- read_shadow_orders(base_path) already globs those itself given the
     # BASE path, so only keep base-looking names (not already a rotated
     # sibling of another candidate) to avoid double-counting.
-    order_bases = [p for p in order_base_candidates if not any(
+    candidate_bases = [p for p in order_base_candidates if not any(
         p.name.startswith(other.name + ".") and p != other for other in order_base_candidates
     )]
+
+    # R20-DISCOVER: content-level validation fallback on each candidate base (and its rotated siblings).
+    order_bases: List[Path] = []
+    for base in candidate_bases:
+        siblings = sorted(p for p in order_base_candidates if p == base or p.name.startswith(base.name + "."))
+        first_rec = _peek_first_record(siblings)
+        if first_rec is not None and _is_shadow_order_record(first_rec):
+            order_bases.append(base)
+        else:
+            skipped_non_order_files.append(base.name)
+
     return {
         "order_bases": order_bases,
         "closing_file": closing_files[0] if closing_files else None,
         "block_arrivals_file": block_arrivals_files[0] if block_arrivals_files else None,
+        "skipped_non_order_files": sorted(list(set(skipped_non_order_files))),
     }
 
 
@@ -395,12 +469,17 @@ def check_direction_stable(
 
 
 def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any]) -> str:
+    skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     lines = [
         f"# Sensitivity report: {run_dir}",
         "",
         f"- Orders loaded: {len(run_data['orders'])}",
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
+    ]
+    if skipped:
+        lines.append(f"- Skipped non-order files: {', '.join(skipped)}")
+    lines += [
         "",
         "## VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup -- the decision basis)",
         "",
@@ -500,6 +579,9 @@ def main() -> None:
 
     latencies = tuple(args.submit_latency_ms) if args.submit_latency_ms else DEFAULT_SUBMIT_LATENCIES_MS
     report, run_data = run_sensitivity(args.run_dir, latencies)
+    skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
+    if skipped:
+        print(f"[R20-DISCOVER] skipped non-order files: {skipped}")
 
     out_json = args.out_json or (args.run_dir / "sensitivity.json")
     out_md = args.out_md or (args.run_dir / "sensitivity.md")

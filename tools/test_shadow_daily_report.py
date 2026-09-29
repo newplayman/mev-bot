@@ -281,3 +281,36 @@ def test_daily_report_warmup_hook_risk_order_excluded_from_ex_hook_totals(tmp_pa
     assert o["valid_samples_ex_hook_risk"] == o["valid_samples"] == 1
     assert o["valid_ratio_ex_hook_risk"] == 1.0
 
+
+def test_daily_report_surfaces_skipped_non_order_files(tmp_path: Path):
+    """R20-DISCOVER: test that daily_report build_report and render_markdown
+    correctly surface skipped_non_order_files without inflating total_orders."""
+    session_dir = tmp_path / "sess_with_skipped"
+    session_dir.mkdir()
+    order = {
+        "schema_version": "r16-shadow0/1.0",
+        "target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2",
+        "venue_cheap": "v2", "venue_expensive": "v2",
+        "detected_at_utc": 10.0, "quote_completed_at_utc": 10.0,
+        "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+        "ru_degrade_level_at_detection": 0, "warmup": False,
+    }
+    closing = {"target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2", "detected_at_utc": 10.0, "verdict": "WIN", "closing_block_number": 101}
+    _write_minimal_session(session_dir, [order], [closing])
+
+    # Inject stats_snapshots.jsonl and arbplan_verify.jsonl into the session dir
+    (session_dir / "stats_snapshots.jsonl").write_text(
+        json.dumps({"schema_version": "r18-run-summary/1.0", "elapsed_s": 300.0, "stats": {}}) + "\n",
+        encoding="utf-8",
+    )
+    (session_dir / "arbplan_verify.jsonl").write_text(
+        json.dumps({"decode_ok": True, "rpc_class": "OK_PROFIT"}) + "\n",
+        encoding="utf-8",
+    )
+
+    report = build_report(session_dir)
+    assert report["orders"]["total_orders"] == 1
+    assert report["files"]["skipped_non_order_files"] == ["arbplan_verify.jsonl", "stats_snapshots.jsonl"]
+    md = render_markdown(report)
+    assert "skipped_non_order_files: arbplan_verify.jsonl, stats_snapshots.jsonl" in md
+

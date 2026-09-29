@@ -40,8 +40,8 @@ def test_pool_type_bucket_is_sorted_venue_pair():
 
 
 def test_discover_run_files_finds_orders_closing_and_arrivals(tmp_path: Path):
-    (tmp_path / "shadow_orders.jsonl").write_text('{"a":1}\n', encoding="utf-8")
-    (tmp_path / "shadow_orders.jsonl.1700000000.jsonl").write_text('{"a":2}\n', encoding="utf-8")
+    (tmp_path / "shadow_orders.jsonl").write_text('{"schema_version":"r16-shadow0/1.0","a":1}\n', encoding="utf-8")
+    (tmp_path / "shadow_orders.jsonl.1700000000.jsonl").write_text('{"schema_version":"r16-shadow0/1.0","a":2}\n', encoding="utf-8")
     (tmp_path / "shadow_orders.live_reconcile.jsonl").write_text('{"v":"WIN"}\n', encoding="utf-8")
     (tmp_path / "block_arrivals.jsonl").write_text('{"block_number":1}\n', encoding="utf-8")
     (tmp_path / "dropped_signals.jsonl").write_text('{"status":"DROPPED_STALE"}\n', encoding="utf-8")
@@ -53,6 +53,103 @@ def test_discover_run_files_finds_orders_closing_and_arrivals(tmp_path: Path):
     assert files["order_bases"][0].name == "shadow_orders.jsonl"
     assert files["closing_file"].name == "shadow_orders.live_reconcile.jsonl"
     assert files["block_arrivals_file"].name == "block_arrivals.jsonl"
+    assert files["skipped_non_order_files"] == []
+
+
+def test_discover_run_files_regression_r20_excludes_non_orders(tmp_path: Path):
+    """R20-DISCOVER: regression test ensuring stats_snapshots.jsonl and
+    arbplan_verify.jsonl are excluded from order_bases and captured in
+    skipped_non_order_files; rotated siblings are read as part of base;
+    and custom --out names with orders are still recognized."""
+    from tools.shadow.shadow_order import read_shadow_orders
+
+    # 1) Main scenario: shadow_orders.jsonl (2 orders) + 1 rotated sibling (1 order)
+    #    + stats_snapshots.jsonl + arbplan_verify.jsonl + ru_meter.jsonl
+    order_line1 = json.dumps({"schema_version": "r16-shadow0/1.0", "target_block": 100, "quote_completed_at_utc": 1000.0})
+    order_line2 = json.dumps({"schema_version": "r16-shadow0/1.0", "target_block": 101, "quote_completed_at_utc": 1001.0})
+    order_line3 = json.dumps({"schema_version": "r16-shadow0/1.0", "target_block": 102, "quote_completed_at_utc": 1002.0})
+
+    (tmp_path / "shadow_orders.jsonl").write_text(f"{order_line1}\n{order_line2}\n", encoding="utf-8")
+    (tmp_path / "shadow_orders.jsonl.1790000000.jsonl").write_text(f"{order_line3}\n", encoding="utf-8")
+    (tmp_path / "stats_snapshots.jsonl").write_text(
+        json.dumps({"schema_version": "r18-run-summary/1.0", "elapsed_s": 300.0, "stats": {}}) + "\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "arbplan_verify.jsonl").write_text(
+        json.dumps({"decode_ok": True, "rpc_class": "OK_PROFIT", "decoded_selector": "0x12345678"}) + "\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "ru_meter.jsonl").write_text(
+        json.dumps({"ts_utc": 1000.0, "cumulative_ru": 5000}) + "\n",
+        encoding="utf-8",
+    )
+
+    discovered = discover_run_files(tmp_path)
+
+    # Only shadow_orders.jsonl should be in order_bases
+    assert [p.name for p in discovered["order_bases"]] == ["shadow_orders.jsonl"]
+
+    # Read shadow orders using the discovered base -> total 3 orders across base and sibling
+    total_orders = []
+    for b in discovered["order_bases"]:
+        total_orders.extend(read_shadow_orders(b))
+    assert len(total_orders) == 3
+
+    # skipped_non_order_files contains the 2 non-order files (ru_meter.jsonl is infrastructure, excluded from this list)
+    assert discovered["skipped_non_order_files"] == ["arbplan_verify.jsonl", "stats_snapshots.jsonl"]
+
+    # 2) Custom --out name (e.g. my_run.jsonl) with orders is still recognized
+    custom_dir = tmp_path / "custom"
+    custom_dir.mkdir()
+    (custom_dir / "my_run.jsonl").write_text(f"{order_line1}\n", encoding="utf-8")
+    (custom_dir / "unrelated_dump.jsonl").write_text('{"event": "something_else"}\n', encoding="utf-8")
+    (custom_dir / "empty.jsonl").write_text("", encoding="utf-8")
+
+    custom_discovered = discover_run_files(custom_dir)
+    assert [p.name for p in custom_discovered["order_bases"]] == ["my_run.jsonl"]
+    assert custom_discovered["skipped_non_order_files"] == ["empty.jsonl", "unrelated_dump.jsonl"]
+
+
+def test_discover_run_files_edge_cases(tmp_path: Path):
+    """R20-DISCOVER: tests order_id fallback, snapshot field rejection even with order_id,
+    and base being empty while sibling contains valid orders."""
+    # Subtest 1: base file is empty, rotated sibling has valid orders
+    d1 = tmp_path / "d1"
+    d1.mkdir()
+    (d1 / "shadow_orders.jsonl").write_text("", encoding="utf-8")
+    (d1 / "shadow_orders.jsonl.1790000000.jsonl").write_text(
+        json.dumps({"schema_version": "r16-shadow0/1.0", "target_block": 100}) + "\n",
+        encoding="utf-8",
+    )
+    disc1 = discover_run_files(d1)
+    assert [p.name for p in disc1["order_bases"]] == ["shadow_orders.jsonl"]
+    assert disc1["skipped_non_order_files"] == []
+
+    # Subtest 2: order_id fallback works when schema_version is absent
+    d2 = tmp_path / "d2"
+    d2.mkdir()
+    (d2 / "legacy_orders.jsonl").write_text(
+        json.dumps({"order_id": "ord_12345", "target_block": 200}) + "\n",
+        encoding="utf-8",
+    )
+    disc2 = discover_run_files(d2)
+    assert [p.name for p in disc2["order_bases"]] == ["legacy_orders.jsonl"]
+    assert disc2["skipped_non_order_files"] == []
+
+    # Subtest 3: non-order file with fake order_id but has stats snapshot or arbplan verify field
+    d3 = tmp_path / "d3"
+    d3.mkdir()
+    (d3 / "fake_snapshot.jsonl").write_text(
+        json.dumps({"order_id": "fake", "stats": {}, "elapsed_s": 100}) + "\n",
+        encoding="utf-8",
+    )
+    (d3 / "fake_verify.jsonl").write_text(
+        json.dumps({"order_id": "fake", "rpc_class": "RPC_ERROR"}) + "\n",
+        encoding="utf-8",
+    )
+    disc3 = discover_run_files(d3)
+    assert disc3["order_bases"] == []
+    assert sorted(disc3["skipped_non_order_files"]) == ["fake_snapshot.jsonl", "fake_verify.jsonl"]
 
 
 def test_load_block_time_table_replays_jsonl_in_order(tmp_path: Path):

@@ -823,6 +823,10 @@ def main() -> None:
     args = p.parse_args()
 
     report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry)
+    for s in report.get("sessions", []):
+        skipped = s.get("daily_report", {}).get("files", {}).get("skipped_non_order_files") or []
+        if skipped:
+            print(f"[R20-DISCOVER] skipped non-order files under {s.get('session_dir')}: {skipped}")
 
     out_json = args.out_json or (args.session_dirs[0] / "gate_check.json")
     out_md = args.out_md or (args.session_dirs[0] / "gate_check.md")

@@ -681,6 +681,7 @@ def build_report(
 def render_markdown(report: Dict[str, Any]) -> str:
     o = report["orders"]
     s = report["signals"]
+    skipped = report.get("files", {}).get("skipped_non_order_files") or []
     lines = [
         f"# Daily / session report: {report['run_dir']}",
         "",
@@ -692,6 +693,10 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- tax_cache_missing_or_empty: {report.get('tax_cache_missing_or_empty')}"
         + (" -- ALL tax_status=UNKNOWN this session is expected, not a data quality bug"
            if report.get("tax_cache_missing_or_empty") else ""),
+    ]
+    if skipped:
+        lines.append(f"- skipped_non_order_files: {', '.join(skipped)}")
+    lines += [
         "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
         "",
@@ -854,6 +859,9 @@ def main() -> None:
     args = p.parse_args()
 
     report = build_report(args.run_dir, pool_registry=args.pool_registry)
+    skipped = report.get("files", {}).get("skipped_non_order_files") or []
+    if skipped:
+        print(f"[R20-DISCOVER] skipped non-order files: {skipped}")
     out_json = args.out_json or (args.run_dir / "daily_report.json")
     out_md = args.out_md or (args.run_dir / "daily_report.md")
     out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
