@@ -74,12 +74,16 @@ WATCHLIST = {
 V2_SYNC_TOPIC = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
 
 
-def _sync_log(pool: str, block_number: int, reserve0: int, reserve1: int, log_index: int = 0, tx_hash: str = "0xtx") -> dict:
+def _sync_log(pool: str, block_number: int, reserve0: int, reserve1: int, log_index: int = 0, tx_hash: str = "0xtx",
+              tx_index: int | None = None) -> dict:
     data = "0x" + reserve0.to_bytes(32, "big").hex() + reserve1.to_bytes(32, "big").hex()
-    return {
+    log = {
         "address": pool, "topics": [V2_SYNC_TOPIC], "data": data,
         "blockNumber": hex(block_number), "transactionHash": tx_hash, "logIndex": hex(log_index),
     }
+    if tx_index is not None:
+        log["transactionIndex"] = hex(tx_index)
+    return log
 
 
 class FakeHttpClient:
@@ -206,6 +210,35 @@ def test_verdict_tie_when_same_block(tmp_path):
 
     records = _read_closing_records(closing_path)
     assert records[0]["verdict"] == "TIE"
+
+
+def test_closing_transaction_index_populated_from_closing_log(tmp_path):
+    """R20-FIX: closing_transaction_index was previously a hardcoded None at
+    both _finalize_closing call sites (tools/shadow/pipeline.py), even
+    though the closing log's own transactionIndex was available in-process
+    the whole time on PoolState (never captured there either) -- see
+    amm_state.PoolState.tx_index. 100% of the 2026-09-28 S1 run's 867
+    closing records had this field null as a result. This test drives a
+    real closing log carrying "transactionIndex" through the pipeline's
+    actual handle_log() entrypoint and asserts it lands on the written
+    closing record, never guessed at or defaulted to None when present."""
+    pipeline, closing_path = _make_pipeline(tmp_path)
+    _seed_states(pipeline, block=100)
+    order = _register_order(pipeline, target_block=100, hurdle_bps=60.0)
+
+    submit_at = order.planned_submit_at_utc
+    pipeline.block_time_table.record(101, submit_at - 0.5)
+    pipeline.block_time_table.record(102, submit_at + 0.5)
+
+    pipeline.handle_log(_sync_log(POOL_EXP, 101, reserve0=10**24, reserve1=10**24 * 101 // 100), 0)
+    pipeline.handle_log(
+        _sync_log(POOL_EXP, 103, reserve0=10**24, reserve1=10**24, tx_hash="0xclosing", tx_index=7), 0,
+    )
+
+    records = _read_closing_records(closing_path)
+    assert len(records) == 1
+    assert records[0]["closing_tx_hash"] == "0xclosing"
+    assert records[0]["closing_transaction_index"] == 7
 
 
 def test_feed_head_alone_does_not_sweep_still_open_h4_fix(tmp_path):

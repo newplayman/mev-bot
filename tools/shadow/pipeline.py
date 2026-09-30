@@ -63,10 +63,11 @@ import re
 import sys
 import threading
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +214,41 @@ _JSONRPC_CODE_RE = re.compile(r"'code':\s*(-?\d+)")
 _REVERT_DATA_RE = re.compile(r"'data':\s*'(0x[0-9a-fA-F]{8,})'")
 
 
+_JSONRPC_MESSAGE_RE = re.compile(r"""['"]message['"]:\s*(?:'([^']*)'|"([^"]*)")""")
+QUOTE_FAIL_MESSAGE_MAX_CHARS = 80
+QUOTE_FAIL_MESSAGE_MAX_KEYS = 50
+
+
+def extract_quote_fail_message(reason: str) -> Optional[str]:
+    """R20-S3FIX: the human-readable error message (first
+    QUOTE_FAIL_MESSAGE_MAX_CHARS chars) behind an "ETH_CALL_FAILED:" quote
+    reason, or None for any other reason. classify_quote_fail_reason() keeps
+    only the JSON-RPC CODE, so S2b's 14,520 ETH_CALL_FAILED:JSONRPC_-32000
+    failures could not be told apart (historical-state-missing vs. execution
+    timeout vs. ...); this preserves the message for a bounded counter
+    (PipelineStats.quote_fail_messages) WITHOUT changing the bucket string.
+    Uses the JSON-RPC error object's own "message" when present, else the
+    raw text after the prefix."""
+    if not reason.startswith("ETH_CALL_FAILED:"):
+        return None
+    body = reason[len("ETH_CALL_FAILED:"):].strip()
+    m = _JSONRPC_MESSAGE_RE.search(body)
+    msg = next((g for g in m.groups() if g is not None), body) if m else body
+    return msg[:QUOTE_FAIL_MESSAGE_MAX_CHARS]
+
+
+def count_quote_fail_message(counts: Dict[str, int], reason: str) -> None:
+    """R20-S3FIX: bumps `counts` (PipelineStats.quote_fail_messages) for
+    `reason`'s error message; at most QUOTE_FAIL_MESSAGE_MAX_KEYS distinct
+    keys, every further new message is folded into "__other__"."""
+    msg = extract_quote_fail_message(reason)
+    if msg is None:
+        return
+    if msg not in counts and len(counts) >= QUOTE_FAIL_MESSAGE_MAX_KEYS:
+        msg = "__other__"
+    counts[msg] = counts.get(msg, 0) + 1
+
+
 def classify_quote_fail_reason(reason: str) -> str:
     """
     Turns one QuoteResult.reason string into a STABLE bucket label, so
@@ -267,6 +303,83 @@ def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, st
         pair = (min(t0, t1), max(t0, t1))
         pair_to_pools.setdefault(pair, []).append(key)
     return pair_to_pools
+
+
+def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
+    """
+    Returns True iff a V4 pool meta's registry 'hooks' field parses to a
+    well-formed, non-zero hex value -- i.e. iff tools.rh_radar_rollup's
+    classify_v4_hook would tag this leg HOOK_RISK (not CLEAN, not
+    UNKNOWN_HOOKS).
+
+    Deliberately does NOT use tools.shadow.local_state.v4_hooks_nonzero: that
+    classifier fails open (treats a missing/blank/non-hex 'hooks' value as
+    hooked whenever it isn't in its own narrow zero-value string set, e.g.
+    a malformed or whitespace-only field), which silently disagrees with
+    classify_v4_hook's conservative UNKNOWN_HOOKS-for-anything-unparseable
+    behavior -- exactly the live/offline hook-risk drift PR #80 (a4a1028)
+    fixed for --exclude-hooked-v4's own hooks-field parser
+    (pool_watchlist._v4_hooks_field_status). This is a field-for-field
+    mirror of THAT parser (isinstance/strip/int(s, 16)), kept local rather
+    than importing tools.rh_radar_rollup.classify_v4_hook or reaching into
+    pool_watchlist's private helper, so a pool this function calls
+    hook-risk is always the SAME pool the offline HOOK_RISK/HOOK_UNKNOWN
+    gate tagging (tools/shadow/gate_check.py, tools/shadow/daily_report.py)
+    would call HOOK_RISK -- a missing/blank/non-hex hooks value is
+    UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
+    either.
+    """
+    hooks = meta.get("hooks")
+    if not isinstance(hooks, str) or not hooks.strip():
+        return False
+    try:
+        val = int(hooks.strip().lower(), 16)
+    except ValueError:
+        return False
+    return val != 0
+
+
+def pool_venue_label(meta: Optional[Dict[str, Any]]) -> str:
+    """
+    Returns the venue label for a pool's metadata: 'v2', 'v3', 'v4', or 'v4h'
+    (if V4 with a hooks field that classify_v4_hook would call HOOK_RISK --
+    see _hooks_field_is_hook_risk), or 'unknown' if metadata is absent.
+    """
+    if not meta:
+        return "unknown"
+    venue_str = str(meta.get("venue") or meta.get("venue_cheap") or meta.get("venue_expensive") or "").strip().lower()
+    if meta.get("is_v4") or "v4" in venue_str:
+        if _hooks_field_is_hook_risk(meta):
+            return "v4h"
+        return "v4"
+    if meta.get("is_v3") or "v3" in venue_str:
+        return "v3"
+    if "v2" in venue_str:
+        return "v2"
+    if venue_str == "unknown":
+        return "unknown"
+    return "v2"
+
+
+def pool_type_bucket_for_pair(
+    meta_a: Optional[Dict[str, Any]],
+    meta_b: Optional[Dict[str, Any]],
+) -> str:
+    """
+    Computes the pool-type pair bucket label (e.g. 'v2/v3', 'v3/v4', 'v2/v4h'),
+    sorting the two legs' venue labels exactly as tools/shadow/sensitivity.py
+    pool_type_bucket sorts venues, with 'v4h' tagging a V4 leg whose hooks
+    field classify_v4_hook would call HOOK_RISK (see
+    _hooks_field_is_hook_risk).
+    """
+    venues = sorted([pool_venue_label(meta_a), pool_venue_label(meta_b)])
+    return "/".join(venues)
+
+
+def utc_hour_key(ts: Optional[float] = None) -> str:
+    """Returns the UTC hour string in 'YYYY-MM-DDTHH' format."""
+    t = time.time() if ts is None else ts
+    return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H")
 
 
 def pair_is_priceable(pair: Tuple[str, str]) -> bool:
@@ -499,6 +612,26 @@ class PipelineConfig:
     async_quoting: bool = False
     quote_queue_maxsize: int = 256
     quote_worker_threads: int = 4
+    # R20-LOOPSTALL: the two remaining SYNCHRONOUS HTTP calls the pipeline
+    # makes on the caller's thread -- the closing tx-sender lookup
+    # (eth_getTransactionByHash, up to 15 s timeout, inside _finalize_closing)
+    # and the market-refs eth_gasPrice refresh (every 60 s) -- block the
+    # single asyncio loop that also runs the sequencer-feed reader, which
+    # starves feed_head (FEED_STALLED_LAG) and can even exceed the WS ping
+    # timeout (reconnect -> getLogs backfill -> more blocking). With this on
+    # they run on `side_http_threads` background threads; the result is
+    # applied to pipeline state ONLY on the caller's thread by
+    # pump_side_http_results() (same pattern/timing as pump_quote_results()).
+    # Same requests, same _record_ru accounting as the synchronous path.
+    # Default False (byte-for-byte synchronous behavior for replay and every
+    # pre-existing test); tools/shadow/runner.py (live) opts in.
+    async_side_http: bool = False
+    side_http_threads: int = 2
+    # Upper bound on how long drain_side_http() (called at the end of
+    # finalize_all_remaining) waits for in-flight side lookups at shutdown
+    # before writing the still-pending closing records as
+    # LOOKUP_INCOMPLETE_AT_SHUTDOWN (never silently dropped).
+    side_http_drain_timeout_seconds: float = 20.0
     # R18-C2: at DEQUEUE time (not at detection time -- feed_head keeps
     # moving while a signal sits in the queue), if feed_head - signal.block
     # exceeds this, the signal is DROPPED rather than quoted (counted in
@@ -571,6 +704,13 @@ class PipelineConfig:
     stats_snapshot_path: Optional[Path] = None
     stats_snapshot_interval_seconds: float = 300.0
 
+    # R20: set True when --tax-cache-file is missing or has zero tax_results entries
+    tax_cache_missing_or_empty: bool = False
+
+
+# R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
+QUOTE_QUEUE_DEPTH_SAMPLES_MAX = 4096
+
 
 @dataclass
 class PipelineStats:
@@ -611,6 +751,11 @@ class PipelineStats:
     closing_watches_still_open: int = 0
     closing_tx_sender_lookups_ok: int = 0
     closing_tx_sender_lookups_failed: int = 0
+    # R20-LOOPSTALL: async_side_http only -- lookups/refreshes still in flight when
+    # shutdown's drain timed out. The affected closing records ARE written
+    # (closing_tx_from_status="LOOKUP_INCOMPLETE_AT_SHUTDOWN"), never dropped.
+    closing_tx_sender_incomplete_at_shutdown: int = 0
+    side_http_gasprice_incomplete_at_shutdown: int = 0
     # R16-LOCALQUOTE
     quotes_local_ok: int = 0
     quotes_local_fallback_to_rpc: int = 0
@@ -651,8 +796,24 @@ class PipelineStats:
     still_open_data_gap: int = 0
     # R18-C2 (H2): async-quoting stats.
     signals_dropped_stale: int = 0
+    # R20-S3FIX: raw (unclamped) lag = feed_head - signal_block < 0 at a
+    # recorded lag measurement of a quoted signal (signal-time or
+    # quote-time). lag_clamped_negative: raw == -1 (log arrived before its
+    # newHeads frame -- normal ordering, treated as 0). lag_feed_stalled:
+    # raw <= -2 (feed read loop stalled, head stale; those orders are NOT
+    # valid samples, see daily_report FEED_STALLED_LAG).
+    lag_clamped_negative: int = 0
+    lag_feed_stalled: int = 0
     signals_dropped_queue_full: int = 0
-    quote_queue_depth_samples: List[int] = field(default_factory=list)
+    # R20-LOOPSTALL: was an unbounded list (grew for the whole run and was
+    # deep-copied by asdict() on every 300 s stats snapshot). Now a ring of the
+    # most recent QUOTE_QUEUE_DEPTH_SAMPLES_MAX samples; stats_summary() still
+    # emits it as a plain JSON list under the same key, so p50/p99 consumers
+    # (runner.py's end-of-run print, run_summary.json) are unchanged -- they
+    # simply describe the most recent window rather than the whole run.
+    quote_queue_depth_samples: Deque[int] = field(
+        default_factory=lambda: deque(maxlen=QUOTE_QUEUE_DEPTH_SAMPLES_MAX)
+    )
     # R18-C3: RU-budget degradation ladder activation counts.
     ru_degradations: Dict[str, int] = field(default_factory=dict)
     # R16-OHIO-DIAG (2026-09-26 coordinator follow-up): the Ohio 2h live
@@ -666,6 +827,12 @@ class PipelineStats:
     # conflated with a genuine on-chain revert or a stale/zero-liquidity
     # QUOTER_REVERT_OR_ZERO_SIZE result.
     quote_fail_reasons: Dict[str, int] = field(default_factory=dict)
+    # R20-S3FIX: S2b showed 14,520 x ETH_CALL_FAILED:JSONRPC_-32000 with the
+    # original error message discarded by classify_quote_fail_reason (it keeps
+    # only the code). Counts the first 80 chars of the error message of every
+    # ETH_CALL_FAILED quote failure, max 50 distinct keys (overflow ->
+    # "__other__"); quote_fail_reasons' bucket strings are unchanged.
+    quote_fail_messages: Dict[str, int] = field(default_factory=dict)
     # A signal whose pair has no USDG/USDC/WETH leg (quote.py's own
     # UNPRICED_TOKEN_PAIR check) can NEVER be quoted, by construction --
     # counting it under quotes_failed conflated "we tried and the chain/RPC
@@ -720,6 +887,15 @@ class PipelineStats:
     eth_price_never_set: bool = False
     # R20: periodic stats snapshots write failure counter
     stats_snapshot_write_errors: int = 0
+    # R20: transfer-tax cache visibility flag -- True if cache file missing or empty
+    tax_cache_missing_or_empty: bool = False
+    # R20 drop counters & selection bias tracking
+    signals_detected_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_type: Dict[str, int] = field(default_factory=dict)
+    orders_written_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_stale_by_hour: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_queue_full_by_hour: Dict[str, int] = field(default_factory=dict)
 
 
 class BlockLocalTimeTable:
@@ -866,6 +1042,10 @@ class ClosingWatch:
     locked_closing_block: Optional[int] = None
     locked_closing_tx_hash: Optional[str] = None
     locked_closing_log_index: Optional[int] = None
+    # R20-FIX (closing_transaction_index): locked alongside
+    # locked_closing_log_index for the same reason (see that field's
+    # docstring above) -- see PoolState.tx_index / amm_state.py.
+    locked_closing_tx_index: Optional[int] = None
     locked_at_utc: Optional[float] = None
     pending_anchor: bool = False
     # R19-GOV: set only when a Governor is wired AND evaluate() said
@@ -882,6 +1062,7 @@ class ClosingWatch:
 
 
 _QUOTE_WORKER_SHUTDOWN = object()
+_SIDE_HTTP_SHUTDOWN = object()  # R20-LOOPSTALL
 
 # R18-C3 (Q1 review fix): the RU-budget degradation ladder, in priority
 # order -- see SignalPipeline._maybe_apply_ru_degradation. Level N means
@@ -920,6 +1101,8 @@ class _QuoteJob:
     # Set on the WORKER thread, immediately before its own quote_signal call
     # -- the one field here that genuinely cannot be known until dequeue.
     quote_started_at_utc: Optional[float] = None
+    # R20-S3FIX: unclamped signal-time lag (lag_blocks_at_signal is clamped at 0).
+    lag_at_signal_raw: Optional[int] = None
 
 
 class SignalPipeline:
@@ -974,6 +1157,7 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+        self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) never touches this, so its behavior/cost is unchanged.
@@ -1155,6 +1339,35 @@ class SignalPipeline:
                 t.start()
                 self._quote_workers.append(t)
 
+        # R20-LOOPSTALL: off-loop side HTTP (see PipelineConfig.async_side_http).
+        # Worker threads touch ONLY self.client (+ guard_rpc_method); every
+        # piece of pipeline state below is read/written on the caller's thread.
+        self._side_jobs: Optional["queue.Queue"] = None
+        self._side_results: Optional["queue.Queue"] = None
+        self._side_workers: List[threading.Thread] = []
+        self._side_seq = 0
+        # job_id -> closing record built by _finalize_closing whose write is
+        # waiting for its tx-sender lookup result (written exactly once: on
+        # result, or as LOOKUP_INCOMPLETE_AT_SHUTDOWN by flush_incomplete_side_http).
+        self._pending_tx_sender: Dict[int, Dict[str, Any]] = {}
+        self._gas_job_in_flight = False
+        # name -> zero-arg callable returning a JSON-able value, merged into
+        # stats_summary() (e.g. runner.py registers "event_loop_lag").
+        self._summary_providers: Dict[str, Callable[[], Any]] = {}
+        if config.async_side_http:
+            self._side_jobs = queue.Queue()
+            self._side_results = queue.Queue()
+            for i in range(max(1, config.side_http_threads)):
+                t = threading.Thread(target=self._side_http_worker_loop, name=f"shadow-side-http-{i}", daemon=True)
+                t.start()
+                self._side_workers.append(t)
+
+    def set_summary_provider(self, name: str, fn: Callable[[], Any]) -> None:
+        """R20-LOOPSTALL: attaches an extra top-level key to stats_summary()
+        (therefore to stats snapshots and run_summary.json). A provider that
+        raises is skipped, never propagated (diagnostics side-channel)."""
+        self._summary_providers[name] = fn
+
     def finalize_all_remaining(self, reason: str) -> None:
         """Call at shutdown: every still-pending ClosingWatch is written out as
         STILL_OPEN with the given reason, rather than silently dropped (a
@@ -1175,6 +1388,9 @@ class SignalPipeline:
             watch = self.closing_watches[key]
             reason_code = "PENDING_ANCHOR_AT_SHUTDOWN" if watch.pending_anchor else "NO_CLOSE_WITHIN_HORIZON"
             self._finalize_closing(watch, "STILL_OPEN", reason, reason_code=reason_code)
+        # R20-LOOPSTALL: closing records whose tx-sender lookup is still in
+        # flight are written before this returns (or explicitly marked incomplete).
+        self.drain_side_http()
 
     def shutdown_quote_workers(self, timeout: float = 5.0) -> List[ShadowOrder]:
         """R18-C2: stops every quote-worker thread (sending each one a
@@ -1194,6 +1410,10 @@ class SignalPipeline:
         return self.pump_quote_results()
 
     def close(self) -> None:
+        # R20-LOOPSTALL: safety net for a caller that never drained -- pending
+        # closing records are written (marked incomplete) before the file closes.
+        self.flush_incomplete_side_http()
+        self._stop_side_http_workers()
         if self._closing_fh is not None:
             self._closing_fh.close()
         if self._signals_fh is not None:
@@ -1216,9 +1436,12 @@ class SignalPipeline:
         (runner.py/replay.py) write this to <run dir>/run_summary.json at
         shutdown so a daily report never has to re-run anything to get it.
         """
-        return {
+        stats_dict = asdict(self.stats)
+        # R20-LOOPSTALL: bounded ring -> plain list, same key/shape as before.
+        stats_dict["quote_queue_depth_samples"] = list(self.stats.quote_queue_depth_samples)
+        summary = {
             "schema_version": "r18-run-summary/1.0",
-            "stats": asdict(self.stats),
+            "stats": stats_dict,
             "block_time_table_entries": len(self.block_time_table),
             "block_time_table_source_counts": dict(self.block_time_table_source_counts),
             "last_market_refs": dict(self.last_market_refs),
@@ -1227,7 +1450,14 @@ class SignalPipeline:
             "run_mode": self.config.run_mode,
             "run_id": self.config.run_id,
             "open_closing_watches_at_write_time": len(self.closing_watches),
+            "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
+        for name, fn in self._summary_providers.items():
+            try:
+                summary[name] = fn()
+            except Exception:  # diagnostics only -- never break a snapshot/summary
+                pass
+        return summary
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
         if self.config.stats_snapshot_path is None:
@@ -1368,6 +1598,7 @@ class SignalPipeline:
         self._sweep_still_open()
         if self._quote_queue is not None:
             self.pump_quote_results()
+        self.pump_side_http_results()  # R20-LOOPSTALL
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
         self._maybe_check_eth_price_warmup_timeout()
@@ -1425,21 +1656,33 @@ class SignalPipeline:
                 self.last_market_refs["eth_price_usd"] = eth_price
                 self.last_market_refs["eth_price_source_pool"] = best_pool
 
+        if self._side_jobs is not None:
+            # R20-LOOPSTALL: the eth_gasPrice call runs off-loop; the result
+            # (base_fee_wei/last_market_refs/stats/RU) is applied on THIS
+            # thread by pump_side_http_results(). A refresh already in flight
+            # is never doubled up.
+            if not self._gas_job_in_flight:
+                self._gas_job_in_flight = True
+                self._side_jobs.put(("GAS_PRICE", 0, "eth_gasPrice", []))
+            return
         try:
             guard_rpc_method("eth_gasPrice")
             res = self.client.call_raw("eth_gasPrice", [])
             self._record_ru("eth_gasPrice")
-            if res.get("ok") and res.get("result"):
-                base_fee_wei = int(res["result"], 16) if isinstance(res["result"], str) else int(res["result"])
-                self.config.base_fee_wei = base_fee_wei
-                self.last_market_refs["base_fee_wei"] = base_fee_wei
-                self.last_market_refs["base_fee_source"] = "eth_gasPrice"
-                self.stats.market_refs_refreshed += 1
-            else:
-                self.stats.market_refs_refresh_failed += 1
+            self._apply_gas_price_response(res)
         except Exception:  # a failed refresh must never crash the pipeline
             self.stats.market_refs_refresh_failed += 1
         self.last_market_refs["refreshed_at_utc"] = time.time()
+
+    def _apply_gas_price_response(self, res: Dict[str, Any]) -> None:
+        if res.get("ok") and res.get("result"):
+            base_fee_wei = int(res["result"], 16) if isinstance(res["result"], str) else int(res["result"])
+            self.config.base_fee_wei = base_fee_wei
+            self.last_market_refs["base_fee_wei"] = base_fee_wei
+            self.last_market_refs["base_fee_source"] = "eth_gasPrice"
+            self.stats.market_refs_refreshed += 1
+        else:
+            self.stats.market_refs_refresh_failed += 1
 
     def _maybe_check_eth_price_warmup_timeout(self, now_monotonic: Optional[float] = None) -> None:
         """R19-RU (Q1 review of PR #65): a session whose watchlist has no
@@ -1521,18 +1764,23 @@ class SignalPipeline:
             guard_rpc_method("eth_getTransactionByHash")
             res = self.client.call_raw("eth_getTransactionByHash", [tx_hash])
             self._record_ru("eth_getTransactionByHash")
-            if res.get("ok") and res.get("result"):
-                result = res["result"]
-                frm = result.get("from")
-                tx_type = result.get("type")
-                if frm:
-                    self.stats.closing_tx_sender_lookups_ok += 1
-                    return frm, "OK", tx_type
-            self.stats.closing_tx_sender_lookups_failed += 1
-            return None, f"LOOKUP_FAILED: {res.get('error')}", None
+            return self._parse_tx_sender_response(res)
         except Exception as e:  # never let a best-effort lookup crash the pipeline
             self.stats.closing_tx_sender_lookups_failed += 1
             return None, f"LOOKUP_EXCEPTION: {type(e).__name__}", None
+
+    def _parse_tx_sender_response(self, res: Dict[str, Any]) -> Tuple[Optional[str], str, Optional[str]]:
+        """R20-LOOPSTALL: the response-handling half of _lookup_tx_sender
+        (unchanged logic), shared with the off-loop path. Caller's thread only."""
+        if res.get("ok") and res.get("result"):
+            result = res["result"]
+            frm = result.get("from")
+            tx_type = result.get("type")
+            if frm:
+                self.stats.closing_tx_sender_lookups_ok += 1
+                return frm, "OK", tx_type
+        self.stats.closing_tx_sender_lookups_failed += 1
+        return None, f"LOOKUP_FAILED: {res.get('error')}", None
 
     def _finalize_closing(
         self, watch: ClosingWatch, verdict: str, reason: str,
@@ -1541,8 +1789,16 @@ class SignalPipeline:
         estimated_submit_block: Optional[int] = None, reason_code: Optional[str] = None,
     ) -> None:
         tx_from, tx_from_status, tx_type = (None, "N/A", None)
+        defer_tx_sender = False
         if closing_tx_hash:
-            tx_from, tx_from_status, tx_type = self._lookup_tx_sender(closing_tx_hash)
+            if self._side_jobs is not None and self.config.fetch_closing_tx_sender:
+                # R20-LOOPSTALL: lookup runs off-loop; this record's write is
+                # deferred until the result is pumped (see _submit_tx_sender_lookup).
+                # Everything else below (stats, governor, watch removal) is unchanged.
+                defer_tx_sender = True
+                tx_from_status = "PENDING"
+            else:
+                tx_from, tx_from_status, tx_type = self._lookup_tx_sender(closing_tx_hash)
 
         # R18-C5: the closing block's own re-judgeable arrival time(s) --
         # looked up (never re-derived) from BlockLocalTimeTable's per-source
@@ -1582,11 +1838,10 @@ class SignalPipeline:
             # parsing the free-text `reason` string.
             "reason_code": reason_code,
         }
-        if self._closing_fh is not None:
-            line = json.dumps(record, sort_keys=True) + "\n"
-            self._closing_fh.write(line)
-            self._closing_fh.flush()
-            os.fsync(self._closing_fh.fileno())
+        if defer_tx_sender:
+            self._submit_tx_sender_lookup(record, closing_tx_hash)
+        else:
+            self._write_closing_record(record)
         if verdict == "WIN":
             self.stats.closing_watches_resolved_win += 1
         elif verdict == "LOSE":
@@ -1606,6 +1861,138 @@ class SignalPipeline:
         if self.governor is not None and watch.governor_reserved and watch.governor_order_id:
             self._record_governor_simulated_outcome(watch, verdict)
         del self.closing_watches[watch.order_key]
+
+    def _write_closing_record(self, record: Dict[str, Any]) -> None:
+        if self._closing_fh is not None:
+            line = json.dumps(record, sort_keys=True) + "\n"
+            self._closing_fh.write(line)
+            self._closing_fh.flush()
+            os.fsync(self._closing_fh.fileno())
+
+    # ---- R20-LOOPSTALL: off-loop side HTTP (tx-sender lookup, eth_gasPrice) ----
+
+    def _side_http_worker_loop(self) -> None:
+        """Background thread: runs ONE JSON-RPC call per job and hands the raw
+        outcome back via self._side_results. Touches ONLY self.client (a
+        stateless-per-call client, see provider.py) and guard_rpc_method --
+        never self.stats/self.config/self.ru_meter/closing state; all of that
+        happens in pump_side_http_results() on the caller's thread."""
+        while True:
+            job = self._side_jobs.get()
+            if job is _SIDE_HTTP_SHUTDOWN:
+                return
+            kind, job_id, method, params = job
+            try:
+                guard_rpc_method(method)
+                res = self.client.call_raw(method, params)
+                self._side_results.put((kind, job_id, res, None))
+            except Exception as e:  # never crash silently / take the process down
+                self._side_results.put((kind, job_id, None, e))
+
+    def _submit_tx_sender_lookup(self, record: Dict[str, Any], tx_hash: str) -> None:
+        self._side_seq += 1
+        job_id = self._side_seq
+        self._pending_tx_sender[job_id] = record
+        self._side_jobs.put(("TX_SENDER", job_id, "eth_getTransactionByHash", [tx_hash]))
+
+    def pump_side_http_results(self) -> int:
+        """Drains every finished side-HTTP result NON-BLOCKINGLY and applies it
+        (stats, RU accounting, base_fee, closing-record write) on the CALLER's
+        thread. Returns the number of results applied. No-op when
+        async_side_http is off."""
+        if self._side_results is None:
+            return 0
+        applied = 0
+        while True:
+            try:
+                kind, job_id, res, exc = self._side_results.get_nowait()
+            except queue.Empty:
+                break
+            applied += 1
+            if kind == "TX_SENDER":
+                self._apply_tx_sender_result(job_id, res, exc)
+            else:
+                self._apply_gas_price_result(res, exc)
+        return applied
+
+    def _apply_tx_sender_result(self, job_id: int, res: Optional[Dict[str, Any]], exc: Optional[BaseException]) -> None:
+        record = self._pending_tx_sender.pop(job_id, None)
+        if record is None:
+            return  # already written as LOOKUP_INCOMPLETE_AT_SHUTDOWN -- never write a record twice
+        try:
+            if exc is not None:
+                raise exc  # guard/call failure: no RU recorded, same as the synchronous path
+            self._record_ru("eth_getTransactionByHash")
+            tx_from, status, tx_type = self._parse_tx_sender_response(res)
+        except Exception as e:
+            self.stats.closing_tx_sender_lookups_failed += 1
+            tx_from, status, tx_type = None, f"LOOKUP_EXCEPTION: {type(e).__name__}", None
+        record["closing_tx_from"] = tx_from
+        record["closing_tx_from_status"] = status
+        record["closing_tx_type"] = tx_type
+        self._write_closing_record(record)
+
+    def _apply_gas_price_result(self, res: Optional[Dict[str, Any]], exc: Optional[BaseException]) -> None:
+        if not self._gas_job_in_flight:
+            return  # already abandoned at shutdown
+        self._gas_job_in_flight = False
+        try:
+            if exc is not None:
+                raise exc
+            self._record_ru("eth_gasPrice")
+            self._apply_gas_price_response(res)
+        except Exception:  # a failed refresh must never crash the pipeline
+            self.stats.market_refs_refresh_failed += 1
+        self.last_market_refs["refreshed_at_utc"] = time.time()
+
+    def drain_side_http(self, timeout: Optional[float] = None) -> None:
+        """Shutdown: waits (bounded by `timeout`, default
+        config.side_http_drain_timeout_seconds) for in-flight side lookups,
+        applying results as they arrive; anything still outstanding afterwards
+        is written/flagged by flush_incomplete_side_http(). No-op when off."""
+        if self._side_jobs is None:
+            return
+        if timeout is None:
+            timeout = self.config.side_http_drain_timeout_seconds
+        deadline = time.monotonic() + max(0.0, timeout)
+        while True:
+            self.pump_side_http_results()
+            if not self._pending_tx_sender and not self._gas_job_in_flight:
+                return
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.01)
+        self.flush_incomplete_side_http()
+
+    def flush_incomplete_side_http(self) -> None:
+        """Writes every still-pending closing record with
+        closing_tx_from_status="LOOKUP_INCOMPLETE_AT_SHUTDOWN" (exactly once;
+        a late result for it is then ignored) and abandons an in-flight gas
+        refresh. Also the last resort for the shutdown watchdog. Safe to call
+        repeatedly."""
+        if self._side_jobs is None:
+            return
+        self.pump_side_http_results()
+        for job_id in list(self._pending_tx_sender.keys()):
+            # R20-LOOPSTALL: pop(.., None) -- the shutdown watchdog thread and the
+            # main thread's drain can race; a job popped by the other side is skipped
+            # (never KeyError, which would abort this flush and lose the remaining records).
+            record = self._pending_tx_sender.pop(job_id, None)
+            if record is None:
+                continue
+            record["closing_tx_from_status"] = "LOOKUP_INCOMPLETE_AT_SHUTDOWN"
+            self.stats.closing_tx_sender_incomplete_at_shutdown += 1
+            self._write_closing_record(record)
+        if self._gas_job_in_flight:
+            self._gas_job_in_flight = False
+            self.stats.side_http_gasprice_incomplete_at_shutdown += 1
+
+    def _stop_side_http_workers(self) -> None:
+        if self._side_jobs is None:
+            return
+        for _ in self._side_workers:
+            self._side_jobs.put(_SIDE_HTTP_SHUTDOWN)
+        self._side_workers = []
 
     def _record_governor_simulated_outcome(self, watch: ClosingWatch, verdict: str) -> None:
         """R19-GOV: shadow mode never executes anything, so there is no real
@@ -1745,6 +2132,7 @@ class SignalPipeline:
                 watch.locked_closing_block = closing_block
                 watch.locked_closing_tx_hash = closing_state.tx_hash
                 watch.locked_closing_log_index = closing_state.log_index
+                watch.locked_closing_tx_index = closing_state.tx_index
                 watch.locked_at_utc = time.time()
                 verdict, reason, est_block = self._judge_closing_verdict(watch, closing_block)
                 if verdict == "STILL_OPEN":
@@ -1752,7 +2140,7 @@ class SignalPipeline:
                     continue
                 self._finalize_closing(
                     watch, verdict, reason, closing_block=closing_block,
-                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=None,
+                    closing_tx_hash=closing_state.tx_hash, closing_tx_index=closing_state.tx_index,
                     closing_log_index=closing_state.log_index, estimated_submit_block=est_block,
                 )
 
@@ -1769,7 +2157,7 @@ class SignalPipeline:
                 continue
             self._finalize_closing(
                 watch, verdict, reason, closing_block=watch.locked_closing_block,
-                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=None,
+                closing_tx_hash=watch.locked_closing_tx_hash, closing_tx_index=watch.locked_closing_tx_index,
                 closing_log_index=watch.locked_closing_log_index, estimated_submit_block=est_block,
             )
 
@@ -1980,6 +2368,7 @@ class SignalPipeline:
         # own thread, never on the worker thread itself.
         if self._quote_queue is not None:
             orders.extend(self.pump_quote_results())
+        self.pump_side_http_results()  # R20-LOOPSTALL
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
         self._maybe_check_eth_price_warmup_timeout()
@@ -2065,6 +2454,8 @@ class SignalPipeline:
         if signal is None:
             return None
         self.stats.signals_detected += 1
+        st_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_a, meta_expensive=meta_b)
+        self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
         # R19-RU: mark (and count) a signal detected while market refs were
         # still unknown -- see PipelineStats.signals_warmup's docstring. Set
         # BEFORE the on_signal callback / unpriced-pair check below so every
@@ -2132,7 +2523,8 @@ class SignalPipeline:
             self.stats.quotes_skipped_cu_budget += 1
             return None
 
-        lag_blocks_at_signal = self._compute_lag(signal.block_number)
+        lag_at_signal_raw = self._compute_lag_raw(signal.block_number)
+        lag_blocks_at_signal = None if lag_at_signal_raw is None else max(0, lag_at_signal_raw)
         detected_at = time.time()
         block_hash = log.get("blockHash") or ""
         meta_cheap = self.watchlist[signal.pool_cheap]
@@ -2314,6 +2706,10 @@ class SignalPipeline:
             lag_at_quote_gate = self._compute_lag(signal.block_number)
             if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
@@ -2325,7 +2721,7 @@ class SignalPipeline:
                 job = _QuoteJob(
                     signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
                     block_hash=block_hash, detected_at=detected_at, est_cu=est_cu,
-                    lag_blocks_at_signal=lag_blocks_at_signal,
+                    lag_blocks_at_signal=lag_blocks_at_signal, lag_at_signal_raw=lag_at_signal_raw,
                     fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
                     record_extra=record_extra,
                 )
@@ -2334,6 +2730,10 @@ class SignalPipeline:
                     self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
                 except queue.Full:
                     self.stats.signals_dropped_queue_full += 1
+                    b_qf = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+                    self.stats.signals_dropped_queue_full_by_type[b_qf] = self.stats.signals_dropped_queue_full_by_type.get(b_qf, 0) + 1
+                    hr_qf = utc_hour_key()
+                    self.stats.signals_dropped_queue_full_by_hour[hr_qf] = self.stats.signals_dropped_queue_full_by_hour.get(hr_qf, 0) + 1
                     logger.warning("shadow quote queue full (maxsize=%s) -- signal dropped, not quoted",
                                    self.config.quote_queue_maxsize)
                 return None  # result (if any) surfaces later via pump_quote_results()
@@ -2350,26 +2750,65 @@ class SignalPipeline:
             )
             self.stats.cu_used += est_cu
             self._record_ru("eth_call")
-            lag_blocks_at_quote = self._compute_lag(signal.block_number)
+            lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
+            lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
             return self._finalize_quote_result(
                 signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
                 quote=quote, local_quote_latency_ms=local_quote_latency_ms,
                 lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
                 quote_started_at_utc=quote_started_at, record_extra=record_extra,
+                lag_at_signal_raw=lag_at_signal_raw, lag_at_quote_raw=lag_at_quote_raw,
             )
 
         # A local-mode quote (ok or verified) never touched an async queue.
-        lag_blocks_at_quote = self._compute_lag(signal.block_number)
+        lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
+        lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
         return self._finalize_quote_result(
             signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
             quote=quote, local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
             quote_started_at_utc=quote_started_at, record_extra=record_extra,
+            lag_at_signal_raw=lag_at_signal_raw, lag_at_quote_raw=lag_at_quote_raw,
         )
 
-    def _compute_lag(self, block_number: int) -> Optional[int]:
+    def _compute_lag_raw(self, block_number: int) -> Optional[int]:
+        """R20-S3FIX: the original, UNCLAMPED lag = feed_head - block_number
+        (None when no head is known yet). Negative when the feed head is
+        behind the block a log just reported: -1 is the normal "the log
+        arrived before its newHeads frame" ordering; <= -2 means the feed's
+        read loop was stalled (S2b saw -1..-73 while it was blocked inside
+        handle_log), i.e. the head is stale and freshness is UNKNOWN."""
         head = self._current_feed_head()
         return (head - block_number) if head is not None else None
+
+    def _compute_lag(self, block_number: int) -> Optional[int]:
+        """R20-S3FIX: the lag used for GATING (stale drop) and stored as
+        lag_blocks_at_signal/_at_quote: the raw lag truncated at 0 (a
+        negative raw lag never makes a signal look 'fresher than fresh').
+        The raw value is kept separately -- see _compute_lag_raw and
+        ShadowOrder.lag_at_signal_raw/lag_at_quote_raw."""
+        raw = self._compute_lag_raw(block_number)
+        return None if raw is None else max(0, raw)
+
+    def _count_lag_raw(self, raw: Optional[int]) -> None:
+        """R20-S3FIX: stats for raw lag measurements that went into a quoted
+        signal (one call per recorded measurement: signal-time and
+        quote-time, so one order can add up to two). Caller thread only
+        (called from _finalize_quote_result). raw == -1 ->
+        lag_clamped_negative; raw <= -2 -> lag_feed_stalled."""
+        if raw is None or raw >= 0:
+            return
+        if raw == -1:
+            self.stats.lag_clamped_negative += 1
+        else:
+            self.stats.lag_feed_stalled += 1
+
+    def _signal_pool_type_bucket(
+        self, signal: Any, meta_cheap: Optional[Dict[str, Any]] = None, meta_expensive: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        mc = meta_cheap if meta_cheap is not None else self.watchlist.get(getattr(signal, "pool_cheap", ""))
+        me = meta_expensive if meta_expensive is not None else self.watchlist.get(getattr(signal, "pool_expensive", ""))
+        return pool_type_bucket_for_pair(mc, me)
 
     def _write_signal_jsonl(self, signal: Any, status: str, **extra: Any) -> None:
         if self._signals_fh is None:
@@ -2451,7 +2890,10 @@ class SignalPipeline:
             if job is _QUOTE_WORKER_SHUTDOWN:
                 return
             feed_head_now = self._current_feed_head()
-            lag_at_dequeue = (feed_head_now - job.signal.block_number) if feed_head_now is not None else None
+            # R20-S3FIX: raw lag carried back to the caller thread (which counts it);
+            # the gating/stored lag is the raw value truncated at 0.
+            lag_raw_dequeue = (feed_head_now - job.signal.block_number) if feed_head_now is not None else None
+            lag_at_dequeue = None if lag_raw_dequeue is None else max(0, lag_raw_dequeue)
             if lag_at_dequeue is not None and lag_at_dequeue > self.config.max_quote_lag_blocks:
                 self._quote_results.put(("STALE", job, lag_at_dequeue))
                 continue
@@ -2467,7 +2909,7 @@ class SignalPipeline:
                 )
             except Exception as e:  # a worker thread must never crash silently or take the process down
                 quote = QuoteResult(ok=False, reason=f"ETH_CALL_FAILED:QUOTE_WORKER_EXCEPTION_{type(e).__name__}")
-            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue))
+            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
 
     def pump_quote_results(self) -> List[ShadowOrder]:
         """R18-C2 (H2): drains every quote-worker result that has arrived
@@ -2488,13 +2930,17 @@ class SignalPipeline:
             if item[0] == "STALE":
                 _, job, lag_at_dequeue = item
                 self.stats.signals_dropped_stale += 1
+                b_stale = self._signal_pool_type_bucket(job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive)
+                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+                hr_stale = utc_hour_key()
+                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
                 self._write_signal_jsonl(
                     job.signal, status="DROPPED_STALE",
                     lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
                     ru_degrade_level_at_detection=job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
                 continue
-            _, job, quote, lag_at_dequeue = item
+            _, job, quote, lag_at_dequeue, lag_raw_dequeue = item
             self.stats.cu_used += job.est_cu
             self._record_ru("eth_call")
             order = self._finalize_quote_result(
@@ -2502,6 +2948,7 @@ class SignalPipeline:
                 detected_at=job.detected_at, quote=quote, local_quote_latency_ms=None,
                 lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
                 quote_started_at_utc=job.quote_started_at_utc, record_extra=job.record_extra,
+                lag_at_signal_raw=job.lag_at_signal_raw, lag_at_quote_raw=lag_raw_dequeue,
             )
             if order is not None:
                 orders.append(order)
@@ -2512,6 +2959,7 @@ class SignalPipeline:
         quote: Any, local_quote_latency_ms: Optional[float],
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int],
         quote_started_at_utc: Optional[float] = None, record_extra: Optional[Dict[str, Any]] = None,
+        lag_at_signal_raw: Optional[int] = None, lag_at_quote_raw: Optional[int] = None,
     ) -> Optional[ShadowOrder]:
         """The shared post-quote tail for BOTH the synchronous path
         (_try_signal calling quote_signal/local_quote_signal inline) and the
@@ -2520,8 +2968,11 @@ class SignalPipeline:
         writing, governor evaluation, and closing-watch registration, in one
         place so the two paths cannot silently drift apart."""
         record_extra = record_extra or {}
+        self._count_lag_raw(lag_at_signal_raw)
+        self._count_lag_raw(lag_at_quote_raw)
         if not quote.ok:
             self.stats.quotes_failed += 1
+            count_quote_fail_message(self.stats.quote_fail_messages, quote.reason)
             bucket = classify_quote_fail_reason(quote.reason)
             self.stats.quote_fail_reasons[bucket] = self.stats.quote_fail_reasons.get(bucket, 0) + 1
             return None
@@ -2681,6 +3132,8 @@ class SignalPipeline:
             local_quote_latency_ms=local_quote_latency_ms,
             lag_blocks_at_signal=lag_blocks_at_signal,
             lag_blocks_at_quote=lag_blocks_at_quote,
+            lag_at_signal_raw=lag_at_signal_raw,
+            lag_at_quote_raw=lag_at_quote_raw,
             # R18-C4 (M1)
             tax_status=tax_status_result.status,
             tax_deficit_bps_cheap=tax_status_result.deficit_bps_cheap,
@@ -2766,6 +3219,8 @@ class SignalPipeline:
 
         self.writer.write(order)
         self.stats.shadow_orders_written += 1
+        ord_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.orders_written_by_type[ord_bucket] = self.stats.orders_written_by_type.get(ord_bucket, 0) + 1
         if order.tax_status == "KNOWN":
             self.stats.orders_tax_status_known += 1
         else:

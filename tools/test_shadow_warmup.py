@@ -156,6 +156,7 @@ def test_signal_detected_with_known_market_refs_is_not_warmup(tmp_path: Path, mo
 
 def _write_order(path: Path, **fields: Any) -> None:
     base = {
+        "schema_version": "r16-shadow0/1.0",
         "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
         "tax_model": "CONSERVATIVE_BOTH_LEGS", "ru_degrade_level_at_detection": 0,
         "detected_at_utc": 1000.0, "quote_completed_at_utc": 1000.1, "warmup": False,

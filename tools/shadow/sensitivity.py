@@ -62,6 +62,10 @@ DEFAULT_SUBMIT_LATENCIES_MS = (12.0, 30.0, 60.0, 100.0, 250.0)
 def lag_bucket(lag_blocks: Optional[int]) -> str:
     if lag_blocks is None:
         return "UNKNOWN"
+    if lag_blocks < 0:
+        # R20-S3FIX: a negative lag (feed head behind the signal's own block)
+        # is a measurement artifact, not ">2" -- own bucket, never valid.
+        return "negative"
     if lag_blocks == 0:
         return "0"
     if 1 <= lag_blocks <= 2:
@@ -90,6 +94,52 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
     return out
 
 
+def _peek_first_record(paths: List[Path]) -> Optional[Dict[str, Any]]:
+    """R20-DISCOVER: Reads the first parseable JSON object line across a base file
+    and any of its rotated siblings, returning None if all files are empty or unparseable."""
+    for path in paths:
+        if not path.exists():
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                        if isinstance(obj, dict):
+                            return obj
+                    except json.JSONDecodeError:
+                        continue
+        except OSError:
+            continue
+    return None
+
+
+def _is_shadow_order_record(rec: Dict[str, Any]) -> bool:
+    """R20-DISCOVER: Validates whether a parsed JSON record is a ShadowOrder.
+    Order qualification strictly checks that schema_version starts with 'r16-shadow0/'.
+    Evaluates schema_version first: if matched, returns True immediately, avoiding
+    false exclusions if ShadowOrder gains new fields in the future.
+    All non-matching records are rejected (fallbacks on order_id or field heuristics removed)."""
+    if not isinstance(rec, dict):
+        return False
+
+    schema_ver = str(rec.get("schema_version") or "")
+    if schema_ver.startswith("r16-shadow0/"):
+        return True
+
+    non_order_feature_keys = {
+        "elapsed_s", "stats", "decode_ok", "rpc_class", "decoded_selector",
+        "decode_mismatches", "sampled", "dry_run_request",
+    }
+    if any(k in rec for k in non_order_feature_keys):
+        return False
+
+    return False
+
+
 def discover_run_files(run_dir: Path) -> Dict[str, Any]:
     """
     Locates every file this tool consumes from a run directory, by the
@@ -100,31 +150,85 @@ def discover_run_files(run_dir: Path) -> Dict[str, Any]:
     all_jsonl = sorted(run_dir.glob("*.jsonl"))
     closing_files = [p for p in all_jsonl if p.name.endswith(".live_reconcile.jsonl")]
     block_arrivals_files = [p for p in all_jsonl if p.name == "block_arrivals.jsonl" or p.name.endswith(".block_arrivals.jsonl")]
-    excluded_suffixes = (
+    # R20-DISCOVER: standard runner/harness sidecar files (never orders, not unexpected)
+    infrastructure_suffixes = (
         ".live_reconcile.jsonl", "ru_meter.jsonl", "block_arrivals.jsonl", ".block_arrivals.jsonl",
         "feed_offset_check.jsonl", "dropped_signals.jsonl", "signals.jsonl",
     )
-    order_base_candidates = [
-        p for p in all_jsonl
-        if not any(p.name.endswith(suf) for suf in excluded_suffixes) and "signals" not in p.name
-    ]
+    # R20-DISCOVER: non-order JSONL files in run_dir that must be excluded and logged in skipped_non_order_files
+    excluded_suffixes = (
+        "stats_snapshots.jsonl", "arbplan_verify.jsonl", "governor_audit.jsonl",
+    )
+    non_order_blacklist_suffixes = excluded_suffixes
+
+    skipped_non_order_files: List[str] = []
+    order_base_candidates: List[Path] = []
+    for p in all_jsonl:
+        if any(p.name.endswith(suf) for suf in excluded_suffixes):
+            skipped_non_order_files.append(p.name)
+            continue
+        if any(p.name.endswith(suf) for suf in infrastructure_suffixes) or "signals" in p.name:
+            continue
+        order_base_candidates.append(p)
+
     # A rotated shadow-orders sibling looks like "<base>.jsonl.<unix_ts>.jsonl"
     # -- read_shadow_orders(base_path) already globs those itself given the
     # BASE path, so only keep base-looking names (not already a rotated
     # sibling of another candidate) to avoid double-counting.
-    order_bases = [p for p in order_base_candidates if not any(
+    candidate_bases = [p for p in order_base_candidates if not any(
         p.name.startswith(other.name + ".") and p != other for other in order_base_candidates
     )]
+
+    # R20-DISCOVER: content-level validation fallback on each candidate base (and its rotated siblings).
+    order_bases: List[Path] = []
+    for base in candidate_bases:
+        siblings = sorted(p for p in order_base_candidates if p == base or p.name.startswith(base.name + "."))
+        first_rec = _peek_first_record(siblings)
+        if first_rec is not None and _is_shadow_order_record(first_rec):
+            order_bases.append(base)
+        else:
+            skipped_non_order_files.append(base.name)
+
     return {
         "order_bases": order_bases,
         "closing_file": closing_files[0] if closing_files else None,
         "block_arrivals_file": block_arrivals_files[0] if block_arrivals_files else None,
+        "skipped_non_order_files": sorted(list(set(skipped_non_order_files))),
     }
 
 
 def load_block_time_table(block_arrivals_path: Optional[Path]) -> BlockLocalTimeTable:
-    table = BlockLocalTimeTable()
-    for rec in _read_jsonl(block_arrivals_path) if block_arrivals_path else []:
+    """R20-FIX (verdict-consistency): BlockLocalTimeTable.record() prunes
+    down to its `prune_keep_recent` most-recent (by block number) entries
+    once the table exceeds 2x that count -- correct and necessary for
+    pipeline.SignalPipeline's live, multi-hour, memory-bounded process, but
+    catastrophic here: this loader replays a run's ENTIRE block_arrivals.jsonl
+    (every block the run ever saw, hours' worth) into a table built with the
+    class's default prune_keep_recent=20000 in one shot. Any run with more
+    than ~40000 distinct blocks (a 2h+ run at ~10 blocks/s on RH chain, e.g.
+    the 2026-09-28 S1 session's ~49000 blocks) blows straight through that
+    threshold mid-replay and silently discards every block before the last
+    ~20000 -- so estimate_submit_block() for an order from earlier in the
+    run finds no table entry anywhere near its actual planned_submit_at_utc
+    and instead returns the SMALLEST surviving (and wildly later) block
+    number, fabricating a false LOSE/TIE for what pipeline.py's live,
+    incrementally-built (and correctly un-pruned-at-the-time) table judged a
+    true WIN. Confirmed root cause of the 2026-09-28 S1 rejudge divergence
+    (250/453 closing verdicts flipped, all live-better -- see
+    tools/test_shadow_sensitivity.py's regression test and
+    /Users/bendu/work/mev-bot-artifacts/competitors/20260929/ for the
+    worked examples). Fix: size this OFFLINE, one-shot table to the run's
+    own distinct block count (never a fixed live-process budget), so
+    record()'s prune() trigger is mathematically unreachable here."""
+    records = _read_jsonl(block_arrivals_path) if block_arrivals_path else []
+    distinct_blocks = {
+        int(rec["block_number"]) for rec in records
+        if rec.get("block_number") is not None and rec.get("arrival_utc") is not None
+    }
+    # +1 for headroom, floored at the class default so tiny runs are unaffected.
+    prune_keep_recent = max(len(distinct_blocks) + 1, 20000)
+    table = BlockLocalTimeTable(prune_keep_recent=prune_keep_recent)
+    for rec in records:
         block_number, source, arrival_utc = rec.get("block_number"), rec.get("source"), rec.get("arrival_utc")
         if block_number is None or arrival_utc is None:
             continue
@@ -203,7 +307,18 @@ def _event_agg_for(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     return aggregate_closing_verdicts_by_event(records)
 
 
-def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...]) -> Dict[str, Any]:
+def compute_sensitivity(
+    run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...], valid_predicate: Any = None,
+) -> Dict[str, Any]:
+    # R20-S3FIX: per_order_valid/per_event_valid -- level0, non-warmup orders
+    # that ALSO pass dispatch §4's is_valid_sample (tax KNOWN, fee VERIFIED,
+    # lag in [0,2], ...). The plain per_order/per_event headline still counts
+    # every level0 order (incl. tax UNKNOWN, whose profit is not tax-adjusted:
+    # S2b at 30ms had 58% of WIN orders from UNKNOWN-tax orders), so it is a
+    # REFERENCE view only; GO/NO-GO reads the *_valid figures. Lazy import:
+    # daily_report imports this module at top level.
+    if valid_predicate is None:
+        from tools.shadow.daily_report import is_valid_sample as valid_predicate
     joined = run_data["joined"]
     block_time_table = run_data["block_time_table"]
     results: Dict[str, Any] = {}
@@ -235,6 +350,7 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
         per_order_level0 = _empty_tally()
         per_order_degraded = _empty_tally()
         per_order_warmup = _empty_tally()
+        per_order_valid = _empty_tally()
         buckets: Dict[str, Dict[str, Dict[str, int]]] = {
             "lag_blocks": {}, "tax_status": {}, "fee_status": {}, "pool_type": {}, "ru_degrade_level": {},
         }
@@ -242,6 +358,7 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
         event_input_level0: List[Dict[str, Any]] = []
         event_input_degraded: List[Dict[str, Any]] = []
         event_input_warmup: List[Dict[str, Any]] = []
+        event_input_valid: List[Dict[str, Any]] = []
 
         for order, closing in joined:
             verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
@@ -256,6 +373,9 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
             else:
                 target_order_tally = per_order_level0
             target_order_tally[verdict] = target_order_tally.get(verdict, 0) + 1
+            is_valid_here = (not is_warmup) and (not is_degraded) and bool(valid_predicate(order, closing))
+            if is_valid_here:
+                per_order_valid[verdict] = per_order_valid.get(verdict, 0) + 1
 
             for bucket_name, key in (
                 ("lag_blocks", lag_bucket(order.get("lag_blocks_at_quote"))),
@@ -281,11 +401,14 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
                     event_input_degraded.append(event_rec)
                 else:
                     event_input_level0.append(event_rec)
+                if is_valid_here:
+                    event_input_valid.append(event_rec)
 
         event_agg_all = _event_agg_for(event_input_all)
         event_agg_level0 = _event_agg_for(event_input_level0)
         event_agg_degraded = _event_agg_for(event_input_degraded)
         event_agg_warmup = _event_agg_for(event_input_warmup)
+        event_agg_valid = _event_agg_for(event_input_valid)
 
         results[str(latency_ms)] = {
             "submit_latency_ms": latency_ms,
@@ -295,6 +418,11 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
             "per_event": event_agg_level0["per_event_counts"],
             "total_independent_events": event_agg_level0["total_independent_events"],
             "mixed_verdict_events": event_agg_level0["mixed_verdict_events"],
+            # R20-S3FIX: the GO/NO-GO population (level0 + non-warmup +
+            # is_valid_sample); "per_order"/"per_event" above are reference.
+            "per_order_valid": per_order_valid,
+            "per_event_valid": event_agg_valid["per_event_counts"],
+            "total_independent_events_valid": event_agg_valid["total_independent_events"],
             # Kept SEPARATE -- never pooled into the headline above.
             "per_order_degraded": per_order_degraded,
             "per_event_degraded": event_agg_degraded["per_event_counts"],
@@ -314,30 +442,58 @@ def compute_sensitivity(run_data: Dict[str, Any], submit_latencies_ms: Tuple[flo
     return results
 
 
-def check_direction_stable(results: Dict[str, Any], low_ms: float = 12.0, high_ms: float = 60.0) -> Optional[bool]:
+def check_direction_stable(
+    results: Dict[str, Any], low_ms: float = 12.0, high_ms: float = 60.0, event_key: str = "per_event",
+) -> Optional[bool]:
     """
     Dispatch §6 gate #3: "从 12ms 到 60ms，结论方向不翻转". "Direction" here
     is WIN rate's sign (event-level WIN count > 0) -- returns True/False, or
     None if either latency's results are unavailable in this report.
+
+    R20-S3FIX: `event_key` picks the population -- "per_event" (all level-0
+    orders, the historical default) or "per_event_valid" (§4 valid samples
+    only; None is returned when a pre-fix sensitivity.json lacks that key).
     """
     low = results.get(str(low_ms))
     high = results.get(str(high_ms))
     if low is None or high is None:
         return None
-    low_win = low["per_event"].get("WIN", 0) > 0
-    high_win = high["per_event"].get("WIN", 0) > 0
+    if event_key not in low or event_key not in high:
+        return None
+    low_win = low[event_key].get("WIN", 0) > 0
+    high_win = high[event_key].get("WIN", 0) > 0
     return low_win == high_win
 
 
 def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any]) -> str:
+    skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     lines = [
         f"# Sensitivity report: {run_dir}",
         "",
         f"- Orders loaded: {len(run_data['orders'])}",
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
+    ]
+    if skipped:
+        lines.append(f"- Skipped non-order files: {', '.join(skipped)}")
+    lines += [
         "",
-        "## Headline (ru_degrade_level_at_detection == 0 only -- see 'Degraded' below for the rest)",
+        "## VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup -- the decision basis)",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        po, pe = r.get("per_order_valid", {}), r.get("per_event_valid", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} | "
+            f"{r.get('total_independent_events_valid', 0)} |"
+        )
+    lines += [
+        "",
+        "## Headline, ALL level-0 orders (ru_degrade_level_at_detection == 0; includes tax UNKNOWN -- REFERENCE ONLY, NOT a decision basis)",
         "",
         "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | STILL_OPEN | WIN (event) | LOSE (event) | TIE (event) | independent_events |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -420,6 +576,9 @@ def main() -> None:
 
     latencies = tuple(args.submit_latency_ms) if args.submit_latency_ms else DEFAULT_SUBMIT_LATENCIES_MS
     report, run_data = run_sensitivity(args.run_dir, latencies)
+    skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
+    if skipped:
+        print(f"[R20-DISCOVER] skipped non-order files: {skipped}")
 
     out_json = args.out_json or (args.run_dir / "sensitivity.json")
     out_md = args.out_md or (args.run_dir / "sensitivity.md")
