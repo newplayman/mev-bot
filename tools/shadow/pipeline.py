@@ -161,6 +161,18 @@ GOVERNOR_FAILED_ATTEMPT_GAS_FRACTION = 0.3
 ARBPLAN_DEADLINE_BUFFER_SECONDS = 120.0
 
 
+def _hex_to_int(val: Any) -> Optional[int]:
+    """Safely converts hex string or int to int, or returns None."""
+    if val is None:
+        return None
+    if isinstance(val, int):
+        return val
+    try:
+        return int(val, 16) if isinstance(val, str) else int(val)
+    except (ValueError, TypeError):
+        return None
+
+
 def load_default_gas_estimate(evidence_file: Path = DEFAULT_GAS_EVIDENCE_FILE) -> Tuple[int, str]:
     """
     Returns (median_gas_used, gas_source). Tries the committed, real-
@@ -598,6 +610,12 @@ class PipelineConfig:
     local_state_half_width_words: int = 8
     v2_fee_table: Optional[Dict[str, Any]] = None
     tax_probe_cache: Optional[Dict[str, Any]] = None
+    # R20-LPAUDIT: local prescreen mode ("off" | "audit"). Default "off".
+    local_prescreen: str = "off"
+    local_audit_path: Optional[Path] = None
+    local_audit_max_rows: int = 200000
+    local_state_refresh_seconds: float = 1800.0
+    local_bootstrap_request_cap: int = 60000
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -798,6 +816,14 @@ class PipelineStats:
     quotes_local_verify_state_basis_mismatch_possible: int = 0
     local_fallback_reasons: Dict[str, int] = field(default_factory=dict)
     mint_burn_modify_liquidity_logs_applied: int = 0
+    # R20-LPAUDIT: prescreen audit counters & actual bootstrap RU requests
+    local_prescreen_mode: str = "off"
+    local_state_bootstrap_requests: int = 0
+    mint_burn_modify_liquidity_logs_received: int = 0
+    mint_burn_skipped_stale_block: int = 0
+    local_audit_rows_written: int = 0
+    extra_subscriptions_count: int = 0
+    extra_subscription_pushes: int = 0
     # R18-C3 (H3): logs rejected by amm_state.PoolStateStore's (block,
     # logIndex) monotonic guard -- an older/duplicate log that arrived after
     # a newer one for the same pool (see amm_state.py:skipped_stale_out_of_order).
@@ -1158,6 +1184,8 @@ class _QuoteJob:
     # priority scheduler (0 under fifo). Only touched inside
     # _PriorityQuoteQueue.offer under its lock, i.e. before a worker can own it.
     coalesced_count: int = 0
+    # R20-LPAUDIT: local prescreen estimate carried to pump_quote_results for audit logging
+    local_prescreen_data: Optional[Dict[str, Any]] = None
 
 
 class _PriorityQuoteQueue:
@@ -1340,15 +1368,48 @@ class SignalPipeline:
         self.stats.quote_scheduler = config.quote_scheduler  # R20-QSCHED
         self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
-        # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
-        # (the default) never touches this, so its behavior/cost is unchanged.
+        self.stats.local_prescreen_mode = config.local_prescreen
+
+        # R16-LOCALQUOTE / R20-LPAUDIT: only constructed when actually needed -- "rpc" with prescreen "off"
+        # never touches this, preserving byte-for-byte behavior and cost.
+        refresh_sec = (
+            config.local_state_refresh_interval_seconds
+            if config.local_state_refresh_interval_seconds != 300.0
+            else config.local_state_refresh_seconds
+        )
         self.local_state_store: Optional[LocalStateStore] = (
             LocalStateStore(
-                refresh_interval_seconds=config.local_state_refresh_interval_seconds,
+                refresh_interval_seconds=refresh_sec,
                 half_width_words=config.local_state_half_width_words,
             )
-            if config.quote_mode != "rpc" else None
+            if (config.quote_mode != "rpc" or config.local_prescreen != "off") else None
         )
+
+        self._bootstrap_queue: Optional[queue.Queue] = None
+        self._bootstrap_results: Optional[queue.Queue] = None
+        self._bootstrap_worker: Optional[threading.Thread] = None
+        self._bootstrap_in_flight: Set[str] = set()
+        self._bootstrap_requests_count: int = 0
+        self._bootstrap_pending_logs: Dict[str, List[Dict[str, Any]]] = {}
+
+        if self.local_state_store is not None:
+            self._bootstrap_queue = queue.Queue()
+            self._bootstrap_results = queue.Queue()
+            self._bootstrap_worker = threading.Thread(
+                target=self._bootstrap_worker_loop,
+                name="shadow-bootstrap-worker",
+                daemon=True,
+            )
+            self._bootstrap_worker.start()
+
+        self._local_audit_writer: Optional[Any] = None
+        if config.local_prescreen == "audit" and config.local_audit_path is not None:
+            from tools.shadow.local_audit import LocalAuditWriter
+            self._local_audit_writer = LocalAuditWriter(
+                out_path=config.local_audit_path,
+                max_rows=config.local_audit_max_rows,
+            )
+            self._local_audit_writer.start()
         # Optional callback(signal: detect.MispriceSignal) -> None, invoked for
         # EVERY detected mispricing signal, independent of whether it goes on
         # to be quoted or clears the net-profit threshold. Used by
@@ -1610,6 +1671,11 @@ class SignalPipeline:
         # closing records are written (marked incomplete) before the file closes.
         self.flush_incomplete_side_http()
         self._stop_side_http_workers()
+        # R20-LPAUDIT: stop bootstrap workers and close local audit writer
+        self._stop_bootstrap_workers()
+        if self._local_audit_writer is not None:
+            self._local_audit_writer.close()
+            self._local_audit_writer = None
         if self._closing_fh is not None:
             self._closing_fh.close()
         if self._signals_fh is not None:
@@ -1637,6 +1703,7 @@ class SignalPipeline:
         shutdown so a daily report never has to re-run anything to get it.
         """
         self._flush_dropped_big()
+        self.stats.extra_subscription_pushes = self.stats.mint_burn_modify_liquidity_logs_received
         stats_dict = asdict(self.stats)
         # R20-LOOPSTALL: bounded ring -> plain list, same key/shape as before.
         stats_dict["quote_queue_depth_samples"] = list(self.stats.quote_queue_depth_samples)
@@ -1802,6 +1869,7 @@ class SignalPipeline:
         self._sweep_still_open()
         if self._quote_queue is not None:
             self.pump_quote_results()
+        self.pump_bootstrap_results()
         self.pump_side_http_results()  # R20-LOOPSTALL
         self.ru_meter.maybe_flush()
         self._maybe_refresh_market_refs()
@@ -2481,33 +2549,46 @@ class SignalPipeline:
     # ---- main per-log entrypoint ----
 
     def _try_apply_liquidity_event(self, log: Dict[str, Any]) -> bool:
-        """R16-LOCALQUOTE: Mint/Burn(V3)/ModifyLiquidity(V4) logs carry no
-        price information (amm_state.classify_log_venue doesn't recognize
-        their topic0 at all), so in "rpc" mode they are simply uncounted,
-        exactly as before this task. In "local"/"local+verify" mode they are
-        the ONLY source of incremental liquidityNet updates (the alternative
-        being a full periodic re-init via eth_call) -- pure, zero-network
-        patches to self.local_state_store. Returns True if this log WAS one
-        of these three event kinds (whether or not its pool had a
-        bootstrapped window yet to apply to), so the caller can skip the
-        normal price-update path for it without silently mis-counting it as
-        "undecodable"."""
+        """R16-LOCALQUOTE / R20-LPAUDIT: Mint/Burn(V3)/ModifyLiquidity(V4) logs.
+        Gated by block_number to avoid double-counting on-chain events <= last_refresh_block.
+        Updates active liquidity when event range covers current tick."""
         if self.local_state_store is None:
             return False
+        log_block = _hex_to_int(log.get("blockNumber")) if isinstance(log.get("blockNumber"), str) else log.get("blockNumber")
         dec = LocalStateStore.decode_v3_mint_or_burn_log(log)
         if dec is not None:
+            self.stats.mint_burn_modify_liquidity_logs_received += 1
+            pool = dec["pool"].lower()
+            if pool in self._bootstrap_in_flight:
+                self._bootstrap_pending_logs.setdefault(pool, []).append(log)
+                return True
+            state = self.store.states.get(pool)
             applied = (
-                self.local_state_store.apply_v3_mint(dec["pool"], dec["tick_lower"], dec["tick_upper"], dec["amount"])
+                self.local_state_store.apply_v3_mint(
+                    pool, dec["tick_lower"], dec["tick_upper"], dec["amount"],
+                    block_number=log_block, state=state,
+                )
                 if dec["kind"] == "v3_mint" else
-                self.local_state_store.apply_v3_burn(dec["pool"], dec["tick_lower"], dec["tick_upper"], dec["amount"])
+                self.local_state_store.apply_v3_burn(
+                    pool, dec["tick_lower"], dec["tick_upper"], dec["amount"],
+                    block_number=log_block, state=state,
+                )
             )
             if applied:
                 self.stats.mint_burn_modify_liquidity_logs_applied += 1
             return True
+
         dec4 = LocalStateStore.decode_v4_modify_liquidity_log(log)
         if dec4 is not None:
+            self.stats.mint_burn_modify_liquidity_logs_received += 1
+            pool_id = dec4["pool_id"].lower()
+            if pool_id in self._bootstrap_in_flight:
+                self._bootstrap_pending_logs.setdefault(pool_id, []).append(log)
+                return True
+            state = self.store.states.get(pool_id)
             applied = self.local_state_store.apply_v4_modify_liquidity(
-                dec4["pool_id"], dec4["tick_lower"], dec4["tick_upper"], dec4["liquidity_delta"],
+                pool_id, dec4["tick_lower"], dec4["tick_upper"], dec4["liquidity_delta"],
+                block_number=log_block, state=state,
             )
             if applied:
                 self.stats.mint_burn_modify_liquidity_logs_applied += 1
@@ -2516,6 +2597,7 @@ class SignalPipeline:
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         self._last_log_activity_wall_utc = time.time()
+        self.pump_bootstrap_results()
         if self._try_apply_liquidity_event(log):
             self._maybe_write_stats_snapshot()
             return []
@@ -2580,49 +2662,143 @@ class SignalPipeline:
         return orders
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
-        """R16-LOCALQUOTE: LAZY, on-demand bootstrap -- only called for a
-        pool that just produced a real detected signal (never eagerly for
-        the whole watchlist, which could be thousands of pools and blow the
-        eth_call CU budget for no benefit; most watchlist pools never signal
-        in a given run). Idempotent: LocalStateStore.needs_refresh() skips
-        pools that are already initialized and within the refresh interval.
-        Costs a handful of real eth_call requests (accounted into
-        self.stats.cu_used, same ledger the eth_call quote path uses), which
-        is why this is still gated by self.config.cu_budget below -- a
-        "local" mode run does NOT get a free pass on the CU budget just
-        because its per-signal hot path avoids eth_call."""
+        """R20-LPAUDIT: Offload tick window bootstrap to background worker thread, pinned to a
+        fixed block ref. Fall back to inline when background worker queue is not initialized."""
+        if self._bootstrap_queue is not None:
+            self._queue_bootstrap(pool_meta, current_block)
+            return
+
         if self.local_state_store is None:
             return
         is_v3, is_v4 = bool(pool_meta.get("is_v3")), bool(pool_meta.get("is_v4"))
         if not is_v3 and not is_v4:
-            return  # V2 has no tick window to bootstrap
-        pool_key = pool_meta.get("pool", "")
+            return
+        pool_key = pool_meta.get("pool", "").lower()
         if not self.local_state_store.needs_refresh(pool_key, current_block):
             return
-        est_bootstrap_cu = CU_WEIGHTS.get("eth_call", 26) * (2 * self.config.local_state_half_width_words + 4)
-        if self.config.cu_budget is not None and self.stats.cu_used + est_bootstrap_cu > self.config.cu_budget:
-            return  # budget-exhausted: stays uninitialized, local quoting keeps falling back to eth_call
         if pool_meta.get("fee") is None:
-            return  # e.g. a V4_UNRESOLVED registry row -- nothing to bootstrap correctly from
+            return
+        if is_v4 and pool_meta.get("tickSpacing") is None:
+            return
+        cap = self.config.local_bootstrap_request_cap
+        if cap is not None and self._bootstrap_requests_count >= cap:
+            return
+
         fee_pips = int(pool_meta["fee"])
+        pinned_block = current_block or 0
+        block_ref = hex(pinned_block) if isinstance(pinned_block, int) and pinned_block > 0 else "latest"
+        calls_before = self.local_state_store.bootstrap_calls
         if is_v4:
-            if pool_meta.get("tickSpacing") is None:
-                return  # V4 tickSpacing is only ever known via the registry -- see local_state.py docstring
             tick_spacing = int(pool_meta["tickSpacing"])
             from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
             self.local_state_store.init_v4_window(
                 self.client, pool_key, V4_POOL_MANAGER_ADDRESS, tick_spacing, fee_pips,
-                block_ref="latest", current_block=current_block,
+                block_ref=block_ref, current_block=current_block,
             )
         else:
-            # V3 rows in data/pool_registry.json never carry tickSpacing (see
-            # tools/shadow/local_state.py's init_v3_window docstring) -- pass
-            # None so it is fetched on-chain via the pool's own tickSpacing().
             self.local_state_store.init_v3_window(
-                self.client, pool_key, None, fee_pips, block_ref="latest", current_block=current_block,
+                self.client, pool_key, None, fee_pips, block_ref=block_ref, current_block=current_block,
             )
-        self.stats.cu_used += est_bootstrap_cu
-        self._record_ru("eth_call", n=2 * self.config.local_state_half_width_words + 4)
+        actual_calls = self.local_state_store.bootstrap_calls - calls_before
+        if actual_calls > 0:
+            est_cu = CU_WEIGHTS.get("eth_call", 26) * actual_calls
+            self.stats.cu_used += est_cu
+            self._record_ru("eth_call", n=actual_calls)
+            self._bootstrap_requests_count += actual_calls
+            self.stats.local_state_bootstrap_requests += actual_calls
+
+    def _queue_bootstrap(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
+        """R20-LPAUDIT: enqueue pool for background bootstrap at fixed pinned block."""
+        if self.local_state_store is None or self._bootstrap_queue is None:
+            return
+        is_v3, is_v4 = bool(pool_meta.get("is_v3")), bool(pool_meta.get("is_v4"))
+        if not is_v3 and not is_v4:
+            return
+        pool_key = pool_meta.get("pool", "").lower()
+        if pool_key in self._bootstrap_in_flight:
+            return
+        if not self.local_state_store.needs_refresh(pool_key, current_block):
+            return
+        if pool_meta.get("fee") is None:
+            return
+        if is_v4 and pool_meta.get("tickSpacing") is None:
+            return
+
+        cap = self.config.local_bootstrap_request_cap
+        if cap is not None and self._bootstrap_requests_count >= cap:
+            return
+
+        head = self._current_feed_head()
+        pinned_block = head if head is not None else (current_block if current_block is not None else 0)
+        self._bootstrap_in_flight.add(pool_key)
+        self._bootstrap_queue.put((pool_key, pool_meta, pinned_block))
+
+    def _bootstrap_worker_loop(self) -> None:
+        """R20-LPAUDIT: background worker loop for local window bootstrap.
+        Uses fixed pinned_block_ref to ensure self-consistent snapshot."""
+        while True:
+            item = self._bootstrap_queue.get()
+            if item is None:
+                return
+            pool_key, pool_meta, pinned_block = item
+            try:
+                is_v4 = bool(pool_meta.get("is_v4"))
+                fee_pips = int(pool_meta.get("fee", 0))
+                block_ref = hex(pinned_block) if isinstance(pinned_block, int) and pinned_block > 0 else "latest"
+                calls_before = self.local_state_store.bootstrap_calls
+                if is_v4:
+                    tick_spacing = int(pool_meta["tickSpacing"])
+                    from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+                    win = self.local_state_store.init_v4_window(
+                        self.client, pool_key, V4_POOL_MANAGER_ADDRESS, tick_spacing, fee_pips,
+                        block_ref=block_ref, current_block=pinned_block,
+                    )
+                else:
+                    win = self.local_state_store.init_v3_window(
+                        self.client, pool_key, None, fee_pips,
+                        block_ref=block_ref, current_block=pinned_block,
+                    )
+                actual_calls = self.local_state_store.bootstrap_calls - calls_before
+                self._bootstrap_results.put((pool_key, win, actual_calls, pinned_block))
+            except Exception as e:
+                logger.warning("R20-LPAUDIT: background bootstrap failed for pool %s: %s", pool_key, e)
+                self._bootstrap_results.put((pool_key, None, 0, pinned_block))
+
+    def pump_bootstrap_results(self) -> None:
+        """R20-LPAUDIT: drains completed background bootstrap results onto the caller thread,
+        updates LocalStateStore windows, accounts for actual RU/CU requests, and replays
+        any Mint/Burn logs buffered while bootstrap was in flight."""
+        if self._bootstrap_results is None or self.local_state_store is None:
+            return
+        while True:
+            try:
+                item = self._bootstrap_results.get_nowait()
+            except queue.Empty:
+                break
+            pool_key, win, actual_calls, pinned_block = item
+            self._bootstrap_in_flight.discard(pool_key)
+            if win is not None:
+                self.local_state_store.windows[pool_key] = win
+            if actual_calls > 0:
+                est_cu = CU_WEIGHTS.get("eth_call", 26) * actual_calls
+                self.stats.cu_used += est_cu
+                self._record_ru("eth_call", n=actual_calls)
+                self._bootstrap_requests_count += actual_calls
+                self.stats.local_state_bootstrap_requests += actual_calls
+
+            # Replay pending logs buffered during bootstrap
+            pending = self._bootstrap_pending_logs.pop(pool_key, [])
+            for plog in pending:
+                plog_block = _hex_to_int(plog.get("blockNumber")) if isinstance(plog.get("blockNumber"), str) else plog.get("blockNumber")
+                if plog_block is not None and plog_block > pinned_block:
+                    self._try_apply_liquidity_event(plog)
+
+    def _stop_bootstrap_workers(self) -> None:
+        if self._bootstrap_queue is not None:
+            self._bootstrap_queue.put(None)
+        if self._bootstrap_worker is not None and self._bootstrap_worker.is_alive():
+            self._bootstrap_worker.join(timeout=2.0)
+            self._bootstrap_worker = None
 
     def _try_signal(
         self, state_a: PoolState, state_b: PoolState, log: Dict[str, Any],
@@ -2900,6 +3076,31 @@ class SignalPipeline:
                 # replacement for eth_call's ability to quote ANY pool.
 
         if quote is None:
+            # R20-LPAUDIT: local prescreen estimate on caller thread before entering RPC queue
+            local_prescreen_data: Optional[Dict[str, Any]] = None
+            if self.config.local_prescreen == "audit":
+                from tools.shadow.local_quote import local_prescreen_estimate
+                prescreen_res = local_prescreen_estimate(
+                    signal=signal,
+                    pool_meta_cheap=meta_cheap,
+                    pool_meta_expensive=meta_expensive,
+                    pool_states=self.store.states,
+                    local_windows=(self.local_state_store.windows if self.local_state_store else {}),
+                    eth_price_usd=self.config.eth_price_usd,
+                    flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                    v2_fee_table=self.config.v2_fee_table,
+                    tax_probe_cache=self.config.tax_probe_cache,
+                    base_fee_wei=self.config.base_fee_wei,
+                    median_gas_used=self.config.median_gas_used,
+                    min_net_profit_usd=self.config.min_net_profit_usd,
+                )
+                if not prescreen_res.ok:
+                    r_code = prescreen_res.reason
+                    if "NOT_INITIALIZED" in r_code or "NO_LOCAL_TICK_WINDOW" in r_code or "STATE_RANGE_INCOMPLETE" in r_code:
+                        self._ensure_local_window(meta_cheap, signal.block_number)
+                        self._ensure_local_window(meta_expensive, signal.block_number)
+                local_prescreen_data = prescreen_res.to_dict()
+
             # R18-C2 (H2): the ONE blocking HTTP eth_call in this whole
             # method. Gated on staleness FIRST (regardless of sync/async --
             # quoting a signal this far behind the known chain head is both
@@ -2922,6 +3123,7 @@ class SignalPipeline:
                     lag_blocks_at_signal=lag_blocks_at_signal, lag_at_signal_raw=lag_at_signal_raw,
                     fee_bps_cheap=fee_bps_cheap_int, fee_bps_expensive=fee_bps_expensive_int,
                     record_extra=record_extra,
+                    local_prescreen_data=local_prescreen_data,
                 )
                 job.enqueued_at_utc = time.time()  # R20-QSCHED: this task's own enqueue stamp
                 if self.config.quote_scheduler == "priority":
@@ -2948,6 +3150,11 @@ class SignalPipeline:
             self._record_ru("eth_call")
             lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
             lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
+            if self._local_audit_writer is not None and local_prescreen_data is not None:
+                self._write_local_audit_row(
+                    signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
+                    record_extra=record_extra, local_prescreen_data=local_prescreen_data, quote=quote,
+                )
             return self._finalize_quote_result(
                 signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive, detected_at=detected_at,
                 quote=quote, local_quote_latency_ms=local_quote_latency_ms,
@@ -3222,6 +3429,143 @@ class SignalPipeline:
                 quote = QuoteResult(ok=False, reason=f"ETH_CALL_FAILED:QUOTE_WORKER_EXCEPTION_{type(e).__name__}")
             self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
 
+    def _write_local_audit_row(
+        self,
+        job: Optional[_QuoteJob] = None,
+        quote: Any = None,
+        signal: Any = None,
+        meta_cheap: Optional[Dict[str, Any]] = None,
+        meta_expensive: Optional[Dict[str, Any]] = None,
+        record_extra: Optional[Dict[str, Any]] = None,
+        local_prescreen_data: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """R20-LPAUDIT: writes one comparison row to local_audit.jsonl via background writer."""
+        if self._local_audit_writer is None:
+            return
+
+        sig = job.signal if job is not None else signal
+        mc = job.meta_cheap if job is not None else meta_cheap
+        me = job.meta_expensive if job is not None else meta_expensive
+        re = job.record_extra if job is not None else (record_extra or {})
+        ldata = job.local_prescreen_data if job is not None else local_prescreen_data
+        if sig is None or mc is None or me is None or ldata is None:
+            return
+
+        signal_key = f"{sig.pool_cheap}:{sig.pool_expensive}:{sig.block_number}:{re.get('signal_log_index', '')}"
+        venue_c = "v4" if mc.get("is_v4") else "v3" if mc.get("is_v3") else "v2"
+        venue_e = "v4" if me.get("is_v4") else "v3" if me.get("is_v3") else "v2"
+        pool_type = f"{venue_c}/{venue_e}"
+
+        from tools.shadow.local_state import v4_hooks_nonzero
+        is_hooked = bool(
+            (mc.get("is_v4") and v4_hooks_nonzero(mc))
+            or (me.get("is_v4") and v4_hooks_nonzero(me))
+        )
+
+        onchain_ok = bool(quote.ok) if quote is not None else False
+        onchain_reason = "OK" if onchain_ok else (quote.reason if quote is not None else "NO_QUOTE")
+        onchain_dir = getattr(quote, "direction", None) if onchain_ok else None
+        onchain_size = getattr(quote, "size_quote_units", None) if onchain_ok else None
+        onchain_amount_out = getattr(quote, "leg2_out", None) if onchain_ok else None
+        onchain_gross = getattr(quote, "gross_profit_quote_units", None) if onchain_ok else None
+
+        from tools.shadow.quote import lookup_cached_tax_status
+        from tools.shadow.sizing import quote_units_to_usd, compute_net_profit_usd
+        decimals = getattr(quote, "tok_quote_decimals", 18) if quote is not None else 18
+        tok_quote = getattr(quote, "tok_quote", "") if quote is not None else ""
+        onchain_gross_usd = None
+        onchain_net_usd = None
+
+        if onchain_ok and onchain_gross is not None:
+            onchain_gross_usd = quote_units_to_usd(onchain_gross, decimals, tok_quote, self.config.eth_price_usd)
+            tax_res = lookup_cached_tax_status(
+                persistent_cache=self.config.tax_probe_cache, tok_base=getattr(quote, "tok_base", ""),
+                pool_meta_cheap=mc, pool_meta_expensive=me,
+                pool_addr_cheap=sig.pool_cheap, pool_addr_expensive=sig.pool_expensive,
+            )
+            tax_deficit = tax_res.total_deficit_bps if tax_res.status == "KNOWN" else 0.0
+            size_usd = quote_units_to_usd(onchain_size, decimals, tok_quote, self.config.eth_price_usd)
+            tax_cost = size_usd * (tax_deficit / 10000.0) if size_usd is not None else 0.0
+            net_res = compute_net_profit_usd(
+                quote=quote, eth_price_usd=self.config.eth_price_usd, base_fee_wei=self.config.base_fee_wei,
+                flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                tax_cost_usd=tax_cost, median_gas_used=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
+            )
+            onchain_net_usd = net_res.net_profit_usd if net_res.ok else None
+
+        # Compute |delta_gross| in bps and usd
+        delta_gross_usd = None
+        delta_gross_bps = None
+        if onchain_ok and ldata.get("ok"):
+            grid_evals = ldata.get("grid_evals", {})
+            local_eval = grid_evals.get((onchain_dir, onchain_size)) if (onchain_dir and onchain_size) else None
+            local_gross_for_compare = None
+            if local_eval is not None and local_eval[0] is not None:
+                local_gross_for_compare = local_eval[0]
+            else:
+                if onchain_dir == 1 and ldata.get("dir1_gross") is not None:
+                    local_gross_for_compare = ldata.get("dir1_gross")
+                elif onchain_dir == 2 and ldata.get("dir2_gross") is not None:
+                    local_gross_for_compare = ldata.get("dir2_gross")
+                elif ldata.get("best_gross") is not None:
+                    local_gross_for_compare = ldata.get("best_gross")
+
+            if local_gross_for_compare is not None and onchain_gross is not None:
+                loc_usd = quote_units_to_usd(local_gross_for_compare, decimals, tok_quote, self.config.eth_price_usd)
+                if loc_usd is not None and onchain_gross_usd is not None:
+                    delta_gross_usd = abs(onchain_gross_usd - loc_usd)
+                    size_usd = quote_units_to_usd(onchain_size, decimals, tok_quote, self.config.eth_price_usd)
+                    if size_usd and size_usd > 0:
+                        delta_gross_bps = (delta_gross_usd / size_usd) * 10000.0
+
+        row = {
+            "signal_key": signal_key,
+            "pool_cheap": sig.pool_cheap,
+            "pool_expensive": sig.pool_expensive,
+            "pool_type": pool_type,
+            "venue_cheap": venue_c,
+            "venue_expensive": venue_e,
+            "is_hooked": is_hooked,
+            "local_ok": ldata.get("ok", False),
+            "local_reason": ldata.get("reason", ""),
+            "local_latency_ms": ldata.get("latency_ms", 0.0),
+            "local_block_cheap": ldata.get("block_cheap"),
+            "local_block_expensive": ldata.get("block_expensive"),
+            "onchain_block": sig.block_number,
+            "tax_status": ldata.get("tax_status", "UNKNOWN"),
+            # Local 2 directions
+            "local_dir1_size": ldata.get("dir1_size"),
+            "local_dir1_amount_out": ldata.get("dir1_amount_out"),
+            "local_dir1_gross": ldata.get("dir1_gross"),
+            "local_dir1_gross_usd": ldata.get("dir1_gross_usd"),
+            "local_dir1_net_usd": ldata.get("dir1_net_usd"),
+            "local_dir2_size": ldata.get("dir2_size"),
+            "local_dir2_amount_out": ldata.get("dir2_amount_out"),
+            "local_dir2_gross": ldata.get("dir2_gross"),
+            "local_dir2_gross_usd": ldata.get("dir2_gross_usd"),
+            "local_dir2_net_usd": ldata.get("dir2_net_usd"),
+            "local_best_dir": ldata.get("best_dir"),
+            "local_best_size": ldata.get("best_size"),
+            "local_best_gross": ldata.get("best_gross"),
+            "local_best_gross_usd": ldata.get("best_gross_usd"),
+            "local_best_net_usd": ldata.get("best_net_usd"),
+            # On-chain results
+            "onchain_ok": onchain_ok,
+            "onchain_reason": onchain_reason,
+            "onchain_direction": onchain_dir,
+            "onchain_size": onchain_size,
+            "onchain_amount_out": onchain_amount_out,
+            "onchain_gross": onchain_gross,
+            "onchain_gross_usd": onchain_gross_usd,
+            "onchain_net_usd": onchain_net_usd,
+            # Diff
+            "delta_gross_usd": delta_gross_usd,
+            "delta_gross_bps": delta_gross_bps,
+        }
+        enqueued = self._local_audit_writer.write_row(row)
+        if enqueued:
+            self.stats.local_audit_rows_written += 1
+
     def pump_quote_results(self) -> List[ShadowOrder]:
         """R18-C2 (H2): drains every quote-worker result that has arrived
         since the last call, NON-BLOCKINGLY, and performs ALL of the
@@ -3231,6 +3575,7 @@ class SignalPipeline:
         anywhere handle_log()/on_new_head() already run (both are
         single-threaded from this pipeline's point of view)."""
         orders: List[ShadowOrder] = []
+        self.pump_bootstrap_results()
         if self._quote_results is None:
             return orders
         while True:
@@ -3252,6 +3597,8 @@ class SignalPipeline:
             job.record_extra["coalesced_count"] = job.coalesced_count
             self.stats.cu_used += job.est_cu
             self._record_ru("eth_call")
+            if self._local_audit_writer is not None and getattr(job, "local_prescreen_data", None) is not None:
+                self._write_local_audit_row(job=job, quote=quote)
             order = self._finalize_quote_result(
                 signal=job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive,
                 detected_at=job.detected_at, quote=quote, local_quote_latency_ms=None,

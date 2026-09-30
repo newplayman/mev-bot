@@ -231,6 +231,18 @@ def main() -> None:
     p.add_argument("--local-state-half-width-words", type=int, default=8,
                     help="R16-LOCALQUOTE: tickBitmap words scanned each side of the current tick "
                          "when bootstrapping/refreshing a pool's local tick window.")
+    p.add_argument("--local-prescreen", choices=["off", "audit"], default="off",
+                    help="R20-LPAUDIT: 'off' (default) leaves RPC quoting path byte-identical. "
+                         "'audit' quotes via RPC unchanged, but concurrently estimates both directions "
+                         "locally and logs comparisons to local_audit.jsonl.")
+    p.add_argument("--local-audit-path", type=Path, default=None,
+                    help="R20-LPAUDIT: path to local_audit.jsonl. Defaults to <--out's directory>/local_audit.jsonl.")
+    p.add_argument("--local-audit-max-rows", type=int, default=200000,
+                    help="R20-LPAUDIT: maximum rows written to local_audit.jsonl before stopping. Default 200000.")
+    p.add_argument("--local-state-refresh-seconds", type=float, default=1800.0,
+                    help="R20-LPAUDIT: periodic full re-init interval in seconds for local tick windows. Default 1800.0.")
+    p.add_argument("--local-bootstrap-request-cap", type=int, default=60000,
+                    help="R20-LPAUDIT: hard cap on cumulative eth_call requests spent on local window bootstraps. Default 60000.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -490,6 +502,12 @@ def main() -> None:
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
         local_state_half_width_words=args.local_state_half_width_words,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
+        # R20-LPAUDIT: local prescreen audit config
+        local_prescreen=args.local_prescreen,
+        local_audit_path=(args.local_audit_path or (args.out.parent / "local_audit.jsonl")) if args.local_prescreen == "audit" else None,
+        local_audit_max_rows=args.local_audit_max_rows,
+        local_state_refresh_seconds=args.local_state_refresh_seconds,
+        local_bootstrap_request_cap=args.local_bootstrap_request_cap,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
@@ -581,8 +599,14 @@ def main() -> None:
     # subscribed the whole V4 PoolManager wholesale and filtered
     # logs_skipped_unknown_pool client-side (R19-RU field evidence: 40% of a
     # 90s Ohio capture's ws_log_push volume was exactly that waste).
-    topics_v2v3 = SUBSCRIBE_TOPICS_V2V3 + (LOCALQUOTE_EXTRA_TOPICS_V2V3 if args.quote_mode != "rpc" else [])
-    topics_v4 = SUBSCRIBE_TOPICS_V4 + (LOCALQUOTE_EXTRA_TOPICS_V4 if args.quote_mode != "rpc" else [])
+    # R20-LPAUDIT: enable Mint/Burn/ModifyLiquidity extra topics if quote_mode != rpc OR local_prescreen == audit
+    extra_sub_needed = (args.quote_mode != "rpc" or args.local_prescreen == "audit")
+    extra_topics_v2v3 = LOCALQUOTE_EXTRA_TOPICS_V2V3 if extra_sub_needed else []
+    extra_topics_v4 = LOCALQUOTE_EXTRA_TOPICS_V4 if extra_sub_needed else []
+    topics_v2v3 = SUBSCRIBE_TOPICS_V2V3 + extra_topics_v2v3
+    topics_v4 = SUBSCRIBE_TOPICS_V4 + extra_topics_v4
+    extra_subscriptions_count = len(extra_topics_v2v3) + len(extra_topics_v4)
+    pipeline.stats.extra_subscriptions_count = extra_subscriptions_count
     v4_filters = build_v4_poolid_filters(
         v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=args.max_topics_per_filter,
     )
@@ -783,6 +807,8 @@ def main() -> None:
                     best_effort_summary = pipeline.stats_summary()
                     best_effort_summary["watchlist"] = watchlist_report
                     best_effort_summary["ws_feed"] = _ws_feed_diagnostics(feed)
+                    best_effort_summary["extra_subscriptions_count"] = extra_subscriptions_count
+                    best_effort_summary["extra_subscription_pushes"] = pipeline.stats.mint_burn_modify_liquidity_logs_received
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
                     if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
@@ -824,6 +850,9 @@ def main() -> None:
             # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)
+            # R20-LPAUDIT: extra subscription metrics in run_summary
+            run_summary["extra_subscriptions_count"] = extra_subscriptions_count
+            run_summary["extra_subscription_pushes"] = pipeline.stats.mint_burn_modify_liquidity_logs_received
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]

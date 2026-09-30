@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -184,6 +184,7 @@ def local_quote_two_leg(
     local_windows: Dict[str, LocalTickWindow],
     v2_fee_table: Optional[Dict[str, Any]] = None,
     tok_quote_decimals: int = 18,
+    direction: int = 1,
 ) -> Tuple[QuoteResult, float]:
     """
     state_cheap/state_expensive: tools.shadow.amm_state.PoolState for each
@@ -210,22 +211,35 @@ def local_quote_two_leg(
     if pool_meta_expensive.get("is_v4") and v4_hooks_nonzero(pool_meta_expensive):
         return _fail("V4_HOOKS_NONZERO_UNTRUSTED_LOCAL:expensive")
 
-    leg1 = _quote_one_leg(pool_meta_cheap, state_cheap, local_windows, tok_quote, amount_in, v2_fee_table)
+    # R20-LPAUDIT: support both direction 1 (cheap first) and direction 2 (expensive first)
+    if direction == 1:
+        meta1, state1 = pool_meta_cheap, state_cheap
+        meta2, state2 = pool_meta_expensive, state_expensive
+    elif direction == 2:
+        meta1, state1 = pool_meta_expensive, state_expensive
+        meta2, state2 = pool_meta_cheap, state_cheap
+    else:
+        return _fail(f"INVALID_DIRECTION:{direction}")
+
+    leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table)
     if not leg1.ok:
         return _fail(f"LEG1_{leg1.reason}")
 
-    leg2 = _quote_one_leg(pool_meta_expensive, state_expensive, local_windows, tok_base, leg1.amount_out, v2_fee_table)
+    leg2 = _quote_one_leg(meta2, state2, local_windows, tok_base, leg1.amount_out, v2_fee_table)
     if not leg2.ok:
         return _fail(f"LEG2_{leg2.reason}")
 
     gross_profit = leg2.amount_out - amount_in
     elapsed_ms = (time.perf_counter_ns() - t0) / 1e6
 
+    def _model_family(meta: Dict[str, Any]) -> int:
+        return 3 if meta.get("is_v4") else 2 if meta.get("is_v3") else 1
+
     result = QuoteResult(
-        ok=True, reason="OK", size_quote_units=amount_in, direction=DIRECTION_QUOTE_ON_CHEAP_FIRST,
+        ok=True, reason="OK", size_quote_units=amount_in, direction=direction,
         leg1_out=leg1.amount_out, leg2_out=leg2.amount_out, gross_profit_quote_units=gross_profit,
-        model_cheap=2, model_expensive=2, tok_quote=tok_quote, tok_base=tok_base,
-        tok_quote_decimals=tok_quote_decimals,
+        model_cheap=_model_family(pool_meta_cheap), model_expensive=_model_family(pool_meta_expensive),
+        tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=tok_quote_decimals,
     )
     return result, elapsed_ms
 
@@ -451,3 +465,310 @@ def local_quote_signal(
         )
 
     return LocalQuoteSignalResult(quote=best_quote, latency_ms=elapsed_ms, search_evals=evals, fallback_reason="")
+
+
+# ---------------------------------------------------------------------------
+# R20-LPAUDIT: local prescreen estimation (two directions, zero RPC)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class LocalPrescreenResult:
+    ok: bool
+    reason: str
+    latency_ms: float = 0.0
+    # Direction 1
+    dir1_ok: bool = False
+    dir1_size: Optional[int] = None
+    dir1_amount_out: Optional[int] = None
+    dir1_gross: Optional[int] = None
+    dir1_gross_usd: Optional[float] = None
+    dir1_net_usd: Optional[float] = None
+    # Direction 2
+    dir2_ok: bool = False
+    dir2_size: Optional[int] = None
+    dir2_amount_out: Optional[int] = None
+    dir2_gross: Optional[int] = None
+    dir2_gross_usd: Optional[float] = None
+    dir2_net_usd: Optional[float] = None
+    # Best of both directions
+    best_dir: Optional[int] = None
+    best_size: Optional[int] = None
+    best_gross: Optional[int] = None
+    best_gross_usd: Optional[float] = None
+    best_net_usd: Optional[float] = None
+    # Grid results for matching: (direction, size) -> (gross_profit, leg1_out, leg2_out)
+    grid_evals: Dict[Tuple[int, int], Tuple[Optional[int], Optional[int], Optional[int]]] = field(default_factory=dict)
+    # Context / tax / blocks
+    tax_status: str = "UNKNOWN"
+    tax_cost_usd: float = 0.0
+    block_cheap: Optional[int] = None
+    block_expensive: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "ok": self.ok,
+            "reason": self.reason,
+            "latency_ms": self.latency_ms,
+            "dir1_ok": self.dir1_ok,
+            "dir1_size": self.dir1_size,
+            "dir1_amount_out": self.dir1_amount_out,
+            "dir1_gross": self.dir1_gross,
+            "dir1_gross_usd": self.dir1_gross_usd,
+            "dir1_net_usd": self.dir1_net_usd,
+            "dir2_ok": self.dir2_ok,
+            "dir2_size": self.dir2_size,
+            "dir2_amount_out": self.dir2_amount_out,
+            "dir2_gross": self.dir2_gross,
+            "dir2_gross_usd": self.dir2_gross_usd,
+            "dir2_net_usd": self.dir2_net_usd,
+            "best_dir": self.best_dir,
+            "best_size": self.best_size,
+            "best_gross": self.best_gross,
+            "best_gross_usd": self.best_gross_usd,
+            "best_net_usd": self.best_net_usd,
+            "grid_evals": self.grid_evals,
+            "tax_status": self.tax_status,
+            "tax_cost_usd": self.tax_cost_usd,
+            "block_cheap": self.block_cheap,
+            "block_expensive": self.block_expensive,
+        }
+
+
+def local_prescreen_estimate(
+    signal: Any,
+    pool_meta_cheap: Dict[str, Any],
+    pool_meta_expensive: Dict[str, Any],
+    pool_states: Dict[str, Any],
+    local_windows: Dict[str, LocalTickWindow],
+    eth_price_usd: Optional[float] = None,
+    flashloan_cap_wei_by_asset: Optional[Dict[str, int]] = None,
+    v2_fee_table: Optional[Dict[str, Any]] = None,
+    tax_probe_cache: Any = None,
+    base_fee_wei: Optional[int] = None,
+    median_gas_used: Optional[int] = None,
+    min_net_profit_usd: float = 0.0,
+) -> LocalPrescreenResult:
+    """R20-LPAUDIT: Pure-local 2-direction sizing & net-profit estimation for prescreen audit.
+    Zero RPC requests. Evaluates both direction 1 and direction 2 across the on-chain amount
+    grid and golden-section search, then computes net profit using the exact pipeline formula."""
+    t0 = time.perf_counter_ns()
+    from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR
+    from tools.shadow.quote import AMOUNT_GRID_USDG, lookup_cached_tax_status
+    from tools.shadow.sizing import compute_net_profit_usd, quote_units_to_usd
+
+    def _elapsed() -> float:
+        return (time.perf_counter_ns() - t0) / 1e6
+
+    pair = signal.pair
+    if USDG_ADDR in pair:
+        tok_quote, decimals = USDG_ADDR, 6
+    elif USDC_ADDR in pair:
+        tok_quote, decimals = USDC_ADDR, 6
+    elif WETH_ADDR in pair:
+        tok_quote, decimals = WETH_ADDR, 18
+    else:
+        return LocalPrescreenResult(ok=False, reason="UNPRICED_TOKEN_PAIR", latency_ms=_elapsed())
+
+    tok_base = pair[0] if pair[1] == tok_quote else pair[1]
+    asset_label = "USDG" if tok_quote == USDG_ADDR else "USDC" if tok_quote == USDC_ADDR else "WETH"
+    cap = (flashloan_cap_wei_by_asset or {}).get(asset_label)
+
+    state_cheap = pool_states.get(signal.pool_cheap)
+    state_expensive = pool_states.get(signal.pool_expensive)
+    block_c = getattr(state_cheap, "block_number", None) if state_cheap else None
+    block_e = getattr(state_expensive, "block_number", None) if state_expensive else None
+
+    if state_cheap is None or state_expensive is None:
+        return LocalPrescreenResult(
+            ok=False, reason="MISSING_POOL_STATE", latency_ms=_elapsed(),
+            block_cheap=block_c, block_expensive=block_e,
+        )
+
+    # V4 hooks check
+    if pool_meta_cheap.get("is_v4") and v4_hooks_nonzero(pool_meta_cheap):
+        return LocalPrescreenResult(
+            ok=False, reason="V4_HOOKS_NONZERO:cheap", latency_ms=_elapsed(),
+            block_cheap=block_c, block_expensive=block_e,
+        )
+    if pool_meta_expensive.get("is_v4") and v4_hooks_nonzero(pool_meta_expensive):
+        return LocalPrescreenResult(
+            ok=False, reason="V4_HOOKS_NONZERO:expensive", latency_ms=_elapsed(),
+            block_cheap=block_c, block_expensive=block_e,
+        )
+
+    # V2 fee check
+    is_v3_c, is_v4_c = bool(pool_meta_cheap.get("is_v3")), bool(pool_meta_cheap.get("is_v4"))
+    if not is_v3_c and not is_v4_c:
+        fee_c = resolve_v2_fee(pool_meta_cheap, fee_table=v2_fee_table)
+        if not fee_c.ok or not fee_c.verified:
+            r = fee_c.reason if not fee_c.ok else f"UNVERIFIED({fee_c.source})"
+            return LocalPrescreenResult(
+                ok=False, reason=f"UNVERIFIED_V2_FEE:cheap:{r}", latency_ms=_elapsed(),
+                block_cheap=block_c, block_expensive=block_e,
+            )
+
+    is_v3_e, is_v4_e = bool(pool_meta_expensive.get("is_v3")), bool(pool_meta_expensive.get("is_v4"))
+    if not is_v3_e and not is_v4_e:
+        fee_e = resolve_v2_fee(pool_meta_expensive, fee_table=v2_fee_table)
+        if not fee_e.ok or not fee_e.verified:
+            r = fee_e.reason if not fee_e.ok else f"UNVERIFIED({fee_e.source})"
+            return LocalPrescreenResult(
+                ok=False, reason=f"UNVERIFIED_V2_FEE:expensive:{r}", latency_ms=_elapsed(),
+                block_cheap=block_c, block_expensive=block_e,
+            )
+
+    # Local tick window check for V3/V4
+    if is_v3_c or is_v4_c:
+        win_c = local_windows.get(signal.pool_cheap.lower())
+        if win_c is None or not win_c.initialized:
+            reason = f"LOCAL_STATE_NOT_INITIALIZED:cheap:{win_c.init_reason if win_c else 'NO_LOCAL_TICK_WINDOW'}"
+            return LocalPrescreenResult(
+                ok=False, reason=reason, latency_ms=_elapsed(),
+                block_cheap=block_c, block_expensive=block_e,
+            )
+
+    if is_v3_e or is_v4_e:
+        win_e = local_windows.get(signal.pool_expensive.lower())
+        if win_e is None or not win_e.initialized:
+            reason = f"LOCAL_STATE_NOT_INITIALIZED:expensive:{win_e.init_reason if win_e else 'NO_LOCAL_TICK_WINDOW'}"
+            return LocalPrescreenResult(
+                ok=False, reason=reason, latency_ms=_elapsed(),
+                block_cheap=block_c, block_expensive=block_e,
+            )
+
+    # Tax lookup
+    tax_res = lookup_cached_tax_status(
+        persistent_cache=tax_probe_cache, tok_base=tok_base,
+        pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
+        pool_addr_cheap=signal.pool_cheap, pool_addr_expensive=signal.pool_expensive,
+    )
+    tax_status = tax_res.status
+    tax_deficit_bps = tax_res.total_deficit_bps if tax_status == "KNOWN" else 0.0
+
+    # Amounts in candidate grid
+    if decimals == 6:
+        candidate_units = [s * 10**6 for s in AMOUNT_GRID_USDG]
+    else:
+        if not eth_price_usd or eth_price_usd <= 0:
+            return LocalPrescreenResult(
+                ok=False, reason="MISSING_ETH_PRICE", latency_ms=_elapsed(),
+                tax_status=tax_status, block_cheap=block_c, block_expensive=block_e,
+            )
+        candidate_units = [int((s / eth_price_usd) * 10**18) for s in AMOUNT_GRID_USDG]
+
+    amounts_in = [a for a in candidate_units if cap is None or a <= cap]
+    if not amounts_in:
+        return LocalPrescreenResult(
+            ok=False, reason="FLASHLOAN_CAP_TOO_LOW", latency_ms=_elapsed(),
+            tax_status=tax_status, block_cheap=block_c, block_expensive=block_e,
+        )
+
+    grid_evals: Dict[Tuple[int, int], Tuple[Optional[int], Optional[int], Optional[int]]] = {}
+
+    def _eval_dir(dir_idx: int) -> Tuple[bool, Optional[QuoteResult], Optional[float], Optional[float]]:
+        best_q: Optional[QuoteResult] = None
+        best_gross = -999_999_999_999_999_999
+
+        # 1) Evaluate on grid
+        for amt in amounts_in:
+            q, _ = local_quote_two_leg(
+                tok_quote=tok_quote, tok_base=tok_base, amount_in=amt,
+                pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
+                state_cheap=state_cheap, state_expensive=state_expensive,
+                local_windows=local_windows, v2_fee_table=v2_fee_table,
+                tok_quote_decimals=decimals, direction=dir_idx,
+            )
+            if q.ok:
+                grid_evals[(dir_idx, amt)] = (q.gross_profit_quote_units, q.leg1_out, q.leg2_out)
+                if q.gross_profit_quote_units > best_gross:
+                    best_gross = q.gross_profit_quote_units
+                    best_q = q
+            else:
+                grid_evals[(dir_idx, amt)] = (None, None, None)
+
+        # 2) Continuous golden-section search
+        min_probe = min(amounts_in)
+        hi = cap if (cap is not None and cap > min_probe) else min_probe * 1000
+        quotes_by_amt: Dict[int, QuoteResult] = {}
+
+        def profit_fn(amount_in: int) -> Optional[int]:
+            q_res, _ = local_quote_two_leg(
+                tok_quote=tok_quote, tok_base=tok_base, amount_in=amount_in,
+                pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
+                state_cheap=state_cheap, state_expensive=state_expensive,
+                local_windows=local_windows, v2_fee_table=v2_fee_table,
+                tok_quote_decimals=decimals, direction=dir_idx,
+            )
+            quotes_by_amt[amount_in] = q_res
+            return q_res.gross_profit_quote_units if q_res.ok else None
+
+        best_x, _, _ = search_optimal_size(profit_fn, lo=min_probe, hi=hi, max_evals=20)
+        continuous_q = quotes_by_amt.get(best_x)
+        if continuous_q is not None and continuous_q.ok and continuous_q.gross_profit_quote_units > best_gross:
+            best_q = continuous_q
+            best_gross = continuous_q.gross_profit_quote_units
+
+        if best_q is None or not best_q.ok:
+            return False, None, None, None
+
+        # Compute net profit in USD
+        size_usd = quote_units_to_usd(best_q.size_quote_units, decimals, tok_quote, eth_price_usd)
+        gross_usd = quote_units_to_usd(best_q.gross_profit_quote_units, decimals, tok_quote, eth_price_usd)
+        tax_cost = size_usd * (tax_deficit_bps / 10000.0) if size_usd is not None else 0.0
+
+        net_res = compute_net_profit_usd(
+            quote=best_q, eth_price_usd=eth_price_usd,
+            base_fee_wei=base_fee_wei if base_fee_wei is not None else 1_000_000_000,
+            flashloan_cap_wei_by_asset=flashloan_cap_wei_by_asset if flashloan_cap_wei_by_asset is not None else {},
+            tax_cost_usd=tax_cost, median_gas_used=median_gas_used or 180000,
+        )
+        net_usd = net_res.net_profit_usd if net_res.ok else None
+        return True, best_q, gross_usd, net_usd
+
+    ok1, q1, gross_usd1, net_usd1 = _eval_dir(1)
+    ok2, q2, gross_usd2, net_usd2 = _eval_dir(2)
+
+    if not ok1 and not ok2:
+        return LocalPrescreenResult(
+            ok=False, reason="NO_FEASIBLE_SIZE_FOUND", latency_ms=_elapsed(),
+            grid_evals=grid_evals, tax_status=tax_status,
+            block_cheap=block_c, block_expensive=block_e,
+        )
+
+    # Pick best overall
+    best_dir = 1
+    best_q = q1
+    best_gross_usd = gross_usd1
+    best_net_usd = net_usd1
+
+    if ok2 and (not ok1 or (q2 is not None and q1 is not None and q2.gross_profit_quote_units > q1.gross_profit_quote_units)):
+        best_dir = 2
+        best_q = q2
+        best_gross_usd = gross_usd2
+        best_net_usd = net_usd2
+
+    return LocalPrescreenResult(
+        ok=True, reason="OK", latency_ms=_elapsed(),
+        dir1_ok=ok1,
+        dir1_size=q1.size_quote_units if q1 else None,
+        dir1_amount_out=q1.leg2_out if q1 else None,
+        dir1_gross=q1.gross_profit_quote_units if q1 else None,
+        dir1_gross_usd=gross_usd1,
+        dir1_net_usd=net_usd1,
+        dir2_ok=ok2,
+        dir2_size=q2.size_quote_units if q2 else None,
+        dir2_amount_out=q2.leg2_out if q2 else None,
+        dir2_gross=q2.gross_profit_quote_units if q2 else None,
+        dir2_gross_usd=gross_usd2,
+        dir2_net_usd=net_usd2,
+        best_dir=best_dir,
+        best_size=best_q.size_quote_units if best_q else None,
+        best_gross=best_q.gross_profit_quote_units if best_q else None,
+        best_gross_usd=best_gross_usd,
+        best_net_usd=best_net_usd,
+        grid_evals=grid_evals,
+        tax_status=tax_status,
+        tax_cost_usd=(best_gross_usd - best_net_usd) if (best_gross_usd is not None and best_net_usd is not None) else 0.0,
+        block_cheap=block_c,
+        block_expensive=block_e,
+    )
