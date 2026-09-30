@@ -77,7 +77,7 @@ from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noq
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
-from tools.shadow.seq_feed import OffsetChecker, SeqFeedClient  # noqa: E402
+from tools.shadow.seq_feed import FeedFrameRecorder, OffsetChecker, SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import DEFAULT_MAX_TOPICS_PER_FILTER, WsFeedRunner, build_v4_poolid_filters  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
@@ -110,6 +110,26 @@ def _ws_feed_diagnostics(feed):
     key; {} for a feed object without it (test doubles), never raises."""
     try:
         fn = getattr(feed, "diagnostics", None)
+        return fn() if callable(fn) else {}
+    except Exception:
+        return {}
+
+
+def _ws_feed_pushes_by_pool(feed):
+    """R20-FEEDOBS: WsFeedRunner.pool_pushes_summary() for run_summary.json's
+    "ws_pushes_by_pool" key; {} for a feed object without it (test doubles), never raises."""
+    try:
+        fn = getattr(feed, "pool_pushes_summary", None)
+        return fn() if callable(fn) else {}
+    except Exception:
+        return {}
+
+
+def _seq_feed_decode_summary(seq_client):
+    """R20-FEEDOBS: SeqFeedClient.decode_summary() for run_summary.json's
+    "seq_feed_decode" key; {} for a client without it (test doubles), never raises."""
+    try:
+        fn = getattr(seq_client, "decode_summary", None)
         return fn() if callable(fn) else {}
     except Exception:
         return {}
@@ -318,6 +338,11 @@ def main() -> None:
                          "finalize remaining closing watches, final stats snapshot, write "
                          "run_summary.json). If exceeded, a best-effort run_summary.json is "
                          "written and the process force-exits non-zero rather than hanging.")
+    p.add_argument("--record-feed-frames", type=Path, default=None,
+                    help="R20-FEEDOBS: append raw feed WS text frames to PATH (jsonl). Off by default.")
+    p.add_argument("--record-feed-max-mb", type=float, default=2048.0,
+                    help="R20-FEEDOBS: maximum MB written by --record-feed-frames before recording "
+                         "stops. Default 2048 MB.")
     add_governor_cli_arguments(p)
     args = p.parse_args()
 
@@ -512,10 +537,22 @@ def main() -> None:
     wire_newheads_on_chainstack = args.block_clock == "newheads" or (
         args.block_clock == "feed" and args.block_clock_fallback_newheads
     )
+    feed_frame_recorder: Optional[FeedFrameRecorder] = None
+    if args.record_feed_frames is not None:
+        feed_frame_recorder = FeedFrameRecorder(
+            path=args.record_feed_frames,
+            max_mb=args.record_feed_max_mb,
+        )
+        print(f"[*] R20-FEEDOBS: recording raw feed frames to {args.record_feed_frames} "
+              f"(max_mb={args.record_feed_max_mb})")
+
     seq_client = (
         SeqFeedClient(
             on_block=on_new_head,
             on_tx_hashes=offset_checker.record_feed if offset_checker is not None else None,
+            frame_recorder=feed_frame_recorder,
+            # R20-FEEDOBS: feed 模式下 offset_checker 一定会创建，解码在改动前就已默认进行，这里只是防御性的显式声明。
+            enable_l2_decode=True,
         )
         if args.block_clock == "feed" else None
     )
@@ -559,6 +596,13 @@ def main() -> None:
             "frame_gap_max_s": round(seq_client.stats.frame_gap_max_s, 6),
             "frame_gap_gt_1s": seq_client.stats.frame_gap_gt_1s,
         })
+        # R20-FEEDOBS: seq_feed decode statistics provider
+        pipeline.set_summary_provider("seq_feed_decode", lambda: _seq_feed_decode_summary(seq_client))
+
+    # R20-FEEDOBS: ws pushes by pool summary provider
+    pipeline.set_summary_provider("ws_pushes_by_pool", lambda: _ws_feed_pushes_by_pool(feed))
+    if feed_frame_recorder is not None:
+        pipeline.set_summary_provider("feed_recording", feed_frame_recorder.stats)
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
@@ -724,6 +768,8 @@ def main() -> None:
                     best_effort_summary["ws_feed"] = _ws_feed_diagnostics(feed)
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
+                    if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
+                        best_effort_summary["feed_recording"] = feed_frame_recorder.stats()
                     run_summary_path.write_text(
                         json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                     )
@@ -784,6 +830,12 @@ def main() -> None:
             # can run at all, so there is no scenario where both writers'
             # output can appear, and no scenario where neither does.
             with shutdown_write_lock:
+                if "ws_pushes_by_pool" not in run_summary:
+                    run_summary["ws_pushes_by_pool"] = _ws_feed_pushes_by_pool(feed)
+                if seq_client is not None and "seq_feed_decode" not in run_summary:
+                    run_summary["seq_feed_decode"] = _seq_feed_decode_summary(seq_client)
+                if feed_frame_recorder is not None and "feed_recording" not in run_summary:
+                    run_summary["feed_recording"] = feed_frame_recorder.stats()
                 run_summary_path.write_text(
                     json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                 )
@@ -792,6 +844,8 @@ def main() -> None:
                 normal_shutdown_done.set()
         finally:
             watchdog_timer.cancel()
+            if feed_frame_recorder is not None:
+                feed_frame_recorder.close()
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s (shutdown_reason={shutdown_state['reason']}); "
               f"stats={pipeline.stats}")

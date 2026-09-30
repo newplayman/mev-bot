@@ -55,36 +55,41 @@ This is strictly additive and opt-in: SeqFeedClient only decodes l2Msg when
 constructed with on_tx_hashes set, so the pre-existing "pure count-and-
 forward, never decodes l2Msg" hot path is unchanged by default.
 
-L2 message kinds (Nitro arbos/parse_l2.go numbering; see
-https://github.com/OffchainLabs/nitro's arbos/parse_l2.go for the reference
-implementation this decoder mirrors):
-    0 = unsigned user tx, 1 = contract tx, 2 = non-mutating call,
-    3 = batch (nested L2 messages, each framed as an 8-byte-big-endian
-        length prefix followed by that many bytes -- see
-        BytestringFromReader in the same Nitro source file),
-    4 = signed tx (the remaining bytes, after this 1-byte kind, ARE the raw
-        transaction encoding exactly as broadcast/RLP-decoded elsewhere --
-        legacy RLP-list bytes, or EIP-2718 typebyte+RLP for typed txs -- so
-        tx_hash = keccak256(those raw bytes), the same rule used everywhere
-        else a raw tx's hash is computed),
-    5 = heartbeat (deprecated, carries no tx), 6 = signed-compressed-tx
-        (brotli-compressed batch; NOT decoded here -- brotli is not among
-        this repo's deps and decompressing wrongly would risk fabricating a
-        tx hash from partially-wrong bytes, which is worse than reporting
-        "unsupported").
-Only kinds 3 (recursed) and 4 (hashed) are decoded into tx hashes; every
-other kind actually encountered is counted in the decode result's
-`unsupported_kinds`, never silently dropped.
+# R20-FEEDOBS: L2 message kinds (Nitro arbos/l2message.go numbering; see
+# https://github.com/OffchainLabs/nitro's arbos/l2message.go for the reference
+# implementation this decoder mirrors):
+#     0 = unsigned user tx (UnsignedUserTx), 1 = contract tx (ContractTx),
+#     2 = non-mutating call (NonmutatingCall),
+#     3 = batch (Batch; nested L2 messages, each framed as an 8-byte-big-endian
+#         length prefix followed by that many bytes -- see
+#         BytestringFromReader in Nitro source),
+#     4 = signed tx (SignedTx; the remaining bytes, after this 1-byte kind, ARE the raw
+#         transaction encoding exactly as broadcast/RLP-decoded elsewhere --
+#         legacy RLP-list bytes, or EIP-2718 typebyte+RLP for typed txs -- so
+#         tx_hash = keccak256(those raw bytes), the same rule used everywhere
+#         else a raw tx's hash is computed),
+#     5 = (reserved / unused in modern Nitro),
+#     6 = heartbeat (Heartbeat; deprecated, carries no tx),
+#     7 = signed-compressed-tx (SignedCompressedTx; brotli-compressed batch;
+#         NOT decoded here -- brotli is not among this repo's deps and decompressing
+#         wrongly would risk fabricating a tx hash from partially-wrong bytes,
+#         which is worse than reporting "unsupported").
+# Only kinds 3 (recursed) and 4 (hashed) are decoded into tx hashes; every
+# other kind actually encountered is counted in the decode result's
+# `unsupported_kinds`, never silently dropped.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
 import json
+import queue
 import sys
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
@@ -128,14 +133,17 @@ SEQUENCE_TO_BLOCK_OFFSET = 0
 # R18-C6: l2Msg decode (Nitro BroadcastFeedMessage -> tx hashes)
 # ---------------------------------------------------------------------------
 
-# Nitro arbos L2 message kind byte values (see module docstring).
+# R20-FEEDOBS: Nitro arbos L2MessageKind byte values (Nitro source arbos/l2message.go:
+# UnsignedUserTx=0, ContractTx=1, NonmutatingCall=2, Batch=3, SignedTx=4,
+# 5 is reserved, Heartbeat=6 (deprecated), SignedCompressedTx=7).
 L2_MSG_KIND_UNSIGNED_USER_TX = 0
 L2_MSG_KIND_CONTRACT_TX = 1
 L2_MSG_KIND_NONMUTATING_CALL = 2
 L2_MSG_KIND_BATCH = 3
 L2_MSG_KIND_SIGNED_TX = 4
-L2_MSG_KIND_HEARTBEAT = 5
-L2_MSG_KIND_SIGNED_COMPRESSED_TX = 6
+# 5 is reserved in Nitro arbos
+L2_MSG_KIND_HEARTBEAT = 6
+L2_MSG_KIND_SIGNED_COMPRESSED_TX = 7
 
 _MAX_BATCH_NESTING_DEPTH = 16  # matches Nitro's own MaxL2MessageSize-style recursion guard intent
 
@@ -244,6 +252,133 @@ def decode_l2_msg_tx_hashes(l2msg_b64: str) -> L2MessageDecodeResult:
         return L2MessageDecodeResult(
             tx_hashes=[], kind_counts=kind_counts, unsupported_kinds=unsupported_kinds, decode_error=repr(ex)
         )
+
+
+def _classify_l2msg_decode_error(error_str: str) -> str:
+    """R20-FEEDOBS: bounded error classification for l2Msg decode failures."""
+    err_lower = error_str.lower()
+    if "empty l2 message" in err_lower:
+        return "empty_l2_message"
+    if "batch nesting exceeded max depth" in err_lower:
+        return "batch_depth_exceeded"
+    if "truncated batch" in err_lower:
+        return "truncated_batch"
+    if "signed-tx l2 message has no tx bytes" in err_lower:
+        return "empty_signed_tx"
+    if "base64" in err_lower or "incorrect padding" in err_lower or "binascii" in err_lower:
+        return "base64_decode_error"
+    return error_str[:40].strip()
+
+
+class FeedFrameRecorder:
+    """R20-FEEDOBS: Background buffered writer recording raw WS feed text frames
+    to a JSONL file without blocking the event loop.
+    Enforces record_feed_max_mb disk budget. Recording stops cleanly once
+    the budget is reached."""
+
+    def __init__(self, path: Union[Path, str], max_mb: float = 2048.0, queue_maxsize: int = 10000) -> None:
+        self.path = Path(path)
+        self.max_bytes = int(max_mb * 1024 * 1024)
+        self.bytes_written = 0
+        self.frames_recorded = 0
+        self.frames_dropped_size_limit = 0
+        self.frames_dropped_queue_full = 0
+        self.size_limit_hit = False
+        self._stopped = False
+        self._queue: queue.Queue = queue.Queue(maxsize=queue_maxsize)
+        self._shutdown_sentinel = object()
+
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._fh = open(self.path, "a", encoding="utf-8")
+        try:
+            self.bytes_written = self.path.stat().st_size
+        except Exception:
+            self.bytes_written = 0
+
+        self._thread = threading.Thread(target=self._worker_loop, name="feed-frame-recorder", daemon=True)
+        self._thread.start()
+
+    def record_frame(self, raw: str, recv_mono_ns: Optional[int] = None, recv_utc: Optional[str] = None) -> None:
+        """Called synchronously from frame receive path. Non-blocking."""
+        if self._stopped or self.size_limit_hit:
+            self.frames_dropped_size_limit += 1
+            return
+        if recv_mono_ns is None:
+            recv_mono_ns = time.monotonic_ns()
+        if recv_utc is None:
+            recv_utc = datetime.now(timezone.utc).isoformat()
+
+        item = (raw, recv_mono_ns, recv_utc)
+        try:
+            self._queue.put_nowait(item)
+        except queue.Full:
+            self.frames_dropped_queue_full += 1
+
+    def _worker_loop(self) -> None:
+        while True:
+            try:
+                item = self._queue.get()
+                if item is self._shutdown_sentinel:
+                    self._queue.task_done()
+                    break
+
+                raw, recv_mono_ns, recv_utc = item
+                if not self.size_limit_hit:
+                    record = {
+                        "recv_utc": recv_utc,
+                        "recv_mono_ns": recv_mono_ns,
+                        "raw": raw,
+                    }
+                    encoded = json.dumps(record, ensure_ascii=False) + "\n"
+                    line_bytes = len(encoded.encode("utf-8"))
+                    if self.bytes_written + line_bytes > self.max_bytes:
+                        self.size_limit_hit = True
+                        self.frames_dropped_size_limit += 1
+                    else:
+                        self._fh.write(encoded)
+                        self.bytes_written += line_bytes
+                        self.frames_recorded += 1
+                else:
+                    self.frames_dropped_size_limit += 1
+                self._queue.task_done()
+            except Exception:
+                pass
+
+    def flush(self) -> None:
+        try:
+            if not self._fh.closed:
+                self._fh.flush()
+        except Exception:
+            pass
+
+    def close(self) -> None:
+        self._stopped = True
+        try:
+            self._queue.put(self._shutdown_sentinel, timeout=1.0)
+            self._thread.join(timeout=3.0)
+        except Exception:
+            pass
+        finally:
+            try:
+                if not self._fh.closed:
+                    self._fh.flush()
+                    self._fh.close()
+            except Exception:
+                pass
+
+    def stats(self) -> Dict[str, Any]:
+        return {
+            "path": str(self.path),
+            "bytes_written": self.bytes_written,
+            "max_bytes": self.max_bytes,
+            "frames_recorded": self.frames_recorded,
+            "frames_written": self.frames_recorded,
+            "size_limit_hit": self.size_limit_hit,
+            "stopped_at_cap": self.size_limit_hit,
+            "frames_dropped_size_limit": self.frames_dropped_size_limit,
+            "frames_dropped_queue_full": self.frames_dropped_queue_full,
+        }
+
 
 
 # ---------------------------------------------------------------------------
@@ -444,9 +579,72 @@ class SeqFeedStats:
     frame_gap_max_s: float = 0.0
     frame_gap_gt_1s: int = 0
 
+    # R20-FEEDOBS: decode statistics
+    l2msg_decode_error_reasons: Dict[str, int] = field(default_factory=dict)
+    l2_kind_counts: Dict[str, int] = field(default_factory=dict)
+    signed_tx_total: int = 0
+    header_kind_counts: Dict[str, int] = field(default_factory=dict)
+    txs_per_block_histogram: Dict[int, int] = field(default_factory=dict)
+
     def _bump_parse_error(self, reason: str) -> None:
         self.parse_errors += 1
         self.parse_error_reasons[reason] = self.parse_error_reasons.get(reason, 0) + 1
+
+    def _bump_decode_error_reason(self, reason_str: str) -> None:
+        reason = _classify_l2msg_decode_error(reason_str)
+        if reason not in self.l2msg_decode_error_reasons and len(self.l2msg_decode_error_reasons) >= 50:
+            reason = "__other__"
+        self.l2msg_decode_error_reasons[reason] = self.l2msg_decode_error_reasons.get(reason, 0) + 1
+
+    def _bump_header_kind(self, kind: int) -> None:
+        k = str(kind)
+        self.header_kind_counts[k] = self.header_kind_counts.get(k, 0) + 1
+
+    def _record_l2_kinds(self, counts: Dict[int, int]) -> None:
+        for k, v in counts.items():
+            ks = str(k)
+            self.l2_kind_counts[ks] = self.l2_kind_counts.get(ks, 0) + v
+
+    def _record_txs_per_block(self, count: int) -> None:
+        self.txs_per_block_histogram[count] = self.txs_per_block_histogram.get(count, 0) + 1
+
+    def decode_summary(self) -> Dict[str, Any]:
+        """R20-FEEDOBS: structured summary of l2Msg decoding for run_summary.json (seq_feed_decode key)."""
+        p50, p90, max_tx = 0, 0, 0
+        total_blocks = sum(self.txs_per_block_histogram.values())
+        if total_blocks > 0:
+            sorted_counts = sorted(self.txs_per_block_histogram.items(), key=lambda kv: kv[0])
+            max_tx = sorted_counts[-1][0]
+            target_p50 = total_blocks * 0.5
+            target_p90 = total_blocks * 0.9
+            running = 0
+            p50_found = False
+            p90_found = False
+            for num_tx, count in sorted_counts:
+                running += count
+                if not p50_found and running >= target_p50:
+                    p50 = num_tx
+                    p50_found = True
+                if not p90_found and running >= target_p90:
+                    p90 = num_tx
+                    p90_found = True
+                    break
+
+        return {
+            "messages_received": self.messages_received,
+            "blocks_delivered": self.blocks_delivered,
+            "l2msg_decode_errors": self.l2msg_decode_errors,
+            "l2msg_decode_error_reasons": dict(self.l2msg_decode_error_reasons),
+            "l2_kind_counts": dict(self.l2_kind_counts),
+            "signed_tx_total": self.signed_tx_total,
+            "txs_per_block": {
+                "p50": p50,
+                "p90": p90,
+                "max": max_tx,
+                "sample_count": total_blocks,
+            },
+            "header_kind_counts": dict(self.header_kind_counts),
+        }
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -459,6 +657,9 @@ class SeqFeedStats:
             "parse_error_reasons": dict(self.parse_error_reasons),
             "confirm_only_frames": self.confirm_only_frames,
             "l2msg_decode_errors": self.l2msg_decode_errors,
+            "l2msg_decode_error_reasons": dict(self.l2msg_decode_error_reasons),
+            "l2_kind_counts": dict(self.l2_kind_counts),
+            "signed_tx_total": self.signed_tx_total,
             "unexpected_version_count": self.unexpected_version_count,
             "long_disconnects_gt_5s": self.long_disconnects_gt_5s,
             "last_sequence_number": self.last_sequence_number,
@@ -488,6 +689,9 @@ class SeqFeedClient:
     SEQUENCE_TO_BLOCK_OFFSET per-transaction. A decode failure is counted in
     stats.l2msg_decode_errors and otherwise ignored (block delivery via
     on_block is unaffected either way).
+
+    R20-FEEDOBS: frame_recorder records raw WS frames in background;
+    enable_l2_decode decodes l2Msg and populates stats even if on_tx_hashes is None.
     """
 
     def __init__(
@@ -497,20 +701,31 @@ class SeqFeedClient:
         expected_version: int = EXPECTED_MESSAGE_VERSION,
         long_disconnect_seconds: float = 5.0,
         on_tx_hashes: Optional[Callable[[int, List[str]], None]] = None,
+        frame_recorder: Optional[FeedFrameRecorder] = None,
+        enable_l2_decode: bool = False,
     ) -> None:
         self.on_block = on_block
         self.feed_url = feed_url
         self.expected_version = expected_version
         self.long_disconnect_seconds = long_disconnect_seconds
         self.on_tx_hashes = on_tx_hashes
+        self.frame_recorder = frame_recorder
+        self.enable_l2_decode = enable_l2_decode
         self.stats = SeqFeedStats()
         self._last_message_monotonic: Optional[float] = None
         self._outage_logged = False
         self._last_frame_monotonic: Optional[float] = None  # R20-LOOPSTALL
 
+    def decode_summary(self) -> Dict[str, Any]:
+        """R20-FEEDOBS: summary provider for pipeline / run_summary (seq_feed_decode key)."""
+        return self.stats.decode_summary()
+
     def _handle_frame(self, raw: str) -> None:
         """Pure parse-and-dispatch for one WS text frame. No I/O, no sleeps --
         directly unit-testable against recorded frame strings."""
+        if self.frame_recorder is not None:
+            self.frame_recorder.record_frame(raw)
+
         # R20-LOOPSTALL: adjacent-frame processing interval (see SeqFeedStats.frame_gap_max_s).
         now_frame = time.monotonic()
         if self._last_frame_monotonic is not None:
@@ -579,14 +794,31 @@ class SeqFeedClient:
             self.on_block(block_number, received_ns)
             self.stats.blocks_delivered += 1
 
-            if self.on_tx_hashes is not None:
-                l2msg_b64 = (m.get("message") or {}).get("message", {}).get("l2Msg")
+            if self.on_tx_hashes is not None or self.enable_l2_decode:
+                msg_inner = (m.get("message") or {}).get("message", {})
+                header = msg_inner.get("header") or {}
+                header_kind = header.get("kind")
+                if header_kind is not None:
+                    self.stats._bump_header_kind(header_kind)
+
+                # R20-FEEDOBS: Nitro BroadcastFeedMessage header.kind == 3 is L1MessageType_L2Message.
+                # If header.kind is present and != 3 (e.g. kind=12 batch report), skip l2Msg decoding.
+                if header_kind is not None and header_kind != 3:
+                    continue
+
+                l2msg_b64 = msg_inner.get("l2Msg")
                 if isinstance(l2msg_b64, str):
                     decoded = decode_l2_msg_tx_hashes(l2msg_b64)
+                    self.stats._record_l2_kinds(decoded.kind_counts)
                     if decoded.decode_error is not None:
                         self.stats.l2msg_decode_errors += 1
-                    elif decoded.tx_hashes:
-                        self.on_tx_hashes(block_number, decoded.tx_hashes)
+                        self.stats._bump_decode_error_reason(decoded.decode_error)
+                    else:
+                        tx_count = len(decoded.tx_hashes)
+                        self.stats.signed_tx_total += decoded.kind_counts.get(L2_MSG_KIND_SIGNED_TX, tx_count)
+                        self.stats._record_txs_per_block(tx_count)
+                        if self.on_tx_hashes is not None and decoded.tx_hashes:
+                            self.on_tx_hashes(block_number, decoded.tx_hashes)
 
     async def run_forever(self, max_runtime_seconds: Optional[float] = None) -> None:
         """
