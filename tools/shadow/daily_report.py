@@ -47,6 +47,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
+    trigger_cluster_key, scheduler_info, filter_run_data_by_scheduler, SCHEDULER_COMPARABILITY_NOTE,
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
@@ -245,20 +246,106 @@ def compute_ru_degradation_windows(
     }
 
 
+def _percentile(sorted_vals: List[float], q: float) -> Optional[float]:
+    if not sorted_vals:
+        return None
+    idx = min(len(sorted_vals) - 1, max(0, int(round(q * (len(sorted_vals) - 1)))))
+    return sorted_vals[idx]
+
+
+def compute_trigger_cluster_summary(
+    joined: List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]], stats: Dict[str, Any],
+) -> Dict[str, Any]:
+    """R20-QSCHED: REFERENCE-ONLY trigger-cluster口径 next to the unchanged
+    per-order figures: how many of the level-0 (non-warmup) orders / §4 valid
+    samples are distinct trigger clusters (same target_block + trigger pool +
+    direction -- see sensitivity.trigger_cluster_key), plus the queue
+    scheduler counters and the per-order quote_queue_wait_ms distribution
+    that run_summary / the orders carry. No gate reads any of this."""
+    level0_clusters: set = set()
+    valid_clusters: set = set()
+    level0_orders = 0
+    valid_orders = 0
+    waits: List[float] = []
+    coalesced_total = 0
+    orders_with_coalesced = 0
+    for order, closing in joined:
+        cc = order.get("coalesced_count") or 0
+        coalesced_total += cc
+        orders_with_coalesced += 1 if cc else 0
+        w = order.get("quote_queue_wait_ms")
+        if isinstance(w, (int, float)):
+            waits.append(float(w))
+        if order.get("warmup") or (order.get("ru_degrade_level_at_detection") or 0) != 0:
+            continue
+        key = trigger_cluster_key(order)
+        level0_orders += 1
+        level0_clusters.add(key)
+        if is_valid_sample(order, closing):
+            valid_orders += 1
+            valid_clusters.add(key)
+    waits.sort()
+    return {
+        "definition": "cluster = same target_block + same trigger pool + same direction (per-order figures unchanged, cluster figures are reference only)",
+        "orders_level0": level0_orders,
+        "trigger_clusters_level0": len(level0_clusters),
+        "valid_orders_level0": valid_orders,
+        "valid_trigger_clusters_level0": len(valid_clusters),
+        "orders_per_cluster_level0": round(level0_orders / len(level0_clusters), 4) if level0_clusters else None,
+        "coalesced_count_total": coalesced_total,
+        "orders_with_coalesced": orders_with_coalesced,
+        "quote_queue_wait_ms": {
+            "orders_with_wait": len(waits),
+            "p50": _percentile(waits, 0.5), "p90": _percentile(waits, 0.9),
+        },
+        "scheduler_counters": {
+            "signals_coalesced": stats.get("signals_coalesced"),
+            "queue_evicted_low_priority": stats.get("queue_evicted_low_priority"),
+            "signals_dropped_queue_full": stats.get("signals_dropped_queue_full"),
+            "signals_dropped_stale": stats.get("signals_dropped_stale"),
+            "dropped_big_signals_by_reason": dict(stats.get("dropped_big_signals_by_reason") or {}),
+            "dropped_big_signals_written": stats.get("dropped_big_signals_written"),
+        },
+    }
+
+
 def build_report(
     run_dir: Path,
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
+    _scheduler_filter: Optional[str] = None,
 ) -> Dict[str, Any]:
     run_data = load_run_data(run_dir)
-    orders = run_data["orders"]
-    joined = run_data["joined"]
-
-    registry_pools = load_pool_registry(pool_registry) if pool_registry is not None else None
 
     run_summary_path = run_dir / "run_summary.json"
     run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
     stats = (run_summary or {}).get("stats", {})
+
+    # R20-QSCHED: never pool quote-scheduler modes. One run = one scheduler, so
+    # a mixed directory (e.g. orders from a fifo and a priority run) gets a
+    # per-mode sub-report for each and NO pooled headline.
+    sched_info = scheduler_info(run_data, (run_summary or {}).get("quote_scheduler") or stats.get("quote_scheduler"))
+    if _scheduler_filter is None and sched_info["mixed"]:
+        by_scheduler = {
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m)
+            for m in sorted(sched_info["order_counts"])
+        }
+        return {
+            "schema_version": "r18-daily-report/1.0",
+            "run_dir": str(run_dir),
+            "run_summary_available": run_summary is not None,
+            "mixed_quote_scheduler": True,
+            "quote_scheduler": sched_info,
+            "by_scheduler": by_scheduler,
+            "files": run_data["files"],
+        }
+    if _scheduler_filter is not None:
+        run_data = filter_run_data_by_scheduler(run_data, _scheduler_filter)
+        sched_info = dict(sched_info, mode=_scheduler_filter, mixed=False, sub_report_of_mixed=True)
+    orders = run_data["orders"]
+    joined = run_data["joined"]
+
+    registry_pools = load_pool_registry(pool_registry) if pool_registry is not None else None
 
     # Q1 review (PR #60): valid-sample counts must be shown for a HEALTHY RU
     # budget (ru_degrade_level_at_detection == 0) separately from a degraded
@@ -449,7 +536,7 @@ def build_report(
         }
 
     sensitivity_path = run_dir / "sensitivity.json"
-    if sensitivity_path.exists():
+    if sensitivity_path.exists() and _scheduler_filter is None:
         sensitivity_report = json.loads(sensitivity_path.read_text(encoding="utf-8"))
         sensitivity_results = sensitivity_report.get("submit_latency_ms_results", {})
     else:
@@ -515,6 +602,7 @@ def build_report(
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
+        "quote_scheduler": sched_info,
         # R20: additive-only -- surfaced straight from run_summary.json
         # (None if that file is missing/older-schema, never fabricated).
         # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
@@ -626,6 +714,8 @@ def build_report(
         "feed_offset_check": feed_offset_summary,
         "sensitivity": sensitivity_results,
         "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
+        # R20-QSCHED: reference-only trigger-cluster口径 (see the function's docstring).
+        "trigger_cluster": compute_trigger_cluster_summary(joined, stats),
         "drop_selection_bias": {
             "total_signals": total_signals_type,
             "total_stale_drops": total_stale_drops_type,
@@ -679,6 +769,16 @@ def build_report(
 
 
 def render_markdown(report: Dict[str, Any]) -> str:
+    if report.get("mixed_quote_scheduler"):
+        info = report["quote_scheduler"]
+        lines = [
+            f"# Daily / session report: {report['run_dir']}", "",
+            f"**WARNING (quote_scheduler 混合): {info['warning']}**", "",
+            "下面按模式分别给出完整报告，互不合并；本目录不产生合并口径的统计，门槛判定对混合数据为 UNKNOWN。", "",
+        ]
+        for mode, sub in report["by_scheduler"].items():
+            lines += [f"# ===== quote_scheduler = {mode}（独立章节，不得与其他模式相加）=====", "", render_markdown(sub), ""]
+        return "\n".join(lines) + "\n"
     o = report["orders"]
     s = report["signals"]
     skipped = report.get("files", {}).get("skipped_non_order_files") or []
@@ -805,6 +905,53 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
         )
+
+    qs = report.get("quote_scheduler") or {}
+    lines += [
+        "",
+        "## 报价调度器 (quote_scheduler, R20-QSCHED)",
+        "",
+        f"- 本报告订单的 quote_scheduler: {qs.get('order_counts') or 'n/a'}（run_summary: {qs.get('run_summary')}；缺字段的历史订单按 fifo 计）",
+        f"- **口径说明：** {SCHEDULER_COMPARABILITY_NOTE}",
+        "- 每个订单的 coalesced_count = 该订单的任务合并了多少个同键信号（fifo 恒为 0）。",
+    ]
+    tc = report.get("trigger_cluster")
+    if tc:
+        sc = tc["scheduler_counters"]
+        qw = tc["quote_queue_wait_ms"]
+        lines += [
+            "",
+            "## 触发簇口径 (R20-QSCHED, 仅参考 -- 不参与任何门槛判定)",
+            "",
+            "本报告有两种统计口径并列：**订单口径**（每个 ShadowOrder 算一次，上文所有表格与门槛判定沿用它）与 "
+            "**触发簇口径**（同 target_block + 同一触发池 + 同方向 的订单合并为一个簇；同一笔触发日志会对每个对手池"
+            "各派生一个订单，实为同一个机会）。下表只新增参考，不改变任何既有数字。",
+            "",
+            "| 口径 | level0 订单/簇 | 有效样本(§4) 订单/簇 |",
+            "|---|---|---|",
+            f"| 订单口径 | {tc['orders_level0']} | {tc['valid_orders_level0']} |",
+            f"| 触发簇口径 | {tc['trigger_clusters_level0']} | {tc['valid_trigger_clusters_level0']} |",
+            "",
+            f"- level0 每簇平均订单数: {tc['orders_per_cluster_level0']}",
+            f"- quote_queue_wait_ms (订单自身出队-入队, 有值订单 {qw['orders_with_wait']}): p50={qw['p50']}, p90={qw['p90']}",
+            f"- 调度器计数: signals_coalesced={sc['signals_coalesced']}, queue_evicted_low_priority={sc['queue_evicted_low_priority']}, "
+            f"signals_dropped_queue_full={sc['signals_dropped_queue_full']}, signals_dropped_stale={sc['signals_dropped_stale']}",
+            f"- 合并信号总数 (订单 coalesced_count 之和): {tc['coalesced_count_total']}，涉及订单 {tc['orders_with_coalesced']}",
+            f"- 被自己丢弃的大信号 (gap_bps >= --dropped-big-signal-bps) 按原因: {sc['dropped_big_signals_by_reason']}；"
+            f"抽样写入 dropped_big_signals.jsonl 行数: {sc['dropped_big_signals_written']}",
+            "  - 口径：stats 按**信号**计数（每个达标丢弃算一次）；文件按 (pair, 触发块) 去重、每组只写第一条，所以行数 <= 计数。",
+            "  - coalesced 另列：同键胜者（excess 更大者）替它报价，**不算信息丢失**；真正的丢失看 stale / queue_full。",
+            "",
+            "| submit_latency_ms | WIN (order) | WIN (cluster) | LOSE (order) | LOSE (cluster) | TIE (order) | TIE (cluster) | trigger_clusters (valid) |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+            r = report["sensitivity"][latency_ms]
+            po, pc = r.get("per_order_valid", {}), r.get("per_cluster_valid", {})
+            lines.append(
+                f"| {latency_ms} | {po.get('WIN', 0)} | {pc.get('WIN', 0)} | {po.get('LOSE', 0)} | {pc.get('LOSE', 0)} | "
+                f"{po.get('TIE', 0)} | {pc.get('TIE', 0)} | {r.get('total_trigger_clusters_valid', 0)} |"
+            )
 
     bias = report.get("drop_selection_bias", {})
     by_bucket = bias.get("by_bucket", {})

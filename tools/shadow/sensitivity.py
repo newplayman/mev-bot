@@ -153,7 +153,7 @@ def discover_run_files(run_dir: Path) -> Dict[str, Any]:
     # R20-DISCOVER: standard runner/harness sidecar files (never orders, not unexpected)
     infrastructure_suffixes = (
         ".live_reconcile.jsonl", "ru_meter.jsonl", "block_arrivals.jsonl", ".block_arrivals.jsonl",
-        "feed_offset_check.jsonl", "dropped_signals.jsonl", "signals.jsonl",
+        "feed_offset_check.jsonl", "dropped_signals.jsonl", "dropped_big_signals.jsonl", "signals.jsonl",
     )
     # R20-DISCOVER: non-order JSONL files in run_dir that must be excluded and logged in skipped_non_order_files
     excluded_suffixes = (
@@ -307,6 +307,127 @@ def _event_agg_for(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     return aggregate_closing_verdicts_by_event(records)
 
 
+SCHEDULER_COMPARABILITY_NOTE = (
+    "priority 模式下同键（pool_cheap, pool_expensive, 触发块）信号只保留 excess_bps 最大的一个去报价，"
+    "订单的 excess 分布因此系统性高于 fifo；两种模式的 WIN 率与利润不能直接比较或合并，"
+    "本工具从不跨模式合并统计。"
+)
+
+
+def order_scheduler(order: Dict[str, Any]) -> str:
+    """R20-QSCHED: the quote scheduler that produced an order. Records written
+    before the field existed (pre-R20-QSCHED) were necessarily fifo."""
+    return str(order.get("quote_scheduler") or "fifo")
+
+
+def scheduler_info(run_data: Dict[str, Any], run_summary_mode: Optional[str] = None) -> Dict[str, Any]:
+    """Counts orders per scheduler mode. `mixed` when more than one mode is
+    present, or when run_summary.json names a mode no order carries while
+    orders exist (an inconsistent run directory) -- either way statistics
+    must NOT be pooled across modes."""
+    counts: Dict[str, int] = {}
+    for o in run_data.get("orders", []):
+        m = order_scheduler(o)
+        counts[m] = counts.get(m, 0) + 1
+    modes = set(counts)
+    inconsistent = bool(run_summary_mode and counts and run_summary_mode not in modes)
+    if run_summary_mode and not counts:
+        modes.add(run_summary_mode)
+    mixed = len(modes) > 1 or inconsistent
+    mode = None if mixed else (next(iter(modes)) if modes else (run_summary_mode or None))
+    warning = None
+    if mixed:
+        warning = (
+            f"MIXED quote_scheduler in one run directory (orders: {counts}; run_summary: {run_summary_mode}) -- "
+            f"statistics are reported per mode and are NOT pooled; gate decisions are UNKNOWN for this data. "
+            + SCHEDULER_COMPARABILITY_NOTE
+        )
+    return {"mode": mode, "mixed": mixed, "order_counts": counts, "run_summary": run_summary_mode, "warning": warning}
+
+
+def filter_run_data_by_scheduler(run_data: Dict[str, Any], mode: str) -> Dict[str, Any]:
+    """Sub-view of run_data holding only the orders of one scheduler mode."""
+    joined = [(o, c) for o, c in run_data["joined"] if order_scheduler(o) == mode]
+    out = dict(run_data)
+    out["orders"] = [o for o in run_data["orders"] if order_scheduler(o) == mode]
+    out["joined"] = joined
+    out["unmatched_orders"] = sum(1 for _o, c in joined if c is None)
+    return out
+
+
+def trigger_pool_of(order: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """R20-QSCHED: which of the order's two pools was the one whose own log
+    TRIGGERED the signal, as (pool_address, "cheap"|"expensive"), or None
+    when it cannot be determined from the record. Zero-RPC: the trigger
+    pool is the leg whose pre-quote state snapshot carries the signal's own
+    (block, logIndex) -- the other leg's snapshot is an older log's state
+    (logIndex is unique within a block, and the block is checked too)."""
+    sig_log_index = order.get("signal_log_index")
+    if sig_log_index is None:
+        return None
+    target_block = order.get("target_block", order.get("detected_at_block"))
+    for role in ("cheap", "expensive"):
+        pool = order.get(f"pool_{role}")
+        snap = order.get(f"pool_state_{role}_pre_quote") or {}
+        if not pool or snap.get("pool") != pool:
+            continue
+        if snap.get("log_index") != sig_log_index:
+            continue
+        snap_block = snap.get("block_number")
+        if snap_block is not None and target_block is not None and snap_block != target_block:
+            continue
+        return (pool, role)
+    return None
+
+
+def trigger_cluster_key(order: Dict[str, Any]) -> Tuple[Any, ...]:
+    """R20-QSCHED: the "trigger cluster" an order belongs to -- one real
+    triggering log fans out into an order per counterparty pool (dozens, see
+    WHY_WE_LOSE_20261001_CN.md), so a cluster is: same target_block + same
+    trigger pool + same direction (the order's quote direction and whether
+    the trigger pool was the cheap or the expensive leg). When the trigger
+    pool cannot be identified (old records without signal_log_index /
+    pre-quote snapshots) the key degrades to the pre-existing event key
+    (target_block, sorted pool pair) plus direction, so such orders are
+    never merged MORE aggressively than the per-event口径 already does."""
+    target_block = order.get("target_block")
+    direction = order.get("direction")
+    trig = trigger_pool_of(order)
+    if trig is not None:
+        return (target_block, "trigger", trig[0], direction, trig[1])
+    pair = tuple(sorted([order.get("pool_cheap") or "", order.get("pool_expensive") or ""]))
+    return (target_block, "pair", pair, direction, None)
+
+
+_CLUSTER_VERDICT_PRIORITY = {"WIN": 0, "TIE": 1, "LOSE": 2, "STILL_OPEN": 3}
+
+
+def aggregate_verdicts_by_cluster(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """R20-QSCHED: per-trigger-cluster analogue of
+    pipeline.aggregate_closing_verdicts_by_event. Each record needs
+    "cluster_key" (see trigger_cluster_key) and "verdict"; one representative
+    verdict per cluster by WIN > TIE > LOSE > STILL_OPEN (clusters whose
+    members disagree are counted in mixed_verdict_clusters). REFERENCE
+    table only -- never feeds a gate decision."""
+    groups: Dict[Any, List[str]] = {}
+    for r in records:
+        groups.setdefault(r["cluster_key"], []).append(r.get("verdict"))
+    per_cluster_counts: Dict[str, int] = {}
+    mixed = 0
+    for verdicts in groups.values():
+        vset = set(verdicts)
+        if len(vset) > 1:
+            mixed += 1
+        rep = min(vset, key=lambda v: _CLUSTER_VERDICT_PRIORITY.get(v, 99))
+        per_cluster_counts[rep] = per_cluster_counts.get(rep, 0) + 1
+    return {
+        "per_cluster_counts": per_cluster_counts,
+        "total_orders": len(records),
+        "total_trigger_clusters": len(groups),
+        "mixed_verdict_clusters": mixed,
+    }
+
+
 def compute_sensitivity(
     run_data: Dict[str, Any], submit_latencies_ms: Tuple[float, ...], valid_predicate: Any = None,
 ) -> Dict[str, Any]:
@@ -359,6 +480,10 @@ def compute_sensitivity(
         event_input_degraded: List[Dict[str, Any]] = []
         event_input_warmup: List[Dict[str, Any]] = []
         event_input_valid: List[Dict[str, Any]] = []
+        # R20-QSCHED: same populations, deduplicated per TRIGGER cluster
+        # (reference columns only; every existing figure is unchanged).
+        cluster_input_level0: List[Dict[str, Any]] = []
+        cluster_input_valid: List[Dict[str, Any]] = []
 
         for order, closing in joined:
             verdict = rejudge_verdict(order, closing, block_time_table, latency_ms)
@@ -403,12 +528,19 @@ def compute_sensitivity(
                     event_input_level0.append(event_rec)
                 if is_valid_here:
                     event_input_valid.append(event_rec)
+                cluster_rec = {"cluster_key": trigger_cluster_key(order), "verdict": event_rec["verdict"]}
+                if not is_warmup and not is_degraded:
+                    cluster_input_level0.append(cluster_rec)
+                if is_valid_here:
+                    cluster_input_valid.append(cluster_rec)
 
         event_agg_all = _event_agg_for(event_input_all)
         event_agg_level0 = _event_agg_for(event_input_level0)
         event_agg_degraded = _event_agg_for(event_input_degraded)
         event_agg_warmup = _event_agg_for(event_input_warmup)
         event_agg_valid = _event_agg_for(event_input_valid)
+        cluster_agg_level0 = aggregate_verdicts_by_cluster(cluster_input_level0)
+        cluster_agg_valid = aggregate_verdicts_by_cluster(cluster_input_valid)
 
         results[str(latency_ms)] = {
             "submit_latency_ms": latency_ms,
@@ -423,6 +555,15 @@ def compute_sensitivity(
             "per_order_valid": per_order_valid,
             "per_event_valid": event_agg_valid["per_event_counts"],
             "total_independent_events_valid": event_agg_valid["total_independent_events"],
+            # R20-QSCHED: trigger-cluster口径 (same target_block + trigger
+            # pool + direction), REFERENCE ONLY -- gates keep reading the
+            # per-order/per-event figures above.
+            "per_cluster": cluster_agg_level0["per_cluster_counts"],
+            "total_trigger_clusters": cluster_agg_level0["total_trigger_clusters"],
+            "mixed_verdict_clusters": cluster_agg_level0["mixed_verdict_clusters"],
+            "per_cluster_valid": cluster_agg_valid["per_cluster_counts"],
+            "total_trigger_clusters_valid": cluster_agg_valid["total_trigger_clusters"],
+            "mixed_verdict_clusters_valid": cluster_agg_valid["mixed_verdict_clusters"],
             # Kept SEPARATE -- never pooled into the headline above.
             "per_order_degraded": per_order_degraded,
             "per_event_degraded": event_agg_degraded["per_event_counts"],
@@ -473,6 +614,8 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
         f"- Orders loaded: {len(run_data['orders'])}",
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
+        f"- quote_scheduler (orders in this report): {scheduler_info(run_data)['order_counts'] or 'n/a'}",
+        f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
     ]
     if skipped:
         lines.append(f"- Skipped non-order files: {', '.join(skipped)}")
@@ -490,6 +633,26 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} | "
             f"{r.get('total_independent_events_valid', 0)} |"
+        )
+    lines += [
+        "",
+        "## 触发簇口径 (R20-QSCHED, 仅参考 -- NOT a decision basis)",
+        "",
+        "两种口径并列：订单口径 (per-order，每个 ShadowOrder 算一次，原口径、门槛判定仍用它) 与 "
+        "触发簇口径 (per-trigger-cluster：同 target_block + 同一触发池 + 同方向 的订单合并为一个簇，"
+        "因为同一笔触发日志会对每个对手池各派生一个订单，实为同一个机会；簇内取 WIN>TIE>LOSE>STILL_OPEN 代表裁决)。"
+        "下表为 VALID samples (level 0, 非 warmup, is_valid_sample) 的对照。",
+        "",
+        "| submit_latency_ms | WIN (order) | LOSE (order) | TIE (order) | WIN (cluster) | LOSE (cluster) | TIE (cluster) | trigger_clusters |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for latency_ms in sorted(results.keys(), key=float):
+        r = results[latency_ms]
+        po, pc = r.get("per_order_valid", {}), r.get("per_cluster_valid", {})
+        lines.append(
+            f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
+            f"{pc.get('WIN', 0)} | {pc.get('LOSE', 0)} | {pc.get('TIE', 0)} | "
+            f"{r.get('total_trigger_clusters_valid', 0)} |"
         )
     lines += [
         "",
@@ -550,19 +713,59 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
     return "\n".join(lines) + "\n"
 
 
-def run_sensitivity(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS) -> Dict[str, Any]:
+def run_sensitivity(
+    run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    run_summary_mode: Optional[str] = None,
+) -> Dict[str, Any]:
+    """R20-QSCHED: when orders of more than one quote_scheduler are present the
+    results are computed PER MODE ("by_scheduler") and the pooled
+    submit_latency_ms_results is left empty -- modes are never merged."""
     run_data = load_run_data(run_dir)
-    results = compute_sensitivity(run_data, submit_latencies_ms)
-    return {
+    if run_summary_mode is None:
+        rs = run_dir / "run_summary.json"
+        if rs.exists():
+            try:
+                run_summary_mode = json.loads(rs.read_text(encoding="utf-8")).get("quote_scheduler")
+            except (OSError, ValueError):
+                run_summary_mode = None
+    info = scheduler_info(run_data, run_summary_mode)
+    report: Dict[str, Any] = {
         "schema_version": "r18-sensitivity/1.0",
         "run_dir": str(run_dir),
         "files": run_data["files"],
         "orders_loaded": len(run_data["orders"]),
         "closing_records_loaded": len(run_data["closing_records"]),
         "unmatched_orders": run_data["unmatched_orders"],
-        "submit_latency_ms_results": results,
-        "direction_stable_12_to_60ms": check_direction_stable(results),
-    }, run_data
+        "quote_scheduler": info,
+    }
+    if info["mixed"]:
+        by_scheduler = {
+            m: compute_sensitivity(filter_run_data_by_scheduler(run_data, m), submit_latencies_ms)
+            for m in sorted(info["order_counts"])
+        }
+        report["submit_latency_ms_results"] = {}
+        report["direction_stable_12_to_60ms"] = None
+        report["by_scheduler"] = by_scheduler
+        return report, run_data
+    results = compute_sensitivity(run_data, submit_latencies_ms)
+    report["submit_latency_ms_results"] = results
+    report["direction_stable_12_to_60ms"] = check_direction_stable(results)
+    return report, run_data
+
+
+def render_markdown_for_report(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
+    info = report["quote_scheduler"]
+    if not info["mixed"]:
+        return render_markdown(run_dir, run_data, report["submit_latency_ms_results"])
+    parts = [
+        f"# Sensitivity report: {run_dir}", "",
+        f"**WARNING: {info['warning']}**", "",
+    ]
+    for mode, results in report["by_scheduler"].items():
+        parts.append(f"# ===== quote_scheduler = {mode} (separate section; do not add to another mode's numbers) =====")
+        parts.append("")
+        parts.append(render_markdown(run_dir, filter_run_data_by_scheduler(run_data, mode), results))
+    return "\n".join(parts)
 
 
 def main() -> None:
@@ -579,11 +782,13 @@ def main() -> None:
     skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     if skipped:
         print(f"[R20-DISCOVER] skipped non-order files: {skipped}")
+    if report["quote_scheduler"]["mixed"]:
+        print(f"[R20-QSCHED] WARNING: {report['quote_scheduler']['warning']}")
 
     out_json = args.out_json or (args.run_dir / "sensitivity.json")
     out_md = args.out_md or (args.run_dir / "sensitivity.md")
     out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
-    out_md.write_text(render_markdown(args.run_dir, run_data, report["submit_latency_ms_results"]), encoding="utf-8")
+    out_md.write_text(render_markdown_for_report(args.run_dir, run_data, report), encoding="utf-8")
     print(f"[*] wrote {out_json}")
     print(f"[*] wrote {out_md}")
 

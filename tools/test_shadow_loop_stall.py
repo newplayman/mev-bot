@@ -528,6 +528,7 @@ def test_quote_queue_depth_samples_bounded_and_summary_shape_unchanged(tmp_path)
         "schema_version", "stats", "block_time_table_entries", "block_time_table_source_counts",
         "last_market_refs", "gas_source", "median_gas_used", "run_mode", "run_id",
         "open_closing_watches_at_write_time", "tax_cache_missing_or_empty",
+        "quote_scheduler",  # R20-QSCHED: the one deliberate addition (reports stratify on it)
     }
     pipeline.close()
 

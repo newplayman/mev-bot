@@ -243,6 +243,24 @@ class ShadowOrder:
     # session quality one way or the other.
     warmup: bool = False
 
+    # R20-QSCHED: how long THIS order's quote task waited in the async quote
+    # queue (its own dequeue stamp minus its own enqueue stamp, ms). Pure
+    # observation, written under both quote schedulers. None (and the key is
+    # dropped from the JSON line, see to_json_line) when the order was quoted
+    # synchronously -- there was no queue.
+    quote_queue_wait_ms: Optional[float] = None
+
+    # R20-QSCHED: which quote scheduler produced this order ("fifo" |
+    # "priority"), and how many same-key signals were merged into this
+    # order's task (always 0 under fifo). Under "priority" only the signal
+    # with the largest excess_bps per (pool_cheap, pool_expensive, block) is
+    # quoted, so the excess distribution of priority orders is systematically
+    # higher than fifo's: never pool or directly compare the two modes' WIN
+    # rates / profits. Records written before this field carry neither key
+    # (readers treat a missing quote_scheduler as "fifo").
+    quote_scheduler: str = "fifo"
+    coalesced_count: int = 0
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see
@@ -265,6 +283,10 @@ class ShadowOrder:
             # rather than merely "these 4 keys are present but empty".
             for key in self._GOVERNOR_JSON_FIELDS:
                 payload.pop(key, None)
+        if payload.get("quote_queue_wait_ms") is None:
+            # R20-QSCHED: synchronous-path orders keep their pre-change JSON
+            # shape byte-for-byte (no queue => no wait to report).
+            payload.pop("quote_queue_wait_ms", None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 

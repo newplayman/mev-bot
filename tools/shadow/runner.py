@@ -261,6 +261,19 @@ def main() -> None:
                     help="R18-C2: number of background threads running the blocking eth_call quote "
                          "(ONLY the RPC call itself -- all pipeline-state mutation stays on this "
                          "process's own thread, see pipeline.py's pump_quote_results()).")
+    p.add_argument("--quote-scheduler", choices=["fifo", "priority"], default="fifo",
+                    help="R20-QSCHED: async quote queue policy. 'fifo' (default) = the pre-existing "
+                         "queue, unchanged. 'priority' = coalesce duplicate (pool_cheap, pool_expensive, "
+                         "trigger block) signals keeping the larger excess_bps (losers counted in "
+                         "signals_coalesced), serve the highest excess_bps first, and when full evict "
+                         "the lowest-priority task instead of rejecting the new one (counted in "
+                         "signals_dropped_queue_full + queue_evicted_low_priority). Quoting itself "
+                         "(eth_call) and RU accounting are unchanged. Needs async quoting.")
+    p.add_argument("--dropped-big-signal-bps", type=float, default=50.0,
+                    help="R20-QSCHED: a signal dropped as stale/queue_full/coalesced with gap_bps >= "
+                         "this is counted by reason in run_summary stats (dropped_big_signals_by_reason) "
+                         "and sampled into <--out's directory>/dropped_big_signals.jsonl (<=1 line per "
+                         "(pair, trigger block), <=20000 lines). Local only, both schedulers.")
     p.add_argument("--max-quote-lag-blocks", type=int, default=3,
                     help="R18-C2: at dequeue (or immediately, in --no-async-quoting mode), if "
                          "feed_head - signal.block exceeds this, the signal is dropped rather than "
@@ -479,6 +492,9 @@ def main() -> None:
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
+        quote_scheduler=args.quote_scheduler,
+        dropped_big_signal_bps=args.dropped_big_signal_bps,
+        dropped_big_signals_path=args.out.parent / "dropped_big_signals.jsonl",
         # R20-LOOPSTALL: tx-sender lookup + eth_gasPrice refresh off the event loop
         # (see PipelineConfig.async_side_http). No CLI flag: live-only, same requests/RU.
         async_side_http=True,
@@ -501,7 +517,8 @@ def main() -> None:
     print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
     print(f"[*] async_quoting={args.async_quoting} quote_worker_threads={args.quote_worker_threads} "
           f"quote_queue_maxsize={args.quote_queue_maxsize} max_quote_lag_blocks={args.max_quote_lag_blocks} "
-          f"signals_jsonl={signals_jsonl_path}")
+          f"signals_jsonl={signals_jsonl_path} quote_scheduler={args.quote_scheduler} "
+          f"dropped_big_signal_bps={args.dropped_big_signal_bps}")
     print(f"[*] ru_budget_per_hour={config.ru_budget_per_hour} ru_meter_out={ru_meter_out_path}")
 
     # R18-C6 wiring: OffsetChecker cross-checks the free RH sequencer feed's
