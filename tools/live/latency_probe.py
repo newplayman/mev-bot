@@ -378,20 +378,66 @@ class TransportResult:
     body: Optional[Dict[str, Any]]
     error: Optional[str]  # transport-level failure class name, never a URL/secret
     conn: str  # "new" | "reused"
-    conn_source: str = "heuristic"  # "urllib3_pool" (actual new-connection counter) | "fresh_session" | "heuristic"
+    conn_source: str = "heuristic"  # "urllib3_connect_counter" (real connect() counter) | "fresh_session" | "heuristic"
+
+
+class ConnCounter:
+    """Thread-safe count of sockets actually connect()ed by a session's pools."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._n = 0
+
+    def bump(self) -> None:
+        with self._lock:
+            self._n += 1
+
+    @property
+    def value(self) -> int:
+        with self._lock:
+            return self._n
 
 
 def _nodelay_adapter():
+    """Adapter factory: TCP_NODELAY + a connect() counter.
+
+    The counter lives in HTTP(S)Connection subclasses installed through the pool manager's
+    pool_classes_by_scheme (requests/urllib3 build the REAL pools, keyed by key_cert_reqs etc., via
+    that table -- so counting in the connection class is independent of which pool object is used;
+    reading PoolManager.connection_from_url() would return a different pool and always see 0)."""
     import requests
     from requests.adapters import HTTPAdapter
-    from urllib3.connection import HTTPConnection
+    from urllib3.connection import HTTPConnection, HTTPSConnection
+    from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
     class _NoDelayAdapter(HTTPAdapter):
+        def __init__(self, *a: Any, **k: Any) -> None:
+            self.conn_counter = ConnCounter()  # must exist before HTTPAdapter.__init__ builds the poolmanager
+            super().__init__(*a, **k)
+
         def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):  # type: ignore[override]
+            counter = self.conn_counter
             base = getattr(HTTPConnection, "default_socket_options", None) or getattr(HTTPConnection, "default_options", [])
-            opts = list(base) + [(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)]
-            pool_kwargs["socket_options"] = opts
+            pool_kwargs["socket_options"] = list(base) + [(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)]
+
+            class _CountingHTTP(HTTPConnection):
+                def connect(self) -> None:
+                    counter.bump()
+                    super().connect()
+
+            class _CountingHTTPS(HTTPSConnection):
+                def connect(self) -> None:
+                    counter.bump()
+                    super().connect()
+
+            class _PoolHTTP(HTTPConnectionPool):
+                ConnectionCls = _CountingHTTP
+
+            class _PoolHTTPS(HTTPSConnectionPool):
+                ConnectionCls = _CountingHTTPS
+
             super().init_poolmanager(connections, maxsize, block=block, **pool_kwargs)
+            self.poolmanager.pool_classes_by_scheme = {"http": _PoolHTTP, "https": _PoolHTTPS}
 
     return requests, _NoDelayAdapter
 
@@ -400,12 +446,14 @@ class HttpTransport:
     """JSON-RPC over a kept-alive requests.Session (TCP_NODELAY). fresh=True uses a
     throw-away session, i.e. a brand-new TCP+TLS connection, measured separately.
 
-    Connection type ("new"/"reused") is decided from urllib3's connection-pool counter
-    (HTTPConnectionPool.num_connections, read before/after each request: it increases iff the
-    pool really created a new socket, including a silent reconnect after the server dropped an
-    idle keep-alive). If the counter is unavailable we fall back to a first-request heuristic and
-    mark conn_source="heuristic". LIMITS: TLS session resumption is not distinguished, and a
-    failed request drops the session so the next one is (correctly) "new"."""
+    Connection type ("new"/"reused") comes from a counter bumped in connect() of our own
+    HTTP(S)Connection subclasses (installed on the session's pools by the adapter), read before and
+    after each request: it increases iff a socket was really connect()ed for that request, including
+    a silent reconnect after the server dropped an idle keep-alive, or a failed connect attempt.
+    conn_source="urllib3_connect_counter". If the counter is unavailable (foreign session object) we
+    fall back to a first-request heuristic and say so with conn_source="heuristic". LIMITS: TLS
+    session resumption is not distinguished from a full handshake; a request that fails drops the
+    long-lived session so the next one is (correctly) "new"."""
 
     def __init__(self, url: str, timeout: float = 5.0) -> None:
         self.url = url
@@ -424,8 +472,7 @@ class HttpTransport:
 
     def _pool_count(self, session: Any) -> Optional[int]:
         try:
-            pool = session.get_adapter(self.url).poolmanager.connection_from_url(self.url)
-            return int(pool.num_connections)
+            return int(session.get_adapter(self.url).conn_counter.value)
         except Exception:  # noqa: BLE001 -- counter unavailable => heuristic
             return None
 
@@ -435,7 +482,7 @@ class HttpTransport:
             return "new", "fresh_session"
         if before is None or after is None:
             return heuristic, "heuristic"
-        return ("new" if after > before else "reused"), "urllib3_pool"
+        return ("new" if after > before else "reused"), "urllib3_connect_counter"
 
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> TransportResult:
         if fresh:
@@ -739,6 +786,7 @@ class RecordWriter:
             os.makedirs(self.dir, mode=0o700, exist_ok=True)
             os.chmod(self.dir, 0o700)
         self.jsonl = self.dir / "records.jsonl"
+        self._tmp_seq = 0
 
     @staticmethod
     def _open(path: Path, flags: int) -> int:
@@ -755,10 +803,24 @@ class RecordWriter:
         return rec
 
     def write_json(self, name: str, obj: Any) -> None:
-        with os.fdopen(self._open(self.dir / name, os.O_TRUNC), "w", encoding="utf-8") as f:
-            f.write(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
+        """Atomic (tmp + rename), so a signal handler that re-writes stop.json while the main flow is
+        mid-write can never leave an interleaved/corrupt file. The file ends up 0600."""
+        self._tmp_seq += 1
+        tmp = self.dir / f".{name}.{os.getpid()}.{self._tmp_seq}.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.dir / name)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
 
 @dataclass
@@ -812,6 +874,12 @@ class Probe:
         self.unparsed_receipts: set = set()
         self.signals: List[str] = []
         self._signalled = False
+        self._finishing = False  # set once shutdown/finalize has begun: further signals are only recorded
+        self._finished = False
+        self._in_send = False  # critical section: from signing until the send record is persisted
+        self._outcome_in = False
+        self._abort_after_send = False  # 2nd signal arrived inside the critical section
+        self.in_flight: Optional[Dict[str, Any]] = None
         self.handshakes: List[Dict[str, Any]] = []
         self.warmup_rtt_ms: Optional[float] = None
         self.address = signer.address if signer is not None else (address or "0x" + "00" * 18 + "dead")
@@ -848,6 +916,7 @@ class Probe:
                 "n_attempts": self.n_sent, "spend_upper_bound_wei": self.spent_upper,
                 "mode": self.cfg.mode, "address": self.address, "finalize_error": self.finalize_errors[:5] or None,
                 "signals_received": list(self.signals),
+                "in_flight": self.in_flight,  # tx handed (or about to be handed) to the transport, outcome not yet persisted
             })
         except Exception:  # noqa: BLE001 -- never let scene-saving mask the stop itself
             log.error("could not write stop.json")
@@ -855,13 +924,24 @@ class Probe:
     def _on_signal(self, signum: int, frame: Any) -> None:
         """First SIGTERM/SIGINT: set stop (if none yet) and mark the run as signalled, which shortens
         finalize to a few seconds even if another stop reason was already set. Second signal: write
-        stop.json FIRST, then exit immediately (SystemExit 130)."""
+        stop.json FIRST, then exit (SystemExit 130) -- immediately if nothing is in flight, otherwise
+        right after the in-flight send has been charged, sent and recorded. run() catches the exit,
+        runs a short _finish (stop.json + summary.json) and re-raises."""
         try:
             name = signal.Signals(signum).name
         except ValueError:
             name = str(signum)
         self.signals.append(name)
-        if self._signalled:  # second signal: get out now, but keep the scene
+        if self._finishing:  # shutdown already in progress (short, bounded): just record it
+            return
+        if self._signalled and self._in_send:
+            # 2nd signal inside the send critical section: never abandon a send whose spend is not yet
+            # recorded. Flag it; _complete_send exits as soon as the send record is persisted.
+            self._abort_after_send = True
+            self.stop_detail = self.stop_detail or "second signal, exiting right after the in-flight send"
+            self._write_stop_json()
+            return
+        if self._signalled:  # second signal, nothing in flight: get out now, but keep the scene
             if self.stop_reason is None:
                 self.stop_reason = "signal_" + name
             self.stop_detail = self.stop_detail or "second signal, immediate exit"
@@ -958,18 +1038,41 @@ class Probe:
 
     # ---- one transaction ----
     def _do_send(self, conditional_options: Optional[Dict[str, Any]] = None) -> Tuple[SendOutcome, Optional[str]]:
+        """Charge-then-send: the worst-case cost and the attempt are booked (and in_flight persisted in
+        stop.json) BEFORE the transport is called, so no exit path can under-count a send."""
         live = self.cfg.mode == "live"
         tx_hash: Optional[str] = None
+        raw: Optional[bytes] = None
+        self._in_send = True
+        self._outcome_in = False
         if live:
             raw, tx_hash = self.signer.sign_self_transfer(self.nonce, self.fees[0], self.fees[1], self.cfg.gas_limit)
             self.feed.watcher.watch(tx_hash)
+        worst = self.plan.worst_cost_per_tx
+        self.n_sent += 1
+        self.spent_upper += worst  # conservative: rejected/ambiguous attempts count too
+        self.in_flight = {"seq": self.n_sent, "nonce": self.nonce, "tx_hash": tx_hash, "worst_wei": worst,
+                          "conditional": conditional_options is not None}
+        self._write_stop_json()
+        if live:
             outcome = self._send_raw(raw, conditional_options)
         else:
             outcome = self._simulate_send(conditional_options is not None)
+        self._outcome_in = True
         self._last_send_start = outcome.start_mono
-        self.n_sent += 1
-        self.spent_upper += self.plan.worst_cost_per_tx  # conservative: rejected/ambiguous attempts count too
         return outcome, tx_hash
+
+    def _complete_send(self) -> None:
+        """Called once the send outcome is persisted: clear in_flight, leave the critical section, and
+        honour a deferred second-signal exit."""
+        if not self._outcome_in:
+            return  # exception path: in_flight stays in stop.json as the truthful record
+        self.in_flight = None
+        self._in_send = False
+        self._outcome_in = False
+        self._write_stop_json()
+        if self._abort_after_send:
+            raise SystemExit(130)
 
     def _base_record(self, outcome: SendOutcome, tx_hash: Optional[str], seq: int) -> Dict[str, Any]:
         return {
@@ -1022,11 +1125,13 @@ class Probe:
             self.sent.append(rec)
             self.n_normal += 1
             self.nonce += 1
+            self._complete_send()
             return
         reason, detail = self._classify_failure(outcome)
         rec["failure"] = {"reason": reason, "detail": detail}
         self.writer.append("send_failed", **rec)
         self._stop(reason, detail)
+        self._complete_send()
 
     def _refresh_fees(self) -> None:
         r = self.reader
@@ -1062,40 +1167,12 @@ class Probe:
             block = _hex_int(self.reader.call("eth_blockNumber")) if live else 1000
             options = {"blockNumberMax": max(block - 10, 0)}  # always already in the past => can never hold
             outcome, tx_hash = self._do_send(options)
-            rec = self._base_record(outcome, tx_hash, self.n_sent)
-            rec.update(conditional=True, options=options)
-            match = None
-            unexpected_rejection = False
-            if outcome.transport_error or (outcome.http_status or 0) >= 500:
-                failure = True
-            elif outcome.rpc_error is not None:
-                match = match_expected_conditional_rejection(outcome.rpc_error)
-                failure = match is None  # ONLY the whitelisted "condition not met" rejection is expected
-                unexpected_rejection = failure
-            else:
-                failure = outcome.result is None and live  # neither result nor error: malformed
-            if failure:
-                reason, detail = self._classify_failure(outcome)
-                if unexpected_rejection and reason == "send_rejected":
-                    reason = "conditional_unexpected_rejection"
-                rec["failure"] = {"reason": reason, "detail": detail}
-                self.writer.append("conditional_failed", **rec)
-                self.cond_records.append(rec)
-                self._stop(reason, detail)
+            try:
+                proceed = self._conditional_outcome(outcome, tx_hash, options, live)
+            finally:
+                self._complete_send()
+            if not proceed:
                 break
-            if outcome.rpc_error is None and outcome.result is not None and live:
-                rec["outcome"] = "accepted_unexpectedly"
-                self.writer.append("conditional", **rec)
-                self.cond_records.append(rec)
-                self.nonce += 1
-                self.n_conditional += 1
-                self._stop("conditional_unexpectedly_accepted", "sequencer accepted an unsatisfiable condition")
-                break
-            rec["outcome"] = "rejected"
-            rec["rejection_match"] = match
-            self.writer.append("conditional", **rec)
-            self.cond_records.append(rec)
-            self.n_conditional += 1
             if live:
                 self._verify_nonce()
                 if self.stop_reason:
@@ -1105,6 +1182,44 @@ class Probe:
                 self.balance_after_cond = _hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
             except RpcError as ex:
                 self._stop("read_error", str(ex))
+
+    def _conditional_outcome(self, outcome: SendOutcome, tx_hash: Optional[str], options: Dict[str, Any], live: bool) -> bool:
+        """Record + classify one conditional attempt. Returns False when the phase must stop."""
+        rec = self._base_record(outcome, tx_hash, self.n_sent)
+        rec.update(conditional=True, options=options)
+        match = None
+        unexpected_rejection = False
+        if outcome.transport_error or (outcome.http_status or 0) >= 500:
+            failure = True
+        elif outcome.rpc_error is not None:
+            match = match_expected_conditional_rejection(outcome.rpc_error)
+            failure = match is None  # ONLY the whitelisted "condition not met" rejection is expected
+            unexpected_rejection = failure
+        else:
+            failure = outcome.result is None and live  # neither result nor error: malformed
+        if failure:
+            reason, detail = self._classify_failure(outcome)
+            if unexpected_rejection and reason == "send_rejected":
+                reason = "conditional_unexpected_rejection"
+            rec["failure"] = {"reason": reason, "detail": detail}
+            self.writer.append("conditional_failed", **rec)
+            self.cond_records.append(rec)
+            self._stop(reason, detail)
+            return False
+        if outcome.rpc_error is None and outcome.result is not None and live:
+            rec["outcome"] = "accepted_unexpectedly"
+            self.writer.append("conditional", **rec)
+            self.cond_records.append(rec)
+            self.nonce += 1
+            self.n_conditional += 1
+            self._stop("conditional_unexpectedly_accepted", "sequencer accepted an unsatisfiable condition")
+            return False
+        rec["outcome"] = "rejected"
+        rec["rejection_match"] = match
+        self.writer.append("conditional", **rec)
+        self.cond_records.append(rec)
+        self.n_conditional += 1
+        return True
 
     def _external_stop(self) -> Optional[str]:
         """Stop conditions that apply before the measurement window opens."""
@@ -1316,6 +1431,28 @@ class Probe:
         }
 
     def run(self) -> Dict[str, Any]:
+        """Runs the probe. A BaseException (second-signal SystemExit, KeyboardInterrupt, ...) never
+        skips the scene: stop.json + summary.json are written via a SHORT _finish, then it is re-raised."""
+        try:
+            return self._run_body()
+        except BaseException as ex:  # noqa: BLE001 -- re-raised below
+            if not self._finished:
+                self._finishing = True
+                self._signalled = True
+                self._in_send = False
+                if self.stop_reason is None:
+                    self._stop("aborted_" + type(ex).__name__)
+                try:
+                    finals = self._final_records({})
+                except Exception:  # noqa: BLE001
+                    finals = []
+                try:
+                    self._finish({}, finals)
+                except Exception:  # noqa: BLE001
+                    log.error("finish after abort failed")
+            raise
+
+    def _run_body(self) -> Dict[str, Any]:
         live = self.cfg.mode == "live"
         try:
             st = self._chain_state()
@@ -1330,6 +1467,7 @@ class Probe:
         if live:
             self.feed.start()
         extra: Dict[str, Any] = {}
+        fatal: Optional[BaseException] = None
         try:
             try:
                 self._handshake_phase()  # before the window; free (read-only)
@@ -1345,6 +1483,17 @@ class Probe:
                 self._stop("plan_error", str(ex))
             except Exception as ex:  # noqa: BLE001 -- stop + save scene; record the class only (never the message)
                 self._stop("unexpected_exception", type(ex).__name__)
+            except BaseException as ex:  # noqa: BLE001 -- e.g. SystemExit from a 2nd signal: finish briefly, then re-raise
+                fatal = ex
+                self._finishing = True
+                self._signalled = True
+                if self.stop_reason is None:
+                    self._stop("aborted_" + type(ex).__name__)
+            self._in_send = False
+            if self._abort_after_send and fatal is None:
+                fatal = SystemExit(130)
+                self._finishing = True
+                self._signalled = True
             if live:
                 try:
                     extra = self._finalize_live()
@@ -1362,10 +1511,14 @@ class Probe:
         except Exception as ex:  # noqa: BLE001 -- the scene (stop.json/summary) must still be written
             self.finalize_errors.append(type(ex).__name__)
             finals = []
-        return self._finish(extra, finals)
+        summary = self._finish(extra, finals)
+        if fatal is not None:
+            raise fatal
+        return summary
 
     def _finish(self, extra: Dict[str, Any], finals: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Always writes stop.json and summary.json, each step best-effort and independent."""
+        self._finishing = True
         self._write_stop_json()
         try:
             summary = self.summarize(finals, extra)
@@ -1387,6 +1540,7 @@ class Probe:
                 step()
             except Exception as ex:  # noqa: BLE001
                 log.error("output write failed: %s", type(ex).__name__)
+        self._finished = True
         return summary
 
 

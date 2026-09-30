@@ -1590,7 +1590,7 @@ def test_first_send_reported_separately_even_when_conditional(tmp_path: Path):
 
 
 class _Pool:
-    num_connections = 0
+    value = 0  # stands in for ConnCounter.value
 
 
 class _PoolSession:
@@ -1599,15 +1599,14 @@ class _PoolSession:
     def __init__(self, opens: List[bool]) -> None:
         self.pool = _Pool()
         self.opens = list(opens)
-        pm = type("PM", (), {"connection_from_url": lambda _s, url: self.pool})()
-        self._adapter = type("A", (), {"poolmanager": pm})()
+        self._adapter = type("A", (), {"conn_counter": self.pool})()
 
     def get_adapter(self, url):
         return self._adapter
 
     def post(self, url, **kw):
         if self.opens.pop(0):
-            self.pool.num_connections += 1  # pool really created a socket
+            self.pool.value += 1  # pool really created a socket
         return type("R", (), {"status_code": 200, "json": lambda _s: {"result": "0x1"}})()
 
     def close(self):
@@ -1620,7 +1619,7 @@ def test_connection_type_from_urllib3_pool_counter_not_heuristic(monkeypatch):
     monkeypatch.setattr(t, "_new_session", lambda: sess)
     res = [t.post({}) for _ in range(5)]
     assert [r.conn for r in res] == ["new", "reused", "reused", "new", "reused"]
-    assert {r.conn_source for r in res} == {"urllib3_pool"}
+    assert {r.conn_source for r in res} == {"urllib3_connect_counter"}
 
 
 def test_fresh_session_is_new_with_its_own_source(monkeypatch):
@@ -1647,13 +1646,13 @@ def test_connection_type_falls_back_to_heuristic_and_says_so(monkeypatch):
 def test_connect_failure_counts_as_new_connection(monkeypatch):
     class Boom(_PoolSession):
         def post(self, url, **kw):
-            self.pool.num_connections += 1  # socket created, then the request blew up
+            self.pool.value += 1  # socket created, then the request blew up
             raise TimeoutError("x")
 
     t = lp.HttpTransport("https://sequencer.invalid", 1.0)
     monkeypatch.setattr(t, "_new_session", lambda: Boom([]))
     r = t.post({})
-    assert r.error == "TimeoutError" and r.conn == "new" and r.conn_source == "urllib3_pool"
+    assert r.error == "TimeoutError" and r.conn == "new" and r.conn_source == "urllib3_connect_counter"
 
 
 def test_conn_source_recorded_in_records_and_summary(tmp_path: Path):
@@ -1667,7 +1666,7 @@ def test_conn_source_recorded_in_records_and_summary(tmp_path: Path):
 
 def test_docstring_states_pool_counter_method_and_limits():
     doc = lp.HttpTransport.__doc__
-    assert "num_connections" in doc and "LIMITS" in doc and "heuristic" in doc
+    assert "connect()" in doc and "LIMITS" in doc and "heuristic" in doc
 
 
 # ---- signals ----
@@ -1800,3 +1799,300 @@ def test_key_file_owned_by_someone_else_is_rejected(tmp_path: Path, monkeypatch)
     real_uid = os.getuid()
     monkeypatch.setattr(lp.os, "getuid", lambda: real_uid + 1)
     assert any("not owned" in p for p in lp.check_key_file_perms(str(kf)))
+
+
+# ===========================================================================
+# Review round 4: no under-counted sends on abort; real connect() counter
+# ===========================================================================
+import shutil  # noqa: E402
+import ssl  # noqa: E402
+import subprocess  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
+
+
+def _read_stop(e: Env) -> Dict[str, Any]:
+    return json.loads(Path(e.cfg.out_dir, "stop.json").read_text())
+
+
+def test_charge_then_send_books_spend_and_in_flight_before_the_transport_is_called(tmp_path: Path):
+    e = make(tmp_path, max_txs=3)
+    snaps: List[Dict[str, Any]] = []
+
+    def script(idx, payload, t):
+        snaps.append(_read_stop(e))  # what a crash at this exact moment would leave behind
+        return None
+
+    e.transport.script = script
+    e.probe.run()
+    for i, st in enumerate(snaps, start=1):
+        assert st["n_attempts"] == i and st["spend_upper_bound_wei"] == i * WORST
+        fl = st["in_flight"]
+        assert fl["seq"] == i and fl["nonce"] == 7 + i - 1 and fl["worst_wei"] == WORST and fl["conditional"] is False
+        assert fl["tx_hash"].startswith("0x") and len(fl["tx_hash"]) == 66
+    assert _read_stop(e)["in_flight"] is None  # cleared once the outcomes were persisted
+
+
+def test_two_sigints_mid_send_cover_every_send_that_reached_the_transport(tmp_path: Path):
+    e = make(tmp_path, max_txs=50)
+
+    def script(idx, payload, t):
+        if idx == 2:
+            e.probe._on_signal(signal.SIGINT, None)
+            e.probe._on_signal(signal.SIGINT, None)  # second Ctrl-C while the send is in flight
+        return None
+
+    e.transport.script = script
+    with pytest.raises(SystemExit) as ei:
+        e.probe.run()
+    assert ei.value.code == 130
+    handed = len(e.transport.calls)
+    assert handed == 2  # the in-flight send was allowed to finish and was not abandoned
+    stop = _read_stop(e)
+    assert stop["n_attempts"] == handed and stop["spend_upper_bound_wei"] == handed * WORST
+    assert stop["in_flight"] is None and stop["reason"] == "signal_SIGINT" and stop["signals_received"] == ["SIGINT", "SIGINT"]
+    summ = json.loads(Path(e.cfg.out_dir, "summary.json").read_text())  # summary exists too
+    assert summ["n_attempts"] == handed and summ["spend_upper_bound_wei"] == handed * WORST and summ["n_sent_normal"] == 2
+    assert summ["receipts_found"] == 2  # the short finalize still ran its read-only receipt pass before re-raising
+    assert [r["kind"] for r in records(e)].count("send") == 2  # the in-flight send's record was persisted
+
+
+def test_two_sigints_mid_conditional_send(tmp_path: Path):
+    e = make(tmp_path, max_txs=10, conditional_tests=2,
+             script=lambda i, p, t: (e.probe._on_signal(signal.SIGTERM, None), e.probe._on_signal(signal.SIGTERM, None), None)[-1] if i == 1 else None)
+    with pytest.raises(SystemExit):
+        e.probe.run()
+    stop = _read_stop(e)
+    assert len(e.transport.calls) == 1 == stop["n_attempts"] and stop["spend_upper_bound_wei"] == WORST
+    assert stop["in_flight"] is None and Path(e.cfg.out_dir, "summary.json").exists()
+    assert [r["kind"] for r in records(e)].count("conditional") == 1
+    # the deferred exit happens right after the send record: no post-send nonce verification read was issued
+    assert e.chain.read_calls.count("eth_getTransactionCount") == 4  # preflight latest+pending, finalize latest+pending
+
+
+@pytest.mark.parametrize("exc,reason", [(KeyboardInterrupt, "aborted_KeyboardInterrupt"), (SystemExit, "aborted_SystemExit")])
+def test_baseexception_inside_transport_keeps_in_flight_and_writes_scene(tmp_path: Path, exc, reason: str):
+    def script(idx, payload, t):
+        if idx == 2:
+            raise exc()
+        return None
+
+    e = make(tmp_path, max_txs=50, script=script)
+    with pytest.raises(exc):
+        e.probe.run()
+    stop = _read_stop(e)
+    assert stop["reason"] == reason and stop["n_attempts"] == 2 and stop["spend_upper_bound_wei"] == 2 * WORST
+    fl = stop["in_flight"]  # outcome unknown => recorded truthfully, not cleared
+    assert fl and fl["seq"] == 2 and fl["nonce"] == 8 and fl["worst_wei"] == WORST
+    summ = json.loads(Path(e.cfg.out_dir, "summary.json").read_text())
+    assert summ["n_attempts"] == 2 and summ["spend_upper_bound_wei"] == 2 * WORST and summ["stop_reason"] == reason
+
+
+def test_second_signal_outside_a_send_still_writes_stop_and_summary(tmp_path: Path):
+    e = make(tmp_path, max_txs=3, chain=FakeChain(no_receipts=True), handshake_probes=0)
+    orig = e.read_transport.post
+    fired: List[int] = []
+
+    def post(payload, fresh=False):
+        if payload["method"] == "eth_getTransactionReceipt" and not fired:
+            fired.append(1)
+            e.probe._on_signal(signal.SIGTERM, None)
+            e.probe._on_signal(signal.SIGTERM, None)  # raises SystemExit in the middle of finalize
+        return orig(payload, fresh=fresh)
+
+    e.read_transport.post = post
+    with pytest.raises(SystemExit) as ei:
+        e.probe.run()
+    assert ei.value.code == 130
+    stop = _read_stop(e)
+    assert stop["n_attempts"] == 3 and stop["spend_upper_bound_wei"] == 3 * WORST and stop["in_flight"] is None
+    summ = json.loads(Path(e.cfg.out_dir, "summary.json").read_text())
+    assert summ["n_attempts"] == 3 and summ["n_sent_normal"] == 3
+
+
+def test_signals_during_shutdown_are_only_recorded(tmp_path: Path):
+    e = make(tmp_path)
+    e.probe._finishing = True
+    e.probe._signalled = True
+    e.probe._on_signal(signal.SIGINT, None)  # must not raise
+    assert e.probe.signals == ["SIGINT"]
+
+
+def test_deferred_abort_flag_only_when_in_send_and_already_signalled(tmp_path: Path):
+    e = make(tmp_path)
+    e.probe._in_send = True
+    e.probe._on_signal(signal.SIGINT, None)  # first signal: never aborts
+    assert not e.probe._abort_after_send
+    e.probe._on_signal(signal.SIGINT, None)  # second, in critical section: deferred
+    assert e.probe._abort_after_send
+
+
+def test_stop_json_rewrite_is_atomic_and_leaves_no_tmp_files(tmp_path: Path):
+    e = make(tmp_path, max_txs=3)
+    e.probe.run()
+    assert [p.name for p in Path(e.cfg.out_dir).iterdir() if p.name.endswith(".tmp")] == []
+    assert stat.S_IMODE(Path(e.cfg.out_dir, "stop.json").stat().st_mode) == 0o600
+
+
+# ---- real HTTPS loopback: the connect() counter sees the pool requests really uses ----
+@pytest.fixture
+def tls_server(tmp_path: Path):
+    openssl = shutil.which("openssl")
+    if not openssl:
+        pytest.skip("openssl CLI not available")
+    crt, key = tmp_path / "t.crt", tmp_path / "t.key"  # throw-away TLS test cert, unrelated to any wallet key
+    r = subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(crt),
+                        "-days", "1", "-subj", "/CN=localhost"], capture_output=True)
+    if r.returncode != 0:
+        pytest.skip("openssl could not generate a test certificate")
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # keep-alive
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            self.rfile.read(n)
+            body = b'{"jsonrpc":"2.0","id":1,"result":"0x1237"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()  # NOTE: no "Connection: close" header, even when we then drop the socket
+            self.wfile.write(body)
+            if self.server.drop_after_response:
+                self.server.drop_after_response = False
+                self.close_connection = True  # server-side idle drop: socket closed without telling the client
+
+        def log_message(self, *a):
+            pass
+
+    class S(ThreadingHTTPServer):
+        daemon_threads = True
+        accepts = 0
+        drop_after_response = False
+
+        def get_request(self):
+            conn = super().get_request()
+            self.accepts += 1
+            return conn
+
+    srv = S(("127.0.0.1", 0), H)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(str(crt), str(key))
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+def _insecure_transport(srv) -> "lp.HttpTransport":
+    pytest.importorskip("requests")
+    import urllib3
+
+    urllib3.disable_warnings()
+    t = lp.HttpTransport(f"https://127.0.0.1:{srv.server_address[1]}", 5.0)
+    orig = t._new_session
+
+    def insecure():
+        s = orig()
+        s.verify = False  # TEST ONLY: self-signed loopback cert; production sessions keep verification on
+        return s
+
+    t._new_session = insecure  # type: ignore[assignment]
+    return t
+
+
+def test_real_https_loopback_new_then_reused_then_new_after_server_drop(tls_server):
+    t = _insecure_transport(tls_server)
+    r1, r2 = t.post({"method": "eth_chainId"}), t.post({"method": "eth_chainId"})
+    assert r1.error is None and r1.body["result"] == "0x1237" and r1.http_status == 200
+    assert (r1.conn, r2.conn) == ("new", "reused")
+    assert {r1.conn_source, r2.conn_source} == {"urllib3_connect_counter"}
+    assert tls_server.accepts == 1  # the second request really rode the same socket
+
+    tls_server.drop_after_response = True
+    r3 = t.post({"method": "eth_chainId"})  # served on the old socket, then the server drops it
+    assert r3.conn == "reused" and r3.error is None
+    time.sleep(0.3)  # let the FIN arrive
+    r4 = t.post({"method": "eth_chainId"})
+    r5 = t.post({"method": "eth_chainId"})
+    assert (r4.conn, r5.conn) == ("new", "reused") and r4.error is None
+    assert r4.conn_source == r5.conn_source == "urllib3_connect_counter"
+    assert tls_server.accepts == 2
+    # the counter equals what the server really accepted (regression: the old pool lookup always read 0)
+    assert t._session.get_adapter(t.url).conn_counter.value == tls_server.accepts == 2
+
+
+def test_real_https_loopback_fresh_session_and_counts(tls_server):
+    t = _insecure_transport(tls_server)
+    t.post({})
+    f = t.post({}, fresh=True)
+    assert f.conn == "new" and f.conn_source == "fresh_session" and f.error is None
+    assert tls_server.accepts == 2
+    assert t.post({}).conn == "reused"  # long-lived session untouched by the fresh one
+    assert tls_server.accepts == 2
+
+
+def test_real_https_loopback_probe_records_connection_types(tls_server, tmp_path: Path):
+    """The Reader/handshake path on a real socket: every fresh handshake is a real new connection."""
+    t = _insecure_transport(tls_server)
+    rd = lp.Reader(t)
+    assert rd.call("eth_chainId") == "0x1237"
+    before = tls_server.accepts
+    for _ in range(3):
+        rd.call("eth_chainId", fresh=True)
+    assert tls_server.accepts == before + 3
+
+
+def test_real_connect_failure_is_new_with_counter_source():
+    pytest.importorskip("requests")
+    import socket as _s
+
+    sk = _s.socket()
+    sk.bind(("127.0.0.1", 0))
+    port = sk.getsockname()[1]
+    sk.close()  # nothing listens here now
+    t = lp.HttpTransport(f"https://127.0.0.1:{port}", 1.0)
+    r = t.post({})
+    assert r.error and r.conn == "new" and r.conn_source == "urllib3_connect_counter"
+    assert t._session is None  # dropped so the next attempt reconnects
+
+
+def test_adapter_installs_counting_connection_classes():
+    pytest.importorskip("requests")
+    requests, cls = lp._nodelay_adapter()
+    a = cls()
+    pools = a.poolmanager.pool_classes_by_scheme
+    assert pools["https"].ConnectionCls.__name__ == "_CountingHTTPS" and pools["http"].ConnectionCls.__name__ == "_CountingHTTP"
+    assert a.conn_counter.value == 0
+
+
+def test_real_plain_http_loopback_counter_covers_http_scheme_too():
+    pytest.importorskip("requests")
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            body = b'{"result":"0x1"}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        t = lp.HttpTransport(f"http://127.0.0.1:{srv.server_address[1]}", 3.0)
+        a, b = t.post({}), t.post({})
+        assert (a.conn, b.conn) == ("new", "reused") and a.conn_source == "urllib3_connect_counter"
+    finally:
+        srv.shutdown()
+        srv.server_close()
