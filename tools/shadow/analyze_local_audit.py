@@ -58,27 +58,73 @@ def compute_wilson_lower_bound(k: int, n: int, confidence: float = 0.95) -> floa
     return max(0.0, min(1.0, lower))
 
 
+POSITIVE_NET_USD = 0.10  # an on-chain net >= this counts as a "positive sample" for the recall gate
+MIN_POSITIVE_SAMPLES = 30
+
+
+def _num(v: Any) -> Optional[float]:
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def local_margin_usd(row: Dict[str, Any], m_abs: float, m_bps: float) -> float:
+    """Additive margin = max(m_abs, m_bps/1e4 * size_usd), with size_usd the row's
+    USD notional (the audit row's `size_usd`: the LOCAL best size, falling back to
+    the on-chain size) -- NOT the gross profit and NOT raw token units."""
+    size_usd = _num(row.get("size_usd"))
+    if size_usd is None:
+        size_usd = _num(row.get("local_best_size_usd")) or _num(row.get("onchain_size_usd")) or 0.0
+    return max(m_abs, (m_bps / 10000.0) * size_usd)
+
+
+def local_decision(row: Dict[str, Any], m_abs: float, m_bps: float, min_net_profit_usd: float) -> Tuple[bool, str]:
+    """(pass, kind). kind: 'positive' (local trusted, net >= threshold - margin),
+    'negative' (local trusted, would drop), 'untrusted' (local_ok False -> PASS,
+    per the design doc: an untrusted pool is never dropped), 'untrusted_no_net'
+    (local ok but no net figure -> PASS)."""
+    if not bool(row.get("local_ok")):
+        return True, "untrusted"
+    net = _num(row.get("local_best_net_usd"))
+    if net is None:
+        return True, "untrusted_no_net"
+    thr = min_net_profit_usd - local_margin_usd(row, m_abs, m_bps)
+    return (net >= thr), ("positive" if net >= thr else "negative")
+
+
+def _pct(values: Sequence[float], p: float) -> Optional[float]:
+    return compute_percentiles(values, [p])[p] if values else None
+
+
+def _r(v: Optional[float], nd: int = 4) -> Optional[float]:
+    return None if v is None else round(v, nd)
+
+
 def parse_audit_file(
     file_path: Path,
     m_abs: float = 0.0,
     m_bps: float = 0.0,
     min_net_profit_usd: float = 0.0,
+    total_signals: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Reads local_audit.jsonl and computes stratified evaluation metrics."""
+    """Reads local_audit.jsonl and computes stratified evaluation metrics.
+
+    Denominators (per stratum, all explicit in the output): rows = every audit
+    row (= every signal that was really quoted on-chain, ok or not);
+    local_ok_rows; untrusted_rows; onchain_ok_rows. Pass rate = local passes /
+    rows, with untrusted rows counted as PASS. Delta percentiles use only rows
+    with a computed delta (local_ok AND onchain_ok AND the on-chain (dir,size)
+    point available locally); latency percentiles use only local_ok rows.
+    `total_signals` (optional, e.g. stats.signals_detected) is echoed so the
+    audited fraction of all signals is visible -- the audit file itself only
+    ever contains signals that reached the quote queue."""
     if not file_path.exists():
         raise FileNotFoundError(f"Audit file not found: {file_path}")
 
-    # Stratified collections: key -> list of record dicts
-    # Stratum keys: "ALL", pool_type (e.g. "v3/v3", "v3/v4"), "hooked", "ex_hook"
-    records_by_stratum: Dict[str, List[Dict[str, Any]]] = {
-        "ALL": [],
-        "hooked": [],
-        "ex_hook": [],
-    }
-
-    reason_counts: Dict[str, int] = {}
+    records_by_stratum: Dict[str, List[Dict[str, Any]]] = {"ALL": [], "hooked": [], "ex_hook": []}
     total_lines = 0
-
+    bad_lines = 0
     with open(file_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -87,124 +133,131 @@ def parse_audit_file(
             try:
                 rec = json.loads(line)
             except json.JSONDecodeError:
+                bad_lines += 1
+                continue
+            if not isinstance(rec, dict):
+                bad_lines += 1
                 continue
             total_lines += 1
-
             records_by_stratum["ALL"].append(rec)
-            is_hooked = bool(rec.get("is_hooked"))
-            if is_hooked:
-                records_by_stratum["hooked"].append(rec)
-            else:
-                records_by_stratum["ex_hook"].append(rec)
-
+            records_by_stratum["hooked" if rec.get("is_hooked") else "ex_hook"].append(rec)
             ptype = str(rec.get("pool_type") or "unknown").lower()
-            if ptype not in records_by_stratum:
-                records_by_stratum[ptype] = []
-            records_by_stratum[ptype].append(rec)
-
-            loc_reason = str(rec.get("local_reason") or "OK")
-            reason_counts[loc_reason] = reason_counts.get(loc_reason, 0) + 1
+            records_by_stratum.setdefault(ptype, []).append(rec)
 
     strata_results: Dict[str, Any] = {}
-
     for stratum_name, recs in records_by_stratum.items():
-        if not recs and stratum_name not in ("ALL", "hooked", "ex_hook"):
-            continue
-
         n_total = len(recs)
-        delta_gross_bps_vals: List[float] = []
-        delta_gross_usd_vals: List[float] = []
+        delta_bps_vals: List[float] = []
+        delta_usd_vals: List[float] = []
         latency_vals: List[float] = []
-
+        local_ok_rows = untrusted_rows = onchain_ok_rows = 0
         local_pass_count = 0
-        pos_samples = 0
-        pos_recalled = 0
+        decision_counts: Dict[str, int] = {}
+        local_reasons: Dict[str, int] = {}
+        pos_samples = pos_recalled = pos_recalled_by_local = 0
+        pos_net_total = pos_net_recalled = 0.0
 
         for r in recs:
-            # 1. Latency
-            lat = r.get("local_latency_ms")
-            if lat is not None:
-                latency_vals.append(float(lat))
-
-            # 2. Delta gross
-            dg_bps = r.get("delta_gross_bps")
-            if dg_bps is not None:
-                delta_gross_bps_vals.append(float(dg_bps))
-            dg_usd = r.get("delta_gross_usd")
-            if dg_usd is not None:
-                delta_gross_usd_vals.append(float(dg_usd))
-
-            # 3. Additive margin & local pass decision
-            # margin = max(m_abs_usd, m_bps * size_usd)
-            onchain_size_usd = r.get("onchain_gross_usd") or 0.0  # fallback approximate
-            local_best_size = r.get("local_best_size") or 0.0
-            margin = max(m_abs, (m_bps / 10000.0) * float(onchain_size_usd or local_best_size or 0.0))
-            threshold_with_margin = min_net_profit_usd - margin
-
             loc_ok = bool(r.get("local_ok"))
-            loc_net = r.get("local_best_net_usd")
-            is_local_positive = (loc_ok and loc_net is not None and float(loc_net) >= threshold_with_margin)
-            if is_local_positive:
-                local_pass_count += 1
+            onc_ok = bool(r.get("onchain_ok"))
+            local_ok_rows += loc_ok
+            untrusted_rows += (not loc_ok)
+            onchain_ok_rows += onc_ok
+            reason = "OK" if loc_ok else str(r.get("local_reason") or "UNKNOWN")
+            local_reasons[reason] = local_reasons.get(reason, 0) + 1
 
-            # 4. Recall on positive samples (onchain_net_usd >= $0.10)
-            onchain_net = r.get("onchain_net_usd")
-            if onchain_net is not None and float(onchain_net) >= 0.10:
+            if loc_ok:
+                lat = _num(r.get("local_latency_ms"))
+                if lat is not None:
+                    latency_vals.append(lat)
+            if loc_ok and onc_ok:
+                dg_bps, dg_usd = _num(r.get("delta_gross_bps")), _num(r.get("delta_gross_usd"))
+                if dg_bps is not None:
+                    delta_bps_vals.append(dg_bps)
+                if dg_usd is not None:
+                    delta_usd_vals.append(dg_usd)
+
+            passed, kind = local_decision(r, m_abs, m_bps, min_net_profit_usd)
+            decision_counts[kind] = decision_counts.get(kind, 0) + 1
+            local_pass_count += passed
+
+            onchain_net = _num(r.get("onchain_net_usd"))
+            if onc_ok and onchain_net is not None and onchain_net >= POSITIVE_NET_USD:
                 pos_samples += 1
-                if is_local_positive:
+                pos_net_total += onchain_net
+                if passed:
                     pos_recalled += 1
+                    pos_net_recalled += onchain_net
+                    if kind == "positive":
+                        pos_recalled_by_local += 1
 
-        bps_pcts = compute_percentiles(delta_gross_bps_vals, [50.0, 90.0, 99.0])
-        usd_pcts = compute_percentiles(delta_gross_usd_vals, [99.0])
-        lat_pcts = compute_percentiles(latency_vals, [50.0, 99.0])
+        bps99 = _pct(delta_bps_vals, 99.0)
+        usd99 = _pct(delta_usd_vals, 99.0)
+        lat99 = _pct(latency_vals, 99.0)
+        pass_rate = (local_pass_count / n_total) if n_total else None
+        recall = (pos_recalled / pos_samples) if pos_samples else None
+        wilson = compute_wilson_lower_bound(pos_recalled, pos_samples) if pos_samples else None
 
-        pass_rate = (local_pass_count / n_total) if n_total > 0 else 0.0
-        recall = (pos_recalled / pos_samples) if pos_samples > 0 else 0.0
-        wilson_lower = compute_wilson_lower_bound(pos_recalled, pos_samples)
-
-        # Gate threshold checks
-        g2_pass = (bps_pcts.get(99.0, 0.0) <= 3.0 and usd_pcts.get(99.0, 0.0) <= 0.03)
-        g3_pass = (recall >= 0.95 and wilson_lower >= 0.90) if pos_samples >= 30 else False
-        g6_pass = (pass_rate <= 0.08)
-        g7_pass = (lat_pcts.get(99.0, 0.0) <= 5.0)
-
-        if pos_samples < 30:
+        g2 = None if bps99 is None or usd99 is None else (bps99 <= 3.0 and usd99 <= 0.03)
+        g3 = None if not pos_samples else (recall >= 0.95 and wilson >= 0.90)
+        g6 = None if pass_rate is None else (pass_rate <= 0.08)
+        g7 = None if lat99 is None else (lat99 <= 5.0)
+        if pos_samples < MIN_POSITIVE_SAMPLES:
             verdict = "INSUFFICIENT_SAMPLES"
-        elif g2_pass and g3_pass and g6_pass and g7_pass:
+        elif g2 is True and g3 is True and g6 is True and g7 is True:
             verdict = "PASS"
-        else:
+        else:  # a gate that could not be evaluated (None) is not a pass
             verdict = "FAIL"
 
+        bps = compute_percentiles(delta_bps_vals, [50.0, 90.0, 99.0]) if delta_bps_vals else {}
+        lat = compute_percentiles(latency_vals, [50.0, 99.0]) if latency_vals else {}
         strata_results[stratum_name] = {
             "total_rows": n_total,
-            "delta_gross_sample_count": len(delta_gross_bps_vals),
-            "delta_gross_bps_p50": round(bps_pcts.get(50.0, 0.0), 4),
-            "delta_gross_bps_p90": round(bps_pcts.get(90.0, 0.0), 4),
-            "delta_gross_bps_p99": round(bps_pcts.get(99.0, 0.0), 4),
-            "delta_gross_usd_p99": round(usd_pcts.get(99.0, 0.0), 4),
+            "denominators": {
+                "rows": n_total, "local_ok_rows": local_ok_rows, "untrusted_rows": untrusted_rows,
+                "onchain_ok_rows": onchain_ok_rows, "delta_rows": len(delta_bps_vals),
+                "latency_rows": len(latency_vals),
+            },
+            "local_reason_counts": dict(sorted(local_reasons.items(), key=lambda kv: -kv[1])),
+            "decision_counts": decision_counts,
+            "delta_gross_sample_count": len(delta_bps_vals),
+            "delta_gross_bps_p50": _r(bps.get(50.0)),
+            "delta_gross_bps_p90": _r(bps.get(90.0)),
+            "delta_gross_bps_p99": _r(bps99),
+            "delta_gross_usd_p99": _r(usd99),
             "pos_samples_n": pos_samples,
             "pos_recalled_k": pos_recalled,
-            "recall": round(recall, 4),
-            "wilson_95_lower": round(wilson_lower, 4),
-            "pass_rate": round(pass_rate, 4),
+            "pos_recalled_by_local_trusted_k": pos_recalled_by_local,
+            "recall": _r(recall),
+            "value_weighted_recall": _r(pos_net_recalled / pos_net_total) if pos_net_total > 0 else None,
+            "wilson_95_lower": _r(wilson),
+            "pass_rate": _r(pass_rate),
             "local_pass_count": local_pass_count,
-            "latency_ms_p50": round(lat_pcts.get(50.0, 0.0), 4),
-            "latency_ms_p99": round(lat_pcts.get(99.0, 0.0), 4),
-            "g2_delta_gross_pass": g2_pass,
-            "g3_recall_pass": g3_pass,
-            "g6_pass_rate_pass": g6_pass,
-            "g7_latency_pass": g7_pass,
+            "latency_ms_p50": _r(lat.get(50.0)),
+            "latency_ms_p99": _r(lat99),
+            "g2_delta_gross_pass": g2,
+            "g3_recall_pass": g3,
+            "g6_pass_rate_pass": g6,
+            "g7_latency_pass": g7,
             "verdict": verdict,
         }
 
     return {
         "total_lines": total_lines,
+        "bad_lines": bad_lines,
+        "total_signals": total_signals,
+        "audited_fraction_of_signals": (total_lines / total_signals) if total_signals else None,
         "m_abs": m_abs,
         "m_bps": m_bps,
         "min_net_profit_usd": min_net_profit_usd,
-        "reason_counts": reason_counts,
+        "positive_net_usd": POSITIVE_NET_USD,
+        "reason_counts": strata_results["ALL"]["local_reason_counts"],
         "strata": strata_results,
     }
+
+
+def _fmt(v: Optional[float], spec: str) -> str:
+    return "N/A" if v is None else format(v, spec)
 
 
 def render_markdown_report(report_data: Dict[str, Any]) -> str:
@@ -212,60 +265,58 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
     lines: List[str] = [
         "# 本地预筛校准分析报告 (Local Prescreen Audit Report)",
         "",
-        f"- **总分析信号数**: {report_data['total_lines']}",
-        f"- **加性余量参数**: `m_abs` = ${report_data['m_abs']:.4f}, `m_bps` = {report_data['m_bps']:.2f} bps",
-        f"- **净利判定阈值**: `min_net_profit_usd` = ${report_data['min_net_profit_usd']:.4f}",
+        f"- **审计行数 (= 实际送 eth_call 的信号)**: {report_data['total_lines']}"
+        + (f" / 全部信号 {report_data['total_signals']} ({report_data['audited_fraction_of_signals'] * 100:.2f}%)"
+           if report_data.get("total_signals") else ""),
+        f"- **加性余量参数**: `m_abs` = ${report_data['m_abs']:.4f}, `m_bps` = {report_data['m_bps']:.2f} bps"
+        " (margin = max(m_abs, m_bps/1e4 x size_usd))",
+        f"- **净利判定阈值**: `min_net_profit_usd` = ${report_data['min_net_profit_usd']:.4f}；"
+        "本地不可信(local_ok=false)一律按放行计",
         "",
         "## 1. 门槛判定标准 (Gate Thresholds)",
         "",
         "| 门槛 | 指标 | 要求 |",
         "|---|---|---|",
-        "| **G2** | 毛利误差 \\|Δgross\\| | p99 ≤ 3.0 bps 且 p99 ≤ $0.03 |",
+        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行) | p99 ≤ 3.0 bps 且 p99 ≤ $0.03 |",
         "| **G3** | 链上净利 ≥ $0.10 召回率 | Recall ≥ 95.0%，Wilson 95% 下界 ≥ 90.0% |",
-        "| **G6** | 放行率 (本地判正比例) | Pass Rate ≤ 8.0% |",
-        "| **G7** | 本地估算耗时 | p99 ≤ 5.0 ms |",
-        "| **样本量** | 正样本不足规则 | 若链上净利 ≥ $0.10 样本数 n < 30，不下结论 (标记 `INSUFFICIENT_SAMPLES`) |",
+        "| **G6** | 放行率 (分母 = 全部审计行，不可信计放行) | Pass Rate ≤ 8.0% |",
+        "| **G7** | 本地估算耗时 (仅 local_ok 行) | p99 ≤ 5.0 ms |",
+        f"| **样本量** | 正样本不足规则 | 链上净利 ≥ $0.10 样本数 n < {MIN_POSITIVE_SAMPLES} 不下结论 (`INSUFFICIENT_SAMPLES`) |",
         "",
         "## 2. 各层统计与判定结果 (Stratified Results)",
         "",
-        "| 池类型/分层 | 样本数 | |Δgross| p50 (bps) | |Δgross| p99 (bps) | |Δgross| p99 ($) | 正样本 n | 召回率 | Wilson下界 | 放行率 | 耗时 p99 (ms) | 最终裁决 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 分层 | 行数 | local_ok | 不可信 | 链上ok | Δ样本 | Δgross p50 (bps) | p99 (bps) | p99 ($) | 正样本 n | 召回率 | Wilson下界 | 放行率 | 耗时 p99 (ms) | 裁决 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-
-    # Order strata: ALL first, then hooked / ex_hook, then alphabetical
     strata = report_data.get("strata", {})
-    ordered_keys = ["ALL", "ex_hook", "hooked"] + sorted([k for k in strata.keys() if k not in ("ALL", "ex_hook", "hooked")])
-
+    ordered_keys = ["ALL", "ex_hook", "hooked"] + sorted([k for k in strata if k not in ("ALL", "ex_hook", "hooked")])
     for key in ordered_keys:
         if key not in strata:
             continue
         s = strata[key]
+        d = s["denominators"]
         n_pos = s["pos_samples_n"]
-        recall_str = f"{s['recall'] * 100:.1f}% ({s['pos_recalled_k']}/{n_pos})" if n_pos > 0 else "N/A"
-        wilson_str = f"{s['wilson_95_lower'] * 100:.1f}%" if n_pos > 0 else "N/A"
-        pass_rate_str = f"{s['pass_rate'] * 100:.2f}%"
-        verdict = s["verdict"]
-
+        recall_str = f"{s['recall'] * 100:.1f}% ({s['pos_recalled_k']}/{n_pos})" if n_pos else "N/A"
+        wilson_str = f"{s['wilson_95_lower'] * 100:.1f}%" if n_pos else "N/A"
+        pass_str = "N/A" if s["pass_rate"] is None else f"{s['pass_rate'] * 100:.2f}% ({s['local_pass_count']}/{d['rows']})"
         lines.append(
-            f"| `{key}` | {s['total_rows']} | {s['delta_gross_bps_p50']:.2f} | "
-            f"{s['delta_gross_bps_p99']:.2f} | ${s['delta_gross_usd_p99']:.4f} | "
-            f"{n_pos} | {recall_str} | {wilson_str} | {pass_rate_str} | "
-            f"{s['latency_ms_p99']:.2f} | **{verdict}** |"
+            f"| `{key}` | {d['rows']} | {d['local_ok_rows']} | {d['untrusted_rows']} | {d['onchain_ok_rows']} | "
+            f"{d['delta_rows']} | {_fmt(s['delta_gross_bps_p50'], '.2f')} | {_fmt(s['delta_gross_bps_p99'], '.2f')} | "
+            f"{_fmt(s['delta_gross_usd_p99'], '.4f')} | {n_pos} | {recall_str} | {wilson_str} | {pass_str} | "
+            f"{_fmt(s['latency_ms_p99'], '.2f')} | **{s['verdict']}** |"
         )
 
     lines.extend([
         "",
-        "## 3. 本地无法估算原因分布 (Local Quote Ineligible Reasons)",
+        "## 3. 本地无法估算原因分布 (全部审计行为分母)",
         "",
         "| 原因码 | 出现次数 | 占比 |",
         "|---|---|---|",
     ])
-
     reasons = report_data.get("reason_counts", {})
-    total_lines = report_data.get("total_lines", 1) or 1
+    denom = report_data.get("total_lines", 0) or 1
     for rcode, cnt in sorted(reasons.items(), key=lambda x: x[1], reverse=True):
-        lines.append(f"| `{rcode}` | {cnt} | {cnt / total_lines * 100:.2f}% |")
-
+        lines.append(f"| `{rcode}` | {cnt} | {cnt / denom * 100:.2f}% |")
     return "\n".join(lines) + "\n"
 
 
@@ -279,6 +330,8 @@ def main() -> int:
                         help="Additive margin bps value (default: 0.0)")
     parser.add_argument("--min-net-profit-usd", type=float, default=0.0,
                         help="Baseline min net profit USD threshold (default: 0.0)")
+    parser.add_argument("--total-signals", type=int, default=None,
+                        help="Optional: stats.signals_detected of the session, to report the audited fraction")
     parser.add_argument("--out-md", type=Path, default=None,
                         help="Path to write Markdown analysis report")
     parser.add_argument("--out-json", type=Path, default=None,
@@ -292,6 +345,7 @@ def main() -> int:
             m_abs=args.m_abs,
             m_bps=args.m_bps,
             min_net_profit_usd=args.min_net_profit_usd,
+            total_signals=args.total_signals,
         )
     except Exception as e:
         sys.stderr.write(f"Error parsing audit file {args.audit_file}: {e}\n")

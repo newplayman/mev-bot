@@ -143,11 +143,18 @@ LOCALQUOTE_EXTRA_TOPICS_V2V3 = [V3_MINT_TOPIC, V3_BURN_TOPIC]
 LOCALQUOTE_EXTRA_TOPICS_V4 = [V4_MODIFY_LIQUIDITY_TOPIC]
 
 
-def main() -> None:
-    # Hard safety gate: refuses to start at all if a future edit ever
-    # introduces a signing/broadcast path anywhere under tools/shadow/.
-    safety.assert_no_signing_source(Path(__file__).resolve().parent)
+def compute_subscription_topics(quote_mode: str, local_prescreen: str):
+    """R20-LPAUDIT: (topics_v2v3, topics_v4, extra_subscription_count). The
+    Mint/Burn/ModifyLiquidity extras are added ONLY for --quote-mode
+    local/local+verify or --local-prescreen audit; "rpc" + "off" gets exactly
+    the pre-existing topic lists (extra count 0)."""
+    extra_needed = (quote_mode != "rpc") or (local_prescreen == "audit")
+    extra_v2v3 = list(LOCALQUOTE_EXTRA_TOPICS_V2V3) if extra_needed else []
+    extra_v4 = list(LOCALQUOTE_EXTRA_TOPICS_V4) if extra_needed else []
+    return (SUBSCRIBE_TOPICS_V2V3 + extra_v2v3, SUBSCRIBE_TOPICS_V4 + extra_v4, len(extra_v2v3) + len(extra_v4))
 
+
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="R16-SHADOW0 live shadow runner (never signs, never broadcasts)")
     p.add_argument("--registry-file", type=Path, required=True)
     p.add_argument("--liquidity-state-file", type=Path, required=True)
@@ -239,10 +246,23 @@ def main() -> None:
                     help="R20-LPAUDIT: path to local_audit.jsonl. Defaults to <--out's directory>/local_audit.jsonl.")
     p.add_argument("--local-audit-max-rows", type=int, default=200000,
                     help="R20-LPAUDIT: maximum rows written to local_audit.jsonl before stopping. Default 200000.")
+    p.add_argument("--local-audit-max-per-sec", type=int, default=200,
+                    help="R20-LPAUDIT (audit only): max local estimates per wall-clock second; the excess is "
+                         "counted (local_prescreen.estimates_skipped_rate_limit) and skipped. Default 200.")
     p.add_argument("--local-state-refresh-seconds", type=float, default=1800.0,
-                    help="R20-LPAUDIT: periodic full re-init interval in seconds for local tick windows. Default 1800.0.")
+                    help="R20-LPAUDIT (audit only): a local tick window older than this is re-bootstrapped in "
+                         "the background (non-blocking) the next time a signal touches its pool. Default 1800. "
+                         "--quote-mode local keeps using --local-state-refresh-interval-seconds (default 300, "
+                         "unchanged).")
     p.add_argument("--local-bootstrap-request-cap", type=int, default=60000,
-                    help="R20-LPAUDIT: hard cap on cumulative eth_call requests spent on local window bootstraps. Default 60000.")
+                    help="R20-LPAUDIT (audit only): hard cap on cumulative eth_call requests spent on background "
+                         "window bootstraps (in-flight requests included; checked at dequeue and before every "
+                         "request). Default 60000.")
+    p.add_argument("--local-bootstrap-workers", type=int, default=2,
+                    help="R20-LPAUDIT (audit only): background bootstrap worker threads. Default 2.")
+    p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=300.0,
+                    help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
+                         "this long. Default 300.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -369,6 +389,15 @@ def main() -> None:
                     help="R20-FEEDOBS: maximum MB written by --record-feed-frames before recording "
                          "stops. Default 2048 MB.")
     add_governor_cli_arguments(p)
+    return p
+
+
+def main() -> None:
+    # Hard safety gate: refuses to start at all if a future edit ever
+    # introduces a signing/broadcast path anywhere under tools/shadow/.
+    safety.assert_no_signing_source(Path(__file__).resolve().parent)
+
+    p = build_parser()
     args = p.parse_args()
 
     if args.bytecode_dir is not None:
@@ -506,8 +535,11 @@ def main() -> None:
         local_prescreen=args.local_prescreen,
         local_audit_path=(args.local_audit_path or (args.out.parent / "local_audit.jsonl")) if args.local_prescreen == "audit" else None,
         local_audit_max_rows=args.local_audit_max_rows,
+        local_audit_max_per_sec=args.local_audit_max_per_sec,
         local_state_refresh_seconds=args.local_state_refresh_seconds,
         local_bootstrap_request_cap=args.local_bootstrap_request_cap,
+        local_bootstrap_workers=args.local_bootstrap_workers,
+        local_bootstrap_cooldown_seconds=args.local_bootstrap_cooldown_seconds,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
@@ -600,13 +632,9 @@ def main() -> None:
     # logs_skipped_unknown_pool client-side (R19-RU field evidence: 40% of a
     # 90s Ohio capture's ws_log_push volume was exactly that waste).
     # R20-LPAUDIT: enable Mint/Burn/ModifyLiquidity extra topics if quote_mode != rpc OR local_prescreen == audit
-    extra_sub_needed = (args.quote_mode != "rpc" or args.local_prescreen == "audit")
-    extra_topics_v2v3 = LOCALQUOTE_EXTRA_TOPICS_V2V3 if extra_sub_needed else []
-    extra_topics_v4 = LOCALQUOTE_EXTRA_TOPICS_V4 if extra_sub_needed else []
-    topics_v2v3 = SUBSCRIBE_TOPICS_V2V3 + extra_topics_v2v3
-    topics_v4 = SUBSCRIBE_TOPICS_V4 + extra_topics_v4
-    extra_subscriptions_count = len(extra_topics_v2v3) + len(extra_topics_v4)
-    pipeline.stats.extra_subscriptions_count = extra_subscriptions_count
+    topics_v2v3, topics_v4, extra_subscriptions_count = compute_subscription_topics(
+        args.quote_mode, args.local_prescreen,
+    )
     v4_filters = build_v4_poolid_filters(
         v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=args.max_topics_per_filter,
     )
@@ -807,8 +835,9 @@ def main() -> None:
                     best_effort_summary = pipeline.stats_summary()
                     best_effort_summary["watchlist"] = watchlist_report
                     best_effort_summary["ws_feed"] = _ws_feed_diagnostics(feed)
-                    best_effort_summary["extra_subscriptions_count"] = extra_subscriptions_count
-                    best_effort_summary["extra_subscription_pushes"] = pipeline.stats.mint_burn_modify_liquidity_logs_received
+                    if extra_subscriptions_count:
+                        best_effort_summary["extra_subscriptions_count"] = extra_subscriptions_count
+                        best_effort_summary["extra_subscription_pushes"] = pipeline.prescreen_stats.liquidity_logs_received
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
                     if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
@@ -851,8 +880,9 @@ def main() -> None:
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)
             # R20-LPAUDIT: extra subscription metrics in run_summary
-            run_summary["extra_subscriptions_count"] = extra_subscriptions_count
-            run_summary["extra_subscription_pushes"] = pipeline.stats.mint_burn_modify_liquidity_logs_received
+            if extra_subscriptions_count:
+                run_summary["extra_subscriptions_count"] = extra_subscriptions_count
+                run_summary["extra_subscription_pushes"] = pipeline.prescreen_stats.liquidity_logs_received
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]

@@ -86,7 +86,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from Crypto.Hash import keccak
 
@@ -142,6 +142,35 @@ def _int24_word(tick: int) -> bytes:
     or a mapping key (used for both event-topic decoding and storage-slot
     key derivation)."""
     return (tick & ((1 << 256) - 1)).to_bytes(32, "big")
+
+
+def canonical_pool_key(key: str) -> str:
+    """R20-LPAUDIT: the ONE key form LocalStateStore.windows uses: lowercase
+    with a 0x prefix. A V3 key is the pool address ("0x"+40 hex); a V4 key is
+    the 32-byte pool_id ("0x"+64 hex) -- exactly the form pool_registry.json /
+    the watchlist / PoolStateStore / the V4 log's topics[1] all use.
+    (Before R20-LPAUDIT init_v4_window stored the V4 window under the
+    0x-STRIPPED id while every reader used the 0x form, so a V4 window was
+    never found by local quoting, needs_refresh() or a ModifyLiquidity
+    patch.)"""
+    k = (key or "").strip().lower()
+    if not k:
+        return k
+    return k if k.startswith("0x") else "0x" + k
+
+
+def _pinned_block_from_ref(block_ref: Any, current_block: Optional[int]) -> Optional[int]:
+    """The pinned block number when block_ref is a concrete hex block number
+    equal to current_block (> 0); None for "latest" / tags / block hashes."""
+    if not isinstance(block_ref, str) or not block_ref.startswith("0x") or len(block_ref) >= 66:
+        return None
+    try:
+        n = int(block_ref, 16)
+    except ValueError:
+        return None
+    if n <= 0 or current_block is None or n != current_block:
+        return None
+    return n
 
 
 # ---------------------------------------------------------------------------
@@ -226,6 +255,15 @@ class LocalTickWindow:
     liquidity: Optional[int] = None
     # R20-LPAUDIT: real bootstrap eth_call count incurred for this window
     bootstrap_calls: int = 0
+    # R20-LPAUDIT: the block this window's snapshot was pinned to (every
+    # eth_call used block_ref=hex(pinned_block)); None for a "latest" window
+    # (the legacy local-mode bootstrap). Mint/Burn/ModifyLiquidity gating is
+    # only meaningful -- and only enabled -- for a pinned window.
+    pinned_block: Optional[int] = None
+    # R20-LPAUDIT: (block, logIndex) of every Mint/Burn/ModifyLiquidity already
+    # applied on top of the snapshot (bounded; duplicate/replay guard).
+    applied_event_ids: Set[Tuple[int, int]] = field(default_factory=set)
+    applied_event_max_block: int = 0
 
 
 class LocalStateStore:
@@ -240,8 +278,13 @@ class LocalStateStore:
         self.refresh_interval_seconds = refresh_interval_seconds
         self.half_width_words = half_width_words
         self.mint_burn_applied = 0
-        # R20-LPAUDIT: logs skipped because their block_number <= last_refresh_block
-        self.mint_burn_skipped_stale_block = 0
+        # R20-LPAUDIT: Mint/Burn/ModifyLiquidity gating counters (pinned windows only)
+        self.strict_pinned = False  # audit mode: refuse to patch an unpinned ("latest") window
+        self.mint_burn_skipped_stale_block = 0  # block <= snapshot block
+        self.mint_burn_skipped_duplicate = 0  # exact (block, logIndex) already applied
+        self.mint_burn_skipped_unpinned = 0
+        self.mint_burn_skipped_no_block = 0
+        self.mint_burn_liquidity_already_in_state = 0  # event older than the state's last Swap log
         self.bootstrap_calls = 0
         # Count of ticks the bitmap flagged as initialized but ticks()/
         # extsload showed liquidityGross==0 for, at the same block -- see
@@ -266,7 +309,7 @@ class LocalStateStore:
         trustworthy). Passing an explicit int is still supported for tests
         that construct a known scenario without a live tickSpacing() call.
         """
-        pool_addr = pool_addr.lower()
+        pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
         if tick_spacing is None:
             ts_raw, ts_err = _eth_call_raw(client, pool_addr, SEL_TICK_SPACING, block_ref)
@@ -274,7 +317,8 @@ class LocalStateStore:
             if ts_raw is None:
                 reason = "TICKSPACING_CALL_FAILED" + (f": {ts_err}" if ts_err else "")
                 win = LocalTickWindow(tick_spacing=1, fee_pips=fee_pips, initialized=False,
-                                       init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls)
+                                       init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls,
+                                       pinned_block=_pinned_block_from_ref(block_ref, current_block))
                 self.windows[pool_addr] = win
                 return win
             tick_spacing = _to_signed(int(ts_raw, 16), 24)
@@ -283,7 +327,8 @@ class LocalStateStore:
         if slot0_raw is None or len(slot0_raw) < 2 + 64:
             reason = "SLOT0_CALL_FAILED" + (f": {slot0_err}" if slot0_err else "")
             win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
-                                   init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls)
+                                   init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls,
+                                       pinned_block=_pinned_block_from_ref(block_ref, current_block))
             self.windows[pool_addr] = win
             return win
         raw = bytes.fromhex(slot0_raw[2:])
@@ -315,6 +360,7 @@ class LocalStateStore:
                 init_reason=f"TICK_BITMAP_TICKS_INCONSISTENT:{phantom_count}_phantom_tick(s)",
                 sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
                 bootstrap_calls=self.bootstrap_calls - start_calls,
+                pinned_block=_pinned_block_from_ref(block_ref, current_block),
             )
             self.windows[pool_addr] = win
             return win
@@ -325,6 +371,7 @@ class LocalStateStore:
             last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
             init_reason="OK", sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
             bootstrap_calls=self.bootstrap_calls - start_calls,
+            pinned_block=_pinned_block_from_ref(block_ref, current_block),
         )
         self.windows[pool_addr] = win
         return win
@@ -424,8 +471,9 @@ class LocalStateStore:
         if slot0_raw is None:
             reason = "V4_SLOT0_EXTSLOAD_FAILED" + (f": {slot0_err}" if slot0_err else "")
             win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
-                                   init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls)
-            self.windows[pool_id_hex] = win
+                                   init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls,
+                                       pinned_block=_pinned_block_from_ref(block_ref, current_block))
+            self.windows[canonical_pool_key(pool_id_hex)] = win
             return win
         val = int(slot0_raw, 16)
         sqrt_price_x96 = val & ((1 << 160) - 1)
@@ -456,8 +504,9 @@ class LocalStateStore:
                 init_reason=f"TICK_BITMAP_TICKS_INCONSISTENT:{phantom_count}_phantom_tick(s)",
                 sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
                 bootstrap_calls=self.bootstrap_calls - start_calls,
+                pinned_block=_pinned_block_from_ref(block_ref, current_block),
             )
-            self.windows[pool_id_hex] = win
+            self.windows[canonical_pool_key(pool_id_hex)] = win
             return win
 
         win = LocalTickWindow(
@@ -466,8 +515,9 @@ class LocalStateStore:
             last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
             init_reason="OK", sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
             bootstrap_calls=self.bootstrap_calls - start_calls,
+            pinned_block=_pinned_block_from_ref(block_ref, current_block),
         )
-        self.windows[pool_id_hex] = win
+        self.windows[canonical_pool_key(pool_id_hex)] = win
         return win
 
     def _extsload(self, client: Any, pool_manager_addr: str, slot: bytes, block_ref: Any) -> Optional[str]:
@@ -540,7 +590,7 @@ class LocalStateStore:
     # ---- incremental, zero-network updates ----
 
     def needs_refresh(self, pool_key: str, current_block: Optional[int]) -> bool:
-        win = self.windows.get(pool_key.lower())
+        win = self.windows.get(canonical_pool_key(pool_key))
         if win is None or not win.initialized:
             return True
         if win.last_refresh_monotonic_ns is None:
@@ -551,62 +601,123 @@ class LocalStateStore:
     def apply_v3_mint(
         self, pool_key: str, tick_lower: int, tick_upper: int, amount: int,
         block_number: Optional[int] = None, current_tick: Optional[int] = None,
-        state: Optional[Any] = None,
+        state: Optional[Any] = None, log_index: Optional[int] = None,
     ) -> bool:
         return self._apply_liquidity_delta(
             pool_key, tick_lower, tick_upper, amount,
-            block_number=block_number, current_tick=current_tick, state=state,
+            block_number=block_number, current_tick=current_tick, state=state, log_index=log_index,
         )
 
     def apply_v3_burn(
         self, pool_key: str, tick_lower: int, tick_upper: int, amount: int,
         block_number: Optional[int] = None, current_tick: Optional[int] = None,
-        state: Optional[Any] = None,
+        state: Optional[Any] = None, log_index: Optional[int] = None,
     ) -> bool:
         return self._apply_liquidity_delta(
             pool_key, tick_lower, tick_upper, -amount,
-            block_number=block_number, current_tick=current_tick, state=state,
+            block_number=block_number, current_tick=current_tick, state=state, log_index=log_index,
         )
 
     def apply_v4_modify_liquidity(
         self, pool_key: str, tick_lower: int, tick_upper: int, liquidity_delta: int,
         block_number: Optional[int] = None, current_tick: Optional[int] = None,
-        state: Optional[Any] = None,
+        state: Optional[Any] = None, log_index: Optional[int] = None,
     ) -> bool:
         return self._apply_liquidity_delta(
             pool_key, tick_lower, tick_upper, liquidity_delta,
-            block_number=block_number, current_tick=current_tick, state=state,
+            block_number=block_number, current_tick=current_tick, state=state, log_index=log_index,
         )
 
     def _apply_liquidity_delta(
         self, pool_key: str, tick_lower: int, tick_upper: int, delta: int,
         block_number: Optional[int] = None, current_tick: Optional[int] = None,
-        state: Optional[Any] = None,
+        state: Optional[Any] = None, log_index: Optional[int] = None,
     ) -> bool:
-        """R20-LPAUDIT: updates tickNet boundaries and active liquidity if current_tick is within range.
-        Gated by block_number to prevent applying events from blocks <= last_refresh_block."""
-        win = self.windows.get(pool_key.lower())
+        """Pool._updatePosition's tick-boundary bookkeeping (Uniswap V3/V4
+        core, identical in both): adding `delta` liquidity over
+        [tick_lower, tick_upper) flips liquidityNet at the lower bound by
+        +delta and at the upper bound by -delta. Zero network I/O. Returns
+        False (no-op) if this pool has no bootstrapped window yet.
+
+        R20-LPAUDIT gating, three modes:
+          * legacy (window.pinned_block is None and not self.strict_pinned):
+            exactly the pre-R20-LPAUDIT behaviour -- patch the ticks dict
+            only, no block gating, no active-liquidity update (the --quote-mode
+            local path, whose windows are bootstrapped at "latest").
+          * strict_pinned store + unpinned window ("latest", block 0): NOT
+            updated at all (mint_burn_skipped_unpinned) -- without a known
+            snapshot block there is no way to tell an already-included event
+            from a new one.
+          * pinned window: the event must be strictly AFTER the snapshot
+            block (eth_call at block N sees the END of block N, so every event
+            in block <= N is already in the snapshot) and its exact
+            (block, logIndex) must not have been applied before
+            (duplicate/replay guard -- an out-of-order-but-new event IS
+            applied: the ticks patch is a commutative sum). The active
+            liquidity (state.liquidity / window.liquidity) is patched only
+            when the event's (block, logIndex) is AFTER the pool state's
+            last applied log, because every V3/V4 Swap/ log carries the
+            post-swap liquidity: a Swap at a later chain position has
+            already absorbed this Mint/Burn. This is the documented
+            same-block Swap-vs-ModifyLiquidity ordering rule: the tick map
+            is order-independent, the active liquidity follows chain
+            position (block, logIndex), not arrival order; a Swap log lost or
+            reordered across the boundary can leave active liquidity off by
+            one event until the next Swap log corrects it.
+        """
+        win = self.windows.get(canonical_pool_key(pool_key))
         if win is None or not win.initialized:
             return False
-        if block_number is not None and win.last_refresh_block is not None and block_number <= win.last_refresh_block:
+
+        gated = win.pinned_block is not None and win.pinned_block > 0
+        if not gated:
+            if self.strict_pinned:
+                self.mint_burn_skipped_unpinned += 1
+                return False
+            win.ticks[tick_lower] = win.ticks.get(tick_lower, 0) + delta
+            win.ticks[tick_upper] = win.ticks.get(tick_upper, 0) - delta
+            self.mint_burn_applied += 1
+            return True
+
+        if block_number is None:
+            self.mint_burn_skipped_no_block += 1
+            return False
+        if block_number <= win.pinned_block:
             self.mint_burn_skipped_stale_block += 1
+            return False
+        ev_id = (block_number, log_index if log_index is not None else -1)
+        if log_index is not None and ev_id in win.applied_event_ids:
+            self.mint_burn_skipped_duplicate += 1
             return False
 
         win.ticks[tick_lower] = win.ticks.get(tick_lower, 0) + delta
         win.ticks[tick_upper] = win.ticks.get(tick_upper, 0) - delta
+        if log_index is not None:
+            win.applied_event_ids.add(ev_id)
+            if block_number > win.applied_event_max_block:
+                win.applied_event_max_block = block_number
+                if len(win.applied_event_ids) > 4096:
+                    keep_from = block_number - 64
+                    win.applied_event_ids = {e for e in win.applied_event_ids if e[0] >= keep_from}
 
-        # R20-LPAUDIT: update active liquidity if current_tick falls into [tick_lower, tick_upper)
+        # Active liquidity: only when this event is AFTER the state's last log.
+        ev_pos = (block_number, log_index if log_index is not None else 1 << 62)
+        st_pos: Optional[Tuple[int, int]] = None
+        if state is not None and getattr(state, "block_number", None) is not None:
+            st_pos = (state.block_number, getattr(state, "log_index", None) or 0)
         eff_tick = current_tick
         if eff_tick is None and state is not None and getattr(state, "tick", None) is not None:
             eff_tick = state.tick
         if eff_tick is None and win.tick is not None:
             eff_tick = win.tick
-
-        if eff_tick is not None and tick_lower <= eff_tick < tick_upper:
+        event_after_state = st_pos is None or ev_pos > st_pos
+        if event_after_state and eff_tick is not None and tick_lower <= eff_tick < tick_upper:
             if win.liquidity is not None:
                 win.liquidity = max(0, win.liquidity + delta)
             if state is not None and getattr(state, "liquidity", None) is not None:
                 state.liquidity = max(0, state.liquidity + delta)
+        elif not event_after_state:
+            self.mint_burn_liquidity_already_in_state += 1
 
         self.mint_burn_applied += 1
         return True
