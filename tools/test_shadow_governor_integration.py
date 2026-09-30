@@ -270,7 +270,12 @@ def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
     governor_fields_added_by_r19_gov = {
         "governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons",
     }
-    pre_pr_field_list = {f.name for f in dataclasses.fields(ShadowOrder)} - governor_fields_added_by_r19_gov
+    # R20-QSCHED: quote_queue_wait_ms is an observation-only field that is
+    # omitted from the JSON line for a synchronously-quoted order (this
+    # fixture's case), so the on-disk key set stays the pre-change one.
+    pre_pr_field_list = (
+        {f.name for f in dataclasses.fields(ShadowOrder)} - governor_fields_added_by_r19_gov - {"quote_queue_wait_ms"}
+    )
 
     pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)
     fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}

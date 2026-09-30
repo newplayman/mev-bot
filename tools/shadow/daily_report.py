@@ -47,6 +47,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
+    trigger_cluster_key,
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
@@ -242,6 +243,62 @@ def compute_ru_degradation_windows(
         "pct_by_level": pct_by_level,
         "session_seconds": round(total, 3),
         "degradation_events": len(change_events),
+    }
+
+
+def _percentile(sorted_vals: List[float], q: float) -> Optional[float]:
+    if not sorted_vals:
+        return None
+    idx = min(len(sorted_vals) - 1, max(0, int(round(q * (len(sorted_vals) - 1)))))
+    return sorted_vals[idx]
+
+
+def compute_trigger_cluster_summary(
+    joined: List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]], stats: Dict[str, Any],
+) -> Dict[str, Any]:
+    """R20-QSCHED: REFERENCE-ONLY trigger-cluster口径 next to the unchanged
+    per-order figures: how many of the level-0 (non-warmup) orders / §4 valid
+    samples are distinct trigger clusters (same target_block + trigger pool +
+    direction -- see sensitivity.trigger_cluster_key), plus the queue
+    scheduler counters and the per-order quote_queue_wait_ms distribution
+    that run_summary / the orders carry. No gate reads any of this."""
+    level0_clusters: set = set()
+    valid_clusters: set = set()
+    level0_orders = 0
+    valid_orders = 0
+    waits: List[float] = []
+    for order, closing in joined:
+        w = order.get("quote_queue_wait_ms")
+        if isinstance(w, (int, float)):
+            waits.append(float(w))
+        if order.get("warmup") or (order.get("ru_degrade_level_at_detection") or 0) != 0:
+            continue
+        key = trigger_cluster_key(order)
+        level0_orders += 1
+        level0_clusters.add(key)
+        if is_valid_sample(order, closing):
+            valid_orders += 1
+            valid_clusters.add(key)
+    waits.sort()
+    return {
+        "definition": "cluster = same target_block + same trigger pool + same direction (per-order figures unchanged, cluster figures are reference only)",
+        "orders_level0": level0_orders,
+        "trigger_clusters_level0": len(level0_clusters),
+        "valid_orders_level0": valid_orders,
+        "valid_trigger_clusters_level0": len(valid_clusters),
+        "orders_per_cluster_level0": round(level0_orders / len(level0_clusters), 4) if level0_clusters else None,
+        "quote_queue_wait_ms": {
+            "orders_with_wait": len(waits),
+            "p50": _percentile(waits, 0.5), "p90": _percentile(waits, 0.9),
+        },
+        "scheduler_counters": {
+            "signals_coalesced": stats.get("signals_coalesced"),
+            "queue_evicted_low_priority": stats.get("queue_evicted_low_priority"),
+            "signals_dropped_queue_full": stats.get("signals_dropped_queue_full"),
+            "signals_dropped_stale": stats.get("signals_dropped_stale"),
+            "dropped_big_signals_by_reason": dict(stats.get("dropped_big_signals_by_reason") or {}),
+            "dropped_big_signals_written": stats.get("dropped_big_signals_written"),
+        },
     }
 
 
@@ -626,6 +683,8 @@ def build_report(
         "feed_offset_check": feed_offset_summary,
         "sensitivity": sensitivity_results,
         "direction_stable_12_to_60ms": check_direction_stable(sensitivity_results),
+        # R20-QSCHED: reference-only trigger-cluster口径 (see the function's docstring).
+        "trigger_cluster": compute_trigger_cluster_summary(joined, stats),
         "drop_selection_bias": {
             "total_signals": total_signals_type,
             "total_stale_drops": total_stale_drops_type,
@@ -805,6 +864,41 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"| {latency_ms} | {po.get('WIN', 0)} | {po.get('LOSE', 0)} | {po.get('TIE', 0)} | "
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
         )
+
+    tc = report.get("trigger_cluster")
+    if tc:
+        sc = tc["scheduler_counters"]
+        qw = tc["quote_queue_wait_ms"]
+        lines += [
+            "",
+            "## 触发簇口径 (R20-QSCHED, 仅参考 -- 不参与任何门槛判定)",
+            "",
+            "本报告有两种统计口径并列：**订单口径**（每个 ShadowOrder 算一次，上文所有表格与门槛判定沿用它）与 "
+            "**触发簇口径**（同 target_block + 同一触发池 + 同方向 的订单合并为一个簇；同一笔触发日志会对每个对手池"
+            "各派生一个订单，实为同一个机会）。下表只新增参考，不改变任何既有数字。",
+            "",
+            "| 口径 | level0 订单/簇 | 有效样本(§4) 订单/簇 |",
+            "|---|---|---|",
+            f"| 订单口径 | {tc['orders_level0']} | {tc['valid_orders_level0']} |",
+            f"| 触发簇口径 | {tc['trigger_clusters_level0']} | {tc['valid_trigger_clusters_level0']} |",
+            "",
+            f"- level0 每簇平均订单数: {tc['orders_per_cluster_level0']}",
+            f"- quote_queue_wait_ms (订单自身出队-入队, 有值订单 {qw['orders_with_wait']}): p50={qw['p50']}, p90={qw['p90']}",
+            f"- 调度器计数: signals_coalesced={sc['signals_coalesced']}, queue_evicted_low_priority={sc['queue_evicted_low_priority']}, "
+            f"signals_dropped_queue_full={sc['signals_dropped_queue_full']}, signals_dropped_stale={sc['signals_dropped_stale']}",
+            f"- 被自己丢弃的大信号 (gap_bps >= --dropped-big-signal-bps) 按原因: {sc['dropped_big_signals_by_reason']} "
+            f"(抽样写入 dropped_big_signals.jsonl 行数: {sc['dropped_big_signals_written']})",
+            "",
+            "| submit_latency_ms | WIN (order) | WIN (cluster) | LOSE (order) | LOSE (cluster) | TIE (order) | TIE (cluster) | trigger_clusters (valid) |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for latency_ms in sorted(report["sensitivity"].keys(), key=float):
+            r = report["sensitivity"][latency_ms]
+            po, pc = r.get("per_order_valid", {}), r.get("per_cluster_valid", {})
+            lines.append(
+                f"| {latency_ms} | {po.get('WIN', 0)} | {pc.get('WIN', 0)} | {po.get('LOSE', 0)} | {pc.get('LOSE', 0)} | "
+                f"{po.get('TIE', 0)} | {pc.get('TIE', 0)} | {r.get('total_trigger_clusters_valid', 0)} |"
+            )
 
     bias = report.get("drop_selection_bias", {})
     by_bucket = bias.get("by_bucket", {})

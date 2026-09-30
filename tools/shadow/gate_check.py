@@ -62,7 +62,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.shadow.sensitivity import (  # noqa: E402
-    DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict,
+    DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict, trigger_cluster_key,
 )
 from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
@@ -239,6 +239,62 @@ def compute_gate2_inputs(
     }
 
 
+def compute_trigger_cluster_reference(
+    run_data: Dict[str, Any],
+    submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS,
+    valid_only: bool = True,
+) -> Dict[str, Any]:
+    """R20-QSCHED: REFERENCE-ONLY trigger-cluster口径 sibling of
+    compute_gate2_inputs -- same population (level0, non-warmup, optionally
+    §4-valid) and same verdicts, but orders are merged per trigger cluster
+    (same target_block + trigger pool + direction, see
+    sensitivity.trigger_cluster_key) instead of per (block, pool pair) event:
+    one real triggering log fans out to an order per counterparty pool.
+    WIN clusters contribute the MIN est_net_profit_usd among their WIN
+    members (never overstates); gas takes the earliest-detected member.
+    Nothing here feeds evaluate_gate1/2/3 -- the gate decision still reads
+    compute_gate2_inputs' per-event figures unchanged."""
+    block_time_table = run_data["block_time_table"]
+    profit_groups: Dict[Any, List[Tuple[str, Dict[str, Any]]]] = {}
+    gas_groups: Dict[Any, List[Dict[str, Any]]] = {}
+    for order, closing in run_data["joined"]:
+        if not _is_level0_nonwarmup(order):
+            continue
+        if valid_only and not is_valid_sample(order, closing):
+            continue
+        key = trigger_cluster_key(order)
+        gas_groups.setdefault(key, []).append(order)
+        if closing is None:
+            continue
+        verdict = rejudge_verdict(order, closing, block_time_table, submit_latency_ms)
+        profit_groups.setdefault(key, []).append((verdict, order))
+    win_clusters = 0
+    win_profit_total_usd = 0.0
+    for members in profit_groups.values():
+        verdicts = {v for v, _ in members}
+        if min(verdicts, key=lambda v: _VERDICT_PRIORITY.get(v, 99)) != "WIN":
+            continue
+        win_clusters += 1
+        win_profit_total_usd += min(float(o.get("est_net_profit_usd") or 0.0) for v, o in members if v == "WIN")
+    gas_cost_total_usd = 0.0
+    orders_in_scope = 0
+    for members in gas_groups.values():
+        orders_in_scope += len(members)
+        first = min(members, key=lambda o: o.get("detected_at_utc") or 0.0)
+        gas_cost_total_usd += float(first.get("gas_cost_usd") or 0.0)
+    return {
+        "submit_latency_ms": submit_latency_ms,
+        "valid_only": valid_only,
+        "orders_in_scope": orders_in_scope,
+        "trigger_clusters_in_scope": len(gas_groups),
+        "total_profit_clusters": len(profit_groups),
+        "win_cluster_count": win_clusters,
+        "win_profit_total_usd": round(win_profit_total_usd, 6),
+        "gas_cost_total_usd": round(gas_cost_total_usd, 6),
+        "reference_only": True,
+    }
+
+
 def build_session_report(
     session_dir: Path,
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
@@ -294,6 +350,10 @@ def build_session_report(
             "gate2_inputs_ref_all_level0": gate2_ref,
             "gate2_inputs": gate2_ex_sat,
         })
+    # R20-QSCHED: reference-only trigger-cluster口径 (never read by any gate).
+    result["trigger_cluster_reference"] = compute_trigger_cluster_reference(
+        run_data, GATE2_SUBMIT_LATENCY_MS, valid_only=True,
+    )
     return result
 
 
@@ -791,6 +851,25 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {ref2.get('orders_in_scope')} | {ref2.get('total_win_event_count')} | "
         f"{ref2.get('total_win_profit_total_usd')} | {ref2.get('total_gas_cost_total_usd')} | "
         f"{('%.4fx' % ref2['profit_to_gas_multiple']) if ref2.get('profit_to_gas_multiple') is not None else 'N/A'} | 否（仅参考） |",
+        "",
+        "## 触发簇口径（R20-QSCHED，仅参考，不参与任何门槛判定）",
+        "",
+        "两种口径并列：**订单/事件口径**（上文各表与门槛 1-3 判定沿用，未改动）与 **触发簇口径**"
+        "（同 target_block + 同一触发池 + 同方向 的订单合并为一个簇；同一笔触发日志会对每个对手池各派生一个订单，"
+        "实为同一个机会）。下表为 §4 有效样本 @30ms 的对照，簇内 WIN 利润取最小值、gas 取最早成员。",
+        "",
+        "| 会话目录 | in-scope 订单 | 触发簇 | WIN 簇 | WIN 净利合计 USD(簇) | gas USD(簇) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for s_ in report["sessions"]:
+        tcr = s_.get("trigger_cluster_reference") if s_.get("complete") else None
+        if tcr is None:
+            continue
+        lines.append(
+            f"| {s_['session_dir']} | {tcr['orders_in_scope']} | {tcr['trigger_clusters_in_scope']} | "
+            f"{tcr['win_cluster_count']} | {tcr['win_profit_total_usd']} | {tcr['gas_cost_total_usd']} |"
+        )
+    lines += [
         "",
         "## 门槛 3 口径对照与判据说明",
         "",
