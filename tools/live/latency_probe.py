@@ -39,9 +39,14 @@ RISK BOUNDARY (read this before approving a live run)
       probe exits non-zero for abnormal reasons.
     * HTTP sessions use trust_env=False (no proxy/netrc/env overrides). Output dir is 0700,
       records/summary/stop files 0600 (default out dir probe_out/ is git-ignored).
-    * Read endpoint: env RH_PROBE_READ_RPC only (never argv); in live it must be https and on the
-      allow-list (or named by --allow-read-rpc-host). Preflight requires BOTH the send endpoint and
-      the read endpoint to report chain id 4663.
+    * Two endpoints. SEND: the sequencer (sequencer.mainnet.chain.robinhood.com) which only serves send
+      methods -- it answers eth_chainId with HTTP 200 + "method does not exist/is not available". READ: the
+      public RPC (default https://rpc.mainnet.chain.robinhood.com; override ONLY via env RH_PROBE_READ_RPC,
+      never argv; in live it must be https and on the allow-list or named by --allow-read-rpc-host). EVERY
+      read (chainId, gasPrice, priority fee, nonce, balance, estimateGas, blockNumber, receipts) goes to the
+      read endpoint and chain id 4663 is verified there only. The send endpoint only gets a reachability
+      check (an "unavailable method" reply counts as reachable) plus the handshake/warm-up eth_chainId
+      probes, where that same reply is a valid RTT sample (error_code recorded).
     * Signing lives in tools/live/probe_signer.py: a restricted signer that can only produce the
       0-ETH self-transfer shape (every field hard-asserted before signing). SIGTERM/SIGINT set a
       stop, then stop.json + summary.json are written. Receipt polling is <= 10 reads/s and bounded.
@@ -93,8 +98,10 @@ from tools.shadow import seq_feed
 log = logging.getLogger("latency_probe")
 
 CHAIN_ID = 4663
-SEQUENCER_URL = "https://sequencer.mainnet.chain.robinhood.com"
+SEQUENCER_URL = "https://sequencer.mainnet.chain.robinhood.com"  # SEND endpoint: only accepts send-type methods
 LIVE_ALLOWED_SEQUENCER_HOSTS = frozenset({"sequencer.mainnet.chain.robinhood.com"})
+READ_RPC_URL = "https://rpc.mainnet.chain.robinhood.com"  # READ endpoint (every read goes here)
+LIVE_ALLOWED_READ_HOSTS = frozenset({"rpc.mainnet.chain.robinhood.com"})
 DEFAULT_KILL_FILE = "~/rh/secrets/PROBE_STOP"
 WEI_PER_ETH = 10**18
 WEI_PER_GWEI = 10**9
@@ -138,6 +145,10 @@ _CONDITIONAL_PHRASE = re.compile(
     r"blockNumberMax (exceeded|not satisfied)",
     re.I,
 )
+# The sequencer (send) endpoint only serves send-type methods; any other method (eth_chainId ...) gets a
+# JSON-RPC "method not available" error over HTTP 200. That still proves the endpoint is reachable and
+# answers JSON-RPC, so it is a VALID reachability / RTT sample, not a failure.
+_METHOD_UNAVAILABLE = re.compile(r"does not exist|is not available|method not found|not supported|unknown method", re.I)
 _HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
 
 
@@ -189,6 +200,35 @@ def match_expected_conditional_rejection(err: Optional[Dict[str, Any]]) -> Optio
     if code in CONDITIONAL_REJECT_CODES and _CONDITIONAL_PHRASE.search(msg):
         return "code+phrase"
     return None
+
+
+def classify_send_endpoint_probe(res: Any) -> Tuple[bool, Optional[int], str]:
+    """Judge one eth_chainId probe sent to the SEND endpoint. Returns (ok, error_code, detail).
+    ok only for: HTTP 200 + JSON body that is either a "method unavailable" JSON-RPC error
+    (-32601 or matching text; error_code is returned) or a valid chainId result equal to 4663.
+    Any transport error, non-200 status, unparsable body or any other JSON-RPC error is a failure."""
+    if getattr(res, "error", None):
+        return False, None, f"transport error {res.error}"
+    if res.http_status != 200:
+        return False, None, f"http status {res.http_status}"
+    body = res.body
+    if not isinstance(body, dict):
+        return False, None, "no JSON body"
+    err = body.get("error")
+    if isinstance(err, dict):
+        code, msg = err.get("code"), str(err.get("message") or "")
+        if code == -32601 or _METHOD_UNAVAILABLE.search(msg):
+            return True, code, "method unavailable (expected on the sequencer endpoint)"
+        return False, code if isinstance(code, int) else None, f"unexpected rpc error code={code}: {msg[:200]}"
+    if "result" in body:
+        try:
+            chain = _hex_int(body["result"])
+        except RpcError:
+            return False, None, "malformed chainId result"
+        if chain != CHAIN_ID:
+            return False, None, f"send endpoint chain id {chain} != {CHAIN_ID}"
+        return True, None, "chainId ok"
+    return False, None, "neither result nor error"
 
 
 class ProbeError(Exception):
@@ -583,7 +623,7 @@ class ProbeConfig:
     assume_nonce: int = 0
     assume_balance_wei: int = 5 * 10**15
     sequencer_url: str = SEQUENCER_URL
-    read_rpc_url: str = SEQUENCER_URL
+    read_rpc_url: str = READ_RPC_URL
     feed_url: str = seq_feed.FEED_URL
     http_timeout: float = 5.0
     out_dir: str = ""
@@ -857,7 +897,7 @@ class Probe:
         feed: Any = None,
         armed: bool = False,
         address: Optional[str] = None,
-        send_reader: Any = None,
+        timer: Any = None,
     ) -> None:
         if cfg.mode not in ("dry-run", "live"):
             raise ProbeError("mode must be dry-run or live")
@@ -869,7 +909,9 @@ class Probe:
         self.cfg, self.clock, self.writer = cfg, clock, writer
         self.reader, self.transport, self.signer, self.feed = reader, transport, signer, feed
         self._armed = armed
-        self.send_reader = send_reader if send_reader is not None else (Reader(transport) if transport is not None else None)
+        # RTT timer for the send-endpoint probes (handshake/warm-up): defaults to the injected clock; the
+        # dry-run read-chain drill passes time.monotonic because its SimClock does not advance during real I/O.
+        self.timer = timer or clock.monotonic
         self.finalize_errors: List[str] = []
         self.unparsed_receipts: set = set()
         self.signals: List[str] = []
@@ -882,6 +924,7 @@ class Probe:
         self.in_flight: Optional[Dict[str, Any]] = None
         self.handshakes: List[Dict[str, Any]] = []
         self.warmup_rtt_ms: Optional[float] = None
+        self.warmup_error_code: Optional[int] = None
         self.address = signer.address if signer is not None else (address or "0x" + "00" * 18 + "dead")
         self.plan: Optional[Plan] = None
         self.fees: Tuple[int, int] = (0, 0)
@@ -970,17 +1013,21 @@ class Probe:
             self.clock.sleep(wait)
 
     # ---- state ----
+    def _check_send_endpoint(self) -> None:
+        """Preflight for the SEND endpoint: reachability only (see classify_send_endpoint_probe).
+        HTTP 200 + "method unavailable" JSON-RPC error counts as reachable; anything else => plan_error."""
+        res = self.transport.post({"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []})
+        ok, code, detail = classify_send_endpoint_probe(res)
+        if not ok:
+            raise PlanError(f"send endpoint not usable: {detail}")
+
     def _chain_state(self) -> ChainState:
         c = self.cfg
         if c.mode == "dry-run" and not c.dry_run_read_chain:
             return ChainState(CHAIN_ID, c.assume_gas_price_wei, 0, c.assume_nonce, c.assume_nonce, c.assume_balance_wei, 0, None)
         r, a = self.reader, self.address
         try:
-            if c.mode == "live":  # the SEND endpoint must independently report chain 4663
-                send_chain = _hex_int(self.send_reader.call("eth_chainId"))
-                if send_chain != CHAIN_ID:
-                    raise PlanError(f"send endpoint chain id {send_chain} != {CHAIN_ID}")
-            chain_id = _hex_int(r.call("eth_chainId"))
+            chain_id = _hex_int(r.call("eth_chainId"))  # chain id is verified on the READ endpoint only
             gas_price = _hex_int(r.call("eth_gasPrice"))
             try:
                 prio = _hex_int(r.call("eth_maxPriorityFeePerGas"))
@@ -996,6 +1043,8 @@ class Probe:
                 est = None
         except RpcError as ex:
             raise PlanError(f"preflight read failed: {ex}") from None
+        if self.transport is not None:
+            self._check_send_endpoint()  # reachability only: the sequencer does not serve eth_chainId
         return ChainState(chain_id, gas_price, prio, latest, pending, balance, block, est)
 
     # ---- THE ONLY BROADCAST PATH ----
@@ -1229,39 +1278,46 @@ class Probe:
             return "kill_file"
         return None
 
-    def _timed_chain_id(self, fresh: bool) -> Tuple[float, str]:
-        """One read-only eth_chainId against the SEND endpoint, timed. Never spends anything."""
-        t0 = self.clock.monotonic()
-        if self.cfg.mode == "live":
-            chain = _hex_int(self.send_reader.call("eth_chainId", fresh=fresh))
-            if chain != CHAIN_ID:
-                raise PlanError(f"send endpoint chain id {chain} != {CHAIN_ID}")
+    def _timed_chain_id(self, fresh: bool) -> Tuple[float, str, Optional[int]]:
+        """One eth_chainId against the SEND endpoint, timed. Never spends anything. The sequencer answers
+        "method unavailable" over HTTP 200: that is a VALID RTT sample (error_code recorded). Transport
+        errors, non-200 statuses and any other JSON-RPC error are failures (RpcError => stop)."""
+        code: Optional[int] = None
+        t0 = self.timer()
+        if self.transport is not None:
+            res = self.transport.post({"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []}, fresh=fresh)
+            t1 = self.timer()
+            ok, code, detail = classify_send_endpoint_probe(res)
+            if not ok:
+                raise RpcError(f"send endpoint probe failed: {detail}", kind="transport")
         else:
             self.clock.sleep(0.045 if fresh else 0.005)  # simulated
-        t1 = self.clock.monotonic()
-        return (t1 - t0) * 1000.0, iso_utc(self.clock.utc_epoch())
+            t1 = self.timer()
+        return (t1 - t0) * 1000.0, iso_utc(self.clock.utc_epoch()), code
 
     def _handshake_phase(self) -> None:
-        """N fresh-connection read-only eth_chainId calls BEFORE the window: handshake (TCP+TLS+RPC)
-        statistics, recorded separately, no transaction, no spend."""
+        """N fresh-connection eth_chainId calls to the send endpoint BEFORE the window: handshake
+        (TCP+TLS+RPC) statistics, recorded separately, no transaction, no spend."""
         for i in range(self.cfg.handshake_probes):
             if self._external_stop():
                 self._stop(self._external_stop())
                 return
-            rtt, utc = self._timed_chain_id(fresh=True)
-            rec = {"i": i + 1, "rtt_ms": rtt, "utc": utc, "fresh": True, "simulated": self.cfg.mode != "live"}
+            rtt, utc, code = self._timed_chain_id(fresh=True)
+            rec = {"i": i + 1, "rtt_ms": rtt, "utc": utc, "fresh": True, "error_code": code,
+                   "simulated": self.transport is None}
             self.handshakes.append(rec)
             self.writer.append("handshake", **rec)
             self.clock.sleep(0.1)  # polite spacing (<= 10/s)
 
     def _warmup(self) -> None:
-        """One more read-only call on the long-lived SEND session right before the first send."""
+        """One more eth_chainId on the long-lived SEND session right before the first send."""
         if self._external_stop():
             self._stop(self._external_stop())
             return
-        rtt, utc = self._timed_chain_id(fresh=False)
+        rtt, utc, code = self._timed_chain_id(fresh=False)
         self.warmup_rtt_ms = rtt
-        self.writer.append("warmup", rtt_ms=rtt, utc=utc, simulated=self.cfg.mode != "live")
+        self.warmup_error_code = code
+        self.writer.append("warmup", rtt_ms=rtt, utc=utc, error_code=code, simulated=self.transport is None)
 
     def _main_phase(self) -> None:
         live = self.cfg.mode == "live"
@@ -1390,8 +1446,10 @@ class Probe:
             "n_conditional": self.n_conditional,
             "n_attempts": self.n_sent,
             "handshake": {"n": len(self.handshakes), "fresh_connections": True,
-                          "rtt_ms": stats([h["rtt_ms"] for h in self.handshakes])},
+                          "rtt_ms": stats([h["rtt_ms"] for h in self.handshakes]),
+                          "error_codes": sorted({h["error_code"] for h in self.handshakes if h.get("error_code") is not None})},
             "warmup_rtt_ms": self.warmup_rtt_ms,
+            "warmup_error_code": self.warmup_error_code,
             "first_send": ({"seq": 1, "rtt_ms": first["rtt_ms"], "conn": first["conn"], "conn_source": first.get("conn_source"),
                             "kind": "conditional" if first.get("conditional") else "normal"} if first else None),
             "conn_detection": sorted({r.get("conn_source", "heuristic") for r in list(finals) + list(self.cond_records)}),
@@ -1562,13 +1620,13 @@ def check_live_armed(args: argparse.Namespace, env: Dict[str, str]) -> List[str]
     if u.scheme != "https" or u.hostname not in LIVE_ALLOWED_SEQUENCER_HOSTS:
         problems.append("sequencer host is not on the live allow-list (https only)")
     # Read endpoint: ONLY via env RH_PROBE_READ_RPC (it may carry an API key; never argv).
-    read_url = env.get("RH_PROBE_READ_RPC") or args.sequencer_url
+    read_url = env.get("RH_PROBE_READ_RPC") or READ_RPC_URL
     r = urlparse(read_url)
     allowed_extra = (getattr(args, "allow_read_rpc_host", None) or "").strip().lower()
     host = (r.hostname or "").lower()
     if r.scheme != "https" or not host:
         problems.append("read RPC must be https")
-    elif host not in LIVE_ALLOWED_SEQUENCER_HOSTS and host != allowed_extra:
+    elif host not in LIVE_ALLOWED_READ_HOSTS and host != allowed_extra:
         problems.append("read RPC host is not on the live allow-list (pass --allow-read-rpc-host HOST to allow it explicitly)")
     return problems
 
@@ -1667,7 +1725,7 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         receipt_timeout_seconds=args.receipt_timeout_seconds, dry_run_read_chain=args.dry_run_read_chain, handshake_probes=args.handshake_probes,
         assume_gas_price_wei=int(assume_gp * WEI_PER_GWEI), assume_nonce=args.assume_nonce,
         assume_balance_wei=int(assume_bal * WEI_PER_ETH), sequencer_url=args.sequencer_url,
-        read_rpc_url=env.get("RH_PROBE_READ_RPC") or args.sequencer_url,
+        read_rpc_url=env.get("RH_PROBE_READ_RPC") or READ_RPC_URL,
         feed_url=args.feed_url, http_timeout=args.http_timeout,
         out_dir=args.out_dir or os.path.join("probe_out", stamp),
     )
@@ -1733,8 +1791,10 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
         clock = SimClock()
         address = None
         reader = None
+        dry_transport = None
         if cfg.dry_run_read_chain:
             reader = Reader(HttpTransport(cfg.read_rpc_url, cfg.http_timeout))
+            dry_transport = HttpTransport(cfg.sequencer_url, cfg.http_timeout)  # only ever sent eth_chainId probes
         if args.key_file and os.path.exists(os.path.expanduser(args.key_file)):
             problems = check_key_file_perms(os.path.expanduser(args.key_file))
             if problems:
@@ -1750,7 +1810,8 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
         except (ProbeError, OSError) as ex:
             print(f"error: {ex}", file=sys.stderr)
             return 2
-        probe = Probe(cfg, clock=clock, writer=writer, reader=reader, address=address)
+        probe = Probe(cfg, clock=clock, writer=writer, reader=reader, address=address, transport=dry_transport,
+                      timer=time.monotonic if dry_transport is not None else None)
     old_handlers = {sg: signal.signal(sg, probe._on_signal) for sg in (signal.SIGTERM, signal.SIGINT)}
     try:
         summary = probe.run()

@@ -118,14 +118,37 @@ class FakeSendTransport:
         self.rtt, self.fresh_extra, self.feed_delay, self.rtts, self.script = rtt, fresh_extra, feed_delay, rtts, script
         self.calls: List[Any] = []
         self.send_chain_id = 4663
+        self.mode = "sendonly"  # how the sequencer answers eth_chainId (see _chain_id_response)
+        self.stray_methods: List[str] = []
         self.chain_id_fresh: List[bool] = []
+
+    def _chain_id_response(self) -> lp.TransportResult:
+        m = self.mode
+        if m == "sendonly":  # what sequencer.mainnet.chain.robinhood.com really does
+            return err_code(-32601, "the method eth_chainId does not exist/is not available")
+        if m == "result":
+            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": hex(self.send_chain_id)}, None, "reused")
+        if m == "unreachable":
+            return lp.TransportResult(None, None, "ConnectTimeout", "new")
+        if m == "http500":
+            return lp.TransportResult(500, None, None, "reused")
+        if m == "http403_method_missing":
+            return err_code(-32601, "the method eth_chainId does not exist/is not available", status=403)
+        if m == "other_error":
+            return err_code(-32000, "rate limit exceeded")
+        if m == "bad_json":
+            return lp.TransportResult(200, None, "invalid_json", "reused")
+        raise AssertionError(m)
 
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> lp.TransportResult:
         if payload["method"] == "eth_chainId":  # preflight cross-check of the send endpoint
             self.chain_id_calls = getattr(self, "chain_id_calls", 0) + 1
             self.chain_id_fresh.append(fresh)
             self.clock.advance(self.rtt + (self.fresh_extra if fresh else 0.0))
-            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": hex(self.send_chain_id)}, None, "reused")
+            return self._chain_id_response()
+        if payload["method"] not in ("eth_sendRawTransaction", "eth_sendRawTransactionConditional"):
+            self.stray_methods.append(payload["method"])  # the real sequencer serves send methods only
+            return err_code(-32601, f"the method {payload['method']} does not exist/is not available")
         self.calls.append((payload, fresh))
         idx = len(self.calls)
         t0 = self.clock.monotonic()
@@ -1268,8 +1291,10 @@ def test_read_rpc_url_flag_is_gone_from_argv():
 
 
 @pytest.mark.parametrize("url,ok", [
-    ("https://sequencer.mainnet.chain.robinhood.com", True),
-    ("http://sequencer.mainnet.chain.robinhood.com", False),
+    ("https://rpc.mainnet.chain.robinhood.com", True),
+    ("https://rpc.mainnet.chain.robinhood.com/", True),
+    ("http://rpc.mainnet.chain.robinhood.com", False),
+    ("https://sequencer.mainnet.chain.robinhood.com", False),  # the sequencer does not serve reads: not a read host
     ("https://rpc.evil.example/KEY123", False),
     ("ftp://sequencer.mainnet.chain.robinhood.com", False),
     ("not a url", False),
@@ -1296,7 +1321,8 @@ def test_read_url_only_from_env(tmp_path: Path):
     cfg, errs = lp.config_from_args(p.parse_args([]), {"RH_PROBE_READ_RPC": "https://rpc.example/KEY"})
     assert errs == [] and cfg.read_rpc_url == "https://rpc.example/KEY"
     cfg, _ = lp.config_from_args(p.parse_args([]), {})
-    assert cfg.read_rpc_url == lp.SEQUENCER_URL
+    assert cfg.read_rpc_url == lp.READ_RPC_URL == "https://rpc.mainnet.chain.robinhood.com"
+    assert cfg.sequencer_url == lp.SEQUENCER_URL  # send endpoint unchanged
 
 
 @pytest.mark.parametrize("url", ["https://user:pw@sequencer.mainnet.chain.robinhood.com", "https://sequencer.mainnet.chain.robinhood.com/v2/KEY",
@@ -1307,16 +1333,129 @@ def test_keyed_sequencer_url_in_argv_rejected(url: str):
     assert "KEY" not in " ".join(errs) and "abc" not in " ".join(errs)
 
 
-def test_preflight_requires_both_endpoints_on_chain_4663(tmp_path: Path):
-    e = make(tmp_path)
-    e.transport.send_chain_id = 1  # send endpoint on the wrong chain
+def test_preflight_chain_id_checked_on_read_endpoint_only(tmp_path: Path):
+    e = make(tmp_path, chain=FakeChain(chain_id=1))  # READ endpoint reports the wrong chain
     s = e.probe.run()
-    assert s["stop_reason"] == "plan_error" and "send endpoint" in s["stop_detail"]
-    assert e.transport.calls == [] and e.signer.signed == [] and e.transport.chain_id_calls == 1
-    e2 = make(sub(tmp_path, "r"), chain=FakeChain(chain_id=1))  # read endpoint on the wrong chain
-    assert e2.probe.run()["stop_reason"] == "plan_error" and e2.transport.calls == []
-    e3 = make(sub(tmp_path, "ok"), max_txs=1)
-    assert e3.probe.run()["n_sent_normal"] == 1 and e3.transport.chain_id_calls == 1 + 3 + 1  # preflight + 3 handshakes + warmup
+    assert s["stop_reason"] == "plan_error" and "chain id 1" in s["stop_detail"]
+    assert e.transport.calls == [] and e.signer.signed == []
+    e3 = make(sub(tmp_path, "ok"), max_txs=1)  # sequencer only knows send methods; reads fine
+    assert e3.probe.run()["n_sent_normal"] == 1
+    assert e3.transport.chain_id_calls == 1 + 3 + 1  # reachability + 3 handshakes + warm-up (all eth_chainId)
+
+
+def test_send_endpoint_only_accepts_send_methods_and_all_reads_use_the_read_endpoint(tmp_path: Path):
+    e = make(tmp_path, max_txs=4, conditional_tests=1, fee_refresh_every=2, nonce_check_every=2)
+    s = e.probe.run()
+    assert s["stop_reason"] == "max_txs" and s["n_sent_normal"] == 3
+    assert e.transport.stray_methods == []  # the send endpoint never saw a read method
+    assert {p["method"] for p, _ in e.transport.calls} == {"eth_sendRawTransaction", "eth_sendRawTransactionConditional"}
+    reads = set(e.chain.read_calls)
+    assert {"eth_chainId", "eth_gasPrice", "eth_maxPriorityFeePerGas", "eth_getTransactionCount", "eth_getBalance",
+            "eth_blockNumber", "eth_estimateGas", "eth_getTransactionReceipt"} <= reads  # all served by the read endpoint
+    assert e.chain.read_calls.count("eth_chainId") == 1  # verified once, on the read endpoint
+
+
+def test_nonce_and_balance_checks_run_on_the_read_endpoint(tmp_path: Path):
+    e = make(tmp_path, max_txs=6, conditional_tests=2, nonce_check_every=2)
+    e.probe.run()
+    assert e.transport.stray_methods == []
+    # preflight(2) + after each conditional(2) + periodic every 2 normals (2 of 4) + finalize(2)
+    assert e.chain.read_calls.count("eth_getTransactionCount") >= 2 + 2 + 2 + 2
+    assert e.chain.read_calls.count("eth_getBalance") >= 4  # preflight, before/after conditional, finalize
+
+
+def test_default_send_endpoint_answer_is_a_valid_handshake_sample(tmp_path: Path):
+    e = make(tmp_path, max_txs=2, handshake_probes=3)
+    s = e.probe.run()
+    hs = [r for r in records(e) if r["kind"] == "handshake"]
+    assert len(hs) == 3 and all(h["error_code"] == -32601 for h in hs)  # error responses are samples, not failures
+    assert s["handshake"]["n"] == 3 and s["handshake"]["error_codes"] == [-32601]
+    assert s["handshake"]["rtt_ms"]["p50"] == pytest.approx(44.0)
+    wu = [r for r in records(e) if r["kind"] == "warmup"][0]
+    assert wu["error_code"] == -32601 and s["warmup_error_code"] == -32601 and s["warmup_rtt_ms"] == pytest.approx(4.0)
+    assert s["stop_reason"] == "max_txs"
+
+
+@pytest.mark.parametrize("mode", ["unreachable", "http500", "http403_method_missing", "other_error", "bad_json"])
+def test_send_endpoint_unreachable_or_unusable_is_plan_error(tmp_path: Path, mode: str):
+    e = make(tmp_path)
+    e.transport.mode = mode
+    s = e.probe.run()
+    assert s["stop_reason"] == "plan_error" and "send endpoint not usable" in s["stop_detail"]
+    assert e.transport.calls == [] and e.signer.signed == [] and e.transport.chain_id_calls == 1  # stopped at preflight
+    assert Path(e.cfg.out_dir, "stop.json").exists() and Path(e.cfg.out_dir, "summary.json").exists()
+
+
+def test_send_endpoint_answering_chain_id_is_fine_if_4663_else_plan_error(tmp_path: Path):
+    e = make(tmp_path, max_txs=1)
+    e.transport.mode = "result"
+    assert e.probe.run()["n_sent_normal"] == 1
+    e2 = make(sub(tmp_path, "w"))
+    e2.transport.mode, e2.transport.send_chain_id = "result", 1
+    s = e2.probe.run()
+    assert s["stop_reason"] == "plan_error" and e2.transport.calls == []
+
+
+def test_read_endpoint_wrong_chain_even_if_send_endpoint_is_fine(tmp_path: Path):
+    e = make(tmp_path, chain=FakeChain(chain_id=1337))
+    e.transport.mode = "result"
+    assert e.probe.run()["stop_reason"] == "plan_error" and e.transport.calls == []
+
+
+@pytest.mark.parametrize("mode", ["unreachable", "http500", "other_error", "bad_json"])
+def test_handshake_failures_are_real_failures(tmp_path: Path, mode: str):
+    e = make(tmp_path, handshake_probes=2)
+    orig = e.transport._chain_id_response
+    n = []
+
+    def late_break():  # preflight reachability OK, then the endpoint degrades
+        n.append(1)
+        if len(n) == 1:
+            return orig()
+        e.transport.mode = mode
+        return orig()
+
+    e.transport._chain_id_response = late_break
+    s = e.probe.run()
+    assert s["stop_reason"] == "read_error" and e.transport.calls == [] and s["handshake"]["n"] == 0
+
+
+def test_dry_run_read_chain_probes_send_endpoint_but_never_sends(tmp_path: Path):
+    e = make(tmp_path, mode="dry-run", max_txs=3, dry_run_read_chain=True, handshake_probes=2)
+    probe = lp.Probe(e.cfg, clock=e.clock, writer=e.writer, reader=e.reader, address=ADDR, transport=e.transport)
+    s = probe.run()
+    assert s["simulated"] and s["stop_reason"] == "max_txs" and s["n_sent_normal"] == 3
+    assert e.transport.calls == []  # no send method ever reached the transport (dry-run)
+    assert e.transport.chain_id_calls == 1 + 2 + 1 and e.transport.stray_methods == []
+    assert s["handshake"]["error_codes"] == [-32601]
+    with pytest.raises(lp.SendRefused):
+        probe._send_raw(b"\x02abc")
+
+
+def test_dry_run_read_chain_send_endpoint_down_is_plan_error(tmp_path: Path):
+    e = make(tmp_path, mode="dry-run", dry_run_read_chain=True)
+    e.transport.mode = "unreachable"
+    probe = lp.Probe(e.cfg, clock=e.clock, writer=e.writer, reader=e.reader, address=ADDR, transport=e.transport)
+    assert probe.run()["stop_reason"] == "plan_error"
+
+
+def test_classify_send_endpoint_probe_unit():
+    R = lp.TransportResult
+    f = lp.classify_send_endpoint_probe
+    assert f(R(200, {"error": {"code": -32601, "message": "x"}}, None, "new"))[:2] == (True, -32601)
+    assert f(R(200, {"error": {"code": -32000, "message": "the method eth_chainId does not exist/is not available"}}, None, "new"))[0]
+    assert f(R(200, {"result": "0x1237"}, None, "new"))[:2] == (True, None)
+    for bad in (R(200, {"result": "0x1"}, None, "new"), R(200, {"result": "zz"}, None, "new"), R(200, {}, None, "new"),
+                R(200, {"error": {"code": -32000, "message": "boom"}}, None, "new"), R(200, [], None, "new"),
+                R(201, {"error": {"code": -32601, "message": "x"}}, None, "new"), R(None, None, "ConnectError", "new"),
+                R(200, {"error": "str"}, None, "new")):
+        assert f(bad)[0] is False
+
+
+def test_live_read_host_default_and_docs():
+    assert lp.READ_RPC_URL == "https://rpc.mainnet.chain.robinhood.com"
+    assert "rpc.mainnet.chain.robinhood.com" in lp.LIVE_ALLOWED_READ_HOSTS
+    assert "sequencer.mainnet.chain.robinhood.com" not in lp.LIVE_ALLOWED_READ_HOSTS
 
 
 # ---- item 6: conditional whitelist ----
@@ -2096,3 +2235,32 @@ def test_real_plain_http_loopback_counter_covers_http_scheme_too():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_main_dry_run_read_chain_wires_read_endpoint_and_sequencer_probes(tmp_path: Path, monkeypatch, capsys):
+    """main(): reads go to the public RPC endpoint (default), the sequencer only gets eth_chainId probes."""
+    clock = lp.SimClock()
+    chain = FakeChain()
+    read_t = FakeReadTransport(chain)
+    send_t = FakeSendTransport(clock, chain)
+    built: List[str] = []
+
+    def factory(url, timeout=5.0):
+        built.append(url)
+        return {lp.READ_RPC_URL: read_t, lp.SEQUENCER_URL: send_t}[url]
+
+    monkeypatch.setattr(lp, "HttpTransport", factory)
+    rc = lp.main(["run", "--dry-run-read-chain", "--max-txs", "2", "--handshake-probes", "2", "--out-dir", str(tmp_path / "o"),
+                  "--kill-file", str(tmp_path / "K")], env={})
+    assert rc == 0 and sorted(built) == sorted([lp.READ_RPC_URL, lp.SEQUENCER_URL])
+    assert "eth_gasPrice" in chain.read_calls and "eth_getTransactionCount" in chain.read_calls
+    assert send_t.calls == [] and send_t.stray_methods == [] and send_t.chain_id_calls == 1 + 2 + 1
+    summ = json.loads((tmp_path / "o" / "summary.json").read_text())
+    assert summ["simulated"] and summ["handshake"]["n"] == 2 and summ["handshake"]["error_codes"] == [-32601]
+    # RH_PROBE_READ_RPC still overrides the read endpoint
+    built.clear()
+    other = "https://rpc.other.example/KEYVALUE"
+    monkeypatch.setattr(lp, "HttpTransport", lambda url, timeout=5.0: (built.append(url), read_t if url == other else send_t)[1])
+    assert lp.main(["run", "--dry-run-read-chain", "--max-txs", "1", "--handshake-probes", "0", "--out-dir", str(tmp_path / "o2"),
+                    "--kill-file", str(tmp_path / "K")], env={"RH_PROBE_READ_RPC": other}) == 0
+    assert other in built and lp.READ_RPC_URL not in built
