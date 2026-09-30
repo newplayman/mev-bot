@@ -831,10 +831,18 @@ class PipelineStats:
     # in signals_dropped_queue_full, same as any queue-full drop).
     signals_coalesced: int = 0
     queue_evicted_low_priority: int = 0
+    # R20-QSCHED: which scheduler produced this run's numbers ("fifo" |
+    # "priority"); set from PipelineConfig.quote_scheduler in
+    # SignalPipeline.__init__. Reports stratify on it and never pool modes.
+    quote_scheduler: str = "fifo"
     # R20-QSCHED (both scheduler modes): dropped signals with
     # gap_bps >= PipelineConfig.dropped_big_signal_bps, by drop reason
     # ("stale" | "queue_full" | "coalesced"), one count per dropped signal;
     # dropped_big_signals_written = lines actually sampled into the JSONL.
+    # 口径: the stats count SIGNALS (every qualifying drop counts once); the
+    # JSONL is deduplicated per (pair, trigger block) and keeps only the FIRST
+    # dropped signal of each group, so lines <= counts. "coalesced" signals
+    # are NOT information loss: a same-key winner is quoted in their place.
     dropped_big_signals_by_reason: Dict[str, int] = field(default_factory=dict)
     dropped_big_signals_written: int = 0
     # R20-LOOPSTALL: was an unbounded list (grew for the whole run and was
@@ -1096,6 +1104,8 @@ class ClosingWatch:
 _QUOTE_WORKER_SHUTDOWN = object()
 # R20-QSCHED: valid PipelineConfig.quote_scheduler values (default "fifo").
 QUOTE_SCHEDULERS = ("fifo", "priority")
+_DROPPED_BIG_FLUSH_LINES = 100
+_DROPPED_BIG_FLUSH_SECONDS = 2.0
 _SIDE_HTTP_SHUTDOWN = object()  # R20-LOOPSTALL
 
 # R18-C3 (Q1 review fix): the RU-budget degradation ladder, in priority
@@ -1144,6 +1154,10 @@ class _QuoteJob:
     # observation: nothing gates on them. Both scheduler modes.
     enqueued_at_utc: Optional[float] = None
     dequeued_at_utc: Optional[float] = None
+    # R20-QSCHED: how many same-key signals were merged into THIS task by the
+    # priority scheduler (0 under fifo). Only touched inside
+    # _PriorityQuoteQueue.offer under its lock, i.e. before a worker can own it.
+    coalesced_count: int = 0
 
 
 class _PriorityQuoteQueue:
@@ -1162,9 +1176,10 @@ class _PriorityQuoteQueue:
         replaces the pending task (the old one is the victim), otherwise the
         newcomer is the victim (ties keep the older task).
       - get() serves the highest excess_bps first; ties: oldest first.
-      - full: the lowest-priority task (ties: newest) is the victim -- the
-        newcomer itself when it ranks no higher than that task, otherwise
-        the evicted queued task.
+      - full: already-stale queued tasks (block < stale_below_block) are
+        purged first; if still full, the lowest-priority task (ties: newest)
+        is the victim -- the newcomer itself when it ranks no higher than
+        that task, otherwise the evicted queued task.
       - shutdown sentinels are unbounded and handed out only after every
         real task has been taken (same drain guarantee as the fifo queue).
     """
@@ -1203,36 +1218,50 @@ class _PriorityQuoteQueue:
         self._entries[key] = (prio, job)
         bisect.insort(self._order, (prio[0], prio[1], key))
 
-    def offer(self, key: Any, excess: float, job: Any) -> Tuple[bool, Any, Optional[str]]:
-        """Returns (queued, victim_job, reason). reason: None (nothing
-        dropped), "coalesced" (victim = the losing duplicate; queued says
-        whether the newcomer is the one now pending), "queue_full" (victim =
-        the newcomer, rejected as lowest priority) or "evicted" (victim = a
-        previously queued task, displaced by the newcomer)."""
+    def offer(
+        self, key: Any, excess: float, job: Any, stale_below_block: Optional[int] = None,
+    ) -> Tuple[bool, List[Tuple[Any, str]]]:
+        """Returns (queued, victims); victims = [(dropped_job, reason)].
+        reasons: "coalesced" (the losing duplicate; queued says whether the
+        newcomer is the one now pending), "stale" (queued task whose trigger
+        block < stale_below_block, purged BEFORE any priority eviction when the
+        queue is full -- these are aged-out tasks, not capacity losses),
+        "queue_full" (the newcomer, rejected as lowest priority) or "evicted"
+        (a previously queued task displaced by the newcomer).
+        Coalescing bookkeeping: the surviving task's coalesced_count counts
+        every same-key signal merged into it (inherited when a newcomer
+        replaces a pending task)."""
+        victims: List[Tuple[Any, str]] = []
         with self._cond:
             existing = self._entries.get(key)
             if existing is not None:
                 old_prio, old_job = existing
                 if excess > old_prio[0]:
                     self._remove_locked(key)
+                    job.coalesced_count = old_job.coalesced_count + 1
                     self._insert_locked(key, excess, job)
                     self._cond.notify()
-                    return True, old_job, "coalesced"
-                return False, job, "coalesced"
+                    return True, [(old_job, "coalesced")]
+                old_job.coalesced_count += 1
+                return False, [(job, "coalesced")]
+            if self._maxsize > 0 and len(self._entries) >= self._maxsize:
+                if stale_below_block is not None:
+                    stale_keys = [k for k, (_p, j) in self._entries.items()
+                                  if j.signal.block_number < stale_below_block]
+                    for k in stale_keys:
+                        victims.append((self._remove_locked(k), "stale"))
             if self._maxsize > 0 and len(self._entries) >= self._maxsize:
                 worst_excess, worst_negseq, worst_key = self._order[0]
                 # newcomer's would-be priority is (excess, -(seq+1)): ranks
                 # higher than the current worst only if excess strictly
                 # exceeds it (equal excess -> newcomer is newest -> loses).
                 if excess <= worst_excess:
-                    return False, job, "queue_full"
-                victim = self._remove_locked(worst_key)
-                self._insert_locked(key, excess, job)
-                self._cond.notify()
-                return True, victim, "evicted"
+                    victims.append((job, "queue_full"))
+                    return False, victims
+                victims.append((self._remove_locked(worst_key), "evicted"))
             self._insert_locked(key, excess, job)
             self._cond.notify()
-            return True, None, None
+            return True, victims
 
     def put(self, item: Any) -> None:
         """Only the shutdown sentinel may be put (never blocks, never counts
@@ -1308,6 +1337,7 @@ class SignalPipeline:
         self.writer = writer
         self.config = config
         self.stats = PipelineStats()
+        self.stats.quote_scheduler = config.quote_scheduler  # R20-QSCHED
         self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
@@ -1451,14 +1481,16 @@ class SignalPipeline:
             self._signals_fh = open(config.signals_jsonl_path, "a", encoding="utf-8")
 
         # R20-QSCHED: bounded sample of big signals we dropped ourselves (see
-        # PipelineConfig.dropped_big_signal_bps). _dropped_big_seen holds the
-        # (pair, block) keys already written; it can never outgrow
-        # dropped_big_signals_max_lines (nothing is added once the cap is hit).
+        # PipelineConfig.dropped_big_signal_bps). The file is created LAZILY on
+        # the first line (a run that drops no big signal leaves no empty file),
+        # and flushed in batches (every _DROPPED_BIG_FLUSH_LINES lines or
+        # _DROPPED_BIG_FLUSH_SECONDS, plus stats_summary()/close()) instead of
+        # per line. _dropped_big_seen holds the (pair, block) keys already
+        # written; it can never outgrow dropped_big_signals_max_lines.
         self._dropped_big_fh = None
         self._dropped_big_seen: set = set()
-        if config.dropped_big_signals_path is not None:
-            config.dropped_big_signals_path.parent.mkdir(parents=True, exist_ok=True)
-            self._dropped_big_fh = open(config.dropped_big_signals_path, "a", encoding="utf-8")
+        self._dropped_big_unflushed = 0
+        self._dropped_big_last_flush = time.monotonic()
 
         # R18-C3: RU metering + hourly budget. See tools/shadow/ru_meter.py.
         self.ru_meter = RuMeter(
@@ -1583,6 +1615,7 @@ class SignalPipeline:
         if self._signals_fh is not None:
             self._signals_fh.close()
         if self._dropped_big_fh is not None:
+            self._flush_dropped_big()
             self._dropped_big_fh.close()
             self._dropped_big_fh = None
         if self._stats_snapshot_fh is not None:
@@ -1603,12 +1636,16 @@ class SignalPipeline:
         (runner.py/replay.py) write this to <run dir>/run_summary.json at
         shutdown so a daily report never has to re-run anything to get it.
         """
+        self._flush_dropped_big()
         stats_dict = asdict(self.stats)
         # R20-LOOPSTALL: bounded ring -> plain list, same key/shape as before.
         stats_dict["quote_queue_depth_samples"] = list(self.stats.quote_queue_depth_samples)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
+            # R20-QSCHED: also in stats["quote_scheduler"]; top-level copy is
+            # what reports read to stratify / refuse to pool modes.
+            "quote_scheduler": self.config.quote_scheduler,
             "block_time_table_entries": len(self.block_time_table),
             "block_time_table_source_counts": dict(self.block_time_table_source_counts),
             "last_market_refs": dict(self.last_market_refs),
@@ -2872,17 +2909,10 @@ class SignalPipeline:
             # or called inline exactly as before this task (the default).
             lag_at_quote_gate = self._compute_lag(signal.block_number)
             if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
-                self.stats.signals_dropped_stale += 1
-                b_stale = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
-                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
-                hr_stale = utc_hour_key()
-                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
-                self._write_signal_jsonl(
-                    signal, status="DROPPED_STALE",
-                    lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_at_quote_gate,
-                    ru_degrade_level_at_detection=ru_degrade_level_at_detection,
+                self._count_stale_drop(
+                    signal, meta_cheap, meta_expensive, lag_blocks_at_signal, lag_at_quote_gate,
+                    ru_degrade_level_at_detection,
                 )
-                self._note_dropped_signal(signal, "stale")
                 return None
 
             if self.config.async_quoting and self._quote_queue is not None:
@@ -2994,8 +3024,12 @@ class SignalPipeline:
         """R20-QSCHED: caller-thread only. Counts (by reason) and samples a
         dropped signal whose gap_bps >= config.dropped_big_signal_bps --
         "were the big ones dropped by us?" Pure local bookkeeping: no RPC,
-        no effect on quoting/orders. JSONL: at most one line per (pair,
-        trigger block) and dropped_big_signals_max_lines lines overall."""
+        no effect on quoting/orders. 口径: stats count SIGNALS (each
+        qualifying drop once, by reason); the JSONL is deduplicated per (pair,
+        trigger block), keeping only the FIRST dropped signal of each group,
+        capped at dropped_big_signals_max_lines lines. "coalesced" signals are
+        not information loss -- a same-key winner is quoted in their place --
+        and are reported separately from stale/queue_full."""
         try:
             gap = float(signal.gap_bps)
         except (TypeError, ValueError, AttributeError):
@@ -3004,7 +3038,7 @@ class SignalPipeline:
             return
         by_reason = self.stats.dropped_big_signals_by_reason
         by_reason[reason] = by_reason.get(reason, 0) + 1
-        if self._dropped_big_fh is None:
+        if self.config.dropped_big_signals_path is None:
             return
         if self.stats.dropped_big_signals_written >= self.config.dropped_big_signals_max_lines:
             return
@@ -3018,9 +3052,22 @@ class SignalPipeline:
             "gap_bps": signal.gap_bps, "hurdle_bps": signal.hurdle_bps, "excess_bps": signal.excess_bps,
             "warmup": bool(getattr(signal, "warmup", False)), "recorded_at_utc": time.time(),
         }
+        if self._dropped_big_fh is None:
+            path = self.config.dropped_big_signals_path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._dropped_big_fh = open(path, "a", encoding="utf-8")
         self._dropped_big_fh.write(json.dumps(rec, sort_keys=True, default=str) + "\n")
-        self._dropped_big_fh.flush()
         self.stats.dropped_big_signals_written += 1
+        self._dropped_big_unflushed += 1
+        if (self._dropped_big_unflushed >= _DROPPED_BIG_FLUSH_LINES
+                or time.monotonic() - self._dropped_big_last_flush >= _DROPPED_BIG_FLUSH_SECONDS):
+            self._flush_dropped_big()
+
+    def _flush_dropped_big(self) -> None:
+        if self._dropped_big_fh is not None and self._dropped_big_unflushed:
+            self._dropped_big_fh.flush()
+        self._dropped_big_unflushed = 0
+        self._dropped_big_last_flush = time.monotonic()
 
     def _record_ru(self, method: str, n: int = 1) -> None:
         ru = self.ru_meter.record(method, n=n)
@@ -3093,22 +3140,53 @@ class SignalPipeline:
                        self.config.quote_queue_maxsize)
         self._note_dropped_signal(signal, "queue_full")
 
+    def _count_stale_drop(
+        self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
+        lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int], ru_degrade_level: int,
+    ) -> None:
+        """Caller thread. The one place a stale drop is counted (quote gate,
+        dequeue via pump_quote_results, and priority-queue aging): same
+        counters, same DROPPED_STALE signals.jsonl record, same reason."""
+        self.stats.signals_dropped_stale += 1
+        b_stale = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
+        hr_stale = utc_hour_key()
+        self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
+        self._write_signal_jsonl(
+            signal, status="DROPPED_STALE",
+            lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
+            ru_degrade_level_at_detection=ru_degrade_level,
+        )
+        self._note_dropped_signal(signal, "stale")
+
     def _enqueue_priority(self, job: "_QuoteJob") -> None:
         """R20-QSCHED (caller thread): offer `job` to the coalescing priority
-        queue and account for whichever task (if any) that dropped. The
-        stale-at-enqueue gate already ran in _try_signal just before this."""
+        queue and account for whichever task(s) that dropped. The
+        stale-at-enqueue gate already ran in _try_signal just before this.
+        When the queue is full, tasks that have ALREADY aged past
+        max_quote_lag_blocks are purged first and counted as stale (they would
+        be dropped at dequeue anyway), not as queue_full."""
         signal = job.signal
         key = (signal.pool_cheap, signal.pool_expensive, signal.block_number)
-        queued, victim, reason = self._quote_queue.offer(key, float(signal.excess_bps), job)
+        head = self._current_feed_head()
+        stale_below = None if head is None else head - self.config.max_quote_lag_blocks
+        queued, victims = self._quote_queue.offer(key, float(signal.excess_bps), job, stale_below_block=stale_below)
         if queued:
             self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
-        if reason == "coalesced":
-            self.stats.signals_coalesced += 1
-            self._note_dropped_signal(victim.signal, "coalesced")
-        elif reason == "queue_full":
-            self._count_queue_full_drop(victim)
-        elif reason == "evicted":
-            self._count_queue_full_drop(victim, evicted=True)
+        for victim, reason in victims:
+            if reason == "coalesced":
+                self.stats.signals_coalesced += 1
+                self._note_dropped_signal(victim.signal, "coalesced")
+            elif reason == "stale":
+                lag = max(0, head - victim.signal.block_number) if head is not None else None
+                self._count_stale_drop(
+                    victim.signal, victim.meta_cheap, victim.meta_expensive, victim.lag_blocks_at_signal, lag,
+                    victim.record_extra.get("ru_degrade_level_at_detection", 0),
+                )
+            elif reason == "queue_full":
+                self._count_queue_full_drop(victim)
+            elif reason == "evicted":
+                self._count_queue_full_drop(victim, evicted=True)
 
     def _quote_worker_loop(self) -> None:
         """R18-C2 (H2): runs on a background thread. Touches ONLY self.client
@@ -3162,22 +3240,16 @@ class SignalPipeline:
                 break
             if item[0] == "STALE":
                 _, job, lag_at_dequeue = item
-                self.stats.signals_dropped_stale += 1
-                b_stale = self._signal_pool_type_bucket(job.signal, meta_cheap=job.meta_cheap, meta_expensive=job.meta_expensive)
-                self.stats.signals_dropped_stale_by_type[b_stale] = self.stats.signals_dropped_stale_by_type.get(b_stale, 0) + 1
-                hr_stale = utc_hour_key()
-                self.stats.signals_dropped_stale_by_hour[hr_stale] = self.stats.signals_dropped_stale_by_hour.get(hr_stale, 0) + 1
-                self._write_signal_jsonl(
-                    job.signal, status="DROPPED_STALE",
-                    lag_blocks_at_signal=job.lag_blocks_at_signal, lag_blocks_at_quote=lag_at_dequeue,
-                    ru_degrade_level_at_detection=job.record_extra.get("ru_degrade_level_at_detection", 0),
+                self._count_stale_drop(
+                    job.signal, job.meta_cheap, job.meta_expensive, job.lag_blocks_at_signal, lag_at_dequeue,
+                    job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
-                self._note_dropped_signal(job.signal, "stale")
                 continue
             _, job, quote, lag_at_dequeue, lag_raw_dequeue = item
             if job.enqueued_at_utc is not None and job.dequeued_at_utc is not None:
                 # R20-QSCHED: observation-only; both scheduler modes.
                 job.record_extra["quote_queue_wait_ms"] = max(0.0, (job.dequeued_at_utc - job.enqueued_at_utc) * 1000.0)
+            job.record_extra["coalesced_count"] = job.coalesced_count
             self.stats.cu_used += job.est_cu
             self._record_ru("eth_call")
             order = self._finalize_quote_result(
@@ -3418,6 +3490,8 @@ class SignalPipeline:
             verify_state_basis_mismatch_possible=record_extra.get("verify_state_basis_mismatch_possible", False),
             # R20-QSCHED: observation only (None on the synchronous path).
             quote_queue_wait_ms=record_extra.get("quote_queue_wait_ms"),
+            quote_scheduler=self.config.quote_scheduler,
+            coalesced_count=record_extra.get("coalesced_count", 0),
         )
         # R19-GOV (audit finding M3): evaluated BEFORE the order is written
         # (previously this ran after -- purely cosmetic, since nothing ever

@@ -47,7 +47,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
-    trigger_cluster_key,
+    trigger_cluster_key, scheduler_info, filter_run_data_by_scheduler, SCHEDULER_COMPARABILITY_NOTE,
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
@@ -267,7 +267,12 @@ def compute_trigger_cluster_summary(
     level0_orders = 0
     valid_orders = 0
     waits: List[float] = []
+    coalesced_total = 0
+    orders_with_coalesced = 0
     for order, closing in joined:
+        cc = order.get("coalesced_count") or 0
+        coalesced_total += cc
+        orders_with_coalesced += 1 if cc else 0
         w = order.get("quote_queue_wait_ms")
         if isinstance(w, (int, float)):
             waits.append(float(w))
@@ -287,6 +292,8 @@ def compute_trigger_cluster_summary(
         "valid_orders_level0": valid_orders,
         "valid_trigger_clusters_level0": len(valid_clusters),
         "orders_per_cluster_level0": round(level0_orders / len(level0_clusters), 4) if level0_clusters else None,
+        "coalesced_count_total": coalesced_total,
+        "orders_with_coalesced": orders_with_coalesced,
         "quote_queue_wait_ms": {
             "orders_with_wait": len(waits),
             "p50": _percentile(waits, 0.5), "p90": _percentile(waits, 0.9),
@@ -306,16 +313,39 @@ def build_report(
     run_dir: Path,
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
+    _scheduler_filter: Optional[str] = None,
 ) -> Dict[str, Any]:
     run_data = load_run_data(run_dir)
-    orders = run_data["orders"]
-    joined = run_data["joined"]
-
-    registry_pools = load_pool_registry(pool_registry) if pool_registry is not None else None
 
     run_summary_path = run_dir / "run_summary.json"
     run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
     stats = (run_summary or {}).get("stats", {})
+
+    # R20-QSCHED: never pool quote-scheduler modes. One run = one scheduler, so
+    # a mixed directory (e.g. orders from a fifo and a priority run) gets a
+    # per-mode sub-report for each and NO pooled headline.
+    sched_info = scheduler_info(run_data, (run_summary or {}).get("quote_scheduler") or stats.get("quote_scheduler"))
+    if _scheduler_filter is None and sched_info["mixed"]:
+        by_scheduler = {
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m)
+            for m in sorted(sched_info["order_counts"])
+        }
+        return {
+            "schema_version": "r18-daily-report/1.0",
+            "run_dir": str(run_dir),
+            "run_summary_available": run_summary is not None,
+            "mixed_quote_scheduler": True,
+            "quote_scheduler": sched_info,
+            "by_scheduler": by_scheduler,
+            "files": run_data["files"],
+        }
+    if _scheduler_filter is not None:
+        run_data = filter_run_data_by_scheduler(run_data, _scheduler_filter)
+        sched_info = dict(sched_info, mode=_scheduler_filter, mixed=False, sub_report_of_mixed=True)
+    orders = run_data["orders"]
+    joined = run_data["joined"]
+
+    registry_pools = load_pool_registry(pool_registry) if pool_registry is not None else None
 
     # Q1 review (PR #60): valid-sample counts must be shown for a HEALTHY RU
     # budget (ru_degrade_level_at_detection == 0) separately from a degraded
@@ -506,7 +536,7 @@ def build_report(
         }
 
     sensitivity_path = run_dir / "sensitivity.json"
-    if sensitivity_path.exists():
+    if sensitivity_path.exists() and _scheduler_filter is None:
         sensitivity_report = json.loads(sensitivity_path.read_text(encoding="utf-8"))
         sensitivity_results = sensitivity_report.get("submit_latency_ms_results", {})
     else:
@@ -572,6 +602,7 @@ def build_report(
         "schema_version": "r18-daily-report/1.0",
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
+        "quote_scheduler": sched_info,
         # R20: additive-only -- surfaced straight from run_summary.json
         # (None if that file is missing/older-schema, never fabricated).
         # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
@@ -738,6 +769,16 @@ def build_report(
 
 
 def render_markdown(report: Dict[str, Any]) -> str:
+    if report.get("mixed_quote_scheduler"):
+        info = report["quote_scheduler"]
+        lines = [
+            f"# Daily / session report: {report['run_dir']}", "",
+            f"**WARNING (quote_scheduler 混合): {info['warning']}**", "",
+            "下面按模式分别给出完整报告，互不合并；本目录不产生合并口径的统计，门槛判定对混合数据为 UNKNOWN。", "",
+        ]
+        for mode, sub in report["by_scheduler"].items():
+            lines += [f"# ===== quote_scheduler = {mode}（独立章节，不得与其他模式相加）=====", "", render_markdown(sub), ""]
+        return "\n".join(lines) + "\n"
     o = report["orders"]
     s = report["signals"]
     skipped = report.get("files", {}).get("skipped_non_order_files") or []
@@ -865,6 +906,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"{po.get('STILL_OPEN', 0)} | {pe.get('WIN', 0)} | {pe.get('LOSE', 0)} | {pe.get('TIE', 0)} |"
         )
 
+    qs = report.get("quote_scheduler") or {}
+    lines += [
+        "",
+        "## 报价调度器 (quote_scheduler, R20-QSCHED)",
+        "",
+        f"- 本报告订单的 quote_scheduler: {qs.get('order_counts') or 'n/a'}（run_summary: {qs.get('run_summary')}；缺字段的历史订单按 fifo 计）",
+        f"- **口径说明：** {SCHEDULER_COMPARABILITY_NOTE}",
+        "- 每个订单的 coalesced_count = 该订单的任务合并了多少个同键信号（fifo 恒为 0）。",
+    ]
     tc = report.get("trigger_cluster")
     if tc:
         sc = tc["scheduler_counters"]
@@ -886,8 +936,11 @@ def render_markdown(report: Dict[str, Any]) -> str:
             f"- quote_queue_wait_ms (订单自身出队-入队, 有值订单 {qw['orders_with_wait']}): p50={qw['p50']}, p90={qw['p90']}",
             f"- 调度器计数: signals_coalesced={sc['signals_coalesced']}, queue_evicted_low_priority={sc['queue_evicted_low_priority']}, "
             f"signals_dropped_queue_full={sc['signals_dropped_queue_full']}, signals_dropped_stale={sc['signals_dropped_stale']}",
-            f"- 被自己丢弃的大信号 (gap_bps >= --dropped-big-signal-bps) 按原因: {sc['dropped_big_signals_by_reason']} "
-            f"(抽样写入 dropped_big_signals.jsonl 行数: {sc['dropped_big_signals_written']})",
+            f"- 合并信号总数 (订单 coalesced_count 之和): {tc['coalesced_count_total']}，涉及订单 {tc['orders_with_coalesced']}",
+            f"- 被自己丢弃的大信号 (gap_bps >= --dropped-big-signal-bps) 按原因: {sc['dropped_big_signals_by_reason']}；"
+            f"抽样写入 dropped_big_signals.jsonl 行数: {sc['dropped_big_signals_written']}",
+            "  - 口径：stats 按**信号**计数（每个达标丢弃算一次）；文件按 (pair, 触发块) 去重、每组只写第一条，所以行数 <= 计数。",
+            "  - coalesced 另列：同键胜者（excess 更大者）替它报价，**不算信息丢失**；真正的丢失看 stale / queue_full。",
             "",
             "| submit_latency_ms | WIN (order) | WIN (cluster) | LOSE (order) | LOSE (cluster) | TIE (order) | TIE (cluster) | trigger_clusters (valid) |",
             "|---|---|---|---|---|---|---|---|",

@@ -250,6 +250,17 @@ class ShadowOrder:
     # synchronously -- there was no queue.
     quote_queue_wait_ms: Optional[float] = None
 
+    # R20-QSCHED: which quote scheduler produced this order ("fifo" |
+    # "priority"), and how many same-key signals were merged into this
+    # order's task (always 0 under fifo). Under "priority" only the signal
+    # with the largest excess_bps per (pool_cheap, pool_expensive, block) is
+    # quoted, so the excess distribution of priority orders is systematically
+    # higher than fifo's: never pool or directly compare the two modes' WIN
+    # rates / profits. Records written before this field carry neither key
+    # (readers treat a missing quote_scheduler as "fifo").
+    quote_scheduler: str = "fifo"
+    coalesced_count: int = 0
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see

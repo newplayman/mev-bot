@@ -119,7 +119,7 @@ def test_pq_serves_highest_excess_first_ties_oldest_first():
     names = {}
     for key, ex in (("a", 10.0), ("b", 30.0), ("c", 20.0), ("d", 30.0)):
         job, res = _offer(q, key, ex, name=key)
-        assert res == (True, None, None)
+        assert res == (True, [])
     got = [q.get().record_extra["name"] for _ in range(4)]
     assert got == ["b", "d", "c", "a"]  # b and d tie on 30 -> b (older) first
     assert q.empty() and q.qsize() == 0
@@ -129,11 +129,14 @@ def test_pq_coalesce_keeps_larger_excess_and_reports_loser():
     q = _PriorityQuoteQueue(maxsize=10)
     old, _ = _offer(q, "k", 10.0, name="old")
     hi, res = _offer(q, "k", 25.0, name="hi")
-    assert res == (True, old, "coalesced")  # newcomer wins, old is the victim
+    assert res == (True, [(old, "coalesced")])  # newcomer wins, old is the victim
+    assert hi.coalesced_count == 1  # inherited + 1
     lo, res = _offer(q, "k", 5.0, name="lo")
-    assert res == (False, lo, "coalesced")  # newcomer loses, is itself the victim
+    assert res == (False, [(lo, "coalesced")])  # newcomer loses, is itself the victim
+    assert hi.coalesced_count == 2  # the winner counts every merged duplicate
     tie, res = _offer(q, "k", 25.0, name="tie")
-    assert res == (False, tie, "coalesced")  # ties keep the OLDER pending task
+    assert res == (False, [(tie, "coalesced")])  # ties keep the OLDER pending task
+    assert hi.coalesced_count == 3
     assert q.qsize() == 1
     assert q.get() is hi
 
@@ -144,7 +147,7 @@ def test_pq_full_evicts_lowest_priority_not_newcomer():
     j2, _ = _offer(q, "b", 20.0, "b")
     j3, _ = _offer(q, "c", 30.0, "c")
     j4, res = _offer(q, "d", 25.0, "d")
-    assert res == (True, j1, "evicted")  # lowest (10) displaced by the better newcomer
+    assert res == (True, [(j1, "evicted")])  # lowest (10) displaced by the better newcomer
     assert q.qsize() == 3
     assert [q.get().record_extra["name"] for _ in range(3)] == ["c", "d", "b"]
 
@@ -154,9 +157,9 @@ def test_pq_full_rejects_newcomer_that_ranks_lowest_or_ties_lowest():
     _offer(q, "a", 10.0, "a")
     _offer(q, "b", 20.0, "b")
     low, res = _offer(q, "c", 5.0, "c")
-    assert res == (False, low, "queue_full")
+    assert res == (False, [(low, "queue_full")])
     tie, res = _offer(q, "d", 10.0, "d")  # equal to the worst -> newest loses
-    assert res == (False, tie, "queue_full")
+    assert res == (False, [(tie, "queue_full")])
     assert q.qsize() == 2
 
 
@@ -165,7 +168,7 @@ def test_pq_eviction_among_equal_lowest_takes_newest():
     old, _ = _offer(q, "a", 10.0, "a")
     new, _ = _offer(q, "b", 10.0, "b")
     _, res = _offer(q, "c", 50.0, "c")
-    assert res == (True, new, "evicted")  # newest of the equal-lowest goes first
+    assert res == (True, [(new, "evicted")])  # newest of the equal-lowest goes first
     assert q.get().record_extra["name"] == "c"
     assert q.get() is old
 
@@ -198,7 +201,7 @@ def test_pq_unbounded_when_maxsize_nonpositive():
     q = _PriorityQuoteQueue(maxsize=0)
     for i in range(500):
         _, res = _offer(q, i, float(i))
-        assert res == (True, None, None)
+        assert res == (True, [])
     assert q.qsize() == 500
 
 
@@ -218,10 +221,10 @@ def test_pq_thread_safety_every_offered_task_is_delivered_or_reported_exactly_on
             with offered_lock:
                 offered.append(job)
             # overlapping keys across producers force coalescing; the rest force eviction
-            _queued, victim, _reason = q.offer((pid % 3, i % 40), job.signal.excess_bps, job)
-            if victim is not None:
+            _queued, vs = q.offer((pid % 3, i % 40), job.signal.excess_bps, job)
+            if vs:
                 with victims_lock:
-                    victims.append(victim)
+                    victims.extend(v for v, _r in vs)
 
     def consumer() -> None:
         while True:
@@ -934,3 +937,327 @@ def test_gate_check_cluster_reference_is_reference_only_and_gate2_still_reads_ev
     table = load_block_time_table(None)
     ref2 = compute_trigger_cluster_reference({"joined": [(bad, closings[0])], "block_time_table": table}, valid_only=False)
     assert ref2["orders_in_scope"] == 0
+
+
+# ---------------------------------------------------------------------------
+# fifo regression vs the f38f3cb baseline snapshot
+# ---------------------------------------------------------------------------
+
+_FIXTURE_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "fifo_regression_f38f3cb"
+_NEW_ORDER_FIELDS = {"quote_queue_wait_ms", "quote_scheduler", "coalesced_count"}
+
+
+def _load_scenario():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fifo_regression_scenario", _FIXTURE_DIR / "scenario.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_fifo_matches_f38f3cb_baseline_snapshot_except_new_observation_fields(tmp_path):
+    """snapshot.json was generated by running tests/fixtures/fifo_regression_f38f3cb/scenario.py
+    against `git archive f38f3cb` (gen_snapshot.sh). The NEW code in default
+    (fifo) mode must reproduce every order field and every counter exactly;
+    the ONLY allowed difference is the three new observation fields
+    quote_queue_wait_ms / quote_scheduler / coalesced_count."""
+    snap = json.loads((_FIXTURE_DIR / "snapshot.json").read_text(encoding="utf-8"))
+    got = _load_scenario().run(tmp_path)
+    for section in ("sync", "async_fifo"):
+        assert got[section]["counters"] == snap[section]["counters"], section
+        assert len(got[section]["orders"]) == len(snap[section]["orders"]) >= 1, section
+        for new_o, base_o in zip(got[section]["orders"], snap[section]["orders"]):
+            assert _NEW_ORDER_FIELDS - set(base_o) == _NEW_ORDER_FIELDS  # baseline has none of them
+            assert new_o.get("quote_scheduler") == "fifo" and new_o.get("coalesced_count") == 0
+            stripped = {k: v for k, v in new_o.items() if k not in _NEW_ORDER_FIELDS}
+            assert stripped == base_o, section
+    assert got["sync"]["dropped_signals"] == snap["sync"]["dropped_signals"]
+    assert all("quote_queue_wait_ms" not in o for o in got["sync"]["orders"])  # sync: no queue
+    assert all(o["quote_queue_wait_ms"] >= 0 for o in got["async_fifo"]["orders"])
+
+
+# ---------------------------------------------------------------------------
+# quote_scheduler / coalesced_count recorded
+# ---------------------------------------------------------------------------
+
+def test_quote_scheduler_in_stats_summary_run_summary_and_orders(tmp_path, monkeypatch):
+    pipeline, writer = _priority_pipeline(tmp_path, monkeypatch)
+    try:
+        _fire_signal(pipeline, 1000)
+        assert _wait_until(lambda: (pipeline.pump_quote_results(), pipeline.stats.shadow_orders_written >= 1)[1])
+        summary = pipeline.stats_summary()
+    finally:
+        pipeline.shutdown_quote_workers()
+        writer.close()
+        pipeline.close()
+    assert summary["quote_scheduler"] == "priority" and summary["stats"]["quote_scheduler"] == "priority"
+    assert all(o["quote_scheduler"] == "priority" for o in read_shadow_orders(tmp_path / "orders.jsonl"))
+
+
+def test_default_orders_and_summary_say_fifo(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_mod, "quote_signal", lambda **kw: _ok_quote())
+    out = tmp_path / "o.jsonl"
+    writer = AtomicRotatingJsonlWriter(out)
+    pipeline = SignalPipeline(watchlist=WATCHLIST, client=_UnusedClient(), writer=writer, config=_cfg())
+    _fire_signal(pipeline, 1000)
+    summary = pipeline.stats_summary()
+    writer.close()
+    pipeline.close()
+    assert summary["quote_scheduler"] == "fifo"
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["quote_scheduler"] == "fifo" and rec["coalesced_count"] == 0
+
+
+def test_coalesced_count_lands_on_the_quoted_order(tmp_path, monkeypatch):
+    log: List[float] = []
+    started, release = threading.Event(), threading.Event()
+    pipeline, writer = _priority_pipeline(tmp_path, monkeypatch, quote=_blocked_quote(log, started, release))
+    try:
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1000, 500.0)))
+        assert started.wait(timeout=5.0)
+        for ex in (10.0, 60.0, 30.0, 70.0, 5.0):  # five same-key signals -> one task, four merged away
+            pipeline._enqueue_priority(_mk_job(_mk_signal(1001, ex)))
+        release.set()
+        assert _wait_until(lambda: len(log) == 2)
+        assert _wait_until(lambda: (pipeline.pump_quote_results(), pipeline.stats.shadow_orders_written >= 2)[1])
+    finally:
+        release.set()
+        pipeline.shutdown_quote_workers()
+        writer.close()
+        pipeline.close()
+    by_excess = {o["excess_bps"]: o for o in read_shadow_orders(tmp_path / "orders.jsonl")}
+    assert by_excess[70.0]["coalesced_count"] == 4
+    assert by_excess[500.0]["coalesced_count"] == 0
+    assert pipeline.stats.signals_coalesced == 4
+
+
+# ---------------------------------------------------------------------------
+# aging: stale tasks are purged before queue_full eviction
+# ---------------------------------------------------------------------------
+
+def test_priority_full_queue_purges_stale_tasks_first_and_counts_them_stale_not_queue_full(tmp_path, monkeypatch):
+    log: List[float] = []
+    started, release = threading.Event(), threading.Event()
+    signals_path = tmp_path / "signals.jsonl"
+    pipeline, writer = _priority_pipeline(
+        tmp_path, monkeypatch, maxsize=2, quote=_blocked_quote(log, started, release),
+        max_quote_lag_blocks=3, signals_jsonl_path=signals_path,
+    )
+    try:
+        pipeline.on_new_head(1000, 0)
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1000, 900.0)))
+        assert started.wait(timeout=5.0)  # worker busy
+        # two pending tasks; by the time we enqueue the third, both are aged out
+        pipeline._enqueue_priority(_mk_job(_mk_signal(999, 50.0)))
+        pipeline._enqueue_priority(_mk_job(_mk_signal(998, 40.0)))
+        pipeline.on_new_head(1010, 0)  # head 1010, max lag 3 -> blocks < 1007 are stale
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1010, 1.0)))  # LOWEST excess of all, yet must be admitted
+        assert pipeline.stats.signals_dropped_stale == 2
+        assert pipeline.stats.signals_dropped_queue_full == 0
+        assert pipeline.stats.queue_evicted_low_priority == 0
+        assert pipeline._quote_queue.qsize() == 1
+        release.set()
+        assert _wait_until(lambda: len(log) == 2)
+    finally:
+        release.set()
+        pipeline.shutdown_quote_workers()
+        writer.close()
+        pipeline.close()
+    assert log == [900.0, 1.0]  # the stale tasks never reached quote_signal
+    recs = [json.loads(x) for x in signals_path.read_text(encoding="utf-8").splitlines()]
+    assert [r["status"] for r in recs] == ["DROPPED_STALE", "DROPPED_STALE"]
+    assert all(r["lag_blocks_at_quote"] > 3 for r in recs)
+
+
+def test_priority_full_queue_with_no_stale_tasks_still_evicts_by_priority(tmp_path, monkeypatch):
+    log: List[float] = []
+    started, release = threading.Event(), threading.Event()
+    pipeline, writer = _priority_pipeline(
+        tmp_path, monkeypatch, maxsize=1, quote=_blocked_quote(log, started, release), max_quote_lag_blocks=3,
+    )
+    try:
+        pipeline.on_new_head(1000, 0)
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1000, 900.0)))
+        assert started.wait(timeout=5.0)
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1000, 10.0, pool_exp=POOL_EXP2)))
+        pipeline._enqueue_priority(_mk_job(_mk_signal(1000, 20.0)))  # fresh queue: priority eviction, not stale
+        assert pipeline.stats.signals_dropped_stale == 0
+        assert pipeline.stats.signals_dropped_queue_full == 1 and pipeline.stats.queue_evicted_low_priority == 1
+    finally:
+        release.set()
+        pipeline.shutdown_quote_workers()
+        writer.close()
+        pipeline.close()
+
+
+def test_pq_offer_stale_purge_is_queue_level_and_respects_boundary():
+    q = _PriorityQuoteQueue(maxsize=2)
+    old1 = _mk_job(_mk_signal(10, 5.0)); q.offer("a", 5.0, old1)
+    fresh = _mk_job(_mk_signal(20, 6.0)); q.offer("b", 6.0, fresh)
+    new = _mk_job(_mk_signal(21, 1.0, pool_exp=POOL_EXP2))
+    queued, victims = q.offer("c", 1.0, new, stale_below_block=20)  # block < 20 is stale; 20 is not
+    assert queued and victims == [(old1, "stale")]
+    assert q.qsize() == 2
+
+
+# ---------------------------------------------------------------------------
+# dropped_big_signals: boundary, lazy file, batched flush
+# ---------------------------------------------------------------------------
+
+def test_dropped_big_signal_boundary_gap_equal_to_threshold_counts(tmp_path, monkeypatch):
+    pipeline, writer, path = _big_pipeline(tmp_path, monkeypatch, dropped_big_signal_bps=50.0)
+    try:
+        pipeline._note_dropped_signal(_mk_signal(1, 10.0, gap=50.0), "stale")            # == threshold: counts
+        pipeline._note_dropped_signal(_mk_signal(2, 10.0, gap=49.999999), "stale")       # just below: ignored
+        pipeline._note_dropped_signal(_mk_signal(3, 10.0, gap=50.000001), "queue_full")  # just above: counts
+    finally:
+        writer.close()
+        pipeline.close()
+    assert pipeline.stats.dropped_big_signals_by_reason == {"stale": 1, "queue_full": 1}
+    assert [r["block_number"] for r in _read(path)] == [1, 3]
+
+
+def test_dropped_big_signals_file_not_created_until_first_line(tmp_path, monkeypatch):
+    pipeline, writer, path = _big_pipeline(tmp_path, monkeypatch)
+    pipeline._note_dropped_signal(_mk_signal(1, 1.0, gap=10.0), "stale")  # below threshold
+    assert not path.exists()
+    pipeline.stats_summary()
+    writer.close()
+    pipeline.close()
+    assert not path.exists()  # zero lines -> no empty file, in any scheduler mode
+
+
+def test_dropped_big_signals_flush_is_batched_not_per_line(tmp_path, monkeypatch):
+    pipeline, writer, path = _big_pipeline(tmp_path, monkeypatch)
+    try:
+        for block in range(3000, 3010):
+            pipeline._note_dropped_signal(_mk_signal(block, 80.0, gap=140.0), "stale")
+        # 10 lines written into the buffer, none forced out yet (limits: 100 lines / 2 s)
+        assert pipeline._dropped_big_unflushed == 10
+        assert pipeline.stats.dropped_big_signals_written == 10
+        pipeline.stats_summary()  # snapshot/summary flushes
+        assert pipeline._dropped_big_unflushed == 0 and len(_read(path)) == 10
+        for block in range(4000, 4100):  # the 100-line batch limit triggers a flush by itself
+            pipeline._note_dropped_signal(_mk_signal(block, 80.0, gap=140.0), "stale")
+        assert pipeline._dropped_big_unflushed < 100
+    finally:
+        writer.close()
+        pipeline.close()
+    assert len(_read(path)) == 110  # close() flushes the tail
+
+
+def test_dropped_big_signals_time_based_flush(tmp_path, monkeypatch):
+    pipeline, writer, path = _big_pipeline(tmp_path, monkeypatch)
+    try:
+        pipeline._note_dropped_signal(_mk_signal(1, 80.0, gap=140.0), "stale")
+        assert pipeline._dropped_big_unflushed == 1
+        pipeline._dropped_big_last_flush -= 3.0  # pretend 3 s passed since the last flush
+        pipeline._note_dropped_signal(_mk_signal(2, 80.0, gap=140.0), "stale")
+        assert pipeline._dropped_big_unflushed == 0 and len(_read(path)) == 2
+    finally:
+        writer.close()
+        pipeline.close()
+
+
+# ---------------------------------------------------------------------------
+# reports: scheduler stratification, mixed -> warning / UNKNOWN, never pooled
+# ---------------------------------------------------------------------------
+
+def _sched_session(dir_: Path, modes: List[str], n_per_mode: int = 2, run_summary_mode: Any = "auto"):
+    """A session dir whose orders carry the given quote_scheduler values."""
+    from tools.test_shadow_gate_check import _write_session_dir
+    orders, closings = [], []
+    for mi, mode in enumerate(modes):
+        for k in range(n_per_mode):
+            i = mi * 100 + k
+            o = _cl_order(i, 500 + 10 * mi + k, "0xT", f"0xA{i}")
+            o["quote_scheduler"] = mode
+            o["detected_at_utc"] = 100.0 + i
+            orders.append(o)
+            closings.append(_closing_for(o))
+    arrivals = [{"block_number": b, "source": "block_clock", "arrival_utc": 99.0 + (b - 499)}
+                for b in range(499, 530)]
+    _write_session_dir(dir_, orders, closings, arrivals)
+    stats = {"quote_scheduler": modes[0]} if run_summary_mode == "auto" else {}
+    summary = {"stats": stats}
+    if run_summary_mode == "auto":
+        summary["quote_scheduler"] = modes[0]
+    (dir_ / "run_summary.json").write_text(json.dumps(summary), encoding="utf-8")
+
+
+def test_daily_report_single_mode_states_scheduler_and_comparability_note(tmp_path):
+    from tools.shadow.daily_report import build_report, render_markdown
+    _sched_session(tmp_path, ["priority"])
+    rep = build_report(tmp_path)
+    assert rep["quote_scheduler"]["mode"] == "priority" and rep["quote_scheduler"]["mixed"] is False
+    md = render_markdown(rep)
+    assert "quote_scheduler" in md and "不能直接比较或合并" in md and "coalesced_count" in md
+    assert "口径：stats 按**信号**计数" in md or "口径：stats 按" in md
+
+
+def test_daily_report_mixed_modes_warns_and_never_pools(tmp_path):
+    from tools.shadow.daily_report import build_report, render_markdown
+    _sched_session(tmp_path, ["fifo", "priority"], run_summary_mode=None)
+    rep = build_report(tmp_path)
+    assert rep["mixed_quote_scheduler"] is True and "MIXED" in rep["quote_scheduler"]["warning"]
+    assert "orders" not in rep and "sensitivity" not in rep  # no pooled headline exists
+    assert set(rep["by_scheduler"]) == {"fifo", "priority"}
+    for mode, sub in rep["by_scheduler"].items():
+        assert sub["orders"]["total_orders"] == 2 and sub["quote_scheduler"]["mode"] == mode
+    md = render_markdown(rep)
+    assert "WARNING" in md and "quote_scheduler = fifo" in md and "quote_scheduler = priority" in md
+
+
+def test_missing_quote_scheduler_on_old_orders_counts_as_fifo(tmp_path):
+    from tools.shadow.daily_report import build_report
+    from tools.test_shadow_gate_check import _write_session_dir
+    o = _cl_order(0, 500, "0xT", "0xA0")
+    assert "quote_scheduler" not in o
+    _write_session_dir(tmp_path, [o], [_closing_for(o)], [{"block_number": 500, "source": "block_clock", "arrival_utc": 100.0}])
+    rep = build_report(tmp_path)
+    assert rep["quote_scheduler"]["mode"] == "fifo" and rep["quote_scheduler"]["order_counts"] == {"fifo": 1}
+
+
+def test_sensitivity_mixed_modes_reports_per_mode_only(tmp_path):
+    from tools.shadow.sensitivity import render_markdown_for_report, run_sensitivity
+    _sched_session(tmp_path, ["fifo", "priority"], run_summary_mode=None)
+    report, run_data = run_sensitivity(tmp_path, (30.0,))
+    assert report["quote_scheduler"]["mixed"] is True
+    assert report["submit_latency_ms_results"] == {} and set(report["by_scheduler"]) == {"fifo", "priority"}
+    md = render_markdown_for_report(tmp_path, run_data, report)
+    assert "WARNING" in md and "quote_scheduler = priority" in md
+    # single mode: unchanged shape, plus the scheduler line
+    single = tmp_path / "one"
+    _sched_session(single, ["fifo"])
+    rep1, _ = run_sensitivity(single, (30.0,))
+    assert rep1["quote_scheduler"]["mode"] == "fifo" and "30.0" in rep1["submit_latency_ms_results"]
+
+
+def test_gate_check_single_mode_sessions_are_judged_normally(tmp_path):
+    from tools.shadow.gate_check import build_gate_report
+    _sched_session(tmp_path / "s1", ["priority"])
+    report = build_gate_report([tmp_path / "s1"])
+    assert report["quote_scheduler_modes"] == ["priority"] and report["quote_scheduler_gate_block"] is None
+    assert "quote_scheduler" not in str(report["gates"]["1"].get("note"))  # not blocked by the scheduler rule
+
+
+def test_gate_check_mixed_session_makes_gates_unknown_with_reason(tmp_path):
+    from tools.shadow.gate_check import build_gate_report, render_markdown
+    _sched_session(tmp_path / "s1", ["fifo", "priority"], run_summary_mode=None)
+    report = build_gate_report([tmp_path / "s1"])
+    assert report["decision"] == "NO-GO"
+    for g in ("1", "2", "3"):
+        assert report["gates"][g]["verdict"] == "UNKNOWN"
+        assert "quote_scheduler" in report["gates"][g]["note"]
+    md = render_markdown(report)
+    assert "UNKNOWN" in md and "不能直接比较或合并" in md
+
+
+def test_gate_check_sessions_of_different_modes_are_not_pooled(tmp_path):
+    from tools.shadow.gate_check import build_gate_report
+    _sched_session(tmp_path / "s1", ["fifo"])
+    _sched_session(tmp_path / "s2", ["priority"])
+    report = build_gate_report([tmp_path / "s1", tmp_path / "s2"])
+    assert report["quote_scheduler_modes"] == ["fifo", "priority"]
+    assert {report["gates"][g]["verdict"] for g in ("1", "2", "3")} == {"UNKNOWN"}
+    assert "different quote_scheduler modes" in report["quote_scheduler_gate_block"]

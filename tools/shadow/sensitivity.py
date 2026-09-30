@@ -307,6 +307,54 @@ def _event_agg_for(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     return aggregate_closing_verdicts_by_event(records)
 
 
+SCHEDULER_COMPARABILITY_NOTE = (
+    "priority 模式下同键（pool_cheap, pool_expensive, 触发块）信号只保留 excess_bps 最大的一个去报价，"
+    "订单的 excess 分布因此系统性高于 fifo；两种模式的 WIN 率与利润不能直接比较或合并，"
+    "本工具从不跨模式合并统计。"
+)
+
+
+def order_scheduler(order: Dict[str, Any]) -> str:
+    """R20-QSCHED: the quote scheduler that produced an order. Records written
+    before the field existed (pre-R20-QSCHED) were necessarily fifo."""
+    return str(order.get("quote_scheduler") or "fifo")
+
+
+def scheduler_info(run_data: Dict[str, Any], run_summary_mode: Optional[str] = None) -> Dict[str, Any]:
+    """Counts orders per scheduler mode. `mixed` when more than one mode is
+    present, or when run_summary.json names a mode no order carries while
+    orders exist (an inconsistent run directory) -- either way statistics
+    must NOT be pooled across modes."""
+    counts: Dict[str, int] = {}
+    for o in run_data.get("orders", []):
+        m = order_scheduler(o)
+        counts[m] = counts.get(m, 0) + 1
+    modes = set(counts)
+    inconsistent = bool(run_summary_mode and counts and run_summary_mode not in modes)
+    if run_summary_mode and not counts:
+        modes.add(run_summary_mode)
+    mixed = len(modes) > 1 or inconsistent
+    mode = None if mixed else (next(iter(modes)) if modes else (run_summary_mode or None))
+    warning = None
+    if mixed:
+        warning = (
+            f"MIXED quote_scheduler in one run directory (orders: {counts}; run_summary: {run_summary_mode}) -- "
+            f"statistics are reported per mode and are NOT pooled; gate decisions are UNKNOWN for this data. "
+            + SCHEDULER_COMPARABILITY_NOTE
+        )
+    return {"mode": mode, "mixed": mixed, "order_counts": counts, "run_summary": run_summary_mode, "warning": warning}
+
+
+def filter_run_data_by_scheduler(run_data: Dict[str, Any], mode: str) -> Dict[str, Any]:
+    """Sub-view of run_data holding only the orders of one scheduler mode."""
+    joined = [(o, c) for o, c in run_data["joined"] if order_scheduler(o) == mode]
+    out = dict(run_data)
+    out["orders"] = [o for o in run_data["orders"] if order_scheduler(o) == mode]
+    out["joined"] = joined
+    out["unmatched_orders"] = sum(1 for _o, c in joined if c is None)
+    return out
+
+
 def trigger_pool_of(order: Dict[str, Any]) -> Optional[Tuple[str, str]]:
     """R20-QSCHED: which of the order's two pools was the one whose own log
     TRIGGERED the signal, as (pool_address, "cheap"|"expensive"), or None
@@ -566,6 +614,8 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
         f"- Orders loaded: {len(run_data['orders'])}",
         f"- Closing-verdict records loaded: {len(run_data['closing_records'])}",
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
+        f"- quote_scheduler (orders in this report): {scheduler_info(run_data)['order_counts'] or 'n/a'}",
+        f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
     ]
     if skipped:
         lines.append(f"- Skipped non-order files: {', '.join(skipped)}")
@@ -663,19 +713,59 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
     return "\n".join(lines) + "\n"
 
 
-def run_sensitivity(run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS) -> Dict[str, Any]:
+def run_sensitivity(
+    run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
+    run_summary_mode: Optional[str] = None,
+) -> Dict[str, Any]:
+    """R20-QSCHED: when orders of more than one quote_scheduler are present the
+    results are computed PER MODE ("by_scheduler") and the pooled
+    submit_latency_ms_results is left empty -- modes are never merged."""
     run_data = load_run_data(run_dir)
-    results = compute_sensitivity(run_data, submit_latencies_ms)
-    return {
+    if run_summary_mode is None:
+        rs = run_dir / "run_summary.json"
+        if rs.exists():
+            try:
+                run_summary_mode = json.loads(rs.read_text(encoding="utf-8")).get("quote_scheduler")
+            except (OSError, ValueError):
+                run_summary_mode = None
+    info = scheduler_info(run_data, run_summary_mode)
+    report: Dict[str, Any] = {
         "schema_version": "r18-sensitivity/1.0",
         "run_dir": str(run_dir),
         "files": run_data["files"],
         "orders_loaded": len(run_data["orders"]),
         "closing_records_loaded": len(run_data["closing_records"]),
         "unmatched_orders": run_data["unmatched_orders"],
-        "submit_latency_ms_results": results,
-        "direction_stable_12_to_60ms": check_direction_stable(results),
-    }, run_data
+        "quote_scheduler": info,
+    }
+    if info["mixed"]:
+        by_scheduler = {
+            m: compute_sensitivity(filter_run_data_by_scheduler(run_data, m), submit_latencies_ms)
+            for m in sorted(info["order_counts"])
+        }
+        report["submit_latency_ms_results"] = {}
+        report["direction_stable_12_to_60ms"] = None
+        report["by_scheduler"] = by_scheduler
+        return report, run_data
+    results = compute_sensitivity(run_data, submit_latencies_ms)
+    report["submit_latency_ms_results"] = results
+    report["direction_stable_12_to_60ms"] = check_direction_stable(results)
+    return report, run_data
+
+
+def render_markdown_for_report(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
+    info = report["quote_scheduler"]
+    if not info["mixed"]:
+        return render_markdown(run_dir, run_data, report["submit_latency_ms_results"])
+    parts = [
+        f"# Sensitivity report: {run_dir}", "",
+        f"**WARNING: {info['warning']}**", "",
+    ]
+    for mode, results in report["by_scheduler"].items():
+        parts.append(f"# ===== quote_scheduler = {mode} (separate section; do not add to another mode's numbers) =====")
+        parts.append("")
+        parts.append(render_markdown(run_dir, filter_run_data_by_scheduler(run_data, mode), results))
+    return "\n".join(parts)
 
 
 def main() -> None:
@@ -692,11 +782,13 @@ def main() -> None:
     skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     if skipped:
         print(f"[R20-DISCOVER] skipped non-order files: {skipped}")
+    if report["quote_scheduler"]["mixed"]:
+        print(f"[R20-QSCHED] WARNING: {report['quote_scheduler']['warning']}")
 
     out_json = args.out_json or (args.run_dir / "sensitivity.json")
     out_md = args.out_md or (args.run_dir / "sensitivity.md")
     out_json.write_text(json.dumps(report, indent=2, sort_keys=True, default=str), encoding="utf-8")
-    out_md.write_text(render_markdown(args.run_dir, run_data, report["submit_latency_ms_results"]), encoding="utf-8")
+    out_md.write_text(render_markdown_for_report(args.run_dir, run_data, report), encoding="utf-8")
     print(f"[*] wrote {out_json}")
     print(f"[*] wrote {out_md}")
 

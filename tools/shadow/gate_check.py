@@ -63,6 +63,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict, trigger_cluster_key,
+    SCHEDULER_COMPARABILITY_NOTE,
 )
 from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
@@ -317,6 +318,13 @@ def build_session_report(
     except Exception as exc:  # noqa: BLE001 -- one bad session must never crash the whole multi-session run
         result["incomplete_reason"] = f"failed to load/parse session data: {exc!r}"
         return result
+    if report.get("mixed_quote_scheduler"):
+        # R20-QSCHED: one session directory holding orders of more than one
+        # quote scheduler cannot be judged -- modes are never pooled.
+        result["quote_scheduler_mixed"] = True
+        result["quote_scheduler"] = report["quote_scheduler"]
+        result["incomplete_reason"] = report["quote_scheduler"]["warning"]
+        return result
     if not report.get("run_summary_available"):
         result["incomplete_reason"] = (
             "run_summary.json missing from this session directory -- the run never wrote its shutdown "
@@ -350,6 +358,7 @@ def build_session_report(
             "gate2_inputs_ref_all_level0": gate2_ref,
             "gate2_inputs": gate2_ex_sat,
         })
+    result["quote_scheduler_mode"] = (report.get("quote_scheduler") or {}).get("mode")
     # R20-QSCHED: reference-only trigger-cluster口径 (never read by any gate).
     result["trigger_cluster_reference"] = compute_trigger_cluster_reference(
         run_data, GATE2_SUBMIT_LATENCY_MS, valid_only=True,
@@ -732,9 +741,18 @@ def build_gate_report(
     pool_registry: Optional[Path] = None,
 ) -> Dict[str, Any]:
     sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry) for d in session_dirs]
-    gate1 = evaluate_gate1(sessions)
-    gate2 = evaluate_gate2(sessions)
-    gate3 = evaluate_gate3(sessions)
+    # R20-QSCHED: gates are judged only over sessions of ONE quote_scheduler
+    # mode. A mixed session, or complete sessions of different modes, makes
+    # gates 1-3 UNKNOWN (never pooled, never "best mode wins").
+    block_reason = _scheduler_gate_block_reason(sessions)
+    if block_reason is not None:
+        gate1 = {"gate": 1, "verdict": "UNKNOWN", "note": block_reason}
+        gate2 = {"gate": 2, "verdict": "UNKNOWN", "note": block_reason}
+        gate3 = {"gate": 3, "verdict": "UNKNOWN", "note": block_reason}
+    else:
+        gate1 = evaluate_gate1(sessions)
+        gate2 = evaluate_gate2(sessions)
+        gate3 = evaluate_gate3(sessions)
     gate4 = gate4_manual()
     gate5 = gate5_manual()
 
@@ -755,7 +773,26 @@ def build_gate_report(
     }
     if pool_registry is not None:
         rep["pool_registry"] = str(pool_registry)
+    modes = sorted({s["quote_scheduler_mode"] for s in sessions if s.get("complete") and s.get("quote_scheduler_mode")})
+    rep["quote_scheduler_modes"] = modes
+    rep["quote_scheduler_gate_block"] = block_reason
     return rep
+
+
+def _scheduler_gate_block_reason(sessions: List[Dict[str, Any]]) -> Optional[str]:
+    mixed = [s["session_dir"] for s in sessions if s.get("quote_scheduler_mixed")]
+    modes = sorted({s["quote_scheduler_mode"] for s in sessions if s.get("complete") and s.get("quote_scheduler_mode")})
+    if mixed:
+        return (
+            f"UNKNOWN: session(s) {mixed} contain orders of more than one quote_scheduler; gates are only judged "
+            f"on a single mode and statistics are never pooled across modes. " + SCHEDULER_COMPARABILITY_NOTE
+        )
+    if len(modes) > 1:
+        return (
+            f"UNKNOWN: complete sessions use different quote_scheduler modes {modes}; gates are only judged on "
+            f"sessions of a single mode and statistics are never pooled across modes. " + SCHEDULER_COMPARABILITY_NOTE
+        )
+    return None
 
 
 def _fmt_pct(x: Optional[float]) -> str:
@@ -769,7 +806,22 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"**总裁决：{report['decision']}**",
         "",
+        f"- quote_scheduler（完整会话）: {report.get('quote_scheduler_modes') or 'n/a'}",
+        f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
+        "",
     ]
+    if report.get("quote_scheduler_gate_block"):
+        lines += [
+            f"**门槛 1-3 判定为 UNKNOWN：{report['quote_scheduler_gate_block']}**",
+            "",
+            "| 会话目录 | 状态 | quote_scheduler |",
+            "|---|---|---|",
+        ]
+        for s_ in report["sessions"]:
+            mode = (s_.get("quote_scheduler") or {}).get("order_counts") if s_.get("quote_scheduler_mixed") else s_.get("quote_scheduler_mode")
+            lines.append(f"| {s_['session_dir']} | {'COMPLETE' if s_['complete'] else 'INCOMPLETE'} | {mode} |")
+        lines.append("")
+        return "\n".join(lines) + "\n"
     if report["gaps"]:
         lines.append("未满足的门槛（缺口）：")
         for gap in report["gaps"]:
