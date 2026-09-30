@@ -551,6 +551,7 @@ def main() -> None:
             on_block=on_new_head,
             on_tx_hashes=offset_checker.record_feed if offset_checker is not None else None,
             frame_recorder=feed_frame_recorder,
+            # R20-FEEDOBS: feed 模式下 offset_checker 一定会创建，解码在改动前就已默认进行，这里只是防御性的显式声明。
             enable_l2_decode=True,
         )
         if args.block_clock == "feed" else None
@@ -600,6 +601,8 @@ def main() -> None:
 
     # R20-FEEDOBS: ws pushes by pool summary provider
     pipeline.set_summary_provider("ws_pushes_by_pool", lambda: _ws_feed_pushes_by_pool(feed))
+    if feed_frame_recorder is not None:
+        pipeline.set_summary_provider("feed_recording", feed_frame_recorder.stats)
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
@@ -765,6 +768,8 @@ def main() -> None:
                     best_effort_summary["ws_feed"] = _ws_feed_diagnostics(feed)
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
+                    if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
+                        best_effort_summary["feed_recording"] = feed_frame_recorder.stats()
                     run_summary_path.write_text(
                         json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                     )
@@ -829,6 +834,8 @@ def main() -> None:
                     run_summary["ws_pushes_by_pool"] = _ws_feed_pushes_by_pool(feed)
                 if seq_client is not None and "seq_feed_decode" not in run_summary:
                     run_summary["seq_feed_decode"] = _seq_feed_decode_summary(seq_client)
+                if feed_frame_recorder is not None and "feed_recording" not in run_summary:
+                    run_summary["feed_recording"] = feed_frame_recorder.stats()
                 run_summary_path.write_text(
                     json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                 )

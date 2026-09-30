@@ -218,18 +218,23 @@ def test_decode_error_reasons_and_classification():
 
 def test_header_kind_non_3_skips_l2msg_decode():
     delivered = []
+    tx_hashes_calls = []
     client = SeqFeedClient(
         on_block=lambda b, ns: delivered.append(b),
+        on_tx_hashes=lambda b, txs: tx_hashes_calls.append((b, txs)),
         enable_l2_decode=True,
     )
 
+    # Valid kind=4 signed-tx payload: kind byte (4) followed by non-empty raw tx bytes
+    valid_kind4_l2msg = base64.b64encode(bytes([L2_MSG_KIND_SIGNED_TX]) + b"valid_tx_payload").decode("ascii")
+
     # Nitro feed header.kind == 12 is a batch report, not a user L2 message
-    # Even with malformed l2Msg, it should NOT trigger l2msg_decode_errors!
+    # Even with a valid kind=4 signed-tx payload, it should be skipped and NOT decoded.
     client._handle_frame(json.dumps({
         "version": 1,
         "messages": [{
             "sequenceNumber": 500,
-            "message": {"message": {"header": {"kind": 12}, "l2Msg": "invalid_base64_ignored"}}
+            "message": {"message": {"header": {"kind": 12}, "l2Msg": valid_kind4_l2msg}}
         }]
     }))
 
@@ -237,6 +242,10 @@ def test_header_kind_non_3_skips_l2msg_decode():
     assert client.stats.blocks_delivered == 1
     assert client.stats.l2msg_decode_errors == 0
     assert client.stats.header_kind_counts.get("12") == 1
+    assert client.stats.signed_tx_total == 0
+    assert len(tx_hashes_calls) == 0
+    assert client.stats.l2_kind_counts == {}
+    assert client.decode_summary()["l2_kind_counts"] == {}
 
 
 # ===========================================================================
@@ -366,14 +375,29 @@ def test_run_summary_contains_new_fields(tmp_path: Path):
         "top_pools": {"0xpool1": 80, "0xpool2": 40},
     }
 
+    dummy_feed_recording = {
+        "path": "/tmp/test_feed.jsonl",
+        "bytes_written": 500,
+        "max_bytes": 1048576,
+        "frames_recorded": 5,
+        "frames_written": 5,
+        "size_limit_hit": False,
+        "stopped_at_cap": False,
+        "frames_dropped_size_limit": 0,
+        "frames_dropped_queue_full": 0,
+    }
+
     pipeline.set_summary_provider("seq_feed_decode", lambda: dummy_seq_decode)
     pipeline.set_summary_provider("ws_pushes_by_pool", lambda: dummy_ws_pushes)
+    pipeline.set_summary_provider("feed_recording", lambda: dummy_feed_recording)
 
     summary = pipeline.stats_summary()
     assert "seq_feed_decode" in summary
     assert summary["seq_feed_decode"] == dummy_seq_decode
     assert "ws_pushes_by_pool" in summary
     assert summary["ws_pushes_by_pool"] == dummy_ws_pushes
+    assert "feed_recording" in summary
+    assert summary["feed_recording"] == dummy_feed_recording
 
     # Verify write_stats_snapshot also includes the fields
     snapshot = pipeline.write_stats_snapshot()
@@ -439,7 +463,7 @@ def _patch_runner_for_test(monkeypatch, tmp_path: Path, extra_argv: List[str] = 
             }
 
         def diagnostics(self):
-            return {"ws_pushes_by_pool": self.pool_pushes_summary()}
+            return {"logs_sub_ids_expected": 1, "logs_sub_ids_acked": 1}
 
         def health(self):
             return SimpleNamespace(healthy=True, has_unresolved_data_gap=False)
@@ -509,6 +533,10 @@ def test_runner_integration_record_frames_off_creates_no_files(tmp_path: Path, m
     assert summary["seq_feed_decode"]["signed_tx_total"] == 400
     assert "ws_pushes_by_pool" in summary
     assert summary["ws_pushes_by_pool"]["total_pushes"] == 10
+    # R20-FEEDOBS: duplicate ws_pushes_by_pool removed from ws_feed diagnostics
+    assert "ws_pushes_by_pool" not in summary.get("ws_feed", {})
+    # R20-FEEDOBS: recording off means feed_recording is omitted or null
+    assert "feed_recording" not in summary or summary["feed_recording"] is None
 
 
 def test_runner_integration_record_frames_on_wires_recorder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -525,4 +553,51 @@ def test_runner_integration_record_frames_on_wires_recorder(tmp_path: Path, monk
     assert mock_client.last_instance.frame_recorder.path == frames_file
     assert mock_client.last_instance.frame_recorder.max_bytes == 50 * 1024 * 1024
     assert frames_file.exists()
+
+    # R20-FEEDOBS: feed_recording field in run_summary
+    run_summary_file = tmp_path / "run_summary.json"
+    assert run_summary_file.exists()
+    summary = json.loads(run_summary_file.read_text(encoding="utf-8"))
+    assert "feed_recording" in summary
+    rec = summary["feed_recording"]
+    assert rec is not None
+    assert rec["path"] == str(frames_file)
+    assert "frames_written" in rec
+    assert "frames_dropped_queue_full" in rec
+    assert "stopped_at_cap" in rec
+    assert rec["stopped_at_cap"] is False
+
+
+def test_ws_feed_diagnostics_omits_duplicate_ws_pushes_by_pool():
+    runner = WsFeedRunner(
+        ws_url="ws://127.0.0.1:8546",
+        http_client=_DummyHttpClient(),
+        watch_addresses=["0x1111111111111111111111111111111111111111"],
+        v4_pool_manager_address=V4_POOL_MANAGER_ADDRESS,
+        topics=[],
+        on_log=lambda l, ns: None,
+    )
+    diag = runner.diagnostics()
+    # ws_pushes_by_pool must not be duplicated inside ws_feed diagnostics
+    assert "ws_pushes_by_pool" not in diag
+    # Top-level provider can still read pool_pushes_summary() directly
+    assert hasattr(runner, "pool_pushes_summary")
+    pool_summary = runner.pool_pushes_summary()
+    assert "total_pushes" in pool_summary
+    assert "top_pools" in pool_summary
+
+
+def test_feed_frame_recorder_stats_has_all_required_keys(tmp_path: Path):
+    rec_file = tmp_path / "test_recorder.jsonl"
+    recorder = FeedFrameRecorder(rec_file, max_mb=1.0)
+    recorder.record_frame('{"version": 1}')
+    stats = recorder.stats()
+    assert "frames_written" in stats
+    assert "frames_recorded" in stats
+    assert "frames_dropped_queue_full" in stats
+    assert "stopped_at_cap" in stats
+    assert "size_limit_hit" in stats
+    assert stats["frames_dropped_queue_full"] == 0
+    assert stats["stopped_at_cap"] is False
+    recorder.close()
 

@@ -544,7 +544,6 @@ class WsFeedRunner:
             "subscribe_ack_error_samples": list(self.subscribe_ack_error_samples),
             "ack_wait_pushes_buffered": self.ack_wait_pushes_buffered,
             "ack_wait_pushes_replayed": self.ack_wait_pushes_replayed,
-            "ws_pushes_by_pool": self.pool_pushes_summary(),
         }
 
     @property

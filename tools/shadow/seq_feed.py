@@ -372,7 +372,9 @@ class FeedFrameRecorder:
             "bytes_written": self.bytes_written,
             "max_bytes": self.max_bytes,
             "frames_recorded": self.frames_recorded,
+            "frames_written": self.frames_recorded,
             "size_limit_hit": self.size_limit_hit,
+            "stopped_at_cap": self.size_limit_hit,
             "frames_dropped_size_limit": self.frames_dropped_size_limit,
             "frames_dropped_queue_full": self.frames_dropped_queue_full,
         }
