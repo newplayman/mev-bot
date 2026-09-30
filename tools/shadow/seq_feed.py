@@ -88,6 +88,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
+from tools.shadow.loop_lag import yield_to_loop  # R20-LOOPSTALL
+
 FEED_URL = "wss://feed.mainnet.chain.robinhood.com/"
 FEED_CLIENT_VERSION = "2"  # value sent in the Arbitrum-Feed-Client-Version header
 EXPECTED_MESSAGE_VERSION = 1  # value expected in each frame's top-level "version" field
@@ -432,6 +434,15 @@ class SeqFeedStats:
     # R18-C6 item 1: count of l2Msg payloads that failed to decode (when
     # on_tx_hashes is wired) -- see decode_l2_msg_tx_hashes.decode_error.
     l2msg_decode_errors: int = 0
+    # R20-LOOPSTALL: interval between the STARTS of consecutive _handle_frame
+    # calls (the reader coroutine's own per-frame cadence). A healthy feed
+    # delivers a frame every few hundred ms at most; a large max / >1s count
+    # means either this reader coroutine was starved by something else on
+    # the shared event loop or the feed itself went quiet -- read it together
+    # with the pipeline's event_loop_lag probe to tell those apart. The gap
+    # across a reconnect is NOT counted (see SeqFeedClient.run_forever).
+    frame_gap_max_s: float = 0.0
+    frame_gap_gt_1s: int = 0
 
     def _bump_parse_error(self, reason: str) -> None:
         self.parse_errors += 1
@@ -451,6 +462,8 @@ class SeqFeedStats:
             "unexpected_version_count": self.unexpected_version_count,
             "long_disconnects_gt_5s": self.long_disconnects_gt_5s,
             "last_sequence_number": self.last_sequence_number,
+            "frame_gap_max_s": round(self.frame_gap_max_s, 6),
+            "frame_gap_gt_1s": self.frame_gap_gt_1s,
         }
 
 
@@ -493,10 +506,20 @@ class SeqFeedClient:
         self.stats = SeqFeedStats()
         self._last_message_monotonic: Optional[float] = None
         self._outage_logged = False
+        self._last_frame_monotonic: Optional[float] = None  # R20-LOOPSTALL
 
     def _handle_frame(self, raw: str) -> None:
         """Pure parse-and-dispatch for one WS text frame. No I/O, no sleeps --
         directly unit-testable against recorded frame strings."""
+        # R20-LOOPSTALL: adjacent-frame processing interval (see SeqFeedStats.frame_gap_max_s).
+        now_frame = time.monotonic()
+        if self._last_frame_monotonic is not None:
+            gap = now_frame - self._last_frame_monotonic
+            if gap > self.stats.frame_gap_max_s:
+                self.stats.frame_gap_max_s = gap
+            if gap > 1.0:
+                self.stats.frame_gap_gt_1s += 1
+        self._last_frame_monotonic = now_frame
         try:
             env = json.loads(raw)
         except Exception:
@@ -610,12 +633,16 @@ class SeqFeedClient:
                     # stable connection would start its backoff already near
                     # the 30s cap instead of back at 1s.
                     connect_attempt = 0
+                    self._last_frame_monotonic = None  # R20-LOOPSTALL: a reconnect gap is not a frame gap
                     while not _deadline_hit():
                         try:
                             raw = await asyncio.wait_for(ws.recv(), timeout=30.0)
                         except asyncio.TimeoutError:
                             continue
                         self._handle_frame(raw)
+                        # R20-LOOPSTALL: wait_for(ws.recv()) does not yield when a frame is
+                        # already buffered -- give the other coroutines on this loop a turn.
+                        await yield_to_loop()
             except Exception as ex:
                 outage_since = self._last_message_monotonic if self._last_message_monotonic is not None else start
                 outage_seconds = time.monotonic() - outage_since

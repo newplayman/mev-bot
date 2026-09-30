@@ -67,6 +67,7 @@ never happened:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -74,6 +75,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from tools.shadow.loop_lag import yield_to_loop
 from tools.shadow.safety import guard_rpc_method
 
 logger = logging.getLogger(__name__)
@@ -477,6 +479,9 @@ class WsFeedRunner:
     # R20-S3FIX: bounds on one subscribe-ack wait (see _await_subscribe_ack).
     ACK_WAIT_TIMEOUT_SECONDS = 10.0
     MAX_PENDING_PUSHES = 5000
+    # R20-LOOPSTALL: the getLogs backfill's per-log on_log path yields to the
+    # event loop once every this many logs (see _fallback_get_logs_step_async).
+    BACKFILL_YIELD_EVERY = 50
 
     def _count_push(self, label: str) -> None:
         if label not in self.ws_pushes_by_sub and len(self.ws_pushes_by_sub) >= self.MAX_WS_PUSH_LABELS:
@@ -531,27 +536,55 @@ class WsFeedRunner:
         applied before one failed) still reports ok=False so the WHOLE
         range is retried next time, never just the failed filter's share of
         it, keeping this method's contract simple (one outcome for the
-        whole backfill attempt)."""
+        whole backfill attempt).
+
+        Synchronous variant (never yields to an event loop); run_forever's
+        reconnect path uses _fallback_get_logs_step_async, which is
+        behaviorally identical apart from yielding."""
         guard_rpc_method("eth_getLogs")
         applied = 0
         for filt in self._all_filters():
-            params = [
-                {
-                    "fromBlock": hex(from_block),
-                    "toBlock": hex(to_block),
-                    "address": filt["address"],
-                    "topics": filt["topics"],
-                }
-            ]
-            res = self.http_client.call_raw("eth_getLogs", params)
-            if self.ru_meter is not None:
-                self.ru_meter.record("eth_getLogs")
-            if not res.get("ok"):
+            ok, logs = self._get_logs_one_filter(filt, from_block, to_block)
+            if not ok:
                 return applied, False
-            logs = res.get("result") or []
             for log in logs:
                 self.on_log(log, time.monotonic_ns())
                 applied += 1
+        return applied, True
+
+    def _get_logs_one_filter(self, filt: Dict[str, Any], from_block: int, to_block: int) -> Tuple[bool, List[Any]]:
+        params = [
+            {
+                "fromBlock": hex(from_block),
+                "toBlock": hex(to_block),
+                "address": filt["address"],
+                "topics": filt["topics"],
+            }
+        ]
+        res = self.http_client.call_raw("eth_getLogs", params)
+        if self.ru_meter is not None:
+            self.ru_meter.record("eth_getLogs")
+        if not res.get("ok"):
+            return False, []
+        return True, list(res.get("result") or [])
+
+    async def _fallback_get_logs_step_async(self, from_block: int, to_block: int) -> Tuple[int, bool]:
+        """R20-LOOPSTALL: same contract/RPC calls/RU accounting as
+        _fallback_get_logs_step, but yields to the event loop every
+        BACKFILL_YIELD_EVERY logs applied through on_log -- a large backfill
+        used to run its whole per-log on_log burst with no yield point,
+        starving the sequencer-feed coroutine sharing this loop."""
+        guard_rpc_method("eth_getLogs")
+        applied = 0
+        for filt in self._all_filters():
+            ok, logs = self._get_logs_one_filter(filt, from_block, to_block)
+            if not ok:
+                return applied, False
+            for log in logs:
+                self.on_log(log, time.monotonic_ns())
+                applied += 1
+                if applied % self.BACKFILL_YIELD_EVERY == 0:
+                    await yield_to_loop()
         return applied, True
 
     async def run_forever(self, max_runtime_seconds: Optional[float] = None) -> None:
@@ -631,6 +664,9 @@ class WsFeedRunner:
                     for buffered in pending_pushes:
                         self.ack_wait_pushes_replayed += 1
                         self._route_push_frame(buffered, known_logs_sub_ids, new_head_sub_id, sub_labels)
+                        # R20-LOOPSTALL: a replayed buffer (up to MAX_PENDING_PUSHES
+                        # frames) is a same-loop burst like any other -- yield per frame.
+                        await yield_to_loop()
                     pending_pushes = []
 
                     self.controller.on_ws_connected()
@@ -639,6 +675,13 @@ class WsFeedRunner:
                         raw = await ws.recv()
                         frame = json.loads(raw)
                         self._route_push_frame(frame, known_logs_sub_ids, new_head_sub_id, sub_labels)
+                        # R20-LOOPSTALL: ws.recv() does NOT yield to the event loop
+                        # when its buffer already holds a frame, and on_log
+                        # (pipeline.handle_log) is synchronous CPU work -- so a burst of
+                        # buffered frames used to run back-to-back with no yield point,
+                        # starving the sequencer-feed coroutine on this same loop
+                        # (feed_head fell behind -> FEED_STALLED_LAG). Yield once per frame.
+                        await yield_to_loop()
             except Exception as e:
                 self.exceptions_by_type[type(e).__name__] = self.exceptions_by_type.get(type(e).__name__, 0) + 1
                 logger.warning(
@@ -656,7 +699,7 @@ class WsFeedRunner:
                     latest = self._fetch_latest_block_number()
                     if latest is not None and latest > self.controller.gaps.last_confirmed_block:
                         from_block = self.controller.gaps.last_confirmed_block + 1
-                        _applied, ok = self._fallback_get_logs_step(from_block, latest)
+                        _applied, ok = await self._fallback_get_logs_step_async(from_block, latest)
                         if ok:
                             self.controller.gaps.last_confirmed_block = latest
                             self.controller.has_unresolved_data_gap = False
@@ -669,8 +712,6 @@ class WsFeedRunner:
                                 "gap NOT marked filled, will retry (has_unresolved_data_gap=True "
                                 "until a later backfill for this gap succeeds)", from_block, latest,
                             )
-                import asyncio
-
                 await asyncio.sleep(backoff)
 
     def _record_ack_error(self, label: str, detail: str) -> None:
@@ -697,8 +738,6 @@ class WsFeedRunner:
         SubscribeAckError -- run_forever's existing except-block then takes the
         normal reconnect path (never an endless wait / unbounded buffer)."""
         deadline = time.monotonic() + self.ACK_WAIT_TIMEOUT_SECONDS
-        import asyncio  # local, like websockets: keep module import light
-
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:

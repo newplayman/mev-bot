@@ -76,6 +76,7 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
 from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
+from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
 from tools.shadow.seq_feed import OffsetChecker, SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import DEFAULT_MAX_TOPICS_PER_FILTER, WsFeedRunner, build_v4_poolid_filters  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
@@ -453,6 +454,9 @@ def main() -> None:
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
+        # R20-LOOPSTALL: tx-sender lookup + eth_gasPrice refresh off the event loop
+        # (see PipelineConfig.async_side_http). No CLI flag: live-only, same requests/RU.
+        async_side_http=True,
         signals_jsonl_path=signals_jsonl_path,
         ru_meter_out_path=ru_meter_out_path, ru_meter_flush_interval_seconds=args.ru_meter_flush_interval_seconds,
         ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
@@ -546,6 +550,15 @@ def main() -> None:
     # even though --block-clock feed's feed_head is driven by an
     # INDEPENDENT, still-healthy public seq_feed clock in that scenario.
     pipeline.set_feed_health_check(feed.health)
+    # R20-LOOPSTALL: event-loop latency probe (pure local) + seq_feed frame-gap
+    # stats, surfaced in every stats snapshot and run_summary.json.
+    loop_lag_probe = LoopLagProbe()
+    pipeline.set_summary_provider("event_loop_lag", loop_lag_probe.summary)
+    if seq_client is not None:
+        pipeline.set_summary_provider("seq_feed_frame_gap", lambda: {
+            "frame_gap_max_s": round(seq_client.stats.frame_gap_max_s, 6),
+            "frame_gap_gt_1s": seq_client.stats.frame_gap_gt_1s,
+        })
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
@@ -607,7 +620,10 @@ def main() -> None:
         if seq_client is not None:
             tasks.append(asyncio.ensure_future(seq_client.run_forever(max_runtime_seconds=args.max_runtime_seconds)))
         stop_waiter = asyncio.ensure_future(stop_event.wait())
+        # R20-LOOPSTALL: NOT part of the FIRST_COMPLETED wait set -- it only observes.
+        probe_task = asyncio.ensure_future(loop_lag_probe.run())
         await asyncio.wait([*tasks, stop_waiter], return_when=asyncio.FIRST_COMPLETED)
+        probe_task.cancel()
         if not stop_waiter.done():
             stop_waiter.cancel()
         for t in tasks:
@@ -625,6 +641,10 @@ def main() -> None:
                 await t
             except asyncio.CancelledError:
                 pass
+        try:
+            await probe_task
+        except asyncio.CancelledError:
+            pass
 
     async def _run_with_shutdown_wiring() -> None:
         loop = asyncio.get_running_loop()
@@ -692,6 +712,12 @@ def main() -> None:
             with shutdown_write_lock:
                 if normal_shutdown_done.is_set():
                     return  # normal path finished while we waited for the lock
+                try:
+                    # R20-LOOPSTALL: last chance for closing records still waiting on
+                    # an off-loop tx-sender lookup (written as LOOKUP_INCOMPLETE_AT_SHUTDOWN).
+                    pipeline.flush_incomplete_side_http()
+                except Exception:
+                    pass
                 try:
                     best_effort_summary = pipeline.stats_summary()
                     best_effort_summary["watchlist"] = watchlist_report
