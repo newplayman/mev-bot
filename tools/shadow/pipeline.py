@@ -838,7 +838,8 @@ class LocalPrescreenStats:
     bootstrap_skipped_no_pinned_block: int = 0
     bootstrap_skipped_queue_full: int = 0
     bootstrap_jobs_pin_expired: int = 0
-    window_liquidity_overrides: int = 0  # state.liquidity replaced by the snapshot liquidity at install
+    window_state_overrides: int = 0  # state sqrtPrice/tick/liquidity replaced by the snapshot's at install
+    window_liquidity_only_overrides: int = 0  # snapshot had no price/tick: only liquidity replaced
     bootstrap_inflight_max: int = 0
     # Mint/Burn/ModifyLiquidity
     liquidity_logs_received: int = 0
@@ -2982,14 +2983,27 @@ class SignalPipeline:
                 store.windows[key] = win
                 ps.bootstrap_jobs_ok += 1
                 self._bootstrap_fail_until.pop(key, None)
-                # Local quoting reads state.liquidity (PoolStateStore), not the window's. A pool
-                # state no newer than the snapshot block is OLDER than the snapshot: take the
-                # snapshot's liquidity, then replay the events after `pinned` (below).
+                # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
+                # (PoolStateStore), not from the window. A state no newer than the snapshot
+                # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
+                # same pinned block: take them together so price/tick/liquidity stay
+                # consistent, then replay the events after `pinned` (below). The state is
+                # re-stamped (pinned, no logIndex = block minimum) so the next Swap log
+                # passes PoolStateStore's (block, logIndex) guard and overwrites it.
+                # PoolState.price (used by detect) is NOT touched: the next Swap log sets it.
                 st = self.store.states.get(key)
-                if (st is not None and win.liquidity is not None and win.pinned_block
-                        and st.block_number <= win.pinned_block):
-                    st.liquidity = win.liquidity
-                    ps.window_liquidity_overrides += 1
+                if st is not None and win.pinned_block and st.block_number <= win.pinned_block:
+                    if win.sqrt_price_x96 is not None and win.tick is not None:
+                        st.sqrt_price_x96 = win.sqrt_price_x96
+                        st.tick = win.tick
+                        if win.liquidity is not None:
+                            st.liquidity = win.liquidity
+                        st.block_number = win.pinned_block
+                        st.log_index = None
+                        ps.window_state_overrides += 1
+                    elif win.liquidity is not None:
+                        st.liquidity = win.liquidity
+                        ps.window_liquidity_only_overrides += 1
             else:
                 ps.bootstrap_jobs_failed += 1
                 if err == "PIN_EXPIRED":

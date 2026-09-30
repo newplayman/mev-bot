@@ -949,26 +949,68 @@ def test_bootstrap_queue_is_bounded_and_excess_is_counted(tmp_path):
     _close(p)
 
 
-def test_install_overrides_older_state_liquidity_then_replays_newer_events(tmp_path):
-    """state.liquidity (read by local quoting) older than the snapshot is replaced by the snapshot's
-    liquidity at install; a state NEWER than the snapshot is left alone. Events after pinned are
-    replayed on top."""
+def _v3_swap_log(pool: str, block: int, log_index: int, sqrt: int, liquidity: int, tick: int) -> dict:
+    from tools.shadow.amm_state import V3_SWAP_TOPICS
+    data = "0x" + _w(0) + _w(0) + _w(sqrt) + _w(liquidity) + _i256(tick).hex()
+    return {"address": pool, "topics": [V3_SWAP_TOPICS[0], "0x" + "00" * 32, "0x" + "00" * 32], "data": data,
+            "blockNumber": hex(block), "transactionHash": "0x" + "99" * 32, "logIndex": hex(log_index),
+            "blockHash": "0x" + "ab" * 32}
+
+
+def test_install_overrides_older_state_with_snapshot_price_tick_liquidity(tmp_path):
+    """A state no newer than the snapshot block takes the snapshot's sqrtPriceX96 + tick + liquidity
+    TOGETHER (same pinned block), is re-stamped (pinned, block-minimum logIndex) so a later Swap
+    log overwrites it, and the events after pinned are replayed on top. A newer state is left alone."""
     gate = threading.Event()
     chain = FakeChain(gate=gate)
     p = _v3_pipeline(tmp_path, chain)
-    old_state = _v3_state(POOL_V3, 150, tick=0, liquidity=5)       # older than pinned 200
-    new_state = _v3_state(POOL_V3B, 250, tick=0, liquidity=7)      # newer than pinned 200
+    old_state = _v3_state(POOL_V3, 150, tick=77, liquidity=5, log_index=9)   # older than pinned 200
+    old_state.sqrt_price_x96 = 12345
+    new_state = _v3_state(POOL_V3B, 250, tick=33, liquidity=7)               # newer than pinned 200
     p.store.states[POOL_V3] = old_state
     p.store.states[POOL_V3B] = new_state
     p._request_window_async(_v3_meta(POOL_V3), 150)
     p._request_window_async(_v3_meta(POOL_V3B), 150)
-    p.handle_log(_mint_log(POOL_V3, 205, -10, 10, 1000, log_index=2), 1)  # buffered; tick 0 in [-10, 10)
+    p.handle_log(_mint_log(POOL_V3, 205, -10, 10, 1000, log_index=2), 1)  # buffered; snapshot tick 0 in [-10, 10)
     gate.set()
     assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 2)
-    # snapshot liquidity is 10**18; replayed Mint (+1000, after the state's block 150) lands on top of it
+    # snapshot: sqrt 2**96, tick 0, liquidity 10**18 -- all three replaced together; Mint replayed on top
+    assert (old_state.sqrt_price_x96, old_state.tick) == (2**96, 0)
     assert old_state.liquidity == 10**18 + 1000
-    assert new_state.liquidity == 7  # state newer than the snapshot: untouched
-    assert p.prescreen_stats.window_liquidity_overrides == 1
+    assert (old_state.block_number, old_state.log_index) == (200, None)
+    assert (new_state.tick, new_state.liquidity, new_state.block_number) == (33, 7, 250)  # untouched
+    ps = p.prescreen_stats
+    assert ps.window_state_overrides == 1 and ps.window_liquidity_only_overrides == 0
+    # a later Swap log (block 201, logIndex 0) passes the store's guard and overwrites the override
+    upd = p.store.update_from_log(_v3_swap_log(POOL_V3, 201, 0, 2**96 + 5, 4242, 3), received_monotonic_ns=1)
+    assert upd is not None and (upd.tick, upd.liquidity, upd.sqrt_price_x96) == (3, 4242, 2**96 + 5)
+    # ... while a stale log at/below the snapshot block is still rejected (snapshot already includes it)
+    assert p.store.update_from_log(_v3_swap_log(POOL_V3, 199, 4, 1, 1, 1), received_monotonic_ns=2) is None
+    _close(p)
+
+
+def test_install_without_snapshot_price_overrides_liquidity_only(tmp_path):
+    p = _v3_pipeline(tmp_path)
+    st = _v3_state(POOL_V3, 150, tick=77, liquidity=5, log_index=9)
+    st.sqrt_price_x96 = 12345
+    p.store.states[POOL_V3] = st
+    win = _pinned_window(pinned=200, tick=0, liquidity=999)
+    win.sqrt_price_x96 = None  # snapshot carries no price
+    p._bootstrap_in_flight.add(POOL_V3)
+    p._bootstrap_results.put((POOL_V3, win, 0, 200, None))
+    p.pump_bootstrap_results()
+    assert st.liquidity == 999 and st.tick == 77 and st.sqrt_price_x96 == 12345
+    assert (st.block_number, st.log_index) == (150, 9)  # not re-stamped: price/tick were not replaced
+    assert p.prescreen_stats.window_liquidity_only_overrides == 1 and p.prescreen_stats.window_state_overrides == 0
+    # no tick either -> same fallback
+    st2 = _v3_state(POOL_V3B, 150, tick=5, liquidity=5)
+    p.store.states[POOL_V3B] = st2
+    win2 = _pinned_window(pinned=200, tick=0, liquidity=888)
+    win2.tick = None
+    p._bootstrap_in_flight.add(POOL_V3B)
+    p._bootstrap_results.put((POOL_V3B, win2, 0, 200, None))
+    p.pump_bootstrap_results()
+    assert st2.liquidity == 888 and st2.tick == 5 and p.prescreen_stats.window_liquidity_only_overrides == 2
     _close(p)
 
 
