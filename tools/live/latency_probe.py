@@ -37,12 +37,23 @@ RISK BOUNDARY (read this before approving a live run)
       error/rejection (incl. compliance rejections), hash mismatch, transport
       failure. On stop the scene (stop.json + jsonl records) is saved and the
       probe exits non-zero for abnormal reasons.
+    * HTTP sessions use trust_env=False (no proxy/netrc/env overrides). Output dir is 0700,
+      records/summary/stop files 0600 (default out dir probe_out/ is git-ignored).
+    * Read endpoint: env RH_PROBE_READ_RPC only (never argv); in live it must be https and on the
+      allow-list (or named by --allow-read-rpc-host). Preflight requires BOTH the send endpoint and
+      the read endpoint to report chain id 4663.
+    * Signing lives in tools/live/probe_signer.py: a restricted signer that can only produce the
+      0-ETH self-transfer shape (every field hard-asserted before signing). SIGTERM/SIGINT set a
+      stop, then stop.json + summary.json are written. Receipt polling is <= 10 reads/s and bounded.
     * The private key is read only from --key-file (raw hex, or JSON keystore plus
       --keystore-password-file). Never from argv/env. It is held in ``Redacted``
       (repr/str/format/pickle all safe) and is never logged or put in exceptions.
     * gas limit caveat: on Nitro the L1-posting component is part of gasUsed, so
       21000 may be too low for a real transfer. Preflight calls eth_estimateGas and
       refuses to run if the estimate exceeds --gas-limit (raise it deliberately).
+
+DEPENDENCY (not in requirements-dev.txt; install on the Ohio host explicitly):
+    pip install eth-account==0.13.7        # needed for signing, key generation, keystore decrypt
 
 USAGE
     python3 -m tools.live.latency_probe generate-key --out ~/rh/secrets/probe_key.json
@@ -59,9 +70,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import re
 import secrets
+import signal
 import socket
 import stat
 import sys
@@ -74,6 +87,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
+from tools.live.probe_signer import HARD_MAX_FEE, HARD_MAX_GAS, ProbeSigner
 from tools.shadow import seq_feed
 
 log = logging.getLogger("latency_probe")
@@ -89,7 +103,10 @@ WEI_PER_GWEI = 10**9
 HARD_MAX_TXS = 1000
 HARD_MAX_RATE_PER_SEC = 5.0
 HARD_MAX_SPEND_ETH = Decimal("0.01")
-HARD_MAX_FEE_GWEI = Decimal("2")
+HARD_MAX_FEE_GWEI = Decimal(HARD_MAX_FEE) / WEI_PER_GWEI  # 2 gwei; same ceiling the signer enforces
+HARD_MAX_RECEIPT_SECONDS = 120.0
+RECEIPT_MIN_INTERVAL = 0.1  # <= 10 receipt reads per second
+RECEIPT_ROUND_SLEEP = 0.5
 
 NORMAL_STOP_REASONS = frozenset({"max_txs", "window", "max_spend", "kill_file"})
 
@@ -108,6 +125,14 @@ READ_ONLY_METHODS = frozenset(
 
 _NONCE_ERR = re.compile(r"nonce too (low|high)|already known|replacement transaction|known transaction", re.I)
 _COMPLIANCE_ERR = re.compile(r"compliance|sanction|blocked address|blacklist|not permitted|forbidden|denied", re.I)
+# Whitelist of the EXPECTED "condition not satisfied" rejection for the conditional test
+# (matched by JSON-RPC error code OR message text). Anything else is an unexpected rejection.
+CONDITIONAL_REJECT_CODES = frozenset({-32003})  # EIP-7796 style "conditional tx rejected"
+_CONDITIONAL_REJECT_MSG = re.compile(
+    r"block ?number.*(out of range|too (high|large)|exceed|max)|blockNumberMax|"
+    r"conditions? (not (met|satisfied)|failed|check failed)|options check failed|known ?accounts?.*(mismatch|root)",
+    re.I,
+)
 _HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
 
 
@@ -144,6 +169,22 @@ class Redacted:
 
     def __hash__(self) -> int:
         return id(self)
+
+
+def match_expected_conditional_rejection(err: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Return "code"/"message" if err is the whitelisted expected rejection, else None.
+    Nonce/compliance texts and method-not-found are never treated as expected."""
+    if not isinstance(err, dict):
+        return None
+    msg = str(err.get("message") or "")
+    code = err.get("code")
+    if _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg) or code == -32601:
+        return None
+    if code in CONDITIONAL_REJECT_CODES:
+        return "code"
+    if _CONDITIONAL_REJECT_MSG.search(msg):
+        return "message"
+    return None
 
 
 class ProbeError(Exception):
@@ -203,6 +244,22 @@ def check_key_file_perms(path: str) -> List[str]:
     return problems
 
 
+def check_secret_file_perms(path: str) -> List[str]:
+    """Password-file check: regular non-symlink file owned by us, no group/world access at all."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return ["cannot read password file"]
+    problems: List[str] = []
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        problems.append("not a regular non-symlink file")
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        problems.append("not owned by the current user")
+    if stat.S_IMODE(st.st_mode) & 0o077:
+        problems.append("must not be group/world accessible")
+    return problems
+
+
 def load_key(path: str, password_file: Optional[str] = None) -> Redacted:
     """Load a private key from a file (raw hex, or JSON keystore + password file).
     Error messages never include file contents."""
@@ -214,13 +271,9 @@ def load_key(path: str, password_file: Optional[str] = None) -> Redacted:
     if content.startswith("{"):
         if not password_file:
             raise KeyFileError("keystore JSON key file requires --keystore-password-file")
-        if hasattr(os, "getuid"):
-            try:
-                pst = os.stat(password_file)
-            except OSError:
-                raise KeyFileError("cannot read password file") from None
-            if stat.S_IMODE(pst.st_mode) & 0o077:
-                raise KeyFileError("password file must not be group/world accessible")
+        problems = check_secret_file_perms(password_file)
+        if problems:
+            raise KeyFileError("password file rejected: " + "; ".join(problems))
         try:
             with open(password_file, "r", encoding="utf-8") as f:
                 password = f.read().rstrip("\r\n")
@@ -234,30 +287,6 @@ def load_key(path: str, password_file: Optional[str] = None) -> Redacted:
     if not _HEX_KEY.match(content):
         raise KeyFileError("key file is neither a JSON keystore nor 64 hex characters")
     return Redacted(bytes.fromhex(content[2:] if content.startswith("0x") else content))
-
-
-class EthAccountSigner:
-    """Signs type-2 transactions. Holds the key privately; repr is redacted."""
-
-    def __init__(self, key: Redacted) -> None:
-        self._acct = _lazy_eth_account().Account.from_key(key.reveal())
-
-    @property
-    def address(self) -> str:
-        return self._acct.address
-
-    def sign(self, tx: Dict[str, Any]) -> Tuple[bytes, str]:
-        signed = self._acct.sign_transaction(tx)
-        raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
-        return raw, "0x" + bytes(signed.hash).hex()
-
-    def __repr__(self) -> str:
-        return "EthAccountSigner(****)"
-
-    __str__ = __repr__
-
-    def __reduce__(self):
-        raise TypeError("EthAccountSigner cannot be serialized")
 
 
 def generate_key_file(out: str) -> str:
@@ -375,6 +404,7 @@ class HttpTransport:
     def _new_session(self):
         requests, adapter_cls = _nodelay_adapter()
         s = requests.Session()
+        s.trust_env = False  # never pick up HTTP(S)_PROXY / NETRC / CA-bundle env overrides
         s.mount("https://", adapter_cls())
         s.mount("http://", adapter_cls())
         s.headers.update({"Content-Type": "application/json", "User-Agent": "rh-latency-probe/1.0"})
@@ -429,13 +459,24 @@ class Reader:
         return res.body.get("result")
 
 
+_HEX_QTY = re.compile(r"^0x[0-9a-fA-F]+$")
+
+
 def _hex_int(v: Any) -> int:
-    if v is None:
-        raise RpcError("missing numeric result", kind="malformed")
-    try:
-        return int(v, 16) if isinstance(v, str) else int(v)
-    except (TypeError, ValueError):
-        raise RpcError("malformed numeric result", kind="malformed") from None
+    """Strict JSON-RPC quantity parser: hex string (or plain int), never bool, never negative."""
+    if isinstance(v, bool) or v is None:
+        raise RpcError("malformed numeric result", kind="malformed")
+    if isinstance(v, str):
+        if not _HEX_QTY.match(v):
+            raise RpcError("malformed numeric result", kind="malformed")
+        n = int(v, 16)
+    elif isinstance(v, int):
+        n = v
+    else:
+        raise RpcError("malformed numeric result", kind="malformed")
+    if n < 0:
+        raise RpcError("negative numeric result", kind="malformed")
+    return n
 
 
 # ---------------------------------------------------------------------------
@@ -498,11 +539,25 @@ class Plan:
 
 
 def fees_for(cfg: ProbeConfig, gas_price: int, max_priority: int) -> Tuple[int, int]:
+    """Validated (maxFeePerGas, maxPriorityFeePerGas). Guarantees 0 < max_fee <= cap and
+    0 <= prio <= max_fee, or raises PlanError (so a zero/negative feed can never shrink the
+    per-tx worst-case cost used by the spend cap)."""
     cap = cfg.max_fee_cap_wei
+    if cap <= 0 or cap > HARD_MAX_FEE:
+        raise PlanError("fee cap out of bounds")
+    if not (21000 <= cfg.gas_limit <= HARD_MAX_GAS):
+        raise PlanError("gas limit out of bounds")
+    if gas_price <= 0:
+        raise PlanError("gas price must be positive")
+    if max_priority < 0:
+        raise PlanError("priority fee must be non-negative")
     if gas_price > cap:
         raise PlanError(f"gas price {gas_price} wei exceeds --max-fee-gwei cap {cap} wei")
     max_fee = min(cap, max(gas_price + 1, int(gas_price * cfg.fee_headroom)))
-    return max_fee, min(max_priority, max_fee)
+    prio = min(max_priority, max_fee)
+    if not (0 < max_fee <= cap) or not (0 <= prio <= max_fee) or cfg.gas_limit * max_fee <= 0:
+        raise PlanError("computed fees out of bounds")
+    return max_fee, prio
 
 
 def build_plan(cfg: ProbeConfig, address: str, st: ChainState) -> Plan:
@@ -640,21 +695,38 @@ class NullFeed:
 # Output
 # ---------------------------------------------------------------------------
 class RecordWriter:
+    """Output dir is created 0700 (an EXISTING dir must already be 0700 -- we never chmod
+    a directory we did not create); every file is created/forced to 0600."""
+
     def __init__(self, out_dir: str) -> None:
         self.dir = Path(out_dir)
-        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.dir.exists():
+            if stat.S_IMODE(self.dir.stat().st_mode) != 0o700:
+                raise ProbeError("existing output directory is not mode 0700; refusing")
+        else:
+            os.makedirs(self.dir, mode=0o700, exist_ok=True)
+            os.chmod(self.dir, 0o700)
         self.jsonl = self.dir / "records.jsonl"
+
+    @staticmethod
+    def _open(path: Path, flags: int) -> int:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | flags, 0o600)
+        os.fchmod(fd, 0o600)
+        return fd
 
     def append(self, kind: str, **fields: Any) -> Dict[str, Any]:
         rec = {"kind": kind, **fields}
-        with open(self.jsonl, "a", encoding="utf-8") as f:
+        with os.fdopen(self._open(self.jsonl, os.O_APPEND), "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, sort_keys=True, default=str) + "\n")
             f.flush()
             os.fsync(f.fileno())
         return rec
 
     def write_json(self, name: str, obj: Any) -> None:
-        (self.dir / name).write_text(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+        with os.fdopen(self._open(self.dir / name, os.O_TRUNC), "w", encoding="utf-8") as f:
+            f.write(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
 
 
 @dataclass
@@ -690,6 +762,7 @@ class Probe:
         feed: Any = None,
         armed: bool = False,
         address: Optional[str] = None,
+        send_reader: Any = None,
     ) -> None:
         if cfg.mode not in ("dry-run", "live"):
             raise ProbeError("mode must be dry-run or live")
@@ -701,6 +774,8 @@ class Probe:
         self.cfg, self.clock, self.writer = cfg, clock, writer
         self.reader, self.transport, self.signer, self.feed = reader, transport, signer, feed
         self._armed = armed
+        self.send_reader = send_reader if send_reader is not None else (Reader(transport) if transport is not None else None)
+        self.finalize_errors: List[str] = []
         self.address = signer.address if signer is not None else (address or "0x" + "00" * 18 + "dead")
         self.plan: Optional[Plan] = None
         self.fees: Tuple[int, int] = (0, 0)
@@ -726,6 +801,25 @@ class Probe:
         if self.stop_reason is None:
             self.stop_reason, self.stop_detail = reason, detail
             log.warning("probe stop: %s %s", reason, detail or "")
+            self._write_stop_json()  # provisional scene; _finish rewrites it with final counters
+
+    def _write_stop_json(self) -> None:
+        try:
+            self.writer.write_json("stop.json", {
+                "reason": self.stop_reason, "detail": self.stop_detail, "nonce_local": self.nonce,
+                "n_attempts": self.n_sent, "spend_upper_bound_wei": self.spent_upper,
+                "mode": self.cfg.mode, "address": self.address, "finalize_error": self.finalize_errors[:5] or None,
+            })
+        except Exception:  # noqa: BLE001 -- never let scene-saving mask the stop itself
+            log.error("could not write stop.json")
+
+    def _on_signal(self, signum: int, frame: Any) -> None:
+        """SIGTERM/SIGINT: set stop FIRST (loop exits at next check), then scene is written."""
+        try:
+            name = signal.Signals(signum).name
+        except ValueError:
+            name = str(signum)
+        self._stop("signal_" + name)
 
     def _should_stop(self) -> Optional[str]:
         if self.stop_reason:
@@ -752,6 +846,10 @@ class Probe:
             return ChainState(CHAIN_ID, c.assume_gas_price_wei, 0, c.assume_nonce, c.assume_nonce, c.assume_balance_wei, 0, None)
         r, a = self.reader, self.address
         try:
+            if c.mode == "live":  # the SEND endpoint must independently report chain 4663
+                send_chain = _hex_int(self.send_reader.call("eth_chainId"))
+                if send_chain != CHAIN_ID:
+                    raise PlanError(f"send endpoint chain id {send_chain} != {CHAIN_ID}")
             chain_id = _hex_int(r.call("eth_chainId"))
             gas_price = _hex_int(r.call("eth_gasPrice"))
             try:
@@ -769,19 +867,6 @@ class Probe:
         except RpcError as ex:
             raise PlanError(f"preflight read failed: {ex}") from None
         return ChainState(chain_id, gas_price, prio, latest, pending, balance, block, est)
-
-    def _tx_fields(self, nonce: int) -> Dict[str, Any]:
-        return {
-            "type": 2,
-            "chainId": CHAIN_ID,
-            "nonce": nonce,
-            "to": self.address,
-            "value": 0,
-            "gas": self.cfg.gas_limit,
-            "maxFeePerGas": self.fees[0],
-            "maxPriorityFeePerGas": self.fees[1],
-            "data": "0x",
-        }
 
     # ---- THE ONLY BROADCAST PATH ----
     def _send_raw(self, raw: bytes, options: Optional[Dict[str, Any]] = None) -> SendOutcome:
@@ -824,10 +909,9 @@ class Probe:
     # ---- one transaction ----
     def _do_send(self, conditional_options: Optional[Dict[str, Any]] = None) -> Tuple[SendOutcome, Optional[str]]:
         live = self.cfg.mode == "live"
-        fields = self._tx_fields(self.nonce)
         tx_hash: Optional[str] = None
         if live:
-            raw, tx_hash = self.signer.sign(fields)
+            raw, tx_hash = self.signer.sign_self_transfer(self.nonce, self.fees[0], self.fees[1], self.cfg.gas_limit)
             self.feed.watcher.watch(tx_hash)
             outcome = self._send_raw(raw, conditional_options)
         else:
@@ -900,8 +984,11 @@ class Probe:
             prio = _hex_int(r.call("eth_maxPriorityFeePerGas"))
         except RpcError:
             prio = 0
-        self.fees = fees_for(self.cfg, gp, prio)
-        new_worst = self.cfg.gas_limit * self.fees[0]
+        fees = fees_for(self.cfg, gp, prio)  # raises PlanError unless 0 < max_fee <= cap
+        new_worst = self.cfg.gas_limit * fees[0]
+        if not (0 < fees[0] <= self.cfg.max_fee_cap_wei) or new_worst <= 0:
+            raise PlanError("refreshed fees out of bounds")
+        self.fees = fees
         self.plan = replace(self.plan, max_fee_per_gas=self.fees[0], max_priority_fee_per_gas=self.fees[1],
                             worst_cost_per_tx=new_worst)
 
@@ -926,15 +1013,20 @@ class Probe:
             outcome, tx_hash = self._do_send(options)
             rec = self._base_record(outcome, tx_hash, self.n_sent)
             rec.update(conditional=True, options=options)
+            match = None
+            unexpected_rejection = False
             if outcome.transport_error or (outcome.http_status or 0) >= 500:
                 failure = True
-            elif outcome.rpc_error is not None:  # expected: sequencer rejects the unsatisfiable condition
-                failure = bool(_NONCE_ERR.search(outcome.rpc_error.get("message") or "")
-                               or _COMPLIANCE_ERR.search(outcome.rpc_error.get("message") or ""))
+            elif outcome.rpc_error is not None:
+                match = match_expected_conditional_rejection(outcome.rpc_error)
+                failure = match is None  # ONLY the whitelisted "condition not met" rejection is expected
+                unexpected_rejection = failure
             else:
                 failure = outcome.result is None and live  # neither result nor error: malformed
             if failure:
                 reason, detail = self._classify_failure(outcome)
+                if unexpected_rejection and reason == "send_rejected":
+                    reason = "conditional_unexpected_rejection"
                 rec["failure"] = {"reason": reason, "detail": detail}
                 self.writer.append("conditional_failed", **rec)
                 self.cond_records.append(rec)
@@ -949,6 +1041,7 @@ class Probe:
                 self._stop("conditional_unexpectedly_accepted", "sequencer accepted an unsatisfiable condition")
                 break
             rec["outcome"] = "rejected"
+            rec["rejection_match"] = match
             self.writer.append("conditional", **rec)
             self.cond_records.append(rec)
             self.n_conditional += 1
@@ -978,26 +1071,44 @@ class Probe:
 
     # ---- finalize ----
     def _finalize_live(self) -> Dict[str, Any]:
-        """Read-only: settle for feed, fetch receipts, final balance and pending check."""
+        """Read-only: settle for feed, fetch receipts (<= 10 reads/s, bounded total time),
+        final balance and pending check."""
         extra: Dict[str, Any] = {}
-        self.clock.sleep(self.cfg.settle_seconds)
+        signalled = bool(self.stop_reason and self.stop_reason.startswith("signal_"))
+        if not signalled:
+            self.clock.sleep(self.cfg.settle_seconds)
+        timeout = min(max(self.cfg.receipt_timeout_seconds, 0.0), HARD_MAX_RECEIPT_SECONDS)
+        if signalled:
+            timeout = min(timeout, 5.0)
         receipts: Dict[str, Dict[str, Any]] = {}
         todo = [r["tx_hash"] for r in self.sent]
-        deadline = self.clock.monotonic() + self.cfg.receipt_timeout_seconds
+        deadline = self.clock.monotonic() + timeout
+        last_req: Optional[float] = None
         while todo and self.clock.monotonic() < deadline:
-            still = []
-            for h in todo:
+            still: List[str] = []
+            for i, h in enumerate(todo):
+                if self.clock.monotonic() >= deadline:
+                    still.extend(todo[i:])
+                    break
+                if last_req is not None:
+                    self.clock.sleep(last_req + RECEIPT_MIN_INTERVAL - self.clock.monotonic())
+                    if self.clock.monotonic() >= deadline:  # pacing itself may cross the deadline
+                        still.extend(todo[i:])
+                        break
+                last_req = self.clock.monotonic()
                 try:
                     rc = self.reader.call("eth_getTransactionReceipt", [h])
                 except RpcError:
                     rc = None
-                if rc:
+                if isinstance(rc, dict) and rc:
                     receipts[h] = rc
                 else:
+                    if rc:  # non-empty, non-dict: malformed
+                        self.finalize_errors.append("malformed_receipt")
                     still.append(h)
             todo = still
             if todo:
-                self.clock.sleep(0.5)
+                self.clock.sleep(min(RECEIPT_ROUND_SLEEP, max(0.0, deadline - self.clock.monotonic())))
         extra["receipts"] = receipts
         try:
             extra["balance_end"] = _hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
@@ -1014,21 +1125,27 @@ class Probe:
         for rec in self.sent:
             f = dict(rec)
             h = rec["tx_hash"]
-            seen = self.feed.watcher.get(h) if (self.feed is not None and h) else None
-            if seen:
-                f["feed_first_seen_mono"] = seen[0]
-                f["feed_sequence_number"] = seen[1]
-                f["send_to_feed_ms"] = (seen[0] - rec["send_start_mono"]) * 1000.0
-                f["ack_to_feed_ms"] = (seen[0] - rec["send_ack_mono"]) * 1000.0
-            rc = receipts.get(h) if h else None
-            if rc:
-                f["block_number"] = _hex_int(rc.get("blockNumber"))
-                f["transaction_index"] = _hex_int(rc.get("transactionIndex"))
-                f["gas_used"] = _hex_int(rc.get("gasUsed"))
-                f["effective_gas_price"] = _hex_int(rc.get("effectiveGasPrice"))
-                f["actual_cost_wei"] = f["gas_used"] * f["effective_gas_price"]
-                f["receipt_status"] = rc.get("status")
-                f["l1_fields"] = {k: rc[k] for k in ("gasUsedForL1", "l1BlockNumber", "l1GasUsed", "l1Fee", "l1FeeScalar") if k in rc}
+            try:
+                seen = self.feed.watcher.get(h) if (self.feed is not None and h) else None
+                if seen:
+                    f["feed_first_seen_mono"] = seen[0]
+                    f["feed_sequence_number"] = seen[1]
+                    f["send_to_feed_ms"] = (seen[0] - rec["send_start_mono"]) * 1000.0
+                    f["ack_to_feed_ms"] = (seen[0] - rec["send_ack_mono"]) * 1000.0
+                rc = receipts.get(h) if h else None
+                if rc:
+                    rcf: Dict[str, Any] = {}
+                    rcf["block_number"] = _hex_int(rc.get("blockNumber"))
+                    rcf["transaction_index"] = _hex_int(rc.get("transactionIndex"))
+                    rcf["gas_used"] = _hex_int(rc.get("gasUsed"))
+                    rcf["effective_gas_price"] = _hex_int(rc.get("effectiveGasPrice"))
+                    rcf["actual_cost_wei"] = rcf["gas_used"] * rcf["effective_gas_price"]
+                    rcf["receipt_status"] = rc.get("status")
+                    rcf["l1_fields"] = {k: rc[k] for k in ("gasUsedForL1", "l1BlockNumber", "l1GasUsed", "l1Fee", "l1FeeScalar") if k in rc}
+                    f.update(rcf)  # only after the whole receipt parsed cleanly
+            except Exception as ex:  # noqa: BLE001 -- malformed receipt/feed entry must not lose the scene
+                f["receipt_error"] = type(ex).__name__
+                self.finalize_errors.append(type(ex).__name__)
             out.append(f)
         return out
 
@@ -1080,6 +1197,7 @@ class Probe:
             "nonce_latest_end": extra.get("nonce_latest_end"),
             "nonce_pending_end": extra.get("nonce_pending_end"),
             "finalize_read_error": extra.get("finalize_read_error"),
+            "finalize_error": self.finalize_errors[:5] or None,
         }
 
     def run(self) -> Dict[str, Any]:
@@ -1113,23 +1231,43 @@ class Probe:
                     extra = self._finalize_live()
                 except Exception as ex:  # noqa: BLE001 -- best-effort read-only finalize
                     extra = {"finalize_read_error": type(ex).__name__}
+                    self.finalize_errors.append(type(ex).__name__)
         finally:
             if live:
-                self.feed.stop()
-        return self._finish(extra, self._final_records(extra))
+                try:
+                    self.feed.stop()
+                except Exception as ex:  # noqa: BLE001
+                    self.finalize_errors.append(type(ex).__name__)
+        try:
+            finals = self._final_records(extra)
+        except Exception as ex:  # noqa: BLE001 -- the scene (stop.json/summary) must still be written
+            self.finalize_errors.append(type(ex).__name__)
+            finals = []
+        return self._finish(extra, finals)
 
     def _finish(self, extra: Dict[str, Any], finals: List[Dict[str, Any]]) -> Dict[str, Any]:
-        for f in finals:
-            self.writer.append("final", **f)
-        summary = self.summarize(finals, extra)
-        self.writer.append("stop", reason=self.stop_reason, detail=self.stop_detail, nonce=self.nonce,
-                           n_attempts=self.n_sent, spend_upper_bound_wei=self.spent_upper)
-        self.writer.write_json("summary.json", summary)
-        self.writer.write_json("stop.json", {
-            "reason": self.stop_reason, "detail": self.stop_detail, "nonce_local": self.nonce,
-            "n_attempts": self.n_sent, "spend_upper_bound_wei": self.spent_upper,
-            "mode": self.cfg.mode, "address": self.address,
-        })
+        """Always writes stop.json and summary.json, each step best-effort and independent."""
+        self._write_stop_json()
+        try:
+            summary = self.summarize(finals, extra)
+        except Exception as ex:  # noqa: BLE001
+            self.finalize_errors.append(type(ex).__name__)
+            summary = {
+                "mode": self.cfg.mode, "simulated": self.cfg.mode != "live", "stop_reason": self.stop_reason,
+                "stop_detail": self.stop_detail, "address": self.address, "n_attempts": self.n_sent,
+                "n_sent_normal": self.n_normal, "spend_upper_bound_wei": self.spent_upper,
+                "finalize_error": self.finalize_errors[:5] or None,
+            }
+        for step in (
+            lambda: self.writer.write_json("summary.json", summary),
+            lambda: [self.writer.append("final", **f) for f in finals],
+            lambda: self.writer.append("stop", reason=self.stop_reason, detail=self.stop_detail, nonce=self.nonce,
+                                       n_attempts=self.n_sent, spend_upper_bound_wei=self.spent_upper),
+        ):
+            try:
+                step()
+            except Exception as ex:  # noqa: BLE001
+                log.error("output write failed: %s", type(ex).__name__)
         return summary
 
 
@@ -1150,6 +1288,15 @@ def check_live_armed(args: argparse.Namespace, env: Dict[str, str]) -> List[str]
     u = urlparse(args.sequencer_url)
     if u.scheme != "https" or u.hostname not in LIVE_ALLOWED_SEQUENCER_HOSTS:
         problems.append("sequencer host is not on the live allow-list (https only)")
+    # Read endpoint: ONLY via env RH_PROBE_READ_RPC (it may carry an API key; never argv).
+    read_url = env.get("RH_PROBE_READ_RPC") or args.sequencer_url
+    r = urlparse(read_url)
+    allowed_extra = (getattr(args, "allow_read_rpc_host", None) or "").strip().lower()
+    host = (r.hostname or "").lower()
+    if r.scheme != "https" or not host:
+        problems.append("read RPC must be https")
+    elif host not in LIVE_ALLOWED_SEQUENCER_HOSTS and host != allowed_extra:
+        problems.append("read RPC host is not on the live allow-list (pass --allow-read-rpc-host HOST to allow it explicitly)")
     return problems
 
 
@@ -1162,7 +1309,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--keystore-password-file")
     p.add_argument("--print-address", action="store_true")
     p.add_argument("--sequencer-url", default=SEQUENCER_URL)
-    p.add_argument("--read-rpc-url", default=None, help="read-only RPC (default: env RH_PROBE_READ_RPC or sequencer URL)")
+    # NOTE: there is deliberately NO --read-rpc-url flag: the read endpoint may carry an API key and
+    # must come from env RH_PROBE_READ_RPC (default: the sequencer URL), never from argv.
+    p.add_argument("--allow-read-rpc-host", default=None, metavar="HOST",
+                   help="live only: explicitly allow this (https) read-RPC host from RH_PROBE_READ_RPC")
     p.add_argument("--feed-url", default=seq_feed.FEED_URL)
     p.add_argument("--max-txs", type=int, default=300)
     p.add_argument("--max-rate-per-sec", type=float, default=1.0)
@@ -1194,6 +1344,14 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         assume_bal = Decimal(args.assume_balance_eth)
     except Exception:  # noqa: BLE001
         return None, ["numeric argument is not a valid decimal"]
+    if not all(d.is_finite() for d in (spend, fee, assume_gp, assume_bal)):  # Decimal NaN/Infinity
+        return None, ["numeric argument must be finite (nan/inf rejected)"]
+    floats = {"--max-rate-per-sec": args.max_rate_per_sec, "--window-seconds": args.window_seconds,
+              "--fee-headroom": args.fee_headroom, "--settle-seconds": args.settle_seconds,
+              "--receipt-timeout-seconds": args.receipt_timeout_seconds, "--http-timeout": args.http_timeout}
+    bad = [k for k, v in floats.items() if not math.isfinite(v)]
+    if bad:
+        return None, [f"{', '.join(bad)} must be finite (nan/inf rejected)"]
     if not (1 <= args.max_txs <= HARD_MAX_TXS):
         errs.append(f"--max-txs must be 1..{HARD_MAX_TXS}")
     if not (0 < args.max_rate_per_sec <= HARD_MAX_RATE_PER_SEC):
@@ -1206,10 +1364,21 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         errs.append("--window-seconds must be > 0")
     if args.conditional_tests < 0 or args.conditional_tests > args.max_txs:
         errs.append("--conditional-tests must be 0..max-txs")
-    if args.gas_limit < 21000:
-        errs.append("--gas-limit must be >= 21000")
-    if args.fee_headroom < 1.0:
-        errs.append("--fee-headroom must be >= 1.0")
+    if not (21000 <= args.gas_limit <= HARD_MAX_GAS):
+        errs.append(f"--gas-limit must be 21000..{HARD_MAX_GAS}")
+    if not (1.0 <= args.fee_headroom <= 10.0):
+        errs.append("--fee-headroom must be 1.0..10.0")
+    if args.settle_seconds < 0 or args.settle_seconds > 300:
+        errs.append("--settle-seconds must be 0..300")
+    if not (0 <= args.receipt_timeout_seconds <= HARD_MAX_RECEIPT_SECONDS):
+        errs.append(f"--receipt-timeout-seconds must be 0..{HARD_MAX_RECEIPT_SECONDS}")
+    if not (0 < args.http_timeout <= 60):
+        errs.append("--http-timeout must be >0 and <= 60")
+    if args.new_conn_every < 0 or args.assume_nonce < 0 or assume_gp < 0 or assume_bal < 0:
+        errs.append("--new-conn-every, --assume-* must be non-negative")
+    su = urlparse(args.sequencer_url)
+    if su.username or su.password or su.query or su.fragment or su.path not in ("", "/"):
+        errs.append("--sequencer-url must be a bare origin (no credentials/path/query); keyed URLs go in env RH_PROBE_READ_RPC")
     if errs:
         return None, errs
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -1221,7 +1390,7 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         receipt_timeout_seconds=args.receipt_timeout_seconds, dry_run_read_chain=args.dry_run_read_chain,
         assume_gas_price_wei=int(assume_gp * WEI_PER_GWEI), assume_nonce=args.assume_nonce,
         assume_balance_wei=int(assume_bal * WEI_PER_ETH), sequencer_url=args.sequencer_url,
-        read_rpc_url=args.read_rpc_url or env.get("RH_PROBE_READ_RPC") or args.sequencer_url,
+        read_rpc_url=env.get("RH_PROBE_READ_RPC") or args.sequencer_url,
         feed_url=args.feed_url, http_timeout=args.http_timeout,
         out_dir=args.out_dir or os.path.join("probe_out", stamp),
     )
@@ -1254,7 +1423,7 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
             print("refused: " + "; ".join(problems), file=sys.stderr)
             return 3
         try:
-            print(EthAccountSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file)).address)
+            print(ProbeSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file)).address)
         except ProbeError as ex:
             print(f"error: {ex}", file=sys.stderr)
             return 2
@@ -1267,7 +1436,7 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
             print("LIVE REFUSED: " + "; ".join(problems), file=sys.stderr)
             return 3
         try:
-            signer = EthAccountSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file))
+            signer = ProbeSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file))
         except ProbeError as ex:
             print(f"LIVE REFUSED: {ex}", file=sys.stderr)
             return 3
@@ -1276,7 +1445,12 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
         feed = FeedThread(watcher, cfg.feed_url, cfg.window_seconds + cfg.settle_seconds + cfg.receipt_timeout_seconds + 60)
         transport = HttpTransport(cfg.sequencer_url, cfg.http_timeout)
         reader = Reader(HttpTransport(cfg.read_rpc_url, cfg.http_timeout))
-        probe = Probe(cfg, clock=clock, writer=RecordWriter(cfg.out_dir), reader=reader, transport=transport,
+        try:
+            writer = RecordWriter(cfg.out_dir)
+        except (ProbeError, OSError) as ex:
+            print(f"error: {ex}", file=sys.stderr)
+            return 2
+        probe = Probe(cfg, clock=clock, writer=writer, reader=reader, transport=transport,
                       signer=signer, feed=feed, armed=True)
     else:
         clock = SimClock()
@@ -1290,12 +1464,22 @@ def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:
                 print("refused: " + "; ".join(problems), file=sys.stderr)
                 return 3
             try:
-                address = EthAccountSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file)).address
+                address = ProbeSigner(load_key(os.path.expanduser(args.key_file), args.keystore_password_file)).address
             except ProbeError as ex:
                 print(f"error: {ex}", file=sys.stderr)
                 return 2
-        probe = Probe(cfg, clock=clock, writer=RecordWriter(cfg.out_dir), reader=reader, address=address)
-    summary = probe.run()
+        try:
+            writer = RecordWriter(cfg.out_dir)
+        except (ProbeError, OSError) as ex:
+            print(f"error: {ex}", file=sys.stderr)
+            return 2
+        probe = Probe(cfg, clock=clock, writer=writer, reader=reader, address=address)
+    old_handlers = {sg: signal.signal(sg, probe._on_signal) for sg in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        summary = probe.run()
+    finally:
+        for sg, h in old_handlers.items():
+            signal.signal(sg, h)
     if probe.plan:
         _print_plan(cfg, probe.plan)
     print(f"[done] stop_reason={summary['stop_reason']} attempts={summary['n_attempts']} "

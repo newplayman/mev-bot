@@ -56,12 +56,15 @@ class FakeChain:
         self.sent: List[str] = []
         self.no_receipts = kw.get("no_receipts", False)
         self.read_calls: List[str] = []
+        self.receipt_override: Any = kw.get("receipt_override")  # callable(hash) -> anything
 
     def accept(self, h: str) -> None:
         self.nonce += 1
         self.sent.append(h)
 
-    def receipt(self, h: str) -> Optional[Dict[str, Any]]:
+    def receipt(self, h: str) -> Any:
+        if self.receipt_override is not None and h in self.sent:
+            return self.receipt_override(h)
         if self.no_receipts or h not in self.sent:
             return None
         i = self.sent.index(h)
@@ -72,12 +75,16 @@ class FakeChain:
 
 
 class FakeReadTransport:
-    def __init__(self, chain: FakeChain) -> None:
+    def __init__(self, chain: FakeChain, clock: Optional[lp.SimClock] = None) -> None:
         self.chain = chain
+        self.clock = clock
+        self.receipt_times: List[float] = []
 
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> lp.TransportResult:
         c, m, p = self.chain, payload["method"], payload["params"]
         c.read_calls.append(m)
+        if m == "eth_getTransactionReceipt" and self.clock is not None:
+            self.receipt_times.append(self.clock.monotonic())
         if m == "eth_chainId":
             r: Any = hex(c.chain_id)
         elif m == "eth_gasPrice":
@@ -110,8 +117,12 @@ class FakeSendTransport:
         self.clock, self.chain, self.watcher = clock, chain, watcher
         self.rtt, self.fresh_extra, self.feed_delay, self.rtts, self.script = rtt, fresh_extra, feed_delay, rtts, script
         self.calls: List[Any] = []
+        self.send_chain_id = 4663
 
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> lp.TransportResult:
+        if payload["method"] == "eth_chainId":  # preflight cross-check of the send endpoint
+            self.chain_id_calls = getattr(self, "chain_id_calls", 0) + 1
+            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": hex(self.send_chain_id)}, None, "reused")
         self.calls.append((payload, fresh))
         idx = len(self.calls)
         t0 = self.clock.monotonic()
@@ -144,8 +155,10 @@ class FakeSigner:
     def __init__(self) -> None:
         self.signed: List[Dict[str, Any]] = []
 
-    def sign(self, tx: Dict[str, Any]):
-        self.signed.append(dict(tx))
+    def sign_self_transfer(self, nonce: int, max_fee: int, max_prio: int, gas: int):
+        tx = {"type": 2, "chainId": 4663, "nonce": nonce, "to": ADDR, "value": 0, "gas": gas,
+              "maxFeePerGas": max_fee, "maxPriorityFeePerGas": max_prio, "data": "0x"}
+        self.signed.append(tx)
         raw = b"\x02" + json.dumps(tx, sort_keys=True).encode()
         return raw, keccak(raw)
 
@@ -175,7 +188,8 @@ def make(tmp_path: Path, *, chain: Optional[FakeChain] = None, signer: Any = Non
     e.feed = lp.NullFeed(e.watcher)
     e.transport = FakeSendTransport(e.clock, e.chain, e.watcher, feed_delay=feed_delay, rtts=rtts, script=script, rtt=rtt)
     e.signer = signer or FakeSigner()
-    e.reader = lp.Reader(FakeReadTransport(e.chain))
+    e.read_transport = FakeReadTransport(e.chain, e.clock)
+    e.reader = lp.Reader(e.read_transport)
     e.writer = lp.RecordWriter(e.cfg.out_dir)
     if mode == "live":
         e.probe = lp.Probe(e.cfg, clock=e.clock, writer=e.writer, reader=e.reader, transport=e.transport,
@@ -201,7 +215,7 @@ def err(message: str, status: int = 200) -> lp.TransportResult:
 # 1. dry-run never signs / sends
 # ---------------------------------------------------------------------------
 class ExplodingSigner(FakeSigner):
-    def sign(self, tx):  # pragma: no cover - must never run
+    def sign_self_transfer(self, *a):  # pragma: no cover - must never run
         raise AssertionError("dry-run must not sign")
 
 
@@ -226,7 +240,7 @@ def test_dry_run_main_is_fully_offline(tmp_path: Path, monkeypatch, capsys):
         raise AssertionError("dry-run must not build a network transport")
 
     monkeypatch.setattr(lp, "HttpTransport", boom)
-    monkeypatch.setattr(lp, "EthAccountSigner", boom)
+    monkeypatch.setattr(lp, "ProbeSigner", boom)
     rc = lp.main(["run", "--out-dir", str(tmp_path / "o"), "--kill-file", str(tmp_path / "K"), "--max-txs", "4",
                   "--conditional-tests", "2"], env={})
     assert rc == 0
@@ -296,7 +310,7 @@ def _forbid_network(monkeypatch):
         raise AssertionError("must have refused before any transport/signer was built")
 
     monkeypatch.setattr(lp, "HttpTransport", boom)
-    monkeypatch.setattr(lp, "EthAccountSigner", boom)
+    monkeypatch.setattr(lp, "ProbeSigner", boom)
     monkeypatch.setattr(lp, "FeedThread", boom)
 
 
@@ -395,7 +409,7 @@ def test_end_to_end_real_signer_no_leak_and_correct_tx(tmp_path: Path, caplog):
     from eth_account import Account
 
     key = os.urandom(32)
-    signer = lp.EthAccountSigner(lp.Redacted(key))
+    signer = lp.ProbeSigner(lp.Redacted(key))
     assert key.hex() not in repr(signer) and key.hex() not in str(signer)
     with pytest.raises(TypeError):
         pickle.dumps(signer)
@@ -423,7 +437,7 @@ def test_end_to_end_real_signer_no_leak_and_correct_tx(tmp_path: Path, caplog):
 def test_no_key_in_exception_paths(tmp_path: Path):
     """An exception raised inside signing is recorded by class name only."""
     class LeakySigner(FakeSigner):
-        def sign(self, tx):
+        def sign_self_transfer(self, *a):
             raise RuntimeError("the key is 0xDEADBEEFSECRET")
 
     e = make(tmp_path, signer=LeakySigner())
@@ -930,3 +944,541 @@ def test_keystore_loading_with_password_file(tmp_path: Path):
     os.chmod(pw, 0o644)
     with pytest.raises(lp.KeyFileError):
         lp.load_key(str(kf), str(pw))
+
+
+# ===========================================================================
+# Review round 2 (security review REQUEST_CHANGES): items 1-9 + mutation survivors
+# ===========================================================================
+import signal  # noqa: E402
+
+import tools.live.probe_signer as ps  # noqa: E402
+
+
+def err_code(code: int, message: str, status: int = 200) -> lp.TransportResult:
+    return lp.TransportResult(status, {"jsonrpc": "2.0", "id": 1, "error": {"code": code, "message": message}}, None, "reused")
+
+
+# ---- item 1: strict numbers, fees strictly positive ----
+@pytest.mark.parametrize("bad", [None, True, False, -1, "-0x1", "0x", "", "12", "0x-1", "0xzz", " 0x1", "0x1_0", 1.5, [], {}])
+def test_hex_int_rejects_malformed_negative_and_bool(bad):
+    with pytest.raises(lp.RpcError):
+        lp._hex_int(bad)
+
+
+def test_hex_int_accepts_quantities():
+    assert lp._hex_int("0x0") == 0 and lp._hex_int("0x1f4") == 500 and lp._hex_int(7) == 7
+
+
+def test_fees_for_rejects_zero_negative_and_cap_breaks():
+    cfg = lp.ProbeConfig()
+    for gp, pr in ((0, 0), (-5, 0), (GAS_PRICE, -1), (cfg.max_fee_cap_wei + 1, 0)):
+        with pytest.raises(lp.PlanError):
+            lp.fees_for(cfg, gp, pr)
+    mf, pr = lp.fees_for(cfg, 1, 0)
+    assert 0 < mf <= cfg.max_fee_cap_wei and pr == 0
+    with pytest.raises(lp.PlanError):
+        lp.fees_for(lp.ProbeConfig(gas_limit=lp.HARD_MAX_GAS + 1), GAS_PRICE, 0)
+    st = lp.ChainState(4663, 0, 0, 0, 0, 5 * 10**15, 0, None)
+    with pytest.raises(lp.PlanError):
+        lp.build_plan(lp.ProbeConfig(), ADDR, st)  # zero gas price would make worst-case cost 0 => unbounded spend
+
+
+@pytest.mark.parametrize("bad_price,reason", [(0, "plan_error"), (-1, "read_error"), (10**12, "plan_error")])
+def test_refresh_fees_bad_values_stop_and_spend_never_decreases(tmp_path: Path, bad_price: int, reason: str):
+    e = make(tmp_path, max_txs=30, fee_refresh_every=2)
+    seen: List[int] = []
+
+    def script(idx, payload, t):
+        seen.append(e.probe.spent_upper)
+        if idx == 2:
+            t.chain.gas_price = bad_price
+        return None
+
+    e.transport.script = script
+    s = e.probe.run()
+    assert s["stop_reason"] == reason and len(e.transport.calls) == 2
+    assert seen == sorted(seen)  # never decreases
+    assert e.probe.spent_upper == 2 * WORST == s["spend_upper_bound_wei"]
+    assert e.probe.plan.worst_cost_per_tx == WORST and e.probe.fees[0] == MAX_FEE  # plan untouched by the bad refresh
+
+
+def test_preflight_zero_gas_price_sends_nothing(tmp_path: Path):
+    e = make(tmp_path, chain=FakeChain(gas_price=0))
+    assert e.probe.run()["stop_reason"] == "plan_error" and e.transport.calls == []
+
+
+# ---- item 2: scene always written; signals ----
+def _scene(e: Env) -> Dict[str, Any]:
+    stop = json.loads(Path(e.cfg.out_dir, "stop.json").read_text())
+    summ = json.loads(Path(e.cfg.out_dir, "summary.json").read_text())
+    return {"stop": stop, "summary": summ}
+
+
+@pytest.mark.parametrize("receipt", [
+    lambda h: "garbage", lambda h: {"blockNumber": "0x1"}, lambda h: {"blockNumber": "0x-1", "transactionIndex": "0x0",
+                                                                          "gasUsed": "0x1", "effectiveGasPrice": "0x1"},
+    lambda h: [1, 2, 3], lambda h: {"blockNumber": True, "transactionIndex": "0x0", "gasUsed": "0x1", "effectiveGasPrice": "0x1"},
+])
+def test_malformed_receipts_still_write_stop_and_summary(tmp_path: Path, receipt):
+    e = make(tmp_path, max_txs=3, chain=FakeChain(receipt_override=receipt))
+    s = e.probe.run()
+    sc = _scene(e)
+    assert sc["stop"]["reason"] == "max_txs" and sc["summary"]["stop_reason"] == "max_txs"
+    assert s["finalize_error"]  # recorded, not raised
+    assert sc["summary"]["finalize_error"] and sc["stop"]["finalize_error"]
+    assert sc["summary"]["receipts_found"] == 0 and sc["summary"]["n_sent_normal"] == 3
+
+
+def test_good_and_bad_receipts_mixed_keep_good_ones(tmp_path: Path):
+    chain = FakeChain()
+
+    def mixed(h):
+        i = chain.sent.index(h)
+        if i == 1:
+            return {"blockNumber": "0x1"}  # missing fields
+        return {"blockNumber": hex(1000 + i), "transactionIndex": "0x0", "gasUsed": hex(21000), "effectiveGasPrice": hex(GAS_PRICE)}
+
+    chain.receipt_override = mixed
+    e = make(tmp_path, max_txs=3, chain=chain)
+    s = e.probe.run()
+    assert s["receipts_found"] == 2 and s["finalize_error"] == ["RpcError"]
+    finals = [r for r in records(e) if r["kind"] == "final"]
+    assert [("receipt_error" in f) for f in finals] == [False, True, False]
+    assert "block_number" not in finals[1]  # partial parse is not merged
+
+
+def test_finalize_and_final_records_exceptions_still_write_scene(tmp_path: Path):
+    e = make(tmp_path, max_txs=2)
+    e.probe._finalize_live = lambda: (_ for _ in ()).throw(TypeError("boom"))
+    s = e.probe.run()
+    assert s["finalize_error"] == ["TypeError"] and _scene(e)["stop"]["reason"] == "max_txs"
+    e2 = make(sub(tmp_path, "b"), max_txs=2)
+    e2.probe._final_records = lambda extra: (_ for _ in ()).throw(ValueError("x"))
+    s2 = e2.probe.run()
+    assert s2["finalize_error"] == ["ValueError"] and s2["n_sent_normal"] == 2
+    assert _scene(e2)["summary"]["stop_reason"] == "max_txs"
+    e3 = make(sub(tmp_path, "c"), max_txs=2)
+    e3.probe.summarize = lambda finals, extra: (_ for _ in ()).throw(KeyError("k"))
+    e3.probe.run()
+    sc = _scene(e3)
+    assert sc["summary"]["finalize_error"] == ["KeyError"] and sc["summary"]["n_attempts"] == 2
+
+
+def test_sigterm_sets_stop_then_writes_scene(tmp_path: Path):
+    e = make(tmp_path, max_txs=50)
+    e.transport.script = lambda idx, p, t: e.probe._on_signal(signal.SIGTERM, None) if idx == 2 else None
+    s = e.probe.run()
+    sc = _scene(e)
+    assert s["stop_reason"] == "signal_SIGTERM" == sc["stop"]["reason"] == sc["summary"]["stop_reason"]
+    assert len(e.transport.calls) == 2 and s["receipts_found"] == 2  # read-only finalize still ran
+    assert "signal_SIGTERM" not in lp.NORMAL_STOP_REASONS  # exit code non-zero
+
+
+def test_sigint_before_first_send(tmp_path: Path):
+    e = make(tmp_path)
+    e.probe._on_signal(signal.SIGINT, None)
+    assert e.probe.run()["stop_reason"] == "signal_SIGINT" and e.transport.calls == []
+
+
+def test_stop_json_written_at_stop_time_even_if_finish_never_runs(tmp_path: Path):
+    e = make(tmp_path)
+    e.probe._stop("kill_file", "x")
+    assert json.loads(Path(e.cfg.out_dir, "stop.json").read_text())["reason"] == "kill_file"
+
+
+def test_run_main_installs_and_restores_signal_handlers(tmp_path: Path, monkeypatch):
+    before = {sg: signal.getsignal(sg) for sg in (signal.SIGTERM, signal.SIGINT)}
+    seen: Dict[str, Any] = {}
+
+    def fake_run(self):
+        seen["term"] = signal.getsignal(signal.SIGTERM)
+        seen["int"] = signal.getsignal(signal.SIGINT)
+        seen["probe"] = self
+        return {"stop_reason": "max_txs", "n_attempts": 0, "spend_upper_bound_eth": "0"}
+
+    monkeypatch.setattr(lp.Probe, "run", fake_run)
+    assert lp.main(["run", "--out-dir", str(tmp_path / "o")], env={}) == 0
+    assert seen["term"].__self__ is seen["probe"] and seen["int"].__self__ is seen["probe"]
+    assert {sg: signal.getsignal(sg) for sg in before} == before
+
+
+# ---- item 3: restricted signer ----
+def _good_tx(addr: str = ADDR) -> Dict[str, Any]:
+    return {"type": 2, "chainId": 4663, "nonce": 3, "to": addr, "value": 0, "gas": 21000,
+            "maxFeePerGas": 30_000_000, "maxPriorityFeePerGas": 0, "data": "0x"}
+
+
+def test_probe_signer_surface_is_restricted():
+    assert ps.__all__ == ["ProbeSigner", "SignRefused", "HARD_MAX_GAS", "HARD_MAX_FEE", "CHAIN_ID"]
+    assert not hasattr(ps.ProbeSigner, "sign") and not hasattr(ps, "sign")
+    assert hasattr(ps.ProbeSigner, "sign_self_transfer")
+    assert ps.HARD_MAX_GAS == 100_000 and lp.HARD_MAX_GAS == ps.HARD_MAX_GAS
+    assert lp.HARD_MAX_FEE_GWEI * lp.WEI_PER_GWEI == ps.HARD_MAX_FEE == 2 * 10**9
+    doc = (Path(ps.__file__).parent / "signer.py").read_text()
+    assert "probe_signer" in doc and "latency_probe" in doc  # documented exception in signer.py
+
+
+_MUTATIONS = {
+    "to_other": ("to", "0x" + "22" * 20), "to_none": ("to", None), "to_empty": ("to", ""),
+    "value_1": ("value", 1), "value_true": ("value", True), "value_str": ("value", "0x0"),
+    "data_payload": ("data", "0xdeadbeef"), "data_zero_byte": ("data", "0x00"), "data_bytes": ("data", b"\x01"),
+    "data_none": ("data", None), "data_list": ("data", []),
+    "chain_1": ("chainId", 1), "chain_true": ("chainId", True), "chain_str": ("chainId", "4663"),
+    "type_0": ("type", 0), "type_1": ("type", 1), "type_4": ("type", 4),
+    "gas_over": ("gas", ps.HARD_MAX_GAS + 1), "gas_zero": ("gas", 0), "gas_neg": ("gas", -1), "gas_true": ("gas", True),
+    "fee_over": ("maxFeePerGas", ps.HARD_MAX_FEE + 1), "fee_zero": ("maxFeePerGas", 0), "fee_neg": ("maxFeePerGas", -1),
+    "fee_float": ("maxFeePerGas", 1e7), "prio_over_fee": ("maxPriorityFeePerGas", 30_000_001),
+    "prio_neg": ("maxPriorityFeePerGas", -1), "nonce_neg": ("nonce", -1), "nonce_true": ("nonce", True),
+    "nonce_str": ("nonce", "3"),
+    "access_list": ("accessList", []), "extra_key": ("gasPrice", 1), "extra_data2": ("input", "0x"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_MUTATIONS))
+def test_assert_self_transfer_rejects_each_mutation(name: str):
+    ps._assert_self_transfer(_good_tx(), ADDR)  # baseline passes
+    tx = _good_tx()
+    k, v = _MUTATIONS[name]
+    tx[k] = v
+    with pytest.raises(ps.SignRefused):
+        ps._assert_self_transfer(tx, ADDR)
+
+
+def test_assert_self_transfer_missing_key_and_boundaries():
+    tx = _good_tx()
+    del tx["data"]
+    with pytest.raises(ps.SignRefused):
+        ps._assert_self_transfer(tx, ADDR)
+    with pytest.raises(ps.SignRefused):
+        ps._assert_self_transfer("not a dict", ADDR)  # type: ignore[arg-type]
+    for data in ("", "0x", b""):
+        ps._assert_self_transfer({**_good_tx(), "data": data}, ADDR)
+    ps._assert_self_transfer({**_good_tx(), "gas": ps.HARD_MAX_GAS, "maxFeePerGas": ps.HARD_MAX_FEE,
+                              "maxPriorityFeePerGas": ps.HARD_MAX_FEE}, ADDR)
+    ps._assert_self_transfer({**_good_tx(), "to": ADDR.upper().replace("0X", "0x")}, ADDR)  # case-insensitive address
+
+
+class _SpyAcct:
+    address = ADDR
+
+    def sign_transaction(self, tx):  # pragma: no cover - must never be reached by a refused tx
+        raise AssertionError("signing must not be reached")
+
+
+def _signer_with_spy(monkeypatch) -> "ps.ProbeSigner":
+    pytest.importorskip("eth_account")
+    signer = ps.ProbeSigner(lp.Redacted(os.urandom(32)))
+    object.__setattr__(signer, "_acct", _SpyAcct())
+    object.__setattr__(signer, "_address", ADDR)
+    return signer
+
+
+@pytest.mark.parametrize("name", sorted(_MUTATIONS))
+def test_public_path_refuses_mutated_tx_without_signing(monkeypatch, name: str):
+    signer = _signer_with_spy(monkeypatch)
+    k, v = _MUTATIONS[name]
+    orig = ps.ProbeSigner._build
+
+    def mutated(self, *a):
+        tx = orig(self, *a)
+        tx[k] = v
+        return tx
+
+    monkeypatch.setattr(ps.ProbeSigner, "_build", mutated)
+    with pytest.raises(ps.SignRefused):
+        signer.sign_self_transfer(3, 30_000_000, 0, 21000)
+
+
+@pytest.mark.parametrize("args", [
+    (3, 30_000_000, 0, ps.HARD_MAX_GAS + 1), (3, ps.HARD_MAX_FEE + 1, 0, 21000), (3, 0, 0, 21000),
+    (3, 30_000_000, 30_000_001, 21000), (-1, 30_000_000, 0, 21000), (True, 30_000_000, 0, 21000),
+    (3, 30_000_000, -1, 21000), (3, 30_000_000, 0, 0),
+])
+def test_public_path_refuses_bad_parameters_without_signing(monkeypatch, args):
+    signer = _signer_with_spy(monkeypatch)
+    with pytest.raises(ps.SignRefused):
+        signer.sign_self_transfer(*args)
+
+
+def test_probe_signer_signs_exact_shape_and_hides_key():
+    pytest.importorskip("eth_account")
+    from eth_account import Account
+    from eth_account.typed_transactions import TypedTransaction
+    from hexbytes import HexBytes
+
+    key = os.urandom(32)
+    signer = ps.ProbeSigner(lp.Redacted(key))
+    assert key.hex() not in repr(signer) + str(signer)
+    with pytest.raises(TypeError):
+        pickle.dumps(signer)
+    raw, h = signer.sign_self_transfer(5, 30_000_000, 1000, 21000)
+    assert h == keccak(raw)
+    tx = TypedTransaction.from_bytes(HexBytes(raw)).as_dict()
+    assert tx["nonce"] == 5 and tx["value"] == 0 and tx["gas"] == 21000 and tx["chainId"] == 4663
+    assert "0x" + bytes(tx["to"]).hex() == signer.address.lower() and bytes(tx["data"]) == b""
+    assert tx["maxFeePerGas"] == 30_000_000 and tx["maxPriorityFeePerGas"] == 1000 and not tx.get("accessList")
+    assert Account.recover_transaction(raw).lower() == signer.address.lower()
+
+
+# ---- item 4: receipt polling limits ----
+def test_receipt_polling_rate_and_total_time_bounded(tmp_path: Path):
+    e = make(tmp_path, max_txs=30, max_rate_per_sec=5, chain=FakeChain(no_receipts=True), receipt_timeout_seconds=5.0)
+    e.probe.run()
+    t = e.read_transport.receipt_times
+    assert len(t) > 30  # polled more than one round
+    assert all(b - a >= lp.RECEIPT_MIN_INTERVAL - 1e-9 for a, b in zip(t, t[1:]))  # <= 10 reads/s
+    assert t[-1] - t[0] <= 5.0 + 1e-6
+    assert len(t) <= int(5.0 / lp.RECEIPT_MIN_INTERVAL) + 2
+
+
+def test_receipt_total_time_hard_capped_and_sleeps_between_rounds(tmp_path: Path):
+    e = make(tmp_path, max_txs=2, chain=FakeChain(no_receipts=True), receipt_timeout_seconds=10_000.0)
+    e.probe.run()
+    t = e.read_transport.receipt_times
+    assert t[-1] - t[0] <= lp.HARD_MAX_RECEIPT_SECONDS + 1e-6
+    rounds = [b - a for a, b in zip(t[::2], t[2::2])]  # 2 txs per round
+    assert rounds and all(r >= lp.RECEIPT_ROUND_SLEEP - 1e-9 for r in rounds[:-1])
+
+
+def test_receipt_timeout_config_bounds():
+    p = lp._build_parser()
+    for v in ("121", "-1", "nan", "inf"):
+        cfg, errs = lp.config_from_args(p.parse_args([f"--receipt-timeout-seconds={v}"]), {})
+        assert cfg is None and errs, v
+    cfg, errs = lp.config_from_args(p.parse_args(["--receipt-timeout-seconds=120"]), {})
+    assert errs == []
+
+
+# ---- item 5: read endpoint ----
+def _armed_args(tmp_path: Path, **kw: Any) -> argparse.Namespace:
+    return _args(key_file=str(_key_file(tmp_path)), **kw)
+
+
+def test_read_rpc_url_flag_is_gone_from_argv():
+    with pytest.raises(SystemExit):
+        lp._build_parser().parse_args(["--read-rpc-url", "https://x.example/KEY"])
+    assert "read-rpc-url" not in " ".join(a for act in lp._build_parser()._actions for a in act.option_strings)
+
+
+@pytest.mark.parametrize("url,ok", [
+    ("https://sequencer.mainnet.chain.robinhood.com", True),
+    ("http://sequencer.mainnet.chain.robinhood.com", False),
+    ("https://rpc.evil.example/KEY123", False),
+    ("ftp://sequencer.mainnet.chain.robinhood.com", False),
+    ("not a url", False),
+])
+def test_live_read_endpoint_allowlist(tmp_path: Path, url: str, ok: bool):
+    args = _armed_args(tmp_path)
+    assert (lp.check_live_armed(args, {"RH_PROBE_ARMED": "1", "RH_PROBE_READ_RPC": url}) == []) is ok
+
+
+def test_live_read_endpoint_explicit_host_allow(tmp_path: Path):
+    env = {"RH_PROBE_ARMED": "1", "RH_PROBE_READ_RPC": "https://rpc.provider.example/v2/SECRETKEY"}
+    assert lp.check_live_armed(_armed_args(tmp_path), env)
+    assert lp.check_live_armed(_armed_args(tmp_path, allow_read_rpc_host="other.example"), env)
+    assert lp.check_live_armed(_armed_args(tmp_path, allow_read_rpc_host=""), env)
+    assert lp.check_live_armed(_armed_args(tmp_path, allow_read_rpc_host="RPC.Provider.Example"), env) == []
+    plain_http = {"RH_PROBE_ARMED": "1", "RH_PROBE_READ_RPC": "http://rpc.provider.example/"}
+    assert lp.check_live_armed(_armed_args(tmp_path, allow_read_rpc_host="rpc.provider.example"), plain_http)
+    problems = " ".join(lp.check_live_armed(_armed_args(tmp_path), env))
+    assert "SECRETKEY" not in problems  # refusal text never echoes the keyed URL
+
+
+def test_read_url_only_from_env(tmp_path: Path):
+    p = lp._build_parser()
+    cfg, errs = lp.config_from_args(p.parse_args([]), {"RH_PROBE_READ_RPC": "https://rpc.example/KEY"})
+    assert errs == [] and cfg.read_rpc_url == "https://rpc.example/KEY"
+    cfg, _ = lp.config_from_args(p.parse_args([]), {})
+    assert cfg.read_rpc_url == lp.SEQUENCER_URL
+
+
+@pytest.mark.parametrize("url", ["https://user:pw@sequencer.mainnet.chain.robinhood.com", "https://sequencer.mainnet.chain.robinhood.com/v2/KEY",
+                                 "https://sequencer.mainnet.chain.robinhood.com/?key=abc"])
+def test_keyed_sequencer_url_in_argv_rejected(url: str):
+    cfg, errs = lp.config_from_args(lp._build_parser().parse_args(["--sequencer-url", url]), {})
+    assert cfg is None and any("sequencer-url" in x for x in errs)
+    assert "KEY" not in " ".join(errs) and "abc" not in " ".join(errs)
+
+
+def test_preflight_requires_both_endpoints_on_chain_4663(tmp_path: Path):
+    e = make(tmp_path)
+    e.transport.send_chain_id = 1  # send endpoint on the wrong chain
+    s = e.probe.run()
+    assert s["stop_reason"] == "plan_error" and "send endpoint" in s["stop_detail"]
+    assert e.transport.calls == [] and e.signer.signed == [] and e.transport.chain_id_calls == 1
+    e2 = make(sub(tmp_path, "r"), chain=FakeChain(chain_id=1))  # read endpoint on the wrong chain
+    assert e2.probe.run()["stop_reason"] == "plan_error" and e2.transport.calls == []
+    e3 = make(sub(tmp_path, "ok"), max_txs=1)
+    assert e3.probe.run()["n_sent_normal"] == 1 and e3.transport.chain_id_calls == 1  # both checked in the happy path
+
+
+# ---- item 6: conditional whitelist ----
+@pytest.mark.parametrize("code,msg,match", [
+    (-32003, "anything at all", "code"),
+    (-32000, "block number out of range", "message"),
+    (-32000, "transaction rejected: conditions not met", "message"),
+    (-32000, "blockNumberMax exceeded", "message"),
+    (-32000, "options check failed", "message"),
+])
+def test_conditional_expected_rejections_whitelisted(tmp_path: Path, code: int, msg: str, match: str):
+    e = make(tmp_path, max_txs=4, conditional_tests=2, script=lambda i, p, t: err_code(code, msg) if i <= 2 else None)
+    s = e.probe.run()
+    assert s["stop_reason"] == "max_txs" and s["n_conditional"] == 2 and s["n_sent_normal"] == 2
+    cond = [r for r in records(e) if r["kind"] == "conditional"]
+    assert [c["rejection_match"] for c in cond] == [match, match]
+    assert cond[0]["rpc_error"] == {"code": code, "message": msg}  # original text preserved
+    assert s["conditional_outcomes"][0]["rpc_error"]["message"] == msg
+
+
+@pytest.mark.parametrize("code,msg,reason", [
+    (-32000, "insufficient funds for gas * price + value", "conditional_unexpected_rejection"),
+    (-32601, "the method eth_sendRawTransactionConditional does not exist/is not available", "conditional_unexpected_rejection"),
+    (-32601, "condition not met", "conditional_unexpected_rejection"),  # method-not-found never whitelisted
+    (-32602, "invalid argument 1: json: cannot unmarshal", "conditional_unexpected_rejection"),
+    (-32000, "internal error", "conditional_unexpected_rejection"),
+    (-32003, "nonce too low", "nonce_conflict"),
+    (-32003, "sender blocked by compliance", "compliance_reject"),
+    (-32000, "rate limit exceeded", "conditional_unexpected_rejection"),
+])
+def test_conditional_unexpected_rejections_stop(tmp_path: Path, code: int, msg: str, reason: str):
+    e = make(tmp_path, max_txs=10, conditional_tests=3, script=lambda i, p, t: err_code(code, msg))
+    s = e.probe.run()
+    assert s["stop_reason"] == reason and s["stop_detail"] == msg  # original text kept
+    assert len(e.transport.calls) == 1 and s["n_sent_normal"] == 0  # no further sends, no retry
+    failed = [r for r in records(e) if r["kind"] == "conditional_failed"]
+    assert failed and failed[0]["rpc_error"]["message"] == msg
+    assert reason not in lp.NORMAL_STOP_REASONS
+
+
+def test_match_expected_conditional_rejection_unit():
+    f = lp.match_expected_conditional_rejection
+    assert f({"code": -32003, "message": ""}) == "code"
+    assert f({"code": 1, "message": "Block Number Out Of Range"}) == "message"
+    assert f({"code": -32000, "message": "nope"}) is None
+    assert f(None) is None and f("x") is None and f({}) is None  # type: ignore[arg-type]
+
+
+# ---- item 7: finite / bounded config ----
+@pytest.mark.parametrize("flag", ["--max-rate-per-sec", "--window-seconds", "--fee-headroom", "--settle-seconds",
+                                  "--receipt-timeout-seconds", "--http-timeout"])
+@pytest.mark.parametrize("val", ["nan", "inf", "-inf", "NaN", "Infinity"])
+def test_float_flags_reject_nan_inf(flag: str, val: str):
+    cfg, errs = lp.config_from_args(lp._build_parser().parse_args([f"{flag}={val}"]), {})
+    assert cfg is None and errs and "finite" in errs[0]
+
+
+@pytest.mark.parametrize("flag", ["--max-spend-eth", "--max-fee-gwei", "--assume-gas-price-gwei", "--assume-balance-eth"])
+@pytest.mark.parametrize("val", ["NaN", "sNaN", "Infinity", "-Infinity", "nan", "inf"])
+def test_decimal_flags_reject_nan_inf(flag: str, val: str):
+    cfg, errs = lp.config_from_args(lp._build_parser().parse_args([f"{flag}={val}"]), {})
+    assert cfg is None and errs  # must not crash with InvalidOperation either
+
+
+def test_gas_limit_bounds():
+    p = lp._build_parser()
+    assert lp.config_from_args(p.parse_args(["--gas-limit", "100000"]), {})[1] == []
+    for v in ("100001", "20999", "0", "-5"):
+        assert lp.config_from_args(p.parse_args([f"--gas-limit={v}"]), {})[0] is None, v
+    assert lp.main(["run", "--gas-limit", "100001"], env={}) == 2
+
+
+# ---- item 8: trust_env ----
+def test_http_session_ignores_environment(monkeypatch):
+    pytest.importorskip("requests")
+    monkeypatch.setenv("HTTPS_PROXY", "http://evil-proxy.invalid:3128")
+    monkeypatch.setenv("https_proxy", "http://evil-proxy.invalid:3128")
+    monkeypatch.setenv("REQUESTS_CA_BUNDLE", "/nonexistent/ca.pem")
+    s = lp.HttpTransport("https://sequencer.invalid", 1.0)._new_session()
+    assert s.trust_env is False
+    merged = s.merge_environment_settings("https://sequencer.invalid/", {}, None, None, None)
+    assert merged["proxies"] == {} and merged["verify"] is True
+
+
+# ---- item 9: output permissions + gitignore ----
+def test_output_dir_0700_and_files_0600_even_with_umask_0(tmp_path: Path):
+    old = os.umask(0)
+    try:
+        e = make(tmp_path, max_txs=2)
+        e.probe.run()
+    finally:
+        os.umask(old)
+    out = Path(e.cfg.out_dir)
+    assert stat.S_IMODE(out.stat().st_mode) == 0o700
+    for name in ("records.jsonl", "summary.json", "stop.json"):
+        assert stat.S_IMODE((out / name).stat().st_mode) == 0o600, name
+
+
+def test_existing_output_dir_must_already_be_0700_and_is_not_chmodded(tmp_path: Path, capsys):
+    d = tmp_path / "loose"
+    d.mkdir()
+    os.chmod(d, 0o755)
+    with pytest.raises(lp.ProbeError):
+        lp.RecordWriter(str(d))
+    assert stat.S_IMODE(d.stat().st_mode) == 0o755
+    assert lp.main(["run", "--out-dir", str(d)], env={}) == 2
+    ok = tmp_path / "ok"
+    ok.mkdir()
+    os.chmod(ok, 0o700)
+    lp.RecordWriter(str(ok)).write_json("x.json", {"a": 1})
+    assert stat.S_IMODE((ok / "x.json").stat().st_mode) == 0o600
+
+
+def test_preexisting_loose_file_is_tightened(tmp_path: Path):
+    d = tmp_path / "o"
+    w = lp.RecordWriter(str(d))
+    (d / "summary.json").write_text("{}")
+    os.chmod(d / "summary.json", 0o666)
+    w.write_json("summary.json", {"a": 1})
+    assert stat.S_IMODE((d / "summary.json").stat().st_mode) == 0o600
+
+
+def test_probe_out_is_gitignored():
+    root = Path(lp.__file__).resolve().parents[2]
+    assert "probe_out/" in (root / ".gitignore").read_text().splitlines()
+
+
+# ---- surviving mutants: keystore password-file permissions, docs ----
+@pytest.mark.parametrize("mode", [0o640, 0o604, 0o620, 0o602, 0o644, 0o660, 0o666, 0o610, 0o601])
+def test_password_file_any_group_or_world_bit_is_rejected(tmp_path: Path, mode: int):
+    pytest.importorskip("eth_account")
+    kf = _key_file(tmp_path, content='{"crypto": {}}')
+    pw = tmp_path / "secrets" / "pw"
+    pw.write_text("pw\n")
+    os.chmod(pw, mode)
+    with pytest.raises(lp.KeyFileError, match="password file rejected"):
+        lp.load_key(str(kf), str(pw))
+
+
+@pytest.mark.parametrize("mode", [0o600, 0o400])
+def test_password_file_owner_only_modes_pass_the_perm_gate(tmp_path: Path, mode: int):
+    pytest.importorskip("eth_account")
+    kf = _key_file(tmp_path, content='{"crypto": {}}')
+    pw = tmp_path / "secrets" / "pw"
+    pw.write_text("pw\n")
+    os.chmod(pw, mode)
+    with pytest.raises(lp.KeyFileError, match="cannot decrypt"):  # got past the gate, failed on the fake keystore
+        lp.load_key(str(kf), str(pw))
+
+
+def test_password_file_symlink_missing_and_directory_rejected(tmp_path: Path):
+    kf = _key_file(tmp_path, content='{"crypto": {}}')
+    real = tmp_path / "secrets" / "real_pw"
+    real.write_text("pw")
+    os.chmod(real, 0o600)
+    link = tmp_path / "secrets" / "link_pw"
+    link.symlink_to(real)
+    for target in (link, tmp_path / "secrets" / "nope", tmp_path / "secrets"):
+        with pytest.raises(lp.KeyFileError, match="password file rejected"):
+            lp.load_key(str(kf), str(target))
+    assert lp.check_secret_file_perms(str(real)) == []
+
+
+def test_keystore_requires_password_file_arg(tmp_path: Path):
+    kf = _key_file(tmp_path, content='{"crypto": {}}')
+    with pytest.raises(lp.KeyFileError, match="requires --keystore-password-file"):
+        lp.load_key(str(kf), None)
+
+
+def test_eth_account_install_instruction_documented():
+    for mod in (lp, ps):
+        assert "pip install eth-account==0.13.7" in (mod.__doc__ or "")
