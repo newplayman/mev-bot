@@ -76,6 +76,7 @@ from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from tools.shadow.loop_lag import yield_to_loop
+from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
 from tools.shadow.safety import guard_rpc_method
 
 logger = logging.getLogger(__name__)
@@ -473,9 +474,14 @@ class WsFeedRunner:
         self.ack_wait_pushes_replayed = 0
         self.logs_sub_ids_expected = 0
         self.logs_sub_ids_acked = 0
+        # R20-FEEDOBS: pushes by pool (bounded at MAX_POOL_PUSH_KEYS distinct keys)
+        self.ws_pushes_by_pool: Dict[str, int] = {}
 
     MAX_WS_PUSH_LABELS = 50
     MAX_ACK_ERROR_SAMPLES = 5
+    # R20-FEEDOBS: bounds on pool push tracking and summary report
+    MAX_POOL_PUSH_KEYS = 5000
+    MAX_POOL_PUSH_TOP_REPORT = 500
     # R20-S3FIX: bounds on one subscribe-ack wait (see _await_subscribe_ack).
     ACK_WAIT_TIMEOUT_SECONDS = 10.0
     MAX_PENDING_PUSHES = 5000
@@ -487,6 +493,44 @@ class WsFeedRunner:
         if label not in self.ws_pushes_by_sub and len(self.ws_pushes_by_sub) >= self.MAX_WS_PUSH_LABELS:
             label = "__other__"
         self.ws_pushes_by_sub[label] = self.ws_pushes_by_sub.get(label, 0) + 1
+
+    def _extract_pool_key(self, log: Dict[str, Any]) -> str:
+        """R20-FEEDOBS: extracts pool identifier from a log dict.
+        For V4 PoolManager, format is f"{manager_addr}:{pool_id}".
+        For V2/V3, format is pool address (lowercase)."""
+        raw_addr = log.get("address")
+        if not isinstance(raw_addr, str):
+            return "unknown"
+        addr = raw_addr.lower()
+        is_v4 = (addr == V4_POOL_MANAGER_ADDRESS.lower())
+        if self.v4_pool_manager_address is not None and addr == self.v4_pool_manager_address.lower():
+            is_v4 = True
+        if is_v4:
+            topics = log.get("topics")
+            if isinstance(topics, list) and len(topics) > 1 and isinstance(topics[1], str):
+                return f"{addr}:{topics[1].lower()}"
+        return addr
+
+    def _count_pool_push(self, log: Dict[str, Any]) -> None:
+        """R20-FEEDOBS: increments push count for the pool identified by log.
+        Bounded at MAX_POOL_PUSH_KEYS (5000) distinct keys, overflowing to __other__."""
+        key = self._extract_pool_key(log)
+        if key not in self.ws_pushes_by_pool and len(self.ws_pushes_by_pool) >= self.MAX_POOL_PUSH_KEYS:
+            key = "__other__"
+        self.ws_pushes_by_pool[key] = self.ws_pushes_by_pool.get(key, 0) + 1
+
+    def pool_pushes_summary(self) -> Dict[str, Any]:
+        """R20-FEEDOBS: returns summary of pushes by pool for run_summary.json.
+        Truncated to top 500 pools descending, with total pushes and unique keys."""
+        total_pushes = sum(self.ws_pushes_by_pool.values())
+        total_keys = len(self.ws_pushes_by_pool)
+        sorted_pairs = sorted(self.ws_pushes_by_pool.items(), key=lambda kv: kv[1], reverse=True)
+        top_pools = dict(sorted_pairs[: self.MAX_POOL_PUSH_TOP_REPORT])
+        return {
+            "total_pushes": total_pushes,
+            "total_keys": total_keys,
+            "top_pools": top_pools,
+        }
 
     def diagnostics(self) -> Dict[str, Any]:
         """R20-S3FIX: JSON-serialisable subscribe/routing diagnostics for
@@ -500,6 +544,7 @@ class WsFeedRunner:
             "subscribe_ack_error_samples": list(self.subscribe_ack_error_samples),
             "ack_wait_pushes_buffered": self.ack_wait_pushes_buffered,
             "ack_wait_pushes_replayed": self.ack_wait_pushes_replayed,
+            "ws_pushes_by_pool": self.pool_pushes_summary(),
         }
 
     @property
@@ -817,6 +862,8 @@ class WsFeedRunner:
         if self.ru_meter is not None:
             self.ru_meter.record("ws_log_push")
         log = result
+        if isinstance(log, dict):
+            self._count_pool_push(log)
         block_number = _hex_to_int(log.get("blockNumber"))
         received_ns = time.monotonic_ns()
         self.on_log(log, received_ns)
