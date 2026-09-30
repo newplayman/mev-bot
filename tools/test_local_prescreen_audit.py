@@ -344,6 +344,7 @@ def test_runner_parser_defaults_and_refresh_semantics():
     assert a.local_state_refresh_seconds == 1800.0  # audit-only
     assert (a.local_audit_max_rows, a.local_audit_max_per_sec) == (200000, 200)
     assert (a.local_bootstrap_request_cap, a.local_bootstrap_workers, a.local_bootstrap_cooldown_seconds) == (60000, 2, 300.0)
+    assert (a.local_bootstrap_max_pin_age_blocks, a.local_bootstrap_queue_max, a.local_audit_max_cpu_ms_per_sec) == (80, 64, 100.0)
 
 
 def test_audit_mode_does_not_change_orders_stats_or_rpc_path(tmp_path):
@@ -620,22 +621,25 @@ def test_bootstrap_off_caller_thread_pinned_block_real_ru_and_caller_thread_writ
     _close(p)
 
 
+class TickChain(FakeChain):
+    """Like FakeChain but tickBitmap word 0 flags two initialized ticks (raw 10 and 20), so a
+    bootstrap costs 20 + 2 requests (two extra ticks() reads)."""
+
+    def call_raw(self, method, params):
+        sel = params[0]["data"][:10]
+        if method == "eth_call" and sel == SEL_TICK_BITMAP and params[0]["data"].endswith("00" * 32):
+            with self.lock:
+                self.calls.append({"method": method, "ref": params[1], "thread": threading.get_ident(), "sel": sel})
+            return {"ok": True, "result": _word(0b110)}
+        if method == "eth_call" and sel == "0xf30dba93":  # ticks(int24)
+            with self.lock:
+                self.calls.append({"method": method, "ref": params[1], "thread": threading.get_ident(), "sel": sel})
+            return {"ok": True, "result": "0x" + _w(5) + _w(7) + "00" * 32 * 6}
+        return super().call_raw(method, params)
+
+
 def test_bootstrap_ru_counts_extra_tick_reads(tmp_path):
     """A window with initialized ticks costs 20 + N; the RU record must be the real 20 + N."""
-    class TickChain(FakeChain):
-        def call_raw(self, method, params):
-            sel = params[0]["data"][:10]
-            if method == "eth_call" and sel == SEL_TICK_BITMAP and params[0]["data"].endswith("00" * 31 + "00"):
-                # word 0: ticks at bit 1 and bit 2 (raw ticks 10, 20)
-                with self.lock:
-                    self.calls.append({"method": method, "ref": params[1], "thread": threading.get_ident(), "sel": sel})
-                return {"ok": True, "result": _word(0b110)}
-            if method == "eth_call" and sel == "0xf30dba93":  # ticks(int24)
-                with self.lock:
-                    self.calls.append({"method": method, "ref": params[1], "thread": threading.get_ident(), "sel": sel})
-                return {"ok": True, "result": "0x" + _w(5) + _w(7) + "00" * 32 * 6}
-            return super().call_raw(method, params)
-
     chain = TickChain()
     p = _v3_pipeline(tmp_path, chain)
     p._request_window_async(_v3_meta(POOL_V3), 150)
@@ -645,6 +649,18 @@ def test_bootstrap_ru_counts_extra_tick_reads(tmp_path):
     assert len(chain.calls) == 22 and p.prescreen_stats.bootstrap_requests == 22
     assert p.ru_meter.cumulative_counts["eth_call"] == 22 and p.stats.cu_used == 26 * 22
     _close(p)
+
+
+def test_local_mode_ru_is_real_request_count_not_flat_20(tmp_path):
+    """--quote-mode local: a window with N initialized ticks costs 20 + N requests; cu_used and the RU
+    meter must record all of them (was a fixed 2*hw+4 = 20)."""
+    chain = TickChain()
+    wl = {POOL_V3: _v3_meta(POOL_V3)}
+    p = _make_pipeline(tmp_path, watchlist=wl, client=chain, prescreen="off", quote_mode="local")
+    p._ensure_local_window(wl[POOL_V3], 150)
+    assert len(chain.calls) == 22
+    assert p.stats.cu_used == 26 * 22 and p.ru_meter.cumulative_counts["eth_call"] == 22
+    p.writer.close(); p.close()
 
 
 def test_bootstrap_failure_counts_ru_keeps_reason_and_cools_down(tmp_path):
@@ -761,6 +777,7 @@ def test_age_based_refresh_is_non_blocking_and_failed_refresh_keeps_old_window(t
     assert p.local_state_store.windows[POOL_V3].pinned_block == 200
     # failed refresh keeps the (now old) good window
     good = p.local_state_store.windows[POOL_V3]
+    good.refresh_jitter = 1.0
     good.last_refresh_monotonic_ns = time.monotonic_ns() - int(1801e9)
     p.client.fail = True
     assert p._request_window_async(meta, 170) == "queued"
@@ -859,6 +876,148 @@ def test_v4_bootstrap_hits_window_and_modify_liquidity_is_applied(tmp_path):
     assert p.stats.mint_burn_modify_liquidity_logs_applied == 1
     assert win.ticks == {-10: 1234, 10: -1234}
     assert st.liquidity == 10**18 + 1234
+    _close(p)
+
+
+def test_pin_taken_at_dequeue_not_at_enqueue(tmp_path):
+    """A job that waited in the queue is pinned to the head at the moment a worker takes it."""
+    gate = threading.Event()
+    chain = FakeChain(gate=gate)
+    p = _v3_pipeline(tmp_path, chain, local_bootstrap_workers=1)
+    assert p._request_window_async(_v3_meta(POOL_V3), 150) == "queued"  # head 200 at enqueue
+    assert chain.entered.wait(5)  # worker busy (gated) on job 1, pinned 200
+    assert p._request_window_async(_v3_meta(POOL_V3B), 150) == "queued"  # waits in the queue
+    p.feed_head = 260  # 60 blocks pass while queued (< max pin age 80)
+    gate.set()
+    assert _pump_until(p, lambda: POOL_V3B in p.local_state_store.windows)
+    refs_b = {c["ref"] for c in chain.calls[20:]}
+    assert {c["ref"] for c in chain.calls[:20]} == {hex(200)} and refs_b == {hex(260)}
+    assert p.local_state_store.windows[POOL_V3B].pinned_block == 260
+    _close(p)
+
+
+def test_pin_expired_aborts_job_before_issuing_a_stale_block_request(tmp_path):
+    gate = threading.Event()
+    chain = FakeChain(gate=gate)
+    p = _v3_pipeline(tmp_path, chain, local_bootstrap_workers=1, local_bootstrap_max_pin_age_blocks=80)
+    assert p._request_window_async(_v3_meta(POOL_V3), 150) == "queued"
+    assert chain.entered.wait(5)  # request 1 issued at pinned=200 (age 0), blocked in the RPC
+    p.feed_head = 200 + 81  # the chain moved on while the bootstrap was running
+    gate.set()
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_pin_expired == 1)
+    ps = p.prescreen_stats
+    assert len(chain.calls) == 1 and {c["ref"] for c in chain.calls} == {hex(200)}  # nothing sent with a stale pin
+    assert ps.bootstrap_requests == 1 and p.ru_meter.cumulative_counts["eth_call"] == 1  # issued request counted
+    assert ps.bootstrap_jobs_failed == 1 and ps.bootstrap_jobs_timeout_or_exception == 0
+    assert p._bootstrap_fail_until[POOL_V3] > time.monotonic()  # normal failure cooldown
+    assert p._request_window_async(_v3_meta(POOL_V3), 300) == "cooldown"
+    w = p.local_state_store.windows.get(POOL_V3)
+    assert w is None or not w.initialized
+    _close(p)
+
+
+def test_pin_within_age_limit_completes(tmp_path):
+    gate = threading.Event()
+    chain = FakeChain(gate=gate)
+    p = _v3_pipeline(tmp_path, chain, local_bootstrap_workers=1, local_bootstrap_max_pin_age_blocks=80)
+    p._request_window_async(_v3_meta(POOL_V3), 150)
+    assert chain.entered.wait(5)
+    p.feed_head = 200 + 80  # exactly at the limit: still allowed
+    gate.set()
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 1)
+    assert p.prescreen_stats.bootstrap_jobs_pin_expired == 0 and len(chain.calls) == 20
+    _close(p)
+
+
+def test_bootstrap_queue_is_bounded_and_excess_is_counted(tmp_path):
+    gate = threading.Event()
+    chain = FakeChain(gate=gate)
+    wl = {f"0x{i:040x}": dict(_v3_meta(f"0x{i:040x}")) for i in range(1, 7)}
+    p = _make_pipeline(tmp_path, watchlist=wl, client=chain, local_bootstrap_workers=1, local_bootstrap_queue_max=2)
+    p.feed_head = 200
+    pools = list(wl)
+    assert p._request_window_async(wl[pools[0]], 150) == "queued"
+    assert chain.entered.wait(5)  # job 1 taken by the worker; queue now empty
+    assert p._request_window_async(wl[pools[1]], 150) == "queued"
+    assert p._request_window_async(wl[pools[2]], 150) == "queued"
+    assert p._request_window_async(wl[pools[3]], 150) == "queue_full"
+    assert p._request_window_async(wl[pools[4]], 150) == "queue_full"
+    assert p.prescreen_stats.bootstrap_skipped_queue_full == 2 and p.prescreen_stats.bootstrap_jobs_queued == 3
+    assert pools[3] not in p._bootstrap_in_flight
+    gate.set()
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 3)
+    _close(p)
+
+
+def test_install_overrides_older_state_liquidity_then_replays_newer_events(tmp_path):
+    """state.liquidity (read by local quoting) older than the snapshot is replaced by the snapshot's
+    liquidity at install; a state NEWER than the snapshot is left alone. Events after pinned are
+    replayed on top."""
+    gate = threading.Event()
+    chain = FakeChain(gate=gate)
+    p = _v3_pipeline(tmp_path, chain)
+    old_state = _v3_state(POOL_V3, 150, tick=0, liquidity=5)       # older than pinned 200
+    new_state = _v3_state(POOL_V3B, 250, tick=0, liquidity=7)      # newer than pinned 200
+    p.store.states[POOL_V3] = old_state
+    p.store.states[POOL_V3B] = new_state
+    p._request_window_async(_v3_meta(POOL_V3), 150)
+    p._request_window_async(_v3_meta(POOL_V3B), 150)
+    p.handle_log(_mint_log(POOL_V3, 205, -10, 10, 1000, log_index=2), 1)  # buffered; tick 0 in [-10, 10)
+    gate.set()
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 2)
+    # snapshot liquidity is 10**18; replayed Mint (+1000, after the state's block 150) lands on top of it
+    assert old_state.liquidity == 10**18 + 1000
+    assert new_state.liquidity == 7  # state newer than the snapshot: untouched
+    assert p.prescreen_stats.window_liquidity_overrides == 1
+    _close(p)
+
+
+def test_cpu_time_budget_skips_and_counts(tmp_path, monkeypatch):
+    p = _make_pipeline(tmp_path, local_audit_max_per_sec=10_000, local_audit_max_cpu_ms_per_sec=1e-6)
+    p._audit_clock = lambda: 500.5
+    monkeypatch.setattr(pm, "quote_signal", lambda **kw: _fake_quote())
+    for b in range(100, 104):
+        _fire(p, b)
+    ps = p.prescreen_stats
+    assert ps.estimates_done == 1  # the first estimate exhausts the (tiny) budget
+    assert ps.estimates_skipped_cpu_budget == p.stats.quotes_attempted - 1 >= 1
+    assert ps.estimates_skipped_rate_limit == 0
+    p._audit_clock = lambda: 501.5  # new second -> budget restored
+    _fire(p, 104)
+    assert ps.estimates_done == 2
+    # 0 disables the CPU budget
+    p.config.local_audit_max_cpu_ms_per_sec = 0.0
+    before = ps.estimates_done
+    _fire(p, 105)
+    assert ps.estimates_done > before + 1
+    _close(p)
+
+
+def test_refresh_age_has_random_jitter(tmp_path):
+    """Each installed window gets a refresh-age multiplier in [0.8, 1.2]; a window at 0.9x the
+    interval refreshes only if its own multiplier is <= 0.9."""
+    import random
+    p = _v3_pipeline(tmp_path, local_state_refresh_seconds=1000.0, local_state_refresh_jitter=0.2)
+    p._jitter_rng = random.Random(1)
+    mults = []
+    for pool in (POOL_V3, POOL_V3B, POOL_V3C):
+        p._request_window_async(_v3_meta(pool), 150)
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 3)
+    mults = [w.refresh_jitter for w in p.local_state_store.windows.values()]
+    assert all(0.8 <= m <= 1.2 for m in mults) and len(set(mults)) == 3
+    st = p.local_state_store
+    for w in st.windows.values():
+        w.last_refresh_monotonic_ns = time.monotonic_ns() - int(900e9)
+    need = [st.needs_refresh(k, 0) for k in st.windows]
+    assert need == [w.refresh_jitter <= 0.9 for w in st.windows.values()]
+    # jitter 0 -> exactly 1.0
+    p2 = _make_pipeline(tmp_path / "j", watchlist={POOL_V3: _v3_meta(POOL_V3)}, local_state_refresh_jitter=0.0) \
+        if (tmp_path / "j").mkdir() is None else None
+    p2.feed_head = 200
+    p2._request_window_async(_v3_meta(POOL_V3), 150)
+    assert _pump_until(p2, lambda: p2.prescreen_stats.bootstrap_jobs_ok == 1)
+    assert p2.local_state_store.windows[POOL_V3].refresh_jitter == 1.0
+    _close(p2)
     _close(p)
 
 

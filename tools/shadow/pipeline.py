@@ -59,6 +59,7 @@ import json
 import logging
 import os
 import queue
+import random
 import bisect
 import re
 import sys
@@ -625,6 +626,16 @@ class PipelineConfig:
     local_bootstrap_workers: int = 2
     # audit-only: a pool whose bootstrap/refresh failed is not retried for this long.
     local_bootstrap_cooldown_seconds: float = 300.0
+    # audit-only: the pinned snapshot block is taken from the feed head when a worker
+    # DEQUEUES the job; a job aborts (pin_expired) as soon as feed_head - pinned exceeds this
+    # many blocks (the free RPC tier only serves the most recent ~100-150 blocks).
+    local_bootstrap_max_pin_age_blocks: int = 80
+    # audit-only: bounded bootstrap queue; excess requests are counted and dropped.
+    local_bootstrap_queue_max: int = 64
+    # audit-only: CPU-time budget (ms of estimate CPU per wall-clock second); 0 disables.
+    local_audit_max_cpu_ms_per_sec: float = 100.0
+    # audit-only: +/- fraction of random jitter on each window's refresh age.
+    local_state_refresh_jitter: float = 0.2
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -763,6 +774,12 @@ class _BootstrapCapReached(Exception):
     --local-bootstrap-request-cap is reached."""
 
 
+class _BootstrapPinExpired(Exception):
+    """R20-LPAUDIT: raised INSTEAD of issuing a request once feed_head - pinned_block exceeds
+    --local-bootstrap-max-pin-age-blocks (the pinned block is about to leave the RPC tier's
+    served window)."""
+
+
 class _BootstrapClient:
     """R20-LPAUDIT: thin per-job proxy over the pipeline's JSON-RPC client used
     by the background bootstrap workers. Every call_raw (a) reserves one slot
@@ -771,13 +788,18 @@ class _BootstrapClient:
     be overshot -- and (b) counts the request on this job, so the real RU is
     accounted even when the bootstrap later raises or fails midway."""
 
-    def __init__(self, inner: Any, pipeline: "SignalPipeline") -> None:
+    def __init__(self, inner: Any, pipeline: "SignalPipeline", pinned: Optional[int] = None) -> None:
         self._inner = inner
         self._pipeline = pipeline
+        self._pinned = pinned
         self.calls = 0
 
     def call_raw(self, method: str, params: Any) -> Any:
         p = self._pipeline
+        if self._pinned is not None:
+            head = p._current_feed_head()
+            if head is not None and head - self._pinned > p.config.local_bootstrap_max_pin_age_blocks:
+                raise _BootstrapPinExpired()
         cap = p.config.local_bootstrap_request_cap
         with p._bootstrap_lock:
             if cap is not None and p._bootstrap_issued >= cap:
@@ -798,6 +820,7 @@ class LocalPrescreenStats:
     estimate_cpu_ms_total: float = 0.0
     estimate_cpu_ms_max: float = 0.0
     estimates_skipped_rate_limit: int = 0
+    estimates_skipped_cpu_budget: int = 0
     estimate_reasons: Dict[str, int] = field(default_factory=dict)
     # audit rows
     rows_enqueued: int = 0
@@ -813,6 +836,9 @@ class LocalPrescreenStats:
     bootstrap_skipped_cu_budget: int = 0
     bootstrap_skipped_cooldown: int = 0
     bootstrap_skipped_no_pinned_block: int = 0
+    bootstrap_skipped_queue_full: int = 0
+    bootstrap_jobs_pin_expired: int = 0
+    window_liquidity_overrides: int = 0  # state.liquidity replaced by the snapshot liquidity at install
     bootstrap_inflight_max: int = 0
     # Mint/Burn/ModifyLiquidity
     liquidity_logs_received: int = 0
@@ -1454,6 +1480,7 @@ class SignalPipeline:
         )
         if self.local_state_store is not None and self._audit_mode:
             self.local_state_store.strict_pinned = True
+        self._jitter_rng = random.Random()  # injectable for tests
 
         # R20-LPAUDIT: prescreen counters live OUTSIDE PipelineStats so that
         # every stats/summary/snapshot of a non-audit run is byte-identical to
@@ -1475,6 +1502,8 @@ class SignalPipeline:
         self._audit_clock: Callable[[], float] = time.monotonic  # injectable for tests
         self._audit_bucket_sec = -1
         self._audit_bucket_count = 0
+        self._audit_bucket_cpu_ms = 0.0
+        self._audit_bucket_sec_cpu = -1
         if self.local_state_store is not None and self._audit_mode:
             self._bootstrap_queue = queue.Queue()
             self._bootstrap_results = queue.Queue()
@@ -2843,6 +2872,9 @@ class SignalPipeline:
         if cap is not None and issued >= cap:
             ps.bootstrap_skipped_cap += 1
             return "cap"
+        if self._bootstrap_queue.qsize() >= max(0, int(self.config.local_bootstrap_queue_max)):
+            ps.bootstrap_skipped_queue_full += 1
+            return "queue_full"
         est_cu = CU_WEIGHTS.get("eth_call", 26) * (2 * self.config.local_state_half_width_words + 4)
         if self.config.cu_budget is not None:
             pending_est = sum(self._bootstrap_inflight_est_cu.values())
@@ -2881,8 +2913,12 @@ class SignalPipeline:
             item = self._bootstrap_queue.get()
             if item is None:
                 return
-            key, meta, pinned = item
-            proxy = _BootstrapClient(self.client, self)
+            key, meta, pinned_hint = item
+            # The pinned block is chosen NOW (job taken off the queue), not at enqueue time:
+            # a job that waited in the queue must not use a block that has aged out.
+            head_now = self._current_feed_head()
+            pinned = head_now if (isinstance(head_now, int) and head_now > 0) else pinned_hint
+            proxy = _BootstrapClient(self.client, self, pinned=pinned)
             win = None
             err: Optional[str] = None
             try:
@@ -2906,6 +2942,9 @@ class SignalPipeline:
                         )
             except _BootstrapCapReached:
                 err = "REQUEST_CAP_REACHED"
+                win = None
+            except _BootstrapPinExpired:
+                err = "PIN_EXPIRED"
                 win = None
             except Exception as e:  # noqa: BLE001 -- a worker must never die; requests already issued still count
                 err = f"{type(e).__name__}:{e}"
@@ -2938,12 +2977,24 @@ class SignalPipeline:
                 ps.bootstrap_requests += calls
             old = store.windows.get(key)
             if win is not None and win.initialized:
+                jit = max(0.0, float(self.config.local_state_refresh_jitter))
+                win.refresh_jitter = 1.0 + self._jitter_rng.uniform(-jit, jit) if jit > 0 else 1.0
                 store.windows[key] = win
                 ps.bootstrap_jobs_ok += 1
                 self._bootstrap_fail_until.pop(key, None)
+                # Local quoting reads state.liquidity (PoolStateStore), not the window's. A pool
+                # state no newer than the snapshot block is OLDER than the snapshot: take the
+                # snapshot's liquidity, then replay the events after `pinned` (below).
+                st = self.store.states.get(key)
+                if (st is not None and win.liquidity is not None and win.pinned_block
+                        and st.block_number <= win.pinned_block):
+                    st.liquidity = win.liquidity
+                    ps.window_liquidity_overrides += 1
             else:
                 ps.bootstrap_jobs_failed += 1
-                if err is not None:
+                if err == "PIN_EXPIRED":
+                    ps.bootstrap_jobs_pin_expired += 1
+                elif err is not None:
                     ps.bootstrap_jobs_timeout_or_exception += 1
                 self._bootstrap_fail_until[key] = time.monotonic() + float(self.config.local_bootstrap_cooldown_seconds)
                 # A failed REFRESH keeps the old good window; a failed first
@@ -3600,8 +3651,15 @@ class SignalPipeline:
         if now_s != self._audit_bucket_sec:
             self._audit_bucket_sec = now_s
             self._audit_bucket_count = 0
+        if now_s != self._audit_bucket_sec_cpu:
+            self._audit_bucket_sec_cpu = now_s
+            self._audit_bucket_cpu_ms = 0.0
         if self._audit_bucket_count >= max(0, int(self.config.local_audit_max_per_sec)):
             ps.estimates_skipped_rate_limit += 1
+            return None
+        budget = float(self.config.local_audit_max_cpu_ms_per_sec)
+        if budget > 0 and self._audit_bucket_cpu_ms >= budget:
+            ps.estimates_skipped_cpu_budget += 1
             return None
         self._audit_bucket_count += 1
         t0 = time.perf_counter_ns()
@@ -3622,6 +3680,7 @@ class SignalPipeline:
         cpu_ms = (time.perf_counter_ns() - t0) / 1e6
         ps.estimates_done += 1
         ps.estimate_cpu_ms_total += cpu_ms
+        self._audit_bucket_cpu_ms += cpu_ms
         ps.estimate_cpu_ms_max = max(ps.estimate_cpu_ms_max, cpu_ms)
         if res.ok:
             ps.estimates_ok += 1
@@ -3662,6 +3721,10 @@ class SignalPipeline:
             "bootstrap_request_cap": self.config.local_bootstrap_request_cap,
             "bootstrap_workers": self.config.local_bootstrap_workers,
             "bootstrap_cooldown_seconds": self.config.local_bootstrap_cooldown_seconds,
+            "bootstrap_max_pin_age_blocks": self.config.local_bootstrap_max_pin_age_blocks,
+            "bootstrap_queue_max": self.config.local_bootstrap_queue_max,
+            "max_cpu_ms_per_sec": self.config.local_audit_max_cpu_ms_per_sec,
+            "refresh_jitter": self.config.local_state_refresh_jitter,
             "half_width_words": self.config.local_state_half_width_words,
         }
         return d

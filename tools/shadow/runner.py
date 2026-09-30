@@ -260,6 +260,15 @@ def build_parser() -> argparse.ArgumentParser:
                          "request). Default 60000.")
     p.add_argument("--local-bootstrap-workers", type=int, default=2,
                     help="R20-LPAUDIT (audit only): background bootstrap worker threads. Default 2.")
+    p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=80,
+                    help="R20-LPAUDIT (audit only): the snapshot block is pinned to the feed head when a worker "
+                         "takes the job; the job aborts (pin_expired, failure cooldown applies) once feed_head - "
+                         "pinned exceeds this many blocks. Default 80 (free tier serves ~100-150 recent blocks).")
+    p.add_argument("--local-bootstrap-queue-max", type=int, default=64,
+                    help="R20-LPAUDIT (audit only): bootstrap queue bound; excess requests are counted and dropped.")
+    p.add_argument("--local-audit-max-cpu-ms-per-sec", type=float, default=100.0,
+                    help="R20-LPAUDIT (audit only): CPU-time budget for local estimates per wall-clock second "
+                         "(ms); excess is skipped and counted. 0 disables. Default 100.")
     p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=300.0,
                     help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
                          "this long. Default 300.")
@@ -540,6 +549,9 @@ def main() -> None:
         local_bootstrap_request_cap=args.local_bootstrap_request_cap,
         local_bootstrap_workers=args.local_bootstrap_workers,
         local_bootstrap_cooldown_seconds=args.local_bootstrap_cooldown_seconds,
+        local_bootstrap_max_pin_age_blocks=args.local_bootstrap_max_pin_age_blocks,
+        local_bootstrap_queue_max=args.local_bootstrap_queue_max,
+        local_audit_max_cpu_ms_per_sec=args.local_audit_max_cpu_ms_per_sec,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,

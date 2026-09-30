@@ -264,6 +264,9 @@ class LocalTickWindow:
     # applied on top of the snapshot (bounded; duplicate/replay guard).
     applied_event_ids: Set[Tuple[int, int]] = field(default_factory=set)
     applied_event_max_block: int = 0
+    # R20-LPAUDIT: multiplier on the store's refresh interval (random +/- jitter so a batch of
+    # windows bootstrapped together does not expire and refresh together). 1.0 = none.
+    refresh_jitter: float = 1.0
 
 
 class LocalStateStore:
@@ -596,7 +599,7 @@ class LocalStateStore:
         if win.last_refresh_monotonic_ns is None:
             return True
         age_s = (time.monotonic_ns() - win.last_refresh_monotonic_ns) / 1e9
-        return age_s >= self.refresh_interval_seconds
+        return age_s >= self.refresh_interval_seconds * win.refresh_jitter
 
     def apply_v3_mint(
         self, pool_key: str, tick_lower: int, tick_upper: int, amount: int,
