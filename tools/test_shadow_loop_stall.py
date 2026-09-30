@@ -590,3 +590,95 @@ def test_summary_provider_failure_is_swallowed(tmp_path):
     pipeline.set_summary_provider("bad", _boom)
     assert "bad" not in pipeline.stats_summary()
     pipeline.close()
+
+
+# ---------------------------------------------------------------------------
+# review follow-ups: flush race, reconnect uses the async backfill, runner wiring
+# ---------------------------------------------------------------------------
+
+def test_flush_incomplete_tolerates_concurrent_pop_and_writes_the_rest(tmp_path):
+    """The shutdown watchdog thread and the main thread's drain can race on
+    _pending_tx_sender: a job another path already popped must be skipped
+    (no KeyError), and every remaining record must still be written."""
+    pipeline, closing_path = _make_pipeline(
+        tmp_path, _GatedClient(gate=threading.Event()), async_side_http=True,
+    )
+    for i in range(3):
+        pipeline._pending_tx_sender[100 + i] = {"closing_tx_hash": f"0x{i}", "closing_tx_from_status": "PENDING"}
+    real = pipeline._pending_tx_sender
+
+    class _RacyDict(dict):
+        """keys() snapshot still lists job 101, but the 'other thread' pops it first."""
+
+        def pop(self, key, *default):
+            if key == 100 and 101 in self:
+                dict.pop(self, 101)  # the competing path wins job 101 right before we get to it
+            return dict.pop(self, key, *default)
+
+    pipeline._pending_tx_sender = _RacyDict(real)
+    pipeline.flush_incomplete_side_http()  # must not raise
+    written = _read_closing_records(closing_path)
+    assert sorted(r["closing_tx_hash"] for r in written) == ["0x0", "0x2"]  # 0x1 belongs to the other path
+    assert all(r["closing_tx_from_status"] == "LOOKUP_INCOMPLETE_AT_SHUTDOWN" for r in written)
+    assert pipeline.stats.closing_tx_sender_incomplete_at_shutdown == 2
+    assert pipeline._pending_tx_sender == {}
+    pipeline.close()
+
+
+def test_reconnect_backfill_uses_async_step(monkeypatch):
+    ack = json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0xLOGSUB"})
+    frames = [ack, _log_frame("0xLOGSUB", "0x64")]  # log at block 100, then _Stop -> reconnect path
+    monkeypatch.setitem(
+        sys.modules, "websockets", types.SimpleNamespace(connect=lambda url, **kw: _BufferedWs(frames)),
+    )
+
+    class _Client:
+        def call_raw(self, method, params):
+            if method == "eth_blockNumber":
+                return {"ok": True, "result": hex(105)}
+            return {"ok": True, "result": []}
+
+    runner = ws_feed_mod.WsFeedRunner(
+        ws_url="wss://fake", http_client=_Client(), watch_addresses=["0xaaa"], v4_pool_manager_address=None,
+        topics=["0xtopic"], on_log=lambda log, ns: None, on_new_head=None,
+    )
+    calls = {"async": [], "sync": 0}
+    real_async = runner._fallback_get_logs_step_async
+
+    async def _spy_async(from_block, to_block):
+        calls["async"].append((from_block, to_block))
+        return await real_async(from_block, to_block)
+
+    def _spy_sync(from_block, to_block):
+        calls["sync"] += 1
+        return 0, True
+
+    monkeypatch.setattr(runner, "_fallback_get_logs_step_async", _spy_async)
+    monkeypatch.setattr(runner, "_fallback_get_logs_step", _spy_sync)
+    asyncio.run(runner.run_forever(max_runtime_seconds=0.05))
+    assert calls["async"] == [(101, 105)]
+    assert calls["sync"] == 0
+    assert runner.reconnect_backfills_ok == 1
+
+
+def test_runner_live_wires_async_side_http_and_loop_lag_provider(tmp_path, monkeypatch):
+    from tools.shadow import runner as runner_mod
+    from tools.test_shadow_runner_offsetchecker_wiring import _patch_common
+
+    _patch_common(monkeypatch, tmp_path, block_clock="feed")
+    seen = {}
+    real_pipeline_cls = runner_mod.SignalPipeline
+
+    def _capture(*a, **kw):
+        p = real_pipeline_cls(*a, **kw)
+        seen["pipeline"] = p
+        return p
+
+    monkeypatch.setattr(runner_mod, "SignalPipeline", _capture)
+    runner_mod.main()
+    pipeline = seen["pipeline"]
+    assert pipeline.config.async_side_http is True
+    assert pipeline._side_jobs is not None  # side-http worker machinery actually constructed
+    summary = json.loads((tmp_path / "run_summary.json").read_text(encoding="utf-8"))
+    # (the recording fake SeqFeedClient has no frame-gap stats, so only event_loop_lag is asserted here)
+    assert "event_loop_lag" in summary

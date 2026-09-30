@@ -1974,7 +1974,12 @@ class SignalPipeline:
             return
         self.pump_side_http_results()
         for job_id in list(self._pending_tx_sender.keys()):
-            record = self._pending_tx_sender.pop(job_id)
+            # R20-LOOPSTALL: pop(.., None) -- the shutdown watchdog thread and the
+            # main thread's drain can race; a job popped by the other side is skipped
+            # (never KeyError, which would abort this flush and lose the remaining records).
+            record = self._pending_tx_sender.pop(job_id, None)
+            if record is None:
+                continue
             record["closing_tx_from_status"] = "LOOKUP_INCOMPLETE_AT_SHUTDOWN"
             self.stats.closing_tx_sender_incomplete_at_shutdown += 1
             self._write_closing_record(record)
