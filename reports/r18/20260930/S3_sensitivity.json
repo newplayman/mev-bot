@@ -1,0 +1,790 @@
+{
+  "closing_records_loaded": 436,
+  "direction_stable_12_to_60ms": true,
+  "files": {
+    "block_arrivals_file": "/home/u00/r14_artifacts/r18/shadow_runs/20260930_S3/block_arrivals.jsonl",
+    "closing_file": "/home/u00/r14_artifacts/r18/shadow_runs/20260930_S3/shadow_orders.live_reconcile.jsonl",
+    "order_bases": [
+      "/home/u00/r14_artifacts/r18/shadow_runs/20260930_S3/shadow_orders.jsonl"
+    ],
+    "skipped_non_order_files": [
+      "stats_snapshots.jsonl"
+    ]
+  },
+  "orders_loaded": 436,
+  "run_dir": "/home/u00/r14_artifacts/r18/shadow_runs/20260930_S3",
+  "schema_version": "r18-sensitivity/1.0",
+  "submit_latency_ms_results": {
+    "100.0": {
+      "buckets": {
+        "fee_status": {
+          "VERIFIED": {
+            "INDETERMINATE": 0,
+            "LOSE": 106,
+            "STILL_OPEN": 21,
+            "TIE": 32,
+            "UNMATCHED": 0,
+            "WIN": 277
+          }
+        },
+        "lag_blocks": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 33,
+            "STILL_OPEN": 2,
+            "TIE": 9,
+            "UNMATCHED": 0,
+            "WIN": 30
+          },
+          "1-2": {
+            "INDETERMINATE": 0,
+            "LOSE": 73,
+            "STILL_OPEN": 19,
+            "TIE": 23,
+            "UNMATCHED": 0,
+            "WIN": 247
+          }
+        },
+        "pool_type": {
+          "v3-v3": {
+            "INDETERMINATE": 0,
+            "LOSE": 29,
+            "STILL_OPEN": 6,
+            "TIE": 15,
+            "UNMATCHED": 0,
+            "WIN": 107
+          },
+          "v3-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 74,
+            "STILL_OPEN": 15,
+            "TIE": 17,
+            "UNMATCHED": 0,
+            "WIN": 157
+          },
+          "v4-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 3,
+            "STILL_OPEN": 0,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 13
+          }
+        },
+        "ru_degrade_level": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 106,
+            "STILL_OPEN": 21,
+            "TIE": 32,
+            "UNMATCHED": 0,
+            "WIN": 277
+          }
+        },
+        "tax_status": {
+          "KNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 60,
+            "STILL_OPEN": 12,
+            "TIE": 20,
+            "UNMATCHED": 0,
+            "WIN": 181
+          },
+          "UNKNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 46,
+            "STILL_OPEN": 9,
+            "TIE": 12,
+            "UNMATCHED": 0,
+            "WIN": 96
+          }
+        }
+      },
+      "mixed_verdict_events": 3,
+      "mixed_verdict_events_all": 3,
+      "per_event": {
+        "LOSE": 99,
+        "STILL_OPEN": 20,
+        "TIE": 30,
+        "WIN": 270
+      },
+      "per_event_all": {
+        "LOSE": 99,
+        "STILL_OPEN": 20,
+        "TIE": 30,
+        "WIN": 270
+      },
+      "per_event_degraded": {},
+      "per_event_valid": {
+        "LOSE": 57,
+        "STILL_OPEN": 11,
+        "TIE": 17,
+        "WIN": 176
+      },
+      "per_event_warmup": {},
+      "per_order": {
+        "INDETERMINATE": 0,
+        "LOSE": 106,
+        "STILL_OPEN": 21,
+        "TIE": 32,
+        "UNMATCHED": 0,
+        "WIN": 277
+      },
+      "per_order_all": {
+        "INDETERMINATE": 0,
+        "LOSE": 106,
+        "STILL_OPEN": 21,
+        "TIE": 32,
+        "UNMATCHED": 0,
+        "WIN": 277
+      },
+      "per_order_degraded": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "per_order_valid": {
+        "INDETERMINATE": 0,
+        "LOSE": 58,
+        "STILL_OPEN": 12,
+        "TIE": 18,
+        "UNMATCHED": 0,
+        "WIN": 176
+      },
+      "per_order_warmup": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "submit_latency_ms": 100.0,
+      "total_independent_events": 419,
+      "total_independent_events_all": 419,
+      "total_independent_events_degraded": 0,
+      "total_independent_events_valid": 261,
+      "total_independent_events_warmup": 0
+    },
+    "12.0": {
+      "buckets": {
+        "fee_status": {
+          "VERIFIED": {
+            "INDETERMINATE": 0,
+            "LOSE": 80,
+            "STILL_OPEN": 21,
+            "TIE": 40,
+            "UNMATCHED": 0,
+            "WIN": 295
+          }
+        },
+        "lag_blocks": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 31,
+            "STILL_OPEN": 2,
+            "TIE": 7,
+            "UNMATCHED": 0,
+            "WIN": 34
+          },
+          "1-2": {
+            "INDETERMINATE": 0,
+            "LOSE": 49,
+            "STILL_OPEN": 19,
+            "TIE": 33,
+            "UNMATCHED": 0,
+            "WIN": 261
+          }
+        },
+        "pool_type": {
+          "v3-v3": {
+            "INDETERMINATE": 0,
+            "LOSE": 22,
+            "STILL_OPEN": 6,
+            "TIE": 16,
+            "UNMATCHED": 0,
+            "WIN": 113
+          },
+          "v3-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 56,
+            "STILL_OPEN": 15,
+            "TIE": 24,
+            "UNMATCHED": 0,
+            "WIN": 168
+          },
+          "v4-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 2,
+            "STILL_OPEN": 0,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 14
+          }
+        },
+        "ru_degrade_level": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 80,
+            "STILL_OPEN": 21,
+            "TIE": 40,
+            "UNMATCHED": 0,
+            "WIN": 295
+          }
+        },
+        "tax_status": {
+          "KNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 43,
+            "STILL_OPEN": 12,
+            "TIE": 27,
+            "UNMATCHED": 0,
+            "WIN": 191
+          },
+          "UNKNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 37,
+            "STILL_OPEN": 9,
+            "TIE": 13,
+            "UNMATCHED": 0,
+            "WIN": 104
+          }
+        }
+      },
+      "mixed_verdict_events": 2,
+      "mixed_verdict_events_all": 2,
+      "per_event": {
+        "LOSE": 74,
+        "STILL_OPEN": 20,
+        "TIE": 39,
+        "WIN": 286
+      },
+      "per_event_all": {
+        "LOSE": 74,
+        "STILL_OPEN": 20,
+        "TIE": 39,
+        "WIN": 286
+      },
+      "per_event_degraded": {},
+      "per_event_valid": {
+        "LOSE": 40,
+        "STILL_OPEN": 11,
+        "TIE": 27,
+        "WIN": 183
+      },
+      "per_event_warmup": {},
+      "per_order": {
+        "INDETERMINATE": 0,
+        "LOSE": 80,
+        "STILL_OPEN": 21,
+        "TIE": 40,
+        "UNMATCHED": 0,
+        "WIN": 295
+      },
+      "per_order_all": {
+        "INDETERMINATE": 0,
+        "LOSE": 80,
+        "STILL_OPEN": 21,
+        "TIE": 40,
+        "UNMATCHED": 0,
+        "WIN": 295
+      },
+      "per_order_degraded": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "per_order_valid": {
+        "INDETERMINATE": 0,
+        "LOSE": 41,
+        "STILL_OPEN": 12,
+        "TIE": 27,
+        "UNMATCHED": 0,
+        "WIN": 184
+      },
+      "per_order_warmup": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "submit_latency_ms": 12.0,
+      "total_independent_events": 419,
+      "total_independent_events_all": 419,
+      "total_independent_events_degraded": 0,
+      "total_independent_events_valid": 261,
+      "total_independent_events_warmup": 0
+    },
+    "250.0": {
+      "buckets": {
+        "fee_status": {
+          "VERIFIED": {
+            "INDETERMINATE": 0,
+            "LOSE": 143,
+            "STILL_OPEN": 21,
+            "TIE": 10,
+            "UNMATCHED": 0,
+            "WIN": 262
+          }
+        },
+        "lag_blocks": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 42,
+            "STILL_OPEN": 2,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 30
+          },
+          "1-2": {
+            "INDETERMINATE": 0,
+            "LOSE": 101,
+            "STILL_OPEN": 19,
+            "TIE": 10,
+            "UNMATCHED": 0,
+            "WIN": 232
+          }
+        },
+        "pool_type": {
+          "v3-v3": {
+            "INDETERMINATE": 0,
+            "LOSE": 46,
+            "STILL_OPEN": 6,
+            "TIE": 3,
+            "UNMATCHED": 0,
+            "WIN": 102
+          },
+          "v3-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 94,
+            "STILL_OPEN": 15,
+            "TIE": 7,
+            "UNMATCHED": 0,
+            "WIN": 147
+          },
+          "v4-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 3,
+            "STILL_OPEN": 0,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 13
+          }
+        },
+        "ru_degrade_level": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 143,
+            "STILL_OPEN": 21,
+            "TIE": 10,
+            "UNMATCHED": 0,
+            "WIN": 262
+          }
+        },
+        "tax_status": {
+          "KNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 85,
+            "STILL_OPEN": 12,
+            "TIE": 7,
+            "UNMATCHED": 0,
+            "WIN": 169
+          },
+          "UNKNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 58,
+            "STILL_OPEN": 9,
+            "TIE": 3,
+            "UNMATCHED": 0,
+            "WIN": 93
+          }
+        }
+      },
+      "mixed_verdict_events": 1,
+      "mixed_verdict_events_all": 1,
+      "per_event": {
+        "LOSE": 134,
+        "STILL_OPEN": 20,
+        "TIE": 10,
+        "WIN": 255
+      },
+      "per_event_all": {
+        "LOSE": 134,
+        "STILL_OPEN": 20,
+        "TIE": 10,
+        "WIN": 255
+      },
+      "per_event_degraded": {},
+      "per_event_valid": {
+        "LOSE": 79,
+        "STILL_OPEN": 11,
+        "TIE": 7,
+        "WIN": 164
+      },
+      "per_event_warmup": {},
+      "per_order": {
+        "INDETERMINATE": 0,
+        "LOSE": 143,
+        "STILL_OPEN": 21,
+        "TIE": 10,
+        "UNMATCHED": 0,
+        "WIN": 262
+      },
+      "per_order_all": {
+        "INDETERMINATE": 0,
+        "LOSE": 143,
+        "STILL_OPEN": 21,
+        "TIE": 10,
+        "UNMATCHED": 0,
+        "WIN": 262
+      },
+      "per_order_degraded": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "per_order_valid": {
+        "INDETERMINATE": 0,
+        "LOSE": 81,
+        "STILL_OPEN": 12,
+        "TIE": 7,
+        "UNMATCHED": 0,
+        "WIN": 164
+      },
+      "per_order_warmup": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "submit_latency_ms": 250.0,
+      "total_independent_events": 419,
+      "total_independent_events_all": 419,
+      "total_independent_events_degraded": 0,
+      "total_independent_events_valid": 261,
+      "total_independent_events_warmup": 0
+    },
+    "30.0": {
+      "buckets": {
+        "fee_status": {
+          "VERIFIED": {
+            "INDETERMINATE": 0,
+            "LOSE": 89,
+            "STILL_OPEN": 21,
+            "TIE": 35,
+            "UNMATCHED": 0,
+            "WIN": 291
+          }
+        },
+        "lag_blocks": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 31,
+            "STILL_OPEN": 2,
+            "TIE": 8,
+            "UNMATCHED": 0,
+            "WIN": 33
+          },
+          "1-2": {
+            "INDETERMINATE": 0,
+            "LOSE": 58,
+            "STILL_OPEN": 19,
+            "TIE": 27,
+            "UNMATCHED": 0,
+            "WIN": 258
+          }
+        },
+        "pool_type": {
+          "v3-v3": {
+            "INDETERMINATE": 0,
+            "LOSE": 24,
+            "STILL_OPEN": 6,
+            "TIE": 16,
+            "UNMATCHED": 0,
+            "WIN": 111
+          },
+          "v3-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 63,
+            "STILL_OPEN": 15,
+            "TIE": 19,
+            "UNMATCHED": 0,
+            "WIN": 166
+          },
+          "v4-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 2,
+            "STILL_OPEN": 0,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 14
+          }
+        },
+        "ru_degrade_level": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 89,
+            "STILL_OPEN": 21,
+            "TIE": 35,
+            "UNMATCHED": 0,
+            "WIN": 291
+          }
+        },
+        "tax_status": {
+          "KNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 50,
+            "STILL_OPEN": 12,
+            "TIE": 23,
+            "UNMATCHED": 0,
+            "WIN": 188
+          },
+          "UNKNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 39,
+            "STILL_OPEN": 9,
+            "TIE": 12,
+            "UNMATCHED": 0,
+            "WIN": 103
+          }
+        }
+      },
+      "mixed_verdict_events": 2,
+      "mixed_verdict_events_all": 2,
+      "per_event": {
+        "LOSE": 83,
+        "STILL_OPEN": 20,
+        "TIE": 33,
+        "WIN": 283
+      },
+      "per_event_all": {
+        "LOSE": 83,
+        "STILL_OPEN": 20,
+        "TIE": 33,
+        "WIN": 283
+      },
+      "per_event_degraded": {},
+      "per_event_valid": {
+        "LOSE": 47,
+        "STILL_OPEN": 11,
+        "TIE": 23,
+        "WIN": 180
+      },
+      "per_event_warmup": {},
+      "per_order": {
+        "INDETERMINATE": 0,
+        "LOSE": 89,
+        "STILL_OPEN": 21,
+        "TIE": 35,
+        "UNMATCHED": 0,
+        "WIN": 291
+      },
+      "per_order_all": {
+        "INDETERMINATE": 0,
+        "LOSE": 89,
+        "STILL_OPEN": 21,
+        "TIE": 35,
+        "UNMATCHED": 0,
+        "WIN": 291
+      },
+      "per_order_degraded": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "per_order_valid": {
+        "INDETERMINATE": 0,
+        "LOSE": 48,
+        "STILL_OPEN": 12,
+        "TIE": 23,
+        "UNMATCHED": 0,
+        "WIN": 181
+      },
+      "per_order_warmup": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "submit_latency_ms": 30.0,
+      "total_independent_events": 419,
+      "total_independent_events_all": 419,
+      "total_independent_events_degraded": 0,
+      "total_independent_events_valid": 261,
+      "total_independent_events_warmup": 0
+    },
+    "60.0": {
+      "buckets": {
+        "fee_status": {
+          "VERIFIED": {
+            "INDETERMINATE": 0,
+            "LOSE": 93,
+            "STILL_OPEN": 21,
+            "TIE": 34,
+            "UNMATCHED": 0,
+            "WIN": 288
+          }
+        },
+        "lag_blocks": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 31,
+            "STILL_OPEN": 2,
+            "TIE": 8,
+            "UNMATCHED": 0,
+            "WIN": 33
+          },
+          "1-2": {
+            "INDETERMINATE": 0,
+            "LOSE": 62,
+            "STILL_OPEN": 19,
+            "TIE": 26,
+            "UNMATCHED": 0,
+            "WIN": 255
+          }
+        },
+        "pool_type": {
+          "v3-v3": {
+            "INDETERMINATE": 0,
+            "LOSE": 26,
+            "STILL_OPEN": 6,
+            "TIE": 14,
+            "UNMATCHED": 0,
+            "WIN": 111
+          },
+          "v3-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 65,
+            "STILL_OPEN": 15,
+            "TIE": 20,
+            "UNMATCHED": 0,
+            "WIN": 163
+          },
+          "v4-v4": {
+            "INDETERMINATE": 0,
+            "LOSE": 2,
+            "STILL_OPEN": 0,
+            "TIE": 0,
+            "UNMATCHED": 0,
+            "WIN": 14
+          }
+        },
+        "ru_degrade_level": {
+          "0": {
+            "INDETERMINATE": 0,
+            "LOSE": 93,
+            "STILL_OPEN": 21,
+            "TIE": 34,
+            "UNMATCHED": 0,
+            "WIN": 288
+          }
+        },
+        "tax_status": {
+          "KNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 52,
+            "STILL_OPEN": 12,
+            "TIE": 23,
+            "UNMATCHED": 0,
+            "WIN": 186
+          },
+          "UNKNOWN": {
+            "INDETERMINATE": 0,
+            "LOSE": 41,
+            "STILL_OPEN": 9,
+            "TIE": 11,
+            "UNMATCHED": 0,
+            "WIN": 102
+          }
+        }
+      },
+      "mixed_verdict_events": 2,
+      "mixed_verdict_events_all": 2,
+      "per_event": {
+        "LOSE": 87,
+        "STILL_OPEN": 20,
+        "TIE": 32,
+        "WIN": 280
+      },
+      "per_event_all": {
+        "LOSE": 87,
+        "STILL_OPEN": 20,
+        "TIE": 32,
+        "WIN": 280
+      },
+      "per_event_degraded": {},
+      "per_event_valid": {
+        "LOSE": 49,
+        "STILL_OPEN": 11,
+        "TIE": 23,
+        "WIN": 178
+      },
+      "per_event_warmup": {},
+      "per_order": {
+        "INDETERMINATE": 0,
+        "LOSE": 93,
+        "STILL_OPEN": 21,
+        "TIE": 34,
+        "UNMATCHED": 0,
+        "WIN": 288
+      },
+      "per_order_all": {
+        "INDETERMINATE": 0,
+        "LOSE": 93,
+        "STILL_OPEN": 21,
+        "TIE": 34,
+        "UNMATCHED": 0,
+        "WIN": 288
+      },
+      "per_order_degraded": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "per_order_valid": {
+        "INDETERMINATE": 0,
+        "LOSE": 50,
+        "STILL_OPEN": 12,
+        "TIE": 23,
+        "UNMATCHED": 0,
+        "WIN": 179
+      },
+      "per_order_warmup": {
+        "INDETERMINATE": 0,
+        "LOSE": 0,
+        "STILL_OPEN": 0,
+        "TIE": 0,
+        "UNMATCHED": 0,
+        "WIN": 0
+      },
+      "submit_latency_ms": 60.0,
+      "total_independent_events": 419,
+      "total_independent_events_all": 419,
+      "total_independent_events_degraded": 0,
+      "total_independent_events_valid": 261,
+      "total_independent_events_warmup": 0
+    }
+  },
+  "unmatched_orders": 0
+}
