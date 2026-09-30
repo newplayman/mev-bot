@@ -118,10 +118,13 @@ class FakeSendTransport:
         self.rtt, self.fresh_extra, self.feed_delay, self.rtts, self.script = rtt, fresh_extra, feed_delay, rtts, script
         self.calls: List[Any] = []
         self.send_chain_id = 4663
+        self.chain_id_fresh: List[bool] = []
 
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> lp.TransportResult:
         if payload["method"] == "eth_chainId":  # preflight cross-check of the send endpoint
             self.chain_id_calls = getattr(self, "chain_id_calls", 0) + 1
+            self.chain_id_fresh.append(fresh)
+            self.clock.advance(self.rtt + (self.fresh_extra if fresh else 0.0))
             return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": hex(self.send_chain_id)}, None, "reused")
         self.calls.append((payload, fresh))
         idx = len(self.calls)
@@ -181,6 +184,7 @@ def make(tmp_path: Path, *, chain: Optional[FakeChain] = None, signer: Any = Non
     base: Dict[str, Any] = dict(
         mode=mode, kill_file=str(tmp_path / "KILL"), out_dir=str(tmp_path / "out"), max_txs=5, settle_seconds=0.0,
         receipt_timeout_seconds=2.0, new_conn_every=0, max_spend_wei=3 * 10**15,
+        handshake_probes=3,
     )
     base.update(cfg_kw)
     e.cfg = lp.ProbeConfig(**base)
@@ -741,8 +745,11 @@ def test_summary_splits_connection_types_and_flags_pending(tmp_path: Path):
     s = e.probe.run()
     conns = [r["conn"] for r in records(e) if r["kind"] == "send"]
     assert conns == ["new", "reused", "new", "reused", "reused", "new"]  # 1st ever, then fresh on 3rd and 6th
-    assert s["latency_ms"]["rtt_new_conn"]["n"] == 3 and s["latency_ms"]["rtt_reused_conn"]["n"] == 3
-    assert s["latency_ms"]["rtt_new_conn"]["p50"] == pytest.approx(44.0)  # [4 (first ever), 44, 44]
+    # seq=1 is reported on its own and excluded from both stats: new = seq 3,6 ; reused = seq 2,4,5
+    assert s["latency_ms"]["rtt_new_conn"]["n"] == 2 and s["latency_ms"]["rtt_reused_conn"]["n"] == 3
+    assert s["latency_ms"]["rtt_new_conn"]["p50"] == pytest.approx(44.0)
+    assert s["first_send"]["seq"] == 1 and s["first_send"]["kind"] == "normal" and s["first_send"]["rtt_ms"] == pytest.approx(4.0)
+    assert s["latency_ms"]["rtt_all"]["n"] == 6
     assert s["latency_ms"]["rtt_reused_conn"]["p50"] == pytest.approx(4.0)
     assert s["receipts_found"] == 0 and s["pending_txs_at_end"] is True  # no receipts => still pending
     assert [c[1] for c in e.transport.calls] == [False, False, True, False, False, True]
@@ -1309,24 +1316,21 @@ def test_preflight_requires_both_endpoints_on_chain_4663(tmp_path: Path):
     e2 = make(sub(tmp_path, "r"), chain=FakeChain(chain_id=1))  # read endpoint on the wrong chain
     assert e2.probe.run()["stop_reason"] == "plan_error" and e2.transport.calls == []
     e3 = make(sub(tmp_path, "ok"), max_txs=1)
-    assert e3.probe.run()["n_sent_normal"] == 1 and e3.transport.chain_id_calls == 1  # both checked in the happy path
+    assert e3.probe.run()["n_sent_normal"] == 1 and e3.transport.chain_id_calls == 1 + 3 + 1  # preflight + 3 handshakes + warmup
 
 
 # ---- item 6: conditional whitelist ----
-@pytest.mark.parametrize("code,msg,match", [
-    (-32003, "anything at all", "code"),
-    (-32000, "block number out of range", "message"),
-    (-32000, "transaction rejected: conditions not met", "message"),
-    (-32000, "blockNumberMax exceeded", "message"),
-    (-32000, "options check failed", "message"),
+@pytest.mark.parametrize("msg", [
+    "block number out of range", "transaction rejected: conditions not met", "condition not met",
+    "conditional options check failed", "blockNumberMax exceeded", "Block Number is out of range",
 ])
-def test_conditional_expected_rejections_whitelisted(tmp_path: Path, code: int, msg: str, match: str):
-    e = make(tmp_path, max_txs=4, conditional_tests=2, script=lambda i, p, t: err_code(code, msg) if i <= 2 else None)
+def test_conditional_expected_rejections_whitelisted(tmp_path: Path, msg: str):
+    e = make(tmp_path, max_txs=4, conditional_tests=2, script=lambda i, p, t: err_code(-32003, msg) if i <= 2 else None)
     s = e.probe.run()
     assert s["stop_reason"] == "max_txs" and s["n_conditional"] == 2 and s["n_sent_normal"] == 2
     cond = [r for r in records(e) if r["kind"] == "conditional"]
-    assert [c["rejection_match"] for c in cond] == [match, match]
-    assert cond[0]["rpc_error"] == {"code": code, "message": msg}  # original text preserved
+    assert [c["rejection_match"] for c in cond] == ["code+phrase"] * 2
+    assert cond[0]["rpc_error"] == {"code": -32003, "message": msg}  # original text preserved
     assert s["conditional_outcomes"][0]["rpc_error"]["message"] == msg
 
 
@@ -1339,6 +1343,28 @@ def test_conditional_expected_rejections_whitelisted(tmp_path: Path, code: int, 
     (-32003, "nonce too low", "nonce_conflict"),
     (-32003, "sender blocked by compliance", "compliance_reject"),
     (-32000, "rate limit exceeded", "conditional_unexpected_rejection"),
+    # review round 3: code -32003 alone must NOT whitelist anything
+    (-32003, "insufficient funds for gas * price + value", "conditional_unexpected_rejection"),
+    (-32003, "rate limit exceeded", "conditional_unexpected_rejection"),
+    (-32003, "transaction underpriced", "conditional_unexpected_rejection"),
+    (-32003, "gas limit exceeded", "conditional_unexpected_rejection"),
+    (-32003, "max fee per gas less than block base fee", "conditional_unexpected_rejection"),
+    (-32003, "insufficient balance", "conditional_unexpected_rejection"),
+    (-32003, "anything at all", "conditional_unexpected_rejection"),
+    (-32003, "", "conditional_unexpected_rejection"),
+    # exclusion words veto even an otherwise matching phrase
+    (-32003, "conditions not met: insufficient funds", "conditional_unexpected_rejection"),
+    (-32003, "block number out of range (rate limited)", "conditional_unexpected_rejection"),
+    (-32003, "conditions not met, gas too low", "conditional_unexpected_rejection"),
+    # phrase alone (wrong / missing code) is not enough either
+    (-32000, "block number out of range", "conditional_unexpected_rejection"),
+    (-32000, "conditions not met", "conditional_unexpected_rejection"),
+    (-32000, "blockNumberMax exceeded", "conditional_unexpected_rejection"),
+    (-32602, "options check failed", "conditional_unexpected_rejection"),
+    # loose fragments of the old regex are no longer phrases
+    (-32003, "block number max", "conditional_unexpected_rejection"),
+    (-32003, "blockNumberMax", "conditional_unexpected_rejection"),
+    (-32003, "conditions failed", "conditional_unexpected_rejection"),
 ])
 def test_conditional_unexpected_rejections_stop(tmp_path: Path, code: int, msg: str, reason: str):
     e = make(tmp_path, max_txs=10, conditional_tests=3, script=lambda i, p, t: err_code(code, msg))
@@ -1352,8 +1378,10 @@ def test_conditional_unexpected_rejections_stop(tmp_path: Path, code: int, msg: 
 
 def test_match_expected_conditional_rejection_unit():
     f = lp.match_expected_conditional_rejection
-    assert f({"code": -32003, "message": ""}) == "code"
-    assert f({"code": 1, "message": "Block Number Out Of Range"}) == "message"
+    assert f({"code": -32003, "message": "conditions not met"}) == "code+phrase"
+    assert f({"code": -32003, "message": ""}) is None  # code alone is never enough
+    assert f({"code": -32003, "message": "anything at all"}) is None
+    assert f({"code": 1, "message": "Block Number Out Of Range"}) is None  # phrase alone is never enough
     assert f({"code": -32000, "message": "nope"}) is None
     assert f(None) is None and f("x") is None and f({}) is None  # type: ignore[arg-type]
 
@@ -1482,3 +1510,293 @@ def test_keystore_requires_password_file_arg(tmp_path: Path):
 def test_eth_account_install_instruction_documented():
     for mod in (lp, ps):
         assert "pip install eth-account==0.13.7" in (mod.__doc__ or "")
+
+
+# ===========================================================================
+# Review round 3: measurement method, signals, unparsed receipts, owner checks
+# ===========================================================================
+# ---- measurement: handshake stats, warm-up, seq=1, real connection counter ----
+def test_handshake_probes_run_fresh_before_window_and_are_free(tmp_path: Path):
+    e = make(tmp_path, max_txs=3, handshake_probes=4)
+    s = e.probe.run()
+    # preflight (reused) , 4 handshakes (all fresh), warm-up (same long-lived session, not fresh)
+    assert e.transport.chain_id_fresh == [False, True, True, True, True, False]
+    hs = [r for r in records(e) if r["kind"] == "handshake"]
+    assert len(hs) == 4 and all(h["fresh"] for h in hs)
+    assert s["handshake"]["n"] == 4 and s["handshake"]["rtt_ms"]["p50"] == pytest.approx(44.0)  # 4ms + 40ms handshake
+    assert s["warmup_rtt_ms"] == pytest.approx(4.0)
+    kinds = [r["kind"] for r in records(e)]
+    assert kinds.index("warmup") > max(i for i, k in enumerate(kinds) if k == "handshake")
+    assert kinds.index("warmup") < kinds.index("send")  # warm-up precedes the first send
+    assert e.probe.spent_upper == 3 * WORST  # handshakes/warm-up spend nothing
+    assert all(p["method"] != "eth_chainId" for p, _ in e.transport.calls)  # never counted as sends
+
+
+def test_window_opens_after_handshake_and_warmup(tmp_path: Path):
+    e = make(tmp_path, max_txs=100, handshake_probes=50, window_seconds=2.5)  # handshakes alone take ~7s sim time
+    s = e.probe.run()
+    assert s["stop_reason"] == "window" and s["n_sent_normal"] == 3  # sends at 0,1,2 of the WINDOW, not eaten by handshakes
+
+
+def test_handshake_zero_disables_it(tmp_path: Path):
+    e = make(tmp_path, max_txs=2, handshake_probes=0)
+    s = e.probe.run()
+    assert e.transport.chain_id_fresh == [False, False]  # preflight + warm-up only
+    assert s["handshake"]["n"] == 0 and s["handshake"]["rtt_ms"]["n"] == 0
+
+
+def test_kill_file_during_handshake_stops_before_any_send(tmp_path: Path):
+    e = make(tmp_path, handshake_probes=5)
+    (tmp_path / "KILL").write_text("x")
+    s = e.probe.run()
+    assert s["stop_reason"] == "kill_file" and e.transport.calls == [] and s["handshake"]["n"] == 0
+
+
+def test_handshake_read_failure_stops_without_sending(tmp_path: Path):
+    e = make(tmp_path, handshake_probes=2)
+    orig = e.transport.post
+
+    def flaky(payload, fresh=False):
+        if payload["method"] == "eth_chainId" and fresh:
+            return lp.TransportResult(None, None, "ConnectTimeout", "new")
+        return orig(payload, fresh=fresh)
+
+    e.transport.post = flaky
+    s = e.probe.run()
+    assert s["stop_reason"] == "read_error" and e.transport.calls == []
+
+
+def test_dry_run_simulates_handshake_and_warmup(tmp_path: Path):
+    e = make(tmp_path, mode="dry-run", max_txs=3, handshake_probes=5)
+    s = e.probe.run()
+    assert s["simulated"] and s["handshake"]["n"] == 5 and s["warmup_rtt_ms"] == pytest.approx(5.0)
+    assert e.transport.calls == [] and e.chain.read_calls == []
+
+
+def test_handshake_probes_config():
+    p = lp._build_parser()
+    cfg, errs = lp.config_from_args(p.parse_args([]), {})
+    assert errs == [] and cfg.handshake_probes == 10
+    assert lp.config_from_args(p.parse_args(["--handshake-probes", "0"]), {})[1] == []
+    for v in ("-1", "101"):
+        assert lp.config_from_args(p.parse_args([f"--handshake-probes={v}"]), {})[0] is None
+
+
+def test_first_send_reported_separately_even_when_conditional(tmp_path: Path):
+    e = make(tmp_path, max_txs=4, conditional_tests=1, new_conn_every=0)
+    s = e.probe.run()
+    assert s["first_send"]["seq"] == 1 and s["first_send"]["kind"] == "conditional"
+    assert s["latency_ms"]["rtt_reused_conn"]["n"] == 3  # seq 2,3,4 (normal txs); seq 1 excluded
+
+
+class _Pool:
+    num_connections = 0
+
+
+class _PoolSession:
+    """Stands in for requests.Session with a real-looking urllib3 pool counter."""
+
+    def __init__(self, opens: List[bool]) -> None:
+        self.pool = _Pool()
+        self.opens = list(opens)
+        pm = type("PM", (), {"connection_from_url": lambda _s, url: self.pool})()
+        self._adapter = type("A", (), {"poolmanager": pm})()
+
+    def get_adapter(self, url):
+        return self._adapter
+
+    def post(self, url, **kw):
+        if self.opens.pop(0):
+            self.pool.num_connections += 1  # pool really created a socket
+        return type("R", (), {"status_code": 200, "json": lambda _s: {"result": "0x1"}})()
+
+    def close(self):
+        pass
+
+
+def test_connection_type_from_urllib3_pool_counter_not_heuristic(monkeypatch):
+    t = lp.HttpTransport("https://sequencer.invalid", 1.0)
+    sess = _PoolSession([True, False, False, True, False])  # 4th: server dropped the idle keep-alive -> silent reconnect
+    monkeypatch.setattr(t, "_new_session", lambda: sess)
+    res = [t.post({}) for _ in range(5)]
+    assert [r.conn for r in res] == ["new", "reused", "reused", "new", "reused"]
+    assert {r.conn_source for r in res} == {"urllib3_pool"}
+
+
+def test_fresh_session_is_new_with_its_own_source(monkeypatch):
+    t = lp.HttpTransport("https://sequencer.invalid", 1.0)
+    monkeypatch.setattr(t, "_new_session", lambda: _PoolSession([True]))
+    r = t.post({}, fresh=True)
+    assert r.conn == "new" and r.conn_source == "fresh_session"
+
+
+def test_connection_type_falls_back_to_heuristic_and_says_so(monkeypatch):
+    class Plain:  # no get_adapter: counter unavailable
+        def post(self, url, **kw):
+            return type("R", (), {"status_code": 200, "json": lambda _s: {}})()
+
+        def close(self):
+            pass
+
+    t = lp.HttpTransport("https://sequencer.invalid", 1.0)
+    monkeypatch.setattr(t, "_new_session", lambda: Plain())
+    a, b = t.post({}), t.post({})
+    assert (a.conn, b.conn) == ("new", "reused") and a.conn_source == b.conn_source == "heuristic"
+
+
+def test_connect_failure_counts_as_new_connection(monkeypatch):
+    class Boom(_PoolSession):
+        def post(self, url, **kw):
+            self.pool.num_connections += 1  # socket created, then the request blew up
+            raise TimeoutError("x")
+
+    t = lp.HttpTransport("https://sequencer.invalid", 1.0)
+    monkeypatch.setattr(t, "_new_session", lambda: Boom([]))
+    r = t.post({})
+    assert r.error == "TimeoutError" and r.conn == "new" and r.conn_source == "urllib3_pool"
+
+
+def test_conn_source_recorded_in_records_and_summary(tmp_path: Path):
+    e = make(tmp_path, max_txs=2)
+    s = e.probe.run()
+    assert all(r["conn_source"] == "heuristic" for r in records(e) if r["kind"] == "send")  # fake transport
+    assert s["conn_detection"] == ["heuristic"]
+    e2 = make(sub(tmp_path, "d"), mode="dry-run", max_txs=2)
+    assert e2.probe.run()["conn_detection"] == ["simulated"]
+
+
+def test_docstring_states_pool_counter_method_and_limits():
+    doc = lp.HttpTransport.__doc__
+    assert "num_connections" in doc and "LIMITS" in doc and "heuristic" in doc
+
+
+# ---- signals ----
+def test_signal_after_stop_reason_already_set_still_shrinks_finalize(tmp_path: Path):
+    e = make(tmp_path, max_txs=2, chain=FakeChain(no_receipts=True), settle_seconds=50.0, receipt_timeout_seconds=100.0,
+             handshake_probes=0)
+
+    def script(idx, payload, t):
+        if idx == 2:
+            e.probe._stop("kill_file")  # a reason is already set ...
+            e.probe._on_signal(signal.SIGTERM, None)  # ... and then a signal arrives
+        return None
+
+    e.transport.script = script
+    s = e.probe.run()
+    t = e.read_transport.receipt_times
+    assert s["stop_reason"] == "kill_file"  # original reason preserved
+    assert t[0] - e.probe._last_send_start < 1.0  # settle sleep (50s) skipped
+    assert t[-1] - t[0] <= lp.SIGNAL_FINALIZE_SECONDS + 1e-6  # receipts wait capped at a few seconds, not 100
+    assert _scene(e)["stop"]["signals_received"] == ["SIGTERM"] and _scene(e)["stop"]["reason"] == "kill_file"
+
+
+def test_signal_during_finalize_cuts_the_deadline(tmp_path: Path):
+    e = make(tmp_path, max_txs=2, chain=FakeChain(no_receipts=True), settle_seconds=0.0, receipt_timeout_seconds=100.0,
+             handshake_probes=0)
+    orig = e.read_transport.post
+    fired = []
+
+    def post(payload, fresh=False):
+        if payload["method"] == "eth_getTransactionReceipt" and not fired:
+            fired.append(1)
+            e.probe._on_signal(signal.SIGINT, None)
+        return orig(payload, fresh=fresh)
+
+    e.read_transport.post = post
+    e.probe.run()
+    t = e.read_transport.receipt_times
+    assert t[-1] - t[0] <= lp.SIGNAL_FINALIZE_SECONDS + 0.2
+
+
+def test_second_signal_writes_stop_json_then_exits_immediately(tmp_path: Path):
+    e = make(tmp_path, max_txs=50)
+
+    def script(idx, payload, t):
+        if idx == 2:
+            e.probe._on_signal(signal.SIGINT, None)
+            e.probe._on_signal(signal.SIGINT, None)  # second Ctrl-C
+        return None
+
+    e.transport.script = script
+    with pytest.raises(SystemExit) as ei:
+        e.probe.run()
+    assert ei.value.code == 130 and len(e.transport.calls) == 2
+    stop = json.loads(Path(e.cfg.out_dir, "stop.json").read_text())
+    assert stop["reason"] == "signal_SIGINT" and stop["signals_received"] == ["SIGINT", "SIGINT"]
+    assert "second signal" in stop["detail"] and stop["n_attempts"] >= 1
+
+
+def test_second_signal_keeps_existing_reason_in_stop_json(tmp_path: Path):
+    e = make(tmp_path)
+    e.probe._stop("max_spend")
+    e.probe._on_signal(signal.SIGTERM, None)
+    with pytest.raises(SystemExit):
+        e.probe._on_signal(signal.SIGTERM, None)
+    assert json.loads(Path(e.cfg.out_dir, "stop.json").read_text())["reason"] == "max_spend"
+
+
+# ---- receipts_unparsed_count / lower-bound labelling ----
+def test_unparsed_receipts_counted_and_spend_labelled_lower_bound(tmp_path: Path):
+    e = make(tmp_path, max_txs=3, chain=FakeChain(receipt_override=lambda h: "garbage"))
+    s = e.probe.run()
+    assert s["receipts_unparsed_count"] == 3 and s["spend_actual_kind"] == "lower_bound"
+    assert "lower bound" in s["spend_actual_note"] and "下界" in s["spend_actual_note"]
+    assert s["spend_actual_wei"] == 0  # number itself is still reported, but flagged as a floor
+
+
+def test_partially_unparsed_receipts_lower_bound(tmp_path: Path):
+    chain = FakeChain()
+
+    def mixed(h):
+        i = chain.sent.index(h)
+        if i == 1:
+            return {"blockNumber": "0x1"}
+        return {"blockNumber": hex(1000 + i), "transactionIndex": "0x0", "gasUsed": hex(21000), "effectiveGasPrice": hex(GAS_PRICE)}
+
+    chain.receipt_override = mixed
+    e = make(tmp_path, max_txs=3, chain=chain)
+    s = e.probe.run()
+    assert s["receipts_unparsed_count"] == 1 and s["receipts_found"] == 2 and s["spend_actual_kind"] == "lower_bound"
+    assert s["spend_actual_wei"] == 2 * 21000 * GAS_PRICE
+
+
+def test_all_receipts_parsed_spend_is_exact(tmp_path: Path):
+    e = make(tmp_path, max_txs=3)
+    s = e.probe.run()
+    assert s["receipts_unparsed_count"] == 0 and s["receipts_missing_count"] == 0
+    assert s["spend_actual_kind"] == "exact" and s["spend_actual_note"] is None
+
+
+def test_missing_receipts_also_lower_bound(tmp_path: Path):
+    e = make(tmp_path, max_txs=3, chain=FakeChain(no_receipts=True))
+    s = e.probe.run()
+    assert s["receipts_unparsed_count"] == 0 and s["receipts_missing_count"] == 3 and s["spend_actual_kind"] == "lower_bound"
+
+
+def test_dry_run_has_no_spend_actual_label(tmp_path: Path):
+    s = make(tmp_path, mode="dry-run", max_txs=2).probe.run()
+    assert s["spend_actual_kind"] is None and s["receipts_unparsed_count"] == 0
+
+
+# ---- owner checks (surviving mutant) ----
+def test_password_file_owned_by_someone_else_is_rejected(tmp_path: Path, monkeypatch):
+    pytest.importorskip("eth_account")
+    kf = _key_file(tmp_path, content='{"crypto": {}}')
+    pw = tmp_path / "secrets" / "pw"
+    pw.write_text("pw\n")
+    os.chmod(pw, 0o600)
+    assert lp.check_secret_file_perms(str(pw)) == []
+    real_uid = os.getuid()
+    monkeypatch.setattr(lp.os, "getuid", lambda: real_uid + 1)
+    probs = lp.check_secret_file_perms(str(pw))
+    assert any("not owned" in p for p in probs)
+    with pytest.raises(lp.KeyFileError, match="password file rejected"):
+        lp.load_key(str(kf), str(pw))
+
+
+def test_key_file_owned_by_someone_else_is_rejected(tmp_path: Path, monkeypatch):
+    kf = _key_file(tmp_path)
+    assert lp.check_key_file_perms(str(kf)) == []
+    real_uid = os.getuid()
+    monkeypatch.setattr(lp.os, "getuid", lambda: real_uid + 1)
+    assert any("not owned" in p for p in lp.check_key_file_perms(str(kf)))

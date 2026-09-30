@@ -107,6 +107,7 @@ HARD_MAX_FEE_GWEI = Decimal(HARD_MAX_FEE) / WEI_PER_GWEI  # 2 gwei; same ceiling
 HARD_MAX_RECEIPT_SECONDS = 120.0
 RECEIPT_MIN_INTERVAL = 0.1  # <= 10 receipt reads per second
 RECEIPT_ROUND_SLEEP = 0.5
+SIGNAL_FINALIZE_SECONDS = 5.0
 
 NORMAL_STOP_REASONS = frozenset({"max_txs", "window", "max_spend", "kill_file"})
 
@@ -125,12 +126,16 @@ READ_ONLY_METHODS = frozenset(
 
 _NONCE_ERR = re.compile(r"nonce too (low|high)|already known|replacement transaction|known transaction", re.I)
 _COMPLIANCE_ERR = re.compile(r"compliance|sanction|blocked address|blacklist|not permitted|forbidden|denied", re.I)
-# Whitelist of the EXPECTED "condition not satisfied" rejection for the conditional test
-# (matched by JSON-RPC error code OR message text). Anything else is an unexpected rejection.
+# EXPECTED rejection of the conditional test, deliberately narrow: it must satisfy BOTH
+#   (a) JSON-RPC error code in CONDITIONAL_REJECT_CODES, AND
+#   (b) message contains one of the exact "condition not satisfied" phrases below,
+# AND the message must not contain any exclusion word (funds/fee/gas/rate/limit/nonce/compliance ...).
+# Everything else (incl. code -32003 with any other text) is an unexpected rejection => stop.
 CONDITIONAL_REJECT_CODES = frozenset({-32003})  # EIP-7796 style "conditional tx rejected"
-_CONDITIONAL_REJECT_MSG = re.compile(
-    r"block ?number.*(out of range|too (high|large)|exceed|max)|blockNumberMax|"
-    r"conditions? (not (met|satisfied)|failed|check failed)|options check failed|known ?accounts?.*(mismatch|root)",
+_CONDITIONAL_EXCLUDE = re.compile(r"insufficient|underpriced|rate|limit|gas|fee|balance|nonce|compliance", re.I)
+_CONDITIONAL_PHRASE = re.compile(
+    r"block number (is )?out of range|conditions? (not (met|satisfied)|check failed)|options check failed|"
+    r"blockNumberMax (exceeded|not satisfied)",
     re.I,
 )
 _HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
@@ -172,18 +177,17 @@ class Redacted:
 
 
 def match_expected_conditional_rejection(err: Optional[Dict[str, Any]]) -> Optional[str]:
-    """Return "code"/"message" if err is the whitelisted expected rejection, else None.
-    Nonce/compliance texts and method-not-found are never treated as expected."""
+    """Return "code+phrase" only for the narrow expected "condition not met" rejection, else None.
+    Exclusion words (insufficient/underpriced/rate/limit/gas/fee/balance/nonce/compliance) veto first;
+    then BOTH the error code AND an exact phrase must match."""
     if not isinstance(err, dict):
         return None
     msg = str(err.get("message") or "")
     code = err.get("code")
-    if _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg) or code == -32601:
+    if _CONDITIONAL_EXCLUDE.search(msg) or _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg) or code == -32601:
         return None
-    if code in CONDITIONAL_REJECT_CODES:
-        return "code"
-    if _CONDITIONAL_REJECT_MSG.search(msg):
-        return "message"
+    if code in CONDITIONAL_REJECT_CODES and _CONDITIONAL_PHRASE.search(msg):
+        return "code+phrase"
     return None
 
 
@@ -374,6 +378,7 @@ class TransportResult:
     body: Optional[Dict[str, Any]]
     error: Optional[str]  # transport-level failure class name, never a URL/secret
     conn: str  # "new" | "reused"
+    conn_source: str = "heuristic"  # "urllib3_pool" (actual new-connection counter) | "fresh_session" | "heuristic"
 
 
 def _nodelay_adapter():
@@ -393,7 +398,14 @@ def _nodelay_adapter():
 
 class HttpTransport:
     """JSON-RPC over a kept-alive requests.Session (TCP_NODELAY). fresh=True uses a
-    throw-away session, i.e. a brand-new TCP+TLS connection, measured separately."""
+    throw-away session, i.e. a brand-new TCP+TLS connection, measured separately.
+
+    Connection type ("new"/"reused") is decided from urllib3's connection-pool counter
+    (HTTPConnectionPool.num_connections, read before/after each request: it increases iff the
+    pool really created a new socket, including a silent reconnect after the server dropped an
+    idle keep-alive). If the counter is unavailable we fall back to a first-request heuristic and
+    mark conn_source="heuristic". LIMITS: TLS session resumption is not distinguished, and a
+    failed request drops the session so the next one is (correctly) "new"."""
 
     def __init__(self, url: str, timeout: float = 5.0) -> None:
         self.url = url
@@ -410,26 +422,44 @@ class HttpTransport:
         s.headers.update({"Content-Type": "application/json", "User-Agent": "rh-latency-probe/1.0"})
         return s
 
+    def _pool_count(self, session: Any) -> Optional[int]:
+        try:
+            pool = session.get_adapter(self.url).poolmanager.connection_from_url(self.url)
+            return int(pool.num_connections)
+        except Exception:  # noqa: BLE001 -- counter unavailable => heuristic
+            return None
+
+    @staticmethod
+    def _judge(fresh: bool, heuristic: str, before: Optional[int], after: Optional[int]) -> Tuple[str, str]:
+        if fresh:
+            return "new", "fresh_session"
+        if before is None or after is None:
+            return heuristic, "heuristic"
+        return ("new" if after > before else "reused"), "urllib3_pool"
+
     def post(self, payload: Dict[str, Any], fresh: bool = False) -> TransportResult:
         if fresh:
-            session, conn = self._new_session(), "new"
+            session, heuristic = self._new_session(), "new"
         else:
             if self._session is None:
                 self._session = self._new_session()
-            session, conn = self._session, ("reused" if self._used else "new")
+            session, heuristic = self._session, ("reused" if self._used else "new")
+        before = self._pool_count(session)
         try:
             resp = session.post(self.url, data=json.dumps(payload), timeout=self.timeout, allow_redirects=False)
             if not fresh:
                 self._used = True
+            conn, src = self._judge(fresh, heuristic, before, self._pool_count(session))
             try:
                 body = resp.json()
             except ValueError:
-                return TransportResult(resp.status_code, None, "invalid_json", conn)
-            return TransportResult(resp.status_code, body if isinstance(body, dict) else None, None, conn)
+                return TransportResult(resp.status_code, None, "invalid_json", conn, src)
+            return TransportResult(resp.status_code, body if isinstance(body, dict) else None, None, conn, src)
         except Exception as ex:  # noqa: BLE001 -- report class only (messages may embed URLs)
+            conn, src = self._judge(fresh, heuristic, before, self._pool_count(session))
             if not fresh:
                 self._session, self._used = None, False  # force reconnect next time
-            return TransportResult(None, None, type(ex).__name__, conn)
+            return TransportResult(None, None, type(ex).__name__, conn, src)
         finally:
             if fresh:
                 session.close()
@@ -446,11 +476,12 @@ class Reader:
         self.transport = transport
         self._id = 0
 
-    def call(self, method: str, params: Optional[list] = None) -> Any:
+    def call(self, method: str, params: Optional[list] = None, fresh: bool = False) -> Any:
         if method not in READ_ONLY_METHODS:
             raise RpcError("method not allowed on read path", kind="refused")
         self._id += 1
-        res = self.transport.post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or []})
+        payload = {"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or []}
+        res = self.transport.post(payload, fresh=True) if fresh else self.transport.post(payload)
         if res.error or res.body is None:
             raise RpcError(f"transport failure: {res.error or 'no body'}", kind="transport")
         if "error" in res.body:
@@ -498,6 +529,7 @@ class ProbeConfig:
     settle_seconds: float = 10.0
     receipt_timeout_seconds: float = 30.0
     nonce_check_every: int = 20
+    handshake_probes: int = 10
     fee_refresh_every: int = 25
     dry_run_read_chain: bool = False
     assume_gas_price_wei: int = 20_000_000  # 0.02 gwei
@@ -740,6 +772,7 @@ class SendOutcome:
     result: Optional[str]
     rpc_error: Optional[Dict[str, Any]]
     transport_error: Optional[str]
+    conn_source: str = "heuristic"
 
     @property
     def rtt_ms(self) -> float:
@@ -776,6 +809,11 @@ class Probe:
         self._armed = armed
         self.send_reader = send_reader if send_reader is not None else (Reader(transport) if transport is not None else None)
         self.finalize_errors: List[str] = []
+        self.unparsed_receipts: set = set()
+        self.signals: List[str] = []
+        self._signalled = False
+        self.handshakes: List[Dict[str, Any]] = []
+        self.warmup_rtt_ms: Optional[float] = None
         self.address = signer.address if signer is not None else (address or "0x" + "00" * 18 + "dead")
         self.plan: Optional[Plan] = None
         self.fees: Tuple[int, int] = (0, 0)
@@ -809,17 +847,29 @@ class Probe:
                 "reason": self.stop_reason, "detail": self.stop_detail, "nonce_local": self.nonce,
                 "n_attempts": self.n_sent, "spend_upper_bound_wei": self.spent_upper,
                 "mode": self.cfg.mode, "address": self.address, "finalize_error": self.finalize_errors[:5] or None,
+                "signals_received": list(self.signals),
             })
         except Exception:  # noqa: BLE001 -- never let scene-saving mask the stop itself
             log.error("could not write stop.json")
 
     def _on_signal(self, signum: int, frame: Any) -> None:
-        """SIGTERM/SIGINT: set stop FIRST (loop exits at next check), then scene is written."""
+        """First SIGTERM/SIGINT: set stop (if none yet) and mark the run as signalled, which shortens
+        finalize to a few seconds even if another stop reason was already set. Second signal: write
+        stop.json FIRST, then exit immediately (SystemExit 130)."""
         try:
             name = signal.Signals(signum).name
         except ValueError:
             name = str(signum)
+        self.signals.append(name)
+        if self._signalled:  # second signal: get out now, but keep the scene
+            if self.stop_reason is None:
+                self.stop_reason = "signal_" + name
+            self.stop_detail = self.stop_detail or "second signal, immediate exit"
+            self._write_stop_json()
+            raise SystemExit(130)
+        self._signalled = True
         self._stop("signal_" + name)
+        self._write_stop_json()  # also when _stop was a no-op because a reason was already set
 
     def _should_stop(self) -> Optional[str]:
         if self.stop_reason:
@@ -891,7 +941,7 @@ class Probe:
             start_m, ack_m, iso_utc(start_u), iso_utc(ack_u), res.conn, res.http_status,
             result if isinstance(result, str) else None,
             {"code": err.get("code"), "message": str(err.get("message"))[:500]} if isinstance(err, dict) else None,
-            res.error,
+            res.error, getattr(res, "conn_source", "heuristic"),
         )
 
     def _simulate_send(self, conditional: bool) -> SendOutcome:
@@ -902,9 +952,9 @@ class Probe:
         start_m, start_u = self.clock.monotonic(), self.clock.utc_epoch()
         self.clock.sleep(0.045 if fresh else 0.005)
         ack_m, ack_u = self.clock.monotonic(), self.clock.utc_epoch()
-        err = {"code": -32000, "message": "simulated condition not met"} if conditional else None
+        err = {"code": -32003, "message": "simulated condition not met"} if conditional else None
         return SendOutcome(start_m, ack_m, iso_utc(start_u), iso_utc(ack_u), "new" if fresh or self._fresh_counter == 1 else "reused",
-                           200, None, err, None)
+                           200, None, err, None, "simulated")
 
     # ---- one transaction ----
     def _do_send(self, conditional_options: Optional[Dict[str, Any]] = None) -> Tuple[SendOutcome, Optional[str]]:
@@ -933,6 +983,7 @@ class Probe:
             "send_ack_utc": outcome.ack_utc,
             "rtt_ms": outcome.rtt_ms,
             "conn": outcome.conn,
+            "conn_source": outcome.conn_source,
             "http_status": outcome.http_status,
             "rpc_result": outcome.result,
             "rpc_error": outcome.rpc_error,
@@ -1055,6 +1106,48 @@ class Probe:
             except RpcError as ex:
                 self._stop("read_error", str(ex))
 
+    def _external_stop(self) -> Optional[str]:
+        """Stop conditions that apply before the measurement window opens."""
+        if self.stop_reason:
+            return self.stop_reason
+        if os.path.exists(os.path.expanduser(self.cfg.kill_file)):
+            return "kill_file"
+        return None
+
+    def _timed_chain_id(self, fresh: bool) -> Tuple[float, str]:
+        """One read-only eth_chainId against the SEND endpoint, timed. Never spends anything."""
+        t0 = self.clock.monotonic()
+        if self.cfg.mode == "live":
+            chain = _hex_int(self.send_reader.call("eth_chainId", fresh=fresh))
+            if chain != CHAIN_ID:
+                raise PlanError(f"send endpoint chain id {chain} != {CHAIN_ID}")
+        else:
+            self.clock.sleep(0.045 if fresh else 0.005)  # simulated
+        t1 = self.clock.monotonic()
+        return (t1 - t0) * 1000.0, iso_utc(self.clock.utc_epoch())
+
+    def _handshake_phase(self) -> None:
+        """N fresh-connection read-only eth_chainId calls BEFORE the window: handshake (TCP+TLS+RPC)
+        statistics, recorded separately, no transaction, no spend."""
+        for i in range(self.cfg.handshake_probes):
+            if self._external_stop():
+                self._stop(self._external_stop())
+                return
+            rtt, utc = self._timed_chain_id(fresh=True)
+            rec = {"i": i + 1, "rtt_ms": rtt, "utc": utc, "fresh": True, "simulated": self.cfg.mode != "live"}
+            self.handshakes.append(rec)
+            self.writer.append("handshake", **rec)
+            self.clock.sleep(0.1)  # polite spacing (<= 10/s)
+
+    def _warmup(self) -> None:
+        """One more read-only call on the long-lived SEND session right before the first send."""
+        if self._external_stop():
+            self._stop(self._external_stop())
+            return
+        rtt, utc = self._timed_chain_id(fresh=False)
+        self.warmup_rtt_ms = rtt
+        self.writer.append("warmup", rtt_ms=rtt, utc=utc, simulated=self.cfg.mode != "live")
+
     def _main_phase(self) -> None:
         live = self.cfg.mode == "live"
         while not self.stop_reason:
@@ -1074,19 +1167,22 @@ class Probe:
         """Read-only: settle for feed, fetch receipts (<= 10 reads/s, bounded total time),
         final balance and pending check."""
         extra: Dict[str, Any] = {}
-        signalled = bool(self.stop_reason and self.stop_reason.startswith("signal_"))
-        if not signalled:
+        if not self._signalled:
             self.clock.sleep(self.cfg.settle_seconds)
         timeout = min(max(self.cfg.receipt_timeout_seconds, 0.0), HARD_MAX_RECEIPT_SECONDS)
-        if signalled:
-            timeout = min(timeout, 5.0)
+        if self._signalled:
+            timeout = min(timeout, SIGNAL_FINALIZE_SECONDS)
         receipts: Dict[str, Dict[str, Any]] = {}
         todo = [r["tx_hash"] for r in self.sent]
         deadline = self.clock.monotonic() + timeout
         last_req: Optional[float] = None
+        shrunk = self._signalled
         while todo and self.clock.monotonic() < deadline:
             still: List[str] = []
             for i, h in enumerate(todo):
+                if self._signalled and not shrunk:  # signal arrived during finalize: cut the deadline short
+                    deadline = min(deadline, self.clock.monotonic() + SIGNAL_FINALIZE_SECONDS)
+                    shrunk = True
                 if self.clock.monotonic() >= deadline:
                     still.extend(todo[i:])
                     break
@@ -1105,6 +1201,7 @@ class Probe:
                 else:
                     if rc:  # non-empty, non-dict: malformed
                         self.finalize_errors.append("malformed_receipt")
+                        self.unparsed_receipts.add(h)
                     still.append(h)
             todo = still
             if todo:
@@ -1145,6 +1242,7 @@ class Probe:
                     f.update(rcf)  # only after the whole receipt parsed cleanly
             except Exception as ex:  # noqa: BLE001 -- malformed receipt/feed entry must not lose the scene
                 f["receipt_error"] = type(ex).__name__
+                self.unparsed_receipts.add(h)
                 self.finalize_errors.append(type(ex).__name__)
             out.append(f)
         return out
@@ -1152,10 +1250,16 @@ class Probe:
     def summarize(self, finals: List[Dict[str, Any]], extra: Dict[str, Any]) -> Dict[str, Any]:
         live = self.cfg.mode == "live"
         by_conn = {"reused": [], "new": []}
+        first = next((r for r in list(finals) + list(self.cond_records) if r.get("seq") == 1), None)
         for f in finals:
+            if f.get("seq") == 1:  # the very first send is reported on its own, never in reused/new stats
+                continue
             by_conn.setdefault(f["conn"], []).append(f["rtt_ms"])
         actual = [f["actual_cost_wei"] for f in finals if "actual_cost_wei" in f]
         positions = [f["transaction_index"] for f in finals if "transaction_index" in f]
+        unparsed = len(self.unparsed_receipts)
+        missing = max(0, len(self.sent) - len(actual) - unparsed) if live else 0
+        lower_bound = live and (unparsed > 0 or missing > 0)
         delta = None
         if self.balance_before_cond is not None and self.balance_after_cond is not None:
             delta = self.balance_after_cond - self.balance_before_cond
@@ -1170,6 +1274,12 @@ class Probe:
             "n_sent_normal": self.n_normal,
             "n_conditional": self.n_conditional,
             "n_attempts": self.n_sent,
+            "handshake": {"n": len(self.handshakes), "fresh_connections": True,
+                          "rtt_ms": stats([h["rtt_ms"] for h in self.handshakes])},
+            "warmup_rtt_ms": self.warmup_rtt_ms,
+            "first_send": ({"seq": 1, "rtt_ms": first["rtt_ms"], "conn": first["conn"], "conn_source": first.get("conn_source"),
+                            "kind": "conditional" if first.get("conditional") else "normal"} if first else None),
+            "conn_detection": sorted({r.get("conn_source", "heuristic") for r in list(finals) + list(self.cond_records)}),
             "latency_ms": {
                 "rtt_all": stats([f["rtt_ms"] for f in finals]),
                 "rtt_reused_conn": stats(by_conn["reused"]),
@@ -1185,6 +1295,11 @@ class Probe:
             "spend_upper_bound_eth": str(Decimal(self.spent_upper) / WEI_PER_ETH),
             "spend_actual_wei": sum(actual) if live else None,
             "spend_actual_eth": str(Decimal(sum(actual)) / WEI_PER_ETH) if live else None,
+            "receipts_unparsed_count": unparsed,
+            "receipts_missing_count": missing,
+            "spend_actual_kind": ("lower_bound" if lower_bound else "exact") if live else None,
+            "spend_actual_note": (f"下界 (lower bound): {unparsed} receipt(s) unparsed, {missing} not found; true spend may be higher"
+                                  if lower_bound else None),
             "balance_start_wei": self.balance_start,
             "balance_end_wei": extra.get("balance_end"),
             "conditional_balance_delta_wei": delta,
@@ -1214,12 +1329,16 @@ class Probe:
         self.writer.append("plan", **{k: v for k, v in self.plan.__dict__.items()}, mode=self.cfg.mode, simulated=not live)
         if live:
             self.feed.start()
-        self._window_start = self.clock.monotonic()
         extra: Dict[str, Any] = {}
         try:
             try:
-                self._conditional_phase()
-                self._main_phase()
+                self._handshake_phase()  # before the window; free (read-only)
+                if not self.stop_reason:
+                    self._warmup()
+                self._window_start = self.clock.monotonic()  # window opens only now
+                if not self.stop_reason:
+                    self._conditional_phase()
+                    self._main_phase()
             except RpcError as ex:
                 self._stop("read_error", str(ex))
             except PlanError as ex:
@@ -1323,6 +1442,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-fee-gwei", default="0.2")
     p.add_argument("--fee-headroom", type=float, default=1.5)
     p.add_argument("--gas-limit", type=int, default=21000)
+    p.add_argument("--handshake-probes", type=int, default=10,
+                   help="read-only eth_chainId over N fresh connections BEFORE the window (handshake stats, no spend)")
     p.add_argument("--new-conn-every", type=int, default=10, help="every Nth send uses a fresh connection (0=never)")
     p.add_argument("--settle-seconds", type=float, default=10.0)
     p.add_argument("--receipt-timeout-seconds", type=float, default=30.0)
@@ -1374,6 +1495,8 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         errs.append(f"--receipt-timeout-seconds must be 0..{HARD_MAX_RECEIPT_SECONDS}")
     if not (0 < args.http_timeout <= 60):
         errs.append("--http-timeout must be >0 and <= 60")
+    if not (0 <= args.handshake_probes <= 100):
+        errs.append("--handshake-probes must be 0..100")
     if args.new_conn_every < 0 or args.assume_nonce < 0 or assume_gp < 0 or assume_bal < 0:
         errs.append("--new-conn-every, --assume-* must be non-negative")
     su = urlparse(args.sequencer_url)
@@ -1387,7 +1510,7 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         max_spend_wei=int(spend * WEI_PER_ETH), window_seconds=args.window_seconds, kill_file=args.kill_file,
         conditional_tests=args.conditional_tests, max_fee_gwei=fee, fee_headroom=args.fee_headroom,
         gas_limit=args.gas_limit, new_conn_every=args.new_conn_every, settle_seconds=args.settle_seconds,
-        receipt_timeout_seconds=args.receipt_timeout_seconds, dry_run_read_chain=args.dry_run_read_chain,
+        receipt_timeout_seconds=args.receipt_timeout_seconds, dry_run_read_chain=args.dry_run_read_chain, handshake_probes=args.handshake_probes,
         assume_gas_price_wei=int(assume_gp * WEI_PER_GWEI), assume_nonce=args.assume_nonce,
         assume_balance_wei=int(assume_bal * WEI_PER_ETH), sequencer_url=args.sequencer_url,
         read_rpc_url=env.get("RH_PROBE_READ_RPC") or args.sequencer_url,
