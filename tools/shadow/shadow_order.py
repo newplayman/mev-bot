@@ -261,6 +261,12 @@ class ShadowOrder:
     quote_scheduler: str = "fifo"
     coalesced_count: int = 0
 
+    # R20-LPON: local prescreen decision on this order's signal ("pass" |
+    # "untrusted_pass" | "holdout"). Emitted under --local-prescreen on. Pre-change
+    # records and off/audit mode runs leave this empty (""), and to_json_line()
+    # drops it to keep the on-disk/wire JSON shape byte-identical.
+    local_prescreen_decision: str = ""
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see
@@ -287,6 +293,10 @@ class ShadowOrder:
             # R20-QSCHED: synchronous-path orders keep their pre-change JSON
             # shape byte-for-byte (no queue => no wait to report).
             payload.pop("quote_queue_wait_ms", None)
+        if not payload.get("local_prescreen_decision"):
+            # R20-LPON: off/audit mode and pre-change orders keep their JSON
+            # shape byte-for-byte (no prescreen decision recorded).
+            payload.pop("local_prescreen_decision", None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 

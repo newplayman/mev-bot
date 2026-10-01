@@ -64,7 +64,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict, trigger_cluster_key,
-    SCHEDULER_COMPARABILITY_NOTE,
+    SCHEDULER_COMPARABILITY_NOTE, PRESCREEN_COMPARABILITY_NOTE,
 )
 from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
@@ -437,6 +437,13 @@ def build_session_report(
         result["quote_scheduler"] = report["quote_scheduler"]
         result["incomplete_reason"] = report["quote_scheduler"]["warning"]
         return result
+    if report.get("mixed_local_prescreen"):
+        # R20-LPON: one session directory holding orders of more than one
+        # local_prescreen cannot be judged -- modes are never pooled.
+        result["local_prescreen_mixed"] = True
+        result["local_prescreen"] = report["local_prescreen"]
+        result["incomplete_reason"] = report["local_prescreen"]["warning"]
+        return result
     if not report.get("run_summary_available"):
         result["incomplete_reason"] = (
             "run_summary.json missing from this session directory -- the run never wrote its shutdown "
@@ -494,6 +501,7 @@ def build_session_report(
             "gate2_strict_inputs": gate2_strict,
         })
     result["quote_scheduler_mode"] = (report.get("quote_scheduler") or {}).get("mode")
+    result["local_prescreen_mode"] = (report.get("local_prescreen") or {}).get("mode")
     # R20-QSCHED: reference-only trigger-cluster口径 (never read by any gate).
     result["trigger_cluster_reference"] = compute_trigger_cluster_reference(
         run_data, GATE2_SUBMIT_LATENCY_MS, valid_only=True,
@@ -1253,10 +1261,12 @@ def build_gate_report(
     cost_multiplier: float = 1.0,
 ) -> Dict[str, Any]:
     sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry, cost_multiplier=cost_multiplier) for d in session_dirs]
-    # R20-QSCHED: gates are judged only over sessions of ONE quote_scheduler
-    # mode. A mixed session, or complete sessions of different modes, makes
-    # gates 1-3 UNKNOWN (never pooled, never "best mode wins").
-    block_reason = _scheduler_gate_block_reason(sessions)
+    # R20-QSCHED & R20-LPON: gates are judged only over sessions of ONE quote_scheduler
+    # mode and ONE local_prescreen mode. A mixed session, or complete sessions of
+    # different modes, makes gates 1-3 UNKNOWN (never pooled, never "best mode wins").
+    sched_block = _scheduler_gate_block_reason(sessions)
+    prescreen_block = _prescreen_gate_block_reason(sessions)
+    block_reason = sched_block or prescreen_block
     if block_reason is not None:
         gate1 = {"gate": 1, "verdict": "UNKNOWN", "note": block_reason}
         gate2 = {"gate": 2, "standard": "G2-STRICT", "verdict": "UNKNOWN", "note": block_reason}
@@ -1287,7 +1297,10 @@ def build_gate_report(
         rep["pool_registry"] = str(pool_registry)
     modes = sorted({s["quote_scheduler_mode"] for s in sessions if s.get("complete") and s.get("quote_scheduler_mode")})
     rep["quote_scheduler_modes"] = modes
-    rep["quote_scheduler_gate_block"] = block_reason
+    rep["quote_scheduler_gate_block"] = sched_block
+    lp_modes = sorted({s["local_prescreen_mode"] for s in sessions if s.get("complete") and s.get("local_prescreen_mode")})
+    rep["local_prescreen_modes"] = lp_modes
+    rep["local_prescreen_gate_block"] = prescreen_block
     return rep
 
 
@@ -1307,6 +1320,23 @@ def _scheduler_gate_block_reason(sessions: List[Dict[str, Any]]) -> Optional[str
     return None
 
 
+def _prescreen_gate_block_reason(sessions: List[Dict[str, Any]]) -> Optional[str]:
+    """R20-LPON: gates are judged only on sessions of a single local_prescreen mode."""
+    mixed = [s["session_dir"] for s in sessions if s.get("local_prescreen_mixed")]
+    modes = sorted({s["local_prescreen_mode"] for s in sessions if s.get("complete") and s.get("local_prescreen_mode")})
+    if mixed:
+        return (
+            f"UNKNOWN: session(s) {mixed} contain orders of more than one local_prescreen; gates are only judged "
+            f"on a single mode and statistics are never pooled across modes. " + PRESCREEN_COMPARABILITY_NOTE
+        )
+    if len(modes) > 1:
+        return (
+            f"UNKNOWN: complete sessions use different local_prescreen modes {modes}; gates are only judged on "
+            f"sessions of a single mode and statistics are never pooled across modes. " + PRESCREEN_COMPARABILITY_NOTE
+        )
+    return None
+
+
 def _fmt_pct(x: Optional[float]) -> str:
     return "N/A" if x is None else f"{x:.2%}"
 
@@ -1320,6 +1350,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         f"- quote_scheduler（完整会话）: {report.get('quote_scheduler_modes') or 'n/a'}",
         f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
+        f"- local_prescreen（完整会话）: {report.get('local_prescreen_modes') or 'n/a'}",
+        f"- 口径说明: {PRESCREEN_COMPARABILITY_NOTE}",
         "",
     ]
     if report.get("quote_scheduler_gate_block"):
@@ -1331,6 +1363,18 @@ def render_markdown(report: Dict[str, Any]) -> str:
         ]
         for s_ in report["sessions"]:
             mode = (s_.get("quote_scheduler") or {}).get("order_counts") if s_.get("quote_scheduler_mixed") else s_.get("quote_scheduler_mode")
+            lines.append(f"| {s_['session_dir']} | {'COMPLETE' if s_['complete'] else 'INCOMPLETE'} | {mode} |")
+        lines.append("")
+        return "\n".join(lines) + "\n"
+    if report.get("local_prescreen_gate_block"):
+        lines += [
+            f"**门槛 1-3 判定为 UNKNOWN：{report['local_prescreen_gate_block']}**",
+            "",
+            "| 会话目录 | 状态 | local_prescreen |",
+            "|---|---|---|",
+        ]
+        for s_ in report["sessions"]:
+            mode = (s_.get("local_prescreen") or {}).get("order_counts") if s_.get("local_prescreen_mixed") else s_.get("local_prescreen_mode")
             lines.append(f"| {s_['session_dir']} | {'COMPLETE' if s_['complete'] else 'INCOMPLETE'} | {mode} |")
         lines.append("")
         return "\n".join(lines) + "\n"

@@ -50,18 +50,28 @@ def compute_percentiles(values: Sequence[float], percentiles: Sequence[float]) -
 
 def compute_wilson_lower_bound(k: int, n: int, confidence: float = 0.95) -> float:
     """Wilson score 95% confidence interval lower bound."""
+    lower, _ = compute_wilson_interval(k, n, confidence=confidence)
+    return lower
+
+
+def compute_wilson_interval(k: int, n: int, confidence: float = 0.95) -> Tuple[float, float]:
+    """R20-LPON: Wilson score confidence interval (lower, upper)."""
     if n <= 0:
-        return 0.0
+        return 0.0, 0.0
     k = max(0, min(k, n))
     p_hat = k / n
-    # For 95% two-sided confidence interval, z = 1.959963984540054
     z = 1.959963984540054 if abs(confidence - 0.95) < 1e-4 else 1.96
     z2 = z * z
     denom = 1.0 + z2 / n
     center = p_hat + z2 / (2.0 * n)
     spread = z * math.sqrt((p_hat * (1.0 - p_hat) + z2 / (4.0 * n)) / n)
-    lower = (center - spread) / denom
-    return max(0.0, min(1.0, lower))
+    lower = max(0.0, min(1.0, (center - spread) / denom))
+    upper = max(0.0, min(1.0, (center + spread) / denom))
+    if k == 0:
+        lower = 0.0
+    if k == n:
+        upper = 1.0
+    return lower, upper
 
 
 POSITIVE_NET_USD = 0.10  # an on-chain net >= this counts as a "positive sample" for the recall gate
@@ -227,6 +237,26 @@ def parse_audit_file(
 
         bps = compute_percentiles(delta_bps_vals, [50.0, 90.0, 99.0]) if delta_bps_vals else {}
         lat = compute_percentiles(latency_vals, [50.0, 99.0]) if latency_vals else {}
+        # R20-LPON: on-mode metrics (pass rate, holdout false drop rate with Wilson interval)
+        n_pass = sum(1 for r in recs if r.get("decision") in ("pass", "untrusted_pass"))
+        n_holdout = sum(1 for r in recs if r.get("decision") == "holdout" or r.get("holdout") is True)
+        n_drop_sampled = sum(1 for r in recs if r.get("decision") == "drop")
+        drop_pcts = [float(r["drop_sample_pct"]) for r in recs if r.get("drop_sample_pct") is not None]
+        eff_drop_pct = drop_pcts[0] if drop_pcts else 10.0
+        est_total_drops = (n_drop_sampled / (eff_drop_pct / 100.0)) if eff_drop_pct > 0 else float(n_drop_sampled)
+        est_total_signals = n_pass + n_holdout + est_total_drops
+        on_pass_rate = (n_pass / est_total_signals) if est_total_signals > 0 else None
+
+        holdout_recs = [r for r in recs if r.get("decision") == "holdout" or r.get("holdout") is True]
+        n_holdout_total = len(holdout_recs)
+        k_false_drop = sum(
+            1 for r in holdout_recs
+            if bool(r.get("onchain_ok")) and _num(r.get("onchain_net_usd")) is not None
+            and _num(r.get("onchain_net_usd")) >= POSITIVE_NET_USD
+        )
+        false_drop_rate = (k_false_drop / n_holdout_total) if n_holdout_total > 0 else None
+        fd_wilson_lower, fd_wilson_upper = compute_wilson_interval(k_false_drop, n_holdout_total) if n_holdout_total > 0 else (None, None)
+
         strata_results[stratum_name] = {
             "total_rows": n_total,
             "denominators": {
@@ -261,8 +291,22 @@ def parse_audit_file(
             "g6_pass_rate_pass": g6,
             "g7_latency_pass": g7,
             "verdict": verdict,
+            "on_mode": {
+                "n_pass": n_pass,
+                "n_holdout": n_holdout,
+                "n_drop_sampled": n_drop_sampled,
+                "est_total_drops": round(est_total_drops, 1),
+                "est_total_signals": round(est_total_signals, 1),
+                "pass_rate": _r(on_pass_rate),
+                "holdout_samples_n": n_holdout_total,
+                "holdout_false_drop_k": k_false_drop,
+                "holdout_false_drop_rate": _r(false_drop_rate),
+                "holdout_wilson_95_lower": _r(fd_wilson_lower),
+                "holdout_wilson_95_upper": _r(fd_wilson_upper),
+            },
         }
 
+    is_on_mode = any("decision" in r for r in records_by_stratum.get("ALL", []))
     return {
         "total_lines": total_lines,
         "bad_lines": bad_lines,
@@ -273,6 +317,7 @@ def parse_audit_file(
         "min_net_profit_usd": min_net_profit_usd,
         "positive_net_usd": POSITIVE_NET_USD,
         "reason_counts": strata_results["ALL"]["local_reason_counts"],
+        "is_on_mode": is_on_mode,
         "strata": strata_results,
     }
 
@@ -327,9 +372,32 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
             f"{_fmt(s['latency_ms_p99'], '.2f')} | **{s['verdict']}** |"
         )
 
+    if report_data.get("is_on_mode"):
+        lines.extend([
+            "",
+            "## 3. 在线预筛模式统计 (On-Mode Prescreen Analysis)",
+            "",
+            "| 分层 | pass 行数 | holdout 行数 | drop 抽样行 | 估计总信号 | 估计放行率 | holdout 样本 | 链上净利≥$0.10 (误滤) | 误滤率 | Wilson 95% 置信区间 |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ])
+        for key in ordered_keys:
+            if key not in strata:
+                continue
+            om = strata[key].get("on_mode", {})
+            pr_str = f"{om['pass_rate'] * 100:.2f}%" if om.get("pass_rate") is not None else "N/A"
+            fdr_str = f"{om['holdout_false_drop_rate'] * 100:.2f}%" if om.get("holdout_false_drop_rate") is not None else "N/A"
+            w_str = f"[{om['holdout_wilson_95_lower'] * 100:.1f}%, {om['holdout_wilson_95_upper'] * 100:.1f}%]" if om.get("holdout_wilson_95_lower") is not None else "N/A"
+            lines.append(
+                f"| `{key}` | {om['n_pass']} | {om['n_holdout']} | {om['n_drop_sampled']} | "
+                f"{om['est_total_signals']} | {pr_str} | {om['holdout_samples_n']} | "
+                f"{om['holdout_false_drop_k']} | {fdr_str} | {w_str} |"
+            )
+
+    sec3 = "4" if report_data.get("is_on_mode") else "3"
+    sec4 = "5" if report_data.get("is_on_mode") else "4"
     lines.extend([
         "",
-        "## 3. 本地无法估算原因分布 (全部审计行为分母)",
+        f"## {sec3}. 本地无法估算原因分布 (全部审计行为分母)",
         "",
         "| 原因码 | 出现次数 | 占比 |",
         "|---|---|---|",
@@ -341,7 +409,7 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
 
     lines.extend([
         "",
-        "## 4. 丢弃候选层 (Drop candidates; R20-LQFIX)",
+        f"## {sec4}. 丢弃候选层 (Drop candidates; R20-LQFIX)",
         "",
         "原因码前缀 " + " / ".join(f"`{p}`" for p in DROP_CANDIDATE_REASON_PREFIXES)
         + " 的行是“确定不可交易”的丢弃候选；G6 放行率口径不变 (它们仍计放行)，此处单列，并给出若丢弃后的放行率。",

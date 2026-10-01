@@ -48,6 +48,7 @@ if str(ROOT) not in sys.path:
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
     trigger_cluster_key, scheduler_info, filter_run_data_by_scheduler, SCHEDULER_COMPARABILITY_NOTE,
+    extract_prescreen_mode, prescreen_info, filter_run_data_by_prescreen, PRESCREEN_COMPARABILITY_NOTE,
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
@@ -314,6 +315,7 @@ def build_report(
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
     _scheduler_filter: Optional[str] = None,
+    _prescreen_filter: Optional[str] = None,
 ) -> Dict[str, Any]:
     run_data = load_run_data(run_dir)
 
@@ -327,7 +329,7 @@ def build_report(
     sched_info = scheduler_info(run_data, (run_summary or {}).get("quote_scheduler") or stats.get("quote_scheduler"))
     if _scheduler_filter is None and sched_info["mixed"]:
         by_scheduler = {
-            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m)
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m, _prescreen_filter=_prescreen_filter)
             for m in sorted(sched_info["order_counts"])
         }
         return {
@@ -342,6 +344,27 @@ def build_report(
     if _scheduler_filter is not None:
         run_data = filter_run_data_by_scheduler(run_data, _scheduler_filter)
         sched_info = dict(sched_info, mode=_scheduler_filter, mixed=False, sub_report_of_mixed=True)
+
+    # R20-LPON: never pool local_prescreen modes.
+    run_summary_prescreen_mode = extract_prescreen_mode(run_summary)
+    p_info = prescreen_info(run_data, run_summary_prescreen_mode)
+    if _prescreen_filter is None and p_info["mixed"]:
+        by_prescreen = {
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=_scheduler_filter, _prescreen_filter=m)
+            for m in sorted(p_info["order_counts"])
+        }
+        return {
+            "schema_version": "r18-daily-report/1.0",
+            "run_dir": str(run_dir),
+            "run_summary_available": run_summary is not None,
+            "mixed_local_prescreen": True,
+            "local_prescreen": p_info,
+            "by_local_prescreen": by_prescreen,
+            "files": run_data["files"],
+        }
+    if _prescreen_filter is not None:
+        run_data = filter_run_data_by_prescreen(run_data, _prescreen_filter, fallback_mode=run_summary_prescreen_mode)
+        p_info = dict(p_info, mode=_prescreen_filter, mixed=False, sub_report_of_mixed=True)
     orders = run_data["orders"]
     joined = run_data["joined"]
 
@@ -603,6 +626,7 @@ def build_report(
         "run_dir": str(run_dir),
         "run_summary_available": run_summary is not None,
         "quote_scheduler": sched_info,
+        "local_prescreen": p_info,
         # R20: additive-only -- surfaced straight from run_summary.json
         # (None if that file is missing/older-schema, never fabricated).
         # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
@@ -789,6 +813,16 @@ def render_markdown(report: Dict[str, Any]) -> str:
         for mode, sub in report["by_scheduler"].items():
             lines += [f"# ===== quote_scheduler = {mode}（独立章节，不得与其他模式相加）=====", "", render_markdown(sub), ""]
         return "\n".join(lines) + "\n"
+    if report.get("mixed_local_prescreen"):
+        info = report["local_prescreen"]
+        lines = [
+            f"# Daily / session report: {report['run_dir']}", "",
+            f"**WARNING (local_prescreen 混合): {info['warning']}**", "",
+            "下面按模式分别给出完整报告，互不合并；本目录不产生合并口径的统计，门槛判定对混合数据为 UNKNOWN。", "",
+        ]
+        for mode, sub in report["by_local_prescreen"].items():
+            lines += [f"# ===== local_prescreen = {mode}（独立章节，不得与其他模式相加）=====", "", render_markdown(sub), ""]
+        return "\n".join(lines) + "\n"
     o = report["orders"]
     s = report["signals"]
     skipped = report.get("files", {}).get("skipped_non_order_files") or []
@@ -944,6 +978,14 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- 本报告订单的 quote_scheduler: {qs.get('order_counts') or 'n/a'}（run_summary: {qs.get('run_summary')}；缺字段的历史订单按 fifo 计）",
         f"- **口径说明：** {SCHEDULER_COMPARABILITY_NOTE}",
         "- 每个订单的 coalesced_count = 该订单的任务合并了多少个同键信号（fifo 恒为 0）。",
+    ]
+    lp = report.get("local_prescreen") or {}
+    lines += [
+        "",
+        "## 本地预筛 (local_prescreen, R20-LPON)",
+        "",
+        f"- 本报告订单的 local_prescreen: {lp.get('order_counts') or 'n/a'}（run_summary: {lp.get('run_summary')}；缺字段的历史订单按 off 计）",
+        f"- **口径说明：** {PRESCREEN_COMPARABILITY_NOTE}",
     ]
     tc = report.get("trigger_cluster")
     if tc:

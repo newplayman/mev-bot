@@ -144,11 +144,11 @@ LOCALQUOTE_EXTRA_TOPICS_V4 = [V4_MODIFY_LIQUIDITY_TOPIC]
 
 
 def compute_subscription_topics(quote_mode: str, local_prescreen: str):
-    """R20-LPAUDIT: (topics_v2v3, topics_v4, extra_subscription_count). The
+    """R20-LPAUDIT / R20-LPON: (topics_v2v3, topics_v4, extra_subscription_count). The
     Mint/Burn/ModifyLiquidity extras are added ONLY for --quote-mode
-    local/local+verify or --local-prescreen audit; "rpc" + "off" gets exactly
+    local/local+verify or --local-prescreen audit/on; "rpc" + "off" gets exactly
     the pre-existing topic lists (extra count 0)."""
-    extra_needed = (quote_mode != "rpc") or (local_prescreen == "audit")
+    extra_needed = (quote_mode != "rpc") or (local_prescreen in ("audit", "on"))
     extra_v2v3 = list(LOCALQUOTE_EXTRA_TOPICS_V2V3) if extra_needed else []
     extra_v4 = list(LOCALQUOTE_EXTRA_TOPICS_V4) if extra_needed else []
     return (SUBSCRIBE_TOPICS_V2V3 + extra_v2v3, SUBSCRIBE_TOPICS_V4 + extra_v4, len(extra_v2v3) + len(extra_v4))
@@ -238,10 +238,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-state-half-width-words", type=int, default=8,
                     help="R16-LOCALQUOTE: tickBitmap words scanned each side of the current tick "
                          "when bootstrapping/refreshing a pool's local tick window.")
-    p.add_argument("--local-prescreen", choices=["off", "audit"], default="off",
-                    help="R20-LPAUDIT: 'off' (default) leaves RPC quoting path byte-identical. "
+    p.add_argument("--local-prescreen", choices=["off", "audit", "on"], default="off",
+                    help="R20-LPAUDIT / R20-LPON: 'off' (default) leaves RPC quoting path byte-identical. "
                          "'audit' quotes via RPC unchanged, but concurrently estimates both directions "
-                         "locally and logs comparisons to local_audit.jsonl.")
+                         "locally and logs comparisons to local_audit.jsonl. "
+                         "'on' pre-screens signals locally, dropping unlikely ones before eth_call.")
+    p.add_argument("--prescreen-m-abs-usd", type=float, default=0.02,
+                    help="R20-LPON: additive margin absolute floor in USD. Default 0.02.")
+    p.add_argument("--prescreen-m-bps", type=float, default=5.0,
+                    help="R20-LPON: additive margin bps on size_usd (5 = 5bps = 0.05%%). Default 5.0.")
+    p.add_argument("--prescreen-hooked-v4", choices=["pass", "drop"], default="pass",
+                    help="R20-LPON: policy for signals involving hooked V4 pools ('pass' or 'drop'). Default pass.")
+    p.add_argument("--prescreen-holdout-pct", type=float, default=2.0,
+                    help="R20-LPON: percentage of dropped signals to quote anyway as holdout samples. Default 2.0.")
+    p.add_argument("--prescreen-drop-sample-pct", type=float, default=10.0,
+                    help="R20-LPON: percentage of dropped signals to record in local_audit.jsonl. Default 10.0.")
+    p.add_argument("--prescreen-seed", type=int, default=None,
+                    help="R20-LPON: optional random seed for holdout and drop sampling reproducibility.")
     p.add_argument("--local-prescreen-prune-directions", action="store_true", default=False,
                     help="R20-LQFIX (audit only): skip estimating a direction whose fee-adjusted mid-price round "
                          "trip loses more than 50 bps (at least one direction is always evaluated). Default off: "
@@ -586,9 +599,9 @@ def main() -> None:
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
         local_state_half_width_words=args.local_state_half_width_words,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
-        # R20-LPAUDIT: local prescreen audit config
+        # R20-LPAUDIT / R20-LPON: local prescreen config
         local_prescreen=args.local_prescreen,
-        local_audit_path=(args.local_audit_path or (args.out.parent / "local_audit.jsonl")) if args.local_prescreen == "audit" else None,
+        local_audit_path=(args.local_audit_path or (args.out.parent / "local_audit.jsonl")) if args.local_prescreen in ("audit", "on") else None,
         local_audit_max_rows=args.local_audit_max_rows,
         local_audit_max_per_sec=args.local_audit_max_per_sec,
         local_state_refresh_seconds=args.local_state_refresh_seconds,
@@ -601,6 +614,12 @@ def main() -> None:
         local_bootstrap_queue_max=args.local_bootstrap_queue_max,
         local_audit_max_cpu_ms_per_sec=args.local_audit_max_cpu_ms_per_sec,
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,
+        prescreen_m_abs_usd=args.prescreen_m_abs_usd,
+        prescreen_m_bps=args.prescreen_m_bps,
+        prescreen_hooked_v4=args.prescreen_hooked_v4,
+        prescreen_holdout_pct=args.prescreen_holdout_pct,
+        prescreen_drop_sample_pct=args.prescreen_drop_sample_pct,
+        prescreen_seed=args.prescreen_seed,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
