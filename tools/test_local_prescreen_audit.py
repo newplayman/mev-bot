@@ -1263,7 +1263,9 @@ def test_percentiles_linear_interpolation():
 def _row(**kw) -> Dict[str, Any]:
     r = {"pool_type": "v3/v3", "is_hooked": False, "local_ok": True, "local_reason": "OK",
          "local_best_net_usd": 0.5, "size_usd": 100.0, "local_latency_ms": 1.0, "onchain_ok": True,
-         "onchain_net_usd": 0.5, "delta_gross_bps": 0.5, "delta_gross_usd": 0.005}
+         "onchain_net_usd": 0.5, "delta_gross_bps": 0.5, "delta_gross_usd": 0.005,
+         # R20-LQ2: G2 is judged on clean rows (no later same-block swap on either leg); these rows are clean
+         "later_same_block_swap_cheap": False, "later_same_block_swap_expensive": False}
     r.update(kw)
     return r
 

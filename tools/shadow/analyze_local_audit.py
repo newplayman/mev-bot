@@ -6,7 +6,11 @@ Reads local_audit.jsonl and produces precision, recall, latency, and gate thresh
 stratified by pool type (V2, V3, V4, hooked, total), with zero RPC calls.
 
 Threshold criteria from LOCAL_QUOTE_READINESS_20261001_CN.md:
-  - G2: |delta_gross| p99 <= 3bps AND p99 <= $0.03
+  - G2: |delta_gross| p99 <= 3bps AND p99 <= $0.03.
+    R20-LQ2: judged on CLEAN rows only = rows where neither leg's pool saw a later swap in the signal's block
+    (later_same_block_swap_cheap/expensive both False; the on-chain quote reads end-of-block state, the local
+    estimate stops at the signal log -- SQ5 section 1). The all-rows p99 is still reported, as a reference. A file
+    without those fields (e.g. SQ5) has no clean rows: the clean G2 is N/A (not a pass).
   - G3: Recall for onchain_net_usd >= $0.10: recall >= 95% AND Wilson 95% lower bound >= 90%
   - G6: Pass rate (local positive proportion) <= 8%
   - G7: Local latency p99 <= 5.0ms
@@ -19,6 +23,7 @@ import json
 import math
 import sys
 from pathlib import Path
+import statistics
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -26,6 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.shadow.local_audit import DROP_CANDIDATE_REASON_PREFIXES, is_drop_candidate_reason  # noqa: E402
+from tools.shadow.unsupported_variants import UnsupportedV3Variants, load_unsupported_v3_variants  # noqa: E402
 
 
 def compute_percentiles(values: Sequence[float], percentiles: Sequence[float]) -> Dict[float, float]:
@@ -109,6 +115,82 @@ def local_decision(row: Dict[str, Any], m_abs: float, m_bps: float, min_net_prof
     return (net >= thr), ("positive" if net >= thr else "negative")
 
 
+CLEAN_BIAS_FLAG_BPS = 1.0  # R20-LQ2: a pool is listed as a constant-bias pool when |median leg error| > this
+
+
+def is_clean_row(row: Dict[str, Any]) -> bool:
+    """R20-LQ2: True only when BOTH later_same_block_swap_* flags are explicitly False (None / missing = unknown,
+    not clean)."""
+    return (row.get("later_same_block_swap_cheap") is False
+            and row.get("later_same_block_swap_expensive") is False)
+
+
+def _reclassify_unsupported_v3(rec: Dict[str, Any], variants: UnsupportedV3Variants) -> bool:
+    """R20-LQ2 (analysis of OLD audit files only): a row whose cheap/expensive side failed to bootstrap with
+    SLOT0_CALL_FAILED on a pool of the static unsupported-variant list is re-labelled as the reason the new
+    pipeline would have produced. The list is the hand-maintained TOML, never derived from the failures."""
+    if rec.get("local_ok"):
+        return False
+    reason = str(rec.get("local_reason") or "")
+    if not reason.startswith("LOCAL_STATE_NOT_INITIALIZED:") or "SLOT0_CALL_FAILED" not in reason:
+        return False
+    side = reason.split(":")[1] if reason.count(":") >= 2 else ""
+    if side not in ("cheap", "expensive"):
+        return False
+    pool = rec.get("pool_cheap" if side == "cheap" else "pool_expensive")
+    if not variants.has_pool(pool):
+        return False
+    rec["local_reason_original"] = reason
+    rec["local_reason"] = f"UNSUPPORTED_V3_VARIANT:{side}:{str(pool).lower()}"
+    return True
+
+
+def _leg_errors_bps(row: Dict[str, Any]) -> List[Tuple[str, float]]:
+    """R20-LQ2: [(pool, local-vs-onchain error in bps)] for the two legs at the on-chain point, or [].
+    leg1: e1 = L1/O1 - 1; leg2 (conditional on leg1): e2 = (L2/O2)/(L1/O1) - 1. Leg 1 runs on pool_cheap for
+    direction 1 and on pool_expensive for direction 2."""
+    if not (row.get("onchain_ok") and row.get("local_at_onchain_point_ok")):
+        return []
+    L1, O1 = _num(row.get("local_at_onchain_leg1_out")), _num(row.get("onchain_leg1_out"))
+    L2, O2 = _num(row.get("local_at_onchain_leg2_out")), _num(row.get("onchain_leg2_out"))
+    if not (L1 and O1 and L2 and O2) or L1 <= 0 or O1 <= 0 or O2 <= 0:
+        return []
+    d = row.get("onchain_direction")
+    if d not in (1, 2):
+        return []
+    p_cheap, p_exp = row.get("pool_cheap"), row.get("pool_expensive")
+    if not p_cheap or not p_exp:
+        return []
+    p1, p2 = (p_cheap, p_exp) if d == 1 else (p_exp, p_cheap)
+    r1 = L1 / O1
+    return [(str(p1).lower(), (r1 - 1.0) * 1e4), (str(p2).lower(), ((L2 / O2) / r1 - 1.0) * 1e4)]
+
+
+def compute_pool_bias(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """R20-LQ2: per-pool constant-bias table. Each audited row contributes one error per leg to that leg's
+    pool; per pool: rows, median, std. Computed on CLEAN rows when the file carries the later-swap flags (so
+    same-block noise does not mask a constant offset), else on all rows. `flagged` = |median| > 1 bps."""
+    has_flags = any(("later_same_block_swap_cheap" in r or "later_same_block_swap_expensive" in r) for r in rows)
+    basis = "clean" if has_flags else "all"
+    per_pool: Dict[str, List[float]] = {}
+    for r in rows:
+        if has_flags and not is_clean_row(r):
+            continue
+        for pool, e in _leg_errors_bps(r):
+            per_pool.setdefault(pool, []).append(e)
+    table = []
+    for pool, vals in per_pool.items():
+        med = statistics.median(vals)
+        std = statistics.stdev(vals) if len(vals) > 1 else 0.0
+        table.append({"pool": pool, "rows": len(vals), "median_bps": round(med, 4), "std_bps": round(std, 4)})
+    table.sort(key=lambda t: -abs(t["median_bps"]))
+    return {
+        "basis": basis, "flag_threshold_bps": CLEAN_BIAS_FLAG_BPS, "pools_measured": len(table),
+        "flagged": [t for t in table if abs(t["median_bps"]) > CLEAN_BIAS_FLAG_BPS],
+        "pools": table,
+    }
+
+
 def _pct(values: Sequence[float], p: float) -> Optional[float]:
     return compute_percentiles(values, [p])[p] if values else None
 
@@ -123,8 +205,14 @@ def parse_audit_file(
     m_bps: float = 0.0,
     min_net_profit_usd: float = 0.0,
     total_signals: Optional[int] = None,
+    unsupported_v3: Optional[UnsupportedV3Variants] = None,
 ) -> Dict[str, Any]:
     """Reads local_audit.jsonl and computes stratified evaluation metrics.
+
+    R20-LQ2: G2 is judged on clean rows (see module docstring); `unsupported_v3` (optional, the static
+    config/unsupported_v3_variants.toml) re-labels OLD rows that failed slot0 on a listed pool as
+    UNSUPPORTED_V3_VARIANT so a pre-LQ2 file can be re-scored; G3 additionally reports n de-duplicated by
+    (block, pool_cheap, pool_expensive).
 
     Denominators (per stratum, all explicit in the output): rows = every audit
     row (= every signal that was really quoted on-chain, ok or not);
@@ -141,6 +229,7 @@ def parse_audit_file(
     records_by_stratum: Dict[str, List[Dict[str, Any]]] = {"ALL": [], "hooked": [], "ex_hook": []}
     total_lines = 0
     bad_lines = 0
+    reclassified = 0
     with open(file_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -155,6 +244,8 @@ def parse_audit_file(
                 bad_lines += 1
                 continue
             total_lines += 1
+            if unsupported_v3 is not None and _reclassify_unsupported_v3(rec, unsupported_v3):
+                reclassified += 1
             records_by_stratum["ALL"].append(rec)
             records_by_stratum["hooked" if rec.get("is_hooked") else "ex_hook"].append(rec)
             ptype = str(rec.get("pool_type") or "unknown").lower()
@@ -165,6 +256,10 @@ def parse_audit_file(
         n_total = len(recs)
         delta_bps_vals: List[float] = []
         delta_usd_vals: List[float] = []
+        clean_bps_vals: List[float] = []  # R20-LQ2: delta rows with no later same-block swap on either leg
+        clean_usd_vals: List[float] = []
+        flagged_dirty_rows = unknown_rows = 0
+        pos_by_key: Dict[Tuple[Any, Any, Any], List[bool]] = {}  # R20-LQ2: (block, cheap, expensive) -> recalled?
         latency_vals: List[float] = []
         local_ok_rows = untrusted_rows = onchain_ok_rows = 0
         local_pass_count = 0
@@ -200,6 +295,15 @@ def parse_audit_file(
                     delta_bps_vals.append(dg_bps)
                 if dg_usd is not None:
                     delta_usd_vals.append(dg_usd)
+                if is_clean_row(r):
+                    if dg_bps is not None:
+                        clean_bps_vals.append(dg_bps)
+                    if dg_usd is not None:
+                        clean_usd_vals.append(dg_usd)
+                elif r.get("later_same_block_swap_cheap") is True or r.get("later_same_block_swap_expensive") is True:
+                    flagged_dirty_rows += 1
+                else:
+                    unknown_rows += 1
 
             passed, kind = local_decision(r, m_abs, m_bps, min_net_profit_usd)
             decision_counts[kind] = decision_counts.get(kind, 0) + 1
@@ -211,20 +315,31 @@ def parse_audit_file(
             if onc_ok and onchain_net is not None and onchain_net >= POSITIVE_NET_USD:
                 pos_samples += 1
                 pos_net_total += onchain_net
+                blk = r.get("onchain_block", r.get("signal_block"))
+                pos_by_key.setdefault((blk, r.get("pool_cheap"), r.get("pool_expensive")), []).append(bool(passed))
                 if passed:
                     pos_recalled += 1
                     pos_net_recalled += onchain_net
                     if kind == "positive":
                         pos_recalled_by_local += 1
 
-        bps99 = _pct(delta_bps_vals, 99.0)
+        bps99 = _pct(delta_bps_vals, 99.0)  # all rows: reference only (R20-LQ2)
         usd99 = _pct(delta_usd_vals, 99.0)
+        clean_bps99 = _pct(clean_bps_vals, 99.0)
+        clean_usd99 = _pct(clean_usd_vals, 99.0)
         lat99 = _pct(latency_vals, 99.0)
+        # R20-LQ2: positives de-duplicated by (block, pool pair); a key counts as recalled only if EVERY row of it was
+        dedup_n = len(pos_by_key)
+        dedup_k = sum(1 for v in pos_by_key.values() if all(v))
+        recall_dedup = (dedup_k / dedup_n) if dedup_n else None
+        wilson_dedup = compute_wilson_lower_bound(dedup_k, dedup_n) if dedup_n else None
         pass_rate = (local_pass_count / n_total) if n_total else None
         recall = (pos_recalled / pos_samples) if pos_samples else None
         wilson = compute_wilson_lower_bound(pos_recalled, pos_samples) if pos_samples else None
 
-        g2 = None if bps99 is None or usd99 is None else (bps99 <= 3.0 and usd99 <= 0.03)
+        # R20-LQ2: the verdict-driving G2 is the CLEAN one; the all-rows one is kept for reference
+        g2 = None if clean_bps99 is None or clean_usd99 is None else (clean_bps99 <= 3.0 and clean_usd99 <= 0.03)
+        g2_full = None if bps99 is None or usd99 is None else (bps99 <= 3.0 and usd99 <= 0.03)
         g3 = None if not pos_samples else (recall >= 0.95 and wilson >= 0.90)
         g6 = None if pass_rate is None else (pass_rate <= 0.08)
         g7 = None if lat99 is None else (lat99 <= 5.0)
@@ -276,12 +391,24 @@ def parse_audit_file(
             "delta_gross_bps_p90": _r(bps.get(90.0)),
             "delta_gross_bps_p99": _r(bps99),
             "delta_gross_usd_p99": _r(usd99),
+            # R20-LQ2: clean-row G2 basis (rows with neither leg followed by a same-block swap)
+            "delta_gross_clean_sample_count": len(clean_bps_vals),
+            "delta_gross_clean_bps_p99": _r(clean_bps99),
+            "delta_gross_clean_usd_p99": _r(clean_usd99),
+            "delta_rows_with_later_same_block_swap": flagged_dirty_rows,
+            "delta_rows_later_swap_unknown": unknown_rows,
+            "g2_full_sample_pass": g2_full,
             "pos_samples_n": pos_samples,
             "pos_recalled_k": pos_recalled,
             "pos_recalled_by_local_trusted_k": pos_recalled_by_local,
             "recall": _r(recall),
             "value_weighted_recall": _r(pos_net_recalled / pos_net_total) if pos_net_total > 0 else None,
             "wilson_95_lower": _r(wilson),
+            # R20-LQ2: G3 on positives de-duplicated by (block, pool_cheap, pool_expensive), shown beside the row-level one
+            "pos_samples_dedup_n": dedup_n,
+            "pos_recalled_dedup_k": dedup_k,
+            "recall_dedup": _r(recall_dedup),
+            "wilson_95_lower_dedup": _r(wilson_dedup),
             "pass_rate": _r(pass_rate),
             "local_pass_count": local_pass_count,
             "latency_ms_p50": _r(lat.get(50.0)),
@@ -289,6 +416,11 @@ def parse_audit_file(
             "g2_delta_gross_pass": g2,
             "g3_recall_pass": g3,
             "g6_pass_rate_pass": g6,
+            # R20-LQ2: informational -- G6 if the drop candidates (UNSUPPORTED_V2_FACTORY / V4_HOOKS_NONZERO /
+            # UNSUPPORTED_V3_VARIANT) were dropped, which is what --local-prescreen on does with them
+            "g6_if_drop_candidates_dropped_pass": (
+                None if not n_total
+                else ((local_pass_count - sum(drop_cand_counts.values())) / n_total) <= 0.08),
             "g7_latency_pass": g7,
             "verdict": verdict,
             "on_mode": {
@@ -318,6 +450,8 @@ def parse_audit_file(
         "positive_net_usd": POSITIVE_NET_USD,
         "reason_counts": strata_results["ALL"]["local_reason_counts"],
         "is_on_mode": is_on_mode,
+        "reclassified_unsupported_v3_rows": reclassified,
+        "pool_bias": compute_pool_bias(records_by_stratum["ALL"]),
         "strata": strata_results,
     }
 
@@ -343,7 +477,7 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         "",
         "| 门槛 | 指标 | 要求 |",
         "|---|---|---|",
-        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行) | p99 ≤ 3.0 bps 且 p99 ≤ $0.03 |",
+        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行)；**R20-LQ2: 判定只用 clean 行 = 两腿池在信号块内均无后续 swap**；全量口径 p99 仅作参考；无 clean 行 (如旧文件无该字段) = N/A，不算通过 | clean p99 ≤ 3.0 bps 且 clean p99 ≤ $0.03 |",
         "| **G3** | 链上净利 ≥ $0.10 召回率 | Recall ≥ 95.0%，Wilson 95% 下界 ≥ 90.0% |",
         "| **G6** | 放行率 (分母 = 全部审计行，不可信计放行) | Pass Rate ≤ 8.0% |",
         "| **G7** | 本地估算耗时 (仅 local_ok 行) | p99 ≤ 5.0 ms |",
@@ -351,8 +485,8 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         "",
         "## 2. 各层统计与判定结果 (Stratified Results)",
         "",
-        "| 分层 | 行数 | local_ok | 不可信 | 链上ok | Δ样本 | Δgross p50 (bps) | p99 (bps) | p99 ($) | 正样本 n | 召回率 | Wilson下界 | 放行率 | 耗时 p99 (ms) | 裁决 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 分层 | 行数 | local_ok | 不可信 | 链上ok | Δ样本(全量) | Δgross p50 (bps) | 全量 p99 (bps, 参考) | clean 样本 | **G2 clean p99 (bps)** | clean p99 ($) | 正样本 n | 召回率 | Wilson下界 | 放行率 | 耗时 p99 (ms) | 裁决 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     strata = report_data.get("strata", {})
     ordered_keys = ["ALL", "ex_hook", "hooked"] + sorted([k for k in strata if k not in ("ALL", "ex_hook", "hooked")])
@@ -368,7 +502,8 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         lines.append(
             f"| `{key}` | {d['rows']} | {d['local_ok_rows']} | {d['untrusted_rows']} | {d['onchain_ok_rows']} | "
             f"{d['delta_rows']} | {_fmt(s['delta_gross_bps_p50'], '.2f')} | {_fmt(s['delta_gross_bps_p99'], '.2f')} | "
-            f"{_fmt(s['delta_gross_usd_p99'], '.4f')} | {n_pos} | {recall_str} | {wilson_str} | {pass_str} | "
+            f"{s['delta_gross_clean_sample_count']} | {_fmt(s['delta_gross_clean_bps_p99'], '.2f')} | "
+            f"{_fmt(s['delta_gross_clean_usd_p99'], '.4f')} | {n_pos} | {recall_str} | {wilson_str} | {pass_str} | "
             f"{_fmt(s['latency_ms_p99'], '.2f')} | **{s['verdict']}** |"
         )
 
@@ -429,6 +564,47 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
             f"| `{key}` | {s['denominators']['rows']} | {s.get('drop_candidate_rows', 0)} | {detail} | "
             f"{s.get('drop_candidate_onchain_positive_rows', 0)} | {cur} | {alt} |"
         )
+    # R20-LQ2: G3 de-duplicated positives, G6 if-dropped, constant-bias pools
+    lines.extend([
+        "",
+        f"## {int(sec4) + 1}. 召回去重口径与放行率若丢弃 (R20-LQ2)",
+        "",
+        "G3 正样本 n 并列给出“按 (block, pool_cheap, pool_expensive) 去重”的口径 (一个 key 仅当其全部行都被放行才算召回)；"
+        "G6 若把丢弃候选 (含 `UNSUPPORTED_V3_VARIANT`) 全部丢弃的放行率仅作信息，门槛口径不变。",
+        "",
+        "| 分层 | 正样本 n (行) | 召回 | 正样本 n (去重) | 召回 (去重) | Wilson下界 (去重) | 放行率(若丢弃候选) | ≤8% |",
+        "|---|---|---|---|---|---|---|---|",
+    ])
+    for key in ordered_keys:
+        if key not in strata:
+            continue
+        s = strata[key]
+        rd = "N/A" if s["recall_dedup"] is None else f"{s['recall_dedup'] * 100:.1f}% ({s['pos_recalled_dedup_k']}/{s['pos_samples_dedup_n']})"
+        wd = "N/A" if s["wilson_95_lower_dedup"] is None else f"{s['wilson_95_lower_dedup'] * 100:.1f}%"
+        rr = "N/A" if s["recall"] is None else f"{s['recall'] * 100:.1f}% ({s['pos_recalled_k']}/{s['pos_samples_n']})"
+        alt_v = s.get("pass_rate_if_drop_candidates_dropped")
+        alt = "N/A" if alt_v is None else f"{alt_v * 100:.2f}%"
+        ok8 = {True: "是", False: "否", None: "N/A"}[s.get("g6_if_drop_candidates_dropped_pass")]
+        lines.append(f"| `{key}` | {s['pos_samples_n']} | {rr} | {s['pos_samples_dedup_n']} | {rd} | {wd} | {alt} | {ok8} |")
+    pb = report_data.get("pool_bias") or {}
+    lines.extend([
+        "",
+        f"## {int(sec4) + 2}. 按池恒定偏差 (R20-LQ2；每腿本地/链上输出误差，口径={pb.get('basis', 'N/A')})",
+        "",
+        f"基准 `{pb.get('basis', 'N/A')}`: clean = 仅用两腿均无同块后续 swap 的行；all = 文件无该字段，用全部行。"
+        f"测得 {pb.get('pools_measured', 0)} 个池，|中位数| > {CLEAN_BIAS_FLAG_BPS:g} bps 的池 {len(pb.get('flagged', []))} 个"
+        "(leg1: L1/O1-1；leg2: (L2/O2)/(L1/O1)-1)。",
+        "",
+        "| 池 | 行数 | 中位数 (bps) | std (bps) |",
+        "|---|---|---|---|",
+    ])
+    for t in pb.get("flagged", [])[:50]:
+        lines.append(f"| `{t['pool']}` | {t['rows']} | {t['median_bps']:.2f} | {t['std_bps']:.2f} |")
+    if not pb.get("flagged"):
+        lines.append("| - | - | - | - |")
+    if report_data.get("reclassified_unsupported_v3_rows"):
+        lines.extend(["", f"注: {report_data['reclassified_unsupported_v3_rows']} 行旧审计行 (SLOT0_CALL_FAILED) 按 "
+                      "config/unsupported_v3_variants.toml 重标为 `UNSUPPORTED_V3_VARIANT`。"])
     return "\n".join(lines) + "\n"
 
 
@@ -444,6 +620,10 @@ def main() -> int:
                         help="Baseline min net profit USD threshold (default: 0.0)")
     parser.add_argument("--total-signals", type=int, default=None,
                         help="Optional: stats.signals_detected of the session, to report the audited fraction")
+    parser.add_argument("--unsupported-v3-config", type=Path, nargs="?", const=None, default=False,
+                        help="R20-LQ2: re-label OLD rows (LOCAL_STATE_NOT_INITIALIZED:..SLOT0_CALL_FAILED) of pools in "
+                             "config/unsupported_v3_variants.toml as UNSUPPORTED_V3_VARIANT. Without a value uses the "
+                             "default config path. Omit the flag to analyse the file as recorded.")
     parser.add_argument("--out-md", type=Path, default=None,
                         help="Path to write Markdown analysis report")
     parser.add_argument("--out-json", type=Path, default=None,
@@ -452,12 +632,14 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
+        variants = None if args.unsupported_v3_config is False else load_unsupported_v3_variants(args.unsupported_v3_config)
         report_data = parse_audit_file(
             file_path=args.audit_file,
             m_abs=args.m_abs,
             m_bps=args.m_bps,
             min_net_profit_usd=args.min_net_profit_usd,
             total_signals=args.total_signals,
+            unsupported_v3=variants,
         )
     except Exception as e:
         sys.stderr.write(f"Error parsing audit file {args.audit_file}: {e}\n")

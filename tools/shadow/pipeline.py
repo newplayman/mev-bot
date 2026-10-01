@@ -669,6 +669,9 @@ class PipelineConfig:
     prescreen_holdout_pct: float = 2.0
     prescreen_drop_sample_pct: float = 10.0
     prescreen_seed: Optional[int] = None
+    # R20-LQ2: tools.shadow.unsupported_variants.UnsupportedV3Variants (static list, audit/on only);
+    # None = no V3 variant is ever classified UNSUPPORTED_V3_VARIANT.
+    unsupported_v3_variants: Optional[Any] = None
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -925,6 +928,12 @@ class LocalPrescreenStats:
     bootstrap_skipped_no_pinned_block: int = 0
     bootstrap_skipped_queue_full: int = 0
     bootstrap_jobs_pin_expired: int = 0
+    # R20-LQ2: pools skipped before any bootstrap request because they are listed UNSUPPORTED_V3_VARIANT
+    bootstrap_skipped_unsupported_v3_variant: int = 0
+    # R20-LQ2: V3 fee() reads at bootstrap install: answered / failed (registry fee kept) / answer != registry fee
+    v3_fee_reads_ok: int = 0
+    v3_fee_read_failures: int = 0
+    v3_fee_overrides: int = 0
     # R20-LBATCH: batched-request accounting (V3 aggregate3 sub-calls / V4 extsload slots)
     multicall_subcalls: int = 0
     multicall_subcall_failures: int = 0
@@ -1675,6 +1684,18 @@ class SignalPipeline:
         # eth_gasPrice calls, exactly the pre-R18-C4 call-count behavior,
         # rather than an immediate refresh at construction time.
         self._last_market_refs_refresh_monotonic: Optional[float] = time.monotonic()
+        # R20-LQ2: audit/on only -- the first market-refs refresh happens right at startup (not after a full
+        # interval) while base_fee_wei / eth_price_usd is still unknown, so the first 60 s of an audit session
+        # are not all MISSING_BASE_FEE (SQ5: 307 rows). Off mode keeps the seeded-to-now behaviour (its
+        # eth_gasPrice request timing is part of the pre-change snapshot); an explicitly supplied
+        # --base-fee-gwei / --eth-price-usd is also left to the normal 60 s cadence.
+        if (config.local_prescreen in ("audit", "on")
+                and (config.base_fee_wei is None or config.eth_price_usd is None)):
+            self._last_market_refs_refresh_monotonic = None
+        # R20-LQ2 (audit/on only, caller thread only): pool key -> the last few applied Swap/Sync positions
+        # (block, logIndex), to tell at audit-row time whether a pool saw a swap AFTER the signal's own log in
+        # the signal's block (the on-chain quote reads END-of-block state, the local estimate stops at the log).
+        self._swap_positions: Dict[str, Deque[Tuple[int, int]]] = {}
         # R19-RU (Q1 review of PR #65): construction-time anchor for
         # _maybe_check_eth_price_warmup_timeout -- see that method and
         # PipelineConfig.eth_price_warmup_timeout_seconds.
@@ -2860,6 +2881,8 @@ class SignalPipeline:
             return []
 
         self.stats.logs_applied += 1
+        if self._audit_mode or self._on_mode:
+            self._note_swap_position(updated.pool, updated.block_number, updated.log_index)  # R20-LQ2
         if self.stats.first_block is None or updated.block_number < self.stats.first_block:
             self.stats.first_block = updated.block_number
         if self.stats.last_block is None or updated.block_number > self.stats.last_block:
@@ -2900,6 +2923,36 @@ class SignalPipeline:
         self._maybe_check_eth_price_warmup_timeout()
         self._maybe_write_stats_snapshot()
         return orders
+
+    # ---- R20-LQ2: same-block later-swap tracking (audit/on only; caller thread only) ----
+
+    SWAP_POSITION_HISTORY = 16  # per pool: how many recent applied (block, logIndex) positions are kept
+
+    def _note_swap_position(self, pool: str, block: Optional[int], log_index: Optional[int]) -> None:
+        """Record the (block, logIndex) of a Swap/Sync log that was APPLIED to `pool`'s state."""
+        if block is None or log_index is None:
+            return
+        dq = self._swap_positions.get(pool)
+        if dq is None:
+            dq = self._swap_positions[pool] = deque(maxlen=self.SWAP_POSITION_HISTORY)
+        dq.append((int(block), int(log_index)))
+
+    def later_same_block_swap(self, pool: str, signal_block: Optional[int],
+                              signal_log_index: Optional[int]) -> Optional[bool]:
+        """True when `pool` was seen swapping in `signal_block` at a logIndex > the signal's own logIndex;
+        False when it was not; None when it cannot be told (no signal position, or the bounded history
+        no longer reaches back to `signal_block`)."""
+        if signal_block is None or signal_log_index is None:
+            return None
+        dq = self._swap_positions.get(pool)
+        if not dq:
+            return False
+        for blk, idx in dq:
+            if blk == signal_block and idx > signal_log_index:
+                return True
+        if len(dq) == dq.maxlen and dq[0][0] > signal_block:
+            return None  # history is full and starts after the signal block: older entries are gone
+        return False
 
     def _ensure_local_window(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> None:
         """R20-LPAUDIT: in audit mode this only ENQUEUES a background bootstrap
@@ -3002,6 +3055,11 @@ class SignalPipeline:
         key = canonical_pool_key(pool_meta.get("pool", ""))
         if not key:
             return "no_key"
+        # R20-LQ2: a listed non-standard V3 variant has no slot0(): never spend a bootstrap request on it.
+        variants = self.config.unsupported_v3_variants
+        if variants is not None and variants.match(pool_meta) is not None:
+            ps.bootstrap_skipped_unsupported_v3_variant += 1
+            return "unsupported_v3_variant"
         self._record_pool_signal_hit(key)  # R20-LBATCH
         if key in self._bootstrap_in_flight:
             return "in_flight"
@@ -3081,6 +3139,7 @@ class SignalPipeline:
                         half_width_words=self.config.local_state_half_width_words,
                         bootstrap_mode=self.config.local_bootstrap_mode,
                         multicall_max_subcalls=self.config.local_bootstrap_multicall_max_subcalls,
+                        read_v3_fee=True,  # R20-LQ2: fee() sub-call in V3 batch step 1 (audit/on workers only)
                     )
                     block_ref = hex(pinned)
                     fee_pips = int(meta.get("fee", 0))
@@ -3147,6 +3206,13 @@ class SignalPipeline:
                 store.windows[key] = win
                 ps.bootstrap_jobs_ok += 1
                 self._bootstrap_fail_until.pop(key, None)
+                if win.onchain_fee_attempted:  # R20-LQ2 (V3 batch bootstrap with fee() read)
+                    if win.onchain_fee_pips is None:
+                        ps.v3_fee_read_failures += 1  # registry fee stays in force
+                    else:
+                        ps.v3_fee_reads_ok += 1
+                        if win.onchain_fee_pips != win.fee_pips:
+                            ps.v3_fee_overrides += 1
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -3518,6 +3584,7 @@ class SignalPipeline:
                     self._count_prescreen_drop(
                         signal, meta_cheap, meta_expensive, local_prescreen_data, dec_reason,
                         lag_blocks_at_signal, lag_at_quote_gate, ru_degrade_level_at_detection,
+                        signal_log_index=signal_log_index,
                     )
                     return None
 
@@ -3808,6 +3875,7 @@ class SignalPipeline:
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
         local_prescreen_data: Optional[Dict[str, Any]], drop_reason: str,
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int], ru_degrade_level: int,
+        signal_log_index: Optional[int] = None,
     ) -> None:
         """R20-LPON: caller thread. Signal dropped by local prescreen."""
         self.stats.signals_dropped_local_prescreen += 1
@@ -3845,6 +3913,7 @@ class SignalPipeline:
                 self._write_local_audit_drop_row(
                     signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
                     local_prescreen_data=local_prescreen_data, drop_reason=drop_reason,
+                    signal_log_index=signal_log_index,
                 )
 
     def _enqueue_priority(self, job: "_QuoteJob") -> bool:
@@ -3948,6 +4017,7 @@ class SignalPipeline:
             base_fee_wei=self.config.base_fee_wei, median_gas_used=self.config.median_gas_used,
             min_net_profit_usd=self.config.min_net_profit_usd,
             prune_directions=self.config.local_prescreen_prune_directions,
+            unsupported_v3_variants=self.config.unsupported_v3_variants,  # R20-LQ2
         )
         data = res.to_dict()
         # Bootstrap (first use / failed) AND age-based refresh, both enqueue-only.
@@ -4019,7 +4089,14 @@ class SignalPipeline:
             "prescreen_holdout_pct": self.config.prescreen_holdout_pct,
             "prescreen_drop_sample_pct": self.config.prescreen_drop_sample_pct,
             "prescreen_seed": self.config.prescreen_seed,
+            # R20-LQ2
+            "unsupported_v3_variants": (
+                None if self.config.unsupported_v3_variants is None else {
+                    "factories": len(self.config.unsupported_v3_variants.factories),
+                    "pools": len(self.config.unsupported_v3_variants.pools),
+                }),
         }
+        d["swap_position_pools_tracked"] = len(self._swap_positions)  # R20-LQ2
         d["mode"] = self.config.local_prescreen
         d["signals_dropped_local_prescreen"] = self.stats.signals_dropped_local_prescreen
         d["signals_dropped_local_prescreen_by_type"] = dict(self.stats.signals_dropped_local_prescreen_by_type)
@@ -4120,12 +4197,38 @@ class SignalPipeline:
                 if onchain_size_usd and onchain_size_usd > 0:
                     delta_gross_bps = delta_gross_usd / onchain_size_usd * 10000.0
 
+        # R20-LQ2: per-leg detail at the on-chain (dir, size) point (else at the local best point; `leg_info_point`
+        # says which): ticks crossed and the fee_pips the local math really used (None = unavailable / V2 ticks).
+        grid_leg_info = ldata.get("grid_leg_info") or {}
+        leg_info_point: Optional[str] = None
+        leg_info: Dict[str, Any] = {}
+        if pt_reason == "OK" and (onchain_dir, onchain_size) in grid_leg_info:
+            leg_info, leg_info_point = grid_leg_info[(onchain_dir, onchain_size)], "onchain"
+        elif ldata.get("best_dir") is not None and (ldata.get("best_dir"), ldata.get("best_size")) in grid_leg_info:
+            leg_info = grid_leg_info[(ldata.get("best_dir"), ldata.get("best_size"))]
+            leg_info_point = "local_best"
+        sig_li = re.get("signal_log_index")
+        if not isinstance(sig_li, int):
+            sig_li = None
+
         local_size_usd = ldata.get("best_size_usd")
         row = {
             "signal_key": signal_key,
             "pool_cheap": sig.pool_cheap, "pool_expensive": sig.pool_expensive,
             "pool_type": f"{venue_c}/{venue_e}", "venue_cheap": venue_c, "venue_expensive": venue_e,
             "is_hooked": is_hooked,
+            # R20-LQ2: the signal's own (block, logIndex) and whether, by the time this row is written, either leg's pool
+            # was seen swapping LATER in that same block (None = cannot tell). On-chain quotes read END-of-block
+            # state, the local estimate stops at the signal log: such rows carry non-model error (SQ5 section 1).
+            "signal_block": sig.block_number, "signal_log_index": sig_li,
+            "later_same_block_swap_cheap": self.later_same_block_swap(sig.pool_cheap, sig.block_number, sig_li),
+            "later_same_block_swap_expensive": self.later_same_block_swap(sig.pool_expensive, sig.block_number, sig_li),
+            "ticks_crossed_leg1": leg_info.get("ticks_crossed_leg1"),
+            "ticks_crossed_leg2": leg_info.get("ticks_crossed_leg2"),
+            "fee_pips_leg1": leg_info.get("fee_pips_leg1"), "fee_pips_leg2": leg_info.get("fee_pips_leg2"),
+            "leg_info_point": leg_info_point,
+            "window_n_ticks_cheap": ldata.get("window_n_ticks_cheap"),
+            "window_n_ticks_expensive": ldata.get("window_n_ticks_expensive"),
             "local_ok": bool(ldata.get("ok")), "local_reason": ldata.get("reason", ""),
             "local_latency_ms": ldata.get("latency_ms", 0.0),
             "estimate_cpu_ms": ldata.get("estimate_cpu_ms"),
@@ -4175,6 +4278,7 @@ class SignalPipeline:
         meta_expensive: Dict[str, Any],
         local_prescreen_data: Optional[Dict[str, Any]],
         drop_reason: str,
+        signal_log_index: Optional[int] = None,
     ) -> None:
         """R20-LPON: sample a dropped signal into local_audit.jsonl with decision=drop."""
         if self._local_audit_writer is None:
@@ -4193,6 +4297,14 @@ class SignalPipeline:
             "pool_cheap": signal.pool_cheap, "pool_expensive": signal.pool_expensive,
             "pool_type": f"{venue_c}/{venue_e}", "venue_cheap": venue_c, "venue_expensive": venue_e,
             "is_hooked": is_hooked,
+            # R20-LQ2: a dropped signal is never quoted on-chain, so there is nothing to compare: later-swap flags None
+            "signal_block": signal.block_number,
+            "signal_log_index": signal_log_index if isinstance(signal_log_index, int) else None,
+            "later_same_block_swap_cheap": None, "later_same_block_swap_expensive": None,
+            "ticks_crossed_leg1": None, "ticks_crossed_leg2": None,
+            "fee_pips_leg1": None, "fee_pips_leg2": None, "leg_info_point": None,
+            "window_n_ticks_cheap": ldata.get("window_n_ticks_cheap"),
+            "window_n_ticks_expensive": ldata.get("window_n_ticks_expensive"),
             "local_ok": bool(ldata.get("ok")), "local_reason": ldata.get("reason", ""),
             "local_latency_ms": ldata.get("latency_ms", 0.0),
             "estimate_cpu_ms": ldata.get("estimate_cpu_ms"),

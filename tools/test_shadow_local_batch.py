@@ -706,7 +706,9 @@ def test_pipeline_batch_bootstrap_three_requests_one_pinned_block_and_summary(tm
     summ = p._local_prescreen_summary()
     assert summ["bootstrap_mode"] == "batch" and summ["config"]["bootstrap_mode"] == "batch"
     assert summ["bootstrap_job_requests_p50"] == summ["bootstrap_job_requests_p99"] == 3
-    assert summ["multicall_subcalls_total"] == 3 + 17 + 7 and summ["multicall_subcall_failures_total"] == 0
+    # R20-LQ2: +1 = the fee() sub-call the audit/on bootstrap worker adds to V3 step 1 (the fake chain has no fee()
+    # model, so it fails; that failure is accounted separately and stays out of multicall_subcall_failures).
+    assert summ["multicall_subcalls_total"] == 3 + 17 + 7 + 1 and summ["multicall_subcall_failures_total"] == 0
     # an empty-window pool needs just 2 requests -> p50 2/3, p99 3
     assert p._request_window_async(_v3_meta(POOL_V3C), 150) == "queued"
     assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 2)
@@ -735,7 +737,7 @@ def test_pipeline_batch_v4_and_failed_subcalls_counted(tmp_path):
     assert p._bootstrap_fail_until[POOL_V3] > time.monotonic()
     summ = p._local_prescreen_summary()
     assert summ["multicall_subcall_failures_total"] == 1
-    assert summ["multicall_subcalls_total"] == (2 + 17 + len(ticks)) + 3
+    assert summ["multicall_subcalls_total"] == (2 + 17 + len(ticks)) + 3 + 1  # R20-LQ2: +1 fee() sub-call (V3 step 1)
     assert {r["ref"] for r in chain.requests} == {hex(200)}
     _close(p)
 

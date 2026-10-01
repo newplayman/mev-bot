@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 #   V4_HOOKS_NONZERO: hooked V4 pools; all 972 on-chain-ok SQ1 rows had net < 0.
 # Existing reason strings are unchanged; analysis still counts these rows as PASS in the
 # G6 pass rate (the judging criterion is unchanged) and reports them as a separate layer.
-DROP_CANDIDATE_REASON_PREFIXES = ("UNSUPPORTED_V2_FACTORY", "V4_HOOKS_NONZERO")
+#   UNSUPPORTED_V3_VARIANT (R20-LQ2): a V3-style pool of a hand-listed factory/pool that has no
+#     slot0() (config/unsupported_v3_variants.toml; SQ5: 630/630 bootstrap failures, zero positives).
+DROP_CANDIDATE_REASON_PREFIXES = ("UNSUPPORTED_V2_FACTORY", "V4_HOOKS_NONZERO", "UNSUPPORTED_V3_VARIANT")
 
 
 def is_drop_candidate_reason(reason: object) -> bool:

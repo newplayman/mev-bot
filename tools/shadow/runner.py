@@ -80,6 +80,9 @@ from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
 from tools.shadow.seq_feed import FeedFrameRecorder, OffsetChecker, SeqFeedClient  # noqa: E402
 from tools.shadow.ws_feed import DEFAULT_MAX_TOPICS_PER_FILTER, WsFeedRunner, build_v4_poolid_filters  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
+from tools.shadow.unsupported_variants import (  # noqa: E402
+    DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH, load_unsupported_v3_variants,
+)
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
 # R19-RU: split V2/V3 (filtered by pool ADDRESS) from V4 (filtered by the
@@ -255,6 +258,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LPON: percentage of dropped signals to record in local_audit.jsonl. Default 10.0.")
     p.add_argument("--prescreen-seed", type=int, default=None,
                     help="R20-LPON: optional random seed for holdout and drop sampling reproducibility.")
+    p.add_argument("--unsupported-v3-variants-file", type=Path, default=DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH,
+                    help="R20-LQ2 (audit/on only): TOML list of non-standard V3 variants (factories/pools) that get "
+                         "reason UNSUPPORTED_V3_VARIANT (a drop candidate) and are never bootstrapped. Default "
+                         "config/unsupported_v3_variants.toml. Hand-maintained; never fed by runtime failures.")
     p.add_argument("--local-prescreen-prune-directions", action="store_true", default=False,
                     help="R20-LQFIX (audit only): skip estimating a direction whose fee-adjusted mid-price round "
                          "trip loses more than 50 bps (at least one direction is always evaluated). Default off: "
@@ -580,6 +587,11 @@ def main() -> None:
     # runs), not just "local"/"local+verify" as before this task. Zero-RPC,
     # local file read.
     v2_fee_table = load_v2_fee_table()
+    # R20-LQ2: static V3-variant drop list (audit/on only; off mode never reads it).
+    unsupported_v3_variants = (
+        load_unsupported_v3_variants(args.unsupported_v3_variants_file)
+        if args.local_prescreen in ("audit", "on") else None
+    )
     median_gas_used, gas_source = load_default_gas_estimate()
     print(f"[*] gas_source={gas_source}")
 
@@ -620,6 +632,7 @@ def main() -> None:
         prescreen_holdout_pct=args.prescreen_holdout_pct,
         prescreen_drop_sample_pct=args.prescreen_drop_sample_pct,
         prescreen_seed=args.prescreen_seed,
+        unsupported_v3_variants=unsupported_v3_variants,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,

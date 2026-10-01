@@ -110,6 +110,7 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 # here for the FIRST time in this repo -- deliverable 3's byte-for-byte
 # replay against real executions is what actually confirms them; if it does
 # not, this offset table is the first thing to revisit.
+PIPS_DENOMINATOR_V3 = 1_000_000  # a V3 fee() answer must be < 100% (R20-LQ2 sanity bound)
 V4_POOLS_BASE_SLOT = 6
 V4_TICKS_OFFSET = 4
 V4_TICK_BITMAP_OFFSET = 5
@@ -182,6 +183,7 @@ SEL_LIQUIDITY = compute_selector("liquidity()")
 SEL_TICK_BITMAP = compute_selector("tickBitmap(int16)")
 SEL_TICKS = compute_selector("ticks(int24)")
 SEL_TICK_SPACING = compute_selector("tickSpacing()")
+SEL_FEE = compute_selector("fee()")  # R20-LQ2: V3 pool's actual swap fee (pips)
 SEL_EXTSLOAD = compute_selector("extsload(bytes32)")
 # R20-LBATCH: batched bootstrap reads. Multicall3 is deployed at the canonical address on
 # RH chain (eth_getCode non-empty, verified 2026-10-01); V4 PoolManager natively has
@@ -367,6 +369,11 @@ class LocalTickWindow:
     # per-direction swapFee is computed in local_quote.v4_effective_fee_pips.
     v4_protocol_fee: Optional[int] = None
     v4_lp_fee: Optional[int] = None
+    # R20-LQ2: V3 actual swap fee (pips) read via fee() in the batch bootstrap step 1 (allowFailure).
+    # None = not read (feature off / legacy bootstrap) OR the sub-call failed -> the registry `fee_pips`
+    # stays in force. When not None, local quoting of this V3 pool uses it instead of the registry fee.
+    onchain_fee_pips: Optional[int] = None
+    onchain_fee_attempted: bool = False
 
 
 class LocalStateStore:
@@ -379,6 +386,7 @@ class LocalStateStore:
     def __init__(
         self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8,
         bootstrap_mode: str = "legacy", multicall_max_subcalls: int = DEFAULT_MULTICALL_MAX_SUBCALLS,
+        read_v3_fee: bool = False,
     ) -> None:
         self.windows: Dict[str, LocalTickWindow] = {}
         self.refresh_interval_seconds = refresh_interval_seconds
@@ -390,6 +398,10 @@ class LocalStateStore:
             raise ValueError(f"bootstrap_mode must be one of {BOOTSTRAP_MODES}, got {bootstrap_mode!r}")
         self.bootstrap_mode = bootstrap_mode
         self.multicall_max_subcalls = max(1, int(multicall_max_subcalls))
+        # R20-LQ2: batch mode only; adds a fee() sub-call (allowFailure) to V3 step 1. Default False =
+        # byte-identical requests to before (off mode / --quote-mode local never enable it).
+        self.read_v3_fee = bool(read_v3_fee)
+        self.fee_subcall_failures = 0  # fee() sub-calls that failed (NOT counted in multicall_subcall_failures)
         # R20-LBATCH: sub-calls (V3) / storage slots (V4) submitted in batched requests, those that
         # came back success=false (V3 only), and batched requests that failed as a whole (RPC error).
         self.multicall_subcalls = 0
@@ -805,11 +817,28 @@ class LocalStateStore:
             calls1.append((pool_addr, bytes.fromhex(SEL_TICK_SPACING[2:])))
         calls1.append((pool_addr, bytes.fromhex(SEL_SLOT0[2:])))
         calls1.append((pool_addr, bytes.fromhex(SEL_LIQUIDITY[2:])))
+        if self.read_v3_fee:
+            calls1.append((pool_addr, bytes.fromhex(SEL_FEE[2:])))  # R20-LQ2: last, so existing indices hold
         res1, err1 = self._multicall3(client, calls1, block_ref)
         if res1 is None:
             if tick_spacing is None:
                 return fail("TICKSPACING_CALL_FAILED" + (f": {err1}" if err1 else ""), 1)
             return fail("SLOT0_CALL_FAILED" + (f": {err1}" if err1 else ""), tick_spacing)
+        # R20-LQ2: fee() is best-effort. A failed / short / out-of-range answer keeps the registry fee and
+        # never fails the window; its failure is counted apart from the slot0/tick sub-call failures.
+        onchain_fee: Optional[int] = None
+        if self.read_v3_fee:
+            fee_ok, fee_rd = res1[len(calls1) - 1]
+            fee_raw = _sub_hex(fee_ok, fee_rd)
+            if fee_raw is not None and len(fee_raw) >= 2 + 64:
+                fv = int(fee_raw[:66], 16)
+                if 0 <= fv < PIPS_DENOMINATOR_V3:
+                    onchain_fee = fv
+            if onchain_fee is None:
+                self.fee_subcall_failures += 1
+                if not fee_ok:
+                    self.multicall_subcall_failures -= 1  # parse() counted it; keep that counter about slot0/ticks
+
         k = 0
         if tick_spacing is None:
             ts_ok, ts_rd = res1[0]
@@ -848,6 +877,7 @@ class LocalStateStore:
             last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
             init_reason=init_reason, sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
             bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block,
+            onchain_fee_pips=onchain_fee, onchain_fee_attempted=self.read_v3_fee,
         )
         self.windows[pool_addr] = win
         return win

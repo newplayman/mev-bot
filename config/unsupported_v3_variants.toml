@@ -1,0 +1,39 @@
+# config/unsupported_v3_variants.toml -- R20-LQ2: V3-style variants the local prescreen cannot model.
+#
+# A pool matching this list gets the local reason code
+#   UNSUPPORTED_V3_VARIANT:{side}:{factory or pool}
+# which is a DROP candidate (tools/shadow/local_audit.py::DROP_CANDIDATE_REASON_PREFIXES):
+# --local-prescreen on drops the signal (subject to the holdout sample, like
+# UNSUPPORTED_V2_FACTORY), audit only records the reason. A listed pool is never bootstrapped
+# (no eth_call spent on it).
+#
+# SOURCE: SQ5 residual analysis (analysis/LOCAL_QUOTE_RESIDUALS_SQ5_CN.md section 2) -- 7 V3 pools
+# of 2 factories failed slot0() on 630/630 audit rows, never initialised, local_ok = 0 rows. The
+# orchestrator then confirmed live on RH (chainId 0x1237) that pool 0x7a35168956f129c032ec035cc47383a605a71df0
+# answers none of slot0() / globalState() / fee() / factory() / tickSpacing() (execution reverted, bytecode
+# present) => a NON-standard V3 variant. On-chain quoting of these pools works (the quoter has an
+# algebraSwapCallback), so the audit keeps quoting them on-chain.
+#
+# RULES: entries are added BY HAND after a probe confirms the variant. The runtime must NEVER add a
+# pool here because a bootstrap failed (one transient multicall failure must not become a permanent drop).
+# 0x7a35... is the largest WETH/USDG non-Uniswap pool: if a positive sample ever shows up on it, write an adapter
+# instead of keeping it dropped. Keep a low-frequency on-chain spot check on dropped pools (the holdout does).
+
+# Factory addresses (lower-case). Full addresses from tools/fixtures/incmkt/pool_registry.json (field `factory`).
+factories = [
+    "0x16494a80e08bcb9285d87b67149d7b01774d82f8",  # SQ5: 0x7a35.., 0x05e146.., 0x43343e.. (3/4 observed pools failed; 0x7eee24.. never tried)
+    "0xf03875b5ec5eac83cab83a6c2ab17844304aa7a0",  # SQ5: 0x49ffa9.., 0x3b337f.., 0x2cafc1.., 0xb56d39.. (4/4 observed pools failed)
+]
+
+# Explicit pools (lower-case) = the 7 SQ5 failing pools. Redundant with `factories` for the live
+# pipeline; also used by analyze_local_audit --unsupported-v3-config to re-label OLD audit rows
+# (whose reason is still LOCAL_STATE_NOT_INITIALIZED:..:SLOT0_CALL_FAILED) as UNSUPPORTED_V3_VARIANT.
+pools = [
+    "0x7a35168956f129c032ec035cc47383a605a71df0",
+    "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+    "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+    "0x3b337fcb8ad70e95c2948849900f5849456d1ff9",
+    "0x2cafc1776d2008ae76da819716f91fdc09bdb02a",
+    "0xb56d399c77bbb510568fa37bdbd6aa2aa3ebae7d",
+    "0x43343e5881c9382bbdc7b8fb44e837d7a6c254ad",
+]

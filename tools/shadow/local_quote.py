@@ -48,6 +48,7 @@ from tools.shadow.amm_math.tickmath import get_sqrt_ratio_at_tick  # noqa: E402
 from tools.shadow.amm_math.v2_math import V2FeeResolution, get_v2_amount_out, resolve_v2_fee  # noqa: E402
 from tools.shadow.local_state import LocalTickWindow, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, QuoteResult  # noqa: E402
+from tools.shadow.unsupported_variants import UnsupportedV3Variants, load_unsupported_v3_variants  # noqa: E402,F401
 
 # CONFIRMED against contracts/ExecSimArbV4.sol::executeArbMixed (coordinator
 # review follow-up, 2026-09-26): "Leg 1: swap tokenQuote -> tokenBase" is
@@ -283,8 +284,12 @@ def local_quote_two_leg(
     v2_fee_table: Optional[Dict[str, Any]] = None,
     tok_quote_decimals: int = 18,
     direction: int = 1,
+    leg_info: Optional[Dict[str, Any]] = None,
 ) -> Tuple[QuoteResult, float]:
     """
+    R20-LQ2: `leg_info` (optional out-dict, default None = nothing recorded, behaviour unchanged) receives
+    ticks_crossed_leg1/2 (None for a V2 leg) and fee_pips_leg1/2 (the fee the local math really used).
+
     state_cheap/state_expensive: tools.shadow.amm_state.PoolState for each
     pool (current reserves for V2, sqrtPriceX96/tick/liquidity for V3/V4).
     local_windows: LocalStateStore.windows -- required for any V3/V4 leg.
@@ -319,13 +324,20 @@ def local_quote_two_leg(
     else:
         return _fail(f"INVALID_DIRECTION:{direction}")
 
-    leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table)
+    info1: Optional[Dict[str, Any]] = {} if leg_info is not None else None
+    info2: Optional[Dict[str, Any]] = {} if leg_info is not None else None
+    leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table, info1)
     if not leg1.ok:
         return _fail(f"LEG1_{leg1.reason}")
 
-    leg2 = _quote_one_leg(meta2, state2, local_windows, tok_base, leg1.amount_out, v2_fee_table)
+    leg2 = _quote_one_leg(meta2, state2, local_windows, tok_base, leg1.amount_out, v2_fee_table, info2)
     if not leg2.ok:
         return _fail(f"LEG2_{leg2.reason}")
+    if leg_info is not None:
+        leg_info["ticks_crossed_leg1"] = info1.get("ticks_crossed") if info1 else None
+        leg_info["ticks_crossed_leg2"] = info2.get("ticks_crossed") if info2 else None
+        leg_info["fee_pips_leg1"] = info1.get("fee_pips") if info1 else None
+        leg_info["fee_pips_leg2"] = info2.get("fee_pips") if info2 else None
 
     gross_profit = leg2.amount_out - amount_in
     elapsed_ms = (time.perf_counter_ns() - t0) / 1e6
@@ -342,7 +354,10 @@ def local_quote_two_leg(
 def _quote_one_leg(
     pool_meta: Dict[str, Any], state: Any, local_windows: Dict[str, LocalTickWindow],
     token_in: str, amount_in: int, v2_fee_table: Optional[Dict[str, Any]],
+    info: Optional[Dict[str, Any]] = None,
 ) -> LocalLegResult:
+    """R20-LQ2: `info` (optional out-dict) gets `fee_pips` (the fee used; V2 converted to pips) and
+    `ticks_crossed` (V3/V4 only) when the leg ran."""
     is_v3 = bool(pool_meta.get("is_v3"))
     is_v4 = bool(pool_meta.get("is_v4"))
     # R20-LQFIX: normalise BOTH sides of the comparison (native ETH 0x0 -> WETH).
@@ -355,6 +370,8 @@ def _quote_one_leg(
             reserve_in, reserve_out = state.reserve0, state.reserve1
         else:
             reserve_in, reserve_out = state.reserve1, state.reserve0
+        if info is not None and fee.ok and fee.fee_denominator > 0:
+            info["fee_pips"] = int(round(fee.fee_numerator * PIPS_DENOMINATOR / fee.fee_denominator))
         return quote_leg_v2(reserve_in, reserve_out, amount_in, fee)
 
     pool_key = pool_meta.get("pool", "").lower()
@@ -372,13 +389,22 @@ def _quote_one_leg(
         fee_pips = fee_opt
     else:
         fee_pips = int(pool_meta.get("fee", 0))
+        # R20-LQ2: the pool's own fee() (read by the batch bootstrap, audit/on only) beats the registry fee.
+        onchain_fee = getattr(window, "onchain_fee_pips", None)
+        if onchain_fee is not None:
+            fee_pips = int(onchain_fee)
     tick_spacing = int(pool_meta.get("tickSpacing", 1) or 1)
 
-    return quote_leg_v3_v4(
+    res = quote_leg_v3_v4(
         sqrt_price_x96=state.sqrt_price_x96, tick=state.tick, liquidity=state.liquidity,
         fee_pips=fee_pips, tick_spacing=tick_spacing, window=window,
         zero_for_one=zero_for_one, amount_in=amount_in,
     )
+    if info is not None:
+        info["fee_pips"] = fee_pips
+        if res.ok:
+            info["ticks_crossed"] = res.ticks_crossed
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -580,6 +606,7 @@ UNTRUSTED_REASON_PREFIXES = (
     "V4_HOOKS_NONZERO", "UNVERIFIED_V2_FEE", "LOCAL_STATE_NOT_INITIALIZED", "MISSING_POOL_STATE",
     "MISSING_ETH_PRICE", "MISSING_BASE_FEE", "FLASHLOAN_CAP_TOO_LOW", "UNPRICED_TOKEN_PAIR",
     "NO_FEASIBLE_SIZE_FOUND", "MISSING_TICK_WINDOW", "UNSUPPORTED_V2_FACTORY",
+    "UNSUPPORTED_V3_VARIANT",  # R20-LQ2
 )
 
 # R20-LQFIX: the subset of untrusted reasons that is a *drop candidate* -- the signal
@@ -637,6 +664,11 @@ class LocalPrescreenResult:
     window_age_s_expensive: Optional[float] = None
     window_pinned_cheap: Optional[bool] = None
     window_pinned_expensive: Optional[bool] = None
+    # R20-LQ2: (direction, size) -> {ticks_crossed_leg1/2, fee_pips_leg1/2} for every OK grid point, and the
+    # number of initialized ticks in each pool's window (None for a V2 leg / no window).
+    grid_leg_info: Dict[Tuple[int, int], Dict[str, Any]] = field(default_factory=dict)
+    window_n_ticks_cheap: Optional[int] = None
+    window_n_ticks_expensive: Optional[int] = None
 
     @property
     def trusted(self) -> bool:
@@ -687,7 +719,8 @@ def _leg_fee_fraction(meta: Dict[str, Any], state: Any, win: Optional[LocalTickW
         fee, _src = v4_effective_fee_pips(meta, state, win, zfo)
         return None if fee is None else fee / PIPS_DENOMINATOR
     if meta.get("is_v3"):
-        return int(meta.get("fee", 0) or 0) / PIPS_DENOMINATOR
+        onchain_fee = getattr(win, "onchain_fee_pips", None)  # R20-LQ2
+        return (int(meta.get("fee", 0) or 0) if onchain_fee is None else int(onchain_fee)) / PIPS_DENOMINATOR
     fee = resolve_v2_fee(meta, fee_table=v2_fee_table)
     if not fee.ok or fee.fee_denominator <= 0:
         return None
@@ -731,6 +764,7 @@ def local_prescreen_estimate(
     median_gas_used: Optional[int] = None,
     min_net_profit_usd: float = 0.0,
     prune_directions: bool = False,
+    unsupported_v3_variants: Optional[UnsupportedV3Variants] = None,
 ) -> LocalPrescreenResult:
     """R20-LPAUDIT: pure-local 2-direction sizing & net-profit estimation for
     the prescreen audit. Zero RPC. Evaluates direction 1 (leg 1 on
@@ -781,6 +815,8 @@ def local_prescreen_estimate(
     win_e = local_windows.get(signal.pool_expensive.lower()) if (is_v3_e or is_v4_e) else None
     lrb_c, age_c, pin_c = _window_provenance(win_c)
     lrb_e, age_e, pin_e = _window_provenance(win_e)
+    nt_c = len(win_c.ticks) if win_c is not None else None  # R20-LQ2
+    nt_e = len(win_e.ticks) if win_e is not None else None
 
     def _fail(reason: str, tax_status: str = "UNKNOWN", grid: Optional[Dict] = None) -> LocalPrescreenResult:
         return LocalPrescreenResult(
@@ -789,6 +825,7 @@ def local_prescreen_estimate(
             window_last_refresh_block_cheap=lrb_c, window_last_refresh_block_expensive=lrb_e,
             window_age_s_cheap=age_c, window_age_s_expensive=age_e,
             window_pinned_cheap=pin_c, window_pinned_expensive=pin_e,
+            window_n_ticks_cheap=nt_c, window_n_ticks_expensive=nt_e,
         )
 
     if state_cheap is None or state_expensive is None:
@@ -810,6 +847,15 @@ def local_prescreen_estimate(
             if fee.ok and fee.fee_numerator <= 0 and not str(fee.source).startswith("v2_fee_table.toml"):
                 factory = str(meta.get("factory", "")).strip().lower() or "UNKNOWN"
                 return _fail(f"UNSUPPORTED_V2_FACTORY:{side}:{factory}:FEE0_NOT_IN_V2_FEE_TABLE")
+
+    # R20-LQ2: a V3-style pool of a hand-listed factory/pool that has no slot0() (config/
+    # unsupported_v3_variants.toml) is its own drop candidate, checked before the generic reasons so it is never
+    # masked by the other side. Static list only -- never fed by runtime failures.
+    if unsupported_v3_variants is not None:
+        for side, meta in (("cheap", pool_meta_cheap), ("expensive", pool_meta_expensive)):
+            hit = unsupported_v3_variants.match(meta)
+            if hit is not None:
+                return _fail(f"UNSUPPORTED_V3_VARIANT:{side}:{hit}")
 
     for side, meta, v3, v4 in (("cheap", pool_meta_cheap, is_v3_c, is_v4_c),
                                ("expensive", pool_meta_expensive, is_v3_e, is_v4_e)):
@@ -847,16 +893,20 @@ def local_prescreen_estimate(
         return _fail("FLASHLOAN_CAP_TOO_LOW", tax_status)
 
     grid_evals: Dict[Tuple[int, int], GridEval] = {}
+    grid_leg_info: Dict[Tuple[int, int], Dict[str, Any]] = {}
     fail_reasons: Dict[str, int] = {}
 
     def _two_leg(amount_in: int, dir_idx: int) -> QuoteResult:
+        info: Dict[str, Any] = {}
         q, _ = local_quote_two_leg(
             tok_quote=tok_quote, tok_base=tok_base, amount_in=amount_in,
             pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
             state_cheap=state_cheap, state_expensive=state_expensive,
             local_windows=local_windows, v2_fee_table=v2_fee_table,
-            tok_quote_decimals=decimals, direction=dir_idx,
+            tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,
         )
+        if q.ok:
+            grid_leg_info[(dir_idx, amount_in)] = info
         return q
 
     def _eval_dir(dir_idx: int):
@@ -928,6 +978,7 @@ def local_prescreen_estimate(
         window_last_refresh_block_cheap=lrb_c, window_last_refresh_block_expensive=lrb_e,
         window_age_s_cheap=age_c, window_age_s_expensive=age_e,
         window_pinned_cheap=pin_c, window_pinned_expensive=pin_e,
+        grid_leg_info=grid_leg_info, window_n_ticks_cheap=nt_c, window_n_ticks_expensive=nt_e,
     )
 
 
@@ -947,6 +998,8 @@ def prescreen_drop_bucket(reason: str) -> str:
     r = reason.removeprefix("HOLDOUT:")
     if "UNSUPPORTED_V2_FACTORY" in r:
         return "unsupported_factory"
+    if "UNSUPPORTED_V3_VARIANT" in r:  # R20-LQ2
+        return "unsupported_v3_variant"
     if "HOOKED" in r or "V4_HOOKS" in r:
         return "hooked"
     return "local_net"
@@ -994,7 +1047,7 @@ def prescreen_decide(
         r_str = str(getattr(res, "reason", "") if not isinstance(res, dict) else res.get("reason", ""))
 
         if not res_ok:
-            if r_str.startswith("UNSUPPORTED_V2_FACTORY"):
+            if r_str.startswith(("UNSUPPORTED_V2_FACTORY", "UNSUPPORTED_V3_VARIANT")):  # R20-LQ2: V3 variant = same drop semantics
                 cand_drop = True
                 drop_reason = f"DROP_CANDIDATE:{r_str}"
             elif r_str.startswith("V4_HOOKS_NONZERO"):
