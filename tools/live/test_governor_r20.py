@@ -295,3 +295,101 @@ def test_missing_required_limit_is_an_error_not_a_default(tmp_path: Path):
     )
     with pytest.raises(LimitsError, match="DOGE"):
         load_live_limits(unknown_asset, state_dir=tmp_path, allow_unapproved=True)
+
+
+# --------------------------------------------------------------------------- max_orders_total (canary / window)
+def test_max_orders_total_absent_unless_configured(tmp_path: Path):
+    d = Governor(make_cfg(tmp_path)).evaluate(Order(), "o")
+    assert "max_orders_total" not in d.checks
+
+
+def test_canary_allows_exactly_one_order_then_stops(tmp_path: Path):
+    gov = Governor(make_cfg(tmp_path, max_orders_total=1))
+    first = gov.evaluate(Order(), "a")
+    assert first.allowed and first.checks["max_orders_total"] is True
+    gov.reserve("a", 10**9, worst_loss_usd=0.1)
+    gov.reserve("a", 10**9, worst_loss_usd=0.1)  # re-reserving the same id is not a new order
+    assert gov.state.orders_total == 1
+    gov.record_outcome("a", "success", 0.1, 10**9)  # settled orders still count against the budget
+    second = gov.evaluate(Order(), "b")
+    assert second.allowed is False and second.stop is True and second.checks["max_orders_total"] is False
+    assert "ORDER_BUDGET_EXHAUSTED" in (second.stop_reason or "")
+
+
+def test_window_budget_of_20_and_persistence_across_restart_and_day_rollover(tmp_path: Path, monkeypatch):
+    cfg = make_cfg(tmp_path, max_orders_total=20, max_loss_usd_per_day=10**6)
+    gov = Governor(cfg)
+    for i in range(20):
+        assert gov.evaluate(Order(gas_cost_usd=0.0), f"w{i}").allowed, i
+        gov.reserve(f"w{i}", 10**9, worst_loss_usd=0.0)
+        gov.record_outcome(f"w{i}", "success", 0.0, 10**9)
+    assert gov.evaluate(Order(gas_cost_usd=0.0), "w20").allowed is False
+    restarted = Governor(cfg)
+    assert restarted.state.orders_total == 20 and restarted.evaluate(Order(gas_cost_usd=0.0), "w21").allowed is False
+    monkeypatch.setattr(governor_module, "get_current_utc_date", lambda: restarted.state.current_day + timedelta(days=1))
+    assert restarted.evaluate(Order(gas_cost_usd=0.0), "w22").allowed is False  # the budget is NOT a daily counter
+
+
+def test_old_state_files_without_orders_total_load_as_zero():
+    assert GovernorState.from_dict({"current_day": None}).orders_total == 0
+
+
+# --------------------------------------------------------------------------- conservative limits file
+CONSERVATIVE = DEFAULT_LIMITS_PATH.parent / "live_limits.conservative.toml"
+
+
+def test_conservative_file_is_unapproved_and_refused_by_default(tmp_path: Path):
+    text = CONSERVATIVE.read_text(encoding="utf-8")
+    assert "approved_by_user = false" in text
+    with pytest.raises(LimitsNotApproved):
+        load_live_limits(CONSERVATIVE, state_dir=tmp_path, stage="canary", eth_usd=2700.0)
+
+
+@pytest.mark.parametrize("stage,orders", [("canary", 1), ("window", 20)])
+def test_conservative_numbers_and_usd_conversion(tmp_path: Path, stage: str, orders: int):
+    lim = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage=stage, eth_usd=2700.0)
+    g = lim.governor
+    assert lim.approved is False and g.max_orders_total == orders
+    assert g.max_loss_usd_per_day == 5.0 and g.max_consecutive_failures == 3 and g.total_stop_loss_usd == 20.0
+    assert g.min_eoa_balance_wei == 500_000_000_000_000
+    caps = g.max_borrow_wei_per_trade_by_asset
+    assert caps[USDG_ADDR] == 300_000_000  # $300 at 1.0, 6 decimals
+    assert caps[WETH_ADDR] == 111_111_111_111_111_111  # floor(300 / 2700 x 1e18): rounded DOWN, never above $300
+    assert caps[WETH_ADDR] * 2700 <= 300 * 10**18
+    assert lim.plan.max_amount_in_by_asset == caps
+    assert g.live_trading_env_flag is False and g.live_trading_config_flag is False
+
+
+def test_weth_cap_tracks_the_eth_price(tmp_path: Path):
+    lo = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="window", eth_usd=1500.0)
+    hi = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="window", eth_usd=3000.0)
+    assert lo.governor.max_borrow_wei_per_trade_by_asset[WETH_ADDR] == 2 * hi.governor.max_borrow_wei_per_trade_by_asset[WETH_ADDR]
+    stable = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="window", eth_usd=2700.0, stable_usd=0.5)
+    assert stable.governor.max_borrow_wei_per_trade_by_asset[USDG_ADDR] == 600_000_000
+
+
+def test_usd_cap_without_eth_price_and_stage_misuse_fail_closed(tmp_path: Path):
+    with pytest.raises(LimitsError, match="eth_usd"):
+        load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="canary")
+    with pytest.raises(LimitsError, match="stage"):
+        load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, eth_usd=2700.0)
+    with pytest.raises(LimitsError, match="stage"):
+        load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="nope", eth_usd=2700.0)
+    with pytest.raises(LimitsError, match="no \\[stages\\]"):
+        load_live_limits(DEFAULT_LIMITS_PATH, state_dir=tmp_path, allow_unapproved=True, stage="canary")
+    both = tmp_path / "both.toml"
+    both.write_text(CONSERVATIVE.read_text(encoding="utf-8").replace(
+        "max_borrow_usd_per_trade = 300.0", "max_borrow_usd_per_trade = 300.0\nmax_borrow_wei_per_trade = { USDG = 1 }"))
+    with pytest.raises(LimitsError, match="exactly one"):
+        load_live_limits(both, state_dir=tmp_path, allow_unapproved=True, stage="canary", eth_usd=2700.0)
+
+
+def test_canary_governor_built_from_the_conservative_file_stops_after_one_order(tmp_path: Path):
+    lim = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="canary", eth_usd=2700.0,
+                           live_trading_env_flag=True, live_trading_config_flag=True)
+    gov = Governor(lim.governor)
+    order = Order(flashloan_amount_wei=100_000_000, gas_cost_usd=0.05)
+    assert gov.evaluate(order, "c1", eoa_balance_wei=10**16).allowed
+    gov.reserve("c1", 10**12, worst_loss_usd=0.05)
+    assert gov.evaluate(order, "c2", eoa_balance_wei=10**16).stop is True
+    assert gov.evaluate(Order(flashloan_amount_wei=300_000_001, gas_cost_usd=0.0), "c3", eoa_balance_wei=10**16).checks["max_borrow_per_trade"] is False

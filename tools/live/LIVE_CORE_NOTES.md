@@ -7,7 +7,7 @@ Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending 
 | A2 plan builder | `live_plan.py` | `minProfit` is a GROSS-profit floor `ceil((gas_est x buffer + tax + target_net)/quote_usd x 10^dec)` (Decimal, rounds up); `maxBlockNumber = l2_head_at_signing + slack`, `deadline = now + slack`; refuses with a stable reason code instead of raising; self-checks the calldata through the independent decoder. |
 | A3 health | `plan_health.py` | zero-RPC report: decode OK-rate, old-basis `minProfit < gas` share, new-basis plannable share + first-refusal reasons, maxBlock slack distribution. |
 | A7 ledger | `receipt_ledger.py` | durable `order_id <-> tx_hash <-> nonce <-> reservation` (fsync'd JSONL + atomic snapshot, torn tail repaired, mid-log corruption fail-closed); receipt -> `Governor.record_outcome`; a late/duplicate receipt is an alert, never a rewrite. |
-| A8 governor | `governor.py`, `limits.py`, `config/live_limits.placeholder.toml` | see GOVERNOR_NOTES.md "R20-LIVE". Limits are read from a file; the repo holds only UNAPPROVED placeholders. |
+| A8 governor | `governor.py`, `limits.py`, `tax_gate.py`, `config/live_limits.{placeholder,conservative}.toml` | see GOVERNOR_NOTES.md "R20-LIVE". Limits are read from a file; the repo holds only UNAPPROVED placeholders. |
 | A9 drills | `drills.py` | kill file, 3-failure breaker, `kill -9` restart, STATE_CORRUPT, probe-receipt accounting; fake submitter / fake receipts only. |
 
 ## Design choices worth a second look
@@ -19,8 +19,17 @@ Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending 
   `Governor.pending_orders` (TTL expiry, or a crash between `record_outcome` and the ledger commit) is closed as
   `governor_settled`; a receipt arriving afterwards is a `late_receipt` and is never booked a second time
   (`record_outcome` on an unknown reservation WOULD charge the gas again).
-- Token whitelist applies to tokenQuote AND tokenBase (WETH, USDG + caller-supplied extras). On S4r this refuses
-  every order whose base token is a tokenized stock; widen via `LivePlanConfig.extra_tokens` only deliberately.
+- tokenQuote is whitelisted (WETH, USDG by default; `LivePlanConfig.quote_tokens`). tokenBase is NOT whitelisted:
+  it must pass `tax_gate.py` -- for EVERY pool leg the persistent tax cache (`rh_tax_probe_cache.json`) must hold a
+  fresh (<= the cache's own 24h TTL), rule_version-matching, status OK entry with deficit_bps == 0. Codes:
+  `PLAN_TAX_UNKNOWN` (no cache / no entry / failed status / no deficit / rule mismatch), `PLAN_TAX_STALE`
+  (older than TTL or timestamped in the future), `PLAN_TAX_NONZERO`; precedence NONZERO > UNKNOWN > STALE.
+  Lookup keys come from the shadow package's own read-only recipient resolver (live -> shadow import only).
+  `require_base_tax_clear=False` exists solely for plan_health's "profit gate in isolation" pass.
+- Limits: `config/live_limits.conservative.toml` (tier chosen by the user, still `approved_by_user=false` until the
+  orchestrator confirms each number). The per-trade borrow cap is stated in USD and converted by the loader at load
+  time (rounded down; WETH at the runner's `eth_usd`, stables at `stable_usd`=1.0). Stages `canary` (1 order) and
+  `window` (20 orders) set `GovernorConfig.max_orders_total`, counted at `reserve()`, persisted, never reset daily.
 - `gas_limit_est` default 1,000,000 is a conservative placeholder; our own contract's gas is unmeasured until the
   R2 `estimateGas` step.
 
@@ -38,3 +47,5 @@ and restores the file.
 | M5 | order<->tx mapping not persisted (a: no log/snapshot, b: bind_tx not logged) | test_receipt_ledger::test_mapping_survives_restart_before_any_snapshot, test_drills crash drills (+10/+11) |
 | M6 | Governor lock removed | test_governor_r20::test_state_touching_methods_hold_the_lock |
 | M7-M18 | hooked V4 allowed, minProfit rounds down, token whitelist off, baseline unwired, EOA floor off, tz unwired, self-check off, L1 gas double-counted, Algebra allowed, amount cap off, ledger sync off, torn tail not truncated | one or more dedicated tests each |
+| T1-T6 | tax gate: UNKNOWN passes (missing entry / cache None / failed status), STALE passes, NONZERO passes, only first leg checked, rule_version ignored, gate not wired | dedicated tests in test_live_plan / test_plan_health |
+| O1-O4 | order budget never trips / not counted at reserve, USD cap rounds up, WETH cap not converted at eth_usd | test_governor_r20 |

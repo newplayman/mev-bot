@@ -33,6 +33,7 @@ import tomllib
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, Mapping, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -49,6 +50,7 @@ from tools.live.arbplan import (  # noqa: E402
 )
 from tools.live.governor import USDG_ADDR, WETH_ADDR  # noqa: E402
 from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata  # noqa: E402
+from tools.live import tax_gate as _tax_gate  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Reject codes (stable strings: plan_health and the live runner key on them)
@@ -64,14 +66,17 @@ PLAN_POOL_TYPE_HOOKED_V4 = "PLAN_POOL_TYPE_HOOKED_V4"
 PLAN_POOL_TYPE_ALGEBRA = "PLAN_POOL_TYPE_ALGEBRA"
 PLAN_POOL_TYPE_UNKNOWN = "PLAN_POOL_TYPE_UNKNOWN"
 PLAN_MIN_PROFIT_UNREACHABLE = "PLAN_MIN_PROFIT_UNREACHABLE"
+PLAN_TAX_UNKNOWN = _tax_gate.PLAN_TAX_UNKNOWN
+PLAN_TAX_NONZERO = _tax_gate.PLAN_TAX_NONZERO
+PLAN_TAX_STALE = _tax_gate.PLAN_TAX_STALE
 PLAN_BUILD_ERROR = "PLAN_BUILD_ERROR"
 PLAN_SELF_CHECK_FAILED = "PLAN_SELF_CHECK_FAILED"
 
 ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
     PLAN_TOKEN_NOT_WHITELISTED, PLAN_BAD_AMOUNT, PLAN_AMOUNT_EXCEEDS_CAP, PLAN_POOL_TYPE_HOOKED_V4,
-    PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR,
-    PLAN_SELF_CHECK_FAILED,
+    PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_TAX_UNKNOWN, PLAN_TAX_NONZERO, PLAN_TAX_STALE,
+    PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED,
 )
 
 ZERO_ADDRESS = "0x" + "0" * 40
@@ -87,8 +92,8 @@ DEFAULT_SLACK_SECONDS = 2
 
 
 def default_token_decimals() -> Dict[str, int]:
-    """Whitelisted tokens (lowercase address -> decimals): WETH and USDG only. Further quote tokens known
-    to the pool registry are passed in via LivePlanConfig.extra_tokens, never hardcoded here."""
+    """Default tokenQuote whitelist (lowercase address -> decimals): WETH and USDG only. Override via
+    LivePlanConfig.quote_tokens; tokenBase is NOT whitelisted -- it is gated by the transfer-tax cache."""
     return {WETH_ADDR.lower(): 18, USDG_ADDR.lower(): 6}
 
 
@@ -97,7 +102,14 @@ class LivePlanConfig:
     # raw-unit cap on amountIn per tokenQuote (lowercase address). A quote token with no entry is
     # refused (fail-closed), exactly like Governor's per-asset borrow cap.
     max_amount_in_by_asset: Mapping[str, int] = field(default_factory=dict)
-    extra_tokens: Mapping[str, int] = field(default_factory=dict)  # extra whitelisted tokens -> decimals
+    # tokenQuote whitelist (lowercase address -> decimals), passed in by the caller. tokenBase is gated by the
+    # transfer-tax cache instead (see tools/live/tax_gate.py).
+    quote_tokens: Mapping[str, int] = field(default_factory=default_token_decimals)
+    tax_cache: Optional[Mapping[str, Any]] = None  # tools.rh_tax_probe_cache.load_cache() dict; None -> PLAN_TAX_UNKNOWN
+    tax_ttl_seconds: float = _tax_gate.DEFAULT_TTL_SECONDS
+    tax_tolerance_bps: float = 0.0
+    # Analysis-only escape hatch (plan_health's "profit gate in isolation" pass). NEVER set it in a live config.
+    require_base_tax_clear: bool = True
     gas_limit_est: int = DEFAULT_GAS_LIMIT_EST
     gas_buffer: float = DEFAULT_GAS_BUFFER
     target_net_usd: float = DEFAULT_TARGET_NET_USD
@@ -121,9 +133,7 @@ class LivePlanConfig:
             raise ValueError("slack_blocks / slack_seconds must be >= 0")
 
     def token_decimals(self) -> Dict[str, int]:
-        out = default_token_decimals()
-        out.update({str(k).lower(): int(v) for k, v in dict(self.extra_tokens).items()})
-        return out
+        return {str(k).lower(): int(v) for k, v in dict(self.quote_tokens).items()}
 
 
 @dataclass
@@ -250,6 +260,7 @@ def build_live_plan(
     quote_token_usd: float,
     cfg: LivePlanConfig,
     gas_limit_est: Optional[int] = None,
+    tax_now_unix: Optional[float] = None,
 ) -> LivePlanResult:
     """Builds the live ArbPlan + calldata for one shadow-style `order` (dict / ShadowOrder-like carrying
     `arb_plan`), re-deriving every time-sensitive field at signing time. Never raises for a business
@@ -312,11 +323,10 @@ def build_live_plan(
             f"plan tokens {sorted(pair)} do not match the order's pair {sorted(pair_tokens)}",
         )
 
-    # -- token whitelist -----------------------------------------------------------------------------
+    # -- tokenQuote whitelist (tokenBase is gated by the transfer-tax cache further down) ------------
     decimals_by_token = cfg.token_decimals()
-    for label, tok in (("tokenQuote", token_quote), ("tokenBase", token_base)):
-        if tok not in decimals_by_token:
-            return _reject(PLAN_TOKEN_NOT_WHITELISTED, f"{label} {tok} is not whitelisted")
+    if token_quote not in decimals_by_token:
+        return _reject(PLAN_TOKEN_NOT_WHITELISTED, f"tokenQuote {token_quote} is not whitelisted")
     decimals = decimals_by_token[token_quote]
 
     # -- amount --------------------------------------------------------------------------------------
@@ -349,6 +359,20 @@ def build_live_plan(
                 )
         elif info.kind == "v3" and info.pool in algebra and not cfg.allow_algebra:
             return _reject(PLAN_POOL_TYPE_ALGEBRA, f"{label}: pool {info.pool} is Algebra-style (no replay evidence)")
+
+    # -- tokenBase transfer-tax gate ---------------------------------------------------------------
+    if cfg.require_base_tax_clear:
+        legs_for_tax = []
+        for leg in (leg_a, leg_b):
+            info = classify_leg(leg)
+            legs_for_tax.append((info.kind, info.pool))
+        tax_now = datetime.fromtimestamp(now if tax_now_unix is None else float(tax_now_unix), tz=timezone.utc)
+        verdict = _tax_gate.check_base_token_tax(
+            cfg.tax_cache, token_base, legs_for_tax, now_utc=tax_now,
+            ttl_seconds=cfg.tax_ttl_seconds, tolerance_bps=cfg.tax_tolerance_bps,
+        )
+        if not verdict.ok:
+            return _reject(verdict.code, verdict.detail)
 
     # -- minProfit (gross basis) ---------------------------------------------------------------------
     tax_cost_usd = float(o.get("tax_cost_usd") or 0.0)

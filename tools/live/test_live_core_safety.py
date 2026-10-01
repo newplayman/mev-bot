@@ -12,7 +12,7 @@ from tools.shadow.safety import assert_no_signing_source
 LIVE = Path(__file__).resolve().parent
 SHADOW = LIVE.parent / "shadow"
 
-NEW_MODULES = ["live_plan", "limits", "plan_health", "receipt_ledger", "drills"]
+NEW_MODULES = ["live_plan", "tax_gate", "limits", "plan_health", "receipt_ledger", "drills"]
 # tokens assembled so this file itself carries none of the forbidden literals
 FORBIDDEN = [
     "eth_send" + "RawTransaction",

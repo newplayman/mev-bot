@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import pytest
 
@@ -23,6 +24,9 @@ from tools.live.live_plan import (
     PLAN_POOL_TYPE_HOOKED_V4,
     PLAN_POOL_TYPE_UNKNOWN,
     PLAN_SELF_CHECK_FAILED,
+    PLAN_TAX_NONZERO,
+    PLAN_TAX_STALE,
+    PLAN_TAX_UNKNOWN,
     PLAN_TOKEN_NOT_WHITELISTED,
     LivePlanConfig,
     build_live_plan,
@@ -31,6 +35,7 @@ from tools.live.live_plan import (
     load_algebra_pools,
 )
 from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata
+from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
 
 POOL_A = "0x1111111111111111111111111111111111111111"
 POOL_B = "0x2222222222222222222222222222222222222222"
@@ -83,9 +88,42 @@ def make_order(**over: Any) -> Dict[str, Any]:
     return order
 
 
+def iso(unix: float) -> str:
+    return datetime.fromtimestamp(unix, tz=timezone.utc).isoformat()
+
+
+def tax_entry(deficit: Optional[float] = 0.0, *, age: float = 100.0, status: str = "OK", rule_version: int = 1) -> Dict[str, Any]:
+    return {
+        "status": status, "deficit_bps": deficit, "sent": 10**18, "received": 10**18,
+        "rule_version": rule_version, "probed_at_utc": iso(NOW - age),
+    }
+
+
+def tax_cache(token: str, *, entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """A cache in the real rh_tax_probe_cache.json shape with zero-tax fresh entries for `token` on every
+    recipient the tests use (V3 pools A/B, V2 pair A, the V4 PoolManager); `entries` overrides by key."""
+    res = {}
+    for kind, recipient in (("V3_POOL", POOL_A), ("V3_POOL", POOL_B), ("V2_PAIR", POOL_A), ("V4_POOLMANAGER", V4_POOL_MANAGER_ADDRESS)):
+        res[f"{token.lower()}|{kind}|{recipient.lower()}"] = tax_entry()
+    res.update(entries or {})
+    return {"schema_version": "ats-tax-probe-cache/1.0", "slots": {}, "tax_results": res, "meta": {}}
+
+
+def key(token: str, kind: str, recipient: str) -> str:
+    return f"{token.lower()}|{kind}|{recipient.lower()}"
+
+
+def full_tax_cache(**kw: Any) -> Dict[str, Any]:
+    c = tax_cache(WETH_ADDR, **kw)
+    c["tax_results"].update(tax_cache(OTHER_TOKEN)["tax_results"])
+    c["tax_results"].update(tax_cache(USDG_ADDR)["tax_results"])
+    return c
+
+
 def cfg(**over: Any) -> LivePlanConfig:
     base: Dict[str, Any] = dict(
         max_amount_in_by_asset={USDG_ADDR: 50_000_000, WETH_ADDR: 20_000_000_000_000_000},
+        tax_cache=full_tax_cache(),
     )
     base.update(over)
     return LivePlanConfig(**base)
@@ -205,11 +243,94 @@ def test_amount_must_be_positive_and_within_cap():
     assert plan_for(make_order(), cfg(max_amount_in_by_asset={})).reject_code == PLAN_AMOUNT_EXCEEDS_CAP
 
 
-def test_token_whitelist_covers_quote_and_base_and_extras_extend_it():
-    assert plan_for(make_order(plan={"tokenBase": OTHER_TOKEN}, pair_token0=OTHER_TOKEN)).reject_code == PLAN_TOKEN_NOT_WHITELISTED
+def test_only_the_quote_token_is_whitelisted_and_quote_tokens_param_extends_it():
     assert plan_for(make_order(plan={"tokenQuote": OTHER_TOKEN}, pair_token1=OTHER_TOKEN)).reject_code == PLAN_TOKEN_NOT_WHITELISTED
-    extended = cfg(extra_tokens={OTHER_TOKEN: 18})
-    assert plan_for(make_order(plan={"tokenBase": OTHER_TOKEN}, pair_token0=OTHER_TOKEN), extended).ok
+    # tokenBase is NOT whitelisted: a non-whitelisted base with a clean tax record is fine
+    assert plan_for(make_order(plan={"tokenBase": OTHER_TOKEN}, pair_token0=OTHER_TOKEN)).ok
+    extended = cfg(quote_tokens={WETH_ADDR: 18, USDG_ADDR: 6, OTHER_TOKEN: 18},
+                   max_amount_in_by_asset={OTHER_TOKEN: 10**18})
+    assert plan_for(make_order(plan={"tokenQuote": OTHER_TOKEN, "tokenBase": WETH_ADDR, "amountIn": 10**17},
+                               pair_token0=WETH_ADDR, pair_token1=OTHER_TOKEN,
+                               quote_raw_gross_profit_quote_units=2 * 10**17), extended, quote_token_usd=1.0).ok
+
+
+# --------------------------------------------------------------------------- tokenBase transfer-tax gate
+def test_clean_fresh_zero_tax_cache_allows_and_both_legs_are_checked():
+    assert plan_for(make_order()).ok
+    cache = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_B): tax_entry(25.0)})
+    res = plan_for(make_order(), cfg(tax_cache=cache))
+    assert res.reject_code == PLAN_TAX_NONZERO and "V3_POOL" in res.reject_detail  # the second leg alone is enough
+
+
+def test_missing_cache_empty_cache_or_missing_entry_is_tax_unknown():
+    assert plan_for(make_order(), cfg(tax_cache=None)).reject_code == PLAN_TAX_UNKNOWN
+    assert plan_for(make_order(), cfg(tax_cache={"tax_results": {}})).reject_code == PLAN_TAX_UNKNOWN
+    cache = full_tax_cache()
+    del cache["tax_results"][key(WETH_ADDR, "V3_POOL", POOL_A)]
+    assert plan_for(make_order(), cfg(tax_cache=cache)).reject_code == PLAN_TAX_UNKNOWN
+    # a cache that only knows OTHER tokens says nothing about WETH
+    assert plan_for(make_order(), cfg(tax_cache=tax_cache(OTHER_TOKEN))).reject_code == PLAN_TAX_UNKNOWN
+
+
+@pytest.mark.parametrize("entry", [
+    tax_entry(None),                       # no numeric deficit
+    tax_entry(0.0, status="SLOT_PROBE_FAILED"),
+    tax_entry(0.0, status="TAX_PROBE_FAILED"),
+    tax_entry(0.0, rule_version=2),        # measured under a different rule
+    {"status": "OK", "deficit_bps": 0.0, "rule_version": 1},  # no timestamp
+    {"status": "OK", "deficit_bps": 0.0, "rule_version": 1, "probed_at_utc": "garbage"},
+])
+def test_unusable_entries_are_tax_unknown_never_zero_tax(entry):
+    cache = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): entry})
+    assert plan_for(make_order(), cfg(tax_cache=cache)).reject_code == PLAN_TAX_UNKNOWN
+
+
+def test_stale_entry_uses_the_caches_24h_ttl_and_future_timestamps_are_stale():
+    old = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(0.0, age=24 * 3600 + 1)})
+    assert plan_for(make_order(), cfg(tax_cache=old)).reject_code == PLAN_TAX_STALE
+    edge = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(0.0, age=24 * 3600)})
+    assert plan_for(make_order(), cfg(tax_cache=edge)).ok  # age <= ttl is fresh, same rule as get_cached_tax_result
+    future = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(0.0, age=-60)})
+    assert plan_for(make_order(), cfg(tax_cache=future)).reject_code == PLAN_TAX_STALE
+    assert live_plan._tax_gate.DEFAULT_TTL_SECONDS == 24 * 3600
+    # custom ttl and a tax-time override (health tooling)
+    assert plan_for(make_order(), cfg(tax_cache=old, tax_ttl_seconds=3 * 24 * 3600)).ok
+    two_days = full_tax_cache(entries={k: tax_entry(0.0, age=2 * 24 * 3600) for k in full_tax_cache()["tax_results"]})
+    assert plan_for(make_order(), cfg(tax_cache=two_days)).reject_code == PLAN_TAX_STALE
+    assert plan_for(make_order(), cfg(tax_cache=two_days), tax_now_unix=NOW - 2 * 24 * 3600 + 3600).ok  # as of an earlier moment
+
+
+def test_nonzero_tax_is_refused_and_tolerance_is_strict_by_default():
+    cache = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(0.01)})
+    assert plan_for(make_order(), cfg(tax_cache=cache)).reject_code == PLAN_TAX_NONZERO
+    negative = full_tax_cache(entries={key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(-5.0)})
+    assert plan_for(make_order(), cfg(tax_cache=negative)).reject_code == PLAN_TAX_NONZERO
+    assert plan_for(make_order(), cfg(tax_cache=cache, tax_tolerance_bps=0.5)).ok
+
+
+def test_precedence_nonzero_over_unknown_over_stale():
+    cache = full_tax_cache(entries={
+        key(WETH_ADDR, "V3_POOL", POOL_A): tax_entry(0.0, age=10 * 24 * 3600),  # stale
+        key(WETH_ADDR, "V3_POOL", POOL_B): tax_entry(None),                       # unknown
+    })
+    assert plan_for(make_order(), cfg(tax_cache=cache)).reject_code == PLAN_TAX_UNKNOWN
+    cache["tax_results"][key(WETH_ADDR, "V3_POOL", POOL_B)] = tax_entry(100.0)    # nonzero
+    assert plan_for(make_order(), cfg(tax_cache=cache)).reject_code == PLAN_TAX_NONZERO
+
+
+def test_leg_kinds_map_to_the_shadow_cache_recipient_keys():
+    # V2 leg -> V2_PAIR|pair ; V4 leg -> V4_POOLMANAGER|PoolManager. Dropping those entries must refuse.
+    for leg, kind, recipient in ((v2_leg(POOL_A), "V2_PAIR", POOL_A), (v4_leg(), "V4_POOLMANAGER", V4_POOL_MANAGER_ADDRESS)):
+        order = make_order(plan={"legB": leg})
+        assert plan_for(order).ok
+        cache = full_tax_cache()
+        del cache["tax_results"][key(WETH_ADDR, kind, recipient)]
+        assert plan_for(order, cfg(tax_cache=cache)).reject_code == PLAN_TAX_UNKNOWN
+
+
+def test_tax_gate_can_only_be_bypassed_by_the_explicit_analysis_flag():
+    assert LivePlanConfig().require_base_tax_clear is True
+    assert plan_for(make_order(), cfg(tax_cache=None, require_base_tax_clear=False)).ok
 
 
 def test_hooked_v4_refused_by_default_and_unhooked_v4_allowed():

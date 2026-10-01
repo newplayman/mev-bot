@@ -1,0 +1,43 @@
+# config/live_limits.conservative.toml -- R20-LIVE "conservative tier" micro-live limits.
+#
+# ##########################################################################################
+# # NOT YET APPROVED / 尚未逐项确认: approved_by_user stays false in the repository.          #
+# # The user chose the conservative TIER in principle; the orchestrator flips the flag to    #
+# # true ONLY after confirming every number below with the user, before deployment, and on a #
+# # separate deployed copy. tools/live/limits.py refuses to load this file for a live run    #
+# # while approved_by_user is not literally true (allow_unapproved=True is for tests only).  #
+# ##########################################################################################
+[meta]
+approved_by_user = false
+status = "CONSERVATIVE TIER -- awaiting item-by-item user confirmation (未经逐项确认)"
+
+[governor]
+# Per-trade borrow cap is written in USD and converted by the loader at runtime (rounded down):
+# USDG/USDC at stable_usd (1.0 unless overridden), WETH at the eth_usd the runner passes in. Chosen over
+# hard-coded per-asset wei so the WETH cap tracks the ETH price instead of drifting from $300.
+max_borrow_usd_per_trade = 300.0
+max_gas_wei_per_trade = 2000000000000000      # 0.002 ETH (carried over from the placeholder file, still unconfirmed)
+max_gas_wei_per_day = 10000000000000000       # 0.01 ETH   (carried over, still unconfirmed)
+max_loss_usd_per_day = 5.0
+max_consecutive_failures = 3
+total_stop_loss_usd = 20.0                    # measured against stop_loss_baseline_usd (balance drawdown) AND cumulative pnl
+stop_loss_baseline_usd = 0.0                  # MUST be set to the operator's MEASURED funded equity before any live run
+day_boundary_tz = "UTC"
+min_eoa_balance_wei = 500000000000000         # 0.0005 ETH
+reservation_ttl_seconds = 120.0
+inflight_worst_loss_usd_default = 0.0
+
+[stages.canary]
+max_orders_total = 1
+
+[stages.window]
+max_orders_total = 20
+
+[plan]
+gas_limit_est = 1000000                       # placeholder until R2 estimateGas replaces it
+gas_buffer = 1.5
+target_net_usd = 0.03
+slack_blocks = 3
+slack_seconds = 2
+allow_hooked_v4 = false
+allow_algebra = false

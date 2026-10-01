@@ -356,3 +356,7 @@ refuses to load it unless the caller passes `allow_unapproved=True` (tests / dri
 
 `live_plan.py` (A2 plan builder), `plan_health.py` (A3), `receipt_ledger.py` (A7), `drills.py` (A9),
 `limits.py` (config loader). None of them signs or sends anything.
+
+- **`max_orders_total`** (None = unlimited): hard cap on distinct order_ids ever reserved (canary 1, window 20). Counted
+  at `reserve()`, persisted in the state file (`orders_total`), never reset by a day rollover; reaching it is a stop
+  (`ORDER_BUDGET_EXHAUSTED`). The `max_orders_total` check key exists only when configured.
