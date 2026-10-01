@@ -21,6 +21,8 @@ CU accounting (see that module's own _load_key()).
 """
 from __future__ import annotations
 
+import asyncio
+import collections
 import http.client
 import json
 import os
@@ -28,6 +30,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -126,6 +129,269 @@ _STALE_CONN_ERRORS = (
 _USER_AGENT = f"Python-urllib/{sys.version_info[0]}.{sys.version_info[1]}"  # same UA as the legacy urlopen path
 
 
+# ---------------------------------------------------------------------------
+# R20-RPS: global token-bucket rate limiter shared by every thread that uses
+# ONE JsonRpcHttpClient (Chainstack free tier ~25 RPS; beyond that the server
+# answers HTTP 429). Opt-in: JsonRpcHttpClient(rate_limiter=None) (the
+# default) runs the exact pre-R20-RPS code path.
+# ---------------------------------------------------------------------------
+RATE_LIMITED_LOCAL = "RATE_LIMITED_LOCAL"  # call_raw error string when the local limiter drops a request
+PRIORITY_QUOTE = "quote"
+PRIORITY_BOOTSTRAP = "bootstrap"
+PRIORITY_SIDE = "side"
+RPC_PRIORITIES = (PRIORITY_QUOTE, PRIORITY_BOOTSTRAP, PRIORITY_SIDE)
+_WAIT_SAMPLES_MAX = 4096  # per-priority ring of wait times used for the p99
+
+
+def is_local_rate_limited(res: object) -> bool:
+    """R20-RPS: True iff `res` is a call_raw outcome the LOCAL limiter dropped
+    (request never sent -> callers must not account RU for it)."""
+    return isinstance(res, dict) and not res.get("ok") and res.get("error") == RATE_LIMITED_LOCAL
+
+
+def call_with_priority(client: object, method: str, params: list, priority: str, block: bool = True) -> dict:
+    """R20-RPS: call client.call_raw(...) tagging the request's priority, but only
+    when the client is a rate-limit-aware JsonRpcHttpClient (supports_priority is
+    True). Any other client (test fakes, AlchemyAuditClient, ...) is called with
+    the plain (method, params) signature, exactly as before."""
+    if getattr(client, "supports_priority", False) is True:
+        return client.call_raw(method, params, priority=priority, block=block)  # type: ignore[attr-defined]
+    return client.call_raw(method, params)  # type: ignore[attr-defined]
+
+
+class PriorityClient:
+    """R20-RPS: thin proxy that tags every call_raw with a fixed priority."""
+
+    def __init__(self, inner: object, priority: str) -> None:
+        self._inner = inner
+        self._priority = priority
+
+    def call_raw(self, method: str, params: list) -> dict:
+        return call_with_priority(self._inner, method, params, self._priority)
+
+
+def _on_event_loop_thread() -> bool:
+    try:
+        asyncio.get_running_loop()
+        return True
+    except RuntimeError:
+        return False
+
+
+class RpcRateLimiter:
+    """
+    R20-RPS: thread-safe token bucket(s) with priorities.
+
+    * MAIN bucket: capacity `burst`, refill rate = effective RPS (<= max_rps).
+      "quote" and "side" requests take ONE token each by RESERVATION: the
+      token balance may go negative (= queued debt) and the calling thread
+      time.sleep()s until its slot (-balance / rps seconds). If that wait
+      would exceed max_wait_ms the reservation is refunded and the request is
+      dropped (acquire() -> False), so debt never exceeds max_wait*rps.
+    * "bootstrap" requests additionally need a SUB bucket (rate
+      min(bootstrap_max_rps, effective RPS), capacity burst) AND must yield:
+      they only proceed while the main bucket holds >= max(1, burst/2)
+      tokens, so quote traffic always has first call on the budget. They do
+      not reserve (a yielding bootstrap must not queue ahead of quotes): they
+      sleep and re-check until they can proceed or the wait budget is spent.
+    * No-wait callers (block=False, or any caller on a running asyncio event
+      loop thread) NEVER sleep: they take a token even when none is left
+      (balance floored at -max_wait*rps), counted in `overdraft_no_wait`.
+    * Server HTTP 429 -> on_server_429(): effective RPS *= 0.8 (floor
+      min_rps, never above max_rps; at most one step per backoff_min_interval_s
+      so a burst of in-flight 429s is a single event); after recover_quiet_s
+      without a 429 it climbs *1.1 every recover_step_s up to max_rps.
+    time_fn/sleep_fn are injectable for tests.
+    """
+
+    def __init__(
+        self,
+        max_rps: float = 22.0,
+        burst: int = 5,
+        bootstrap_max_rps: float = 4.0,
+        max_wait_ms: float = 2000.0,
+        *,
+        time_fn=time.monotonic,
+        sleep_fn=time.sleep,
+        min_rps: float = 10.0,
+        backoff_factor: float = 0.8,
+        backoff_min_interval_s: float = 1.0,
+        recover_quiet_s: float = 60.0,
+        recover_step_s: float = 30.0,
+        recover_factor: float = 1.1,
+    ) -> None:
+        if max_rps <= 0 or burst < 1 or bootstrap_max_rps <= 0 or max_wait_ms < 0:
+            raise ValueError("RpcRateLimiter: need max_rps>0, burst>=1, bootstrap_max_rps>0, max_wait_ms>=0")
+        self.max_rps = float(max_rps)
+        self.burst = float(burst)
+        self.bootstrap_max_rps = float(bootstrap_max_rps)
+        self.max_wait_s = float(max_wait_ms) / 1000.0
+        self._time = time_fn
+        self._sleep = sleep_fn
+        self.min_rps = min(float(min_rps), self.max_rps)
+        self.backoff_factor = backoff_factor
+        self.backoff_min_interval_s = backoff_min_interval_s
+        self.recover_quiet_s = recover_quiet_s
+        self.recover_step_s = recover_step_s
+        self.recover_factor = recover_factor
+        self._sub_cap = max(1.0, self.burst)
+        self._yield_threshold = max(1.0, self.burst / 2.0)
+        self._lock = threading.Lock()
+        self._eff_rps = self.max_rps
+        self._min_eff_seen = self.max_rps
+        self._tokens = self.burst
+        self._sub_tokens = self._sub_cap
+        self._last = float(time_fn())
+        self._last_backoff_at: Optional[float] = None
+        self._recover_at: Optional[float] = None
+        self.server_429 = 0
+        self.backoff_events = 0
+        self.recover_events = 0
+        self.overdraft_no_wait = 0
+        self._req = {p: 0 for p in RPC_PRIORITIES}
+        self._wait_total_s = {p: 0.0 for p in RPC_PRIORITIES}
+        self._wait_max_s = {p: 0.0 for p in RPC_PRIORITIES}
+        self._wait_samples = {p: collections.deque(maxlen=_WAIT_SAMPLES_MAX) for p in RPC_PRIORITIES}
+        self._dropped = {p: 0 for p in RPC_PRIORITIES}
+        self._s429 = {p: 0 for p in RPC_PRIORITIES}
+
+    # -- internals (call with self._lock held) -------------------------------
+    def _refill(self, now: float) -> None:
+        dt = now - self._last
+        if dt > 0:
+            self._tokens = min(self.burst, self._tokens + dt * self._eff_rps)
+            self._sub_tokens = min(self._sub_cap, self._sub_tokens + dt * min(self.bootstrap_max_rps, self._eff_rps))
+            self._last = now
+
+    def _recover(self, now: float) -> None:
+        if self._recover_at is None or now < self._recover_at or self._eff_rps >= self.max_rps:
+            return
+        self._refill(now)  # settle the elapsed time at the OLD rate first
+        while self._recover_at is not None and now >= self._recover_at and self._eff_rps < self.max_rps:
+            self._eff_rps = min(self.max_rps, self._eff_rps * self.recover_factor)
+            self.recover_events += 1
+            self._recover_at += self.recover_step_s
+        if self._eff_rps >= self.max_rps:
+            self._recover_at = None
+
+    def _record(self, prio: str, waited_s: float) -> None:
+        self._req[prio] += 1
+        self._wait_total_s[prio] += waited_s
+        if waited_s > self._wait_max_s[prio]:
+            self._wait_max_s[prio] = waited_s
+        self._wait_samples[prio].append(waited_s)
+
+    # -- public ---------------------------------------------------------------
+    def acquire(self, priority: str = PRIORITY_QUOTE, block: bool = True) -> bool:
+        """Takes one request slot. Returns True (sleeping first if needed) or
+        False when the request must be dropped (wait would exceed max_wait)."""
+        if priority not in self._req:
+            raise ValueError(f"unknown RPC priority {priority!r}; expected one of {RPC_PRIORITIES}")
+        no_wait = (not block) or _on_event_loop_thread()
+        if no_wait:
+            with self._lock:
+                now = self._time()
+                self._refill(now)
+                self._recover(now)
+                if self._tokens < 1.0:
+                    self.overdraft_no_wait += 1
+                self._tokens = max(self._tokens - 1.0, -self.max_wait_s * self._eff_rps)
+                self._record(priority, 0.0)
+            return True
+        if priority == PRIORITY_BOOTSTRAP:
+            return self._acquire_bootstrap()
+        with self._lock:
+            now = self._time()
+            self._refill(now)
+            self._recover(now)
+            self._tokens -= 1.0
+            wait = (-self._tokens / self._eff_rps) if self._tokens < 0 else 0.0
+            if wait > self.max_wait_s:
+                self._tokens += 1.0  # refund: the request is never sent
+                self._dropped[priority] += 1
+                return False
+        if wait > 0:
+            self._sleep(wait)
+        with self._lock:
+            self._record(priority, wait)
+        return True
+
+    def _acquire_bootstrap(self) -> bool:
+        start = self._time()
+        deadline = start + self.max_wait_s
+        while True:
+            with self._lock:
+                now = self._time()
+                self._refill(now)
+                self._recover(now)
+                w_main = max(0.0, (self._yield_threshold - self._tokens) / self._eff_rps)
+                w_sub = max(0.0, (1.0 - self._sub_tokens) / min(self.bootstrap_max_rps, self._eff_rps))
+                w = max(w_main, w_sub)
+                if w <= 1e-6:
+                    self._tokens -= 1.0
+                    self._sub_tokens -= 1.0
+                    self._record(PRIORITY_BOOTSTRAP, max(0.0, now - start))
+                    return True
+                if now + w > deadline:
+                    self._dropped[PRIORITY_BOOTSTRAP] += 1
+                    return False
+            self._sleep(max(w, 0.001))
+
+    def on_server_429(self, priority: str = PRIORITY_QUOTE) -> None:
+        with self._lock:
+            now = self._time()
+            self.server_429 += 1
+            if priority in self._s429:
+                self._s429[priority] += 1
+            if self._last_backoff_at is not None and now - self._last_backoff_at < self.backoff_min_interval_s:
+                self._recover_at = now + self.recover_quiet_s  # still 429ing: push recovery out
+                return
+            self._refill(now)
+            self._eff_rps = max(self.min_rps, self._eff_rps * self.backoff_factor)
+            self._min_eff_seen = min(self._min_eff_seen, self._eff_rps)
+            self._tokens = min(self._tokens, self.burst)
+            self._last_backoff_at = now
+            self._recover_at = now + self.recover_quiet_s
+            self.backoff_events += 1
+
+    @property
+    def effective_rps(self) -> float:
+        with self._lock:
+            self._recover(self._time())
+            return self._eff_rps
+
+    def stats(self) -> dict:
+        with self._lock:
+            self._recover(self._time())
+            by_prio = {}
+            for p in RPC_PRIORITIES:
+                samples = sorted(self._wait_samples[p])
+                p99 = samples[min(len(samples) - 1, int(len(samples) * 0.99))] if samples else 0.0
+                by_prio[p] = {
+                    "requests": self._req[p],
+                    "wait_ms_total": round(self._wait_total_s[p] * 1000.0, 3),
+                    "wait_ms_p99": round(p99 * 1000.0, 3),
+                    "wait_ms_max": round(self._wait_max_s[p] * 1000.0, 3),
+                    "local_dropped": self._dropped[p],
+                    "server_429": self._s429[p],
+                }
+            return {
+                "enabled": True,
+                "max_rps": self.max_rps,
+                "effective_rps": round(self._eff_rps, 4),
+                "min_effective_rps_seen": round(self._min_eff_seen, 4),
+                "burst": self.burst,
+                "bootstrap_max_rps": self.bootstrap_max_rps,
+                "max_wait_ms": self.max_wait_s * 1000.0,
+                "server_429": self.server_429,
+                "backoff_events": self.backoff_events,
+                "recover_events": self.recover_events,
+                "local_dropped": sum(self._dropped.values()),
+                "overdraft_no_wait": self.overdraft_no_wait,
+                "by_priority": by_prio,
+            }
+
+
 class JsonRpcHttpClient:
     """
     Minimal generic JSON-RPC HTTP client used by the live runner's detection
@@ -140,7 +406,16 @@ class JsonRpcHttpClient:
     (runner --rpc-keepalive off) runs the legacy urlopen path unchanged.
     """
 
-    def __init__(self, config: ProviderConfig, timeout: float = 15.0, keepalive: bool = True) -> None:
+    # R20-RPS: call_raw accepts priority=/block= (see call_with_priority()).
+    supports_priority = True
+
+    def __init__(
+        self, config: ProviderConfig, timeout: float = 15.0, keepalive: bool = True,
+        rate_limiter: Optional["RpcRateLimiter"] = None,
+    ) -> None:
+        # R20-RPS: optional global limiter shared by every thread of this instance;
+        # None (default) = unlimited, byte-for-byte the pre-R20-RPS behaviour.
+        self._rate_limiter = rate_limiter
         self._url = config.http_url  # never logged; only used to open the connection
         self.timeout = timeout
         self._id = 0
@@ -288,8 +563,18 @@ class JsonRpcHttpClient:
                 self._drop_connection()
                 raise
 
-    def call_raw(self, method: str, params: list) -> dict:
+    def rate_limit_stats(self) -> dict:
+        """R20-RPS: limiter counters (run_summary key rpc_rate_limit); {"enabled": False} when off."""
+        if self._rate_limiter is None:
+            return {"enabled": False}
+        return self._rate_limiter.stats()
+
+    def call_raw(self, method: str, params: list, priority: str = PRIORITY_QUOTE, block: bool = True) -> dict:
         guard_rpc_method(method)
+        rl = self._rate_limiter
+        if rl is not None and not rl.acquire(priority, block=block):
+            # R20-RPS: dropped locally -- nothing is sent and request_count (RU) is untouched.
+            return {"ok": False, "error": RATE_LIMITED_LOCAL}
         with self._counter_lock:
             self._id += 1
             request_id = self._id
@@ -303,6 +588,8 @@ class JsonRpcHttpClient:
             if "error" in out:
                 return {"ok": False, "error": out["error"]}
             if not 200 <= out["status"] < 300:
+                if out["status"] == 429 and rl is not None:
+                    rl.on_server_429(priority)  # R20-RPS: back off; the 429 request itself is never retried
                 return {"ok": False, "error": f"HTTP {out['status']}"}
             payload = json.loads(out["data"])
         else:
@@ -313,6 +600,8 @@ class JsonRpcHttpClient:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     payload = json.loads(resp.read())
             except urllib.error.HTTPError as e:
+                if e.code == 429 and rl is not None:
+                    rl.on_server_429(priority)  # R20-RPS
                 return {"ok": False, "error": f"HTTP {e.code}"}
             except urllib.error.URLError as e:
                 return {"ok": False, "error": f"connection error ({type(e.reason).__name__})"}

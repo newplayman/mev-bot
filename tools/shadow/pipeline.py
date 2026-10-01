@@ -89,6 +89,9 @@ from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
 from tools.shadow.local_state import LocalStateStore, canonical_pool_key, v4_hooks_nonzero  # noqa: E402
+from tools.shadow.provider import (  # noqa: E402
+    PRIORITY_BOOTSTRAP, PRIORITY_SIDE, RATE_LIMITED_LOCAL, PriorityClient, call_with_priority, is_local_rate_limited,
+)
 from tools.shadow.quote import (  # noqa: E402
     DEFAULT_MEDIAN_GAS_USED, QuoteResult, lookup_cached_tax_status, quote_signal,
 )
@@ -263,6 +266,12 @@ def count_quote_fail_message(counts: Dict[str, int], reason: str) -> None:
     counts[msg] = counts.get(msg, 0) + 1
 
 
+def _quote_dropped_locally(quote: Any) -> bool:
+    """R20-RPS: True iff `quote` failed because the local RPC rate limiter dropped its
+    eth_call (never sent -> no CU/RU accounting)."""
+    return getattr(quote, "reason", None) == f"ETH_CALL_FAILED: {RATE_LIMITED_LOCAL}"
+
+
 def classify_quote_fail_reason(reason: str) -> str:
     """
     Turns one QuoteResult.reason string into a STABLE bucket label, so
@@ -298,6 +307,9 @@ def classify_quote_fail_reason(reason: str) -> str:
             return f"ETH_CALL_FAILED:HTTP_{m_http.group(1)}"
         if body.startswith("connection error"):
             return "ETH_CALL_FAILED:CONNECTION_ERROR"
+        if body == RATE_LIMITED_LOCAL:
+            # R20-RPS: dropped by the LOCAL rpc rate limiter (request never sent).
+            return f"ETH_CALL_FAILED:{RATE_LIMITED_LOCAL}"
         m_data = _REVERT_DATA_RE.search(body)
         if m_data:
             selector = m_data.group(1)[:10]  # "0x" + 8 hex chars = 4 bytes
@@ -806,7 +818,14 @@ class _BootstrapClient:
                 raise _BootstrapCapReached()
             p._bootstrap_issued += 1
             self.calls += 1
-        return self._inner.call_raw(method, params)
+        # R20-RPS: bootstrap priority -- limited to its own small RPS share and yields to quotes.
+        res = call_with_priority(self._inner, method, params, PRIORITY_BOOTSTRAP)
+        if is_local_rate_limited(res):
+            # R20-RPS: never sent -> give the cap slot back and do not count it (no RU).
+            with p._bootstrap_lock:
+                p._bootstrap_issued -= 1
+                self.calls -= 1
+        return res
 
 
 @dataclass
@@ -2058,8 +2077,9 @@ class SignalPipeline:
             return
         try:
             guard_rpc_method("eth_gasPrice")
-            res = self.client.call_raw("eth_gasPrice", [])
-            self._record_ru("eth_gasPrice")
+            res = call_with_priority(self.client, "eth_gasPrice", [], PRIORITY_SIDE)  # R20-RPS
+            if not is_local_rate_limited(res):
+                self._record_ru("eth_gasPrice")
             self._apply_gas_price_response(res)
         except Exception:  # a failed refresh must never crash the pipeline
             self.stats.market_refs_refresh_failed += 1
@@ -2153,8 +2173,9 @@ class SignalPipeline:
             return None, "DISABLED", None
         try:
             guard_rpc_method("eth_getTransactionByHash")
-            res = self.client.call_raw("eth_getTransactionByHash", [tx_hash])
-            self._record_ru("eth_getTransactionByHash")
+            res = call_with_priority(self.client, "eth_getTransactionByHash", [tx_hash], PRIORITY_SIDE)  # R20-RPS
+            if not is_local_rate_limited(res):
+                self._record_ru("eth_getTransactionByHash")
             return self._parse_tx_sender_response(res)
         except Exception as e:  # never let a best-effort lookup crash the pipeline
             self.stats.closing_tx_sender_lookups_failed += 1
@@ -2275,7 +2296,7 @@ class SignalPipeline:
             kind, job_id, method, params = job
             try:
                 guard_rpc_method(method)
-                res = self.client.call_raw(method, params)
+                res = call_with_priority(self.client, method, params, PRIORITY_SIDE)  # R20-RPS
                 self._side_results.put((kind, job_id, res, None))
             except Exception as e:  # never crash silently / take the process down
                 self._side_results.put((kind, job_id, None, e))
@@ -2313,7 +2334,8 @@ class SignalPipeline:
         try:
             if exc is not None:
                 raise exc  # guard/call failure: no RU recorded, same as the synchronous path
-            self._record_ru("eth_getTransactionByHash")
+            if not is_local_rate_limited(res):  # R20-RPS: a locally dropped request was never sent
+                self._record_ru("eth_getTransactionByHash")
             tx_from, status, tx_type = self._parse_tx_sender_response(res)
         except Exception as e:
             self.stats.closing_tx_sender_lookups_failed += 1
@@ -2330,7 +2352,8 @@ class SignalPipeline:
         try:
             if exc is not None:
                 raise exc
-            self._record_ru("eth_gasPrice")
+            if not is_local_rate_limited(res):  # R20-RPS: a locally dropped request was never sent
+                self._record_ru("eth_gasPrice")
             self._apply_gas_price_response(res)
         except Exception:  # a failed refresh must never crash the pipeline
             self.stats.market_refs_refresh_failed += 1
@@ -2822,7 +2845,7 @@ class SignalPipeline:
             tick_spacing = int(pool_meta["tickSpacing"])
             from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
             self.local_state_store.init_v4_window(
-                self.client, pool_key, V4_POOL_MANAGER_ADDRESS, tick_spacing, fee_pips,
+                PriorityClient(self.client, PRIORITY_BOOTSTRAP), pool_key, V4_POOL_MANAGER_ADDRESS, tick_spacing, fee_pips,
                 block_ref="latest", current_block=current_block,
             )
         else:
@@ -2830,7 +2853,7 @@ class SignalPipeline:
             # tools/shadow/local_state.py's init_v3_window docstring) -- pass
             # None so it is fetched on-chain via the pool's own tickSpacing().
             self.local_state_store.init_v3_window(
-                self.client, pool_key, None, fee_pips, block_ref="latest", current_block=current_block,
+                PriorityClient(self.client, PRIORITY_BOOTSTRAP), pool_key, None, fee_pips, block_ref="latest", current_block=current_block,
             )
         # R20-LPAUDIT: account the ACTUAL request count (was a fixed 2*hw+4 = 20,
         # under-counting the N per-tick ticks() reads); the cu_budget PRE-check
@@ -3366,8 +3389,9 @@ class SignalPipeline:
                 block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                 flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
             )
-            self.stats.cu_used += est_cu
-            self._record_ru("eth_call")
+            if not _quote_dropped_locally(quote):  # R20-RPS: dropped locally = never sent
+                self.stats.cu_used += est_cu
+                self._record_ru("eth_call")
             lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
             lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
             if self._local_audit_writer is not None:
@@ -3909,8 +3933,9 @@ class SignalPipeline:
                 # R20-QSCHED: observation-only; both scheduler modes.
                 job.record_extra["quote_queue_wait_ms"] = max(0.0, (job.dequeued_at_utc - job.enqueued_at_utc) * 1000.0)
             job.record_extra["coalesced_count"] = job.coalesced_count
-            self.stats.cu_used += job.est_cu
-            self._record_ru("eth_call")
+            if not _quote_dropped_locally(quote):  # R20-RPS: dropped locally = never sent
+                self.stats.cu_used += job.est_cu
+                self._record_ru("eth_call")
             if self._local_audit_writer is not None:
                 self._write_local_audit_row(job=job, quote=quote)
             order = self._finalize_quote_result(

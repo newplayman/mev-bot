@@ -77,6 +77,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from tools.shadow.loop_lag import yield_to_loop
 from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+from tools.shadow.provider import PRIORITY_SIDE, call_with_priority
 from tools.shadow.safety import guard_rpc_method
 
 logger = logging.getLogger(__name__)
@@ -605,7 +606,9 @@ class WsFeedRunner:
                 "topics": filt["topics"],
             }
         ]
-        res = self.http_client.call_raw("eth_getLogs", params)
+        # R20-RPS: runs on the event-loop thread (reconnect backfill) -> priority "side", NEVER waits
+        # (no token = overdraft + count, not a blocking sleep).
+        res = call_with_priority(self.http_client, "eth_getLogs", params, PRIORITY_SIDE, block=False)
         if self.ru_meter is not None:
             self.ru_meter.record("eth_getLogs")
         if not res.get("ok"):
@@ -885,7 +888,8 @@ class WsFeedRunner:
 
     def _fetch_latest_block_number(self) -> Optional[int]:
         guard_rpc_method("eth_blockNumber")
-        res = self.http_client.call_raw("eth_blockNumber", [])
+        # R20-RPS: event-loop thread -> priority "side", never waits.
+        res = call_with_priority(self.http_client, "eth_blockNumber", [], PRIORITY_SIDE, block=False)
         if self.ru_meter is not None:
             self.ru_meter.record("eth_blockNumber")
         if not res.get("ok"):

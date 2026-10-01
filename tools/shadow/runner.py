@@ -73,7 +73,7 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
     build_runtime_watchlist, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
 )
-from tools.shadow.provider import JsonRpcHttpClient, load_provider_config  # noqa: E402
+from tools.shadow.provider import JsonRpcHttpClient, RpcRateLimiter, load_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
@@ -296,6 +296,22 @@ def build_parser() -> argparse.ArgumentParser:
                    help="R20-KEEPALIVE: on (default) = each thread reuses one persistent HTTP(S) connection "
                         "to the RPC endpoint (no per-call TCP+TLS handshake); off = legacy urlopen, a new "
                         "connection per call (fallback). Counters in run_summary.json key rpc_http_conn.")
+    # R20-RPS: global token-bucket limiter on the shared RPC client (Chainstack free tier ~25 RPS).
+    p.add_argument("--rpc-rate-limit", choices=("on", "off"), default="on",
+                   help="R20-RPS: on (default) = one global token bucket shared by every thread of the RPC "
+                        "client (quote > side > bootstrap priority, auto-backoff on server HTTP 429); off = "
+                        "no limiter, identical to the pre-R20-RPS client. Counters: run_summary.json key rpc_rate_limit.")
+    p.add_argument("--rpc-max-rps", type=float, default=22.0,
+                   help="R20-RPS: total RPC request rate cap (default 22 = free-tier ~25 RPS minus headroom for "
+                        "requests outside this client, e.g. WS subscriptions).")
+    p.add_argument("--rpc-burst", type=int, default=5,
+                   help="R20-RPS: token-bucket burst size (default 5).")
+    p.add_argument("--rpc-bootstrap-max-rps", type=float, default=4.0,
+                   help="R20-RPS: max RPS share for bootstrap-priority requests (default 4); bootstrap also "
+                        "yields whenever the main bucket holds less than burst/2 tokens.")
+    p.add_argument("--rpc-limit-max-wait-ms", type=float, default=2000.0,
+                   help="R20-RPS: max time a request waits for a token before it is dropped locally with "
+                        "error RATE_LIMITED_LOCAL (quote_fail_reasons ETH_CALL_FAILED:RATE_LIMITED_LOCAL); default 2000.")
     p.add_argument("--emit-arbplan", dest="emit_arbplan", action="store_true", default=True,
                     help="R19-PLAN: also build the LIVE ArbExecutorV1.executeArb calldata "
                          "(tools.live.arbplan) for every ShadowOrder -- pure/offline, zero RPC. "
@@ -519,7 +535,16 @@ def main() -> None:
 
     provider_config = load_provider_config(args.secrets_file)
     # R20-KEEPALIVE: --rpc-keepalive off restores the legacy urlopen-per-call path.
-    http_client = JsonRpcHttpClient(provider_config, keepalive=(args.rpc_keepalive == "on"))
+    # R20-RPS: --rpc-rate-limit off passes no limiter -> exactly the pre-R20-RPS client.
+    rpc_rate_limiter = None
+    if args.rpc_rate_limit == "on":
+        rpc_rate_limiter = RpcRateLimiter(
+            max_rps=args.rpc_max_rps, burst=args.rpc_burst,
+            bootstrap_max_rps=args.rpc_bootstrap_max_rps, max_wait_ms=args.rpc_limit_max_wait_ms,
+        )
+    http_client = JsonRpcHttpClient(
+        provider_config, keepalive=(args.rpc_keepalive == "on"), rate_limiter=rpc_rate_limiter,
+    )
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
 
@@ -682,6 +707,9 @@ def main() -> None:
     # R20-KEEPALIVE: per-thread new/reused/retry connection counters (run_summary + every stats snapshot).
     if callable(getattr(http_client, "stats", None)):
         pipeline.set_summary_provider("rpc_http_conn", http_client.stats)
+    # R20-RPS: limiter counters (per-priority requests / wait ms / p99 / local drops / server 429 / effective RPS).
+    if rpc_rate_limiter is not None and callable(getattr(http_client, "rate_limit_stats", None)):
+        pipeline.set_summary_provider("rpc_rate_limit", http_client.rate_limit_stats)
     if seq_client is not None:
         pipeline.set_summary_provider("seq_feed_frame_gap", lambda: {
             "frame_gap_max_s": round(seq_client.stats.frame_gap_max_s, 6),
