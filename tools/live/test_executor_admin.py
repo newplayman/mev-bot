@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import shutil
 import os
 import stat
 from pathlib import Path
@@ -37,10 +38,13 @@ class Adm:
         self.node.token_balances[TOKEN] = 1_234_567
         self.node.auto_receipt = True
         self.send = FakeSend(self.node)
+        self.kill = tmp / "killdir" / "LIVE_STOP"
+        self.kill.parent.mkdir(parents=True, exist_ok=True)
 
     def run(self, command: str, *, send: bool = False, i_understand: bool = True, env: Optional[Dict[str, str]] = None, **kw: Any):
         from tools.live.live_submitter import SimClock
 
+        kw.setdefault("kill_file", str(self.kill))
         return ea.run_admin(
             command=command, executor_address=EXECUTOR, key_file=self.keyfile, out_dir=self.out, send=send,
             i_understand=i_understand, read_transport=self.node, send_transport=self.send, clock=SimClock(),
@@ -213,10 +217,58 @@ def test_send_failure_is_uncertain_and_recorded(adm):
     assert json.loads((adm.out / "admin_last.json").read_text())["state"] == "send_uncertain"
 
 
-def test_kill_file_is_not_consulted():
-    sig = inspect.signature(ea.run_admin)
-    assert not [p for p in sig.parameters if "kill" in p]  # the emergency brake must work with the kill file present
-    assert "kill_file" not in (Path(ea.__file__).read_text().split('"""', 2)[2])
+def test_set_paused_ignores_the_kill_file_the_emergency_brake_must_work(adm):
+    adm.kill.write_text("stop")
+    adm.send.on_send = lambda raw: setattr(adm.node, "paused", True)
+    r = adm.run("set-paused", send=True, paused_value=True)
+    assert r["verified"] is True and len(adm.send.payloads) == 1
+    # ... even when the kill file's directory is gone (fail-closed applies to withdraw only)
+    shutil.rmtree(adm.kill.parent)
+    adm.node.paused = False
+    adm.out.joinpath("admin_last.json").unlink()
+    adm.run("set-paused", send=True, paused_value=True)
+
+
+@pytest.mark.parametrize("how", ["present", "dangling_symlink", "parent_missing", "empty_path"])
+def test_withdraw_honours_the_kill_file_fail_closed_before_anything_is_signed(adm, how):
+    kf = str(adm.kill)
+    if how == "present":
+        adm.kill.write_text("stop")
+    elif how == "dangling_symlink":
+        os.symlink(adm.tmp / "nowhere", adm.kill)
+    elif how == "parent_missing":
+        kf = str(adm.tmp / "no_such_dir" / "LIVE_STOP")
+    else:
+        kf = ""
+    with pytest.raises(at.AdminTxError, match="kill file"):
+        adm.run("withdraw", send=True, token="ETH", amount="1000", kill_file=kf)
+    assert adm.send.payloads == [] and not (adm.out / "admin_last.json").exists()
+
+
+def test_withdraw_sends_when_the_kill_file_is_absent_under_a_reachable_parent(adm):
+    r = adm.run("withdraw", send=True, token="ETH", amount="1000")
+    assert len(adm.send.payloads) == 1 and r["sent"] is True
+
+
+def test_a_kill_file_refusal_inside_send_raw_is_recorded_as_not_sent(adm):
+    """The kill file appears AFTER the up-front check: _send_raw refuses; nothing was broadcast and it says so."""
+    real = at.RawSender.check_kill
+    calls = {"n": 0}
+
+    def late(self):
+        calls["n"] += 1
+        if calls["n"] == 2:  # 1st = up-front, 2nd = inside _send_raw
+            raise at.AdminTxError("kill file present or unreadable (test)")
+        return real(self)
+
+    at.RawSender.check_kill = late
+    try:
+        with pytest.raises(at.AdminTxError, match="kill file"):
+            adm.run("withdraw", send=True, token="ETH", amount="1000")
+    finally:
+        at.RawSender.check_kill = real
+    assert adm.send.payloads == []
+    assert json.loads((adm.out / "admin_last.json").read_text())["state"] == "not_sent"
 
 
 # ---------------------------------------------------------------------------
@@ -282,3 +334,138 @@ def test_cli_defaults_and_refusal(adm, monkeypatch, capsys):
     rc = ea.main(["--executor-address", EXECUTOR, "--key-file", str(adm.keyfile), "--out-dir", str(adm.tmp / "o"), "--send",
                   "withdraw", "--token", "ETH", "--amount", "max"])
     assert rc == ea.EXIT_REFUSED and "broadcast refused" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER-1 (final review): main() reaches the sequencer through the real transport constructor
+# ---------------------------------------------------------------------------
+def _patch_http(monkeypatch, adm):
+    built = []
+
+    def factory(url, allowed):
+        built.append(url)
+        return adm.send if url == ls.SEQUENCER_URL else adm.node
+
+    monkeypatch.setattr(ls, "HttpTransport", factory)
+    return built
+
+
+def _main_args(adm, *tail):
+    return [
+        "--executor-address", EXECUTOR, "--key-file", str(adm.keyfile), "--out-dir", str(adm.out), "--send", at.CLI_FLAG,
+        "--kill-file", str(adm.kill), "--receipt-timeout-s", "5", *tail,
+    ]
+
+
+def test_main_set_paused_send_delivers_the_payload(adm, monkeypatch, capsys):
+    built = _patch_http(monkeypatch, adm)
+    monkeypatch.setenv("RH_LIVE_ARMED", "1")
+    adm.send.on_send = lambda raw: setattr(adm.node, "paused", True)
+    code = ea.main(_main_args(adm, "set-paused", "--value", "true"))
+    assert code == ea.EXIT_OK, capsys.readouterr().err
+    assert ls.SEQUENCER_URL in built and len(adm.send.payloads) == 1
+    assert adm.send.payloads[0]["method"] == "eth_sendRawTransaction"
+    assert json.loads((adm.out / "admin_last.json").read_text())["state"] == "verified"
+
+
+def test_main_withdraw_send_delivers_the_payload(adm, monkeypatch, capsys):
+    built = _patch_http(monkeypatch, adm)
+    monkeypatch.setenv("RH_LIVE_ARMED", "1")
+    adm.send.on_send = lambda raw: adm.node.balances.__setitem__(EXECUTOR.lower(), 5 * 10**15 - 1000)
+    code = ea.main(_main_args(adm, "withdraw", "--token", "ETH", "--amount", "1000"))
+    assert code == ea.EXIT_OK, capsys.readouterr().err
+    assert ls.SEQUENCER_URL in built and len(adm.send.payloads) == 1
+    assert json.loads((adm.out / "admin_last.json").read_text())["state"] == "verified"
+
+
+def test_main_send_without_the_keys_never_builds_a_transport_or_touches_the_chain(adm, monkeypatch, capsys):
+    built = _patch_http(monkeypatch, adm)
+    monkeypatch.delenv("RH_LIVE_ARMED", raising=False)
+    assert ea.main(_main_args(adm, "set-paused", "--value", "true")) == ea.EXIT_REFUSED
+    assert adm.send.payloads == [] and adm.node.calls == [] and not (adm.out / "admin_last.json").exists()
+
+
+def test_set_paused_without_a_transport_is_refused_before_signing_and_recording(adm):
+    orig = at.RawSender.__init__
+
+    def no_transport(self, transport, **kw):
+        orig(self, transport, **kw)
+        self._has_transport = False
+        self._transport = None
+
+    at.RawSender.__init__ = no_transport
+    try:
+        with pytest.raises(at.AdminTxError, match="no send transport"):
+            adm.run("set-paused", send=True, paused_value=True)
+    finally:
+        at.RawSender.__init__ = orig
+    assert adm.node.calls == [] and not (adm.out / "admin_last.json").exists()
+
+
+def test_evidence_is_on_disk_before_the_broadcast(adm):
+    seen = {}
+
+    def on_send(raw):
+        rec = json.loads((adm.out / "admin_last.json").read_text())  # must already exist
+        seen.update(rec)
+        adm.node.paused = True
+
+    adm.send.on_send = on_send
+    r = adm.run("set-paused", send=True, paused_value=True)
+    assert seen["state"] == "signed_about_to_send" and seen["tx_hash"] == r["tx_hash"]
+
+
+def test_two_admin_processes_on_one_out_dir_are_refused(adm):
+    with at.InstanceLock(Path(ls._ensure_private_dir(str(adm.out)))):
+        with pytest.raises(at.AdminTxError, match="another deploy/admin process"):
+            adm.run("set-paused", paused_value=True)
+
+
+def test_fee_multiplier_below_one_is_refused_by_the_admin_tool(adm):
+    for bad in (0.99, float("nan")):
+        with pytest.raises(at.AdminTxError, match="fee multiplier"):
+            adm.run("set-paused", paused_value=True, fee_multiplier=bad)
+
+
+_KEYHEX = "22" * 32
+
+
+def _frames_text(exc):
+    import traceback
+
+    te = traceback.TracebackException.from_exception(exc, capture_locals=True)
+    parts = [repr(exc), repr(exc.__cause__), repr(exc.__context__)]
+    for fr in te.stack:
+        if fr.filename != __file__:
+            parts.append(fr.filename + str(fr.lineno) + str(fr.locals))
+    return "\n".join(parts)
+
+
+def test_admin_signer_failures_leak_nothing_and_carry_no_context(monkeypatch):
+    from tools.live.executor_signer import Redacted
+
+    s = ea.AdminSigner(Redacted(bytes.fromhex(_KEYHEX)), EXECUTOR)
+    cls = type(s._acct)
+
+    def boom(self, tx, *a, **k):
+        pk = self.key
+        raise RuntimeError("boom " + str(pk))
+
+    monkeypatch.setattr(cls, "sign_transaction", boom)
+    with pytest.raises(ea.AdminRefused, match="signing failed") as ei:
+        s.sign_call(ea.encode_set_paused(True), nonce=1, gas_limit=100000, max_fee_per_gas=10**8)
+    assert ei.value.__cause__ is None and ei.value.__context__ is None
+    assert _KEYHEX not in _frames_text(ei.value) and "boom" not in _frames_text(ei.value)
+
+
+def test_admin_signer_constructor_failure_has_no_context(monkeypatch):
+    import eth_account
+    from tools.live.executor_signer import KeyFileError, Redacted
+
+    def bad(key):
+        raise ValueError("parse failure with " + key.hex())
+
+    monkeypatch.setattr(eth_account.Account, "from_key", staticmethod(bad))
+    with pytest.raises(KeyFileError, match="invalid private key") as ei:
+        ea.AdminSigner(Redacted(bytes.fromhex(_KEYHEX)), EXECUTOR)
+    assert ei.value.__cause__ is None and ei.value.__context__ is None

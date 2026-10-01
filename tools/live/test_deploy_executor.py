@@ -46,10 +46,14 @@ class Dep:
         self.node.deploy_address = self.predicted
         self.node.auto_receipt = True
         self.send = FakeSend(self.node)
+        self.kill = tmp / "killdir" / "LIVE_STOP"
+        self.kill.parent.mkdir(parents=True, exist_ok=True)
 
     def run(self, *, send: bool = False, i_understand: bool = True, env: Optional[Dict[str, str]] = None, **kw: Any) -> Dict[str, Any]:
         from tools.live.live_submitter import SimClock
 
+        kw.setdefault("kill_file", str(self.kill))
+        kw.setdefault("expect_creation_sha256", self.pins.creation_sha256)
         return de.run_deploy(
             key_file=self.keyfile, out_dir=self.out, send=send, i_understand=i_understand, read_transport=self.node,
             send_transport=self.send, clock=SimClock(), env=ARMED if env is None else env, **kw,
@@ -434,3 +438,189 @@ def test_file_hash_is_checked_even_when_the_decoded_bytes_are_identical(tmp_path
     f.write_text(tamper(f.read_text()))  # same bytecode, different file bytes
     with pytest.raises(BuildPinError, match="file sha256 mismatch"):
         load_build_pins(bd)
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER-1 (final review): the CLI never injects a send transport -- --send must build the real one, and a send that
+# cannot broadcast must fail BEFORE anything is signed or recorded
+# ---------------------------------------------------------------------------
+def patch_http(monkeypatch, node, send):
+    built = []
+
+    def factory(url, allowed):
+        built.append(url)
+        return send if url == ls.SEQUENCER_URL else node
+
+    monkeypatch.setattr(ls, "HttpTransport", factory)
+    return built
+
+
+def test_main_send_builds_the_sequencer_transport_and_the_payload_arrives(dep, monkeypatch, capsys):
+    built = patch_http(monkeypatch, dep.node, dep.send)
+    monkeypatch.setenv("RH_LIVE_ARMED", "1")
+    code = de.main([
+        "--key-file", str(dep.keyfile), "--out-dir", str(dep.out), "--send", at.CLI_FLAG, "--kill-file", str(dep.kill),
+        "--expect-creation-sha256", dep.pins.creation_sha256, "--receipt-timeout-s", "5",
+    ])
+    assert code == de.EXIT_OK, capsys.readouterr().err
+    assert ls.SEQUENCER_URL in built  # the sequencer host went through the allow-list validation in HttpTransport(...)
+    assert len(dep.send.payloads) == 1 and dep.send.payloads[0]["method"] == "eth_sendRawTransaction"
+    assert json.loads((dep.out / "deploy_record.json").read_text())["state"] == "verified"
+
+
+def test_raw_sender_constructs_the_real_transport_only_with_send(monkeypatch):
+    built = []
+    monkeypatch.setattr(ls, "HttpTransport", lambda url, allowed: built.append((url, allowed)) or object())
+    at.RawSender(None, send=False, i_understand=True, env=ARMED)
+    assert built == []  # dry run: no transport at all
+    s = at.RawSender(None, send=True, i_understand=True, env=ARMED)
+    assert built == [(ls.SEQUENCER_URL, ls.LIVE_ALLOWED_SEQUENCER_HOSTS)]
+    s.require_transport()  # no exception
+
+
+def test_send_without_any_transport_is_refused_before_signing_and_before_any_record(dep):
+    sender = at.RawSender(None, send=False, i_understand=True, env=ARMED)  # a sender that cannot broadcast
+    with pytest.raises(at.AdminTxError, match="no send transport"):
+        sender.require_transport()
+    # run_deploy: simulate a sender with no transport by making the real constructor give none
+    orig = at.RawSender.__init__
+
+    def no_transport(self, transport, **kw):
+        orig(self, transport, **kw)
+        self._has_transport = False
+        self._transport = None
+
+    at.RawSender.__init__ = no_transport
+    try:
+        with pytest.raises(at.AdminTxError, match="no send transport"):
+            dep.run(send=True)
+    finally:
+        at.RawSender.__init__ = orig
+    assert not (dep.out / "deploy_record.json").exists() and dep.send.payloads == []
+    assert not [c for c in dep.node.calls if c["method"] == "eth_estimateGas"]  # refused before even reading the chain
+
+
+def test_a_refusal_inside_send_raw_leaves_no_deploy_record_that_blocks_the_retry(dep):
+    """Keys refuse at the broadcast point (nothing sent): the retry must not be blocked by a 'send_uncertain' record."""
+    real = at.RawSender.check_kill
+    state = {"n": 0}
+
+    def late(self):
+        state["n"] += 1
+        if state["n"] == 2:
+            raise at.AdminTxError("kill file present or unreadable (test)")
+        return real(self)
+
+    at.RawSender.check_kill = late
+    try:
+        with pytest.raises(at.AdminTxError, match="kill file"):
+            dep.run(send=True)
+    finally:
+        at.RawSender.check_kill = real
+    assert dep.send.payloads == [] and not (dep.out / "deploy_record.json").exists()
+    assert json.loads((dep.out / "deploy_not_sent.json").read_text())["state"] == "not_sent"
+    assert dep.run(send=True)["verified"] is True  # the retry is not blocked
+
+
+def test_send_requires_expect_creation_sha256_equal_to_build_info(dep):
+    with pytest.raises(de.DeployRefused, match="--expect-creation-sha256"):
+        dep.run(send=True, expect_creation_sha256=None)
+    with pytest.raises(de.DeployRefused, match="!= BUILD_INFO"):
+        dep.run(send=True, expect_creation_sha256="00" * 32)
+    assert dep.send.payloads == [] and not (dep.out / "deploy_record.json").exists()
+    # case / 0x prefix are accepted, the dry run does not need it
+    assert dep.run(send=True, expect_creation_sha256="0x" + dep.pins.creation_sha256.upper())["verified"] is True
+
+
+def test_deploy_honours_the_kill_file_fail_closed(dep):
+    dep.kill.write_text("x")
+    with pytest.raises(at.AdminTxError, match="kill file"):
+        dep.run(send=True)
+    assert dep.send.payloads == [] and not (dep.out / "deploy_record.json").exists()
+    dep.kill.unlink()
+    with pytest.raises(at.AdminTxError, match="kill file"):
+        dep.run(send=True, kill_file=str(dep.tmp / "missing_dir" / "LIVE_STOP"))
+    assert dep.send.payloads == []
+
+
+def test_two_processes_on_one_out_dir_are_refused_by_the_instance_lock(dep):
+    with at.InstanceLock(Path(ls._ensure_private_dir(str(dep.out)))):
+        with pytest.raises(at.AdminTxError, match="another deploy/admin process"):
+            dep.run(send=False)
+    dep.run(send=False)  # released on exit
+
+
+def test_the_first_record_is_created_exclusively_no_check_then_write_window(dep):
+    out = Path(ls._ensure_private_dir(str(dep.out)))
+    de._write_record(out, {"state": "x"}, first=True)
+    with pytest.raises(de.DeployRefused, match="already exists"):
+        de._write_record(out, {"state": "y"}, first=True)
+    assert json.loads((out / "deploy_record.json").read_text())["state"] == "x"
+    # a record planted as a symlink is not followed
+    os.unlink(out / "deploy_record.json")
+    os.symlink(dep.tmp / "elsewhere", out / "deploy_record.json")
+    with pytest.raises(de.DeployRefused):
+        de._write_record(out, {"state": "z"}, first=True)
+    assert not (dep.tmp / "elsewhere").exists()
+
+
+def test_fee_multiplier_below_one_is_refused(dep):
+    for bad in (0.5, 0.0, float("nan"), float("inf"), True):
+        with pytest.raises(at.AdminTxError, match="fee multiplier"):
+            dep.run(fee_multiplier=bad)
+
+
+# ---------------------------------------------------------------------------
+# m2: signing failures carry no key material (capture_locals) and no context
+# ---------------------------------------------------------------------------
+def _frames_text(exc):
+    """Everything capture_locals would show for the frames OUTSIDE this test file (the test's own frame legitimately
+    holds the fake key's bytes while pytest.raises is active), plus the exception chain."""
+    import traceback
+
+    te = traceback.TracebackException.from_exception(exc, capture_locals=True)
+    parts = [repr(exc), repr(exc.__cause__), repr(exc.__context__)]
+    for fr in te.stack:
+        if fr.filename != __file__:
+            parts.append(fr.filename + str(fr.lineno) + str(fr.locals))
+    return "\n".join(parts)
+
+
+_KEYHEX = "11" * 32  # module level: a test-frame local would itself show up in capture_locals
+
+
+def test_deploy_signer_failures_leak_nothing_and_carry_no_context(monkeypatch):
+    from tools.live.executor_signer import Redacted
+
+    s = de.DeploySigner(Redacted(bytes.fromhex(_KEYHEX)), b"\x60\x00")
+    cls = type(s._acct)
+
+    def boom(self, tx, *a, **k):
+        pk = self.key  # a frame local holding the key, like the real eth-account internals
+        raise RuntimeError("boom " + str(pk))
+
+    monkeypatch.setattr(cls, "sign_transaction", boom)
+    with pytest.raises(de.DeployRefused, match="signing failed") as ei:
+        s.sign_creation(nonce=1, gas_limit=100000, max_fee_per_gas=10**8)
+    e = ei.value
+    assert e.__cause__ is None and e.__context__ is None
+    txt = _frames_text(e)
+    assert _KEYHEX not in txt and "boom" not in txt
+    # KeyboardInterrupt is not swallowed
+    monkeypatch.setattr(cls, "sign_transaction", lambda self, tx, *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))
+    with pytest.raises(KeyboardInterrupt):
+        s.sign_creation(nonce=1, gas_limit=100000, max_fee_per_gas=10**8)
+
+
+def test_deploy_signer_constructor_failure_has_no_context(monkeypatch):
+    import eth_account
+    from tools.live.executor_signer import KeyFileError, Redacted
+
+    def bad(key):
+        raise ValueError("parse failure with " + key.hex())
+
+    monkeypatch.setattr(eth_account.Account, "from_key", staticmethod(bad))
+    with pytest.raises(KeyFileError, match="invalid private key") as ei:
+        de.DeploySigner(Redacted(bytes.fromhex("11" * 32)), b"\x60\x00")
+    assert ei.value.__cause__ is None and ei.value.__context__ is None
+    assert "11" * 32 not in _frames_text(ei.value)

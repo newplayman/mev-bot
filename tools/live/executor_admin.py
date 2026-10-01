@@ -17,8 +17,9 @@ from the owner succeeds (withdraw: also reads the balance first; the contract ca
 shows that recipient). ``--send`` needs RH_LIVE_ARMED=1 and --i-understand-this-sends-real-transactions, checked
 again inside the single broadcast function (``admin_tx.RawSender._send_raw``).
 
-The kill file is deliberately NOT consulted: setPaused(true) is the emergency brake and must work while the
-runner's kill file exists. The key comes from a FILE only (0600, parent 0700).
+The kill file is deliberately NOT consulted by set-paused: setPaused(true) is the emergency brake and must work
+while the runner's kill file exists. withdraw DOES honour it (fail-closed, shared `kill_file_present`). One tool
+process per out-dir (flock). The key comes from a FILE only (0600, parent 0700).
 """
 from __future__ import annotations
 
@@ -97,10 +98,13 @@ class AdminSigner:
             raise ValueError("executor_address must not be the zero address")
         if not (1 <= int.from_bytes(key.reveal(), "big") < SECPK1_N):
             raise KeyFileError("invalid private key")
+        acct = None
         try:
             acct = eth_account.Account.from_key(key.reveal())
         except Exception:  # noqa: BLE001
-            raise KeyFileError("invalid private key") from None
+            acct = None
+        if acct is None:  # raised OUTSIDE the except block: no __context__, no key-parser frame
+            raise KeyFileError("invalid private key")
         object.__setattr__(self, "_acct", acct)
         object.__setattr__(self, "_address", acct.address)
         object.__setattr__(self, "_executor", executor_address)
@@ -154,9 +158,16 @@ class AdminSigner:
             "maxFeePerGas": max_fee_per_gas, "maxPriorityFeePerGas": max_priority_fee_per_gas, "data": calldata_hex,
         }
         self._assert_tx(tx)  # hard gate directly before signing
-        signed = self._acct.sign_transaction(tx)
-        raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
-        return {"raw": raw, "tx_hash": "0x" + bytes(signed.hash).hex()}
+        out = None
+        try:
+            signed = self._acct.sign_transaction(tx)
+            raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
+            out = {"raw": raw, "tx_hash": "0x" + bytes(signed.hash).hex()}
+        except Exception:  # noqa: BLE001 -- the eth-account frames hold the key: nothing of them may travel with the error
+            out = None
+        if out is None:  # raised OUTSIDE the except block: no __cause__/__context__, no foreign frames
+            raise AdminRefused("signing failed")
+        return out
 
     def __repr__(self) -> str:
         return "AdminSigner(****)"
@@ -205,18 +216,36 @@ def run_admin(
     max_read_calls: int = at.DEFAULT_MAX_READ_CALLS,
     receipt_timeout_s: float = at.DEFAULT_RECEIPT_TIMEOUT_S,
     fee_multiplier: float = at.DEFAULT_FEE_MULTIPLIER,
+    kill_file: Optional[str] = ls.DEFAULT_KILL_FILE,
 ) -> Dict[str, Any]:
     if command not in ("set-paused", "withdraw"):
         raise AdminRefused("command must be set-paused or withdraw")
-    clock = clock or ls.RealClock()
     out_dir = Path(ls._ensure_private_dir(str(out_dir)))
+    with at.InstanceLock(out_dir):
+        return _run_admin_locked(
+            command=command, executor_address=executor_address, key_file=key_file, out_dir=out_dir, send=send,
+            i_understand=i_understand, paused_value=paused_value, token=token, amount=amount, read_transport=read_transport,
+            send_transport=send_transport, clock=clock, env=env, build_dir=build_dir, read_rpc_url=read_rpc_url,
+            sequencer_url=sequencer_url, max_read_calls=max_read_calls, receipt_timeout_s=receipt_timeout_s,
+            fee_multiplier=fee_multiplier, kill_file=kill_file,
+        )
+
+
+def _run_admin_locked(*, command, executor_address, key_file, out_dir, send, i_understand, paused_value, token, amount,
+                      read_transport, send_transport, clock, env, build_dir, read_rpc_url, sequencer_url, max_read_calls,
+                      receipt_timeout_s, fee_multiplier, kill_file) -> Dict[str, Any]:
+    clock = clock or ls.RealClock()
     try:
         pins = load_build_pins(build_dir)
     except BuildPinError as exc:
         raise AdminRefused(f"pinned build artifacts rejected: {exc}") from None
-    sender = at.RawSender(send_transport, send=send, i_understand=i_understand, env=env, sequencer_url=sequencer_url)
+    # set-paused is the emergency brake: it never consults the kill file; withdraw does (fail-closed)
+    sender = at.RawSender(send_transport, send=send, i_understand=i_understand, env=env, sequencer_url=sequencer_url,
+                          kill_file=(None if command == "set-paused" else kill_file))
     if send:
         sender.require_keys()
+        sender.require_transport()  # before the key is read, anything is signed or any record is written
+        sender.check_kill()
     try:
         signer = AdminSigner(load_key_file(str(key_file)), executor_address)
     except (KeyFileError, ValueError) as exc:
@@ -300,8 +329,12 @@ def run_admin(
         _write_record(out_dir, "admin_last.json", result)
         try:
             returned = sender.send(signed["raw"])
-        except at.AdminTxError as exc:
+        except at.SendFailed as exc:
             result.update({"state": "send_uncertain", "error": str(exc)})
+            _write_record(out_dir, "admin_last.json", result)
+            raise
+        except at.AdminTxError as exc:  # refused inside _send_raw (keys / kill file): nothing was broadcast
+            result.update({"state": "not_sent", "error": str(exc)})
             _write_record(out_dir, "admin_last.json", result)
             raise
         if returned != signed["tx_hash"]:
@@ -356,6 +389,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-read-calls", type=int, default=at.DEFAULT_MAX_READ_CALLS)
     p.add_argument("--receipt-timeout-s", type=float, default=at.DEFAULT_RECEIPT_TIMEOUT_S)
     p.add_argument("--fee-multiplier", type=float, default=at.DEFAULT_FEE_MULTIPLIER)
+    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="fail-closed kill file honoured by withdraw (NOT by set-paused)")
     sub = p.add_subparsers(dest="command", required=True)
     sp = sub.add_parser("set-paused", help="setPaused(true|false)")
     sp.add_argument("--value", type=_parse_bool, required=True, dest="paused_value")
@@ -373,6 +407,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             send=args.send, i_understand=args.i_understand, paused_value=getattr(args, "paused_value", None),
             token=getattr(args, "token", None), amount=getattr(args, "amount", None), build_dir=args.build_dir,
             max_read_calls=args.max_read_calls, receipt_timeout_s=args.receipt_timeout_s, fee_multiplier=args.fee_multiplier,
+            kill_file=args.kill_file,
         )
     except at.SendFailed as exc:
         print(f"[executor_admin] SEND UNCERTAIN: {exc}", file=sys.stderr)

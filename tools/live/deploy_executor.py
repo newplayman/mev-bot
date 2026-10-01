@@ -67,10 +67,13 @@ class DeploySigner:
 
         if not (1 <= int.from_bytes(key.reveal(), "big") < SECPK1_N):
             raise KeyFileError("invalid private key")
+        acct = None
         try:
             acct = eth_account.Account.from_key(key.reveal())
         except Exception:  # noqa: BLE001 -- never leak details
-            raise KeyFileError("invalid private key") from None
+            acct = None
+        if acct is None:  # raised OUTSIDE the except block: no __context__, no frame of the key parser in the traceback
+            raise KeyFileError("invalid private key")
         object.__setattr__(self, "_acct", acct)
         object.__setattr__(self, "_address", acct.address)
         object.__setattr__(self, "_creation", creation)
@@ -107,9 +110,16 @@ class DeploySigner:
             "data": "0x" + self._creation.hex(),
         }
         self._assert_tx(tx)  # hard gate directly before signing, on the exact dict that is signed
-        signed = self._acct.sign_transaction(tx)
-        raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
-        return {"raw": raw, "tx_hash": "0x" + bytes(signed.hash).hex()}
+        out = None
+        try:
+            signed = self._acct.sign_transaction(tx)
+            raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
+            out = {"raw": raw, "tx_hash": "0x" + bytes(signed.hash).hex()}
+        except Exception:  # noqa: BLE001 -- the eth-account frames hold the key: nothing of them may travel with the error
+            out = None
+        if out is None:  # raised OUTSIDE the except block: no __cause__/__context__, no foreign frames
+            raise DeployRefused("signing failed")
+        return out
 
     def __repr__(self) -> str:
         return "DeploySigner(****)"
@@ -120,10 +130,19 @@ class DeploySigner:
         raise TypeError("DeploySigner cannot be serialized")
 
 
-def _write_record(out_dir: Path, rec: Mapping[str, Any]) -> Path:
+def _write_record(out_dir: Path, rec: Mapping[str, Any], *, first: bool = False) -> Path:
+    """`first=True` creates deploy_record.json with O_EXCL: the "is there already a record?" check and the creation
+    are ONE atomic step (no check-then-write window between two tool processes). Later updates replace atomically."""
     path = out_dir / "deploy_record.json"
+    text = json.dumps(rec, indent=2, sort_keys=True, default=str)
+    if first:
+        try:
+            ls._write_private_file(str(path), text, exclusive=True)
+        except FileExistsError:
+            raise DeployRefused(f"{path} already exists: a deploy was already attempted from this out-dir") from None
+        return path
     tmp = out_dir / "deploy_record.json.tmp"
-    ls._write_private_file(str(tmp), json.dumps(rec, indent=2, sort_keys=True, default=str), exclusive=False)
+    ls._write_private_file(str(tmp), text, exclusive=False)
     os.replace(tmp, path)
     return path
 
@@ -144,22 +163,46 @@ def run_deploy(
     max_read_calls: int = at.DEFAULT_MAX_READ_CALLS,
     receipt_timeout_s: float = at.DEFAULT_RECEIPT_TIMEOUT_S,
     fee_multiplier: float = at.DEFAULT_FEE_MULTIPLIER,
+    kill_file: Optional[str] = ls.DEFAULT_KILL_FILE,
+    expect_creation_sha256: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Returns the result dict (also printed/written). Raises DeployRefused / AdminTxError on a refusal."""
-    clock = clock or ls.RealClock()
+    """Returns the result dict (also printed/written). Raises DeployRefused / AdminTxError on a refusal. One process
+    per out-dir (flock). With send=True the broadcast needs: the three keys, a fail-closed kill-file check, and
+    `expect_creation_sha256` equal to BUILD_INFO's creation hash (the operator states what they mean to deploy)."""
     out_dir = Path(ls._ensure_private_dir(str(out_dir)))
+    with at.InstanceLock(out_dir):
+        return _run_deploy_locked(
+            key_file=key_file, out_dir=out_dir, send=send, i_understand=i_understand, read_transport=read_transport,
+            send_transport=send_transport, clock=clock, env=env, build_dir=build_dir, read_rpc_url=read_rpc_url,
+            sequencer_url=sequencer_url, max_read_calls=max_read_calls, receipt_timeout_s=receipt_timeout_s,
+            fee_multiplier=fee_multiplier, kill_file=kill_file, expect_creation_sha256=expect_creation_sha256,
+        )
+
+
+def _run_deploy_locked(*, key_file, out_dir, send, i_understand, read_transport, send_transport, clock, env, build_dir,
+                       read_rpc_url, sequencer_url, max_read_calls, receipt_timeout_s, fee_multiplier, kill_file,
+                       expect_creation_sha256) -> Dict[str, Any]:
+    clock = clock or ls.RealClock()
     try:
         pins: BuildPins = load_build_pins(build_dir)
     except BuildPinError as exc:
         raise DeployRefused(f"pinned build artifacts rejected: {exc}") from None
     record_path = out_dir / "deploy_record.json"
-    if send and record_path.exists():
+    if send and os.path.lexists(record_path):
         raise DeployRefused(f"{record_path} already exists: a deploy was already attempted from this out-dir. "
                             "Verify the chain state yourself, then move the record away on purpose.")
     # the keys are checked up front for --send (they are re-checked inside _send_raw as well)
-    sender = at.RawSender(send_transport, send=send, i_understand=i_understand, env=env, sequencer_url=sequencer_url)
+    sender = at.RawSender(send_transport, send=send, i_understand=i_understand, env=env, sequencer_url=sequencer_url,
+                          kill_file=kill_file)
     if send:
         sender.require_keys()
+        sender.require_transport()  # before the key is read, anything is signed or any record is written
+        sender.check_kill()
+        want = (expect_creation_sha256 or "").lower().removeprefix("0x")
+        if not want:
+            raise DeployRefused("--send needs --expect-creation-sha256 (the creation bytecode hash you mean to deploy)")
+        if want != pins.creation_sha256.lower():
+            raise DeployRefused(f"--expect-creation-sha256 {want} != BUILD_INFO creation sha256 {pins.creation_sha256}")
     try:
         signer = DeploySigner(load_key_file(str(key_file)), pins.creation)
     except KeyFileError as exc:
@@ -210,12 +253,17 @@ def run_deploy(
 
         signed = signer.sign_creation(nonce=pending, gas_limit=fees.gas_limit, max_fee_per_gas=fees.max_fee_per_gas)
         result.update({"tx_hash": signed["tx_hash"], "state": "signed_about_to_send"})
-        _write_record(out_dir, result)  # charge-then-send: evidence on disk BEFORE the broadcast
+        _write_record(out_dir, result, first=True)  # charge-then-send: evidence on disk BEFORE the broadcast (O_EXCL)
         try:
             returned = sender.send(signed["raw"])
-        except at.AdminTxError as exc:
+        except at.SendFailed as exc:
             result.update({"state": "send_uncertain", "error": str(exc)})
             _write_record(out_dir, result)
+            raise
+        except at.AdminTxError as exc:  # refused inside _send_raw (keys / kill file): NOTHING was broadcast
+            result.update({"state": "not_sent", "error": str(exc)})
+            ls._write_private_file(str(out_dir / "deploy_not_sent.json"), json.dumps(result, indent=2, sort_keys=True, default=str), exclusive=False)
+            os.unlink(out_dir / "deploy_record.json")  # a record that is not "a deploy was attempted" must not block the retry
             raise
         if returned != signed["tx_hash"]:
             result.update({"state": "send_uncertain", "error": f"node returned hash {returned} != {signed['tx_hash']}"})
@@ -273,6 +321,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-read-calls", type=int, default=at.DEFAULT_MAX_READ_CALLS)
     p.add_argument("--receipt-timeout-s", type=float, default=at.DEFAULT_RECEIPT_TIMEOUT_S)
     p.add_argument("--fee-multiplier", type=float, default=at.DEFAULT_FEE_MULTIPLIER)
+    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="fail-closed kill file honoured by --send")
+    p.add_argument("--expect-creation-sha256", default=None,
+                   help="REQUIRED with --send: the creation bytecode sha256 you mean to deploy (must equal BUILD_INFO.json)")
     return p
 
 
@@ -282,7 +333,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         res = run_deploy(
             key_file=args.key_file, out_dir=args.out_dir, send=args.send, i_understand=args.i_understand,
             build_dir=args.build_dir, max_read_calls=args.max_read_calls, receipt_timeout_s=args.receipt_timeout_s,
-            fee_multiplier=args.fee_multiplier,
+            fee_multiplier=args.fee_multiplier, kill_file=args.kill_file,
+            expect_creation_sha256=args.expect_creation_sha256,
         )
     except at.SendFailed as exc:
         print(f"[deploy_executor] SEND UNCERTAIN: {exc}", file=sys.stderr)

@@ -58,7 +58,7 @@ from tools.live import live_submitter as ls  # noqa: E402
 from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # noqa: E402
 from tools.live import live_submit_adapter as adapter  # noqa: E402
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
-from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, read_live_trading_env_flag  # noqa: E402
+from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits  # noqa: E402
 from tools.live.live_plan import build_live_plan, load_algebra_pools  # noqa: E402
 from tools.live.live_rpc import (  # noqa: E402
@@ -519,7 +519,7 @@ class LiveRunner:
             raise ConfigError(f"limits: {exc}") from None
         self.limits = lim
         # ONE kill file for the runner, the submitter and the Governor
-        gov_cfg = dataclasses.replace(lim.governor, kill_switch_file=Path(os.path.expanduser(cfg.kill_file)))
+        gov_cfg = dataclasses.replace(lim.governor, kill_switch_file=Path(os.path.expanduser(cfg.kill_file)), kill_switch_fail_closed=True)
         if cfg.mode != "live" and cfg.executor_address is None and cfg.key_file is None and cfg.owner_address is None:
             # no EOA known (pure simulate): the balance floor cannot be evaluated; recorded in startup checks
             gov_cfg = dataclasses.replace(gov_cfg, min_eoa_balance_wei=0)
@@ -706,7 +706,7 @@ class LiveRunner:
 
     def startup(self) -> None:
         cfg = self.cfg
-        self._check("kill_file_absent", not os.path.exists(os.path.expanduser(cfg.kill_file)), f"kill file {cfg.kill_file}")
+        self._check("kill_file_absent", not kill_file_present(cfg.kill_file), f"kill file {cfg.kill_file} (present, unreadable, or its directory is missing)")
         cache = self._load_tax_cache(force=True)
         self._check("tax_cache_present", bool(cfg.tax_cache_path.is_file() and (cache.get("tax_results") or {})),
                     f"{cfg.tax_cache_path} has {len(cache.get('tax_results') or {})} entries")
@@ -878,7 +878,7 @@ class LiveRunner:
             self._journal(oid, "skipped_rpc_budget", remaining=self.budget.remaining)
             self.request_stop("rpc_budget_exhausted")
             return
-        if os.path.exists(os.path.expanduser(cfg.kill_file)):
+        if kill_file_present(cfg.kill_file):
             self._journal(oid, "kill_file")
             self.request_stop("kill_file_present")
             return
@@ -1333,7 +1333,7 @@ class LiveRunner:
                 if self.cfg.max_runtime_s is not None and self.clock.monotonic() - self._started_mono >= self.cfg.max_runtime_s:
                     self.request_stop("max_runtime_reached")
                     break
-                if os.path.exists(os.path.expanduser(self.cfg.kill_file)):
+                if kill_file_present(self.cfg.kill_file):
                     self.request_stop("kill_file_present")
                     break
                 recs = self.tailer.poll()

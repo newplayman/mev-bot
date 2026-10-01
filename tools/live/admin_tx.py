@@ -12,6 +12,8 @@ It holds the pieces both tools need and that must stay IDENTICAL between them:
         2. environment variable RH_LIVE_ARMED=1
         3. the CLI flag --i-understand-this-sends-real-transactions was passed
     and it only ever talks to a transport whose host is on the sequencer allow-list (https, exact host).
+  * ``InstanceLock`` -- one tool process per out-dir (flock); ``RawSender`` also owns the kill-file check of the
+    tools that must honour it (deploy, withdraw; NOT set-paused, the emergency brake).
   * ``fee_plan`` / ``predict_contract_address`` / ``wait_receipt`` / ``build_read_chain`` helpers.
 
 No key handling here: the restricted signers (``DeploySigner`` / ``AdminSigner``) live in their own tool files
@@ -19,6 +21,7 @@ and each signs exactly ONE transaction shape. There is no generic ``sign(tx)`` a
 """
 from __future__ import annotations
 
+import fcntl
 import math
 import os
 import sys
@@ -34,6 +37,7 @@ import rlp  # noqa: E402
 from eth_utils import keccak, to_checksum_address  # noqa: E402
 
 from tools.live import live_submitter as ls  # noqa: E402
+from tools.live.governor import kill_file_present  # noqa: E402
 from tools.live.live_rpc import BudgetedTransport, ChainReader  # noqa: E402
 
 CHAIN_ID = 4663
@@ -79,6 +83,9 @@ def fee_plan(gas_price_wei: int, gas_estimate: int, *, gas_multiplier: float, ga
     above `max_fee_cap`."""
     if gas_estimate <= 0 or gas_price_wei <= 0:
         raise AdminTxError("gas estimate and gas price must be positive")
+    if not (isinstance(fee_multiplier, (int, float)) and not isinstance(fee_multiplier, bool) and math.isfinite(fee_multiplier)
+            and fee_multiplier >= 1.0):
+        raise AdminTxError("fee multiplier must be a finite number >= 1.0 (a lower one under-prices the fee)")
     gas_limit = math.ceil(gas_estimate * gas_multiplier)
     if gas_limit > gas_cap:
         raise AdminTxError(f"gas limit {gas_limit} (estimate {gas_estimate} x {gas_multiplier}) exceeds the hard cap {gas_cap}")
@@ -113,6 +120,33 @@ def wait_receipt(chain: ChainReader, tx_hash: str, clock: Any, timeout_s: float)
         clock.sleep(RECEIPT_INTERVAL_S)
 
 
+class InstanceLock:
+    """Exclusive, non-blocking flock on ``<dir>/.instance.lock``: a second tool process on the same out-dir is
+    refused (two senders would race on the nonce and on the record files). Released on exit / process death."""
+
+    def __init__(self, directory: Path) -> None:
+        self._path = str(Path(directory) / ".instance.lock")
+        self._fd = -1
+
+    def __enter__(self) -> "InstanceLock":
+        fd = os.open(self._path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            raise AdminTxError(f"another deploy/admin process holds {self._path}: one at a time per out-dir") from None
+        self._fd = fd
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        if self._fd != -1:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+            finally:
+                os.close(self._fd)
+                self._fd = -1
+
+
 class RawSender:
     """Broadcasts one already-signed raw transaction. See the module docstring for the three keys."""
 
@@ -124,9 +158,15 @@ class RawSender:
         i_understand: bool,
         env: Optional[Mapping[str, str]] = None,
         sequencer_url: str = ls.SEQUENCER_URL,
+        kill_file: Optional[str] = None,
     ) -> None:
         ls.validate_endpoint(sequencer_url, ls.LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer")
+        if transport is None and send:
+            # the CLI never injects a transport: with --send the real one is built here (allow-listed host only)
+            transport = ls.HttpTransport(sequencer_url, ls.LIVE_ALLOWED_SEQUENCER_HOSTS)
         self._transport = transport
+        self._has_transport = transport is not None
+        self._kill_file = kill_file  # None: the kill file is not consulted (set-paused)
         self._send = bool(send)
         self._i_understand = bool(i_understand)
         self._env = os.environ if env is None else env  # read at call time, never cached
@@ -148,6 +188,16 @@ class RawSender:
         if reasons:
             raise AdminTxError("broadcast refused: " + "; ".join(reasons))
 
+    def require_transport(self) -> None:
+        """Called BEFORE anything is signed or recorded: a --send that cannot broadcast must fail up front."""
+        if not self._has_transport:
+            raise AdminTxError("no send transport: refusing before anything is signed or recorded")
+
+    def check_kill(self) -> None:
+        """Fail-closed kill-file test (the shared `kill_file_present`); a no-op when this tool does not honour it."""
+        if self._kill_file is not None and kill_file_present(self._kill_file):
+            raise AdminTxError(f"kill file present or unreadable ({self._kill_file}): refusing")
+
     def send(self, raw: bytes) -> str:
         """Public entry: broadcasts through `_send_raw` (the only function that names the broadcast method)."""
         return self._send_raw(raw)
@@ -158,6 +208,7 @@ class RawSender:
         self.require_keys()
         if self._transport is None:
             raise AdminTxError("no send transport")
+        self.check_kill()
         self._n += 1
         payload = {"jsonrpc": "2.0", "id": self._n, "method": "eth_sendRawTransaction", "params": ["0x" + raw.hex()]}
         res = self._transport.post(payload)

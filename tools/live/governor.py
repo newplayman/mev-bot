@@ -80,6 +80,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
+import stat as _stat
 
 # ---------------------------------------------------------------------------
 # Canonical RH-chain (chain ID 4663) token addresses, all-lowercase.
@@ -196,6 +197,26 @@ class ShadowOrderLike(Protocol):
     gas_cost_usd: float
 
 
+
+def kill_file_present(path: Any) -> bool:
+    """THE kill-file test shared by the runner, the Governor, the submitter and the admin tools. Fail CLOSED: only a
+    clean FileNotFoundError under a reachable parent directory means "no kill". Any other OSError (permissions,
+    loop, not-a-directory ...), a dangling symlink (lstat sees it), an empty path or a vanished parent directory
+    counts as triggered."""
+    if path is None or str(path) == "":
+        return True
+    p = os.path.abspath(os.path.expanduser(str(path)))
+    try:
+        os.lstat(p)
+    except FileNotFoundError:
+        try:
+            return not _stat.S_ISDIR(os.stat(os.path.dirname(p)).st_mode)
+        except OSError:
+            return True
+    except OSError:
+        return True
+    return True
+
 @dataclass
 class GovernorConfig:
     """Configuration for Governor risk gates and limits.
@@ -228,6 +249,9 @@ class GovernorConfig:
     # drawdown that does not depend on the pnl accounting being right). 0.0 disables that half.
     stop_loss_baseline_usd: float = 0.0
     kill_switch_file: Path = field(default_factory=lambda: default_governor_state_dir() / "TRADING_KILL_SWITCH")
+    # R20-LIVE-RUN: True => the kill file is tested with `kill_file_present` (fail CLOSED: an unreadable path or a
+    # missing parent directory counts as triggered). False keeps the historical `Path.exists()` (the shadow runner).
+    kill_switch_fail_closed: bool = False
     audit_log_path: Path = field(default_factory=lambda: default_governor_state_dir() / "governor_audit.jsonl")
     state_file: Path = field(default_factory=lambda: default_governor_state_dir() / "governor_state.json")
     # R20-LIVE (A8): IANA tz name whose calendar-day boundary resets the *daily* counters. "UTC"
@@ -634,7 +658,7 @@ class Governor:
 
         # 1. Kill switch
         kill_file = Path(self.config.kill_switch_file)
-        kill_switch_active = kill_file.exists()
+        kill_switch_active = kill_file_present(kill_file) if self.config.kill_switch_fail_closed else kill_file.exists()
         checks["kill_switch"] = not kill_switch_active
         if kill_switch_active:
             reasons["kill_switch"] = f"KILL_SWITCH_FILE_PRESENT: {kill_file}"

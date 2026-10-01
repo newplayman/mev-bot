@@ -73,7 +73,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlparse
 
 from tools.live.executor_signer import ExecutorSigner, SignedExecArb, SignRefused
-from tools.live.governor import ASSET_LABEL_TO_ADDRESS, WETH_ADDR, read_live_trading_env_flag
+from tools.live.governor import ASSET_LABEL_TO_ADDRESS, WETH_ADDR, kill_file_present, read_live_trading_env_flag
 
 __all__ = [
     "LiveSubmitter",
@@ -709,19 +709,7 @@ class LiveSubmitter:
         """Fail CLOSED: only a clean FileNotFoundError under a reachable parent directory means "no kill".
         Any other OSError (permissions, loop, not-a-directory ...), a dangling symlink, or an empty path counts
         as triggered."""
-        path = self.cfg.kill_path
-        if not path:
-            return True
-        try:
-            os.lstat(path)
-        except FileNotFoundError:
-            try:
-                return not stat.S_ISDIR(os.stat(os.path.dirname(os.path.abspath(path))).st_mode)
-            except OSError:
-                return True
-        except OSError:
-            return True
-        return True
+        return kill_file_present(self.cfg.kill_path)
 
     def _check_kill(self, where: str) -> None:
         if self._kill_file_present():
