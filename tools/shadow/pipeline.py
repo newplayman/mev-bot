@@ -646,6 +646,10 @@ class PipelineConfig:
     local_bootstrap_queue_max: int = 64
     # audit-only: CPU-time budget (ms of estimate CPU per wall-clock second); 0 disables.
     local_audit_max_cpu_ms_per_sec: float = 100.0
+    # R20-LQFIX (audit-only, default False = both directions are always estimated, audit
+    # semantics unchanged): skip a direction whose fee-adjusted mid-price round trip loses
+    # more than 50 bps (at least one direction is always evaluated).
+    local_prescreen_prune_directions: bool = False
     # audit-only: +/- fraction of random jitter on each window's refresh age.
     local_state_refresh_jitter: float = 0.2
 
@@ -3710,6 +3714,7 @@ class SignalPipeline:
             v2_fee_table=self.config.v2_fee_table, tax_probe_cache=self.config.tax_probe_cache,
             base_fee_wei=self.config.base_fee_wei, median_gas_used=self.config.median_gas_used,
             min_net_profit_usd=self.config.min_net_profit_usd,
+            prune_directions=self.config.local_prescreen_prune_directions,
         )
         data = res.to_dict()
         # Bootstrap (first use / failed) AND age-based refresh, both enqueue-only.

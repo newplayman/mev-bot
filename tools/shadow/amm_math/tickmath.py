@@ -37,6 +37,8 @@ this module's own unit tests.
 """
 from __future__ import annotations
 
+import functools
+
 MIN_TICK = -887272
 MAX_TICK = 887272
 Q96 = 1 << 96
@@ -51,6 +53,9 @@ def _mul_shift_128(a: int, b: int) -> int:
     return (a * b) >> 128
 
 
+# R20-LQFIX: pure function of an int tick -> memoized (the 20 int("hex",16) constant
+# parses per call were ~35% of the local estimate's CPU time; the value is unchanged).
+@functools.lru_cache(maxsize=1 << 16)
 def get_sqrt_ratio_at_tick(tick: int) -> int:
     """Exact canonical TickMath.getSqrtRatioAtTick (Q64.96 sqrt price)."""
     if not (MIN_TICK <= tick <= MAX_TICK):

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import sys
 import time
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.amm_math.swapmath import compute_swap_step  # noqa: E402
 from tools.shadow.amm_math.tickmath import get_sqrt_ratio_at_tick  # noqa: E402
 from tools.shadow.amm_math.v2_math import V2FeeResolution, get_v2_amount_out, resolve_v2_fee  # noqa: E402
@@ -100,6 +102,79 @@ class LocalLegResult:
     sqrt_price_after: Optional[int] = None
 
 
+# ---------------------------------------------------------------------------
+# R20-LQFIX: V4 native-ETH token normalisation and V4 effective swap fee
+# ---------------------------------------------------------------------------
+
+PIPS_DENOMINATOR = 1_000_000
+V4_DYNAMIC_FEE_FLAG = 0x800000  # v4-core LPFeeLibrary.DYNAMIC_FEE_FLAG (key.fee flag, not a fee)
+
+
+def norm_token(addr: Any) -> str:
+    """lower-case + native ETH sentinel (address(0), what V4 pools use as
+    currency0 for native ETH) mapped to WETH -- the SAME mapping
+    tools.radar_full_scanner.normalize_token_addr applies to pairs and that
+    contracts/UniversalOpportunityQuoter.sol applies (currency0==address(0) ->
+    WETH) before comparing token order. Without it, a WETH input into a native
+    ETH pool compared unequal to token0 (0x0), so zero_for_one was inverted and
+    the whole leg was quoted in the opposite direction (SQ1 audit)."""
+    return normalize_token_addr(str(addr or ""))
+
+
+def v4_protocol_fee_for_direction(protocol_fee_24: int, zero_for_one: bool) -> int:
+    """v4-core ProtocolFeeLibrary.getZeroForOneFee / getOneForZeroFee: slot0's
+    24-bit protocolFee packs two 12-bit fees -- low 12 bits for zeroForOne
+    swaps, high 12 bits for oneForZero swaps."""
+    if zero_for_one:
+        return protocol_fee_24 & 0xFFF
+    return (protocol_fee_24 >> 12) & 0xFFF
+
+
+def v4_calculate_swap_fee(protocol_fee: int, lp_fee: int) -> int:
+    """v4-core ProtocolFeeLibrary.calculateSwapFee(protocolFee, lpFee):
+        swapFee = protocolFee + lpFee - (protocolFee * lpFee) / 1_000_000   (floor)
+    (Pool.swap uses plain lpFee when the directional protocolFee is 0.) The
+    combined swapFee -- not the registry LP fee -- is what
+    SwapMath.computeSwapStep charges the swapper; it is also exactly the `fee`
+    field of the PoolManager Swap event."""
+    protocol_fee &= 0xFFF
+    lp_fee &= 0xFFFFFF
+    if protocol_fee == 0:
+        return lp_fee
+    return protocol_fee + lp_fee - (protocol_fee * lp_fee) // PIPS_DENOMINATOR
+
+
+FEE_SRC_SWAP_LOG = "SWAP_LOG"
+FEE_SRC_SLOT0 = "SLOT0"
+FEE_SRC_REGISTRY = "REGISTRY"
+
+
+def v4_effective_fee_pips(
+    pool_meta: Dict[str, Any], state: Any, window: Any, zero_for_one: bool,
+) -> Tuple[Optional[int], str]:
+    """Actual V4 swapFee (pips) for a swap in the given direction. Priority:
+      1. the last Swap-log `fee` seen for THIS direction (PoolState.v4_swap_fee_zfo/ofz);
+      2. slot0 (window.v4_protocol_fee / v4_lp_fee, read at bootstrap) combined per
+         v4_calculate_swap_fee with the direction's 12-bit protocolFee;
+      3. the registry `fee` (LP fee only) -- the pre-R20-LQFIX behaviour. A registry
+         dynamic-fee flag (0x800000) is not a fee: returns (None, ...) so the leg fails
+         instead of quoting with a garbage fee.
+    Returns (fee_pips or None, source)."""
+    logged = getattr(state, "v4_swap_fee_zfo" if zero_for_one else "v4_swap_fee_ofz", None)
+    if isinstance(logged, int) and not isinstance(logged, bool) and 0 <= logged < PIPS_DENOMINATOR:
+        return logged, FEE_SRC_SWAP_LOG
+    pf = getattr(window, "v4_protocol_fee", None)
+    lp = getattr(window, "v4_lp_fee", None)
+    if isinstance(pf, int) and isinstance(lp, int) and not isinstance(pf, bool) and not isinstance(lp, bool):
+        fee = v4_calculate_swap_fee(v4_protocol_fee_for_direction(pf, zero_for_one), lp)
+        if 0 <= fee < PIPS_DENOMINATOR:
+            return fee, FEE_SRC_SLOT0
+    reg = int(pool_meta.get("fee", 0) or 0)
+    if reg & V4_DYNAMIC_FEE_FLAG or not (0 <= reg < PIPS_DENOMINATOR):
+        return None, FEE_SRC_REGISTRY
+    return reg, FEE_SRC_REGISTRY
+
+
 def quote_leg_v2(reserve_in: int, reserve_out: int, amount_in: int, fee: V2FeeResolution) -> LocalLegResult:
     if not fee.ok:
         return LocalLegResult(ok=False, reason=fee.reason)
@@ -143,12 +218,13 @@ def quote_leg_v3_v4(
         if curr_tick < window.min_observed_tick or curr_tick > window.max_observed_tick:
             return LocalLegResult(ok=False, reason="STATE_RANGE_INCOMPLETE")
 
+        # R20-LQFIX: bisect instead of re-scanning sorted_ticks each iteration (same
+        # result: zfo -> greatest tick <= curr_tick; oneForZero -> smallest tick > curr_tick).
+        idx = bisect_right(sorted_ticks, curr_tick)
         if zero_for_one:
-            candidates = [t for t in sorted_ticks if t <= curr_tick]
-            next_tick = candidates[-1] if candidates else window.min_observed_tick
+            next_tick = sorted_ticks[idx - 1] if idx > 0 else window.min_observed_tick
         else:
-            candidates = [t for t in sorted_ticks if t > curr_tick]
-            next_tick = candidates[0] if candidates else window.max_observed_tick
+            next_tick = sorted_ticks[idx] if idx < len(sorted_ticks) else window.max_observed_tick
 
         if next_tick < window.min_observed_tick or next_tick > window.max_observed_tick:
             return LocalLegResult(ok=False, reason="STATE_RANGE_INCOMPLETE")
@@ -269,11 +345,12 @@ def _quote_one_leg(
 ) -> LocalLegResult:
     is_v3 = bool(pool_meta.get("is_v3"))
     is_v4 = bool(pool_meta.get("is_v4"))
-    token_in = token_in.lower()
+    # R20-LQFIX: normalise BOTH sides of the comparison (native ETH 0x0 -> WETH).
+    token_in = norm_token(token_in)
 
     if not is_v3 and not is_v4:
         fee = resolve_v2_fee(pool_meta, fee_table=v2_fee_table)
-        token0 = pool_meta.get("token0", "").lower()
+        token0 = norm_token(pool_meta.get("token0", ""))
         if token_in == token0:
             reserve_in, reserve_out = state.reserve0, state.reserve1
         else:
@@ -285,9 +362,16 @@ def _quote_one_leg(
     if window is None:
         return LocalLegResult(ok=False, reason="NO_LOCAL_TICK_WINDOW")
 
-    token0 = pool_meta.get("token0", "").lower()
+    token0 = norm_token(pool_meta.get("token0", ""))
     zero_for_one = (token_in == token0)
-    fee_pips = int(pool_meta.get("fee", 0))
+    if is_v4:
+        # R20-LQFIX: the actual swapFee (Swap-log fee > slot0 protocol+lp fee > registry LP fee).
+        fee_opt, _fee_src = v4_effective_fee_pips(pool_meta, state, window, zero_for_one)
+        if fee_opt is None:
+            return LocalLegResult(ok=False, reason="V4_DYNAMIC_FEE_UNRESOLVED")
+        fee_pips = fee_opt
+    else:
+        fee_pips = int(pool_meta.get("fee", 0))
     tick_spacing = int(pool_meta.get("tickSpacing", 1) or 1)
 
     return quote_leg_v3_v4(
@@ -495,8 +579,17 @@ def local_quote_signal(
 UNTRUSTED_REASON_PREFIXES = (
     "V4_HOOKS_NONZERO", "UNVERIFIED_V2_FEE", "LOCAL_STATE_NOT_INITIALIZED", "MISSING_POOL_STATE",
     "MISSING_ETH_PRICE", "MISSING_BASE_FEE", "FLASHLOAN_CAP_TOO_LOW", "UNPRICED_TOKEN_PAIR",
-    "NO_FEASIBLE_SIZE_FOUND", "MISSING_TICK_WINDOW",
+    "NO_FEASIBLE_SIZE_FOUND", "MISSING_TICK_WINDOW", "UNSUPPORTED_V2_FACTORY",
 )
+
+# R20-LQFIX: the subset of untrusted reasons that is a *drop candidate* -- the signal
+# is known to be un-tradable, so a future "on" mode / analyze can treat it as a drop
+# instead of a pass. UNSUPPORTED_V2_FACTORY: a V2-style factory that is not in
+# v2_fee_table.toml and whose registry fee is 0 (e.g. 0xc802... = a Solidly-style
+# non-constant-product pool; every one of its 1,562 SQ1 rows reverted on-chain:
+# UniversalOpportunityQuoter.quoteV2 requires feeBps > 0). V4_HOOKS_NONZERO: all 972
+# on-chain-ok hooked-V4 rows in SQ1 had net < 0. Matching is by reason prefix.
+from tools.shadow.local_audit import DROP_CANDIDATE_REASON_PREFIXES, is_drop_candidate_reason  # noqa: E402,F401
 
 # grid_evals value: (gross, leg1_out, leg2_out, reason) -- reason "OK" or the failure.
 GridEval = Tuple[Optional[int], Optional[int], Optional[int], str]
@@ -563,6 +656,67 @@ def _window_provenance(win: Optional[LocalTickWindow]) -> Tuple[Optional[int], O
     return win.last_refresh_block, age, bool(win.pinned_block)
 
 
+# R20-LQFIX: mid-price direction pruning (opt-in). A direction is skipped only when its
+# fee-adjusted mid-price round trip loses MORE than this fraction (50 bps).
+PRUNE_MARGIN = 0.005
+
+
+def _mid_out_per_in(meta: Dict[str, Any], state: Any, tok_in: str) -> Optional[float]:
+    """Raw output units per raw input unit at the pool's MID price (no fee, no impact)
+    when swapping tok_in for the pool's other token; None if state is unusable."""
+    t0 = norm_token(meta.get("token0", ""))
+    if meta.get("is_v3") or meta.get("is_v4"):
+        sp = getattr(state, "sqrt_price_x96", None)
+        if not sp or sp <= 0:
+            return None
+        p = (sp / float(1 << 96)) ** 2  # token1 per token0 (raw units)
+    else:
+        r0, r1 = getattr(state, "reserve0", None), getattr(state, "reserve1", None)
+        if not r0 or not r1 or r0 <= 0 or r1 <= 0:
+            return None
+        p = r1 / r0
+    if p <= 0:
+        return None
+    return p if norm_token(tok_in) == t0 else 1.0 / p
+
+
+def _leg_fee_fraction(meta: Dict[str, Any], state: Any, win: Optional[LocalTickWindow], tok_in: str,
+                      v2_fee_table: Optional[Dict[str, Any]]) -> Optional[float]:
+    if meta.get("is_v4"):
+        zfo = norm_token(tok_in) == norm_token(meta.get("token0", ""))
+        fee, _src = v4_effective_fee_pips(meta, state, win, zfo)
+        return None if fee is None else fee / PIPS_DENOMINATOR
+    if meta.get("is_v3"):
+        return int(meta.get("fee", 0) or 0) / PIPS_DENOMINATOR
+    fee = resolve_v2_fee(meta, fee_table=v2_fee_table)
+    if not fee.ok or fee.fee_denominator <= 0:
+        return None
+    return fee.fee_numerator / fee.fee_denominator
+
+
+def _promising_directions(
+    tok_quote: str, tok_base: str, meta_c: Dict[str, Any], meta_e: Dict[str, Any],
+    state_c: Any, state_e: Any, win_c: Optional[LocalTickWindow], win_e: Optional[LocalTickWindow],
+    v2_fee_table: Optional[Dict[str, Any]],
+) -> Tuple[int, ...]:
+    """Directions worth a full local evaluation. dir 1 = quote->base on cheap, base->quote on
+    expensive; dir 2 = the reverse. Falls back to (1, 2) whenever any input is missing."""
+    qc, bc = _mid_out_per_in(meta_c, state_c, tok_quote), _mid_out_per_in(meta_c, state_c, tok_base)
+    qe, be = _mid_out_per_in(meta_e, state_e, tok_quote), _mid_out_per_in(meta_e, state_e, tok_base)
+    fqc = _leg_fee_fraction(meta_c, state_c, win_c, tok_quote, v2_fee_table)
+    fbc = _leg_fee_fraction(meta_c, state_c, win_c, tok_base, v2_fee_table)
+    fqe = _leg_fee_fraction(meta_e, state_e, win_e, tok_quote, v2_fee_table)
+    fbe = _leg_fee_fraction(meta_e, state_e, win_e, tok_base, v2_fee_table)
+    if None in (qc, bc, qe, be, fqc, fbc, fqe, fbe):
+        return (1, 2)
+    f1 = qc * (1.0 - fqc) * be * (1.0 - fbe)  # leg1 quote->base on cheap, leg2 base->quote on expensive
+    f2 = qe * (1.0 - fqe) * bc * (1.0 - fbc)  # leg1 quote->base on expensive, leg2 base->quote on cheap
+    keep = tuple(d for d, f in ((1, f1), (2, f2)) if f >= 1.0 - PRUNE_MARGIN)
+    if not keep:
+        keep = (1,) if f1 >= f2 else (2,)
+    return keep
+
+
 def local_prescreen_estimate(
     signal: Any,
     pool_meta_cheap: Dict[str, Any],
@@ -576,6 +730,7 @@ def local_prescreen_estimate(
     base_fee_wei: Optional[int] = None,
     median_gas_used: Optional[int] = None,
     min_net_profit_usd: float = 0.0,
+    prune_directions: bool = False,
 ) -> LocalPrescreenResult:
     """R20-LPAUDIT: pure-local 2-direction sizing & net-profit estimation for
     the prescreen audit. Zero RPC. Evaluates direction 1 (leg 1 on
@@ -584,7 +739,15 @@ def local_prescreen_estimate(
     profit with the SAME formula/inputs as the on-chain path's
     _finalize_quote_result: median_gas_used (falling back to
     DEFAULT_MEDIAN_GAS_USED, like the pipeline), the real base_fee_wei
-    (MISSING_BASE_FEE, never a fabricated 1 gwei), cached tax status."""
+    (MISSING_BASE_FEE, never a fabricated 1 gwei), cached tax status.
+
+    R20-LQFIX: sizes are evaluated ONLY on the on-chain amount grid (the quoter
+    never tries any other size; SQ1: 100% of local_best sizes were grid points). The
+    former bisection + golden-section search with hi = flashloan cap ($48M) spent
+    ~77% of the quote calls on probes that blow the tick window. `prune_directions`
+    (default False = both directions, unchanged audit semantics): when True, a
+    direction whose mid-price round trip, net of both legs' fees, loses more than
+    PRUNE_MARGIN is not evaluated (at least one direction is always evaluated)."""
     t0 = time.perf_counter_ns()
     from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR
     from tools.shadow.quote import AMOUNT_GRID_USDG, lookup_cached_tax_status
@@ -635,6 +798,18 @@ def local_prescreen_estimate(
         return _fail("V4_HOOKS_NONZERO:cheap")
     if is_v4_e and v4_hooks_nonzero(pool_meta_expensive):
         return _fail("V4_HOOKS_NONZERO:expensive")
+
+    # R20-LQFIX: a V2-style pool whose factory is NOT in the fee table and whose registry fee
+    # is 0 is a "factory we cannot model" (e.g. 0xc802...: Solidly-style, non-constant-product;
+    # quoteV2 requires feeBps > 0 so it always reverts on-chain). Own reason code, checked
+    # before the generic UNVERIFIED_V2_FEE so a drop candidate is never masked by the other side.
+    for side, meta, v3, v4 in (("cheap", pool_meta_cheap, is_v3_c, is_v4_c),
+                               ("expensive", pool_meta_expensive, is_v3_e, is_v4_e)):
+        if not v3 and not v4:
+            fee = resolve_v2_fee(meta, fee_table=v2_fee_table)
+            if fee.ok and fee.fee_numerator <= 0 and not str(fee.source).startswith("v2_fee_table.toml"):
+                factory = str(meta.get("factory", "")).strip().lower() or "UNKNOWN"
+                return _fail(f"UNSUPPORTED_V2_FACTORY:{side}:{factory}:FEE0_NOT_IN_V2_FEE_TABLE")
 
     for side, meta, v3, v4 in (("cheap", pool_meta_cheap, is_v3_c, is_v4_c),
                                ("expensive", pool_meta_expensive, is_v3_e, is_v4_e)):
@@ -698,20 +873,6 @@ def local_prescreen_estimate(
                 grid_evals[(dir_idx, amt)] = (None, None, None, q.reason)
                 fail_reasons[q.reason] = fail_reasons.get(q.reason, 0) + 1
 
-        min_probe = min(amounts_in)
-        hi = cap if (cap is not None and cap > min_probe) else min_probe * 1000
-        quotes_by_amt: Dict[int, QuoteResult] = {}
-
-        def profit_fn(amount_in: int) -> Optional[int]:
-            q_res = _two_leg(amount_in, dir_idx)
-            quotes_by_amt[amount_in] = q_res
-            return q_res.gross_profit_quote_units if q_res.ok else None
-
-        best_x, _, _ = search_optimal_size(profit_fn, lo=min_probe, hi=hi, max_evals=20)
-        cq = quotes_by_amt.get(best_x)
-        if cq is not None and cq.ok and (best_gross is None or cq.gross_profit_quote_units > best_gross):
-            best_q, best_gross = cq, cq.gross_profit_quote_units
-
         if best_q is None:
             return None
         size_usd = quote_units_to_usd(best_q.size_quote_units, decimals, tok_quote, eth_price_usd)
@@ -724,8 +885,18 @@ def local_prescreen_estimate(
         )
         return best_q, size_usd, gross_usd, (net_res.net_profit_usd if net_res.ok else None), tax_cost
 
-    r1 = _eval_dir(1)
-    r2 = _eval_dir(2)
+    dirs_to_eval = (1, 2)
+    if prune_directions:
+        dirs_to_eval = _promising_directions(
+            tok_quote, tok_base, pool_meta_cheap, pool_meta_expensive, state_cheap, state_expensive,
+            win_c, win_e, v2_fee_table,
+        )
+        for d in (1, 2):
+            if d not in dirs_to_eval:
+                for amt in amounts_in:
+                    grid_evals[(d, amt)] = (None, None, None, "DIRECTION_PRUNED_BY_MID")
+    r1 = _eval_dir(1) if 1 in dirs_to_eval else None
+    r2 = _eval_dir(2) if 2 in dirs_to_eval else None
     if r1 is None and r2 is None:
         top = max(fail_reasons.items(), key=lambda kv: kv[1])[0] if fail_reasons else "NO_POINT"
         return _fail(f"NO_FEASIBLE_SIZE_FOUND:{top}", tax_status, grid_evals)

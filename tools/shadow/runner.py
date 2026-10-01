@@ -242,6 +242,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LPAUDIT: 'off' (default) leaves RPC quoting path byte-identical. "
                          "'audit' quotes via RPC unchanged, but concurrently estimates both directions "
                          "locally and logs comparisons to local_audit.jsonl.")
+    p.add_argument("--local-prescreen-prune-directions", action="store_true", default=False,
+                    help="R20-LQFIX (audit only): skip estimating a direction whose fee-adjusted mid-price round "
+                         "trip loses more than 50 bps (at least one direction is always evaluated). Default off: "
+                         "both directions are estimated, so audit rows keep their meaning.")
     p.add_argument("--local-audit-path", type=Path, default=None,
                     help="R20-LPAUDIT: path to local_audit.jsonl. Defaults to <--out's directory>/local_audit.jsonl.")
     p.add_argument("--local-audit-max-rows", type=int, default=200000,
@@ -584,6 +588,7 @@ def main() -> None:
         local_bootstrap_max_pin_age_blocks=args.local_bootstrap_max_pin_age_blocks,
         local_bootstrap_queue_max=args.local_bootstrap_queue_max,
         local_audit_max_cpu_ms_per_sec=args.local_audit_max_cpu_ms_per_sec,
+        local_prescreen_prune_directions=args.local_prescreen_prune_directions,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,

@@ -20,6 +20,21 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
+# R20-LQFIX: local_reason prefixes that mark a signal as a *drop candidate* (known
+# un-tradable) rather than merely "untrusted". Kept here (stdlib-only module) so that
+# analyze_local_audit.py and local_quote.py share one definition without heavy imports.
+#   UNSUPPORTED_V2_FACTORY: V2-style factory not in v2_fee_table.toml with registry fee 0
+#     (e.g. 0xc802...: Solidly-style non-constant-product; quoteV2 requires feeBps > 0, so
+#     all 1,562 SQ1 rows reverted on-chain).
+#   V4_HOOKS_NONZERO: hooked V4 pools; all 972 on-chain-ok SQ1 rows had net < 0.
+# Existing reason strings are unchanged; analysis still counts these rows as PASS in the
+# G6 pass rate (the judging criterion is unchanged) and reports them as a separate layer.
+DROP_CANDIDATE_REASON_PREFIXES = ("UNSUPPORTED_V2_FACTORY", "V4_HOOKS_NONZERO")
+
+
+def is_drop_candidate_reason(reason: object) -> bool:
+    return str(reason or "").startswith(DROP_CANDIDATE_REASON_PREFIXES)
+
 
 class LocalAuditWriter:
     def __init__(self, out_path: Path, max_rows: int = 200000, queue_maxsize: int = 100000) -> None:

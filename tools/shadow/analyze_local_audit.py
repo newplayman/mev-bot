@@ -21,6 +21,12 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.shadow.local_audit import DROP_CANDIDATE_REASON_PREFIXES, is_drop_candidate_reason  # noqa: E402
+
 
 def compute_percentiles(values: Sequence[float], percentiles: Sequence[float]) -> Dict[float, float]:
     """Compute linear-interpolated percentiles matching numpy's default behavior."""
@@ -154,6 +160,10 @@ def parse_audit_file(
         local_pass_count = 0
         decision_counts: Dict[str, int] = {}
         local_reasons: Dict[str, int] = {}
+        # R20-LQFIX: drop-candidate layer (reason-prefix keyed). Pass-rate / decision logic is untouched
+        # (these rows still count as PASS there); this is an extra, separately visible layer.
+        drop_cand_counts: Dict[str, int] = {}
+        drop_cand_onchain_pos = 0
         pos_samples = pos_recalled = pos_recalled_by_local = 0
         pos_net_total = pos_net_recalled = 0.0
 
@@ -165,6 +175,10 @@ def parse_audit_file(
             onchain_ok_rows += onc_ok
             reason = "OK" if loc_ok else str(r.get("local_reason") or "UNKNOWN")
             local_reasons[reason] = local_reasons.get(reason, 0) + 1
+            row_drop_cand = (not loc_ok) and is_drop_candidate_reason(reason)
+            if row_drop_cand:
+                key = next(p for p in DROP_CANDIDATE_REASON_PREFIXES if reason.startswith(p))
+                drop_cand_counts[key] = drop_cand_counts.get(key, 0) + 1
 
             if loc_ok:
                 lat = _num(r.get("local_latency_ms"))
@@ -182,6 +196,8 @@ def parse_audit_file(
             local_pass_count += passed
 
             onchain_net = _num(r.get("onchain_net_usd"))
+            if row_drop_cand and onc_ok and onchain_net is not None and onchain_net >= POSITIVE_NET_USD:
+                drop_cand_onchain_pos += 1
             if onc_ok and onchain_net is not None and onchain_net >= POSITIVE_NET_USD:
                 pos_samples += 1
                 pos_net_total += onchain_net
@@ -220,6 +236,11 @@ def parse_audit_file(
             },
             "local_reason_counts": dict(sorted(local_reasons.items(), key=lambda kv: -kv[1])),
             "decision_counts": decision_counts,
+            "drop_candidate_counts": dict(sorted(drop_cand_counts.items())),
+            "drop_candidate_rows": sum(drop_cand_counts.values()),
+            "drop_candidate_onchain_positive_rows": drop_cand_onchain_pos,
+            "pass_rate_if_drop_candidates_dropped": _r(
+                (local_pass_count - sum(drop_cand_counts.values())) / n_total) if n_total else None,
             "delta_gross_sample_count": len(delta_bps_vals),
             "delta_gross_bps_p50": _r(bps.get(50.0)),
             "delta_gross_bps_p90": _r(bps.get(90.0)),
@@ -317,6 +338,29 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
     denom = report_data.get("total_lines", 0) or 1
     for rcode, cnt in sorted(reasons.items(), key=lambda x: x[1], reverse=True):
         lines.append(f"| `{rcode}` | {cnt} | {cnt / denom * 100:.2f}% |")
+
+    lines.extend([
+        "",
+        "## 4. 丢弃候选层 (Drop candidates; R20-LQFIX)",
+        "",
+        "原因码前缀 " + " / ".join(f"`{p}`" for p in DROP_CANDIDATE_REASON_PREFIXES)
+        + " 的行是“确定不可交易”的丢弃候选；G6 放行率口径不变 (它们仍计放行)，此处单列，并给出若丢弃后的放行率。",
+        "",
+        "| 分层 | 行数 | 丢弃候选行 | 明细 | 其中链上净利≥阈值 | 放行率(现口径) | 放行率(若丢弃候选) |",
+        "|---|---|---|---|---|---|---|",
+    ])
+    for key in ordered_keys:
+        if key not in strata:
+            continue
+        s = strata[key]
+        detail = ", ".join(f"{k}={v}" for k, v in s.get("drop_candidate_counts", {}).items()) or "-"
+        cur = "N/A" if s["pass_rate"] is None else f"{s['pass_rate'] * 100:.2f}%"
+        alt_v = s.get("pass_rate_if_drop_candidates_dropped")
+        alt = "N/A" if alt_v is None else f"{alt_v * 100:.2f}%"
+        lines.append(
+            f"| `{key}` | {s['denominators']['rows']} | {s.get('drop_candidate_rows', 0)} | {detail} | "
+            f"{s.get('drop_candidate_onchain_positive_rows', 0)} | {cur} | {alt} |"
+        )
     return "\n".join(lines) + "\n"
 
 

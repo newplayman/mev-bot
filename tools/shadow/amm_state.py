@@ -129,6 +129,14 @@ class PoolState:
     # Trailing + defaulted so this is purely additive: no existing
     # PoolState(...) call site (production or test) needs to change.
     tx_index: Optional[int] = None
+    # R20-LQFIX (V4 only): the actual swapFee (pips, protocolFee and lpFee already
+    # combined by the PoolManager) from the most recent V4 Swap log whose swap went
+    # in that direction. The Swap event's trailing `fee` (uint24) is exactly the
+    # swapFee Pool.swap used for that swap; the protocolFee part is per-direction,
+    # so the two directions are tracked separately. None = not observed yet.
+    # Carried forward across updates (a log of the other direction keeps the old value).
+    v4_swap_fee_zfo: Optional[int] = None  # zeroForOne (token0 -> token1) swaps
+    v4_swap_fee_ofz: Optional[int] = None  # oneForZero (token1 -> token0) swaps
 
 
 class PoolStateStore:
@@ -259,6 +267,9 @@ class PoolStateStore:
             update_count=prev_count + 1,
             logs_in_block=logs_in_block,
         )
+        if prev is not None:  # R20-LQFIX: carry the last observed per-direction V4 swapFee forward
+            state.v4_swap_fee_zfo = prev.v4_swap_fee_zfo
+            state.v4_swap_fee_ofz = prev.v4_swap_fee_ofz
 
         if venue_kind in ("v2_sync",):
             data_hex = (log.get("data") or "")[2:]
@@ -289,6 +300,15 @@ class PoolStateStore:
             state.sqrt_price_x96 = v4dec["sqrtPriceX96"]
             state.liquidity = v4dec["liquidity"]
             state.tick = v4dec["tick"]
+            # R20-LQFIX: keep the Swap event's actual swapFee (previously discarded).
+            # PoolManager emits Swap with the SWAPPER's deltas (negative = swapper pays),
+            # so amount0 < 0 <=> zeroForOne (exact-in and exact-out alike).
+            _fee = v4dec.get("fee")
+            if _fee is not None and 0 <= _fee < 1_000_000:
+                if v4dec["amount0"] < 0:
+                    state.v4_swap_fee_zfo = int(_fee)
+                elif v4dec["amount0"] > 0 and v4dec["amount1"] < 0:
+                    state.v4_swap_fee_ofz = int(_fee)
 
         if self._block_time_estimator is not None and block_number:
             est_ts = self._block_time_estimator(block_number)

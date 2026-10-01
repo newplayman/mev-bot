@@ -267,6 +267,13 @@ class LocalTickWindow:
     # R20-LPAUDIT: multiplier on the store's refresh interval (random +/- jitter so a batch of
     # windows bootstrapped together does not expire and refresh together). 1.0 = none.
     refresh_jitter: float = 1.0
+    # R20-LQFIX: V4 slot0 fee fields read at bootstrap (None for V3 / when not
+    # read). v4-core Slot0 packs sqrtPriceX96(160) | tick(24, bit 160) |
+    # protocolFee(24, bit 184) | lpFee(24, bit 208). protocolFee holds TWO 12-bit
+    # fees: low 12 bits = zeroForOne, high 12 bits = oneForZero. The effective
+    # per-direction swapFee is computed in local_quote.v4_effective_fee_pips.
+    v4_protocol_fee: Optional[int] = None
+    v4_lp_fee: Optional[int] = None
 
 
 class LocalStateStore:
@@ -481,6 +488,11 @@ class LocalStateStore:
         val = int(slot0_raw, 16)
         sqrt_price_x96 = val & ((1 << 160) - 1)
         tick = _to_signed((val >> 160) & ((1 << 24) - 1), 24)
+        # R20-LQFIX: bit 184..207 = protocolFee (2 x 12 bit), bit 208..231 = lpFee
+        # (v4-core Slot0.sol PROTOCOL_FEE_OFFSET=184 / LP_FEE_OFFSET=208). These were
+        # previously dropped, so V4 legs were quoted with the registry LP fee only.
+        v4_protocol_fee = (val >> 184) & ((1 << 24) - 1)
+        v4_lp_fee = (val >> 208) & ((1 << 24) - 1)
 
         liquidity_slot = (state_slot_int + 3).to_bytes(32, "big")
         liq_raw = self._extsload(client, pool_manager_addr, liquidity_slot, block_ref)
@@ -506,6 +518,7 @@ class LocalStateStore:
                 last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
                 init_reason=f"TICK_BITMAP_TICKS_INCONSISTENT:{phantom_count}_phantom_tick(s)",
                 sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+                v4_protocol_fee=v4_protocol_fee, v4_lp_fee=v4_lp_fee,
                 bootstrap_calls=self.bootstrap_calls - start_calls,
                 pinned_block=_pinned_block_from_ref(block_ref, current_block),
             )
@@ -517,6 +530,7 @@ class LocalStateStore:
             tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=True,
             last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
             init_reason="OK", sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+            v4_protocol_fee=v4_protocol_fee, v4_lp_fee=v4_lp_fee,
             bootstrap_calls=self.bootstrap_calls - start_calls,
             pinned_block=_pinned_block_from_ref(block_ref, current_block),
         )
