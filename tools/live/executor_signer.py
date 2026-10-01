@@ -1,0 +1,508 @@
+"""
+tools/live/executor_signer.py -- R20-LIVE-SIGN: RESTRICTED signer for ArbExecutorV1.executeArb ONLY.
+
+This module deliberately exports NO generic ``sign(bytes)`` / ``sign_message`` / ``sign_transaction``
+interface. The single signing entry point is ``ExecutorSigner.sign_execute_arb(...)``. It builds the ONE
+transaction shape micro-live may ever sign and, directly before signing, re-validates the exact dict it is
+about to sign (field by field, and the calldata is decoded again from that dict's own ``data``):
+
+    type == 2 (EIP-1559), chainId == 4663, value == 0, no accessList / no extra keys,
+    to == the deployed ArbExecutorV1 address pinned at construction (checksummed, never zero),
+    data[:4] == executeArb selector 0x5e24f239 and the calldata is in CANONICAL ABI form
+        (re-encoding the decoded plan reproduces the calldata byte for byte: no trailing bytes,
+        no dirty padding, no non-standard offsets),
+    ArbPlan: minProfit > 0, 0 < amountIn <= per-token cap, direction in {0, 1},
+        deadline in (now, now + max_deadline_horizon_s], maxBlockNumber in
+        (current_block, current_block + max_block_horizon], current_block above the L2-scale sanity bound,
+        tokenQuote != tokenBase and BOTH in the token whitelist, legA and legB both parse into a pool that is
+        in the pool whitelist (V2/V3: pool address; V4: keccak256(abi.encode(PoolKey)) pool id),
+    0 < gas <= max_gas_limit, 0 < maxFeePerGas <= max_fee_per_gas, 0 <= maxPriorityFeePerGas <= maxFeePerGas,
+    nonce a non-negative int (not bool). The signer NEVER increments or fetches a nonce: the caller owns it.
+
+Any violation raises SignRefused and nothing is signed.
+
+LIMITS THAT NEED USER APPROVAL (R20-LIVE-SIGN): DEFAULT_MAX_GAS_LIMIT (3,000,000 gas), DEFAULT_MAX_FEE_PER_GAS_WEI
+(1 gwei), DEFAULT_MAX_DEADLINE_HORIZON_S (120 s), DEFAULT_MAX_BLOCK_HORIZON (600 L2 blocks), the token / pool
+whitelists and the per-token amountIn caps. The defaults are conservative PLACEHOLDERS, not approved values.
+ABSOLUTE_MAX_* are ceilings the constructor refuses to exceed even if a caller passes larger numbers.
+
+The private key reaches this module only from a FILE (mode 0600, parent dir 0700, not a symlink, owned by the
+current user), is wrapped in ``Redacted`` immediately and is never logged, formatted or pickled.
+
+DEPENDENCY: signing needs ``eth-account==0.13.7`` (same pin as the latency probe; not in requirements-dev.txt).
+It is imported lazily, so importing this module never requires it.
+
+tools/shadow/ must never import this module (tools/live/test_executor_signer.py scans for it).
+"""
+from __future__ import annotations
+
+import os
+import re
+import stat
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional
+
+from tools.live.arbplan import EXECUTE_ARB_SELECTOR, L2_BLOCK_SANITY_MIN, encode_execute_arb
+from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata
+
+__all__ = [
+    "ExecutorSigner",
+    "SignedExecArb",
+    "SignRefused",
+    "KeyFileError",
+    "Redacted",
+    "load_key_file",
+    "check_key_file_perms",
+    "parse_leg_pool_id",
+    "CHAIN_ID",
+    "DEFAULT_MAX_GAS_LIMIT",
+    "DEFAULT_MAX_FEE_PER_GAS_WEI",
+    "DEFAULT_MAX_DEADLINE_HORIZON_S",
+    "DEFAULT_MAX_BLOCK_HORIZON",
+    "ABSOLUTE_MAX_GAS_LIMIT",
+    "ABSOLUTE_MAX_FEE_PER_GAS_WEI",
+]
+
+CHAIN_ID = 4663
+# R20-LIVE-SIGN: literal selector, cross-checked at import against the arbplan encoder's computed one.
+EXECUTE_ARB_SELECTOR_LITERAL = "0x5e24f239"
+if EXECUTE_ARB_SELECTOR.lower() != EXECUTE_ARB_SELECTOR_LITERAL:  # pragma: no cover - import-time tripwire
+    raise RuntimeError("arbplan.EXECUTE_ARB_SELECTOR drifted from 0x5e24f239")
+
+# R20-LIVE-SIGN: conservative PLACEHOLDER limits -- NEED USER APPROVAL before any live use.
+DEFAULT_MAX_GAS_LIMIT = 3_000_000
+DEFAULT_MAX_FEE_PER_GAS_WEI = 1 * 10**9  # 1 gwei (RH price at last probe ~0.02 gwei)
+DEFAULT_MAX_DEADLINE_HORIZON_S = 120
+DEFAULT_MAX_BLOCK_HORIZON = 600
+# Ceilings the constructor refuses to exceed whatever the caller passes.
+ABSOLUTE_MAX_GAS_LIMIT = 10_000_000
+ABSOLUTE_MAX_FEE_PER_GAS_WEI = 5 * 10**9
+ABSOLUTE_MAX_DEADLINE_HORIZON_S = 600
+ABSOLUTE_MAX_BLOCK_HORIZON = 4_000
+
+LEG_KIND_V2 = 2  # contracts/ArbExecutorV1.sol LEG_KIND_V2
+V2_FEE_BPS_DENOMINATOR = 10_000
+ZERO_ADDRESS = "0x" + "00" * 20
+
+_EXPECTED_TX_KEYS = frozenset(
+    {"type", "chainId", "nonce", "to", "value", "gas", "maxFeePerGas", "maxPriorityFeePerGas", "data"}
+)
+_HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
+_ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_POOL_ID = re.compile(r"^0x[0-9a-fA-F]{64}$")
+
+
+class SignRefused(Exception):
+    """Raised when a request does not match the one allowed transaction shape. Never carries key material."""
+
+
+class KeyFileError(Exception):
+    """Raised for key-file problems. Messages never contain file contents."""
+
+
+# ---------------------------------------------------------------------------
+# Secret handling
+# ---------------------------------------------------------------------------
+class Redacted:
+    """Holds secret bytes; every string/serialization path is redacted."""
+
+    __slots__ = ("_v",)
+
+    def __init__(self, value: bytes) -> None:
+        object.__setattr__(self, "_v", bytes(value))
+
+    def reveal(self) -> bytes:
+        return self._v
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("Redacted is immutable")
+
+    def __repr__(self) -> str:
+        return "Redacted(****)"
+
+    __str__ = __repr__
+
+    def __format__(self, spec: str) -> str:
+        return "Redacted(****)"
+
+    def __reduce__(self):  # blocks pickle/copy
+        raise TypeError("Redacted cannot be serialized")
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    def __hash__(self) -> int:
+        return id(self)
+
+
+def check_key_file_perms(path: str) -> list:
+    """Return a list of problems (empty == OK): regular non-symlink file, owned by the current user,
+    mode exactly 0600, parent directory mode exactly 0700."""
+    problems: list = []
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return ["key file does not exist or is not accessible"]
+    if stat.S_ISLNK(st.st_mode):
+        return ["key file is a symlink"]
+    if not stat.S_ISREG(st.st_mode):
+        problems.append("key file is not a regular file")
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        problems.append("key file is not owned by the current user")
+    if stat.S_IMODE(st.st_mode) != 0o600:
+        problems.append(f"key file mode is {stat.S_IMODE(st.st_mode):04o}, must be 0600")
+    try:
+        pst = os.stat(os.path.dirname(os.path.abspath(path)))
+        if stat.S_IMODE(pst.st_mode) != 0o700:
+            problems.append(f"key file parent directory mode is {stat.S_IMODE(pst.st_mode):04o}, must be 0700")
+    except OSError:
+        problems.append("key file parent directory is not accessible")
+    return problems
+
+
+def load_key_file(path: str) -> Redacted:
+    """Read a raw-hex private key from a FILE (the only way a key enters this module). Permission problems
+    raise KeyFileError before the file is opened; after opening (O_NOFOLLOW) the descriptor is re-checked
+    (regular file, owner, mode) so a swap between check and open is caught. Error text never includes
+    file contents."""
+    path = os.path.abspath(os.path.expanduser(path))
+    problems = check_key_file_perms(path)
+    if problems:
+        raise KeyFileError("key file rejected: " + "; ".join(problems))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        raise KeyFileError("cannot open key file") from None
+    try:
+        st = os.fstat(fd)
+        if (
+            not stat.S_ISREG(st.st_mode)
+            or stat.S_IMODE(st.st_mode) != 0o600
+            or (hasattr(os, "getuid") and st.st_uid != os.getuid())
+        ):
+            raise KeyFileError("key file rejected after open (type/mode/owner changed)")
+        with os.fdopen(fd, "r", encoding="utf-8") as f:
+            fd = -1
+            content = f.read().strip()
+    except KeyFileError:
+        raise
+    except (OSError, UnicodeDecodeError):
+        raise KeyFileError("cannot read key file") from None
+    finally:
+        if fd != -1:
+            os.close(fd)
+    if not _HEX_KEY.match(content):
+        raise KeyFileError("key file is not 64 hex characters")
+    return Redacted(bytes.fromhex(content[2:] if content.startswith("0x") else content))
+
+
+# ---------------------------------------------------------------------------
+# Address / leg helpers
+# ---------------------------------------------------------------------------
+def _eth_utils():
+    import eth_utils  # noqa: local import by design
+
+    return eth_utils
+
+
+def _norm_address(a: Any, what: str) -> str:
+    if not isinstance(a, str) or not _ADDR.match(a):
+        raise ValueError(f"{what}: not a 20-byte hex address")
+    return a.lower()
+
+
+def _norm_pool_ids(items: Iterable[str]) -> frozenset:
+    out = set()
+    for p in items:
+        if isinstance(p, str) and _ADDR.match(p):
+            out.add(p.lower())
+        elif isinstance(p, str) and _POOL_ID.match(p):
+            out.add(p.lower())
+        else:
+            raise ValueError("pool whitelist entries must be 0x+40 hex (V2/V3 pool) or 0x+64 hex (V4 pool id)")
+    return frozenset(out)
+
+
+def _word_address(w: bytes, what: str) -> str:
+    if w[:12] != b"\x00" * 12:
+        raise SignRefused(f"{what}: address word has dirty upper bits")
+    return "0x" + w[12:].hex()
+
+
+def parse_leg_pool_id(leg_hex: str) -> str:
+    """Map one ArbPlan leg to its whitelist identifier, mirroring ArbExecutorV1._executeLeg dispatch.
+    V2 (96 bytes: uint8 kind=2, address, uint16 fee < 10000) -> pair address; V3 (20 raw bytes, or 32-byte
+    left-padded word) -> pool address; V4 (EXACTLY 160 bytes = abi.encode(PoolKey)) -> keccak256 pool id.
+    Anything else (including >160-byte V4 legs, which the contract would accept) is refused."""
+    if not isinstance(leg_hex, str) or not leg_hex.startswith("0x"):
+        raise SignRefused("leg is not 0x hex")
+    leg = bytes.fromhex(leg_hex[2:])
+    n = len(leg)
+    if n == 20:
+        return "0x" + leg.hex()
+    if n == 32:
+        return _word_address(leg, "V3 leg")
+    if n == 96:
+        kind = int.from_bytes(leg[0:32], "big")
+        if kind != LEG_KIND_V2:
+            raise SignRefused("V2 leg kind must be 2")
+        pair = _word_address(leg[32:64], "V2 leg")
+        fee = int.from_bytes(leg[64:96], "big")
+        if fee >= V2_FEE_BPS_DENOMINATOR:
+            raise SignRefused("V2 leg fee bps out of range")
+        return pair
+    if n == 160:
+        _word_address(leg[0:32], "V4 currency0")
+        _word_address(leg[32:64], "V4 currency1")
+        _word_address(leg[128:160], "V4 hooks")
+        return "0x" + bytes(_eth_utils().keccak(leg)).hex()
+    raise SignRefused(f"unsupported leg length {n}")
+
+
+def _is_int(v: Any) -> bool:
+    return type(v) is int  # excludes bool and subclasses
+
+
+@dataclass(frozen=True)
+class SignedExecArb:
+    raw: bytes
+    tx_hash: str
+    nonce: int
+    to: str
+    gas_limit: int
+    max_fee_per_gas: int
+    max_priority_fee_per_gas: int
+    plan: Dict[str, Any]
+
+    def __repr__(self) -> str:  # raw tx bytes are not secret, but keep logs short
+        return f"SignedExecArb(tx_hash={self.tx_hash}, nonce={self.nonce})"
+
+
+class ExecutorSigner:
+    """Signs only executeArb calls to the pinned executor. Holds the key privately; repr is redacted."""
+
+    __slots__ = (
+        "_acct",
+        "_address",
+        "_executor",
+        "_tokens",
+        "_pools",
+        "_max_amount_in",
+        "_max_gas",
+        "_max_fee",
+        "_deadline_horizon",
+        "_block_horizon",
+        "_clock",
+    )
+
+    def __init__(
+        self,
+        key: Redacted,
+        *,
+        executor_address: str,
+        allowed_tokens: Iterable[str],
+        allowed_pools: Iterable[str],
+        max_amount_in_by_token: Mapping[str, int],
+        max_gas_limit: int = DEFAULT_MAX_GAS_LIMIT,
+        max_fee_per_gas: int = DEFAULT_MAX_FEE_PER_GAS_WEI,
+        max_deadline_horizon_s: int = DEFAULT_MAX_DEADLINE_HORIZON_S,
+        max_block_horizon: int = DEFAULT_MAX_BLOCK_HORIZON,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        if not isinstance(key, Redacted):
+            raise TypeError("key must be a Redacted (load it with load_key_file)")
+        eu = _eth_utils()
+        if not isinstance(executor_address, str) or not eu.is_checksum_address(executor_address):
+            raise ValueError("executor_address must be a checksummed address")
+        if executor_address.lower() == ZERO_ADDRESS:
+            raise ValueError("executor_address must not be the zero address")
+        tokens = frozenset(_norm_address(t, "allowed_tokens") for t in allowed_tokens)
+        pools = _norm_pool_ids(allowed_pools)
+        if not tokens or not pools:
+            raise ValueError("token and pool whitelists must be non-empty (fail closed)")
+        caps = {_norm_address(k, "max_amount_in_by_token"): v for k, v in dict(max_amount_in_by_token).items()}
+        if not caps or any((not _is_int(v)) or v <= 0 for v in caps.values()):
+            raise ValueError("max_amount_in_by_token must map tokens to positive ints (fail closed)")
+        if not _is_int(max_gas_limit) or not (0 < max_gas_limit <= ABSOLUTE_MAX_GAS_LIMIT):
+            raise ValueError("max_gas_limit out of bounds")
+        if not _is_int(max_fee_per_gas) or not (0 < max_fee_per_gas <= ABSOLUTE_MAX_FEE_PER_GAS_WEI):
+            raise ValueError("max_fee_per_gas out of bounds")
+        if not _is_int(max_deadline_horizon_s) or not (0 < max_deadline_horizon_s <= ABSOLUTE_MAX_DEADLINE_HORIZON_S):
+            raise ValueError("max_deadline_horizon_s out of bounds")
+        if not _is_int(max_block_horizon) or not (0 < max_block_horizon <= ABSOLUTE_MAX_BLOCK_HORIZON):
+            raise ValueError("max_block_horizon out of bounds")
+        try:
+            import eth_account  # noqa: local import by design (pip install eth-account==0.13.7)
+        except ImportError as ex:  # pragma: no cover
+            raise RuntimeError("eth-account is required for signing: pip install eth-account==0.13.7") from ex
+        from eth_keys.constants import SECPK1_N  # curve order (eth-keys ships with eth-account)
+
+        if not (1 <= int.from_bytes(key.reveal(), "big") < SECPK1_N):  # eth-account accepts the zero key
+            raise KeyFileError("invalid private key")
+        try:
+            acct = eth_account.Account.from_key(key.reveal())
+        except Exception:  # noqa: BLE001 -- never leak details
+            raise KeyFileError("invalid private key") from None
+        object.__setattr__(self, "_acct", acct)
+        object.__setattr__(self, "_address", acct.address)
+        object.__setattr__(self, "_executor", executor_address)
+        object.__setattr__(self, "_tokens", tokens)
+        object.__setattr__(self, "_pools", pools)
+        object.__setattr__(self, "_max_amount_in", caps)
+        object.__setattr__(self, "_max_gas", max_gas_limit)
+        object.__setattr__(self, "_max_fee", max_fee_per_gas)
+        object.__setattr__(self, "_deadline_horizon", max_deadline_horizon_s)
+        object.__setattr__(self, "_block_horizon", max_block_horizon)
+        object.__setattr__(self, "_clock", clock)
+
+    @classmethod
+    def from_key_file(cls, path: str, **kwargs: Any) -> "ExecutorSigner":
+        return cls(load_key_file(path), **kwargs)
+
+    @property
+    def address(self) -> str:
+        return self._address
+
+    @property
+    def executor_address(self) -> str:
+        return self._executor
+
+    @property
+    def max_gas_limit(self) -> int:
+        return self._max_gas
+
+    @property
+    def max_fee_per_gas(self) -> int:
+        return self._max_fee
+
+    # ---- validation (every check is a separate statement so each guard can be mutation-tested) ----
+    def _validate_plan_calldata(self, data: Any, now: float, current_block: int) -> Dict[str, Any]:
+        if type(data) is not str or not data.startswith("0x"):
+            raise SignRefused("data must be a 0x hex string")
+        if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+            raise SignRefused("calldata selector must be executeArb (0x5e24f239)")
+        try:
+            d = decode_execute_arb_calldata(data)
+        except ValueError:
+            raise SignRefused("calldata does not decode as an executeArb ArbPlan") from None
+        if d["selector"].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+            raise SignRefused("decoded selector mismatch")
+        # canonical-form check: re-encoding the decoded plan must reproduce the calldata exactly
+        try:
+            canon = encode_execute_arb(
+                bytes.fromhex(d["legA"][2:]),
+                bytes.fromhex(d["legB"][2:]),
+                d["tokenQuote"],
+                d["tokenBase"],
+                d["direction"],
+                d["amountIn"],
+                d["minProfit"],
+                d["deadline"],
+                d["maxBlockNumber"],
+            )
+        except Exception:  # noqa: BLE001
+            raise SignRefused("calldata cannot be re-encoded") from None
+        if canon.lower() != data.lower():
+            raise SignRefused("calldata is not in canonical ABI form")
+        if d["minProfit"] <= 0:
+            raise SignRefused("minProfit must be > 0")
+        if d["direction"] not in (0, 1):
+            raise SignRefused("direction must be 0 or 1")
+        if not _is_int(current_block) or current_block <= L2_BLOCK_SANITY_MIN:
+            raise SignRefused("current_block must be an L2-scale block number")
+        if not (d["deadline"] > now):
+            raise SignRefused("deadline is not in the future")
+        if not (d["deadline"] <= now + self._deadline_horizon):
+            raise SignRefused("deadline is too far in the future")
+        if not (d["maxBlockNumber"] > current_block):
+            raise SignRefused("maxBlockNumber is not after the current block")
+        if not (d["maxBlockNumber"] <= current_block + self._block_horizon):
+            raise SignRefused("maxBlockNumber is too far ahead")
+        tq, tb = d["tokenQuote"].lower(), d["tokenBase"].lower()
+        if tq == tb:
+            raise SignRefused("tokenQuote and tokenBase must differ")
+        if tq not in self._tokens:
+            raise SignRefused("tokenQuote is not whitelisted")
+        if tb not in self._tokens:
+            raise SignRefused("tokenBase is not whitelisted")
+        cap = self._max_amount_in.get(tq)
+        if cap is None:
+            raise SignRefused("no amountIn cap configured for tokenQuote")
+        if not (0 < d["amountIn"] <= cap):
+            raise SignRefused("amountIn out of bounds")
+        if parse_leg_pool_id(d["legA"]) not in self._pools:
+            raise SignRefused("legA pool is not whitelisted")
+        if parse_leg_pool_id(d["legB"]) not in self._pools:
+            raise SignRefused("legB pool is not whitelisted")
+        return d
+
+    def _assert_tx(self, tx: Dict[str, Any], now: float, current_block: int) -> Dict[str, Any]:
+        """Hard gate, called directly before signing, on the exact dict that will be signed."""
+        if not isinstance(tx, dict) or set(tx) != _EXPECTED_TX_KEYS:
+            raise SignRefused("tx has unexpected fields (accessList and extra keys are not allowed)")
+        if not isinstance(tx["to"], str) or tx["to"].lower() != self._executor.lower():
+            raise SignRefused("to must be the pinned ArbExecutorV1 address")
+        if not _is_int(tx["value"]) or tx["value"] != 0:
+            raise SignRefused("value must be 0")
+        if not _is_int(tx["chainId"]) or tx["chainId"] != CHAIN_ID:
+            raise SignRefused("chainId must be 4663")
+        if not _is_int(tx["type"]) or tx["type"] != 2:
+            raise SignRefused("type must be 2 (EIP-1559)")
+        if not _is_int(tx["gas"]) or not (0 < tx["gas"] <= self._max_gas):
+            raise SignRefused("gas out of bounds")
+        mf, mp = tx["maxFeePerGas"], tx["maxPriorityFeePerGas"]
+        if not _is_int(mf) or not (0 < mf <= self._max_fee):
+            raise SignRefused("maxFeePerGas out of bounds")
+        if not _is_int(mp) or not (0 <= mp <= mf):
+            raise SignRefused("maxPriorityFeePerGas out of bounds")
+        if not _is_int(tx["nonce"]) or tx["nonce"] < 0:
+            raise SignRefused("nonce must be a non-negative int")
+        return self._validate_plan_calldata(tx["data"], now, current_block)
+
+    def sign_execute_arb(
+        self,
+        calldata_hex: str,
+        *,
+        nonce: int,
+        gas_limit: int,
+        max_fee_per_gas: int,
+        max_priority_fee_per_gas: int,
+        current_block: int,
+        now: Optional[float] = None,
+    ) -> SignedExecArb:
+        """Sign ONE executeArb transaction to the pinned executor. ``current_block`` is the caller's fresh L2
+        head (eth_blockNumber); ``now`` defaults to the injected clock. Raises SignRefused on any violation."""
+        tx = {
+            "type": 2,
+            "chainId": CHAIN_ID,
+            "nonce": nonce,
+            "to": self._executor,
+            "value": 0,
+            "gas": gas_limit,
+            "maxFeePerGas": max_fee_per_gas,
+            "maxPriorityFeePerGas": max_priority_fee_per_gas,
+            "data": calldata_hex,
+        }
+        t = self._clock() if now is None else now
+        plan = self._assert_tx(tx, t, current_block)  # hard gate, directly before signing
+        signed = self._acct.sign_transaction(tx)
+        raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
+        return SignedExecArb(
+            raw=raw,
+            tx_hash="0x" + bytes(signed.hash).hex(),
+            nonce=nonce,
+            to=self._executor,
+            gas_limit=gas_limit,
+            max_fee_per_gas=max_fee_per_gas,
+            max_priority_fee_per_gas=max_priority_fee_per_gas,
+            plan=plan,
+        )
+
+    def __repr__(self) -> str:
+        return "ExecutorSigner(****)"
+
+    __str__ = __repr__
+
+    def __reduce__(self):
+        raise TypeError("ExecutorSigner cannot be serialized")

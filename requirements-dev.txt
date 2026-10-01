@@ -6,3 +6,6 @@ pytest>=8.0.0
 
 pycryptodome>=3.20
 eth-hash[pycryptodome]>=0.5
+
+# R20-LIVE-SIGN: needed only by tools/live/executor_signer.py and its tests (same pin as the latency probe).
+eth-account==0.13.7
