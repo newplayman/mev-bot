@@ -295,6 +295,9 @@ class Env:
         base.update(over)
         if mode == "live" and "first_run" not in over and base.get("state_dir") is not None:
             base["first_run"] = not (Path(base["state_dir"]) / "runner_state.json").exists()  # the operator's first-ever run
+        if mode == "live" and "first_run_marker_dir" not in over and base.get("state_dir") is not None:
+            sd = Path(base["state_dir"])  # one marker dir per state dir: the tests must never touch ~/rh/secrets
+            base["first_run_marker_dir"] = sd.parent / ("markers_" + sd.name)
         return RunnerConfig(**base)
 
     def patch_time(self) -> None:

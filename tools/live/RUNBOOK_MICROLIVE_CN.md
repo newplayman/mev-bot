@@ -65,7 +65,7 @@ python3 -m tools.live.live_runner --mode simulate \
 ```
 看 `$OUT/r2/`：
 - **状态块对齐（R2 诊断后）**：公共 RPC 的 `latest` 会比 shadow 的信号块 N（`quote_block_number_used`）落后 2–6 块，那时状态里还没有触发价差的那笔 swap（旧版 13/13 `INSUFFICIENT_QUOTE_FOR_REPAY` 的根因）。现在 runner 先等 RPC head ≥ N（每 75 ms 轮询 `eth_blockNumber`，最多 `--max-head-wait-ms`，默认 1500；超时计入 `skipped_head_lag` 跳过），再把 `eth_call` / `eth_estimateGas` **固定在 blockNumber=N** 执行；`--also-latest`（默认开，`--no-also-latest` 关闭）再在 `latest` 上补一次 `eth_call`，用来回答"机会现在还活着吗"。签名的计划在发送前**按签名时刻重建**：`maxBlockNumber = max(N, 最新 head) + slack_blocks`（默认 **25**），`deadline = 签名时刻 + slack_seconds`（默认 **3 s**）。订单比公共 RPC 可执行历史窗口（约 4000–6900 块）更老时 eth_call 会报 `historical state ... is not available`（归 `RPC_ERROR`），离线回放旧订单文件不适用此模式。
-- **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后计划先重建一次；发送前的闸门里，计划按 `max(N, 最新 head)` 和签名时刻**再重建一次**，闸门对的就是这份最终 calldata。发送前还要检查**窗口余量**：`maxBlock − head ≥ 10` 且 `deadline − 现在 ≥ 1.5 s`（`--min-block-margin` / `--min-deadline-margin-s`，签名前最后一刻再读一次 head），不满足就计入 `skipped_window_margin` 并跳过，不签名、不占名额。发送前的 head 如果倒退到 N 以下，不再等待，直接按 `skipped_head_lag` 跳过。
+- **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后计划先重建一次；发送前的闸门里，计划按 `max(N, 最新 head)` 和签名时刻**再重建一次**，闸门对的就是这份最终 calldata。发送前还要检查**窗口余量**：`maxBlock − head ≥ 15` 且 `deadline − 现在 ≥ 1.5 s`（`--min-block-margin`（默认 15）/ `--min-deadline-margin-s`，签名前最后一刻再读一次 head），不满足就计入 `skipped_window_margin` 并跳过，不签名、不占名额。发送前的 head 如果倒退到 N 以下，不再等待，直接按 `skipped_head_lag` 跳过。
 - **gas 实测分布与 `gas_limit_est`**：R2 诊断（状态重放）estimateGas 为 384k–535k；用 `61d78f8` 在 Ohio 重跑 R2 的实测 **p50 520k、p90 625k、max 685k**。因此 `gas_limit_est` 默认值定为 **700,000**（代码默认值、limits 加载器的回退值、两份 toml 的 `[plan]` 都是 700000）。它是 minProfit floor 定价所用的 gas 假设：真实 estimateGas 超过它的单会被 `sim_gas_above_plan_assumption` 拒绝。发送用的 `gas_limit` 仍是 estimateGas×1.3，685k×1.3≈890k，远低于 signer 的 3,000,000 硬上限。
 - **同一次 R2 重跑的结论**：在报价块 N 上模拟 11/11 `OK_PROFIT`（状态对齐修复有效）；在 `latest` 上只有 1/11 OK，其余 10 个 `REVERT_NO_EDGE`——机会在 N 之后很快就没了，这是延迟竞争问题，所以才有发送前的 `latest` 闸门。
 - **已知限制：顺序处理与积压（`queue_backlog`）**：runner 一次只处理一单，而且每单可能要等 head（最多 `--max-head-wait-ms`）。订单一扎堆，后面的单在队里等，轮到时已经超过 `--max-order-age-ms`，被 `freshness_stale` 丢掉。Ohio 重跑 46 单里有 20 单这样被丢，丢弃时的年龄中位数 2.7 s。**本次不改架构**，只加指标：`runner_summary.json` 的 `queue_backlog` —— `backlog_rows`（开始处理某单时，同一批里还排在它后面的行数）、`detect_to_start_ms`（发现→开始处理，每单）、`observe_to_start_ms`（tailer 读到该行→开始处理，即 runner 自己的排队时间）、`dropped_stale` / `dropped_stale_age_ms`（因过期被丢的单数及其年龄分布）。`backlog_rows` 的 p90 大于 0、或 `dropped_stale` 占比高，说明机会损失主要来自排队而不是行情本身；放量之前需要先做并发/抢占式处理（超期的单先丢、新单优先）。
@@ -120,7 +120,7 @@ RH_LIVE_ARMED=1 python3 -m tools.live.deploy_executor --key-file $KEY --out-dir 
   --send --i-understand-this-sends-real-transactions --kill-file $KILL \
   --expect-creation-sha256 <dry-run 里打印的 creation_sha256，且必须等于 BUILD_INFO.json>
 ```
-三把钥匙缺一个都发不出去；`--send` 还**必须**带 `--expect-creation-sha256`（你声明要部署的字节码 hash，和 BUILD_INFO 不一致就拒绝），并且检查 kill file（fail-closed）。真正的发送由 CLI 自己构造连序列器的传输（只允许白名单主机），没有任何传输时在**签名和写记录之前**就拒绝。同一个 `--out-dir` 同一时刻只允许一个部署/管理进程（flock）。发完会等回执并自动核对：`status==1`、合约地址 == 预测地址、`eth_getCode` 的 sha256 == 钉住的 runtime hash、`owner()==部署者`、`paused()==false`；结果写进 `$OUT/deploy/deploy_record.json`（含地址、tx hash、块号、gasUsed、实际费用、核对结果）。`verified: true` 才能用；否则**不要用这个合约**，把 record 发给主脑。
+三把钥匙缺一个都发不出去；`--send` 还**必须**带 `--expect-creation-sha256`（你声明要部署的字节码 hash，和 BUILD_INFO 不一致就拒绝），并且检查 kill file（fail-closed）。真正的发送由 CLI 自己构造连序列器的传输（只允许白名单主机），没有任何传输时在**签名和写记录之前**就拒绝。同一个 `--out-dir` 同一时刻只允许一个部署/管理进程（flock）。**部署只在一个固定的 `--out-dir` 里做一次**（例如 `$HOME/rh/deploy_once`）：`deploy_record.json` 在这个目录里才能阻止重复 `--send`，换一个 out-dir 就等于绕开了这道保险——要重新部署，先人工核对链上，再把旧记录挪走，不要换目录。发完会等回执并自动核对：`status==1`、合约地址 == 预测地址、`eth_getCode` 的 sha256 == 钉住的 runtime hash、`owner()==部署者`、`paused()==false`；结果写进 `$OUT/deploy/deploy_record.json`（含地址、tx hash、块号、gasUsed、实际费用、核对结果）。`verified: true` 才能用；否则**不要用这个合约**，把 record 发给主脑。
 同一个 `--out-dir` 里已有 `deploy_record.json` 时第二次 `--send` 会被拒（防止重复部署；这份记录用独占创建，检查和创建是同一个原子步骤）；只有**发送失败且结果不确定**（`send_uncertain`）才会留下它——如果是在广播函数里被拒（钥匙/kill file，确定没发出去），记录会被撤销，改写成 `deploy_not_sent.json`，可以直接重试。要强行重来，人工确认链上状态后自己把 record 挪走。
 
 部署后把地址记下来（`deploy_record.json` 里的 `contract_address`，已是 EIP-55 大小写校验格式），后面都用 `--executor-address`。再跑一遍 R2（这次不用 override，直接打真实合约）：
@@ -147,9 +147,9 @@ python3 -m tools.live.live_runner --mode live \
 **状态目录规则（`--state-dir`，live 必填）：**
 - `$KILL` 与 `$STATE` 必须是**绝对路径**（`$KILL` 的父目录要已存在，不能写 `~`）。runner 不注入时钟和环境，用真实时钟与 `os.environ`。
 - `$STATE` 里放：`governor/governor_state.json`（日 gas、日亏损、连续失败、**总单数**）、`ledger/`（账本）、`submitter_state.json`（重放保护 `seen_order_ids` / 在途记录 / 绑定的 EOA+链+executor，一个文件同一时刻只允许一个进程持有）、`runner_state.json`（当前 stage 和历史）。`--out-dir` 只放报告，**每次运行都可以新建**，不会重置任何计数。
-- `--first-run` **只在第一次**（`$STATE` 还不存在或为空）用，而且第一次必须是 `--stage canary`。之后**不要**再带它：状态文件缺任何一个（被删了、被换了）runner 都会拒绝启动，**不会悄悄新建**（新建等于把单数、日亏损、重放保护全部清零）。反过来，`$STATE` 非空时带 `--first-run` 也会被拒。
+- `--first-run` **只在第一次**（`$STATE` 还不存在或为空）用，而且第一次必须是 `--stage canary`。首次成功创建状态后，runner 会在 **state-dir 之外**写一个标记文件 `~/rh/secrets/live_first_run_<signer>_<executor>.json`（`--first-run-marker-dir` 可改目录；内容：时间、state-dir、limits_sha256）。**同一 signer+executor 之后再用 `--first-run` 一律拒绝**——删掉或换掉 state-dir 也不能重开"第一次"（那等于清零所有计数）。之后**不要**再带它：状态文件缺任何一个（被删了、被换了）runner 都会拒绝启动，**不会悄悄新建**（新建等于把单数、日亏损、重放保护全部清零）。反过来，`$STATE` 非空时带 `--first-run` 也会被拒。
 - stage 只能前进：**canary 的 1 单发出并结清之后才允许 `--stage window`**（启动校验：提交器 `n_sent` ≥ canary 的 `max_orders_total` 且没有在途单），不允许从 window 回到 canary。窗口的 20 单与 canary 的 1 单**合并累计**（Governor 总单数不重置）。
-- 启动校验还包括：提交器 `n_sent` 不得大于 Governor 的总单数（否则 Governor 状态被还原过/改过，预算不可信）；`--receipt-timeout-s` 必须小于限额文件的 `reservation_ttl_seconds`；`--max-spend-wei`（默认 1e15）不得大于启动时 EOA 余额；本机时钟与链上最新块时间戳相差不得超过 2 s（deadline 用本机时钟算、由链上时间判）。
+- 启动校验还包括：提交器 `n_sent` 不得大于 Governor 的总单数（否则 Governor 状态被还原过/改过，预算不可信）；`--receipt-timeout-s` 必须小于限额文件的 `reservation_ttl_seconds`；`--max-spend-wei`（默认 1e15）不得大于启动时 EOA 余额；本机时钟与链上最新块时间戳的偏差：**本机比链上慢超过 1.0 s 拒绝**（deadline 在链上会提前到期），本机比链上快上限放宽到 5.0 s（`--max-clock-behind-s` / `--max-clock-ahead-s`，写进 `runner_summary.plan_params`）。
 
 **approved 限额文件的强校验**（`approved_by_user = true` 的文件才会被 live 接受，且必须同时满足）：`stop_loss_baseline_usd > 0`（填实测资金量）、`min_eoa_balance_wei > 0`、所有 USD 限额有限且 > 0、`total_stop_loss_usd ≤ stop_loss_baseline_usd`。`runner_summary.json` 记录所用限额文件的 `limits_sha256`，对账时核对它就是用户批准的那份。
 
@@ -173,6 +173,13 @@ python3 -m tools.live.live_runner --mode live --orders-file $S5_DIR/shadow_order
 - 随时可以 `kill -TERM <pid>`：runner 落盘后退出，在途单在账本里是 `submitted`（未决），摘要 `unresolved_orders` 里能看到。
 - **未决的在途单怎么处理（启动时自动 reconcile）**：下次启动会先对账，再让 Governor 做 TTL 过期（顺序不能反，否则回执还没查就被当成"过期未知"按最坏情况记账）。能自动恢复的会自动恢复：① 账本里有 tx hash 的单，查回执，查到就入账；② 提交器 `submitter_state.json` 里的 `in_flight`（例如广播后、绑定账本前进程挂了），把它的 tx hash 绑进账本、查回执，查到就入账并释放提交器的在途槽位和 `in_flight_unresolved_at_start` 这个 halt；③ 账本里只预留、没有 tx hash、提交器也没记过的单（挂在预留和提交之间），确定链上什么都没有，自动释放预留。
   **查不到回执的**（交易可能还在 mempool、被丢了、或节点没返回）：启动自检 `no_unresolved_in_flight` 失败（退出码 3），**程序不会猜**。人工步骤：① 用 `tx_hash`（摘要 `unresolved_orders` 或 `$STATE/submitter_state.json` 的 `in_flight.tx_hash`）在区块浏览器查这笔交易；② 查到已上链 → 等节点能返回回执后重启，runner 会自动入账；③ 确认没上链且 nonce 没被占用（`eth_getTransactionCount(owner,"pending") == "latest"`）→ 这笔单没有成本，把 `$STATE` 整个目录备份后，请主脑给出针对 `submitter_state.json` / `ledger` / `governor_state.json` 的修复步骤，**不要自己删状态文件**（缺文件会被拒绝启动，且会清零计数）；④ 任何情况都不要换新的 `--state-dir` 绕过。
+
+### 首次运行中途失败 / 状态丢失（first run failed / state lost：人工清理步骤，标记文件永不自动删除）
+
+`--first-run` 在创建状态的过程中失败（报错后 `$STATE` 里只有一部分文件）时，**标记文件还没写**（它在状态全部创建成功之后才写），所以：
+1. 确认没有发出过任何交易：`$STATE/submitter_state.json` 里 `n_sent` 为 0 或文件不存在，链上 `eth_getTransactionCount(owner,"latest")` 没变。
+2. 把残缺的 `$STATE` 整个目录**改名备份**（`mv $STATE $STATE.failed.$(date -u +%s)`，不要删），再用 `--first-run` 重来；runner 在 `$STATE` 非空时的报错会指到这里。
+3. 如果标记文件已经存在（说明首次运行曾成功）但 `$STATE` 丢了：这不是"第一次"。**不要**手工删标记文件绕过。把备份的状态目录恢复回去；确实没有备份时，交给主脑评估（需要先对账链上历史：已发笔数、日亏损、nonce），由主脑指示后才能人工移走标记文件。
 
 ## 6. 紧急停止
 
@@ -224,5 +231,5 @@ RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTO
 - 模拟不能给出真实毛利（`realized_profit_raw` 为 null）；真实毛利只能从 live 回执里的 `ArbExecuted` 事件拿。
 - state override 只写 slot 0（owner，paused 保持 0）和 slot 1（`_locked`=`_NOT_ENTERED`=1）。已用官方 solc 0.8.26 的 `--storage-layout` 对 F6 版核对，布局存在 `contracts/build/ArbExecutorV1.storage_layout.json`，测试会检查 override 槽位与它一致，且布局文件必须对应当前钉住的 runtime/source hash——合约重编译后必须重新导出这份布局，否则测试失败。
 - signer 的 tokenBase 白名单 = WETH/USDG + 启动时税缓存里"**新鲜且 deficit==0**"的代币（没有测到过税的；陈旧、非零税、状态非 OK 的都不进白名单）。它只是第二道网；真正的放行条件仍是计划构造时逐单的"税缓存已知+零税+未过期"。
-- **本机时钟与链上时间**：deadline 由本机时钟算、由链上时间判。runner 在启动时读最新块时间戳（`eth_getBlockByNumber`，已加入只读白名单）并要求与本机时钟相差 ≤ 2 s，否则拒绝启动（退出码 3）。请保证 Ohio 机器在跑 NTP / chrony；运行中时钟漂移不会再被检查，所以长时间运行前后各看一眼 `chronyc tracking`。deadline 余量只有 3 s，时钟偏差直接吃掉余量。
+- **本机时钟与链上时间**：deadline 由本机时钟算、由链上时间判。runner 在启动时读最新块时间戳（`eth_getBlockByNumber`，已加入只读白名单）并做**不对称判定**：本机比链上**慢**超过 `--max-clock-behind-s`（默认 1.0 s）拒绝（本机慢 → 算出的 deadline 在链上更早到期），本机比链上**快**超过 `--max-clock-ahead-s`（默认 5.0 s）拒绝（本机快只会让窗口变长，容忍度更大），否则拒绝启动（退出码 3）。请保证 Ohio 机器在跑 NTP / chrony；运行中时钟漂移不会再被检查，所以长时间运行前后各看一眼 `chronyc tracking`。deadline 余量只有 3 s，时钟偏差直接吃掉余量。
 - 提交器（`live_submitter`）的 API 会随 `r20/live-signer` 的安全审查修复变化：runner 只通过 `tools/live/live_submit_adapter.py` 这一个适配层调用它，合并修复后只需改那个文件；见 `tools/live/LIVE_SIGN_API_CHANGES.md`（该文件由 live-signer 分支提供）。

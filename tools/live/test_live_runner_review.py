@@ -80,7 +80,7 @@ def test_window_margin_is_measured_at_signing_time_and_summarised(env):
     w = summary(r)["window_margin"]
     assert w["block_margin"]["n"] == 1 and w["block_margin"]["p50"] == 25.0
     assert w["deadline_margin_s"]["p50"] == pytest.approx(3.0)
-    assert w["min_block_margin"] == 10 and w["min_deadline_margin_s"] == 1.5 and w["skipped_window_margin"] == 0
+    assert w["min_block_margin"] == 15 and w["min_deadline_margin_s"] == 1.5 and w["skipped_window_margin"] == 0
 
 
 def test_too_few_blocks_left_at_signing_time_is_skipped_window_margin(env):
@@ -91,7 +91,7 @@ def test_too_few_blocks_left_at_signing_time_is_skipped_window_margin(env):
     r.process_order(lag_order(n=L2_HEAD))
     assert r.m.skipped_window_margin == 1 and r.m.signed == 0
     j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
-    assert j["outcome"] == "skipped_window_margin" and j["block_margin"] == 5 and j["min_block_margin"] == 10
+    assert j["outcome"] == "skipped_window_margin" and j["block_margin"] == 5 and j["min_block_margin"] == 15
     r.write_summary()
     s = summary(r)
     assert s["rejections"]["skipped_window_margin"] == 1 and s["window_margin"]["block_margin"]["min"] == 5.0
@@ -99,7 +99,7 @@ def test_too_few_blocks_left_at_signing_time_is_skipped_window_margin(env):
 
 def test_exactly_the_minimum_block_margin_is_enough(env):
     node = FakeNode()
-    node.block_seq = [L2_HEAD, L2_HEAD, L2_HEAD + 15]  # 25 - 15 = 10 left == the minimum
+    node.block_seq = [L2_HEAD, L2_HEAD, L2_HEAD + 10]  # 25 - 10 = 15 left == the minimum
     r = env.runner("dry_sign", node, send=FakeSend())
     r.startup()
     r.process_order(lag_order(n=L2_HEAD))
@@ -150,7 +150,7 @@ def test_the_reservation_carries_the_target_block_of_the_signed_window(env):
 
 def test_plan_slack_must_exceed_the_presend_margins(env):
     with pytest.raises(lr.ConfigError, match="skipped_window_margin"):
-        env.runner("dry_sign", FakeNode(), min_block_margin=25)  # slack_blocks is 25
+        env.runner("dry_sign", FakeNode(), min_block_margin=25)  # slack_blocks is 25 (slack must stay > margin)
     with pytest.raises(lr.ConfigError, match="skipped_window_margin"):
         env.runner("dry_sign", FakeNode(), min_deadline_margin_s=3.0)  # slack_seconds is 3
     env.runner("simulate", FakeNode(), min_block_margin=100)  # simulate signs nothing: no constraint
@@ -162,7 +162,7 @@ def test_margin_options_are_validated_and_exposed():
     c = lr.config_from_args(a)
     assert c.min_block_margin == 12 and c.min_deadline_margin_s == 2.0
     d = lr.config_from_args(lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"]))
-    assert d.min_block_margin == 10 and d.min_deadline_margin_s == 1.5
+    assert d.min_block_margin == 15 and d.min_deadline_margin_s == 1.5
 
 
 # ---------------------------------------------------------------------------
@@ -446,16 +446,49 @@ def test_a_token_with_a_measured_tax_on_any_leg_is_excluded_even_if_another_leg_
     assert tok not in env.runner("dry_sign", FakeNode(), send=FakeSend()).signer._tokens
 
 
-def test_startup_refuses_a_local_clock_that_differs_from_the_chain_by_more_than_2s(env):
-    for i, (delta, ok) in enumerate(((0, True), (1, True), (4, False), (-4, False))):  # chain time minus local time, seconds
+def test_startup_clock_check_is_asymmetric_1s_behind_5s_ahead(env):
+    # delta = chain time minus local time (seconds): > 0 means the local clock is BEHIND the chain
+    for i, (delta, ok) in enumerate(((0, True), (1, True), (4, False), (-4, True), (-6, False))):
         node = FakeNode()
         node.block_ts = int(env.clock.utc_epoch()) + delta  # (the simulated clock moves between runs)
         r = env.runner("dry_sign", node, send=FakeSend(), out_dir=env.tmp / f"o{i}", max_runtime_s=0.2)
         code = r.run()
         if ok:
-            assert "clock_skew" not in (r.stop_reason or "")
+            assert "clock_skew" not in (r.stop_reason or ""), (delta, r.stop_reason)
         else:
-            assert code == lr.EXIT_STARTUP and "clock_skew" in r.stop_reason
+            assert code == lr.EXIT_STARTUP and "clock_skew" in r.stop_reason, delta
+
+
+def test_clock_thresholds_are_cli_options_validated_and_in_the_summary(env):
+    a = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"])
+    assert a.max_clock_behind_s == 1.0 and a.max_clock_ahead_s == 5.0
+    b = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t", "--max-clock-behind-s", "0.5",
+                                          "--max-clock-ahead-s", "9"])
+    c = lr.config_from_args(b)
+    assert c.max_clock_behind_s == 0.5 and c.max_clock_ahead_s == 9.0
+    for bad in (-1.0, float("nan"), float("inf"), 4000):
+        with pytest.raises(lr.ConfigError, match="max-clock"):
+            lr.validate_config(env.cfg("simulate", max_clock_behind_s=bad))
+        with pytest.raises(lr.ConfigError, match="max-clock"):
+            lr.validate_config(env.cfg("simulate", max_clock_ahead_s=bad))
+    # the thresholds really are the configured ones: 3 s behind passes with --max-clock-behind-s 4, 1.5 s behind fails with 1.0
+    node = FakeNode()
+    node.block_ts = int(env.clock.utc_epoch()) + 3
+    r = env.runner("dry_sign", node, send=FakeSend(), max_clock_behind_s=4.0, max_runtime_s=0.2)
+    r.run()
+    assert "clock_skew" not in (r.stop_reason or "")
+    r.write_summary()
+    pp = summary(r)["plan_params"]
+    assert pp["max_clock_behind_s"] == 4.0 and pp["max_clock_ahead_s"] == 5.0
+    node2 = FakeNode()
+    node2.block_ts = int(env.clock.utc_epoch()) + 2
+    r2 = env.runner("dry_sign", node2, send=FakeSend(), out_dir=env.tmp / "o2", max_runtime_s=0.2)
+    assert r2.run() == lr.EXIT_STARTUP and "clock_skew" in r2.stop_reason
+    node3 = FakeNode()
+    node3.block_ts = int(env.clock.utc_epoch()) - 7
+    r3 = env.runner("dry_sign", node3, send=FakeSend(), out_dir=env.tmp / "o3", max_clock_ahead_s=8.0, max_runtime_s=0.2)
+    r3.run()
+    assert "clock_skew" not in (r3.stop_reason or "")
 
 
 def test_clock_skew_is_not_checked_when_nothing_can_be_signed_and_the_method_is_read_only(env):
@@ -622,3 +655,98 @@ def test_the_startup_kill_check_is_fail_closed_not_a_plain_exists(env, how):
         env.kill_file.write_text("stop")
     r = env.runner("simulate", FakeNode(), kill_file=kf)
     assert r.run() == lr.EXIT_STARTUP and "kill_file_absent" in r.stop_reason
+
+
+# ---------------------------------------------------------------------------
+# MINOR-1: the external first-run marker
+# ---------------------------------------------------------------------------
+def marker_files(env):
+    return sorted((env.tmp / "markers_state").glob("live_first_run_*.json"))
+
+
+def test_a_successful_first_run_writes_the_marker_outside_the_state_dir(env):
+    r = mk(env)
+    (m,) = marker_files(env)
+    assert env.tmp / "state" not in m.parents and m.name == f"live_first_run_{env.signer_address.lower()}_{EXECUTOR.lower()}.json"
+    rec = json.loads(m.read_text())
+    assert rec["state_dir"] == str(env.tmp / "state") and rec["limits_sha256"] == hashlib.sha256(env.limits.read_bytes()).hexdigest()
+    assert rec["created_at_utc"] > 0 and rec["signer"] == env.signer_address and rec["executor"] == EXECUTOR
+    import stat as _st
+
+    assert _st.S_IMODE(os.stat(m).st_mode) == 0o600
+    r.submitter.close()
+
+
+def test_a_second_first_run_for_the_same_signer_and_executor_is_always_refused(env):
+    mk(env).submitter.close()
+    # even with a brand-new (or deleted and re-created) state dir
+    import shutil
+
+    shutil.rmtree(env.tmp / "state")
+    with pytest.raises(lr.ConfigError, match="first run for this signer\\+executor already created state"):
+        mk(env, first_run=True, out_dir=env.tmp / "o2", first_run_marker_dir=env.tmp / "markers_state")
+    assert not (env.tmp / "state" / "submitter_state.json").exists()  # refused BEFORE any state file was created
+    with pytest.raises(lr.ConfigError, match="first run for this signer"):
+        mk(env, first_run=True, state_dir=env.tmp / "other_state", out_dir=env.tmp / "o3", first_run_marker_dir=env.tmp / "markers_state")
+    assert len(marker_files(env)) == 1  # never removed, never rewritten
+
+
+def test_the_marker_dir_option_overrides_the_default_and_must_be_absolute(env):
+    elsewhere = env.tmp / "elsewhere"
+    mk(env, first_run_marker_dir=elsewhere).submitter.close()
+    assert list(elsewhere.glob("live_first_run_*.json")) and not marker_files(env)
+    with pytest.raises(lr.ConfigError, match="first-run-marker-dir"):
+        lr.validate_config(env.cfg("simulate", first_run_marker_dir=Path("relative/markers")))
+    a = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t", "--first-run-marker-dir", "/abs/m"])
+    assert lr.config_from_args(a).first_run_marker_dir == Path("/abs/m")
+
+
+def test_the_default_marker_location_is_home_rh_secrets(env, monkeypatch):
+    monkeypatch.setenv("HOME", str(env.tmp / "fakehome"))
+    r = env.runner("live", FakeNode(estimate=600_000), send=FakeSend(), max_rpc_calls=500, first_run_marker_dir=None)
+    m = env.tmp / "fakehome" / "rh" / "secrets" / f"live_first_run_{env.signer_address.lower()}_{EXECUTOR.lower()}.json"
+    assert m.is_file() and json.loads(m.read_text())["state_dir"] == str(env.tmp / "state")
+    r.submitter.close()
+
+
+def test_a_failed_first_run_leaves_no_marker_and_the_error_points_to_the_runbook(env, monkeypatch):
+    def boom(self):
+        raise OSError("disk full (test)")
+
+    monkeypatch.setattr(lr.Governor, "_persist_state", boom)  # the first run dies while creating the state files
+    with pytest.raises(OSError):
+        mk(env)
+    assert marker_files(env) == []  # the marker is only written after the state was created
+    monkeypatch.undo()
+    with pytest.raises(lr.ConfigError, match="RUNBOOK.*first run failed"):
+        mk(env, first_run=True, out_dir=env.tmp / "o2")  # a partial state dir is explained, not silently reused
+    assert "first run failed / state lost" in (ROOT / "tools" / "live" / "RUNBOOK_MICROLIVE_CN.md").read_text(encoding="utf-8")
+    with pytest.raises(lr.ConfigError, match="RUNBOOK.*first run failed"):
+        mk(env, first_run=False, out_dir=env.tmp / "o3")  # missing files without --first-run: same pointer
+
+
+# ---------------------------------------------------------------------------
+# MINOR-4 (V07): an uncharged-looking reservation whose order id the submitter HAS seen must not be released
+# ---------------------------------------------------------------------------
+def test_a_reservation_whose_order_id_the_submitter_has_seen_is_never_released_V07(env):
+    node = FakeNode(estimate=600_000)
+    r = env.runner("live", node, send=FakeSend(node), max_rpc_calls=500)
+    r.ledger.register_order("lr-seen-1", gas_wei_estimate=10**13, worst_loss_usd=0.05, target_block=L2_HEAD + 25)  # no tx hash bound
+    sub = r.submitter._sub
+    sub.seen_order_ids.append("lr-seen-1")  # the submitter's replay marks say this id WAS submitted (hash unknown to the ledger)
+    sub._write_state()
+    assert sub.in_flight is None
+    r.submitter.close()
+    r2 = env.runner("live", FakeNode(estimate=600_000), send=FakeSend(), max_rpc_calls=500, out_dir=env.tmp / "o2")
+    assert r2.run() == lr.EXIT_STARTUP and "no_unresolved_in_flight" in r2.stop_reason
+    assert "lr-seen-1" in r2.governor.state.pending_orders  # NOT released: it may be on chain
+    assert r2.ledger.get("lr-seen-1")["state"] == "reserved"
+    kinds = [e["kind"] for e in read_jsonl(r2.out_dir / "runner_events.jsonl")]
+    assert "startup_released_uncharged_reservation" not in kinds
+    assert [u["order_id"] for u in r2.unresolved] == ["lr-seen-1"]
+
+
+def test_runbook_says_the_deploy_is_done_once_in_one_fixed_out_dir():
+    text = (ROOT / "tools" / "live" / "RUNBOOK_MICROLIVE_CN.md").read_text(encoding="utf-8")
+    assert "部署只在一个固定的 `--out-dir` 里做一次" in text and "换一个 out-dir 就等于绕开了这道保险" in text
+    assert "live_first_run_<signer>_<executor>.json" in text and "--max-clock-behind-s" in text and "--max-clock-ahead-s" in text

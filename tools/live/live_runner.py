@@ -111,9 +111,10 @@ CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 7, "refuse": 9, "live": 10}
 # simulation on its `latest` does not contain the swap that created the price gap.
 DEFAULT_MAX_HEAD_WAIT_MS = 1500
 DEFAULT_RUNNER_MAX_SPEND_WEI = 10**15  # 0.001 ETH session spend cap (the submitter's own default is 10x that)
-MIN_BLOCK_MARGIN = 10  # pre-send: maxBlockNumber - head must leave at least this many blocks
+MIN_BLOCK_MARGIN = 15  # pre-send: maxBlockNumber - head must leave at least this many blocks
 MIN_DEADLINE_MARGIN_S = 1.5  # pre-send: deadline - now must leave at least this long
-MAX_CLOCK_SKEW_S = 2.0  # startup: |local clock - latest block timestamp| above this refuses to start
+MAX_CLOCK_BEHIND_S = 1.0  # startup: a local clock SLOWER than the chain by more than this refuses to start (deadlines expire early)
+MAX_CLOCK_AHEAD_S = 5.0  # ... a local clock FASTER than the chain by more than this (deadlines live longer than planned: the wider tolerance)
 DEFAULT_HEAD_POLL_MS = 75.0  # one eth_blockNumber every 50-100 ms while waiting
 LIVE_RECEIPT_CALL_ALLOWANCE = 20
 STABLE_USD = 1.0
@@ -159,6 +160,9 @@ class RunnerConfig:
     max_fee_multiplier: float = DEFAULT_MAX_FEE_MULTIPLIER
     gas_limit_est: Optional[int] = None
     max_spend_wei: int = DEFAULT_RUNNER_MAX_SPEND_WEI
+    max_clock_behind_s: float = MAX_CLOCK_BEHIND_S
+    max_clock_ahead_s: float = MAX_CLOCK_AHEAD_S
+    first_run_marker_dir: Optional[Path] = None  # live --first-run: where the "first run done" marker lives (default ~/rh/secrets)
     min_block_margin: int = MIN_BLOCK_MARGIN
     min_deadline_margin_s: float = MIN_DEADLINE_MARGIN_S
     receipt_timeout_s: float = 30.0
@@ -208,6 +212,11 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--min-deadline-margin-s must be in [0, 3600)")
     if type(cfg.max_spend_wei) is not int or cfg.max_spend_wei <= 0:
         problems.append("--max-spend-wei must be a positive integer")
+    for label, v in (("--max-clock-behind-s", cfg.max_clock_behind_s), ("--max-clock-ahead-s", cfg.max_clock_ahead_s)):
+        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 <= v <= 3600):
+            problems.append(f"{label} must be a finite number in [0, 3600]")
+    if cfg.first_run_marker_dir is not None and not os.path.isabs(str(cfg.first_run_marker_dir)):
+        problems.append("--first-run-marker-dir must be an ABSOLUTE path")
     if type(cfg.first_run) is not bool:
         problems.append("--first-run must be a bool")
     if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
@@ -573,8 +582,6 @@ class LiveRunner:
         if cfg.mode == "live" and cfg.first_run:
             if cfg.stage != "canary":
                 raise ConfigError("--first-run must start with --stage canary")
-            self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
-            self._write_runner_state("canary")
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
@@ -640,6 +647,8 @@ class LiveRunner:
             )
         except (KeyFileError, ValueError) as exc:
             raise ConfigError(f"signer: {exc}") from None
+        if cfg.mode == "live" and cfg.first_run:
+            self._check_first_run_marker(executor)  # before the submitter creates any state file
         # the submitter reads through the SAME budgeted transport (dry_sign: no reads at all, see submit())
         read_t = self.budget if cfg.mode in ("refuse", "live") else None
         try:
@@ -650,6 +659,42 @@ class LiveRunner:
             self.ledger = ReceiptLedger(
                 self.state_root / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
             )
+            if cfg.first_run:
+                self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
+                self._write_runner_state("canary")
+                self._write_first_run_marker(executor)  # only now: the state was created successfully
+
+    # ---- the external "first run done" marker ----
+    def _marker_path(self, executor: str) -> Path:
+        d = Path(os.path.expanduser(str(self.cfg.first_run_marker_dir))) if self.cfg.first_run_marker_dir else Path(os.path.expanduser("~/rh/secrets"))
+        assert self.signer is not None
+        return d / f"live_first_run_{self.signer.address.lower()}_{executor.lower()}.json"
+
+    def _check_first_run_marker(self, executor: str) -> None:
+        """--first-run is refused for ever once a marker for this signer+executor exists. The marker lives OUTSIDE the
+        state dir, so deleting / replacing the state dir cannot re-open a "first run" (which would reset every counter)."""
+        m = self._marker_path(executor)
+        if os.path.lexists(m):
+            try:
+                info = json.loads(m.read_text())
+                when, where = info.get("created_at_utc"), info.get("state_dir")
+            except (OSError, ValueError):
+                when = where = "unreadable"
+            raise ConfigError(
+                f"--first-run refused: {m} exists (a first run for this signer+executor already created state at {when}, "
+                f"state dir {where}). Use the existing --state-dir without --first-run; if that state is lost, see the RUNBOOK "
+                "'first run failed / state lost' manual procedure -- the marker is never removed automatically"
+            )
+
+    def _write_first_run_marker(self, executor: str) -> None:
+        m = self._marker_path(executor)
+        ls._ensure_private_dir(str(m.parent))
+        rec = {"created_at_utc": self.clock.utc_epoch(), "state_dir": str(self.state_root), "limits_sha256": self.limits.source_sha256,
+               "signer": self.signer.address, "executor": executor}  # type: ignore[union-attr]
+        try:
+            ls._write_private_file(str(m), json.dumps(rec, indent=2, sort_keys=True), exclusive=True)
+        except FileExistsError:
+            raise ConfigError(f"--first-run refused: {m} appeared meanwhile (another first run?)") from None
 
     # ---- state dir ----
     def _state_files(self) -> Dict[str, Path]:
@@ -664,7 +709,10 @@ class LiveRunner:
         root = Path(str(cfg.state_dir))
         if cfg.first_run:
             if os.path.lexists(root) and any(True for _ in os.scandir(root)):
-                raise ConfigError(f"--first-run but the state dir {root} is not empty: this is not a first run")
+                raise ConfigError(
+                    f"--first-run but the state dir {root} is not empty: this is not a first run. If a previous first run failed "
+                    "midway and left a partial directory, see the RUNBOOK 'first run failed / state lost' for the manual cleanup steps"
+                )
             return Path(ls._ensure_private_dir(str(root)))
         if not root.is_dir():
             raise ConfigError(f"state dir {root} does not exist: refusing to create fresh state (pass --first-run for the very first run)")
@@ -673,7 +721,8 @@ class LiveRunner:
         if missing:
             raise ConfigError(
                 "state file(s) missing: " + "; ".join(missing) + " -- refusing to re-create state (that would reset the "
-                "counters / replay protection). Restore them; --first-run is only for the very first run"
+                "counters / replay protection). Restore them; --first-run is only for the very first run (partial state after a failed "
+                "first run: see the RUNBOOK 'first run failed / state lost' manual steps)"
             )
         return Path(ls._ensure_private_dir(str(root)))
 
@@ -819,9 +868,10 @@ class LiveRunner:
                 block_ts = self.chain.latest_block_timestamp()
             except ls.RpcError as exc:
                 self._check("clock_skew", False, f"read failed: {exc}")
-            skew = self.clock.utc_epoch() - block_ts
-            self._check("clock_skew", abs(skew) <= MAX_CLOCK_SKEW_S,
-                        f"local clock - latest block timestamp = {skew:.2f} s (limit {MAX_CLOCK_SKEW_S} s)")
+            skew = self.clock.utc_epoch() - block_ts  # > 0: the local clock is AHEAD of the chain, < 0: BEHIND
+            self._check("clock_skew", -cfg.max_clock_behind_s <= skew <= cfg.max_clock_ahead_s,
+                        f"local clock - latest block timestamp = {skew:+.2f} s (allowed: at most {cfg.max_clock_behind_s} s behind, "
+                        f"{cfg.max_clock_ahead_s} s ahead)")
         if self.ledger is not None:
             self._reconcile_in_flight()  # book any receipt that arrived while we were down, BEFORE the halt check
             # ... and only THEN let the Governor expire stale reservations (it was loaded with the expiry off)
@@ -1491,6 +1541,7 @@ class LiveRunner:
                 "gas_limit_est": self.plan_cfg.gas_limit_est, "gas_limit_multiplier": self.cfg.gas_limit_multiplier,
                 "max_head_wait_ms": self.cfg.max_head_wait_ms, "head_poll_ms": self.cfg.head_poll_ms,
                 "also_latest": self.cfg.also_latest, "max_spend_wei": self.cfg.max_spend_wei,
+                "max_clock_behind_s": self.cfg.max_clock_behind_s, "max_clock_ahead_s": self.cfg.max_clock_ahead_s,
             },
             "gas_estimate": _dist(m.gas_estimates),
             "latency_ms": {
@@ -1605,6 +1656,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--gas-limit-est", type=int, default=None, help="override the limits file's plan gas_limit_est")
     p.add_argument("--max-spend-wei", type=int, default=DEFAULT_RUNNER_MAX_SPEND_WEI,
                    help="session spend cap (default 1e15 wei); live: must not exceed the EOA balance at startup")
+    p.add_argument("--max-clock-behind-s", type=float, default=MAX_CLOCK_BEHIND_S,
+                   help="startup: refuse if the local clock is SLOWER than the latest block timestamp by more than this")
+    p.add_argument("--max-clock-ahead-s", type=float, default=MAX_CLOCK_AHEAD_S,
+                   help="startup: refuse if the local clock is FASTER than the latest block timestamp by more than this")
+    p.add_argument("--first-run-marker-dir", type=Path, default=None,
+                   help="live --first-run: directory of the external first-run marker (default ~/rh/secrets; must NOT be inside the state dir)")
     p.add_argument("--min-block-margin", type=int, default=MIN_BLOCK_MARGIN, help="pre-send: skip unless maxBlock - head >= this")
     p.add_argument("--min-deadline-margin-s", type=float, default=MIN_DEADLINE_MARGIN_S, help="pre-send: skip unless deadline - now >= this")
     p.add_argument("--receipt-timeout-s", type=float, default=30.0)
@@ -1631,7 +1688,8 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         read_rpc_url=args.read_rpc_url, poll_interval_s=args.poll_interval_ms / 1000.0,
         gas_limit_multiplier=args.gas_limit_multiplier, max_fee_multiplier=args.max_fee_multiplier,
         gas_limit_est=args.gas_limit_est, max_spend_wei=args.max_spend_wei, receipt_timeout_s=args.receipt_timeout_s,
-        min_block_margin=args.min_block_margin, min_deadline_margin_s=args.min_deadline_margin_s,
+        max_clock_behind_s=args.max_clock_behind_s, max_clock_ahead_s=args.max_clock_ahead_s,
+        first_run_marker_dir=args.first_run_marker_dir, min_block_margin=args.min_block_margin, min_deadline_margin_s=args.min_deadline_margin_s,
         max_head_wait_ms=args.max_head_wait_ms, head_poll_ms=args.head_poll_ms, also_latest=args.also_latest,
         eth_usd_drift_max=args.eth_usd_drift_max,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,

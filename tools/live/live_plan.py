@@ -90,7 +90,7 @@ DEFAULT_GAS_BUFFER = 1.5
 DEFAULT_TARGET_NET_USD = 0.03  # same threshold as the registered --min-net-profit-usd
 # maxBlockNumber = max(quote block N, newest public-RPC head) + slack. The public RH RPC lags the sequencer by
 # several blocks (R2 diagnosis: 2-6) and the tx still has to reach the sequencer: 25 blocks of slack (the runner
-# refuses to sign with less than 10 left). deadline = signing time + 3 s (the runner needs >= 1.5 s left).
+# refuses to sign with less than 15 left). deadline = signing time + 3 s (the runner needs >= 1.5 s left).
 DEFAULT_SLACK_BLOCKS = 25
 DEFAULT_SLACK_SECONDS = 3
 

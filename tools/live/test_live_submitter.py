@@ -1703,3 +1703,18 @@ def test_current_block_is_the_max_of_the_submitters_own_read_and_the_callers(tmp
     d = sub(tmp_path, "lower")
     r2 = Rig(d, monkeypatch)
     assert r2.submit(current_block=BLOCK - 5).sent is True  # a caller value below the own read changes nothing
+
+
+def test_release_start_halt_never_lifts_a_halt_while_a_tx_is_still_in_flight_V10(tmp_path, monkeypatch):
+    r = Rig(tmp_path, monkeypatch)
+    assert r.submit().sent is True and r.sub.in_flight is not None  # a charged, unresolved transaction
+    r.sub.halted = "in_flight_unresolved_at_start"
+    r.sub._write_state()
+    assert r.sub.release_start_halt() is False and r.sub.halted == "in_flight_unresolved_at_start"
+    assert r.state()["halted"] == "in_flight_unresolved_at_start"  # and nothing was persisted as lifted
+    # once the slot is empty (receipt booked) the same halt IS lifted, and only that halt
+    r.sub.in_flight = None
+    r.sub._write_state()
+    assert r.sub.release_start_halt() is True and r.sub.halted is None and r.state()["halted"] is None
+    r.sub.halted = "send_refused_after_charge"
+    assert r.sub.release_start_halt() is False and r.sub.halted == "send_refused_after_charge"  # other halts need a human

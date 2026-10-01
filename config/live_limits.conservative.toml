@@ -40,7 +40,7 @@ max_orders_total = 20
 gas_limit_est = 700000                        # R2 rerun (61d78f8): estimateGas p50 520k / p90 625k / max 685k (was 1,000,000, then 600,000)
 gas_buffer = 1.5
 target_net_usd = 0.03
-slack_blocks = 25                             # maxBlock = max(quote block, newest RPC head) + 25; pre-send margin check needs >= 10 left
+slack_blocks = 25                             # maxBlock = max(quote block, newest RPC head) + 25; pre-send margin check needs >= 15 left
 slack_seconds = 3                             # deadline = signing time + 3 s; pre-send margin check needs >= 1.5 s left
 allow_hooked_v4 = false
 allow_algebra = false
