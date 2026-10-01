@@ -353,9 +353,9 @@ def test_conservative_numbers_and_usd_conversion(tmp_path: Path, stage: str, ord
     assert g.max_loss_usd_per_day == 5.0 and g.max_consecutive_failures == 3 and g.total_stop_loss_usd == 20.0
     assert g.min_eoa_balance_wei == 500_000_000_000_000
     caps = g.max_borrow_wei_per_trade_by_asset
-    assert caps[USDG_ADDR] == 300_000_000  # $300 at 1.0, 6 decimals
-    assert caps[WETH_ADDR] == 111_111_111_111_111_111  # floor(300 / 2700 x 1e18): rounded DOWN, never above $300
-    assert caps[WETH_ADDR] * 2700 <= 300 * 10**18
+    assert caps[USDG_ADDR] == 100_000_000_000  # $100,000 at 1.0, 6 decimals
+    assert caps[WETH_ADDR] == 37_037_037_037_037_037_037  # floor(100000 / 2700 x 1e18): rounded DOWN, never above $100,000
+    assert caps[WETH_ADDR] * 2700 <= 100_000 * 10**18
     assert lim.plan.max_amount_in_by_asset == caps
     assert g.live_trading_env_flag is False and g.live_trading_config_flag is False
 
@@ -365,7 +365,7 @@ def test_weth_cap_tracks_the_eth_price(tmp_path: Path):
     hi = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="window", eth_usd=3000.0)
     assert lo.governor.max_borrow_wei_per_trade_by_asset[WETH_ADDR] == 2 * hi.governor.max_borrow_wei_per_trade_by_asset[WETH_ADDR]
     stable = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="window", eth_usd=2700.0, stable_usd=0.5)
-    assert stable.governor.max_borrow_wei_per_trade_by_asset[USDG_ADDR] == 600_000_000
+    assert stable.governor.max_borrow_wei_per_trade_by_asset[USDG_ADDR] == 200_000_000_000
 
 
 def test_usd_cap_without_eth_price_and_stage_misuse_fail_closed(tmp_path: Path):
@@ -379,7 +379,7 @@ def test_usd_cap_without_eth_price_and_stage_misuse_fail_closed(tmp_path: Path):
         load_live_limits(DEFAULT_LIMITS_PATH, state_dir=tmp_path, allow_unapproved=True, stage="canary")
     both = tmp_path / "both.toml"
     both.write_text(CONSERVATIVE.read_text(encoding="utf-8").replace(
-        "max_borrow_usd_per_trade = 300.0", "max_borrow_usd_per_trade = 300.0\nmax_borrow_wei_per_trade = { USDG = 1 }"))
+        "max_borrow_usd_per_trade = 100000.0", "max_borrow_usd_per_trade = 100000.0\nmax_borrow_wei_per_trade = { USDG = 1 }"))
     with pytest.raises(LimitsError, match="exactly one"):
         load_live_limits(both, state_dir=tmp_path, allow_unapproved=True, stage="canary", eth_usd=2700.0)
 
@@ -388,8 +388,8 @@ def test_canary_governor_built_from_the_conservative_file_stops_after_one_order(
     lim = load_live_limits(CONSERVATIVE, state_dir=tmp_path, allow_unapproved=True, stage="canary", eth_usd=2700.0,
                            live_trading_env_flag=True, live_trading_config_flag=True)
     gov = Governor(lim.governor)
-    order = Order(flashloan_amount_wei=100_000_000, gas_cost_usd=0.05)
+    order = Order(flashloan_amount_wei=100_000_000_000, gas_cost_usd=0.05)
     assert gov.evaluate(order, "c1", eoa_balance_wei=10**16).allowed
     gov.reserve("c1", 10**12, worst_loss_usd=0.05)
     assert gov.evaluate(order, "c2", eoa_balance_wei=10**16).stop is True
-    assert gov.evaluate(Order(flashloan_amount_wei=300_000_001, gas_cost_usd=0.0), "c3", eoa_balance_wei=10**16).checks["max_borrow_per_trade"] is False
+    assert gov.evaluate(Order(flashloan_amount_wei=100_000_000_001, gas_cost_usd=0.0), "c3", eoa_balance_wei=10**16).checks["max_borrow_per_trade"] is False

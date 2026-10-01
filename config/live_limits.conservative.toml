@@ -14,8 +14,11 @@ status = "CONSERVATIVE TIER -- awaiting item-by-item user confirmation (未经�
 [governor]
 # Per-trade borrow cap is written in USD and converted by the loader at runtime (rounded down):
 # USDG/USDC at stable_usd (1.0 unless overridden), WETH at the eth_usd the runner passes in. Chosen over
-# hard-coded per-asset wei so the WETH cap tracks the ETH price instead of drifting from $300.
-max_borrow_usd_per_trade = 300.0
+# hard-coded per-asset wei so the WETH cap tracks the ETH price instead of drifting from the USD figure.
+# 2026-10-01 用户批准 (user-approved 2026-10-01): raised from $300 to $100,000. FUSE ONLY (保险丝用途):
+# after the F6 fix a trade's worst-case loss is ~ its gas, so this cap only guards against an order-of-magnitude
+# mistake in the amount, not against principal loss.
+max_borrow_usd_per_trade = 100000.0
 max_gas_wei_per_trade = 2000000000000000      # 0.002 ETH (carried over from the placeholder file, still unconfirmed)
 max_gas_wei_per_day = 10000000000000000       # 0.01 ETH   (carried over, still unconfirmed)
 max_loss_usd_per_day = 5.0
