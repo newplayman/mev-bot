@@ -36,6 +36,12 @@ contract MockERC20 {
     bool public noReturn;
     /// transfer/approve return `false` without reverting and without moving funds.
     bool public retFalse;
+    /// extra amount burned from the SENDER on every transfer (fee-on-send style token) - test knob
+    uint256 public senderPenalty;
+
+    function setPenalty(uint256 p) external {
+        senderPenalty = p;
+    }
 
     function setFlags(bool nr, bool rf) external {
         noReturn = nr;
@@ -71,6 +77,10 @@ contract MockERC20 {
     function transfer(address to, uint256 a) external returns (bool) {
         if (retFalse) return false;
         _mv(msg.sender, to, a);
+        if (senderPenalty > 0) {
+            balanceOf[msg.sender] -= senderPenalty;
+            totalSupply -= senderPenalty;
+        }
         _tail();
         return true;
     }

@@ -31,8 +31,8 @@ def test_build_info_matches_files():
 
 
 def test_runtime_size_matches_notes_and_eip170():
-    # contracts/ArbExecutorV1_NOTES.md: runtime 13,277 B after the F1 follow-up fix
-    assert len(_hex_bytes("ArbExecutorV1.runtime.hex")) == 13277
+    # contracts/ArbExecutorV1_NOTES.md: 13,277 B after the F1 follow-up fix; 13,563 B after F6 (leg output token binding)
+    assert len(_hex_bytes("ArbExecutorV1.runtime.hex")) == 13563
     assert len(_hex_bytes("ArbExecutorV1.runtime.hex")) < 24576
 
 
