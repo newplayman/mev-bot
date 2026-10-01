@@ -99,11 +99,12 @@ DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3
 DEFAULT_MAX_FEE_MULTIPLIER = 2.0
 DEFAULT_ETH_USD_DRIFT_MAX = 0.2
 # RPC calls one order may need WITHOUT head-wait polls (checked BEFORE the order is started, so the cap is never
-# overrun mid-order): head, gas price, eth_call@N, estimateGas@N; refuse/live add the submitter's reads, and live
-# the balance read + the pre-send head re-check. `--also-latest` adds one more eth_call (see _calls_needed).
+# overrun mid-order): head, gas price, eth_call@N, estimateGas@N. dry_sign/refuse/live also run the pre-send gate
+# (head re-check + one eth_call on `latest`: +2); refuse/live add the submitter's head + nonce reads, live also the
+# balance read. `--also-latest` adds one more eth_call (see _calls_needed).
 # Head-wait polls (eth_blockNumber) are NOT in this number: each poll is only made while the budget still covers
 # everything the rest of the order needs, so the polls consume only the surplus.
-CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 4, "refuse": 7, "live": 8}
+CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 6, "refuse": 8, "live": 9}
 # R2 diagnosis (R2_REVERT_DIAG_CN.md): the public RPC head trails the shadow signal block N by 2-6 blocks, so a
 # simulation on its `latest` does not contain the swap that created the price gap.
 DEFAULT_MAX_HEAD_WAIT_MS = 1500
@@ -448,6 +449,12 @@ class Metrics:
         self.head_lag_blocks: List[float] = []  # N - head at the first read, every order that carries N
         self.head_wait_ms: List[float] = []
         self.skipped_head_lag = 0
+        self.backlog_rows: List[float] = []  # lines still waiting in the same poll batch when an order starts processing
+        self.detect_to_start_ms: List[float] = []  # detected_at -> start of processing (every order with a valid timestamp)
+        self.observe_to_start_ms: List[float] = []  # the tailer read the line -> start of processing (the runner's own queueing)
+        self.stale_age_ms: List[float] = []  # age of the orders dropped as freshness_stale
+        self.skipped_dead_at_latest = 0  # pre-send gate: the plan no longer simulates OK on latest
+        self.latest_gate_classes: Counter = Counter()
         self.would_send = 0
         self.signed = 0
         self.refused_at_send_raw = 0
@@ -790,6 +797,16 @@ class LiveRunner:
         self._gas_price_cache = (now, gp)
         return gp
 
+    def _build_plan(self, order: Mapping[str, Any], quote_block: Optional[int], head: int, gas_price: int, eth_usd: float,
+                    quote_usd: float) -> Any:
+        """build_live_plan from max(N, head) at the current time (maxBlockNumber and deadline are re-derived)."""
+        now = self.clock.utc_epoch()
+        plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
+        return build_live_plan(
+            order, l2_head_block=plan_base_block(quote_block, head), now_unix=int(now), gas_price_wei=gas_price, eth_usd=eth_usd,
+            quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
+        )
+
     def _calls_needed(self) -> int:
         n = CALLS_PER_ORDER[self.cfg.mode] + (1 if self.cfg.also_latest else 0)
         return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
@@ -820,7 +837,7 @@ class LiveRunner:
         return head, (self.clock.monotonic() - t0) * 1000.0, False
 
     # ---- one order ----
-    def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None) -> None:
+    def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         m = self.m
         cfg = self.cfg
         m.orders_seen += 1
@@ -840,7 +857,12 @@ class LiveRunner:
             self._journal(oid, "dropped_age_unknown")
             return
         age_ms = (self.clock.utc_epoch() - float(raw_ts)) * 1000.0
+        # queue_backlog: the runner handles orders one at a time (and may wait for the head), so a burst piles up
+        m.backlog_rows.append(float(backlog))
+        m.detect_to_start_ms.append(age_ms)
+        m.observe_to_start_ms.append((self.clock.monotonic() - observed) * 1000.0)
         if age_ms > cfg.max_order_age_ms:
+            m.stale_age_ms.append(age_ms)
             m.dropped_stale += 1
             self._journal(oid, "dropped_stale", age_ms=round(age_ms, 1))
             return
@@ -901,12 +923,7 @@ class LiveRunner:
         plan_arb = order.get("arb_plan") or {}
         quote_tok = str(plan_arb.get("tokenQuote", "")).lower()
         quote_usd = float(eth_usd) if quote_tok == WETH_ADDR.lower() else STABLE_USD
-        now = self.clock.utc_epoch()
-        plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
-        pr = build_live_plan(
-            order, l2_head_block=plan_base_block(quote_block, head), now_unix=int(now), gas_price_wei=gas_price, eth_usd=float(eth_usd),
-            quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
-        )
+        pr = self._build_plan(order, quote_block, head, gas_price, float(eth_usd), quote_usd)
         if not pr.ok:
             m.rej_plan[pr.reject_code] += 1
             self._journal(oid, "rejected_plan", code=pr.reject_code, detail=pr.reject_detail[:200])
@@ -923,6 +940,15 @@ class LiveRunner:
             self._journal(oid, "skipped_head_lag", quote_block=quote_block, head=head, head_first=head_first,
                           head_lag_blocks=head_lag, wait_ms=round(wait_ms, 1), max_head_wait_ms=cfg.max_head_wait_ms)
             return
+        # 3c. the wait changed the head and used up time: rebuild from max(N, newest head) so maxBlockNumber and the
+        # deadline are fresh when the tx is signed (the plan above only decided whether the order is worth waiting for)
+        pr = self._build_plan(order, quote_block, head, gas_price, float(eth_usd), quote_usd)
+        if not pr.ok:
+            m.rej_plan[pr.reject_code] += 1
+            self._journal(oid, "rejected_plan", code=pr.reject_code, detail=pr.reject_detail[:200], stage="after_head_wait")
+            return
+        plan = pr.plan
+        assert plan is not None
 
         # 4. governor
         max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))
@@ -995,11 +1021,11 @@ class LiveRunner:
             m.rej_other["sim_gas_above_plan_assumption"] += 1
             self._journal(oid, "sim_gas_above_plan_assumption", gas_estimate=sim.gas_estimate, assumed=gas_est_plan)
             return
-        m.would_send += 1
         gas_limit = max(1, math.ceil(sim.gas_estimate * cfg.gas_limit_multiplier))
+        # pre-send gate (every mode that would sign): the head must still be >= N, and the plan must still be
+        # profitable on `latest` -- a dead opportunity is not worth the gas of a certain revert
         send_head = head
-        if cfg.mode == "live":
-            # right before the send: a load-balanced public RPC may answer with an older head than a moment ago
+        if cfg.mode != "simulate":
             try:
                 h2 = self.chain.block_number()
             except ls.RpcError as exc:
@@ -1014,6 +1040,13 @@ class LiveRunner:
                               wait_ms=round(w2, 1), max_head_wait_ms=cfg.max_head_wait_ms)
                 return
             send_head = max(head, h2)
+            gate = self._simulate(pr.calldata, "latest", estimate=False)
+            m.latest_gate_classes[gate.cls] += 1
+            if gate.cls != OK_PROFIT:
+                m.skipped_dead_at_latest += 1
+                self._journal(oid, "skipped_dead_at_latest", cls=gate.cls, reason=gate.reason[:160], head=send_head)
+                return
+        m.would_send += 1
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
 
     # ---- simulation ----
@@ -1232,7 +1265,9 @@ class LiveRunner:
                 "simulation_not_ok": {k: v for k, v in m.sim_classes.items() if k != OK_PROFIT},
                 "skipped_rpc_budget": m.skipped_rpc_budget,
                 "skipped_head_lag": m.skipped_head_lag,
+                "skipped_dead_at_latest": m.skipped_dead_at_latest,
             },
+            "latest_gate_classes": {k: m.latest_gate_classes.get(k, 0) for k in SIM_CLASSES},
             "simulation_classes": {k: m.sim_classes.get(k, 0) for k in SIM_CLASSES},
             "simulation_classes_at_quote_block": {k: m.sim_classes_quote_block.get(k, 0) for k in SIM_CLASSES},
             "simulation_classes_at_latest": {k: m.sim_classes_latest.get(k, 0) for k in SIM_CLASSES},
@@ -1241,6 +1276,16 @@ class LiveRunner:
                 "n_behind": sum(1 for v in m.head_lag_blocks if v > 0),
                 "wait_ms": _dist(m.head_wait_ms),
                 "skipped_head_lag": m.skipped_head_lag,
+            },
+            "queue_backlog": {
+                # orders are processed strictly one after another: rows still waiting behind the one being started,
+                # the age (detected_at -> processing start) of every order, the tailer -> start delay, and the age
+                # of the orders that were dropped as stale (see RUNBOOK: known limitation)
+                "backlog_rows": _dist(m.backlog_rows),
+                "detect_to_start_ms": _dist(m.detect_to_start_ms),
+                "observe_to_start_ms": _dist(m.observe_to_start_ms),
+                "dropped_stale": m.dropped_stale,
+                "dropped_stale_age_ms": _dist(m.stale_age_ms),
             },
             "plan_params": {
                 "slack_blocks": self.plan_cfg.slack_blocks, "slack_seconds": self.plan_cfg.slack_seconds,
@@ -1296,11 +1341,11 @@ class LiveRunner:
                     self.clock.sleep(self.cfg.poll_interval_s)
                     continue
                 observed = self.clock.monotonic()
-                for rec in recs:
+                for pos, rec in enumerate(recs):
                     if self._stop:
                         break
                     try:
-                        self.process_order(rec, observed)
+                        self.process_order(rec, observed, backlog=len(recs) - pos - 1)
                     except Exception as exc:  # noqa: BLE001 -- fail closed: stop on ANY unexpected error
                         self._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
                         self._fault(f"internal_error:{type(exc).__name__}")

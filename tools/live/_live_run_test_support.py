@@ -54,7 +54,7 @@ max_orders_total = 1
 max_orders_total = 20
 
 [plan]
-gas_limit_est = 600000
+gas_limit_est = 700000
 gas_buffer = 1.5
 target_net_usd = 0.03
 slack_blocks = 5

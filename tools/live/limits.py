@@ -154,7 +154,7 @@ def load_live_limits(
     plan = raw.get("plan") or {}
     plan_cfg = LivePlanConfig(
         max_amount_in_by_asset=dict(caps_by_addr),
-        gas_limit_est=int(plan.get("gas_limit_est", 600_000)),
+        gas_limit_est=int(plan.get("gas_limit_est", 700_000)),
         gas_buffer=float(plan.get("gas_buffer", 1.5)),
         target_net_usd=float(plan.get("target_net_usd", 0.03)),
         slack_blocks=int(plan.get("slack_blocks", 5)),

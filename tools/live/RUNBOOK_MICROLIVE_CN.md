@@ -63,9 +63,14 @@ python3 -m tools.live.live_runner --mode simulate \
 ```
 看 `$OUT/r2/`：
 - **状态块对齐（R2 诊断后）**：公共 RPC 的 `latest` 会比 shadow 的信号块 N（`quote_block_number_used`）落后 2–6 块，那时状态里还没有触发价差的那笔 swap（旧版 13/13 `INSUFFICIENT_QUOTE_FOR_REPAY` 的根因）。现在 runner 先等 RPC head ≥ N（每 75 ms 轮询 `eth_blockNumber`，最多 `--max-head-wait-ms`，默认 1500；超时计入 `skipped_head_lag` 跳过），再把 `eth_call` / `eth_estimateGas` **固定在 blockNumber=N** 执行；`--also-latest`（默认开，`--no-also-latest` 关闭）再在 `latest` 上补一次 `eth_call`，用来回答"机会现在还活着吗"。`maxBlockNumber` 的基准是 `max(N, 公共 RPC head)`，加 `slack_blocks`（默认 5）；deadline 余量仍是 2 s。订单比公共 RPC 可执行历史窗口（约 4000–6900 块）更老时 eth_call 会报 `historical state ... is not available`（归 `RPC_ERROR`），离线回放旧订单文件不适用此模式。
+- **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后，计划用 `max(N, 最新 head)` 和当前时间**重新构建**（刷新 `maxBlockNumber` 和 deadline）。
+- **gas 实测分布与 `gas_limit_est`**：R2 诊断（状态重放）estimateGas 为 384k–535k；用 `61d78f8` 在 Ohio 重跑 R2 的实测 **p50 520k、p90 625k、max 685k**。因此 `gas_limit_est` 默认值定为 **700,000**（代码默认值、limits 加载器的回退值、两份 toml 的 `[plan]` 都是 700000）。它是 minProfit floor 定价所用的 gas 假设：真实 estimateGas 超过它的单会被 `sim_gas_above_plan_assumption` 拒绝。发送用的 `gas_limit` 仍是 estimateGas×1.3，685k×1.3≈890k，远低于 signer 的 3,000,000 硬上限。
+- **同一次 R2 重跑的结论**：在报价块 N 上模拟 11/11 `OK_PROFIT`（状态对齐修复有效）；在 `latest` 上只有 1/11 OK，其余 10 个 `REVERT_NO_EDGE`——机会在 N 之后很快就没了，这是延迟竞争问题，所以才有发送前的 `latest` 闸门。
+- **已知限制：顺序处理与积压（`queue_backlog`）**：runner 一次只处理一单，而且每单可能要等 head（最多 `--max-head-wait-ms`）。订单一扎堆，后面的单在队里等，轮到时已经超过 `--max-order-age-ms`，被 `freshness_stale` 丢掉。Ohio 重跑 46 单里有 20 单这样被丢，丢弃时的年龄中位数 2.7 s。**本次不改架构**，只加指标：`runner_summary.json` 的 `queue_backlog` —— `backlog_rows`（开始处理某单时，同一批里还排在它后面的行数）、`detect_to_start_ms`（发现→开始处理，每单）、`observe_to_start_ms`（tailer 读到该行→开始处理，即 runner 自己的排队时间）、`dropped_stale` / `dropped_stale_age_ms`（因过期被丢的单数及其年龄分布）。`backlog_rows` 的 p90 大于 0、或 `dropped_stale` 占比高，说明机会损失主要来自排队而不是行情本身；放量之前需要先做并发/抢占式处理（超期的单先丢、新单优先）。
+- **gas 乘数**：runner 发送（dry_sign / refuse / live）的 `gas_limit` = `estimateGas × 1.3`（`--gas-limit-multiplier`，默认 1.3，要覆盖 Nitro 的 L1 部分），受 signer 的硬上限（3,000,000）约束。§3 部署工具的 ×1.2 是它自己的乘数，只用于部署交易，与此无关。
 - `simulate.jsonl`：每单一行，`class` 是 `OK_PROFIT / REVERT_MIN_PROFIT / REVERT_NO_EDGE（INSUFFICIENT_QUOTE_FOR_REPAY：这一圈连本金都没赚回）/ REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER（带原因）/ RPC_ERROR`，还有 `gas_estimate`、延迟；`quote_block`、`head_at_sim`、`head_first`、`head_lag_blocks`、`wait_ms`，以及 `sim_at_quote_block` / `sim_at_latest` 两个结果（`class` 以 N 处的结果为准）。`realized_profit_raw` 恒为 null（eth_call 看不到事件，不猜）；`OK_PROFIT` 的意思是"链上利润下限 minProfit 过了"。
 - `runner_summary.json`：本该发的单数 `would_send`、各类拒绝（plan / governor / 新鲜度 / 模拟）、模拟结果分布、gas 估计分布、延迟 p50/p90、RPC 用量、启动自检每一项。
-- 验收：**没有 `REVERT_OTHER`**；`REVERT_MAX_BLOCK` 为 0；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；`runner_summary.json` 的 `head_lag`（N−head 分布、等待时长、`skipped_head_lag`）、`simulation_classes_at_quote_block` / `simulation_classes_at_latest`（两处各自的分类分布）、`plan_params`（slack_blocks / slack_seconds 等）一起看；把 `gas_estimate` p50 拿去核对限额文件里的 `gas_limit_est`（默认 600,000；R2 诊断实测 estimateGas 384k–535k）。
+- 验收：**没有 `REVERT_OTHER`**；`REVERT_MAX_BLOCK` 为 0；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；`runner_summary.json` 的 `head_lag`（N−head 分布、等待时长、`skipped_head_lag`）、`simulation_classes_at_quote_block` / `simulation_classes_at_latest`（两处各自的分类分布）、`plan_params`（slack_blocks / slack_seconds 等）一起看；把 `gas_estimate` 分布拿去核对限额文件里的 `gas_limit_est`（默认 700,000，实测分布见上）。
 - 若 `gas_estimate` 大于 `gas_limit_est`，该单会被 `sim_gas_above_plan_assumption` 拒掉（minProfit 是按假设 gas 定的）。
 - 为省 RU，estimateGas 只对 `eth_call` 成功的单跑（revert 的单估 gas 必然同样 revert）。
 
@@ -105,7 +110,7 @@ python3 -m tools.live.live_runner --mode refuse \
 ```bash
 python3 -m tools.live.deploy_executor --key-file $KEY --out-dir $OUT/deploy
 ```
-会打印：`from`、`nonce`、`gas_estimate`、`gas_limit`（估计×1.2，超过 5,000,000 直接拒绝，不截断）、`worst_case_fee_wei`、**`predicted_contract_address`**。核对：chainId=4663、`from` 是预期的 owner、余额够最坏费用、`creation_sha256` 与交接里的一致。
+会打印：`from`、`nonce`、`gas_estimate`、`gas_limit`（**部署工具**自己的乘数：估计×1.2，超过 5,000,000 直接拒绝，不截断；这只管一次性的部署交易，和 runner 的套利发送乘数是两回事，见 §2 的说明）、`worst_case_fee_wei`、**`predicted_contract_address`**。核对：chainId=4663、`from` 是预期的 owner、余额够最坏费用、`creation_sha256` 与交接里的一致。
 
 **② 真发（只有用户本人执行）：**
 ```bash

@@ -226,7 +226,7 @@ def test_max_block_and_deadline_are_rederived_from_signing_time_head():
 def test_defaults_gas_limit_est_600k_and_slack_5_blocks_2_seconds():
     # R2 diagnosis: real estimateGas 384k-535k -> 600,000; the public RPC head lags 2-6 blocks -> 5 blocks of slack
     d = LivePlanConfig()
-    assert d.gas_limit_est == 600_000
+    assert d.gas_limit_est == 700_000
     assert d.slack_blocks == 5 and d.slack_seconds == 2
 
 

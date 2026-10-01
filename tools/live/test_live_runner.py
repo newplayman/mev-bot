@@ -949,7 +949,7 @@ def test_full_cycle_reserve_upgrade_receipt_outcome_with_the_real_governor(env):
     assert r.run() == lr.EXIT_OK and r.m.sent == 1 and r.m.settled["success"] == 1
     # at send time: ONE reservation (runner's, upgraded by the charge), keeping the runner's worst_loss_usd / target block
     assert seen["orders_total"] == 1 and seen["worst_loss_usd"] > 0 and seen["target_block"] == L2_HEAD + 5
-    worst_pre = 600_000 * math.ceil(GAS_PRICE * 2.0)
+    worst_pre = 700_000 * math.ceil(GAS_PRICE * 2.0)
     assert seen["gas_wei_estimate"] >= worst_pre and seen["reserved"] == seen["gas_wei_estimate"]
     # after the receipt: booked once, reservation gone, daily books exact
     g = r.governor.state
@@ -1288,12 +1288,12 @@ def test_head_lag_distribution_and_plan_params_are_in_the_summary(env):
     assert h["blocks_behind_quote_block"] == {"n": 5, "min": -1.0, "p50": 2.0, "p90": 6.0, "max": 6.0}
     assert h["n_behind"] == 4 and h["skipped_head_lag"] == 4 and h["wait_ms"]["n"] == 5
     pp = summary(r)["plan_params"]
-    assert pp["slack_blocks"] == 5 and pp["slack_seconds"] == 2 and pp["gas_limit_est"] == 600_000
+    assert pp["slack_blocks"] == 5 and pp["slack_seconds"] == 2 and pp["gas_limit_est"] == 700_000
     assert pp["max_head_wait_ms"] == 0 and pp["also_latest"] is True
 
 
-def test_real_measured_gas_fits_the_600k_assumption_and_anything_above_it_is_refused(env):
-    for est, ok in ((535_083, True), (600_000, True), (600_001, False)):
+def test_real_measured_gas_fits_the_700k_assumption_and_anything_above_it_is_refused(env):
+    for est, ok in ((535_083, True), (685_000, True), (700_000, True), (700_001, False)):  # R2 rerun: p50 520k, p90 625k, max 685k
         node = FakeNode(estimate=est)
         r = env.runner("dry_sign", node, out_dir=env.tmp / f"o{est}", executor_address=EXECUTOR)
         r.startup()
@@ -1341,3 +1341,199 @@ def test_cli_exposes_the_head_wait_and_also_latest_switches():
 def test_head_wait_config_is_validated(env, over):
     with pytest.raises(lr.ConfigError):
         lr.validate_config(env.cfg("simulate", **over))
+
+
+# ---------------------------------------------------------------------------
+# coordinator rulings: pre-send `latest` gate (skipped_dead_at_latest) and the plan rebuild after the head wait
+# ---------------------------------------------------------------------------
+def dies_on_gate(node):
+    """Alive on N and on the informational `latest` call; dead on the LAST `latest` call before signing (the gate)."""
+    seen = {"latest": 0}
+
+    def hook(tx, blk):
+        if blk == "latest":
+            seen["latest"] += 1
+            if seen["latest"] >= 2:
+                return REV("INSUFFICIENT_QUOTE_FOR_REPAY")
+        return None
+
+    node.call_hook = hook
+    return seen
+
+
+def test_latest_gate_skips_a_dead_opportunity_in_dry_sign_refuse_and_live(env):
+    for mode in ("dry_sign", "refuse"):
+        node = FakeNode()
+        dies_on_gate(node)
+        send = FakeSend(node)
+        r = env.runner(mode, node, send=send, out_dir=env.tmp / f"o_{mode}")
+        r.startup()
+        r.process_order(make_order(idx=1))
+        assert r.m.skipped_dead_at_latest == 1 and r.m.signed == 0 and r.m.refused_at_send_raw == 0 and r.m.would_send == 0
+        assert send.payloads == [] and not list((r.out_dir / "submitter").glob("signed_*.json"))
+        assert r.submitter.in_flight is None and r.submitter.halted is None
+        j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
+        assert j["outcome"] == "skipped_dead_at_latest" and j["cls"] == lr.REVERT_NO_EDGE
+        r.write_summary()
+        s = summary(r)
+        assert s["rejections"]["skipped_dead_at_latest"] == 1 and s["latest_gate_classes"][lr.REVERT_NO_EDGE] == 1
+    # live: nothing reserved, nothing sent, and the order budget (canary: 1) is still there for the next order
+    node = FakeNode(estimate=600_000)
+    seen = dies_on_gate(node)
+    r, node, send = live(env, node, out_dir=env.tmp / "o_live", state_file=env.tmp / "st_live" / "state.json")
+    r.startup()
+    r.process_order(make_order(idx=1))
+    assert r.m.skipped_dead_at_latest == 1 and r.m.sent == 0 and send.payloads == []
+    assert r.governor.state.pending_orders == {} and r.governor.state.orders_total == 0 and r.ledger.in_flight() == []
+    seen["latest"] = -10  # the opportunity is alive again
+    r.process_order(make_order(idx=2, plan={"amountIn": 24_000_000}))
+    assert r.m.sent == 1 and r.m.skipped_dead_at_latest == 1 and len(send.payloads) == 1
+
+
+def test_latest_gate_is_one_fresh_head_read_plus_one_latest_call_right_before_signing(env):
+    node = FakeNode()
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    before = len(node.calls)
+    r.process_order(lag_order(n=L2_HEAD))
+    seq = [(c["method"], c["params"][1] if c["method"] in ("eth_call", "eth_estimateGas") else None) for c in node.calls[before:]]
+    assert seq == [
+        ("eth_blockNumber", None), ("eth_gasPrice", None),
+        ("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD)), ("eth_call", "latest"),  # N, N, informational
+        ("eth_blockNumber", None), ("eth_call", "latest"),  # the gate
+    ]
+    assert r.m.signed == 1 and r.m.skipped_dead_at_latest == 0
+    # the gate is not run in simulate mode (nothing is signed there)
+    node2 = FakeNode()
+    r2 = env.runner("simulate", node2, out_dir=env.tmp / "o_sim")
+    r2.startup()
+    r2.process_order(lag_order(n=L2_HEAD))
+    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest"]
+
+
+def test_latest_gate_fails_closed_on_an_rpc_error_and_on_a_lagging_head(env):
+    node = FakeNode()
+    state = {"n": 0}
+
+    def hook(tx, blk):
+        if blk == "latest":
+            state["n"] += 1
+            if state["n"] >= 2:
+                return {"code": -32005, "message": "rate limit exceeded"}
+        return None
+
+    node.call_hook = hook
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.skipped_dead_at_latest == 1 and r.m.signed == 0
+    assert read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]["cls"] == lr.RPC_ERROR
+    # a head that regressed below N right before signing: no gate call at all, skipped as head lag
+    node2 = FakeNode()
+    r2 = env.runner("dry_sign", node2, send=FakeSend(), out_dir=env.tmp / "o2", max_head_wait_ms=150.0)
+    r2.startup()
+    node2.block_seq = [L2_HEAD, L2_HEAD - 4]
+    r2.process_order(lag_order(n=L2_HEAD))
+    assert r2.m.skipped_head_lag == 1 and r2.m.signed == 0 and r2.m.skipped_dead_at_latest == 0
+    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest"]
+
+
+@pytest.mark.parametrize("mode,extra", [("dry_sign", {}), ("refuse", {}), ("live", {"live": True})])
+def test_calls_per_order_covers_what_a_gated_order_really_uses(env, mode, extra):
+    node = FakeNode(estimate=600_000)
+    if extra:
+        r, node, send = live(env, node)
+    else:
+        r = env.runner(mode, node, send=FakeSend(node))
+    r.startup()
+    before = len(node.calls)
+    r.process_order(lag_order(n=L2_HEAD))
+    used = len([c for c in node.calls[before:] if c["method"] != "eth_getTransactionReceipt"])  # receipts: own allowance
+    receipt_allowance = lr.LIVE_RECEIPT_CALL_ALLOWANCE if mode == "live" else 0
+    needed = r._calls_needed() - receipt_allowance
+    # exact, so a gate call that is not budgeted (or a stale table) is caught:
+    # head, gas price, [balance], call@N, estimate@N, latest(info), head again, latest(gate), [submitter: head + nonce]
+    assert used == needed == {"dry_sign": 7, "refuse": 9, "live": 10}[mode]
+    assert lr.CALLS_PER_ORDER == {"simulate": 4, "dry_sign": 6, "refuse": 8, "live": 9}
+
+
+def test_plan_is_rebuilt_from_the_newest_head_and_time_after_the_head_wait(env):
+    node = FakeNode()
+    # the head is 3 behind N, polls for 1.1 s, then jumps WELL past N
+    node.block_seq = [L2_HEAD] * 12 + [L2_HEAD + 10]
+    r = env.runner("simulate", node, head_poll_ms=100.0)
+    r.startup()
+    r.process_order(lag_order())
+    assert r.m.skipped_head_lag == 0
+    d = decode_execute_arb_calldata(exec_calls(node)[0]["params"][0]["data"])
+    # first build would have been N + 5 / NOW + 2; the rebuild uses max(N, newest head) and the current time
+    assert d["maxBlockNumber"] == (L2_HEAD + 10) + 5 and d["maxBlockNumber"] != N0 + 5
+    assert d["deadline"] == int(NOW + 1.2) + 2 == int(NOW) + 3
+    # the Governor's target block follows the rebuilt plan too
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["head_at_sim"] == L2_HEAD + 10 and rec["wait_ms"] == 1200.0
+
+
+def test_a_plan_that_no_longer_builds_after_the_wait_is_rejected_not_simulated(env, monkeypatch):
+    import dataclasses
+
+    node = FakeNode()
+    node.block_seq = [L2_HEAD, N0]
+    r = env.runner("simulate", node)
+    r.startup()
+    real = r._build_plan
+    calls = []
+
+    def flaky(*a, **k):
+        res = real(*a, **k)
+        calls.append(1)
+        return res if len(calls) == 1 else dataclasses.replace(res, ok=False, reject_code="PLAN_TAX_STALE", reject_detail="went stale")
+
+    monkeypatch.setattr(r, "_build_plan", flaky)
+    r.process_order(lag_order())
+    assert len(calls) == 2 and r.m.rej_plan["PLAN_TAX_STALE"] == 1 and exec_calls(node) == []
+    assert read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]["stage"] == "after_head_wait"
+
+
+def test_the_fresher_pre_send_head_is_what_the_signer_gets_as_current_block(env):
+    node = FakeNode()
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    node.block_seq = [L2_HEAD, L2_HEAD + 2]  # first read, then the pre-send read two blocks later
+    seen = {}
+    real = r.submitter.submit
+
+    def spy(calldata, **kw):
+        seen.update(kw)
+        return real(calldata, **kw)
+
+    r.submitter.submit = spy
+    r.process_order(lag_order(n=L2_HEAD))
+    assert seen["current_block"] == L2_HEAD + 2 and r.m.signed == 1
+
+
+# ---------------------------------------------------------------------------
+# queue_backlog (known limitation: orders are processed strictly one at a time)
+# ---------------------------------------------------------------------------
+def test_queue_backlog_metrics_show_a_burst_piling_up_behind_the_head_wait(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD]  # the head never reaches N: every order that STARTS burns the whole head wait
+    r = env.runner("simulate", node, max_head_wait_ms=400.0, max_order_age_ms=450.0, max_runtime_s=3.0)
+    env.write_orders(*(lag_order(idx=i, age_s=0.1) for i in (1, 2, 3)))  # one burst, one poll batch
+    assert r.run() == lr.EXIT_OK
+    assert r.m.skipped_head_lag == 1 and r.m.dropped_stale == 2  # #1 waited and was skipped; #2, #3 aged out behind it
+    s = summary(r)["queue_backlog"]
+    assert s["backlog_rows"] == {"n": 3, "min": 0.0, "p50": 1.0, "p90": 2.0, "max": 2.0}  # 2, 1, 0 rows behind
+    assert s["detect_to_start_ms"]["n"] == 3 and s["detect_to_start_ms"]["min"] == pytest.approx(100.0, abs=1e-3)
+    assert s["detect_to_start_ms"]["max"] == pytest.approx(500.0, abs=1e-3)  # the last order starts 0.4 s after the first
+    assert s["observe_to_start_ms"]["min"] == 0.0 and s["observe_to_start_ms"]["max"] == pytest.approx(400.0, abs=1e-3)
+    assert s["dropped_stale"] == 2 and s["dropped_stale_age_ms"]["n"] == 2
+    assert s["dropped_stale_age_ms"]["min"] == pytest.approx(500.0, abs=1e-3)
+    assert summary(r)["rejections"]["freshness_stale"] == 2
+
+
+def test_queue_backlog_is_empty_but_present_when_nothing_was_processed(env):
+    r = env.runner("simulate", FakeNode())
+    r.write_summary()
+    q = summary(r)["queue_backlog"]
+    assert q["backlog_rows"]["n"] == 0 and q["dropped_stale"] == 0 and q["dropped_stale_age_ms"]["n"] == 0
