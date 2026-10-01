@@ -87,7 +87,9 @@ EXIT_CONFIG = 2
 EXIT_STARTUP = 3
 EXIT_FAULT = 4
 
-DEFAULT_MAX_ORDER_AGE_MS = 300
+# R20-LIVE-RUN: 1500 ms from detected_at_utc. A stale order cannot cost principal (the contract's minProfit floor
+# reverts it); staleness only raises the odds of wasted gas. Tighten once R6 data is in.
+DEFAULT_MAX_ORDER_AGE_MS = 1500
 DEFAULT_MAX_RPC_CALLS = 50
 GAS_PRICE_TTL_S = 2.0
 DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3

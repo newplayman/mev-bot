@@ -46,7 +46,7 @@ export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新�
    ```
 4. ETH 价格：runner 启动时要一个 ETH/USD 来把 USD 限额换算成 WETH 数量。我们**用的是 shadow 订单里的 `eth_price_usd_used`**（订单文件里最新那条），不是链上读数；也可以用 `--eth-usd 2700` 手工指定。订单文件里还没有任何订单时必须手工给。之后每笔订单的价格偏离启动价超过 20% 会被拒（`eth_price_drift`）。
 5. RPC 预算：**每次调用（含 eth_call / eth_estimateGas）都算 RU**。`--max-rpc-calls` 默认 50，是硬上限；一单大约用 4～7 次，live 一单预留 27 次。演练想多跑就显式加大，并先在 RU 台账登记。
-6. 订单新鲜度：`--max-order-age-ms` 默认 300（距 `detected_at_utc`）。S4r 上"检测→计划提交"中位数就有 ~416ms，所以默认值会丢掉很多单，**这是特意的保守值**；看 `runner_summary.json` 里的 `freshness_stale` 再决定要不要调大，不要为了凑单数盲目放宽。
+6. 订单新鲜度：`--max-order-age-ms` 默认 **1500**（距 `detected_at_utc`）。**R2 / R6 演练都用这个默认值 1500，不要改。** 理由：合约的 `minProfit` 会兜住陈旧订单（陈旧的单会 revert，只会增加白付 gas 的概率，不会损失本金）；具体阈值等 R6 数据出来再收紧。看 `runner_summary.json` 里的 `freshness_stale` 和 `latency_ms.detect_to_sign` 来决定后续收紧到多少。
 
 ## 2. 演练（不花钱、不发交易）——跟随 S5 的订单文件
 
@@ -197,6 +197,6 @@ RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTO
 | 4 | 故障停机（提交器 halted、发送后被拒、账本失败、未决单阻塞、内部异常）——**需要人看** |
 
 - 模拟不能给出真实毛利（`realized_profit_raw` 为 null）；真实毛利只能从 live 回执里的 `ArbExecuted` 事件拿。
-- state override 只设了 slot 0（owner/paused）和 slot 1（`_locked`）；合约重编译后如果存储布局变了，R2 必须先核对（合约 NOTES 里有布局说明）。
+- state override 只写 slot 0（owner，paused 保持 0）和 slot 1（`_locked`=`_NOT_ENTERED`=1）。已用官方 solc 0.8.26 的 `--storage-layout` 对 F6 版核对，布局存在 `contracts/build/ArbExecutorV1.storage_layout.json`，测试会检查 override 槽位与它一致，且布局文件必须对应当前钉住的 runtime/source hash——合约重编译后必须重新导出这份布局，否则测试失败。
 - signer 的 tokenBase 白名单 = WETH/USDG + 税缓存里出现过的代币（只是第二道网；真正的放行条件是计划构造时的"税缓存已知+零税+未过期"）。
 - 提交器（`live_submitter`）的 API 会随 `r20/live-signer` 的安全审查修复变化：runner 只通过 `tools/live/live_submit_adapter.py` 这一个适配层调用它，合并修复后只需改那个文件；见 `tools/live/LIVE_SIGN_API_CHANGES.md`（该文件由 live-signer 分支提供）。

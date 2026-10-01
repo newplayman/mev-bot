@@ -159,9 +159,19 @@ def test_stale_orders_are_dropped_and_cost_no_rpc(env):
     assert not (r.out_dir / "simulate.jsonl").exists() or len(read_jsonl(r.out_dir / "simulate.jsonl")) == 1
 
 
-def test_default_max_order_age_is_300ms():
-    assert lr.DEFAULT_MAX_ORDER_AGE_MS == 300
-    assert lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"]).max_order_age_ms == 300
+def test_default_max_order_age_is_1500ms_from_detected_at_utc():
+    assert lr.DEFAULT_MAX_ORDER_AGE_MS == 1500
+    a = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"])
+    assert a.max_order_age_ms == 1500 and a.age_field == "detected_at_utc"
+    assert lr.config_from_args(a).max_order_age_ms == 1500
+
+
+def test_default_age_boundary_is_1500ms(env):
+    r = env.runner("simulate", max_order_age_ms=lr.DEFAULT_MAX_ORDER_AGE_MS)
+    r.startup()
+    r.process_order(make_order(idx=1, age_s=1.499))
+    r.process_order(make_order(idx=2, age_s=1.501))
+    assert r.m.orders_processed == 1 and r.m.dropped_stale == 1
 
 
 def test_order_without_usable_timestamp_is_dropped_fail_closed(env):
@@ -859,3 +869,33 @@ def test_live_reads_a_fresh_eoa_balance_for_every_order(env):
     env.write_orders(make_order(idx=1), make_order(idx=2))
     r.run()
     assert node.methods().count("eth_getBalance") == 1 + 2  # startup + one per order
+
+
+def test_state_override_slots_match_the_compiler_storage_layout(env):
+    """The override may write ONLY owner (slot 0, offset 0), leave paused (slot 0, offset 20) at 0, and set
+    _locked (slot 1) to _NOT_ENTERED; the layout file comes from solc --storage-layout of the pinned build."""
+    import re
+
+    layout = json.loads((ROOT / "contracts" / "build" / "ArbExecutorV1.storage_layout.json").read_text())
+    info = json.loads((ROOT / "contracts" / "build" / "BUILD_INFO.json").read_text())
+    # the layout is for the pinned build (a rebuild without regenerating the layout fails here)
+    assert layout["runtime_sha256_of_bytes"] == info["runtime"]["sha256_of_bytes"]
+    assert layout["source_sha256"] == info["source_sha256"]
+    var = {v["label"]: v for v in layout["storage"]}
+    assert (var["owner"]["slot"], var["owner"]["offset"], var["owner"]["type"]) == ("0", 0, "t_address")
+    assert (var["paused"]["slot"], var["paused"]["offset"], var["paused"]["type"]) == ("0", 20, "t_bool")
+    assert (var["_locked"]["slot"], var["_locked"]["offset"], var["_locked"]["type"]) == ("1", 0, "t_uint256")
+    src = (ROOT / "contracts" / "ArbExecutorV1.sol").read_text()
+    not_entered = int(re.search(r"_NOT_ENTERED\s*=\s*(\d+)", src).group(1))
+    r = env.runner("simulate")
+    (addr, ov), = r.sim_override.items()
+    diff = {int(k, 16): int(v, 16) for k, v in ov["stateDiff"].items()}
+    assert set(diff) == {int(var["owner"]["slot"]), int(var["_locked"]["slot"])}  # nothing else is written
+    owner_word = diff[int(var["owner"]["slot"])]
+    assert owner_word >> (8 * var["paused"]["offset"]) == 0  # paused byte and everything above the owner stay 0
+    assert owner_word == int(r.sim_from, 16)  # owner sits in the low 20 bytes (offset 0) and is the sender
+    assert diff[int(var["_locked"]["slot"])] == not_entered
+    # variables the override does not touch must be fine at their zero default (no ENTERED/in-flight flags)
+    assert {v["label"] for v in layout["storage"]} - {"owner", "paused", "_locked"} == {
+        "_expectedV3Callback", "_inFlashLoan", "_inV4Unlock", "_expectedV3ZeroForOne", "_expectedV3TokenIn",
+        "_expectedV3MaxPay", "_expectedV3Paid", "pendingOwner"}
