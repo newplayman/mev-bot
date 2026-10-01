@@ -264,10 +264,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "request). Default 60000.")
     p.add_argument("--local-bootstrap-workers", type=int, default=2,
                     help="R20-LPAUDIT (audit only): background bootstrap worker threads. Default 2.")
-    p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=600,
+    p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=200,
                     help="R20-LPAUDIT (audit only): the snapshot block is pinned to the feed head when a worker "
                          "takes the job; the job aborts (pin_expired, failure cooldown applies) once feed_head - "
-                         "pinned exceeds this many blocks. R20-LBATCH: default 80 -> 600 (a batched bootstrap "
+                         "pinned exceeds this many blocks. R20-LBATCH: default 80 -> 200 (a batched bootstrap "
                          "needs <= 3 requests, so it finishes long before the pinned block ages out).")
     p.add_argument("--local-bootstrap-mode", choices=["batch", "legacy"], default="batch",
                     help="R20-LBATCH (audit only): 'batch' (default) reads a pool's tick window with <= 3 "

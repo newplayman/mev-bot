@@ -53,6 +53,7 @@ from tools.test_local_prescreen_audit import (
     V4_ID,
     _close,
     _make_pipeline,
+    _v3_state,
     _pump_until,
     _v3_meta,
     _v4_meta,
@@ -362,27 +363,139 @@ def test_v3_phantom_tick_same_result():
 
 @pytest.mark.parametrize("spacing", (10, 200))
 @pytest.mark.parametrize("what", ["liq", "one_bitmap_word", "one_tick", "bitmap_words_all_but_one"])
-def test_v3_partial_subcall_failure_same_as_legacy(spacing, what):
+def test_v3_partial_subcall_failure_batch_fails_closed_legacy_unchanged(spacing, what):
+    """R20-LBATCH review MAJOR-2: batch is STRICTER than legacy. Legacy (unchanged) still skips a failed
+    bitmap word / tick and writes liquidity=0; batch fails the whole window with a fixed reason."""
     tick, ticks = _layout("cross_word_positive", spacing)
     model = V3Model(spacing, tick, ticks)
     first_tick = sorted(ticks)[0]
     if what == "liq":
         pred = lambda kind, arg: kind == "liq"  # noqa: E731
+        reason = "SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED"
     elif what == "one_bitmap_word":
         pred = lambda kind, arg: kind == "bitmap" and arg == 1  # noqa: E731
+        reason = "TICK_BITMAP_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
     elif what == "one_tick":
         pred = lambda kind, arg: kind == "tick" and arg == first_tick  # noqa: E731
+        reason = "TICKS_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
     else:
         pred = lambda kind, arg: kind == "bitmap" and arg != 0  # noqa: E731
+        reason = "TICK_BITMAP_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
     old, _, _ = _run_v3(model, "legacy", sub_fail=pred)
-    new, _, new_store = _run_v3(model, "batch", sub_fail=pred)
-    assert _win_view(new) == _win_view(old)
-    assert new.initialized
-    assert new_store.multicall_subcall_failures >= 1  # counted, window still built
+    assert old.initialized  # legacy behaviour untouched
     if what == "liq":
-        assert new.liquidity == 0
-    if what == "one_tick":
-        assert first_tick not in new.ticks and len(new.ticks) == len(ticks) - 1
+        assert old.liquidity == 0
+    new, _, new_store = _run_v3(model, "batch", sub_fail=pred)
+    assert not new.initialized and new.init_reason == reason
+    assert new_store.multicall_subcall_failures >= 1
+
+
+def _v3_short_chain(kind_sel: str, nbytes: int, model: V3Model) -> ChainModel:
+    """aggregate3 chain that truncates the returnData of every sub-call whose selector is kind_sel."""
+    class Short(ChainModel):
+        def _v3_field(self, to, cd):
+            ok, rd = super()._v3_field(to, cd)
+            return ok, (rd[:nbytes] if ok and "0x" + cd[:4].hex() == kind_sel else rd)
+    return Short(v3={POOL_ADDR: model})
+
+
+@pytest.mark.parametrize("sel,nbytes,reason", [
+    (SEL_TICK_BITMAP, 31, "TICK_BITMAP_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"),
+    (SEL_TICK_BITMAP, 0, "TICK_BITMAP_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"),
+    (SEL_TICKS, 33, "TICKS_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"),
+    (SEL_TICKS, 0, "TICKS_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"),
+    (SEL_LIQUIDITY, 0, "SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED"),
+    (SEL_LIQUIDITY, 20, "SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED"),
+])
+def test_v3_short_returndata_fails_window_closed(sel, nbytes, reason):
+    tick, ticks = _layout("cross_word_positive", 10)
+    model = V3Model(10, tick, ticks)
+    win = LocalStateStore(bootstrap_mode="batch").init_v3_window(
+        _v3_short_chain(sel, nbytes, model), POOL_ADDR, None, 500, BLOCK_REF, BLOCK)
+    assert not win.initialized and win.init_reason == reason
+
+
+# --- review-found mutants: result-count mismatch / mid-payload truncation / V4 word-count mismatch -------
+def test_m10_aggregate3_result_count_mismatch_fails_window():
+    """M10: aggregate3 returns a different number of Result entries than calls requested."""
+    model = V3Model(10, 5, {})
+    for delta in (-1, +1):
+        class Skew(ChainModel):
+            def call_raw(self, method, params):
+                res = super().call_raw(method, params)
+                if res.get("ok") and params[0]["to"].lower() == MC3:
+                    data = bytes.fromhex(res["result"][2:])
+                    arr = int.from_bytes(data[0:32], "big")
+                    n = int.from_bytes(data[arr:arr + 32], "big")
+                    # re-encode with n+delta results (drop the last / duplicate the last)
+                    items = ls.decode_aggregate3(res["result"])
+                    items = items[:-1] if delta < 0 else items + [items[-1]]
+                    enc = [_w(1 if ok else 0) + _w(0x40) + _w(len(rd)) + _pad(rd) for ok, rd in items]
+                    offs, cur = [], 32 * len(enc)
+                    for e in enc:
+                        offs.append(cur)
+                        cur += len(e)
+                    res["result"] = "0x" + (_w(0x20) + _w(len(enc)) + b"".join(_w(o) for o in offs) + b"".join(enc)).hex()
+                    assert len(enc) == n + delta
+                return res
+        store = LocalStateStore(bootstrap_mode="batch")
+        win = store.init_v3_window(Skew(v3={POOL_ADDR: model}), POOL_ADDR, None, 500, BLOCK_REF, BLOCK)
+        assert not win.initialized and win.init_reason == "TICKSPACING_CALL_FAILED: BATCH_DECODE_ERROR"
+        assert store.batch_decode_errors == 1 and "results for" in store.last_batch_decode_error
+
+
+def test_m25_truncation_in_the_middle_of_last_returndata_fails_window():
+    """M25: payload cut in the middle of the LAST sub-result's returnData."""
+    model = V3Model(10, 5, {})
+
+    class Cut(ChainModel):
+        def call_raw(self, method, params):
+            res = super().call_raw(method, params)
+            if res.get("ok") and params[0]["to"].lower() == MC3:
+                res["result"] = res["result"][:-40]  # 20 bytes off the end of the last 32-byte returnData
+            return res
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = store.init_v3_window(Cut(v3={POOL_ADDR: model}), POOL_ADDR, None, 500, BLOCK_REF, BLOCK)
+    assert not win.initialized and win.init_reason == "TICKSPACING_CALL_FAILED: BATCH_DECODE_ERROR"
+    assert "truncated" in store.last_batch_decode_error
+    with pytest.raises(ValueError):
+        ls.decode_aggregate3(ChainModel(v3={POOL_ADDR: model}).call_raw(
+            "eth_call", [{"to": MC3, "data": ls.encode_aggregate3([(POOL_ADDR, bytes.fromhex(SEL_LIQUIDITY[2:]))])},
+                         "latest"])["result"][:-40])
+
+
+@pytest.mark.parametrize("delta", [-1, +1])
+def test_m26_v4_extsload_word_count_mismatch_fails_window(delta):
+    """M26: extsload(bytes32[]) returns a different number of words than slots requested."""
+    model = V4Model(V4_ID, 10, 5, {})
+
+    class Skew(ChainModel):
+        def call_raw(self, method, params):
+            res = super().call_raw(method, params)
+            if res.get("ok") and params[0]["to"].lower() == PM:
+                words = ls.decode_bytes32_array(res["result"])
+                words = words[:-1] if delta < 0 else words + [words[-1]]
+                res["result"] = "0x" + (_w(0x20) + _w(len(words)) + b"".join(words)).hex()
+            return res
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = store.init_v4_window(Skew(v4={V4_ID: model}), V4_ID, V4_POOL_MANAGER_ADDRESS, 10, 500, BLOCK_REF, BLOCK)
+    assert not win.initialized and win.init_reason == "V4_SLOT0_EXTSLOAD_FAILED: BATCH_DECODE_ERROR"
+    assert "words for" in store.last_batch_decode_error
+
+
+def test_batch_decode_error_reason_text_is_fixed_not_variable():
+    reasons = set()
+    for cut in (10, 40, 90, 150):
+        class Cut(ChainModel):
+            def call_raw(self, method, params, cut=cut):
+                res = super().call_raw(method, params)
+                if res.get("ok") and params[0]["to"].lower() == MC3:
+                    res["result"] = res["result"][:-cut]
+                return res
+        w = LocalStateStore(bootstrap_mode="batch").init_v3_window(
+            Cut(v3={POOL_ADDR: V3Model(10, 5, {})}), POOL_ADDR, None, 500, BLOCK_REF, BLOCK)
+        reasons.add(w.init_reason)
+    assert reasons == {"TICKSPACING_CALL_FAILED: BATCH_DECODE_ERROR"}
 
 
 @pytest.mark.parametrize("known", [False, True])
@@ -544,14 +657,14 @@ def test_cli_defaults_and_flags():
     p = build_parser()
     a = p.parse_args(_CLI)
     assert a.local_bootstrap_mode == "batch"
-    assert a.local_bootstrap_max_pin_age_blocks == 600 and a.local_bootstrap_cooldown_seconds == 60.0
+    assert a.local_bootstrap_max_pin_age_blocks == 200 and a.local_bootstrap_cooldown_seconds == 60.0
     assert a.local_bootstrap_multicall_max_subcalls == 256
     b = p.parse_args(_CLI + ["--local-bootstrap-mode", "legacy"])
     assert b.local_bootstrap_mode == "legacy"
     with pytest.raises(SystemExit):
         p.parse_args(_CLI + ["--local-bootstrap-mode", "x"])
     cfg = PipelineConfig()
-    assert cfg.local_bootstrap_max_pin_age_blocks == 600 and cfg.local_bootstrap_cooldown_seconds == 60.0
+    assert cfg.local_bootstrap_max_pin_age_blocks == 200 and cfg.local_bootstrap_cooldown_seconds == 60.0
     assert cfg.local_bootstrap_mode == "legacy"  # dataclass default keeps pre-existing callers unchanged
 
 
@@ -610,19 +723,25 @@ def test_pipeline_batch_v4_and_failed_subcalls_counted(tmp_path):
     p = _batch_pipeline(tmp_path, chain)
     assert p._request_window_async(_v4_meta(V4_ID), 150) == "queued"
     assert p._request_window_async(_v3_meta(POOL_V3), 150) == "queued"
-    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok == 2)
+    st = _v3_state(POOL_V3, 150, tick=77, liquidity=5)
+    p.store.states[POOL_V3] = st
+    assert _pump_until(p, lambda: p.prescreen_stats.bootstrap_jobs_ok + p.prescreen_stats.bootstrap_jobs_failed == 2)
+    assert p.prescreen_stats.bootstrap_jobs_ok == 1 and p.prescreen_stats.bootstrap_jobs_failed == 1
     w4 = p.local_state_store.windows[V4_ID]
     assert w4.initialized and len(w4.ticks) == len(ticks) and w4.pinned_block == 200
-    assert p.local_state_store.windows[POOL_V3].liquidity == 0  # liquidity sub-call failed -> 0 like legacy
+    w3 = p.local_state_store.windows[POOL_V3]
+    assert not w3.initialized and w3.init_reason == "SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED"
+    assert st.liquidity == 5 and st.tick == 77  # a failed liquidity sub-call NEVER writes 0 into PoolState
+    assert p._bootstrap_fail_until[POOL_V3] > time.monotonic()
     summ = p._local_prescreen_summary()
     assert summ["multicall_subcall_failures_total"] == 1
-    assert summ["multicall_subcalls_total"] == (2 + 17 + len(ticks)) + (3 + 17)
+    assert summ["multicall_subcalls_total"] == (2 + 17 + len(ticks)) + 3
     assert {r["ref"] for r in chain.requests} == {hex(200)}
     _close(p)
 
 
 def test_pipeline_batch_survives_chain_moving_on_during_job_with_new_default_pin_age(tmp_path):
-    """The old 80-block limit killed ~13 s bootstraps; defaults are now 600 blocks AND <= 3 requests."""
+    """The old 80-block limit killed ~13 s bootstraps; defaults are now 200 blocks AND <= 3 requests."""
     holder: Dict[str, Any] = {}
 
     def advance(rec):
@@ -754,3 +873,14 @@ def test_legacy_mode_still_selectable_in_pipeline(tmp_path):
     assert summ["bootstrap_mode"] == "legacy" and summ["multicall_subcalls_total"] == 0
     assert summ["bootstrap_job_requests_p50"] == 27
     _close(p)
+
+
+def test_est_cu_is_three_requests_in_batch_mode_and_legacy_estimate_unchanged(tmp_path):
+    """R20-LBATCH review MINOR-1: cu_budget pre-check uses 3 x 26 in batch, 2*hw+4 = 20 requests in legacy."""
+    for mode, n in (("batch", 3), ("legacy", 20)):
+        chain = _v3_chain()
+        p = _batch_pipeline(tmp_path, chain, local_bootstrap_mode=mode, cu_budget=26 * n)
+        # budget exactly fits one estimated bootstrap -> first is queued, a second (pending est counted) is not
+        assert p._request_window_async(_v3_meta(POOL_V3), 150) == "queued"
+        assert p._bootstrap_inflight_est_cu[POOL_V3] == 26 * n
+        _close(p)

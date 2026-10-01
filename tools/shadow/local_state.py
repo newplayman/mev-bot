@@ -395,6 +395,8 @@ class LocalStateStore:
         self.multicall_subcalls = 0
         self.multicall_subcall_failures = 0
         self.multicall_rpc_failures = 0
+        self.batch_decode_errors = 0
+        self.last_batch_decode_error = ""
         self.mint_burn_applied = 0
         # R20-LPAUDIT: Mint/Burn/ModifyLiquidity gating counters (pinned windows only)
         self.strict_pinned = False  # audit mode: refuse to patch an unpinned ("latest") window
@@ -750,7 +752,11 @@ class LocalStateStore:
                 parsed = parse(raw, len(chunk))
             except ValueError as e:
                 self.multicall_rpc_failures += 1
-                return None, f"BATCH_DECODE_ERROR:{e}"
+                # R20-LBATCH (review MINOR-2): FIXED reason text (no variable numbers -> no group
+                # explosion in analyze_local_audit); the detail is kept on the store for logs/tests.
+                self.batch_decode_errors += 1
+                self.last_batch_decode_error = str(e)
+                return None, "BATCH_DECODE_ERROR"
             out.extend(parsed)
         return out, None
 
@@ -819,7 +825,11 @@ class LocalStateStore:
         sqrt_price_x96 = int.from_bytes(raw[0:32], "big")
         tick = _to_signed(int.from_bytes(raw[32:64], "big"), 24)
         liq_raw = _sub_hex(*res1[k + 1])
-        liquidity = int(liq_raw, 16) if liq_raw else 0
+        if liq_raw is None or len(liq_raw) < 2 + 64:
+            # R20-LBATCH (review MAJOR-2): a failed/short liquidity() sub-call fails the WHOLE window.
+            # Never write liquidity=0 into the window (and from there into PoolState.liquidity).
+            return fail("SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED", tick_spacing)
+        liquidity = int(liq_raw, 16)
 
         tick_index = tick // tick_spacing if tick_spacing else tick
         ticks, min_t, max_t, phantom_count, scan_err = self._scan_v3_bitmap_batch(
@@ -860,10 +870,15 @@ class LocalStateStore:
         if res2 is None:
             return ticks, min_observed, max_observed, 0, "TICK_BITMAP_CALL_FAILED" + (f": {err2}" if err2 else "")
         initialized_indices: List[int] = []
+        # R20-LBATCH (review MAJOR-2): batch mode is STRICTER than legacy -- any failed / short sub-call
+        # in step 2 or 3 fails the whole window closed (legacy silently skipped it, leaving a hole).
+        for ok, rd in res2:
+            if not ok:
+                return ticks, min_observed, max_observed, 0, "TICK_BITMAP_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
+            if len(rd) < 32:
+                return ticks, min_observed, max_observed, 0, "TICK_BITMAP_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"
         for w, (ok, rd) in zip(words, res2):
             raw = _sub_hex(ok, rd)
-            if raw is None:
-                continue
             bitmap = int(raw, 16)
             if bitmap == 0:
                 continue
@@ -882,11 +897,13 @@ class LocalStateStore:
             res3, err3 = self._multicall3(client, calls3, block_ref)
             if res3 is None:
                 return ticks, min_observed, max_observed, 0, "TICKS_CALL_FAILED" + (f": {err3}" if err3 else "")
+            for ok, rd in res3:
+                if not ok:
+                    return ticks, min_observed, max_observed, 0, "TICKS_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
+                if len(rd) < 64:  # liquidityGross + liquidityNet words are both read
+                    return ticks, min_observed, max_observed, 0, "TICKS_CALL_FAILED: SUBCALL_SHORT_RETURNDATA"
             for raw_tick, (ok, rd) in zip(raw_ticks, res3):
-                raw = _sub_hex(ok, rd)
-                if raw is None or len(raw) < 2 + 64:
-                    continue
-                data = bytes.fromhex(raw[2:])
+                data = rd
                 liquidity_gross = int.from_bytes(data[0:32], "big")
                 liquidity_net = _to_signed(int.from_bytes(data[32:64], "big"), 128)
                 if liquidity_gross == 0:

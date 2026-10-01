@@ -643,8 +643,9 @@ class PipelineConfig:
     # audit-only: the pinned snapshot block is taken from the feed head when a worker
     # DEQUEUES the job; a job aborts (pin_expired) as soon as feed_head - pinned exceeds this
     # many blocks (the free RPC tier only serves the most recent ~100-150 blocks).
-    # R20-LBATCH: 80 -> 600 (batch bootstrap needs <= 3 requests; the old per-field path took ~13 s).
-    local_bootstrap_max_pin_age_blocks: int = 600
+    # R20-LBATCH: 80 -> 200 (batch bootstrap needs <= 3 requests; the old per-field path took ~13 s;
+    # review MAJOR-1: 600 would exceed the free tier's ~100-150 served recent blocks).
+    local_bootstrap_max_pin_age_blocks: int = 200
     # R20-LBATCH: "batch" (Multicall3 / extsload(bytes32[]), <= 3 requests per pool) | "legacy" (one
     # eth_call per field). The runner CLI defaults to "batch"; this dataclass default stays "legacy"
     # so every pre-existing caller/test that scripts per-field eth_call fakes is unchanged.
@@ -2994,7 +2995,9 @@ class SignalPipeline:
         if self._bootstrap_queue.qsize() >= max(0, int(self.config.local_bootstrap_queue_max)):
             ps.bootstrap_skipped_queue_full += 1
             return "queue_full"
-        est_cu = CU_WEIGHTS.get("eth_call", 26) * (2 * self.config.local_state_half_width_words + 4)
+        # R20-LBATCH (review MINOR-1): batch mode issues <= 3 requests per pool (legacy keeps its estimate).
+        est_requests = 3 if self.config.local_bootstrap_mode == "batch" else (2 * self.config.local_state_half_width_words + 4)
+        est_cu = CU_WEIGHTS.get("eth_call", 26) * est_requests
         if self.config.cu_budget is not None:
             pending_est = sum(self._bootstrap_inflight_est_cu.values())
             if self.stats.cu_used + pending_est + est_cu > self.config.cu_budget:
