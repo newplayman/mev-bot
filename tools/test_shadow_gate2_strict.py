@@ -708,8 +708,52 @@ def test_mutation_g_tie_is_not_counted_as_win():
     assert eval_res["criteria_results"]["c_win_clusters_gte_30"] is False
 
 
+def test_cost_sensitivity_scales_gas_only():
+    """成本敏感性只放大 gas (gas * mult + tax + l1)，不放大 tax 与 l1_fee。"""
+    joined = []
+    block_records = []
+    for i in range(10):
+        target_blk = 7000 + i
+        block_records.append((target_blk, float(target_blk) + 0.5))
+        block_records.append((target_blk + 1, float(target_blk) + 1.5))
+        ord_ = _make_order(
+            target_block=target_blk,
+            pool_cheap=f"0xpool_{i:03d}",
+            pool_expensive=f"0xopp_{i:03d}",
+            detected_at_utc=float(target_blk),
+            quote_completed_at_utc=float(target_blk),
+            est_net_profit_usd=31.5,
+            gas_cost_usd=0.1,
+            tax_cost_usd=0.2,
+            l1_fee_usd=0.05,
+        )
+        cls_ = _make_closing(
+            target_block=target_blk,
+            pool_cheap=f"0xpool_{i:03d}",
+            pool_expensive=f"0xopp_{i:03d}",
+            closing_block_number=target_blk + 1,
+        )
+        joined.append((ord_, cls_))
 
+    run_data = _make_run_data(joined, block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0, cost_multiplier=1.0)
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}], cost_multiplier=1.0)
 
+    assert eval_res["total_clusters"] == 10
+    assert eval_res["win_cluster_count"] == 10
+    sum_win_profit = eval_res["total_win_profit_usd"]
+    assert abs(sum_win_profit - 315.0) < 1e-9
 
-
-
+    cs = eval_res["cost_sensitivity"]
+    expected_costs = {
+        "1x": 3.5,
+        "2x": 4.5,
+        "5x": 7.5,
+    }
+    for label, expected_cost in expected_costs.items():
+        # 断言 cost_sensitivity 中 1x/2x/5x 三档的总成本分别为 3.5/4.5/7.5（容差 1e-9）
+        assert abs(cs[label]["total_cost_usd"] - expected_cost) < 1e-9
+        # 断言三档的比值都等于 Σ WIN 净利 ÷ 对应档总成本
+        expected_ratio = sum_win_profit / expected_cost
+        assert abs(cs[label]["profit_to_cost_multiple"] - expected_ratio) < 1e-9
+        assert cs[label]["profit_to_cost_multiple"] == round(expected_ratio, 4)
