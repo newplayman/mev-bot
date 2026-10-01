@@ -963,6 +963,9 @@ class LocalPrescreenStats:
     # quote); a pass-decided signal then lost to coalescing / queue-full is moved out of them into this counter
     # (a rejected newcomer is only counted here).
     prescreen_pass_then_dropped: int = 0
+    # R20-LPON-FIX2: pass-decided and queued, then dropped as STALE (worker dequeue / queue aging) before any quote;
+    # moved out of the pass counters like prescreen_pass_then_dropped.
+    prescreen_pass_then_stale: int = 0
     # R20-LPON-FIX: estimate / decide raised (caught; the signal is passed, never dropped)
     prescreen_estimate_errors: int = 0
     # R20-LPON-FIX: untrusted_pass sub-reasons (subsets of prescreen_pass_untrusted)
@@ -2947,6 +2950,14 @@ class SignalPipeline:
     SWAP_POSITION_HISTORY = 16  # per pool: how many recent applied (block, logIndex) positions are kept
 
     def _note_swap_position(self, pool: str, block: Optional[int], log_index: Optional[int]) -> None:
+        """R20-LPON-FIX2: never raises (error counted in prescreen_estimate_errors; the position is simply not recorded,
+        later_same_block_swap then answers from what it has)."""
+        try:
+            self._note_swap_position_impl(pool, block, log_index)
+        except Exception:  # noqa: BLE001
+            self.prescreen_stats.prescreen_estimate_errors += 1
+
+    def _note_swap_position_impl(self, pool: str, block: Optional[int], log_index: Optional[int]) -> None:
         """Record the (block, logIndex) of a Swap/Sync log that was APPLIED to `pool`'s state."""
         if block is None or log_index is None:
             return
@@ -3927,6 +3938,16 @@ class SignalPipeline:
             self._count_prescreen_pass(*job.prescreen_pass)
             job.prescreen_counted = True
 
+    def _prescreen_pass_stale(self, job: "_QuoteJob") -> None:
+        """R20-LPON-FIX2 (caller thread): a queued pass-decided job was dropped as stale (never quoted)."""
+        if job.prescreen_pass is None:
+            return
+        if job.prescreen_counted:
+            self._count_prescreen_pass(*job.prescreen_pass, sign=-1)
+            job.prescreen_counted = False
+        self.prescreen_stats.prescreen_pass_then_stale += 1
+        job.prescreen_pass = None
+
     def _prescreen_pass_dropped(self, job: "_QuoteJob") -> None:
         """R20-LPON-FIX (caller thread): a pass-decided job was lost to coalescing / queue-full / eviction: take it out
         of the pass counters (if it was already counted) and count it in prescreen_pass_then_dropped."""
@@ -3938,7 +3959,16 @@ class SignalPipeline:
         self.prescreen_stats.prescreen_pass_then_dropped += 1
         job.prescreen_pass = None  # a job is accounted once
 
-    def _count_prescreen_drop(
+    def _count_prescreen_drop(self, *args: Any, **kwargs: Any) -> None:
+        """R20-LPON-FIX2: never raises. The drop itself stands (the caller returns right after); a bookkeeping failure
+        only loses part of the counters / the sampled row and is counted in prescreen_estimate_errors."""
+        try:
+            self._count_prescreen_drop_impl(*args, **kwargs)
+        except Exception:  # noqa: BLE001
+            logger.exception("prescreen drop bookkeeping failed -- counters may be incomplete")
+            self.prescreen_stats.prescreen_estimate_errors += 1
+
+    def _count_prescreen_drop_impl(
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
         local_prescreen_data: Optional[Dict[str, Any]], drop_reason: str,
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int], ru_degrade_level: int,
@@ -4000,6 +4030,8 @@ class SignalPipeline:
         for victim, reason in victims:
             if reason in ("coalesced", "queue_full", "evicted"):
                 self._prescreen_pass_dropped(victim)  # R20-LPON-FIX (no-op outside on mode)
+            elif reason == "stale":
+                self._prescreen_pass_stale(victim)  # R20-LPON-FIX2 (queue aging purge)
             if reason == "coalesced":
                 self.stats.signals_coalesced += 1
                 self._note_dropped_signal(victim.signal, "coalesced")
@@ -4171,6 +4203,11 @@ class SignalPipeline:
             "prescreen_holdout_pct": self.config.prescreen_holdout_pct,
             "prescreen_drop_sample_pct": self.config.prescreen_drop_sample_pct,
             "prescreen_seed": self.config.prescreen_seed,
+            # R20-LPON-FIX2: analyze_local_audit reads these (same-block later-swap flags / clean G2 are only
+            # trustworthy under async quoting)
+            "async_quoting": self.config.async_quoting,
+            "quote_scheduler": self.config.quote_scheduler,
+            "prescreen_max_window_age_s": self.config.prescreen_max_window_age_s,
             # R20-LQ2
             "unsupported_v3_variants": (
                 None if self.config.unsupported_v3_variants is None else {
@@ -4320,6 +4357,8 @@ class SignalPipeline:
             "leg_info_point": leg_info_point,
             "window_n_ticks_cheap": ldata.get("window_n_ticks_cheap"),
             "window_n_ticks_expensive": ldata.get("window_n_ticks_expensive"),
+            # R20-LPON-FIX2: the on-mode decision input analyze replays (None = grid fully judged / not applicable)
+            "local_partial_grid_reason": ldata.get("partial_grid_reason"),
             "local_ok": bool(ldata.get("ok")), "local_reason": ldata.get("reason", ""),
             "local_latency_ms": ldata.get("latency_ms", 0.0),
             "estimate_cpu_ms": ldata.get("estimate_cpu_ms"),
@@ -4364,7 +4403,15 @@ class SignalPipeline:
         if self._local_audit_writer.write_row(row):
             self.prescreen_stats.rows_enqueued += 1
 
-    def _write_local_audit_drop_row(
+    def _write_local_audit_drop_row(self, *args: Any, **kwargs: Any) -> None:
+        """R20-LPON-FIX2: never raises (the sampled drop row is lost and counted in prescreen_estimate_errors)."""
+        try:
+            self._write_local_audit_drop_row_impl(*args, **kwargs)
+        except Exception:  # noqa: BLE001
+            logger.exception("local audit drop row failed -- row lost")
+            self.prescreen_stats.prescreen_estimate_errors += 1
+
+    def _write_local_audit_drop_row_impl(
         self,
         signal: Any,
         meta_cheap: Dict[str, Any],
@@ -4398,6 +4445,8 @@ class SignalPipeline:
             "fee_pips_leg1": None, "fee_pips_leg2": None, "leg_info_point": None,
             "window_n_ticks_cheap": ldata.get("window_n_ticks_cheap"),
             "window_n_ticks_expensive": ldata.get("window_n_ticks_expensive"),
+            # R20-LPON-FIX2: the on-mode decision input analyze replays (None = grid fully judged / not applicable)
+            "local_partial_grid_reason": ldata.get("partial_grid_reason"),
             "local_ok": bool(ldata.get("ok")), "local_reason": ldata.get("reason", ""),
             "local_latency_ms": ldata.get("latency_ms", 0.0),
             "estimate_cpu_ms": ldata.get("estimate_cpu_ms"),
@@ -4455,6 +4504,7 @@ class SignalPipeline:
                 break
             if item[0] == "STALE":
                 _, job, lag_at_dequeue = item
+                self._prescreen_pass_stale(job)  # R20-LPON-FIX2 (no-op outside on mode)
                 self._count_stale_drop(
                     job.signal, job.meta_cheap, job.meta_expensive, job.lag_blocks_at_signal, lag_at_dequeue,
                     job.record_extra.get("ru_degrade_level_at_detection", 0),

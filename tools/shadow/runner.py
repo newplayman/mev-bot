@@ -245,7 +245,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LPAUDIT / R20-LPON: 'off' (default) leaves RPC quoting path byte-identical. "
                          "'audit' quotes via RPC unchanged, but concurrently estimates both directions "
                          "locally and logs comparisons to local_audit.jsonl. "
-                         "'on' pre-screens signals locally, dropping unlikely ones before eth_call.")
+                         "'on' pre-screens signals locally, dropping unlikely ones before eth_call. "
+                         "R20-LPON-FIX2: the same-block later-swap flags in local_audit.jsonl (and so the clean "
+                         "G2 basis of analyze_local_audit) are only trustworthy with async quoting (the default); "
+                         "under --no-async-quoting analyze reports the clean G2 as N/A.")
     p.add_argument("--prescreen-m-abs-usd", type=float, default=0.02,
                     help="R20-LPON: additive margin absolute floor in USD. Default 0.02.")
     p.add_argument("--prescreen-m-bps", type=float, default=5.0,
@@ -325,7 +328,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "this process's asyncio loop -- ON by default for the live runner (this is "
                          "the whole point of the fix: a blocking eth_call must never stall WS frame "
                          "processing, which is what fed BlockLocalTimeTable's accuracy). Use "
-                         "--no-async-quoting to restore the pre-R18 fully-synchronous behavior.")
+                         "--no-async-quoting to restore the pre-R18 fully-synchronous behavior. "
+                         "(R20-LPON-FIX2: a synchronous audit session makes the audit rows' same-block later-swap "
+                         "flags / clean G2 basis meaningless -- keep async quoting for --local-prescreen audit/on.)")
     p.add_argument("--no-async-quoting", dest="async_quoting", action="store_false")
     # R20-KEEPALIVE: persistent per-thread HTTPS connections for every sync JSON-RPC call
     # (eth_call quotes, gasPrice, tx-sender lookups, getLogs backfill, local bootstrap).

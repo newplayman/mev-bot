@@ -557,6 +557,7 @@ def _row(**kw) -> Dict[str, Any]:
          "local_best_net_usd": -1.0, "size_usd": 100.0, "local_latency_ms": 1.0, "onchain_ok": True,
          "onchain_net_usd": -1.0, "delta_gross_bps": 0.5, "delta_gross_usd": 0.005,
          "later_same_block_swap_cheap": False, "later_same_block_swap_expensive": False,
+         "local_partial_grid_reason": None,
          "pool_cheap": "0xc1", "pool_expensive": "0xe1", "onchain_block": 1000}
     r.update(kw)
     return r

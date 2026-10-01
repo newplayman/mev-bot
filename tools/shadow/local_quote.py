@@ -670,6 +670,9 @@ class LocalPrescreenResult:
     grid_leg_info: Dict[Tuple[int, int], Dict[str, Any]] = field(default_factory=dict)
     window_n_ticks_cheap: Optional[int] = None
     window_n_ticks_expensive: Optional[int] = None
+    # R20-LPON-FIX2: partial_grid_reason(grid_evals) of an OK estimate (None = grid fully judged); stored so audit rows
+    # (local_partial_grid_reason) carry the input the on-mode decision uses and analyze can replay it.
+    partial_grid_reason: Optional[str] = None
 
     @property
     def trusted(self) -> bool:
@@ -980,6 +983,7 @@ def local_prescreen_estimate(
         window_age_s_cheap=age_c, window_age_s_expensive=age_e,
         window_pinned_cheap=pin_c, window_pinned_expensive=pin_e,
         grid_leg_info=grid_leg_info, window_n_ticks_cheap=nt_c, window_n_ticks_expensive=nt_e,
+        partial_grid_reason=partial_grid_reason(grid_evals),
     )
 
 
@@ -1016,8 +1020,11 @@ REAL_INFEASIBLE_REASON_MARKERS = ("NO_PROGRESS_INSUFFICIENT_LIQUIDITY",)
 def partial_grid_reason(grid_evals: Any) -> Optional[str]:
     """R20-LPON-FIX: None when every EVALUATED direction's grid points either succeeded or failed for a real
     infeasibility; else a short description of the first local-only failure. Directions pruned by the mid-price
-    filter (DIRECTION_PRUNED_BY_MID) were never evaluated and are skipped. An empty/absent grid -> None (nothing to
-    judge)."""
+    filter (DIRECTION_PRUNED_BY_MID) were never evaluated and are skipped. An EMPTY grid -> None (nothing was
+    evaluated); an ABSENT grid (None) -> "GRID_EVALS_MISSING": the grid cannot be judged, so the caller must treat the
+    result as untrusted (fail-open). ZERO_AMOUNT_IN failures are not special-cased: they stay local-only holes."""
+    if grid_evals is None:
+        return "GRID_EVALS_MISSING"
     if not grid_evals:
         return None
     for key in sorted(grid_evals, key=lambda k: (k[0], k[1]) if isinstance(k, tuple) else (0, 0)):
@@ -1099,7 +1106,15 @@ def prescreen_decide(
                 ages = [a for a in (_g("window_age_s_cheap"), _g("window_age_s_expensive")) if a is not None]
                 if ages and max(ages) > max_window_age_s:
                     return "untrusted_pass", False, None, margin, "UNTRUSTED:WINDOW_STALE"
-            if partial_grid_reason(_g("grid_evals")) is not None:
+            # R20-LPON-FIX2: the partial-grid verdict may come precomputed (`partial_grid_reason`, as stored on a
+            # LocalPrescreenResult / an audit row) or from the grid itself; a dict carrying neither cannot be judged
+            # -> untrusted (fail-open). analyze_local_audit replays audit rows through THIS function.
+            pg = _g("partial_grid_reason")
+            if pg is None:
+                grid = _g("grid_evals")
+                if grid or not (isinstance(res, dict) and "partial_grid_reason" in res):
+                    pg = partial_grid_reason(grid)
+            if pg is not None:
                 return "untrusted_pass", False, None, margin, "UNTRUSTED:PARTIAL_GRID"
 
             candidates: List[Tuple[float, Optional[float]]] = []

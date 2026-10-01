@@ -91,7 +91,8 @@ def test_each_direction_uses_its_own_margin_and_any_passing_direction_passes():
 def test_partial_grid_reason_classifies_local_only_vs_real_failures():
     ok = (5, 1, 1, "OK")
     fail = lambda r: (None, None, None, r)  # noqa: E731
-    assert partial_grid_reason(None) is None and partial_grid_reason({}) is None
+    assert partial_grid_reason({}) is None  # nothing evaluated
+    assert partial_grid_reason(None) == "GRID_EVALS_MISSING"  # R20-LPON-FIX2: absent grid cannot be judged (fail-open)
     assert partial_grid_reason({(1, 1): ok, (2, 1): ok}) is None
     for reason in ("LEG1_STATE_RANGE_INCOMPLETE", "LEG2_ITERATION_CAP_EXCEEDED", "LEG1_V4_DYNAMIC_FEE_UNRESOLVED",
                    "LEG1_NO_LOCAL_TICK_WINDOW", "LEG2_MISSING_V3V4_STATE", "LEG1_SOMETHING_NEW"):
@@ -243,8 +244,8 @@ def _signals(tmp_path: Path) -> List[Dict[str, Any]]:
     return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()] if f.exists() else []
 
 
-NEG = {"ok": True, "reason": "OK", "dir1_net_usd": -0.50, "dir1_size_usd": 100.0}
-POS = {"ok": True, "reason": "OK", "dir1_net_usd": 0.50, "dir1_size_usd": 100.0}
+NEG = {"ok": True, "reason": "OK", "dir1_net_usd": -0.50, "dir1_size_usd": 100.0, "partial_grid_reason": None}
+POS = {"ok": True, "reason": "OK", "dir1_net_usd": 0.50, "dir1_size_usd": 100.0, "partial_grid_reason": None}
 
 
 @pytest.mark.parametrize("path", ["sync", "async_priority", "async_fifo"])
@@ -670,3 +671,289 @@ def test_sensitivity_splits_by_scheduler_and_prescreen_combination(tmp_path):
     assert report["submit_latency_ms_results"] == {} and report["gate2_strict"]["verdict"] == "UNKNOWN"
     md = render_markdown_for_report(d, run_data, report)
     assert "quote_scheduler = priority / local_prescreen = on" in md and "local_prescreen = off+audit" in md
+
+
+# ===========================================================================
+# R20-LPON-FIX2: analyze replays audit rows through the SAME prescreen_decide as the on pipeline
+# ===========================================================================
+from tools.shadow.analyze_local_audit import (  # noqa: E402
+    local_decision,
+    replay_on_decision,
+    row_to_prescreen_result,
+)
+
+M_ABS, M_BPS, THR = 0.02, 5.0, 0.10
+
+
+def _estimate(grid=None, **kw: Any) -> Dict[str, Any]:
+    """A LocalPrescreenResult as the real estimator would hand it over (partial_grid_reason derived from the grid)."""
+    grid = grid if grid is not None else _ok_grid()
+    base = dict(ok=True, reason="OK", grid_evals=grid, partial_grid_reason=partial_grid_reason(grid),
+                dir1_net_usd=-1.0, dir1_size_usd=100.0, best_size_usd=100.0, latency_ms=0.1)
+    base.update(kw)
+    return LocalPrescreenResult(**base).to_dict()
+
+
+def _hole_grid():
+    g = _ok_grid()
+    g[(1, 300 * 10**6)] = (None, None, None, "LEG1_STATE_RANGE_INCOMPLETE")
+    return g
+
+
+# (id, estimate-dict, hooked?, policy, max_age, expected decision)
+CONSISTENCY_CASES = [
+    ("pass-positive", _estimate(dir1_net_usd=0.50), False, "pass", 0.0, "pass"),
+    ("drop-negative", _estimate(dir1_net_usd=-0.50), False, "pass", 0.0, "drop"),
+    ("pass-by-own-margin-dir2", _estimate(dir1_net_usd=0.07, dir1_size_usd=25.0, dir2_net_usd=0.05, dir2_size_usd=1000.0),
+     False, "pass", 0.0, "pass"),
+    ("drop-both-dirs-miss", _estimate(dir1_net_usd=0.07, dir1_size_usd=25.0, dir2_net_usd=-0.45, dir2_size_usd=1000.0),
+     False, "pass", 0.0, "drop"),
+    ("untrusted-not-ok", {"ok": False, "reason": "UNVERIFIED_V2_FEE:cheap:x", "latency_ms": 0.1}, False, "pass", 0.0,
+     "untrusted_pass"),
+    ("untrusted-no-direction-net", _estimate(dir1_net_usd=None, dir1_size_usd=None), False, "pass", 0.0, "untrusted_pass"),
+    ("untrusted-partial-grid", _estimate(grid=_hole_grid(), dir1_net_usd=-9.0), False, "pass", 0.0, "untrusted_pass"),
+    ("untrusted-nonfinite", _estimate(dir1_net_usd=float("nan")), False, "pass", 0.0, "untrusted_pass"),
+    ("untrusted-window-stale", _estimate(dir1_net_usd=-9.0, window_age_s_cheap=500.0), False, "pass", 60.0, "untrusted_pass"),
+    ("fresh-window-judged-on-net", _estimate(dir1_net_usd=-9.0, window_age_s_cheap=5.0), False, "pass", 60.0, "drop"),
+    ("drop-unsupported-v2", {"ok": False, "reason": "UNSUPPORTED_V2_FACTORY:cheap:0xc802:FEE0", "latency_ms": 0.1},
+     False, "pass", 0.0, "drop"),
+    ("drop-unsupported-v3-variant", {"ok": False, "reason": "UNSUPPORTED_V3_VARIANT:cheap:0xf0", "latency_ms": 0.1},
+     False, "pass", 0.0, "drop"),
+    ("hooked-policy-pass", {"ok": False, "reason": "V4_HOOKS_NONZERO:expensive", "latency_ms": 0.1}, True, "pass", 0.0,
+     "untrusted_pass"),
+    ("hooked-policy-drop", {"ok": False, "reason": "V4_HOOKS_NONZERO:expensive", "latency_ms": 0.1}, True, "drop", 0.0, "drop"),
+]
+
+
+def _hooked_watchlist() -> Dict[str, Dict[str, Any]]:
+    from tools.test_local_prescreen_audit import _v2_meta
+    hooked = dict(_v2_meta(POOL_B), is_v4=True, hooks="0x" + "12" * 20, tickSpacing=10)  # V2 Sync logs feed the detector; meta says hooked V4
+    return {POOL_A: _v2_meta(POOL_A), POOL_B: hooked}
+
+
+@pytest.mark.parametrize("cid,est,hooked,policy,max_age,expected", CONSISTENCY_CASES, ids=[c[0] for c in CONSISTENCY_CASES])
+def test_on_pipeline_and_analyze_decide_the_same_row_identically(tmp_path, monkeypatch, cid, est, hooked, policy, max_age, expected):
+    monkeypatch.setattr(pm, "quote_signal", _Quotes())
+    cfg: Dict[str, Any] = dict(prescreen_hooked_v4=policy, prescreen_max_window_age_s=max_age,
+                               prescreen_m_abs_usd=M_ABS, prescreen_m_bps=M_BPS, min_net_profit_usd=THR)
+    if hooked:
+        cfg["watchlist"] = _hooked_watchlist()
+    p = _on_pipeline(tmp_path, **cfg)
+    p._prescreen_estimate = lambda *a, **k: dict(est)
+    orders = _fire(p, 100)
+    _close(p)
+    (row,) = _rows(tmp_path / "local_audit.jsonl")
+    pipe_dec = row["decision"]
+    assert pipe_dec == expected, f"{cid}: the on pipeline decided {pipe_dec}"
+    assert bool(row["is_hooked"]) is hooked
+    assert (len(orders) == 1) == (expected != "drop")  # passes were quoted, drops were not
+    # analyze replays the audit row with the same parameters
+    dec, _why = replay_on_decision(row, M_ABS, M_BPS, THR, hooked_policy=policy, max_window_age_s=max_age)
+    assert dec == pipe_dec, f"{cid}: analyze said {dec}, pipeline said {pipe_dec}"
+    assert local_decision(row, M_ABS, M_BPS, THR, hooked_policy=policy, max_window_age_s=max_age)[0] == (pipe_dec != "drop")
+    rep = parse_audit_file(tmp_path / "local_audit.jsonl", m_abs=M_ABS, m_bps=M_BPS, min_net_profit_usd=THR,
+                           hooked_policy=policy, max_window_age_s=max_age)["strata"]["ALL"]
+    assert rep["pass_rate_on_rule"] == (0.0 if expected == "drop" else 1.0)
+    assert rep["g6_pass_rate_pass"] is (expected == "drop")  # 1 row: pass rate 0% (<= 8%) or 100%
+
+
+def test_analyze_uses_prescreen_decide_itself_not_a_copy(monkeypatch):
+    seen: List[Any] = []
+    real = lq.prescreen_decide
+
+    def spy(*a: Any, **k: Any):
+        seen.append(k)
+        return real(*a, **k)
+
+    monkeypatch.setattr(lq, "prescreen_decide", spy)
+    row = {"local_ok": True, "local_reason": "OK", "local_dir1_net_usd": 0.5, "local_dir1_size_usd": 100.0,
+           "local_partial_grid_reason": None, "is_hooked": True}
+    replay_on_decision(row, 0.03, 7.0, 0.2, hooked_policy="drop", max_window_age_s=90.0)
+    (k,) = seen
+    assert (k["m_abs_usd"], k["m_bps"], k["min_net_profit_usd"], k["hooked_policy"], k["max_window_age_s"], k["is_hooked"]) \
+        == (0.03, 7.0, 0.2, "drop", 90.0, True)
+
+
+def test_row_to_result_carries_exactly_the_on_decision_inputs():
+    row = {"local_ok": True, "local_reason": "OK", "local_dir1_net_usd": 0.1, "local_dir1_size_usd": 25.0,
+           "local_dir2_net_usd": None, "local_dir2_size_usd": None, "local_best_size_usd": 25.0,
+           "window_age_s_cheap": 3.0, "window_age_s_expensive": None, "local_partial_grid_reason": "x"}
+    res = row_to_prescreen_result(row)
+    assert res["partial_grid_reason"] == "x" and res["dir1_net_usd"] == 0.1 and res["window_age_s_cheap"] == 3.0
+    legacy = row_to_prescreen_result({"local_ok": True, "local_best_net_usd": 0.3, "size_usd": 50.0})
+    assert legacy["dir1_net_usd"] == 0.3 and legacy["dir1_size_usd"] == 50.0 and "partial_grid_reason" not in legacy
+
+
+def test_audit_rows_carry_local_partial_grid_reason_and_it_survives_the_roundtrip(tmp_path, monkeypatch):
+    monkeypatch.setattr(pm, "quote_signal", _Quotes())
+    monkeypatch.setattr(lq, "local_quote_two_leg", _fake_two_leg(fail_above_usd=AMOUNT_GRID_USDG[1]))
+    p = _make_pipeline(tmp_path)  # audit mode, real estimator
+    _fire(p, 100)
+    _close(p)
+    (row,) = _rows(tmp_path / "local_audit.jsonl")
+    assert "local_partial_grid_reason" in row and "LEG1_STATE_RANGE_INCOMPLETE" in str(row["local_partial_grid_reason"])
+    assert replay_on_decision(row, M_ABS, M_BPS, THR)[1] == "UNTRUSTED:PARTIAL_GRID"
+    sub = tmp_path / "clean"
+    sub.mkdir()
+    monkeypatch.setattr(lq, "local_quote_two_leg", _fake_two_leg())
+    p2 = _make_pipeline(sub)
+    _fire(p2, 100)
+    _close(p2)
+    (row2,) = _rows(sub / "local_audit.jsonl")
+    assert row2["local_partial_grid_reason"] is None
+
+
+def test_old_rows_without_the_field_are_untrusted_pass_and_reported(tmp_path):
+    old = {"pool_type": "v2/v2", "is_hooked": False, "local_ok": True, "local_reason": "OK", "local_best_net_usd": -5.0,
+           "size_usd": 100.0, "local_latency_ms": 1.0, "onchain_ok": True, "onchain_net_usd": 0.5}
+    new = dict(old, local_partial_grid_reason=None)
+    f_old = _write(tmp_path / "old.jsonl", [old] * 4 + [dict(old, local_ok=False, local_reason="UNVERIFIED_V2_FEE:x")])
+    f_new = _write(tmp_path / "new.jsonl", [new] * 4)
+    so = parse_audit_file(f_old, m_abs=M_ABS, m_bps=M_BPS)["strata"]["ALL"]
+    assert so["partial_grid_info_missing_rows"] == 4 and so["decision_counts"] == {"untrusted_partial_grid": 4, "untrusted": 1}
+    assert so["pass_rate_on_rule"] == 1.0 and so["pos_recalled_k"] == so["pos_samples_n"] == 5  # conservative: every row passed
+    sn = parse_audit_file(f_new, m_abs=M_ABS, m_bps=M_BPS)["strata"]["ALL"]
+    assert sn["partial_grid_info_missing_rows"] == 0 and sn["decision_counts"] == {"negative": 4}
+    assert sn["pass_rate_on_rule"] == 0.0 and sn["pos_recalled_k"] == 0  # judged on its net: dropped -> missed positives
+    md_old = render_markdown_report(parse_audit_file(f_old, m_abs=M_ABS, m_bps=M_BPS))
+    assert "部分网格信息缺失" in md_old and "4 个 local_ok 行" in md_old
+    assert "部分网格信息缺失" not in render_markdown_report(parse_audit_file(f_new, m_abs=M_ABS, m_bps=M_BPS))
+
+
+def test_hooked_policy_flag_changes_g6_and_g3_consistently(tmp_path, capsys):
+    from tools.shadow import analyze_local_audit as mod
+    hooked = {"pool_type": "v4/v3", "is_hooked": True, "local_ok": False, "local_reason": "V4_HOOKS_NONZERO:cheap",
+              "onchain_ok": True, "onchain_net_usd": 0.5, "local_latency_ms": 1.0, "local_partial_grid_reason": None}
+    ok_neg = {"pool_type": "v2/v2", "is_hooked": False, "local_ok": True, "local_reason": "OK", "local_dir1_net_usd": -1.0,
+              "local_dir1_size_usd": 100.0, "onchain_ok": True, "onchain_net_usd": -1.0, "local_latency_ms": 1.0,
+              "local_partial_grid_reason": None}
+    f = _write(tmp_path / "h.jsonl", [hooked] * 2 + [ok_neg] * 18)
+    sp = parse_audit_file(f, m_abs=M_ABS, m_bps=M_BPS, hooked_policy="pass")["strata"]["ALL"]
+    sd = parse_audit_file(f, m_abs=M_ABS, m_bps=M_BPS, hooked_policy="drop")["strata"]["ALL"]
+    assert sp["pass_rate_on_rule"] == pytest.approx(0.1) and sp["g6_pass_rate_pass"] is False  # hooked rows pass: 10% > 8%
+    assert sd["pass_rate_on_rule"] == 0.0 and sd["g6_pass_rate_pass"] is True
+    assert sp["pos_recalled_k"] == 2 and sd["pos_recalled_k"] == 0  # G3: hooked positives are recalled only under pass
+    out = tmp_path / "r.json"
+    import sys as _sys
+    _sys.argv = ["analyze", str(f), "--out-json", str(out)]
+    assert mod.main() == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["hooked_policy"] == "pass"  # default
+    _sys.argv = ["analyze", str(f), "--hooked-policy", "drop", "--max-window-age-s", "30", "--out-json", str(out)]
+    assert mod.main() == 0
+    j = json.loads(out.read_text(encoding="utf-8"))
+    assert j["hooked_policy"] == "drop" and j["max_window_age_s"] == 30.0 and j["m_abs"] == 0.02 and j["m_bps"] == 5.0
+
+
+def test_g2_clean_is_na_when_the_session_was_not_async(tmp_path):
+    from tools.shadow import analyze_local_audit as mod
+    rows = [{"pool_type": "v3/v3", "is_hooked": False, "local_ok": True, "local_reason": "OK", "onchain_ok": True,
+             "local_dir1_net_usd": -1.0, "local_dir1_size_usd": 100.0, "delta_gross_bps": 0.5, "delta_gross_usd": 0.005,
+             "later_same_block_swap_cheap": False, "later_same_block_swap_expensive": False,
+             "local_partial_grid_reason": None, "local_latency_ms": 1.0} for _ in range(5)]
+    f = _write(tmp_path / "a.jsonl", rows)
+    assert parse_audit_file(f)["strata"]["ALL"]["g2_delta_gross_pass"] is True  # unknown async: judged as before
+    assert parse_audit_file(f, async_quoting=True)["strata"]["ALL"]["g2_delta_gross_pass"] is True
+    sync = parse_audit_file(f, async_quoting=False)
+    assert sync["strata"]["ALL"]["g2_delta_gross_pass"] is None and sync["g2_clean_basis_valid"] is False
+    assert "async_quoting=false" in render_markdown_report(sync)
+    # through the CLI, from run_summary.json next to the audit file
+    (tmp_path / "run_summary.json").write_text(json.dumps({"local_prescreen": {"config": {"async_quoting": False}}}), encoding="utf-8")
+    out = tmp_path / "o.json"
+    import sys as _sys
+    _sys.argv = ["analyze", str(f), "--out-json", str(out)]
+    assert mod.main() == 0
+    j = json.loads(out.read_text(encoding="utf-8"))
+    assert j["async_quoting"] is False and j["strata"]["ALL"]["g2_delta_gross_pass"] is None
+    (tmp_path / "run_summary.json").write_text(json.dumps({"local_prescreen": {"config": {"async_quoting": True}}}), encoding="utf-8")
+    assert mod.main() == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["strata"]["ALL"]["g2_delta_gross_pass"] is True
+
+
+def test_pipeline_summary_publishes_async_quoting_for_analyze(tmp_path):
+    p = _on_pipeline(tmp_path)
+    cfg = p._local_prescreen_summary()["config"]
+    assert cfg["async_quoting"] is False and cfg["quote_scheduler"] == "fifo"
+    p.writer.close()
+    p.close()
+
+
+def test_runner_help_states_async_only_trust_of_the_clean_basis():
+    p = build_parser()
+    acts = {a.option_strings[0]: a for a in p._actions if a.option_strings}
+    assert "async" in acts["--local-prescreen"].help and "N/A" in acts["--local-prescreen"].help
+    assert "synchronous" in acts["--async-quoting"].help
+
+
+# ---- MINOR 3: absent grid / ZERO_AMOUNT_IN --------------------------------------------------------------------------
+def test_absent_grid_information_is_untrusted_and_zero_amount_in_stays_a_hole():
+    bare = {"ok": True, "dir1_net_usd": -5.0, "dir1_size_usd": 100.0}  # no grid_evals, no partial_grid_reason
+    assert _decide(bare)[0::4] == ("untrusted_pass", "UNTRUSTED:PARTIAL_GRID")
+    assert _decide(dict(bare, partial_grid_reason=None))[0] == "drop"  # explicitly "fully judged"
+    assert _decide(dict(bare, partial_grid_reason="(1, 2):X"))[4] == "UNTRUSTED:PARTIAL_GRID"
+    assert _decide(dict(bare, grid_evals=_hole_grid(), partial_grid_reason=None))[4] == "UNTRUSTED:PARTIAL_GRID"
+    zg = _ok_grid()
+    zg[(1, 25 * 10**6)] = (None, None, None, "LEG1_ZERO_AMOUNT_IN")  # unchanged: a local-only hole -> pass
+    assert partial_grid_reason(zg) is not None
+    assert _decide(_res(dir1_net_usd=-5.0, grid_evals=zg))[4] == "UNTRUSTED:PARTIAL_GRID"
+    # an object whose grid is empty (nothing evaluated) is not "missing"
+    assert _decide(_res(dir1_net_usd=-5.0))[0] == "drop"
+
+
+# ---- MINOR 1: bookkeeping failures never reach handle_log ------------------------------------------------------------
+def test_drop_bookkeeping_exceptions_never_reach_handle_log(tmp_path, monkeypatch):
+    q = _Quotes()
+    monkeypatch.setattr(pm, "quote_signal", q)
+    p = _on_pipeline(tmp_path)
+    p._prescreen_estimate = lambda *a, **k: dict(NEG)
+    monkeypatch.setattr(p, "_count_prescreen_drop_impl", _boom)
+    assert _fire(p, 100) == [] and q.calls == []  # still dropped, nothing raised
+    assert p.prescreen_stats.prescreen_estimate_errors == 1
+    _close(p)
+    sub = tmp_path / "row"
+    sub.mkdir()
+    p2 = _on_pipeline(sub)
+    p2._prescreen_estimate = lambda *a, **k: dict(NEG)
+    monkeypatch.setattr(p2, "_write_local_audit_drop_row_impl", _boom)
+    assert _fire(p2, 100) == [] and q.calls == []
+    assert p2.stats.signals_dropped_local_prescreen == 1 and p2.prescreen_stats.prescreen_dropped == 1  # counted as usual
+    assert p2.prescreen_stats.prescreen_estimate_errors == 1 and p2.prescreen_stats.prescreen_drop_samples == 1
+    _close(p2)
+    assert not (sub / "local_audit.jsonl").exists() or _rows(sub / "local_audit.jsonl") == []
+
+
+def test_swap_position_exception_never_reaches_handle_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(pm, "quote_signal", _Quotes())
+    p = _make_pipeline(tmp_path)  # audit
+    monkeypatch.setattr(p, "_note_swap_position_impl", _boom)
+    assert len(_fire(p, 100)) == 1  # the order flow is untouched
+    assert p.prescreen_stats.prescreen_estimate_errors >= 2  # one per applied log
+    _close(p)
+    (row,) = _rows(tmp_path / "local_audit.jsonl")
+    assert row["later_same_block_swap_cheap"] is False  # no positions recorded -> "nothing seen later"
+
+
+# ---- MINOR 4: stale after enqueue ------------------------------------------------------------------------------------
+def test_pass_signal_dropped_as_stale_at_the_worker_is_counted_then_stale(tmp_path, monkeypatch):
+    gate = threading.Event()
+    started = threading.Event()
+
+    def blocking_quote(**kw: Any) -> QuoteResult:
+        started.set()
+        gate.wait(10)
+        return _fake_quote()
+
+    monkeypatch.setattr(pm, "quote_signal", blocking_quote)
+    p = _on_pipeline(tmp_path, async_quoting=True, quote_worker_threads=1, quote_queue_maxsize=8, max_quote_lag_blocks=5,
+                     quote_scheduler="fifo")
+    p._prescreen_estimate = lambda *a, **k: dict(POS)
+    ps = p.prescreen_stats
+    _fire(p, 100)  # #1 -> the worker (blocked)
+    assert started.wait(5)
+    _fire_b(p, 101)  # #2 waits in the queue
+    assert (ps.prescreen_pass_positive, ps.prescreen_pass_then_stale) == (2, 0)
+    p.feed_head = 5000  # the chain moved on: #2 is stale when the worker dequeues it
+    gate.set()
+    assert _wait(lambda: (p.pump_quote_results(), ps.prescreen_pass_then_stale >= 1)[1])
+    assert (ps.prescreen_pass_positive, ps.prescreen_pass_then_stale, ps.prescreen_pass_then_dropped) == (1, 1, 0)
+    assert p.stats.signals_dropped_stale >= 1
+    _close(p)

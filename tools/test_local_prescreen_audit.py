@@ -1265,7 +1265,9 @@ def _row(**kw) -> Dict[str, Any]:
          "local_best_net_usd": 0.5, "size_usd": 100.0, "local_latency_ms": 1.0, "onchain_ok": True,
          "onchain_net_usd": 0.5, "delta_gross_bps": 0.5, "delta_gross_usd": 0.005,
          # R20-LQ2: G2 is judged on clean rows (no later same-block swap on either leg); these rows are clean
-         "later_same_block_swap_cheap": False, "later_same_block_swap_expensive": False}
+         "later_same_block_swap_cheap": False, "later_same_block_swap_expensive": False,
+         # R20-LPON-FIX2: a row without this key has no grid information and is replayed as untrusted_pass
+         "local_partial_grid_reason": None}
     r.update(kw)
     return r
 

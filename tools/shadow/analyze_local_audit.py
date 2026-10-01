@@ -101,18 +101,76 @@ def local_margin_usd(row: Dict[str, Any], m_abs: float, m_bps: float) -> float:
     return max(m_abs, (m_bps / 10000.0) * size_usd)
 
 
-def local_decision(row: Dict[str, Any], m_abs: float, m_bps: float, min_net_profit_usd: float) -> Tuple[bool, str]:
-    """(pass, kind). kind: 'positive' (local trusted, net >= threshold - margin),
-    'negative' (local trusted, would drop), 'untrusted' (local_ok False -> PASS,
-    per the design doc: an untrusted pool is never dropped), 'untrusted_no_net'
-    (local ok but no net figure -> PASS)."""
-    if not bool(row.get("local_ok")):
-        return True, "untrusted"
-    net = _num(row.get("local_best_net_usd"))
-    if net is None:
-        return True, "untrusted_no_net"
-    thr = min_net_profit_usd - local_margin_usd(row, m_abs, m_bps)
-    return (net >= thr), ("positive" if net >= thr else "negative")
+def row_to_prescreen_result(row: Dict[str, Any]) -> Dict[str, Any]:
+    """R20-LPON-FIX2: an audit row -> the dict shape `local_quote.prescreen_decide` takes (the SAME fields the pipeline's
+    on path hands it: ok / reason / per-direction net+size / best size / window ages / partial-grid verdict).
+    `partial_grid_reason` is only set when the row carries `local_partial_grid_reason`; a row without it (pre-FIX2
+    file) has no grid information, which prescreen_decide treats as untrusted (fail-open). Rows from before the
+    per-direction fields existed fall back to the single best-point net."""
+    ok = bool(row.get("local_ok"))
+    res: Dict[str, Any] = {
+        "ok": ok, "reason": "OK" if ok else str(row.get("local_reason") or ""),
+        "best_size_usd": _num(row.get("local_best_size_usd")),
+        "window_age_s_cheap": _num(row.get("window_age_s_cheap")),
+        "window_age_s_expensive": _num(row.get("window_age_s_expensive")),
+    }
+    if "local_dir1_net_usd" in row or "local_dir2_net_usd" in row:
+        res["dir1_net_usd"] = _num(row.get("local_dir1_net_usd"))
+        res["dir1_size_usd"] = _num(row.get("local_dir1_size_usd"))
+        res["dir2_net_usd"] = _num(row.get("local_dir2_net_usd"))
+        res["dir2_size_usd"] = _num(row.get("local_dir2_size_usd"))
+    else:
+        size = _num(row.get("size_usd"))
+        if size is None:
+            size = _num(row.get("local_best_size_usd")) or _num(row.get("onchain_size_usd")) or 0.0
+        res["dir1_net_usd"] = _num(row.get("local_best_net_usd"))
+        res["dir1_size_usd"] = size
+    if "local_partial_grid_reason" in row:
+        res["partial_grid_reason"] = row["local_partial_grid_reason"]
+    return res
+
+
+def replay_on_decision(
+    row: Dict[str, Any], m_abs: float, m_bps: float, min_net_profit_usd: float,
+    hooked_policy: str = "pass", max_window_age_s: float = 0.0,
+) -> Tuple[str, str]:
+    """R20-LPON-FIX2: (decision, reason) the --local-prescreen on pipeline would give this row. It IS
+    local_quote.prescreen_decide (same function, same parameters; holdout sampling off) so G3/G6 here cannot drift
+    from the real rule."""
+    from tools.shadow.local_quote import prescreen_decide
+    dec, _holdout, _net, _margin, why = prescreen_decide(
+        row_to_prescreen_result(row), is_hooked=bool(row.get("is_hooked")), hooked_policy=hooked_policy,
+        min_net_profit_usd=min_net_profit_usd, m_abs_usd=m_abs, m_bps=m_bps, holdout_pct=0.0, rng=None,
+        max_window_age_s=max_window_age_s,
+    )
+    return dec, why
+
+
+def _decision_kind(dec: str, why: str, local_ok: bool) -> str:
+    if dec == "pass":
+        return "positive"
+    if dec in ("drop", "holdout"):
+        return "negative"
+    if not local_ok:
+        return "untrusted"
+    for needle, kind in (("NO_DIRECTION_NET", "untrusted_no_net"), ("PARTIAL_GRID", "untrusted_partial_grid"),
+                         ("NONFINITE_NET", "untrusted_nonfinite"), ("WINDOW_STALE", "untrusted_window_stale")):
+        if needle in why:
+            return kind
+    return "untrusted_hooked" if why.startswith("HOOKED_V4_POLICY_PASS") else "untrusted"
+
+
+def local_decision(
+    row: Dict[str, Any], m_abs: float, m_bps: float, min_net_profit_usd: float,
+    hooked_policy: str = "pass", max_window_age_s: float = 0.0,
+) -> Tuple[bool, str]:
+    """(pass, kind) under the REAL on-mode rule (replay_on_decision = local_quote.prescreen_decide). kind: 'positive'
+    (a direction clears its own margin), 'negative' (would drop: no direction does, or a drop candidate),
+    'untrusted' (local_ok False / hooked-pass -> PASS), 'untrusted_no_net', 'untrusted_partial_grid',
+    'untrusted_nonfinite', 'untrusted_window_stale', 'untrusted_hooked'. NOTE (R20-LPON-FIX2): a drop candidate
+    (UNSUPPORTED_V2_FACTORY / UNSUPPORTED_V3_VARIANT, hooked-V4 under policy drop) is a 'negative' here -- on mode drops it."""
+    dec, why = replay_on_decision(row, m_abs, m_bps, min_net_profit_usd, hooked_policy, max_window_age_s)
+    return dec in ("pass", "untrusted_pass"), _decision_kind(dec, why, bool(row.get("local_ok")))
 
 
 CLEAN_BIAS_FLAG_BPS = 1.0  # R20-LQ2: a pool is listed as a constant-bias pool when |median leg error| > this
@@ -241,8 +299,17 @@ def parse_audit_file(
     min_net_profit_usd: float = 0.0,
     total_signals: Optional[int] = None,
     unsupported_v3: Optional[UnsupportedV3Variants] = None,
+    hooked_policy: str = "pass",
+    max_window_age_s: float = 0.0,
+    async_quoting: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Reads local_audit.jsonl and computes stratified evaluation metrics.
+
+    R20-LPON-FIX2: every row's pass/drop decision (G3 recall, G6 rate, decision_counts) is the one
+    local_quote.prescreen_decide gives it with these parameters (m_abs, m_bps, min_net_profit_usd, hooked_policy,
+    max_window_age_s). Rows lacking `local_partial_grid_reason` (older files) are treated as untrusted_pass and
+    counted in partial_grid_info_missing_rows. `async_quoting=False` (session run_summary) makes the clean G2 N/A:
+    the same-block later-swap flags are only meaningful under async quoting.
 
     R20-LQ2: G2 is judged on clean rows (see module docstring); `unsupported_v3` (optional, the static
     config/unsupported_v3_variants.toml) re-labels OLD rows that failed slot0 on a listed pool as
@@ -298,6 +365,8 @@ def parse_audit_file(
         latency_vals: List[float] = []
         local_ok_rows = untrusted_rows = onchain_ok_rows = 0
         local_pass_count = 0
+        on_rule_pass_count = 0  # R20-LPON-FIX2: rows the on-mode rule passes (G6 numerator)
+        partial_grid_missing = 0
         decision_counts: Dict[str, int] = {}
         local_reasons: Dict[str, int] = {}
         # R20-LQFIX: drop-candidate layer (reason-prefix keyed). Pass-rate / decision logic is untouched
@@ -340,9 +409,14 @@ def parse_audit_file(
                 else:
                     unknown_rows += 1
 
-            passed, kind = local_decision(r, m_abs, m_bps, min_net_profit_usd)
+            dec_on, why_on = replay_on_decision(r, m_abs, m_bps, min_net_profit_usd, hooked_policy, max_window_age_s)
+            passed = dec_on in ("pass", "untrusted_pass")  # the REAL on-mode decision
+            kind = _decision_kind(dec_on, why_on, loc_ok)
             decision_counts[kind] = decision_counts.get(kind, 0) + 1
-            local_pass_count += passed
+            on_rule_pass_count += passed
+            local_pass_count += (passed or row_drop_cand)  # legacy reference: drop candidates counted as PASS
+            if loc_ok and "local_partial_grid_reason" not in r:
+                partial_grid_missing += 1
 
             onchain_net = _num(r.get("onchain_net_usd"))
             if row_drop_cand and onc_ok and onchain_net is not None and onchain_net >= POSITIVE_NET_USD:
@@ -374,12 +448,15 @@ def parse_audit_file(
 
         # R20-LQ2: the verdict-driving G2 is the CLEAN one; the all-rows one is kept for reference
         g2 = None if clean_bps99 is None or clean_usd99 is None else (clean_bps99 <= 3.0 and clean_usd99 <= 0.03)
+        if async_quoting is False:  # R20-LPON-FIX2: later-swap flags are not trustworthy under synchronous quoting
+            g2 = None
         g2_full = None if bps99 is None or usd99 is None else (bps99 <= 3.0 and usd99 <= 0.03)
         g3 = None if not pos_samples else (recall >= 0.95 and wilson >= 0.90)
         # R20-LPON-FIX: G6 is judged AFTER the drop candidates are dropped (--local-prescreen on drops them); the old
         # "drop candidates count as PASS" rate is kept as the reference `g6_legacy_pass_rate_pass`.
-        n_drop_cand = sum(drop_cand_counts.values())
-        pass_rate_dropped = ((local_pass_count - n_drop_cand) / n_total) if n_total else None
+        # R20-LPON-FIX2: G6 numerator = rows the real on-mode decision passes (hooked-V4 rows only count as dropped under
+        # --hooked-policy drop; untrusted_pass of every kind incl. PARTIAL_GRID counts as passed)
+        pass_rate_dropped = (on_rule_pass_count / n_total) if n_total else None
         g6 = None if pass_rate_dropped is None else (pass_rate_dropped <= 0.08)
         g6_legacy = None if pass_rate is None else (pass_rate <= 0.08)
         g7 = None if lat99 is None else (lat99 <= 5.0)
@@ -443,8 +520,10 @@ def parse_audit_file(
             "drop_candidate_counts": dict(sorted(drop_cand_counts.items())),
             "drop_candidate_rows": sum(drop_cand_counts.values()),
             "drop_candidate_onchain_positive_rows": drop_cand_onchain_pos,
-            "pass_rate_if_drop_candidates_dropped": _r(
-                (local_pass_count - sum(drop_cand_counts.values())) / n_total) if n_total else None,
+            "pass_rate_if_drop_candidates_dropped": _r(pass_rate_dropped),  # = the on-mode-rule rate (R20-LPON-FIX2)
+            "pass_rate_on_rule": _r(pass_rate_dropped),
+            "on_rule_pass_count": on_rule_pass_count,
+            "partial_grid_info_missing_rows": partial_grid_missing,
             "delta_gross_sample_count": len(delta_bps_vals),
             "delta_gross_bps_p50": _r(bps.get(50.0)),
             "delta_gross_bps_p90": _r(bps.get(90.0)),
@@ -522,6 +601,11 @@ def parse_audit_file(
         "reason_counts": strata_results["ALL"]["local_reason_counts"],
         "is_on_mode": is_on_mode,
         "reclassified_unsupported_v3_rows": reclassified,
+        "hooked_policy": hooked_policy,
+        "max_window_age_s": max_window_age_s,
+        "async_quoting": async_quoting,
+        "g2_clean_basis_valid": async_quoting is not False,
+        "partial_grid_info_missing_rows": strata_results["ALL"]["partial_grid_info_missing_rows"],
         "pool_bias": compute_pool_bias(records_by_stratum["ALL"]),
         "window_age_strata": compute_window_age_strata(records_by_stratum["ALL"]),
         "strata": strata_results,
@@ -545,11 +629,22 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         f"- **净利判定阈值**: `min_net_profit_usd` = ${report_data['min_net_profit_usd']:.4f}；"
         "本地不可信(local_ok=false)一律按放行计",
         "",
+        f"- **判定规则 (R20-LPON-FIX2)**: 每行的放行/丢弃就是 `local_quote.prescreen_decide` 对该行给出的决策 "
+        f"(同一函数、同一参数；hooked 策略 = `{report_data.get('hooked_policy', 'pass')}`，"
+        f"窗口年龄上限 = {report_data.get('max_window_age_s', 0.0):g}s)，G3 召回与 G6 放行率都按它计，"
+        "与 `--local-prescreen on` 的真实规则一致。",
+    ] + ([
+        f"- **部分网格信息缺失**: {report_data['partial_grid_info_missing_rows']} 个 local_ok 行没有 `local_partial_grid_reason` "
+        "(旧文件)，按 untrusted_pass 处理 (偏保守，放行率偏高)。",
+    ] if report_data.get("partial_grid_info_missing_rows") else []) + ([
+        "- **G2 clean 口径 N/A**: 会话 run_summary 显示 async_quoting=false；同块后续 swap 标记与 clean 口径只在 async 报价下可信。",
+    ] if report_data.get("async_quoting") is False else []) + [
+        "",
         "## 1. 门槛判定标准 (Gate Thresholds)",
         "",
         "| 门槛 | 指标 | 要求 |",
         "|---|---|---|",
-        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行)；**R20-LQ2: 判定只用 clean 行 = 两腿池在信号块内均无后续 swap**；全量口径 p99 仅作参考；无 clean 行 (如旧文件无该字段) = N/A，不算通过；**注意: 同步报价路径下 clean 口径偏宽** (审计行写入时阻塞的 eth_call 期间没有新日志进来，later 标记基本全是 False)，应在 async_quoting 会话上解读 | clean p99 ≤ 3.0 bps 且 clean p99 ≤ $0.03 |",
+        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行)；**R20-LQ2: 判定只用 clean 行 = 两腿池在信号块内均无后续 swap**；全量口径 p99 仅作参考；无 clean 行 (如旧文件无该字段) = N/A，不算通过；**注意: 同步报价路径下 clean 口径偏宽，仅 async 报价下可信；会话 run_summary 的 async_quoting=false 时 G2 clean 判 N/A** (审计行写入时阻塞的 eth_call 期间没有新日志进来，later 标记基本全是 False)，应在 async_quoting 会话上解读 | clean p99 ≤ 3.0 bps 且 clean p99 ≤ $0.03 |",
         "| **G3** | 链上净利 ≥ $0.10 召回率 | Recall ≥ 95.0%，Wilson 95% 下界 ≥ 90.0% |",
         "| **G6** | 放行率 (分母 = 全部审计行，不可信计放行；**R20-LPON-FIX 口径变更: 丢弃候选 (UNSUPPORTED_V2_FACTORY / V4_HOOKS_NONZERO / UNSUPPORTED_V3_VARIANT) 判 drop 后计算**，on 模式本来就丢弃它们；旧口径 (候选计放行) 作参考并列) | Pass Rate ≤ 8.0% |",
         "| **G7** | 本地估算耗时 (仅 local_ok 行) | p99 ≤ 5.0 ms |",
@@ -721,16 +816,38 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _read_async_quoting(path: Path) -> Optional[bool]:
+    """R20-LPON-FIX2: async_quoting of the session that wrote the audit file (None = unknown / no run_summary)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    cfg = ((data.get("local_prescreen") or {}).get("config") or {}) if isinstance(data, dict) else {}
+    v = cfg.get("async_quoting", data.get("async_quoting") if isinstance(data, dict) else None)
+    return v if isinstance(v, bool) else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Analyze local_audit.jsonl and evaluate readiness gates.")
     parser.add_argument("audit_file", type=Path, nargs="?", default=Path("local_audit.jsonl"),
                         help="Path to local_audit.jsonl (default: local_audit.jsonl)")
-    parser.add_argument("--m-abs", type=float, default=0.0,
-                        help="Additive margin absolute USD value (default: 0.0)")
-    parser.add_argument("--m-bps", type=float, default=0.0,
-                        help="Additive margin bps value (default: 0.0)")
+    parser.add_argument("--m-abs", type=float, default=0.02,
+                        help="Additive margin absolute USD value; R20-LPON-FIX2: default 0.02 = the --local-prescreen on "
+                             "default, pass the SAME value the on session uses (default: 0.02)")
+    parser.add_argument("--m-bps", type=float, default=5.0,
+                        help="Additive margin bps value; default 5.0 = the on-mode default (default: 5.0)")
     parser.add_argument("--min-net-profit-usd", type=float, default=0.0,
-                        help="Baseline min net profit USD threshold (default: 0.0)")
+                        help="Baseline min net profit USD threshold (default: 0.0); use the on session's value")
+    parser.add_argument("--hooked-policy", choices=["pass", "drop"], default="pass",
+                        help="R20-LPON-FIX2: hooked-V4 policy of the on session being predicted (--prescreen-hooked-v4). "
+                             "With 'pass' (default) V4_HOOKS_NONZERO rows are NOT counted as dropped in G6/G3.")
+    parser.add_argument("--max-window-age-s", type=float, default=0.0,
+                        help="R20-LPON-FIX2: --prescreen-max-window-age-s of the on session (0 = no limit): a row whose "
+                             "older window exceeds it is replayed as untrusted_pass (WINDOW_STALE).")
+    parser.add_argument("--run-summary", type=Path, default=None,
+                        help="R20-LPON-FIX2: the session's run_summary.json (default: <audit dir>/run_summary.json when "
+                             "present). Its local_prescreen.config.async_quoting=false makes the clean G2 N/A "
+                             "(same-block later-swap flags are only trustworthy under async quoting).")
     parser.add_argument("--total-signals", type=int, default=None,
                         help="Optional: stats.signals_detected of the session, to report the audited fraction")
     parser.add_argument("--unsupported-v3-config", type=Path, nargs="?", const=None, default=False,
@@ -746,6 +863,7 @@ def main() -> int:
 
     try:
         variants = None if args.unsupported_v3_config is False else load_unsupported_v3_variants(args.unsupported_v3_config)
+        async_q = _read_async_quoting(args.run_summary or (args.audit_file.parent / "run_summary.json"))
         report_data = parse_audit_file(
             file_path=args.audit_file,
             m_abs=args.m_abs,
@@ -753,6 +871,9 @@ def main() -> int:
             min_net_profit_usd=args.min_net_profit_usd,
             total_signals=args.total_signals,
             unsupported_v3=variants,
+            hooked_policy=args.hooked_policy,
+            max_window_age_s=args.max_window_age_s,
+            async_quoting=async_q,
         )
     except Exception as e:
         sys.stderr.write(f"Error parsing audit file {args.audit_file}: {e}\n")

@@ -353,7 +353,7 @@ def test_existing_v2_reason_strings_are_unchanged():
 
 def _row(**kw):
     r = {"signal_key": "k", "pool_type": "v2/v3", "is_hooked": False, "local_ok": False, "local_reason": "X",
-         "onchain_ok": False, "local_latency_ms": 0.1}
+         "onchain_ok": False, "local_latency_ms": 0.1, "local_partial_grid_reason": None}
     r.update(kw)
     return r
 
@@ -374,6 +374,11 @@ def test_analyze_reports_drop_candidates_without_changing_pass_rate(tmp_path):
     assert s["drop_candidate_counts"] == {"UNSUPPORTED_V2_FACTORY": 2, "V4_HOOKS_NONZERO": 1}
     assert s["drop_candidate_rows"] == 3 and s["drop_candidate_onchain_positive_rows"] == 1
     assert s["local_pass_count"] == 4 and s["pass_rate"] == pytest.approx(0.8)  # untrusted still PASS (unchanged)
-    assert s["pass_rate_if_drop_candidates_dropped"] == pytest.approx(0.2)
+    # R20-LPON-FIX2: the "if dropped" rate is the on-mode rule's: hooked-V4 rows are NOT dropped under the default
+    # --hooked-policy pass (2 passes of 5: the hooked row and the UNVERIFIED_V2_FEE row) ...
+    assert s["pass_rate_if_drop_candidates_dropped"] == pytest.approx(0.4)
+    # ... and are dropped under policy drop
+    s_drop = parse_audit_file(f, hooked_policy="drop")["strata"]["ALL"]
+    assert s_drop["pass_rate_if_drop_candidates_dropped"] == pytest.approx(0.2)
     md = render_markdown_report(rep)
     assert "丢弃候选层" in md and "UNSUPPORTED_V2_FACTORY=2" in md

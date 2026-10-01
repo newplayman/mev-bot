@@ -131,6 +131,7 @@ def test_prescreen_decide_accepts_dict():
         "ok": True,
         "dir1_net_usd": 0.20,
         "dir1_size_usd": 50.0,
+        "partial_grid_reason": None,  # R20-LPON-FIX2: a dict with no grid information cannot be judged -> untrusted
     }
     dec, is_h, max_net, margin, _ = prescreen_decide(
         audit_dict, min_net_profit_usd=0.10, m_abs_usd=0.02, m_bps=5.0, holdout_pct=0.0,
@@ -308,7 +309,7 @@ def test_pipeline_on_mode_pass_and_drop_lifecycle(tmp_path, monkeypatch):
 
     # Case A: Mock _prescreen_estimate to return positive pass
     pipeline._prescreen_estimate = MagicMock(return_value={
-        "ok": True, "reason": "OK", "dir1_net_usd": 0.50, "dir1_size_usd": 100.0,
+        "ok": True, "reason": "OK", "dir1_net_usd": 0.50, "dir1_size_usd": 100.0, "partial_grid_reason": None,
     })
 
     # Fire sync logs that detect a signal
@@ -322,7 +323,7 @@ def test_pipeline_on_mode_pass_and_drop_lifecycle(tmp_path, monkeypatch):
 
     # Case B: Mock _prescreen_estimate to return a drop
     pipeline._prescreen_estimate = MagicMock(return_value={
-        "ok": True, "reason": "OK", "dir1_net_usd": -0.20, "dir1_size_usd": 100.0,
+        "ok": True, "reason": "OK", "dir1_net_usd": -0.20, "dir1_size_usd": 100.0, "partial_grid_reason": None,
     })
 
     dropped_before = pipeline.stats.signals_dropped_local_prescreen
@@ -344,7 +345,7 @@ def test_pipeline_on_mode_pass_and_drop_lifecycle(tmp_path, monkeypatch):
     # Case D: Holdout signal
     pipeline.config.prescreen_holdout_pct = 100.0
     pipeline._prescreen_estimate = MagicMock(return_value={
-        "ok": True, "reason": "OK", "dir1_net_usd": -0.30, "dir1_size_usd": 100.0,
+        "ok": True, "reason": "OK", "dir1_net_usd": -0.30, "dir1_size_usd": 100.0, "partial_grid_reason": None,
     })
     pipeline.handle_log(_sync_log(POOL_B, 103, 10_000 * 10**18, 25_000_000 * 10**6, "0xe"), 5)
     time.sleep(0.1)
