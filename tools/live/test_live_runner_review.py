@@ -609,3 +609,16 @@ def test_a_stale_reservation_nobody_owns_is_expired_at_startup_after_the_reconci
     g = r2.governor.state
     assert g.expired_unknown_count == 1 and "ghost-order" not in g.pending_orders and g.daily_gas_wei_reserved == 0
     r2.submitter.close()
+
+
+@pytest.mark.parametrize("how", ["parent_missing", "dangling_symlink", "present"])
+def test_the_startup_kill_check_is_fail_closed_not_a_plain_exists(env, how):
+    kf = str(env.kill_file)
+    if how == "parent_missing":
+        kf = str(env.tmp / "gone" / "STOP")
+    elif how == "dangling_symlink":
+        os.symlink(env.tmp / "nowhere", env.kill_file)
+    else:
+        env.kill_file.write_text("stop")
+    r = env.runner("simulate", FakeNode(), kill_file=kf)
+    assert r.run() == lr.EXIT_STARTUP and "kill_file_absent" in r.stop_reason

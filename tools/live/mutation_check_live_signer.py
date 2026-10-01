@@ -167,7 +167,7 @@ m("N18", L, "        if self.in_flight and not self.halted:", "        if False:
 m("N42", L, "        if not isinstance(order_id, str) or not _SAFE_ID.fullmatch(order_id):", "        if False:", "drop order_id validation")
 m("N45", L, '        if self.halted:\n            raise SubmitterHalted(f"submitter halted: {self.halted}")\n        if not isinstance(order_id', '        if False:\n            raise SubmitterHalted("x")\n        if not isinstance(order_id', "submit: ignore the persisted halted flag")
 m("N46", L, "        self._validate_options(options)\n        if not isinstance(calldata_hex, str):", "        if not isinstance(calldata_hex, str):", "submit: options validated only inside _send_raw (after the charge)")
-m("N53", L, '        "eth_getCode",  # R20-LIVE-RUN: startup self-check (runtime code hash of the deployed executor)\n    }', '        "eth_getCode", "eth_s" + "endRawTransaction",\n    }', "READ_ONLY_METHODS gains the plain broadcast method")
+m("N53", L, '        "eth_getBlockByNumber",  # R20-LIVE-RUN: startup clock-skew check (latest block timestamp vs the local clock)\n    }', '        "eth_getBlockByNumber", "eth_s" + "endRawTransaction",\n    }', "READ_ONLY_METHODS gains the plain broadcast method")
 m("N69", L, '    if os.path.islink(path):\n        raise SendRefused("directory is a symlink")', "    pass", "dir: allow symlink")
 m("N70", L, "            self.n_sent += 1\n", "", "charge: n_sent not incremented")
 m("N81", L, "self._env = os.environ if env is None else env", "self._env = dict(os.environ) if env is None else env", "submitter: snapshot os.environ at construction")
@@ -187,11 +187,11 @@ m("B1d", L, "            self._reload_state()  # reconcile with disk BEFORE trus
 m("B1e", L, "        fd, self._lock_fd = self._lock_fd, -1\n        if fd != -1:\n            try:\n                fcntl.flock(fd, fcntl.LOCK_UN)\n            finally:\n                os.close(fd)",
   "        pass", "B1: close() never releases the lock")
 # ---------------------------------------------------------------- review: B2 kill file fail-open
-m("B2a", L, "        if not path:\n            return True", "        if not path:\n            return False", "B2: empty kill path means no kill")
-m("B2b", L, "        except OSError:\n            return True\n        return True\n", "        except OSError:\n            return False\n        return True\n", "B2: other OSErrors mean no kill")
-m("B2c", L, "            os.lstat(path)\n        except FileNotFoundError:", "            if not os.path.exists(path):\n                raise FileNotFoundError\n        except FileNotFoundError:", "B2: os.path.exists (dangling symlink / EACCES fail open)")
-m("B2d", L, "                return not stat.S_ISDIR(os.stat(os.path.dirname(os.path.abspath(path))).st_mode)\n            except OSError:\n                return True",
-  "                return False\n            except OSError:\n                return False", "B2: missing parent directory means no kill")
+m("B2a", G, '    if path is None or str(path) == "":\n        return True', '    if path is None or str(path) == "":\n        return False', "B2: empty kill path means no kill")
+m("B2b", G, "    except OSError:\n        return True\n    return True\n", "    except OSError:\n        return False\n    return True\n", "B2: other OSErrors mean no kill")
+m("B2c", G, "        os.lstat(p)\n    except FileNotFoundError:", "        if not os.path.exists(p):\n            raise FileNotFoundError\n    except FileNotFoundError:", "B2: os.path.exists (dangling symlink / EACCES fail open)")
+m("B2d", G, "            return not _stat.S_ISDIR(os.stat(os.path.dirname(p)).st_mode)\n        except OSError:\n            return True",
+  "            return False\n        except OSError:\n            return False", "B2: missing parent directory means no kill")
 m("B2e", L, 'if not isinstance(kf, str) or not kf or "\\x00" in kf or not os.path.isabs(kf):', "if False:", "B2: live kill_file may be empty/relative/~")
 m("B2f", L, "                if not stat.S_ISDIR(os.stat(os.path.dirname(kf)).st_mode):\n                    raise OSError", "                pass", "B2: live kill_file parent not stat'ed at construction")
 m("B2g", L, 'return self.kill_file if self.mode == "live" else os.path.expanduser(self.kill_file)', "return self.kill_file", "B2: ~ never expanded outside live")

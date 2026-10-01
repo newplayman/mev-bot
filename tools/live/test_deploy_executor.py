@@ -523,8 +523,10 @@ def test_a_refusal_inside_send_raw_leaves_no_deploy_record_that_blocks_the_retry
 
 
 def test_send_requires_expect_creation_sha256_equal_to_build_info(dep):
-    with pytest.raises(de.DeployRefused, match="--expect-creation-sha256"):
+    with pytest.raises(de.DeployRefused, match="needs --expect-creation-sha256"):
         dep.run(send=True, expect_creation_sha256=None)
+    with pytest.raises(de.DeployRefused, match="needs --expect-creation-sha256"):
+        dep.run(send=True, expect_creation_sha256="")
     with pytest.raises(de.DeployRefused, match="!= BUILD_INFO"):
         dep.run(send=True, expect_creation_sha256="00" * 32)
     assert dep.send.payloads == [] and not (dep.out / "deploy_record.json").exists()
@@ -624,3 +626,20 @@ def test_deploy_signer_constructor_failure_has_no_context(monkeypatch):
         de.DeploySigner(Redacted(bytes.fromhex("11" * 32)), b"\x60\x00")
     assert ei.value.__cause__ is None and ei.value.__context__ is None
     assert "11" * 32 not in _frames_text(ei.value)
+
+
+def test_a_record_that_appears_after_the_up_front_check_still_blocks_the_send(dep, monkeypatch):
+    """The race the O_EXCL creation closes: another process writes deploy_record.json between the 'does a record exist?'
+    check and our own first write. Nothing may be broadcast."""
+    real = de.DeploySigner.sign_creation
+
+    def planted(self, **kw):
+        out = real(self, **kw)
+        (dep.out / "deploy_record.json").write_text(json.dumps({"state": "other_process"}))  # appears right before our write
+        return out
+
+    monkeypatch.setattr(de.DeploySigner, "sign_creation", planted)
+    with pytest.raises(de.DeployRefused, match="already exists"):
+        dep.run(send=True)
+    assert dep.send.payloads == []
+    assert json.loads((dep.out / "deploy_record.json").read_text())["state"] == "other_process"  # not overwritten

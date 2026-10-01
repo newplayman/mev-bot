@@ -517,7 +517,7 @@ def test_plan_defaults_gas_700k_slack_25_blocks_3_seconds_in_the_loader_and_in_b
         p = load_live_limits(path, state_dir=tmp_path, allow_unapproved=True, eth_usd=2700.0, stage=("canary" if path != DEFAULT_LIMITS_PATH else None)).plan
         assert p.gas_limit_est == 700_000 and p.slack_blocks == 25 and p.slack_seconds == 3, path
     # a file that does not mention them gets the same defaults (the loader's own fallback, not the file's)
-    text = re.sub(r"(?m)^(gas_limit_est|slack_blocks)\s*=.*\n", "", DEFAULT_LIMITS_PATH.read_text(encoding="utf-8"))
+    text = re.sub(r"(?m)^(gas_limit_est|slack_blocks|slack_seconds)\s*=.*\n", "", DEFAULT_LIMITS_PATH.read_text(encoding="utf-8"))
     bare = tmp_path / "bare.toml"
     bare.write_text(text)
     q = load_live_limits(bare, state_dir=tmp_path, allow_unapproved=True).plan

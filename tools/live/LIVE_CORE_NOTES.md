@@ -31,8 +31,10 @@ Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending 
   time (rounded down; WETH at the runner's `eth_usd`, stables at `stable_usd`=1.0). Stages `canary` (1 order) and
   `window` (20 orders) set `GovernorConfig.max_orders_total`, counted at `reserve()`, persisted, never reset daily.
 - `gas_limit_est` default is 700,000 (was a 1,000,000 placeholder, then 600,000): `eth_estimateGas` for our contract
-  measured 384k-535k in the R2 diagnosis and p50 520k / p90 625k / max 685k in the R2 rerun. `slack_blocks` default is 5 (was 3): the runner measures maxBlockNumber from
-  `max(shadow quote block, public-RPC head)`, and the public RPC head trails the sequencer by 2-6 blocks.
+  measured 384k-535k in the R2 diagnosis and p50 520k / p90 625k / max 685k in the R2 rerun. `slack_blocks` default is 25 (was 3, then 5) and `slack_seconds` 3 (was 2): the runner rebuilds the plan right before signing
+  with `maxBlockNumber = max(shadow quote block, newest public-RPC head) + slack_blocks` and `deadline = signing time +
+  slack_seconds`, and refuses to sign with less than 10 blocks / 1.5 s left (final safety review, MAJOR-1). The public RPC
+  head trails the sequencer by 2-6 blocks and the tx still has to reach the sequencer.
 
 ## Mutation results (all killed by the committed tests)
 
