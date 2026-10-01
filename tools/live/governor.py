@@ -242,6 +242,10 @@ class GovernorConfig:
     # WITHOUT an explicit worst_loss_usd (legacy callers such as the shadow pipeline). 0.0 keeps the
     # old shadow behaviour; the live ledger always passes an explicit per-order value.
     inflight_worst_loss_usd_default: float = 0.0
+    # R20-LIVE: hard cap on the total number of orders ever reserved by this state file (canary = 1,
+    # window = 20). None = unlimited (shadow/replay and every pre-existing caller). Counted at reserve(),
+    # never reset by a day rollover; reaching it is a stop (the stage is over).
+    max_orders_total: Optional[int] = None
     # Q1 review of PR #64: how long a reservation (from reserve()) may sit
     # unresolved before evaluate() force-expires it via the
     # "expired_unknown" accounting path -- see the module docstring. A
@@ -280,6 +284,8 @@ class GovernorState:
     # expired-unknown outcome is neither a measured success nor a measured
     # failure.
     expired_unknown_count: int = 0
+    # R20-LIVE: number of distinct order_ids ever reserved (see GovernorConfig.max_orders_total).
+    orders_total: int = 0
 
     def record_outcome(self, gas_wei_used: int, realized_pnl_usd: float, success: Optional[bool]) -> None:
         """Record trade execution outcome and update running state.
@@ -308,6 +314,7 @@ class GovernorState:
             "daily_gas_wei_reserved": self.daily_gas_wei_reserved,
             "pending_orders": {k: dict(v) for k, v in self.pending_orders.items()},
             "expired_unknown_count": self.expired_unknown_count,
+            "orders_total": self.orders_total,
         }
 
     @classmethod
@@ -343,6 +350,7 @@ class GovernorState:
             daily_gas_wei_reserved=int(payload.get("daily_gas_wei_reserved", 0)),
             pending_orders=pending_orders,
             expired_unknown_count=int(payload.get("expired_unknown_count", 0)),
+            orders_total=int(payload.get("orders_total", 0)),
         )
 
 
@@ -747,6 +755,15 @@ class Governor:
                         f"{post_trade_balance} < floor ({self.config.min_eoa_balance_wei})"
                     )
 
+        # 11. R20-LIVE: total-orders cap for the stage (canary/window). Only when configured.
+        if self.config.max_orders_total is not None:
+            checks["max_orders_total"] = self.state.orders_total < self.config.max_orders_total
+            if not checks["max_orders_total"]:
+                reasons["max_orders_total"] = (
+                    f"ORDER_BUDGET_EXHAUSTED: {self.state.orders_total} order(s) already reserved; "
+                    f"max_orders_total={self.config.max_orders_total}"
+                )
+
         # Determine stop triggers
         stop_reasons = []
         if not checks["kill_switch"]:
@@ -757,6 +774,8 @@ class Governor:
             stop_reasons.append(reasons["max_consecutive_failures"])
         if checks.get("eoa_balance_floor") is False:
             stop_reasons.append(reasons["eoa_balance_floor"])
+        if checks.get("max_orders_total") is False:
+            stop_reasons.append(reasons["max_orders_total"])
 
         stop = len(stop_reasons) > 0
         stop_reason = "; ".join(stop_reasons) if stop else None
@@ -803,6 +822,7 @@ class Governor:
             "cumulative_loss_from_baseline_usd": self.state.cumulative_loss_from_baseline_usd,
             "inflight_worst_loss_usd": inflight_worst_usd,
             "eoa_balance_wei": eoa_balance_wei,
+            "orders_total": self.state.orders_total,
         }
         self._append_audit_log(audit_record)
 
@@ -829,6 +849,8 @@ class Governor:
         if self._maybe_rollover_day():
             pass  # daily counters reset; reservation itself is day-independent
         previous = self.state.pending_orders.get(order_id)
+        if previous is None:
+            self.state.orders_total += 1  # R20-LIVE: a re-reserve of the same id is not a new order
         previous_gas = previous["gas_wei_estimate"] if previous is not None else 0
         self.state.daily_gas_wei_reserved += gas_wei_estimate - previous_gas
         entry: Dict[str, Any] = {

@@ -22,6 +22,7 @@ import argparse
 import json
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -79,6 +80,7 @@ def analyze(
     gas_limit_ests: List[int],
     cfg_base: LivePlanConfig,
     unbounded_caps: bool,
+    tax_now_unix: Optional[float] = None,
 ) -> Dict[str, Any]:
     decimals = default_token_decimals()
     eligible = [r for r in records if r.get("arb_executor_v1_calldata") and r.get("arb_plan")]
@@ -104,14 +106,15 @@ def analyze(
     per_gas: Dict[str, Any] = {}
     for gas_limit in gas_limit_ests:
         def run(allow_special: bool) -> List[Any]:
-            # analysis-only: the lenient pass also whitelists every tokenBase seen, so the profit gate
-            # can be read without the token-whitelist refusals (only tokenQuote's decimals matter).
-            extras = dict(cfg_base.extra_tokens)
-            if allow_special:
-                extras.update({r["arb_plan"]["tokenBase"].lower(): 18 for r in eligible})
+            # analysis-only: the lenient pass also drops the base-token tax gate and allows hooked V4 /
+            # Algebra, so the profit gate can be read in isolation.
             cfg = LivePlanConfig(
                 max_amount_in_by_asset=caps,
-                extra_tokens=extras,
+                quote_tokens=cfg_base.quote_tokens,
+                tax_cache=cfg_base.tax_cache,
+                tax_ttl_seconds=cfg_base.tax_ttl_seconds,
+                tax_tolerance_bps=cfg_base.tax_tolerance_bps,
+                require_base_tax_clear=not allow_special,
                 gas_limit_est=gas_limit,
                 gas_buffer=cfg_base.gas_buffer,
                 target_net_usd=cfg_base.target_net_usd,
@@ -136,6 +139,7 @@ def analyze(
                     eth_usd=float(r["eth_price_usd_used"]),
                     quote_token_usd=usd,
                     cfg=cfg,
+                    tax_now_unix=tax_now_unix,
                 )))
             return results
 
@@ -178,6 +182,10 @@ def analyze(
             "gas_buffer": cfg_base.gas_buffer, "target_net_usd": cfg_base.target_net_usd,
             "slack_blocks": cfg_base.slack_blocks, "slack_seconds": cfg_base.slack_seconds,
             "algebra_pools_known": len(cfg_base.algebra_pools),
+            "tax_cache_entries": len((cfg_base.tax_cache or {}).get("tax_results") or {}),
+            "tax_ttl_seconds": cfg_base.tax_ttl_seconds,
+            "tax_now": ("per-order planned_submit_at_utc" if tax_now_unix is None
+                        else datetime.fromtimestamp(tax_now_unix, tz=timezone.utc).isoformat()),
         },
         "new_basis_by_gas_limit_est": per_gas,
     }
@@ -199,7 +207,7 @@ def render_text(report: Dict[str, Any]) -> str:
             f"-- new gross basis, gas_limit_est={gas}",
             f"   plannable {body['plannable']}/{n} ({_pct(body['plannable_share'])}); first-reject reasons: "
             f"{body['reject_reasons_first_failure']}",
-            f"   ignoring pool type+token whitelist (hooked V4 / Algebra / any base token allowed): {body['plannable_ignoring_pool_type']}/{n} "
+            f"   ignoring pool type + tax gate (hooked V4 / Algebra / any base-token tax allowed): {body['plannable_ignoring_pool_type']}/{n} "
             f"({_pct(body['plannable_ignoring_pool_type_share'])}); reasons: {body['reject_reasons_ignoring_pool_type']}",
             f"   new plan maxBlock - trigger block: {body['new_plan_maxblock_slack_dist']}",
         ]
@@ -217,13 +225,33 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="gas limit estimate(s) for the new-basis minProfit (repeatable; default: the limits file's value)")
     p.add_argument("--limits-file", type=Path, default=DEFAULT_LIMITS_PATH, help="UNAPPROVED placeholder limits (analysis only)")
     p.add_argument("--apply-caps", action="store_true", help="apply the limits file's per-asset amount caps (default: unbounded)")
+    p.add_argument("--tax-cache", type=Path, default=None, help="rh_tax_probe_cache.json (default: none -> every base token is PLAN_TAX_UNKNOWN)")
+    p.add_argument("--tax-now", default="order",
+                   help="'order' (each order's own planned_submit time: strict staleness), 'cache-newest' (the newest "
+                        "entry's probe time: staleness-neutral view of KNOWN/zero/non-zero), or an ISO timestamp")
+    p.add_argument("--tax-ttl", type=float, default=None, help="tax TTL seconds (default: the cache's own 24h rule)")
+    p.add_argument("--stage", default=None, help="stage name for a limits file that defines [stages]")
+    p.add_argument("--eth-usd", type=float, default=None, help="needed when the limits file states the borrow cap in USD")
     p.add_argument("--json-out", type=Path, default=None)
     args = p.parse_args(argv)
 
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
-        limits = load_live_limits(args.limits_file, state_dir=Path(tmp), allow_unapproved=True)
+        limits = load_live_limits(
+            args.limits_file, state_dir=Path(tmp), allow_unapproved=True, stage=args.stage, eth_usd=args.eth_usd
+        )
+    import tools.rh_tax_probe_cache as tax_cache_mod
+    tax_cache = tax_cache_mod.load_cache(args.tax_cache) if args.tax_cache else None
+    tax_now_unix: Optional[float] = None
+    if args.tax_now == "cache-newest":
+        stamps = [datetime.fromisoformat(v["probed_at_utc"]) for v in (tax_cache or {}).get("tax_results", {}).values()
+                  if v.get("probed_at_utc")]
+        tax_now_unix = max(stamps).timestamp() if stamps else None
+    elif args.tax_now != "order":
+        tax_now_unix = datetime.fromisoformat(args.tax_now).replace(tzinfo=timezone.utc).timestamp()
     base = LivePlanConfig(
+        tax_cache=tax_cache,
+        tax_ttl_seconds=args.tax_ttl if args.tax_ttl is not None else tax_cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS,
         max_amount_in_by_asset=limits.plan.max_amount_in_by_asset,
         gas_limit_est=limits.plan.gas_limit_est,
         gas_buffer=limits.plan.gas_buffer,
@@ -238,6 +266,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         gas_limit_ests=args.gas_limit_est or [base.gas_limit_est],
         cfg_base=base,
         unbounded_caps=not args.apply_caps,
+        tax_now_unix=tax_now_unix,
     )
     print(render_text(report))
     if args.json_out:
