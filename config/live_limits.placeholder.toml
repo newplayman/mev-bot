@@ -1,0 +1,37 @@
+# config/live_limits.placeholder.toml -- R20-LIVE micro-live limits.
+#
+# ##########################################################################################
+# # UNAPPROVED PLACEHOLDERS / 未经用户批准 -- NOT approved by the user or any operator.      #
+# # Every number below is a conservative sketch copied from tools/live/GOVERNOR_NOTES.md    #
+# # ("PLACEHOLDERS, NOT APPROVED"). tools/live/limits.py REFUSES to load a file whose       #
+# # [meta].approved_by_user is not true unless the caller passes allow_unapproved=True      #
+# # (tests / offline drills / plan_health only). A real micro-live run needs a SEPARATE,    #
+# # user-signed copy of this file with approved_by_user = true -- never edit this one into  #
+# # "approved" in the repo.                                                                #
+# ##########################################################################################
+[meta]
+approved_by_user = false
+status = "UNAPPROVED PLACEHOLDER -- 未经用户批准"
+
+[governor]
+# raw token units (WETH 18 decimals, USDG/USDC 6 decimals)
+max_borrow_wei_per_trade = { WETH = 20000000000000000, USDG = 50000000, USDC = 50000000 }
+max_gas_wei_per_trade = 2000000000000000      # 0.002 ETH
+max_gas_wei_per_day = 10000000000000000       # 0.01 ETH
+max_loss_usd_per_day = 20.0
+max_consecutive_failures = 3
+total_stop_loss_usd = 50.0
+stop_loss_baseline_usd = 0.0                  # MUST be the operator's measured funded equity before any live run
+day_boundary_tz = "UTC"
+min_eoa_balance_wei = 500000000000000         # 0.0005 ETH gas-balance floor
+reservation_ttl_seconds = 120.0
+inflight_worst_loss_usd_default = 0.0
+
+[plan]
+gas_limit_est = 1000000                       # conservative until R2's estimateGas replaces it
+gas_buffer = 1.5
+target_net_usd = 0.03
+slack_blocks = 3
+slack_seconds = 2
+allow_hooked_v4 = false
+allow_algebra = false

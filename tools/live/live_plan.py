@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""
+tools/live/live_plan.py -- R20-LIVE (A2): the LIVE-moment ArbPlan constructor.
+
+`tools.live.arbplan.build_arb_plan` builds an OFFLINE, shadow-style snapshot plan
+(`minProfit = 0.95 x est_net`, `maxBlockNumber = trigger block + 2`, `deadline = planned_submit + 120s`).
+That is fine for shadow bookkeeping and wrong for a real transaction:
+
+  * `minProfit = 0.95 x est_net` is a NET-of-gas figure, but ArbExecutorV1's on-chain check
+    (contracts/ArbExecutorV1.sol: `balanceAfter >= balanceBefore + plan.minProfit`) measures GROSS token
+    profit and the EOA pays the gas separately -- so on S4r 71% of plans carried a minProfit smaller
+    than their own gas cost, i.e. the contract would happily accept a trade that LOSES money after gas.
+  * `maxBlockNumber` must be re-derived from the L2 head AT SIGNING TIME; reusing "trigger block + 2"
+    can already be in the past by the time the tx is signed (the contract compares against
+    ArbSys.arbBlockNumber(), the true L2 height).
+
+`build_live_plan` fixes both and refuses (never raises for a business reason) anything outside the
+micro-live envelope. It builds calldata only -- nothing here signs, sends, or touches a key.
+
+minProfit (gross-profit basis, in raw units of tokenQuote):
+    minProfit = ceil( (gas_cost_usd_est x gas_buffer + tax_cost_usd + target_net_usd) / quote_token_usd
+                      x 10**decimals )
+    gas_cost_usd_est = gas_limit_est x gas_price_wei / 1e18 x eth_usd
+If the order's own estimated GROSS profit cannot reach that floor the plan is refused with
+PLAN_MIN_PROFIT_UNREACHABLE (a trade whose best case does not cover gas + tax + the target margin is not
+worth signing).
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tomllib
+from dataclasses import dataclass, field
+from decimal import ROUND_CEILING, Decimal
+from pathlib import Path
+from typing import Any, Dict, FrozenSet, Mapping, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.live.arbplan import (  # noqa: E402
+    EXECUTE_ARB_SELECTOR,
+    L2_BLOCK_SANITY_MIN,
+    ArbPlan,
+    ArbPlanError,
+    build_arb_plan,
+    encode_execute_arb_calldata,
+)
+from tools.live.governor import USDG_ADDR, WETH_ADDR  # noqa: E402
+from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# Reject codes (stable strings: plan_health and the live runner key on them)
+# ---------------------------------------------------------------------------
+PLAN_NO_ARB_PLAN = "PLAN_NO_ARB_PLAN"
+PLAN_BAD_INPUT = "PLAN_BAD_INPUT"
+PLAN_L2_BLOCK_IMPLAUSIBLE = "PLAN_L2_BLOCK_IMPLAUSIBLE"
+PLAN_NOT_TWO_LEG_LOOP = "PLAN_NOT_TWO_LEG_LOOP"
+PLAN_TOKEN_NOT_WHITELISTED = "PLAN_TOKEN_NOT_WHITELISTED"
+PLAN_BAD_AMOUNT = "PLAN_BAD_AMOUNT"
+PLAN_AMOUNT_EXCEEDS_CAP = "PLAN_AMOUNT_EXCEEDS_CAP"
+PLAN_POOL_TYPE_HOOKED_V4 = "PLAN_POOL_TYPE_HOOKED_V4"
+PLAN_POOL_TYPE_ALGEBRA = "PLAN_POOL_TYPE_ALGEBRA"
+PLAN_POOL_TYPE_UNKNOWN = "PLAN_POOL_TYPE_UNKNOWN"
+PLAN_MIN_PROFIT_UNREACHABLE = "PLAN_MIN_PROFIT_UNREACHABLE"
+PLAN_BUILD_ERROR = "PLAN_BUILD_ERROR"
+PLAN_SELF_CHECK_FAILED = "PLAN_SELF_CHECK_FAILED"
+
+ALL_REJECT_CODES: Tuple[str, ...] = (
+    PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
+    PLAN_TOKEN_NOT_WHITELISTED, PLAN_BAD_AMOUNT, PLAN_AMOUNT_EXCEEDS_CAP, PLAN_POOL_TYPE_HOOKED_V4,
+    PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR,
+    PLAN_SELF_CHECK_FAILED,
+)
+
+ZERO_ADDRESS = "0x" + "0" * 40
+
+# Placeholders -- NOT user-approved (see config/live_limits.placeholder.toml). Conservative on purpose:
+# the incumbent's median is 474,834 gas; OUR contract's real gas is unmeasured until the R2 estimateGas
+# step, so the default is ~2x that.
+DEFAULT_GAS_LIMIT_EST = 1_000_000
+DEFAULT_GAS_BUFFER = 1.5
+DEFAULT_TARGET_NET_USD = 0.03  # same threshold as the registered --min-net-profit-usd
+DEFAULT_SLACK_BLOCKS = 3
+DEFAULT_SLACK_SECONDS = 2
+
+
+def default_token_decimals() -> Dict[str, int]:
+    """Whitelisted tokens (lowercase address -> decimals): WETH and USDG only. Further quote tokens known
+    to the pool registry are passed in via LivePlanConfig.extra_tokens, never hardcoded here."""
+    return {WETH_ADDR.lower(): 18, USDG_ADDR.lower(): 6}
+
+
+@dataclass(frozen=True)
+class LivePlanConfig:
+    # raw-unit cap on amountIn per tokenQuote (lowercase address). A quote token with no entry is
+    # refused (fail-closed), exactly like Governor's per-asset borrow cap.
+    max_amount_in_by_asset: Mapping[str, int] = field(default_factory=dict)
+    extra_tokens: Mapping[str, int] = field(default_factory=dict)  # extra whitelisted tokens -> decimals
+    gas_limit_est: int = DEFAULT_GAS_LIMIT_EST
+    gas_buffer: float = DEFAULT_GAS_BUFFER
+    target_net_usd: float = DEFAULT_TARGET_NET_USD
+    slack_blocks: int = DEFAULT_SLACK_BLOCKS
+    slack_seconds: int = DEFAULT_SLACK_SECONDS
+    algebra_pools: FrozenSet[str] = frozenset()  # lowercase V3-style pool addresses known to be Algebra
+    # Off by default and deliberately so: a hooked V4 pool is executed with an EMPTY hookData and the
+    # contract's NOTES admit it was never simulated against a malicious hook; Algebra has no replay
+    # evidence at all.
+    allow_hooked_v4: bool = False
+    allow_algebra: bool = False
+
+    def __post_init__(self) -> None:
+        if self.gas_limit_est <= 0:
+            raise ValueError("gas_limit_est must be > 0")
+        if self.gas_buffer < 1.0:
+            raise ValueError("gas_buffer must be >= 1.0 (a buffer below 1 under-prices gas)")
+        if self.target_net_usd < 0:
+            raise ValueError("target_net_usd must be >= 0")
+        if self.slack_blocks < 0 or self.slack_seconds < 0:
+            raise ValueError("slack_blocks / slack_seconds must be >= 0")
+
+    def token_decimals(self) -> Dict[str, int]:
+        out = default_token_decimals()
+        out.update({str(k).lower(): int(v) for k, v in dict(self.extra_tokens).items()})
+        return out
+
+
+@dataclass
+class LivePlanResult:
+    ok: bool
+    reject_code: str = ""
+    reject_detail: str = ""
+    plan: Optional[ArbPlan] = None
+    calldata: str = ""
+    min_profit_raw: int = 0
+    breakdown: Dict[str, Any] = field(default_factory=dict)
+
+
+def _reject(code: str, detail: str, **breakdown: Any) -> LivePlanResult:
+    return LivePlanResult(ok=False, reject_code=code, reject_detail=detail, breakdown=dict(breakdown))
+
+
+# ---------------------------------------------------------------------------
+# minProfit (gross basis)
+# ---------------------------------------------------------------------------
+def _dec(x: Any) -> Decimal:
+    return Decimal(str(x))
+
+
+def compute_gross_min_profit(
+    *,
+    gas_limit_est: int,
+    gas_price_wei: int,
+    eth_usd: float,
+    gas_buffer: float,
+    tax_cost_usd: float,
+    target_net_usd: float,
+    quote_token_usd: float,
+    decimals: int,
+) -> Tuple[int, Dict[str, Any]]:
+    """minProfit in raw tokenQuote units, rounded UP (never under-state the floor). Returns
+    (min_profit_raw, breakdown). Exact Decimal arithmetic: no float rounding can shave the floor."""
+    gas_cost_usd_est = _dec(gas_limit_est) * _dec(gas_price_wei) / Decimal(10**18) * _dec(eth_usd)
+    required_usd = gas_cost_usd_est * _dec(gas_buffer) + _dec(tax_cost_usd) + _dec(target_net_usd)
+    raw = (required_usd / _dec(quote_token_usd) * (Decimal(10) ** decimals)).to_integral_value(
+        rounding=ROUND_CEILING
+    )
+    breakdown = {
+        "gas_limit_est": int(gas_limit_est),
+        "gas_cost_usd_est": float(gas_cost_usd_est),
+        "gas_buffer": float(gas_buffer),
+        "tax_cost_usd": float(tax_cost_usd),
+        "target_net_usd": float(target_net_usd),
+        "required_gross_usd": float(required_usd),
+        "quote_token_usd": float(quote_token_usd),
+        "decimals": int(decimals),
+    }
+    return int(raw), breakdown
+
+
+# ---------------------------------------------------------------------------
+# Leg classification (from the encoded leg bytes alone)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class LegInfo:
+    kind: str  # "v2" | "v3" | "v4" | "unknown"
+    pool: str = ""  # v2/v3 pool address (lowercase)
+    hooks: str = ""  # v4 hooks address
+    tokens: Tuple[str, ...] = ()  # v4 currencies (lowercase; zero address == native ETH)
+    detail: str = ""
+
+
+def _addr_word(word: bytes) -> str:
+    return "0x" + word[12:].hex()
+
+
+def classify_leg(leg: bytes) -> LegInfo:
+    """Mirrors ArbExecutorV1._executeLeg's length-based dispatch: 20/32 bytes = V3-style pool address,
+    96 bytes with kind word == 2 = V2, exactly 160 bytes = V4 PoolKey (currency0, currency1, fee,
+    tickSpacing, hooks). Anything else is "unknown" (refused by the caller)."""
+    n = len(leg)
+    if n == 20:
+        return LegInfo(kind="v3", pool="0x" + leg.hex())
+    if n == 32 and leg[:12] == b"\x00" * 12:
+        return LegInfo(kind="v3", pool="0x" + leg[12:].hex())
+    if n == 96 and int.from_bytes(leg[0:32], "big") == 2:
+        return LegInfo(kind="v2", pool=_addr_word(leg[32:64]))
+    if n == 160:
+        return LegInfo(
+            kind="v4",
+            tokens=(_addr_word(leg[0:32]), _addr_word(leg[32:64])),
+            hooks=_addr_word(leg[128:160]),
+        )
+    return LegInfo(kind="unknown", detail=f"leg length {n} matches no ArbExecutorV1 leg encoding")
+
+
+def _currency_token(addr: str) -> str:
+    """V4 native ETH (address(0)) trades as WETH from the executor's point of view."""
+    return WETH_ADDR.lower() if addr.lower() == ZERO_ADDRESS else addr.lower()
+
+
+def _hex_bytes(value: Any) -> bytes:
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    if not isinstance(value, str) or not value.startswith(("0x", "0X")):
+        raise ValueError(f"expected 0x-prefixed hex string, got {value!r}")
+    return bytes.fromhex(value[2:])
+
+
+def _order_as_mapping(order: Any) -> Mapping[str, Any]:
+    if isinstance(order, Mapping):
+        return order
+    as_dict = getattr(order, "as_dict", None) or getattr(order, "to_dict", None)
+    if callable(as_dict):
+        return as_dict()
+    return dict(vars(order))
+
+
+# ---------------------------------------------------------------------------
+# build_live_plan
+# ---------------------------------------------------------------------------
+def build_live_plan(
+    order: Any,
+    *,
+    l2_head_block: int,
+    now_unix: int,
+    gas_price_wei: int,
+    eth_usd: float,
+    quote_token_usd: float,
+    cfg: LivePlanConfig,
+    gas_limit_est: Optional[int] = None,
+) -> LivePlanResult:
+    """Builds the live ArbPlan + calldata for one shadow-style `order` (dict / ShadowOrder-like carrying
+    `arb_plan`), re-deriving every time-sensitive field at signing time. Never raises for a business
+    refusal -- inspect `.ok` / `.reject_code`. See the module docstring for the minProfit formula."""
+    try:
+        o = _order_as_mapping(order)
+    except Exception as exc:  # noqa: BLE001 - any un-introspectable order is a bad input, not a crash
+        return _reject(PLAN_BAD_INPUT, f"order not introspectable: {exc!r}")
+
+    # -- numeric inputs ------------------------------------------------------------------------------
+    try:
+        l2_head = int(l2_head_block)
+        now = int(now_unix)
+        gas_price = int(gas_price_wei)
+        eth = float(eth_usd)
+        quote_usd = float(quote_token_usd)
+    except (TypeError, ValueError) as exc:
+        return _reject(PLAN_BAD_INPUT, f"non-numeric input: {exc!r}")
+    if l2_head <= L2_BLOCK_SANITY_MIN:
+        return _reject(
+            PLAN_L2_BLOCK_IMPLAUSIBLE,
+            f"l2_head_block={l2_head} <= {L2_BLOCK_SANITY_MIN}: looks like an L1-derived block.number, "
+            f"not the true L2 head (ArbSys.arbBlockNumber / eth_blockNumber)",
+        )
+    if now <= 0 or gas_price <= 0 or not (eth > 0.0) or not (quote_usd > 0.0):
+        return _reject(
+            PLAN_BAD_INPUT,
+            f"now_unix={now} gas_price_wei={gas_price} eth_usd={eth} quote_token_usd={quote_usd} must all be > 0",
+        )
+    gas_limit = int(gas_limit_est) if gas_limit_est is not None else int(cfg.gas_limit_est)
+    if gas_limit <= 0:
+        return _reject(PLAN_BAD_INPUT, f"gas_limit_est={gas_limit} must be > 0")
+
+    # -- the plan skeleton carried by the order ------------------------------------------------------
+    shadow_plan = o.get("arb_plan") or {}
+    if not shadow_plan:
+        return _reject(PLAN_NO_ARB_PLAN, f"order has no arb_plan (arbplan_error={o.get('arbplan_error')!r})")
+    try:
+        leg_a = _hex_bytes(shadow_plan["legA"])
+        leg_b = _hex_bytes(shadow_plan["legB"])
+        token_quote = str(shadow_plan["tokenQuote"]).lower()
+        token_base = str(shadow_plan["tokenBase"]).lower()
+        direction = int(shadow_plan["direction"])
+        amount_in = int(shadow_plan["amountIn"])
+    except (KeyError, ValueError, TypeError) as exc:
+        return _reject(PLAN_BAD_INPUT, f"arb_plan malformed: {exc!r}")
+
+    # -- two-leg loop --------------------------------------------------------------------------------
+    if not leg_a or not leg_b:
+        return _reject(PLAN_NOT_TWO_LEG_LOOP, "both legA and legB must be non-empty (exactly two legs)")
+    if token_quote == token_base:
+        return _reject(PLAN_NOT_TWO_LEG_LOOP, "tokenQuote == tokenBase: not a loop between two assets")
+    if direction not in (1, 2):
+        return _reject(PLAN_NOT_TWO_LEG_LOOP, f"direction={direction} must be 1 or 2")
+    pair = {token_quote, token_base}
+    pair_tokens = {_currency_token(str(o[k])) for k in ("pair_token0", "pair_token1") if o.get(k)}
+    if pair_tokens and pair_tokens != pair:
+        return _reject(
+            PLAN_NOT_TWO_LEG_LOOP,
+            f"plan tokens {sorted(pair)} do not match the order's pair {sorted(pair_tokens)}",
+        )
+
+    # -- token whitelist -----------------------------------------------------------------------------
+    decimals_by_token = cfg.token_decimals()
+    for label, tok in (("tokenQuote", token_quote), ("tokenBase", token_base)):
+        if tok not in decimals_by_token:
+            return _reject(PLAN_TOKEN_NOT_WHITELISTED, f"{label} {tok} is not whitelisted")
+    decimals = decimals_by_token[token_quote]
+
+    # -- amount --------------------------------------------------------------------------------------
+    if amount_in <= 0:
+        return _reject(PLAN_BAD_AMOUNT, f"amountIn={amount_in} must be > 0")
+    caps = {str(k).lower(): int(v) for k, v in dict(cfg.max_amount_in_by_asset).items()}
+    cap = caps.get(token_quote)
+    if cap is None or cap <= 0:
+        return _reject(PLAN_AMOUNT_EXCEEDS_CAP, f"no positive amount cap configured for {token_quote} (fail-closed)")
+    if amount_in > cap:
+        return _reject(PLAN_AMOUNT_EXCEEDS_CAP, f"amountIn={amount_in} exceeds cap {cap} for {token_quote}")
+
+    # -- pool types ----------------------------------------------------------------------------------
+    algebra = {a.lower() for a in cfg.algebra_pools}
+    for label, leg in (("legA", leg_a), ("legB", leg_b)):
+        info = classify_leg(leg)
+        if info.kind == "unknown":
+            return _reject(PLAN_POOL_TYPE_UNKNOWN, f"{label}: {info.detail}")
+        if info.kind == "v4":
+            if info.hooks != ZERO_ADDRESS and not cfg.allow_hooked_v4:
+                return _reject(
+                    PLAN_POOL_TYPE_HOOKED_V4,
+                    f"{label}: V4 pool has hooks {info.hooks}; hookData is always empty and no malicious-hook "
+                    f"replay evidence exists",
+                )
+            leg_tokens = {_currency_token(t) for t in info.tokens}
+            if leg_tokens != pair:
+                return _reject(
+                    PLAN_NOT_TWO_LEG_LOOP, f"{label}: V4 currencies {sorted(leg_tokens)} != plan tokens {sorted(pair)}"
+                )
+        elif info.kind == "v3" and info.pool in algebra and not cfg.allow_algebra:
+            return _reject(PLAN_POOL_TYPE_ALGEBRA, f"{label}: pool {info.pool} is Algebra-style (no replay evidence)")
+
+    # -- minProfit (gross basis) ---------------------------------------------------------------------
+    tax_cost_usd = float(o.get("tax_cost_usd") or 0.0)
+    min_profit_raw, breakdown = compute_gross_min_profit(
+        gas_limit_est=gas_limit,
+        gas_price_wei=gas_price,
+        eth_usd=eth,
+        gas_buffer=cfg.gas_buffer,
+        tax_cost_usd=tax_cost_usd,
+        target_net_usd=cfg.target_net_usd,
+        quote_token_usd=quote_usd,
+        decimals=decimals,
+    )
+    if min_profit_raw <= 0:
+        return _reject(PLAN_BAD_INPUT, "computed minProfit <= 0 (would disable the on-chain profit floor)", **breakdown)
+
+    gross_raw = o.get("quote_raw_gross_profit_quote_units")
+    if gross_raw is not None:
+        est_gross_raw = int(gross_raw)
+    else:
+        gross_usd = o.get("gross_profit_usd")
+        est_gross_raw = int(Decimal(str(gross_usd)) / _dec(quote_usd) * (Decimal(10) ** decimals)) if gross_usd is not None else 0
+    breakdown.update({"est_gross_raw": est_gross_raw, "min_profit_raw": min_profit_raw})
+    if est_gross_raw < min_profit_raw:
+        return _reject(
+            PLAN_MIN_PROFIT_UNREACHABLE,
+            f"estimated gross {est_gross_raw} < required minProfit {min_profit_raw} (raw tokenQuote units)",
+            **breakdown,
+        )
+
+    # -- build + encode ------------------------------------------------------------------------------
+    deadline = now + int(cfg.slack_seconds)
+    try:
+        plan = build_arb_plan(
+            leg_a, leg_b, token_quote, token_base, direction, amount_in,
+            est_net_profit_raw=min_profit_raw,
+            target_l2_block=l2_head,
+            deadline=deadline,
+            max_block_slack=int(cfg.slack_blocks),
+            min_profit_override=min_profit_raw,
+        )
+        calldata = encode_execute_arb_calldata(plan)
+    except ArbPlanError as exc:
+        return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
+
+    # -- self-check through the INDEPENDENT decoder --------------------------------------------------
+    try:
+        decoded = decode_execute_arb_calldata(calldata)
+    except ValueError as exc:
+        return _reject(PLAN_SELF_CHECK_FAILED, f"calldata does not decode: {exc}", **breakdown)
+    problems = []
+    if decoded["selector"].lower() != EXECUTE_ARB_SELECTOR.lower():
+        problems.append("selector")
+    if decoded["minProfit"] != min_profit_raw:
+        problems.append("minProfit")
+    if decoded["maxBlockNumber"] != l2_head + int(cfg.slack_blocks):
+        problems.append("maxBlockNumber")
+    if decoded["deadline"] != deadline:
+        problems.append("deadline")
+    if decoded["amountIn"] != amount_in:
+        problems.append("amountIn")
+    if decoded["direction"] != direction:
+        problems.append("direction")
+    if decoded["tokenQuote"].lower() != token_quote or decoded["tokenBase"].lower() != token_base:
+        problems.append("tokens")
+    if decoded["legA"].lower() != "0x" + leg_a.hex() or decoded["legB"].lower() != "0x" + leg_b.hex():
+        problems.append("legs")
+    if problems:
+        return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
+
+    breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head})
+    return LivePlanResult(ok=True, plan=plan, calldata=calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
+
+
+# ---------------------------------------------------------------------------
+# Algebra pool discovery (offline, from the repo's own config + registry)
+# ---------------------------------------------------------------------------
+def load_algebra_pools(
+    variants_toml: Path = ROOT / "config" / "unsupported_v3_variants.toml",
+    registry_json: Optional[Path] = ROOT / "tools" / "fixtures" / "incmkt" / "pool_registry.json",
+) -> FrozenSet[str]:
+    """Lowercase addresses of V3-style pools known to be Algebra: the hand-curated `pools` list plus
+    every registry pool whose `factory` is in the curated `factories` list. Pure file reads."""
+    with open(variants_toml, "rb") as f:
+        cfg = tomllib.load(f)
+    pools = {str(p).lower() for p in cfg.get("pools", [])}
+    factories = {str(p).lower() for p in cfg.get("factories", [])}
+    if registry_json is not None and factories and Path(registry_json).exists():
+        with open(registry_json, "r", encoding="utf-8") as f:
+            reg = json.load(f)
+        for addr, meta in (reg.get("pools") or {}).items():
+            if str(meta.get("factory", "")).lower() in factories:
+                pools.add(str(addr).lower())
+    return frozenset(pools)

@@ -1,0 +1,40 @@
+# R20-LIVE core: plan + risk + bookkeeping (no signing, no sending)
+
+Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending belongs to `r20/live-signer`.
+
+| Piece | File | What it guarantees |
+|---|---|---|
+| A2 plan builder | `live_plan.py` | `minProfit` is a GROSS-profit floor `ceil((gas_est x buffer + tax + target_net)/quote_usd x 10^dec)` (Decimal, rounds up); `maxBlockNumber = l2_head_at_signing + slack`, `deadline = now + slack`; refuses with a stable reason code instead of raising; self-checks the calldata through the independent decoder. |
+| A3 health | `plan_health.py` | zero-RPC report: decode OK-rate, old-basis `minProfit < gas` share, new-basis plannable share + first-refusal reasons, maxBlock slack distribution. |
+| A7 ledger | `receipt_ledger.py` | durable `order_id <-> tx_hash <-> nonce <-> reservation` (fsync'd JSONL + atomic snapshot, torn tail repaired, mid-log corruption fail-closed); receipt -> `Governor.record_outcome`; a late/duplicate receipt is an alert, never a rewrite. |
+| A8 governor | `governor.py`, `limits.py`, `config/live_limits.placeholder.toml` | see GOVERNOR_NOTES.md "R20-LIVE". Limits are read from a file; the repo holds only UNAPPROVED placeholders. |
+| A9 drills | `drills.py` | kill file, 3-failure breaker, `kill -9` restart, STATE_CORRUPT, probe-receipt accounting; fake submitter / fake receipts only. |
+
+## Design choices worth a second look
+
+- Receipts: gas = `gasUsed x effectiveGasPrice` as reported. On Nitro the L1 part is already inside `gasUsed`
+  (`gasUsedForL1` is a subset), so it is stored under `settlement["l1"]` and NOT added again (`l1_fee_wei`
+  reserved, always `None` for now).
+- Governor is authoritative for what it has booked. A ledger entry whose reservation vanished from
+  `Governor.pending_orders` (TTL expiry, or a crash between `record_outcome` and the ledger commit) is closed as
+  `governor_settled`; a receipt arriving afterwards is a `late_receipt` and is never booked a second time
+  (`record_outcome` on an unknown reservation WOULD charge the gas again).
+- Token whitelist applies to tokenQuote AND tokenBase (WETH, USDG + caller-supplied extras). On S4r this refuses
+  every order whose base token is a tokenized stock; widen via `LivePlanConfig.extra_tokens` only deliberately.
+- `gas_limit_est` default 1,000,000 is a conservative placeholder; our own contract's gas is unmeasured until the
+  R2 `estimateGas` step.
+
+## Mutation results (all killed by the committed tests)
+
+Run with a throwaway script that patches one source line, runs `pytest tools/live tools/test_live_governor.py`,
+and restores the file.
+
+| # | Mutation | Killed by |
+|---|---|---|
+| M1 | minProfit back to 0.95 x est_net | test_live_plan::test_min_profit_is_gross_basis_and_exact (+6) |
+| M2 | maxBlock = trigger block + 2 (head taken from the order, slack 2) | test_live_plan::test_max_block_and_deadline_are_rederived_from_signing_time_head (+2) |
+| M3 | daily loss ignores in-flight worst case | test_governor_r20::test_daily_loss_counts_in_flight_worst_case (+4) |
+| M4 | late receipt may rewrite settlement | test_receipt_ledger::test_late_receipt_cannot_rewrite_a_settled_outcome, drills (+8) |
+| M5 | order<->tx mapping not persisted (a: no log/snapshot, b: bind_tx not logged) | test_receipt_ledger::test_mapping_survives_restart_before_any_snapshot, test_drills crash drills (+10/+11) |
+| M6 | Governor lock removed | test_governor_r20::test_state_touching_methods_hold_the_lock |
+| M7-M18 | hooked V4 allowed, minProfit rounds down, token whitelist off, baseline unwired, EOA floor off, tz unwired, self-check off, L1 gas double-counted, Algebra allowed, amount cap off, ledger sync off, torn tail not truncated | one or more dedicated tests each |

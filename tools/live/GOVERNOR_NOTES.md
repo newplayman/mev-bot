@@ -324,3 +324,35 @@ Before ANY of these (or any other numbers) are used against real funds:
   unavailable in that sandbox, but nothing in the Governor or its shadow
   integration depends on it (the sandbox's 63 solc-only failures are
   pre-existing and unrelated to this change).
+
+## R20-LIVE (branch r20/live-core) -- Governor hardening (A8)
+
+Nothing below approves any limit. The numbers still live only in `config/live_limits.placeholder.toml`
+(`approved_by_user = false`, header "UNAPPROVED PLACEHOLDERS / 未经用户批准"); `tools/live/limits.py`
+refuses to load it unless the caller passes `allow_unapproved=True` (tests / drills / `plan_health` only).
+
+- **`stop_loss_baseline_usd` is now wired** (it was a dead field). `evaluate(..., eoa_equity_usd=X)`: when
+  `stop_loss_baseline_usd > 0` and the caller passes the current equity, `total_stop_loss` also requires
+  `baseline - equity < total_stop_loss_usd` (reason `BASELINE_DRAWDOWN`). Callers that pass no equity (the
+  shadow pipeline) see no change. Baseline must be a MEASURED funded balance, never a guess.
+- **`day_boundary_tz` is now wired** (it was a dead field). `"UTC"` keeps the old behaviour byte-for-byte
+  (still through `get_current_utc_date()`); any other IANA name sets the calendar day that resets the daily
+  counters, and an unknown name raises at construction.
+- **`max_loss_per_day` counts what is still in flight.** The gate is now
+  `daily_loss + sum(worst_loss_usd of every pending reservation) + this order's own worst case (gas_cost_usd)
+  <= cap`, so realised daily loss cannot overshoot the cap by even one order. The old `daily_loss < cap`
+  condition is kept as an additional condition. `reserve(order_id, gas_wei, target_block, worst_loss_usd=...)`
+  stores the per-order worst case; a reservation made without one (the shadow pipeline) is charged
+  `config.inflight_worst_loss_usd_default` (0.0 = old behaviour).
+- **EOA balance floor** (`config.min_eoa_balance_wei`, 0 = off): `evaluate(..., eoa_balance_wei=B)` requires
+  `B - reserved_gas - this_order_gas >= floor` (post-trade floor); an unknown balance with the floor
+  configured is refused (`EOA_BALANCE_UNKNOWN`). A breach is a fuse: `stop=True`. The check key
+  `eoa_balance_floor` is present only when the floor is configured.
+- **Thread lock**: an `RLock` serialises `evaluate` / `reserve` / `record_outcome` / TTL expiry.
+- Shadow with the Governor disabled is untouched; with it enabled, the only change is two extra audit-log
+  fields (`inflight_worst_loss_usd`, `eoa_balance_wei`).
+
+## R20-LIVE -- what else lives in tools/live (see LIVE_CORE_NOTES.md)
+
+`live_plan.py` (A2 plan builder), `plan_health.py` (A3), `receipt_ledger.py` (A7), `drills.py` (A9),
+`limits.py` (config loader). None of them signs or sends anything.
