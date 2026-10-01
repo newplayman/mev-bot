@@ -1310,6 +1310,21 @@ class WLGovernor(Governor):
         return super().evaluate(order, order_id)
 
 
+class LegacyGovernor(Governor):
+    """A Governor that predates the R20-LIVE keywords: reserve() has no worst_loss_usd, evaluate() no eoa_balance_wei.
+    (The merged Governor knows both, so the submitter's keyword-sniffing compatibility is only exercised by this.)"""
+
+    def reserve(self, order_id, gas_wei_estimate, target_block=None):
+        return super().reserve(order_id, gas_wei_estimate, target_block)
+
+    def evaluate(self, order, order_id):
+        return super().evaluate(order, order_id)
+
+
+def make_legacy_gov(tmp_path: Path, **kw: Any) -> LegacyGovernor:
+    return LegacyGovernor(make_gov(tmp_path, **kw).config)
+
+
 def make_wl_gov(tmp_path: Path, **kw: Any) -> WLGovernor:
     g = make_gov(tmp_path, **kw)
     return WLGovernor(g.config)
@@ -1351,7 +1366,7 @@ def test_prereservation_is_not_double_counted_against_the_daily_cap(tmp_path, mo
 
 
 def test_charge_with_a_governor_that_predates_worst_loss_usd(tmp_path, monkeypatch):
-    r = Rig(tmp_path, monkeypatch)  # plain Governor: reserve() has no worst_loss_usd keyword
+    r = Rig(tmp_path, monkeypatch, gov=make_legacy_gov(tmp_path))  # reserve() has no worst_loss_usd keyword
     r.gov.reserve("o1", 5, 77)
     r.submit()
     entry = r.gov.state.pending_orders["o1"]
@@ -1384,7 +1399,7 @@ def test_submit_forwards_the_eoa_balance_to_the_governor(tmp_path, monkeypatch):
     r2.submit()
     assert r2.gov.seen_balance is None  # not supplied => the Governor sees None (its floor then fails closed)
     d3 = sub(tmp_path, "plain")
-    r3 = Rig(d3, monkeypatch)  # a Governor without the keyword: never passed, no TypeError
+    r3 = Rig(d3, monkeypatch, gov=make_legacy_gov(d3))  # a Governor without the keyword: never passed, no TypeError
     assert r3.submit(eoa_balance_wei=5).sent is True
 
 

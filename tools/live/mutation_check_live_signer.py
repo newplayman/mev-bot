@@ -232,7 +232,7 @@ m("I5d", L, 'g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"),
 m("I5e", L, " + g.state.daily_gas_wei_reserved - prev_gas  # own pre-reservation is not double counted", " + g.state.daily_gas_wei_reserved", "integ 2: own pre-reservation double counted in the daily cap")
 m("I5f", L, "                    if prev:  # put the runner's own reservation back exactly as it was", "                    if False:", "integ 2: failed persist deletes the runner's reservation")
 m("I5g", L, 'if _accepts_kw(g.reserve, "worst_loss_usd")', 'if True', "integ 2: worst_loss_usd passed to a Governor that does not know it")
-m("G1", G, "            self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved[\"gas_wei_estimate\"])\n            self._persist_state()\n            return True\n        finally:", "            self._persist_state()\n            return True\n        finally:", "Governor.release_reservation: reserved gas not released")
+m("G1", G, "        self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved[\"gas_wei_estimate\"])\n        self.state.orders_total = max(0, self.state.orders_total - 1)\n        self._persist_state()\n        return True\n", "        self.state.orders_total = max(0, self.state.orders_total - 1)\n        self._persist_state()\n        return True\n", "Governor.release_reservation: reserved gas not released")
 m("R5g", L, "            self.seen_order_ids.append(order_id)\n", "", "M5: order_id never recorded")
 m("R5h", L, "            self.seen_calldata_hashes.append(calldata_hash)\n", "", "M5: calldata hash never recorded")
 # ---------------------------------------------------------------- review: MINOR
