@@ -1,0 +1,29 @@
+# Contract-level tests for ../ArbExecutorV1.sol. Tests only: nothing here deploys to a chain or signs anything.
+# Run via ./run_tests.sh (it forces the sha256-verified solc 0.8.26 through FOUNDRY_SOLC).
+[profile.default]
+src = "test"
+test = "test"
+out = "out"
+cache_path = "cache"
+libs = ["lib"]
+remappings = ["forge-std/=lib/forge-std/src/", "arb/=../"]
+allow_paths = ["../"]
+fs_permissions = [{ access = "read", path = "../build" }]
+auto_detect_solc = false
+solc_version = "0.8.26"
+evm_version = "cancun"
+via_ir = true
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "ipfs"
+# the mocks/tests are not security-relevant source; silence noise from the vendored lib
+ignored_error_codes = [2394, 5574, 3860]
+
+[fuzz]
+runs = 1000
+seed = "0x4172624578656356"
+
+[invariant]
+runs = 256
+depth = 60
+fail_on_revert = false
