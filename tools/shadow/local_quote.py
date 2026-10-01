@@ -929,3 +929,111 @@ def local_prescreen_estimate(
         window_age_s_cheap=age_c, window_age_s_expensive=age_e,
         window_pinned_cheap=pin_c, window_pinned_expensive=pin_e,
     )
+
+
+# ---------------------------------------------------------------------------
+# R20-LPON: local prescreen decision logic (pure functions, zero RPC)
+# ---------------------------------------------------------------------------
+
+def prescreen_margin_usd(size_usd: Optional[float], m_abs_usd: float = 0.02, m_bps: float = 5.0) -> float:
+    """R20-LPON: additive margin = max(m_abs_usd, (m_bps / 10000.0) * size_usd).
+    Clamped to m_abs_usd when size_usd is None or non-positive."""
+    sz = float(size_usd) if (size_usd is not None and size_usd > 0) else 0.0
+    return max(float(m_abs_usd), (float(m_bps) / 10000.0) * sz)
+
+
+def prescreen_drop_bucket(reason: str) -> str:
+    """R20-LPON: categorize drop reason into one of: 'local_net', 'unsupported_factory', 'hooked'."""
+    r = reason.removeprefix("HOLDOUT:")
+    if "UNSUPPORTED_V2_FACTORY" in r:
+        return "unsupported_factory"
+    if "HOOKED" in r or "V4_HOOKS" in r:
+        return "hooked"
+    return "local_net"
+
+
+def prescreen_decide(
+    res: Any,
+    is_hooked: bool = False,
+    hooked_policy: str = "pass",
+    min_net_profit_usd: float = 0.0,
+    m_abs_usd: float = 0.02,
+    m_bps: float = 5.0,
+    holdout_pct: float = 2.0,
+    rng: Optional[Any] = None,
+) -> Tuple[str, bool, Optional[float], float, str]:
+    """R20-LPON: pure decision function for --local-prescreen on.
+    Supports either LocalPrescreenResult or dict as `res`.
+
+    Returns:
+        (decision, holdout, max_local_net, margin, reason)
+        where decision is one of:
+          - "pass": local trusted and max(dir1_net, dir2_net) >= thr - margin
+          - "untrusted_pass": untrusted local state, missing estimate, or hooked V4 with policy pass
+          - "holdout": candidate would drop, but selected via holdout_pct random sampling
+          - "drop": local rejected, not selected for holdout
+    """
+    max_net: Optional[float] = None
+    margin = float(m_abs_usd)
+
+    if is_hooked:
+        if hooked_policy == "drop":
+            cand_drop = True
+            drop_reason = "HOOKED_V4_POLICY_DROP"
+        else:
+            return "untrusted_pass", False, None, margin, "HOOKED_V4_POLICY_PASS"
+    else:
+        cand_drop = False
+        drop_reason = ""
+
+    if not cand_drop:
+        if res is None:
+            return "untrusted_pass", False, None, margin, "UNTRUSTED:SKIPPED_BUDGET_OR_RATE_LIMIT"
+
+        res_ok = getattr(res, "ok", None) if not isinstance(res, dict) else res.get("ok")
+        r_str = str(getattr(res, "reason", "") if not isinstance(res, dict) else res.get("reason", ""))
+
+        if not res_ok:
+            if r_str.startswith("UNSUPPORTED_V2_FACTORY"):
+                cand_drop = True
+                drop_reason = f"DROP_CANDIDATE:{r_str}"
+            elif r_str.startswith("V4_HOOKS_NONZERO"):
+                if hooked_policy == "drop":
+                    cand_drop = True
+                    drop_reason = f"HOOKED_V4_POLICY_DROP:{r_str}"
+                else:
+                    return "untrusted_pass", False, None, margin, f"HOOKED_V4_POLICY_PASS:{r_str}"
+            else:
+                return "untrusted_pass", False, None, margin, f"UNTRUSTED:{r_str or 'NO_ESTIMATE'}"
+        else:
+            d1_net = getattr(res, "dir1_net_usd", None) if not isinstance(res, dict) else res.get("dir1_net_usd")
+            d1_sz = getattr(res, "dir1_size_usd", None) if not isinstance(res, dict) else res.get("dir1_size_usd")
+            d2_net = getattr(res, "dir2_net_usd", None) if not isinstance(res, dict) else res.get("dir2_net_usd")
+            d2_sz = getattr(res, "dir2_size_usd", None) if not isinstance(res, dict) else res.get("dir2_size_usd")
+            best_sz = getattr(res, "best_size_usd", None) if not isinstance(res, dict) else res.get("best_size_usd")
+
+            candidates: List[Tuple[float, Optional[float]]] = []
+            if d1_net is not None:
+                candidates.append((d1_net, d1_sz))
+            if d2_net is not None:
+                candidates.append((d2_net, d2_sz))
+
+            if not candidates:
+                return "untrusted_pass", False, None, margin, "UNTRUSTED:NO_DIRECTION_NET"
+
+            max_net, corr_size_usd = max(candidates, key=lambda kv: kv[0])
+            if corr_size_usd is None:
+                corr_size_usd = best_sz or 0.0
+            margin = prescreen_margin_usd(corr_size_usd, m_abs_usd, m_bps)
+            thr = float(min_net_profit_usd)
+            if max_net >= thr - margin:
+                return "pass", False, max_net, margin, "OK"
+            cand_drop = True
+            drop_reason = f"LOCAL_NET_BELOW_THRESHOLD:net={max_net:.6f}<thr={thr:.6f}-margin={margin:.6f}"
+
+    # Handle drop candidate -> holdout sampling
+    if holdout_pct > 0 and rng is not None and (rng.random() * 100.0 < holdout_pct):
+        return "holdout", True, max_net, margin, f"HOLDOUT:{drop_reason}"
+
+    return "drop", False, max_net, margin, drop_reason
+

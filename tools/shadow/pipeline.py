@@ -652,6 +652,13 @@ class PipelineConfig:
     local_prescreen_prune_directions: bool = False
     # audit-only: +/- fraction of random jitter on each window's refresh age.
     local_state_refresh_jitter: float = 0.2
+    # R20-LPON: on-mode prescreen parameters
+    prescreen_m_abs_usd: float = 0.02
+    prescreen_m_bps: float = 5.0
+    prescreen_hooked_v4: str = "pass"  # "pass" | "drop"
+    prescreen_holdout_pct: float = 2.0
+    prescreen_drop_sample_pct: float = 10.0
+    prescreen_seed: Optional[int] = None
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -870,6 +877,15 @@ class LocalPrescreenStats:
     liquidity_logs_buffered: int = 0
     liquidity_logs_buffer_overflow: int = 0
     liquidity_logs_replayed: int = 0
+    # R20-LPON: on-mode prescreen counters
+    prescreen_pass_positive: int = 0
+    prescreen_pass_untrusted: int = 0
+    untrusted_pass_budget: int = 0
+    prescreen_pass_holdout: int = 0
+    prescreen_dropped: int = 0
+    prescreen_dropped_by_reason: Dict[str, int] = field(default_factory=dict)
+    prescreen_holdout_samples: int = 0
+    prescreen_drop_samples: int = 0
 
 
 @dataclass
@@ -1077,6 +1093,11 @@ class PipelineStats:
     orders_written_by_type: Dict[str, int] = field(default_factory=dict)
     signals_dropped_stale_by_hour: Dict[str, int] = field(default_factory=dict)
     signals_dropped_queue_full_by_hour: Dict[str, int] = field(default_factory=dict)
+    # R20-LPON: prescreen drop counters (emitted under --local-prescreen on)
+    signals_dropped_local_prescreen: int = 0
+    signals_dropped_local_prescreen_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_local_prescreen_by_reason: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_local_prescreen_by_hour: Dict[str, int] = field(default_factory=dict)
 
 
 class BlockLocalTimeTable:
@@ -1487,31 +1508,30 @@ class SignalPipeline:
         # (the default) with --local-prescreen off never touches this, so its
         # behavior/cost is unchanged.
         #
-        # R20-LPAUDIT: --local-prescreen audit also needs it. In audit mode the
-        # window refresh age is config.local_state_refresh_seconds (default
-        # 1800); in every other mode it is the pre-existing
-        # config.local_state_refresh_interval_seconds (default 300, UNCHANGED).
+        # R20-LPAUDIT / R20-LPON: local prescreen modes ("off" | "audit" | "on")
         self._audit_mode = config.local_prescreen == "audit"
+        self._on_mode = config.local_prescreen == "on"
+        self._prescreen_rng = random.Random(config.prescreen_seed)
         self.local_state_store: Optional[LocalStateStore] = (
             LocalStateStore(
                 refresh_interval_seconds=(
-                    config.local_state_refresh_seconds if self._audit_mode
+                    config.local_state_refresh_seconds if (self._audit_mode or self._on_mode)
                     else config.local_state_refresh_interval_seconds
                 ),
                 half_width_words=config.local_state_half_width_words,
             )
-            if (config.quote_mode != "rpc" or self._audit_mode) else None
+            if (config.quote_mode != "rpc" or self._audit_mode or self._on_mode) else None
         )
-        if self.local_state_store is not None and self._audit_mode:
+        if self.local_state_store is not None and (self._audit_mode or self._on_mode):
             self.local_state_store.strict_pinned = True
         self._jitter_rng = random.Random()  # injectable for tests
 
-        # R20-LPAUDIT: prescreen counters live OUTSIDE PipelineStats so that
+        # R20-LPAUDIT / R20-LPON: prescreen counters live OUTSIDE PipelineStats so that
         # every stats/summary/snapshot of a non-audit run is byte-identical to
-        # before; they are emitted (summary["local_prescreen"]) only in audit
-        # mode.
+        # before; they are emitted (summary["local_prescreen"]) in audit and on
+        # modes.
         self.prescreen_stats = LocalPrescreenStats()
-        # Background window bootstrap (audit mode ONLY). --quote-mode local
+        # Background window bootstrap (audit and on modes). --quote-mode local
         # keeps its original synchronous, cu_budget-gated _ensure_local_window.
         self._bootstrap_queue: Optional[queue.Queue] = None
         self._bootstrap_results: Optional[queue.Queue] = None
@@ -1528,7 +1548,7 @@ class SignalPipeline:
         self._audit_bucket_count = 0
         self._audit_bucket_cpu_ms = 0.0
         self._audit_bucket_sec_cpu = -1
-        if self.local_state_store is not None and self._audit_mode:
+        if self.local_state_store is not None and (self._audit_mode or self._on_mode):
             self._bootstrap_queue = queue.Queue()
             self._bootstrap_results = queue.Queue()
             for i in range(max(1, int(config.local_bootstrap_workers))):
@@ -1540,7 +1560,7 @@ class SignalPipeline:
 
         self._local_audit_writer: Optional[Any] = None
         self._final_audit_writer_stats: Optional[Dict[str, Any]] = None
-        if self._audit_mode and config.local_audit_path is not None:
+        if (self._audit_mode or self._on_mode) and config.local_audit_path is not None:
             from tools.shadow.local_audit import LocalAuditWriter
             self._local_audit_writer = LocalAuditWriter(
                 out_path=config.local_audit_path,
@@ -1844,6 +1864,12 @@ class SignalPipeline:
         stats_dict = asdict(self.stats)
         # R20-LOOPSTALL: bounded ring -> plain list, same key/shape as before.
         stats_dict["quote_queue_depth_samples"] = list(self.stats.quote_queue_depth_samples)
+        if self.config.local_prescreen in ("off", "audit"):
+            # R20-LPON: preserve byte-for-byte pre-change PipelineStats shape for off and audit modes
+            stats_dict.pop("signals_dropped_local_prescreen", None)
+            stats_dict.pop("signals_dropped_local_prescreen_by_type", None)
+            stats_dict.pop("signals_dropped_local_prescreen_by_reason", None)
+            stats_dict.pop("signals_dropped_local_prescreen_by_hour", None)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
@@ -1860,7 +1886,7 @@ class SignalPipeline:
             "open_closing_watches_at_write_time": len(self.closing_watches),
             "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
-        if self._audit_mode:
+        if self._audit_mode or self._on_mode:
             try:
                 summary["local_prescreen"] = self._local_prescreen_summary()
             except Exception:  # diagnostics only
@@ -3351,6 +3377,52 @@ class SignalPipeline:
                 )
                 return None
 
+            local_prescreen_data: Optional[Dict[str, Any]] = None
+            if self._on_mode:
+                # R20-LPON: prescreen locally before enqueueing or quoting
+                local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
+                is_hooked = bool(
+                    (meta_cheap.get("is_v4") and v4_hooks_nonzero(meta_cheap))
+                    or (meta_expensive.get("is_v4") and v4_hooks_nonzero(meta_expensive))
+                )
+                from tools.shadow.local_quote import prescreen_decide
+                decision, is_holdout, max_local_net, margin, dec_reason = prescreen_decide(
+                    res=local_prescreen_data,
+                    is_hooked=is_hooked,
+                    hooked_policy=self.config.prescreen_hooked_v4,
+                    min_net_profit_usd=self.config.min_net_profit_usd,
+                    m_abs_usd=self.config.prescreen_m_abs_usd,
+                    m_bps=self.config.prescreen_m_bps,
+                    holdout_pct=self.config.prescreen_holdout_pct,
+                    rng=self._prescreen_rng,
+                )
+                ps = self.prescreen_stats
+                if local_prescreen_data is None:
+                    # R20-LPON: skipped by CPU budget or rate limit -> untrusted_pass, counted in untrusted_pass_budget
+                    ps.untrusted_pass_budget += 1
+                if decision == "drop":
+                    self._count_prescreen_drop(
+                        signal, meta_cheap, meta_expensive, local_prescreen_data, dec_reason,
+                        lag_blocks_at_signal, lag_at_quote_gate, ru_degrade_level_at_detection,
+                    )
+                    return None
+
+                if decision == "pass":
+                    ps.prescreen_pass_positive += 1
+                elif decision == "untrusted_pass":
+                    ps.prescreen_pass_untrusted += 1
+                elif decision == "holdout":
+                    ps.prescreen_pass_holdout += 1
+                    ps.prescreen_holdout_samples += 1
+
+                if local_prescreen_data is None:
+                    local_prescreen_data = {}
+                local_prescreen_data["decision"] = decision
+                local_prescreen_data["holdout"] = is_holdout
+                local_prescreen_data["prescreen_margin_usd"] = margin
+                record_extra["local_prescreen_decision"] = decision
+                record_extra["holdout"] = is_holdout
+
             if self.config.async_quoting and self._quote_queue is not None:
                 job = _QuoteJob(
                     signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
@@ -3361,12 +3433,15 @@ class SignalPipeline:
                 )
                 job.enqueued_at_utc = time.time()  # R20-QSCHED: this task's own enqueue stamp
                 if self.config.quote_scheduler == "priority":
-                    if self._enqueue_priority(job) and self._audit_mode:
-                        # R20-LPAUDIT: estimate ONLY for a signal that really got queued
-                        # (after the stale gate and the queue-full / coalesce decision).
-                        # Safe to attach after the hand-off: only THIS (caller) thread
-                        # ever reads job.local_prescreen_data (pump_quote_results).
-                        job.local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
+                    if self._enqueue_priority(job):
+                        if self._audit_mode:
+                            # R20-LPAUDIT: estimate ONLY for a signal that really got queued
+                            # (after the stale gate and the queue-full / coalesce decision).
+                            # Safe to attach after the hand-off: only THIS (caller) thread
+                            # ever reads job.local_prescreen_data (pump_quote_results).
+                            job.local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
+                        elif self._on_mode:
+                            job.local_prescreen_data = local_prescreen_data
                     return None
                 try:
                     self._quote_queue.put_nowait(job)
@@ -3376,9 +3451,10 @@ class SignalPipeline:
                 else:
                     if self._audit_mode:
                         job.local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
+                    elif self._on_mode:
+                        job.local_prescreen_data = local_prescreen_data
                 return None  # result (if any) surfaces later via pump_quote_results()
 
-            local_prescreen_data: Optional[Dict[str, Any]] = None
             if self._audit_mode:
                 # R20-LPAUDIT: sync-quoting path -- the signal passed the stale gate and is
                 # about to be quoted inline, so it is "enqueued" by definition.
@@ -3614,6 +3690,49 @@ class SignalPipeline:
         )
         self._note_dropped_signal(signal, "stale")
 
+    def _count_prescreen_drop(
+        self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
+        local_prescreen_data: Optional[Dict[str, Any]], drop_reason: str,
+        lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int], ru_degrade_level: int,
+    ) -> None:
+        """R20-LPON: caller thread. Signal dropped by local prescreen."""
+        self.stats.signals_dropped_local_prescreen += 1
+        ps = self.prescreen_stats
+        ps.prescreen_dropped += 1
+        from tools.shadow.local_quote import prescreen_drop_bucket
+        drop_bucket = prescreen_drop_bucket(drop_reason)
+        self.stats.signals_dropped_local_prescreen_by_reason[drop_bucket] = (
+            self.stats.signals_dropped_local_prescreen_by_reason.get(drop_bucket, 0) + 1
+        )
+        ps.prescreen_dropped_by_reason[drop_bucket] = ps.prescreen_dropped_by_reason.get(drop_bucket, 0) + 1
+
+        b_drop = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.signals_dropped_local_prescreen_by_type[b_drop] = (
+            self.stats.signals_dropped_local_prescreen_by_type.get(b_drop, 0) + 1
+        )
+        hr_drop = utc_hour_key()
+        self.stats.signals_dropped_local_prescreen_by_hour[hr_drop] = (
+            self.stats.signals_dropped_local_prescreen_by_hour.get(hr_drop, 0) + 1
+        )
+
+        self._write_signal_jsonl(
+            signal, status="DROPPED_LOCAL_PRESCREEN", reason=drop_reason,
+            lag_blocks_at_signal=lag_blocks_at_signal, lag_blocks_at_quote=lag_blocks_at_quote,
+            ru_degrade_level_at_detection=ru_degrade_level,
+            local_net_usd=(local_prescreen_data.get("best_net_usd") if local_prescreen_data else None),
+        )
+        self._note_dropped_signal(signal, "local_prescreen")
+
+        # Drop sampling to local_audit.jsonl
+        drop_pct = float(self.config.prescreen_drop_sample_pct)
+        if self._local_audit_writer is not None and drop_pct > 0:
+            if self._prescreen_rng.random() * 100.0 < drop_pct:
+                ps.prescreen_drop_samples += 1
+                self._write_local_audit_drop_row(
+                    signal=signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive,
+                    local_prescreen_data=local_prescreen_data, drop_reason=drop_reason,
+                )
+
     def _enqueue_priority(self, job: "_QuoteJob") -> bool:
         """R20-QSCHED (caller thread): offer `job` to the coalescing priority
         queue and account for whichever task(s) that dropped. The
@@ -3769,7 +3888,18 @@ class SignalPipeline:
             "max_cpu_ms_per_sec": self.config.local_audit_max_cpu_ms_per_sec,
             "refresh_jitter": self.config.local_state_refresh_jitter,
             "half_width_words": self.config.local_state_half_width_words,
+            "prescreen_m_abs_usd": self.config.prescreen_m_abs_usd,
+            "prescreen_m_bps": self.config.prescreen_m_bps,
+            "prescreen_hooked_v4": self.config.prescreen_hooked_v4,
+            "prescreen_holdout_pct": self.config.prescreen_holdout_pct,
+            "prescreen_drop_sample_pct": self.config.prescreen_drop_sample_pct,
+            "prescreen_seed": self.config.prescreen_seed,
         }
+        d["mode"] = self.config.local_prescreen
+        d["signals_dropped_local_prescreen"] = self.stats.signals_dropped_local_prescreen
+        d["signals_dropped_local_prescreen_by_type"] = dict(self.stats.signals_dropped_local_prescreen_by_type)
+        d["signals_dropped_local_prescreen_by_reason"] = dict(self.stats.signals_dropped_local_prescreen_by_reason)
+        d["signals_dropped_local_prescreen_by_hour"] = dict(self.stats.signals_dropped_local_prescreen_by_hour)
         return d
 
     def _write_local_audit_row(
@@ -3905,6 +4035,73 @@ class SignalPipeline:
             "local_at_onchain_leg1_out": pt_leg1, "local_at_onchain_leg2_out": pt_leg2,
             "local_at_onchain_gross": pt_gross,
             "delta_gross_usd": delta_gross_usd, "delta_gross_bps": delta_gross_bps,
+        })
+        if self._on_mode or "decision" in ldata:
+            row["decision"] = ldata.get("decision", "pass")
+            row["holdout"] = bool(ldata.get("holdout", False))
+            row["drop_sample_pct"] = self.config.prescreen_drop_sample_pct
+        if self._local_audit_writer.write_row(row):
+            self.prescreen_stats.rows_enqueued += 1
+
+    def _write_local_audit_drop_row(
+        self,
+        signal: Any,
+        meta_cheap: Dict[str, Any],
+        meta_expensive: Dict[str, Any],
+        local_prescreen_data: Optional[Dict[str, Any]],
+        drop_reason: str,
+    ) -> None:
+        """R20-LPON: sample a dropped signal into local_audit.jsonl with decision=drop."""
+        if self._local_audit_writer is None:
+            return
+        ldata = local_prescreen_data or {}
+        signal_key = f"{signal.pool_cheap}:{signal.pool_expensive}:{signal.block_number}:"
+        venue_c = "v4" if meta_cheap.get("is_v4") else "v3" if meta_cheap.get("is_v3") else "v2"
+        venue_e = "v4" if meta_expensive.get("is_v4") else "v3" if meta_expensive.get("is_v3") else "v2"
+        is_hooked = bool(
+            (meta_cheap.get("is_v4") and v4_hooks_nonzero(meta_cheap))
+            or (meta_expensive.get("is_v4") and v4_hooks_nonzero(meta_expensive))
+        )
+        local_size_usd = ldata.get("best_size_usd")
+        row = {
+            "signal_key": signal_key,
+            "pool_cheap": signal.pool_cheap, "pool_expensive": signal.pool_expensive,
+            "pool_type": f"{venue_c}/{venue_e}", "venue_cheap": venue_c, "venue_expensive": venue_e,
+            "is_hooked": is_hooked,
+            "local_ok": bool(ldata.get("ok")), "local_reason": ldata.get("reason", ""),
+            "local_latency_ms": ldata.get("latency_ms", 0.0),
+            "estimate_cpu_ms": ldata.get("estimate_cpu_ms"),
+            "local_block_cheap": ldata.get("block_cheap"), "local_block_expensive": ldata.get("block_expensive"),
+            "onchain_block": signal.block_number,
+            "tax_status": ldata.get("tax_status", "UNKNOWN"),
+            "window_last_refresh_block_cheap": ldata.get("window_last_refresh_block_cheap"),
+            "window_last_refresh_block_expensive": ldata.get("window_last_refresh_block_expensive"),
+            "window_age_s_cheap": ldata.get("window_age_s_cheap"),
+            "window_age_s_expensive": ldata.get("window_age_s_expensive"),
+            "window_pinned_cheap": ldata.get("window_pinned_cheap"),
+            "window_pinned_expensive": ldata.get("window_pinned_expensive"),
+            "size_usd": local_size_usd,
+            "local_best_size_usd": local_size_usd, "onchain_size_usd": None,
+        }
+        for k in ("dir1_size", "dir1_size_usd", "dir1_amount_out", "dir1_gross", "dir1_gross_usd", "dir1_net_usd",
+                  "dir2_size", "dir2_size_usd", "dir2_amount_out", "dir2_gross", "dir2_gross_usd", "dir2_net_usd",
+                  "best_dir", "best_size", "best_gross", "best_gross_usd", "best_net_usd"):
+            row[f"local_{k}"] = ldata.get(k)
+        row.update({
+            "onchain_ok": False, "onchain_reason": "DROPPED_LOCAL_PRESCREEN",
+            "onchain_direction": None, "onchain_size": None,
+            "onchain_leg1_out": None, "onchain_leg2_out": None,
+            "onchain_amount_out": None, "onchain_gross": None,
+            "onchain_gross_usd": None, "onchain_net_usd": None,
+            "onchain_net_reason": drop_reason,
+            "local_at_onchain_point_ok": False, "local_at_onchain_point_reason": "NOT_QUOTED",
+            "local_at_onchain_leg1_out": None, "local_at_onchain_leg2_out": None,
+            "local_at_onchain_gross": None,
+            "delta_gross_usd": None, "delta_gross_bps": None,
+            "decision": "drop",
+            "holdout": False,
+            "drop_sample_pct": self.config.prescreen_drop_sample_pct,
+            "drop_reason": drop_reason,
         })
         if self._local_audit_writer.write_row(row):
             self.prescreen_stats.rows_enqueued += 1
@@ -4183,6 +4380,7 @@ class SignalPipeline:
             quote_queue_wait_ms=record_extra.get("quote_queue_wait_ms"),
             quote_scheduler=self.config.quote_scheduler,
             coalesced_count=record_extra.get("coalesced_count", 0),
+            local_prescreen_decision=record_extra.get("local_prescreen_decision", ""),
         )
         # R19-GOV (audit finding M3): evaluated BEFORE the order is written
         # (previously this ran after -- purely cosmetic, since nothing ever
