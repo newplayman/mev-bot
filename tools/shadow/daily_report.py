@@ -765,6 +765,16 @@ def build_report(
             "valid_ratio_ex_hook_and_grid_saturated": round(valid_ratio_ex_both, 4),
         })
 
+    from tools.shadow.gate_check import evaluate_gate2_strict_for_run
+    report["gate2_strict"] = evaluate_gate2_strict_for_run(
+        run_data,
+        submit_latency_ms=30.0,
+        registry_pools=registry_pools if pool_registry is not None else None,
+        exclude_hook_risk=bool(pool_registry is not None),
+        exclude_grid_saturated=True,
+        valid_only=True,
+    )
+
     return report
 
 
@@ -828,6 +838,26 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- fee_status != VERIFIED (UNVERIFIED bucket): {o['fee_status_unverified']}",
         f"- orders with no matching closing-verdict record: {o['unmatched_orders_no_closing_record']}",
         f"- STILL_OPEN due to a logs-feed DATA_GAP (excluded from valid samples): {o['still_open_data_gap']}",
+    ]
+
+    g2s = report.get("gate2_strict")
+    if g2s:
+        p_all_str = f"{g2s['profit_to_cost_multiple']:.4f}x" if g2s.get('profit_to_cost_multiple') is not None else "N/A"
+        p_ex5_str = f"{g2s['ex_top5_multiple']:.4f}x" if g2s.get('ex_top5_multiple') is not None else "N/A"
+        mc = g2s.get("median_check") or {}
+        cr = g2s.get("criteria_results") or {}
+        lines += [
+            "",
+            "## Gate 2 严格门槛关键指标 (G2-STRICT @ 30ms)",
+            "",
+            f"- **判定结果**: {g2s.get('verdict')}",
+            f"- **全部簇利润/成本比**: {p_all_str} (阈值 >= 3.0x: {'PASS' if cr.get('a_all_clusters_multiple_gte_3') else 'FAIL'})",
+            f"- **去Top5后利润/成本比**: {p_ex5_str} (阈值 >= 3.0x: {'PASS' if cr.get('b_ex_top5_multiple_gte_3') else 'FAIL'}) [去Top5时分子和分母同时剔除这 5 个簇]",
+            f"- **WIN 触发簇数量**: {g2s.get('win_cluster_count', 0)} / 全部簇 {g2s.get('total_clusters', 0)} (阈值 >= 30: {'PASS' if cr.get('c_win_clusters_gte_30') else 'FAIL'})",
+            f"- **中位数检查**: WIN 簇净利中位数 ${mc.get('median_win_est_net_usd', 0.0):.4f} vs 2x成本中位数 ${mc.get('required_hurdle_usd', 0.0):.4f} ({'PASS' if mc.get('passes') else 'FAIL'})",
+        ]
+
+    lines += [
         "",
         "## Caveats",
         "",

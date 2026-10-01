@@ -606,7 +606,9 @@ def check_direction_stable(
     return low_win == high_win
 
 
-def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any]) -> str:
+def render_markdown(
+    run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any], g2_strict: Optional[Dict[str, Any]] = None,
+) -> str:
     skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     lines = [
         f"# Sensitivity report: {run_dir}",
@@ -619,6 +621,23 @@ def render_markdown(run_dir: Path, run_data: Dict[str, Any], results: Dict[str, 
     ]
     if skipped:
         lines.append(f"- Skipped non-order files: {', '.join(skipped)}")
+
+    if g2_strict:
+        p_all_str = f"{g2_strict['profit_to_cost_multiple']:.4f}x" if g2_strict.get('profit_to_cost_multiple') is not None else "N/A"
+        p_ex5_str = f"{g2_strict['ex_top5_multiple']:.4f}x" if g2_strict.get('ex_top5_multiple') is not None else "N/A"
+        mc = g2_strict.get("median_check") or {}
+        cr = g2_strict.get("criteria_results") or {}
+        lines += [
+            "",
+            "## Gate 2 严格门槛关键指标 (G2-STRICT @ 30ms, 触发簇全成本口径)",
+            "",
+            f"- **判定结果**: {g2_strict.get('verdict')}",
+            f"- **全部簇利润/成本比**: {p_all_str} (阈值 >= 3.0x: {'PASS' if cr.get('a_all_clusters_multiple_gte_3') else 'FAIL'})",
+            f"- **去Top5后利润/成本比**: {p_ex5_str} (阈值 >= 3.0x: {'PASS' if cr.get('b_ex_top5_multiple_gte_3') else 'FAIL'}) [去Top5时分子和分母同时剔除这 5 个簇]",
+            f"- **WIN 触发簇数量**: {g2_strict.get('win_cluster_count', 0)} / 全部簇 {g2_strict.get('total_clusters', 0)} (阈值 >= 30: {'PASS' if cr.get('c_win_clusters_gte_30') else 'FAIL'})",
+            f"- **中位数检查**: WIN 簇净利中位数 ${mc.get('median_win_est_net_usd', 0.0):.4f} vs 2x成本中位数 ${mc.get('required_hurdle_usd', 0.0):.4f} ({'PASS' if mc.get('passes') else 'FAIL'})",
+        ]
+
     lines += [
         "",
         "## VALID samples only (dispatch §4 is_valid_sample, level 0, non-warmup -- the decision basis)",
@@ -738,33 +757,53 @@ def run_sensitivity(
         "unmatched_orders": run_data["unmatched_orders"],
         "quote_scheduler": info,
     }
+    from tools.shadow.gate_check import evaluate_gate2_strict_for_run
     if info["mixed"]:
         by_scheduler = {
             m: compute_sensitivity(filter_run_data_by_scheduler(run_data, m), submit_latencies_ms)
             for m in sorted(info["order_counts"])
         }
+        by_scheduler_g2 = {
+            m: evaluate_gate2_strict_for_run(
+                filter_run_data_by_scheduler(run_data, m), submit_latency_ms=30.0, exclude_grid_saturated=True, valid_only=True,
+            )
+            for m in sorted(info["order_counts"])
+        }
         report["submit_latency_ms_results"] = {}
         report["direction_stable_12_to_60ms"] = None
         report["by_scheduler"] = by_scheduler
+        report["gate2_strict"] = {
+            "standard": "G2-STRICT",
+            "verdict": "UNKNOWN",
+            "note": "UNKNOWN: mixed quote_scheduler modes; G2-STRICT cannot be pooled.",
+            "by_scheduler": by_scheduler_g2,
+        }
         return report, run_data
     results = compute_sensitivity(run_data, submit_latencies_ms)
     report["submit_latency_ms_results"] = results
     report["direction_stable_12_to_60ms"] = check_direction_stable(results)
+    report["gate2_strict"] = evaluate_gate2_strict_for_run(
+        run_data,
+        submit_latency_ms=30.0,
+        exclude_grid_saturated=True,
+        valid_only=True,
+    )
     return report, run_data
 
 
 def render_markdown_for_report(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
     info = report["quote_scheduler"]
     if not info["mixed"]:
-        return render_markdown(run_dir, run_data, report["submit_latency_ms_results"])
+        return render_markdown(run_dir, run_data, report["submit_latency_ms_results"], g2_strict=report.get("gate2_strict"))
     parts = [
         f"# Sensitivity report: {run_dir}", "",
         f"**WARNING: {info['warning']}**", "",
     ]
+    by_g2 = (report.get("gate2_strict") or {}).get("by_scheduler", {})
     for mode, results in report["by_scheduler"].items():
         parts.append(f"# ===== quote_scheduler = {mode} (separate section; do not add to another mode's numbers) =====")
         parts.append("")
-        parts.append(render_markdown(run_dir, filter_run_data_by_scheduler(run_data, mode), results))
+        parts.append(render_markdown(run_dir, filter_run_data_by_scheduler(run_data, mode), results, g2_strict=by_g2.get(mode)))
     return "\n".join(parts)
 
 

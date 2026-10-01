@@ -473,3 +473,243 @@ def test_scenario_7_insufficient_data_yields_insufficient():
     g2 = evaluate_gate2([sess])
     assert g2["verdict"] == "INSUFFICIENT"
     assert "INSUFFICIENT data" in g2["note"]
+
+
+# ============================================================================
+# Mutation Tests: Kill 7 Specific Potential Mutations (R20-G2STRICT)
+# ============================================================================
+
+def test_mutation_a_rep_order_takes_max_est_net():
+    """a. 代表单取的是 est_net 最大的那单（构造一个簇：最大单 WIN、最小单 LOSE，取错代表单时判定会翻转）"""
+    block_records = [(100, 100.0), (101, 100.05), (102, 100.1)]
+    ord1 = _make_order(
+        target_block=100,
+        pool_cheap="0xtrig", pool_expensive="0xopp1",
+        detected_at_utc=100.0, quote_completed_at_utc=100.0,
+        est_net_profit_usd=50.0, gas_cost_usd=1.0,
+    )
+    ord1["signal_log_index"] = 1
+    ord1["pool_state_cheap_pre_quote"] = {"pool": "0xtrig", "log_index": 1}
+    cls1 = _make_closing(target_block=100, pool_cheap="0xtrig", pool_expensive="0xopp1", closing_block_number=102)
+
+    ord2 = _make_order(
+        target_block=100,
+        pool_cheap="0xtrig", pool_expensive="0xopp2",
+        detected_at_utc=100.0, quote_completed_at_utc=100.0,
+        est_net_profit_usd=5.0, gas_cost_usd=1.0,
+    )
+    ord2["signal_log_index"] = 1
+    ord2["pool_state_cheap_pre_quote"] = {"pool": "0xtrig", "log_index": 1}
+    cls2 = _make_closing(target_block=100, pool_cheap="0xtrig", pool_expensive="0xopp2", closing_block_number=100)
+
+    run_data = _make_run_data([(ord1, cls1), (ord2, cls2)], block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    assert gi["total_clusters"] == 1
+    rec = gi["cluster_records"][0]
+    assert rec["verdict"] == "WIN"
+    assert rec["is_win"] is True
+    assert rec["est_net_usd"] == 50.0
+    assert gi["win_cluster_count"] == 1
+    assert gi["win_profit_total_usd"] == 50.0
+
+
+def test_mutation_b_denominator_includes_lose_and_tie_cluster_costs():
+    """b. 分母包含 LOSE 和 TIE 簇的成本（分母只算 WIN 簇时比值会不同）"""
+    block_records = [(100, 100.0), (101, 100.05), (102, 100.1)]
+    # Cluster 1: WIN, gas = 2.0, est_net = 30.0 (closing = 102)
+    ord1 = _make_order(target_block=100, pool_cheap="0xp1", pool_expensive="0xe1", est_net_profit_usd=30.0, gas_cost_usd=2.0)
+    cls1 = _make_closing(target_block=100, pool_cheap="0xp1", pool_expensive="0xe1", closing_block_number=102)
+    # Cluster 2: LOSE, gas = 3.0, est_net = 0.0 (closing = 100)
+    ord2 = _make_order(target_block=100, pool_cheap="0xp2", pool_expensive="0xe2", est_net_profit_usd=0.0, gas_cost_usd=3.0)
+    cls2 = _make_closing(target_block=100, pool_cheap="0xp2", pool_expensive="0xe2", closing_block_number=100)
+    # Cluster 3: TIE, gas = 5.0, est_net = 0.0 (closing = 101 == submit_block)
+    ord3 = _make_order(target_block=100, pool_cheap="0xp3", pool_expensive="0xe3", est_net_profit_usd=0.0, gas_cost_usd=5.0)
+    cls3 = _make_closing(target_block=100, pool_cheap="0xp3", pool_expensive="0xe3", closing_block_number=101)
+
+    run_data = _make_run_data([(ord1, cls1), (ord2, cls2), (ord3, cls3)], block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    assert gi["total_clusters"] == 3
+    assert gi["win_cluster_count"] == 1
+    assert gi["win_profit_total_usd"] == 30.0
+    # Must include LOSE (3.0) and TIE (5.0) in total_cost_usd: 2.0 + 3.0 + 5.0 = 10.0
+    assert gi["total_cost_usd"] == 10.0
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    assert eval_res["total_cost_usd"] == 10.0
+    assert eval_res["profit_to_cost_multiple"] == 3.0
+
+
+def test_mutation_c_includes_tax_cost_usd():
+    """c. 计入 tax_cost_usd（单独构造，去掉 tax 后比值变化）"""
+    block_records = [(100, 100.0), (101, 100.05), (102, 100.1)]
+    ord1 = _make_order(
+        target_block=100,
+        est_net_profit_usd=30.0,
+        gas_cost_usd=5.0,
+        l1_fee_usd=0.0,
+        tax_cost_usd=5.0,
+    )
+    cls1 = _make_closing(target_block=100, closing_block_number=102)
+
+    run_data = _make_run_data([(ord1, cls1)], block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    rec = gi["cluster_records"][0]
+    assert rec["tax_cost_usd"] == 5.0
+    assert rec["total_cost_usd"] == 10.0
+    assert gi["total_cost_usd"] == 10.0
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    assert eval_res["total_cost_usd"] == 10.0
+    assert eval_res["profit_to_cost_multiple"] == 3.0
+
+
+def test_mutation_d_includes_l1_fee_usd():
+    """d. 计入 l1_fee_usd（单独构造，去掉 l1_fee 后比值变化）"""
+    block_records = [(100, 100.0), (101, 100.05), (102, 100.1)]
+    ord1 = _make_order(
+        target_block=100,
+        est_net_profit_usd=30.0,
+        gas_cost_usd=6.0,
+        l1_fee_usd=4.0,
+        tax_cost_usd=0.0,
+    )
+    cls1 = _make_closing(target_block=100, closing_block_number=102)
+
+    run_data = _make_run_data([(ord1, cls1)], block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    rec = gi["cluster_records"][0]
+    assert rec["l1_fee_usd"] == 4.0
+    assert rec["total_cost_usd"] == 10.0
+    assert gi["total_cost_usd"] == 10.0
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    assert eval_res["total_cost_usd"] == 10.0
+    assert eval_res["profit_to_cost_multiple"] == 3.0
+
+
+def test_mutation_e_median_cost_is_all_clusters_not_win_only():
+    """e. 中位成本是全部簇的中位，而不是 WIN 簇的中位"""
+    block_records = []
+    joined = []
+    # 30 WIN clusters: profit = 10.0, cost = 1.0 (win median profit = 10.0, win median cost = 1.0)
+    for i in range(30):
+        target_blk = 1000 + i * 10
+        block_records.append((target_blk, float(target_blk)))
+        block_records.append((target_blk + 1, float(target_blk) + 0.1))
+        block_records.append((target_blk + 2, float(target_blk) + 0.2))
+        ord_ = _make_order(
+            target_block=target_blk,
+            detected_at_utc=float(target_blk),
+            quote_completed_at_utc=float(target_blk),
+            pool_cheap=f"0xwin_c_{i}", pool_expensive=f"0xwin_e_{i}",
+            est_net_profit_usd=10.0, gas_cost_usd=1.0,
+        )
+        cls_ = _make_closing(target_block=target_blk, pool_cheap=f"0xwin_c_{i}", pool_expensive=f"0xwin_e_{i}", closing_block_number=target_blk + 2)
+        joined.append((ord_, cls_))
+
+    # 31 LOSE clusters: profit = 0.0, cost = 100.0 (pulls all-cluster median cost to 100.0)
+    for i in range(31):
+        target_blk = 2000 + i * 10
+        block_records.append((target_blk, float(target_blk)))
+        block_records.append((target_blk + 1, float(target_blk) + 0.1))
+        ord_ = _make_order(
+            target_block=target_blk,
+            detected_at_utc=float(target_blk),
+            quote_completed_at_utc=float(target_blk),
+            pool_cheap=f"0xlose_c_{i}", pool_expensive=f"0xlose_e_{i}",
+            est_net_profit_usd=0.0, gas_cost_usd=100.0,
+        )
+        cls_ = _make_closing(target_block=target_blk, pool_cheap=f"0xlose_c_{i}", pool_expensive=f"0xlose_e_{i}", closing_block_number=target_blk)
+        joined.append((ord_, cls_))
+
+    run_data = _make_run_data(joined, block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    mc = eval_res["median_check"]
+    # All clusters median cost is 100.0, hurdle is 200.0. WIN median net is 10.0 -> FAILS check_d
+    assert eval_res["win_cluster_count"] == 30
+    assert mc["median_cluster_cost_usd"] == 100.0
+    assert mc["required_hurdle_usd"] == 200.0
+    assert mc["passes"] is False
+    assert eval_res["criteria_results"]["d_median_win_gte_2x_median_cost"] is False
+
+
+def test_mutation_f_rejudges_at_30ms_not_12ms_or_closing_verdict():
+    """f. 用 30ms 重判（构造一个 12ms 下 WIN、30ms 下 LOSE 的订单）"""
+    # Block 100: arrival 100.000
+    # Block 101: arrival 100.020
+    # Block 102: arrival 100.025
+    # Block 103: arrival 100.040
+    # At 12ms: planned_submit = 100.012 <= 100.020 -> submit block 101. closing 102 > 101 -> WIN
+    # At 30ms: planned_submit = 100.030 <= 100.040 -> submit block 103. closing 102 < 103 -> LOSE
+    block_records = [
+        (100, 100.000),
+        (101, 100.020),
+        (102, 100.025),
+        (103, 100.040),
+    ]
+    ord1 = _make_order(
+        target_block=100,
+        detected_at_utc=100.0,
+        quote_completed_at_utc=100.0,
+        est_net_profit_usd=25.0,
+        gas_cost_usd=1.0,
+    )
+    # Closing verdict recorded in live log as WIN (e.g. under 12ms)
+    cls1 = _make_closing(target_block=100, closing_block_number=102, verdict="WIN")
+
+    run_data = _make_run_data([(ord1, cls1)], block_records)
+
+    # Under 30ms rejudgment, MUST be LOSE
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+    rec = gi["cluster_records"][0]
+    assert rec["verdict"] == "LOSE"
+    assert rec["is_win"] is False
+    assert gi["win_cluster_count"] == 0
+    assert gi["win_profit_total_usd"] == 0.0
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    assert eval_res["win_cluster_count"] == 0
+    assert eval_res["criteria_results"]["c_win_clusters_gte_30"] is False
+    assert eval_res["verdict"] == "FAIL"
+
+
+def test_mutation_g_tie_is_not_counted_as_win():
+    """g. TIE 不算 WIN"""
+    block_records = [(100, 100.000), (101, 100.050)]
+    ord1 = _make_order(
+        target_block=100,
+        detected_at_utc=100.0,
+        quote_completed_at_utc=100.0,
+        est_net_profit_usd=100.0,
+        gas_cost_usd=1.0,
+    )
+    # closing_block 101 == estimated_submit_block 101 -> TIE
+    cls1 = _make_closing(target_block=100, closing_block_number=101, verdict="TIE")
+
+    run_data = _make_run_data([(ord1, cls1)], block_records)
+    gi = compute_gate2_strict_inputs(run_data, submit_latency_ms=30.0)
+
+    rec = gi["cluster_records"][0]
+    assert rec["verdict"] == "TIE"
+    assert rec["is_win"] is False
+    assert gi["win_cluster_count"] == 0
+    assert gi["win_profit_total_usd"] == 0.0
+
+    eval_res = evaluate_gate2([{"session_dir": "s1", "complete": True, "gate2_strict_inputs": gi}])
+    assert eval_res["win_cluster_count"] == 0
+    assert eval_res["total_win_profit_usd"] == 0.0
+    assert eval_res["criteria_results"]["a_all_clusters_multiple_gte_3"] is False
+    assert eval_res["criteria_results"]["c_win_clusters_gte_30"] is False
+
+
+
+
+
+
+

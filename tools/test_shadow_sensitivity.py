@@ -379,3 +379,49 @@ def test_compute_sensitivity_excludes_warmup_orders_from_level0_headline():
     assert r["per_event_warmup"].get("WIN", 0) == 1
     # The fully-pooled "_all" view is unchanged -- still includes both.
     assert r["per_order_all"] == {"WIN": 2, "LOSE": 0, "TIE": 0, "STILL_OPEN": 0, "INDETERMINATE": 0, "UNMATCHED": 0}
+
+
+def test_sensitivity_includes_gate2_strict_metrics(tmp_path: Path):
+    """R20-G2STRICT: sensitivity report must include G2-STRICT key metrics and markdown."""
+    from tools.shadow.sensitivity import run_sensitivity, render_markdown_for_report
+    session_dir = tmp_path / "sens_g2_strict"
+    session_dir.mkdir()
+    order = {
+        "schema_version": "r16-shadow0/1.0",
+        "target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2",
+        "venue_cheap": "v2", "venue_expensive": "v2",
+        "detected_at_utc": 10.0, "quote_completed_at_utc": 10.0,
+        "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+        "ru_degrade_level_at_detection": 0, "warmup": False,
+        "est_net_profit_usd": 20.0, "gas_cost_usd": 2.0, "gas_source": "test",
+    }
+    closing = {"target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2", "detected_at_utc": 10.0, "verdict": "WIN", "closing_block_number": 102}
+    (session_dir / "shadow_orders.jsonl").write_text(json.dumps(order) + "\n", encoding="utf-8")
+    (session_dir / "shadow_orders.live_reconcile.jsonl").write_text(json.dumps(closing) + "\n", encoding="utf-8")
+    (session_dir / "block_arrivals.jsonl").write_text(
+        json.dumps({"block_number": 100, "source": "block_clock", "arrival_utc": 10.0}) + "\n"
+        + json.dumps({"block_number": 101, "source": "block_clock", "arrival_utc": 10.1}) + "\n"
+        + json.dumps({"block_number": 102, "source": "block_clock", "arrival_utc": 10.2}) + "\n",
+        encoding="utf-8",
+    )
+    (session_dir / "run_summary.json").write_text(json.dumps({"stats": {}, "quote_scheduler": "fifo"}), encoding="utf-8")
+
+    report, run_data = run_sensitivity(session_dir, (30.0,))
+    assert "gate2_strict" in report
+    g2 = report["gate2_strict"]
+    assert g2["standard"] == "G2-STRICT"
+    assert "profit_to_cost_multiple" in g2
+    assert "ex_top5_multiple" in g2
+    assert "win_cluster_count" in g2
+    assert "median_check" in g2
+    assert "verdict" in g2
+    assert g2["win_cluster_count"] == 1
+    assert g2["profit_to_cost_multiple"] == 10.0
+
+    md = render_markdown_for_report(session_dir, run_data, report)
+    assert "Gate 2 严格门槛关键指标 (G2-STRICT @ 30ms" in md
+    assert "全部簇利润/成本比" in md
+    assert "去Top5后利润/成本比" in md
+    assert "WIN 触发簇数量" in md
+    assert "中位数检查" in md
+

@@ -733,6 +733,194 @@ def _evaluate_gate2_legacy(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     return res
 
 
+def evaluate_cluster_records(
+    all_clusters: List[Dict[str, Any]],
+    cost_multiplier: float = 1.0,
+    missing_gas: bool = False,
+    missing_gas_count: int = 0,
+    total_valid_orders_in_scope: int = 0,
+) -> Dict[str, Any]:
+    win_clusters = [c for c in all_clusters if c.get("is_win")]
+    win_cluster_count = len(win_clusters)
+    win_profit_total_usd = sum(float(c.get("est_net_usd") or 0.0) for c in win_clusters)
+    total_cost_usd = sum(float(c.get("total_cost_usd") or 0.0) for c in all_clusters)
+
+    win_clusters_sorted = sorted(win_clusters, key=lambda c: float(c.get("est_net_usd") or 0.0), reverse=True)
+    top5 = win_clusters_sorted[:GATE2_STRICT_TOP_N]
+    top5_ids = {id(c) for c in top5}
+    non_top5_clusters = [c for c in all_clusters if id(c) not in top5_ids]
+    top5_profit = sum(float(c.get("est_net_usd") or 0.0) for c in top5)
+    top5_cost = sum(float(c.get("total_cost_usd") or 0.0) for c in top5)
+    win_profit_ex_top5_usd = win_profit_total_usd - top5_profit
+    total_cost_ex_top5_usd = total_cost_usd - top5_cost
+
+    # UNKNOWN checks
+    if missing_gas:
+        verdict = "UNKNOWN"
+        cnt = missing_gas_count
+        note = (
+            f"{cnt} in-scope item(s), across one or more sessions, have no "
+            "gas-cost provenance on the member used for their gas figure (empty gas_source) -- gate 2 cannot "
+            "be judged, never defaults to PASS."
+        )
+        profit_to_cost_multiple = (win_profit_total_usd / total_cost_usd) if total_cost_usd > 0 else None
+        ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+    # INSUFFICIENT checks
+    elif len(all_clusters) == 0 or (total_valid_orders_in_scope == 0 and len(all_clusters) == 0):
+        verdict = "INSUFFICIENT"
+        note = "INSUFFICIENT data: zero valid trigger clusters in scope across complete sessions."
+        profit_to_cost_multiple = ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+    elif total_cost_usd <= 0:
+        verdict = "INSUFFICIENT"
+        note = f"INSUFFICIENT data: total cluster cost is ${total_cost_usd} (<=0), ratio undefined."
+        profit_to_cost_multiple = ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+    else:
+        # Full evaluation
+        profit_to_cost_multiple = win_profit_total_usd / total_cost_usd
+        check_a = bool(profit_to_cost_multiple >= GATE2_STRICT_MIN_MULTIPLE)
+
+        ex_top5_multiple = (win_profit_ex_top5_usd / total_cost_ex_top5_usd) if total_cost_ex_top5_usd > 0 else 0.0
+        check_b = bool(ex_top5_multiple >= GATE2_STRICT_MIN_EX_TOP5_MULTIPLE)
+
+        check_c = bool(win_cluster_count >= GATE2_STRICT_MIN_WIN_CLUSTERS)
+
+        median_win_est_net = statistics.median([float(c.get("est_net_usd") or 0.0) for c in win_clusters]) if win_clusters else 0.0
+        median_cluster_cost = statistics.median([float(c.get("total_cost_usd") or 0.0) for c in all_clusters])
+        median_cost_hurdle = GATE2_STRICT_MEDIAN_MULTIPLE_HURDLE * median_cluster_cost
+        check_d = bool(median_win_est_net >= median_cost_hurdle)
+
+        passes_all = check_a and check_b and check_c and check_d
+        verdict = "PASS" if passes_all else "FAIL"
+
+        note = (
+            f"G2-STRICT: [a] 全部簇比值 {profit_to_cost_multiple:.4f}x (>=3.0: {check_a}); "
+            f"[b] 去Top5后比值 {ex_top5_multiple:.4f}x (>=3.0: {check_b}); "
+            f"[c] WIN簇数 {win_cluster_count}/{len(all_clusters)} (>=30: {check_c}); "
+            f"[d] 中位数 WIN ${median_win_est_net:.4f} vs 2x成本 ${median_cost_hurdle:.4f} (达标: {check_d})"
+        )
+
+    # Cost sensitivity (gas scaled only: gas * mult + l1_fee + tax_cost)
+    cost_sensitivity = {}
+    for mult_label, mult_factor in (("1x", 1.0), ("2x", 2.0), ("5x", 5.0)):
+        eff_mult = cost_multiplier * mult_factor
+        eff_total_cost = sum(
+            float(c.get("gas_cost_usd") or 0.0) * eff_mult
+            + float(c.get("l1_fee_usd") or 0.0)
+            + float(c.get("tax_cost_usd") or 0.0)
+            for c in all_clusters
+        )
+        eff_ex5_cost = sum(
+            float(c.get("gas_cost_usd") or 0.0) * eff_mult
+            + float(c.get("l1_fee_usd") or 0.0)
+            + float(c.get("tax_cost_usd") or 0.0)
+            for c in non_top5_clusters
+        )
+        eff_ratio = (win_profit_total_usd / eff_total_cost) if eff_total_cost > 0 else None
+        eff_ex5_ratio = (win_profit_ex_top5_usd / eff_ex5_cost) if eff_ex5_cost > 0 else 0.0
+
+        if missing_gas or len(all_clusters) == 0 or eff_total_cost <= 0:
+            passes_eff = False
+            verdict_eff = verdict
+        else:
+            eff_costs = [
+                float(c.get("gas_cost_usd") or 0.0) * eff_mult
+                + float(c.get("l1_fee_usd") or 0.0)
+                + float(c.get("tax_cost_usd") or 0.0)
+                for c in all_clusters
+            ]
+            eff_med_cost = statistics.median(eff_costs) if eff_costs else 0.0
+            eff_hurdle = GATE2_STRICT_MEDIAN_MULTIPLE_HURDLE * eff_med_cost
+            chk_a = bool(eff_ratio is not None and eff_ratio >= GATE2_STRICT_MIN_MULTIPLE)
+            chk_b = bool(eff_ex5_ratio >= GATE2_STRICT_MIN_EX_TOP5_MULTIPLE)
+            chk_c = bool(win_cluster_count >= GATE2_STRICT_MIN_WIN_CLUSTERS)
+            chk_d = bool(median_win_est_net >= eff_hurdle)
+            passes_eff = chk_a and chk_b and chk_c and chk_d
+            verdict_eff = "PASS" if passes_eff else "FAIL"
+
+        cost_sensitivity[mult_label] = {
+            "multiplier": round(eff_mult, 4),
+            "total_cost_usd": round(eff_total_cost, 6),
+            "profit_to_cost_multiple": round(eff_ratio, 4) if eff_ratio is not None else None,
+            "ex_top5_multiple": round(eff_ex5_ratio, 4) if eff_ratio is not None else None,
+            "passes": passes_eff,
+            "verdict": verdict_eff,
+        }
+
+    return {
+        "standard": "G2-STRICT",
+        "verdict": verdict,
+        "profit_to_cost_multiple": round(profit_to_cost_multiple, 4) if profit_to_cost_multiple is not None else None,
+        "ex_top5_multiple": round(ex_top5_multiple, 4) if ex_top5_multiple is not None else None,
+        "win_cluster_count": win_cluster_count,
+        "total_clusters": len(all_clusters),
+        "total_win_profit_usd": round(win_profit_total_usd, 6),
+        "total_cost_usd": round(total_cost_usd, 6),
+        "ex_top5": {
+            "top5_clusters_profit_usd": round(top5_profit, 6),
+            "top5_clusters_cost_usd": round(top5_cost, 6),
+            "win_profit_ex_top5_usd": round(win_profit_ex_top5_usd, 6),
+            "total_cost_ex_top5_usd": round(total_cost_ex_top5_usd, 6),
+            "profit_to_cost_multiple_ex_top5": round(ex_top5_multiple, 4) if ex_top5_multiple is not None else None,
+            "passes": check_b,
+        },
+        "median_check": {
+            "median_win_est_net_usd": round(median_win_est_net, 6),
+            "median_cluster_cost_usd": round(median_cluster_cost, 6),
+            "required_hurdle_usd": round(median_cost_hurdle, 6),
+            "ratio_to_cost_median": round(median_win_est_net / median_cluster_cost, 4) if median_cluster_cost > 0 else None,
+            "passes": check_d,
+        },
+        "criteria_results": {
+            "a_all_clusters_multiple_gte_3": check_a,
+            "b_ex_top5_multiple_gte_3": check_b,
+            "c_win_clusters_gte_30": check_c,
+            "d_median_win_gte_2x_median_cost": check_d,
+        },
+        "cost_sensitivity": cost_sensitivity,
+        "note": note,
+    }
+
+
+def evaluate_gate2_strict_for_run(
+    run_data: Dict[str, Any],
+    submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS,
+    cost_multiplier: float = 1.0,
+    registry_pools: Optional[Dict[str, Any]] = None,
+    exclude_hook_risk: bool = False,
+    exclude_grid_saturated: bool = True,
+    valid_only: bool = True,
+) -> Dict[str, Any]:
+    """Single-run evaluator for G2-STRICT metrics, reused across tools."""
+    strict_inputs = compute_gate2_strict_inputs(
+        run_data,
+        submit_latency_ms=submit_latency_ms,
+        cost_multiplier=cost_multiplier,
+        registry_pools=registry_pools,
+        exclude_hook_risk=exclude_hook_risk,
+        exclude_grid_saturated=exclude_grid_saturated,
+        valid_only=valid_only,
+    )
+    missing_gas = not strict_inputs.get("gas_data_available", True)
+    missing_cnt = len(strict_inputs.get("missing_gas_provenance_clusters", []))
+    res = evaluate_cluster_records(
+        strict_inputs["cluster_records"],
+        cost_multiplier=cost_multiplier,
+        missing_gas=missing_gas,
+        missing_gas_count=missing_cnt,
+        total_valid_orders_in_scope=strict_inputs.get("orders_in_scope", 0),
+    )
+    res["submit_latency_ms"] = submit_latency_ms
+    res["cost_multiplier"] = cost_multiplier
+    res["valid_orders_in_scope"] = strict_inputs.get("orders_in_scope", 0)
+    return res
+
+
 def evaluate_gate2(sessions: List[Dict[str, Any]], cost_multiplier: float = 1.0) -> Dict[str, Any]:
     """R20-G2STRICT: Gate 2 strict multi-session evaluation (approved 2026-10-01).
     Decides on trigger clusters:
@@ -770,8 +958,6 @@ def evaluate_gate2(sessions: List[Dict[str, Any]], cost_multiplier: float = 1.0)
     total_all_win_events = 0
     total_all_win_profit_usd = 0.0
     total_all_gas_cost_usd = 0.0
-    total_ex_hook_win_events = 0
-    total_ex_hook_win_profit_usd = 0.0
     total_ex_hook_win_events = 0
     total_ex_hook_win_profit_usd = 0.0
     total_ex_hook_gas_cost_usd = 0.0
@@ -841,74 +1027,19 @@ def evaluate_gate2(sessions: List[Dict[str, Any]], cost_multiplier: float = 1.0)
 
         per_session.append(sess_entry)
 
-    win_clusters = [c for c in all_clusters if c["is_win"]]
-    win_cluster_count = len(win_clusters)
-    win_profit_total_usd = sum(c["est_net_usd"] for c in win_clusters)
-    total_cost_usd = sum(c["total_cost_usd"] for c in all_clusters)
+    missing_gas = len(missing_gas_provenance_clusters) > 0 or len(missing_gas_events) > 0
+    cnt = max(len(missing_gas_provenance_clusters), len(missing_gas_events))
+    eval_res = evaluate_cluster_records(
+        all_clusters,
+        cost_multiplier=cost_multiplier,
+        missing_gas=missing_gas,
+        missing_gas_count=cnt,
+        total_valid_orders_in_scope=total_valid_orders_in_scope,
+    )
 
-    # UNKNOWN checks
-    if len(missing_gas_provenance_clusters) > 0 or len(missing_gas_events) > 0:
-        verdict = "UNKNOWN"
-        cnt = max(len(missing_gas_provenance_clusters), len(missing_gas_events))
-        note = (
-            f"{cnt} in-scope item(s), across one or more sessions, have no "
-            "gas-cost provenance on the member used for their gas figure (empty gas_source) -- gate 2 cannot "
-            "be judged, never defaults to PASS."
-        )
-        profit_to_cost_multiple = (win_profit_total_usd / total_cost_usd) if total_cost_usd > 0 else None
-        ex_top5_multiple = None
-        check_a = check_b = check_c = check_d = False
-        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
-        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
-    # INSUFFICIENT checks
-    elif len(all_clusters) == 0 or total_valid_orders_in_scope == 0:
-        verdict = "INSUFFICIENT"
-        note = "INSUFFICIENT data: zero valid trigger clusters in scope across complete sessions."
-        profit_to_cost_multiple = ex_top5_multiple = None
-        check_a = check_b = check_c = check_d = False
-        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
-        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
-    elif total_cost_usd <= 0:
-        verdict = "INSUFFICIENT"
-        note = f"INSUFFICIENT data: total cluster cost is ${total_cost_usd} (<=0), ratio undefined."
-        profit_to_cost_multiple = ex_top5_multiple = None
-        check_a = check_b = check_c = check_d = False
-        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
-        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
-    else:
-        # Full evaluation
-        profit_to_cost_multiple = win_profit_total_usd / total_cost_usd
-        check_a = bool(profit_to_cost_multiple >= GATE2_STRICT_MIN_MULTIPLE)
-
-        win_clusters_sorted = sorted(win_clusters, key=lambda c: c["est_net_usd"], reverse=True)
-        top5 = win_clusters_sorted[:GATE2_STRICT_TOP_N]
-        top5_profit = sum(c["est_net_usd"] for c in top5)
-        top5_cost = sum(c["total_cost_usd"] for c in top5)
-        win_profit_ex_top5_usd = win_profit_total_usd - top5_profit
-        total_cost_ex_top5_usd = total_cost_usd - top5_cost
-        ex_top5_multiple = (win_profit_ex_top5_usd / total_cost_ex_top5_usd) if total_cost_ex_top5_usd > 0 else 0.0
-        check_b = bool(ex_top5_multiple >= GATE2_STRICT_MIN_EX_TOP5_MULTIPLE)
-
-        check_c = bool(win_cluster_count >= GATE2_STRICT_MIN_WIN_CLUSTERS)
-
-        median_win_est_net = statistics.median([c["est_net_usd"] for c in win_clusters]) if win_clusters else 0.0
-        median_cluster_cost = statistics.median([c["total_cost_usd"] for c in all_clusters])
-        median_cost_hurdle = GATE2_STRICT_MEDIAN_MULTIPLE_HURDLE * median_cluster_cost
-        check_d = bool(median_win_est_net >= median_cost_hurdle)
-
-        passes_all = check_a and check_b and check_c and check_d
-        verdict = "PASS" if passes_all else "FAIL"
-
-        note = (
-            f"G2-STRICT: [a] 全部簇比值 {profit_to_cost_multiple:.4f}x (>=3.0: {check_a}); "
-            f"[b] 去Top5后比值 {ex_top5_multiple:.4f}x (>=3.0: {check_b}); "
-            f"[c] WIN簇数 {win_cluster_count}/{len(all_clusters)} (>=30: {check_c}); "
-            f"[d] 中位数 WIN ${median_win_est_net:.4f} vs 2x成本 ${median_cost_hurdle:.4f} (达标: {check_d}) | "
-            f"旧口径参考(不作判定): {legacy_ref_win_profit / legacy_ref_gas_cost:.4f}x ({legacy_ref_win_events} WIN events)"
-            if legacy_ref_gas_cost > 0 else
-            f"G2-STRICT: [a] {profit_to_cost_multiple:.4f}x; [b] {ex_top5_multiple:.4f}x; "
-            f"[c] {win_cluster_count}; [d] ${median_win_est_net:.4f} vs ${median_cost_hurdle:.4f}"
-        )
+    note = eval_res["note"]
+    if legacy_ref_gas_cost > 0:
+        note += f" | 旧口径参考(不作判定): {legacy_ref_win_profit / legacy_ref_gas_cost:.4f}x ({legacy_ref_win_events} WIN events)"
 
     if has_hook_data:
         all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
@@ -936,56 +1067,24 @@ def evaluate_gate2(sessions: List[Dict[str, Any]], cost_multiplier: float = 1.0)
         f"${ref_gas_cost_usd:.4f} -- multiple {ref_mult_str}"
     )
 
-    cost_sensitivity = {}
-    for mult_label, mult_factor in (("1x", 1.0), ("2x", 2.0), ("5x", 5.0)):
-        eff_mult = cost_multiplier * mult_factor
-        eff_total_cost = total_cost_usd * mult_factor
-        eff_ratio = (win_profit_total_usd / eff_total_cost) if eff_total_cost > 0 else None
-        eff_ex5_cost = total_cost_ex_top5_usd * mult_factor
-        eff_ex5_ratio = (win_profit_ex_top5_usd / eff_ex5_cost) if eff_ex5_cost > 0 else 0.0
-        cost_sensitivity[mult_label] = {
-            "multiplier": round(eff_mult, 4),
-            "total_cost_usd": round(eff_total_cost, 6),
-            "profit_to_cost_multiple": round(eff_ratio, 4) if eff_ratio is not None else None,
-            "ex_top5_multiple": round(eff_ex5_ratio, 4) if eff_ratio is not None else None,
-        }
-
     legacy_mult = (legacy_ref_win_profit / legacy_ref_gas_cost) if legacy_ref_gas_cost > 0 else None
     res = {
         "gate": 2,
         "standard": "G2-STRICT",
-        "verdict": verdict,
+        "verdict": eval_res["verdict"],
         "submit_latency_ms": GATE2_SUBMIT_LATENCY_MS,
         "cost_multiplier": cost_multiplier,
         "population": "valid_samples_only (dispatch §4 is_valid_sample, level0, non-warmup, ex-hook-risk, ex-grid-saturated)",
         "valid_orders_in_scope": total_valid_orders_in_scope,
-        "total_clusters": len(all_clusters),
-        "win_cluster_count": win_cluster_count,
-        "total_win_profit_usd": round(win_profit_total_usd, 6),
-        "total_cost_usd": round(total_cost_usd, 6),
-        "profit_to_cost_multiple": round(profit_to_cost_multiple, 4) if profit_to_cost_multiple is not None else None,
-        "ex_top5": {
-            "top5_clusters_profit_usd": round(top5_profit, 6),
-            "top5_clusters_cost_usd": round(top5_cost, 6),
-            "win_profit_ex_top5_usd": round(win_profit_ex_top5_usd, 6),
-            "total_cost_ex_top5_usd": round(total_cost_ex_top5_usd, 6),
-            "profit_to_cost_multiple_ex_top5": round(ex_top5_multiple, 4) if ex_top5_multiple is not None else None,
-            "passes": check_b,
-        },
-        "median_check": {
-            "median_win_est_net_usd": round(median_win_est_net, 6),
-            "median_cluster_cost_usd": round(median_cluster_cost, 6),
-            "required_hurdle_usd": round(median_cost_hurdle, 6),
-            "ratio_to_cost_median": round(median_win_est_net / median_cluster_cost, 4) if median_cluster_cost > 0 else None,
-            "passes": check_d,
-        },
-        "criteria_results": {
-            "a_all_clusters_multiple_gte_3": check_a,
-            "b_ex_top5_multiple_gte_3": check_b,
-            "c_win_clusters_gte_30": check_c,
-            "d_median_win_gte_2x_median_cost": check_d,
-        },
-        "cost_sensitivity": cost_sensitivity,
+        "total_clusters": eval_res["total_clusters"],
+        "win_cluster_count": eval_res["win_cluster_count"],
+        "total_win_profit_usd": eval_res["total_win_profit_usd"],
+        "total_cost_usd": eval_res["total_cost_usd"],
+        "profit_to_cost_multiple": eval_res["profit_to_cost_multiple"],
+        "ex_top5": eval_res["ex_top5"],
+        "median_check": eval_res["median_check"],
+        "criteria_results": eval_res["criteria_results"],
+        "cost_sensitivity": eval_res["cost_sensitivity"],
         "reference_legacy_event_not_for_decision": {
             "win_event_count": legacy_ref_win_events,
             "win_profit_total_usd": round(legacy_ref_win_profit, 6),
@@ -1324,21 +1423,22 @@ def render_markdown(report: Dict[str, Any]) -> str:
             "| 序号 | 准则要求 | 实测数值 | 单项判定 |",
             "|---|---|---|---|",
             f"| a | 全部簇全成本利润比 ≥ 3.0x | 比值 {p_all}（WIN净利 ${g2.get('total_win_profit_usd', 0.0):.4f} / 全成本 ${g2.get('total_cost_usd', 0.0):.4f}） | {'PASS' if cr.get('a_all_clusters_multiple_gte_3') else 'FAIL'} |",
-            f"| b | 去除Top5簇后利润比 ≥ 3.0x | 比值 {p_ex5}（去Top5利润 ${ex5.get('win_profit_ex_top5_usd', 0.0):.4f} / 去Top5成本 ${ex5.get('total_cost_ex_top5_usd', 0.0):.4f}） | {'PASS' if cr.get('b_ex_top5_multiple_gte_3') else 'FAIL'} |",
+            f"| b | 去除Top5簇后利润比 ≥ 3.0x（去 top5 时分子和分母同时剔除这 5 个簇） | 比值 {p_ex5}（去Top5利润 ${ex5.get('win_profit_ex_top5_usd', 0.0):.4f} / 去Top5成本 ${ex5.get('total_cost_ex_top5_usd', 0.0):.4f}） | {'PASS' if cr.get('b_ex_top5_multiple_gte_3') else 'FAIL'} |",
             f"| c | WIN 触发簇数量 ≥ 30 | WIN 簇数 {g2.get('win_cluster_count', 0)} / 全部簇 {g2.get('total_clusters', 0)} | {'PASS' if cr.get('c_win_clusters_gte_30') else 'FAIL'} |",
             f"| d | WIN 簇净利中位数 ≥ 2 × 中位单簇全成本 | WIN中位数 ${mc.get('median_win_est_net_usd', 0.0):.4f} vs 门槛 ${mc.get('required_hurdle_usd', 0.0):.4f}（单簇成本中位数 ${mc.get('median_cluster_cost_usd', 0.0):.4f}） | {'PASS' if cr.get('d_median_win_gte_2x_median_cost') else 'FAIL'} |",
             "",
-            "- **成本敏感性分析：**",
+            "- **成本敏感性分析（全成本 = gas × 乘数 + l1 + tax）：**",
             "",
-            "| 成本档位 | 乘数设定 | 总全成本 USD | 全部簇利润/成本比 | 去Top5后利润/成本比 |",
-            "|---|---|---|---|---|",
+            "| 成本档位 | 乘数设定 | 总全成本 USD | 全部簇利润/成本比 | 去Top5后利润/成本比 | 判定 |",
+            "|---|---|---|---|---|---|",
         ]
         for c_label, c_info in cs.items():
             mult_str = f"{c_info.get('multiplier', 1.0):.1f}x"
             cost_str = f"${c_info.get('total_cost_usd', 0.0):.4f}"
             ratio_str = f"{c_info.get('profit_to_cost_multiple'):.4f}x" if c_info.get('profit_to_cost_multiple') is not None else "N/A"
             ex5_str = f"{c_info.get('ex_top5_multiple'):.4f}x" if c_info.get('ex_top5_multiple') is not None else "N/A"
-            lines.append(f"| {c_label} | {mult_str} | {cost_str} | {ratio_str} | {ex5_str} |")
+            verdict_str = str(c_info.get("verdict") or ("PASS" if c_info.get("passes") else "FAIL"))
+            lines.append(f"| {c_label} | {mult_str} | {cost_str} | {ratio_str} | {ex5_str} | {verdict_str} |")
 
         lines += [
             "",
