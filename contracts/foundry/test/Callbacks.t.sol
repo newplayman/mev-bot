@@ -297,23 +297,100 @@ contract CallbacksTest is ExecBase {
 
     // =========================================================== FINDING characterisation
 
-    /// FINDING-1 (see TEST_REPORT): a leg's *output token* is never checked against plan.tokenBase /
-    /// tokenOutExpected (V2/V3), and the final floor only checks tokenQuote. With two attacker pools in
-    /// one plan, the executor's pre-existing tokenBase balance can be sold to an attacker pool. This test
-    /// CHARACTERISES the current behaviour (it passes while the issue exists; flip to expectRevert once fixed).
-    /// Requires the owner/bot to sign a plan containing attacker-controlled pools AND the executor to hold base token.
-    function test_FINDING1_legOutputTokenNotBoundToTokenBase_drainsHeldBaseToken() public {
-        // pool1 (Q, X-junk): takes A Q, returns exactly the executor's B balance worth of junk X
+    // =========================================================== F6 (FINDING-1 fix): leg output token binding
+
+    /// Pre-fix this plan SUCCEEDED and sold the executor's held tokenBase to attacker pool2 (FINDING-1).
+    /// F6: leg1's actual output (X) != plan.tokenBase => LEG_TOKEN_OUT_MISMATCH, nothing moves.
+    function test_F6_bothMaliciousPools_drainAttemptReverts() public {
         MockV3Pool pool1 = _mkV3(address(Q), address(X), 3000, 10000, 0, 1_000_000e18); // 10e18 Q -> 3e18 X
-        // pool2 (B, Q): takes the executor's B (amountIn = out1 = 3e18) and gives back > A Q
         MockV3Pool pool2 = _mkV3(address(B), address(Q), 40000, 10000, 0, 1_000_000e18); // 3e18 B -> 12e18 Q
         ArbExecutorV1.ArbPlan memory p =
             _plan(_v3Leg(address(pool1)), _v3Leg(address(pool2)), address(Q), address(B), 1, A, 1);
+        Bals memory e0 = _bals(address(exec));
+        Bals memory p2 = _bals(address(pool2));
+        vm.prank(owner);
+        vm.expectRevert("LEG_TOKEN_OUT_MISMATCH");
+        exec.executeArb(p);
+        _assertEq(_bals(address(exec)), e0, "executor unchanged (base kept)");
+        _assertEq(_bals(address(pool2)), p2, "pool2 got nothing");
+        assertEq(B.balanceOf(address(exec)), SEED_B);
+    }
+
+    /// Variant A: only leg1 is wrong-token (leg2 honest) -> leg1 mismatch.
+    function test_F6_variantA_leg1OutputsWrongToken_reverts() public {
+        MockV3Pool pool1 = _mkV3(address(Q), address(X), 3000, 10000, 0, 1_000_000e18);
+        MockV2Pair v2 = _mkV2(address(B), address(Q), 1000e18, 1100e18);
+        ArbExecutorV1.ArbPlan memory p =
+            _plan(_v3Leg(address(pool1)), _v2Leg(address(v2), 30), address(Q), address(B), 1, A, 0);
+        Bals memory e0 = _bals(address(exec));
+        vm.prank(owner);
+        vm.expectRevert("LEG_TOKEN_OUT_MISMATCH");
+        exec.executeArb(p);
+        _assertEq(_bals(address(exec)), e0, "executor unchanged");
+    }
+
+    /// Variant B: leg1 honest (Q->B) but leg2 pays out a junk token instead of tokenQuote
+    /// (the executor would otherwise repay Morpho from its own seeded Q).
+    function test_F6_variantB_leg2OutputsWrongToken_reverts() public {
+        MockV3Pool pool1 = _mkV3(address(Q), address(B), 10000, 10000, 0, 1_000_000e18);
+        MockV2Pair v2 = _mkV2(address(B), address(X), 1000e18, 1100e18); // B -> X (not Q)
+        ArbExecutorV1.ArbPlan memory p =
+            _plan(_v3Leg(address(pool1)), _v2Leg(address(v2), 30), address(Q), address(B), 1, A, 0);
+        Bals memory e0 = _bals(address(exec));
+        vm.prank(owner);
+        vm.expectRevert("LEG_TOKEN_OUT_MISMATCH");
+        exec.executeArb(p);
+        _assertEq(_bals(address(exec)), e0, "executor unchanged");
+    }
+
+    /// Variant C: wrong-token output via V4 (key pairs tokenIn with a junk currency).
+    function test_F6_variantC_v4LegOutputsWrongToken_reverts() public {
+        MockV2Pair v2 = _mkV2(address(B), address(Q), 1000e18, 1100e18);
+        // leg1: V4 key (Q, X): tokenIn Q is in the key but output currency is X, not tokenBase B
+        ArbExecutorV1.ArbPlan memory p =
+            _plan(_v4Leg(address(Q), address(X)), _v2Leg(address(v2), 30), address(Q), address(B), 1, A, 0);
+        X.mint(PM, 1_000_000e18);
+        MockPoolManager(payable(PM)).setRates(10000, 10000); // etched mock has empty storage
+        Bals memory e0 = _bals(address(exec));
+        vm.prank(owner);
+        vm.expectRevert("LEG_TOKEN_OUT_MISMATCH");
+        exec.executeArb(p);
+        _assertEq(_bals(address(exec)), e0, "executor unchanged");
+    }
+
+    /// Positive control: with the correct tokens the honest path still succeeds and keeps the base balance.
+    function test_F6_honestPath_stillSucceeds_baseKept() public {
+        (, , ArbExecutorV1.ArbPlan memory p) = _honest();
+        p.minProfit = 1;
         uint256 b0 = B.balanceOf(address(exec));
-        assertEq(b0, SEED_B);
-        _run(p); // succeeds: Q floor satisfied (attacker 'pays' 2 Q + 1 for 3 B of value)
-        assertEq(B.balanceOf(address(exec)), 0, "executor's base-token balance was sold to pool2");
-        assertEq(B.balanceOf(address(pool2)), SEED_B);
+        _run(p);
+        assertEq(B.balanceOf(address(exec)), b0, "base balance unchanged");
+        assertGt(Q.balanceOf(address(exec)), SEED_Q);
+    }
+
+    /// ETH<->WETH adaptation semantics unchanged: quote is the WETH token, leg2's V4 native key outputs ETH
+    /// and is wrapped; the leg-token check must still accept it.
+    function test_F6_wethQuote_v4NativeOutput_adaptedAndAccepted() public {
+        MockV3Pool v3 = _mkV3(WETH, address(B), 10000, 10000, 0, 1_000_000e18);
+        MockPoolManager(payable(PM)).setRates(10000, 12000);
+        ArbExecutorV1.ArbPlan memory p =
+            _plan(_v3Leg(address(v3)), _v4Leg(address(0), address(B)), WETH, address(B), 1, 1e18, 0);
+        uint256 w0 = MockERC20(WETH).balanceOf(address(exec));
+        _run(p);
+        assertEq(MockERC20(WETH).balanceOf(address(exec)) - w0, 0.2e18, "profit in WETH");
+    }
+
+    /// BASE_BALANCE_DECREASED: a base token that burns an extra wei from the sender on every transfer makes the
+    /// executor's base balance fall during leg2 while the quote floor is still met. Pre-F6 this succeeded.
+    function test_F6_baseBalanceMayNotDecrease() public {
+        B.setPenalty(1);
+        (, , ArbExecutorV1.ArbPlan memory p) = _honest();
+        // seed pool/pair so that their own penalty burns do not matter; the executor's burn is what we detect
+        Bals memory e0 = _bals(address(exec));
+        vm.prank(owner);
+        vm.expectRevert("BASE_BALANCE_DECREASED");
+        exec.executeArb(p);
+        _assertEq(_bals(address(exec)), e0, "executor unchanged");
     }
 
     // =========================================================== V4 callback authentication + F2

@@ -305,6 +305,7 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         require(plan.amountIn > 0, "ZERO_AMOUNT_IN");
 
         uint256 balanceBefore = _balanceOf(plan.tokenQuote);
+        uint256 baseBefore = _balanceOf(plan.tokenBase);
 
         // Morpho Blue flash loans ERC-20 tokens only. If `tokenQuote` is native ETH (`address(0)`),
         // borrow WETH from Morpho Blue and unwrap/wrap around the two legs.
@@ -316,6 +317,7 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
 
         uint256 balanceAfter = _balanceOf(plan.tokenQuote);
         require(balanceAfter >= balanceBefore + plan.minProfit, "INSUFFICIENT_PROFIT");
+        require(_balanceOf(plan.tokenBase) >= baseBefore, "BASE_BALANCE_DECREASED");
 
         uint256 realizedProfit = balanceAfter - balanceBefore;
         emit ArbExecuted(
@@ -575,6 +577,10 @@ contract ArbExecutorV1 is IMorphoFlashLoanCallback {
         } else if (poolCurrencyOut == WETH_ADDR && tokenExpected == address(0)) {
             require(IERC20(WETH_ADDR).balanceOf(address(this)) >= amountOut, "INSUFFICIENT_WETH_FOR_OUTPUT_UNWRAP");
             IWETH(WETH_ADDR).withdraw(amountOut);
+        } else {
+            // F6: the pool's actual output currency must be exactly the leg's expected output token
+            // (the only tolerated mismatch is the ETH<->WETH adaptation handled above).
+            require(poolCurrencyOut == tokenExpected, "LEG_TOKEN_OUT_MISMATCH");
         }
     }
 

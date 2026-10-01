@@ -1,8 +1,10 @@
 # ArbExecutorV1 合约级测试报告（A1 编译产物钉住 + B1 部分：Foundry fuzz / 不变量）
 
+> **更新（F6 修复）**：FINDING-1 已由主脑批准修复（见第 4 节与 `ArbExecutorV1_NOTES.md` §(i)）。下文第 1 节的数值为**修复后**产物；修复前一版（commit b74da19）为 creation 13,363 B / runtime 13,277 B，差异原因见 `BUILD_INFO.json`。
+
 分支 `r20/executor-tests`（基于 `origin/r20/s8-deploy@aecf0aa`）。本报告对应 `contracts/foundry/` 下的测试套件。
 **未部署、未使用任何私钥、未向任何链发送交易**；`forge test` 全程只在本地 EVM 内执行；联网仅用于下载 solc 与 forge-std。
-`contracts/ArbExecutorV1.sol`、`tools/shadow/` 未改动。
+`tools/shadow/` 未改动；`contracts/ArbExecutorV1.sol` 仅在 F6 修复提交中改动（+8 行）。
 
 ## 1. A1：编译产物（contracts/build/）
 
@@ -12,8 +14,12 @@
 | solc 二进制 sha256 | `0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9`，与 `binaries.soliditylang.org/macosx-amd64/list.json` 官方值一致（Linux 官方值 `d5f23436…49ef` 也已写入脚本白名单） |
 | 参数 | `--via-ir --optimize --optimize-runs 200`（NOTES 记载的 `solc --via-ir --optimize`，runs 取 solc 默认 200，与 `build/MinimalFlashArb.json` 记载一致）；EVM 版本为 0.8.26 默认（cancun） |
 | 源文件 sha256 | `contracts/ArbExecutorV1.sol` = `29dc2da5b346a10e5ad1c28af9a15613596e8959121d9b0a0beb50edcafd97d8`；`ExecSimArbV4.sol` = `0dbd5295164e1fc475fd92d6e9745d8f3cce1632b019407d45df0630347430bb` |
-| creation | **13,363 B**，sha256（字节）`d89e021e31ffe14f57b36160486471f8394645eeb75a5af11fd979a6b972f9df` |
-| runtime | **13,277 B**，sha256（字节）`0ab6f5ead6c48236550f4e8630d5dac0143b8d19ab9927055ca92039bd252360` |
+| creation | **13649 B**，sha256（字节）`4e4ac688740f62687698cb2124c8d5afb9623195848fd8aba9402ebdae00c224` |
+| runtime | **13563 B**，sha256（字节）`65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc` |
+
+产出文件：`ArbExecutorV1.creation.hex` / `.runtime.hex`（带 `0x` 前缀 + 换行）/ `.abi.json` / `BUILD_INFO.json` / 可复现脚本 `build_executor.py`（校验 solc sha256 后编译，写入全部产物）。
+
+**与 NOTES 的差异解释**：修复前一版 runtime 13,277 B 与 NOTES（F1 追加修复后）完全一致；NOTES 里的 creation 12,408 B 是更早一轮（runtime 12,322 B）的数字，构造器开销恒为 86 B。F6 修复后 runtime/creation 各 +286 B（13,563 / 13,649 B）。Ohio 历史产物无法访问，未逐字节比对。
 
 产出文件：`ArbExecutorV1.creation.hex` / `.runtime.hex`（带 `0x` 前缀 + 换行）/ `.abi.json` / `BUILD_INFO.json` / 可复现脚本 `build_executor.py`（校验 solc sha256 后编译，写入全部产物）。
 
@@ -32,7 +38,7 @@ SOLC_BIN=/path/to/solc-0.8.26 ./run_tests.sh          # 校验 solc sha256 后�
 python3 -m pytest tools/test_arb_executor_build.py -q # A1 产物一致性 + ABI 面检查（纯文件检查）
 ```
 
-- 最终结果：`Ran 6 test suites: 86 tests passed, 0 failed, 0 skipped (86 total tests)`；fuzz 每个 1000 次（固定种子 `0x4172624578656356`），invariant 256 runs × depth 60（约 15,000 次调用/不变量，handler 0 revert）。
+- 最终结果：`Ran 6 test suites: 92 tests passed, 0 failed, 0 skipped (92 total tests)`；fuzz 每个 1000 次（固定种子 `0x4172624578656356`），invariant 256 runs × depth 60（约 15,000 次调用/不变量，handler 0 revert）。
 
 ## 3. 场景结果
 
@@ -56,17 +62,17 @@ python3 -m pytest tools/test_arb_executor_build.py -q # A1 产物一致性 + ABI
 | 16 | fuzz：随机金额+随机（恶意）池行为下，合约各币种余额只增不减或整笔回滚 | PASS | `testFuzz_honestPools_*`、`testFuzz_maliciousPools_*`（20 个维度：claim 模式、回调次数、吞 revert、输出缩放、选择子、同伙回调、池内攻击 owner 函数、V2 偷输入/少付/费率与 leg 不符…；成功路径≈31%，其余按 IIA / AMOUNT_MISMATCH / NOT_CALLED / INSUFFICIENT_PROFIT 等多种原因回滚） |
 | 17 | 有状态不变量：交织非 owner 随机调用 + owner 对随机(恶意)池 arb + 暂停/时间/ArbSys 块号变动；每步后：余额单调不减、Morpho 余额不变且无残留 allowance、非 owner EOA 零持仓、owner/pendingOwner/paused 不被非 owner 改变、`_locked`/`_inFlashLoan`/`_inV4Unlock`/`_expectedV3*`/`_expectedV3Paid` 无泄漏 | PASS | `Invariant.t.sol`（5 个 invariant） |
 | 18 | 覆盖面：V3→V2、V3→V4、V4→V2（两种 currency 顺序）、direction=2、20 字节 V3 leg、token 序反转、ETH 计价（V3+V4 原生 ETH，双向）、USDT 式无返回值 token、各类畸形 leg 回滚 | PASS | `Flows.t.sol` |
+| 18b | **F6**：leg 输出代币绑定（双恶意池窃取 base 回滚；leg1/leg2/V4 三种单点变体回滚；诚实路径仍成功；WETH 计价+V4 原生 ETH 输出仍被接受；fee-on-send base 币触发 BASE_BALANCE_DECREASED） | PASS | `Callbacks.t.sol`：`test_F6_*`（7 个） |
 | 19 | 产物一致性（A1 绑定） | PASS | `Artifact.t.sol`（3）+ `tools/test_arb_executor_build.py`（4，pytest） |
 
-**测试有效性自检（变异测试）**：把 `ArbExecutorV1.sol` 的单个安全检查删掉/改弱后重编，用同一套测试跑——19 个变异体**全部被杀**（至少 2 个用例失败）：去掉 F1 追加的 `_expectedV3MaxPay = 0`、去掉 F2 三个 require、withdraw 去 onlyOwner / 去 nonReentrant / 改 tx.origin、`arbBlockNumber`→`block.number`、去最终利润下限、去 `_inFlashLoan` / `ONLY_MORPHO` / `ONLY_PM` / `_inV4Unlock` / 池地址校验 / `_expectedV3Paid` 校验 / otherDelta 校验、付款改 `<=`、acceptOwnership 去校验、executeArb 去 whenNotPaused / 去 deadline、approve 改成 max。（变异体仅在临时目录编译，产物已还原，`creation.hex` sha256 比对一致。）
+**测试有效性自检（变异测试）**：把 `ArbExecutorV1.sol` 的单个安全检查删掉/改弱后重编，用同一套测试跑——21 个变异体（原 19 个 + F6 新增 2 个：去掉 `LEG_TOKEN_OUT_MISMATCH` 校验、去掉 `BASE_BALANCE_DECREASED` 校验）**全部被杀**（至少 2 个用例失败）：去掉 F1 追加的 `_expectedV3MaxPay = 0`、去掉 F2 三个 require、withdraw 去 onlyOwner / 去 nonReentrant / 改 tx.origin、`arbBlockNumber`→`block.number`、去最终利润下限、去 `_inFlashLoan` / `ONLY_MORPHO` / `ONLY_PM` / `_inV4Unlock` / 池地址校验 / `_expectedV3Paid` 校验 / otherDelta 校验、付款改 `<=`、acceptOwnership 去校验、executeArb 去 whenNotPaused / 去 deadline、approve 改成 max。（变异体仅在临时目录编译，产物已还原，`creation.hex` sha256 比对一致。）
 
 ## 4. 发现的问题（只报告，未改合约；合约修改需主脑批准）
 
-**FINDING-1（中，需关注）——leg 的输出代币未与 `plan.tokenBase` 绑定，利润下限只校验 tokenQuote**
-- 位置：`_executeLeg` V3 分支（`v3Out = zeroForOne ? t1 : t0` 直接用池自报的 token0/token1，之后 `_adaptTokenOut(v3Out, tokenOutExpected, …)` 只处理 WETH/ETH 互转，不要求 `v3Out == tokenOutExpected`）；V2 分支 `v2Out` 同理；最终 `executeArb` 仅校验 `balanceAfter(tokenQuote) >= balanceBefore + minProfit`。
-- 后果：若 owner/bot 签名的 plan 里 leg1、leg2 都是攻击者控制的池（例如陷阱池混进 registry），leg1 池把“垃圾 X 代币”作为输出（数量设为执行器持有的 tokenBase 余额），leg2 池则按 `amountIn=out1` 吃掉执行器**已持有的 tokenBase 余额**并回付 ≥ 借款的 tokenQuote；Q 下限依然满足（minProfit 可被攻击者“买单”满足）。`test_FINDING1_legOutputTokenNotBoundToTokenBase_drainsHeldBaseToken` 复现：执行器 SEED_B=3e18 被全部卖给 pool2，executeArb 成功。该测试是**现状刻画**（问题存在时通过；修复后应改成 expectRevert）。
-- 前提：需要 owner 签名含恶意池的 plan **且**执行器持有非 quote 代币余额；不能被非 owner 直接利用。因此不影响“非 owner 无法转走余额”结论，但削弱了“只有 tokenQuote 受保护”之外的资产保障。
-- 建议（待批准）：leg 结束后要求 `v3Out/v2Out` 等于 `tokenOutExpected`（含 WETH↔ETH 映射），或把最终下限扩展为对 tokenBase/WETH/ETH 余额也要求不减；运营上保持执行器仅持 quote 代币，定期 withdraw，且 leg 池必须来自白名单。
+**FINDING-1（中）——已修复（F6）：leg 的输出代币未与 `plan.tokenBase` 绑定，利润下限只校验 tokenQuote**
+- 原问题：`_executeLeg` 的 V2/V3 分支用池自报的 token0/token1 作为输出币，`_adaptTokenOut` 只做 WETH/ETH 互转；两个攻击者池可把执行器持有的 tokenBase 余额卖掉而 `executeArb` 仍成功（原刻画测试复现：3e18 base 被全部卖给 pool2）。需 owner 签名含恶意池的 plan 且执行器持有 base 余额，非 owner 无法直接利用。
+- 修复（主脑批准）：`_adaptTokenOut` 的 else 分支要求 `poolCurrencyOut == tokenExpected`（ETH↔WETH 适配不变），否则 `LEG_TOKEN_OUT_MISMATCH`；`executeArb` 末尾追加 `_balanceOf(tokenBase) >= baseBefore`，否则 `BASE_BALANCE_DECREASED`。
+- 验证：原刻画测试改为 expectRevert（`test_F6_bothMaliciousPools_drainAttemptReverts`），另有 variantA/B/C、诚实对照、WETH 适配对照、base 递减用例；两个“去掉新校验”的变异体均被杀。
 
 **观察项（信息级，无需修复即可上线，但建议知悉）**
 1. `int256(amountIn)` / `-int256(amountIn)` 对 ≥2^255 的 amountIn 会回绕（V3 变成 exact-output，V4 变成 exact-input 的反号）。第 1 条腿受 Morpho 实际可借额约束、第 2 条腿 amountIn 为实测余额差，诚实代币下不可达；恶意代币的 `balanceOf` 理论上可构造，需 owner 把恶意代币放进 plan。未测（无法在不伪造恶意代币语义的前提下有意义地测）。

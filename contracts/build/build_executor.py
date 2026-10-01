@@ -33,6 +33,23 @@ SOURCE = "contracts/ArbExecutorV1.sol"
 FLAGS = ["--via-ir", "--optimize", "--optimize-runs", "200"]
 OUT = REPO / "contracts" / "build"
 
+# Build history (same solc + flags for every entry). Newest first.
+PREVIOUS_BUILDS = [
+    {
+        "tag": "pre-F6 (commit b74da19)",
+        "source_sha256": "29dc2da5b346a10e5ad1c28af9a15613596e8959121d9b0a0beb50edcafd97d8",
+        "creation_bytes": 13363,
+        "creation_sha256": "d89e021e31ffe14f57b36160486471f8394645eeb75a5af11fd979a6b972f9df",
+        "runtime_bytes": 13277,
+        "runtime_sha256": "0ab6f5ead6c48236550f4e8630d5dac0143b8d19ab9927055ca92039bd252360",
+    }
+]
+CHANGE_REASON = (
+    "F6 (FINDING-1 fix): _adaptTokenOut now requires the pool's actual output currency to equal the leg's expected "
+    "output token (ETH<->WETH adaptation unchanged) -> LEG_TOKEN_OUT_MISMATCH; executeArb additionally requires "
+    "tokenBase balance not to decrease -> BASE_BALANCE_DECREASED. Runtime +286 B, creation +286 B vs the pre-F6 build."
+)
+
 
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
@@ -87,6 +104,8 @@ def main() -> int:
             "sha256_of_bytes": sha256_bytes(rb),
             "sha256_of_file": sha256_bytes((OUT / "ArbExecutorV1.runtime.hex").read_bytes()),
         },
+        "previous_builds": PREVIOUS_BUILDS,
+        "change_reason_vs_previous": CHANGE_REASON,
         "note": "hex files carry a 0x prefix + trailing newline; sha256_of_bytes is over the decoded bytecode.",
     }
     (OUT / "BUILD_INFO.json").write_text(json.dumps(info, indent=2) + "\n")

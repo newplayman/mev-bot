@@ -164,3 +164,18 @@ New state variable `_expectedV3Paid` (bool) was added to the state-variable bloc
 
 ### CU usage this round (F1 follow-up fix + verification)
 Malicious-pool scenario runs (initial buggy-calldata run 130 + 2 diagnostic runs 104 + gas-limit-fixed-but-still-buggy-calldata run 130 + final corrected run 130 = 494) + 60-record quick-success-only replay (1,560) = **2,054 CU**, against this round's 5,000 CU ceiling. The extra diagnostic/buggy-intermediate calls are included in this tally rather than only counting the final "clean" run, per the anti-fabrication discipline of reporting what was actually spent, not a cleaned-up retrospective minimum.
+
+## (i) F6：leg 输出代币绑定（FINDING-1 修复，主脑批准，合约尚未部署）
+> 命名说明：上文 (g) 节里曾有一条 "F6 (optional) WETH<->ETH round-trip — DEFERRED"，与本节无关；本节的 F6 指合约级测试（`contracts/TEST_REPORT_ArbExecutorV1.md`）发现并由主脑批准修复的 FINDING-1。
+
+**问题（FINDING-1）**：V2/V3/V4 leg 的实际输出币直接取自池自报的 `token0()/token1()`（V4 取 key），`_adaptTokenOut` 只做 ETH↔WETH 互转，不要求等于 leg 预期输出币；`executeArb` 末尾只校验 `tokenQuote` 余额。owner 签名的 plan 若含两个攻击者池（leg1 输出垃圾币 X、数量=执行器持有的 tokenBase 余额，leg2 吃掉该 tokenBase 余额并回付 ≥ 借款额的 quote），则执行器持有的 tokenBase 会被卖给攻击者池而 `executeArb` 仍成功。
+
+**修复（两处，改动最小）**
+1. `_adaptTokenOut(poolCurrencyOut, tokenExpected, amountOut)` 增加 `else { require(poolCurrencyOut == tokenExpected, "LEG_TOKEN_OUT_MISMATCH"); }`。语义：legA（先执行时）输出必须 = `plan.tokenBase`，legB 输出必须 = `plan.tokenQuote`（direction≠1 时两条 leg 顺序对调，但“第一条腿输出 base、第二条腿输出 quote”不变）；ETH(address(0))↔WETH 的适配分支沿用原逻辑（池输出 ETH 而预期 WETH → wrap；池输出 WETH 而预期 ETH → unwrap），仅在这两种适配之外要求完全相等。V2/V3/V4 三条路径都经过该函数，因此统一覆盖。
+2. `executeArb`：flashLoan 前记录 `baseBefore = _balanceOf(plan.tokenBase)`；利润校验之后追加 `require(_balanceOf(plan.tokenBase) >= baseBefore, "BASE_BALANCE_DECREASED")`（纵深防御：覆盖“输出币正确但执行器 base 余额仍被多扣”的情形，例如 fee-on-send 型 base 币）。
+
+**不变的部分**：存储布局未改（未新增状态变量）；`_handleV3Callback`、V4 的 F2 断言、Morpho 回调、所有权/暂停逻辑均未触碰。新增 revert 字符串：`LEG_TOKEN_OUT_MISMATCH`、`BASE_BALANCE_DECREASED`。
+
+**产物**（solc 0.8.26+commit.8a97fa7a，`--via-ir --optimize --optimize-runs 200`，同上一版）：runtime 13,277 → **13,563 B**（+286），creation 13,363 → **13,649 B**（+286；构造器仍 86 B）；占 EIP-170 的 55.2%。sha256 与新旧差异见 `contracts/build/BUILD_INFO.json`。
+
+**验证**：Foundry 套件新增并通过 `test_F6_*`（双恶意池窃取 base 现回滚、两种单池变体 + V4 变体回滚、诚实路径仍成功且 base 不变、WETH 计价+V4 原生 ETH 输出仍被接受、fee-on-send base 币触发 `BASE_BALANCE_DECREASED`）；原 FINDING-1 刻画测试已改为 expectRevert；变异“去掉新校验”被杀（见 TEST_REPORT）。
