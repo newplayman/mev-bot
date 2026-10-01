@@ -276,9 +276,11 @@ def test_no_receipt_is_recorded_not_verified(dep):
 
 def test_a_second_send_is_blocked_by_the_record(dep):
     dep.run(send=True)
+    reads = len(dep.node.calls)
     with pytest.raises(de.DeployRefused, match="already exists"):
         dep.run(send=True)
     assert len(dep.send.payloads) == 1
+    assert len(dep.node.calls) == reads  # refused up front: before the key is read, before ANY chain read or signing
 
 
 def test_send_failure_is_uncertain_and_leaves_evidence(dep):
