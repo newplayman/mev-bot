@@ -12,6 +12,7 @@ point `_send_raw`) and maps its results/exceptions.
 """
 from __future__ import annotations
 
+import signal
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,13 @@ SIGN_REFUSED = "sign_refused"
 SEND_REFUSED = "send_refused"  # refused before anything was charged (keys, Governor, kill file, caps)
 HALTED = "halted"  # submitter halted (unexpected error / nonce mismatch / failed send): needs a human
 HALTED_AFTER_CHARGE = "halted_after_charge"  # refused inside _send_raw after the charge was booked
+CONDITIONAL_REJECTED = "conditional_rejected"  # free sequencer rejection: nothing sent, charge/reservation released
+INTERRUPTED = "interrupted"  # a stop signal ended submit() (SystemExit) -- inspect `in_flight` for what was booked
+
+
+class AdapterConfigError(Exception):
+    """The submitter refused its configuration at construction (e.g. live needs absolute kill/state paths,
+    the real clock, os.environ; a state lock held by another process; a state-file binding mismatch)."""
 
 
 @dataclass
@@ -50,6 +58,7 @@ class SubmitAdapter:
         *,
         mode: str,
         out_dir: str,
+        state_file: Optional[str],
         signer: ExecutorSigner,
         governor: Any,
         read_transport: Any,
@@ -63,21 +72,49 @@ class SubmitAdapter:
         receipt_timeout_s: float,
         i_understand_this_sends_real_transactions: bool,
     ) -> None:
-        cfg = ls.SubmitterConfig(
-            out_dir=out_dir,
-            mode=mode,
-            i_understand_this_sends_real_transactions=i_understand_this_sends_real_transactions,
-            kill_file=kill_file,
-            max_spend_wei=max_spend_wei,
-            sequencer_url=sequencer_url,
-            read_rpc_url=read_rpc_url,
-            receipt_timeout_seconds=receipt_timeout_s,
-        )
+        live = mode == "live"
         self.mode = mode
-        self._sub = ls.LiveSubmitter(
-            cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
-            clock=clock, env=env,
-        )
+        # LiveSubmitter (live mode) reads os.environ itself and accepts only the real clock: never inject either
+        try:
+            cfg = ls.SubmitterConfig(
+                out_dir=out_dir,
+                mode=mode,
+                i_understand_this_sends_real_transactions=i_understand_this_sends_real_transactions,
+                kill_file=kill_file,
+                max_spend_wei=max_spend_wei,
+                sequencer_url=sequencer_url,
+                read_rpc_url=read_rpc_url,
+                receipt_timeout_seconds=receipt_timeout_s,
+                state_file=state_file,
+            )
+            self._sub = ls.LiveSubmitter(
+                cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
+                clock=(None if live else clock), env=(None if live else env),
+            )
+        except ls.SendRefused as exc:
+            raise AdapterConfigError(str(exc)) from None
+
+    def close(self) -> None:
+        self._sub.close()
+
+    def install_signal_handlers(self, on_signal: Any) -> None:
+        """Calls LiveSubmitter.install_signal_handlers() (stop.json on SIGTERM/SIGINT), then chains the runner's
+        own callback in front of it. The submitter's handler would end the process with SystemExit(130) when no
+        submit is running; that exit is swallowed here because the runner's main loop stops by itself (it
+        has to write its summary first). A SystemExit that is deferred to the END of a submit() is handled in
+        `submit` (INTERRUPTED)."""
+        self._sub.install_signal_handlers()
+        prev = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+
+        def handler(signum: int, frame: Any) -> None:
+            on_signal(signal.Signals(signum).name)
+            try:
+                prev[signal.Signals(signum)](signum, frame)
+            except SystemExit:
+                pass
+
+        signal.signal(signal.SIGTERM, handler)
+        signal.signal(signal.SIGINT, handler)
 
     # ---- introspection ----
     @property
@@ -112,11 +149,14 @@ class SubmitAdapter:
         gov_order: Any,
         current_block: int,
         eoa_balance_wei: Optional[int],
+        min_profit_floor: int,
+        options: Optional[Dict[str, Any]] = None,
     ) -> AdapterOutcome:
         try:
             res = self._sub.submit(
                 calldata_hex, order_id=order_id, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee_per_gas,
-                max_priority_fee_per_gas=0, order=gov_order, current_block=current_block, eoa_balance_wei=eoa_balance_wei,
+                max_priority_fee_per_gas=0, order=gov_order, options=options, current_block=current_block,
+                min_profit_floor=min_profit_floor, eoa_balance_wei=eoa_balance_wei,
             )
         except SignRefused as exc:
             return AdapterOutcome(SIGN_REFUSED, error=str(exc)[:200])
@@ -131,17 +171,28 @@ class SubmitAdapter:
             if self.mode == "refuse":
                 return AdapterOutcome(REFUSED_AT_SEND_RAW, error=str(exc)[:200])
             return AdapterOutcome(SEND_REFUSED, error=str(exc)[:200])
+        except SystemExit:
+            # a stop signal arrived during submit(); the submitter re-raises it when submit() ends. What happened is
+            # recoverable from its persisted in-flight record (a booked send has an in_flight entry).
+            return AdapterOutcome(INTERRUPTED, error="stop signal during submit", in_flight=self._sub.in_flight)
         if res.mode == "dry_sign":
             return AdapterOutcome(DRY_SIGNED, tx_hash=res.tx_hash, nonce=res.nonce, signed_path=res.signed_path)
         if res.sent:
             return AdapterOutcome(SENT, tx_hash=res.tx_hash, nonce=res.nonce)
+        if res.note == "conditional_rejected":
+            return AdapterOutcome(CONDITIONAL_REJECTED, tx_hash=res.tx_hash, nonce=res.nonce, error=res.note)
         return AdapterOutcome(SEND_REFUSED, error="submit returned without sending")  # pragma: no cover
 
     # ---- receipts ----
     def poll_receipt(self, timeout_seconds: float) -> Optional[Dict[str, Any]]:
         """Parsed receipt dict including the raw JSON-RPC receipt under "raw", or None. Raises SubmitterHalted
         (translated by the caller via `is_halt`) on a malformed receipt."""
-        return self._sub.poll_receipt(timeout_seconds=timeout_seconds)
+        try:
+            return self._sub.poll_receipt(timeout_seconds=timeout_seconds)
+        except SystemExit:
+            # deferred stop signal (the submitter exits at the end of its critical section): the runner's own
+            # stop flag was set by the chained callback and its loop leaves; the receipt stays unresolved
+            return None
 
 
 HaltError = ls.SubmitterHalted

@@ -243,7 +243,8 @@ class FakeSend:
 class Env:
     """Everything a runner test needs on disk under tmp_path."""
 
-    def __init__(self, tmp: Path, *, now: float = NOW, tokens: Optional[List[str]] = None) -> None:
+    def __init__(self, tmp: Path, *, now: float = NOW, tokens: Optional[List[str]] = None, mp: Any = None) -> None:
+        self.mp = mp  # pytest monkeypatch (live mode patches os.environ and the time functions)
         self.tmp = tmp
         self.now = now
         self.kill_file = tmp / "kill" / "LIVE_STOP"
@@ -273,15 +274,39 @@ class Env:
         if mode == "live":
             base.update(
                 executor_address=EXECUTOR, max_orders=1, i_understand_this_sends_real_transactions=True,
-                governor_live_trading_config_flag=True,
+                governor_live_trading_config_flag=True, state_file=self.tmp / "substate" / "state.json",
             )
         base.update(over)
         return RunnerConfig(**base)
 
+    def patch_time(self) -> None:
+        """Live mode accepts only the REAL clock: make time.* follow the simulated clock instead."""
+        import time
+
+        self.mp.setattr(time, "time", self.clock.utc_epoch)
+        self.mp.setattr(time, "monotonic", self.clock.monotonic)
+        self.mp.setattr(time, "sleep", self.clock.sleep)
+
+    def set_live_env(self, env: Optional[Dict[str, str]] = None) -> None:
+        want = {"RH_LIVE_ARMED": "1", "LIVE_TRADING": "1"} if env is None else env
+        for k in ("RH_LIVE_ARMED", "LIVE_TRADING"):
+            if k in want:
+                self.mp.setenv(k, want[k])
+            else:
+                self.mp.delenv(k, raising=False)
+
     def runner(self, mode: str = "simulate", node: Optional[FakeNode] = None, send: Any = None, **over: Any) -> "LiveRunner":
         from tools.live.build_pins import load_build_pins
 
-        env = over.pop("env", {"RH_LIVE_ARMED": "1", "LIVE_TRADING": "1"} if mode == "live" else {})
+        if mode == "live":
+            assert self.mp is not None, "live tests need Env(..., mp=monkeypatch)"
+            self.set_live_env(over.pop("env", None))
+            self.patch_time()
+            env: Any = None
+            clock: Any = None
+        else:
+            env = over.pop("env", {})
+            clock = self.clock
         cfg = self.cfg(mode, env=env, **over)
         if node is None:
             node = FakeNode()
@@ -289,7 +314,7 @@ class Env:
             node.executor = cfg.executor_address
             node.runtime_code = load_build_pins().runtime
             node.owner = self.signer_address
-        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=self.clock)
+        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock)
         r.node = node  # type: ignore[attr-defined]
         return r
 

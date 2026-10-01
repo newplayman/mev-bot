@@ -393,3 +393,36 @@ def test_canary_governor_built_from_the_conservative_file_stops_after_one_order(
     gov.reserve("c1", 10**12, worst_loss_usd=0.05)
     assert gov.evaluate(order, "c2", eoa_balance_wei=10**16).stop is True
     assert gov.evaluate(Order(flashloan_amount_wei=100_000_000_001, gas_cost_usd=0.0), "c3", eoa_balance_wei=10**16).checks["max_borrow_per_trade"] is False
+
+
+# --------------------------------------------------------------------------- R20-LIVE-RUN: own reservation / release
+def test_release_reservation_holds_the_lock_and_returns_the_order_budget(tmp_path: Path, monkeypatch):
+    gov = Governor(make_cfg(tmp_path, max_orders_total=3))
+    held = []
+    real = gov._persist_state
+    monkeypatch.setattr(gov, "_persist_state", lambda: (held.append(gov._lock._is_owned()), real())[1])
+    gov.reserve("a", 10**9, worst_loss_usd=0.1)
+    gov.reserve("b", 10**9, worst_loss_usd=0.1)
+    assert gov.state.orders_total == 2
+    held.clear()
+    assert gov.release_reservation("a") is True
+    assert held and all(held)
+    assert gov.state.orders_total == 1 and gov.state.daily_gas_wei_reserved == 10**9 and "a" not in gov.state.pending_orders
+    assert gov.release_reservation("a") is False and gov.state.orders_total == 1  # idempotent, never negative
+    assert gov.state.daily_loss_usd == 0.0 and gov.state.consecutive_failures == 0  # not an outcome
+
+
+def test_evaluate_does_not_count_an_orders_own_reservation_against_itself(tmp_path: Path):
+    gov = Governor(make_cfg(
+        tmp_path, max_loss_usd_per_day=0.5, max_orders_total=1, max_gas_wei_per_day=1_500_000_000, min_eoa_balance_wei=10**9,
+    ))
+    o = Order(gas_estimate_units=100, gas_price_wei=10_000_000)  # 1e9 wei
+    bal = 2_500_000_000
+    assert gov.evaluate(o, "mine", eoa_balance_wei=bal).allowed
+    gov.reserve("mine", 10**9, worst_loss_usd=0.3)
+    d = gov.evaluate(o, "mine", eoa_balance_wei=bal)  # the submitter's pre-charge re-evaluation
+    assert d.allowed, d.reasons  # loss 0.3+0.3>0.5, orders 1+1>1, gas 1e9+1e9, balance would all trip if double counted
+    # ...but ANOTHER order still sees it
+    d2 = gov.evaluate(o, "other", eoa_balance_wei=bal)
+    assert not d2.allowed
+    assert {"max_orders_total", "max_loss_per_day", "max_gas_per_day", "eoa_balance_floor"} <= {k for k, v in d2.checks.items() if not v}

@@ -96,10 +96,10 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("P01", PINS, "    if _sha256(raw) != want_file_sha.lower():", "    if False:", "build pins: skip the .hex FILE sha256 check"),
     ("P02", PINS, "    if _sha256(code) != want_bytes_sha.lower():", "    if False:", "build pins: skip the decoded-bytecode sha256 check"),
     ("S01", SIGNER, 'if d["direction"] not in (1, 2):', 'if d["direction"] not in (0, 1):', "signer: refuse direction 2 again (27% of real orders)"),
-    ("S02", SUB, 'g.reserve(order_id, worst, prev.get("target_block"), worst_loss_usd=prev.get("worst_loss_usd"))', "g.reserve(order_id, worst)",
+    ("S02", SUB, 'g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"), **self._reserve_kw(g, prev))', 'g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"))',
      "submitter: charge drops the ledger reservation's worst_loss_usd"),
     ("S03", SUB, "                parsed[\"raw\"] = rc", "                pass", "submitter: poll_receipt no longer returns the raw receipt"),
-    ("S04", SUB, "decision = self.governor.evaluate(order, order_id, eoa_balance_wei=eoa_balance_wei)", "decision = self.governor.evaluate(order, order_id)",
+    ("S04", SUB, "decision = self.governor.evaluate(order, order_id, **kw)", "decision = self.governor.evaluate(order, order_id)",
      "submitter: the EOA balance is not forwarded to the Governor"),
 ]
 

@@ -619,6 +619,15 @@ class Governor:
 
         gas_wei_estimate = order.gas_estimate_units * order.gas_price_wei
         evaluated_at = time.time()
+        # R20-LIVE-RUN: re-evaluating an order_id that ALREADY holds a reservation (the runner/ledger pre-reserves,
+        # then LiveSubmitter evaluates once more right before the charge) must not count that order's own
+        # reservation against itself: its gas, in-flight worst loss and order-budget slot are discounted.
+        own = self.state.pending_orders.get(order_id)
+        own_gas = int(own["gas_wei_estimate"]) if own is not None else 0
+        own_loss_usd = 0.0
+        if own is not None:
+            v = own.get("worst_loss_usd")
+            own_loss_usd = float(v) if v is not None else float(self.config.inflight_worst_loss_usd_default)
 
         checks: Dict[str, bool] = {}
         reasons: Dict[str, str] = {}
@@ -681,7 +690,7 @@ class Governor:
         # 6. Max gas per day (recorded usage + still-outstanding reservations
         # for orders whose outcome is not known yet + this order's estimate
         # -- see the module docstring's step 2 for why reservations matter).
-        projected_daily_gas = self.state.daily_gas_wei_used + self.state.daily_gas_wei_reserved + gas_wei_estimate
+        projected_daily_gas = self.state.daily_gas_wei_used + self.state.daily_gas_wei_reserved - own_gas + gas_wei_estimate
         checks["max_gas_per_day"] = projected_daily_gas <= self.config.max_gas_wei_per_day
         if not checks["max_gas_per_day"]:
             reasons["max_gas_per_day"] = (
@@ -695,7 +704,7 @@ class Governor:
         # cap, so the day's realised loss can never overshoot the cap by even one order. The old
         # "daily_loss < cap" test is kept as an additional (weaker) condition so every
         # previously-rejected state is still rejected.
-        inflight_worst_usd = self._inflight_worst_loss_usd()
+        inflight_worst_usd = max(0.0, self._inflight_worst_loss_usd() - own_loss_usd)
         this_order_worst_usd = max(0.0, float(getattr(order, "gas_cost_usd", 0.0) or 0.0))
         projected_loss_usd = self.state.daily_loss_usd + inflight_worst_usd + this_order_worst_usd
         checks["max_loss_per_day"] = (
@@ -746,7 +755,7 @@ class Governor:
                     "-- fail-closed"
                 )
             else:
-                post_trade_balance = int(eoa_balance_wei) - self.state.daily_gas_wei_reserved - gas_wei_estimate
+                post_trade_balance = int(eoa_balance_wei) - (self.state.daily_gas_wei_reserved - own_gas) - gas_wei_estimate
                 checks["eoa_balance_floor"] = post_trade_balance >= self.config.min_eoa_balance_wei
                 if not checks["eoa_balance_floor"]:
                     reasons["eoa_balance_floor"] = (
@@ -757,7 +766,7 @@ class Governor:
 
         # 11. R20-LIVE: total-orders cap for the stage (canary/window). Only when configured.
         if self.config.max_orders_total is not None:
-            checks["max_orders_total"] = self.state.orders_total < self.config.max_orders_total
+            checks["max_orders_total"] = (self.state.orders_total - (1 if own is not None else 0)) < self.config.max_orders_total
             if not checks["max_orders_total"]:
                 reasons["max_orders_total"] = (
                     f"ORDER_BUDGET_EXHAUSTED: {self.state.orders_total} order(s) already reserved; "
@@ -914,6 +923,21 @@ class Governor:
             f.write(line)
             f.flush()
             os.fsync(f.fileno())
+
+    @_locked
+    def release_reservation(self, order_id: str) -> bool:
+        """R20-LIVE-SIGN (additive): drop a reservation for an order that provably cost nothing (e.g. a
+        conditional transaction the sequencer rejected before execution, or a runner pre-reservation whose
+        submit was refused before any charge). Not an outcome: no failure/loss is recorded. The order no longer
+        counts toward `orders_total` (R20-LIVE-RUN: a released order consumed none of the stage's budget).
+        Returns True if a reservation existed."""
+        reserved = self.state.pending_orders.pop(order_id, None)
+        if reserved is None:
+            return False
+        self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved["gas_wei_estimate"])
+        self.state.orders_total = max(0, self.state.orders_total - 1)
+        self._persist_state()
+        return True
 
 
 # ---------------------------------------------------------------------------

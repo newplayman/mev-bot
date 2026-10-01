@@ -3,48 +3,77 @@ tools/live/live_submitter.py -- R20-LIVE-SIGN: LiveSubmitter for micro-live (RH 
 
 Three modes (SubmitterConfig.mode):
     dry_sign  sign through ExecutorSigner and write the signed tx to a 0600 file in a 0700 directory.
-              Touches no network. Nothing is broadcast.
+              Touches no network. Nothing is broadcast. NOTE: the artefact is a BEARER transaction -- anyone who
+              reads the file can broadcast it until it expires (``expires_at`` in the file and in its name).
     refuse    run the WHOLE flow (kill-file, signing, nonce reconcile, caps) and refuse at the broadcast
               choke point: ``_send_raw`` raises SendRefused. Reads are allowed (read endpoint only).
     live      real broadcast. Locked behind FOUR keys that must all hold at once, checked before anything is
               charged AND again inside ``_send_raw``:
                 1. mode == "live"
-                2. environment variable RH_LIVE_ARMED=1
+                2. environment variable RH_LIVE_ARMED=1 (os.environ, read at every call)
                 3. the CLI flag --i-understand-this-sends-real-transactions was passed
-                4. Governor LIVE_TRADING is true (both the env flag and the config flag in GovernorConfig)
-              A missing key raises SendRefused. NOTE: this repo's tests drive the live path ONLY through
-              in-memory fake transports; no test ever opens a socket (HttpTransport.post is patched to fail).
+                4. Governor LIVE_TRADING is true: both GovernorConfig flags AND the LIVE_TRADING environment
+                   variable, re-read from os.environ at every call
+              A missing key raises SendRefused. In live mode the constructor additionally requires: env is None
+              (no injected environment), clock is None/RealClock (no simulated time), an explicit absolute
+              ``state_file``, a non-empty ABSOLUTE ``kill_file`` whose parent directory can be stat'ed.
+              NOTE: this repo's tests drive the live path ONLY through in-memory fake transports; no test ever
+              opens a socket (requests' adapter and socket.connect are patched to fail).
 
 Only ``LiveSubmitter._send_raw`` may broadcast: the two broadcast RPC method names appear in this file inside
 that function and nowhere else (a unit test enforces this on the raw source text, comments included).
+``_send_raw`` defends itself: it takes the SignedExecArb, re-checks the keys, requires that this exact tx is the
+charged in-flight one, that keccak(raw) == tx_hash, re-checks the kill file and re-validates conditional options.
 
-Flow per transaction (``submit``): [live: keys] -> conditional-options check -> kill-file check #1 -> read the
-head block -> sign (ExecutorSigner re-validates the plan) -> nonce reconcile against eth_getTransactionCount(pending) (mismatch => stop) -> [live: Governor
-evaluate must allow] -> kill-file check #2 -> charge-then-send (worst-case gas*maxFee is checked against the
-session spend cap and the Governor per-trade/daily gas caps, booked + persisted + reserved in the Governor
-BEFORE the broadcast) -> ``_send_raw``. At most ONE transaction may be in flight; any unexpected response or
-error halts the submitter permanently (state file) and a send is NEVER retried automatically.
+Concurrency / persistence (R20 review B1, M5): the state file (explicit path, independent of out_dir) is guarded
+by ``<state_file>.lock`` taken with flock(LOCK_EX|LOCK_NB) for the whole life of the instance (a second
+instance/process on the same state is refused at construction), ``submit``/``poll_receipt`` run under a
+threading.Lock, and the state is re-read from disk right before every charge (spent_upper / in_flight /
+halted / seen ids reconciled). The state file is bound to {address, chainId, executor}; a mismatch refuses to
+start. Already-submitted order_ids and calldata hashes are refused (replay protection).
+
+Flow per transaction (``submit``): [live: keys] -> conditional-options check -> replay check -> kill-file check
+#1 -> read the head block -> sign (ExecutorSigner re-validates the plan; the order must match the plan) ->
+nonce reconcile against eth_getTransactionCount(pending) (mismatch => stop) -> [live: Governor evaluate must
+allow] -> kill-file check #2 -> charge-then-send (worst-case gas*maxFee is checked against the session spend cap
+and the Governor per-trade/daily gas caps, booked + persisted + reserved in the Governor BEFORE the broadcast)
+-> ``_send_raw``. At most ONE transaction may be in flight; any unexpected response or error halts the submitter
+permanently (state file) and a send is NEVER retried automatically. Only READ calls are retried (3 times).
+A conditional transaction the sequencer rejects as "condition not met" is the one expected, free rejection:
+it is classified ``conditional_rejected`` (no halt, charge released, nonce unchanged).
 
 Endpoints: SEND = https://sequencer.mainnet.chain.robinhood.com (only the broadcast methods), READ =
 https://rpc.mainnet.chain.robinhood.com (a read-method allow-list only). Both hosts are allow-listed; https only.
 HTTP sessions use trust_env=False and never follow redirects.
 
+NOT IN THIS MODULE (left to the live_runner, R20 review item 2): settling the Governor with real outcomes
+(record_outcome / USD pnl from receipts). ``poll_receipt`` only parses the receipt and frees the in-flight slot;
+the Governor reservation then ages out through its TTL (expired_unknown) unless the runner settles it.
+Injected transports are a TEST SEAM: production code must pass none (the live_runner must not).
+
 LIMITS THAT NEED USER APPROVAL (R20-LIVE-SIGN): DEFAULT_MAX_SPEND_WEI (5e15 wei = 0.005 ETH cumulative worst-case
-spend, persisted across restarts) and DEFAULT_MAX_CONDITIONAL_HORIZON_S. Placeholders, not approved values.
+spend, persisted across restarts; hard ceiling ABSOLUTE_MAX_SPEND_WEI = 0.01 ETH) and
+DEFAULT_MAX_CONDITIONAL_HORIZON_S. Placeholders, not approved values.
 """
 from __future__ import annotations
 
 import argparse
+import copy
+import fcntl
+import inspect
 import json
 import os
 import re
+import signal
 import stat
+import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlparse
 
 from tools.live.executor_signer import ExecutorSigner, SignedExecArb, SignRefused
+from tools.live.governor import ASSET_LABEL_TO_ADDRESS, WETH_ADDR, read_live_trading_env_flag
 
 __all__ = [
     "LiveSubmitter",
@@ -55,6 +84,8 @@ __all__ = [
     "SpendCapExceeded",
     "Reader",
     "HttpTransport",
+    "RealClock",
+    "SimClock",
     "SendOutcome",
     "SubmitResult",
     "READ_ONLY_METHODS",
@@ -64,6 +95,7 @@ __all__ = [
     "config_from_args",
     "validate_endpoint",
     "DEFAULT_MAX_SPEND_WEI",
+    "ABSOLUTE_MAX_SPEND_WEI",
 ]
 
 CHAIN_ID = 4663
@@ -77,10 +109,14 @@ MODES = ("dry_sign", "refuse", "live")
 
 # R20-LIVE-SIGN: PLACEHOLDER -- NEEDS USER APPROVAL.
 DEFAULT_MAX_SPEND_WEI = 5 * 10**15
+ABSOLUTE_MAX_SPEND_WEI = 10**16  # 0.01 ETH: the config refuses anything larger
 DEFAULT_MAX_CONDITIONAL_HORIZON_S = 60
 RECEIPT_MIN_INTERVAL = 0.1  # <= 10 receipt reads per second
 HARD_MAX_RECEIPT_SECONDS = 120.0
-DEFAULT_KILL_FILE = "~/rh/secrets/LIVE_STOP"
+READ_RETRIES = 3  # reads only; a send is never retried
+READ_RETRY_SLEEP_S = 0.2
+DEFAULT_KILL_FILE = "~/rh/secrets/LIVE_STOP"  # fine for dry_sign/refuse; live requires an explicit absolute path
+CONDITIONAL_METHOD_SUFFIX = "Conditional"
 
 READ_ONLY_METHODS = frozenset(
     {
@@ -99,8 +135,14 @@ READ_ONLY_METHODS = frozenset(
 
 _NONCE_ERR = re.compile(r"nonce too (low|high)|already known|replacement transaction|known transaction", re.I)
 _COMPLIANCE_ERR = re.compile(r"compliance|sanction|blocked address|blacklist|not permitted|forbidden|denied", re.I)
-_HEX_QTY = re.compile(r"^0x[0-9a-fA-F]+$")
-_SAFE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
+# The ONE expected, free rejection: "<Something> condition not met". Exclusion words veto first.
+_COND_EXCLUDE = re.compile(r"insufficient|underpriced|rate|limit|gas|fee|balance|nonce|compliance|sanction", re.I)
+_COND_PHRASE = re.compile(
+    r"conditions? not (met|satisfied)|condition check failed|options check failed|block number (is )?out of range", re.I
+)
+COND_REJECT_CODES = frozenset({-32000, -32003})
+_HEX_QTY = re.compile(r"0x[0-9a-fA-F]+")  # fullmatch only
+_SAFE_ID = re.compile(r"[A-Za-z0-9_.:-]{1,80}")  # fullmatch only
 
 
 class SubmitterError(Exception):
@@ -128,14 +170,17 @@ class RpcError(SubmitterError):
         super().__init__(message)
         self.code = code
         self.kind = kind
-        self.data = data  # R20-LIVE-RUN: the JSON-RPC error.data (revert payload) for the runner's classifier
+        self.data = data  # R20-LIVE-RUN: JSON-RPC error.data (revert payload) for the runner's classifier
 
 
 # ---------------------------------------------------------------------------
 # Endpoint validation, clocks, transports
 # ---------------------------------------------------------------------------
 def validate_endpoint(url: str, allowed_hosts: frozenset, what: str) -> str:
-    """https only, exact host allow-list, no userinfo, default port only. Returns the url."""
+    """https only, exact host allow-list, no userinfo / custom port / path / query / control characters.
+    Returns the NORMALISED url (``https://<lowercase host>``) -- use the return value, not the input."""
+    if not isinstance(url, str) or not url.isascii() or any(ord(c) <= 0x20 or ord(c) == 0x7F or c in "\\#?%@" for c in url):
+        raise SendRefused(f"{what}: malformed url (control/whitespace/special characters)")
     try:
         u = urlparse(url)
         host = (u.hostname or "").lower()
@@ -146,9 +191,9 @@ def validate_endpoint(url: str, allowed_hosts: frozenset, what: str) -> str:
         raise SendRefused(f"{what} host is not on the allow-list (https only)")
     if u.username is not None or u.password is not None or port not in (None, 443):
         raise SendRefused(f"{what}: userinfo / custom port not allowed")
-    if u.path not in ("", "/") or u.query or u.fragment:
+    if u.path not in ("", "/") or u.params or u.query or u.fragment:
         raise SendRefused(f"{what}: path/query not allowed")
-    return url
+    return f"https://{host}"
 
 
 class RealClock:
@@ -164,7 +209,7 @@ class RealClock:
 
 
 class SimClock:
-    """Deterministic clock: sleep() advances virtual time instantly (tests)."""
+    """Deterministic clock: sleep() advances virtual time instantly. NOT accepted in live mode."""
 
     def __init__(self, mono: float = 1000.0, epoch: float = 1_800_000_000.0) -> None:
         self._mono = mono
@@ -192,7 +237,8 @@ class TransportResult:
 
 
 class HttpTransport:
-    """JSON-RPC over a kept-alive requests.Session. Host allow-list is enforced in the constructor."""
+    """JSON-RPC over a kept-alive requests.Session. Host allow-list is enforced in the constructor.
+    Never follows redirects (a 3xx is returned as its status and judged a failure by every consumer)."""
 
     def __init__(self, url: str, allowed_hosts: frozenset, timeout: float = 5.0) -> None:
         self.url = validate_endpoint(url, allowed_hosts, "endpoint")
@@ -231,7 +277,7 @@ def _hex_int(v: Any) -> int:
     if isinstance(v, bool) or v is None:
         raise RpcError("malformed numeric result", kind="malformed")
     if isinstance(v, str):
-        if not _HEX_QTY.match(v):
+        if not _HEX_QTY.fullmatch(v):
             raise RpcError("malformed numeric result", kind="malformed")
         n = int(v, 16)
     elif isinstance(v, int):
@@ -244,7 +290,8 @@ def _hex_int(v: Any) -> int:
 
 
 class Reader:
-    """Read-only JSON-RPC. Refuses any method not in READ_ONLY_METHODS."""
+    """Read-only JSON-RPC. Refuses any method not in READ_ONLY_METHODS; requires HTTP 200 and a matching
+    JSON-RPC id."""
 
     def __init__(self, transport: Any) -> None:
         self.transport = transport
@@ -258,6 +305,10 @@ class Reader:
         res = self.transport.post(payload)
         if res.error or res.body is None:
             raise RpcError(f"transport failure: {res.error or 'no body'}", kind="transport")
+        if res.http_status != 200:
+            raise RpcError(f"http status {res.http_status}", kind="http")
+        if res.body.get("id") != payload["id"] or res.body.get("jsonrpc") != "2.0":
+            raise RpcError("json-rpc id/version mismatch", kind="malformed")
         if "error" in res.body:
             err = res.body["error"] or {}
             data = err.get("data")
@@ -284,14 +335,39 @@ class SubmitterConfig:
     read_rpc_url: str = READ_RPC_URL
     http_timeout: float = 5.0
     receipt_timeout_seconds: float = 30.0
+    # R20 review M5: fixed, explicit state path (does NOT follow out_dir). Required (absolute) in live mode.
+    state_file: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
             raise SendRefused(f"mode must be one of {MODES}")
-        if not isinstance(self.max_spend_wei, int) or isinstance(self.max_spend_wei, bool) or self.max_spend_wei <= 0:
-            raise SendRefused("max_spend_wei must be a positive int")
-        validate_endpoint(self.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer")
-        validate_endpoint(self.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, "read rpc")
+        m = self.max_spend_wei
+        if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):
+            raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
+        object.__setattr__(self, "sequencer_url", validate_endpoint(self.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer"))
+        object.__setattr__(self, "read_rpc_url", validate_endpoint(self.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, "read rpc"))
+        if self.mode == "live":
+            kf = self.kill_file
+            if not isinstance(kf, str) or not kf or "\x00" in kf or not os.path.isabs(kf):
+                raise SendRefused("live mode requires a non-empty ABSOLUTE kill_file path (no ~, no relative path)")
+            try:
+                if not stat.S_ISDIR(os.stat(os.path.dirname(kf)).st_mode):
+                    raise OSError
+            except OSError:
+                raise SendRefused("live mode: the kill_file's parent directory cannot be stat'ed") from None
+            sf = self.state_file
+            if not isinstance(sf, str) or not sf or "\x00" in sf or not os.path.isabs(sf):
+                raise SendRefused("live mode requires an explicit ABSOLUTE state_file path")
+
+    @property
+    def kill_path(self) -> str:
+        return self.kill_file if self.mode == "live" else os.path.expanduser(self.kill_file)
+
+    @property
+    def state_path(self) -> str:
+        if self.state_file:
+            return os.path.abspath(os.path.expanduser(self.state_file)) if self.mode != "live" else self.state_file
+        return os.path.join(os.path.abspath(os.path.expanduser(self.out_dir)), "state.json")
 
 
 def add_cli_arguments(p: argparse.ArgumentParser) -> None:
@@ -328,22 +404,23 @@ class SubmitResult:
     governor_allowed: Optional[bool] = None
     nonce_reconciled: bool = False
     note: str = ""
+    expires_at: Optional[int] = None
 
 
 def _ensure_private_dir(path: str) -> str:
     path = os.path.abspath(os.path.expanduser(path))
     if os.path.islink(path):
-        raise SendRefused("out_dir is a symlink")
+        raise SendRefused("directory is a symlink")
     if not os.path.exists(path):
         os.makedirs(path, mode=0o700)
         os.chmod(path, 0o700)
     st = os.lstat(path)
     if not stat.S_ISDIR(st.st_mode):
-        raise SendRefused("out_dir is not a directory")
+        raise SendRefused("not a directory")
     if hasattr(os, "getuid") and st.st_uid != os.getuid():
-        raise SendRefused("out_dir is not owned by the current user")
+        raise SendRefused("directory is not owned by the current user")
     if stat.S_IMODE(st.st_mode) != 0o700:
-        raise SendRefused("out_dir mode must be 0700 (fix it yourself)")
+        raise SendRefused("directory mode must be 0700 (fix it yourself)")
     return path
 
 
@@ -363,6 +440,32 @@ def _write_private_file(path: str, text: str, exclusive: bool) -> None:
             os.close(fd)
 
 
+def _accepts_kw(fn: Any, name: str) -> bool:
+    try:
+        return name in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _keccak_hex(data: bytes) -> str:
+    from eth_utils import keccak
+
+    return "0x" + bytes(keccak(data)).hex()
+
+
+def _resolve_asset(identifier: Any) -> Optional[str]:
+    """Governor-compatible asset label/address -> lowercase address; 0x0 means WETH (native-ETH borrow)."""
+    if not isinstance(identifier, str) or not identifier:
+        return None
+    up = identifier.upper()
+    if up in ASSET_LABEL_TO_ADDRESS:
+        return ASSET_LABEL_TO_ADDRESS[up].lower()
+    low = identifier.lower()
+    if re.fullmatch(r"0x[0-9a-f]{40}", low):
+        return WETH_ADDR.lower() if int(low, 16) == 0 else low
+    return None
+
+
 class LiveSubmitter:
     """Signs through ExecutorSigner and (only when every key is turned) broadcasts through _send_raw."""
 
@@ -377,14 +480,23 @@ class LiveSubmitter:
         clock: Any = None,
         env: Optional[Mapping[str, str]] = None,
     ) -> None:
+        live = cfg.mode == "live"
+        if live and env is not None:
+            raise SendRefused("live mode reads os.environ itself: an injected env is not accepted")
+        if live and clock is not None and type(clock) is not RealClock:
+            raise SendRefused("live mode requires the real clock")
         self.cfg = cfg
         self.signer = signer
         self.governor = governor
         self.clock = clock or RealClock()
         self._env = os.environ if env is None else env  # read at call time, never cached
         self.out_dir = _ensure_private_dir(cfg.out_dir)
+        self._lock_fd = -1
+        self._mutex = threading.Lock()
+        self._busy = False
+        self._stop_requested: Optional[str] = None
         self._send_transport = send_transport
-        if self._send_transport is None and cfg.mode == "live":
+        if self._send_transport is None and live:
             self._send_transport = HttpTransport(cfg.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, cfg.http_timeout)
         if read_transport is None and cfg.mode in ("refuse", "live"):
             read_transport = HttpTransport(cfg.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, cfg.http_timeout)
@@ -394,35 +506,120 @@ class LiveSubmitter:
         self.halted: Optional[str] = None
         self.in_flight: Optional[Dict[str, Any]] = None
         self.sent: List[Dict[str, Any]] = []
-        self._state_path = os.path.join(self.out_dir, "state.json")
-        self._load_state()
+        self.seen_order_ids: List[str] = []
+        self.seen_calldata_hashes: List[str] = []
         self._last_receipt_read: Optional[float] = None
+        self._state_path = cfg.state_path
+        _ensure_private_dir(os.path.dirname(self._state_path))
+        self._acquire_lock()
+        try:
+            self._load_state()
+            if live and not os.path.lexists(self._state_path):
+                self._write_state()  # creates the file with the binding
+        except BaseException:
+            self.close()
+            raise
+
+    # ---- process lock ----
+    def _acquire_lock(self) -> None:
+        lock_path = self._state_path + ".lock"
+        try:
+            fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        except OSError:
+            raise SendRefused("cannot open the state lock file") from None
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            raise SendRefused("state lock is held by another submitter instance/process") from None
+        self._lock_fd = fd
+
+    def close(self) -> None:
+        """Release the state lock. The instance must not be used afterwards."""
+        fd, self._lock_fd = self._lock_fd, -1
+        if fd != -1:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+    def __enter__(self) -> "LiveSubmitter":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    def __del__(self) -> None:  # pragma: no cover - best effort
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001
+            pass
 
     # ---- persistence (fail closed) ----
+    def _binding(self) -> Dict[str, Any]:
+        return {"address": self.signer.address, "chainId": CHAIN_ID, "executor": self.signer.executor_address}
+
+    def _read_state_file(self) -> Dict[str, Any]:
+        with open(self._state_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    def _apply_state(self, st: Dict[str, Any]) -> None:
+        if st.get("binding") != self._binding():
+            raise SendRefused("state file is bound to a different signer/chain/executor")
+        self.spent_upper = int(st["spent_upper_wei"])
+        self.n_sent = int(st["n_sent"])
+        self.halted = st.get("halted")
+        self.in_flight = st.get("in_flight")
+        self.sent = list(st.get("sent", []))
+        self.seen_order_ids = list(st.get("seen_order_ids", []))
+        self.seen_calldata_hashes = list(st.get("seen_calldata_hashes", []))
+
     def _load_state(self) -> None:
         if not os.path.lexists(self._state_path):
             return
         try:
-            with open(self._state_path, "r", encoding="utf-8") as f:
-                st = json.load(f)
-            self.spent_upper = int(st["spent_upper_wei"])
-            self.n_sent = int(st["n_sent"])
-            self.halted = st.get("halted")
-            self.in_flight = st.get("in_flight")
-            self.sent = list(st.get("sent", []))
+            st = self._read_state_file()
+            if not isinstance(st, dict):
+                raise ValueError
         except Exception:  # noqa: BLE001 -- corrupt state => refuse everything
+            self.halted = "state_file_corrupt"
+            return
+        try:
+            self._apply_state(st)
+        except SendRefused:
+            raise
+        except Exception:  # noqa: BLE001
             self.halted = "state_file_corrupt"
             return
         if self.in_flight and not self.halted:
             self.halted = "in_flight_unresolved_at_start"
 
+    def _reload_state(self) -> None:
+        """Re-read the state from disk (called right before every charge): reconciles spent_upper, in_flight,
+        halted and the seen-sets with whatever is persisted. A missing/corrupt file halts."""
+        try:
+            st = self._read_state_file()
+            if not isinstance(st, dict):
+                raise ValueError
+            self._apply_state(st)
+        except SendRefused as ex:
+            self._halt("state_binding_mismatch")
+            raise SubmitterHalted(str(ex)) from None
+        except Exception:  # noqa: BLE001
+            self._halt("state_file_missing_or_corrupt")
+            raise SubmitterHalted("state file missing or corrupt") from None
+
     def _write_state(self) -> None:
         payload = {
+            "version": 1,
+            "binding": self._binding(),
             "spent_upper_wei": self.spent_upper,
             "n_sent": self.n_sent,
             "halted": self.halted,
             "in_flight": self.in_flight,
             "sent": self.sent,
+            "seen_order_ids": self.seen_order_ids,
+            "seen_calldata_hashes": self.seen_calldata_hashes,
         }
         tmp = self._state_path + ".tmp"
         if os.path.lexists(tmp):
@@ -438,11 +635,58 @@ class LiveSubmitter:
         except OSError:
             pass
 
+    # ---- signals (R20 review minor 18) ----
+    def install_signal_handlers(self) -> None:
+        """SIGTERM/SIGINT: write stop.json, then exit (deferred until the in-progress submit finishes, so a
+        charged send is never abandoned half-way). Main thread only."""
+        signal.signal(signal.SIGTERM, self._on_signal)
+        signal.signal(signal.SIGINT, self._on_signal)
+
+    def _write_stop_json(self, reason: str) -> None:
+        rec = {
+            "reason": reason,
+            "at_utc_epoch": self.clock.utc_epoch(),
+            "halted": self.halted,
+            "in_flight": self.in_flight,
+            "spent_upper_wei": self.spent_upper,
+            "n_sent": self.n_sent,
+        }
+        path = os.path.join(self.out_dir, "stop.json")
+        tmp = path + ".tmp"
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        _write_private_file(tmp, json.dumps(rec, sort_keys=True), exclusive=True)
+        os.replace(tmp, path)
+
+    def _on_signal(self, signum: int, frame: Any) -> None:
+        name = "signal_" + signal.Signals(signum).name
+        self._stop_requested = self._stop_requested or name
+        try:
+            self._write_stop_json(self._stop_requested)
+        except OSError:
+            pass
+        if not self._busy:
+            raise SystemExit(130)
+
+    def _finish_critical(self) -> None:
+        self._busy = False
+        if self._stop_requested:
+            try:
+                self._write_stop_json(self._stop_requested)
+            except OSError:
+                pass
+            raise SystemExit(130)
+
     # ---- keys ----
     def _governor_live_trading(self) -> bool:
         g = self.governor
         c = getattr(g, "config", None)
-        return bool(c is not None and c.live_trading_env_flag is True and c.live_trading_config_flag is True)
+        return bool(
+            c is not None
+            and c.live_trading_env_flag is True
+            and c.live_trading_config_flag is True
+            and read_live_trading_env_flag() is True  # re-read from the environment on EVERY call
+        )
 
     def _refusal_reasons(self) -> List[str]:
         reasons: List[str] = []
@@ -462,43 +706,69 @@ class LiveSubmitter:
             raise SendRefused("broadcast refused: " + "; ".join(reasons))
 
     def _kill_file_present(self) -> bool:
-        return os.path.exists(os.path.expanduser(self.cfg.kill_file))
+        """Fail CLOSED: only a clean FileNotFoundError under a reachable parent directory means "no kill".
+        Any other OSError (permissions, loop, not-a-directory ...), a dangling symlink, or an empty path counts
+        as triggered."""
+        path = self.cfg.kill_path
+        if not path:
+            return True
+        try:
+            os.lstat(path)
+        except FileNotFoundError:
+            try:
+                return not stat.S_ISDIR(os.stat(os.path.dirname(os.path.abspath(path))).st_mode)
+            except OSError:
+                return True
+        except OSError:
+            return True
+        return True
 
     def _check_kill(self, where: str) -> None:
         if self._kill_file_present():
-            raise SendRefused(f"kill file present ({where})")
+            raise SendRefused(f"kill file present or unreadable ({where})")
 
     # ---- THE ONLY BROADCAST PATH ----
-    def _send_raw(self, raw: bytes, options: Optional[Dict[str, Any]] = None) -> SendOutcome:
-        """Single choke point for broadcasting. Refuses unless every key is turned."""
+    def _send_raw(self, signed: SignedExecArb, options: Optional[Dict[str, Any]] = None) -> SendOutcome:
+        """Single choke point for broadcasting. Refuses unless every key is turned AND ``signed`` is exactly the
+        charged in-flight transaction."""
         self._require_keys()
+        if not isinstance(signed, SignedExecArb):
+            raise SendRefused("_send_raw takes the SignedExecArb produced by ExecutorSigner")
         if self._send_transport is None:
             raise SendRefused("no send transport")
-        if options:
-            if set(options) != {"timestampMax"} or type(options["timestampMax"]) is not int:
-                raise SendRefused("conditional options may only contain an int timestampMax")
-            method, params = "eth_sendRawTransactionConditional", ["0x" + raw.hex(), options]
+        flight = self.in_flight
+        if flight is None or flight.get("tx_hash") != signed.tx_hash:
+            raise SendRefused("transaction is not the charged in-flight one (charge-then-send)")
+        if _keccak_hex(signed.raw) != signed.tx_hash:
+            raise SendRefused("keccak(raw) != tx_hash")
+        self._check_kill("at broadcast")
+        if options is not None:
+            self._validate_options(options)
+            method, params = "eth_sendRawTransactionConditional", ["0x" + signed.raw.hex(), options]
         else:
-            method, params = "eth_sendRawTransaction", ["0x" + raw.hex()]
+            method, params = "eth_sendRawTransaction", ["0x" + signed.raw.hex()]
         payload = {"jsonrpc": "2.0", "id": self.n_sent, "method": method, "params": params}
         res = self._send_transport.post(payload)
         body = res.body or {}
         err = body.get("error")
         result = body.get("result")
+        transport_error = res.error
+        if transport_error is None and res.body is not None and body.get("id") != payload["id"]:
+            transport_error = "id_mismatch"
         return SendOutcome(
             res.http_status,
             result if isinstance(result, str) else None,
             {"code": err.get("code"), "message": str(err.get("message"))[:500]} if isinstance(err, dict) else None,
-            res.error,
+            transport_error,
             method,
         )
 
     # ---- helpers ----
     def _validate_options(self, options: Optional[Dict[str, Any]]) -> None:
-        if not options:
+        if options is None:
             return
-        if set(options) != {"timestampMax"}:
-            raise SendRefused("conditional options may only contain timestampMax (block-number conditions are L1 numbers)")
+        if not isinstance(options, dict) or set(options) != {"timestampMax"}:
+            raise SendRefused("conditional options must be exactly {'timestampMax': int} (block-number conditions are L1 numbers)")
         ts = options["timestampMax"]
         if type(ts) is not int:
             raise SendRefused("timestampMax must be an int")
@@ -508,28 +778,75 @@ class LiveSubmitter:
         if not (ts <= now + self.cfg.max_conditional_horizon_s):
             raise SendRefused("timestampMax is too far in the future")
 
+    def _read(self, method: str, params: Optional[list] = None) -> Any:
+        """Read call with up to READ_RETRIES retries on transport/http/rpc errors. READS ONLY."""
+        last: Optional[RpcError] = None
+        for attempt in range(READ_RETRIES + 1):
+            try:
+                return self.reader.call(method, params)
+            except RpcError as ex:
+                if ex.kind in ("refused", "malformed"):
+                    raise
+                last = ex
+                if attempt < READ_RETRIES:
+                    self.clock.sleep(READ_RETRY_SLEEP_S)
+        assert last is not None
+        raise last
+
     def _reconcile_nonce(self, nonce: int) -> None:
-        pending = _hex_int(self.reader.call("eth_getTransactionCount", [self.signer.address, "pending"]))
+        pending = _hex_int(self._read("eth_getTransactionCount", [self.signer.address, "pending"]))
         if pending != nonce:
             self._halt("nonce_mismatch")
             raise NonceMismatch(f"pending nonce {pending} != caller nonce {nonce}")
 
-    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, live: bool) -> int:
+    def _check_order_binding(self, order: Any, plan: Dict[str, Any]) -> None:
+        """R20 review M1: the order the Governor evaluates must describe the calldata that will be signed."""
+        amount = getattr(order, "flashloan_amount_wei", None)
+        if type(amount) is not int or amount != plan["amountIn"]:
+            raise SendRefused("order.flashloan_amount_wei does not match the calldata's amountIn")
+        asset = _resolve_asset(getattr(order, "flashloan_asset", None))
+        if asset is None or asset != plan["tokenQuote"].lower():
+            raise SendRefused("order.flashloan_asset does not match the calldata's tokenQuote")
+
+    @staticmethod
+    def _reserve_kw(g: Any, prev: Dict[str, Any]) -> Dict[str, Any]:
+        """worst_loss_usd is passed through only when the Governor's reserve() knows the keyword."""
+        return {"worst_loss_usd": prev.get("worst_loss_usd")} if _accepts_kw(g.reserve, "worst_loss_usd") else {}
+
+    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, calldata_hash: str, live: bool) -> int:
         worst = signed.gas_limit * signed.max_fee_per_gas
         if worst <= 0:
             raise SendRefused("worst-case cost must be positive")
+        if live:
+            self._reload_state()  # reconcile with disk BEFORE trusting in-memory counters
+            if self.halted:
+                raise SubmitterHalted(f"submitter halted: {self.halted}")
+            if self.in_flight is not None:
+                raise SendRefused("a transaction is already in flight (max 1)")
+            if order_id in self.seen_order_ids or calldata_hash in self.seen_calldata_hashes:
+                raise SendRefused("order_id or calldata was already submitted")
         if self.spent_upper + worst > self.cfg.max_spend_wei:
             raise SpendCapExceeded("session spend cap would be exceeded")
         g = self.governor
+        # R20-LIVE-RUN: the runner/ledger may already have reserved THIS order_id (with a worst_loss_usd and the
+        # target block) before submitting. That reservation is upgraded, never replaced blindly.
+        prev: Dict[str, Any] = dict(g.state.pending_orders.get(order_id) or {}) if (live and g is not None) else {}
+        prev_gas = int(prev.get("gas_wei_estimate", 0))
         if live and g is not None:
             gc = g.config
             if worst > gc.max_gas_wei_per_trade:
                 raise SpendCapExceeded("worst-case cost exceeds Governor per-trade gas cap")
-            used = g.state.daily_gas_wei_used + g.state.daily_gas_wei_reserved
+            used = g.state.daily_gas_wei_used + g.state.daily_gas_wei_reserved - prev_gas  # own pre-reservation is not double counted
             if used + worst > gc.max_gas_wei_per_day:
                 raise SpendCapExceeded("worst-case cost exceeds Governor daily gas cap")
         if live:
-            # charge-then-send: book + persist + reserve BEFORE the transport is called
+            # charge-then-send: reserve + book + persist BEFORE the transport is called
+            if g is not None:
+                # keep the caller's earlier target block and worst_loss_usd (reserve() replaces the whole entry;
+                # dropping worst_loss_usd would silently zero this order's in-flight loss in the daily-loss gate);
+                # the gas estimate becomes the exact worst case, never lower than what was already reserved.
+                g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"), **self._reserve_kw(g, prev))
+            snapshot = (self.spent_upper, self.n_sent, self.in_flight, list(self.seen_order_ids), list(self.seen_calldata_hashes))
             self.spent_upper += worst
             self.n_sent += 1
             self.in_flight = {
@@ -537,14 +854,20 @@ class LiveSubmitter:
                 "tx_hash": signed.tx_hash,
                 "nonce": signed.nonce,
                 "worst_wei": worst,
+                "calldata_hash": calldata_hash,
             }
-            if g is not None:
-                # R20-LIVE-RUN: keep the target block / worst-case loss of a reservation the caller already
-                # made for this order_id (reserve() replaces the whole entry; dropping worst_loss_usd would
-                # silently zero this order's in-flight loss in the Governor's daily-loss gate).
-                prev = g.state.pending_orders.get(order_id) or {}
-                g.reserve(order_id, worst, prev.get("target_block"), worst_loss_usd=prev.get("worst_loss_usd"))
-            self._write_state()
+            self.seen_order_ids.append(order_id)
+            self.seen_calldata_hashes.append(calldata_hash)
+            try:
+                self._write_state()
+            except OSError:
+                self.spent_upper, self.n_sent, self.in_flight, self.seen_order_ids, self.seen_calldata_hashes = snapshot
+                if g is not None:
+                    if prev:  # put the runner's own reservation back exactly as it was
+                        g.reserve(order_id, prev_gas, prev.get("target_block"), **self._reserve_kw(g, prev))
+                    else:
+                        g.release_reservation(order_id)
+                raise SendRefused("cannot persist the charge; nothing was sent") from None
         return worst
 
     # ---- public API ----
@@ -560,11 +883,31 @@ class LiveSubmitter:
         order: Any = None,
         options: Optional[Dict[str, Any]] = None,
         current_block: Optional[int] = None,
+        min_profit_floor: Optional[int] = None,
         eoa_balance_wei: Optional[int] = None,
     ) -> SubmitResult:
+        options = copy.deepcopy(options)  # snapshot at the entry: later mutation by the caller cannot matter
+        if self._stop_requested:
+            raise SubmitterHalted(f"stop requested: {self._stop_requested}")
+        with self._mutex:
+            self._busy = True
+            try:
+                return self._submit_locked(
+                    calldata_hex, order_id, nonce, gas_limit, max_fee_per_gas, max_priority_fee_per_gas, order, options,
+                    current_block, min_profit_floor, eoa_balance_wei,
+                )
+            finally:
+                self._finish_critical()
+
+    def _submit_locked(
+        self, calldata_hex, order_id, nonce, gas_limit, max_fee_per_gas, max_priority_fee_per_gas, order, options,
+        current_block, min_profit_floor, eoa_balance_wei,
+    ) -> SubmitResult:
+        if self._stop_requested:
+            raise SubmitterHalted(f"stop requested: {self._stop_requested}")
         if self.halted:
             raise SubmitterHalted(f"submitter halted: {self.halted}")
-        if not isinstance(order_id, str) or not _SAFE_ID.match(order_id):
+        if not isinstance(order_id, str) or not _SAFE_ID.fullmatch(order_id):
             raise SendRefused("order_id must match [A-Za-z0-9_.:-]{1,80}")
         mode = self.cfg.mode
         live = mode == "live"
@@ -573,10 +916,17 @@ class LiveSubmitter:
         if live:
             self._require_keys()  # before signing / charging anything
         self._validate_options(options)
+        if not isinstance(calldata_hex, str):
+            raise SendRefused("calldata must be a hex string")
+        calldata_hash = _keccak_hex(bytes.fromhex(calldata_hex[2:])) if re.fullmatch(r"0x([0-9a-fA-F]{2})+", calldata_hex) else None
+        if calldata_hash is None:
+            raise SendRefused("calldata must be 0x hex")
+        if order_id in self.seen_order_ids or calldata_hash in self.seen_calldata_hashes:
+            raise SendRefused("order_id or calldata was already submitted")
         self._check_kill("before signing")
         if self.reader is not None:
             try:
-                current_block = _hex_int(self.reader.call("eth_blockNumber"))
+                current_block = _hex_int(self._read("eth_blockNumber"))
             except RpcError as ex:
                 self._halt("read_error")
                 raise SubmitterHalted(f"read failed: {ex}") from None
@@ -590,7 +940,10 @@ class LiveSubmitter:
             max_priority_fee_per_gas=max_priority_fee_per_gas,
             current_block=current_block,
             now=self.clock.utc_epoch(),
+            min_profit_floor=min_profit_floor,
         )
+        if order is not None:
+            self._check_order_binding(order, signed.plan)
         if mode == "dry_sign":
             return self._dry_sign_output(order_id, signed)
 
@@ -605,9 +958,11 @@ class LiveSubmitter:
             nonce_ok = True
         gov_allowed: Optional[bool] = None
         if self.governor is not None and order is not None:
-            # R20-LIVE-RUN: forward the caller's fresh EOA balance (the Governor's balance floor fails closed
-            # without it, so a configured min_eoa_balance_wei would otherwise block every live order).
-            decision = self.governor.evaluate(order, order_id, eoa_balance_wei=eoa_balance_wei)
+            # R20-LIVE-RUN: forward the caller's fresh EOA balance (a Governor with a configured balance floor
+            # fails closed without it). Only passed when the Governor's evaluate() accepts the keyword, so this
+            # module also works against a Governor that predates the balance gate.
+            kw = {"eoa_balance_wei": eoa_balance_wei} if _accepts_kw(self.governor.evaluate, "eoa_balance_wei") else {}
+            decision = self.governor.evaluate(order, order_id, **kw)
             gov_allowed = bool(decision.allowed)
         if live:
             if self.governor is None or order is None:
@@ -615,9 +970,9 @@ class LiveSubmitter:
             if not gov_allowed:
                 raise SendRefused("Governor did not allow this order")
         self._check_kill("before send")
-        self._check_caps_and_charge(order_id, signed, live)
+        self._check_caps_and_charge(order_id, signed, calldata_hash, live)
         try:
-            outcome = self._send_raw(signed.raw, options)
+            outcome = self._send_raw(signed, options)
         except SendRefused:
             if live:
                 self._halt("send_refused_after_charge")  # charge stays booked: conservative, needs a human
@@ -626,6 +981,34 @@ class LiveSubmitter:
             self._halt("unexpected_error:" + type(ex).__name__)
             raise SubmitterHalted(f"unexpected error during send: {type(ex).__name__}") from None
         return self._handle_outcome(order_id, signed, outcome, gov_allowed, nonce_ok)
+
+    @staticmethod
+    def _is_conditional_rejection(outcome: SendOutcome) -> bool:
+        """The sequencer's expected, FREE rejection of a conditional tx whose condition does not hold."""
+        if not outcome.method.endswith(CONDITIONAL_METHOD_SUFFIX) or outcome.http_status != 200:
+            return False
+        if outcome.transport_error is not None or outcome.result is not None or not outcome.rpc_error:
+            return False
+        msg = str(outcome.rpc_error.get("message") or "")
+        if _COND_EXCLUDE.search(msg) or _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg):
+            return False
+        return outcome.rpc_error.get("code") in COND_REJECT_CODES and _COND_PHRASE.search(msg) is not None
+
+    def _release_charge(self, order_id: str) -> None:
+        """A conditional transaction rejected before execution costs nothing and consumes no nonce: undo the
+        charge (spend, in-flight slot, replay marks, Governor reservation)."""
+        flight = self.in_flight or {}
+        self.spent_upper -= int(flight.get("worst_wei", 0))
+        self.n_sent = max(0, self.n_sent - 1)
+        ch = flight.get("calldata_hash")
+        if order_id in self.seen_order_ids:
+            self.seen_order_ids.remove(order_id)
+        if ch in self.seen_calldata_hashes:
+            self.seen_calldata_hashes.remove(ch)
+        self.in_flight = None
+        if self.governor is not None:
+            self.governor.release_reservation(order_id)
+        self._write_state()
 
     def _handle_outcome(
         self, order_id: str, signed: SignedExecArb, outcome: SendOutcome, gov_allowed: Optional[bool], nonce_ok: bool
@@ -640,7 +1023,12 @@ class LiveSubmitter:
         if ok:
             self.sent.append({"order_id": order_id, "tx_hash": signed.tx_hash, "nonce": signed.nonce, "method": outcome.method})
             self._write_state()
-            return SubmitResult("live", order_id, signed.tx_hash, signed.nonce, True, None, gov_allowed, nonce_ok, outcome.method)
+            return SubmitResult("live", order_id, signed.tx_hash, signed.nonce, True, None, gov_allowed, nonce_ok, outcome.method,
+                                signed.plan["deadline"])
+        if self._is_conditional_rejection(outcome):
+            self._release_charge(order_id)
+            return SubmitResult("live", order_id, signed.tx_hash, signed.nonce, False, None, gov_allowed, nonce_ok,
+                                "conditional_rejected", None)
         reason = self._classify_failure(outcome, signed.tx_hash)
         # in_flight stays set (the tx may be on chain: ambiguous) and the state is persisted as halted
         self._halt(reason)
@@ -662,11 +1050,15 @@ class LiveSubmitter:
         return "unexpected_response"
 
     def _dry_sign_output(self, order_id: str, signed: SignedExecArb) -> SubmitResult:
-        name = f"signed_{signed.nonce}_{signed.tx_hash[2:12]}.json"
+        expires = int(signed.plan["deadline"])
+        name = f"signed_{signed.nonce}_{signed.tx_hash[2:12]}_exp{expires}.json"
         path = os.path.join(self.out_dir, name)
         rec = {
             "mode": "dry_sign",
             "NOT_BROADCAST": True,
+            "WARNING": "BEARER TRANSACTION: anyone holding raw_tx can broadcast it until it expires",
+            "expires_at": expires,
+            "max_block_number": int(signed.plan["maxBlockNumber"]),
             "order_id": order_id,
             "tx_hash": signed.tx_hash,
             "nonce": signed.nonce,
@@ -677,12 +1069,21 @@ class LiveSubmitter:
             "raw_tx": "0x" + signed.raw.hex(),
         }
         _write_private_file(path, json.dumps(rec, sort_keys=True), exclusive=True)
-        return SubmitResult("dry_sign", order_id, signed.tx_hash, signed.nonce, False, path, None, False, "signed, not sent")
+        return SubmitResult("dry_sign", order_id, signed.tx_hash, signed.nonce, False, path, None, False,
+                            "signed, not sent", expires)
 
     # ---- receipts (read-only, rate limited) ----
     def poll_receipt(self, timeout_seconds: Optional[float] = None) -> Optional[Dict[str, Any]]:
         """Poll the in-flight tx's receipt (<= 10 reads/s, bounded). Returns the parsed receipt and clears the
         in-flight slot when found; None on timeout (in-flight stays set, a human/reconciler must resolve it)."""
+        with self._mutex:
+            self._busy = True
+            try:
+                return self._poll_receipt_locked(timeout_seconds)
+            finally:
+                self._finish_critical()
+
+    def _poll_receipt_locked(self, timeout_seconds: Optional[float]) -> Optional[Dict[str, Any]]:
         if self.reader is None or self.in_flight is None:
             return None
         tx_hash = self.in_flight["tx_hash"]
@@ -702,6 +1103,9 @@ class LiveSubmitter:
                     self._halt("malformed_receipt")
                     raise SubmitterHalted("malformed receipt")
                 try:
+                    seen_hash = rc.get("transactionHash")
+                    if seen_hash is not None and (not isinstance(seen_hash, str) or seen_hash.lower() != tx_hash):
+                        raise RpcError("receipt is for a different transaction", kind="malformed")
                     parsed = {
                         "tx_hash": tx_hash,
                         "block_number": _hex_int(rc.get("blockNumber")),

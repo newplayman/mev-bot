@@ -131,6 +131,8 @@ class RunnerConfig:
     max_orders: Optional[int] = None
     max_runtime_s: Optional[float] = None
     kill_file: str = ls.DEFAULT_KILL_FILE
+    state_file: Optional[Path] = None  # LiveSubmitter state: explicit ABSOLUTE path, required in live
+    conditional_ttl_s: Optional[int] = None  # live only: send via the conditional method with timestampMax = now + ttl
     read_rpc_url: str = ls.READ_RPC_URL
     sequencer_url: str = ls.SEQUENCER_URL
     poll_interval_s: float = 0.02
@@ -163,6 +165,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--max-rpc-calls must be a positive integer")
     if not (cfg.max_order_age_ms > 0):
         problems.append("--max-order-age-ms must be > 0")
+    if cfg.conditional_ttl_s is not None and (type(cfg.conditional_ttl_s) is not int or not (0 < cfg.conditional_ttl_s <= ls.DEFAULT_MAX_CONDITIONAL_HORIZON_S)):
+        problems.append(f"--conditional-ttl-s must be an int in (0, {ls.DEFAULT_MAX_CONDITIONAL_HORIZON_S}]")
     if cfg.max_orders is not None and (type(cfg.max_orders) is not int or cfg.max_orders <= 0):
         problems.append("--max-orders must be a positive integer")
     if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
@@ -189,6 +193,13 @@ def validate_config(cfg: RunnerConfig) -> None:
             problems.append("--mode live requires --max-orders N (hard cap; the runner exits when it is used up)")
         if cfg.stage is None:
             problems.append("--mode live requires --stage canary|window")
+        if cfg.state_file is None or not os.path.isabs(str(cfg.state_file)):
+            problems.append("--mode live requires --state-file with an ABSOLUTE path")
+        kf = str(cfg.kill_file)
+        if not os.path.isabs(kf) or not os.path.isdir(os.path.dirname(kf)):
+            problems.append("--mode live requires --kill-file as an ABSOLUTE path (no ~) whose parent directory exists")
+        if cfg.env is not None:
+            problems.append("--mode live reads os.environ itself (no injected env)")
         if cfg.i_understand_this_sends_real_transactions is not True:
             problems.append(f"--mode live requires {ls.CLI_FLAG}")
         if not cfg.governor_live_trading_config_flag:
@@ -413,6 +424,8 @@ class LiveRunner:
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
+        if cfg.mode == "live" and clock is not None and type(clock) is not ls.RealClock:
+            raise ConfigError("--mode live requires the real clock")
         self.clock = clock or ls.RealClock()
         self._env: Mapping[str, str] = os.environ if cfg.env is None else cfg.env
         self.m = Metrics()
@@ -437,7 +450,7 @@ class LiveRunner:
 
         # eth_usd (pins the WETH borrow cap at load time) -> limits -> governor
         self.eth_usd_start = self._resolve_eth_usd()
-        live_env = read_live_trading_env_flag() if cfg.env is None else str(self._env.get("LIVE_TRADING", "false")).lower() in ("1", "true", "yes")
+        live_env = read_live_trading_env_flag() if (cfg.env is None or cfg.mode == "live") else str(self._env.get("LIVE_TRADING", "false")).lower() in ("1", "true", "yes")
         try:
             lim = load_live_limits(
                 cfg.limits_file, state_dir=self.out_dir / "governor", allow_unapproved=(cfg.mode != "live"),
@@ -526,17 +539,24 @@ class LiveRunner:
             raise ConfigError(f"signer: {exc}") from None
         # the submitter reads through the SAME budgeted transport (dry_sign: no reads at all, see submit())
         read_t = self.budget if cfg.mode in ("refuse", "live") else None
-        self.submitter = adapter.SubmitAdapter(
-            mode=cfg.mode, out_dir=str(self.out_dir / "submitter"), signer=self.signer, governor=self.governor,
+        try:
+            self.submitter = self._make_adapter(read_t, send_transport, cfg)
+        except adapter.AdapterConfigError as exc:
+            raise ConfigError(f"submitter: {exc}") from None
+        if cfg.mode == "live":
+            self.ledger = ReceiptLedger(
+                self.out_dir / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
+            )
+
+    def _make_adapter(self, read_t: Any, send_transport: Any, cfg: RunnerConfig) -> "adapter.SubmitAdapter":
+        return adapter.SubmitAdapter(
+            mode=cfg.mode, out_dir=str(self.out_dir / "submitter"), state_file=(str(cfg.state_file) if cfg.state_file else None),
+            signer=self.signer, governor=self.governor,
             read_transport=read_t, send_transport=send_transport, clock=self.clock, env=self._env,
             kill_file=cfg.kill_file, max_spend_wei=cfg.max_spend_wei, sequencer_url=cfg.sequencer_url,
             read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
         )
-        if cfg.mode == "live":
-            self.ledger = ReceiptLedger(
-                self.out_dir / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
-            )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
         return [WETH_ADDR.lower(), USDG_ADDR.lower()]
@@ -920,46 +940,78 @@ class LiveRunner:
         })
 
     # ---- sign / submit ----
+    def _release_pre(self, oid: str) -> None:
+        """Nothing was charged: give the pre-reservation (Governor + ledger) back."""
+        if self.ledger is None:
+            return
+        self.governor.release_reservation(oid)
+        self.ledger.sync_with_governor()  # the ledger entry becomes `settled` (source governor_settled), no outcome booked
+
     def _submit(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, head: int, gas_limit: int,
                 max_fee: int, observed: float, balance: Optional[int], worst_wei: int, worst_usd: float, eth_usd: float) -> None:
         m, cfg = self.m, self.cfg
         assert self.submitter is not None and self._nonce is not None
         nonce = self._nonce
+        live = cfg.mode == "live"
+        if live:
+            # the runner reserves FIRST (ledger entry + Governor reservation); LiveSubmitter then upgrades it
+            try:
+                assert self.ledger is not None
+                self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
+            except (LedgerError, LedgerCorrupt) as exc:
+                self._event("ledger_failure_before_send", order_id=oid, error=str(exc)[:200])
+                self._fault("ledger_failure_before_send")
+                return
+        options = None
+        if live and cfg.conditional_ttl_s:
+            options = {"timestampMax": int(self.clock.utc_epoch()) + int(cfg.conditional_ttl_s)}
         out = self.submitter.submit(
             pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
             gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
+            min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)
+            options=options,
         )
-        if out.kind == adapter.SIGN_REFUSED:
-            m.rej_other["sign_refused"] += 1
-            self._journal(oid, "sign_refused", error=out.error)
+        if out.kind == adapter.SIGN_REFUSED or out.kind == adapter.SEND_REFUSED:
+            if out.kind == adapter.SIGN_REFUSED:
+                m.rej_other["sign_refused"] += 1
+                self._journal(oid, "sign_refused", error=out.error)
+            else:
+                m.rej_other["send_refused"] += 1
+                self._journal(oid, "send_refused", reason=out.error)
+            self._release_pre(oid)
             return
-        if out.kind in (adapter.HALTED, adapter.HALTED_AFTER_CHARGE):
+        if out.kind == adapter.CONDITIONAL_REJECTED:
+            # free rejection: not sent, nonce unchanged, does not use up --max-orders (m.sent is untouched)
+            m.rej_other["conditional_rejected"] += 1
+            self._journal(oid, "conditional_rejected")
+            self._release_pre(oid)
+            return
+        if out.kind in (adapter.HALTED, adapter.HALTED_AFTER_CHARGE, adapter.INTERRUPTED):
             self._journal(oid, out.kind, error=out.error)
-            self._register_unresolved_after_halt(oid, nonce, worst_wei, worst_usd, gov_order, out.in_flight)
-            self._fault("submitter_halted" if out.kind == adapter.HALTED else "send_refused_after_charge")
+            if not self._keep_in_flight(oid, nonce, out.in_flight):
+                self._release_pre(oid)
+            if out.kind == adapter.INTERRUPTED:
+                self.request_stop(self.stop_reason or "signal")
+            else:
+                self._fault("submitter_halted" if out.kind == adapter.HALTED else "send_refused_after_charge")
             return
         if out.kind == adapter.REFUSED_AT_SEND_RAW:
             m.refused_at_send_raw += 1
             self._record_sign_latency(order, observed)
             self._journal(oid, "refused_at_send_raw", reason=out.error)
             return
-        if out.kind == adapter.SEND_REFUSED:
-            m.rej_other["send_refused"] += 1
-            self._journal(oid, "send_refused", reason=out.error)
-            return
         self._record_sign_latency(order, observed)
         if out.kind == adapter.DRY_SIGNED:
             m.signed += 1
             self._journal(oid, "dry_signed", tx_hash=out.tx_hash, path=out.signed_path, nonce=nonce)
             return
-        # live: the tx is out. Book it in the ledger, then chase the receipt.
+        # live: the tx is out. Bind it in the ledger, then chase the receipt.
         assert out.kind == adapter.SENT and out.tx_hash is not None
         m.sent += 1
         self._nonce = nonce + 1
         self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce)
         try:
             assert self.ledger is not None
-            self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
             self.ledger.bind_tx(oid, out.tx_hash, nonce)
         except (LedgerError, LedgerCorrupt) as exc:
             self._event("ledger_failure_after_send", order_id=oid, tx_hash=out.tx_hash, error=str(exc)[:200])
@@ -970,17 +1022,18 @@ class LiveRunner:
         if cfg.max_orders is not None and m.sent >= cfg.max_orders:
             self.request_stop("max_orders_reached")
 
-    def _register_unresolved_after_halt(self, oid: str, nonce: int, worst_wei: int, worst_usd: float, gov_order: GovOrder,
-                                        inf: Optional[Dict[str, Any]]) -> None:
-        if inf:
-            self.unresolved.append({"order_id": oid, "tx_hash": inf.get("tx_hash"), "state": "in_flight_at_halt"})
-            if self.ledger is not None:
-                try:
-                    self.ledger.register_order(oid, gas_wei_estimate=int(inf.get("worst_wei") or worst_wei),
-                                               worst_loss_usd=worst_usd, target_block=gov_order.target_block)
-                    self.ledger.bind_tx(oid, str(inf["tx_hash"]), int(inf.get("nonce", nonce)))
-                except (LedgerError, LedgerCorrupt, KeyError, ValueError) as exc:
-                    self._event("ledger_failure_after_halt", order_id=oid, error=str(exc)[:200])
+    def _keep_in_flight(self, oid: str, nonce: int, inf: Optional[Dict[str, Any]]) -> bool:
+        """True when the submitter holds a charged in-flight tx for this order: bind it in the ledger and list it
+        as unresolved (the Governor reservation stays; a human / the next start settles it)."""
+        if not inf:
+            return False
+        self.unresolved.append({"order_id": oid, "tx_hash": inf.get("tx_hash"), "state": "in_flight_at_halt"})
+        if self.ledger is not None:
+            try:
+                self.ledger.bind_tx(oid, str(inf["tx_hash"]), int(inf.get("nonce", nonce)))
+            except (LedgerError, LedgerCorrupt, KeyError, ValueError) as exc:
+                self._event("ledger_failure_after_halt", order_id=oid, error=str(exc)[:200])
+        return True
 
     def _record_sign_latency(self, order: Mapping[str, Any], observed: float) -> None:
         done = self.clock.monotonic()
@@ -1110,6 +1163,8 @@ class LiveRunner:
             finally:
                 self.tailer.close()
                 self.budget.close()
+                if self.submitter is not None:
+                    self.submitter.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1137,7 +1192,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-rpc-calls", type=int, default=DEFAULT_MAX_RPC_CALLS, help="hard cap on ALL RPC calls (eth_call/estimateGas included)")
     p.add_argument("--max-orders", type=int, default=None, help="hard cap on orders (REQUIRED in --mode live)")
     p.add_argument("--max-runtime-s", type=float, default=None)
-    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE)
+    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="live: ABSOLUTE path (no ~) whose parent exists")
+    p.add_argument("--state-file", type=Path, default=None, help="LiveSubmitter state file: ABSOLUTE path, REQUIRED in --mode live")
+    p.add_argument("--conditional-ttl-s", type=int, default=None, help="live: send conditionally (timestampMax = now + N s)")
     p.add_argument("--read-rpc-url", default=ls.READ_RPC_URL, help="must be on the host allow-list (RH public RPC)")
     p.add_argument("--poll-interval-ms", type=float, default=20.0)
     p.add_argument("--gas-limit-multiplier", type=float, default=DEFAULT_GAS_LIMIT_MULTIPLIER)
@@ -1159,6 +1216,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         owner_address=args.owner_address, key_file=args.key_file, pool_whitelist_path=args.pool_whitelist,
         max_order_age_ms=args.max_order_age_ms, age_field=args.age_field, max_rpc_calls=args.max_rpc_calls,
         max_orders=args.max_orders, max_runtime_s=args.max_runtime_s, kill_file=args.kill_file,
+        state_file=args.state_file, conditional_ttl_s=args.conditional_ttl_s,
         read_rpc_url=args.read_rpc_url, poll_interval_s=args.poll_interval_ms / 1000.0,
         gas_limit_multiplier=args.gas_limit_multiplier, max_fee_multiplier=args.max_fee_multiplier,
         gas_limit_est=args.gas_limit_est, max_spend_wei=args.max_spend_wei, receipt_timeout_s=args.receipt_timeout_s,
@@ -1174,6 +1232,9 @@ def install_signal_handlers(runner: LiveRunner) -> None:
 
     signal.signal(signal.SIGTERM, _h)
     signal.signal(signal.SIGINT, _h)
+    if runner.submitter is not None:
+        # LiveSubmitter.install_signal_handlers() (stop.json) chained behind the runner's flag-setting callback
+        runner.submitter.install_signal_handlers(lambda name: runner.request_stop(f"signal:{name}"))
 
 
 def main(argv: Optional[List[str]] = None) -> int:

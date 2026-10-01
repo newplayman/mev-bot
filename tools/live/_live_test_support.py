@@ -3,15 +3,17 @@ Everything here is in-memory: random throw-away keys (never funded), fake transp
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+import pytest
 from eth_account import Account
 from eth_utils import keccak
 
 from tools.live.arbplan import encode_execute_arb
 from tools.live.executor_signer import ExecutorSigner, Redacted
-from tools.live.live_submitter import TransportResult
+from tools.live.live_submitter import SimClock, TransportResult
 
 NOW = 1_800_000_000
 BLOCK = 72_000_000
@@ -78,6 +80,18 @@ def write_key_file(dirpath: str, name: str = "key", key: Optional[bytes] = None,
     return path
 
 
+@pytest.fixture
+def sim_time(monkeypatch):
+    """Simulated time for the REAL clock: live mode only accepts RealClock, so tests patch the ``time`` functions
+    RealClock calls instead. sleep() advances virtual time instantly. Import this fixture into a test module and
+    request it (or use it via a Rig)."""
+    clock = SimClock(epoch=float(NOW))
+    monkeypatch.setattr(time, "time", clock.utc_epoch)
+    monkeypatch.setattr(time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(time, "sleep", clock.sleep)
+    return clock
+
+
 class FakeSend:
     """Records every payload; replies with the hash of the raw tx (like a healthy sequencer) unless overridden."""
 
@@ -90,24 +104,40 @@ class FakeSend:
         if self.error:
             return TransportResult(None, None, self.error)
         if self.reply is not None:
-            return TransportResult(self.http_status, self.reply, None)
+            body = dict(self.reply)
+            body.setdefault("jsonrpc", "2.0")
+            body.setdefault("id", payload["id"])
+            return TransportResult(self.http_status, body, None)
         raw = bytes.fromhex(payload["params"][0][2:])
         return TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "result": "0x" + keccak(raw).hex()}, None)
 
 
 class FakeRead:
-    def __init__(self, pending: int = 7, block: int = BLOCK, receipts: Optional[Dict[str, Any]] = None) -> None:
+    """Read endpoint fake. It ASSERTS the params of every call (nonce reconcile must ask the signer EOA for
+    "pending"; receipts must ask for the in-flight hash) and can inject transport failures per method."""
+
+    def __init__(self, pending: int = 7, block: int = BLOCK, receipts: Optional[Dict[str, Any]] = None,
+                 address: Optional[str] = None, fail: Optional[Dict[str, int]] = None) -> None:
         self.pending, self.block, self.receipts = pending, block, receipts or {}
+        self.address = address  # set by the Rig to the signer EOA
+        self.fail = dict(fail or {})
         self.methods: List[str] = []
 
     def post(self, payload: Dict[str, Any]) -> TransportResult:
         m = payload["method"]
         self.methods.append(m)
+        if self.fail.get(m, 0) > 0:
+            self.fail[m] -= 1
+            return TransportResult(None, None, "ConnectTimeout")
         if m == "eth_blockNumber":
+            assert payload["params"] == []
             res: Any = hex(self.block)
         elif m == "eth_getTransactionCount":
+            if self.address is not None:
+                assert payload["params"] == [self.address, "pending"], payload["params"]
             res = hex(self.pending)
         elif m == "eth_getTransactionReceipt":
+            assert len(payload["params"]) == 1 and isinstance(payload["params"][0], str)
             res = self.receipts.get(payload["params"][0])
         else:
             return TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "error": {"code": -32601, "message": "nope"}}, None)
