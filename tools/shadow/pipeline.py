@@ -672,6 +672,9 @@ class PipelineConfig:
     # R20-LQ2: tools.shadow.unsupported_variants.UnsupportedV3Variants (static list, audit/on only);
     # None = no V3 variant is ever classified UNSUPPORTED_V3_VARIANT.
     unsupported_v3_variants: Optional[Any] = None
+    # R20-LPON-FIX (on only): a local window older than this many seconds makes the signal untrusted_pass
+    # (UNTRUSTED:WINDOW_STALE). 0 = no limit.
+    prescreen_max_window_age_s: float = 0.0
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -956,6 +959,17 @@ class LocalPrescreenStats:
     prescreen_dropped_by_reason: Dict[str, int] = field(default_factory=dict)
     prescreen_holdout_samples: int = 0
     prescreen_drop_samples: int = 0
+    # R20-LPON-FIX: pass counters above are bumped only once the job is really queued (sync: right before the
+    # quote); a pass-decided signal then lost to coalescing / queue-full is moved out of them into this counter
+    # (a rejected newcomer is only counted here).
+    prescreen_pass_then_dropped: int = 0
+    # R20-LPON-FIX: estimate / decide raised (caught; the signal is passed, never dropped)
+    prescreen_estimate_errors: int = 0
+    # R20-LPON-FIX: untrusted_pass sub-reasons (subsets of prescreen_pass_untrusted)
+    untrusted_pass_partial_grid: int = 0
+    untrusted_pass_nonfinite: int = 0
+    untrusted_pass_window_stale: int = 0
+    untrusted_pass_estimate_exception: int = 0
 
 
 @dataclass
@@ -1392,6 +1406,10 @@ class _QuoteJob:
     coalesced_count: int = 0
     # R20-LPAUDIT: local prescreen estimate carried to pump_quote_results for audit logging
     local_prescreen_data: Optional[Dict[str, Any]] = None
+    # R20-LPON-FIX (on mode): the pass decision (decision, reason) of this job and whether it is already in the
+    # prescreen_pass_* counters (caller thread only).
+    prescreen_pass: Optional[Tuple[str, str]] = None
+    prescreen_counted: bool = False
 
 
 class _PriorityQuoteQueue:
@@ -3558,25 +3576,34 @@ class SignalPipeline:
                 return None
 
             local_prescreen_data: Optional[Dict[str, Any]] = None
+            prescreen_pass: Optional[Tuple[str, str]] = None
             if self._on_mode:
                 # R20-LPON: prescreen locally before enqueueing or quoting
-                local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
-                is_hooked = bool(
-                    (meta_cheap.get("is_v4") and v4_hooks_nonzero(meta_cheap))
-                    or (meta_expensive.get("is_v4") and v4_hooks_nonzero(meta_expensive))
-                )
-                from tools.shadow.local_quote import prescreen_decide
-                decision, is_holdout, max_local_net, margin, dec_reason = prescreen_decide(
-                    res=local_prescreen_data,
-                    is_hooked=is_hooked,
-                    hooked_policy=self.config.prescreen_hooked_v4,
-                    min_net_profit_usd=self.config.min_net_profit_usd,
-                    m_abs_usd=self.config.prescreen_m_abs_usd,
-                    m_bps=self.config.prescreen_m_bps,
-                    holdout_pct=self.config.prescreen_holdout_pct,
-                    rng=self._prescreen_rng,
-                )
                 ps = self.prescreen_stats
+                local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)  # never raises
+                try:
+                    is_hooked = bool(
+                        (meta_cheap.get("is_v4") and v4_hooks_nonzero(meta_cheap))
+                        or (meta_expensive.get("is_v4") and v4_hooks_nonzero(meta_expensive))
+                    )
+                    from tools.shadow.local_quote import prescreen_decide
+                    decision, is_holdout, max_local_net, margin, dec_reason = prescreen_decide(
+                        res=local_prescreen_data,
+                        is_hooked=is_hooked,
+                        hooked_policy=self.config.prescreen_hooked_v4,
+                        min_net_profit_usd=self.config.min_net_profit_usd,
+                        m_abs_usd=self.config.prescreen_m_abs_usd,
+                        m_bps=self.config.prescreen_m_bps,
+                        holdout_pct=self.config.prescreen_holdout_pct,
+                        rng=self._prescreen_rng,
+                        max_window_age_s=self.config.prescreen_max_window_age_s,
+                    )
+                except Exception:  # noqa: BLE001 -- R20-LPON-FIX: a prescreen bug must never drop a signal or reach handle_log
+                    logger.exception("local prescreen decide failed -- signal passed (fail-open)")
+                    ps.prescreen_estimate_errors += 1
+                    decision, is_holdout, max_local_net = "untrusted_pass", False, None
+                    margin, dec_reason = float(self.config.prescreen_m_abs_usd), "UNTRUSTED:ESTIMATE_EXCEPTION"
+                    local_prescreen_data = {"ok": False, "reason": "ESTIMATE_EXCEPTION"}
                 if local_prescreen_data is None:
                     # R20-LPON: skipped by CPU budget or rate limit -> untrusted_pass, counted in untrusted_pass_budget
                     ps.untrusted_pass_budget += 1
@@ -3588,17 +3615,14 @@ class SignalPipeline:
                     )
                     return None
 
-                if decision == "pass":
-                    ps.prescreen_pass_positive += 1
-                elif decision == "untrusted_pass":
-                    ps.prescreen_pass_untrusted += 1
-                elif decision == "holdout":
-                    ps.prescreen_pass_holdout += 1
-                    ps.prescreen_holdout_samples += 1
+                # R20-LPON-FIX: the pass counters are bumped after the signal is really queued (see
+                # _count_prescreen_pass / _prescreen_job_queued), not here.
+                prescreen_pass = (decision, dec_reason)
 
                 if local_prescreen_data is None:
                     local_prescreen_data = {}
                 local_prescreen_data["decision"] = decision
+                local_prescreen_data["decision_reason"] = dec_reason  # R20-LPON-FIX (on rows only)
                 local_prescreen_data["holdout"] = is_holdout
                 local_prescreen_data["prescreen_margin_usd"] = margin
                 record_extra["local_prescreen_decision"] = decision
@@ -3613,8 +3637,10 @@ class SignalPipeline:
                     record_extra=record_extra,
                 )
                 job.enqueued_at_utc = time.time()  # R20-QSCHED: this task's own enqueue stamp
+                job.prescreen_pass = prescreen_pass  # R20-LPON-FIX (None outside on mode)
                 if self.config.quote_scheduler == "priority":
                     if self._enqueue_priority(job):
+                        self._prescreen_job_queued(job)  # R20-LPON-FIX
                         if self._audit_mode:
                             # R20-LPAUDIT: estimate ONLY for a signal that really got queued
                             # (after the stale gate and the queue-full / coalesce decision).
@@ -3629,7 +3655,9 @@ class SignalPipeline:
                     self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
                 except queue.Full:
                     self._count_queue_full_drop(job)
+                    self._prescreen_pass_dropped(job)  # R20-LPON-FIX
                 else:
+                    self._prescreen_job_queued(job)  # R20-LPON-FIX
                     if self._audit_mode:
                         job.local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
                     elif self._on_mode:
@@ -3640,6 +3668,8 @@ class SignalPipeline:
                 # R20-LPAUDIT: sync-quoting path -- the signal passed the stale gate and is
                 # about to be quoted inline, so it is "enqueued" by definition.
                 local_prescreen_data = self._prescreen_estimate(signal, meta_cheap, meta_expensive)
+            if prescreen_pass is not None:
+                self._count_prescreen_pass(*prescreen_pass)  # R20-LPON-FIX: sync path = queued by definition
             self.stats.quotes_attempted += 1
             quote_started_at = time.time()
             quote = quote_signal(
@@ -3871,6 +3901,43 @@ class SignalPipeline:
         )
         self._note_dropped_signal(signal, "stale")
 
+    def _count_prescreen_pass(self, decision: str, dec_reason: str, sign: int = 1) -> None:
+        """R20-LPON-FIX (caller thread): bump (sign=+1) / unbump (-1) the prescreen_pass_* counters of one pass-decided
+        signal."""
+        ps = self.prescreen_stats
+        if decision == "pass":
+            ps.prescreen_pass_positive += sign
+        elif decision == "untrusted_pass":
+            ps.prescreen_pass_untrusted += sign
+            if dec_reason.endswith("PARTIAL_GRID"):
+                ps.untrusted_pass_partial_grid += sign
+            elif dec_reason.endswith("NONFINITE_NET"):
+                ps.untrusted_pass_nonfinite += sign
+            elif dec_reason.endswith("WINDOW_STALE"):
+                ps.untrusted_pass_window_stale += sign
+            elif dec_reason.endswith("ESTIMATE_EXCEPTION"):
+                ps.untrusted_pass_estimate_exception += sign
+        elif decision == "holdout":
+            ps.prescreen_pass_holdout += sign
+            ps.prescreen_holdout_samples += sign
+
+    def _prescreen_job_queued(self, job: "_QuoteJob") -> None:
+        """R20-LPON-FIX (caller thread): the job is really in the quote queue -> count its pass decision."""
+        if job.prescreen_pass is not None and not job.prescreen_counted:
+            self._count_prescreen_pass(*job.prescreen_pass)
+            job.prescreen_counted = True
+
+    def _prescreen_pass_dropped(self, job: "_QuoteJob") -> None:
+        """R20-LPON-FIX (caller thread): a pass-decided job was lost to coalescing / queue-full / eviction: take it out
+        of the pass counters (if it was already counted) and count it in prescreen_pass_then_dropped."""
+        if job.prescreen_pass is None:
+            return
+        if job.prescreen_counted:
+            self._count_prescreen_pass(*job.prescreen_pass, sign=-1)
+            job.prescreen_counted = False
+        self.prescreen_stats.prescreen_pass_then_dropped += 1
+        job.prescreen_pass = None  # a job is accounted once
+
     def _count_prescreen_drop(
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
         local_prescreen_data: Optional[Dict[str, Any]], drop_reason: str,
@@ -3931,6 +3998,8 @@ class SignalPipeline:
         if queued:
             self.stats.quote_queue_depth_samples.append(self._quote_queue.qsize())
         for victim, reason in victims:
+            if reason in ("coalesced", "queue_full", "evicted"):
+                self._prescreen_pass_dropped(victim)  # R20-LPON-FIX (no-op outside on mode)
             if reason == "coalesced":
                 self.stats.signals_coalesced += 1
                 self._note_dropped_signal(victim.signal, "coalesced")
@@ -3981,6 +4050,19 @@ class SignalPipeline:
             self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
 
     def _prescreen_estimate(
+        self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
+    ) -> Optional[Dict[str, Any]]:
+        """R20-LPON-FIX: never raises. An exception inside the estimate (or its bootstrap enqueue) is counted
+        (prescreen_estimate_errors) and answered with a not-ok result `ESTIMATE_EXCEPTION`: on mode then passes the
+        signal (UNTRUSTED:ESTIMATE_EXCEPTION), audit mode records one row with that local_reason and carries on."""
+        try:
+            return self._prescreen_estimate_impl(signal, meta_cheap, meta_expensive)
+        except Exception:  # noqa: BLE001
+            logger.exception("local prescreen estimate failed -- signal passed (fail-open)")
+            self.prescreen_stats.prescreen_estimate_errors += 1
+            return {"ok": False, "reason": "ESTIMATE_EXCEPTION", "latency_ms": 0.0}
+
+    def _prescreen_estimate_impl(
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
     ) -> Optional[Dict[str, Any]]:
         """R20-LPAUDIT (caller thread, audit mode only): the local two-direction
@@ -4104,7 +4186,16 @@ class SignalPipeline:
         d["signals_dropped_local_prescreen_by_hour"] = dict(self.stats.signals_dropped_local_prescreen_by_hour)
         return d
 
-    def _write_local_audit_row(
+    def _write_local_audit_row(self, *args: Any, **kwargs: Any) -> None:
+        """R20-LPON-FIX: an audit-row bug must never reach handle_log / pump_quote_results (the row is lost and
+        counted in prescreen_estimate_errors; the order flow is untouched)."""
+        try:
+            self._write_local_audit_row_impl(*args, **kwargs)
+        except Exception:  # noqa: BLE001
+            logger.exception("local audit row failed -- row lost")
+            self.prescreen_stats.prescreen_estimate_errors += 1
+
+    def _write_local_audit_row_impl(
         self,
         job: Optional[_QuoteJob] = None,
         quote: Any = None,
@@ -4267,6 +4358,8 @@ class SignalPipeline:
         if self._on_mode or "decision" in ldata:
             row["decision"] = ldata.get("decision", "pass")
             row["holdout"] = bool(ldata.get("holdout", False))
+            if self._on_mode:
+                row["decision_reason"] = ldata.get("decision_reason")  # R20-LPON-FIX (on rows only)
             row["drop_sample_pct"] = self.config.prescreen_drop_sample_pct
         if self._local_audit_writer.write_row(row):
             self.prescreen_stats.rows_enqueued += 1

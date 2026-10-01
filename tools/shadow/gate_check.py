@@ -64,7 +64,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict, trigger_cluster_key,
-    SCHEDULER_COMPARABILITY_NOTE, PRESCREEN_COMPARABILITY_NOTE,
+    SCHEDULER_COMPARABILITY_NOTE, PRESCREEN_COMPARABILITY_NOTE, prescreen_population,
 )
 from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
@@ -1324,12 +1324,15 @@ def _prescreen_gate_block_reason(sessions: List[Dict[str, Any]]) -> Optional[str
     """R20-LPON: gates are judged only on sessions of a single local_prescreen mode."""
     mixed = [s["session_dir"] for s in sessions if s.get("local_prescreen_mixed")]
     modes = sorted({s["local_prescreen_mode"] for s in sessions if s.get("complete") and s.get("local_prescreen_mode")})
+    # R20-LPON-FIX: off and audit send the same signal population to eth_call (audit only observes), so they may be
+    # judged together; only `on` against another mode is UNKNOWN.
+    populations = sorted({prescreen_population(m) for m in modes})
     if mixed:
         return (
             f"UNKNOWN: session(s) {mixed} contain orders of more than one local_prescreen; gates are only judged "
             f"on a single mode and statistics are never pooled across modes. " + PRESCREEN_COMPARABILITY_NOTE
         )
-    if len(modes) > 1:
+    if len(populations) > 1:
         return (
             f"UNKNOWN: complete sessions use different local_prescreen modes {modes}; gates are only judged on "
             f"sessions of a single mode and statistics are never pooled across modes. " + PRESCREEN_COMPARABILITY_NOTE

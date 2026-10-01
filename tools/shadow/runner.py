@@ -262,6 +262,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LQ2 (audit/on only): TOML list of non-standard V3 variants (factories/pools) that get "
                          "reason UNSUPPORTED_V3_VARIANT (a drop candidate) and are never bootstrapped. Default "
                          "config/unsupported_v3_variants.toml. Hand-maintained; never fed by runtime failures.")
+    p.add_argument("--prescreen-max-window-age-s", type=float, default=0.0,
+                    help="R20-LPON-FIX (on only): a local tick window older than this many seconds makes the signal "
+                         "untrusted_pass (UNTRUSTED:WINDOW_STALE, never dropped). 0 (default) = no limit.")
     p.add_argument("--local-prescreen-prune-directions", action="store_true", default=False,
                     help="R20-LQFIX (audit only): skip estimating a direction whose fee-adjusted mid-price round "
                          "trip loses more than 50 bps (at least one direction is always evaluated). Default off: "
@@ -271,7 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-audit-max-rows", type=int, default=200000,
                     help="R20-LPAUDIT: maximum rows written to local_audit.jsonl before stopping. Default 200000.")
     p.add_argument("--local-audit-max-per-sec", type=int, default=200,
-                    help="R20-LPAUDIT (audit only): max local estimates per wall-clock second; the excess is "
+                    help="R20-LPAUDIT (audit/on): max local estimates per wall-clock second; the excess is "
                          "counted (local_prescreen.estimates_skipped_rate_limit) and skipped. Default 200.")
     p.add_argument("--local-state-refresh-seconds", type=float, default=1800.0,
                     help="R20-LPAUDIT (audit only): a local tick window older than this is re-bootstrapped in "
@@ -301,7 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-bootstrap-queue-max", type=int, default=64,
                     help="R20-LPAUDIT (audit only): bootstrap queue bound; excess requests are counted and dropped.")
     p.add_argument("--local-audit-max-cpu-ms-per-sec", type=float, default=100.0,
-                    help="R20-LPAUDIT (audit only): CPU-time budget for local estimates per wall-clock second "
+                    help="R20-LPAUDIT (audit/on): CPU-time budget for local estimates per wall-clock second "
                          "(ms); excess is skipped and counted. 0 disables. Default 100.")
     p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=60.0,
                     help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
@@ -457,6 +460,21 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """R20-LPON-FIX: reject nonsensical prescreen settings up front (parser.error -> exit status 2)."""
+    for name in ("prescreen_holdout_pct", "prescreen_drop_sample_pct"):
+        v = getattr(args, name)
+        if not (0.0 <= v <= 100.0):  # also rejects NaN
+            p.error(f"--{name.replace('_', '-')} must be within [0, 100], got {v}")
+    for name in ("prescreen_m_abs_usd", "prescreen_m_bps", "prescreen_max_window_age_s"):
+        v = getattr(args, name)
+        if not (v >= 0.0):
+            p.error(f"--{name.replace('_', '-')} must be >= 0, got {v}")
+    if args.local_prescreen == "on" and args.quote_mode != "rpc":
+        p.error("--local-prescreen on requires --quote-mode rpc (on-mode prescreens the eth_call path; combined with "
+                f"--quote-mode {args.quote_mode} it would silently do nothing useful)")
+
+
 def main() -> None:
     # Hard safety gate: refuses to start at all if a future edit ever
     # introduces a signing/broadcast path anywhere under tools/shadow/.
@@ -464,6 +482,7 @@ def main() -> None:
 
     p = build_parser()
     args = p.parse_args()
+    validate_prescreen_args(p, args)  # R20-LPON-FIX
 
     if args.bytecode_dir is not None:
         os.environ["RH_BYTECODE_DIR"] = str(args.bytecode_dir)
@@ -633,6 +652,7 @@ def main() -> None:
         prescreen_drop_sample_pct=args.prescreen_drop_sample_pct,
         prescreen_seed=args.prescreen_seed,
         unsupported_v3_variants=unsupported_v3_variants,
+        prescreen_max_window_age_s=args.prescreen_max_window_age_s,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,

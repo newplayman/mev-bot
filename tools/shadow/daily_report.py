@@ -351,7 +351,7 @@ def build_report(
     if _prescreen_filter is None and p_info["mixed"]:
         by_prescreen = {
             m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=_scheduler_filter, _prescreen_filter=m)
-            for m in sorted(p_info["order_counts"])
+            for m in sorted(p_info["population_counts"])
         }
         return {
             "schema_version": "r18-daily-report/1.0",

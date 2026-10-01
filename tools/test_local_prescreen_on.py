@@ -421,9 +421,9 @@ def test_analyze_local_audit_on_mode(tmp_path):
         # Untrusted pass row
         {"ts": 1001.0, "decision": "untrusted_pass", "trusted": False, "onchain_ok": True, "onchain_net_usd": 0.05, "local_net_profit_usd": -0.01, "pair_strata": "V2_V2"},
         # Holdout row with chain profit >= $0.10 (false drop!)
-        {"ts": 1002.0, "decision": "holdout", "holdout": True, "trusted": True, "onchain_ok": True, "onchain_net_usd": 0.15, "local_net_profit_usd": -0.05, "pair_strata": "V2_V2"},
+        {"ts": 1002.0, "decision": "holdout", "holdout": True, "local_reason": "OK", "trusted": True, "onchain_ok": True, "onchain_net_usd": 0.15, "local_net_profit_usd": -0.05, "pair_strata": "V2_V2"},
         # Holdout row with chain profit < $0.10 (true drop)
-        {"ts": 1003.0, "decision": "holdout", "holdout": True, "trusted": True, "onchain_ok": True, "onchain_net_usd": -0.05, "local_net_profit_usd": -0.05, "pair_strata": "V2_V2"},
+        {"ts": 1003.0, "decision": "holdout", "holdout": True, "local_reason": "OK", "trusted": True, "onchain_ok": True, "onchain_net_usd": -0.05, "local_net_profit_usd": -0.05, "pair_strata": "V2_V2"},
         # Drop row
         {"ts": 1004.0, "decision": "drop", "trusted": True, "local_net_profit_usd": -0.10, "drop_sample_pct": 10.0, "pair_strata": "V2_V2"},
     ]
@@ -494,7 +494,7 @@ def test_daily_report_on_mode_single_and_mixed(tmp_path):
     rep_mixed = build_report(mixed_dir)
     assert rep_mixed.get("mixed_local_prescreen") is True
     assert "by_local_prescreen" in rep_mixed
-    assert set(rep_mixed["by_local_prescreen"]) == {"off", "on"}
+    assert set(rep_mixed["by_local_prescreen"]) == {"off+audit", "on"}  # R20-LPON-FIX: populations (off and audit are one)
     md_mixed = render_markdown(rep_mixed)
     assert "WARNING (local_prescreen 混合)" in md_mixed
     assert "local_prescreen = on" in md_mixed
@@ -521,7 +521,7 @@ def test_sensitivity_on_mode_single_and_mixed(tmp_path):
     report_mixed, run_data_mixed = run_sensitivity(mixed_dir, (30.0,))
     assert report_mixed["local_prescreen"]["mixed"] is True
     assert report_mixed["submit_latency_ms_results"] == {}
-    assert set(report_mixed["by_local_prescreen"]) == {"off", "on"}
+    assert set(report_mixed["by_local_prescreen"]) == {"off+audit", "on"}  # R20-LPON-FIX: populations
     assert report_mixed["gate2_strict"]["verdict"] == "UNKNOWN"
     md_mixed = render_markdown_for_report(mixed_dir, run_data_mixed, report_mixed)
     assert "WARNING" in md_mixed

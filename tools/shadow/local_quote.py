@@ -31,12 +31,13 @@ claiming an unconditional global-optimum guarantee.
 """
 from __future__ import annotations
 
+import math
 import sys
 import time
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -1005,6 +1006,33 @@ def prescreen_drop_bucket(reason: str) -> str:
     return "local_net"
 
 
+# R20-LPON-FIX: a grid point failing for one of these reasons is a REAL on-chain infeasibility (the pool genuinely
+# cannot absorb the size), so the on-chain quoter would fail there too. Every other local failure (window range,
+# iteration cap, unresolved V4 fee, missing window/state, ...) is local-only: the local estimate simply has no
+# answer there while the on-chain quoter may, so a grid with such holes is not trustworthy (fail-open).
+REAL_INFEASIBLE_REASON_MARKERS = ("NO_PROGRESS_INSUFFICIENT_LIQUIDITY",)
+
+
+def partial_grid_reason(grid_evals: Any) -> Optional[str]:
+    """R20-LPON-FIX: None when every EVALUATED direction's grid points either succeeded or failed for a real
+    infeasibility; else a short description of the first local-only failure. Directions pruned by the mid-price
+    filter (DIRECTION_PRUNED_BY_MID) were never evaluated and are skipped. An empty/absent grid -> None (nothing to
+    judge)."""
+    if not grid_evals:
+        return None
+    for key in sorted(grid_evals, key=lambda k: (k[0], k[1]) if isinstance(k, tuple) else (0, 0)):
+        ev = grid_evals[key]
+        if not isinstance(ev, (tuple, list)) or len(ev) < 4:
+            continue
+        gross, reason = ev[0], str(ev[3])
+        if gross is not None or reason == "DIRECTION_PRUNED_BY_MID":
+            continue
+        if any(m in reason for m in REAL_INFEASIBLE_REASON_MARKERS):
+            continue
+        return f"{key}:{reason}"
+    return None
+
+
 def prescreen_decide(
     res: Any,
     is_hooked: bool = False,
@@ -1014,6 +1042,7 @@ def prescreen_decide(
     m_bps: float = 5.0,
     holdout_pct: float = 2.0,
     rng: Optional[Any] = None,
+    max_window_age_s: float = 0.0,
 ) -> Tuple[str, bool, Optional[float], float, str]:
     """R20-LPON: pure decision function for --local-prescreen on.
     Supports either LocalPrescreenResult or dict as `res`.
@@ -1059,11 +1088,19 @@ def prescreen_decide(
             else:
                 return "untrusted_pass", False, None, margin, f"UNTRUSTED:{r_str or 'NO_ESTIMATE'}"
         else:
-            d1_net = getattr(res, "dir1_net_usd", None) if not isinstance(res, dict) else res.get("dir1_net_usd")
-            d1_sz = getattr(res, "dir1_size_usd", None) if not isinstance(res, dict) else res.get("dir1_size_usd")
-            d2_net = getattr(res, "dir2_net_usd", None) if not isinstance(res, dict) else res.get("dir2_net_usd")
-            d2_sz = getattr(res, "dir2_size_usd", None) if not isinstance(res, dict) else res.get("dir2_size_usd")
-            best_sz = getattr(res, "best_size_usd", None) if not isinstance(res, dict) else res.get("best_size_usd")
+            def _g(name: str) -> Any:
+                return getattr(res, name, None) if not isinstance(res, dict) else res.get(name)
+
+            d1_net, d1_sz, d2_net, d2_sz = _g("dir1_net_usd"), _g("dir1_size_usd"), _g("dir2_net_usd"), _g("dir2_size_usd")
+            best_sz = _g("best_size_usd")
+
+            # R20-LPON-FIX (fail-open): anything that makes the local answer less than trustworthy passes.
+            if max_window_age_s and max_window_age_s > 0:
+                ages = [a for a in (_g("window_age_s_cheap"), _g("window_age_s_expensive")) if a is not None]
+                if ages and max(ages) > max_window_age_s:
+                    return "untrusted_pass", False, None, margin, "UNTRUSTED:WINDOW_STALE"
+            if partial_grid_reason(_g("grid_evals")) is not None:
+                return "untrusted_pass", False, None, margin, "UNTRUSTED:PARTIAL_GRID"
 
             candidates: List[Tuple[float, Optional[float]]] = []
             if d1_net is not None:
@@ -1073,14 +1110,23 @@ def prescreen_decide(
 
             if not candidates:
                 return "untrusted_pass", False, None, margin, "UNTRUSTED:NO_DIRECTION_NET"
+            if not all(isinstance(n, (int, float)) and math.isfinite(n) for n, _sz in candidates):
+                return "untrusted_pass", False, None, margin, "UNTRUSTED:NONFINITE_NET"
 
-            max_net, corr_size_usd = max(candidates, key=lambda kv: kv[0])
-            if corr_size_usd is None:
-                corr_size_usd = best_sz or 0.0
-            margin = prescreen_margin_usd(corr_size_usd, m_abs_usd, m_bps)
+            # R20-LPON-FIX: per-direction margin -- a direction passes when ITS net clears the threshold less ITS OWN
+            # margin (scaled by that direction's best size); drop only when no usable direction does.
             thr = float(min_net_profit_usd)
-            if max_net >= thr - margin:
-                return "pass", False, max_net, margin, "OK"
+            best_pass: Optional[Tuple[float, float]] = None  # (net, margin) of the best passing direction
+            best_any: Optional[Tuple[float, float]] = None  # (net, margin) of the max-net direction
+            for net_d, sz_d in candidates:
+                m_d = prescreen_margin_usd(sz_d if sz_d is not None else (best_sz or 0.0), m_abs_usd, m_bps)
+                if best_any is None or net_d > best_any[0]:
+                    best_any = (net_d, m_d)
+                if net_d >= thr - m_d and (best_pass is None or net_d > best_pass[0]):
+                    best_pass = (net_d, m_d)
+            if best_pass is not None:
+                return "pass", False, best_pass[0], best_pass[1], "OK"
+            max_net, margin = best_any  # type: ignore[misc]
             cand_drop = True
             drop_reason = f"LOCAL_NET_BELOW_THRESHOLD:net={max_net:.6f}<thr={thr:.6f}-margin={margin:.6f}"
 

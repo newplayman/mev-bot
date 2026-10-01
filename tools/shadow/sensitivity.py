@@ -349,10 +349,20 @@ def scheduler_info(run_data: Dict[str, Any], run_summary_mode: Optional[str] = N
 # R20-LPON: local_prescreen stratification & comparability rules
 # ---------------------------------------------------------------------------
 PRESCREEN_COMPARABILITY_NOTE = (
-    "local_prescreen 模式改变了被送去 eth_call 报价的信号总体，"
-    "不同模式（off, audit, on）的数据不能直接比较或合并，"
-    "本工具从不跨模式合并统计。"
+    "on 模式改变了被送去 eth_call 报价的信号总体，on 与其它模式（off, audit）的数据不能直接比较或合并；"
+    "audit 不改变送 eth_call 的信号，off 与 audit 视为同一信号总体 (R20-LPON-FIX，可合并判定)。"
+    "本工具从不把 on 与其它模式合并统计。"
 )
+
+PRESCREEN_POPULATION_OFF_AUDIT = "off+audit"
+
+
+def prescreen_population(mode: Optional[str]) -> str:
+    """R20-LPON-FIX: the SIGNAL POPULATION a local_prescreen mode sends to eth_call. audit never changes it, so
+    off and audit are one population ("off+audit"); on filters it and stands alone."""
+    if mode in ("off", "audit", None, ""):
+        return PRESCREEN_POPULATION_OFF_AUDIT
+    return str(mode)
 
 
 def order_prescreen(order: Dict[str, Any], fallback_mode: Optional[str] = None) -> str:
@@ -383,16 +393,27 @@ def prescreen_info(run_data: Dict[str, Any], run_summary_mode: Optional[str] = N
     is present, or when run_summary.json names a mode no order carries while
     orders exist (an inconsistent run directory) -- statistics must NOT be pooled."""
     counts: Dict[str, int] = {}
+    pop_counts: Dict[str, int] = {}
     fb = run_summary_mode if run_summary_mode in ("off", "audit") else "off"
     for o in run_data.get("orders", []):
         m = order_prescreen(o, fallback_mode=fb)
         counts[m] = counts.get(m, 0) + 1
-    modes = set(counts)
-    inconsistent = bool(run_summary_mode and counts and run_summary_mode not in modes)
-    if run_summary_mode and not counts:
-        modes.add(run_summary_mode)
-    mixed = len(modes) > 1 or inconsistent
-    mode = None if mixed else (next(iter(modes)) if modes else (run_summary_mode or "off"))
+        pop = prescreen_population(m)
+        pop_counts[pop] = pop_counts.get(pop, 0) + 1
+    # R20-LPON-FIX: comparability is judged on POPULATIONS (off and audit are the same one); `order_counts` stays
+    # per raw mode for display.
+    pops = set(pop_counts)
+    rs_pop = prescreen_population(run_summary_mode) if run_summary_mode else None
+    inconsistent = bool(rs_pop and pop_counts and rs_pop not in pops)
+    if rs_pop and not pop_counts:
+        pops.add(rs_pop)
+    mixed = len(pops) > 1 or inconsistent
+    if mixed:
+        mode = None
+    elif len(counts) > 1:
+        mode = next(iter(pops))  # several raw modes of ONE population (off + audit)
+    else:
+        mode = next(iter(counts)) if counts else (run_summary_mode or "off")
     warning = None
     if mixed:
         warning = (
@@ -400,14 +421,20 @@ def prescreen_info(run_data: Dict[str, Any], run_summary_mode: Optional[str] = N
             f"statistics are reported per mode and are NOT pooled; gate decisions are UNKNOWN for this data. "
             + PRESCREEN_COMPARABILITY_NOTE
         )
-    return {"mode": mode, "mixed": mixed, "order_counts": counts, "run_summary": run_summary_mode, "warning": warning}
+    return {"mode": mode, "mixed": mixed, "order_counts": counts, "population_counts": pop_counts,
+            "run_summary": run_summary_mode, "warning": warning}
 
 
 def filter_run_data_by_prescreen(run_data: Dict[str, Any], mode: str, fallback_mode: Optional[str] = None) -> Dict[str, Any]:
-    """R20-LPON: Sub-view of run_data holding only the orders of one prescreen mode."""
-    joined = [(o, c) for o, c in run_data["joined"] if order_prescreen(o, fallback_mode=fallback_mode) == mode]
+    """R20-LPON: Sub-view of run_data holding only the orders of one prescreen mode. R20-LPON-FIX: `mode` may also be a
+    population label ("off+audit"), which matches both off and audit orders."""
+    def _hit(o: Dict[str, Any]) -> bool:
+        m = order_prescreen(o, fallback_mode=fallback_mode)
+        return m == mode or prescreen_population(m) == mode
+
+    joined = [(o, c) for o, c in run_data["joined"] if _hit(o)]
     out = dict(run_data)
-    out["orders"] = [o for o in run_data["orders"] if order_prescreen(o, fallback_mode=fallback_mode) == mode]
+    out["orders"] = [o for o in run_data["orders"] if _hit(o)]
     out["joined"] = joined
     out["unmatched_orders"] = sum(1 for _o, c in joined if c is None)
     return out
@@ -674,6 +701,18 @@ def check_direction_stable(
     return low_win == high_win
 
 
+def _run_summary_prescreen_mode(run_dir: Path) -> Optional[str]:
+    """R20-LPON-FIX: the local_prescreen mode run_summary.json names (None when absent/unreadable), the fallback for
+    orders that carry no mode of their own -- so an audit session reads "audit", not "off"."""
+    rs = Path(run_dir) / "run_summary.json"
+    if not rs.exists():
+        return None
+    try:
+        return extract_prescreen_mode(json.loads(rs.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return None
+
+
 def render_markdown(
     run_dir: Path, run_data: Dict[str, Any], results: Dict[str, Any], g2_strict: Optional[Dict[str, Any]] = None,
 ) -> str:
@@ -686,7 +725,8 @@ def render_markdown(
         f"- Orders with no matching closing-verdict record (UNMATCHED): {run_data['unmatched_orders']}",
         f"- quote_scheduler (orders in this report): {scheduler_info(run_data)['order_counts'] or 'n/a'}",
         f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
-        f"- local_prescreen (orders in this report): {prescreen_info(run_data)['order_counts'] or 'n/a'}",
+        f"- local_prescreen (orders in this report): "
+        f"{prescreen_info(run_data, _run_summary_prescreen_mode(run_dir))['order_counts'] or 'n/a'}",
         f"- 口径说明: {PRESCREEN_COMPARABILITY_NOTE}",
     ]
     if skipped:
@@ -838,6 +878,33 @@ def run_sensitivity(
         "local_prescreen": p_info,
     }
     from tools.shadow.gate_check import evaluate_gate2_strict_for_run
+    if info["mixed"] and p_info["mixed"]:
+        # R20-LPON-FIX: both dimensions mixed -> one section per (scheduler, prescreen population) combination
+        fb = run_summary_prescreen_mode
+        combos = sorted({
+            (order_scheduler(o), prescreen_population(order_prescreen(o, fallback_mode=fb)))
+            for o in run_data["orders"]
+        })
+
+        def _sub(sched: str, pop: str) -> Dict[str, Any]:
+            return filter_run_data_by_prescreen(filter_run_data_by_scheduler(run_data, sched), pop, fallback_mode=fb)
+
+        report["submit_latency_ms_results"] = {}
+        report["direction_stable_12_to_60ms"] = None
+        report["by_scheduler_and_local_prescreen"] = {
+            f"{sc}|{pop}": compute_sensitivity(_sub(sc, pop), submit_latencies_ms) for sc, pop in combos
+        }
+        report["gate2_strict"] = {
+            "standard": "G2-STRICT",
+            "verdict": "UNKNOWN",
+            "note": "UNKNOWN: mixed quote_scheduler AND local_prescreen; G2-STRICT cannot be pooled.",
+            "by_scheduler_and_local_prescreen": {
+                f"{sc}|{pop}": evaluate_gate2_strict_for_run(
+                    _sub(sc, pop), submit_latency_ms=30.0, exclude_grid_saturated=True, valid_only=True)
+                for sc, pop in combos
+            },
+        }
+        return report, run_data
     if info["mixed"]:
         by_scheduler = {
             m: compute_sensitivity(filter_run_data_by_scheduler(run_data, m), submit_latencies_ms)
@@ -863,13 +930,13 @@ def run_sensitivity(
         fb = run_summary_prescreen_mode
         by_prescreen = {
             m: compute_sensitivity(filter_run_data_by_prescreen(run_data, m, fallback_mode=fb), submit_latencies_ms)
-            for m in sorted(p_info["order_counts"])
+            for m in sorted(p_info["population_counts"])
         }
         by_prescreen_g2 = {
             m: evaluate_gate2_strict_for_run(
                 filter_run_data_by_prescreen(run_data, m, fallback_mode=fb), submit_latency_ms=30.0, exclude_grid_saturated=True, valid_only=True,
             )
-            for m in sorted(p_info["order_counts"])
+            for m in sorted(p_info["population_counts"])
         }
         report["submit_latency_ms_results"] = {}
         report["direction_stable_12_to_60ms"] = None
@@ -896,6 +963,21 @@ def run_sensitivity(
 def render_markdown_for_report(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
     info = report.get("quote_scheduler") or {}
     p_info = report.get("local_prescreen") or {}
+    if info.get("mixed") and p_info.get("mixed"):
+        parts = [
+            f"# Sensitivity report: {run_dir}", "",
+            f"**WARNING: {info['warning']}**", "",
+            f"**WARNING: {p_info['warning']}**", "",
+        ]
+        by_g2 = (report.get("gate2_strict") or {}).get("by_scheduler_and_local_prescreen", {})
+        fb = p_info.get("run_summary")
+        for key, results in report.get("by_scheduler_and_local_prescreen", {}).items():
+            sc, pop = key.split("|", 1)
+            parts.append(f"# ===== quote_scheduler = {sc} / local_prescreen = {pop} (separate section; do not add to another's numbers) =====")
+            parts.append("")
+            sub = filter_run_data_by_prescreen(filter_run_data_by_scheduler(run_data, sc), pop, fallback_mode=fb)
+            parts.append(render_markdown(run_dir, sub, results, g2_strict=by_g2.get(key)))
+        return "\n".join(parts)
     if info.get("mixed"):
         parts = [
             f"# Sensitivity report: {run_dir}", "",

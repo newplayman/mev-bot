@@ -191,6 +191,41 @@ def compute_pool_bias(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+WINDOW_AGE_BUCKETS = (("<60s", 0.0, 60.0), ("60-300s", 60.0, 300.0), (">300s", 300.0, float("inf")))
+
+
+def compute_window_age_strata(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """R20-LPON-FIX: Delta-gross error stratified by the age of the OLDER local tick window of the two legs
+    (window_age_s_cheap / _expensive at estimate time). Rows without any window (V2/V2) go to "no_window". Clean rows
+    only when the file carries the later-swap flags (same-block noise would otherwise swamp the age effect)."""
+    has_flags = any(("later_same_block_swap_cheap" in r or "later_same_block_swap_expensive" in r) for r in rows)
+    out: Dict[str, List[float]] = {name: [] for name, _lo, _hi in WINDOW_AGE_BUCKETS}
+    out["no_window"] = []
+    for r in rows:
+        if not (r.get("local_ok") and r.get("onchain_ok")):
+            continue
+        if has_flags and not is_clean_row(r):
+            continue
+        d = _num(r.get("delta_gross_bps"))
+        if d is None:
+            continue
+        ages = [a for a in (_num(r.get("window_age_s_cheap")), _num(r.get("window_age_s_expensive"))) if a is not None]
+        if not ages:
+            out["no_window"].append(d)
+            continue
+        age = max(ages)
+        for name, lo, hi in WINDOW_AGE_BUCKETS:
+            if lo <= age < hi:
+                out[name].append(d)
+                break
+    table: Dict[str, Any] = {}
+    for name, vals in out.items():
+        pc = compute_percentiles(vals, [50.0, 99.0]) if vals else {}
+        table[name] = {"rows": len(vals), "delta_bps_p50": _r(pc.get(50.0)), "delta_bps_p99": _r(pc.get(99.0)),
+                       "delta_bps_max": _r(max(vals)) if vals else None}
+    return {"basis": "clean" if has_flags else "all", "buckets": table}
+
+
 def _pct(values: Sequence[float], p: float) -> Optional[float]:
     return compute_percentiles(values, [p])[p] if values else None
 
@@ -367,15 +402,34 @@ def parse_audit_file(
         est_total_signals = n_pass + n_holdout + est_total_drops
         on_pass_rate = (n_pass / est_total_signals) if est_total_signals > 0 else None
 
-        holdout_recs = [r for r in recs if r.get("decision") == "holdout" or r.get("holdout") is True]
+        holdout_all = [r for r in recs if r.get("decision") == "holdout" or r.get("holdout") is True]
+
+        def _chain_net_ge(r: Dict[str, Any], thr_usd: float) -> bool:
+            return bool(r.get("onchain_ok")) and _num(r.get("onchain_net_usd")) is not None \
+                and _num(r.get("onchain_net_usd")) >= thr_usd
+
+        # R20-LPON-FIX: the false-drop rate that judges the local-net rule uses ONLY holdouts that were dropped
+        # for their local net (local_reason == "OK", and, when the row says why, a LOCAL_NET_BELOW_THRESHOLD
+        # reason). Holdouts of deterministic drop classes (unsupported factory / variant, hooked-V4 policy ...)
+        # say nothing about the margin rule; they stay in the all-holdouts basis below.
+        holdout_recs = [
+            r for r in holdout_all
+            if str(r.get("local_reason") or "") == "OK"
+            and ("LOCAL_NET_BELOW_THRESHOLD" in str(r.get("decision_reason") or "LOCAL_NET_BELOW_THRESHOLD"))
+        ]
         n_holdout_total = len(holdout_recs)
-        k_false_drop = sum(
-            1 for r in holdout_recs
-            if bool(r.get("onchain_ok")) and _num(r.get("onchain_net_usd")) is not None
-            and _num(r.get("onchain_net_usd")) >= POSITIVE_NET_USD
-        )
+        k_false_drop = sum(1 for r in holdout_recs if _chain_net_ge(r, POSITIVE_NET_USD))
         false_drop_rate = (k_false_drop / n_holdout_total) if n_holdout_total > 0 else None
         fd_wilson_lower, fd_wilson_upper = compute_wilson_interval(k_false_drop, n_holdout_total) if n_holdout_total > 0 else (None, None)
+        # (a) all holdouts, same >= $0.10 criterion
+        n_ho_all = len(holdout_all)
+        k_ho_all = sum(1 for r in holdout_all if _chain_net_ge(r, POSITIVE_NET_USD))
+        ho_all_lo, ho_all_hi = compute_wilson_interval(k_ho_all, n_ho_all) if n_ho_all > 0 else (None, None)
+        # (b) leak basis: local-net holdouts whose on-chain net is >= the trading threshold (min_net_profit_usd)
+        leak_recs = [r for r in holdout_recs if _chain_net_ge(r, min_net_profit_usd)]
+        k_leak = len(leak_recs)
+        leak_lo, leak_hi = compute_wilson_interval(k_leak, n_holdout_total) if n_holdout_total > 0 else (None, None)
+        leak_net_sum = sum(_num(r.get("onchain_net_usd")) or 0.0 for r in leak_recs)
 
         strata_results[stratum_name] = {
             "total_rows": n_total,
@@ -432,11 +486,26 @@ def parse_audit_file(
                 "est_total_drops": round(est_total_drops, 1),
                 "est_total_signals": round(est_total_signals, 1),
                 "pass_rate": _r(on_pass_rate),
+                # R20-LPON-FIX: PRIMARY false-drop judgement = local-net-bucket holdouts, on-chain net >= $0.10
+                "holdout_primary_basis": "local_net_bucket(local_reason==OK), onchain_net>=0.10",
                 "holdout_samples_n": n_holdout_total,
                 "holdout_false_drop_k": k_false_drop,
                 "holdout_false_drop_rate": _r(false_drop_rate),
                 "holdout_wilson_95_lower": _r(fd_wilson_lower),
                 "holdout_wilson_95_upper": _r(fd_wilson_upper),
+                # (a) all holdouts, same criterion
+                "holdout_all_samples_n": n_ho_all,
+                "holdout_all_false_drop_k": k_ho_all,
+                "holdout_all_false_drop_rate": _r((k_ho_all / n_ho_all) if n_ho_all else None),
+                "holdout_all_wilson_95_lower": _r(ho_all_lo),
+                "holdout_all_wilson_95_upper": _r(ho_all_hi),
+                # (b) leak basis: local-net holdouts with on-chain net >= min_net_profit_usd
+                "holdout_leak_threshold_usd": min_net_profit_usd,
+                "holdout_leak_k": k_leak,
+                "holdout_leak_rate": _r((k_leak / n_holdout_total) if n_holdout_total else None),
+                "holdout_leak_wilson_95_lower": _r(leak_lo),
+                "holdout_leak_wilson_95_upper": _r(leak_hi),
+                "holdout_leak_net_usd_sum": _r(leak_net_sum),
             },
         }
 
@@ -454,6 +523,7 @@ def parse_audit_file(
         "is_on_mode": is_on_mode,
         "reclassified_unsupported_v3_rows": reclassified,
         "pool_bias": compute_pool_bias(records_by_stratum["ALL"]),
+        "window_age_strata": compute_window_age_strata(records_by_stratum["ALL"]),
         "strata": strata_results,
     }
 
@@ -514,7 +584,10 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
             "",
             "## 3. 在线预筛模式统计 (On-Mode Prescreen Analysis)",
             "",
-            "| 分层 | pass 行数 | holdout 行数 | drop 抽样行 | 估计总信号 | 估计放行率 | holdout 样本 | 链上净利≥$0.10 (误滤) | 误滤率 | Wilson 95% 置信区间 |",
+            "**主判据 (R20-LPON-FIX)**: 误滤率只用 local_net 桶 (local_reason == OK，因本地净利低于阈值而被丢弃) 的 holdout，"
+            "误滤 = 链上净利 ≥ $0.10；下表“全部 holdout”与“漏利”两个口径并列仅作参考。",
+            "",
+            "| 分层 | pass 行数 | holdout 行数 | drop 抽样行 | 估计总信号 | 估计放行率 | **主: local_net holdout 样本** | 链上净利≥$0.10 (误滤) | **主: 误滤率** | Wilson 95% 置信区间 |",
             "|---|---|---|---|---|---|---|---|---|---|",
         ])
         for key in ordered_keys:
@@ -528,6 +601,30 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
                 f"| `{key}` | {om['n_pass']} | {om['n_holdout']} | {om['n_drop_sampled']} | "
                 f"{om['est_total_signals']} | {pr_str} | {om['holdout_samples_n']} | "
                 f"{om['holdout_false_drop_k']} | {fdr_str} | {w_str} |"
+            )
+        lines.extend([
+            "",
+            "| 分层 | (a) 全部 holdout n | (a) 链上净利≥$0.10 | (a) 误滤率 | (a) Wilson 95% | (b) 漏利: local_net holdout 链上净利≥阈值 k | (b) 漏利率 | (b) Wilson 95% | (b) 漏利净利合计 ($) |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ])
+        for key in ordered_keys:
+            if key not in strata:
+                continue
+            om = strata[key].get("on_mode", {})
+
+            def _pc(v: Optional[float]) -> str:
+                return "N/A" if v is None else f"{v * 100:.2f}%"
+
+            def _ci(lo: Optional[float], hi: Optional[float]) -> str:
+                return "N/A" if lo is None else f"[{lo * 100:.1f}%, {hi * 100:.1f}%]"
+
+            lines.append(
+                f"| `{key}` | {om['holdout_all_samples_n']} | {om['holdout_all_false_drop_k']} | "
+                f"{_pc(om['holdout_all_false_drop_rate'])} | "
+                f"{_ci(om['holdout_all_wilson_95_lower'], om['holdout_all_wilson_95_upper'])} | "
+                f"{om['holdout_leak_k']} | {_pc(om['holdout_leak_rate'])} | "
+                f"{_ci(om['holdout_leak_wilson_95_lower'], om['holdout_leak_wilson_95_upper'])} | "
+                f"{_fmt(om['holdout_leak_net_usd_sum'], '.4f')} |"
             )
 
     sec3 = "4" if report_data.get("is_on_mode") else "3"
@@ -606,6 +703,18 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         lines.append(f"| `{t['pool']}` | {t['rows']} | {t['median_bps']:.2f} | {t['std_bps']:.2f} |")
     if not pb.get("flagged"):
         lines.append("| - | - | - | - |")
+    wa = report_data.get("window_age_strata") or {}
+    lines.extend([
+        "",
+        f"## {int(sec4) + 3}. 窗口年龄分层的 Δgross 误差 (R20-LPON-FIX；基准={wa.get('basis', 'N/A')})",
+        "",
+        "按两腿中较老的 tick 窗口年龄 (window_age_s) 分层；V2/V2 无窗口单列。clean = 仅用无同块后续 swap 的行。",
+        "",
+        "| 窗口年龄 | 行数 | Δgross p50 (bps) | p99 (bps) | max (bps) |",
+        "|---|---|---|---|---|",
+    ])
+    for name, b in (wa.get("buckets") or {}).items():
+        lines.append(f"| {name} | {b['rows']} | {_fmt(b['delta_bps_p50'], '.2f')} | {_fmt(b['delta_bps_p99'], '.2f')} | {_fmt(b['delta_bps_max'], '.2f')} |")
     if report_data.get("reclassified_unsupported_v3_rows"):
         lines.extend(["", f"注: {report_data['reclassified_unsupported_v3_rows']} 行旧审计行 (SLOT0_CALL_FAILED) 按 "
                       "config/unsupported_v3_variants.toml 重标为 `UNSUPPORTED_V3_VARIANT`。"])
