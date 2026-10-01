@@ -290,6 +290,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "processing, which is what fed BlockLocalTimeTable's accuracy). Use "
                          "--no-async-quoting to restore the pre-R18 fully-synchronous behavior.")
     p.add_argument("--no-async-quoting", dest="async_quoting", action="store_false")
+    # R20-KEEPALIVE: persistent per-thread HTTPS connections for every sync JSON-RPC call
+    # (eth_call quotes, gasPrice, tx-sender lookups, getLogs backfill, local bootstrap).
+    p.add_argument("--rpc-keepalive", choices=("on", "off"), default="on",
+                   help="R20-KEEPALIVE: on (default) = each thread reuses one persistent HTTP(S) connection "
+                        "to the RPC endpoint (no per-call TCP+TLS handshake); off = legacy urlopen, a new "
+                        "connection per call (fallback). Counters in run_summary.json key rpc_http_conn.")
     p.add_argument("--emit-arbplan", dest="emit_arbplan", action="store_true", default=True,
                     help="R19-PLAN: also build the LIVE ArbExecutorV1.executeArb calldata "
                          "(tools.live.arbplan) for every ShadowOrder -- pure/offline, zero RPC. "
@@ -512,7 +518,8 @@ def main() -> None:
             sys.exit(1)
 
     provider_config = load_provider_config(args.secrets_file)
-    http_client = JsonRpcHttpClient(provider_config)
+    # R20-KEEPALIVE: --rpc-keepalive off restores the legacy urlopen-per-call path.
+    http_client = JsonRpcHttpClient(provider_config, keepalive=(args.rpc_keepalive == "on"))
 
     base_fee_wei = int(args.base_fee_gwei * 1e9) if args.base_fee_gwei is not None else None
 
@@ -672,6 +679,9 @@ def main() -> None:
     # stats, surfaced in every stats snapshot and run_summary.json.
     loop_lag_probe = LoopLagProbe()
     pipeline.set_summary_provider("event_loop_lag", loop_lag_probe.summary)
+    # R20-KEEPALIVE: per-thread new/reused/retry connection counters (run_summary + every stats snapshot).
+    if callable(getattr(http_client, "stats", None)):
+        pipeline.set_summary_provider("rpc_http_conn", http_client.stats)
     if seq_client is not None:
         pipeline.set_summary_provider("seq_feed_frame_gap", lambda: {
             "frame_gap_max_s": round(seq_client.stats.frame_gap_max_s, 6),
