@@ -698,3 +698,52 @@ def test_malformed_receipt_halts(tmp_path):
     with pytest.raises(ls.SubmitterHalted):
         r.sub.poll_receipt(timeout_seconds=1)
     assert r.sub.halted == "malformed_receipt"
+
+
+# ---------------------------------------------------------------------------
+# R20-LIVE-RUN integration changes
+# ---------------------------------------------------------------------------
+def test_run_get_code_is_on_the_read_allow_list_and_broadcast_is_not():
+    assert "eth_getCode" in ls.READ_ONLY_METHODS
+    assert not {"eth_sendRawTransaction", "eth_sendRawTransactionConditional", "eth_sendTransaction"} & ls.READ_ONLY_METHODS
+
+
+def test_run_rpc_error_carries_the_revert_data():
+    class T:
+        def post(self, payload):
+            return ls.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "error": {"code": 3, "message": "execution reverted", "data": "0x08c379a0"}}, None)
+
+    with pytest.raises(ls.RpcError) as e:
+        ls.Reader(T()).call("eth_call", [{}, "latest"])
+    assert e.value.data == "0x08c379a0" and e.value.code == 3 and e.value.kind == "rpc"
+
+
+def test_run_poll_receipt_returns_the_raw_receipt_for_event_parsing(tmp_path):
+    r = Rig(tmp_path)
+    res = r.submit()
+    rc = _receipt(logs=[{"topics": ["0x01"], "data": "0x"}])
+    r.read.receipts[res.tx_hash] = rc
+    assert r.sub.poll_receipt(timeout_seconds=5)["raw"] == rc
+
+
+def test_run_submit_forwards_the_eoa_balance_to_the_governor(tmp_path):
+    r = Rig(tmp_path)
+    seen = {}
+    orig = r.gov.evaluate
+
+    def spy(order, order_id, **kw):
+        seen.update(kw)
+        return orig(order, order_id, **kw)
+
+    r.gov.evaluate = spy
+    r.submit(eoa_balance_wei=123_456_789)
+    assert seen == {"eoa_balance_wei": 123_456_789}
+
+
+def test_run_charge_keeps_the_callers_worst_loss_and_target_block(tmp_path):
+    r = Rig(tmp_path)
+    r.gov.reserve("o1", 5, 77, worst_loss_usd=0.5)  # the ledger's reservation, made before the send
+    r.submit()
+    entry = r.gov.state.pending_orders["o1"]
+    assert entry["worst_loss_usd"] == 0.5 and entry["target_block"] == 77
+    assert entry["gas_wei_estimate"] == 1_500_000 * 10**8  # replaced by the exact worst-case charge

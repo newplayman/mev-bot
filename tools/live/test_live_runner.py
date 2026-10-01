@@ -1,0 +1,861 @@
+"""R20-LIVE-RUN tests for tools/live/live_runner.py. Fully offline: fake JSON-RPC node, fake sequencer, throw-away
+keys. No test opens a socket."""
+from __future__ import annotations
+
+import json
+import os
+import signal
+import stat
+import threading
+from pathlib import Path
+from typing import Any, Dict
+
+import pytest
+from eth_account import Account
+
+from tools.live import live_runner as lr
+from tools.live import live_submitter as ls
+from tools.live._live_run_test_support import (
+    ETH_USD, EXECUTOR, GAS_PRICE, L2_HEAD, NOW, POOL_A, POOL_B, Env, FakeNode, FakeSend, make_order, tax_cache_at, v3_leg,
+)
+from tools.live.build_pins import load_build_pins
+from tools.live.governor import USDG_ADDR, WETH_ADDR
+from tools.live.live_plan import load_algebra_pools
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+@pytest.fixture
+def env(tmp_path):
+    return Env(tmp_path)
+
+
+def read_jsonl(p: Path):
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+
+
+def summary(r) -> Dict[str, Any]:
+    return json.loads((r.out_dir / "runner_summary.json").read_text())
+
+
+# ---------------------------------------------------------------------------
+# simulate classification (R2)
+# ---------------------------------------------------------------------------
+REV = lambda msg: {"code": 3, "message": "execution reverted: " + msg}  # noqa: E731
+
+
+@pytest.mark.parametrize(
+    "err,expected",
+    [
+        (None, lr.OK_PROFIT),
+        (REV("INSUFFICIENT_PROFIT"), lr.REVERT_MIN_PROFIT),
+        (REV("BLOCK_TOO_HIGH"), lr.REVERT_MAX_BLOCK),
+        (REV("EXPIRED"), lr.REVERT_DEADLINE),
+        (REV("V2_ZERO_RESERVES"), lr.REVERT_OTHER),
+        (REV("LEG_TOKEN_OUT_MISMATCH"), lr.REVERT_OTHER),
+        (REV("BASE_BALANCE_DECREASED"), lr.REVERT_OTHER),
+        ({"code": -32005, "message": "rate limit exceeded"}, lr.RPC_ERROR),
+        ("transport", lr.RPC_ERROR),
+    ],
+)
+def test_simulate_classification(env, err, expected):
+    node = FakeNode()
+    if err == "transport":
+        node.call_transport_error = "ConnectError"
+    else:
+        node.call_error = err
+    r = env.runner("simulate", node)
+    env.write_orders(make_order())
+    r.startup()
+    r.process_order(make_order())
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["class"] == expected
+    if expected == lr.OK_PROFIT:
+        assert rec["gas_estimate"] == 600_000 and rec["realized_profit_raw"] is None
+        assert r.m.would_send == 1
+    else:
+        assert rec["gas_estimate"] is None
+        assert "eth_estimateGas" not in node.methods()  # no estimate for a plan that already reverts
+        assert r.m.would_send == 0
+    if expected == lr.REVERT_OTHER:
+        assert err["message"].split(": ")[1] in rec["reason"]
+    r.write_summary()
+    assert summary(r)["simulation_classes"][expected] == 1
+
+
+def test_revert_data_payload_is_classified(env):
+    import eth_abi
+
+    node = FakeNode()
+    node.call_error = {"code": 3, "message": "execution reverted",
+                       "data": "0x08c379a0" + eth_abi.encode(["string"], ["INSUFFICIENT_PROFIT"]).hex()}
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(make_order())
+    assert read_jsonl(r.out_dir / "simulate.jsonl")[0]["class"] == lr.REVERT_MIN_PROFIT
+
+
+def test_state_override_injects_pinned_runtime_and_owner(env):
+    node = FakeNode()
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(make_order())
+    calls = [c for c in node.calls if c["method"] in ("eth_call", "eth_estimateGas")]
+    assert [c["method"] for c in calls] == ["eth_call", "eth_estimateGas"]  # one call + one estimate per simulated order
+    pins = load_build_pins()
+    for c in calls:
+        tx, block, override = c["params"]
+        (addr, ov), = override.items()
+        assert ov["code"] == "0x" + pins.runtime.hex()  # BUILD_INFO's runtime, nothing hard-coded
+        assert ov["stateDiff"]["0x" + "00" * 32] == "0x" + tx["from"][2:].lower().zfill(64)  # slot 0 = owner = sender
+        assert ov["stateDiff"]["0x" + "00" * 31 + "01"] == "0x" + "00" * 31 + "01"
+        assert tx["to"] == addr and block == "latest"
+    assert calls[0]["params"][0]["gas"] == lr.ARB_EXEC_GAS_HEX
+    # startup recorded WHY the on-chain checks were skipped
+    skipped = {c["check"]: c for c in r.startup_checks if c["skipped"]}
+    assert {"executor_code_hash", "owner_is_signer", "not_paused"} <= set(skipped)
+    assert "state-override" in skipped["executor_code_hash"]["detail"]
+    assert json.loads((r.out_dir / "simulate.jsonl").read_text().splitlines()[0])["state_basis"] == "override"
+
+
+def test_deployed_mode_has_no_override_and_uses_signer_as_sender(env):
+    node = FakeNode()
+    r = env.runner("refuse", node, send=FakeSend(), executor_address=EXECUTOR)
+    r.startup()
+    r.process_order(make_order())
+    c = next(c for c in node.calls if c["method"] == "eth_call" and c["params"][0]["data"].startswith("0x5e24f239"))
+    assert len(c["params"]) == 2  # no state override against a deployed executor
+    assert c["params"][0]["to"] == EXECUTOR and c["params"][0]["from"] == env.signer_address
+
+
+def test_gas_estimate_failure_and_over_plan_assumption(env):
+    node = FakeNode(estimate=2_000_000)  # above the plan's gas_limit_est (1,000,000)
+    r = env.runner("dry_sign", node)
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.rej_other["sim_gas_above_plan_assumption"] == 1 and r.m.signed == 0
+    node2 = FakeNode()
+    node2.estimate_error = {"code": -32000, "message": "gas required exceeds allowance"}
+    env2 = Env(env.tmp / "b")
+    r2 = env2.runner("dry_sign", node2)
+    r2.startup()
+    r2.process_order(make_order())
+    assert r2.m.rej_other["no_gas_estimate"] == 1 and r2.m.signed == 0
+
+
+# ---------------------------------------------------------------------------
+# freshness, dedup, plan / governor rejections
+# ---------------------------------------------------------------------------
+def test_stale_orders_are_dropped_and_cost_no_rpc(env):
+    node = FakeNode()
+    r = env.runner("simulate", node, max_order_age_ms=300)
+    r.startup()
+    before = len(node.calls)
+    r.process_order(make_order(age_s=0.301))
+    r.process_order(make_order(idx=2, age_s=5.0))
+    assert r.m.dropped_stale == 2 and len(node.calls) == before
+    r.process_order(make_order(idx=3, age_s=0.299))  # just inside the limit
+    assert r.m.dropped_stale == 2 and r.m.orders_processed == 1
+    assert not (r.out_dir / "simulate.jsonl").exists() or len(read_jsonl(r.out_dir / "simulate.jsonl")) == 1
+
+
+def test_default_max_order_age_is_300ms():
+    assert lr.DEFAULT_MAX_ORDER_AGE_MS == 300
+    assert lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"]).max_order_age_ms == 300
+
+
+def test_order_without_usable_timestamp_is_dropped_fail_closed(env):
+    r = env.runner("simulate")
+    r.startup()
+    o = make_order()
+    del o["detected_at_utc"]
+    r.process_order(o)
+    o2 = make_order(idx=2)
+    o2["detected_at_utc"] = "yesterday"
+    r.process_order(o2)
+    assert r.m.dropped_age_unknown == 2 and r.m.orders_processed == 0
+
+
+def test_duplicate_order_ids_are_processed_once(env):
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order())
+    r.process_order(make_order())
+    assert r.m.duplicates == 1 and r.m.orders_processed == 1
+
+
+def test_plan_rejection_reasons_are_counted(env):
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order(idx=1, plan={"amountIn": 10**12}))  # over the $300 cap
+    r.process_order(make_order(idx=2, quote_raw_gross_profit_quote_units=10))  # cannot cover gas + target
+    r.process_order(make_order(idx=3, plan={"tokenBase": "0x" + "ab" * 20}, pair_token0="0x" + "ab" * 20))  # base token has no tax entry
+    assert dict(r.m.rej_plan) == {"PLAN_AMOUNT_EXCEEDS_CAP": 1, "PLAN_MIN_PROFIT_UNREACHABLE": 1, "PLAN_TAX_UNKNOWN": 1}
+    assert r.m.would_send == 0
+
+
+def test_tax_gate_is_wired_stale_and_nonzero(env):
+    env.tax.write_text(json.dumps(tax_cache_at(NOW, age=48 * 3600)))
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.rej_plan["PLAN_TAX_STALE"] == 1
+    e2 = Env(env.tmp / "n")
+    e2.tax.write_text(json.dumps(tax_cache_at(NOW, deficit=30.0)))
+    r2 = e2.runner("simulate")
+    r2.startup()
+    r2.process_order(make_order())
+    assert r2.m.rej_plan["PLAN_TAX_NONZERO"] == 1
+
+
+def test_tax_cache_is_reloaded_when_the_file_changes(env):
+    env.tax.write_text(json.dumps(tax_cache_at(NOW, age=48 * 3600)))
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order(idx=1))
+    assert r.m.rej_plan["PLAN_TAX_STALE"] == 1
+    env.tax.write_text(json.dumps(tax_cache_at(NOW, age=10)) + " ")  # the day's refresh lands (size changes)
+    r.process_order(make_order(idx=2))
+    assert r.m.would_send == 1
+
+
+def test_algebra_pools_are_known_to_the_plan_config(env):
+    r = env.runner("simulate")
+    assert r.plan_cfg.algebra_pools == load_algebra_pools() and len(r.plan_cfg.algebra_pools) > 0
+    algebra_pool = sorted(r.plan_cfg.algebra_pools)[0]
+    r.startup()
+    r.process_order(make_order(plan={"legA": v3_leg(algebra_pool)}))
+    assert r.m.rej_plan["PLAN_POOL_TYPE_ALGEBRA"] == 1
+
+
+def test_governor_rejection_reasons_are_counted_and_kill_file_stops(env):
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order(idx=1, plan={"amountIn": 25_000_000}))
+    assert r.m.would_send == 1
+    # a tiny gas cap makes the Governor refuse (placeholder-style limits tightened in the file)
+    tight = env.limits.read_text().replace("max_gas_wei_per_trade = 2000000000000000", "max_gas_wei_per_trade = 1")
+    env.limits.write_text(tight)
+    e2 = env
+    r2 = e2.runner("simulate", out_dir=env.tmp / "o2")
+    r2.startup()
+    r2.process_order(make_order(idx=2))
+    assert r2.m.rej_governor["max_gas_per_trade"] == 1 and r2.m.would_send == 0
+    assert (r2.out_dir / "simulate.jsonl").exists() is False  # rejected before any simulation
+
+
+def test_eth_price_drift_and_missing_price(env):
+    r = env.runner("simulate")
+    r.startup()
+    r.process_order(make_order(idx=1, eth_price_usd_used=ETH_USD * 1.5))
+    o = make_order(idx=2)
+    del o["eth_price_usd_used"]
+    r.process_order(o)
+    assert r.m.rej_other["eth_price_drift"] == 1 and r.m.rej_other["eth_price_missing"] == 1
+
+
+# ---------------------------------------------------------------------------
+# limits wiring: stage, eth_usd source, tax cache required
+# ---------------------------------------------------------------------------
+def test_stage_is_passed_to_the_limits_loader(env):
+    assert env.runner("simulate", stage="canary").governor.config.max_orders_total == 1
+    assert Env(env.tmp / "w").runner("simulate", stage="window").governor.config.max_orders_total == 20
+    with pytest.raises(lr.ConfigError, match="stage"):
+        Env(env.tmp / "x").runner("simulate", stage=None)  # the file defines stages: one must be chosen
+
+
+def test_eth_usd_converts_the_usd_cap_at_load_time_cli_source(env):
+    r = env.runner("simulate", eth_usd=3000.0)
+    assert r.governor.config.max_borrow_wei_per_trade_by_asset[WETH_ADDR] == int(300 / 3000 * 10**18)
+    assert r.eth_usd_source == "cli" and r.summary()["eth_usd_source"] == "cli"
+    # the signer's per-token amountIn cap comes from the SAME conversion (nothing hard-coded)
+    assert r.limits.plan.max_amount_in_by_asset[WETH_ADDR] == int(300 / 3000 * 10**18)
+
+
+def test_eth_usd_falls_back_to_the_newest_price_in_the_orders_file(env):
+    env.write_orders(make_order(idx=1, eth_price_usd_used=2500.0), make_order(idx=2, eth_price_usd_used=2600.0))
+    r = env.runner("simulate", eth_usd=None)
+    assert r.eth_usd_start == 2600.0 and r.eth_usd_source == "shadow_orders_tail"
+    with pytest.raises(lr.ConfigError, match="ETH/USD"):
+        Env(env.tmp / "e").runner("simulate", eth_usd=None)  # empty orders file and no --eth-usd
+
+
+def test_tax_cache_flag_is_required_in_every_mode():
+    p = lr.build_arg_parser()
+    with pytest.raises(SystemExit) as e:
+        p.parse_args(["--session-dir", "x", "--out-dir", "o"])
+    assert e.value.code == 2
+
+
+def test_missing_or_empty_tax_cache_fails_startup(env):
+    env.tax.unlink()
+    r = env.runner("simulate")
+    assert r.run() == lr.EXIT_STARTUP and "tax_cache_present" in r.stop_reason
+    assert not (r.out_dir / "simulate.jsonl").exists()
+    env.tax.write_text(json.dumps({"schema_version": "ats-tax-probe-cache/1.0", "slots": {}, "tax_results": {}, "meta": {}}))
+    r2 = env.runner("simulate", out_dir=env.tmp / "o2")
+    assert r2.run() == lr.EXIT_STARTUP
+
+
+# ---------------------------------------------------------------------------
+# RPC budget
+# ---------------------------------------------------------------------------
+def test_budgeted_transport_never_exceeds_its_cap():
+    node = FakeNode()
+    from tools.live.live_rpc import BudgetedTransport
+
+    b = BudgetedTransport(node, 3)
+    res = [b.post({"jsonrpc": "2.0", "id": i, "method": "eth_blockNumber", "params": []}) for i in range(10)]
+    assert len(node.calls) == 3 and b.calls == 3 and b.refused == 7
+    assert [r.error for r in res[:3]] == [None] * 3 and all(r.error == "RpcBudgetExhausted" for r in res[3:])
+
+
+def test_max_rpc_calls_is_a_hard_cap_across_the_whole_run(env):
+    node = FakeNode()
+    r = env.runner("simulate", node, max_rpc_calls=14, max_runtime_s=5.0)
+    env.write_orders(*[make_order(idx=i) for i in range(1, 30)])
+    code = r.run()
+    assert code == lr.EXIT_OK and r.stop_reason == "rpc_budget_exhausted"
+    assert len(node.calls) <= 14 and r.budget.calls <= 14
+    s = summary(r)
+    assert s["rpc"]["used"] <= 14 and s["rpc"]["max_calls"] == 14
+    assert s["rejections"]["skipped_rpc_budget"] == 1 and s["orders_processed"] < 29
+    assert sum(s["rpc"]["by_method"].values()) == s["rpc"]["used"]
+
+
+def test_default_rpc_cap_is_50():
+    assert lr.DEFAULT_MAX_RPC_CALLS == 50
+    assert lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"]).max_rpc_calls == 50
+
+
+def test_read_endpoint_must_be_on_the_host_allow_list(env, monkeypatch):
+    for bad in ("https://example-chainstack.invalid", "http://rpc.mainnet.chain.robinhood.com", "https://evil.com@rpc.mainnet.chain.robinhood.com"):
+        with pytest.raises(ls.SendRefused):
+            lr.LiveRunner(env.cfg("simulate", read_rpc_url=bad), clock=env.clock)
+    monkeypatch.setattr(ls.HttpTransport, "post", lambda self, payload: (_ for _ in ()).throw(AssertionError("network!")))
+    r = lr.LiveRunner(env.cfg("simulate"), clock=env.clock)  # default endpoint constructs without touching the network
+    assert isinstance(r.budget.inner, ls.HttpTransport)
+
+
+def test_runner_reads_only_through_the_reader_allow_list(env):
+    node = FakeNode()
+    r = env.runner("refuse", node, send=FakeSend(), executor_address=EXECUTOR)
+    r.startup()
+    for _ in range(3):
+        r.process_order(make_order(idx=_ + 1))
+    assert set(node.methods()) <= ls.READ_ONLY_METHODS
+
+
+# ---------------------------------------------------------------------------
+# dry_sign (R3) / refuse
+# ---------------------------------------------------------------------------
+def test_dry_sign_writes_a_signed_tx_never_sends(env):
+    node = FakeNode()
+    send = FakeSend()
+    r = env.runner("dry_sign", node, send=send)
+    r.startup()
+    r.process_order(make_order(idx=1))
+    r.process_order(make_order(idx=2, plan={"direction": 2}))  # real S4r orders: 27% are direction 2
+    assert r.m.signed == 2 and send.payloads == []
+    sub = r.out_dir / "submitter"
+    files = sorted(sub.glob("signed_*.json"))
+    assert len(files) == 2
+    assert stat.S_IMODE(os.stat(sub).st_mode) == 0o700
+    for f in files:
+        assert stat.S_IMODE(os.stat(f).st_mode) == 0o600
+        rec = json.loads(f.read_text())
+        assert rec["NOT_BROADCAST"] is True
+        assert Account.recover_transaction(rec["raw_tx"]) == env.signer_address
+        assert rec["to"] == r.signer.executor_address and rec["max_priority_fee_per_gas"] == 0
+    assert "eth_sendRawTransaction" not in node.methods()
+    assert r.m.observe_to_sign_ms and r.summary()["latency_ms"]["observe_to_sign"]["n"] == 2
+
+
+def test_dry_sign_signs_only_ok_profit_plans(env):
+    node = FakeNode()
+    node.call_error = REV("INSUFFICIENT_PROFIT")
+    r = env.runner("dry_sign", node)
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.signed == 0 and not list((r.out_dir / "submitter").glob("signed_*"))
+
+
+def test_signer_refusals_are_counted_not_fatal(env):
+    env.pools.write_text(json.dumps([POOL_A]))  # POOL_B not whitelisted in the signer
+    r = env.runner("dry_sign")
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.signed == 0 and r.m.rej_other["sign_refused"] == 1 and r.exit_code == lr.EXIT_OK
+
+
+def test_refuse_mode_is_refused_at_send_raw_and_sends_nothing(env):
+    node = FakeNode()
+    send = FakeSend(node)
+    r = env.runner("refuse", node, send=send)
+    r.startup()
+    r.process_order(make_order())
+    assert r.m.refused_at_send_raw == 1 and send.payloads == [] and r.m.sent == 0
+    assert r.submitter.halted is None and r.submitter.in_flight is None
+    assert "eth_getTransactionCount" in node.methods()  # the whole flow ran (nonce reconcile), refusal came last
+
+
+# ---------------------------------------------------------------------------
+# live
+# ---------------------------------------------------------------------------
+def live(env, node=None, **over):
+    node = node or FakeNode(estimate=600_000)
+    node.auto_receipt = True
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, max_rpc_calls=500, **over)
+    return r, node, send
+
+
+def test_live_happy_path_sends_books_and_exits_at_max_orders(env):
+    r, node, send = live(env)
+    node.receipt_profit = 400_000  # 0.4 USDG realised
+    env.write_orders(make_order(idx=1), make_order(idx=2))
+    code = r.run()
+    assert code == lr.EXIT_OK and r.stop_reason == "max_orders_reached"
+    assert len(send.payloads) == 1 and send.payloads[0]["method"] == "eth_sendRawTransaction"
+    assert r.m.sent == 1 and r.m.orders_processed == 1  # the second order is never even started
+    assert r.m.settled["success"] == 1
+    gas_wei = node.receipt_gas_used * GAS_PRICE
+    assert r.governor.state.daily_gas_wei_used == gas_wei and r.governor.state.pending_orders == {}
+    assert r.ledger.in_flight() == []
+    s = summary(r)
+    assert s["sent"] == 1 and s["unresolved_orders"] == [] and s["exit_code"] == 0
+    # profit was priced from the ArbExecuted event: pnl = 0.4 USDG - gas
+    entry = r.ledger.get(read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]["order_id"])
+    assert entry["settlement"]["gross_realized_raw"] == 400_000 and entry["settlement"]["status"] == 1
+
+
+def test_live_max_orders_is_a_hard_cap_and_nonce_advances(env):
+    r, node, send = live(env, stage="window", max_orders=2)
+    env.write_orders(*[make_order(idx=i) for i in range(1, 6)])
+    assert r.run() == lr.EXIT_OK
+    assert len(send.payloads) == 2 and r.stop_reason == "max_orders_reached" and r.m.orders_processed == 2
+    assert node.nonce == 5 + 2 and r._nonce == 7
+
+
+def test_live_requires_max_orders_stage_key_and_all_flags(env):
+    base: Dict[str, Any] = dict()
+    for missing, field in (("--max-orders", "max_orders"), ("--stage", "stage"), ("--executor-address", "executor_address"),
+                           ("--key-file", "key_file")):
+        with pytest.raises(lr.ConfigError, match=missing):
+            lr.LiveRunner(env.cfg("live", **{field: None}), read_transport=FakeNode(), clock=env.clock)
+    with pytest.raises(lr.ConfigError, match="i-understand"):
+        lr.LiveRunner(env.cfg("live", i_understand_this_sends_real_transactions=False), read_transport=FakeNode(), clock=env.clock)
+    with pytest.raises(lr.ConfigError, match="governor-live-trading-config-flag"):
+        lr.LiveRunner(env.cfg("live", governor_live_trading_config_flag=False), read_transport=FakeNode(), clock=env.clock)
+    with pytest.raises(lr.ConfigError, match="exceeds the stage"):
+        lr.LiveRunner(env.cfg("live", max_orders=2), read_transport=FakeNode(), clock=env.clock)  # canary allows 1
+
+
+def test_live_refuses_an_unapproved_limits_file(env):
+    env.limits.write_text(env.limits.read_text().replace("approved_by_user = true", "approved_by_user = false"))
+    with pytest.raises(lr.ConfigError, match="UNAPPROVED"):
+        env.runner("live")
+    # non-live modes may use an unapproved file (rehearsal)
+    env.runner("simulate", out_dir=env.tmp / "o2")
+
+
+@pytest.mark.parametrize("which", ["armed_env", "live_trading_env"])
+def test_live_with_a_missing_key_fails_startup_and_sends_nothing(env, which):
+    node = FakeNode()
+    node.auto_receipt = True
+    send = FakeSend(node)
+    e = {"RH_LIVE_ARMED": "1", "LIVE_TRADING": "1"}
+    del e["RH_LIVE_ARMED" if which == "armed_env" else "LIVE_TRADING"]
+    r = env.runner("live", node, send=send, env=e)
+    env.write_orders(make_order())
+    assert r.run() == lr.EXIT_STARTUP and "live_keys" in r.stop_reason
+    assert send.payloads == [] and "eth_call" not in node.methods()
+
+
+def test_live_governor_refusal_sends_nothing(env):
+    r, node, send = live(env)
+    r.governor.state.consecutive_failures = 3  # breaker already tripped
+    env.write_orders(make_order())
+    r.run()
+    assert send.payloads == [] and r.m.rej_governor["max_consecutive_failures"] == 1
+    assert r.stop_reason == "governor_stop"
+
+
+def test_live_revert_receipt_books_a_failure(env):
+    node = FakeNode(estimate=600_000)
+    node.receipt_status = 0
+    r, node, send = live(env, node)
+    env.write_orders(make_order())
+    r.run()
+    assert r.m.settled["revert"] == 1 and r.governor.state.consecutive_failures == 1
+
+
+def test_live_unresolved_order_when_no_receipt_arrives(env):
+    node = FakeNode(estimate=600_000)
+    r = env.runner("live", node, send=FakeSend(node), max_rpc_calls=500, receipt_timeout_s=2.0)
+    env.write_orders(make_order())
+    assert r.run() == lr.EXIT_OK
+    s = summary(r)
+    assert len(s["unresolved_orders"]) == 1 and s["unresolved_orders"][0]["state"] == "submitted"
+    assert r.ledger.in_flight()[0]["tx_hash"] == s["unresolved_orders"][0]["tx_hash"]
+    assert r.submitter.in_flight is not None  # the submitter stays blocked until a human/receipt resolves it
+
+
+def test_live_second_order_while_one_is_unresolved_is_a_fault(env):
+    node = FakeNode(estimate=600_000)
+    r = env.runner("live", node, send=FakeSend(node), stage="window", max_orders=5, max_rpc_calls=500, receipt_timeout_s=1.0,
+                   max_order_age_ms=60_000)
+    env.write_orders(make_order(idx=1), make_order(idx=2))
+    assert r.run() == lr.EXIT_FAULT and r.stop_reason == "in_flight_unresolved"
+    assert r.m.sent == 1
+
+
+def test_restart_books_a_receipt_for_an_order_left_in_flight(env):
+    node = FakeNode(estimate=600_000)
+    r = env.runner("live", node, send=FakeSend(node), max_rpc_calls=500, receipt_timeout_s=1.0)
+    env.write_orders(make_order())
+    r.run()
+    oid = r.ledger.in_flight()[0]["order_id"]
+    txh = r.ledger.in_flight()[0]["tx_hash"]
+    # next process: the receipt exists now; the previous submitter state is still "in flight" => human required
+    node2 = FakeNode(estimate=600_000)
+    node2.receipts[txh] = node2.build_receipt(txh)
+    node2.executor = EXECUTOR
+    r2 = env.runner("live", node2, send=FakeSend(node2), max_rpc_calls=500, out_dir=env.out)
+    assert r2.run() == lr.EXIT_STARTUP
+    assert r2.ledger.get(oid)["state"] == "settled"  # booked through the ledger from the receipt
+    assert "submitter_not_halted" in r2.stop_reason  # and the submitter's own halt still needs a human
+
+
+# ---------------------------------------------------------------------------
+# startup self-check: every item
+# ---------------------------------------------------------------------------
+def startup_fail(env, mode, node, name, **over):
+    r = env.runner(mode, node, send=FakeSend(node), **over)
+    assert r.run() == lr.EXIT_STARTUP, r.stop_reason
+    assert name in r.stop_reason
+    assert not any(c["method"] == "eth_call" and c["params"][0]["data"].startswith("0x5e24f239") for c in node.calls)
+    assert not (r.out_dir / "simulate.jsonl").exists()
+    return r
+
+
+def test_startup_kill_file_present(env):
+    env.kill_file.write_text("stop")
+    startup_fail(env, "simulate", FakeNode(), "kill_file_absent")
+
+
+def test_startup_wrong_chain_id(env):
+    node = FakeNode()
+    node.chain_id = 1
+    startup_fail(env, "simulate", node, "chain_id")
+
+
+def test_startup_executor_code_hash_mismatch(env):
+    node = FakeNode(executor=EXECUTOR, runtime_code=b"\x60\x00\x60\x00\xfd", owner=env.signer_address)
+    startup_fail(env, "refuse", node, "executor_code_hash", executor_address=EXECUTOR)
+
+
+def test_startup_executor_has_no_code(env):
+    node = FakeNode(executor=EXECUTOR, runtime_code=b"", owner=env.signer_address)
+    startup_fail(env, "refuse", node, "executor_code_hash", executor_address=EXECUTOR)
+
+
+def test_startup_owner_is_not_the_signer(env):
+    node = FakeNode(executor=EXECUTOR, runtime_code=load_build_pins().runtime, owner=Account.create().address)
+    startup_fail(env, "refuse", node, "owner_is_signer", executor_address=EXECUTOR)
+
+
+def test_startup_paused(env):
+    node = FakeNode(executor=EXECUTOR, runtime_code=load_build_pins().runtime, owner=env.signer_address, paused=True)
+    startup_fail(env, "refuse", node, "not_paused", executor_address=EXECUTOR)
+
+
+def test_startup_eoa_balance_below_floor(env):
+    node = FakeNode(balance=10**14)  # 0.0001 ETH < 0.0005 floor
+    startup_fail(env, "dry_sign", node, "eoa_balance_above_floor")
+
+
+def test_startup_code_hash_check_reads_the_pin_from_build_info_not_a_constant(env, tmp_path):
+    # a rebuilt contract (new BUILD_INFO.json + hex) is accepted without touching any code
+    import shutil
+
+    bd = tmp_path / "build2"
+    shutil.copytree(ROOT / "contracts" / "build", bd)
+    new_runtime = b"\x60\x01\x60\x00\xf3"
+    import hashlib
+
+    (bd / "ArbExecutorV1.runtime.hex").write_text("0x" + new_runtime.hex() + "\n")
+    info = json.loads((bd / "BUILD_INFO.json").read_text())
+    info["runtime"].update({
+        "bytes": len(new_runtime), "sha256_of_bytes": hashlib.sha256(new_runtime).hexdigest(),
+        "sha256_of_file": hashlib.sha256((bd / "ArbExecutorV1.runtime.hex").read_bytes()).hexdigest(),
+    })
+    (bd / "BUILD_INFO.json").write_text(json.dumps(info))
+    node = FakeNode(executor=EXECUTOR, runtime_code=new_runtime, owner=env.signer_address)
+    r = env.runner("refuse", node, send=FakeSend(node), executor_address=EXECUTOR, build_dir=bd)
+    r.startup()
+    assert next(c for c in r.startup_checks if c["check"] == "executor_code_hash")["ok"]
+
+
+def test_startup_submitter_halted_from_a_corrupt_state_file(env):
+    node = FakeNode(executor=EXECUTOR, runtime_code=load_build_pins().runtime, owner=env.signer_address)
+    sub = env.out / "submitter"
+    sub.mkdir(parents=True, mode=0o700)
+    os.chmod(env.out, 0o700)
+    (sub / "state.json").write_text("{not json")
+    startup_fail(env, "refuse", node, "submitter_not_halted", executor_address=EXECUTOR)
+
+
+def test_startup_all_checks_pass_in_the_happy_deployed_case(env):
+    node = FakeNode()
+    r = env.runner("refuse", node, send=FakeSend(node), executor_address=EXECUTOR)
+    r.startup()
+    names = [c["check"] for c in r.startup_checks]
+    for n in ("kill_file_absent", "tax_cache_present", "signer_loaded", "chain_id", "executor_code_hash", "owner_is_signer",
+              "not_paused", "eoa_balance_above_floor", "nonce"):
+        assert n in names
+    assert all(c["ok"] and not c["skipped"] for c in r.startup_checks)
+
+
+# ---------------------------------------------------------------------------
+# tail -f
+# ---------------------------------------------------------------------------
+def test_tailer_returns_only_lines_appended_after_start(tmp_path):
+    p = tmp_path / "o.jsonl"
+    p.write_text(json.dumps({"old": 1}) + "\n")
+    t = lr.OrderTailer(p)
+    assert t.poll() == []
+    with open(p, "a") as f:
+        f.write(json.dumps({"new": 1}) + "\n")
+        f.write('{"par')
+    assert t.poll() == [{"new": 1}]
+    with open(p, "a") as f:
+        f.write('tial": 2}\nnot json\n[1]\n')
+    assert t.poll() == [{"partial": 2}] and t.bad_lines == 2
+
+
+def test_tailer_follows_rotation_and_truncation_and_late_creation(tmp_path):
+    p = tmp_path / "o.jsonl"
+    t = lr.OrderTailer(p)  # file does not exist yet
+    assert t.poll() == []
+    p.write_text(json.dumps({"a": 1}) + "\n")
+    assert t.poll() == [{"a": 1}]  # created after start => read from its first byte
+    p.rename(tmp_path / "o.jsonl.1")
+    p.write_text(json.dumps({"b": 1}) + "\n")
+    assert t.poll() == [{"b": 1}]  # rotation: new inode read from the start
+    with open(p, "w") as f:  # truncate in place (same inode) and rewrite something shorter than before
+        f.write('{"c":1}\n')
+    assert t.poll() == [{"c": 1}]
+
+
+def test_orders_appended_between_construction_and_first_poll_are_processed(env):
+    r = env.runner("simulate", max_runtime_s=0.2)
+    env.write_orders(make_order())
+    r.run()
+    assert r.m.would_send == 1
+
+
+# ---------------------------------------------------------------------------
+# signals / summary
+# ---------------------------------------------------------------------------
+def test_sigterm_flushes_the_summary_and_exits_cleanly(env):
+    from tools.live.live_submitter import RealClock
+
+    now = __import__("time").time()
+    env.tax.write_text(json.dumps(tax_cache_at(now)))
+    r = lr.LiveRunner(env.cfg("simulate", poll_interval_s=0.005), read_transport=FakeNode(), clock=RealClock())
+    old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+    lr.install_signal_handlers(r)
+    try:
+        env.write_orders(make_order(now=now, idx=1))
+        threading.Timer(0.3, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+        code = r.run()
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+    assert code == lr.EXIT_OK and r.stop_reason == "signal:SIGTERM"
+    s = summary(r)
+    assert s["stop_reason"] == "signal:SIGTERM" and s["orders_processed"] == 1 and s["simulation_classes"]["OK_PROFIT"] == 1
+
+
+def test_sigint_is_handled_the_same_way(env):
+    from tools.live.live_submitter import RealClock
+
+    r = lr.LiveRunner(env.cfg("simulate", poll_interval_s=0.005), read_transport=FakeNode(), clock=RealClock())
+    old = signal.getsignal(signal.SIGINT)
+    lr.install_signal_handlers(r)
+    try:
+        threading.Timer(0.2, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+        assert r.run() == lr.EXIT_OK
+    finally:
+        signal.signal(signal.SIGINT, old)
+    assert summary(r)["stop_reason"] == "signal:SIGINT"
+
+
+def test_sigterm_during_receipt_wait_marks_the_in_flight_order_unresolved(env):
+    from tools.live.live_submitter import RealClock
+
+    now = __import__("time").time()
+    env.tax.write_text(json.dumps(tax_cache_at(now)))
+    node = FakeNode(estimate=600_000)
+    fired = []
+
+    def on_poll(h):
+        if not fired:
+            fired.append(h)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    node.on_receipt_poll = on_poll
+    cfg = env.cfg("live", max_rpc_calls=500, receipt_timeout_s=30.0, poll_interval_s=0.005,
+                  env={"RH_LIVE_ARMED": "1", "LIVE_TRADING": "1"})
+    node.executor, node.runtime_code, node.owner = EXECUTOR, load_build_pins().runtime, env.signer_address
+    r = lr.LiveRunner(cfg, read_transport=node, send_transport=FakeSend(node), clock=RealClock())
+    old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+    lr.install_signal_handlers(r)
+    try:
+        env.write_orders(make_order(now=now, idx=1))
+        code = r.run()
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+    assert code == lr.EXIT_OK and r.stop_reason == "signal:SIGTERM"
+    s = summary(r)
+    assert len(s["unresolved_orders"]) == 1 and s["sent"] == 1
+    assert r.ledger.in_flight()[0]["state"] == "submitted"  # durable: the next start reconciles it
+
+
+def test_summary_carries_the_requested_metrics(env):
+    node = FakeNode()
+    r = env.runner("dry_sign", node)
+    env.write_orders(*[make_order(idx=i, plan={"amountIn": 25_000_000 + i}) for i in range(1, 5)], make_order(idx=9, age_s=3.0), make_order(idx=10, plan={"amountIn": 10**13}))
+    r.cfg.max_runtime_s = 0.3
+    r.run()
+    s = summary(r)
+    for key in ("would_send", "rejections", "simulation_classes", "gas_estimate", "latency_ms", "rpc", "startup_checks", "unresolved_orders"):
+        assert key in s
+    assert s["would_send"] == 4 and s["signed_dry"] == 4
+    assert s["rejections"]["freshness_stale"] == 1 and s["rejections"]["plan"] == {"PLAN_AMOUNT_EXCEEDS_CAP": 1}
+    assert s["gas_estimate"]["p50"] == 600_000 and s["gas_estimate"]["n"] == 4
+    assert set(s["latency_ms"]["observe_to_sign"]) == {"n", "min", "p50", "p90", "max"} and s["latency_ms"]["observe_to_sign"]["n"] == 4
+    assert set(s["simulation_classes"]) == set(lr.SIM_CLASSES)
+    assert stat.S_IMODE(os.stat(r.out_dir / "runner_summary.json").st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(r.out_dir).st_mode) == 0o700
+
+
+def test_percentile_is_nearest_rank():
+    assert lr._pct([], 50) is None
+    assert lr._pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 50) == 5.0
+    assert lr._pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 90) == 9.0
+
+
+# ---------------------------------------------------------------------------
+# integration regressions found while wiring the pieces
+# ---------------------------------------------------------------------------
+def test_signer_accepts_direction_2_as_emitted_by_shadow(env):
+    r = env.runner("dry_sign")
+    r.startup()
+    r.process_order(make_order(plan={"direction": 2}))
+    assert r.m.signed == 1
+
+
+def test_submitter_keeps_worst_loss_usd_of_the_callers_reservation(env):
+    r, node, send = live(env)
+    env.write_orders(make_order())
+    r.run()
+    oid = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]["order_id"]
+    # the reservation was settled already; re-run the reserve path directly to check the carried fields
+    g = r.governor
+    g.reserve("probe-1", 10**13, 99, worst_loss_usd=0.07)
+    sub = r.submitter._sub
+    prev = g.state.pending_orders["probe-1"]
+    g.reserve("probe-1", 2 * 10**13, prev.get("target_block"), worst_loss_usd=prev.get("worst_loss_usd"))
+    assert g.state.pending_orders["probe-1"]["worst_loss_usd"] == 0.07 and sub is not None and oid
+
+
+def test_shadow_package_never_imports_the_runner_family():
+    shadow = ROOT / "tools" / "shadow"
+    banned = ("live_runner", "live_rpc", "live_submit_adapter", "build_pins", "deploy_executor", "executor_admin",
+              "live_submitter", "executor_signer")
+    import re
+
+    for py in sorted(shadow.rglob("*.py")):
+        text = py.read_text(encoding="utf-8")
+        for name in banned:
+            assert not re.search(rf"tools\.live\.{name}\b|from tools\.live import [^\n]*\b{name}\b", text), (py, name)
+
+
+def test_runner_family_has_no_broadcast_or_key_literals():
+    for name in ("live_runner", "live_rpc", "live_submit_adapter", "build_pins"):
+        text = (ROOT / "tools" / "live" / f"{name}.py").read_text(encoding="utf-8").lower()
+        for tok in ("eth_send" + "rawtransaction", "eth_send" + "transaction", "sign_" + "transaction", "eth_" + "account",
+                    "account." + "from_key", "private" + "_key"):
+            assert tok not in text, (name, tok)
+
+
+def test_live_max_orders_counts_sent_orders_not_rejected_ones(env):
+    r, node, send = live(env)
+    bad = make_order(idx=1, plan={"amountIn": 10**13})  # rejected by the plan (over the cap): never sent
+    env.write_orders(bad, make_order(idx=2))
+    assert r.run() == lr.EXIT_OK
+    assert r.m.sent == 1 and len(send.payloads) == 1 and r.m.rej_plan["PLAN_AMOUNT_EXCEEDS_CAP"] == 1
+
+
+def test_rehearsal_modes_cap_orders_processed(env):
+    r = env.runner("simulate", max_orders=2)
+    env.write_orders(*[make_order(idx=i) for i in range(1, 6)])
+    assert r.run() == lr.EXIT_OK and r.stop_reason == "max_orders_reached" and r.m.orders_processed == 2
+
+
+def test_duplicate_signed_tx_is_a_refusal_not_a_crash(env):
+    r = env.runner("dry_sign")
+    r.startup()
+    o1 = make_order(idx=1)
+    o2 = make_order(idx=2)  # identical plan, same clock, same nonce => byte-identical signed tx
+    r.process_order(o1)
+    r.process_order(o2)
+    assert r.m.signed == 1 and r.m.rej_other["sign_refused"] == 1 and r.exit_code == lr.EXIT_OK
+
+
+def test_runner_talks_to_the_submitter_only_through_the_adapter():
+    import ast
+
+    tree = ast.parse((ROOT / "tools" / "live" / "live_runner.py").read_text())
+    idents = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name):
+            idents.add(n.id)
+        elif isinstance(n, ast.Attribute):
+            idents.add(n.attr)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            idents.update(a.name for a in n.names)
+    for banned in ("LiveSubmitter", "SubmitterConfig", "SendRefused", "SubmitterHalted", "SignRefused", "_require_keys", "_send_raw"):
+        assert banned not in idents, banned
+    assert "live_submit_adapter" in idents or "adapter" in idents
+
+
+def test_one_kill_file_for_runner_submitter_and_governor(env):
+    r = env.runner("dry_sign")
+    assert r.governor.config.kill_switch_file == Path(str(env.kill_file))
+    r.startup()
+    r.process_order(make_order(idx=1))
+    assert r.m.signed == 1
+    env.kill_file.write_text("stop")  # the Governor itself now refuses (and so would the submitter)
+    d = r.governor.evaluate(lr.GovOrder(1, USDG_ADDR, 1, 1, 0.0), "probe")
+    assert d.stop and d.checks["kill_switch"] is False
+
+
+def test_non_ok_simulation_is_rejected_by_the_sim_gate_not_by_a_side_effect(env):
+    node = FakeNode()
+    node.call_error = REV("INSUFFICIENT_PROFIT")
+    r = env.runner("dry_sign", node)
+    r.startup()
+    r.process_order(make_order())
+    last = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
+    assert last["outcome"] == "sim_revert_min_profit" and not r.m.rej_other and r.m.signed == 0
+
+
+def test_live_reads_a_fresh_eoa_balance_for_every_order(env):
+    r, node, send = live(env, stage="window", max_orders=2)
+    env.write_orders(make_order(idx=1), make_order(idx=2))
+    r.run()
+    assert node.methods().count("eth_getBalance") == 1 + 2  # startup + one per order

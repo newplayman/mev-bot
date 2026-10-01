@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""
+tools/live/live_submit_adapter.py -- R20-LIVE-RUN: the ONE place live_runner touches LiveSubmitter.
+
+live_runner.py talks only to `SubmitAdapter` (a stable, runner-shaped surface). Every call into
+`tools.live.live_submitter` / `tools.live.executor_signer` -- constructor, submit(), poll_receipt(), key check,
+halted / in-flight introspection and the exception -> outcome translation -- lives here, so a change of the
+LiveSubmitter API (the r20/live-signer security-review fixes) is absorbed in this file alone.
+
+Nothing here signs, sends or reads a key by itself: it only calls LiveSubmitter (which owns the single broadcast
+point `_send_raw`) and maps its results/exceptions.
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.live import live_submitter as ls  # noqa: E402
+from tools.live.executor_signer import ExecutorSigner, SignRefused  # noqa: E402
+
+# outcome kinds
+DRY_SIGNED = "dry_signed"
+REFUSED_AT_SEND_RAW = "refused_at_send_raw"
+SENT = "sent"
+SIGN_REFUSED = "sign_refused"
+SEND_REFUSED = "send_refused"  # refused before anything was charged (keys, Governor, kill file, caps)
+HALTED = "halted"  # submitter halted (unexpected error / nonce mismatch / failed send): needs a human
+HALTED_AFTER_CHARGE = "halted_after_charge"  # refused inside _send_raw after the charge was booked
+
+
+@dataclass
+class AdapterOutcome:
+    kind: str
+    tx_hash: Optional[str] = None
+    nonce: Optional[int] = None
+    signed_path: Optional[str] = None
+    error: str = ""
+    in_flight: Optional[Dict[str, Any]] = None  # the submitter's in-flight record when relevant
+
+
+class SubmitAdapter:
+    def __init__(
+        self,
+        *,
+        mode: str,
+        out_dir: str,
+        signer: ExecutorSigner,
+        governor: Any,
+        read_transport: Any,
+        send_transport: Any,
+        clock: Any,
+        env: Optional[Mapping[str, str]],
+        kill_file: str,
+        max_spend_wei: int,
+        sequencer_url: str,
+        read_rpc_url: str,
+        receipt_timeout_s: float,
+        i_understand_this_sends_real_transactions: bool,
+    ) -> None:
+        cfg = ls.SubmitterConfig(
+            out_dir=out_dir,
+            mode=mode,
+            i_understand_this_sends_real_transactions=i_understand_this_sends_real_transactions,
+            kill_file=kill_file,
+            max_spend_wei=max_spend_wei,
+            sequencer_url=sequencer_url,
+            read_rpc_url=read_rpc_url,
+            receipt_timeout_seconds=receipt_timeout_s,
+        )
+        self.mode = mode
+        self._sub = ls.LiveSubmitter(
+            cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
+            clock=clock, env=env,
+        )
+
+    # ---- introspection ----
+    @property
+    def halted(self) -> Optional[str]:
+        return self._sub.halted
+
+    @property
+    def in_flight(self) -> Optional[Dict[str, Any]]:
+        return self._sub.in_flight
+
+    @property
+    def state_path(self) -> str:
+        return self._sub._state_path
+
+    def require_keys(self) -> Optional[str]:
+        """None when all four live keys are turned, else the refusal text."""
+        try:
+            self._sub._require_keys()
+        except ls.SendRefused as exc:
+            return str(exc)
+        return None
+
+    # ---- submit ----
+    def submit(
+        self,
+        calldata_hex: str,
+        *,
+        order_id: str,
+        nonce: int,
+        gas_limit: int,
+        max_fee_per_gas: int,
+        gov_order: Any,
+        current_block: int,
+        eoa_balance_wei: Optional[int],
+    ) -> AdapterOutcome:
+        try:
+            res = self._sub.submit(
+                calldata_hex, order_id=order_id, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee_per_gas,
+                max_priority_fee_per_gas=0, order=gov_order, current_block=current_block, eoa_balance_wei=eoa_balance_wei,
+            )
+        except SignRefused as exc:
+            return AdapterOutcome(SIGN_REFUSED, error=str(exc)[:200])
+        except FileExistsError:
+            # dry_sign only: an identical calldata/nonce/fee set signs to the same tx hash, i.e. the same file
+            return AdapterOutcome(SIGN_REFUSED, error="duplicate signed tx (identical calldata + nonce + fees)")
+        except ls.SubmitterHalted as exc:
+            return AdapterOutcome(HALTED, error=str(exc)[:200], in_flight=self._sub.in_flight)
+        except ls.SendRefused as exc:
+            if self._sub.halted:
+                return AdapterOutcome(HALTED_AFTER_CHARGE, error=str(exc)[:200], in_flight=self._sub.in_flight)
+            if self.mode == "refuse":
+                return AdapterOutcome(REFUSED_AT_SEND_RAW, error=str(exc)[:200])
+            return AdapterOutcome(SEND_REFUSED, error=str(exc)[:200])
+        if res.mode == "dry_sign":
+            return AdapterOutcome(DRY_SIGNED, tx_hash=res.tx_hash, nonce=res.nonce, signed_path=res.signed_path)
+        if res.sent:
+            return AdapterOutcome(SENT, tx_hash=res.tx_hash, nonce=res.nonce)
+        return AdapterOutcome(SEND_REFUSED, error="submit returned without sending")  # pragma: no cover
+
+    # ---- receipts ----
+    def poll_receipt(self, timeout_seconds: float) -> Optional[Dict[str, Any]]:
+        """Parsed receipt dict including the raw JSON-RPC receipt under "raw", or None. Raises SubmitterHalted
+        (translated by the caller via `is_halt`) on a malformed receipt."""
+        return self._sub.poll_receipt(timeout_seconds=timeout_seconds)
+
+
+HaltError = ls.SubmitterHalted

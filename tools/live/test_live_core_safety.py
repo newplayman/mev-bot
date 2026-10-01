@@ -12,7 +12,8 @@ from tools.shadow.safety import assert_no_signing_source
 LIVE = Path(__file__).resolve().parent
 SHADOW = LIVE.parent / "shadow"
 
-NEW_MODULES = ["live_plan", "tax_gate", "limits", "plan_health", "receipt_ledger", "drills"]
+NEW_MODULES = ["live_plan", "tax_gate", "limits", "plan_health", "receipt_ledger", "drills",
+               "live_runner", "live_rpc", "live_submit_adapter", "build_pins"]  # R20-LIVE-RUN: the runner family holds no key/send tokens
 # tokens assembled so this file itself carries none of the forbidden literals
 FORBIDDEN = [
     "eth_send" + "RawTransaction",

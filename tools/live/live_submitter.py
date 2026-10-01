@@ -93,6 +93,7 @@ READ_ONLY_METHODS = frozenset(
         "eth_getTransactionReceipt",
         "eth_estimateGas",
         "eth_call",
+        "eth_getCode",  # R20-LIVE-RUN: startup self-check (runtime code hash of the deployed executor)
     }
 )
 
@@ -123,10 +124,11 @@ class SpendCapExceeded(SendRefused):
 
 
 class RpcError(SubmitterError):
-    def __init__(self, message: str, code: Optional[int] = None, kind: str = "rpc") -> None:
+    def __init__(self, message: str, code: Optional[int] = None, kind: str = "rpc", data: Any = None) -> None:
         super().__init__(message)
         self.code = code
         self.kind = kind
+        self.data = data  # R20-LIVE-RUN: the JSON-RPC error.data (revert payload) for the runner's classifier
 
 
 # ---------------------------------------------------------------------------
@@ -258,7 +260,11 @@ class Reader:
             raise RpcError(f"transport failure: {res.error or 'no body'}", kind="transport")
         if "error" in res.body:
             err = res.body["error"] or {}
-            raise RpcError(str(err.get("message", "rpc error"))[:300], code=err.get("code"))
+            data = err.get("data")
+            raise RpcError(
+                str(err.get("message", "rpc error"))[:300], code=err.get("code"),
+                data=(data if isinstance(data, str) and len(data) <= 4096 else None),
+            )
         return res.body.get("result")
 
 
@@ -533,7 +539,11 @@ class LiveSubmitter:
                 "worst_wei": worst,
             }
             if g is not None:
-                g.reserve(order_id, worst)
+                # R20-LIVE-RUN: keep the target block / worst-case loss of a reservation the caller already
+                # made for this order_id (reserve() replaces the whole entry; dropping worst_loss_usd would
+                # silently zero this order's in-flight loss in the Governor's daily-loss gate).
+                prev = g.state.pending_orders.get(order_id) or {}
+                g.reserve(order_id, worst, prev.get("target_block"), worst_loss_usd=prev.get("worst_loss_usd"))
             self._write_state()
         return worst
 
@@ -550,6 +560,7 @@ class LiveSubmitter:
         order: Any = None,
         options: Optional[Dict[str, Any]] = None,
         current_block: Optional[int] = None,
+        eoa_balance_wei: Optional[int] = None,
     ) -> SubmitResult:
         if self.halted:
             raise SubmitterHalted(f"submitter halted: {self.halted}")
@@ -594,7 +605,9 @@ class LiveSubmitter:
             nonce_ok = True
         gov_allowed: Optional[bool] = None
         if self.governor is not None and order is not None:
-            decision = self.governor.evaluate(order, order_id)
+            # R20-LIVE-RUN: forward the caller's fresh EOA balance (the Governor's balance floor fails closed
+            # without it, so a configured min_eoa_balance_wei would otherwise block every live order).
+            decision = self.governor.evaluate(order, order_id, eoa_balance_wei=eoa_balance_wei)
             gov_allowed = bool(decision.allowed)
         if live:
             if self.governor is None or order is None:
@@ -701,6 +714,7 @@ class LiveSubmitter:
                     self._halt("malformed_receipt")
                     raise SubmitterHalted("malformed receipt") from None
                 parsed["actual_cost_wei"] = parsed["gas_used"] * parsed["effective_gas_price"]
+                parsed["raw"] = rc  # R20-LIVE-RUN: the full receipt (logs) so the ledger can price ArbExecuted
                 self.in_flight = None
                 self._write_state()
                 return parsed

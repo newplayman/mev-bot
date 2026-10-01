@@ -294,9 +294,12 @@ def test_guard_amount_in():
 
 
 def test_guard_direction():
-    with pytest.raises(es.SignRefused, match="direction"):
-        sign(data=calldata(direction=2))
-    sign(data=calldata(direction=0))
+    # R20-LIVE-RUN: real shadow plans carry direction 1 or 2 (268/978 of S4r are 2); 0 and 3 are refused.
+    for bad in (0, 3, 255):
+        with pytest.raises(es.SignRefused, match="direction"):
+            sign(data=calldata(direction=bad))
+    sign(data=calldata(direction=1))
+    sign(data=calldata(direction=2))
 
 
 def test_guard_calldata_must_be_canonical():

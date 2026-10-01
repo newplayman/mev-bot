@@ -1,0 +1,1191 @@
+#!/usr/bin/env python3
+"""
+tools/live/live_runner.py -- R20-LIVE-RUN (A10 / R2 / R3 / R6): the independent micro-live runner process.
+
+It tails (tail -f style, only lines appended AFTER start) one shadow session's ``shadow_orders.jsonl`` and, per
+order, runs
+
+    freshness -> head block + gas price -> build_live_plan (limits file + tax cache) -> Governor.evaluate
+    -> [mode branch] -> journal
+
+Modes (``--mode``):
+    simulate  eth_call (+ eth_estimateGas) the live plan from the owner; classify OK_PROFIT / REVERT_MIN_PROFIT /
+              REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER / RPC_ERROR into simulate.jsonl      (R2)
+    dry_sign  simulate, then sign the OK_PROFIT plans with ExecutorSigner into a 0700 dir; NEVER sent   (R3)
+    refuse    simulate, then run the whole LiveSubmitter flow; it is refused at ``_send_raw``          (R6)
+    live      simulate, then really broadcast. Needs the four keys of LiveSubmitter, an APPROVED limits file,
+              ``--max-orders N`` (hard cap, the runner exits when it is used up) and a deployed executor.
+
+Guard rails (all enforced here, on top of the ones inside ExecutorSigner / LiveSubmitter / Governor):
+  * every RPC goes through ``live_submitter.Reader`` (read-method allow-list) over an HttpTransport whose host is
+    allow-listed (the RH public RPC; there is no way to point it at another host) and through ONE
+    ``BudgetedTransport`` (``--max-rpc-calls``, default 50) -- eth_call / eth_estimateGas count against it;
+  * simulate mode without ``--executor-address`` injects the pinned runtime bytecode (contracts/build via
+    BUILD_INFO.json, never a hard-coded hash) at a placeholder address with a state override, owner = the sender;
+  * startup self-check: chain id, executor code hash == pinned runtime hash (skipped, with the reason recorded,
+    in state-override mode), owner() == signer, paused() == false, EOA balance >= floor, kill file absent, tax
+    cache present, pool whitelist, submitter not halted, no unresolved in-flight order;
+  * SIGTERM / SIGINT only set a flag: the runner finishes the current step, writes runner_summary.json and exits;
+    an order still in flight stays in the ledger as ``submitted`` (unresolved) and is listed in the summary.
+
+This process never imports anything from tools/shadow except through tax_gate (read-only resolver) and the
+verifier helpers; tools/shadow never imports this file. It holds no key material itself: the key is read by
+``ExecutorSigner.from_key_file`` only.
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import math
+import os
+import signal
+import sys
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.live import live_submitter as ls  # noqa: E402
+from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # noqa: E402
+from tools.live import live_submit_adapter as adapter  # noqa: E402
+from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
+from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, read_live_trading_env_flag  # noqa: E402
+from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits  # noqa: E402
+from tools.live.live_plan import build_live_plan, load_algebra_pools  # noqa: E402
+from tools.live.live_rpc import (  # noqa: E402
+    BudgetedTransport,
+    ChainReader,
+    OWNER_SELECTOR,
+    PAUSED_SELECTOR,
+)
+from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
+from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
+
+CHAIN_ID = 4663
+MODES = ("simulate", "dry_sign", "refuse", "live")
+STAGES = ("canary", "window")
+
+# simulation classes
+OK_PROFIT = "OK_PROFIT"
+REVERT_MIN_PROFIT = "REVERT_MIN_PROFIT"
+REVERT_MAX_BLOCK = "REVERT_MAX_BLOCK"
+REVERT_DEADLINE = "REVERT_DEADLINE"
+REVERT_OTHER = "REVERT_OTHER"
+RPC_ERROR = "RPC_ERROR"
+SIM_CLASSES = (OK_PROFIT, REVERT_MIN_PROFIT, REVERT_MAX_BLOCK, REVERT_DEADLINE, REVERT_OTHER, RPC_ERROR)
+
+# exit codes
+EXIT_OK = 0
+EXIT_CONFIG = 2
+EXIT_STARTUP = 3
+EXIT_FAULT = 4
+
+DEFAULT_MAX_ORDER_AGE_MS = 300
+DEFAULT_MAX_RPC_CALLS = 50
+GAS_PRICE_TTL_S = 2.0
+DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3
+DEFAULT_MAX_FEE_MULTIPLIER = 2.0
+DEFAULT_ETH_USD_DRIFT_MAX = 0.2
+# RPC calls one order may need (checked BEFORE the order is started, so the cap is never overrun mid-order)
+CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 4, "refuse": 7, "live": 7}
+LIVE_RECEIPT_CALL_ALLOWANCE = 20
+STABLE_USD = 1.0
+
+
+class ConfigError(Exception):
+    """Bad CLI / configuration (exit 2). Never carries key material."""
+
+
+class StartupCheckFailed(Exception):
+    """A startup self-check failed (exit 3)."""
+
+
+# ---------------------------------------------------------------------------
+# config
+# ---------------------------------------------------------------------------
+@dataclass
+class RunnerConfig:
+    mode: str
+    orders_path: Path
+    out_dir: Path
+    tax_cache_path: Path
+    limits_file: Path = DEFAULT_LIMITS_PATH
+    stage: Optional[str] = None
+    eth_usd: Optional[float] = None
+    executor_address: Optional[str] = None  # None => simulate/dry_sign/refuse use the state-override placeholder
+    owner_address: Optional[str] = None  # simulate against a deployed executor without a key
+    key_file: Optional[Path] = None
+    pool_whitelist_path: Optional[Path] = None
+    max_order_age_ms: float = DEFAULT_MAX_ORDER_AGE_MS
+    age_field: str = "detected_at_utc"
+    max_rpc_calls: int = DEFAULT_MAX_RPC_CALLS
+    max_orders: Optional[int] = None
+    max_runtime_s: Optional[float] = None
+    kill_file: str = ls.DEFAULT_KILL_FILE
+    read_rpc_url: str = ls.READ_RPC_URL
+    sequencer_url: str = ls.SEQUENCER_URL
+    poll_interval_s: float = 0.02
+    gas_limit_multiplier: float = DEFAULT_GAS_LIMIT_MULTIPLIER
+    max_fee_multiplier: float = DEFAULT_MAX_FEE_MULTIPLIER
+    gas_limit_est: Optional[int] = None
+    max_spend_wei: int = ls.DEFAULT_MAX_SPEND_WEI
+    receipt_timeout_s: float = 30.0
+    eth_usd_drift_max: float = DEFAULT_ETH_USD_DRIFT_MAX
+    governor_live_trading_config_flag: bool = False
+    i_understand_this_sends_real_transactions: bool = False
+    build_dir: Optional[Path] = None
+    env: Optional[Mapping[str, str]] = None  # None => os.environ (RH_LIVE_ARMED is read at call time)
+
+
+def _is_checksummed(addr: str) -> bool:
+    import eth_utils  # noqa: local import (keccak-based checksum)
+
+    return bool(eth_utils.is_checksum_address(addr))
+
+
+def validate_config(cfg: RunnerConfig) -> None:
+    """Static validation; raises ConfigError listing every problem found."""
+    problems: List[str] = []
+    if cfg.mode not in MODES:
+        problems.append(f"--mode must be one of {MODES}")
+    if cfg.stage is not None and cfg.stage not in STAGES:
+        problems.append(f"--stage must be one of {STAGES}")
+    if type(cfg.max_rpc_calls) is not int or cfg.max_rpc_calls <= 0:
+        problems.append("--max-rpc-calls must be a positive integer")
+    if not (cfg.max_order_age_ms > 0):
+        problems.append("--max-order-age-ms must be > 0")
+    if cfg.max_orders is not None and (type(cfg.max_orders) is not int or cfg.max_orders <= 0):
+        problems.append("--max-orders must be a positive integer")
+    if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
+        problems.append("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0")
+    if cfg.gas_limit_est is not None and cfg.gas_limit_est <= 0:
+        problems.append("--gas-limit-est must be > 0")
+    for label, addr in (("--executor-address", cfg.executor_address), ("--owner-address", cfg.owner_address)):
+        if addr is not None:
+            if not (isinstance(addr, str) and len(addr) == 42 and addr.startswith("0x")):
+                problems.append(f"{label} must be a 0x + 40 hex address")
+            elif label == "--executor-address" and not _is_checksummed(addr):
+                problems.append("--executor-address must be an EIP-55 checksummed address (copy it from deploy_record.json)")
+    needs_key = cfg.mode in ("dry_sign", "refuse", "live")
+    if needs_key and cfg.key_file is None:
+        problems.append(f"--key-file is required in --mode {cfg.mode}")
+    if needs_key and cfg.pool_whitelist_path is None:
+        problems.append(f"--pool-whitelist is required in --mode {cfg.mode} (the signer's pool whitelist)")
+    if cfg.mode == "simulate" and cfg.executor_address is not None and cfg.owner_address is None and cfg.key_file is None:
+        problems.append("--mode simulate against a deployed --executor-address needs --owner-address (the eth_call sender)")
+    if cfg.mode == "live":
+        if cfg.executor_address is None:
+            problems.append("--mode live requires --executor-address (a deployed executor; no state override in live)")
+        if cfg.max_orders is None:
+            problems.append("--mode live requires --max-orders N (hard cap; the runner exits when it is used up)")
+        if cfg.stage is None:
+            problems.append("--mode live requires --stage canary|window")
+        if cfg.i_understand_this_sends_real_transactions is not True:
+            problems.append(f"--mode live requires {ls.CLI_FLAG}")
+        if not cfg.governor_live_trading_config_flag:
+            problems.append("--mode live requires --governor-live-trading-config-flag")
+    if problems:
+        raise ConfigError("; ".join(problems))
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+# ---------------------------------------------------------------------------
+def _pct(values: List[float], q: float) -> Optional[float]:
+    """Nearest-rank percentile (q in 0..100); None for an empty list."""
+    if not values:
+        return None
+    s = sorted(values)
+    k = max(1, math.ceil(q / 100.0 * len(s)))
+    return float(s[min(k, len(s)) - 1])
+
+
+def _dist(values: List[float]) -> Dict[str, Any]:
+    return {
+        "n": len(values),
+        "min": (min(values) if values else None),
+        "p50": _pct(values, 50),
+        "p90": _pct(values, 90),
+        "max": (max(values) if values else None),
+    }
+
+
+def order_id_for(order: Mapping[str, Any]) -> str:
+    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (they carry no order_id)."""
+    run = "".join(c for c in str(order.get("run_id") or "run") if c.isalnum() or c in "_.-")[:30] or "run"
+    idx = order.get("signal_log_index")
+    ident = json.dumps(
+        [order.get("run_id"), idx, order.get("detected_at_utc"), order.get("pool_cheap"), order.get("pool_expensive"),
+         (order.get("arb_plan") or {}).get("amountIn")], sort_keys=True, default=str,
+    )
+    digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
+    return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
+
+
+def load_pool_whitelist(path: Path) -> List[str]:
+    """JSON array of strings, or one entry per line (# comments allowed). Entries: 0x+40 hex (V2/V3 pool) or
+    0x+64 hex (V4 pool id). Validation (and the fail-closed empty check) happens in ExecutorSigner."""
+    text = Path(path).read_text(encoding="utf-8")
+    s = text.strip()
+    if s.startswith("["):
+        data = json.loads(s)
+        if not isinstance(data, list) or not all(isinstance(x, str) for x in data):
+            raise ConfigError("pool whitelist JSON must be an array of strings")
+        return [x.strip() for x in data]
+    return [ln.split("#", 1)[0].strip() for ln in s.splitlines() if ln.split("#", 1)[0].strip()]
+
+
+def latest_eth_usd_from_orders(path: Path, tail_bytes: int = 256 * 1024) -> Optional[float]:
+    """The newest `eth_price_usd_used` in the tail of a shadow_orders.jsonl (None if there is none)."""
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as f:
+            f.seek(max(0, size - tail_bytes))
+            chunk = f.read()
+    except OSError:
+        return None
+    for line in reversed(chunk.splitlines()):
+        try:
+            v = json.loads(line).get("eth_price_usd_used")
+        except ValueError:
+            continue
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            return float(v)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# tail -f
+# ---------------------------------------------------------------------------
+class OrderTailer:
+    """Non-blocking tail of a JSONL file. Starts at the CURRENT end of file (only lines appended afterwards are
+    returned). A partial last line is buffered until its newline arrives; a replaced file (new inode, e.g.
+    rotation) is re-opened from its start; a truncated file restarts from 0. Unparseable lines are counted."""
+
+    def __init__(self, path: Path, *, start_at_end: bool = True) -> None:
+        self.path = Path(path)
+        self._fh = None
+        self._ino: Optional[int] = None
+        self._buf = b""
+        self.bad_lines = 0
+        # the offset is fixed NOW (at construction = process start): whatever is appended afterwards, even before
+        # the first poll, is "new". A file that does not exist yet is read from its first byte once it appears.
+        try:
+            self._first_offset = self.path.stat().st_size if start_at_end else 0
+        except OSError:
+            self._first_offset = 0
+        self._first_open = True
+
+    def _open(self) -> None:
+        self._fh = open(self.path, "rb")
+        self._ino = os.fstat(self._fh.fileno()).st_ino
+        if self._first_open:
+            self._fh.seek(self._first_offset)
+        self._first_open = False
+        self._buf = b""
+
+    def poll(self) -> List[Dict[str, Any]]:
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return []
+        if self._fh is None:
+            self._open()
+        elif st.st_ino != self._ino:
+            self._fh.close()
+            self._fh = None
+            self._open()
+        elif st.st_size < self._fh.tell():
+            self._fh.seek(0)
+            self._buf = b""
+        data = self._fh.read()
+        if not data:
+            return []
+        self._buf += data
+        *lines, self._buf = self._buf.split(b"\n")
+        out: List[Dict[str, Any]] = []
+        for ln in lines:
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rec = json.loads(ln)
+            except ValueError:
+                self.bad_lines += 1
+                continue
+            if isinstance(rec, dict):
+                out.append(rec)
+            else:
+                self.bad_lines += 1
+        return out
+
+    def close(self) -> None:
+        if self._fh is not None:
+            self._fh.close()
+            self._fh = None
+
+
+# ---------------------------------------------------------------------------
+# classification
+# ---------------------------------------------------------------------------
+def classify_sim_error(ex: ls.RpcError) -> Tuple[str, str]:
+    """eth_call error -> (class, reason). Only a JSON-RPC error OBJECT can be a contract revert; transport /
+    malformed / budget errors are RPC_ERROR (they say nothing about the plan)."""
+    if getattr(ex, "kind", "rpc") != "rpc":
+        return RPC_ERROR, f"{ex.kind}: {ex}"[:300]
+    cls, reason = classify_rpc_error({"message": str(ex), "data": getattr(ex, "data", None), "code": getattr(ex, "code", None)})
+    if cls == REVERT_OTHER and "EXPIRED" in reason:
+        cls = REVERT_DEADLINE
+    return cls, reason[:300]
+
+
+@dataclass
+class GovOrder:
+    """What Governor.evaluate needs (its ShadowOrderLike protocol) plus audit context."""
+
+    flashloan_amount_wei: int
+    flashloan_asset: str
+    gas_estimate_units: int
+    gas_price_wei: int
+    gas_cost_usd: float
+    est_net_profit_usd: float = 0.0
+    run_id: str = ""
+    target_block: int = 0
+
+
+@dataclass
+class SimOutcome:
+    cls: str
+    reason: str = ""
+    gas_estimate: Optional[int] = None
+    gas_estimate_error: Optional[str] = None
+    call_ms: float = 0.0
+    estimate_ms: float = 0.0
+
+
+# ---------------------------------------------------------------------------
+# metrics
+# ---------------------------------------------------------------------------
+class Metrics:
+    def __init__(self) -> None:
+        self.orders_seen = 0
+        self.orders_processed = 0
+        self.duplicates = 0
+        self.dropped_stale = 0
+        self.dropped_age_unknown = 0
+        self.rej_plan: Counter = Counter()
+        self.rej_governor: Counter = Counter()
+        self.rej_other: Counter = Counter()
+        self.sim_classes: Counter = Counter()
+        self.would_send = 0
+        self.signed = 0
+        self.refused_at_send_raw = 0
+        self.sent = 0
+        self.settled: Counter = Counter()
+        self.gas_estimates: List[float] = []
+        self.observe_to_sign_ms: List[float] = []
+        self.detect_to_sign_ms: List[float] = []
+        self.skipped_rpc_budget = 0
+        self.rpc_errors = 0
+
+
+# ---------------------------------------------------------------------------
+# the runner
+# ---------------------------------------------------------------------------
+class LiveRunner:
+    def __init__(
+        self,
+        cfg: RunnerConfig,
+        *,
+        read_transport: Any = None,
+        send_transport: Any = None,
+        clock: Any = None,
+        tailer: Optional[OrderTailer] = None,
+    ) -> None:
+        validate_config(cfg)
+        self.cfg = cfg
+        self.clock = clock or ls.RealClock()
+        self._env: Mapping[str, str] = os.environ if cfg.env is None else cfg.env
+        self.m = Metrics()
+        self.stop_reason: Optional[str] = None
+        self.exit_code = EXIT_OK
+        self._stop = False
+        self._started_mono = self.clock.monotonic()
+        self.startup_checks: List[Dict[str, Any]] = []
+        self._seen_ids: set = set()
+        self._nonce: Optional[int] = None
+        self._gas_price_cache: Optional[Tuple[float, int]] = None
+        self._tax_cache: Optional[Dict[str, Any]] = None
+        self._tax_sig: Optional[Tuple[int, int]] = None
+        self.unresolved: List[Dict[str, Any]] = []
+
+        self.out_dir = Path(ls._ensure_private_dir(str(cfg.out_dir)))
+        self.pins: BuildPins = self._load_pins()
+        self.override_mode = cfg.executor_address is None
+        self.signer: Optional[ExecutorSigner] = None
+        self.submitter: Optional[adapter.SubmitAdapter] = None
+        self.ledger: Optional[ReceiptLedger] = None
+
+        # eth_usd (pins the WETH borrow cap at load time) -> limits -> governor
+        self.eth_usd_start = self._resolve_eth_usd()
+        live_env = read_live_trading_env_flag() if cfg.env is None else str(self._env.get("LIVE_TRADING", "false")).lower() in ("1", "true", "yes")
+        try:
+            lim = load_live_limits(
+                cfg.limits_file, state_dir=self.out_dir / "governor", allow_unapproved=(cfg.mode != "live"),
+                live_trading_env_flag=live_env, live_trading_config_flag=bool(cfg.governor_live_trading_config_flag),
+                stage=cfg.stage, eth_usd=self.eth_usd_start, stable_usd=STABLE_USD,
+            )
+        except LimitsError as exc:
+            raise ConfigError(f"limits: {exc}") from None
+        self.limits = lim
+        # ONE kill file for the runner, the submitter and the Governor
+        gov_cfg = dataclasses.replace(lim.governor, kill_switch_file=Path(os.path.expanduser(cfg.kill_file)))
+        if cfg.mode != "live" and cfg.executor_address is None and cfg.key_file is None and cfg.owner_address is None:
+            # no EOA known (pure simulate): the balance floor cannot be evaluated; recorded in startup checks
+            gov_cfg = dataclasses.replace(gov_cfg, min_eoa_balance_wei=0)
+            self._eoa_floor_skipped = True
+        else:
+            self._eoa_floor_skipped = False
+        if cfg.mode == "live" and cfg.max_orders is not None and gov_cfg.max_orders_total is not None \
+                and cfg.max_orders > gov_cfg.max_orders_total:
+            raise ConfigError(f"--max-orders {cfg.max_orders} exceeds the stage's max_orders_total {gov_cfg.max_orders_total}")
+        self.governor = Governor(gov_cfg)
+        self.plan_cfg = dataclasses.replace(
+            lim.plan,
+            algebra_pools=load_algebra_pools(),
+            **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
+        )
+        self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
+
+        # transports: ONE budget for everything that reads
+        if read_transport is None:
+            read_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+        ls.validate_endpoint(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS, "read rpc")
+        self.budget = BudgetedTransport(read_transport, cfg.max_rpc_calls)
+        self.chain = ChainReader(ls.Reader(self.budget))
+
+        # signer / submitter (not in plain simulate mode)
+        if cfg.mode in ("dry_sign", "refuse", "live"):
+            self._build_signer_and_submitter(send_transport)
+        # sender / target used for simulation
+        self._setup_sim_target()
+        self.tailer = tailer or OrderTailer(cfg.orders_path)
+        self._journal_path = self.out_dir / "runner_orders.jsonl"
+        self._sim_path = self.out_dir / "simulate.jsonl"
+        self._events_path = self.out_dir / "runner_events.jsonl"
+
+    # ---- construction helpers ----
+    def _load_pins(self) -> BuildPins:
+        try:
+            return load_build_pins(self.cfg.build_dir)
+        except BuildPinError as exc:
+            raise ConfigError(f"build pins: {exc}") from None
+
+    def _resolve_eth_usd(self) -> float:
+        if self.cfg.eth_usd is not None:
+            if not (self.cfg.eth_usd > 0):
+                raise ConfigError("--eth-usd must be > 0")
+            self.eth_usd_source = "cli"
+            return float(self.cfg.eth_usd)
+        v = latest_eth_usd_from_orders(self.cfg.orders_path)
+        if v is None:
+            raise ConfigError(
+                "no ETH/USD price: pass --eth-usd, or start the runner when the shadow orders file already holds "
+                "an order carrying eth_price_usd_used (the price is taken from the shadow orders, not the chain)"
+            )
+        self.eth_usd_source = "shadow_orders_tail"
+        return v
+
+    def _build_signer_and_submitter(self, send_transport: Any) -> None:
+        cfg = self.cfg
+        executor = cfg.executor_address or self._placeholder_address()
+        try:
+            wl = load_pool_whitelist(cfg.pool_whitelist_path)  # type: ignore[arg-type]
+        except (OSError, ValueError) as exc:
+            raise ConfigError(f"pool whitelist: {exc}") from None
+        tokens = set(self.plan_cfg_quote_tokens()) | self._tax_cache_tokens()
+        try:
+            self.signer = ExecutorSigner.from_key_file(
+                str(cfg.key_file),
+                executor_address=executor,
+                allowed_tokens=sorted(tokens),
+                allowed_pools=wl,
+                max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
+                clock=lambda: self.clock.utc_epoch(),
+            )
+        except (KeyFileError, ValueError) as exc:
+            raise ConfigError(f"signer: {exc}") from None
+        # the submitter reads through the SAME budgeted transport (dry_sign: no reads at all, see submit())
+        read_t = self.budget if cfg.mode in ("refuse", "live") else None
+        self.submitter = adapter.SubmitAdapter(
+            mode=cfg.mode, out_dir=str(self.out_dir / "submitter"), signer=self.signer, governor=self.governor,
+            read_transport=read_t, send_transport=send_transport, clock=self.clock, env=self._env,
+            kill_file=cfg.kill_file, max_spend_wei=cfg.max_spend_wei, sequencer_url=cfg.sequencer_url,
+            read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
+            i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
+        )
+        if cfg.mode == "live":
+            self.ledger = ReceiptLedger(
+                self.out_dir / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
+            )
+
+    def plan_cfg_quote_tokens(self) -> List[str]:
+        return [WETH_ADDR.lower(), USDG_ADDR.lower()]
+
+    def _tax_cache_tokens(self) -> set:
+        """Token addresses (first key segment) present in the tax cache: the signer's tokenBase whitelist is a
+        SUPERSET net; the per-order tax gate in build_live_plan (fresh + exactly zero) is the real filter."""
+        cache = self._load_tax_cache(force=True)
+        return {k.split("|", 1)[0].lower() for k in (cache.get("tax_results") or {})}
+
+    @staticmethod
+    def _placeholder_address() -> str:
+        import eth_utils  # noqa: local import
+
+        from tools.exec_verify_candidates import TARGET_OVERRIDE_ADDR
+
+        return eth_utils.to_checksum_address(TARGET_OVERRIDE_ADDR)
+
+    def _setup_sim_target(self) -> None:
+        from tools.exec0_verify_replay import OWNER_ADDR, owner_slot0_value, slot_hex
+
+        cfg = self.cfg
+        if self.signer is not None:
+            self.sim_from = self.signer.address
+        elif cfg.owner_address is not None:
+            self.sim_from = cfg.owner_address
+        else:
+            self.sim_from = OWNER_ADDR  # placeholder owner for pure-override simulation
+        self.sim_to = cfg.executor_address or self._placeholder_address()
+        self.sim_override: Optional[Dict[str, Any]] = None
+        if self.override_mode:
+            self.sim_override = {
+                self.sim_to: {
+                    "code": "0x" + self.pins.runtime.hex(),
+                    "stateDiff": {
+                        slot_hex(0): owner_slot0_value(self.sim_from),  # owner (paused = false at offset 20)
+                        slot_hex(1): slot_hex(1),  # _locked = _NOT_ENTERED
+                    },
+                }
+            }
+        self.eoa_address = self.signer.address if self.signer is not None else cfg.owner_address
+
+    # ---- tax cache ----
+    def _load_tax_cache(self, force: bool = False) -> Dict[str, Any]:
+        import tools.rh_tax_probe_cache as tc
+
+        p = self.cfg.tax_cache_path
+        try:
+            st = os.stat(p)
+            sig: Optional[Tuple[int, int]] = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            sig = None
+        if force or self._tax_cache is None or sig != self._tax_sig:
+            self._tax_cache = tc.load_cache(p)  # never raises; missing/corrupt -> empty (=> PLAN_TAX_UNKNOWN)
+            self._tax_sig = sig
+        return self._tax_cache
+
+    # ---- events / journal ----
+    def _append(self, path: Path, rec: Dict[str, Any]) -> None:
+        line = json.dumps(rec, sort_keys=True, default=str) + "\n"
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            os.write(fd, line.encode())
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def _event(self, kind: str, **kw: Any) -> None:
+        self._append(self._events_path, {"ts": self.clock.utc_epoch(), "kind": kind, **kw})
+
+    def _journal(self, order_id: str, outcome: str, **kw: Any) -> None:
+        self._append(self._journal_path, {"ts": self.clock.utc_epoch(), "order_id": order_id, "outcome": outcome, **kw})
+
+    # ---- stop control ----
+    def request_stop(self, reason: str) -> None:
+        if not self._stop:
+            self._stop = True
+            self.stop_reason = reason
+
+    def _fault(self, reason: str) -> None:
+        self.exit_code = EXIT_FAULT
+        self.request_stop(reason)
+
+    # ---- startup self-check ----
+    def _check(self, name: str, ok: bool, detail: str = "", skipped: bool = False) -> None:
+        self.startup_checks.append({"check": name, "ok": bool(ok), "skipped": bool(skipped), "detail": detail})
+        if not ok:
+            raise StartupCheckFailed(f"{name}: {detail}")
+
+    def startup(self) -> None:
+        cfg = self.cfg
+        self._check("kill_file_absent", not os.path.exists(os.path.expanduser(cfg.kill_file)), f"kill file {cfg.kill_file}")
+        cache = self._load_tax_cache(force=True)
+        self._check("tax_cache_present", bool(cfg.tax_cache_path.is_file() and (cache.get("tax_results") or {})),
+                    f"{cfg.tax_cache_path} has {len(cache.get('tax_results') or {})} entries")
+        if self.signer is not None:
+            self._check("signer_loaded", True, f"signer address {self.signer.address}")
+        if cfg.mode == "live":
+            refusal = self.submitter.require_keys()  # type: ignore[union-attr]
+            self._check("live_keys", refusal is None, refusal or "all four keys turned")
+        try:
+            cid = self.chain.chain_id()
+        except ls.RpcError as exc:
+            self._check("chain_id", False, f"read failed: {exc}")
+        self._check("chain_id", cid == CHAIN_ID, f"eth_chainId={cid}, expected {CHAIN_ID}")
+        if self.ledger is not None:
+            self._reconcile_in_flight()  # book any receipt that arrived while we were down, BEFORE the halt check
+        if self.submitter is not None:
+            self._check("submitter_not_halted", self.submitter.halted is None,
+                        f"submitter halted: {self.submitter.halted} -- inspect {self.submitter.state_path}")
+        if self.override_mode:
+            why = "state-override mode (no --executor-address): runtime bytecode injected via eth_call state override"
+            for nm in ("executor_code_hash", "owner_is_signer", "not_paused"):
+                self._check(nm, True, "SKIPPED: " + why, skipped=True)
+        else:
+            try:
+                got = self.chain.code_sha256(self.sim_to)
+                self._check("executor_code_hash", got == self.pins.runtime_sha256,
+                            f"eth_getCode sha256={got}, pinned runtime sha256={self.pins.runtime_sha256} (BUILD_INFO.json)")
+                owner = self.chain.view_address(self.sim_to, OWNER_SELECTOR)
+                self._check("owner_is_signer", owner.lower() == str(self.sim_from).lower(),
+                            f"owner()={owner}, sender={self.sim_from}")
+                paused = self.chain.view_bool(self.sim_to, PAUSED_SELECTOR)
+                self._check("not_paused", paused is False, f"paused()={paused}")
+            except ls.RpcError as exc:
+                self._check("executor_onchain_checks", False, f"read failed: {exc}")
+        if self.eoa_address is not None:
+            try:
+                bal = self.chain.balance(self.eoa_address)
+            except ls.RpcError as exc:
+                self._check("eoa_balance", False, f"read failed: {exc}")
+            floor = self.gov_floor_wei
+            self._check("eoa_balance_above_floor", bal > floor if floor > 0 else True, f"balance {bal} wei, floor {floor} wei")
+            self._eoa_balance = bal
+        else:
+            self._eoa_balance = None
+            self._check("eoa_balance_above_floor", True, "SKIPPED: no EOA address known in this simulate run "
+                        "(pass --owner-address or --key-file to check it)", skipped=True)
+        if self.signer is not None:
+            try:
+                self._nonce = self.chain.nonce(self.signer.address, "pending")
+            except ls.RpcError as exc:
+                self._check("nonce", False, f"read failed: {exc}")
+            self._check("nonce", True, f"pending nonce {self._nonce}")
+
+    def _reconcile_in_flight(self) -> None:
+        """Previous run left orders in flight: look up each receipt once (read-only). A found receipt is booked
+        through the ledger; the rest stay unresolved (the Governor's reservation TTL then books the worst case on
+        its next evaluate, via ledger.sync_with_governor). Any in-flight order blocks live trading until a human
+        has looked (the submitter itself is halted in that case)."""
+        assert self.ledger is not None and self.submitter is not None
+        pending = self.ledger.in_flight()
+        for e in pending:
+            txh = e.get("tx_hash")
+            booked = False
+            if txh:
+                try:
+                    raw = self.chain.reader.call("eth_getTransactionReceipt", [txh])
+                except ls.RpcError:
+                    raw = None
+                if isinstance(raw, dict):
+                    self.ledger.settle_from_receipt(raw, eth_usd=self.eth_usd_start, token_usd=self._token_usd(self.eth_usd_start))
+                    booked = True
+            self._event("startup_in_flight", order_id=e["order_id"], tx_hash=txh, booked_from_receipt=booked)
+            if not booked:
+                self.unresolved.append({"order_id": e["order_id"], "tx_hash": txh, "state": e.get("state")})
+        left = self.ledger.in_flight()
+        self._check("no_unresolved_in_flight", not left, f"{len(left)} unresolved in-flight order(s) in the ledger")
+
+    @staticmethod
+    def _token_usd(eth_usd: float) -> Dict[str, Tuple[int, float]]:
+        return {WETH_ADDR.lower(): (18, float(eth_usd)), USDG_ADDR.lower(): (6, STABLE_USD)}
+
+    # ---- RPC helpers ----
+    def _gas_price(self) -> int:
+        now = self.clock.monotonic()
+        if self._gas_price_cache is not None and now - self._gas_price_cache[0] < GAS_PRICE_TTL_S:
+            return self._gas_price_cache[1]
+        gp = self.chain.gas_price()
+        self._gas_price_cache = (now, gp)
+        return gp
+
+    def _calls_needed(self) -> int:
+        n = CALLS_PER_ORDER[self.cfg.mode]
+        return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
+
+    # ---- one order ----
+    def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None) -> None:
+        m = self.m
+        cfg = self.cfg
+        m.orders_seen += 1
+        observed = self.clock.monotonic() if observed_mono is None else observed_mono
+        oid = order_id_for(order)
+        if oid in self._seen_ids:
+            m.duplicates += 1
+            return
+        self._seen_ids.add(oid)
+
+        # 1. freshness (fail closed on a missing/garbled timestamp)
+        raw_ts = order.get(cfg.age_field)
+        if raw_ts is None and cfg.age_field == "detected_at_utc":
+            raw_ts = order.get("detected_at")
+        if isinstance(raw_ts, bool) or not isinstance(raw_ts, (int, float)) or not (raw_ts > 0):
+            m.dropped_age_unknown += 1
+            self._journal(oid, "dropped_age_unknown")
+            return
+        age_ms = (self.clock.utc_epoch() - float(raw_ts)) * 1000.0
+        if age_ms > cfg.max_order_age_ms:
+            m.dropped_stale += 1
+            self._journal(oid, "dropped_stale", age_ms=round(age_ms, 1))
+            return
+        if self.cfg.max_orders is not None:
+            # live: the cap is on orders actually SENT (a rejected/reverting order must not eat the budget);
+            # rehearsal modes: on orders processed (it doubles as an RPC-use bound).
+            used = m.sent if cfg.mode == "live" else m.orders_processed
+            if used >= self.cfg.max_orders:
+                self.request_stop("max_orders_reached")
+                return
+        if self.budget.remaining < self._calls_needed():
+            m.skipped_rpc_budget += 1
+            self._journal(oid, "skipped_rpc_budget", remaining=self.budget.remaining)
+            self.request_stop("rpc_budget_exhausted")
+            return
+        if os.path.exists(os.path.expanduser(cfg.kill_file)):
+            self._journal(oid, "kill_file")
+            self.request_stop("kill_file_present")
+            return
+        if self.submitter is not None and self.submitter.in_flight is not None:
+            self._journal(oid, "in_flight_unresolved")
+            self._fault("in_flight_unresolved")
+            return
+        m.orders_processed += 1
+
+        # 2. chain inputs
+        try:
+            head = self.chain.block_number()
+            gas_price = self._gas_price()
+        except ls.RpcError as exc:
+            m.rpc_errors += 1
+            m.rej_other["rpc_error_inputs"] += 1
+            self._journal(oid, "rpc_error_inputs", error=str(exc)[:200])
+            return
+        eth_usd = order.get("eth_price_usd_used")
+        if not isinstance(eth_usd, (int, float)) or isinstance(eth_usd, bool) or not (eth_usd > 0):
+            m.rej_other["eth_price_missing"] += 1
+            self._journal(oid, "eth_price_missing")
+            return
+        drift = abs(float(eth_usd) / self.eth_usd_start - 1.0)
+        if drift > cfg.eth_usd_drift_max:
+            # the WETH borrow cap was converted at the startup price; do not trade far from it
+            m.rej_other["eth_price_drift"] += 1
+            self._journal(oid, "eth_price_drift", eth_usd=eth_usd, eth_usd_start=self.eth_usd_start)
+            return
+
+        # 3. plan
+        plan_arb = order.get("arb_plan") or {}
+        quote_tok = str(plan_arb.get("tokenQuote", "")).lower()
+        quote_usd = float(eth_usd) if quote_tok == WETH_ADDR.lower() else STABLE_USD
+        now = self.clock.utc_epoch()
+        plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
+        pr = build_live_plan(
+            order, l2_head_block=head, now_unix=int(now), gas_price_wei=gas_price, eth_usd=float(eth_usd),
+            quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
+        )
+        if not pr.ok:
+            m.rej_plan[pr.reject_code] += 1
+            self._journal(oid, "rejected_plan", code=pr.reject_code, detail=pr.reject_detail[:200])
+            return
+        plan = pr.plan
+        assert plan is not None
+
+        # 4. governor
+        max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))
+        gas_est_plan = int(self.plan_cfg.gas_limit_est)
+        worst_wei = gas_est_plan * max_fee
+        worst_usd = worst_wei / 1e18 * float(eth_usd)
+        gov_order = GovOrder(
+            flashloan_amount_wei=int(plan.amount_in), flashloan_asset=plan.token_quote.lower(),
+            gas_estimate_units=gas_est_plan, gas_price_wei=max_fee, gas_cost_usd=worst_usd,
+            est_net_profit_usd=float(order.get("est_net_profit_usd") or 0.0), run_id=str(order.get("run_id") or ""),
+            target_block=int(plan.max_block_number),
+        )
+        equity = None
+        bal = getattr(self, "_eoa_balance", None)
+        if cfg.mode == "live" and self.eoa_address is not None:
+            try:
+                bal = self.chain.balance(self.eoa_address)
+                self._eoa_balance = bal
+            except ls.RpcError as exc:
+                m.rpc_errors += 1
+                m.rej_other["rpc_error_balance"] += 1
+                self._journal(oid, "rpc_error_balance", error=str(exc)[:200])
+                return
+        if bal is not None and self.governor.config.stop_loss_baseline_usd > 0:
+            equity = bal / 1e18 * float(eth_usd)  # EOA ETH balance in USD: the baseline must be measured the same way
+        decision = self.governor.evaluate(gov_order, oid, eoa_balance_wei=bal, eoa_equity_usd=equity)
+        gov_ok = decision.allowed if cfg.mode == "live" else decision.would_allow_if_live
+        if decision.stop:
+            self._event("governor_stop", order_id=oid, reason=decision.stop_reason)
+            self.request_stop("governor_stop")
+        if not gov_ok:
+            failed = sorted(k for k, v in decision.checks.items() if not v and (cfg.mode == "live" or k not in ("live_trading_env", "live_trading_config")))
+            for k in failed or ["unknown"]:
+                m.rej_governor[k] += 1
+            self._journal(oid, "rejected_governor", failed=failed, stop=decision.stop)
+            return
+
+        # 5. simulate (every mode)
+        sim = self._simulate(pr.calldata)
+        m.sim_classes[sim.cls] += 1
+        if sim.gas_estimate is not None:
+            m.gas_estimates.append(float(sim.gas_estimate))
+        self._write_sim_record(oid, order, pr, sim, head, gas_price, eth_usd=float(eth_usd))
+        if cfg.mode == "simulate" and sim.cls == OK_PROFIT:
+            m.would_send += 1
+            self._journal(oid, "sim_ok", gas_estimate=sim.gas_estimate)
+            return
+        if sim.cls != OK_PROFIT:
+            self._journal(oid, "sim_" + sim.cls.lower(), reason=sim.reason[:160])
+            return
+        # OK_PROFIT beyond this point, mode in dry_sign/refuse/live
+        if sim.gas_estimate is None:
+            m.rej_other["no_gas_estimate"] += 1
+            self._journal(oid, "no_gas_estimate", error=sim.gas_estimate_error)
+            return
+        if sim.gas_estimate > gas_est_plan:
+            # minProfit was priced for gas_limit_est; a bigger real estimate means the floor may not cover gas
+            m.rej_other["sim_gas_above_plan_assumption"] += 1
+            self._journal(oid, "sim_gas_above_plan_assumption", gas_estimate=sim.gas_estimate, assumed=gas_est_plan)
+            return
+        m.would_send += 1
+        gas_limit = max(1, math.ceil(sim.gas_estimate * cfg.gas_limit_multiplier))
+        self._submit(oid, order, pr, gov_order, head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
+
+    # ---- simulation ----
+    def _simulate(self, calldata: str) -> SimOutcome:
+        tx = {"from": self.sim_from, "to": self.sim_to, "data": calldata, "gas": ARB_EXEC_GAS_HEX}
+        t0 = self.clock.monotonic()
+        try:
+            self.chain.call(tx, "latest", self.sim_override)
+        except ls.RpcError as ex:
+            cls, reason = classify_sim_error(ex)
+            if cls == RPC_ERROR:
+                self.m.rpc_errors += 1
+            return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0)
+        call_ms = (self.clock.monotonic() - t0) * 1000.0
+        out = SimOutcome(OK_PROFIT, "eth_call succeeded: balanceAfter >= balanceBefore + minProfit", call_ms=call_ms)
+        t1 = self.clock.monotonic()
+        try:
+            out.gas_estimate = self.chain.estimate_gas(
+                {"from": self.sim_from, "to": self.sim_to, "data": calldata}, "latest", self.sim_override
+            )
+        except ls.RpcError as ex:
+            out.gas_estimate_error = f"{getattr(ex, 'kind', 'rpc')}: {ex}"[:200]
+        out.estimate_ms = (self.clock.monotonic() - t1) * 1000.0
+        return out
+
+    def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float) -> None:
+        self._append(self._sim_path, {
+            "ts": self.clock.utc_epoch(),
+            "order_id": oid,
+            "class": sim.cls,
+            "reason": sim.reason,
+            "state_basis": "override" if self.override_mode else "deployed",
+            "gas_estimate": sim.gas_estimate,
+            "gas_estimate_error": sim.gas_estimate_error,
+            "realized_profit_raw": None,  # eth_call returns no logs/return value: not observable here
+            "profit_floor_raw": pr.min_profit_raw,
+            "call_ms": round(sim.call_ms, 2),
+            "estimate_ms": round(sim.estimate_ms, 2),
+            "l2_head": head,
+            "gas_price_wei": gas_price,
+            "eth_usd": eth_usd,
+            "token_quote": pr.plan.token_quote,
+            "token_base": pr.plan.token_base,
+            "amount_in": pr.plan.amount_in,
+            "direction": pr.plan.direction,
+            "pool_cheap": order.get("pool_cheap"),
+            "pool_expensive": order.get("pool_expensive"),
+            "rpc_calls_used": self.budget.calls,
+        })
+
+    # ---- sign / submit ----
+    def _submit(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, head: int, gas_limit: int,
+                max_fee: int, observed: float, balance: Optional[int], worst_wei: int, worst_usd: float, eth_usd: float) -> None:
+        m, cfg = self.m, self.cfg
+        assert self.submitter is not None and self._nonce is not None
+        nonce = self._nonce
+        out = self.submitter.submit(
+            pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
+            gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
+        )
+        if out.kind == adapter.SIGN_REFUSED:
+            m.rej_other["sign_refused"] += 1
+            self._journal(oid, "sign_refused", error=out.error)
+            return
+        if out.kind in (adapter.HALTED, adapter.HALTED_AFTER_CHARGE):
+            self._journal(oid, out.kind, error=out.error)
+            self._register_unresolved_after_halt(oid, nonce, worst_wei, worst_usd, gov_order, out.in_flight)
+            self._fault("submitter_halted" if out.kind == adapter.HALTED else "send_refused_after_charge")
+            return
+        if out.kind == adapter.REFUSED_AT_SEND_RAW:
+            m.refused_at_send_raw += 1
+            self._record_sign_latency(order, observed)
+            self._journal(oid, "refused_at_send_raw", reason=out.error)
+            return
+        if out.kind == adapter.SEND_REFUSED:
+            m.rej_other["send_refused"] += 1
+            self._journal(oid, "send_refused", reason=out.error)
+            return
+        self._record_sign_latency(order, observed)
+        if out.kind == adapter.DRY_SIGNED:
+            m.signed += 1
+            self._journal(oid, "dry_signed", tx_hash=out.tx_hash, path=out.signed_path, nonce=nonce)
+            return
+        # live: the tx is out. Book it in the ledger, then chase the receipt.
+        assert out.kind == adapter.SENT and out.tx_hash is not None
+        m.sent += 1
+        self._nonce = nonce + 1
+        self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce)
+        try:
+            assert self.ledger is not None
+            self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
+            self.ledger.bind_tx(oid, out.tx_hash, nonce)
+        except (LedgerError, LedgerCorrupt) as exc:
+            self._event("ledger_failure_after_send", order_id=oid, tx_hash=out.tx_hash, error=str(exc)[:200])
+            self.unresolved.append({"order_id": oid, "tx_hash": out.tx_hash, "state": "sent_not_in_ledger"})
+            self._fault("ledger_failure_after_send")
+            return
+        self._await_receipt(oid, out.tx_hash, eth_usd)
+        if cfg.max_orders is not None and m.sent >= cfg.max_orders:
+            self.request_stop("max_orders_reached")
+
+    def _register_unresolved_after_halt(self, oid: str, nonce: int, worst_wei: int, worst_usd: float, gov_order: GovOrder,
+                                        inf: Optional[Dict[str, Any]]) -> None:
+        if inf:
+            self.unresolved.append({"order_id": oid, "tx_hash": inf.get("tx_hash"), "state": "in_flight_at_halt"})
+            if self.ledger is not None:
+                try:
+                    self.ledger.register_order(oid, gas_wei_estimate=int(inf.get("worst_wei") or worst_wei),
+                                               worst_loss_usd=worst_usd, target_block=gov_order.target_block)
+                    self.ledger.bind_tx(oid, str(inf["tx_hash"]), int(inf.get("nonce", nonce)))
+                except (LedgerError, LedgerCorrupt, KeyError, ValueError) as exc:
+                    self._event("ledger_failure_after_halt", order_id=oid, error=str(exc)[:200])
+
+    def _record_sign_latency(self, order: Mapping[str, Any], observed: float) -> None:
+        done = self.clock.monotonic()
+        self.m.observe_to_sign_ms.append((done - observed) * 1000.0)
+        ts = order.get(self.cfg.age_field) or order.get("detected_at")
+        if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+            self.m.detect_to_sign_ms.append((self.clock.utc_epoch() - float(ts)) * 1000.0)
+
+    def _await_receipt(self, oid: str, tx_hash: str, eth_usd: float) -> None:
+        assert self.submitter is not None and self.ledger is not None
+        deadline = self.clock.monotonic() + self.cfg.receipt_timeout_s
+        while True:
+            if self._stop:
+                break
+            if self.budget.remaining <= 0:
+                break
+            try:
+                parsed = self.submitter.poll_receipt(1.0)
+            except adapter.HaltError:
+                self._fault("submitter_halted")
+                break
+            if parsed is not None:
+                sr = self.ledger.settle_from_receipt(parsed["raw"], eth_usd=eth_usd, token_usd=self._token_usd(eth_usd))
+                self.m.settled[sr.result or sr.outcome] += 1
+                self._journal(oid, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                return
+            if self.clock.monotonic() >= deadline:
+                break
+        # unresolved: stays `submitted` in the ledger (the Governor reservation TTL books the worst case later)
+        self.unresolved.append({"order_id": oid, "tx_hash": tx_hash, "state": "submitted"})
+        self._journal(oid, "unresolved", tx_hash=tx_hash)
+
+    # ---- summary ----
+    def summary(self) -> Dict[str, Any]:
+        m = self.m
+        return {
+            "mode": self.cfg.mode,
+            "stage": self.cfg.stage,
+            "stop_reason": self.stop_reason,
+            "exit_code": self.exit_code,
+            "elapsed_s": round(self.clock.monotonic() - self._started_mono, 3),
+            "orders_file": str(self.cfg.orders_path),
+            "orders_seen": m.orders_seen,
+            "orders_processed": m.orders_processed,
+            "duplicates": m.duplicates,
+            "would_send": m.would_send,
+            "signed_dry": m.signed,
+            "refused_at_send_raw": m.refused_at_send_raw,
+            "sent": m.sent,
+            "settled": dict(m.settled),
+            "rejections": {
+                "freshness_stale": m.dropped_stale,
+                "freshness_age_unknown": m.dropped_age_unknown,
+                "plan": dict(m.rej_plan),
+                "governor": dict(m.rej_governor),
+                "other": dict(m.rej_other),
+                "simulation_not_ok": {k: v for k, v in m.sim_classes.items() if k != OK_PROFIT},
+                "skipped_rpc_budget": m.skipped_rpc_budget,
+            },
+            "simulation_classes": {k: m.sim_classes.get(k, 0) for k in SIM_CLASSES},
+            "gas_estimate": _dist(m.gas_estimates),
+            "latency_ms": {
+                "observe_to_sign": _dist(m.observe_to_sign_ms),
+                "detect_to_sign": _dist(m.detect_to_sign_ms),
+            },
+            "rpc": {
+                "max_calls": self.budget.max_calls, "used": self.budget.calls, "refused_after_cap": self.budget.refused,
+                "by_method": dict(self.budget.by_method),
+            },
+            "rpc_errors": m.rpc_errors,
+            "bad_order_lines": self.tailer.bad_lines,
+            "unresolved_orders": list(self.unresolved),
+            "startup_checks": self.startup_checks,
+            "eth_usd_start": self.eth_usd_start,
+            "eth_usd_source": getattr(self, "eth_usd_source", None),
+            "eoa_floor_skipped": self._eoa_floor_skipped,
+            "executor": {"address": self.sim_to, "state_basis": "override" if self.override_mode else "deployed",
+                         "runtime_sha256_pinned": self.pins.runtime_sha256, "build_info_sha256": self.pins.build_info_sha256},
+        }
+
+    def write_summary(self) -> None:
+        text = json.dumps(self.summary(), indent=2, sort_keys=True, default=str)
+        ls._write_private_file(str(self.out_dir / "runner_summary.json.tmp"), text, exclusive=False)
+        os.replace(self.out_dir / "runner_summary.json.tmp", self.out_dir / "runner_summary.json")
+
+    # ---- main loop ----
+    def run(self) -> int:
+        try:
+            try:
+                self.startup()
+            except StartupCheckFailed as exc:
+                self.exit_code = EXIT_STARTUP
+                self.stop_reason = f"startup_check_failed: {exc}"
+                self._event("startup_failed", error=str(exc)[:300])
+                return self.exit_code
+            self._event("started", mode=self.cfg.mode, orders_file=str(self.cfg.orders_path))
+            while not self._stop:
+                if self.cfg.max_runtime_s is not None and self.clock.monotonic() - self._started_mono >= self.cfg.max_runtime_s:
+                    self.request_stop("max_runtime_reached")
+                    break
+                if os.path.exists(os.path.expanduser(self.cfg.kill_file)):
+                    self.request_stop("kill_file_present")
+                    break
+                recs = self.tailer.poll()
+                if not recs:
+                    self.clock.sleep(self.cfg.poll_interval_s)
+                    continue
+                observed = self.clock.monotonic()
+                for rec in recs:
+                    if self._stop:
+                        break
+                    try:
+                        self.process_order(rec, observed)
+                    except Exception as exc:  # noqa: BLE001 -- fail closed: stop on ANY unexpected error
+                        self._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
+                        self._fault(f"internal_error:{type(exc).__name__}")
+                        break
+                    self.write_summary()
+            return self.exit_code
+        finally:
+            if self.ledger is not None:
+                for e in self.ledger.in_flight():
+                    if not any(u.get("order_id") == e["order_id"] for u in self.unresolved):
+                        self.unresolved.append({"order_id": e["order_id"], "tx_hash": e.get("tx_hash"), "state": e.get("state")})
+            try:
+                self.write_summary()
+            finally:
+                self.tailer.close()
+                self.budget.close()
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="R20-LIVE-RUN micro-live runner (tails a shadow session's orders).")
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--session-dir", type=Path, help="shadow session directory (follows <dir>/shadow_orders.jsonl)")
+    src.add_argument("--orders-file", type=Path, help="explicit shadow_orders.jsonl path")
+    p.add_argument("--out-dir", type=Path, required=True, help="runner output dir (created 0700)")
+    p.add_argument("--mode", choices=MODES, default="simulate")
+    p.add_argument("--tax-cache", type=Path, required=True, dest="tax_cache",
+                   help="rh_tax_probe_cache.json (REQUIRED in every mode; use the day's freshly refreshed cache)")
+    p.add_argument("--limits-file", type=Path, default=DEFAULT_LIMITS_PATH)
+    p.add_argument("--stage", choices=STAGES, default=None, help="limits [stages.<name>] (required when the file defines stages)")
+    p.add_argument("--eth-usd", type=float, default=None,
+                   help="ETH/USD used to convert USD caps at load time (default: newest eth_price_usd_used in the shadow orders file)")
+    p.add_argument("--executor-address", default=None, help="deployed ArbExecutorV1 (EIP-55). Omit => state-override rehearsal")
+    p.add_argument("--owner-address", default=None, help="eth_call sender for --mode simulate against a deployed executor")
+    p.add_argument("--key-file", type=Path, default=None, help="owner key FILE (0600, dir 0700); never passed on the command line")
+    p.add_argument("--pool-whitelist", type=Path, default=None, dest="pool_whitelist")
+    p.add_argument("--max-order-age-ms", type=float, default=DEFAULT_MAX_ORDER_AGE_MS)
+    p.add_argument("--age-field", default="detected_at_utc", help="order timestamp used for freshness (epoch seconds)")
+    p.add_argument("--max-rpc-calls", type=int, default=DEFAULT_MAX_RPC_CALLS, help="hard cap on ALL RPC calls (eth_call/estimateGas included)")
+    p.add_argument("--max-orders", type=int, default=None, help="hard cap on orders (REQUIRED in --mode live)")
+    p.add_argument("--max-runtime-s", type=float, default=None)
+    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE)
+    p.add_argument("--read-rpc-url", default=ls.READ_RPC_URL, help="must be on the host allow-list (RH public RPC)")
+    p.add_argument("--poll-interval-ms", type=float, default=20.0)
+    p.add_argument("--gas-limit-multiplier", type=float, default=DEFAULT_GAS_LIMIT_MULTIPLIER)
+    p.add_argument("--max-fee-multiplier", type=float, default=DEFAULT_MAX_FEE_MULTIPLIER)
+    p.add_argument("--gas-limit-est", type=int, default=None, help="override the limits file's plan gas_limit_est")
+    p.add_argument("--max-spend-wei", type=int, default=ls.DEFAULT_MAX_SPEND_WEI)
+    p.add_argument("--receipt-timeout-s", type=float, default=30.0)
+    p.add_argument("--eth-usd-drift-max", type=float, default=DEFAULT_ETH_USD_DRIFT_MAX)
+    p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
+    p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
+    return p
+
+
+def config_from_args(args: argparse.Namespace) -> RunnerConfig:
+    orders = args.orders_file or (args.session_dir / "shadow_orders.jsonl")
+    return RunnerConfig(
+        mode=args.mode, orders_path=Path(orders), out_dir=args.out_dir, tax_cache_path=args.tax_cache,
+        limits_file=args.limits_file, stage=args.stage, eth_usd=args.eth_usd, executor_address=args.executor_address,
+        owner_address=args.owner_address, key_file=args.key_file, pool_whitelist_path=args.pool_whitelist,
+        max_order_age_ms=args.max_order_age_ms, age_field=args.age_field, max_rpc_calls=args.max_rpc_calls,
+        max_orders=args.max_orders, max_runtime_s=args.max_runtime_s, kill_file=args.kill_file,
+        read_rpc_url=args.read_rpc_url, poll_interval_s=args.poll_interval_ms / 1000.0,
+        gas_limit_multiplier=args.gas_limit_multiplier, max_fee_multiplier=args.max_fee_multiplier,
+        gas_limit_est=args.gas_limit_est, max_spend_wei=args.max_spend_wei, receipt_timeout_s=args.receipt_timeout_s,
+        eth_usd_drift_max=args.eth_usd_drift_max,
+        governor_live_trading_config_flag=args.governor_live_trading_config_flag,
+        i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
+    )
+
+
+def install_signal_handlers(runner: LiveRunner) -> None:
+    def _h(signum: int, _frame: Any) -> None:
+        runner.request_stop(f"signal:{signal.Signals(signum).name}")
+
+    signal.signal(signal.SIGTERM, _h)
+    signal.signal(signal.SIGINT, _h)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_arg_parser().parse_args(argv)
+    try:
+        runner = LiveRunner(config_from_args(args))
+    except ConfigError as exc:
+        print(f"[live_runner] config error: {exc}", file=sys.stderr)
+        return EXIT_CONFIG
+    install_signal_handlers(runner)
+    code = runner.run()
+    print(f"[live_runner] exit {code}: {runner.stop_reason}; summary at {runner.out_dir / 'runner_summary.json'}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

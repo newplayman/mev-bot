@@ -11,7 +11,7 @@ about to sign (field by field, and the calldata is decoded again from that dict'
     data[:4] == executeArb selector 0x5e24f239 and the calldata is in CANONICAL ABI form
         (re-encoding the decoded plan reproduces the calldata byte for byte: no trailing bytes,
         no dirty padding, no non-standard offsets),
-    ArbPlan: minProfit > 0, 0 < amountIn <= per-token cap, direction in {0, 1},
+    ArbPlan: minProfit > 0, 0 < amountIn <= per-token cap, direction in {1, 2},
         deadline in (now, now + max_deadline_horizon_s], maxBlockNumber in
         (current_block, current_block + max_block_horizon], current_block above the L2-scale sanity bound,
         tokenQuote != tokenBase and BOTH in the token whitelist, legA and legB both parse into a pool that is
@@ -407,8 +407,10 @@ class ExecutorSigner:
             raise SignRefused("calldata is not in canonical ABI form")
         if d["minProfit"] <= 0:
             raise SignRefused("minProfit must be > 0")
-        if d["direction"] not in (0, 1):
-            raise SignRefused("direction must be 0 or 1")
+        # R20-LIVE-RUN: the shadow plan builder (and build_live_plan) emit direction 1 (legA then legB) or 2
+        # (legB then legA); ArbExecutorV1 treats any value != 1 as "legB first". 0 is never produced -> refused.
+        if d["direction"] not in (1, 2):
+            raise SignRefused("direction must be 1 or 2")
         if not _is_int(current_block) or current_block <= L2_BLOCK_SANITY_MIN:
             raise SignRefused("current_block must be an L2-scale block number")
         if not (d["deadline"] > now):
