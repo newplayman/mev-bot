@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -78,6 +79,13 @@ GATE2_SUBMIT_LATENCY_MS = 30.0
 GATE2_MIN_PROFIT_TO_GAS_MULTIPLE = 3.0
 GATE3_LOW_MS = 12.0
 GATE3_HIGH_MS = 60.0
+
+# R20-G2STRICT: Gate 2 strict thresholds (approved 2026-10-01)
+GATE2_STRICT_MIN_MULTIPLE = 3.0
+GATE2_STRICT_MIN_EX_TOP5_MULTIPLE = 3.0
+GATE2_STRICT_MIN_WIN_CLUSTERS = 30
+GATE2_STRICT_MEDIAN_MULTIPLE_HURDLE = 2.0
+GATE2_STRICT_TOP_N = 5
 
 # Same priority order pipeline.aggregate_closing_verdicts_by_event uses when
 # a group's members disagree on verdict -- reused here for the same reason
@@ -296,10 +304,114 @@ def compute_trigger_cluster_reference(
     }
 
 
+def compute_gate2_strict_inputs(
+    run_data: Dict[str, Any],
+    submit_latency_ms: float = GATE2_SUBMIT_LATENCY_MS,
+    cost_multiplier: float = 1.0,
+    registry_pools: Optional[Dict[str, Any]] = None,
+    exclude_hook_risk: bool = False,
+    exclude_grid_saturated: bool = False,
+    valid_only: bool = True,
+) -> Dict[str, Any]:
+    """R20-G2STRICT: gate 2 strict decision inputs (approved 2026-10-01).
+    Population: level0, non-warmup, valid_only=True (§4 valid samples only).
+    Unit: trigger cluster (trigger_cluster_key: same target_block, trigger pool, direction).
+    Representative order per cluster: max est_net_profit_usd.
+    Verdict: rejudge representative order at submit_latency_ms (30ms).
+    Cost: gas_cost_usd * cost_multiplier + l1_fee_usd + tax_cost_usd.
+    """
+    block_time_table = run_data["block_time_table"]
+    joined = run_data["joined"]
+
+    cluster_groups: Dict[Any, List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]] = {}
+
+    for order, closing in joined:
+        if not _is_level0_nonwarmup(order):
+            continue
+        if valid_only and not is_valid_sample(order, closing):
+            continue
+        if exclude_hook_risk and registry_pools is not None:
+            tag = classify_order_hooks(order, registry_pools)
+            if tag in ("HOOK_RISK", "HOOK_UNKNOWN"):
+                continue
+        if exclude_grid_saturated:
+            size_tag = classify_order_size_grid(order)
+            if size_tag == "SIZE_GRID_SATURATED":
+                continue
+        key = trigger_cluster_key(order)
+        cluster_groups.setdefault(key, []).append((order, closing))
+
+    cluster_records: List[Dict[str, Any]] = []
+    missing_gas_provenance_clusters: List[Dict[str, Any]] = []
+    orders_in_scope = 0
+
+    sorted_cluster_keys = sorted(cluster_groups.keys(), key=lambda k: repr(k))
+
+    for key in sorted_cluster_keys:
+        members = cluster_groups[key]
+        orders_in_scope += len(members)
+
+        # Rep order: max est_net_profit_usd. Deterministic tie-break.
+        rep_order, rep_closing = max(
+            members,
+            key=lambda oc: (
+                float(oc[0].get("est_net_profit_usd") or 0.0),
+                float(oc[0].get("detected_at_utc") or 0.0),
+                str(oc[0].get("order_id") or ""),
+            ),
+        )
+
+        verdict = rejudge_verdict(rep_order, rep_closing, block_time_table, submit_latency_ms)
+        est_net = float(rep_order.get("est_net_profit_usd") or 0.0)
+        gas_cost = float(rep_order.get("gas_cost_usd") or 0.0)
+        l1_fee = float(rep_order.get("l1_fee_usd") or 0.0)
+        tax_cost = float(rep_order.get("tax_cost_usd") or 0.0)
+        total_cost = gas_cost * cost_multiplier + l1_fee + tax_cost
+
+        if not rep_order.get("gas_source"):
+            missing_gas_provenance_clusters.append({
+                "cluster_key": repr(key),
+                "gas_cost_usd": gas_cost,
+                "order_id": rep_order.get("order_id"),
+            })
+
+        cluster_records.append({
+            "cluster_key": repr(key),
+            "verdict": verdict,
+            "is_win": (verdict == "WIN"),
+            "est_net_usd": est_net,
+            "gas_cost_usd": gas_cost,
+            "l1_fee_usd": l1_fee,
+            "tax_cost_usd": tax_cost,
+            "total_cost_usd": total_cost,
+            "rep_order_id": rep_order.get("order_id"),
+            "member_count": len(members),
+        })
+
+    win_clusters = [c for c in cluster_records if c["is_win"]]
+    win_profit_total_usd = sum(c["est_net_usd"] for c in win_clusters)
+    total_cost_usd = sum(c["total_cost_usd"] for c in cluster_records)
+
+    return {
+        "submit_latency_ms": submit_latency_ms,
+        "cost_multiplier": cost_multiplier,
+        "valid_only": valid_only,
+        "orders_in_scope": orders_in_scope,
+        "total_clusters": len(cluster_records),
+        "win_cluster_count": len(win_clusters),
+        "win_profit_total_usd": round(win_profit_total_usd, 6),
+        "total_cost_usd": round(total_cost_usd, 6),
+        "gas_data_available": len(missing_gas_provenance_clusters) == 0,
+        "missing_gas_provenance_clusters": missing_gas_provenance_clusters,
+        "cluster_records": cluster_records,
+    }
+
+
 def build_session_report(
     session_dir: Path,
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
+    cost_multiplier: float = 1.0,
 ) -> Dict[str, Any]:
     """
     Loads and evaluates ONE session directory. Never raises -- any failure
@@ -340,6 +452,20 @@ def build_session_report(
         # R20-S3FIX: same exclusions as the decision population, but ALL
         # level0 orders (tax UNKNOWN etc. included) -- reference only.
         gate2_ref = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True, valid_only=False)
+
+        # R20-G2STRICT
+        gate2_strict_both = compute_gate2_strict_inputs(
+            run_data, GATE2_SUBMIT_LATENCY_MS, cost_multiplier=cost_multiplier,
+            registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=True, valid_only=True,
+        )
+        gate2_strict_all = compute_gate2_strict_inputs(
+            run_data, GATE2_SUBMIT_LATENCY_MS, cost_multiplier=cost_multiplier,
+            registry_pools=registry_pools, exclude_hook_risk=False, exclude_grid_saturated=False, valid_only=True,
+        )
+        gate2_strict_ex_hook = compute_gate2_strict_inputs(
+            run_data, GATE2_SUBMIT_LATENCY_MS, cost_multiplier=cost_multiplier,
+            registry_pools=registry_pools, exclude_hook_risk=True, exclude_grid_saturated=False, valid_only=True,
+        )
         result.update({
             "complete": True,
             "daily_report": report,
@@ -348,15 +474,24 @@ def build_session_report(
             "gate2_inputs_all": gate2_all,
             "gate2_inputs_ex_hook": gate2_ex_hook,
             "gate2_inputs_ex_hook_and_sat": gate2_ex_both,
+            "gate2_strict_inputs": gate2_strict_both,
+            "gate2_strict_inputs_all": gate2_strict_all,
+            "gate2_strict_inputs_ex_hook": gate2_strict_ex_hook,
         })
     else:
         gate2_ex_sat = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True, valid_only=True)
         gate2_ref = compute_gate2_inputs(run_data, GATE2_SUBMIT_LATENCY_MS, exclude_grid_saturated=True, valid_only=False)
+        # R20-G2STRICT
+        gate2_strict = compute_gate2_strict_inputs(
+            run_data, GATE2_SUBMIT_LATENCY_MS, cost_multiplier=cost_multiplier,
+            exclude_grid_saturated=True, valid_only=True,
+        )
         result.update({
             "complete": True,
             "daily_report": report,
             "gate2_inputs_ref_all_level0": gate2_ref,
             "gate2_inputs": gate2_ex_sat,
+            "gate2_strict_inputs": gate2_strict,
         })
     result["quote_scheduler_mode"] = (report.get("quote_scheduler") or {}).get("mode")
     # R20-QSCHED: reference-only trigger-cluster口径 (never read by any gate).
@@ -429,7 +564,8 @@ def evaluate_gate1(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     return res
 
 
-def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _evaluate_gate2_legacy(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Legacy event-level Gate 2 evaluation (reference only, kept for compatibility)."""
     complete = [s for s in sessions if s["complete"]]
     per_session: List[Dict[str, Any]] = []
     total_win_events = 0
@@ -448,8 +584,6 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_ex_hook_win_profit_usd = 0.0
     total_ex_hook_gas_cost_usd = 0.0
 
-    # R20-S3FIX: reference-only totals over ALL level-0 orders (tax UNKNOWN
-    # included) -- NOT used for the verdict.
     ref_win_events = 0
     ref_win_profit_usd = 0.0
     ref_gas_cost_usd = 0.0
@@ -457,25 +591,25 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_valid_orders_in_scope = 0
 
     for s in complete:
-        gi = s["gate2_inputs"]
-        total_valid_orders_in_scope += gi["orders_in_scope"]
+        gi = s.get("gate2_inputs", {})
+        total_valid_orders_in_scope += gi.get("orders_in_scope", 0)
         gi_ref = s.get("gate2_inputs_ref_all_level0")
         if gi_ref is not None:
-            ref_win_events += gi_ref["win_event_count"]
-            ref_win_profit_usd += gi_ref["win_profit_total_usd"]
-            ref_gas_cost_usd += gi_ref["gas_cost_total_usd"]
-            ref_orders_in_scope += gi_ref["orders_in_scope"]
-        gas_missing_here = gi["orders_in_scope"] > 0 and not gi["gas_data_available"]
+            ref_win_events += gi_ref.get("win_event_count", 0)
+            ref_win_profit_usd += gi_ref.get("win_profit_total_usd", 0.0)
+            ref_gas_cost_usd += gi_ref.get("gas_cost_total_usd", 0.0)
+            ref_orders_in_scope += gi_ref.get("orders_in_scope", 0)
+        gas_missing_here = gi.get("orders_in_scope", 0) > 0 and not gi.get("gas_data_available", True)
         if gas_missing_here:
             any_gas_missing = True
 
         sess_entry = {
             "session_dir": s["session_dir"],
-            "win_event_count": gi["win_event_count"],
-            "win_profit_total_usd": gi["win_profit_total_usd"],
-            "gas_cost_total_usd": gi["gas_cost_total_usd"],
-            "orders_in_scope": gi["orders_in_scope"],
-            "gas_data_available": gi["gas_data_available"],
+            "win_event_count": gi.get("win_event_count", 0),
+            "win_profit_total_usd": gi.get("win_profit_total_usd", 0.0),
+            "gas_cost_total_usd": gi.get("gas_cost_total_usd", 0.0),
+            "orders_in_scope": gi.get("orders_in_scope", 0),
+            "gas_data_available": gi.get("gas_data_available", True),
             "missing_gas_provenance_event_count": len(gi.get("missing_gas_provenance_events", [])),
         }
         if gi_ref is not None:
@@ -512,11 +646,11 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
             total_ex_hook_gas_cost_usd += gi_ex_hook["gas_cost_total_usd"]
 
         per_session.append(sess_entry)
-        total_win_events += gi["win_event_count"]
-        total_win_profit_usd += gi["win_profit_total_usd"]
-        total_gas_cost_usd += gi["gas_cost_total_usd"]
-        degenerate_events.extend(gi["degenerate_profit_events"])
-        degenerate_events.extend(gi["degenerate_gas_events"])
+        total_win_events += gi.get("win_event_count", 0)
+        total_win_profit_usd += gi.get("win_profit_total_usd", 0.0)
+        total_gas_cost_usd += gi.get("gas_cost_total_usd", 0.0)
+        degenerate_events.extend(gi.get("degenerate_profit_events", []))
+        degenerate_events.extend(gi.get("degenerate_gas_events", []))
         missing_gas_provenance_events.extend(gi.get("missing_gas_provenance_events", []))
 
     win_rate_positive = total_win_events > 0
@@ -542,34 +676,13 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     else:
         profit_to_gas_multiple = total_win_profit_usd / total_gas_cost_usd
         verdict = "PASS" if (win_rate_positive and profit_to_gas_multiple > GATE2_MIN_PROFIT_TO_GAS_MULTIPLE) else "FAIL"
-        if has_hook_data:
-            all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
-            all_mult_str = f" -- multiple {all_mult:.4f}x" if all_mult is not None else ""
-            ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
-            ex_hook_mult_str = f" -- multiple {ex_hook_mult:.4f}x" if ex_hook_mult is not None else ""
-            note = (
-                "(三组均为 §4 有效样本口径，区别只在 Hook/网格饱和排除；[VALID ONLY]=不做这两项排除) "
-                f"[EX-HOOK-AND-SAT] WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
-                f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
-                f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
-                f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x) | "
-                f"[EX-HOOK-RISK] WIN events: {total_ex_hook_win_events}; "
-                f"sum WIN predicted net profit ${total_ex_hook_win_profit_usd:.4f} vs. gas cost ${total_ex_hook_gas_cost_usd:.4f}"
-                f"{ex_hook_mult_str} | "
-                f"[VALID ONLY] WIN events: {total_all_win_events}; "
-                f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
-                f"{all_mult_str}"
-            )
-        else:
-            note = (
-                f"WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
-                f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
-                f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
-                f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
-            )
+        note = (
+            f"WIN events: {total_win_events} (rate positive: {win_rate_positive}); "
+            f"sum WIN predicted net profit ${total_win_profit_usd:.4f} vs. gas cost ${total_gas_cost_usd:.4f} "
+            f"over the same population -- multiple {profit_to_gas_multiple:.4f}x "
+            f"(threshold > {GATE2_MIN_PROFIT_TO_GAS_MULTIPLE}x)"
+        )
 
-    # R20-S3FIX: both populations always printed side by side; only the
-    # valid-sample one decided the verdict above.
     ref_mult = (ref_win_profit_usd / ref_gas_cost_usd) if ref_gas_cost_usd > 0 else None
     ref_mult_str = f"{ref_mult:.4f}x" if ref_mult is not None else "N/A"
     note += (
@@ -602,6 +715,305 @@ def evaluate_gate2(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
         "missing_gas_provenance_events": missing_gas_provenance_events,
         "per_session": per_session,
     }
+    if has_hook_data:
+        all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
+        res["all_orders"] = {
+            "total_win_event_count": total_all_win_events,
+            "total_win_profit_total_usd": round(total_all_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(total_all_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(all_mult, 4) if all_mult is not None else None,
+        }
+        ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
+        res["hook_only_excluded"] = {
+            "total_win_event_count": total_ex_hook_win_events,
+            "total_win_profit_total_usd": round(total_ex_hook_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(total_ex_hook_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(ex_hook_mult, 4) if ex_hook_mult is not None else None,
+        }
+    return res
+
+
+def evaluate_gate2(sessions: List[Dict[str, Any]], cost_multiplier: float = 1.0) -> Dict[str, Any]:
+    """R20-G2STRICT: Gate 2 strict multi-session evaluation (approved 2026-10-01).
+    Decides on trigger clusters:
+      a) All clusters ratio: sum WIN est_net / sum all cluster cost >= 3.0
+      b) Ex-top5 ratio: ratio remains >= 3.0 after removing the top 5 profit-contributing clusters
+      c) WIN cluster count >= 30
+      d) Median WIN est_net >= 2 * median single-cluster total cost
+    All four criteria must PASS; insufficient data yields INSUFFICIENT/UNKNOWN.
+    Legacy event-level figures are retained as reference (never for decision).
+    """
+    complete = [s for s in sessions if s["complete"]]
+    if not complete:
+        return {
+            "gate": 2, "standard": "G2-STRICT", "verdict": "UNKNOWN",
+            "note": "no complete session available to evaluate gate 2",
+            "per_session": [],
+        }
+
+    has_strict = any("gate2_strict_inputs" in s for s in complete)
+    if not has_strict:
+        return _evaluate_gate2_legacy(sessions)
+
+    all_clusters: List[Dict[str, Any]] = []
+    missing_gas_provenance_clusters: List[Dict[str, Any]] = []
+    per_session: List[Dict[str, Any]] = []
+    total_valid_orders_in_scope = 0
+
+    legacy_ref_win_events = 0
+    legacy_ref_win_profit = 0.0
+    legacy_ref_gas_cost = 0.0
+    legacy_ref_orders = 0
+    any_legacy_gas_missing = False
+
+    has_hook_data = any("gate2_inputs_all" in s for s in complete)
+    total_all_win_events = 0
+    total_all_win_profit_usd = 0.0
+    total_all_gas_cost_usd = 0.0
+    total_ex_hook_win_events = 0
+    total_ex_hook_win_profit_usd = 0.0
+    total_ex_hook_win_events = 0
+    total_ex_hook_win_profit_usd = 0.0
+    total_ex_hook_gas_cost_usd = 0.0
+
+    ref_win_events = 0
+    ref_win_profit_usd = 0.0
+    ref_gas_cost_usd = 0.0
+    ref_orders_in_scope = 0
+
+    missing_gas_events: List[Dict[str, Any]] = []
+    degenerate_events: List[Dict[str, Any]] = []
+
+    for s in complete:
+        gsi = s["gate2_strict_inputs"]
+        all_clusters.extend(gsi["cluster_records"])
+        missing_gas_provenance_clusters.extend(gsi["missing_gas_provenance_clusters"])
+        total_valid_orders_in_scope += gsi["orders_in_scope"]
+
+        gi_ref = s.get("gate2_inputs_ref_all_level0")
+        if gi_ref is not None:
+            ref_win_events += gi_ref.get("win_event_count", 0)
+            ref_win_profit_usd += gi_ref.get("win_profit_total_usd", 0.0)
+            ref_gas_cost_usd += gi_ref.get("gas_cost_total_usd", 0.0)
+            ref_orders_in_scope += gi_ref.get("orders_in_scope", 0)
+
+        gi = s.get("gate2_inputs")
+        if gi is not None:
+            legacy_ref_win_events += gi["win_event_count"]
+            legacy_ref_win_profit += gi["win_profit_total_usd"]
+            legacy_ref_gas_cost += gi["gas_cost_total_usd"]
+            legacy_ref_orders += gi["orders_in_scope"]
+            if gi["orders_in_scope"] > 0 and not gi["gas_data_available"]:
+                any_legacy_gas_missing = True
+            missing_gas_events.extend(gi.get("missing_gas_provenance_events", []))
+            degenerate_events.extend(gi.get("degenerate_profit_events", []))
+            degenerate_events.extend(gi.get("degenerate_gas_events", []))
+
+        sess_entry = {
+            "session_dir": s["session_dir"],
+            "orders_in_scope": gsi["orders_in_scope"],
+            "total_clusters": gsi["total_clusters"],
+            "win_cluster_count": gsi["win_cluster_count"],
+            "win_profit_total_usd": gsi["win_profit_total_usd"],
+            "total_cost_usd": gsi["total_cost_usd"],
+            "gas_data_available": gsi["gas_data_available"],
+            "missing_gas_provenance_clusters_count": len(gsi["missing_gas_provenance_clusters"]),
+        }
+        if gi is not None:
+            sess_entry["legacy_reference_event"] = {
+                "win_event_count": gi["win_event_count"],
+                "win_profit_total_usd": gi["win_profit_total_usd"],
+                "gas_cost_total_usd": gi["gas_cost_total_usd"],
+                "orders_in_scope": gi["orders_in_scope"],
+            }
+        if "gate2_inputs_all" in s:
+            gi_all = s["gate2_inputs_all"]
+            total_all_win_events += gi_all["win_event_count"]
+            total_all_win_profit_usd += gi_all["win_profit_total_usd"]
+            total_all_gas_cost_usd += gi_all["gas_cost_total_usd"]
+            sess_entry["all_orders"] = gi_all
+        if "gate2_inputs_ex_hook" in s:
+            gi_ex_hook = s["gate2_inputs_ex_hook"]
+            total_ex_hook_win_events += gi_ex_hook["win_event_count"]
+            total_ex_hook_win_profit_usd += gi_ex_hook["win_profit_total_usd"]
+            total_ex_hook_gas_cost_usd += gi_ex_hook["gas_cost_total_usd"]
+            sess_entry["hook_only_excluded"] = gi_ex_hook
+
+        per_session.append(sess_entry)
+
+    win_clusters = [c for c in all_clusters if c["is_win"]]
+    win_cluster_count = len(win_clusters)
+    win_profit_total_usd = sum(c["est_net_usd"] for c in win_clusters)
+    total_cost_usd = sum(c["total_cost_usd"] for c in all_clusters)
+
+    # UNKNOWN checks
+    if len(missing_gas_provenance_clusters) > 0 or len(missing_gas_events) > 0:
+        verdict = "UNKNOWN"
+        cnt = max(len(missing_gas_provenance_clusters), len(missing_gas_events))
+        note = (
+            f"{cnt} in-scope item(s), across one or more sessions, have no "
+            "gas-cost provenance on the member used for their gas figure (empty gas_source) -- gate 2 cannot "
+            "be judged, never defaults to PASS."
+        )
+        profit_to_cost_multiple = (win_profit_total_usd / total_cost_usd) if total_cost_usd > 0 else None
+        ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
+    # INSUFFICIENT checks
+    elif len(all_clusters) == 0 or total_valid_orders_in_scope == 0:
+        verdict = "INSUFFICIENT"
+        note = "INSUFFICIENT data: zero valid trigger clusters in scope across complete sessions."
+        profit_to_cost_multiple = ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
+    elif total_cost_usd <= 0:
+        verdict = "INSUFFICIENT"
+        note = f"INSUFFICIENT data: total cluster cost is ${total_cost_usd} (<=0), ratio undefined."
+        profit_to_cost_multiple = ex_top5_multiple = None
+        check_a = check_b = check_c = check_d = False
+        median_win_est_net = median_cluster_cost = median_cost_hurdle = 0.0
+        top5_profit = top5_cost = win_profit_ex_top5_usd = total_cost_ex_top5_usd = 0.0
+    else:
+        # Full evaluation
+        profit_to_cost_multiple = win_profit_total_usd / total_cost_usd
+        check_a = bool(profit_to_cost_multiple >= GATE2_STRICT_MIN_MULTIPLE)
+
+        win_clusters_sorted = sorted(win_clusters, key=lambda c: c["est_net_usd"], reverse=True)
+        top5 = win_clusters_sorted[:GATE2_STRICT_TOP_N]
+        top5_profit = sum(c["est_net_usd"] for c in top5)
+        top5_cost = sum(c["total_cost_usd"] for c in top5)
+        win_profit_ex_top5_usd = win_profit_total_usd - top5_profit
+        total_cost_ex_top5_usd = total_cost_usd - top5_cost
+        ex_top5_multiple = (win_profit_ex_top5_usd / total_cost_ex_top5_usd) if total_cost_ex_top5_usd > 0 else 0.0
+        check_b = bool(ex_top5_multiple >= GATE2_STRICT_MIN_EX_TOP5_MULTIPLE)
+
+        check_c = bool(win_cluster_count >= GATE2_STRICT_MIN_WIN_CLUSTERS)
+
+        median_win_est_net = statistics.median([c["est_net_usd"] for c in win_clusters]) if win_clusters else 0.0
+        median_cluster_cost = statistics.median([c["total_cost_usd"] for c in all_clusters])
+        median_cost_hurdle = GATE2_STRICT_MEDIAN_MULTIPLE_HURDLE * median_cluster_cost
+        check_d = bool(median_win_est_net >= median_cost_hurdle)
+
+        passes_all = check_a and check_b and check_c and check_d
+        verdict = "PASS" if passes_all else "FAIL"
+
+        note = (
+            f"G2-STRICT: [a] 全部簇比值 {profit_to_cost_multiple:.4f}x (>=3.0: {check_a}); "
+            f"[b] 去Top5后比值 {ex_top5_multiple:.4f}x (>=3.0: {check_b}); "
+            f"[c] WIN簇数 {win_cluster_count}/{len(all_clusters)} (>=30: {check_c}); "
+            f"[d] 中位数 WIN ${median_win_est_net:.4f} vs 2x成本 ${median_cost_hurdle:.4f} (达标: {check_d}) | "
+            f"旧口径参考(不作判定): {legacy_ref_win_profit / legacy_ref_gas_cost:.4f}x ({legacy_ref_win_events} WIN events)"
+            if legacy_ref_gas_cost > 0 else
+            f"G2-STRICT: [a] {profit_to_cost_multiple:.4f}x; [b] {ex_top5_multiple:.4f}x; "
+            f"[c] {win_cluster_count}; [d] ${median_win_est_net:.4f} vs ${median_cost_hurdle:.4f}"
+        )
+
+    if has_hook_data:
+        all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
+        all_mult_str = f" -- multiple {all_mult:.4f}x" if all_mult is not None else ""
+        ex_hook_mult = (total_ex_hook_win_profit_usd / total_ex_hook_gas_cost_usd) if total_ex_hook_gas_cost_usd > 0 else None
+        ex_hook_mult_str = f" -- multiple {ex_hook_mult:.4f}x" if ex_hook_mult is not None else ""
+        note += (
+            f" | (三组均为 §4 有效样本口径，区别只在 Hook/网格饱和排除；[VALID ONLY]=不做这两项排除) "
+            f"[EX-HOOK-AND-SAT] WIN events: {legacy_ref_win_events}; "
+            f"sum WIN predicted net profit ${legacy_ref_win_profit:.4f} vs. gas cost ${legacy_ref_gas_cost:.4f} | "
+            f"[EX-HOOK-RISK] WIN events: {total_ex_hook_win_events}; "
+            f"sum WIN predicted net profit ${total_ex_hook_win_profit_usd:.4f} vs. gas cost ${total_ex_hook_gas_cost_usd:.4f}"
+            f"{ex_hook_mult_str} | "
+            f"[VALID ONLY] WIN events: {total_all_win_events}; "
+            f"sum WIN predicted net profit ${total_all_win_profit_usd:.4f} vs. gas cost ${total_all_gas_cost_usd:.4f}"
+            f"{all_mult_str}"
+        )
+
+    ref_mult = (ref_win_profit_usd / ref_gas_cost_usd) if ref_gas_cost_usd > 0 else None
+    ref_mult_str = f"{ref_mult:.4f}x" if ref_mult is not None else "N/A"
+    note += (
+        f" | [判定口径: 仅 §4 有效样本, in-scope orders {total_valid_orders_in_scope}] "
+        f"| [参考, 不作判定: 全部 level0 订单(含 tax UNKNOWN), in-scope orders {ref_orders_in_scope}] "
+        f"WIN events: {ref_win_events}; sum WIN predicted net profit ${ref_win_profit_usd:.4f} vs. gas cost "
+        f"${ref_gas_cost_usd:.4f} -- multiple {ref_mult_str}"
+    )
+
+    cost_sensitivity = {}
+    for mult_label, mult_factor in (("1x", 1.0), ("2x", 2.0), ("5x", 5.0)):
+        eff_mult = cost_multiplier * mult_factor
+        eff_total_cost = total_cost_usd * mult_factor
+        eff_ratio = (win_profit_total_usd / eff_total_cost) if eff_total_cost > 0 else None
+        eff_ex5_cost = total_cost_ex_top5_usd * mult_factor
+        eff_ex5_ratio = (win_profit_ex_top5_usd / eff_ex5_cost) if eff_ex5_cost > 0 else 0.0
+        cost_sensitivity[mult_label] = {
+            "multiplier": round(eff_mult, 4),
+            "total_cost_usd": round(eff_total_cost, 6),
+            "profit_to_cost_multiple": round(eff_ratio, 4) if eff_ratio is not None else None,
+            "ex_top5_multiple": round(eff_ex5_ratio, 4) if eff_ratio is not None else None,
+        }
+
+    legacy_mult = (legacy_ref_win_profit / legacy_ref_gas_cost) if legacy_ref_gas_cost > 0 else None
+    res = {
+        "gate": 2,
+        "standard": "G2-STRICT",
+        "verdict": verdict,
+        "submit_latency_ms": GATE2_SUBMIT_LATENCY_MS,
+        "cost_multiplier": cost_multiplier,
+        "population": "valid_samples_only (dispatch §4 is_valid_sample, level0, non-warmup, ex-hook-risk, ex-grid-saturated)",
+        "valid_orders_in_scope": total_valid_orders_in_scope,
+        "total_clusters": len(all_clusters),
+        "win_cluster_count": win_cluster_count,
+        "total_win_profit_usd": round(win_profit_total_usd, 6),
+        "total_cost_usd": round(total_cost_usd, 6),
+        "profit_to_cost_multiple": round(profit_to_cost_multiple, 4) if profit_to_cost_multiple is not None else None,
+        "ex_top5": {
+            "top5_clusters_profit_usd": round(top5_profit, 6),
+            "top5_clusters_cost_usd": round(top5_cost, 6),
+            "win_profit_ex_top5_usd": round(win_profit_ex_top5_usd, 6),
+            "total_cost_ex_top5_usd": round(total_cost_ex_top5_usd, 6),
+            "profit_to_cost_multiple_ex_top5": round(ex_top5_multiple, 4) if ex_top5_multiple is not None else None,
+            "passes": check_b,
+        },
+        "median_check": {
+            "median_win_est_net_usd": round(median_win_est_net, 6),
+            "median_cluster_cost_usd": round(median_cluster_cost, 6),
+            "required_hurdle_usd": round(median_cost_hurdle, 6),
+            "ratio_to_cost_median": round(median_win_est_net / median_cluster_cost, 4) if median_cluster_cost > 0 else None,
+            "passes": check_d,
+        },
+        "criteria_results": {
+            "a_all_clusters_multiple_gte_3": check_a,
+            "b_ex_top5_multiple_gte_3": check_b,
+            "c_win_clusters_gte_30": check_c,
+            "d_median_win_gte_2x_median_cost": check_d,
+        },
+        "cost_sensitivity": cost_sensitivity,
+        "reference_legacy_event_not_for_decision": {
+            "win_event_count": legacy_ref_win_events,
+            "win_profit_total_usd": round(legacy_ref_win_profit, 6),
+            "gas_cost_total_usd": round(legacy_ref_gas_cost, 6),
+            "profit_to_gas_multiple": round(legacy_mult, 4) if legacy_mult is not None else None,
+            "orders_in_scope": legacy_ref_orders,
+            "note": "旧口径（事件口径），仅供参考，不作判定",
+        },
+        "total_win_event_count": legacy_ref_win_events,
+        "total_win_profit_total_usd": round(legacy_ref_win_profit, 6),
+        "total_gas_cost_total_usd": round(legacy_ref_gas_cost, 6),
+        "profit_to_gas_multiple": round(legacy_mult, 4) if legacy_mult is not None else None,
+        "required_profit_to_gas_multiple": GATE2_MIN_PROFIT_TO_GAS_MULTIPLE,
+        "reference_all_level0_not_for_decision": {
+            "total_win_event_count": ref_win_events,
+            "total_win_profit_total_usd": round(ref_win_profit_usd, 6),
+            "total_gas_cost_total_usd": round(ref_gas_cost_usd, 6),
+            "profit_to_gas_multiple": round(ref_win_profit_usd / ref_gas_cost_usd, 4) if ref_gas_cost_usd > 0 else None,
+            "orders_in_scope": ref_orders_in_scope,
+            "note": "all level-0 orders incl. tax UNKNOWN (tax_cost_usd=0.0); reference only, never judged",
+        },
+        "missing_gas_provenance_events": missing_gas_events,
+        "degenerate_events": degenerate_events,
+        "missing_gas_provenance_clusters": missing_gas_provenance_clusters,
+        "note": note,
+        "per_session": per_session,
+    }
+
     if has_hook_data:
         all_mult = (total_all_win_profit_usd / total_all_gas_cost_usd) if total_all_gas_cost_usd > 0 else None
         res["all_orders"] = {
@@ -739,19 +1151,20 @@ def build_gate_report(
     session_dirs: List[Path],
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
+    cost_multiplier: float = 1.0,
 ) -> Dict[str, Any]:
-    sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry) for d in session_dirs]
+    sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry, cost_multiplier=cost_multiplier) for d in session_dirs]
     # R20-QSCHED: gates are judged only over sessions of ONE quote_scheduler
     # mode. A mixed session, or complete sessions of different modes, makes
     # gates 1-3 UNKNOWN (never pooled, never "best mode wins").
     block_reason = _scheduler_gate_block_reason(sessions)
     if block_reason is not None:
         gate1 = {"gate": 1, "verdict": "UNKNOWN", "note": block_reason}
-        gate2 = {"gate": 2, "verdict": "UNKNOWN", "note": block_reason}
+        gate2 = {"gate": 2, "standard": "G2-STRICT", "verdict": "UNKNOWN", "note": block_reason}
         gate3 = {"gate": 3, "verdict": "UNKNOWN", "note": block_reason}
     else:
         gate1 = evaluate_gate1(sessions)
-        gate2 = evaluate_gate2(sessions)
+        gate2 = evaluate_gate2(sessions, cost_multiplier=cost_multiplier)
         gate3 = evaluate_gate3(sessions)
     gate4 = gate4_manual()
     gate5 = gate5_manual()
@@ -839,7 +1252,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"| 1. >=2 完整会话，有效样本占比>=70%，有效样本>=30 | {g1['verdict']} | "
         f"合格会话数 {g1['qualifying_session_count']}/{g1['required_qualifying_sessions']}（阈值：占比>= "
         f"{g1['threshold_valid_ratio']:.0%}，样本>={g1['threshold_valid_events']}） |",
-        f"| 2. 30ms 延迟下 WIN 率>0 且 WIN 净利合计 > 3x 同期 gas 成本（仅 §4 有效样本） | {g2['verdict']} | {g2['note']} |",
+        f"| 2. G2-STRICT: 30ms 延迟下触发簇全成本利润比 (≥3.0x、去top5≥3.0x、WIN簇≥30、中位数≥2x成本) | {g2['verdict']} | {g2['note']} |",
         f"| 3. 12ms->60ms 结论方向不翻转（仅 §4 有效样本；判据仅为 WIN>0 布尔方向） | {g3['verdict']} | {g3['note']} |",
         f"| 4. C6 offset 校准（人工确认） | {g4['verdict']} | {g4['note']} |",
         f"| 5. Governor/审计/ArbPlan（人工确认） | {g5['verdict']} | {g5['note']} |",
@@ -854,26 +1267,28 @@ def render_markdown(report: Dict[str, Any]) -> str:
     has_registry = "pool_registry" in report
     if has_registry:
         lines += [
-            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | 有效(排除Hook) | 占比(排除Hook) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
-            "|---|---|---|---|---|---|---|---|---|---|",
+            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | 有效(排除Hook) | 占比(排除Hook) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | 触发簇(WIN/总) | RU累计估计 |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
     else:
         lines += [
-            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | RU累计估计 |",
-            "|---|---|---|---|---|---|---|---|",
+            "| 会话目录 | 状态 | 有效样本(level0) | 有效占比(level0) | tax UNKNOWN 桶 | fee UNVERIFIED 桶 | WIN/LOSE/TIE@30ms(事件) | 触发簇(WIN/总) | RU累计估计 |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
 
     for s in report["sessions"]:
         if not s["complete"]:
             if has_registry:
-                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
             else:
-                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
+                lines.append(f"| {s['session_dir']} | INCOMPLETE | - | - | - | - | - | - | - |（原因：{s['incomplete_reason']}） ")
             continue
         o = s["daily_report"]["orders"]
         sens30 = s["daily_report"]["sensitivity"].get(str(GATE2_SUBMIT_LATENCY_MS), {})
         pe = sens30.get("per_event", {})
         ru = s["daily_report"]["ru"]["cumulative_ru_estimate"]
+        gsi = s.get("gate2_strict_inputs") or {}
+        cluster_str = f"{gsi.get('win_cluster_count', '-')}/{gsi.get('total_clusters', '-')}"
         if has_registry:
             cnt_ex = o.get("valid_samples_level0_ex_hook_risk", "-")
             tot_ex = o.get("total_orders_level0_ex_hook_risk", "-")
@@ -881,14 +1296,59 @@ def render_markdown(report: Dict[str, Any]) -> str:
             lines.append(
                 f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
                 f"{_fmt_pct(o['valid_ratio_level0'])} | {cnt_ex}/{tot_ex} | {rat_ex} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
-                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
+                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {cluster_str} | {ru if ru is not None else 'N/A'} |"
             )
         else:
             lines.append(
                 f"| {s['session_dir']} | COMPLETE | {o['valid_samples_level0']}/{o['total_orders_level0']} | "
                 f"{_fmt_pct(o['valid_ratio_level0'])} | {o['tax_status_unknown']} | {o['fee_status_unverified']} | "
-                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {ru if ru is not None else 'N/A'} |"
+                f"{pe.get('WIN', 0)}/{pe.get('LOSE', 0)}/{pe.get('TIE', 0)} | {cluster_str} | {ru if ru is not None else 'N/A'} |"
             )
+
+    if g2.get("criteria_results"):
+        cr = g2["criteria_results"]
+        ex5 = g2.get("ex_top5", {})
+        mc = g2.get("median_check", {})
+        cs = g2.get("cost_sensitivity", {})
+        ref_legacy = g2.get("reference_legacy_event_not_for_decision", {})
+
+        p_all = f"{g2['profit_to_cost_multiple']:.4f}x" if g2.get('profit_to_cost_multiple') is not None else "N/A"
+        p_ex5 = f"{ex5.get('profit_to_cost_multiple_ex_top5'):.4f}x" if ex5.get('profit_to_cost_multiple_ex_top5') is not None else "N/A"
+
+        lines += [
+            "",
+            "## 门槛 2（G2-STRICT，用于判定；2026-10-01 批准改严）明细",
+            "",
+            "- **判定准则检查表（4 项全部满足才判 PASS）：**",
+            "",
+            "| 序号 | 准则要求 | 实测数值 | 单项判定 |",
+            "|---|---|---|---|",
+            f"| a | 全部簇全成本利润比 ≥ 3.0x | 比值 {p_all}（WIN净利 ${g2.get('total_win_profit_usd', 0.0):.4f} / 全成本 ${g2.get('total_cost_usd', 0.0):.4f}） | {'PASS' if cr.get('a_all_clusters_multiple_gte_3') else 'FAIL'} |",
+            f"| b | 去除Top5簇后利润比 ≥ 3.0x | 比值 {p_ex5}（去Top5利润 ${ex5.get('win_profit_ex_top5_usd', 0.0):.4f} / 去Top5成本 ${ex5.get('total_cost_ex_top5_usd', 0.0):.4f}） | {'PASS' if cr.get('b_ex_top5_multiple_gte_3') else 'FAIL'} |",
+            f"| c | WIN 触发簇数量 ≥ 30 | WIN 簇数 {g2.get('win_cluster_count', 0)} / 全部簇 {g2.get('total_clusters', 0)} | {'PASS' if cr.get('c_win_clusters_gte_30') else 'FAIL'} |",
+            f"| d | WIN 簇净利中位数 ≥ 2 × 中位单簇全成本 | WIN中位数 ${mc.get('median_win_est_net_usd', 0.0):.4f} vs 门槛 ${mc.get('required_hurdle_usd', 0.0):.4f}（单簇成本中位数 ${mc.get('median_cluster_cost_usd', 0.0):.4f}） | {'PASS' if cr.get('d_median_win_gte_2x_median_cost') else 'FAIL'} |",
+            "",
+            "- **成本敏感性分析：**",
+            "",
+            "| 成本档位 | 乘数设定 | 总全成本 USD | 全部簇利润/成本比 | 去Top5后利润/成本比 |",
+            "|---|---|---|---|---|",
+        ]
+        for c_label, c_info in cs.items():
+            mult_str = f"{c_info.get('multiplier', 1.0):.1f}x"
+            cost_str = f"${c_info.get('total_cost_usd', 0.0):.4f}"
+            ratio_str = f"{c_info.get('profit_to_cost_multiple'):.4f}x" if c_info.get('profit_to_cost_multiple') is not None else "N/A"
+            ex5_str = f"{c_info.get('ex_top5_multiple'):.4f}x" if c_info.get('ex_top5_multiple') is not None else "N/A"
+            lines.append(f"| {c_label} | {mult_str} | {cost_str} | {ratio_str} | {ex5_str} |")
+
+        lines += [
+            "",
+            "- **旧口径（事件口径，仅供参考，不作判定）：**",
+            f"  - 范围有效订单: {ref_legacy.get('orders_in_scope')}",
+            f"  - WIN 事件数: {ref_legacy.get('win_event_count')}",
+            f"  - WIN 预测净利合计: ${ref_legacy.get('win_profit_total_usd', 0.0):.4f}",
+            f"  - 同期 gas 成本: ${ref_legacy.get('gas_cost_total_usd', 0.0):.4f}",
+            f"  - 比值: {ref_legacy.get('profit_to_gas_multiple')}x（历史参考，不作判定）",
+        ]
 
     ref2 = g2.get("reference_all_level0_not_for_decision") or {}
     lines += [
@@ -897,30 +1357,15 @@ def render_markdown(report: Dict[str, Any]) -> str:
         "",
         "| 口径 | in-scope 订单 | WIN 事件 | WIN 净利合计 USD | 同期 gas USD | 倍数 | 是否用于判定 |",
         "|---|---|---|---|---|---|---|",
-        f"| §4 有效样本 | {g2.get('valid_orders_in_scope')} | {g2['total_win_event_count']} | "
-        f"{g2['total_win_profit_total_usd']} | {g2['total_gas_cost_total_usd']} | "
-        f"{('%.4fx' % g2['profit_to_gas_multiple']) if g2['profit_to_gas_multiple'] is not None else 'N/A'} | 是 |",
+        f"| §4 有效样本 | {g2.get('valid_orders_in_scope')} | {g2.get('total_win_event_count')} | "
+        f"{g2.get('total_win_profit_total_usd')} | {g2.get('total_gas_cost_total_usd')} | "
+        f"{('%.4fx' % g2['profit_to_gas_multiple']) if g2.get('profit_to_gas_multiple') is not None else 'N/A'} | 是 |",
         f"| 全部 level0 订单（含 tax UNKNOWN，参考） | {ref2.get('orders_in_scope')} | {ref2.get('total_win_event_count')} | "
         f"{ref2.get('total_win_profit_total_usd')} | {ref2.get('total_gas_cost_total_usd')} | "
         f"{('%.4fx' % ref2['profit_to_gas_multiple']) if ref2.get('profit_to_gas_multiple') is not None else 'N/A'} | 否（仅参考） |",
         "",
-        "## 触发簇口径（R20-QSCHED，仅参考，不参与任何门槛判定）",
-        "",
-        "两种口径并列：**订单/事件口径**（上文各表与门槛 1-3 判定沿用，未改动）与 **触发簇口径**"
-        "（同 target_block + 同一触发池 + 同方向 的订单合并为一个簇；同一笔触发日志会对每个对手池各派生一个订单，"
-        "实为同一个机会）。下表为 §4 有效样本 @30ms 的对照，簇内 WIN 利润取最小值、gas 取最早成员。",
-        "",
-        "| 会话目录 | in-scope 订单 | 触发簇 | WIN 簇 | WIN 净利合计 USD(簇) | gas USD(簇) |",
-        "|---|---|---|---|---|---|",
     ]
-    for s_ in report["sessions"]:
-        tcr = s_.get("trigger_cluster_reference") if s_.get("complete") else None
-        if tcr is None:
-            continue
-        lines.append(
-            f"| {s_['session_dir']} | {tcr['orders_in_scope']} | {tcr['trigger_clusters_in_scope']} | "
-            f"{tcr['win_cluster_count']} | {tcr['win_profit_total_usd']} | {tcr['gas_cost_total_usd']} |"
-        )
+
     lines += [
         "",
         "## 门槛 3 口径对照与判据说明",
@@ -941,6 +1386,25 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- 门槛 5：{g5['note']}",
         "",
     ]
+
+    tcr_sessions = [s_ for s_ in report.get("sessions", []) if s_.get("complete") and s_.get("trigger_cluster_reference")]
+    if tcr_sessions:
+        lines += [
+            "## 触发簇口径（R20-QSCHED，会话级参考）",
+            "",
+            "各会话 §4 有效样本 @30ms 的触发簇参考统计（同 target_block + 同一触发池 + 同方向 合并为一簇，簇内 WIN 利润取最小值、gas 取最早成员；仅作会话级对照参考，不参与任何门槛判定）：",
+            "",
+            "| 会话目录 | in-scope 订单 | 触发簇 | WIN 簇 | WIN 净利合计 USD(簇) | gas USD(簇) |",
+            "|---|---|---|---|---|---|",
+        ]
+        for s_ in tcr_sessions:
+            tcr = s_["trigger_cluster_reference"]
+            lines.append(
+                f"| {s_['session_dir']} | {tcr['orders_in_scope']} | {tcr['trigger_clusters_in_scope']} | "
+                f"{tcr['win_cluster_count']} | {tcr['win_profit_total_usd']} | {tcr['gas_cost_total_usd']} |"
+            )
+        lines.append("")
+
     return "\n".join(lines) + "\n"
 
 
@@ -949,11 +1413,12 @@ def main() -> None:
     p.add_argument("--session-dir", type=Path, action="append", required=True, dest="session_dirs",
                     help="A shadow-session output directory. May be given multiple times.")
     p.add_argument("--pool-registry", type=Path, default=None, help="Optional pool registry JSON to filter V4 hook risk")
+    p.add_argument("--g2-cost-multiplier", type=float, default=1.0, help="G2-STRICT cost multiplier applied to gas_cost_usd (default 1.0)")
     p.add_argument("--out-json", type=Path, default=None, help="Defaults to gate_check.json in the first session dir")
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to gate_check.md in the first session dir")
     args = p.parse_args()
 
-    report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry)
+    report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry, cost_multiplier=args.g2_cost_multiplier)
     for s in report.get("sessions", []):
         skipped = s.get("daily_report", {}).get("files", {}).get("skipped_non_order_files") or []
         if skipped:
