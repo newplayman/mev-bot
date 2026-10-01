@@ -665,10 +665,12 @@ def test_unsupported_v3_variant_counts_in_drop_candidates_and_g6_if_dropped(tmp_
     s = parse_audit_file(_write(tmp_path / "g.jsonl", v3 + v2 + ok))["strata"]["ALL"]
     assert s["drop_candidate_counts"] == {"UNSUPPORTED_V2_FACTORY": 10, "UNSUPPORTED_V3_VARIANT": 10}
     assert s["drop_candidate_rows"] == 20 and s["pass_rate"] == pytest.approx(0.2)  # untrusted still PASS (unchanged G6)
-    assert s["g6_pass_rate_pass"] is False
-    assert s["pass_rate_if_drop_candidates_dropped"] == 0.0 and s["g6_if_drop_candidates_dropped_pass"] is True
+    # R20-LPON-FIX: G6 is judged AFTER dropping the candidates; the old rule is kept as a reference
+    assert s["pass_rate_if_drop_candidates_dropped"] == 0.0
+    assert s["g6_pass_rate_pass"] is True and s["g6_if_drop_candidates_dropped_pass"] is True
+    assert s["g6_legacy_pass_rate_pass"] is False
     md = render_markdown_report(parse_audit_file(_write(tmp_path / "g2.jsonl", v3 + v2 + ok)))
-    assert "UNSUPPORTED_V3_VARIANT=10" in md
+    assert "UNSUPPORTED_V3_VARIANT=10" in md and "同步报价路径下 clean 口径偏宽" in md and "G6 判定口径" in md
 
 
 def test_old_slot0_rows_are_relabelled_only_for_listed_pools(tmp_path):

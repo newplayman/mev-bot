@@ -341,7 +341,12 @@ def parse_audit_file(
         g2 = None if clean_bps99 is None or clean_usd99 is None else (clean_bps99 <= 3.0 and clean_usd99 <= 0.03)
         g2_full = None if bps99 is None or usd99 is None else (bps99 <= 3.0 and usd99 <= 0.03)
         g3 = None if not pos_samples else (recall >= 0.95 and wilson >= 0.90)
-        g6 = None if pass_rate is None else (pass_rate <= 0.08)
+        # R20-LPON-FIX: G6 is judged AFTER the drop candidates are dropped (--local-prescreen on drops them); the old
+        # "drop candidates count as PASS" rate is kept as the reference `g6_legacy_pass_rate_pass`.
+        n_drop_cand = sum(drop_cand_counts.values())
+        pass_rate_dropped = ((local_pass_count - n_drop_cand) / n_total) if n_total else None
+        g6 = None if pass_rate_dropped is None else (pass_rate_dropped <= 0.08)
+        g6_legacy = None if pass_rate is None else (pass_rate <= 0.08)
         g7 = None if lat99 is None else (lat99 <= 5.0)
         if pos_samples < MIN_POSITIVE_SAMPLES:
             verdict = "INSUFFICIENT_SAMPLES"
@@ -415,12 +420,9 @@ def parse_audit_file(
             "latency_ms_p99": _r(lat99),
             "g2_delta_gross_pass": g2,
             "g3_recall_pass": g3,
-            "g6_pass_rate_pass": g6,
-            # R20-LQ2: informational -- G6 if the drop candidates (UNSUPPORTED_V2_FACTORY / V4_HOOKS_NONZERO /
-            # UNSUPPORTED_V3_VARIANT) were dropped, which is what --local-prescreen on does with them
-            "g6_if_drop_candidates_dropped_pass": (
-                None if not n_total
-                else ((local_pass_count - sum(drop_cand_counts.values())) / n_total) <= 0.08),
+            "g6_pass_rate_pass": g6,  # R20-LPON-FIX: on the drop-candidates-dropped rate (pass_rate_if_drop_candidates_dropped)
+            "g6_legacy_pass_rate_pass": g6_legacy,  # reference: drop candidates counted as PASS (pre-R20-LPON-FIX rule)
+            "g6_if_drop_candidates_dropped_pass": g6,  # kept (R20-LQ2 key), same value as g6_pass_rate_pass
             "g7_latency_pass": g7,
             "verdict": verdict,
             "on_mode": {
@@ -477,9 +479,9 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         "",
         "| 门槛 | 指标 | 要求 |",
         "|---|---|---|",
-        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行)；**R20-LQ2: 判定只用 clean 行 = 两腿池在信号块内均无后续 swap**；全量口径 p99 仅作参考；无 clean 行 (如旧文件无该字段) = N/A，不算通过 | clean p99 ≤ 3.0 bps 且 clean p99 ≤ $0.03 |",
+        "| **G2** | 毛利误差 \\|Δgross\\| (仅 local_ok 且链上 ok 且同 (dir,size) 点可得的行)；**R20-LQ2: 判定只用 clean 行 = 两腿池在信号块内均无后续 swap**；全量口径 p99 仅作参考；无 clean 行 (如旧文件无该字段) = N/A，不算通过；**注意: 同步报价路径下 clean 口径偏宽** (审计行写入时阻塞的 eth_call 期间没有新日志进来，later 标记基本全是 False)，应在 async_quoting 会话上解读 | clean p99 ≤ 3.0 bps 且 clean p99 ≤ $0.03 |",
         "| **G3** | 链上净利 ≥ $0.10 召回率 | Recall ≥ 95.0%，Wilson 95% 下界 ≥ 90.0% |",
-        "| **G6** | 放行率 (分母 = 全部审计行，不可信计放行) | Pass Rate ≤ 8.0% |",
+        "| **G6** | 放行率 (分母 = 全部审计行，不可信计放行；**R20-LPON-FIX 口径变更: 丢弃候选 (UNSUPPORTED_V2_FACTORY / V4_HOOKS_NONZERO / UNSUPPORTED_V3_VARIANT) 判 drop 后计算**，on 模式本来就丢弃它们；旧口径 (候选计放行) 作参考并列) | Pass Rate ≤ 8.0% |",
         "| **G7** | 本地估算耗时 (仅 local_ok 行) | p99 ≤ 5.0 ms |",
         f"| **样本量** | 正样本不足规则 | 链上净利 ≥ $0.10 样本数 n < {MIN_POSITIVE_SAMPLES} 不下结论 (`INSUFFICIENT_SAMPLES`) |",
         "",
@@ -570,10 +572,10 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         f"## {int(sec4) + 1}. 召回去重口径与放行率若丢弃 (R20-LQ2)",
         "",
         "G3 正样本 n 并列给出“按 (block, pool_cheap, pool_expensive) 去重”的口径 (一个 key 仅当其全部行都被放行才算召回)；"
-        "G6 若把丢弃候选 (含 `UNSUPPORTED_V3_VARIANT`) 全部丢弃的放行率仅作信息，门槛口径不变。",
+        "**G6 判定口径 (R20-LPON-FIX)**: 丢弃候选 (含 `UNSUPPORTED_V3_VARIANT`) 判 drop 后的放行率 ≤ 8%；旧口径 (候选计放行) 作参考。",
         "",
-        "| 分层 | 正样本 n (行) | 召回 | 正样本 n (去重) | 召回 (去重) | Wilson下界 (去重) | 放行率(若丢弃候选) | ≤8% |",
-        "|---|---|---|---|---|---|---|---|",
+        "| 分层 | 正样本 n (行) | 召回 | 正样本 n (去重) | 召回 (去重) | Wilson下界 (去重) | 放行率(丢弃候选后, G6 判定) | G6 ≤8% | 旧口径放行率 | 旧口径 ≤8% (参考) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ])
     for key in ordered_keys:
         if key not in strata:
@@ -584,8 +586,10 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         rr = "N/A" if s["recall"] is None else f"{s['recall'] * 100:.1f}% ({s['pos_recalled_k']}/{s['pos_samples_n']})"
         alt_v = s.get("pass_rate_if_drop_candidates_dropped")
         alt = "N/A" if alt_v is None else f"{alt_v * 100:.2f}%"
-        ok8 = {True: "是", False: "否", None: "N/A"}[s.get("g6_if_drop_candidates_dropped_pass")]
-        lines.append(f"| `{key}` | {s['pos_samples_n']} | {rr} | {s['pos_samples_dedup_n']} | {rd} | {wd} | {alt} | {ok8} |")
+        ok8 = {True: "是", False: "否", None: "N/A"}[s.get("g6_pass_rate_pass")]
+        old_rate = "N/A" if s["pass_rate"] is None else f"{s['pass_rate'] * 100:.2f}%"
+        old8 = {True: "是", False: "否", None: "N/A"}[s.get("g6_legacy_pass_rate_pass")]
+        lines.append(f"| `{key}` | {s['pos_samples_n']} | {rr} | {s['pos_samples_dedup_n']} | {rd} | {wd} | {alt} | {ok8} | {old_rate} | {old8} |")
     pb = report_data.get("pool_bias") or {}
     lines.extend([
         "",

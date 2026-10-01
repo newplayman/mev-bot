@@ -14,6 +14,10 @@
 # present) => a NON-standard V3 variant. On-chain quoting of these pools works (the quoter has an
 # algebraSwapCallback), so the audit keeps quoting them on-chain.
 #
+# 2026-10-01 orchestrator probe (RH public RPC, factory level): 5 random pools of EACH of the two factories (10 pools, none
+# of them in the SQ5 list below): slot0() reverted 10/10, globalState() answered ok => Algebra-style. So a
+# factory-level drop is correct.
+#
 # RULES: entries are added BY HAND after a probe confirms the variant. The runtime must NEVER add a
 # pool here because a bootstrap failed (one transient multicall failure must not become a permanent drop).
 # 0x7a35... is the largest WETH/USDG non-Uniswap pool: if a positive sample ever shows up on it, write an adapter
