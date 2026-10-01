@@ -559,14 +559,14 @@ def test_restart_books_a_receipt_for_an_order_left_in_flight(env):
     r.run()
     oid = r.ledger.in_flight()[0]["order_id"]
     txh = r.ledger.in_flight()[0]["tx_hash"]
-    # next process: the receipt exists now; the previous submitter state is still "in flight" => human required
+    # next process: the receipt exists now -> the reconcile books it AND frees the submitter's in-flight slot + start halt
     node2 = FakeNode(estimate=600_000)
     node2.receipts[txh] = node2.build_receipt(txh)
-    node2.executor = EXECUTOR
-    r2 = env.runner("live", node2, send=FakeSend(node2), max_rpc_calls=500, out_dir=env.out)
-    assert r2.run() == lr.EXIT_STARTUP
+    r2 = env.runner("live", node2, send=FakeSend(node2), max_rpc_calls=500, out_dir=env.out, max_runtime_s=0.5)
+    assert r2.run() == lr.EXIT_OK and r2.stop_reason == "max_runtime_reached"
     assert r2.ledger.get(oid)["state"] == "settled"  # booked through the ledger from the receipt
-    assert "submitter_not_halted" in r2.stop_reason  # and the submitter's own halt still needs a human
+    assert r2.submitter.halted is None and r2.submitter.in_flight is None and r2.unresolved == []
+    assert "startup_released_start_halt" in [e["kind"] for e in read_jsonl(r2.out_dir / "runner_events.jsonl")]
 
 
 # ---------------------------------------------------------------------------

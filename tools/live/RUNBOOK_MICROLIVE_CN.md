@@ -12,7 +12,8 @@
 | **税缓存** | `rh_tax_probe_cache.json`。**所有模式都必须传**。`tokenBase` 必须在缓存里"已知、零税、没过期（24h）"才会出计划 | 现场**每天约 20:30Z 刷新**，路径以现场提供的为准，下面用 `$TAX_CACHE`。**一定用当天刚刷新的那份**；过期订单会被 `PLAN_TAX_STALE` 拒掉 |
 | **限额文件** | `config/live_limits.conservative.toml`。仓库里的是**未批准**版（`approved_by_user=false`）：演练可以直接用，**live 必须用用户逐项确认后另存的副本**（`approved_by_user=true`，并把 `stop_loss_baseline_usd` 填成实测的资金量） | 部署副本放 `~/rh/secrets/live_limits.approved.toml` 之类，下面用 `$LIMITS` |
 | **owner 私钥文件** | 只在 Ohio 本机、`chmod 600`、所在目录 `chmod 700`、不是软链。**绝不进命令行/环境变量/日志/文档** | `~/rh/secrets/owner.key`，下面用 `$KEY` |
-| **kill file** | 它存在就全部停（runner、提交器、Governor 共用同一个路径） | `~/rh/secrets/LIVE_STOP`，下面用 `$KILL` |
+| **kill file** | 它存在就全部停（runner、提交器、Governor、部署工具、withdraw 共用同一个**fail-closed**判断：文件存在、读不了、悬空软链、或它的目录不存在，都算"已触发"）。set-paused 是紧急刹车，**故意不看它** | live 必须**绝对路径**且父目录已存在，如 `/home/deploy/rh/secrets/LIVE_STOP`，下面用 `$KILL` |
+| **状态目录** | `--state-dir`：Governor 计数器、账本、提交器重放保护、runner 的 stage 都在这里（**live 必填，绝对路径**）。canary 和窗口**用同一个**；每次运行的 `--out-dir` 可以新建，只放报告 | `/home/deploy/rh/live_state`，下面用 `$STATE` |
 | **池白名单** | signer 允许的池子（0x+40 位 = V2/V3 池；0x+64 位 = V4 池 id） | 见 §1.3 |
 
 ```bash
@@ -20,7 +21,8 @@ export S5_DIR=...            # S5 会话目录（现场给）
 export TAX_CACHE=...         # 当天刷新的税缓存（现场给）
 export LIMITS=config/live_limits.conservative.toml     # 演练用；live 换成用户批准的副本
 export KEY=~/rh/secrets/owner.key
-export KILL=~/rh/secrets/LIVE_STOP
+export KILL=$HOME/rh/secrets/LIVE_STOP          # live 要绝对路径（不能写 ~）
+export STATE=$HOME/rh/live_state                 # live 的状态目录，canary / 窗口共用，绝对路径
 mkdir -p ~/rh/live_runs
 export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新目录（runner 自动建成 0700；$OUT.pools.json 是它旁边的文件）
 ```
@@ -45,7 +47,7 @@ export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新�
    EOF
    ```
 4. ETH 价格：runner 启动时要一个 ETH/USD 来把 USD 限额换算成 WETH 数量。我们**用的是 shadow 订单里的 `eth_price_usd_used`**（订单文件里最新那条），不是链上读数；也可以用 `--eth-usd 2700` 手工指定。订单文件里还没有任何订单时必须手工给。之后每笔订单的价格偏离启动价超过 20% 会被拒（`eth_price_drift`）。
-5. RPC 预算：**每次调用（含 eth_call / eth_estimateGas）都算 RU**。`--max-rpc-calls` 默认 50，是硬上限；一单大约用 4～7 次，live 一单预留 27 次。演练想多跑就显式加大，并先在 RU 台账登记。
+5. RPC 预算：**每次调用（含 eth_call / eth_estimateGas）都算 RU**。`--max-rpc-calls` 默认 50，是硬上限。每单要用的次数（含 `--also-latest` 那次 `eth_call`，不含等 head 的轮询）：simulate 5、dry_sign 8、refuse 10、live 11；live 另外**每单预留 20 次回执查询**，所以 live **每单预留 31 次**（`31 次 = 11 + 20`，来自代码里的 `CALLS_PER_ORDER` 和 `LIVE_RECEIPT_CALL_ALLOWANCE`）。等 head 的轮询只花预算的盈余。启动自检另外用约 10 次。窗口 20 单按 `31 × 20 = 620` 再加启动和余量，给 `--max-rpc-calls 900`。演练想多跑就显式加大，并先在 RU 台账登记。
 6. 订单新鲜度：`--max-order-age-ms` 默认 **1500**（距 `detected_at_utc`）。**R2 / R6 演练都用这个默认值 1500，不要改。** 理由：合约的 `minProfit` 会兜住陈旧订单（陈旧的单会 revert，只会增加白付 gas 的概率，不会损失本金）；具体阈值等 R6 数据出来再收紧。看 `runner_summary.json` 里的 `freshness_stale` 和 `latency_ms.detect_to_sign` 来决定后续收紧到多少。
 
 ## 2. 演练（不花钱、不发交易）——跟随 S5 的订单文件
@@ -62,15 +64,15 @@ python3 -m tools.live.live_runner --mode simulate \
   --max-rpc-calls 300 --max-runtime-s 3600 --kill-file $KILL
 ```
 看 `$OUT/r2/`：
-- **状态块对齐（R2 诊断后）**：公共 RPC 的 `latest` 会比 shadow 的信号块 N（`quote_block_number_used`）落后 2–6 块，那时状态里还没有触发价差的那笔 swap（旧版 13/13 `INSUFFICIENT_QUOTE_FOR_REPAY` 的根因）。现在 runner 先等 RPC head ≥ N（每 75 ms 轮询 `eth_blockNumber`，最多 `--max-head-wait-ms`，默认 1500；超时计入 `skipped_head_lag` 跳过），再把 `eth_call` / `eth_estimateGas` **固定在 blockNumber=N** 执行；`--also-latest`（默认开，`--no-also-latest` 关闭）再在 `latest` 上补一次 `eth_call`，用来回答"机会现在还活着吗"。`maxBlockNumber` 的基准是 `max(N, 公共 RPC head)`，加 `slack_blocks`（默认 5）；deadline 余量仍是 2 s。订单比公共 RPC 可执行历史窗口（约 4000–6900 块）更老时 eth_call 会报 `historical state ... is not available`（归 `RPC_ERROR`），离线回放旧订单文件不适用此模式。
-- **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后，计划用 `max(N, 最新 head)` 和当前时间**重新构建**（刷新 `maxBlockNumber` 和 deadline）。
+- **状态块对齐（R2 诊断后）**：公共 RPC 的 `latest` 会比 shadow 的信号块 N（`quote_block_number_used`）落后 2–6 块，那时状态里还没有触发价差的那笔 swap（旧版 13/13 `INSUFFICIENT_QUOTE_FOR_REPAY` 的根因）。现在 runner 先等 RPC head ≥ N（每 75 ms 轮询 `eth_blockNumber`，最多 `--max-head-wait-ms`，默认 1500；超时计入 `skipped_head_lag` 跳过），再把 `eth_call` / `eth_estimateGas` **固定在 blockNumber=N** 执行；`--also-latest`（默认开，`--no-also-latest` 关闭）再在 `latest` 上补一次 `eth_call`，用来回答"机会现在还活着吗"。签名的计划在发送前**按签名时刻重建**：`maxBlockNumber = max(N, 最新 head) + slack_blocks`（默认 **25**），`deadline = 签名时刻 + slack_seconds`（默认 **3 s**）。订单比公共 RPC 可执行历史窗口（约 4000–6900 块）更老时 eth_call 会报 `historical state ... is not available`（归 `RPC_ERROR`），离线回放旧订单文件不适用此模式。
+- **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后计划先重建一次；发送前的闸门里，计划按 `max(N, 最新 head)` 和签名时刻**再重建一次**，闸门对的就是这份最终 calldata。发送前还要检查**窗口余量**：`maxBlock − head ≥ 10` 且 `deadline − 现在 ≥ 1.5 s`（`--min-block-margin` / `--min-deadline-margin-s`，签名前最后一刻再读一次 head），不满足就计入 `skipped_window_margin` 并跳过，不签名、不占名额。发送前的 head 如果倒退到 N 以下，不再等待，直接按 `skipped_head_lag` 跳过。
 - **gas 实测分布与 `gas_limit_est`**：R2 诊断（状态重放）estimateGas 为 384k–535k；用 `61d78f8` 在 Ohio 重跑 R2 的实测 **p50 520k、p90 625k、max 685k**。因此 `gas_limit_est` 默认值定为 **700,000**（代码默认值、limits 加载器的回退值、两份 toml 的 `[plan]` 都是 700000）。它是 minProfit floor 定价所用的 gas 假设：真实 estimateGas 超过它的单会被 `sim_gas_above_plan_assumption` 拒绝。发送用的 `gas_limit` 仍是 estimateGas×1.3，685k×1.3≈890k，远低于 signer 的 3,000,000 硬上限。
 - **同一次 R2 重跑的结论**：在报价块 N 上模拟 11/11 `OK_PROFIT`（状态对齐修复有效）；在 `latest` 上只有 1/11 OK，其余 10 个 `REVERT_NO_EDGE`——机会在 N 之后很快就没了，这是延迟竞争问题，所以才有发送前的 `latest` 闸门。
 - **已知限制：顺序处理与积压（`queue_backlog`）**：runner 一次只处理一单，而且每单可能要等 head（最多 `--max-head-wait-ms`）。订单一扎堆，后面的单在队里等，轮到时已经超过 `--max-order-age-ms`，被 `freshness_stale` 丢掉。Ohio 重跑 46 单里有 20 单这样被丢，丢弃时的年龄中位数 2.7 s。**本次不改架构**，只加指标：`runner_summary.json` 的 `queue_backlog` —— `backlog_rows`（开始处理某单时，同一批里还排在它后面的行数）、`detect_to_start_ms`（发现→开始处理，每单）、`observe_to_start_ms`（tailer 读到该行→开始处理，即 runner 自己的排队时间）、`dropped_stale` / `dropped_stale_age_ms`（因过期被丢的单数及其年龄分布）。`backlog_rows` 的 p90 大于 0、或 `dropped_stale` 占比高，说明机会损失主要来自排队而不是行情本身；放量之前需要先做并发/抢占式处理（超期的单先丢、新单优先）。
 - **gas 乘数**：runner 发送（dry_sign / refuse / live）的 `gas_limit` = `estimateGas × 1.3`（`--gas-limit-multiplier`，默认 1.3，要覆盖 Nitro 的 L1 部分），受 signer 的硬上限（3,000,000）约束。§3 部署工具的 ×1.2 是它自己的乘数，只用于部署交易，与此无关。
 - `simulate.jsonl`：每单一行，`class` 是 `OK_PROFIT / REVERT_MIN_PROFIT / REVERT_NO_EDGE（INSUFFICIENT_QUOTE_FOR_REPAY：这一圈连本金都没赚回）/ REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER（带原因）/ RPC_ERROR`，还有 `gas_estimate`、延迟；`quote_block`、`head_at_sim`、`head_first`、`head_lag_blocks`、`wait_ms`，以及 `sim_at_quote_block` / `sim_at_latest` 两个结果（`class` 以 N 处的结果为准）。`realized_profit_raw` 恒为 null（eth_call 看不到事件，不猜）；`OK_PROFIT` 的意思是"链上利润下限 minProfit 过了"。
 - `runner_summary.json`：本该发的单数 `would_send`、各类拒绝（plan / governor / 新鲜度 / 模拟）、模拟结果分布、gas 估计分布、延迟 p50/p90、RPC 用量、启动自检每一项。
-- 验收：**没有 `REVERT_OTHER`**；`REVERT_MAX_BLOCK` 为 0；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；`runner_summary.json` 的 `head_lag`（N−head 分布、等待时长、`skipped_head_lag`）、`simulation_classes_at_quote_block` / `simulation_classes_at_latest`（两处各自的分类分布）、`plan_params`（slack_blocks / slack_seconds 等）一起看；把 `gas_estimate` 分布拿去核对限额文件里的 `gas_limit_est`（默认 700,000，实测分布见上）。
+- 验收：**没有 `REVERT_OTHER`**；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；**不再要求 "`REVERT_MAX_BLOCK` 为 0"**——模拟固定在 N 上执行，那里的 `arbBlockNumber` 就是 N，永远测不出 maxBlock 够不够，这条验收项没有意义。maxBlock / deadline 够不够，看 **refuse / dry_sign 演练里 `runner_summary.json` 的 `window_margin`**（签名时刻 `maxBlock − head` 与 `deadline − now` 的分布，以及 `skipped_window_margin`）；`runner_summary.json` 的 `head_lag`（N−head 分布、等待时长、`skipped_head_lag`）、`simulation_classes_at_quote_block` / `simulation_classes_at_latest`（两处各自的分类分布）、`plan_params`（slack_blocks / slack_seconds 等）一起看；把 `gas_estimate` 分布拿去核对限额文件里的 `gas_limit_est`（默认 700,000，实测分布见上）。
 - 若 `gas_estimate` 大于 `gas_limit_est`，该单会被 `sim_gas_above_plan_assumption` 拒掉（minProfit 是按假设 gas 定的）。
 - 为省 RU，estimateGas 只对 `eth_call` 成功的单跑（revert 的单估 gas 必然同样 revert）。
 
@@ -97,7 +99,7 @@ python3 -m tools.live.live_runner --mode refuse \
   --key-file $KEY --pool-whitelist $OUT.pools.json \
   --max-rpc-calls 300 --max-runtime-s 3600 --kill-file $KILL
 ```
-- 验收：`refused_at_send_raw` = 走到最后一步的单数；`sent` 必须是 0；`runner_summary.json` 的 `rpc.by_method` 里**不会**出现任何发送方法。
+- 验收：`refused_at_send_raw` = 走到最后一步的单数；`sent` 必须是 0；`runner_summary.json` 的 `rpc.by_method` 里**不会**出现任何发送方法；`window_margin` 分布符合预期（见 R2 的验收说明）。
 - 会后可以把 `simulate.jsonl` 里的模拟成功/失败，对照 shadow 的收敛裁决（WIN/LOSE）做 R6 对比。
 
 > 演练模式下 Governor 的 `LIVE_TRADING` 两把开关是关的，所以 runner 用 Governor 的 `would_allow_if_live`（其余所有风控检查都照常生效）。
@@ -115,10 +117,11 @@ python3 -m tools.live.deploy_executor --key-file $KEY --out-dir $OUT/deploy
 **② 真发（只有用户本人执行）：**
 ```bash
 RH_LIVE_ARMED=1 python3 -m tools.live.deploy_executor --key-file $KEY --out-dir $OUT/deploy \
-  --send --i-understand-this-sends-real-transactions
+  --send --i-understand-this-sends-real-transactions --kill-file $KILL \
+  --expect-creation-sha256 <dry-run 里打印的 creation_sha256，且必须等于 BUILD_INFO.json>
 ```
-三把钥匙缺一个都发不出去。发完会等回执并自动核对：`status==1`、合约地址 == 预测地址、`eth_getCode` 的 sha256 == 钉住的 runtime hash、`owner()==部署者`、`paused()==false`；结果写进 `$OUT/deploy/deploy_record.json`（含地址、tx hash、块号、gasUsed、实际费用、核对结果）。`verified: true` 才能用；否则**不要用这个合约**，把 record 发给主脑。
-同一个 `--out-dir` 里已有 `deploy_record.json` 时第二次 `--send` 会被拒（防止重复部署）；要重来，人工确认链上状态后自己把 record 挪走。
+三把钥匙缺一个都发不出去；`--send` 还**必须**带 `--expect-creation-sha256`（你声明要部署的字节码 hash，和 BUILD_INFO 不一致就拒绝），并且检查 kill file（fail-closed）。真正的发送由 CLI 自己构造连序列器的传输（只允许白名单主机），没有任何传输时在**签名和写记录之前**就拒绝。同一个 `--out-dir` 同一时刻只允许一个部署/管理进程（flock）。发完会等回执并自动核对：`status==1`、合约地址 == 预测地址、`eth_getCode` 的 sha256 == 钉住的 runtime hash、`owner()==部署者`、`paused()==false`；结果写进 `$OUT/deploy/deploy_record.json`（含地址、tx hash、块号、gasUsed、实际费用、核对结果）。`verified: true` 才能用；否则**不要用这个合约**，把 record 发给主脑。
+同一个 `--out-dir` 里已有 `deploy_record.json` 时第二次 `--send` 会被拒（防止重复部署；这份记录用独占创建，检查和创建是同一个原子步骤）；只有**发送失败且结果不确定**（`send_uncertain`）才会留下它——如果是在广播函数里被拒（钥匙/kill file，确定没发出去），记录会被撤销，改写成 `deploy_not_sent.json`，可以直接重试。要强行重来，人工确认链上状态后自己把 record 挪走。
 
 部署后把地址记下来（`deploy_record.json` 里的 `contract_address`，已是 EIP-55 大小写校验格式），后面都用 `--executor-address`。再跑一遍 R2（这次不用 override，直接打真实合约）：
 ```bash
@@ -130,7 +133,7 @@ python3 -m tools.live.live_runner --mode simulate --executor-address $EXECUTOR -
 
 ## 4. canary：只发 1 笔（用户本人执行）
 
-前提：R2/R3/R6 都验收过；§3 部署已 `verified`；限额文件是用户批准的副本；owner EOA 已入金（仅 gas）；`$KILL` 路径可达（先 `touch $KILL; rm $KILL` 试一下）。
+前提：R2/R3/R6 都验收过；§3 部署已 `verified`；限额文件是用户批准的副本（见下面的"approved 限额文件的强校验"）；owner EOA 已入金（仅 gas）；`$KILL` 路径可达（先 `touch $KILL; rm $KILL` 试一下）。
 
 ```bash
 export LIVE_TRADING=1 RH_LIVE_ARMED=1
@@ -138,23 +141,38 @@ python3 -m tools.live.live_runner --mode live \
   --orders-file $S5_DIR/shadow_orders.jsonl --out-dir $OUT/canary \
   --tax-cache $TAX_CACHE --limits-file $LIMITS --stage canary \
   --executor-address $EXECUTOR --key-file $KEY --pool-whitelist <人工审过的池白名单.json> \
-  --max-orders 1 --max-rpc-calls 200 --kill-file $KILL --state-file $STATE \
+  --max-orders 1 --max-rpc-calls 200 --kill-file $KILL --state-dir $STATE --first-run \
   --governor-live-trading-config-flag --i-understand-this-sends-real-transactions
 ```
-live 模式的路径要求：`$KILL` 与 `$STATE` 必须是**绝对路径**（`$KILL` 的父目录要已存在，不能写 `~`）；`--state-file` 是 LiveSubmitter 的状态文件（重放保护 `seen_order_ids` / 在途记录 / 绑定的 EOA+链+executor 都在里面），**live 必填**，整个 canary→窗口期间沿用同一个文件；同一文件同一时刻只允许一个进程持有（状态锁，第二个进程会被拒绝，runner 退出时释放）。live 里 runner 不注入时钟和环境，用真实时钟与 `os.environ`。
+**状态目录规则（`--state-dir`，live 必填）：**
+- `$KILL` 与 `$STATE` 必须是**绝对路径**（`$KILL` 的父目录要已存在，不能写 `~`）。runner 不注入时钟和环境，用真实时钟与 `os.environ`。
+- `$STATE` 里放：`governor/governor_state.json`（日 gas、日亏损、连续失败、**总单数**）、`ledger/`（账本）、`submitter_state.json`（重放保护 `seen_order_ids` / 在途记录 / 绑定的 EOA+链+executor，一个文件同一时刻只允许一个进程持有）、`runner_state.json`（当前 stage 和历史）。`--out-dir` 只放报告，**每次运行都可以新建**，不会重置任何计数。
+- `--first-run` **只在第一次**（`$STATE` 还不存在或为空）用，而且第一次必须是 `--stage canary`。之后**不要**再带它：状态文件缺任何一个（被删了、被换了）runner 都会拒绝启动，**不会悄悄新建**（新建等于把单数、日亏损、重放保护全部清零）。反过来，`$STATE` 非空时带 `--first-run` 也会被拒。
+- stage 只能前进：**canary 的 1 单发出并结清之后才允许 `--stage window`**（启动校验：提交器 `n_sent` ≥ canary 的 `max_orders_total` 且没有在途单），不允许从 window 回到 canary。窗口的 20 单与 canary 的 1 单**合并累计**（Governor 总单数不重置）。
+- 启动校验还包括：提交器 `n_sent` 不得大于 Governor 的总单数（否则 Governor 状态被还原过/改过，预算不可信）；`--receipt-timeout-s` 必须小于限额文件的 `reservation_ttl_seconds`；`--max-spend-wei`（默认 1e15）不得大于启动时 EOA 余额；本机时钟与链上最新块时间戳相差不得超过 2 s（deadline 用本机时钟算、由链上时间判）。
+
+**approved 限额文件的强校验**（`approved_by_user = true` 的文件才会被 live 接受，且必须同时满足）：`stop_loss_baseline_usd > 0`（填实测资金量）、`min_eoa_balance_wei > 0`、所有 USD 限额有限且 > 0、`total_stop_loss_usd ≤ stop_loss_baseline_usd`。`runner_summary.json` 记录所用限额文件的 `limits_sha256`，对账时核对它就是用户批准的那份。
+
 四把钥匙：`--mode live`、`RH_LIVE_ARMED=1`、`--i-understand-this-sends-real-transactions`、Governor 的 `LIVE_TRADING=1` + `--governor-live-trading-config-flag`。缺一把，启动自检就失败（退出码 3），什么都不会发。
 - 发完 1 笔后 runner 自己退出（`stop_reason: max_orders_reached`）。限额文件的 `[stages.canary]` 同样把 Governor 总单数限制成 1。
-- 每笔发送前先记账再发（charge-then-send），发完立刻写进账本 `$OUT/canary/ledger/`，然后等回执（最多 `--receipt-timeout-s` 秒，默认 30）。
+- 每笔发送前先记账再发（charge-then-send），发完立刻写进账本 `$STATE/ledger/`，然后等回执（最多 `--receipt-timeout-s` 秒，默认 30）。在途单的最坏亏损按**实际签名的 gas_limit** 计。
+- 发送前的顺序：重读 head（须 ≥ N）→ 按签名时刻重建计划 → 在 `latest` 上对最终 calldata 做闸门 `eth_call`（`skipped_dead_at_latest`）→ 窗口余量检查（`skipped_window_margin`）→ 记账 → 发送。
 - canary 的成败标准是**每一步对账一致**（见 §8），不是赚没赚钱。
 
 ## 5. 受限窗口：最多 20 笔（用户本人执行）
 
-canary 对账通过后，换一个**新的** `--out-dir`（Governor 状态在 out-dir 里；沿用 canary 目录会因为总单数已用完被拒）：
+canary 对账通过后，**用同一个 `--state-dir`**，不带 `--first-run`，`--out-dir` 可以新建：
 ```bash
-python3 -m tools.live.live_runner --mode live ... --stage window --max-orders 20 --out-dir $OUT/window ...   # 其余同 §4
+python3 -m tools.live.live_runner --mode live --orders-file $S5_DIR/shadow_orders.jsonl --out-dir $OUT/window \
+  --tax-cache $TAX_CACHE --limits-file $LIMITS --stage window --executor-address $EXECUTOR --key-file $KEY \
+  --pool-whitelist <人工审过的池白名单.json> --max-orders 20 --max-rpc-calls 900 --kill-file $KILL --state-dir $STATE \
+  --governor-live-trading-config-flag --i-understand-this-sends-real-transactions
 ```
+（`--max-rpc-calls 900`：每单预留 31 次 × 20 单 = 620，再加启动自检和余量，见 §1。）
 - 同一时刻最多 1 笔在途；上一笔回执没回来就停（`in_flight_unresolved`，退出码 4）。
-- 随时可以 `kill -TERM <pid>`：runner 落盘后退出，在途单在账本里是 `submitted`（未决），摘要 `unresolved_orders` 里能看到；下次启动会先去查它的回执并入账，查不到就按 Governor 的 TTL 规则按最坏情况计入。**有未决的 live 单时提交器是 halted 状态，要人看过、处理过 `submitter/state.json` 才能再启动 live。**
+- 随时可以 `kill -TERM <pid>`：runner 落盘后退出，在途单在账本里是 `submitted`（未决），摘要 `unresolved_orders` 里能看到。
+- **未决的在途单怎么处理（启动时自动 reconcile）**：下次启动会先对账，再让 Governor 做 TTL 过期（顺序不能反，否则回执还没查就被当成"过期未知"按最坏情况记账）。能自动恢复的会自动恢复：① 账本里有 tx hash 的单，查回执，查到就入账；② 提交器 `submitter_state.json` 里的 `in_flight`（例如广播后、绑定账本前进程挂了），把它的 tx hash 绑进账本、查回执，查到就入账并释放提交器的在途槽位和 `in_flight_unresolved_at_start` 这个 halt；③ 账本里只预留、没有 tx hash、提交器也没记过的单（挂在预留和提交之间），确定链上什么都没有，自动释放预留。
+  **查不到回执的**（交易可能还在 mempool、被丢了、或节点没返回）：启动自检 `no_unresolved_in_flight` 失败（退出码 3），**程序不会猜**。人工步骤：① 用 `tx_hash`（摘要 `unresolved_orders` 或 `$STATE/submitter_state.json` 的 `in_flight.tx_hash`）在区块浏览器查这笔交易；② 查到已上链 → 等节点能返回回执后重启，runner 会自动入账；③ 确认没上链且 nonce 没被占用（`eth_getTransactionCount(owner,"pending") == "latest"`）→ 这笔单没有成本，把 `$STATE` 整个目录备份后，请主脑给出针对 `submitter_state.json` / `ledger` / `governor_state.json` 的修复步骤，**不要自己删状态文件**（缺文件会被拒绝启动，且会清零计数）；④ 任何情况都不要换新的 `--state-dir` 绕过。
 
 ## 6. 紧急停止
 
@@ -169,7 +187,7 @@ python3 -m tools.live.live_runner --mode live ... --stage window --max-orders 20
    RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTOR --key-file $KEY --out-dir $OUT/admin \
      --send --i-understand-this-sends-real-transactions set-paused --value true
    ```
-   这个工具**故意不看 kill file**（刹车必须在 kill file 存在时也能用）。恢复：`--value false`。
+   这个工具**故意不看 kill file**（刹车必须在 kill file 存在时也能用）。恢复：`--value false`。（withdraw 则会看 kill file。）
 3. 然后 `kill -TERM` runner（如果还在跑）。
 
 ## 7. 每日 withdraw（只能提到 owner，用户本人执行）
@@ -178,17 +196,17 @@ python3 -m tools.live.live_runner --mode live ... --stage window --max-orders 20
 ```bash
 # 先 dry-run：看余额、收款人、gas、预演结果
 python3 -m tools.live.executor_admin --executor-address $EXECUTOR --key-file $KEY --out-dir $OUT/admin withdraw --token <代币地址|ETH> --amount max
-# 真发
+# 真发（带 --kill-file：withdraw 会按 fail-closed 检查它）
 RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTOR --key-file $KEY --out-dir $OUT/admin \
-  --send --i-understand-this-sends-real-transactions withdraw --token <代币地址|ETH> --amount max
+  --send --i-understand-this-sends-real-transactions --kill-file $KILL withdraw --token <代币地址|ETH> --amount max
 ```
 发完会再读余额，核对"提走的数 == 余额减少的数"，写进 `$OUT/admin/admin_last.json`。每种代币各提一次。
 
 ## 8. 对账步骤（每次 canary / 窗口之后，必须做）
 
 1. `$OUT/<run>/runner_summary.json`：`sent`、`settled`（success/revert）、`unresolved_orders` 必须为空（否则先处理未决单）、`stop_reason`、`rpc.used ≤ rpc.max_calls`。
-2. 账本：`$OUT/<run>/ledger/receipt_ledger.jsonl`——每个 `sent` 订单都应有 `settle` 事件；`order_id ↔ tx_hash ↔ nonce` 一一对应；没有 `UNKNOWN_TX_RECEIPT` / `LATE_RECEIPT` 告警。
-3. Governor：`$OUT/<run>/governor/governor_state.json` 的 `daily_gas_wei_used` == 所有回执 `gasUsed×effectiveGasPrice` 之和；`pending_orders` 为空；`consecutive_failures` 与手算一致；`governor_audit.jsonl` 有每单的评估记录。
+2. 账本：`$STATE/ledger/receipt_ledger.jsonl`——每个 `sent` 订单都应有 `settle` 事件；`order_id ↔ tx_hash ↔ nonce` 一一对应；没有 `UNKNOWN_TX_RECEIPT` / `LATE_RECEIPT` 告警。
+3. Governor：`$STATE/governor/governor_state.json` 的 `daily_gas_wei_used` == 所有回执 `gasUsed×effectiveGasPrice` 之和；`pending_orders` 为空；`consecutive_failures` 与手算一致；`governor_audit.jsonl` 有每单的评估记录。
 4. 链上余额：owner EOA 余额变化 == 回执 gas 合计（EOA 只付 gas）；`eth_getTransactionCount(owner,"latest")` == 起始 nonce + 已发笔数。
 5. 合约：`eth_getCode` hash 仍等于钉住的 runtime hash；`owner()`、`paused()` 与预期一致；合约里的代币余额变化 == 回执里 `ArbExecuted.realizedProfit` 合计。
 6. 在途清单为空、`$KILL` 没有残留（除非是有意停的）。
@@ -205,5 +223,6 @@ RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTO
 
 - 模拟不能给出真实毛利（`realized_profit_raw` 为 null）；真实毛利只能从 live 回执里的 `ArbExecuted` 事件拿。
 - state override 只写 slot 0（owner，paused 保持 0）和 slot 1（`_locked`=`_NOT_ENTERED`=1）。已用官方 solc 0.8.26 的 `--storage-layout` 对 F6 版核对，布局存在 `contracts/build/ArbExecutorV1.storage_layout.json`，测试会检查 override 槽位与它一致，且布局文件必须对应当前钉住的 runtime/source hash——合约重编译后必须重新导出这份布局，否则测试失败。
-- signer 的 tokenBase 白名单 = WETH/USDG + 税缓存里出现过的代币（只是第二道网；真正的放行条件是计划构造时的"税缓存已知+零税+未过期"）。
+- signer 的 tokenBase 白名单 = WETH/USDG + 启动时税缓存里"**新鲜且 deficit==0**"的代币（没有测到过税的；陈旧、非零税、状态非 OK 的都不进白名单）。它只是第二道网；真正的放行条件仍是计划构造时逐单的"税缓存已知+零税+未过期"。
+- **本机时钟与链上时间**：deadline 由本机时钟算、由链上时间判。runner 在启动时读最新块时间戳（`eth_getBlockByNumber`，已加入只读白名单）并要求与本机时钟相差 ≤ 2 s，否则拒绝启动（退出码 3）。请保证 Ohio 机器在跑 NTP / chrony；运行中时钟漂移不会再被检查，所以长时间运行前后各看一眼 `chronyc tracking`。deadline 余量只有 3 s，时钟偏差直接吃掉余量。
 - 提交器（`live_submitter`）的 API 会随 `r20/live-signer` 的安全审查修复变化：runner 只通过 `tools/live/live_submit_adapter.py` 这一个适配层调用它，合并修复后只需改那个文件；见 `tools/live/LIVE_SIGN_API_CHANGES.md`（该文件由 live-signer 分支提供）。

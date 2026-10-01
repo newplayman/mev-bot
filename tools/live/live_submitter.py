@@ -636,6 +636,16 @@ class LiveSubmitter:
         except OSError:
             pass
 
+    def release_start_halt(self) -> bool:
+        """Lifts ONLY the halt "in_flight_unresolved_at_start", and only once the in-flight slot is empty (the caller
+        has fetched the receipt through poll_receipt and booked it). Any other halt reason needs a human."""
+        with self._mutex:
+            if self.halted == "in_flight_unresolved_at_start" and self.in_flight is None:
+                self.halted = None
+                self._write_state()
+                return True
+        return False
+
     # ---- signals (R20 review minor 18) ----
     def install_signal_handlers(self) -> None:
         """SIGTERM/SIGINT: write stop.json, then exit (deferred until the in-progress submit finishes, so a

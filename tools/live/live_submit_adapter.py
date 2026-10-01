@@ -97,6 +97,9 @@ class SubmitAdapter:
     def close(self) -> None:
         self._sub.close()
 
+    def release_start_halt(self) -> bool:
+        return self._sub.release_start_halt()
+
     def install_signal_handlers(self, on_signal: Any) -> None:
         """Calls LiveSubmitter.install_signal_handlers() (stop.json on SIGTERM/SIGINT), then chains the runner's
         own callback in front of it. The submitter's handler would end the process with SystemExit(130) when no

@@ -121,7 +121,8 @@ class FakeNode:
         self.call_error: Optional[Dict[str, Any]] = None
         # scripted eth_blockNumber answers (consumed one per call; the last one repeats) -- a lagging public RPC
         self.block_seq: Optional[List[int]] = None
-        self.block_ts: Optional[int] = None  # latest block timestamp (None => the fixtures' NOW: no clock skew)
+        self.block_ts: Optional[float] = None  # latest block timestamp (None => follow the env's simulated clock: no skew)
+        self.clock: Any = None  # set by Env.runner
         # per-call override of the executeArb eth_call outcome: f(tx, block_param) -> JSON-RPC error object or None (ok)
         self.call_hook: Optional[Callable[[Dict[str, Any], Any], Optional[Dict[str, Any]]]] = None
         self.call_transport_error: Optional[str] = None
@@ -160,7 +161,8 @@ class FakeNode:
                 self.block = self.block_seq.pop(0) if len(self.block_seq) > 1 else self.block_seq[0]
             return self._ok(payload, hex(self.block))
         if m == "eth_getBlockByNumber":
-            return self._ok(payload, {"number": hex(self.block), "timestamp": hex(int(NOW) if self.block_ts is None else self.block_ts)})
+            ts = self.block_ts if self.block_ts is not None else (self.clock.utc_epoch() if self.clock is not None else NOW)
+            return self._ok(payload, {"number": hex(self.block), "timestamp": hex(int(ts))})
         if m == "eth_gasPrice":
             return self._ok(payload, hex(self.gas_price))
         if m == "eth_getBalance":
@@ -329,6 +331,8 @@ class Env:
         cfg = self.cfg(mode, env=env, **over)
         if node is None:
             node = FakeNode()
+        if node.clock is None:
+            node.clock = self.clock
         if cfg.executor_address and not node.executor:
             node.executor = cfg.executor_address
             node.runtime_code = load_build_pins().runtime

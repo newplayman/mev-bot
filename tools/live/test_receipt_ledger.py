@@ -431,3 +431,36 @@ def test_register_reserves_in_the_governor_with_worst_loss(tmp_path: Path):
     assert p["gas_wei_estimate"] == 10**13 and p["worst_loss_usd"] == 0.42 and p["target_block"] == 9
     with pytest.raises(LedgerError):
         led.register_order("o2", gas_wei_estimate=0, worst_loss_usd=0.0)
+
+
+# ---------------------------------------------------------------------------
+# final review (surviving mutant L07): persist FIRST, then apply
+# ---------------------------------------------------------------------------
+def test_a_failed_durable_append_leaves_the_in_memory_state_untouched(tmp_path, monkeypatch):
+    cfg, gov, led = make_stack(tmp_path)
+
+    def boom(self, record):
+        raise OSError("disk full (test)")
+
+    monkeypatch.setattr(ReceiptLedger, "_append_line", boom)
+    seq = led._seq
+    with pytest.raises(OSError):
+        led.register_order("o1", gas_wei_estimate=10**13, worst_loss_usd=0.05, target_block=1)
+    assert led.get("o1") is None and led._seq == seq and led.in_flight() == []  # nothing applied that is not on disk
+    assert "o1" not in gov.state.pending_orders
+
+
+def test_every_event_is_on_disk_before_it_is_applied(tmp_path, monkeypatch):
+    cfg, gov, led = make_stack(tmp_path)
+    seen = []
+    real = ReceiptLedger._apply
+
+    def spy(self, rec):
+        lines = (tmp_path / "ledger" / LOG_NAME).read_text().splitlines()
+        seen.append(json.loads(lines[-1])["seq"] == rec["seq"])  # the record being applied is already the last log line
+        return real(self, rec)
+
+    monkeypatch.setattr(ReceiptLedger, "_apply", spy)
+    open_order(led, "o1", H1, 5)
+    led.settle_from_receipt(rpc_receipt(H1), eth_usd=ETH_USD, token_usd={USDG_ADDR.lower(): (6, 1.0), WETH_ADDR.lower(): (18, ETH_USD)})
+    assert seen and all(seen)

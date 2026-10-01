@@ -919,6 +919,8 @@ class LiveRunner:
             if parsed is not None and entry is not None:
                 self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
                 self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
+                if self.submitter.release_start_halt():  # receipt booked + slot freed: the only halt this recovery may lift
+                    self._event("startup_released_start_halt", order_id=oid)
         for e in self.ledger.in_flight():
             txh = e.get("tx_hash")
             booked = False
