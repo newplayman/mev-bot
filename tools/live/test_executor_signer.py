@@ -237,10 +237,11 @@ def test_constructor_refuses_limits_above_absolute_ceilings_and_empty_whitelists
 
 def test_guard_nonce_type():
     s = make_signer()
-    for bad in (-1, True, 1.0, "7", None):
+    for bad in (-1, True, 1.0, "7", None, 2**64, 2**64 + 1, 2**300):
         with pytest.raises(es.SignRefused, match="nonce"):
             sign(s, nonce=bad)
     sign(s, nonce=0)
+    sign(s, nonce=2**64 - 1)  # EIP-2681 maximum
 
 
 def test_guard_token_whitelist():
@@ -294,9 +295,18 @@ def test_guard_amount_in():
 
 
 def test_guard_direction():
-    with pytest.raises(es.SignRefused, match="direction"):
-        sign(data=calldata(direction=2))
-    sign(data=calldata(direction=0))
+    # R20-LIVE-RUN: ArbExecutorV1 runs legA->legB iff direction == 1, legB->legA for any other value; the plan
+    # builders emit 1 or 2 (268/978 S4r orders are 2). Only those two are signed; 0, 3 and 255 are refused.
+    for bad in (0, 3, 255):
+        with pytest.raises(es.SignRefused, match="direction"):
+            sign(data=calldata(direction=bad))
+    sign(data=calldata(direction=1))
+    sign(data=calldata(direction=2))
+    # the contract semantics the whitelist relies on (read from the Solidity source when available)
+    sol = ROOT / "contracts" / "ArbExecutorV1.sol"
+    if sol.exists():
+        text = sol.read_text()
+        assert "1 => legA then legB; otherwise legB then legA" in text and "plan.direction == 1" in text
 
 
 def test_guard_calldata_must_be_canonical():
@@ -470,11 +480,331 @@ def test_shadow_package_never_imports_signer_or_submitter():
     from tools.shadow.safety import assert_no_signing_source
 
     assert_no_signing_source(ROOT / "tools" / "shadow")  # the existing shadow gate still passes
-    # and the signer must not import shadow code that could pull in shadow runners
-    src = (ROOT / "tools" / "live" / "executor_signer.py").read_text()
-    assert "tools.shadow" not in src
 
 
 def test_signer_module_has_no_broadcast_literals():
     src = (ROOT / "tools" / "live" / "executor_signer.py").read_text()
     assert "eth_sendRawTransaction" not in src and "eth_sendTransaction" not in src and "requests" not in src
+
+
+# ---------------------------------------------------------------------------
+# R20 review hardening
+# ---------------------------------------------------------------------------
+def test_module_import_does_not_pull_in_tools_shadow_pipeline():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; import tools.live.executor_signer, tools.live.live_submitter; "
+        "bad=[m for m in sys.modules if m.startswith('tools.shadow')]; "
+        "print('BAD', bad) if bad else print('CLEAN')"
+    )
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.stdout.strip() == "CLEAN", out.stdout + out.stderr
+    assert "tools.shadow.pipeline" not in out.stdout
+
+
+def test_minimal_decoder_matches_the_independent_original_on_a_corpus():
+    from tools.live import arbplan_decode as mine
+    from tools.live import verify_arbplan_calldata as orig
+
+    corpus = [
+        calldata(), calldata(direction=0), calldata(leg_a_bytes=v2_leg(), leg_b_bytes=V4_KEY), calldata(min_profit=0),
+        calldata(amount_in=2**200), calldata(leg_a_bytes=b"\x01" * 33), calldata(leg_a_bytes=b""),
+        "0x5e24f239", "0x", "0xdeadbeef" + calldata()[10:], calldata() + "00", calldata()[:-2], calldata()[:300],
+        "0x" + "00" * 200, "0x5e24f239" + "ff" * 64, "nothex", "0xzz", "",
+    ]
+    for c in corpus:
+        try:
+            a = ("ok", orig.decode_execute_arb_calldata(c))
+        except ValueError as e:
+            a = ("err", str(e))
+        try:
+            b = ("ok", mine.decode_execute_arb_calldata(c))
+        except ValueError as e:
+            b = ("err", str(e))
+        assert a == b, c[:40]
+
+
+@pytest.mark.parametrize("bad_now", [float("nan"), float("inf"), float("-inf"), "1", None.__class__, True, 0, -5, [1]])
+def test_now_must_be_a_finite_positive_number(bad_now):
+    s = make_signer()
+    with pytest.raises(es.SignRefused, match="now"):
+        sign(s, now=bad_now)
+
+
+def test_whitelists_and_caps_reject_zero_address_duplicates_and_trailing_newlines():
+    zero = "0x" + "00" * 20
+    with pytest.raises(ValueError, match="zero"):
+        make_signer(allowed_tokens=[USDG, WETH, zero])
+    with pytest.raises(ValueError, match="zero"):
+        make_signer(allowed_pools=[POOL_V3, zero])
+    with pytest.raises(ValueError, match="zero"):
+        make_signer(allowed_pools=[POOL_V3, "0x" + "00" * 32])
+    with pytest.raises(ValueError, match="zero"):
+        make_signer(max_amount_in_by_token={zero: 5, USDG: 5})
+    with pytest.raises(ValueError, match="duplicate"):
+        make_signer(max_amount_in_by_token={USDG: 1, USDG.upper().replace("0X", "0x"): 10**30})
+    for bad in (USDG + "\n", USDG + " ", "\n" + USDG, USDG[:-1] + "g"):
+        with pytest.raises(ValueError):
+            make_signer(allowed_tokens=[bad, WETH])
+        with pytest.raises(ValueError):
+            make_signer(allowed_pools=[POOL_V3 + "\n"])
+    with pytest.raises(ValueError, match="checksum"):
+        make_signer(executor=EXECUTOR + "\n")
+    # the plan's own addresses are never matched with a trailing-newline-tolerant regex either
+    with pytest.raises(es.SignRefused):
+        sign(data=calldata(token_quote="0x" + "00" * 20))  # zero quote token is not whitelisted
+
+
+def test_min_profit_floor_refuses_plans_below_the_callers_gas_cost_floor():
+    s = make_signer()
+    with pytest.raises(es.SignRefused, match="floor"):
+        sign(s, min_profit_floor=1001)  # plan minProfit is 1000
+    sign(s, min_profit_floor=1000)  # boundary ok
+    sign(s)  # floor is optional
+    for bad in (0, -1, True, 1.5, "5"):
+        with pytest.raises(es.SignRefused, match="floor"):
+            sign(s, min_profit_floor=bad)
+
+
+def test_signer_settings_are_immutable_after_construction():
+    s = make_signer()
+    for name, val in (("_executor", "0x" + "11" * 20), ("_max_gas", 10**9), ("_tokens", frozenset()), ("_acct", None),
+                      ("_pools", frozenset()), ("__class__", type("X", (es.ExecutorSigner,), {}))):
+        with pytest.raises(AttributeError):
+            setattr(s, name, val)
+    assert s.executor_address == EXECUTOR and s.max_gas_limit == es.DEFAULT_MAX_GAS_LIMIT
+    with pytest.raises(TypeError):
+        es.Redacted(b"abc").__getstate__()
+
+
+def test_signed_transaction_is_exactly_the_validated_one(monkeypatch):
+    """Every field of the signed raw tx equals what was requested AND validated (kills sign-a-different-dict bugs)."""
+    from eth_account.typed_transactions import TypedTransaction
+    from eth_utils import keccak
+    from hexbytes import HexBytes
+
+    s = make_signer()
+    seen = []
+    cls = type(s._acct)
+    real = cls.sign_transaction
+
+    def spy(self, tx, *a, **k):
+        seen.append(dict(tx))
+        return real(self, tx, *a, **k)
+
+    monkeypatch.setattr(cls, "sign_transaction", spy)
+    data = calldata()
+    out = s.sign_execute_arb(data, nonce=11, gas_limit=1_234_567, max_fee_per_gas=98_765_432, max_priority_fee_per_gas=123,
+                             current_block=BLOCK, now=NOW)
+    assert seen == [{"type": 2, "chainId": 4663, "nonce": 11, "to": EXECUTOR, "value": 0, "gas": 1_234_567,
+                     "maxFeePerGas": 98_765_432, "maxPriorityFeePerGas": 123, "data": data}]
+    d = TypedTransaction.from_bytes(HexBytes(out.raw)).as_dict()
+    assert ("0x" + bytes(d["to"]).hex()) == EXECUTOR.lower() and d["value"] == 0 and d["chainId"] == 4663 and d["type"] == 2
+    assert d["nonce"] == 11 and d["gas"] == 1_234_567 and d["maxFeePerGas"] == 98_765_432 and d["maxPriorityFeePerGas"] == 123
+    assert tuple(d["accessList"]) == () and "0x" + bytes(d["data"]).hex() == data.lower()
+    assert out.tx_hash == "0x" + keccak(out.raw).hex()
+    assert (out.nonce, out.gas_limit, out.max_fee_per_gas, out.max_priority_fee_per_gas, out.to) == (11, 1_234_567, 98_765_432, 123, EXECUTOR)
+    assert Account.recover_transaction(out.raw) == s.address
+
+
+def _capture_locals_text(exc: BaseException) -> str:
+    """Format the exception (and anything chained to it) with capture_locals=True, but ONLY the frames that are
+    not this test module (the test itself legitimately holds the key it generated)."""
+    import traceback
+
+    te = traceback.TracebackException.from_exception(exc, capture_locals=True)
+    out = []
+    pending = [te]
+    while pending:
+        cur = pending.pop()
+        for fr in cur.stack:
+            if "test_executor_signer" in fr.filename or "_live_test_support" in fr.filename:
+                continue
+            out.append(f"{fr.filename}:{fr.lineno} {fr.name} {fr.locals}")
+        out.append("".join(cur.format_exception_only()))
+        for nxt in (cur.__cause__, cur.__context__):
+            if nxt is not None:
+                pending.append(nxt)
+    return "\n".join(out)
+
+
+def test_signing_failure_never_exposes_the_key_through_traceback_locals(monkeypatch):
+    s = make_signer()
+    hexkey = s._acct.key.hex().removeprefix("0x")
+    cls = type(s._acct)
+
+    def boom(self, tx, *a, **k):
+        secret_local = hexkey  # a frame local holding the key, like eth-account's internals do
+        raise RuntimeError("signing blew up " + secret_local)
+
+    monkeypatch.setattr(cls, "sign_transaction", boom)
+    with pytest.raises(es.SignRefused, match="signing failed") as ei:
+        sign(s)
+    e = ei.value
+    assert e.__cause__ is None and e.__context__ is None and e.__suppress_context__ is True
+    text = _capture_locals_text(e)
+    assert hexkey not in text and hexkey[:16] not in text and "blew up" not in text
+    # and the same for non-Exception BaseExceptions (e.g. an arbitrary BaseException subclass)
+    class Weird(BaseException):
+        pass
+
+    def boom2(self, tx, *a, **k):
+        secret_local = hexkey  # noqa: F841
+        raise Weird(hexkey)
+
+    monkeypatch.setattr(cls, "sign_transaction", boom2)
+    with pytest.raises(es.SignRefused, match="signing failed") as ei2:
+        sign(s)
+    assert hexkey not in _capture_locals_text(ei2.value) and ei2.value.__context__ is None
+
+
+def test_interrupts_are_not_swallowed_by_the_signing_wrapper(monkeypatch):
+    s = make_signer()
+
+    def boom(self, tx, *a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(type(s._acct), "sign_transaction", boom)
+    with pytest.raises(KeyboardInterrupt):
+        sign(s)
+
+
+def test_key_file_failures_never_expose_file_contents_through_traceback_locals(tmp_path):
+    secret = "ab" * 32
+    cases = {
+        "comment": "0x" + secret + "\n#comment\n",
+        "too_long": secret + "cd",
+        "not_hex": secret[:-1] + "z",
+        "two_lines": secret + "\n" + secret,
+        "spaces": " ".join(secret[i:i + 8] for i in range(0, 64, 8)),
+        "trailing_junk": secret + "\x00",
+    }
+    for name, content in cases.items():
+        d = tmp_path / name
+        d.mkdir(mode=0o700)
+        os.chmod(d, 0o700)
+        f = d / "key"
+        f.write_text(content)
+        os.chmod(f, 0o600)
+        with pytest.raises(es.KeyFileError) as ei:
+            es.load_key_file(str(f))
+        e = ei.value
+        assert e.__context__ is None and e.__cause__ is None, name
+        text = _capture_locals_text(e)
+        assert secret not in text and secret[:20] not in text, name
+        assert secret not in str(e) and secret not in repr(e)
+    # frames of load_key_file itself hold no content either (inspect the live traceback frames)
+    tb = ei.value.__traceback__
+    checked = 0
+    while tb is not None:
+        if tb.tb_frame.f_code.co_filename.endswith("/live/executor_signer.py"):
+            checked += 1
+            for v in tb.tb_frame.f_locals.values():
+                assert secret.encode() not in (v if isinstance(v, bytes) else repr(v).encode())
+        tb = tb.tb_next
+    assert checked >= 1
+
+
+def test_key_file_valid_forms_and_fullmatch(tmp_path):
+    secret = bytes(Account.create().key)
+    ok = {"plain": secret.hex() + "\n", "0x": "0x" + secret.hex(), "crlf": secret.hex() + "\r\n", "padded": "  " + secret.hex() + "  \n"}
+    for name, content in ok.items():
+        d = tmp_path / name
+        d.mkdir(mode=0o700)
+        os.chmod(d, 0o700)
+        f = d / "key"
+        f.write_text(content)
+        os.chmod(f, 0o600)
+        assert es.load_key_file(str(f)).reveal() == secret, name
+    for name, content in {"short": secret.hex()[:-2], "x0": "x0" + secret.hex(), "0X": "0X" + secret.hex()}.items():
+        d = tmp_path / ("bad" + name)
+        d.mkdir(mode=0o700)
+        os.chmod(d, 0o700)
+        f = d / "key"
+        f.write_text(content)
+        os.chmod(f, 0o600)
+        with pytest.raises(es.KeyFileError):
+            es.load_key_file(str(f))
+
+
+def test_constructor_failure_has_no_exception_context(monkeypatch):
+    import eth_account
+
+    class Boom(Exception):
+        pass
+
+    raw = bytes(Account.create().key)  # created BEFORE from_key is patched
+
+    def boom(key_bytes):
+        secret = key_bytes.hex()
+        raise Boom(secret)
+
+    monkeypatch.setattr(eth_account.Account, "from_key", staticmethod(boom))
+    with pytest.raises(es.KeyFileError) as ei:
+        es.ExecutorSigner(es.Redacted(raw), executor_address=EXECUTOR, allowed_tokens=[USDG], allowed_pools=[POOL_V3],
+                          max_amount_in_by_token=MAX_AMOUNT)
+    assert ei.value.__context__ is None and raw.hex() not in _capture_locals_text(ei.value)
+
+
+def test_v4_leg_words_must_be_clean_addresses():
+    s = make_signer(allowed_pools=[POOL_V3, V4_POOL_ID])
+    for off, name in ((0, "currency0"), (32, "currency1"), (128, "hooks")):
+        dirty = bytearray(V4_KEY)
+        dirty[off] = 0x01  # dirty upper bits: the contract would ignore them, the whitelist id would differ
+        with pytest.raises(es.SignRefused, match="dirty"):
+            sign(s, calldata(leg_b_bytes=bytes(dirty)))
+
+
+def test_key_file_open_is_nofollow_and_post_open_recheck_catches_swaps(tmp_path, monkeypatch):
+    p = write_key_file(str(tmp_path / "k"))
+    seen = {}
+    real_open = os.open
+
+    def spy(path, flags, *a, **k):
+        seen["flags"] = flags
+        return real_open(path, flags, *a, **k)
+
+    monkeypatch.setattr(es.os, "open", spy)
+    es.load_key_file(p)
+    assert seen["flags"] & os.O_NOFOLLOW
+    monkeypatch.setattr(es.os, "open", real_open)
+
+    real_fstat = os.fstat
+
+    class Fake:
+        def __init__(self, st, **over):
+            self.st_mode, self.st_uid = st.st_mode, st.st_uid
+            for k, v in over.items():
+                setattr(self, k, v)
+
+    for over in ({"st_uid": os.getuid() + 1}, {"st_mode": 0o100644}, {"st_mode": 0o040700}):
+        monkeypatch.setattr(es.os, "fstat", lambda fd, over=over: Fake(real_fstat(fd), **over))
+        with pytest.raises(es.KeyFileError, match="after open"):
+            es.load_key_file(p)
+
+
+def test_check_key_file_perms_flags_a_foreign_owner(tmp_path, monkeypatch):
+    p = write_key_file(str(tmp_path / "k"))
+    real = os.lstat
+
+    class Fake:
+        def __init__(self, st):
+            self.st_mode, self.st_uid = st.st_mode, os.getuid() + 1
+
+    monkeypatch.setattr(es.os, "lstat", lambda path, *a, **k: Fake(real(path)) if str(path) == p else real(path, *a, **k))
+    assert any("not owned" in x for x in es.check_key_file_perms(p))
+    with pytest.raises(es.KeyFileError, match="not owned"):
+        es.load_key_file(p)
+
+
+def test_calldata_must_be_a_plain_0x_str():
+    s = make_signer()
+
+    class StrSub(str):
+        pass
+
+    for bad in (StrSub(calldata()), calldata()[2:], bytes.fromhex(calldata()[2:]), 5, ["0x"]):
+        with pytest.raises(es.SignRefused, match="0x hex string"):
+            sign(s, bad)

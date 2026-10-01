@@ -763,6 +763,25 @@ class Governor:
             f.flush()
             os.fsync(f.fileno())
 
+    def release_reservation(self, order_id: str) -> bool:
+        """R20-LIVE-SIGN (additive): drop a reservation for an order that provably cost nothing (e.g. a
+        conditional transaction the sequencer rejected before execution). Not an outcome: no failure/loss is
+        recorded. Returns True if a reservation existed. (After merging with the R20-LIVE Governor, decorate
+        with @_locked like reserve()/record_outcome().)"""
+        lock = getattr(self, "_lock", None)
+        if lock is not None:
+            lock.acquire()
+        try:
+            reserved = self.state.pending_orders.pop(order_id, None)
+            if reserved is None:
+                return False
+            self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved["gas_wei_estimate"])
+            self._persist_state()
+            return True
+        finally:
+            if lock is not None:
+                lock.release()
+
 
 # ---------------------------------------------------------------------------
 # CLI wiring shared by tools/shadow/runner.py and tools/shadow/replay.py.

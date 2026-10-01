@@ -11,7 +11,7 @@ about to sign (field by field, and the calldata is decoded again from that dict'
     data[:4] == executeArb selector 0x5e24f239 and the calldata is in CANONICAL ABI form
         (re-encoding the decoded plan reproduces the calldata byte for byte: no trailing bytes,
         no dirty padding, no non-standard offsets),
-    ArbPlan: minProfit > 0, 0 < amountIn <= per-token cap, direction in {0, 1},
+    ArbPlan: minProfit > 0, 0 < amountIn <= per-token cap, direction in {1, 2},
         deadline in (now, now + max_deadline_horizon_s], maxBlockNumber in
         (current_block, current_block + max_block_horizon], current_block above the L2-scale sanity bound,
         tokenQuote != tokenBase and BOTH in the token whitelist, legA and legB both parse into a pool that is
@@ -36,6 +36,7 @@ tools/shadow/ must never import this module (tools/live/test_executor_signer.py 
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import stat
@@ -44,7 +45,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional
 
 from tools.live.arbplan import EXECUTE_ARB_SELECTOR, L2_BLOCK_SANITY_MIN, encode_execute_arb
-from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata
+from tools.live.arbplan_decode import decode_execute_arb_calldata  # R20-LIVE-SIGN: no tools.shadow.pipeline import chain
 
 __all__ = [
     "ExecutorSigner",
@@ -88,9 +89,10 @@ ZERO_ADDRESS = "0x" + "00" * 20
 _EXPECTED_TX_KEYS = frozenset(
     {"type", "chainId", "nonce", "to", "value", "gas", "maxFeePerGas", "maxPriorityFeePerGas", "data"}
 )
-_HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
-_ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
-_POOL_ID = re.compile(r"^0x[0-9a-fA-F]{64}$")
+_HEX_KEY = re.compile(rb"(0x)?[0-9a-fA-F]{64}")  # used with fullmatch only
+_ADDR = re.compile(r"0x[0-9a-fA-F]{40}")  # used with fullmatch only
+_POOL_ID = re.compile(r"0x[0-9a-fA-F]{64}")  # used with fullmatch only
+MAX_NONCE = 2**64 - 1  # EIP-2681: nonce < 2**64
 
 
 class SignRefused(Exception):
@@ -129,6 +131,9 @@ class Redacted:
     def __reduce__(self):  # blocks pickle/copy
         raise TypeError("Redacted cannot be serialized")
 
+    def __getstate__(self):
+        raise TypeError("Redacted cannot be serialized")
+
     def __eq__(self, other: object) -> bool:
         return self is other
 
@@ -164,37 +169,52 @@ def check_key_file_perms(path: str) -> list:
 def load_key_file(path: str) -> Redacted:
     """Read a raw-hex private key from a FILE (the only way a key enters this module). Permission problems
     raise KeyFileError before the file is opened; after opening (O_NOFOLLOW) the descriptor is re-checked
-    (regular file, owner, mode) so a swap between check and open is caught. Error text never includes
-    file contents."""
+    (regular file, owner, mode) so a swap between check and open is caught.
+
+    Secrecy: the file is read as BYTES, matched with fullmatch, and every failure path clears the local
+    variables that held file contents BEFORE the exception is raised (and the exception is raised outside any
+    ``except`` block, so it carries no __context__), so a traceback formatted with capture_locals never shows
+    key material. Error text never includes file contents."""
     path = os.path.abspath(os.path.expanduser(path))
     problems = check_key_file_perms(path)
     if problems:
         raise KeyFileError("key file rejected: " + "; ".join(problems))
+    problem: Optional[str] = None
+    key_bytes: Optional[bytes] = None
+    content = b""
+    fd = -1
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    except OSError:
-        raise KeyFileError("cannot open key file") from None
-    try:
         st = os.fstat(fd)
         if (
             not stat.S_ISREG(st.st_mode)
             or stat.S_IMODE(st.st_mode) != 0o600
             or (hasattr(os, "getuid") and st.st_uid != os.getuid())
         ):
-            raise KeyFileError("key file rejected after open (type/mode/owner changed)")
-        with os.fdopen(fd, "r", encoding="utf-8") as f:
-            fd = -1
-            content = f.read().strip()
-    except KeyFileError:
-        raise
-    except (OSError, UnicodeDecodeError):
-        raise KeyFileError("cannot read key file") from None
+            problem = "key file rejected after open (type/mode/owner changed)"
+        else:
+            while len(content) <= 4096:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    break
+                content += chunk
+            content = content.strip()
+            if len(content) <= 66 and _HEX_KEY.fullmatch(content) is not None:
+                key_bytes = bytes.fromhex(content.removeprefix(b"0x").decode("ascii"))
+            else:
+                problem = "key file is not 64 hex characters"
+            content = b""
+    except OSError:
+        content = b""
+        problem = "cannot read key file"
     finally:
+        content = b""
         if fd != -1:
             os.close(fd)
-    if not _HEX_KEY.match(content):
-        raise KeyFileError("key file is not 64 hex characters")
-    return Redacted(bytes.fromhex(content[2:] if content.startswith("0x") else content))
+    if problem is not None or key_bytes is None:
+        key_bytes = None
+        raise KeyFileError(problem or "cannot read key file")
+    return Redacted(key_bytes)
 
 
 # ---------------------------------------------------------------------------
@@ -206,18 +226,20 @@ def _eth_utils():
     return eth_utils
 
 
-def _norm_address(a: Any, what: str) -> str:
-    if not isinstance(a, str) or not _ADDR.match(a):
+def _norm_address(a: Any, what: str, allow_zero: bool = False) -> str:
+    if not isinstance(a, str) or not _ADDR.fullmatch(a):
         raise ValueError(f"{what}: not a 20-byte hex address")
+    if not allow_zero and int(a, 16) == 0:
+        raise ValueError(f"{what}: the zero address is not allowed")
     return a.lower()
 
 
 def _norm_pool_ids(items: Iterable[str]) -> frozenset:
     out = set()
     for p in items:
-        if isinstance(p, str) and _ADDR.match(p):
-            out.add(p.lower())
-        elif isinstance(p, str) and _POOL_ID.match(p):
+        if isinstance(p, str) and (_ADDR.fullmatch(p) or _POOL_ID.fullmatch(p)):
+            if int(p, 16) == 0:
+                raise ValueError("pool whitelist must not contain the zero address / id")
             out.add(p.lower())
         else:
             raise ValueError("pool whitelist entries must be 0x+40 hex (V2/V3 pool) or 0x+64 hex (V4 pool id)")
@@ -321,7 +343,10 @@ class ExecutorSigner:
         pools = _norm_pool_ids(allowed_pools)
         if not tokens or not pools:
             raise ValueError("token and pool whitelists must be non-empty (fail closed)")
-        caps = {_norm_address(k, "max_amount_in_by_token"): v for k, v in dict(max_amount_in_by_token).items()}
+        raw_caps = dict(max_amount_in_by_token)
+        caps = {_norm_address(k, "max_amount_in_by_token"): v for k, v in raw_caps.items()}
+        if len(caps) != len(raw_caps):
+            raise ValueError("max_amount_in_by_token has duplicate keys (case variants of the same address)")
         if not caps or any((not _is_int(v)) or v <= 0 for v in caps.values()):
             raise ValueError("max_amount_in_by_token must map tokens to positive ints (fail closed)")
         if not _is_int(max_gas_limit) or not (0 < max_gas_limit <= ABSOLUTE_MAX_GAS_LIMIT):
@@ -338,12 +363,14 @@ class ExecutorSigner:
             raise RuntimeError("eth-account is required for signing: pip install eth-account==0.13.7") from ex
         from eth_keys.constants import SECPK1_N  # curve order (eth-keys ships with eth-account)
 
-        if not (1 <= int.from_bytes(key.reveal(), "big") < SECPK1_N):  # eth-account accepts the zero key
-            raise KeyFileError("invalid private key")
-        try:
-            acct = eth_account.Account.from_key(key.reveal())
-        except Exception:  # noqa: BLE001 -- never leak details
-            raise KeyFileError("invalid private key") from None
+        acct = None
+        if 1 <= int.from_bytes(key.reveal(), "big") < SECPK1_N:  # eth-account accepts the zero key
+            try:
+                acct = eth_account.Account.from_key(key.reveal())
+            except BaseException:  # noqa: BLE001 -- never leak details; raised below, outside the except block
+                acct = None
+        if acct is None:
+            raise KeyFileError("invalid private key")  # no __context__: traceback locals of eth-account never attach
         object.__setattr__(self, "_acct", acct)
         object.__setattr__(self, "_address", acct.address)
         object.__setattr__(self, "_executor", executor_address)
@@ -377,7 +404,9 @@ class ExecutorSigner:
         return self._max_fee
 
     # ---- validation (every check is a separate statement so each guard can be mutation-tested) ----
-    def _validate_plan_calldata(self, data: Any, now: float, current_block: int) -> Dict[str, Any]:
+    def _validate_plan_calldata(
+        self, data: Any, now: float, current_block: int, min_profit_floor: Optional[int] = None
+    ) -> Dict[str, Any]:
         if type(data) is not str or not data.startswith("0x"):
             raise SignRefused("data must be a 0x hex string")
         if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
@@ -407,8 +436,13 @@ class ExecutorSigner:
             raise SignRefused("calldata is not in canonical ABI form")
         if d["minProfit"] <= 0:
             raise SignRefused("minProfit must be > 0")
-        if d["direction"] not in (0, 1):
-            raise SignRefused("direction must be 0 or 1")
+        if min_profit_floor is not None and not (d["minProfit"] >= min_profit_floor):
+            raise SignRefused("minProfit is below the caller's gas-cost floor")
+        # R20-LIVE-RUN: ArbExecutorV1 runs legA-then-legB iff direction == 1 and legB-then-legA for ANY other
+        # value; the plan builders (build_arb_plan / build_live_plan) emit exactly 1 or 2 (268/978 S4r orders
+        # are 2). Only the values the builders produce are signed: 0 and everything >= 3 are refused.
+        if d["direction"] not in (1, 2):
+            raise SignRefused("direction must be 1 or 2")
         if not _is_int(current_block) or current_block <= L2_BLOCK_SANITY_MIN:
             raise SignRefused("current_block must be an L2-scale block number")
         if not (d["deadline"] > now):
@@ -437,7 +471,9 @@ class ExecutorSigner:
             raise SignRefused("legB pool is not whitelisted")
         return d
 
-    def _assert_tx(self, tx: Dict[str, Any], now: float, current_block: int) -> Dict[str, Any]:
+    def _assert_tx(
+        self, tx: Dict[str, Any], now: float, current_block: int, min_profit_floor: Optional[int] = None
+    ) -> Dict[str, Any]:
         """Hard gate, called directly before signing, on the exact dict that will be signed."""
         if not isinstance(tx, dict) or set(tx) != _EXPECTED_TX_KEYS:
             raise SignRefused("tx has unexpected fields (accessList and extra keys are not allowed)")
@@ -456,9 +492,9 @@ class ExecutorSigner:
             raise SignRefused("maxFeePerGas out of bounds")
         if not _is_int(mp) or not (0 <= mp <= mf):
             raise SignRefused("maxPriorityFeePerGas out of bounds")
-        if not _is_int(tx["nonce"]) or tx["nonce"] < 0:
-            raise SignRefused("nonce must be a non-negative int")
-        return self._validate_plan_calldata(tx["data"], now, current_block)
+        if not _is_int(tx["nonce"]) or not (0 <= tx["nonce"] <= MAX_NONCE):
+            raise SignRefused("nonce must be an int in [0, 2**64)")
+        return self._validate_plan_calldata(tx["data"], now, current_block, min_profit_floor)
 
     def sign_execute_arb(
         self,
@@ -470,9 +506,14 @@ class ExecutorSigner:
         max_priority_fee_per_gas: int,
         current_block: int,
         now: Optional[float] = None,
+        min_profit_floor: Optional[int] = None,
     ) -> SignedExecArb:
         """Sign ONE executeArb transaction to the pinned executor. ``current_block`` is the caller's fresh L2
-        head (eth_blockNumber); ``now`` defaults to the injected clock. Raises SignRefused on any violation."""
+        head (eth_blockNumber); ``now`` defaults to the injected clock. ``min_profit_floor`` (optional, raw units
+        of tokenQuote, computed by the caller from the gas cost of THIS transaction) refuses plans whose
+        minProfit is below it. Raises SignRefused on any violation."""
+        if min_profit_floor is not None and (not _is_int(min_profit_floor) or min_profit_floor <= 0):
+            raise SignRefused("min_profit_floor must be a positive int")
         tx = {
             "type": 2,
             "chainId": CHAIN_ID,
@@ -485,12 +526,29 @@ class ExecutorSigner:
             "data": calldata_hex,
         }
         t = self._clock() if now is None else now
-        plan = self._assert_tx(tx, t, current_block)  # hard gate, directly before signing
-        signed = self._acct.sign_transaction(tx)
-        raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
+        if type(t) not in (int, float) or not math.isfinite(t) or t <= 0:
+            raise SignRefused("now must be a finite positive number")
+        plan = self._assert_tx(tx, t, current_block, min_profit_floor)  # hard gate, directly before signing
+        # R20-LIVE-SIGN: eth-account frames hold the private key in their locals. Any failure inside the signing
+        # call is converted to a bare SignRefused raised OUTSIDE the except block (no __context__/__traceback__
+        # chain to the eth-account frames), so capture_locals tracebacks can never show key material.
+        failure: Optional[BaseException] = None
+        signed = None
+        try:
+            signed = self._acct.sign_transaction(dict(tx))
+            raw = bytes(getattr(signed, "raw_transaction", None) or signed.rawTransaction)
+            tx_hash = "0x" + bytes(signed.hash).hex()
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException as ex:  # noqa: BLE001
+            failure = ex
+        if failure is not None:
+            failure = None
+            signed = None
+            raise SignRefused("signing failed") from None
         return SignedExecArb(
             raw=raw,
-            tx_hash="0x" + bytes(signed.hash).hex(),
+            tx_hash=tx_hash,
             nonce=nonce,
             to=self._executor,
             gas_limit=gas_limit,
@@ -506,3 +564,6 @@ class ExecutorSigner:
 
     def __reduce__(self):
         raise TypeError("ExecutorSigner cannot be serialized")
+
+    def __setattr__(self, name: str, value: Any) -> None:  # pinned settings are immutable after construction
+        raise AttributeError("ExecutorSigner is immutable")
