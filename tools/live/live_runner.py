@@ -46,6 +46,7 @@ import signal
 import sys
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
@@ -59,7 +60,7 @@ from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # n
 from tools.live import live_submit_adapter as adapter  # noqa: E402
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
-from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits  # noqa: E402
+from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap  # noqa: E402
 from tools.live.live_plan import build_live_plan, load_algebra_pools  # noqa: E402
 from tools.live.live_rpc import (  # noqa: E402
     BudgetedTransport,
@@ -68,6 +69,7 @@ from tools.live.live_rpc import (  # noqa: E402
     PAUSED_SELECTOR,
 )
 from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
+from tools.live.tax_gate import zero_tax_tokens  # noqa: E402
 from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
 
 CHAIN_ID = 4663
@@ -100,14 +102,18 @@ DEFAULT_MAX_FEE_MULTIPLIER = 2.0
 DEFAULT_ETH_USD_DRIFT_MAX = 0.2
 # RPC calls one order may need WITHOUT head-wait polls (checked BEFORE the order is started, so the cap is never
 # overrun mid-order): head, gas price, eth_call@N, estimateGas@N. dry_sign/refuse/live also run the pre-send gate
-# (head re-check + one eth_call on `latest`: +2); refuse/live add the submitter's head + nonce reads, live also the
+# (head re-check + one eth_call on `latest` + the head once more for the window margin: +3); refuse/live add the submitter's head + nonce reads, live also the
 # balance read. `--also-latest` adds one more eth_call (see _calls_needed).
 # Head-wait polls (eth_blockNumber) are NOT in this number: each poll is only made while the budget still covers
 # everything the rest of the order needs, so the polls consume only the surplus.
-CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 6, "refuse": 8, "live": 9}
+CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 7, "refuse": 9, "live": 10}
 # R2 diagnosis (R2_REVERT_DIAG_CN.md): the public RPC head trails the shadow signal block N by 2-6 blocks, so a
 # simulation on its `latest` does not contain the swap that created the price gap.
 DEFAULT_MAX_HEAD_WAIT_MS = 1500
+DEFAULT_RUNNER_MAX_SPEND_WEI = 10**15  # 0.001 ETH session spend cap (the submitter's own default is 10x that)
+MIN_BLOCK_MARGIN = 10  # pre-send: maxBlockNumber - head must leave at least this many blocks
+MIN_DEADLINE_MARGIN_S = 1.5  # pre-send: deadline - now must leave at least this long
+MAX_CLOCK_SKEW_S = 2.0  # startup: |local clock - latest block timestamp| above this refuses to start
 DEFAULT_HEAD_POLL_MS = 75.0  # one eth_blockNumber every 50-100 ms while waiting
 LIVE_RECEIPT_CALL_ALLOWANCE = 20
 STABLE_USD = 1.0
@@ -143,7 +149,8 @@ class RunnerConfig:
     max_orders: Optional[int] = None
     max_runtime_s: Optional[float] = None
     kill_file: str = ls.DEFAULT_KILL_FILE
-    state_file: Optional[Path] = None  # LiveSubmitter state: explicit ABSOLUTE path, required in live
+    state_dir: Optional[Path] = None  # Governor + ledger + submitter + runner STATE: ABSOLUTE path, required in live
+    first_run: bool = False  # live: the state dir may be created ONLY with this flag (a missing file is never re-created)
     conditional_ttl_s: Optional[int] = None  # live only: send via the conditional method with timestampMax = now + ttl
     read_rpc_url: str = ls.READ_RPC_URL
     sequencer_url: str = ls.SEQUENCER_URL
@@ -151,7 +158,9 @@ class RunnerConfig:
     gas_limit_multiplier: float = DEFAULT_GAS_LIMIT_MULTIPLIER
     max_fee_multiplier: float = DEFAULT_MAX_FEE_MULTIPLIER
     gas_limit_est: Optional[int] = None
-    max_spend_wei: int = ls.DEFAULT_MAX_SPEND_WEI
+    max_spend_wei: int = DEFAULT_RUNNER_MAX_SPEND_WEI
+    min_block_margin: int = MIN_BLOCK_MARGIN
+    min_deadline_margin_s: float = MIN_DEADLINE_MARGIN_S
     receipt_timeout_s: float = 30.0
     max_head_wait_ms: float = DEFAULT_MAX_HEAD_WAIT_MS  # wait for the public RPC head to reach the quote block N
     head_poll_ms: float = DEFAULT_HEAD_POLL_MS
@@ -192,6 +201,15 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--head-poll-ms must be in [10, 1000]")
     if type(cfg.also_latest) is not bool:
         problems.append("--also-latest must be a bool")
+    if type(cfg.min_block_margin) is not int or cfg.min_block_margin < 0:
+        problems.append("--min-block-margin must be an int >= 0")
+    if not (isinstance(cfg.min_deadline_margin_s, (int, float)) and not isinstance(cfg.min_deadline_margin_s, bool)
+            and 0 <= cfg.min_deadline_margin_s < 3600):
+        problems.append("--min-deadline-margin-s must be in [0, 3600)")
+    if type(cfg.max_spend_wei) is not int or cfg.max_spend_wei <= 0:
+        problems.append("--max-spend-wei must be a positive integer")
+    if type(cfg.first_run) is not bool:
+        problems.append("--first-run must be a bool")
     if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
         problems.append("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0")
     if cfg.gas_limit_est is not None and cfg.gas_limit_est <= 0:
@@ -216,8 +234,8 @@ def validate_config(cfg: RunnerConfig) -> None:
             problems.append("--mode live requires --max-orders N (hard cap; the runner exits when it is used up)")
         if cfg.stage is None:
             problems.append("--mode live requires --stage canary|window")
-        if cfg.state_file is None or not os.path.isabs(str(cfg.state_file)):
-            problems.append("--mode live requires --state-file with an ABSOLUTE path")
+        if cfg.state_dir is None or not os.path.isabs(str(cfg.state_dir)):
+            problems.append("--mode live requires --state-dir with an ABSOLUTE path (Governor, ledger, submitter and runner state live there)")
         kf = str(cfg.kill_file)
         if not os.path.isabs(kf) or not os.path.isdir(os.path.dirname(kf)):
             problems.append("--mode live requires --kill-file as an ABSOLUTE path (no ~) whose parent directory exists")
@@ -453,6 +471,9 @@ class Metrics:
         self.detect_to_start_ms: List[float] = []  # detected_at -> start of processing (every order with a valid timestamp)
         self.observe_to_start_ms: List[float] = []  # the tailer read the line -> start of processing (the runner's own queueing)
         self.stale_age_ms: List[float] = []  # age of the orders dropped as freshness_stale
+        self.skipped_window_margin = 0  # pre-send: too few blocks / seconds left in the signed maxBlock / deadline window
+        self.block_margin: List[float] = []  # maxBlock - head at signing time (every order that reached the gate's end)
+        self.deadline_margin_s: List[float] = []  # deadline - now at signing time
         self.skipped_dead_at_latest = 0  # pre-send gate: the plan no longer simulates OK on latest
         self.latest_gate_classes: Counter = Counter()
         self.would_send = 0
@@ -500,6 +521,9 @@ class LiveRunner:
         self.unresolved: List[Dict[str, Any]] = []
 
         self.out_dir = Path(ls._ensure_private_dir(str(cfg.out_dir)))
+        # STATE (Governor counters, ledger, submitter replay protection, stage) lives in --state-dir, REPORTS in --out-dir:
+        # a fresh out-dir per run must never reset a counter. Non-live modes keep everything under out-dir.
+        self.state_root: Path = self._prepare_state_root()
         self.pins: BuildPins = self._load_pins()
         self.override_mode = cfg.executor_address is None
         self.signer: Optional[ExecutorSigner] = None
@@ -511,7 +535,7 @@ class LiveRunner:
         live_env = read_live_trading_env_flag() if (cfg.env is None or cfg.mode == "live") else str(self._env.get("LIVE_TRADING", "false")).lower() in ("1", "true", "yes")
         try:
             lim = load_live_limits(
-                cfg.limits_file, state_dir=self.out_dir / "governor", allow_unapproved=(cfg.mode != "live"),
+                cfg.limits_file, state_dir=self.state_root / "governor", allow_unapproved=(cfg.mode != "live"),
                 live_trading_env_flag=live_env, live_trading_config_flag=bool(cfg.governor_live_trading_config_flag),
                 stage=cfg.stage, eth_usd=self.eth_usd_start, stable_usd=STABLE_USD,
             )
@@ -529,7 +553,28 @@ class LiveRunner:
         if cfg.mode == "live" and cfg.max_orders is not None and gov_cfg.max_orders_total is not None \
                 and cfg.max_orders > gov_cfg.max_orders_total:
             raise ConfigError(f"--max-orders {cfg.max_orders} exceeds the stage's max_orders_total {gov_cfg.max_orders_total}")
-        self.governor = Governor(gov_cfg)
+        if cfg.mode == "live" and not (cfg.receipt_timeout_s < gov_cfg.reservation_ttl_seconds):
+            raise ConfigError(
+                f"--receipt-timeout-s {cfg.receipt_timeout_s} must be < the Governor's reservation TTL "
+                f"{gov_cfg.reservation_ttl_seconds} s (a reservation must not expire while its receipt is still awaited)"
+            )
+        self._gov_cfg = gov_cfg
+        if cfg.mode != "simulate":
+            sl_b, sl_s = lim.plan.slack_blocks, lim.plan.slack_seconds
+            if not (sl_b > cfg.min_block_margin and sl_s > cfg.min_deadline_margin_s):
+                raise ConfigError(
+                    f"plan slack (blocks={sl_b}, seconds={sl_s}) must exceed the pre-send margins "
+                    f"(--min-block-margin {cfg.min_block_margin}, --min-deadline-margin-s {cfg.min_deadline_margin_s}): "
+                    "every order would be skipped as skipped_window_margin"
+                )
+        # live: the Governor is LOADED with the TTL expiry switched off; the runner restores it after its startup
+        # reconcile (an unresolved tx must be reconciled BEFORE its reservation is booked as expired-unknown)
+        self.governor = Governor(dataclasses.replace(gov_cfg, reservation_ttl_seconds=0.0) if cfg.mode == "live" else gov_cfg)
+        if cfg.mode == "live" and cfg.first_run:
+            if cfg.stage != "canary":
+                raise ConfigError("--first-run must start with --stage canary")
+            self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
+            self._write_runner_state("canary")
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
@@ -603,12 +648,57 @@ class LiveRunner:
             raise ConfigError(f"submitter: {exc}") from None
         if cfg.mode == "live":
             self.ledger = ReceiptLedger(
-                self.out_dir / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
+                self.state_root / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
             )
+
+    # ---- state dir ----
+    def _state_files(self) -> Dict[str, Path]:
+        r = self.state_root
+        return {"runner_state": r / "runner_state.json", "governor_state": r / "governor" / "governor_state.json",
+                "submitter_state": r / "submitter_state.json"}
+
+    def _prepare_state_root(self) -> Path:
+        cfg = self.cfg
+        if cfg.mode != "live":
+            return Path(ls._ensure_private_dir(str(cfg.state_dir))) if cfg.state_dir else self.out_dir
+        root = Path(str(cfg.state_dir))
+        if cfg.first_run:
+            if os.path.lexists(root) and any(True for _ in os.scandir(root)):
+                raise ConfigError(f"--first-run but the state dir {root} is not empty: this is not a first run")
+            return Path(ls._ensure_private_dir(str(root)))
+        if not root.is_dir():
+            raise ConfigError(f"state dir {root} does not exist: refusing to create fresh state (pass --first-run for the very first run)")
+        self.state_root = root  # (used by _state_files)
+        missing = [f"{k} ({p})" for k, p in self._state_files().items() if not os.path.lexists(p)]
+        if missing:
+            raise ConfigError(
+                "state file(s) missing: " + "; ".join(missing) + " -- refusing to re-create state (that would reset the "
+                "counters / replay protection). Restore them; --first-run is only for the very first run"
+            )
+        return Path(ls._ensure_private_dir(str(root)))
+
+    def _read_runner_state(self) -> Optional[Dict[str, Any]]:
+        try:
+            with open(self._state_files()["runner_state"], "rb") as f:
+                d = json.loads(f.read().decode("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) else None
+
+    def _write_runner_state(self, stage: str) -> None:
+        prev = self._read_runner_state() or {}
+        hist = list(prev.get("history") or [])
+        if prev.get("stage") != stage:
+            hist.append({"stage": stage, "at_utc": self.clock.utc_epoch()})
+        rec = {"schema": "runner-state/1", "stage": stage, "history": hist}
+        path = self._state_files()["runner_state"]
+        ls._write_private_file(str(path) + ".tmp", json.dumps(rec, indent=2, sort_keys=True), exclusive=False)
+        os.replace(str(path) + ".tmp", path)
 
     def _make_adapter(self, read_t: Any, send_transport: Any, cfg: RunnerConfig) -> "adapter.SubmitAdapter":
         return adapter.SubmitAdapter(
-            mode=cfg.mode, out_dir=str(self.out_dir / "submitter"), state_file=(str(cfg.state_file) if cfg.state_file else None),
+            mode=cfg.mode, out_dir=str(self.out_dir / "submitter"),
+            state_file=(str(self.state_root / "submitter_state.json") if cfg.mode == "live" else None),
             signer=self.signer, governor=self.governor,
             read_transport=read_t, send_transport=send_transport, clock=self.clock, env=self._env,
             kill_file=cfg.kill_file, max_spend_wei=cfg.max_spend_wei, sequencer_url=cfg.sequencer_url,
@@ -623,7 +713,10 @@ class LiveRunner:
         """Token addresses (first key segment) present in the tax cache: the signer's tokenBase whitelist is a
         SUPERSET net; the per-order tax gate in build_live_plan (fresh + exactly zero) is the real filter."""
         cache = self._load_tax_cache(force=True)
-        return {k.split("|", 1)[0].lower() for k in (cache.get("tax_results") or {})}
+        return zero_tax_tokens(
+            cache, now_utc=datetime.fromtimestamp(self.clock.utc_epoch(), tz=timezone.utc),
+            ttl_seconds=self.plan_cfg.tax_ttl_seconds, tolerance_bps=self.plan_cfg.tax_tolerance_bps,
+        )
 
     @staticmethod
     def _placeholder_address() -> str:
@@ -720,11 +813,25 @@ class LiveRunner:
         except ls.RpcError as exc:
             self._check("chain_id", False, f"read failed: {exc}")
         self._check("chain_id", cid == CHAIN_ID, f"eth_chainId={cid}, expected {CHAIN_ID}")
+        if self.signer is not None:
+            # deadline / timestampMax are computed from the LOCAL clock but enforced against the chain's time
+            try:
+                block_ts = self.chain.latest_block_timestamp()
+            except ls.RpcError as exc:
+                self._check("clock_skew", False, f"read failed: {exc}")
+            skew = self.clock.utc_epoch() - block_ts
+            self._check("clock_skew", abs(skew) <= MAX_CLOCK_SKEW_S,
+                        f"local clock - latest block timestamp = {skew:.2f} s (limit {MAX_CLOCK_SKEW_S} s)")
         if self.ledger is not None:
             self._reconcile_in_flight()  # book any receipt that arrived while we were down, BEFORE the halt check
+            # ... and only THEN let the Governor expire stale reservations (it was loaded with the expiry off)
+            self.governor.config = self._gov_cfg
+            self.governor.expire_stale_reservations()
         if self.submitter is not None:
             self._check("submitter_not_halted", self.submitter.halted is None,
                         f"submitter halted: {self.submitter.halted} -- inspect {self.submitter.state_path}")
+        if cfg.mode == "live":
+            self._check_state_and_stage()
         if self.override_mode:
             why = "state-override mode (no --executor-address): runtime bytecode injected via eth_call state override"
             for nm in ("executor_code_hash", "owner_is_signer", "not_paused"):
@@ -748,6 +855,9 @@ class LiveRunner:
                 self._check("eoa_balance", False, f"read failed: {exc}")
             floor = self.gov_floor_wei
             self._check("eoa_balance_above_floor", bal > floor if floor > 0 else True, f"balance {bal} wei, floor {floor} wei")
+            if cfg.mode == "live":
+                self._check("max_spend_within_balance", cfg.max_spend_wei <= bal,
+                            f"--max-spend-wei {cfg.max_spend_wei} must not exceed the EOA balance {bal} wei")
             self._eoa_balance = bal
         else:
             self._eoa_balance = None
@@ -760,14 +870,56 @@ class LiveRunner:
                 self._check("nonce", False, f"read failed: {exc}")
             self._check("nonce", True, f"pending nonce {self._nonce}")
 
+    def _check_state_and_stage(self) -> None:
+        """live only: the persisted state must be self-consistent, and the stage may only move canary -> window."""
+        cfg = self.cfg
+        assert self.submitter is not None
+        n_sent, total = self.submitter.n_sent, self.governor.state.orders_total
+        self._check("submitter_sent_le_governor_orders", n_sent <= total,
+                    f"submitter n_sent={n_sent} > governor orders_total={total}: the Governor state lost orders (restored from "
+                    "an older backup, or edited) -- the stage budget can no longer be trusted")
+        saved = self._read_runner_state()
+        self._check("runner_state_present", saved is not None and saved.get("stage") in STAGES,
+                    f"{self._state_files()['runner_state']} missing or unreadable")
+        prev = str(saved.get("stage"))  # type: ignore[union-attr]
+        if prev == "window" and cfg.stage == "canary":
+            self._check("stage_transition", False, "the state is already in stage window: no rollback to canary")
+        if prev == "canary" and cfg.stage == "window":
+            cap = read_stage_cap(cfg.limits_file, "canary") or 1
+            done = n_sent >= cap and not self.submitter.in_flight and not (self.ledger.in_flight() if self.ledger else [])
+            self._check("stage_transition", done,
+                        f"stage window needs the canary budget used up and settled (n_sent={n_sent}, canary max_orders_total={cap}, "
+                        f"in-flight={bool(self.submitter.in_flight)})")
+            self._write_runner_state("window")
+        self._check("stage_transition", True, f"stage {prev} -> {cfg.stage}")
+
     def _reconcile_in_flight(self) -> None:
-        """Previous run left orders in flight: look up each receipt once (read-only). A found receipt is booked
-        through the ledger; the rest stay unresolved (the Governor's reservation TTL then books the worst case on
-        its next evaluate, via ledger.sync_with_governor). Any in-flight order blocks live trading until a human
-        has looked (the submitter itself is halted in that case)."""
+        """Previous run left orders in flight. Everything is read-only except the booking of what a receipt proves:
+          * ledger entries with a tx hash: look the receipt up once; found -> booked through the ledger;
+          * the submitter's own persisted in_flight record (it may exist without a ledger binding, e.g. a crash right
+            after the broadcast): bind its tx hash into the ledger, ask for the receipt, and if it is there book it and
+            free the submitter's in-flight slot (automatic recovery);
+          * a ledger reservation that never reached the charge (no tx hash, not in the submitter's replay marks): free it.
+        Whatever remains blocks startup (no_unresolved_in_flight): a human must look (RUNBOOK 'unresolved in-flight')."""
         assert self.ledger is not None and self.submitter is not None
-        pending = self.ledger.in_flight()
-        for e in pending:
+        tok = self._token_usd(self.eth_usd_start)
+        inf = self.submitter.in_flight
+        if inf:
+            oid, txh = str(inf.get("order_id")), str(inf.get("tx_hash"))
+            entry = self.ledger.get(oid)
+            if entry is not None and entry.get("state") == "reserved":
+                try:
+                    self.ledger.bind_tx(oid, txh, int(inf.get("nonce")))
+                except (LedgerError, LedgerCorrupt, TypeError, ValueError) as exc:
+                    self._event("startup_bind_failed", order_id=oid, tx_hash=txh, error=str(exc)[:200])
+            try:
+                parsed = self.submitter.poll_receipt(0.0)
+            except adapter.HaltError:
+                parsed = None
+            if parsed is not None and entry is not None:
+                self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
+                self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
+        for e in self.ledger.in_flight():
             txh = e.get("tx_hash")
             booked = False
             if txh:
@@ -776,13 +928,20 @@ class LiveRunner:
                 except ls.RpcError:
                     raw = None
                 if isinstance(raw, dict):
-                    self.ledger.settle_from_receipt(raw, eth_usd=self.eth_usd_start, token_usd=self._token_usd(self.eth_usd_start))
+                    self.ledger.settle_from_receipt(raw, eth_usd=self.eth_usd_start, token_usd=tok)
                     booked = True
+            elif e.get("order_id") not in self.submitter.seen_order_ids and self.submitter.in_flight is None:
+                # reserved by the runner, never charged by the submitter: nothing is on chain
+                self.governor.release_reservation(e["order_id"])
+                self.ledger.sync_with_governor()
+                self._event("startup_released_uncharged_reservation", order_id=e["order_id"])
+                continue
             self._event("startup_in_flight", order_id=e["order_id"], tx_hash=txh, booked_from_receipt=booked)
             if not booked:
                 self.unresolved.append({"order_id": e["order_id"], "tx_hash": txh, "state": e.get("state")})
         left = self.ledger.in_flight()
-        self._check("no_unresolved_in_flight", not left, f"{len(left)} unresolved in-flight order(s) in the ledger")
+        self._check("no_unresolved_in_flight", not left and self.submitter.in_flight is None,
+                    f"{len(left)} unresolved in-flight order(s) in the ledger; submitter in_flight={self.submitter.in_flight}")
 
     @staticmethod
     def _token_usd(eth_usd: float) -> Dict[str, Tuple[int, float]]:
@@ -1022,10 +1181,14 @@ class LiveRunner:
             self._journal(oid, "sim_gas_above_plan_assumption", gas_estimate=sim.gas_estimate, assumed=gas_est_plan)
             return
         gas_limit = max(1, math.ceil(sim.gas_estimate * cfg.gas_limit_multiplier))
-        # pre-send gate (every mode that would sign): the head must still be >= N, and the plan must still be
-        # profitable on `latest` -- a dead opportunity is not worth the gas of a certain revert
+        # in-flight worst case = what is actually SIGNED (gas_limit x maxFee), not the plan's gas assumption
+        worst_wei = gas_limit * max_fee
+        worst_usd = worst_wei / 1e18 * float(eth_usd)
         send_head = head
         if cfg.mode != "simulate":
+            # ---- pre-send (every mode that would sign) ----
+            # 1. the head right now (a load-balanced RPC may answer older than before); it only moves forward, so a
+            #    head still below N is skipped, not waited for (the wait already happened, and the deadline is ticking)
             try:
                 h2 = self.chain.block_number()
             except ls.RpcError as exc:
@@ -1033,18 +1196,45 @@ class LiveRunner:
                 m.rej_other["rpc_error_inputs"] += 1
                 self._journal(oid, "rpc_error_inputs", error=str(exc)[:200], stage="before_send")
                 return
-            h2, w2, reached = self._await_head(quote_block, h2)
-            if not reached:
+            if quote_block is not None and h2 < quote_block:
                 m.skipped_head_lag += 1
-                self._journal(oid, "skipped_head_lag", stage="before_send", quote_block=quote_block, head=h2,
-                              wait_ms=round(w2, 1), max_head_wait_ms=cfg.max_head_wait_ms)
+                self._journal(oid, "skipped_head_lag", stage="before_send", quote_block=quote_block, head=h2, wait_ms=0.0,
+                              max_head_wait_ms=cfg.max_head_wait_ms)
                 return
             send_head = max(head, h2)
+            # 2. the plan that is signed: maxBlock = max(N, newest head) + slack, deadline = signing time + slack
+            pr = self._build_plan(order, quote_block, send_head, gas_price, float(eth_usd), quote_usd)
+            if not pr.ok:
+                m.rej_plan[pr.reject_code] += 1
+                self._journal(oid, "rejected_plan", code=pr.reject_code, detail=pr.reject_detail[:200], stage="before_send")
+                return
+            plan = pr.plan
+            assert plan is not None
+            gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
+            # 3. gate: the FINAL calldata must still be profitable on `latest` (a dead opportunity would only burn gas)
             gate = self._simulate(pr.calldata, "latest", estimate=False)
             m.latest_gate_classes[gate.cls] += 1
             if gate.cls != OK_PROFIT:
                 m.skipped_dead_at_latest += 1
                 self._journal(oid, "skipped_dead_at_latest", cls=gate.cls, reason=gate.reason[:160], head=send_head)
+                return
+            # 4. window margin at signing time: enough blocks and seconds left for the tx to land (the head is read
+            #    once more, as late as possible: the gate call above took time)
+            try:
+                send_head = max(send_head, self.chain.block_number())
+            except ls.RpcError as exc:
+                m.rpc_errors += 1
+                m.rej_other["rpc_error_inputs"] += 1
+                self._journal(oid, "rpc_error_inputs", error=str(exc)[:200], stage="before_send_margin")
+                return
+            block_margin = int(plan.max_block_number) - send_head
+            deadline_margin = float(plan.deadline) - self.clock.utc_epoch()
+            m.block_margin.append(float(block_margin))
+            m.deadline_margin_s.append(deadline_margin)
+            if block_margin < cfg.min_block_margin or deadline_margin < cfg.min_deadline_margin_s:
+                m.skipped_window_margin += 1
+                self._journal(oid, "skipped_window_margin", block_margin=block_margin, deadline_margin_s=round(deadline_margin, 3),
+                              min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
                 return
         m.would_send += 1
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
@@ -1266,6 +1456,13 @@ class LiveRunner:
                 "skipped_rpc_budget": m.skipped_rpc_budget,
                 "skipped_head_lag": m.skipped_head_lag,
                 "skipped_dead_at_latest": m.skipped_dead_at_latest,
+                "skipped_window_margin": m.skipped_window_margin,
+            },
+            "window_margin": {
+                # measured at signing time in dry_sign / refuse / live: what maxBlock / deadline really leave
+                "block_margin": _dist(m.block_margin), "deadline_margin_s": _dist(m.deadline_margin_s),
+                "min_block_margin": self.cfg.min_block_margin, "min_deadline_margin_s": self.cfg.min_deadline_margin_s,
+                "skipped_window_margin": m.skipped_window_margin,
             },
             "latest_gate_classes": {k: m.latest_gate_classes.get(k, 0) for k in SIM_CLASSES},
             "simulation_classes": {k: m.sim_classes.get(k, 0) for k in SIM_CLASSES},
@@ -1291,7 +1488,7 @@ class LiveRunner:
                 "slack_blocks": self.plan_cfg.slack_blocks, "slack_seconds": self.plan_cfg.slack_seconds,
                 "gas_limit_est": self.plan_cfg.gas_limit_est, "gas_limit_multiplier": self.cfg.gas_limit_multiplier,
                 "max_head_wait_ms": self.cfg.max_head_wait_ms, "head_poll_ms": self.cfg.head_poll_ms,
-                "also_latest": self.cfg.also_latest,
+                "also_latest": self.cfg.also_latest, "max_spend_wei": self.cfg.max_spend_wei,
             },
             "gas_estimate": _dist(m.gas_estimates),
             "latency_ms": {
@@ -1309,6 +1506,8 @@ class LiveRunner:
             "eth_usd_start": self.eth_usd_start,
             "eth_usd_source": getattr(self, "eth_usd_source", None),
             "eoa_floor_skipped": self._eoa_floor_skipped,
+            "limits_file": str(self.cfg.limits_file), "limits_sha256": self.limits.source_sha256, "limits_approved": self.limits.approved,
+            "state_dir": str(self.state_root), "stage_state": (self._read_runner_state() or {}).get("stage") if self.cfg.mode == "live" else None,
             "executor": {"address": self.sim_to, "state_basis": "override" if self.override_mode else "deployed",
                          "runtime_sha256_pinned": self.pins.runtime_sha256, "build_info_sha256": self.pins.build_info_sha256},
         }
@@ -1392,14 +1591,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-orders", type=int, default=None, help="hard cap on orders (REQUIRED in --mode live)")
     p.add_argument("--max-runtime-s", type=float, default=None)
     p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="live: ABSOLUTE path (no ~) whose parent exists")
-    p.add_argument("--state-file", type=Path, default=None, help="LiveSubmitter state file: ABSOLUTE path, REQUIRED in --mode live")
+    p.add_argument("--state-dir", type=Path, default=None,
+                   help="Governor + ledger + submitter + runner state: ABSOLUTE path, REQUIRED in --mode live; the SAME dir for canary and window")
+    p.add_argument("--first-run", action="store_true", default=False,
+                   help="live: the state dir may only be created with this flag (the very first canary run); otherwise a missing state file is refused")
     p.add_argument("--conditional-ttl-s", type=int, default=None, help="live: send conditionally (timestampMax = now + N s)")
     p.add_argument("--read-rpc-url", default=ls.READ_RPC_URL, help="must be on the host allow-list (RH public RPC)")
     p.add_argument("--poll-interval-ms", type=float, default=20.0)
     p.add_argument("--gas-limit-multiplier", type=float, default=DEFAULT_GAS_LIMIT_MULTIPLIER)
     p.add_argument("--max-fee-multiplier", type=float, default=DEFAULT_MAX_FEE_MULTIPLIER)
     p.add_argument("--gas-limit-est", type=int, default=None, help="override the limits file's plan gas_limit_est")
-    p.add_argument("--max-spend-wei", type=int, default=ls.DEFAULT_MAX_SPEND_WEI)
+    p.add_argument("--max-spend-wei", type=int, default=DEFAULT_RUNNER_MAX_SPEND_WEI,
+                   help="session spend cap (default 1e15 wei); live: must not exceed the EOA balance at startup")
+    p.add_argument("--min-block-margin", type=int, default=MIN_BLOCK_MARGIN, help="pre-send: skip unless maxBlock - head >= this")
+    p.add_argument("--min-deadline-margin-s", type=float, default=MIN_DEADLINE_MARGIN_S, help="pre-send: skip unless deadline - now >= this")
     p.add_argument("--receipt-timeout-s", type=float, default=30.0)
     p.add_argument("--max-head-wait-ms", type=float, default=DEFAULT_MAX_HEAD_WAIT_MS,
                    help="wait at most this long for the public RPC head to reach the shadow quote block N; then skip (skipped_head_lag)")
@@ -1420,10 +1625,11 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         owner_address=args.owner_address, key_file=args.key_file, pool_whitelist_path=args.pool_whitelist,
         max_order_age_ms=args.max_order_age_ms, age_field=args.age_field, max_rpc_calls=args.max_rpc_calls,
         max_orders=args.max_orders, max_runtime_s=args.max_runtime_s, kill_file=args.kill_file,
-        state_file=args.state_file, conditional_ttl_s=args.conditional_ttl_s,
+        state_dir=args.state_dir, first_run=args.first_run, conditional_ttl_s=args.conditional_ttl_s,
         read_rpc_url=args.read_rpc_url, poll_interval_s=args.poll_interval_ms / 1000.0,
         gas_limit_multiplier=args.gas_limit_multiplier, max_fee_multiplier=args.max_fee_multiplier,
         gas_limit_est=args.gas_limit_est, max_spend_wei=args.max_spend_wei, receipt_timeout_s=args.receipt_timeout_s,
+        min_block_margin=args.min_block_margin, min_deadline_margin_s=args.min_deadline_margin_s,
         max_head_wait_ms=args.max_head_wait_ms, head_poll_ms=args.head_poll_ms, also_latest=args.also_latest,
         eth_usd_drift_max=args.eth_usd_drift_max,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,

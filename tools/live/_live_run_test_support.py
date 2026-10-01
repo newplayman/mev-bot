@@ -41,7 +41,7 @@ max_gas_wei_per_day = 10000000000000000
 max_loss_usd_per_day = 5.0
 max_consecutive_failures = 3
 total_stop_loss_usd = 20.0
-stop_loss_baseline_usd = 0.0
+stop_loss_baseline_usd = 27.0
 day_boundary_tz = "UTC"
 min_eoa_balance_wei = 500000000000000
 reservation_ttl_seconds = 120.0
@@ -57,8 +57,8 @@ max_orders_total = 20
 gas_limit_est = 700000
 gas_buffer = 1.5
 target_net_usd = 0.03
-slack_blocks = 5
-slack_seconds = 2
+slack_blocks = 25
+slack_seconds = 3
 allow_hooked_v4 = false
 allow_algebra = false
 """
@@ -121,6 +121,7 @@ class FakeNode:
         self.call_error: Optional[Dict[str, Any]] = None
         # scripted eth_blockNumber answers (consumed one per call; the last one repeats) -- a lagging public RPC
         self.block_seq: Optional[List[int]] = None
+        self.block_ts: Optional[int] = None  # latest block timestamp (None => the fixtures' NOW: no clock skew)
         # per-call override of the executeArb eth_call outcome: f(tx, block_param) -> JSON-RPC error object or None (ok)
         self.call_hook: Optional[Callable[[Dict[str, Any], Any], Optional[Dict[str, Any]]]] = None
         self.call_transport_error: Optional[str] = None
@@ -158,6 +159,8 @@ class FakeNode:
             if self.block_seq:
                 self.block = self.block_seq.pop(0) if len(self.block_seq) > 1 else self.block_seq[0]
             return self._ok(payload, hex(self.block))
+        if m == "eth_getBlockByNumber":
+            return self._ok(payload, {"number": hex(self.block), "timestamp": hex(int(NOW) if self.block_ts is None else self.block_ts)})
         if m == "eth_gasPrice":
             return self._ok(payload, hex(self.gas_price))
         if m == "eth_getBalance":
@@ -285,9 +288,11 @@ class Env:
         if mode == "live":
             base.update(
                 executor_address=EXECUTOR, max_orders=1, i_understand_this_sends_real_transactions=True,
-                governor_live_trading_config_flag=True, state_file=self.tmp / "substate" / "state.json",
+                governor_live_trading_config_flag=True, state_dir=self.tmp / "state",
             )
         base.update(over)
+        if mode == "live" and "first_run" not in over and base.get("state_dir") is not None:
+            base["first_run"] = not (Path(base["state_dir"]) / "runner_state.json").exists()  # the operator's first-ever run
         return RunnerConfig(**base)
 
     def patch_time(self) -> None:
@@ -318,6 +323,9 @@ class Env:
         else:
             env = over.pop("env", {})
             clock = self.clock
+        if mode == "live" and over.get("stage") == "window" and "state_dir" not in over \
+                and not (self.tmp / "state" / "runner_state.json").exists():
+            self.complete_canary()  # a window run is only legitimate on a state dir whose canary has been used up
         cfg = self.cfg(mode, env=env, **over)
         if node is None:
             node = FakeNode()
@@ -328,6 +336,18 @@ class Env:
         r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock)
         r.node = node  # type: ignore[attr-defined]
         return r
+
+    def complete_canary(self) -> None:
+        """Runs a REAL canary (one order, receipt booked) on this env's state dir, as the operator would before a window."""
+        node = FakeNode(estimate=600_000)
+        node.auto_receipt = True
+        send = FakeSend(node)
+        r = self.runner("live", node, send=send, stage="canary", max_orders=1, max_rpc_calls=500, out_dir=self.tmp / "canary_out",
+                        env=None)
+        r.startup()
+        r.process_order(make_order(idx=900, plan={"amountIn": 24_000_000}))
+        assert r.m.sent == 1 and r.m.settled, "the helper canary must complete"
+        r.submitter.close()
 
     def write_orders(self, *orders: Dict[str, Any]) -> None:
         append_orders(self.orders, *orders)

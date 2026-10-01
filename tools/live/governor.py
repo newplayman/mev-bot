@@ -949,6 +949,11 @@ class Governor:
             os.fsync(f.fileno())
 
     @_locked
+    def expire_stale_reservations(self) -> None:
+        """Public entry for the TTL expiry (the live runner runs it AFTER its startup reconcile, never before)."""
+        self._expire_stale_reservations()
+
+    @_locked
     def release_reservation(self, order_id: str) -> bool:
         """R20-LIVE-SIGN (additive): drop a reservation for an order that provably cost nothing (e.g. a
         conditional transaction the sequencer rejected before execution, or a runner pre-reservation whose

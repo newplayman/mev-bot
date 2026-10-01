@@ -453,7 +453,7 @@ def test_live_max_orders_is_a_hard_cap_and_nonce_advances(env):
 
 def test_live_requires_max_orders_stage_key_and_all_flags(env):
     for missing, field in (("--max-orders", "max_orders"), ("--stage", "stage"), ("--executor-address", "executor_address"),
-                           ("--key-file", "key_file"), ("--state-file", "state_file")):
+                           ("--key-file", "key_file"), ("--state-dir", "state_dir")):
         with pytest.raises(lr.ConfigError, match=missing):
             lr.LiveRunner(env.cfg("live", **{field: None}), read_transport=FakeNode())
     with pytest.raises(lr.ConfigError, match="i-understand"):
@@ -465,8 +465,8 @@ def test_live_requires_max_orders_stage_key_and_all_flags(env):
 
 
 def test_live_requires_absolute_state_and_kill_paths_real_clock_and_real_environ(env):
-    with pytest.raises(lr.ConfigError, match="state-file"):
-        lr.LiveRunner(env.cfg("live", state_file=Path("relative/state.json")), read_transport=FakeNode())
+    with pytest.raises(lr.ConfigError, match="state-dir"):
+        lr.LiveRunner(env.cfg("live", state_dir=Path("relative/state")), read_transport=FakeNode())
     with pytest.raises(lr.ConfigError, match="kill-file"):
         lr.LiveRunner(env.cfg("live", kill_file="~/rh/secrets/LIVE_STOP"), read_transport=FakeNode())
     with pytest.raises(lr.ConfigError, match="kill-file"):
@@ -480,7 +480,7 @@ def test_live_requires_absolute_state_and_kill_paths_real_clock_and_real_environ
     env.patch_time()
     r = lr.LiveRunner(env.cfg("live"), read_transport=FakeNode(), send_transport=FakeSend())
     assert type(r.clock) is ls.RealClock and r.submitter._sub._env is os.environ
-    assert r.submitter._sub.cfg.state_file == str(env.tmp / "substate" / "state.json")
+    assert r.submitter._sub.cfg.state_file == str(env.tmp / "state" / "submitter_state.json")
 
 
 def test_live_second_runner_on_the_same_state_file_is_refused_until_close(env):
@@ -948,7 +948,7 @@ def test_full_cycle_reserve_upgrade_receipt_outcome_with_the_real_governor(env):
     env.write_orders(make_order(idx=1))
     assert r.run() == lr.EXIT_OK and r.m.sent == 1 and r.m.settled["success"] == 1
     # at send time: ONE reservation (runner's, upgraded by the charge), keeping the runner's worst_loss_usd / target block
-    assert seen["orders_total"] == 1 and seen["worst_loss_usd"] > 0 and seen["target_block"] == L2_HEAD + 5
+    assert seen["orders_total"] == 1 and seen["worst_loss_usd"] > 0 and seen["target_block"] == L2_HEAD + 25
     worst_pre = 700_000 * math.ceil(GAS_PRICE * 2.0)
     assert seen["gas_wei_estimate"] >= worst_pre and seen["reserved"] == seen["gas_wei_estimate"]
     # after the receipt: booked once, reservation gone, daily books exact
@@ -1008,11 +1008,11 @@ def test_a_replayed_calldata_is_refused_and_its_prereservation_is_released(env):
     r, node, send = live(env, stage="window", max_orders=5)
     r.startup()
     r.process_order(make_order(idx=1))
-    assert r.m.sent == 1 and r.governor.state.orders_total == 1
+    assert r.m.sent == 1 and r.governor.state.orders_total == 2  # the helper canary's order + this one (cumulative)
     r.process_order(make_order(idx=2))  # byte-identical plan => identical calldata, different order id
     assert r.m.sent == 1 and r.m.rej_other["send_refused"] == 1 and len(send.payloads) == 1
     g = r.governor.state
-    assert g.pending_orders == {} and g.orders_total == 1 and g.daily_gas_wei_reserved == 0
+    assert g.pending_orders == {} and g.orders_total == 2 and g.daily_gas_wei_reserved == 0
     last = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
     assert last["outcome"] == "send_refused" and "already submitted" in last["reason"]
     assert r.ledger.get(last["order_id"])["state"] == "settled" and r.submitter.halted is None
@@ -1077,16 +1077,16 @@ def test_stop_signal_during_submit_leaves_a_booked_send_in_the_ledger_as_unresol
     assert r.governor.state.pending_orders  # the reservation stays until the receipt / TTL settles it
 
 
-def test_state_file_is_the_explicit_absolute_path_and_bound(env):
+def test_state_dir_is_the_explicit_absolute_path_and_the_submitter_state_is_bound(env):
     r, node, send = live(env)
     r.startup()
-    st = json.loads((env.tmp / "substate" / "state.json").read_text())
+    st = json.loads((env.tmp / "state" / "submitter_state.json").read_text())
     assert st["binding"]["address"] == env.signer_address and st["binding"]["chainId"] == 4663 and st["binding"]["executor"] == EXECUTOR
-    assert not (r.out_dir / "submitter" / "state.json").exists()
-    p = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t", "--state-file", "/abs/state.json",
-                                          "--conditional-ttl-s", "20"])
+    assert not (r.out_dir / "submitter" / "state.json").exists()  # reports (out-dir) and state (state-dir) are separate
+    p = lr.build_arg_parser().parse_args(["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t", "--state-dir", "/abs/state",
+                                          "--first-run", "--conditional-ttl-s", "20"])
     c = lr.config_from_args(p)
-    assert c.state_file == Path("/abs/state.json") and c.conditional_ttl_s == 20
+    assert c.state_dir == Path("/abs/state") and c.first_run is True and c.conditional_ttl_s == 20
 
 
 def test_runner_closes_the_submitter_lock_on_exit(env):
@@ -1095,7 +1095,7 @@ def test_runner_closes_the_submitter_lock_on_exit(env):
     from tools.live.live_submitter import LiveSubmitter  # noqa: F401
 
     env.write_orders()
-    r2 = env.runner("live", FakeNode(), send=FakeSend(), out_dir=env.tmp / "out_again")  # same state file: lock was released
+    r2 = env.runner("live", FakeNode(), send=FakeSend(), out_dir=env.tmp / "out_again")  # same state dir: lock was released
     r2.submitter.close()
 
 
@@ -1266,15 +1266,15 @@ def test_max_block_is_measured_from_max_of_quote_block_and_rpc_head(env):
     r.startup()
     r.process_order(lag_order())
     d = decode_execute_arb_calldata(exec_calls(node)[0]["params"][0]["data"])
-    assert d["maxBlockNumber"] == N0 + 5 != L2_HEAD + 5 and d["maxBlockNumber"] == N0 + r.plan_cfg.slack_blocks
-    assert d["deadline"] == int(NOW) + 2
+    assert d["maxBlockNumber"] == N0 + 25 != L2_HEAD + 25 and d["maxBlockNumber"] == N0 + r.plan_cfg.slack_blocks
+    assert d["deadline"] == int(NOW) + 3
     # head AHEAD of the quote block: base = head
     node2 = FakeNode()
     r2 = env.runner("simulate", node2, out_dir=env.tmp / "out2")
     r2.startup()
     r2.process_order(lag_order(n=L2_HEAD - 20))
     d2 = decode_execute_arb_calldata(exec_calls(node2)[0]["params"][0]["data"])
-    assert d2["maxBlockNumber"] == L2_HEAD + 5
+    assert d2["maxBlockNumber"] == L2_HEAD + 25
 
 
 def test_head_lag_distribution_and_plan_params_are_in_the_summary(env):
@@ -1288,7 +1288,7 @@ def test_head_lag_distribution_and_plan_params_are_in_the_summary(env):
     assert h["blocks_behind_quote_block"] == {"n": 5, "min": -1.0, "p50": 2.0, "p90": 6.0, "max": 6.0}
     assert h["n_behind"] == 4 and h["skipped_head_lag"] == 4 and h["wait_ms"]["n"] == 5
     pp = summary(r)["plan_params"]
-    assert pp["slack_blocks"] == 5 and pp["slack_seconds"] == 2 and pp["gas_limit_est"] == 700_000
+    assert pp["slack_blocks"] == 25 and pp["slack_seconds"] == 3 and pp["gas_limit_est"] == 700_000
     assert pp["max_head_wait_ms"] == 0 and pp["also_latest"] is True
 
 
@@ -1306,24 +1306,21 @@ def test_real_measured_gas_fits_the_700k_assumption_and_anything_above_it_is_ref
             assert signed and json.loads(signed[0].read_text())["gas_limit"] == math.ceil(est * r.cfg.gas_limit_multiplier)
 
 
-def test_live_rechecks_the_head_right_before_the_send(env):
-    # (a) the public RPC answers with an OLDER head right before the send and never recovers -> skipped, nothing reserved
+def test_live_rechecks_the_head_right_before_the_send_and_does_not_wait_again(env):
+    # the public RPC answers with an OLDER head right before the send: skipped at once (no second head wait), nothing reserved
     node = FakeNode(estimate=600_000)
     r, node, send = live(env, node, max_head_wait_ms=300.0)
     r.startup()
     node.block_seq = [L2_HEAD, L2_HEAD - 3]  # 1st read ok (N = L2_HEAD), the pre-send read regresses and stays there
+    before = node.methods().count("eth_blockNumber")
+    t0 = env.clock.monotonic()
     r.process_order(lag_order(n=L2_HEAD))
     assert r.m.skipped_head_lag == 1 and send.payloads == [] and r.governor.state.pending_orders == {}
     assert r.ledger.in_flight() == [] and r.m.sent == 0
+    assert node.methods().count("eth_blockNumber") - before == 2  # first read + the pre-send read: NO polling
+    assert env.clock.monotonic() == t0  # and no sleeping
     j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
-    assert j["outcome"] == "skipped_head_lag" and j["stage"] == "before_send"
-    # (b) it recovers within the wait -> the order is sent
-    node2 = FakeNode(estimate=600_000)
-    r2, node2, send2 = live(env, node2, out_dir=env.tmp / "out2", state_file=env.tmp / "substate2" / "state.json")
-    r2.startup()
-    node2.block_seq = [L2_HEAD, L2_HEAD - 3, L2_HEAD - 1, L2_HEAD]
-    r2.process_order(lag_order(n=L2_HEAD))
-    assert r2.m.skipped_head_lag == 0 and r2.m.sent == 1 and len(send2.payloads) == 1
+    assert j["outcome"] == "skipped_head_lag" and j["stage"] == "before_send" and j["wait_ms"] == 0.0
 
 
 def test_cli_exposes_the_head_wait_and_also_latest_switches():
@@ -1380,7 +1377,7 @@ def test_latest_gate_skips_a_dead_opportunity_in_dry_sign_refuse_and_live(env):
     # live: nothing reserved, nothing sent, and the order budget (canary: 1) is still there for the next order
     node = FakeNode(estimate=600_000)
     seen = dies_on_gate(node)
-    r, node, send = live(env, node, out_dir=env.tmp / "o_live", state_file=env.tmp / "st_live" / "state.json")
+    r, node, send = live(env, node, out_dir=env.tmp / "o_live", state_dir=env.tmp / "st_live")
     r.startup()
     r.process_order(make_order(idx=1))
     assert r.m.skipped_dead_at_latest == 1 and r.m.sent == 0 and send.payloads == []
@@ -1400,7 +1397,7 @@ def test_latest_gate_is_one_fresh_head_read_plus_one_latest_call_right_before_si
     assert seq == [
         ("eth_blockNumber", None), ("eth_gasPrice", None),
         ("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD)), ("eth_call", "latest"),  # N, N, informational
-        ("eth_blockNumber", None), ("eth_call", "latest"),  # the gate
+        ("eth_blockNumber", None), ("eth_call", "latest"), ("eth_blockNumber", None),  # the gate, then the margin head
     ]
     assert r.m.signed == 1 and r.m.skipped_dead_at_latest == 0
     # the gate is not run in simulate mode (nothing is signed there)
@@ -1452,9 +1449,9 @@ def test_calls_per_order_covers_what_a_gated_order_really_uses(env, mode, extra)
     receipt_allowance = lr.LIVE_RECEIPT_CALL_ALLOWANCE if mode == "live" else 0
     needed = r._calls_needed() - receipt_allowance
     # exact, so a gate call that is not budgeted (or a stale table) is caught:
-    # head, gas price, [balance], call@N, estimate@N, latest(info), head again, latest(gate), [submitter: head + nonce]
-    assert used == needed == {"dry_sign": 7, "refuse": 9, "live": 10}[mode]
-    assert lr.CALLS_PER_ORDER == {"simulate": 4, "dry_sign": 6, "refuse": 8, "live": 9}
+    # head, gas price, [balance], call@N, estimate@N, latest(info), head again, latest(gate), margin head, [submitter: head + nonce]
+    assert used == needed == {"dry_sign": 8, "refuse": 10, "live": 11}[mode]
+    assert lr.CALLS_PER_ORDER == {"simulate": 4, "dry_sign": 7, "refuse": 9, "live": 10}
 
 
 def test_plan_is_rebuilt_from_the_newest_head_and_time_after_the_head_wait(env):
@@ -1466,9 +1463,9 @@ def test_plan_is_rebuilt_from_the_newest_head_and_time_after_the_head_wait(env):
     r.process_order(lag_order())
     assert r.m.skipped_head_lag == 0
     d = decode_execute_arb_calldata(exec_calls(node)[0]["params"][0]["data"])
-    # first build would have been N + 5 / NOW + 2; the rebuild uses max(N, newest head) and the current time
-    assert d["maxBlockNumber"] == (L2_HEAD + 10) + 5 and d["maxBlockNumber"] != N0 + 5
-    assert d["deadline"] == int(NOW + 1.2) + 2 == int(NOW) + 3
+    # first build would have been N + 25 / NOW + 3; the rebuild uses max(N, newest head) and the current time
+    assert d["maxBlockNumber"] == (L2_HEAD + 10) + 25 and d["maxBlockNumber"] != N0 + 25
+    assert d["deadline"] == int(NOW + 1.2) + 3 == int(NOW) + 4
     # the Governor's target block follows the rebuilt plan too
     rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
     assert rec["head_at_sim"] == L2_HEAD + 10 and rec["wait_ms"] == 1200.0

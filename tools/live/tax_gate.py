@@ -102,3 +102,34 @@ def check_base_token_tax(
             if not v.ok and v.code == code:
                 return v
     return TaxVerdict(True)
+
+
+def zero_tax_tokens(
+    cache: Optional[Mapping[str, Any]], *, now_utc: datetime, ttl_seconds: float = DEFAULT_TTL_SECONDS, tolerance_bps: float = 0.0,
+) -> set:
+    """Lowercase token addresses the cache currently vouches for: at least one entry that is FRESH (age within the
+    ttl, never in the future), status OK with a numeric deficit within the tolerance, and NO fresh entry for that token
+    that measured a tax. (This seeds the signer's tokenBase whitelist; the per-order gate above stays the real filter.)"""
+    good: set = set()
+    bad: set = set()
+    for key, rec in ((cache or {}).get("tax_results") or {}).items():
+        if not isinstance(rec, Mapping) or not isinstance(key, str):
+            continue
+        token = key.split("|", 1)[0].lower()
+        raw_ts = rec.get("probed_at_utc")
+        try:
+            probed_at = datetime.fromisoformat(raw_ts) if raw_ts else None
+        except (TypeError, ValueError):
+            probed_at = None
+        if probed_at is None:
+            continue
+        if probed_at.tzinfo is None:
+            probed_at = probed_at.replace(tzinfo=timezone.utc)
+        age = (now_utc - probed_at).total_seconds()
+        if age < 0 or age > ttl_seconds:
+            continue
+        deficit = rec.get("deficit_bps")
+        if rec.get("status") != "OK" or not isinstance(deficit, (int, float)) or isinstance(deficit, bool):
+            continue
+        (good if abs(float(deficit)) <= tolerance_bps else bad).add(token)
+    return good - bad

@@ -9,6 +9,8 @@ plan_health do; a live runner must not). It never reads a key, never signs, neve
 """
 from __future__ import annotations
 
+import hashlib
+import math
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -40,6 +42,7 @@ class LiveLimits:
     plan: LivePlanConfig
     approved: bool
     source: Path
+    source_sha256: str = ""  # sha256 of the limits file bytes that were loaded (recorded in the runner summary)
 
 
 _TOKEN_DECIMALS = {"WETH": 18, "USDG": 6, "USDC": 6}
@@ -48,6 +51,45 @@ _GOVERNOR_REQUIRED = (
     "max_gas_wei_per_trade", "max_gas_wei_per_day", "max_loss_usd_per_day",
     "max_consecutive_failures", "total_stop_loss_usd", "stop_loss_baseline_usd", "min_eoa_balance_wei",
 )
+
+
+def _finite_positive(gov: Dict[str, Any], key: str, path: Path, problems: list, *, allow_zero: bool = False) -> None:
+    v = gov.get(key)
+    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and (v >= 0 if allow_zero else v > 0)
+    if not ok:
+        problems.append(f"{key} must be a finite number {'>= 0' if allow_zero else '> 0'} (got {v!r})")
+
+
+def _enforce_approved_limits(gov: Dict[str, Any], path: Path) -> None:
+    """The checks a file must pass to be used for a REAL run (allow_unapproved=False). The placeholders are free to
+    carry 0 / unset values (analysis, drills); an approved file must not: a zero baseline silently disables the
+    drawdown half of the stop-loss, a zero EOA floor disables the balance gate."""
+    problems: list = []
+    for key in ("max_loss_usd_per_day", "total_stop_loss_usd", "stop_loss_baseline_usd"):
+        _finite_positive(gov, key, path, problems)
+    if "max_borrow_usd_per_trade" in gov:
+        _finite_positive(gov, "max_borrow_usd_per_trade", path, problems)
+    if "inflight_worst_loss_usd_default" in gov:
+        _finite_positive(gov, "inflight_worst_loss_usd_default", path, problems, allow_zero=True)
+    if not (isinstance(gov.get("min_eoa_balance_wei"), int) and not isinstance(gov.get("min_eoa_balance_wei"), bool)
+            and gov["min_eoa_balance_wei"] > 0):
+        problems.append(f"min_eoa_balance_wei must be an int > 0 (got {gov.get('min_eoa_balance_wei')!r})")
+    try:
+        if not (float(gov["total_stop_loss_usd"]) <= float(gov["stop_loss_baseline_usd"])):
+            problems.append("total_stop_loss_usd must be <= stop_loss_baseline_usd (the stop-loss cannot exceed the funded equity)")
+    except (KeyError, TypeError, ValueError):
+        pass  # reported above
+    if problems:
+        raise LimitsError(f"{path} is marked approved but fails the approved-file checks: " + "; ".join(problems))
+
+
+def read_stage_cap(path: Path, stage: str) -> Optional[int]:
+    """`[stages.<stage>].max_orders_total` of a limits file (None when the file has no such stage). No validation."""
+    try:
+        raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+        return int(((raw.get("stages") or {}).get(stage) or {}).get("max_orders_total"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, TypeError, ValueError):
+        return None
 
 
 def load_live_limits(
@@ -74,9 +116,10 @@ def load_live_limits(
     `max_orders_total` becomes the Governor's total-orders cap; a file without stages has no cap."""
     path = Path(path)
     try:
-        with open(path, "rb") as f:
-            raw: Dict[str, Any] = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+        data = Path(path).read_bytes()
+        raw: Dict[str, Any] = tomllib.loads(data.decode("utf-8"))
+        source_sha256 = hashlib.sha256(data).hexdigest()
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise LimitsError(f"cannot read limits file {path}: {exc}") from exc
 
     approved = (raw.get("meta") or {}).get("approved_by_user") is True
@@ -87,6 +130,8 @@ def load_live_limits(
         )
 
     gov = raw.get("governor") or {}
+    if not allow_unapproved:
+        _enforce_approved_limits(gov, path)
     missing = [k for k in _GOVERNOR_REQUIRED if k not in gov]
     if missing:
         raise LimitsError(f"{path} [governor] is missing required key(s): {missing}")
@@ -157,9 +202,9 @@ def load_live_limits(
         gas_limit_est=int(plan.get("gas_limit_est", 700_000)),
         gas_buffer=float(plan.get("gas_buffer", 1.5)),
         target_net_usd=float(plan.get("target_net_usd", 0.03)),
-        slack_blocks=int(plan.get("slack_blocks", 5)),
-        slack_seconds=int(plan.get("slack_seconds", 2)),
+        slack_blocks=int(plan.get("slack_blocks", 25)),
+        slack_seconds=int(plan.get("slack_seconds", 3)),
         allow_hooked_v4=bool(plan.get("allow_hooked_v4", False)),
         allow_algebra=bool(plan.get("allow_algebra", False)),
     )
-    return LiveLimits(governor=governor_cfg, plan=plan_cfg, approved=approved, source=path)
+    return LiveLimits(governor=governor_cfg, plan=plan_cfg, approved=approved, source=path, source_sha256=source_sha256)

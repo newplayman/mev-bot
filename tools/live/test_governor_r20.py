@@ -273,11 +273,91 @@ def test_placeholder_loads_only_with_explicit_allow_and_never_enables_live_tradi
     assert limits.plan.allow_hooked_v4 is False and limits.plan.allow_algebra is False
 
 
+def _approved_text(**sets: str) -> str:
+    """The placeholder, marked approved, with a MEASURED baseline (the placeholder's 0.0 is not allowed once approved)."""
+    import re
+
+    text = DEFAULT_LIMITS_PATH.read_text(encoding="utf-8").replace("approved_by_user = false", "approved_by_user = true")
+    text = re.sub(r"(?m)^stop_loss_baseline_usd = .*$", "stop_loss_baseline_usd = 100.0", text)
+    for key, val in sets.items():
+        assert re.search(rf"(?m)^{key} = ", text), key
+        text = re.sub(rf"(?m)^{key} = .*$", f"{key} = {val}", text)
+    return text
+
+
 def test_approved_copy_loads_without_the_escape_hatch(tmp_path: Path):
     approved = tmp_path / "approved.toml"
-    approved.write_text(DEFAULT_LIMITS_PATH.read_text(encoding="utf-8").replace("approved_by_user = false", "approved_by_user = true"))
+    approved.write_text(_approved_text())
     limits = load_live_limits(approved, state_dir=tmp_path)
     assert limits.approved is True
+    import hashlib
+
+    assert limits.source_sha256 == hashlib.sha256(approved.read_bytes()).hexdigest()  # recorded in the runner summary
+
+
+def test_approved_file_values_reach_the_governor_unchanged_C08(tmp_path: Path):
+    """The baseline / floors / loss caps of an approved file are what the Governor gets (nothing is zeroed or scaled)."""
+    approved = tmp_path / "approved.toml"
+    approved.write_text(_approved_text(stop_loss_baseline_usd="77.5", total_stop_loss_usd="25.0", max_loss_usd_per_day="9.0"))
+    g = load_live_limits(approved, state_dir=tmp_path).governor
+    assert g.stop_loss_baseline_usd == 77.5 and g.total_stop_loss_usd == 25.0 and g.max_loss_usd_per_day == 9.0
+    assert g.min_eoa_balance_wei == 500000000000000 and g.max_consecutive_failures == 3
+
+
+@pytest.mark.parametrize("bad", ["1", '"yes"', '"true"', "2"])
+def test_only_a_literal_boolean_true_approves_C01(tmp_path: Path, bad: str):
+    p = tmp_path / "x.toml"
+    p.write_text(_approved_text().replace("approved_by_user = true", f"approved_by_user = {bad}"))
+    with pytest.raises(LimitsNotApproved):
+        load_live_limits(p, state_dir=tmp_path)
+    assert load_live_limits(p, state_dir=tmp_path, allow_unapproved=True).approved is False
+
+
+@pytest.mark.parametrize(
+    "sets,match",
+    [
+        ({"stop_loss_baseline_usd": "0.0"}, "stop_loss_baseline_usd"),
+        ({"stop_loss_baseline_usd": "-5.0"}, "stop_loss_baseline_usd"),
+        ({"stop_loss_baseline_usd": "inf"}, "stop_loss_baseline_usd"),
+        ({"stop_loss_baseline_usd": "nan"}, "stop_loss_baseline_usd"),
+        ({"min_eoa_balance_wei": "0"}, "min_eoa_balance_wei"),
+        ({"max_loss_usd_per_day": "0.0"}, "max_loss_usd_per_day"),
+        ({"max_loss_usd_per_day": "inf"}, "max_loss_usd_per_day"),
+        ({"max_loss_usd_per_day": "nan"}, "max_loss_usd_per_day"),
+        ({"total_stop_loss_usd": "0.0"}, "total_stop_loss_usd"),
+        ({"total_stop_loss_usd": "-1.0"}, "total_stop_loss_usd"),
+        ({"total_stop_loss_usd": "150.0"}, "total_stop_loss_usd must be <= stop_loss_baseline_usd"),
+    ],
+)
+def test_an_approved_file_must_pass_the_strict_checks(tmp_path: Path, sets, match):
+    p = tmp_path / "x.toml"
+    p.write_text(_approved_text(**sets))
+    with pytest.raises(LimitsError, match=match):
+        load_live_limits(p, state_dir=tmp_path)
+    # the same numbers are fine for analysis / drills (the placeholder itself carries a 0.0 baseline)
+    load_live_limits(p, state_dir=tmp_path, allow_unapproved=True)
+
+
+def test_total_stop_loss_equal_to_the_baseline_is_allowed(tmp_path: Path):
+    p = tmp_path / "x.toml"
+    p.write_text(_approved_text(total_stop_loss_usd="100.0"))
+    load_live_limits(p, state_dir=tmp_path)
+
+
+def test_usd_borrow_cap_must_be_finite_and_positive_in_an_approved_file(tmp_path: Path):
+    import re
+
+    base = DEFAULT_LIMITS_PATH.read_text(encoding="utf-8").replace("approved_by_user = false", "approved_by_user = true")
+    base = re.sub(r"(?m)^stop_loss_baseline_usd = .*$", "stop_loss_baseline_usd = 100.0", base)
+    base = re.sub(r"(?m)^max_borrow_wei_per_trade = .*$", "max_borrow_usd_per_trade = {v}", base)
+    for v in ("0.0", "inf", "nan", "-3.0"):
+        p = tmp_path / f"u{v}.toml"
+        p.write_text(base.replace("{v}", v))
+        with pytest.raises(LimitsError, match="max_borrow_usd_per_trade"):
+            load_live_limits(p, state_dir=tmp_path, eth_usd=2700.0)
+    ok = tmp_path / "ok.toml"
+    ok.write_text(base.replace("{v}", "300.0"))
+    load_live_limits(ok, state_dir=tmp_path, eth_usd=2700.0)
 
 
 def test_missing_required_limit_is_an_error_not_a_default(tmp_path: Path):
@@ -429,16 +509,16 @@ def test_evaluate_does_not_count_an_orders_own_reservation_against_itself(tmp_pa
 
 
 # --------------------------------------------------------------------------- R2 diagnosis: plan defaults
-def test_plan_defaults_gas_600k_and_slack_5_in_the_loader_and_in_both_shipped_files(tmp_path: Path):
+def test_plan_defaults_gas_700k_slack_25_blocks_3_seconds_in_the_loader_and_in_both_shipped_files(tmp_path: Path):
     import re
 
     conservative = DEFAULT_LIMITS_PATH.parent / "live_limits.conservative.toml"
     for path in (DEFAULT_LIMITS_PATH, conservative):
         p = load_live_limits(path, state_dir=tmp_path, allow_unapproved=True, eth_usd=2700.0, stage=("canary" if path != DEFAULT_LIMITS_PATH else None)).plan
-        assert p.gas_limit_est == 700_000 and p.slack_blocks == 5 and p.slack_seconds == 2, path
+        assert p.gas_limit_est == 700_000 and p.slack_blocks == 25 and p.slack_seconds == 3, path
     # a file that does not mention them gets the same defaults (the loader's own fallback, not the file's)
     text = re.sub(r"(?m)^(gas_limit_est|slack_blocks)\s*=.*\n", "", DEFAULT_LIMITS_PATH.read_text(encoding="utf-8"))
     bare = tmp_path / "bare.toml"
     bare.write_text(text)
     q = load_live_limits(bare, state_dir=tmp_path, allow_unapproved=True).plan
-    assert q.gas_limit_est == 700_000 and q.slack_blocks == 5 and q.slack_seconds == 2
+    assert q.gas_limit_est == 700_000 and q.slack_blocks == 25 and q.slack_seconds == 3

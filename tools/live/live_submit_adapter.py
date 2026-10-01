@@ -126,6 +126,14 @@ class SubmitAdapter:
         return self._sub.in_flight
 
     @property
+    def n_sent(self) -> int:
+        return int(self._sub.n_sent)
+
+    @property
+    def seen_order_ids(self) -> list:
+        return list(self._sub.seen_order_ids)
+
+    @property
     def state_path(self) -> str:
         return self._sub._state_path
 

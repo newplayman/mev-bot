@@ -214,20 +214,20 @@ def test_max_block_and_deadline_are_rederived_from_signing_time_head():
     order = make_order(detected_at_block=77_000_000)  # trigger block is long gone at signing time
     res = plan_for(order)
     assert res.ok
-    assert res.plan.max_block_number == L2_HEAD + 5
+    assert res.plan.max_block_number == L2_HEAD + 25
     assert res.plan.max_block_number != 77_000_000 + 2  # the legacy "trigger block + 2"
-    assert res.plan.deadline == NOW + 2
+    assert res.plan.deadline == NOW + 3
     decoded = decode_execute_arb_calldata(res.calldata)
-    assert decoded["maxBlockNumber"] == L2_HEAD + 5
-    assert decoded["deadline"] == NOW + 2
+    assert decoded["maxBlockNumber"] == L2_HEAD + 25
+    assert decoded["deadline"] == NOW + 3
     assert decoded["minProfit"] == res.min_profit_raw
 
 
-def test_defaults_gas_limit_est_600k_and_slack_5_blocks_2_seconds():
-    # R2 diagnosis: real estimateGas 384k-535k -> 600,000; the public RPC head lags 2-6 blocks -> 5 blocks of slack
+def test_defaults_gas_limit_est_700k_slack_25_blocks_3_seconds():
+    # R2 rerun: estimateGas max 685k -> 700,000; final review: 25 blocks / 3 s of window slack
     d = LivePlanConfig()
     assert d.gas_limit_est == 700_000
-    assert d.slack_blocks == 5 and d.slack_seconds == 2
+    assert d.slack_blocks == 25 and d.slack_seconds == 3
 
 
 def test_slack_is_configurable():

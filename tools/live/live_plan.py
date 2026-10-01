@@ -88,10 +88,11 @@ ZERO_ADDRESS = "0x" + "0" * 40
 DEFAULT_GAS_LIMIT_EST = 700_000
 DEFAULT_GAS_BUFFER = 1.5
 DEFAULT_TARGET_NET_USD = 0.03  # same threshold as the registered --min-net-profit-usd
-# maxBlockNumber = max(quote block N, public-RPC head) + slack. The public RH RPC lags the sequencer by several
-# blocks (R2 diagnosis: 2-6), so a maxBlock derived from its head can already be expired when the tx lands; 5.
-DEFAULT_SLACK_BLOCKS = 5
-DEFAULT_SLACK_SECONDS = 2
+# maxBlockNumber = max(quote block N, newest public-RPC head) + slack. The public RH RPC lags the sequencer by
+# several blocks (R2 diagnosis: 2-6) and the tx still has to reach the sequencer: 25 blocks of slack (the runner
+# refuses to sign with less than 10 left). deadline = signing time + 3 s (the runner needs >= 1.5 s left).
+DEFAULT_SLACK_BLOCKS = 25
+DEFAULT_SLACK_SECONDS = 3
 
 
 def default_token_decimals() -> Dict[str, int]:

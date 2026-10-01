@@ -86,6 +86,14 @@ class ChainReader:
     def block_number(self) -> int:
         return _hex_int(self.reader.call("eth_blockNumber"))
 
+    def latest_block_timestamp(self) -> int:
+        """Unix timestamp of the latest block (header only: eth_getBlockByNumber('latest', false))."""
+        blk = self.reader.call("eth_getBlockByNumber", ["latest", False])
+        ts = blk.get("timestamp") if isinstance(blk, dict) else None
+        if not isinstance(ts, str):
+            raise RpcError("malformed block (no timestamp)", kind="malformed")
+        return _hex_int(ts)
+
     def gas_price(self) -> int:
         return _hex_int(self.reader.call("eth_gasPrice"))
 

@@ -1691,3 +1691,15 @@ def test_receipt_poll_asks_for_the_in_flight_hash(tmp_path, monkeypatch):
     r.read.post = rec
     r.sub.poll_receipt(timeout_seconds=0)
     assert seen == [[res.tx_hash]]
+
+
+def test_current_block_is_the_max_of_the_submitters_own_read_and_the_callers(tmp_path, monkeypatch):
+    """A load-balanced RPC may answer older than the caller's earlier read: the signer's maxBlock window must be
+    checked against the HIGHER of the two."""
+    r = Rig(tmp_path, monkeypatch)  # the submitter's own read says BLOCK
+    with pytest.raises(SignRefused, match="maxBlockNumber"):
+        r.submit(current_block=BLOCK + 10**6)  # the caller saw a (much) newer head: the window check must use it
+    assert_nothing_charged(r)
+    d = sub(tmp_path, "lower")
+    r2 = Rig(d, monkeypatch)
+    assert r2.submit(current_block=BLOCK - 5).sent is True  # a caller value below the own read changes nothing

@@ -59,7 +59,7 @@ def test_shadow_slack_is_two_and_new_plans_use_the_configured_slack(records):
     report = plan_health.analyze(records, gas_limit_ests=[1_000_000], cfg_base=_cfg(), unbounded_caps=True, tax_now_unix=TAX_NOW)
     assert report["shadow_maxblock_slack_dist"] == {"2": 60}
     new = report["new_basis_by_gas_limit_est"]["1000000"]
-    assert set(new["new_plan_maxblock_slack_dist"]) <= {"5"}
+    assert set(new["new_plan_maxblock_slack_dist"]) <= {"25"}
 
 
 def test_reject_reasons_are_exhaustive_and_consistent(records):

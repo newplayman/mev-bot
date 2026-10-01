@@ -130,6 +130,7 @@ READ_ONLY_METHODS = frozenset(
         "eth_estimateGas",
         "eth_call",
         "eth_getCode",  # R20-LIVE-RUN: startup self-check (runtime code hash of the deployed executor)
+        "eth_getBlockByNumber",  # R20-LIVE-RUN: startup clock-skew check (latest block timestamp vs the local clock)
     }
 )
 
@@ -914,10 +915,13 @@ class LiveSubmitter:
         self._check_kill("before signing")
         if self.reader is not None:
             try:
-                current_block = _hex_int(self._read("eth_blockNumber"))
+                own_head = _hex_int(self._read("eth_blockNumber"))
             except RpcError as ex:
                 self._halt("read_error")
                 raise SubmitterHalted(f"read failed: {ex}") from None
+            # the head the signer's maxBlockNumber window is checked against: never BELOW what the caller already saw
+            # (a load-balanced RPC may answer with an older head than the caller's earlier read)
+            current_block = own_head if current_block is None else max(own_head, current_block)
         if current_block is None:
             raise SendRefused("current_block is required when no read endpoint is available")
         signed = self.signer.sign_execute_arb(
