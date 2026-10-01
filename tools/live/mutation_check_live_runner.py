@@ -37,6 +37,7 @@ TESTS = [
     "tools/live/test_live_runner.py", "tools/live/test_deploy_executor.py", "tools/live/test_executor_admin.py",
     "tools/live/test_live_submitter.py", "tools/live/test_executor_signer.py",
     "tools/live/test_live_plan.py", "tools/live/test_verify_arbplan_calldata.py", "tools/live/test_governor_r20.py",
+    "tools/live/test_live_runner_review.py",
 ]
 
 # (id, file, old text (must occur exactly once), new text, description)
