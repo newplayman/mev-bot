@@ -254,6 +254,9 @@ class RpcRateLimiter:
         self._wait_samples = {p: collections.deque(maxlen=_WAIT_SAMPLES_MAX) for p in RPC_PRIORITIES}
         self._dropped = {p: 0 for p in RPC_PRIORITIES}
         self._s429 = {p: 0 for p in RPC_PRIORITIES}
+        # R20-S8: per-thread accumulated blocking wait (seconds) since reset_thread_wait(); observation only
+        # (lets a quote worker report how long ONE quote waited in the limiter). Never read by acquire().
+        self._tls_wait = threading.local()
 
     # -- internals (call with self._lock held) -------------------------------
     def _refill(self, now: float) -> None:
@@ -314,7 +317,16 @@ class RpcRateLimiter:
             self._sleep(wait)
         with self._lock:
             self._record(priority, wait)
+        self._tls_wait.s = getattr(self._tls_wait, "s", 0.0) + wait  # R20-S8
         return True
+
+    def reset_thread_wait(self) -> None:
+        """R20-S8: zero the calling thread's accumulated wait."""
+        self._tls_wait.s = 0.0
+
+    def thread_wait_ms(self) -> float:
+        """R20-S8: the calling thread's accumulated blocking wait (ms) since reset_thread_wait()."""
+        return getattr(self._tls_wait, "s", 0.0) * 1000.0
 
     def _acquire_bootstrap(self) -> bool:
         start = self._time()
@@ -568,6 +580,18 @@ class JsonRpcHttpClient:
         if self._rate_limiter is None:
             return {"enabled": False}
         return self._rate_limiter.stats()
+
+    def reset_thread_rate_limit_wait(self) -> None:
+        """R20-S8: zero the calling thread's accumulated rate-limiter wait (no-op without a limiter)."""
+        if self._rate_limiter is not None:
+            self._rate_limiter.reset_thread_wait()
+
+    def thread_rate_limit_wait_ms(self) -> Optional[float]:
+        """R20-S8: the calling thread's accumulated rate-limiter wait (ms) since the last reset; None when this
+        client has no limiter (wait unknowable)."""
+        if self._rate_limiter is None:
+            return None
+        return self._rate_limiter.thread_wait_ms()
 
     def call_raw(self, method: str, params: list, priority: str = PRIORITY_QUOTE, block: bool = True) -> dict:
         guard_rpc_method(method)

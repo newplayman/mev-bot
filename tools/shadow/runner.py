@@ -168,7 +168,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cu-budget", type=int, required=True, help="Hard cap on eth_call quoting requests.")
     p.add_argument("--disk-budget-mb", type=float, default=1024.0)
     p.add_argument("--min-pool-usd-volume", type=float, default=1000.0)
-    p.add_argument("--min-net-profit-usd", type=float, default=0.0)
+    p.add_argument("--min-net-profit-usd", type=float, default=0.0,
+                    help="R20-S8: a quote whose est_net is below this writes NO order (it is not a planned execution). "
+                         "S5 onward this is a PRE-REGISTERED strategy parameter (0.03); written to run_summary.json "
+                         "(top level + local_prescreen.config) and read back by gate_check / daily_report / "
+                         "analyze_local_audit as their default threshold. Default 0.0.")
+    p.add_argument("--skip-hooked-signals", action="store_true",
+                    help="R20-S8: skip (right after judge_pair, before signals_detected) every signal whose pool pair "
+                         "includes a hooked V4 pool (bucket contains 'v4h'): no queue, no quote, no order, no "
+                         "dropped_signals line; counted in stats.signals_skipped_hooked[_by_type]. Hooked pools stay on "
+                         "the watchlist (pricing reference / local state). Implies --s8-observability. Default off.")
+    p.add_argument("--eth-price-exclude-hooked", action="store_true",
+                    help="R20-S8: never take the ETH/USD price reference from a hooked V4 pool (hooks != 0). Changes "
+                         "eth_price_usd whenever a hooked pool would have been the freshest reference, hence opt-in. "
+                         "Default off.")
+    p.add_argument("--s8-observability", action="store_true",
+                    help="R20-S8: write the extra observability fields (order is_hooked_cheap/is_hooked_expensive/"
+                         "rate_limit_wait_ms; stats quotes_attempted_by_type / quotes_below_min_net_profit; run_summary "
+                         "top-level min_net_profit_usd). Implied by --skip-hooked-signals. Default off (the default "
+                         "output shape is byte-identical to pre-S8).")
     p.add_argument("--submit-latency-ms", type=float, default=SUBMIT_LATENCY_MS_OHIO_DEFAULT,
                     help=(
                         "Assumed wall-clock delay between quote completion and our tx's submission, used only to "
@@ -625,6 +643,8 @@ def main() -> None:
     stats_snapshot_path = (args.out.parent / "stats_snapshots.jsonl") if args.stats_snapshot_interval_seconds > 0 else None
     config = PipelineConfig(
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
+        skip_hooked_signals=args.skip_hooked_signals, eth_price_exclude_hooked=args.eth_price_exclude_hooked,
+        observability_s8=args.s8_observability,  # R20-S8
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,

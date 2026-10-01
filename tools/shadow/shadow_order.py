@@ -267,6 +267,15 @@ class ShadowOrder:
     # drops it to keep the on-disk/wire JSON shape byte-identical.
     local_prescreen_decision: str = ""
 
+    # R20-S8 observability (only set under --s8-observability / --skip-hooked-signals; None = not emitted and all
+    # three keys are dropped from the JSON line, so default runs keep their on-disk shape byte-for-byte):
+    # is_hooked_cheap / is_hooked_expensive: that leg is a hooked V4 pool (hooks != 0, the "v4h" bucket label);
+    # rate_limit_wait_ms: how long THIS order's quote request waited in the RPC rate limiter (null when unmeasurable:
+    # no limiter, local quoting, ...).
+    is_hooked_cheap: Optional[bool] = None
+    is_hooked_expensive: Optional[bool] = None
+    rate_limit_wait_ms: Optional[float] = None
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see
@@ -297,6 +306,11 @@ class ShadowOrder:
             # R20-LPON: off/audit mode and pre-change orders keep their JSON
             # shape byte-for-byte (no prescreen decision recorded).
             payload.pop("local_prescreen_decision", None)
+        if payload.get("is_hooked_cheap") is None:
+            # R20-S8: observability off -> pre-S8 JSON shape byte-for-byte. When on, is_hooked_* are always bool and
+            # rate_limit_wait_ms is written even when null.
+            for key in ("is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"):
+                payload.pop(key, None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 

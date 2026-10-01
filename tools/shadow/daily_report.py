@@ -49,6 +49,7 @@ from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, load_run_data, compute_sensitivity, check_direction_stable,
     trigger_cluster_key, scheduler_info, filter_run_data_by_scheduler, SCHEDULER_COMPARABILITY_NOTE,
     extract_prescreen_mode, prescreen_info, filter_run_data_by_prescreen, PRESCREEN_COMPARABILITY_NOTE,
+    resolve_min_net_profit, filter_run_data_by_min_net, render_min_net_profit_lines,  # R20-S8
 )
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
 from tools.radar_full_scanner import AMOUNT_GRID_USDG  # noqa: E402
@@ -316,12 +317,20 @@ def build_report(
     pool_registry: Optional[Path] = None,
     _scheduler_filter: Optional[str] = None,
     _prescreen_filter: Optional[str] = None,
+    min_net_profit_usd: Optional[float] = None,
 ) -> Dict[str, Any]:
     run_data = load_run_data(run_dir)
 
     run_summary_path = run_dir / "run_summary.json"
     run_summary = json.loads(run_summary_path.read_text(encoding="utf-8")) if run_summary_path.exists() else None
     stats = (run_summary or {}).get("stats", {})
+    # R20-S8: min-net-profit threshold (explicit arg > run_summary.json > none). Only orders with
+    # est_net >= threshold count as "planned execution" in every population below (valid-sample ratio included).
+    thr_info = resolve_min_net_profit(run_summary if isinstance(run_summary, dict) else None, min_net_profit_usd)
+    run_data = filter_run_data_by_min_net(run_data, thr_info["threshold_usd"])
+    _thr_report = (dict(thr_info, **{k: v for k, v in (run_data.get("min_net_profit_filter") or {}).items()
+                                     if k != "threshold_usd"})
+                   if (thr_info["threshold_usd"] is not None or thr_info["warning"]) else None)
 
     # R20-QSCHED: never pool quote-scheduler modes. One run = one scheduler, so
     # a mixed directory (e.g. orders from a fifo and a priority run) gets a
@@ -329,7 +338,8 @@ def build_report(
     sched_info = scheduler_info(run_data, (run_summary or {}).get("quote_scheduler") or stats.get("quote_scheduler"))
     if _scheduler_filter is None and sched_info["mixed"]:
         by_scheduler = {
-            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m, _prescreen_filter=_prescreen_filter)
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=m, _prescreen_filter=_prescreen_filter,
+                            min_net_profit_usd=min_net_profit_usd)
             for m in sorted(sched_info["order_counts"])
         }
         return {
@@ -350,7 +360,8 @@ def build_report(
     p_info = prescreen_info(run_data, run_summary_prescreen_mode)
     if _prescreen_filter is None and p_info["mixed"]:
         by_prescreen = {
-            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=_scheduler_filter, _prescreen_filter=m)
+            m: build_report(run_dir, submit_latencies_ms, pool_registry, _scheduler_filter=_scheduler_filter, _prescreen_filter=m,
+                            min_net_profit_usd=min_net_profit_usd)
             for m in sorted(p_info["population_counts"])
         }
         return {
@@ -627,6 +638,7 @@ def build_report(
         "run_summary_available": run_summary is not None,
         "quote_scheduler": sched_info,
         "local_prescreen": p_info,
+        **({"min_net_profit": _thr_report} if _thr_report is not None else {}),  # R20-S8
         # R20: additive-only -- surfaced straight from run_summary.json
         # (None if that file is missing/older-schema, never fabricated).
         # shutdown_reason: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT"
@@ -840,6 +852,13 @@ def render_markdown(report: Dict[str, Any]) -> str:
     ]
     if skipped:
         lines.append(f"- skipped_non_order_files: {', '.join(skipped)}")
+    mnp = report.get("min_net_profit")
+    if mnp:  # R20-S8
+        lines += render_min_net_profit_lines(
+            mnp, {"threshold_usd": mnp.get("threshold_usd"), "orders_before": mnp.get("orders_before"),
+                  "orders_after": mnp.get("orders_after"),
+                  "orders_excluded_below_threshold": mnp.get("orders_excluded_below_threshold")}
+            if mnp.get("orders_before") is not None else None)
     lines += [
         "",
         "## Headline: valid samples (per dispatch §4 -- NOT raw order count)",
@@ -1075,9 +1094,16 @@ def main() -> None:
     p.add_argument("--pool-registry", type=Path, default=None, help="Optional pool registry JSON to filter V4 hook risk")
     p.add_argument("--out-json", type=Path, default=None, help="Defaults to <run-dir>/daily_report.json")
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to <run-dir>/daily_report.md")
+    p.add_argument("--min-net-profit-usd", type=float, default=None,
+                   help="R20-S8: only orders with est_net >= this count as planned executions. Default: the value the "
+                        "run registered in run_summary.json (none -> no filter). An explicit value wins; a disagreement "
+                        "with run_summary is reported as a warning.")
     args = p.parse_args()
 
-    report = build_report(args.run_dir, pool_registry=args.pool_registry)
+    report = build_report(args.run_dir, pool_registry=args.pool_registry, min_net_profit_usd=args.min_net_profit_usd)
+    _w = (report.get("min_net_profit") or {}).get("warning")
+    if _w:
+        print(f"[R20-S8] WARNING: {_w}")
     skipped = report.get("files", {}).get("skipped_non_order_files") or []
     if skipped:
         print(f"[R20-DISCOVER] skipped non-order files: {skipped}")

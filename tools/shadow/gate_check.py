@@ -65,6 +65,7 @@ if str(ROOT) not in sys.path:
 from tools.shadow.sensitivity import (  # noqa: E402
     DEFAULT_SUBMIT_LATENCIES_MS, check_direction_stable, load_run_data, rejudge_verdict, trigger_cluster_key,
     SCHEDULER_COMPARABILITY_NOTE, PRESCREEN_COMPARABILITY_NOTE, prescreen_population,
+    load_run_summary, resolve_min_net_profit, filter_run_data_by_min_net, render_min_net_profit_lines,  # R20-S8
 )
 from tools.shadow.daily_report import build_report, classify_order_size_grid, is_valid_sample  # noqa: E402
 from tools.rh_radar_rollup import classify_order_hooks, load_pool_registry  # noqa: E402
@@ -412,8 +413,14 @@ def build_session_report(
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
     cost_multiplier: float = 1.0,
+    min_net_profit_usd: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
+    R20-S8: `min_net_profit_usd` (explicit) > the threshold the run registered in run_summary.json > none (legacy,
+    no filter). Only orders with est_net >= threshold are "planned executions" in the valid-sample ratio, G2-STRICT and
+    every other population (the G2-STRICT / is_valid_sample definitions themselves are unchanged); a CLI value that
+    disagrees with run_summary.json is reported under result["min_net_profit"]["warning"].
+
     Loads and evaluates ONE session directory. Never raises -- any failure
     (missing directory, unreadable/corrupt file, exception anywhere in the
     zero-RPC load path) is captured and reported as an INCOMPLETE session
@@ -424,9 +431,15 @@ def build_session_report(
     if not session_dir.is_dir():
         result["incomplete_reason"] = f"session directory does not exist: {session_dir}"
         return result
+    thr_info = resolve_min_net_profit(load_run_summary(session_dir), min_net_profit_usd)  # R20-S8
+    result["min_net_profit"] = thr_info
     try:
-        report = build_report(session_dir, submit_latencies_ms, pool_registry=pool_registry)
-        run_data = load_run_data(session_dir)
+        report = build_report(session_dir, submit_latencies_ms, pool_registry=pool_registry,
+                              min_net_profit_usd=thr_info["threshold_usd"])
+        run_data = filter_run_data_by_min_net(load_run_data(session_dir), thr_info["threshold_usd"])
+        if run_data.get("min_net_profit_filter"):
+            result["min_net_profit"] = dict(thr_info, **{k: v for k, v in run_data["min_net_profit_filter"].items()
+                                                         if k != "threshold_usd"})
     except Exception as exc:  # noqa: BLE001 -- one bad session must never crash the whole multi-session run
         result["incomplete_reason"] = f"failed to load/parse session data: {exc!r}"
         return result
@@ -1259,8 +1272,23 @@ def build_gate_report(
     submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     pool_registry: Optional[Path] = None,
     cost_multiplier: float = 1.0,
+    min_net_profit_usd: Optional[float] = None,
 ) -> Dict[str, Any]:
-    sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry, cost_multiplier=cost_multiplier) for d in session_dirs]
+    sessions = [build_session_report(d, submit_latencies_ms, pool_registry=pool_registry, cost_multiplier=cost_multiplier,
+                                     min_net_profit_usd=min_net_profit_usd) for d in session_dirs]
+    # R20-S8: threshold consistency alarms (CLI vs run_summary per session; sessions registered with different values).
+    warnings: List[str] = []
+    for s_ in sessions:
+        w = (s_.get("min_net_profit") or {}).get("warning")
+        if w:
+            warnings.append(f"{s_.get('session_dir')}: {w}")
+    used_thr = sorted({float(s_["min_net_profit"]["threshold_usd"]) for s_ in sessions
+                       if (s_.get("min_net_profit") or {}).get("threshold_usd") is not None})
+    if len(used_thr) > 1:
+        warnings.append(f"sessions are judged under DIFFERENT min_net_profit_usd thresholds {used_thr}; the pooled "
+                        f"G2-STRICT/valid-sample numbers mix populations")
+    if any((s_.get("min_net_profit") or {}).get("threshold_usd") is None for s_ in sessions) and used_thr:
+        warnings.append("some sessions have no registered min_net_profit_usd while others do (mixed filtered/unfiltered)")
     # R20-QSCHED & R20-LPON: gates are judged only over sessions of ONE quote_scheduler
     # mode and ONE local_prescreen mode. A mixed session, or complete sessions of
     # different modes, makes gates 1-3 UNKNOWN (never pooled, never "best mode wins").
@@ -1301,6 +1329,10 @@ def build_gate_report(
     lp_modes = sorted({s["local_prescreen_mode"] for s in sessions if s.get("complete") and s.get("local_prescreen_mode")})
     rep["local_prescreen_modes"] = lp_modes
     rep["local_prescreen_gate_block"] = prescreen_block
+    rep["min_net_profit_warnings"] = warnings  # R20-S8
+    rep["min_net_profit_usd_by_session"] = {
+        str(s_.get("session_dir")): (s_.get("min_net_profit") or {}).get("threshold_usd") for s_ in sessions
+    }
     return rep
 
 
@@ -1355,6 +1387,21 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"- 口径说明: {SCHEDULER_COMPARABILITY_NOTE}",
         f"- local_prescreen（完整会话）: {report.get('local_prescreen_modes') or 'n/a'}",
         f"- 口径说明: {PRESCREEN_COMPARABILITY_NOTE}",
+    ]
+    # R20-S8: min-net-profit threshold per session (pre-registered note / post-hoc note / mismatch alarm)
+    for s_ in report["sessions"]:
+        mnp = s_.get("min_net_profit")
+        if not mnp:
+            continue
+        flt = ({"threshold_usd": mnp.get("threshold_usd"), "orders_before": mnp.get("orders_before"),
+                "orders_after": mnp.get("orders_after"),
+                "orders_excluded_below_threshold": mnp.get("orders_excluded_below_threshold")}
+               if mnp.get("orders_before") is not None else None)
+        lines.append(f"- 会话 `{s_.get('session_dir')}`:")
+        lines += ["  " + ln for ln in render_min_net_profit_lines(mnp, flt)]
+    for w in report.get("min_net_profit_warnings") or []:
+        lines.append(f"- **WARNING (R20-S8 阈值一致性)**: {w}")
+    lines += [
         "",
     ]
     if report.get("quote_scheduler_gate_block"):
@@ -1561,11 +1608,18 @@ def main() -> None:
                     help="A shadow-session output directory. May be given multiple times.")
     p.add_argument("--pool-registry", type=Path, default=None, help="Optional pool registry JSON to filter V4 hook risk")
     p.add_argument("--g2-cost-multiplier", type=float, default=1.0, help="G2-STRICT cost multiplier applied to gas_cost_usd (default 1.0)")
+    p.add_argument("--min-net-profit-usd", type=float, default=None,
+                   help="R20-S8: only orders with est_net >= this count as planned executions. Default: the value each "
+                        "session registered in run_summary.json (none -> no filter). An explicit value wins; a "
+                        "disagreement with run_summary is reported as a warning.")
     p.add_argument("--out-json", type=Path, default=None, help="Defaults to gate_check.json in the first session dir")
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to gate_check.md in the first session dir")
     args = p.parse_args()
 
-    report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry, cost_multiplier=args.g2_cost_multiplier)
+    report = build_gate_report(args.session_dirs, pool_registry=args.pool_registry, cost_multiplier=args.g2_cost_multiplier,
+                               min_net_profit_usd=args.min_net_profit_usd)
+    for w in report.get("min_net_profit_warnings") or []:
+        print(f"[R20-S8] WARNING: {w}")
     for s in report.get("sessions", []):
         skipped = s.get("daily_report", {}).get("files", {}).get("skipped_non_order_files") or []
         if skipped:

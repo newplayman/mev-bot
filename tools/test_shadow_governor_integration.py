@@ -278,6 +278,8 @@ def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
         {f.name for f in dataclasses.fields(ShadowOrder)}
         - governor_fields_added_by_r19_gov
         - {"quote_queue_wait_ms", "local_prescreen_decision"}
+        # R20-S8: omitted from the JSON line unless S8 observability is on
+        - {"is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"}
     )
 
     pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)

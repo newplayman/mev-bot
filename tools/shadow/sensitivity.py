@@ -269,6 +269,109 @@ def load_run_data(run_dir: Path) -> Dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# R20-S8: the min-net-profit threshold (--min-net-profit-usd) as a PRE-REGISTERED strategy parameter.
+#
+# What the pipeline does with it (pipeline.py _finalize_quote_result): a quote whose est_net_profit_usd is below the
+# threshold writes NO ShadowOrder at all -- so every order in a shadow_orders.jsonl already satisfies
+# est_net >= threshold of THAT run, and "planned execution" == "an order exists". The offline reports (daily_report /
+# gate_check / sensitivity) had no idea what the threshold was: re-reading a run's orders under a DIFFERENT threshold
+# (e.g. a counterfactual 0.03 on a threshold-0 run) was possible only by hand, and a mismatch went unnoticed. The
+# helpers below make it explicit: the threshold is read from run_summary.json (written by the runner), an explicit CLI
+# value wins, a disagreement between the two is surfaced as a warning, and only orders with est_net >= threshold are
+# counted as "planned execution" in every population (valid-sample ratio, G2-STRICT, sensitivity tallies). The G2-STRICT
+# and is_valid_sample definitions themselves are untouched.
+# ---------------------------------------------------------------------------
+def load_run_summary(run_dir: Path) -> Optional[Dict[str, Any]]:
+    """run_summary.json of a session directory (None when absent / unreadable / not an object)."""
+    rs = Path(run_dir) / "run_summary.json"
+    if not rs.exists():
+        return None
+    try:
+        data = json.loads(rs.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _as_float(v: Any) -> Optional[float]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v)
+
+
+def run_summary_min_net_profit(run_summary: Optional[Dict[str, Any]]) -> Optional[float]:
+    """The threshold the run itself registered: run_summary top-level `min_net_profit_usd`, else
+    local_prescreen.config.min_net_profit_usd; None for runs that never wrote one (pre-S8, or S8 off + threshold 0)."""
+    if not run_summary:
+        return None
+    v = _as_float(run_summary.get("min_net_profit_usd"))
+    if v is not None:
+        return v
+    cfg = ((run_summary.get("local_prescreen") or {}).get("config") or {})
+    return _as_float(cfg.get("min_net_profit_usd")) if isinstance(cfg, dict) else None
+
+
+_THR_TOL = 1e-12
+
+
+def resolve_min_net_profit(run_summary: Optional[Dict[str, Any]], cli_value: Optional[float] = None) -> Dict[str, Any]:
+    """Threshold used by the offline reports. Precedence: explicit CLI value > run_summary > None (no filtering, the
+    legacy behaviour). `mismatch` is True when BOTH are known and differ (alarm text in `warning`)."""
+    rs_val = run_summary_min_net_profit(run_summary)
+    cli = None if cli_value is None else float(cli_value)
+    if cli is not None:
+        thr, source = cli, "cli"
+    elif rs_val is not None:
+        thr, source = rs_val, "run_summary"
+    else:
+        thr, source = None, "none"
+    mismatch = cli is not None and rs_val is not None and abs(cli - rs_val) > _THR_TOL
+    warning = None
+    if mismatch:
+        warning = (
+            f"min_net_profit_usd MISMATCH: CLI ${cli:g} vs run_summary.json ${rs_val:g} (the value this run was "
+            f"actually executed with); the CLI value is used. " + (
+                "Orders below the run's own threshold were never written, so a CLI value lower than the run's "
+                "cannot add them back." if cli < rs_val else
+                "The extra cut is applied offline to an already-written order set: a post-hoc counterfactual, not a "
+                "pre-registered parameter."))
+    if thr is None:
+        note = "未登记最小净利阈值（run_summary 无该字段且未传 --min-net-profit-usd）：不做阈值过滤（旧口径）。"
+    elif source == "run_summary" or (rs_val is not None and not mismatch):
+        note = f"阈值 ${thr:g} 为事先登记（run_summary.json 记录的会话运行阈值" + ("，CLI 传参与之一致" if source == "cli" else "") + "）。"
+    else:
+        note = (f"阈值 ${thr:g} 来自 CLI，" + ("run_summary 登记值为 $%g" % rs_val if rs_val is not None else "run_summary 无登记值")
+                + "：事后口径（反事实），不是事先登记的策略参数。")
+    return {
+        "threshold_usd": thr, "source": source, "cli_value": cli, "run_summary_value": rs_val,
+        "mismatch": mismatch, "warning": warning, "note": note,
+    }
+
+
+def filter_run_data_by_min_net(run_data: Dict[str, Any], threshold_usd: Optional[float]) -> Dict[str, Any]:
+    """Sub-view of run_data holding only the orders with est_net_profit_usd >= threshold_usd ("planned execution").
+    threshold None -> run_data unchanged (same object). Records what was excluded under `min_net_profit_filter`."""
+    if threshold_usd is None:
+        return run_data
+
+    def _keep(o: Dict[str, Any]) -> bool:
+        return float(o.get("est_net_profit_usd") or 0.0) >= threshold_usd
+
+    joined = [(o, c) for o, c in run_data["joined"] if _keep(o)]
+    out = dict(run_data)
+    out["orders"] = [o for o in run_data["orders"] if _keep(o)]
+    out["joined"] = joined
+    out["unmatched_orders"] = sum(1 for _o, c in joined if c is None)
+    out["min_net_profit_filter"] = {
+        "threshold_usd": threshold_usd,
+        "orders_before": len(run_data["orders"]),
+        "orders_after": len(out["orders"]),
+        "orders_excluded_below_threshold": len(run_data["orders"]) - len(out["orders"]),
+    }
+    return out
+
+
 def rejudge_verdict(
     order: Dict[str, Any], closing: Optional[Dict[str, Any]],
     block_time_table: BlockLocalTimeTable, submit_latency_ms: float,
@@ -846,12 +949,16 @@ def run_sensitivity(
     run_dir: Path, submit_latencies_ms: Tuple[float, ...] = DEFAULT_SUBMIT_LATENCIES_MS,
     run_summary_mode: Optional[str] = None,
     run_summary_prescreen_mode: Optional[str] = None,
+    min_net_profit_usd: Optional[float] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """R20-QSCHED & R20-LPON: when orders of more than one quote_scheduler or
     local_prescreen are present the results are computed PER MODE ("by_scheduler" /
     "by_local_prescreen") and the pooled submit_latency_ms_results is left empty
     -- modes are never merged."""
     run_data = load_run_data(run_dir)
+    # R20-S8: min-net-profit threshold (CLI > run_summary.json > none); only orders >= threshold are "planned execution".
+    thr_info = resolve_min_net_profit(load_run_summary(run_dir), min_net_profit_usd)
+    run_data = filter_run_data_by_min_net(run_data, thr_info["threshold_usd"])
     rs_data = None
     if run_summary_mode is None or run_summary_prescreen_mode is None:
         rs = run_dir / "run_summary.json"
@@ -877,6 +984,9 @@ def run_sensitivity(
         "quote_scheduler": info,
         "local_prescreen": p_info,
     }
+    if thr_info["threshold_usd"] is not None or thr_info["warning"]:
+        report["min_net_profit"] = dict(thr_info, **{k: v for k, v in (run_data.get("min_net_profit_filter") or {}).items()
+                                                      if k != "threshold_usd"})
     from tools.shadow.gate_check import evaluate_gate2_strict_for_run
     if info["mixed"] and p_info["mixed"]:
         # R20-LPON-FIX: both dimensions mixed -> one section per (scheduler, prescreen population) combination
@@ -960,7 +1070,33 @@ def run_sensitivity(
     return report, run_data
 
 
+def render_min_net_profit_lines(thr: Optional[Dict[str, Any]], flt: Optional[Dict[str, Any]] = None) -> List[str]:
+    """R20-S8: markdown lines describing the min-net-profit threshold (shared by sensitivity / daily_report /
+    gate_check). `thr` is resolve_min_net_profit()'s dict, `flt` the filter record (orders excluded)."""
+    if not thr:
+        return []
+    lines = [f"- **最小净利阈值 (min_net_profit_usd)**: "
+             + (f"${thr['threshold_usd']:g}" if thr.get("threshold_usd") is not None else "未登记")
+             + f"（来源: {thr.get('source')}）。{thr.get('note') or ''}"]
+    if flt:
+        lines.append(f"- 阈值过滤: 仅 est_net >= ${flt.get('threshold_usd'):g} 的订单计入\"计划执行\"；"
+                     f"{flt.get('orders_before')} 单 -> {flt.get('orders_after')} 单"
+                     f"（排除 {flt.get('orders_excluded_below_threshold')} 单）。G2-STRICT / 有效样本定义不变。")
+    if thr.get("warning"):
+        lines.append(f"- **WARNING (R20-S8)**: {thr['warning']}")
+    return lines
+
+
 def render_markdown_for_report(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
+    md = _render_markdown_for_report_inner(run_dir, run_data, report)
+    lines = render_min_net_profit_lines(report.get("min_net_profit"), run_data.get("min_net_profit_filter"))
+    if not lines:
+        return md
+    head, sep, rest = md.partition("\n\n")  # keep the "# Sensitivity report" title line first
+    return head + "\n\n" + "\n".join(lines) + ("\n\n" + rest if sep else "")
+
+
+def _render_markdown_for_report_inner(run_dir: Path, run_data: Dict[str, Any], report: Dict[str, Any]) -> str:
     info = report.get("quote_scheduler") or {}
     p_info = report.get("local_prescreen") or {}
     if info.get("mixed") and p_info.get("mixed"):
@@ -1011,10 +1147,16 @@ def main() -> None:
     p.add_argument("--out-md", type=Path, default=None, help="Defaults to <run-dir>/sensitivity.md")
     p.add_argument("--submit-latency-ms", type=float, action="append", default=None,
                     help="May be given multiple times; defaults to 12,30,60,100,250.")
+    p.add_argument("--min-net-profit-usd", type=float, default=None,
+                    help="R20-S8: only orders with est_net >= this count as planned executions. Default: the value "
+                         "the run registered in run_summary.json (none -> no filter). An explicit value wins; a "
+                         "disagreement with run_summary is reported as a warning.")
     args = p.parse_args()
 
     latencies = tuple(args.submit_latency_ms) if args.submit_latency_ms else DEFAULT_SUBMIT_LATENCIES_MS
-    report, run_data = run_sensitivity(args.run_dir, latencies)
+    report, run_data = run_sensitivity(args.run_dir, latencies, min_net_profit_usd=args.min_net_profit_usd)
+    if (report.get("min_net_profit") or {}).get("warning"):
+        print(f"[R20-S8] WARNING: {report['min_net_profit']['warning']}")
     skipped = run_data.get("files", {}).get("skipped_non_order_files") or []
     if skipped:
         print(f"[R20-DISCOVER] skipped non-order files: {skipped}")

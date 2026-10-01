@@ -616,6 +616,16 @@ def _fmt(v: Optional[float], spec: str) -> str:
     return "N/A" if v is None else format(v, spec)
 
 
+def _min_net_registration_lines(reg: Optional[Dict[str, Any]]) -> List[str]:
+    """R20-S8: markdown lines for the threshold registration note / mismatch alarm."""
+    if not reg:
+        return []
+    out = [f"- **阈值登记 (R20-S8)**: {reg.get('note')}"]
+    if reg.get("warning"):
+        out.append(f"- **WARNING (R20-S8)**: {reg['warning']}")
+    return out
+
+
 def render_markdown_report(report_data: Dict[str, Any]) -> str:
     """Renders formatted markdown report from analysis data."""
     lines: List[str] = [
@@ -628,6 +638,7 @@ def render_markdown_report(report_data: Dict[str, Any]) -> str:
         " (margin = max(m_abs, m_bps/1e4 x size_usd))",
         f"- **净利判定阈值**: `min_net_profit_usd` = ${report_data['min_net_profit_usd']:.4f}；"
         "本地不可信(local_ok=false)一律按放行计",
+    ] + _min_net_registration_lines(report_data.get("min_net_profit_registration")) + [
         "",
         f"- **判定规则 (R20-LPON-FIX2)**: 每行的放行/丢弃就是 `local_quote.prescreen_decide` 对该行给出的决策 "
         f"(同一函数、同一参数；hooked 策略 = `{report_data.get('hooked_policy', 'pass')}`，"
@@ -827,6 +838,19 @@ def _read_async_quoting(path: Path) -> Optional[bool]:
     return v if isinstance(v, bool) else None
 
 
+def _resolve_min_net_profit_for_audit(run_summary_path: Path, cli_value: Optional[float]) -> Dict[str, Any]:
+    """R20-S8: threshold = explicit CLI value > run_summary.json's registered value > None (-> 0.0). Mismatch between
+    the two is returned as `warning` (the CLI value is used)."""
+    from tools.shadow.sensitivity import resolve_min_net_profit
+    rs = None
+    try:
+        data = json.loads(Path(run_summary_path).read_text(encoding="utf-8"))
+        rs = data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        rs = None
+    return resolve_min_net_profit(rs, cli_value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Analyze local_audit.jsonl and evaluate readiness gates.")
     parser.add_argument("audit_file", type=Path, nargs="?", default=Path("local_audit.jsonl"),
@@ -836,8 +860,11 @@ def main() -> int:
                              "default, pass the SAME value the on session uses (default: 0.02)")
     parser.add_argument("--m-bps", type=float, default=5.0,
                         help="Additive margin bps value; default 5.0 = the on-mode default (default: 5.0)")
-    parser.add_argument("--min-net-profit-usd", type=float, default=0.0,
-                        help="Baseline min net profit USD threshold (default: 0.0); use the on session's value")
+    parser.add_argument("--min-net-profit-usd", type=float, default=None,
+                        help="Baseline min net profit USD threshold. R20-S8: default = the value the session registered "
+                             "in its run_summary.json (top-level min_net_profit_usd / local_prescreen.config), else 0.0. "
+                             "An explicit value wins; a disagreement with run_summary is reported as a warning "
+                             "(use the on session's value)")
     parser.add_argument("--hooked-policy", choices=["pass", "drop"], default="pass",
                         help="R20-LPON-FIX2: hooked-V4 policy of the on session being predicted (--prescreen-hooked-v4). "
                              "With 'pass' (default) V4_HOOKS_NONZERO rows are NOT counted as dropped in G6/G3.")
@@ -863,18 +890,23 @@ def main() -> int:
 
     try:
         variants = None if args.unsupported_v3_config is False else load_unsupported_v3_variants(args.unsupported_v3_config)
-        async_q = _read_async_quoting(args.run_summary or (args.audit_file.parent / "run_summary.json"))
+        rs_path = args.run_summary or (args.audit_file.parent / "run_summary.json")
+        async_q = _read_async_quoting(rs_path)
+        thr_info = _resolve_min_net_profit_for_audit(rs_path, args.min_net_profit_usd)
+        if thr_info["warning"]:
+            sys.stderr.write(f"[R20-S8] WARNING: {thr_info['warning']}\n")
         report_data = parse_audit_file(
             file_path=args.audit_file,
             m_abs=args.m_abs,
             m_bps=args.m_bps,
-            min_net_profit_usd=args.min_net_profit_usd,
+            min_net_profit_usd=thr_info["threshold_usd"] if thr_info["threshold_usd"] is not None else 0.0,
             total_signals=args.total_signals,
             unsupported_v3=variants,
             hooked_policy=args.hooked_policy,
             max_window_age_s=args.max_window_age_s,
             async_quoting=async_q,
         )
+        report_data["min_net_profit_registration"] = thr_info  # R20-S8
     except Exception as e:
         sys.stderr.write(f"Error parsing audit file {args.audit_file}: {e}\n")
         return 1

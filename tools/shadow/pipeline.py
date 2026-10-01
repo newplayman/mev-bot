@@ -676,6 +676,20 @@ class PipelineConfig:
     # (UNTRUSTED:WINDOW_STALE). 0 = no limit.
     prescreen_max_window_age_s: float = 0.0
 
+    # R20-S8 (all default off = byte-for-byte the pre-S8 behaviour, orders/stats/summary unchanged):
+    # skip_hooked_signals: a signal with a hooked-V4 leg (pool-type bucket contains "v4h") is skipped right after
+    #   judge_pair and BEFORE signals_detected is counted (counted in signals_skipped_hooked[_by_type] instead). No
+    #   queue entry, no order, no dropped_signals line. The hooked pool stays in the watchlist (pricing / local state).
+    skip_hooked_signals: bool = False
+    # eth_price_exclude_hooked: the ETH/USD price reference pool is chosen only among WETH/stable pools whose hooks
+    #   field is zero/unknown (a hooked V4 pool may be the freshest one and would otherwise win -- S4r: 29 orders).
+    #   Changes eth_price_usd (so est_net) whenever a hooked pool was the freshest reference, hence opt-in.
+    eth_price_exclude_hooked: bool = False
+    # observability_s8: write the S8 observability fields (order is_hooked_cheap/is_hooked_expensive/
+    #   rate_limit_wait_ms, stats quotes_attempted_by_type, run_summary top-level min_net_profit_usd). Implied by
+    #   skip_hooked_signals (the S5 configuration).
+    observability_s8: bool = False
+
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
     # thread pool. Default False -- BYTE-FOR-BYTE unchanged synchronous
@@ -1185,6 +1199,17 @@ class PipelineStats:
     signals_dropped_local_prescreen_by_type: Dict[str, int] = field(default_factory=dict)
     signals_dropped_local_prescreen_by_reason: Dict[str, int] = field(default_factory=dict)
     signals_dropped_local_prescreen_by_hour: Dict[str, int] = field(default_factory=dict)
+    # R20-S8: emitted ONLY when the matching switch is on (see stats_summary(); popped otherwise so the default
+    # summary/snapshot shape is byte-identical).
+    #   --skip-hooked-signals: signals skipped after judge_pair because a leg is hooked V4 (never in
+    #   signals_detected); by pool-type bucket, e.g. {"v3/v4h": n, "v4/v4h": m}.
+    signals_skipped_hooked: int = 0
+    signals_skipped_hooked_by_type: Dict[str, int] = field(default_factory=dict)
+    #   S8 observability: eth_call quotes actually sent (locally rate-limit-dropped ones excluded, same rule as the RU
+    #   meter), by pool-type bucket. quotes_attempted itself is unchanged (it only counts the sync path).
+    quotes_attempted_by_type: Dict[str, int] = field(default_factory=dict)
+    #   quotes that came back ok and priced but whose est_net < min_net_profit_usd: no order is written for them.
+    quotes_below_min_net_profit: int = 0
 
 
 class BlockLocalTimeTable:
@@ -1407,6 +1432,10 @@ class _QuoteJob:
     # priority scheduler (0 under fifo). Only touched inside
     # _PriorityQuoteQueue.offer under its lock, i.e. before a worker can own it.
     coalesced_count: int = 0
+    # R20-S8: this job's own wait in the RPC rate limiter (ms), measured on the WORKER thread around its
+    # quote_signal call (only when observability is on; None = unknown / no limiter). Read by the caller thread
+    # in pump_quote_results after the queue hand-off.
+    rate_limit_wait_ms: Optional[float] = None
     # R20-LPAUDIT: local prescreen estimate carried to pump_quote_results for audit logging
     local_prescreen_data: Optional[Dict[str, Any]] = None
     # R20-LPON-FIX (on mode): the pass decision (decision, reason) of this job and whether it is already in the
@@ -1602,6 +1631,9 @@ class SignalPipeline:
         # R20-LPAUDIT / R20-LPON: local prescreen modes ("off" | "audit" | "on")
         self._audit_mode = config.local_prescreen == "audit"
         self._on_mode = config.local_prescreen == "on"
+        # R20-S8: observability fields (order is_hooked_*/rate_limit_wait_ms, quotes_attempted_by_type, ...) are only
+        # emitted when asked for, or implied by --skip-hooked-signals (the S5 configuration).
+        self._obs_s8 = bool(config.observability_s8 or config.skip_hooked_signals)
         self._prescreen_rng = random.Random(config.prescreen_seed)
         self.local_state_store: Optional[LocalStateStore] = (
             LocalStateStore(
@@ -1699,6 +1731,20 @@ class SignalPipeline:
             and (USDG_ADDR in (normalize_token_addr(meta.get("token0", "")), normalize_token_addr(meta.get("token1", "")))
                  or USDC_ADDR in (normalize_token_addr(meta.get("token0", "")), normalize_token_addr(meta.get("token1", ""))))
         ]
+        # R20-S8 (--eth-price-exclude-hooked): never read the ETH/USD price from a hooked V4 pool (hooks != 0). If
+        # EVERY WETH/stable pool on the watchlist is hooked the list is kept as-is (a hooked reference is still better
+        # than no price at all: every net-profit calculation would fail with MISSING_ETH_PRICE) and a warning is logged.
+        if config.eth_price_exclude_hooked:
+            _non_hooked_refs = [
+                key for key in self._weth_stable_pools
+                if not (watchlist[key].get("is_v4") and _hooks_field_is_hook_risk(watchlist[key]))
+            ]
+            if _non_hooked_refs or not self._weth_stable_pools:
+                self._weth_stable_pools = _non_hooked_refs
+            else:
+                logger.warning(
+                    "R20-S8: --eth-price-exclude-hooked: every WETH/stable pricing-reference pool is hooked V4; "
+                    "keeping them (no non-hooked ETH price source on the watchlist)")
         # Seeded to "now" (not None) so the FIRST refresh only fires after a
         # full interval has elapsed -- a short-lived run (including nearly
         # every existing unit test, which runs in milliseconds) sees ZERO
@@ -1978,6 +2024,13 @@ class SignalPipeline:
             stats_dict.pop("signals_dropped_local_prescreen_by_type", None)
             stats_dict.pop("signals_dropped_local_prescreen_by_reason", None)
             stats_dict.pop("signals_dropped_local_prescreen_by_hour", None)
+        # R20-S8: keep the pre-S8 PipelineStats shape unless the corresponding switch is on.
+        if not self.config.skip_hooked_signals:
+            stats_dict.pop("signals_skipped_hooked", None)
+            stats_dict.pop("signals_skipped_hooked_by_type", None)
+        if not self._obs_s8:
+            stats_dict.pop("quotes_attempted_by_type", None)
+            stats_dict.pop("quotes_below_min_net_profit", None)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
@@ -1994,6 +2047,11 @@ class SignalPipeline:
             "open_closing_watches_at_write_time": len(self.closing_watches),
             "tax_cache_missing_or_empty": self.stats.tax_cache_missing_or_empty,
         }
+        if self._obs_s8 or self.config.min_net_profit_usd > 0:
+            # R20-S8: the pre-registered trading threshold; gate_check / daily_report / sensitivity /
+            # analyze_local_audit read it back as their default. Absent (not written) under the default
+            # configuration so the default summary is byte-identical.
+            summary["min_net_profit_usd"] = self.config.min_net_profit_usd
         if self._audit_mode or self._on_mode:
             try:
                 summary["local_prescreen"] = self._local_prescreen_summary()
@@ -3328,8 +3386,18 @@ class SignalPipeline:
         signal = judge_pair(**kwargs)
         if signal is None:
             return None
-        self.stats.signals_detected += 1
         st_bucket = self._signal_pool_type_bucket(signal, meta_cheap=meta_a, meta_expensive=meta_b)
+        # R20-S8 (--skip-hooked-signals, default off): a signal with a hooked-V4 leg is neither counted as detected,
+        # queued, quoted nor written anywhere (no order, no dropped_signals line); only counted here, by pool-type
+        # bucket. The hooked pool itself stays on the watchlist (its state still updates: pricing reference etc.).
+        # Caller thread only, like every other stats mutation.
+        if self.config.skip_hooked_signals and "v4h" in st_bucket.split("/"):
+            self.stats.signals_skipped_hooked += 1
+            self.stats.signals_skipped_hooked_by_type[st_bucket] = (
+                self.stats.signals_skipped_hooked_by_type.get(st_bucket, 0) + 1
+            )
+            return None
+        self.stats.signals_detected += 1
         self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
         # R19-RU: mark (and count) a signal detected while market refs were
         # still unknown -- see PipelineStats.signals_warmup's docstring. Set
@@ -3683,6 +3751,8 @@ class SignalPipeline:
                 self._count_prescreen_pass(*prescreen_pass)  # R20-LPON-FIX: sync path = queued by definition
             self.stats.quotes_attempted += 1
             quote_started_at = time.time()
+            if self._obs_s8:
+                self._rl_wait_reset()  # R20-S8: observation only
             quote = quote_signal(
                 client=self.client, signal=signal,
                 pool_meta_cheap=meta_cheap, pool_meta_expensive=meta_expensive,
@@ -3691,9 +3761,13 @@ class SignalPipeline:
                 block_number=signal.block_number, block_ref_mode=self.config.quote_block_ref_mode,
                 flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
             )
+            if self._obs_s8:
+                record_extra["rate_limit_wait_ms"] = self._rl_wait_read()
             if not _quote_dropped_locally(quote):  # R20-RPS: dropped locally = never sent
                 self.stats.cu_used += est_cu
                 self._record_ru("eth_call")
+                if self._obs_s8:
+                    self._count_quote_attempt_by_type(signal, meta_cheap, meta_expensive)
             lag_at_quote_raw = self._compute_lag_raw(signal.block_number)
             lag_blocks_at_quote = None if lag_at_quote_raw is None else max(0, lag_at_quote_raw)
             if self._local_audit_writer is not None:
@@ -3719,6 +3793,24 @@ class SignalPipeline:
             quote_started_at_utc=quote_started_at, record_extra=record_extra,
             lag_at_signal_raw=lag_at_signal_raw, lag_at_quote_raw=lag_at_quote_raw,
         )
+
+    def _s8_order_fields(
+        self, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any], record_extra: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """R20-S8: the extra ShadowOrder fields; empty (=> ShadowOrder defaults, which to_json_line drops) unless S8
+        observability is on. rate_limit_wait_ms is None when it could not be measured (local quoting, no limiter)."""
+        if not self._obs_s8:
+            return {}
+        return {
+            "is_hooked_cheap": pool_venue_label(meta_cheap) == "v4h",
+            "is_hooked_expensive": pool_venue_label(meta_expensive) == "v4h",
+            "rate_limit_wait_ms": record_extra.get("rate_limit_wait_ms"),
+        }
+
+    def _count_quote_attempt_by_type(self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any]) -> None:
+        """R20-S8 (caller thread only): one eth_call quote actually sent for this signal, by pool-type bucket."""
+        b = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.quotes_attempted_by_type[b] = self.stats.quotes_attempted_by_type.get(b, 0) + 1
 
     def _compute_lag_raw(self, block_number: int) -> Optional[int]:
         """R20-S3FIX: the original, UNCLAMPED lag = feed_head - block_number
@@ -4068,6 +4160,8 @@ class SignalPipeline:
                 self._quote_results.put(("STALE", job, lag_at_dequeue))
                 continue
             job.quote_started_at_utc = time.time()
+            if self._obs_s8:
+                self._rl_wait_reset()  # R20-S8: observation only
             try:
                 quote = quote_signal(
                     client=self.client, signal=job.signal,
@@ -4079,7 +4173,30 @@ class SignalPipeline:
                 )
             except Exception as e:  # a worker thread must never crash silently or take the process down
                 quote = QuoteResult(ok=False, reason=f"ETH_CALL_FAILED:QUOTE_WORKER_EXCEPTION_{type(e).__name__}")
+            if self._obs_s8:
+                job.rate_limit_wait_ms = self._rl_wait_read()  # R20-S8: set before the hand-off below
             self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
+
+    def _rl_wait_reset(self) -> None:
+        """R20-S8: zero this thread's accumulated rate-limiter wait (no-op for clients without a limiter)."""
+        fn = getattr(self.client, "reset_thread_rate_limit_wait", None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001 -- observation only
+                pass
+
+    def _rl_wait_read(self) -> Optional[float]:
+        """R20-S8: this thread's accumulated rate-limiter wait in ms since the last reset; None when the client has
+        no limiter / cannot tell."""
+        fn = getattr(self.client, "thread_rate_limit_wait_ms", None)
+        if not callable(fn):
+            return None
+        try:
+            v = fn()
+        except Exception:  # noqa: BLE001 -- observation only
+            return None
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
     def _prescreen_estimate(
         self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any],
@@ -4208,6 +4325,8 @@ class SignalPipeline:
             "async_quoting": self.config.async_quoting,
             "quote_scheduler": self.config.quote_scheduler,
             "prescreen_max_window_age_s": self.config.prescreen_max_window_age_s,
+            # R20-S8: the pre-registered trading threshold (also run_summary top level when S8 is on)
+            "min_net_profit_usd": self.config.min_net_profit_usd,
             # R20-LQ2
             "unsupported_v3_variants": (
                 None if self.config.unsupported_v3_variants is None else {
@@ -4518,6 +4637,10 @@ class SignalPipeline:
             if not _quote_dropped_locally(quote):  # R20-RPS: dropped locally = never sent
                 self.stats.cu_used += job.est_cu
                 self._record_ru("eth_call")
+                if self._obs_s8:
+                    self._count_quote_attempt_by_type(job.signal, job.meta_cheap, job.meta_expensive)
+            if self._obs_s8:
+                job.record_extra["rate_limit_wait_ms"] = job.rate_limit_wait_ms
             if self._local_audit_writer is not None:
                 self._write_local_audit_row(job=job, quote=quote)
             order = self._finalize_quote_result(
@@ -4611,6 +4734,10 @@ class SignalPipeline:
             tax_cost_usd=tax_cost_usd, median_gas_used=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
         )
         if not net.ok or net.net_profit_usd < self.config.min_net_profit_usd:
+            # R20-S8: a priced quote below the pre-registered threshold (min_net_profit_usd) writes NO order -- it is
+            # not a "planned execution". Counted (S8 observability only) so reports can show how many were cut.
+            if net.ok and self._obs_s8:
+                self.stats.quotes_below_min_net_profit += 1
             return None
 
         # Nit (PR #60 review): reuse the fee_bps _try_signal already
@@ -4761,6 +4888,8 @@ class SignalPipeline:
             quote_scheduler=self.config.quote_scheduler,
             coalesced_count=record_extra.get("coalesced_count", 0),
             local_prescreen_decision=record_extra.get("local_prescreen_decision", ""),
+            # R20-S8 observability (None = not emitted, see ShadowOrder.to_json_line)
+            **self._s8_order_fields(meta_cheap, meta_expensive, record_extra),
         )
         # R19-GOV (audit finding M3): evaluated BEFORE the order is written
         # (previously this ran after -- purely cosmetic, since nothing ever
