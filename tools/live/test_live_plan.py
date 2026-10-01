@@ -124,6 +124,7 @@ def cfg(**over: Any) -> LivePlanConfig:
     base: Dict[str, Any] = dict(
         max_amount_in_by_asset={USDG_ADDR: 50_000_000, WETH_ADDR: 20_000_000_000_000_000},
         tax_cache=full_tax_cache(),
+        gas_limit_est=1_000_000,  # the formula tests below are worked with 1,000,000 gas; the real default is pinned in test_defaults_*
     )
     base.update(over)
     return LivePlanConfig(**base)
@@ -213,13 +214,20 @@ def test_max_block_and_deadline_are_rederived_from_signing_time_head():
     order = make_order(detected_at_block=77_000_000)  # trigger block is long gone at signing time
     res = plan_for(order)
     assert res.ok
-    assert res.plan.max_block_number == L2_HEAD + 3
+    assert res.plan.max_block_number == L2_HEAD + 5
     assert res.plan.max_block_number != 77_000_000 + 2  # the legacy "trigger block + 2"
     assert res.plan.deadline == NOW + 2
     decoded = decode_execute_arb_calldata(res.calldata)
-    assert decoded["maxBlockNumber"] == L2_HEAD + 3
+    assert decoded["maxBlockNumber"] == L2_HEAD + 5
     assert decoded["deadline"] == NOW + 2
     assert decoded["minProfit"] == res.min_profit_raw
+
+
+def test_defaults_gas_limit_est_600k_and_slack_5_blocks_2_seconds():
+    # R2 diagnosis: real estimateGas 384k-535k -> 600,000; the public RPC head lags 2-6 blocks -> 5 blocks of slack
+    d = LivePlanConfig()
+    assert d.gas_limit_est == 600_000
+    assert d.slack_blocks == 5 and d.slack_seconds == 2
 
 
 def test_slack_is_configurable():

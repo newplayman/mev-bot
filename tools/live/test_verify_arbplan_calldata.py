@@ -238,6 +238,26 @@ def test_classify_rpc_error_min_profit():
     assert "INSUFFICIENT_PROFIT" in detail
 
 
+def test_classify_rpc_error_insufficient_quote_for_repay_is_no_edge_not_other_not_min_profit():
+    """ArbExecutorV1.sol:371 `INSUFFICIENT_QUOTE_FOR_REPAY`: the round trip did not even earn the principal back
+    (R2 diagnosis: simulated on a state that lacked the triggering swap). It must not be folded into REVERT_OTHER
+    (the "calldata encoding bug" signal) nor into REVERT_MIN_PROFIT (profit floor missed)."""
+    cls, detail = vac.classify_rpc_error(_error_string_revert("INSUFFICIENT_QUOTE_FOR_REPAY"))
+    assert cls == "REVERT_NO_EDGE"
+    assert "INSUFFICIENT_QUOTE_FOR_REPAY" in detail
+    # message-only shape (no data) too
+    cls2, _ = vac.classify_rpc_error({"code": 3, "message": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY"})
+    assert cls2 == "REVERT_NO_EDGE"
+    # the neighbouring contract strings keep their classes
+    assert vac.classify_rpc_error(_error_string_revert("INSUFFICIENT_PROFIT"))[0] == "REVERT_MIN_PROFIT"
+
+
+def test_contract_revert_strings_the_classifier_keys_on_exist_in_the_contract_source():
+    src = (Path(__file__).resolve().parent.parent.parent / "contracts" / "ArbExecutorV1.sol").read_text()
+    for reason in ("INSUFFICIENT_QUOTE_FOR_REPAY", "INSUFFICIENT_PROFIT", "BLOCK_TOO_HIGH", "EXPIRED"):
+        assert f'"{reason}"' in src, reason
+
+
 def test_classify_rpc_error_max_block():
     cls, detail = vac.classify_rpc_error(_error_string_revert("BLOCK_TOO_HIGH"))
     assert cls == "REVERT_MAX_BLOCK"

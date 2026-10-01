@@ -28,9 +28,15 @@ ADMIN = "tools/live/executor_admin.py"
 PINS = "tools/live/build_pins.py"
 SIGNER = "tools/live/executor_signer.py"
 SUB = "tools/live/live_submitter.py"
+ADAPT = "tools/live/live_submit_adapter.py"
+GOV = "tools/live/governor.py"
+VER = "tools/live/verify_arbplan_calldata.py"
+PLAN = "tools/live/live_plan.py"
+LIM = "tools/live/limits.py"
 TESTS = [
     "tools/live/test_live_runner.py", "tools/live/test_deploy_executor.py", "tools/live/test_executor_admin.py",
     "tools/live/test_live_submitter.py", "tools/live/test_executor_signer.py",
+    "tools/live/test_live_plan.py", "tools/live/test_verify_arbplan_calldata.py", "tools/live/test_governor_r20.py",
 ]
 
 # (id, file, old text (must occur exactly once), new text, description)
@@ -101,6 +107,59 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("S03", SUB, "                parsed[\"raw\"] = rc", "                pass", "submitter: poll_receipt no longer returns the raw receipt"),
     ("S04", SUB, "decision = self.governor.evaluate(order, order_id, **kw)", "decision = self.governor.evaluate(order, order_id)",
      "submitter: the EOA balance is not forwarded to the Governor"),
+    # ---- live-integ merge (adapter / runner adaptation to the signer API) ----
+    ("I01", RUN, "            min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)",
+     "            min_profit_floor=None,", "runner: submit() no longer passes the min-profit floor"),
+    ("I02", RUN, "        if out.kind == adapter.CONDITIONAL_REJECTED:", "        if False:",
+     "runner: conditional_rejected is treated like a sent order"),
+    ("I03", RUN, '            self._journal(oid, "conditional_rejected")\n            self._release_pre(oid)', '            self._journal(oid, "conditional_rejected")\n            pass',
+     "runner: conditional_rejected keeps the Governor/ledger reservation"),
+    ("I04", RUN, "                if self.submitter is not None:\n                    self.submitter.close()", "                if False:\n                    self.submitter.close()",
+     "runner: the submitter (state lock) is never closed"),
+    ("I05", RUN, '        runner.submitter.install_signal_handlers(lambda name: runner.request_stop(f"signal:{name}"))', "        pass",
+     "runner: LiveSubmitter.install_signal_handlers is never called"),
+    ("I06", RUN, "        if cfg.state_file is None or not os.path.isabs(str(cfg.state_file)):", "        if False:",
+     "runner: live accepts a missing / relative --state-file"),
+    ("I07", RUN, "        if not os.path.isabs(kf) or not os.path.isdir(os.path.dirname(kf)):", "        if False:",
+     "runner: live accepts a relative kill file"),
+    ("I08", ADAPT, "clock=(None if live else clock), env=(None if live else env),", "clock=clock, env=env,",
+     "adapter: live mode injects a clock/env instead of RealClock/os.environ"),
+    ("I09", GOV, "    @_locked\n    def release_reservation(self, order_id: str) -> bool:", "    def release_reservation(self, order_id: str) -> bool:",
+     "governor: release_reservation without the lock"),
+    ("I10", GOV, "        self.state.orders_total = max(0, self.state.orders_total - 1)\n        self._persist_state()", "        self._persist_state()",
+     "governor: a released reservation keeps its order-budget slot"),
+    ("I11", GOV, "        projected_daily_gas = self.state.daily_gas_wei_used + self.state.daily_gas_wei_reserved - own_gas + gas_wei_estimate",
+     "        projected_daily_gas = self.state.daily_gas_wei_used + self.state.daily_gas_wei_reserved + gas_wei_estimate",
+     "governor: an order's own pre-reservation is double counted in the daily gas cap"),
+    # ---- R2 diagnosis fixes ----
+    ("H01", RUN, "            self.chain.call(tx, block, self.sim_override)", '            self.chain.call(tx, "latest", self.sim_override)',
+     "runner: eth_call falls back to `latest` instead of the quote block"),
+    ("H02", RUN, '{"from": self.sim_from, "to": self.sim_to, "data": calldata}, block, self.sim_override', '{"from": self.sim_from, "to": self.sim_to, "data": calldata}, "latest", self.sim_override',
+     "runner: eth_estimateGas falls back to `latest`"),
+    ("H03", RUN, "l2_head_block=plan_base_block(quote_block, head),", "l2_head_block=head,",
+     "runner: maxBlock base falls back to the (lagging) RPC head"),
+    ("H04", RUN, "        if quote_block is None or head >= quote_block:\n            return head, 0.0, True", "        if True:\n            return head, 0.0, True",
+     "runner: does not wait for the RPC head to reach the quote block"),
+    ("H05", RUN, '        if not reached:\n            m.skipped_head_lag += 1\n            self._journal(oid, "skipped_head_lag", quote_block=quote_block, head=head, head_first',
+     '        if False:\n            m.skipped_head_lag += 1\n            self._journal(oid, "skipped_head_lag", quote_block=quote_block, head=head, head_first',
+     "runner: simulates even though the head wait timed out"),
+    ("H06", RUN, "            if cfg.also_latest:\n                sim_l", "            if False:\n                sim_l", "runner: --also-latest does nothing"),
+    ("H07", RUN, "            h2, w2, reached = self._await_head(quote_block, h2)", "            w2, reached = 0.0, True",
+     "runner: live does not re-check the head before the send"),
+    ("H08", RUN, "    return rpc_head if quote_block is None else max(quote_block, rpc_head)", "    return rpc_head if quote_block is None else quote_block",
+     "runner: maxBlock base ignores a head that is ahead of the quote block"),
+    ("H09", VER, '            return "REVERT_NO_EDGE", decoded', '            return "REVERT_OTHER", decoded',
+     "classifier: INSUFFICIENT_QUOTE_FOR_REPAY folded back into REVERT_OTHER"),
+    ("H10", PLAN, "DEFAULT_SLACK_BLOCKS = 5\n", "DEFAULT_SLACK_BLOCKS = 3\n", "plan: default slack_blocks back to 3"),
+    ("H11", PLAN, "DEFAULT_GAS_LIMIT_EST = 600_000", "DEFAULT_GAS_LIMIT_EST = 1_000_000", "plan: default gas_limit_est back to 1,000,000"),
+    ("H12", LIM, 'plan.get("gas_limit_est", 600_000)', 'plan.get("gas_limit_est", 1_000_000)', "limits loader: default gas_limit_est back to 1,000,000"),
+    ("H13", LIM, 'plan.get("slack_blocks", 5)', 'plan.get("slack_blocks", 3)', "limits loader: default slack_blocks back to 3"),
+    ("H14", RUN, "            if limit_s - waited < 1e-6 or self.budget.remaining - 1 < keep:", "            if limit_s - waited < 1e-6:",
+     "runner: head-wait polls ignore the RPC budget the rest of the order needs"),
+    ("H15", RUN, "            m.head_lag_blocks.append(float(head_lag))", "            pass", "runner: head lag is not recorded"),
+    ("H16", RUN, '        if quote_block is None and cfg.mode == "live":', "        if False:", "runner: live accepts an order without a quote block"),
+    ("H17", RUN, "            sim_q = sim = self._simulate(pr.calldata, hex(quote_block))", "            sim_q = sim = self._simulate(pr.calldata, \"latest\")",
+     "runner: the decision simulation runs on `latest`"),
 ]
 
 

@@ -462,6 +462,10 @@ def classify_rpc_error(error: Any) -> Tuple[str, str]:
         if not looks_like_revert:
             return "RPC_ERROR", message or json.dumps(error, sort_keys=True)
         _, decoded = decode_revert_data(error)
+        # ArbExecutorV1.sol:371 -- the round trip did not even earn back the flash-loaned principal (out2 < amountIn):
+        # the price gap is not there in the state that was simulated. Not an encoding problem -> own class.
+        if "INSUFFICIENT_QUOTE_FOR_REPAY" in decoded:
+            return "REVERT_NO_EDGE", decoded
         if "INSUFFICIENT_PROFIT" in decoded:
             return "REVERT_MIN_PROFIT", decoded
         if "BLOCK_TOO_HIGH" in decoded:
@@ -725,8 +729,9 @@ def render_markdown(summary: Dict[str, Any]) -> str:
     lines.append("")
 
     lines.append(
-        "说明：REVERT_MIN_PROFIT / REVERT_MAX_BLOCK 是合约按预期拒绝（机会已消失 / 目标区块已过期），"
-        "属于预期结果，不代表 calldata 编码存在问题；REVERT_OTHER 携带的具体 revert 原因需逐条核对是否"
+        "说明：REVERT_MIN_PROFIT / REVERT_MAX_BLOCK 是合约按预期拒绝（利润不足 / 目标区块已过期），"
+        "REVERT_NO_EDGE（INSUFFICIENT_QUOTE_FOR_REPAY）表示这一圈连本金都没赚回（价差在被模拟的状态里不存在，"
+        "常见原因是模拟状态落后于信号块），均属预期结果，不代表 calldata 编码存在问题；REVERT_OTHER 携带的具体 revert 原因需逐条核对是否"
         "指向编码错误；RPC_ERROR 是节点/传输层问题（无法识别的区块、连接失败等），既不是合约 revert，"
         "也不代表机会已消失，不得计入 REVERT_* 或 OK_PROFIT 中的任何一类。"
     )

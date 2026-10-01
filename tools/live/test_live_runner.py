@@ -50,6 +50,7 @@ REV = lambda msg: {"code": 3, "message": "execution reverted: " + msg}  # noqa: 
     [
         (None, lr.OK_PROFIT),
         (REV("INSUFFICIENT_PROFIT"), lr.REVERT_MIN_PROFIT),
+        (REV("INSUFFICIENT_QUOTE_FOR_REPAY"), lr.REVERT_NO_EDGE),  # R2: "did not earn the principal back", not an encoding bug
         (REV("BLOCK_TOO_HIGH"), lr.REVERT_MAX_BLOCK),
         (REV("EXPIRED"), lr.REVERT_DEADLINE),
         (REV("V2_ZERO_RESERVES"), lr.REVERT_OTHER),
@@ -102,7 +103,8 @@ def test_state_override_injects_pinned_runtime_and_owner(env):
     r.startup()
     r.process_order(make_order())
     calls = [c for c in node.calls if c["method"] in ("eth_call", "eth_estimateGas")]
-    assert [c["method"] for c in calls] == ["eth_call", "eth_estimateGas"]  # one call + one estimate per simulated order
+    # one call + one estimate pinned to N, plus the informational call on latest (--also-latest, default on)
+    assert [c["method"] for c in calls] == ["eth_call", "eth_estimateGas", "eth_call"]
     pins = load_build_pins()
     for c in calls:
         tx, block, override = c["params"]
@@ -110,7 +112,8 @@ def test_state_override_injects_pinned_runtime_and_owner(env):
         assert ov["code"] == "0x" + pins.runtime.hex()  # BUILD_INFO's runtime, nothing hard-coded
         assert ov["stateDiff"]["0x" + "00" * 32] == "0x" + tx["from"][2:].lower().zfill(64)  # slot 0 = owner = sender
         assert ov["stateDiff"]["0x" + "00" * 31 + "01"] == "0x" + "00" * 31 + "01"
-        assert tx["to"] == addr and block == "latest"
+        assert tx["to"] == addr
+    assert [c["params"][1] for c in calls] == [hex(77_000_000), hex(77_000_000), "latest"]  # N = detected_at_block of make_order
     assert calls[0]["params"][0]["gas"] == lr.ARB_EXEC_GAS_HEX
     # startup recorded WHY the on-chain checks were skipped
     skipped = {c["check"]: c for c in r.startup_checks if c["skipped"]}
@@ -945,8 +948,8 @@ def test_full_cycle_reserve_upgrade_receipt_outcome_with_the_real_governor(env):
     env.write_orders(make_order(idx=1))
     assert r.run() == lr.EXIT_OK and r.m.sent == 1 and r.m.settled["success"] == 1
     # at send time: ONE reservation (runner's, upgraded by the charge), keeping the runner's worst_loss_usd / target block
-    assert seen["orders_total"] == 1 and seen["worst_loss_usd"] > 0 and seen["target_block"] == L2_HEAD + 3
-    worst_pre = 1_000_000 * math.ceil(GAS_PRICE * 2.0)
+    assert seen["orders_total"] == 1 and seen["worst_loss_usd"] > 0 and seen["target_block"] == L2_HEAD + 5
+    worst_pre = 600_000 * math.ceil(GAS_PRICE * 2.0)
     assert seen["gas_wei_estimate"] >= worst_pre and seen["reserved"] == seen["gas_wei_estimate"]
     # after the receipt: booked once, reservation gone, daily books exact
     g = r.governor.state
@@ -1094,3 +1097,247 @@ def test_runner_closes_the_submitter_lock_on_exit(env):
     env.write_orders()
     r2 = env.runner("live", FakeNode(), send=FakeSend(), out_dir=env.tmp / "out_again")  # same state file: lock was released
     r2.submitter.close()
+
+
+# ---------------------------------------------------------------------------
+# R2 diagnosis fixes: head wait + eth_call pinned at the quote block (P0-a), maxBlock base (P0-b), records (P0-c)
+# ---------------------------------------------------------------------------
+from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata  # noqa: E402
+
+N0 = L2_HEAD + 3  # a quote block 3 blocks AHEAD of the (lagging) public RPC head
+
+
+def lag_order(n: int = N0, idx: int = 1, **over):
+    return make_order(idx=idx, quote_block_number_used=n, detected_at_block=n, **over)
+
+
+def exec_calls(node):
+    return [c for c in node.calls if c["method"] in ("eth_call", "eth_estimateGas") and c["params"][0].get("data", "").startswith("0x5e24f239")]
+
+
+def test_quote_block_of_reads_quote_block_number_used_then_detected_at_block():
+    assert lr.quote_block_of({"quote_block_number_used": 5, "detected_at_block": 9}) == 5
+    assert lr.quote_block_of({"detected_at_block": 9}) == 9
+    assert lr.quote_block_of({"quote_block_number_used": "5", "detected_at_block": True}) is None
+    assert lr.quote_block_of({"quote_block_number_used": 0}) is None and lr.quote_block_of({}) is None
+
+
+def test_plan_base_block_is_the_max_of_quote_block_and_rpc_head():
+    assert lr.plan_base_block(100, 97) == 100 and lr.plan_base_block(100, 103) == 103 and lr.plan_base_block(100, 100) == 100
+    assert lr.plan_base_block(None, 97) == 97
+
+
+def test_waits_for_the_rpc_head_then_pins_eth_call_and_estimate_at_the_quote_block(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD, L2_HEAD + 1, N0]  # head trails the signal block by 3, catches up on the 2nd poll
+    r = env.runner("simulate", node)
+    r.startup()
+    t0 = env.clock.monotonic()
+    r.process_order(lag_order())
+    assert node.methods().count("eth_blockNumber") == 3  # the first read + 2 polls
+    assert round(env.clock.monotonic() - t0, 6) == 0.15  # two polls, 75 ms apart
+    ex = exec_calls(node)
+    assert [(c["method"], c["params"][1]) for c in ex] == [
+        ("eth_call", hex(N0)), ("eth_estimateGas", hex(N0)), ("eth_call", "latest"),
+    ]
+    # ordering: nothing was simulated before the head reached N
+    ms = node.methods()
+    assert ms.index("eth_call") > max(i for i, m in enumerate(ms) if m == "eth_blockNumber")
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["quote_block"] == N0 and rec["head_at_sim"] == N0 and rec["head_first"] == L2_HEAD
+    assert rec["head_lag_blocks"] == 3 and rec["wait_ms"] == 150.0 and rec["sim_block"] == hex(N0)
+    assert r.m.would_send == 1 and r.m.skipped_head_lag == 0
+
+
+def test_head_already_at_or_past_the_quote_block_does_not_wait(env):
+    node = FakeNode()  # head L2_HEAD
+    r = env.runner("simulate", node)
+    r.startup()
+    t0 = env.clock.monotonic()
+    r.process_order(lag_order(n=L2_HEAD))
+    r.process_order(lag_order(n=L2_HEAD - 7, idx=2))
+    assert node.methods().count("eth_blockNumber") == 2 and env.clock.monotonic() == t0  # one read per order, no sleep
+    recs = read_jsonl(r.out_dir / "simulate.jsonl")
+    assert [x["wait_ms"] for x in recs] == [0.0, 0.0] and [x["head_lag_blocks"] for x in recs] == [0, -7]
+    assert [c["params"][1] for c in exec_calls(node) if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest", hex(L2_HEAD - 7), "latest"]
+
+
+def test_head_wait_timeout_is_skipped_head_lag_and_nothing_is_simulated(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD]  # never catches up
+    r = env.runner("simulate", node, max_head_wait_ms=300.0)
+    r.startup()
+    t0 = env.clock.monotonic()
+    r.process_order(lag_order())
+    assert node.methods().count("eth_blockNumber") == 1 + 4 and round(env.clock.monotonic() - t0, 6) == 0.3
+    assert exec_calls(node) == []
+    assert r.m.skipped_head_lag == 1 and r.m.sim_classes == {} and r.m.would_send == 0
+    j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
+    assert j["outcome"] == "skipped_head_lag" and j["quote_block"] == N0 and j["head"] == L2_HEAD and j["wait_ms"] == 300.0
+    assert not (r.out_dir / "simulate.jsonl").exists()
+    r.write_summary()
+    s = summary(r)
+    assert s["rejections"]["skipped_head_lag"] == 1 and s["head_lag"]["skipped_head_lag"] == 1
+
+
+def test_max_head_wait_zero_never_polls(env):
+    node = FakeNode()
+    r = env.runner("simulate", node, max_head_wait_ms=0)
+    r.startup()
+    r.process_order(lag_order())
+    assert node.methods().count("eth_blockNumber") == 1 and r.m.skipped_head_lag == 1 and exec_calls(node) == []
+
+
+def test_head_wait_polls_only_spend_the_surplus_of_the_rpc_budget(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD]
+    need = 4 + 1  # simulate: head, gas price, eth_call@N, estimate@N + the latest call
+    r = env.runner("simulate", node, max_rpc_calls=need + 3 + 1, max_head_wait_ms=1500.0)  # startup uses chain id: +1
+    r.startup()
+    r.process_order(lag_order())
+    # the order keeps what its own simulation would need; polls took only the 3 spare calls
+    assert node.methods().count("eth_blockNumber") == 1 + 3 and r.m.skipped_head_lag == 1
+    r.write_summary()
+    assert summary(r)["rpc"]["refused_after_cap"] == 0 and r.budget.remaining == need - 2  # head read + gas price are in `need` and already spent
+
+
+def test_also_latest_records_both_results_separately(env):
+    node = FakeNode()
+    # alive at the quote block, gone on latest
+    node.call_hook = lambda tx, blk: REV("INSUFFICIENT_QUOTE_FOR_REPAY") if blk == "latest" else None
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(lag_order(n=L2_HEAD))
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["class"] == lr.OK_PROFIT  # the decision follows the quote-block state
+    assert rec["sim_at_quote_block"]["class"] == lr.OK_PROFIT and rec["sim_at_quote_block"]["block"] == hex(L2_HEAD)
+    assert rec["sim_at_quote_block"]["gas_estimate"] == 600_000
+    assert rec["sim_at_latest"]["class"] == lr.REVERT_NO_EDGE and rec["sim_at_latest"]["block"] == "latest"
+    # and the other way round: reverts at N (the decision), alive on latest
+    node2 = FakeNode()
+    node2.call_hook = lambda tx, blk: None if blk == "latest" else REV("INSUFFICIENT_PROFIT")
+    r2 = env.runner("simulate", node2, out_dir=env.tmp / "out2")
+    r2.startup()
+    r2.process_order(lag_order(n=L2_HEAD))
+    rec2 = read_jsonl(r2.out_dir / "simulate.jsonl")[0]
+    assert rec2["class"] == lr.REVERT_MIN_PROFIT and rec2["sim_at_quote_block"]["class"] == lr.REVERT_MIN_PROFIT
+    assert rec2["sim_at_latest"]["class"] == lr.OK_PROFIT and r2.m.would_send == 0
+    r.write_summary()
+    r2.write_summary()
+    s, s2 = summary(r), summary(r2)
+    assert s["simulation_classes_at_quote_block"][lr.OK_PROFIT] == 1 and s["simulation_classes_at_latest"][lr.REVERT_NO_EDGE] == 1
+    assert s["simulation_classes_at_latest"][lr.OK_PROFIT] == 0 and s["simulation_classes"][lr.OK_PROFIT] == 1
+    assert s2["simulation_classes_at_quote_block"][lr.REVERT_MIN_PROFIT] == 1 and s2["simulation_classes_at_latest"][lr.OK_PROFIT] == 1
+
+
+def test_no_also_latest_makes_no_second_call(env):
+    node = FakeNode()
+    r = env.runner("simulate", node, also_latest=False)
+    r.startup()
+    r.process_order(lag_order(n=L2_HEAD))
+    assert [(c["method"], c["params"][1]) for c in exec_calls(node)] == [("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD))]
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["sim_at_latest"] is None and rec["sim_at_quote_block"]["class"] == lr.OK_PROFIT
+    assert r._calls_needed() == lr.CALLS_PER_ORDER["simulate"]
+    assert env.runner("simulate", FakeNode(), out_dir=env.tmp / "o2")._calls_needed() == lr.CALLS_PER_ORDER["simulate"] + 1
+
+
+def test_order_without_a_quote_block_simulates_once_on_latest_in_rehearsal_and_is_refused_live(env):
+    node = FakeNode()
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(make_order(detected_at_block=None))
+    assert [(c["method"], c["params"][1]) for c in exec_calls(node)] == [("eth_call", "latest"), ("eth_estimateGas", "latest")]
+    rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
+    assert rec["quote_block"] is None and rec["sim_at_quote_block"] is None and rec["sim_at_latest"]["class"] == lr.OK_PROFIT
+    # live fails closed: it cannot prove the RPC state contains the signal
+    lnode = FakeNode(estimate=600_000)
+    lr_, lnode, send = live(env, lnode, out_dir=env.tmp / "outlive")
+    lr_.startup()
+    lr_.process_order(make_order(detected_at_block=None))
+    assert lr_.m.rej_other["quote_block_unknown"] == 1 and send.payloads == [] and exec_calls(lnode) == []
+
+
+def test_max_block_is_measured_from_max_of_quote_block_and_rpc_head(env):
+    # head BEHIND the quote block when the plan is built: base = N (not the lagging head)
+    node = FakeNode()
+    node.block_seq = [L2_HEAD, N0]
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(lag_order())
+    d = decode_execute_arb_calldata(exec_calls(node)[0]["params"][0]["data"])
+    assert d["maxBlockNumber"] == N0 + 5 != L2_HEAD + 5 and d["maxBlockNumber"] == N0 + r.plan_cfg.slack_blocks
+    assert d["deadline"] == int(NOW) + 2
+    # head AHEAD of the quote block: base = head
+    node2 = FakeNode()
+    r2 = env.runner("simulate", node2, out_dir=env.tmp / "out2")
+    r2.startup()
+    r2.process_order(lag_order(n=L2_HEAD - 20))
+    d2 = decode_execute_arb_calldata(exec_calls(node2)[0]["params"][0]["data"])
+    assert d2["maxBlockNumber"] == L2_HEAD + 5
+
+
+def test_head_lag_distribution_and_plan_params_are_in_the_summary(env):
+    node = FakeNode()
+    r = env.runner("simulate", node, max_head_wait_ms=0)  # lagging orders are skipped, but their lag is still measured
+    r.startup()
+    for i, n in enumerate((L2_HEAD + 1, L2_HEAD + 2, L2_HEAD + 4, L2_HEAD + 6, L2_HEAD - 1), start=1):
+        r.process_order(lag_order(n=n, idx=i))
+    r.write_summary()
+    h = summary(r)["head_lag"]
+    assert h["blocks_behind_quote_block"] == {"n": 5, "min": -1.0, "p50": 2.0, "p90": 6.0, "max": 6.0}
+    assert h["n_behind"] == 4 and h["skipped_head_lag"] == 4 and h["wait_ms"]["n"] == 5
+    pp = summary(r)["plan_params"]
+    assert pp["slack_blocks"] == 5 and pp["slack_seconds"] == 2 and pp["gas_limit_est"] == 600_000
+    assert pp["max_head_wait_ms"] == 0 and pp["also_latest"] is True
+
+
+def test_real_measured_gas_fits_the_600k_assumption_and_anything_above_it_is_refused(env):
+    for est, ok in ((535_083, True), (600_000, True), (600_001, False)):
+        node = FakeNode(estimate=est)
+        r = env.runner("dry_sign", node, out_dir=env.tmp / f"o{est}", executor_address=EXECUTOR)
+        r.startup()
+        r.process_order(lag_order(n=L2_HEAD))
+        assert (r.m.signed == 1) is ok and r.m.rej_other["sim_gas_above_plan_assumption"] == (0 if ok else 1)
+        if ok:
+            assert r.m.gas_estimates == [float(est)]
+            # the signed gas limit is estimateGas x multiplier (the signer's hard cap sits far above it)
+            signed = list((r.out_dir / "submitter").glob("signed_*.json"))
+            assert signed and json.loads(signed[0].read_text())["gas_limit"] == math.ceil(est * r.cfg.gas_limit_multiplier)
+
+
+def test_live_rechecks_the_head_right_before_the_send(env):
+    # (a) the public RPC answers with an OLDER head right before the send and never recovers -> skipped, nothing reserved
+    node = FakeNode(estimate=600_000)
+    r, node, send = live(env, node, max_head_wait_ms=300.0)
+    r.startup()
+    node.block_seq = [L2_HEAD, L2_HEAD - 3]  # 1st read ok (N = L2_HEAD), the pre-send read regresses and stays there
+    r.process_order(lag_order(n=L2_HEAD))
+    assert r.m.skipped_head_lag == 1 and send.payloads == [] and r.governor.state.pending_orders == {}
+    assert r.ledger.in_flight() == [] and r.m.sent == 0
+    j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
+    assert j["outcome"] == "skipped_head_lag" and j["stage"] == "before_send"
+    # (b) it recovers within the wait -> the order is sent
+    node2 = FakeNode(estimate=600_000)
+    r2, node2, send2 = live(env, node2, out_dir=env.tmp / "out2", state_file=env.tmp / "substate2" / "state.json")
+    r2.startup()
+    node2.block_seq = [L2_HEAD, L2_HEAD - 3, L2_HEAD - 1, L2_HEAD]
+    r2.process_order(lag_order(n=L2_HEAD))
+    assert r2.m.skipped_head_lag == 0 and r2.m.sent == 1 and len(send2.payloads) == 1
+
+
+def test_cli_exposes_the_head_wait_and_also_latest_switches():
+    p = lr.build_arg_parser()
+    base = ["--session-dir", "x", "--out-dir", "o", "--tax-cache", "t"]
+    a = p.parse_args(base)
+    assert a.max_head_wait_ms == 1500 and a.also_latest is True and 50 <= a.head_poll_ms <= 100
+    b = p.parse_args(base + ["--no-also-latest", "--max-head-wait-ms", "800"])
+    assert b.also_latest is False and b.max_head_wait_ms == 800
+    cfg = lr.config_from_args(b)
+    assert cfg.also_latest is False and cfg.max_head_wait_ms == 800 and cfg.head_poll_ms == a.head_poll_ms
+
+
+@pytest.mark.parametrize("over", [{"max_head_wait_ms": -1}, {"max_head_wait_ms": float("nan")}, {"head_poll_ms": 0}, {"also_latest": 1}])
+def test_head_wait_config_is_validated(env, over):
+    with pytest.raises(lr.ConfigError):
+        lr.validate_config(env.cfg("simulate", **over))

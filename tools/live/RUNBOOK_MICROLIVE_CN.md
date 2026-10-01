@@ -62,9 +62,10 @@ python3 -m tools.live.live_runner --mode simulate \
   --max-rpc-calls 300 --max-runtime-s 3600 --kill-file $KILL
 ```
 看 `$OUT/r2/`：
-- `simulate.jsonl`：每单一行，`class` 是 `OK_PROFIT / REVERT_MIN_PROFIT / REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER（带原因）/ RPC_ERROR`，还有 `gas_estimate`、延迟。`realized_profit_raw` 恒为 null（eth_call 看不到事件，不猜）；`OK_PROFIT` 的意思是"链上利润下限 minProfit 过了"。
+- **状态块对齐（R2 诊断后）**：公共 RPC 的 `latest` 会比 shadow 的信号块 N（`quote_block_number_used`）落后 2–6 块，那时状态里还没有触发价差的那笔 swap（旧版 13/13 `INSUFFICIENT_QUOTE_FOR_REPAY` 的根因）。现在 runner 先等 RPC head ≥ N（每 75 ms 轮询 `eth_blockNumber`，最多 `--max-head-wait-ms`，默认 1500；超时计入 `skipped_head_lag` 跳过），再把 `eth_call` / `eth_estimateGas` **固定在 blockNumber=N** 执行；`--also-latest`（默认开，`--no-also-latest` 关闭）再在 `latest` 上补一次 `eth_call`，用来回答"机会现在还活着吗"。`maxBlockNumber` 的基准是 `max(N, 公共 RPC head)`，加 `slack_blocks`（默认 5）；deadline 余量仍是 2 s。订单比公共 RPC 可执行历史窗口（约 4000–6900 块）更老时 eth_call 会报 `historical state ... is not available`（归 `RPC_ERROR`），离线回放旧订单文件不适用此模式。
+- `simulate.jsonl`：每单一行，`class` 是 `OK_PROFIT / REVERT_MIN_PROFIT / REVERT_NO_EDGE（INSUFFICIENT_QUOTE_FOR_REPAY：这一圈连本金都没赚回）/ REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER（带原因）/ RPC_ERROR`，还有 `gas_estimate`、延迟；`quote_block`、`head_at_sim`、`head_first`、`head_lag_blocks`、`wait_ms`，以及 `sim_at_quote_block` / `sim_at_latest` 两个结果（`class` 以 N 处的结果为准）。`realized_profit_raw` 恒为 null（eth_call 看不到事件，不猜）；`OK_PROFIT` 的意思是"链上利润下限 minProfit 过了"。
 - `runner_summary.json`：本该发的单数 `would_send`、各类拒绝（plan / governor / 新鲜度 / 模拟）、模拟结果分布、gas 估计分布、延迟 p50/p90、RPC 用量、启动自检每一项。
-- 验收：**没有 `REVERT_OTHER`**；`REVERT_MAX_BLOCK` 为 0；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；把 `gas_estimate` p50 拿去替换限额文件里的 `gas_limit_est`（目前是占位 1,000,000）。
+- 验收：**没有 `REVERT_OTHER`**；`REVERT_MAX_BLOCK` 为 0；各池型都有 `OK_PROFIT` 或可解释的 `REVERT_MIN_PROFIT`；`runner_summary.json` 的 `head_lag`（N−head 分布、等待时长、`skipped_head_lag`）、`simulation_classes_at_quote_block` / `simulation_classes_at_latest`（两处各自的分类分布）、`plan_params`（slack_blocks / slack_seconds 等）一起看；把 `gas_estimate` p50 拿去核对限额文件里的 `gas_limit_est`（默认 600,000；R2 诊断实测 estimateGas 384k–535k）。
 - 若 `gas_estimate` 大于 `gas_limit_est`，该单会被 `sim_gas_above_plan_assumption` 拒掉（minProfit 是按假设 gas 定的）。
 - 为省 RU，estimateGas 只对 `eth_call` 成功的单跑（revert 的单估 gas 必然同样 revert）。
 
@@ -132,9 +133,10 @@ python3 -m tools.live.live_runner --mode live \
   --orders-file $S5_DIR/shadow_orders.jsonl --out-dir $OUT/canary \
   --tax-cache $TAX_CACHE --limits-file $LIMITS --stage canary \
   --executor-address $EXECUTOR --key-file $KEY --pool-whitelist <人工审过的池白名单.json> \
-  --max-orders 1 --max-rpc-calls 200 --kill-file $KILL \
+  --max-orders 1 --max-rpc-calls 200 --kill-file $KILL --state-file $STATE \
   --governor-live-trading-config-flag --i-understand-this-sends-real-transactions
 ```
+live 模式的路径要求：`$KILL` 与 `$STATE` 必须是**绝对路径**（`$KILL` 的父目录要已存在，不能写 `~`）；`--state-file` 是 LiveSubmitter 的状态文件（重放保护 `seen_order_ids` / 在途记录 / 绑定的 EOA+链+executor 都在里面），**live 必填**，整个 canary→窗口期间沿用同一个文件；同一文件同一时刻只允许一个进程持有（状态锁，第二个进程会被拒绝，runner 退出时释放）。live 里 runner 不注入时钟和环境，用真实时钟与 `os.environ`。
 四把钥匙：`--mode live`、`RH_LIVE_ARMED=1`、`--i-understand-this-sends-real-transactions`、Governor 的 `LIVE_TRADING=1` + `--governor-live-trading-config-flag`。缺一把，启动自检就失败（退出码 3），什么都不会发。
 - 发完 1 笔后 runner 自己退出（`stop_reason: max_orders_reached`）。限额文件的 `[stages.canary]` 同样把 Governor 总单数限制成 1。
 - 每笔发送前先记账再发（charge-then-send），发完立刻写进账本 `$OUT/canary/ledger/`，然后等回执（最多 `--receipt-timeout-s` 秒，默认 30）。

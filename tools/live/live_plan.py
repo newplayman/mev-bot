@@ -81,13 +81,16 @@ ALL_REJECT_CODES: Tuple[str, ...] = (
 
 ZERO_ADDRESS = "0x" + "0" * 40
 
-# Placeholders -- NOT user-approved (see config/live_limits.placeholder.toml). Conservative on purpose:
-# the incumbent's median is 474,834 gas; OUR contract's real gas is unmeasured until the R2 estimateGas
-# step, so the default is ~2x that.
-DEFAULT_GAS_LIMIT_EST = 1_000_000
+# Placeholders -- NOT user-approved (see config/live_limits.placeholder.toml). The incumbent's median is
+# 474,834 gas; the R2 diagnosis measured OUR contract with eth_estimateGas at 384k-535k (R2_REVERT_DIAG_CN.md
+# section 2.4), so 600,000 keeps ~12% headroom over the worst measured case. It is the gas ASSUMPTION the
+# minProfit floor is priced with: the runner refuses an order whose real estimateGas is above it.
+DEFAULT_GAS_LIMIT_EST = 600_000
 DEFAULT_GAS_BUFFER = 1.5
 DEFAULT_TARGET_NET_USD = 0.03  # same threshold as the registered --min-net-profit-usd
-DEFAULT_SLACK_BLOCKS = 3
+# maxBlockNumber = max(quote block N, public-RPC head) + slack. The public RH RPC lags the sequencer by several
+# blocks (R2 diagnosis: 2-6), so a maxBlock derived from its head can already be expired when the tx lands; 5.
+DEFAULT_SLACK_BLOCKS = 5
 DEFAULT_SLACK_SECONDS = 2
 
 

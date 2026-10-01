@@ -9,8 +9,10 @@ order, runs
     -> [mode branch] -> journal
 
 Modes (``--mode``):
-    simulate  eth_call (+ eth_estimateGas) the live plan from the owner; classify OK_PROFIT / REVERT_MIN_PROFIT /
-              REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER / RPC_ERROR into simulate.jsonl      (R2)
+    simulate  eth_call (+ eth_estimateGas) the live plan from the owner, PINNED to the shadow quote block N (the
+              public RPC head is awaited first, see --max-head-wait-ms); optionally once more on `latest`
+              (--also-latest). Classify OK_PROFIT / REVERT_MIN_PROFIT / REVERT_NO_EDGE / REVERT_MAX_BLOCK /
+              REVERT_DEADLINE / REVERT_OTHER / RPC_ERROR into simulate.jsonl                          (R2)
     dry_sign  simulate, then sign the OK_PROFIT plans with ExecutorSigner into a 0700 dir; NEVER sent   (R3)
     refuse    simulate, then run the whole LiveSubmitter flow; it is refused at ``_send_raw``          (R6)
     live      simulate, then really broadcast. Needs the four keys of LiveSubmitter, an APPROVED limits file,
@@ -75,11 +77,12 @@ STAGES = ("canary", "window")
 # simulation classes
 OK_PROFIT = "OK_PROFIT"
 REVERT_MIN_PROFIT = "REVERT_MIN_PROFIT"
+REVERT_NO_EDGE = "REVERT_NO_EDGE"  # INSUFFICIENT_QUOTE_FOR_REPAY: the round trip did not even earn the principal back
 REVERT_MAX_BLOCK = "REVERT_MAX_BLOCK"
 REVERT_DEADLINE = "REVERT_DEADLINE"
 REVERT_OTHER = "REVERT_OTHER"
 RPC_ERROR = "RPC_ERROR"
-SIM_CLASSES = (OK_PROFIT, REVERT_MIN_PROFIT, REVERT_MAX_BLOCK, REVERT_DEADLINE, REVERT_OTHER, RPC_ERROR)
+SIM_CLASSES = (OK_PROFIT, REVERT_MIN_PROFIT, REVERT_NO_EDGE, REVERT_MAX_BLOCK, REVERT_DEADLINE, REVERT_OTHER, RPC_ERROR)
 
 # exit codes
 EXIT_OK = 0
@@ -95,8 +98,16 @@ GAS_PRICE_TTL_S = 2.0
 DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3
 DEFAULT_MAX_FEE_MULTIPLIER = 2.0
 DEFAULT_ETH_USD_DRIFT_MAX = 0.2
-# RPC calls one order may need (checked BEFORE the order is started, so the cap is never overrun mid-order)
-CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 4, "refuse": 7, "live": 7}
+# RPC calls one order may need WITHOUT head-wait polls (checked BEFORE the order is started, so the cap is never
+# overrun mid-order): head, gas price, eth_call@N, estimateGas@N; refuse/live add the submitter's reads, and live
+# the balance read + the pre-send head re-check. `--also-latest` adds one more eth_call (see _calls_needed).
+# Head-wait polls (eth_blockNumber) are NOT in this number: each poll is only made while the budget still covers
+# everything the rest of the order needs, so the polls consume only the surplus.
+CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 4, "refuse": 7, "live": 8}
+# R2 diagnosis (R2_REVERT_DIAG_CN.md): the public RPC head trails the shadow signal block N by 2-6 blocks, so a
+# simulation on its `latest` does not contain the swap that created the price gap.
+DEFAULT_MAX_HEAD_WAIT_MS = 1500
+DEFAULT_HEAD_POLL_MS = 75.0  # one eth_blockNumber every 50-100 ms while waiting
 LIVE_RECEIPT_CALL_ALLOWANCE = 20
 STABLE_USD = 1.0
 
@@ -141,6 +152,9 @@ class RunnerConfig:
     gas_limit_est: Optional[int] = None
     max_spend_wei: int = ls.DEFAULT_MAX_SPEND_WEI
     receipt_timeout_s: float = 30.0
+    max_head_wait_ms: float = DEFAULT_MAX_HEAD_WAIT_MS  # wait for the public RPC head to reach the quote block N
+    head_poll_ms: float = DEFAULT_HEAD_POLL_MS
+    also_latest: bool = True  # additionally simulate on `latest` ("is the opportunity still alive now?")
     eth_usd_drift_max: float = DEFAULT_ETH_USD_DRIFT_MAX
     governor_live_trading_config_flag: bool = False
     i_understand_this_sends_real_transactions: bool = False
@@ -169,6 +183,14 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append(f"--conditional-ttl-s must be an int in (0, {ls.DEFAULT_MAX_CONDITIONAL_HORIZON_S}]")
     if cfg.max_orders is not None and (type(cfg.max_orders) is not int or cfg.max_orders <= 0):
         problems.append("--max-orders must be a positive integer")
+    if not (isinstance(cfg.max_head_wait_ms, (int, float)) and not isinstance(cfg.max_head_wait_ms, bool)
+            and 0 <= cfg.max_head_wait_ms <= 60_000):
+        problems.append("--max-head-wait-ms must be in [0, 60000]")
+    if not (isinstance(cfg.head_poll_ms, (int, float)) and not isinstance(cfg.head_poll_ms, bool)
+            and 10 <= cfg.head_poll_ms <= 1000):
+        problems.append("--head-poll-ms must be in [10, 1000]")
+    if type(cfg.also_latest) is not bool:
+        problems.append("--also-latest must be a bool")
     if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
         problems.append("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0")
     if cfg.gas_limit_est is not None and cfg.gas_limit_est <= 0:
@@ -240,6 +262,22 @@ def order_id_for(order: Mapping[str, Any]) -> str:
     )
     digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
     return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
+
+
+def quote_block_of(order: Mapping[str, Any]) -> Optional[int]:
+    """N: the L2 block the shadow quoted at (`quote_block_number_used`; `detected_at_block` is the same block when the
+    former is absent). None when the order carries neither as a positive int."""
+    for key in ("quote_block_number_used", "detected_at_block"):
+        v = order.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            return v
+    return None
+
+
+def plan_base_block(quote_block: Optional[int], rpc_head: int) -> int:
+    """The block maxBlockNumber is measured from: max(N, public-RPC head). The public RPC trails the sequencer by
+    several blocks, so its head alone yields a maxBlockNumber that can already be in the past when the tx lands."""
+    return rpc_head if quote_block is None else max(quote_block, rpc_head)
 
 
 def load_pool_whitelist(path: Path) -> List[str]:
@@ -381,6 +419,14 @@ class SimOutcome:
     gas_estimate_error: Optional[str] = None
     call_ms: float = 0.0
     estimate_ms: float = 0.0
+    block: str = "latest"  # the eth_call/estimateGas block tag this outcome was produced at
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "class": self.cls, "reason": self.reason, "block": self.block, "gas_estimate": self.gas_estimate,
+            "gas_estimate_error": self.gas_estimate_error, "call_ms": round(self.call_ms, 2),
+            "estimate_ms": round(self.estimate_ms, 2),
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -396,7 +442,12 @@ class Metrics:
         self.rej_plan: Counter = Counter()
         self.rej_governor: Counter = Counter()
         self.rej_other: Counter = Counter()
-        self.sim_classes: Counter = Counter()
+        self.sim_classes: Counter = Counter()  # the outcome that drives the decision (at N when known, else latest)
+        self.sim_classes_quote_block: Counter = Counter()
+        self.sim_classes_latest: Counter = Counter()
+        self.head_lag_blocks: List[float] = []  # N - head at the first read, every order that carries N
+        self.head_wait_ms: List[float] = []
+        self.skipped_head_lag = 0
         self.would_send = 0
         self.signed = 0
         self.refused_at_send_raw = 0
@@ -740,8 +791,33 @@ class LiveRunner:
         return gp
 
     def _calls_needed(self) -> int:
-        n = CALLS_PER_ORDER[self.cfg.mode]
+        n = CALLS_PER_ORDER[self.cfg.mode] + (1 if self.cfg.also_latest else 0)
         return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
+
+    def _await_head(self, quote_block: Optional[int], head: int) -> Tuple[int, float, bool]:
+        """P0-a: the simulation (and a live send) must see the swap that created the gap, i.e. the public RPC head
+        must have reached the quote block N. Polls eth_blockNumber every `head_poll_ms` for at most
+        `max_head_wait_ms`; never past what the RPC budget still has to cover for the rest of the order.
+        Returns (head, waited_ms, reached)."""
+        if quote_block is None or head >= quote_block:
+            return head, 0.0, True
+        t0 = self.clock.monotonic()
+        limit_s = self.cfg.max_head_wait_ms / 1000.0
+        poll_s = self.cfg.head_poll_ms / 1000.0
+        keep = self._calls_needed() - 2  # the head read and the gas-price read that got us here are already spent
+        while True:
+            waited = self.clock.monotonic() - t0
+            if limit_s - waited < 1e-6 or self.budget.remaining - 1 < keep:  # (epsilon: float clocks never hit the limit exactly)
+                break
+            self.clock.sleep(min(poll_s, limit_s - waited))
+            try:
+                head = self.chain.block_number()
+            except ls.RpcError:
+                self.m.rpc_errors += 1
+                break
+            if head >= quote_block:
+                return head, (self.clock.monotonic() - t0) * 1000.0, True
+        return head, (self.clock.monotonic() - t0) * 1000.0, False
 
     # ---- one order ----
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None) -> None:
@@ -811,14 +887,24 @@ class LiveRunner:
             self._journal(oid, "eth_price_drift", eth_usd=eth_usd, eth_usd_start=self.eth_usd_start)
             return
 
-        # 3. plan
+        quote_block = quote_block_of(order)
+        if quote_block is None and cfg.mode == "live":
+            m.rej_other["quote_block_unknown"] += 1  # cannot prove the RPC state contains the signal: fail closed
+            self._journal(oid, "quote_block_unknown")
+            return
+        head_first = head
+        head_lag = None if quote_block is None else quote_block - head_first
+        if head_lag is not None:
+            m.head_lag_blocks.append(float(head_lag))
+
+        # 3. plan. maxBlockNumber is measured from max(N, public-RPC head) -- see plan_base_block
         plan_arb = order.get("arb_plan") or {}
         quote_tok = str(plan_arb.get("tokenQuote", "")).lower()
         quote_usd = float(eth_usd) if quote_tok == WETH_ADDR.lower() else STABLE_USD
         now = self.clock.utc_epoch()
         plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
         pr = build_live_plan(
-            order, l2_head_block=head, now_unix=int(now), gas_price_wei=gas_price, eth_usd=float(eth_usd),
+            order, l2_head_block=plan_base_block(quote_block, head), now_unix=int(now), gas_price_wei=gas_price, eth_usd=float(eth_usd),
             quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
         )
         if not pr.ok:
@@ -827,6 +913,16 @@ class LiveRunner:
             return
         plan = pr.plan
         assert plan is not None
+
+        # 3b. the public RPC head must have reached N before anything is simulated (or sent)
+        head, wait_ms, reached = self._await_head(quote_block, head)
+        if quote_block is not None:
+            m.head_wait_ms.append(wait_ms)
+        if not reached:
+            m.skipped_head_lag += 1
+            self._journal(oid, "skipped_head_lag", quote_block=quote_block, head=head, head_first=head_first,
+                          head_lag_blocks=head_lag, wait_ms=round(wait_ms, 1), max_head_wait_ms=cfg.max_head_wait_ms)
+            return
 
         # 4. governor
         max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))
@@ -865,11 +961,23 @@ class LiveRunner:
             return
 
         # 5. simulate (every mode)
-        sim = self._simulate(pr.calldata)
+        # P0-a: eth_call / estimateGas are pinned to N (never `latest`); `latest` is a second, informational call
+        sim_q: Optional[SimOutcome] = None
+        sim_l: Optional[SimOutcome] = None
+        if quote_block is not None:
+            sim_q = sim = self._simulate(pr.calldata, hex(quote_block))
+            m.sim_classes_quote_block[sim_q.cls] += 1
+            if cfg.also_latest:
+                sim_l = self._simulate(pr.calldata, "latest", estimate=False)
+                m.sim_classes_latest[sim_l.cls] += 1
+        else:  # no quote block on the order (rehearsal modes only): the best available state is `latest`
+            sim_l = sim = self._simulate(pr.calldata, "latest")
+            m.sim_classes_latest[sim_l.cls] += 1
         m.sim_classes[sim.cls] += 1
         if sim.gas_estimate is not None:
             m.gas_estimates.append(float(sim.gas_estimate))
-        self._write_sim_record(oid, order, pr, sim, head, gas_price, eth_usd=float(eth_usd))
+        self._write_sim_record(oid, order, pr, sim, head, gas_price, eth_usd=float(eth_usd), quote_block=quote_block,
+                               head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=sim_q, sim_l=sim_l)
         if cfg.mode == "simulate" and sim.cls == OK_PROFIT:
             m.would_send += 1
             self._journal(oid, "sim_ok", gas_estimate=sim.gas_estimate)
@@ -889,33 +997,64 @@ class LiveRunner:
             return
         m.would_send += 1
         gas_limit = max(1, math.ceil(sim.gas_estimate * cfg.gas_limit_multiplier))
-        self._submit(oid, order, pr, gov_order, head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
+        send_head = head
+        if cfg.mode == "live":
+            # right before the send: a load-balanced public RPC may answer with an older head than a moment ago
+            try:
+                h2 = self.chain.block_number()
+            except ls.RpcError as exc:
+                m.rpc_errors += 1
+                m.rej_other["rpc_error_inputs"] += 1
+                self._journal(oid, "rpc_error_inputs", error=str(exc)[:200], stage="before_send")
+                return
+            h2, w2, reached = self._await_head(quote_block, h2)
+            if not reached:
+                m.skipped_head_lag += 1
+                self._journal(oid, "skipped_head_lag", stage="before_send", quote_block=quote_block, head=h2,
+                              wait_ms=round(w2, 1), max_head_wait_ms=cfg.max_head_wait_ms)
+                return
+            send_head = max(head, h2)
+        self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
 
     # ---- simulation ----
-    def _simulate(self, calldata: str) -> SimOutcome:
+    def _simulate(self, calldata: str, block: str = "latest", *, estimate: bool = True) -> SimOutcome:
+        """eth_call (+ eth_estimateGas when `estimate`) at the explicit block tag `block` -- the caller passes hex(N)
+        for the quote block; `latest` only for the informational "alive now?" call."""
         tx = {"from": self.sim_from, "to": self.sim_to, "data": calldata, "gas": ARB_EXEC_GAS_HEX}
         t0 = self.clock.monotonic()
         try:
-            self.chain.call(tx, "latest", self.sim_override)
+            self.chain.call(tx, block, self.sim_override)
         except ls.RpcError as ex:
             cls, reason = classify_sim_error(ex)
             if cls == RPC_ERROR:
                 self.m.rpc_errors += 1
-            return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0)
+            return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0, block=block)
         call_ms = (self.clock.monotonic() - t0) * 1000.0
-        out = SimOutcome(OK_PROFIT, "eth_call succeeded: balanceAfter >= balanceBefore + minProfit", call_ms=call_ms)
+        out = SimOutcome(OK_PROFIT, "eth_call succeeded: balanceAfter >= balanceBefore + minProfit", call_ms=call_ms, block=block)
+        if not estimate:
+            return out
         t1 = self.clock.monotonic()
         try:
             out.gas_estimate = self.chain.estimate_gas(
-                {"from": self.sim_from, "to": self.sim_to, "data": calldata}, "latest", self.sim_override
+                {"from": self.sim_from, "to": self.sim_to, "data": calldata}, block, self.sim_override
             )
         except ls.RpcError as ex:
             out.gas_estimate_error = f"{getattr(ex, 'kind', 'rpc')}: {ex}"[:200]
         out.estimate_ms = (self.clock.monotonic() - t1) * 1000.0
         return out
 
-    def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float) -> None:
+    def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float,
+                          *, quote_block: Optional[int], head_first: int, head_lag: Optional[int], wait_ms: float,
+                          sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome]) -> None:
         self._append(self._sim_path, {
+            "quote_block": quote_block,
+            "head_at_sim": head,  # public-RPC head when the simulation ran (>= quote_block unless it is unknown)
+            "head_first": head_first,  # ... at the first read of this order, before any waiting
+            "head_lag_blocks": head_lag,  # quote_block - head_first (positive: the RPC was behind the signal)
+            "wait_ms": round(wait_ms, 1),
+            "sim_block": sim.block,
+            "sim_at_quote_block": sim_q.as_dict() if sim_q is not None else None,
+            "sim_at_latest": sim_l.as_dict() if sim_l is not None else None,
             "ts": self.clock.utc_epoch(),
             "order_id": oid,
             "class": sim.cls,
@@ -1092,8 +1231,23 @@ class LiveRunner:
                 "other": dict(m.rej_other),
                 "simulation_not_ok": {k: v for k, v in m.sim_classes.items() if k != OK_PROFIT},
                 "skipped_rpc_budget": m.skipped_rpc_budget,
+                "skipped_head_lag": m.skipped_head_lag,
             },
             "simulation_classes": {k: m.sim_classes.get(k, 0) for k in SIM_CLASSES},
+            "simulation_classes_at_quote_block": {k: m.sim_classes_quote_block.get(k, 0) for k in SIM_CLASSES},
+            "simulation_classes_at_latest": {k: m.sim_classes_latest.get(k, 0) for k in SIM_CLASSES},
+            "head_lag": {
+                "blocks_behind_quote_block": _dist(m.head_lag_blocks),  # N - head at the first read (>0 = RPC behind)
+                "n_behind": sum(1 for v in m.head_lag_blocks if v > 0),
+                "wait_ms": _dist(m.head_wait_ms),
+                "skipped_head_lag": m.skipped_head_lag,
+            },
+            "plan_params": {
+                "slack_blocks": self.plan_cfg.slack_blocks, "slack_seconds": self.plan_cfg.slack_seconds,
+                "gas_limit_est": self.plan_cfg.gas_limit_est, "gas_limit_multiplier": self.cfg.gas_limit_multiplier,
+                "max_head_wait_ms": self.cfg.max_head_wait_ms, "head_poll_ms": self.cfg.head_poll_ms,
+                "also_latest": self.cfg.also_latest,
+            },
             "gas_estimate": _dist(m.gas_estimates),
             "latency_ms": {
                 "observe_to_sign": _dist(m.observe_to_sign_ms),
@@ -1202,6 +1356,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--gas-limit-est", type=int, default=None, help="override the limits file's plan gas_limit_est")
     p.add_argument("--max-spend-wei", type=int, default=ls.DEFAULT_MAX_SPEND_WEI)
     p.add_argument("--receipt-timeout-s", type=float, default=30.0)
+    p.add_argument("--max-head-wait-ms", type=float, default=DEFAULT_MAX_HEAD_WAIT_MS,
+                   help="wait at most this long for the public RPC head to reach the shadow quote block N; then skip (skipped_head_lag)")
+    p.add_argument("--head-poll-ms", type=float, default=DEFAULT_HEAD_POLL_MS, help="eth_blockNumber poll interval while waiting (50-100 recommended)")
+    p.add_argument("--also-latest", action=argparse.BooleanOptionalAction, default=True,
+                   help="also simulate on `latest` (sim_at_latest: is the opportunity still alive now?); --no-also-latest to skip")
     p.add_argument("--eth-usd-drift-max", type=float, default=DEFAULT_ETH_USD_DRIFT_MAX)
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
@@ -1220,6 +1379,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         read_rpc_url=args.read_rpc_url, poll_interval_s=args.poll_interval_ms / 1000.0,
         gas_limit_multiplier=args.gas_limit_multiplier, max_fee_multiplier=args.max_fee_multiplier,
         gas_limit_est=args.gas_limit_est, max_spend_wei=args.max_spend_wei, receipt_timeout_s=args.receipt_timeout_s,
+        max_head_wait_ms=args.max_head_wait_ms, head_poll_ms=args.head_poll_ms, also_latest=args.also_latest,
         eth_usd_drift_max=args.eth_usd_drift_max,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,

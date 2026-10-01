@@ -54,10 +54,10 @@ max_orders_total = 1
 max_orders_total = 20
 
 [plan]
-gas_limit_est = 1000000
+gas_limit_est = 600000
 gas_buffer = 1.5
 target_net_usd = 0.03
-slack_blocks = 3
+slack_blocks = 5
 slack_seconds = 2
 allow_hooked_v4 = false
 allow_algebra = false
@@ -119,6 +119,10 @@ class FakeNode:
         self.balance, self.nonce, self.block, self.gas_price, self.estimate = balance, nonce, block, gas_price, estimate
         self.chain_id = 4663
         self.call_error: Optional[Dict[str, Any]] = None
+        # scripted eth_blockNumber answers (consumed one per call; the last one repeats) -- a lagging public RPC
+        self.block_seq: Optional[List[int]] = None
+        # per-call override of the executeArb eth_call outcome: f(tx, block_param) -> JSON-RPC error object or None (ok)
+        self.call_hook: Optional[Callable[[Dict[str, Any], Any], Optional[Dict[str, Any]]]] = None
         self.call_transport_error: Optional[str] = None
         self.estimate_error: Optional[Dict[str, Any]] = None
         self.receipts: Dict[str, Dict[str, Any]] = {}
@@ -151,6 +155,8 @@ class FakeNode:
         if m == "eth_chainId":
             return self._ok(payload, hex(self.chain_id))
         if m == "eth_blockNumber":
+            if self.block_seq:
+                self.block = self.block_seq.pop(0) if len(self.block_seq) > 1 else self.block_seq[0]
             return self._ok(payload, hex(self.block))
         if m == "eth_gasPrice":
             return self._ok(payload, hex(self.gas_price))
@@ -192,6 +198,11 @@ class FakeNode:
             if data[:10] == EXEC_SELECTOR:
                 if self.call_transport_error:
                     return TransportResult(None, None, self.call_transport_error)
+                if self.call_hook is not None:
+                    herr = self.call_hook(tx, params[1] if len(params) > 1 else None)
+                    if herr is not None:
+                        return self._err(payload, herr)
+                    return self._ok(payload, "0x")
                 if self.call_error is not None:
                     return self._err(payload, self.call_error)
                 return self._ok(payload, "0x")

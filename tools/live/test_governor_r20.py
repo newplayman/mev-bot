@@ -426,3 +426,19 @@ def test_evaluate_does_not_count_an_orders_own_reservation_against_itself(tmp_pa
     d2 = gov.evaluate(o, "other", eoa_balance_wei=bal)
     assert not d2.allowed
     assert {"max_orders_total", "max_loss_per_day", "max_gas_per_day", "eoa_balance_floor"} <= {k for k, v in d2.checks.items() if not v}
+
+
+# --------------------------------------------------------------------------- R2 diagnosis: plan defaults
+def test_plan_defaults_gas_600k_and_slack_5_in_the_loader_and_in_both_shipped_files(tmp_path: Path):
+    import re
+
+    conservative = DEFAULT_LIMITS_PATH.parent / "live_limits.conservative.toml"
+    for path in (DEFAULT_LIMITS_PATH, conservative):
+        p = load_live_limits(path, state_dir=tmp_path, allow_unapproved=True, eth_usd=2700.0, stage=("canary" if path != DEFAULT_LIMITS_PATH else None)).plan
+        assert p.gas_limit_est == 600_000 and p.slack_blocks == 5 and p.slack_seconds == 2, path
+    # a file that does not mention them gets the same defaults (the loader's own fallback, not the file's)
+    text = re.sub(r"(?m)^(gas_limit_est|slack_blocks)\s*=.*\n", "", DEFAULT_LIMITS_PATH.read_text(encoding="utf-8"))
+    bare = tmp_path / "bare.toml"
+    bare.write_text(text)
+    q = load_live_limits(bare, state_dir=tmp_path, allow_unapproved=True).plan
+    assert q.gas_limit_est == 600_000 and q.slack_blocks == 5 and q.slack_seconds == 2

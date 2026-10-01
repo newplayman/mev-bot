@@ -28,10 +28,10 @@ reservation_ttl_seconds = 120.0
 inflight_worst_loss_usd_default = 0.0
 
 [plan]
-gas_limit_est = 1000000                       # conservative until R2's estimateGas replaces it
+gas_limit_est = 600000                        # R2 diagnosis: estimateGas 384k-535k (was 1,000,000 placeholder)
 gas_buffer = 1.5
 target_net_usd = 0.03
-slack_blocks = 3
+slack_blocks = 5                              # maxBlock = max(quote block, public RPC head) + 5 (RPC head lags 2-6 blocks)
 slack_seconds = 2
 allow_hooked_v4 = false
 allow_algebra = false
