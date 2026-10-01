@@ -264,18 +264,28 @@ def build_parser() -> argparse.ArgumentParser:
                          "request). Default 60000.")
     p.add_argument("--local-bootstrap-workers", type=int, default=2,
                     help="R20-LPAUDIT (audit only): background bootstrap worker threads. Default 2.")
-    p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=80,
+    p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=600,
                     help="R20-LPAUDIT (audit only): the snapshot block is pinned to the feed head when a worker "
                          "takes the job; the job aborts (pin_expired, failure cooldown applies) once feed_head - "
-                         "pinned exceeds this many blocks. Default 80 (free tier serves ~100-150 recent blocks).")
+                         "pinned exceeds this many blocks. R20-LBATCH: default 80 -> 600 (a batched bootstrap "
+                         "needs <= 3 requests, so it finishes long before the pinned block ages out).")
+    p.add_argument("--local-bootstrap-mode", choices=["batch", "legacy"], default="batch",
+                    help="R20-LBATCH (audit only): 'batch' (default) reads a pool's tick window with <= 3 "
+                         "requests (V3: Multicall3.aggregate3 at one pinned block; V4: extsload(bytes32[])). "
+                         "'legacy' = the original one eth_call per tickSpacing/slot0/liquidity/word/tick "
+                         "(~54 requests per pool), kept for rollback / A-B comparison. Does not affect "
+                         "--local-prescreen off or the quote path.")
+    p.add_argument("--local-bootstrap-multicall-max-subcalls", type=int, default=256,
+                    help="R20-LBATCH (audit only, batch mode): max sub-calls (V3) / storage slots (V4) per "
+                         "batched request; a bigger tick set is split into several requests. Default 256.")
     p.add_argument("--local-bootstrap-queue-max", type=int, default=64,
                     help="R20-LPAUDIT (audit only): bootstrap queue bound; excess requests are counted and dropped.")
     p.add_argument("--local-audit-max-cpu-ms-per-sec", type=float, default=100.0,
                     help="R20-LPAUDIT (audit only): CPU-time budget for local estimates per wall-clock second "
                          "(ms); excess is skipped and counted. 0 disables. Default 100.")
-    p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=300.0,
+    p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=60.0,
                     help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
-                         "this long. Default 300.")
+                         "this long (plus 0-20%% random jitter). R20-LBATCH: default 300 -> 60.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -586,6 +596,8 @@ def main() -> None:
         local_bootstrap_workers=args.local_bootstrap_workers,
         local_bootstrap_cooldown_seconds=args.local_bootstrap_cooldown_seconds,
         local_bootstrap_max_pin_age_blocks=args.local_bootstrap_max_pin_age_blocks,
+        local_bootstrap_mode=args.local_bootstrap_mode,
+        local_bootstrap_multicall_max_subcalls=args.local_bootstrap_multicall_max_subcalls,
         local_bootstrap_queue_max=args.local_bootstrap_queue_max,
         local_audit_max_cpu_ms_per_sec=args.local_audit_max_cpu_ms_per_sec,
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,

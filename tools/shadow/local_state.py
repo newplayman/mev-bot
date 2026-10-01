@@ -183,6 +183,14 @@ SEL_TICK_BITMAP = compute_selector("tickBitmap(int16)")
 SEL_TICKS = compute_selector("ticks(int24)")
 SEL_TICK_SPACING = compute_selector("tickSpacing()")
 SEL_EXTSLOAD = compute_selector("extsload(bytes32)")
+# R20-LBATCH: batched bootstrap reads. Multicall3 is deployed at the canonical address on
+# RH chain (eth_getCode non-empty, verified 2026-10-01); V4 PoolManager natively has
+# extsload(bytes32[]).
+MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11"
+SEL_AGGREGATE3 = compute_selector("aggregate3((address,bool,bytes)[])")
+SEL_EXTSLOAD_ARRAY = compute_selector("extsload(bytes32[])")
+BOOTSTRAP_MODES = ("batch", "legacy")
+DEFAULT_MULTICALL_MAX_SUBCALLS = 256
 
 V3_MINT_TOPIC = compute_topic0("Mint(address,address,int24,int24,uint128,uint256,uint256)")
 V3_BURN_TOPIC = compute_topic0("Burn(address,int24,int24,uint128,uint256,uint256)")
@@ -219,6 +227,91 @@ def _eth_call_raw(client: Any, to: str, data: str, block_ref: Any) -> Tuple[Opti
 def _eth_call(client: Any, to: str, data: str, block_ref: Any) -> Optional[str]:
     result, _err = _eth_call_raw(client, to, data, block_ref)
     return result
+
+
+# ---------------------------------------------------------------------------
+# R20-LBATCH: minimal ABI codecs for Multicall3.aggregate3 and extsload(bytes32[])
+# ---------------------------------------------------------------------------
+
+def _pad32(b: bytes) -> bytes:
+    return b + b"\x00" * ((-len(b)) % 32)
+
+
+def encode_aggregate3(calls: List[Tuple[str, bytes]]) -> str:
+    """calldata (0x-hex) for Multicall3.aggregate3((address target,bool allowFailure,bytes callData)[])
+    with allowFailure=true for every sub-call."""
+    n = len(calls)
+    elems: List[bytes] = []
+    for target, cd in calls:
+        tgt = bytes.fromhex(target[2:] if target.startswith("0x") else target).rjust(32, b"\x00")
+        body = tgt + (1).to_bytes(32, "big") + (0x60).to_bytes(32, "big") + len(cd).to_bytes(32, "big") + _pad32(cd)
+        elems.append(body)
+    offsets: List[int] = []
+    cur = 32 * n
+    for e in elems:
+        offsets.append(cur)
+        cur += len(e)
+    arr = n.to_bytes(32, "big") + b"".join(o.to_bytes(32, "big") for o in offsets) + b"".join(elems)
+    return SEL_AGGREGATE3 + ((0x20).to_bytes(32, "big") + arr).hex()
+
+
+def decode_aggregate3(result_hex: str) -> List[Tuple[bool, bytes]]:
+    """Decode aggregate3's Result[] return value. Raises ValueError on any malformed/truncated payload."""
+    try:
+        data = bytes.fromhex(result_hex[2:] if result_hex.startswith("0x") else result_hex)
+    except ValueError as e:
+        raise ValueError(f"non-hex multicall result: {e}") from e
+
+    def word(off: int) -> int:
+        if off < 0 or off + 32 > len(data):
+            raise ValueError("multicall result truncated")
+        return int.from_bytes(data[off:off + 32], "big")
+
+    arr = word(0)
+    n = word(arr)
+    if n > 1 << 20:
+        raise ValueError("multicall result absurd length")
+    base = arr + 32
+    out: List[Tuple[bool, bytes]] = []
+    for i in range(n):
+        tup = base + word(base + 32 * i)
+        success = word(tup) != 0
+        rd_off = tup + word(tup + 32)
+        rd_len = word(rd_off)
+        if rd_off + 32 + rd_len > len(data):
+            raise ValueError("multicall result truncated (returnData)")
+        out.append((success, data[rd_off + 32:rd_off + 32 + rd_len]))
+    return out
+
+
+def encode_extsload_array(slots: List[bytes]) -> str:
+    """calldata (0x-hex) for PoolManager.extsload(bytes32[] slots)."""
+    return SEL_EXTSLOAD_ARRAY + ((0x20).to_bytes(32, "big") + len(slots).to_bytes(32, "big") + b"".join(slots)).hex()
+
+
+def decode_bytes32_array(result_hex: str) -> List[bytes]:
+    """Decode an ABI `bytes32[]` return value. Raises ValueError on a malformed payload."""
+    try:
+        data = bytes.fromhex(result_hex[2:] if result_hex.startswith("0x") else result_hex)
+    except ValueError as e:
+        raise ValueError(f"non-hex extsload result: {e}") from e
+    if len(data) < 64:
+        raise ValueError("extsload result truncated")
+    off = int.from_bytes(data[0:32], "big")
+    if off + 32 > len(data):
+        raise ValueError("extsload result truncated (offset)")
+    n = int.from_bytes(data[off:off + 32], "big")
+    if n > 1 << 20 or off + 32 + 32 * n > len(data):
+        raise ValueError("extsload result truncated (items)")
+    return [data[off + 32 + 32 * i:off + 64 + 32 * i] for i in range(n)]
+
+
+def _sub_hex(success: bool, rd: bytes) -> Optional[str]:
+    """A multicall sub-result in the SAME shape _eth_call_raw returns: None for a failed or empty
+    ("0x") sub-call, else 0x-hex."""
+    if not success or not rd:
+        return None
+    return "0x" + rd.hex()
 
 
 def _word_pos(tick_index: int) -> Tuple[int, int]:
@@ -283,10 +376,25 @@ class LocalStateStore:
     PoolStateStore).
     """
 
-    def __init__(self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8) -> None:
+    def __init__(
+        self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8,
+        bootstrap_mode: str = "legacy", multicall_max_subcalls: int = DEFAULT_MULTICALL_MAX_SUBCALLS,
+    ) -> None:
         self.windows: Dict[str, LocalTickWindow] = {}
         self.refresh_interval_seconds = refresh_interval_seconds
         self.half_width_words = half_width_words
+        # R20-LBATCH: "legacy" = one eth_call per tickSpacing/slot0/liquidity/word/tick (the
+        # original path, kept for fallback / A-B comparison); "batch" = Multicall3.aggregate3
+        # (V3) / extsload(bytes32[]) (V4), at most 3 steps per pool, every step at the SAME block_ref.
+        if bootstrap_mode not in BOOTSTRAP_MODES:
+            raise ValueError(f"bootstrap_mode must be one of {BOOTSTRAP_MODES}, got {bootstrap_mode!r}")
+        self.bootstrap_mode = bootstrap_mode
+        self.multicall_max_subcalls = max(1, int(multicall_max_subcalls))
+        # R20-LBATCH: sub-calls (V3) / storage slots (V4) submitted in batched requests, those that
+        # came back success=false (V3 only), and batched requests that failed as a whole (RPC error).
+        self.multicall_subcalls = 0
+        self.multicall_subcall_failures = 0
+        self.multicall_rpc_failures = 0
         self.mint_burn_applied = 0
         # R20-LPAUDIT: Mint/Burn/ModifyLiquidity gating counters (pinned windows only)
         self.strict_pinned = False  # audit mode: refuse to patch an unpinned ("latest") window
@@ -319,6 +427,8 @@ class LocalStateStore:
         trustworthy). Passing an explicit int is still supported for tests
         that construct a known scenario without a live tickSpacing() call.
         """
+        if self.bootstrap_mode == "batch":
+            return self._init_v3_window_batch(client, pool_addr, tick_spacing, fee_pips, block_ref, current_block)
         pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
         if tick_spacing is None:
@@ -470,6 +580,10 @@ class LocalStateStore:
         self, client: Any, pool_id_hex: str, pool_manager_addr: str, tick_spacing: int, fee_pips: int,
         block_ref: Any = "latest", current_block: Optional[int] = None,
     ) -> LocalTickWindow:
+        if self.bootstrap_mode == "batch":
+            return self._init_v4_window_batch(
+                client, pool_id_hex, pool_manager_addr, tick_spacing, fee_pips, block_ref, current_block,
+            )
         pool_id_hex = pool_id_hex.lower().replace("0x", "")
         start_calls = self.bootstrap_calls
         pool_id_bytes = bytes.fromhex(pool_id_hex.rjust(64, "0"))
@@ -603,6 +717,277 @@ class LocalStateStore:
         min_observed = lo_word * 256 * tick_spacing
         max_observed = (hi_word * 256 + 255) * tick_spacing
         return ticks, min_observed, max_observed, phantom_count
+
+    # ---- R20-LBATCH: batched bootstrap (Multicall3 for V3, extsload(bytes32[]) for V4) ----
+    #
+    # Same decoding, same failure reasons, same phantom-tick rule as the legacy one-call-per-field
+    # path above (see tools/test_shadow_local_batch.py: identical windows from identical fake
+    # chain state). Every request of one window uses the one block_ref passed in.
+    #
+    # Deliberate difference: when a WHOLE step-2/3 request fails (RPC error / 429 /
+    # RATE_LIMITED_LOCAL / undecodable), the window is marked NOT initialized
+    # (TICK_BITMAP_CALL_FAILED / TICKS_CALL_FAILED / V4_*_EXTSLOAD_FAILED) instead of silently
+    # becoming an initialized window with holes (what N independent failed legacy calls would
+    # produce). A single failed sub-call (allowFailure) is skipped exactly like a failed legacy call.
+
+    def _batched_requests(
+        self, client: Any, to: str, items: List[Any], build: Any, parse: Any, block_ref: Any,
+    ) -> Tuple[Optional[List[Any]], Optional[str]]:
+        """Send `items` in chunks of <= self.multicall_max_subcalls. build(chunk) -> calldata,
+        parse(result_hex, n) -> list of n sub-results. Returns (results_for_all_items, None) or
+        (None, error) as soon as any chunk fails as a whole."""
+        out: List[Any] = []
+        step = self.multicall_max_subcalls
+        for i in range(0, len(items), step):
+            chunk = items[i:i + step]
+            raw, err = _eth_call_raw(client, to, build(chunk), block_ref)
+            self.bootstrap_calls += 1
+            self.multicall_subcalls += len(chunk)
+            if raw is None:
+                self.multicall_rpc_failures += 1
+                return None, (err or "EMPTY_BATCH_RESULT")
+            try:
+                parsed = parse(raw, len(chunk))
+            except ValueError as e:
+                self.multicall_rpc_failures += 1
+                return None, f"BATCH_DECODE_ERROR:{e}"
+            out.extend(parsed)
+        return out, None
+
+    def _multicall3(
+        self, client: Any, calls: List[Tuple[str, bytes]], block_ref: Any,
+    ) -> Tuple[Optional[List[Tuple[bool, bytes]]], Optional[str]]:
+        def parse(raw: str, n: int) -> List[Tuple[bool, bytes]]:
+            res = decode_aggregate3(raw)
+            if len(res) != n:
+                raise ValueError(f"multicall returned {len(res)} results for {n} calls")
+            self.multicall_subcall_failures += sum(1 for ok, _ in res if not ok)
+            return res
+        return self._batched_requests(
+            client, MULTICALL3_ADDRESS, calls, lambda ch: encode_aggregate3(ch), parse, block_ref,
+        )
+
+    def _extsload_many(
+        self, client: Any, pool_manager_addr: str, slots: List[bytes], block_ref: Any,
+    ) -> Tuple[Optional[List[bytes]], Optional[str]]:
+        def parse(raw: str, n: int) -> List[bytes]:
+            res = decode_bytes32_array(raw)
+            if len(res) != n:
+                raise ValueError(f"extsload returned {len(res)} words for {n} slots")
+            return res
+        return self._batched_requests(
+            client, pool_manager_addr, slots, lambda ch: encode_extsload_array(ch), parse, block_ref,
+        )
+
+    def _init_v3_window_batch(
+        self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
+        block_ref: Any, current_block: Optional[int],
+    ) -> LocalTickWindow:
+        pool_addr = canonical_pool_key(pool_addr)
+        start_calls = self.bootstrap_calls
+        pinned_block = _pinned_block_from_ref(block_ref, current_block)
+
+        def fail(reason: str, ts: int) -> LocalTickWindow:
+            win = LocalTickWindow(tick_spacing=ts, fee_pips=fee_pips, initialized=False, init_reason=reason,
+                                   bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block)
+            self.windows[pool_addr] = win
+            return win
+
+        # step 1: tickSpacing (if unknown) + slot0 + liquidity, one aggregate3
+        calls1: List[Tuple[str, bytes]] = []
+        if tick_spacing is None:
+            calls1.append((pool_addr, bytes.fromhex(SEL_TICK_SPACING[2:])))
+        calls1.append((pool_addr, bytes.fromhex(SEL_SLOT0[2:])))
+        calls1.append((pool_addr, bytes.fromhex(SEL_LIQUIDITY[2:])))
+        res1, err1 = self._multicall3(client, calls1, block_ref)
+        if res1 is None:
+            if tick_spacing is None:
+                return fail("TICKSPACING_CALL_FAILED" + (f": {err1}" if err1 else ""), 1)
+            return fail("SLOT0_CALL_FAILED" + (f": {err1}" if err1 else ""), tick_spacing)
+        k = 0
+        if tick_spacing is None:
+            ts_ok, ts_rd = res1[0]
+            k = 1
+            ts_raw = _sub_hex(ts_ok, ts_rd)
+            if ts_raw is None:
+                return fail("TICKSPACING_CALL_FAILED" + ("" if ts_ok else ": MULTICALL_SUBCALL_FAILED"), 1)
+            tick_spacing = _to_signed(int(ts_raw, 16), 24)
+        slot0_raw = _sub_hex(*res1[k])
+        if slot0_raw is None or len(slot0_raw) < 2 + 64:
+            return fail("SLOT0_CALL_FAILED" + ("" if res1[k][0] else ": MULTICALL_SUBCALL_FAILED"), tick_spacing)
+        raw = bytes.fromhex(slot0_raw[2:])
+        sqrt_price_x96 = int.from_bytes(raw[0:32], "big")
+        tick = _to_signed(int.from_bytes(raw[32:64], "big"), 24)
+        liq_raw = _sub_hex(*res1[k + 1])
+        liquidity = int(liq_raw, 16) if liq_raw else 0
+
+        tick_index = tick // tick_spacing if tick_spacing else tick
+        ticks, min_t, max_t, phantom_count, scan_err = self._scan_v3_bitmap_batch(
+            client, pool_addr, tick_index, tick_spacing, block_ref,
+        )
+        self.phantom_ticks_excluded += phantom_count
+        init_reason = "OK"
+        initialized = True
+        if scan_err is not None:
+            initialized, init_reason = False, scan_err
+        elif phantom_count > 0:
+            initialized, init_reason = False, f"TICK_BITMAP_TICKS_INCONSISTENT:{phantom_count}_phantom_tick(s)"
+        win = LocalTickWindow(
+            ticks=ticks, min_observed_tick=min_t, max_observed_tick=max_t,
+            tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=initialized,
+            last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+            init_reason=init_reason, sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+            bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block,
+        )
+        self.windows[pool_addr] = win
+        return win
+
+    def _scan_v3_bitmap_batch(
+        self, client: Any, pool_addr: str, tick_index: int, tick_spacing: int, block_ref: Any,
+    ) -> Tuple[Dict[int, int], int, int, int, Optional[str]]:
+        center_word, _ = _word_pos(tick_index)
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+        ticks: Dict[int, int] = {}
+        words = list(range(lo_word, hi_word + 1))
+        calls2 = [
+            (pool_addr, bytes.fromhex(SEL_TICK_BITMAP[2:]) + (w & ((1 << 256) - 1)).to_bytes(32, "big"))
+            for w in words
+        ]
+        res2, err2 = self._multicall3(client, calls2, block_ref)
+        if res2 is None:
+            return ticks, min_observed, max_observed, 0, "TICK_BITMAP_CALL_FAILED" + (f": {err2}" if err2 else "")
+        initialized_indices: List[int] = []
+        for w, (ok, rd) in zip(words, res2):
+            raw = _sub_hex(ok, rd)
+            if raw is None:
+                continue
+            bitmap = int(raw, 16)
+            if bitmap == 0:
+                continue
+            for bit in range(256):
+                if (bitmap >> bit) & 1:
+                    initialized_indices.append(w * 256 + bit)
+        phantom_count = 0
+        if initialized_indices:
+            # R20-LBATCH: RAW tick (= compressed index * tickSpacing) is the ticks(int24) key -- see
+            # the root-cause comment in _scan_v3_bitmap.
+            raw_ticks = [idx * tick_spacing for idx in initialized_indices]
+            calls3 = [
+                (pool_addr, bytes.fromhex(SEL_TICKS[2:]) + (rt & ((1 << 256) - 1)).to_bytes(32, "big"))
+                for rt in raw_ticks
+            ]
+            res3, err3 = self._multicall3(client, calls3, block_ref)
+            if res3 is None:
+                return ticks, min_observed, max_observed, 0, "TICKS_CALL_FAILED" + (f": {err3}" if err3 else "")
+            for raw_tick, (ok, rd) in zip(raw_ticks, res3):
+                raw = _sub_hex(ok, rd)
+                if raw is None or len(raw) < 2 + 64:
+                    continue
+                data = bytes.fromhex(raw[2:])
+                liquidity_gross = int.from_bytes(data[0:32], "big")
+                liquidity_net = _to_signed(int.from_bytes(data[32:64], "big"), 128)
+                if liquidity_gross == 0:
+                    phantom_count += 1
+                    continue
+                ticks[raw_tick] = liquidity_net
+        return ticks, min_observed, max_observed, phantom_count, None
+
+    def _init_v4_window_batch(
+        self, client: Any, pool_id_hex: str, pool_manager_addr: str, tick_spacing: int, fee_pips: int,
+        block_ref: Any, current_block: Optional[int],
+    ) -> LocalTickWindow:
+        pool_id_hex = pool_id_hex.lower().replace("0x", "")
+        start_calls = self.bootstrap_calls
+        pinned_block = _pinned_block_from_ref(block_ref, current_block)
+        pool_id_bytes = bytes.fromhex(pool_id_hex.rjust(64, "0"))
+        state_slot = _keccak256(pool_id_bytes + V4_POOLS_BASE_SLOT.to_bytes(32, "big"))
+        state_slot_int = int.from_bytes(state_slot, "big")
+        wkey = canonical_pool_key(pool_id_hex)
+
+        # step 1: slot0 (+0) and liquidity (+3), ONE extsload(bytes32[])
+        liquidity_slot = (state_slot_int + 3).to_bytes(32, "big")
+        res1, err1 = self._extsload_many(client, pool_manager_addr, [state_slot, liquidity_slot], block_ref)
+        if res1 is None:
+            reason = "V4_SLOT0_EXTSLOAD_FAILED" + (f": {err1}" if err1 else "")
+            win = LocalTickWindow(tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=False,
+                                   init_reason=reason, bootstrap_calls=self.bootstrap_calls - start_calls,
+                                   pinned_block=pinned_block)
+            self.windows[wkey] = win
+            return win
+        val = int.from_bytes(res1[0], "big")
+        sqrt_price_x96 = val & ((1 << 160) - 1)
+        tick = _to_signed((val >> 160) & ((1 << 24) - 1), 24)
+        v4_protocol_fee = (val >> 184) & ((1 << 24) - 1)
+        v4_lp_fee = (val >> 208) & ((1 << 24) - 1)
+        liquidity = int.from_bytes(res1[1], "big")
+
+        ticks_base_slot = (state_slot_int + V4_TICKS_OFFSET).to_bytes(32, "big")
+        bitmap_base_slot = (state_slot_int + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
+        tick_index = tick // tick_spacing if tick_spacing else tick
+        ticks, min_t, max_t, phantom_count, scan_err = self._scan_v4_bitmap_batch(
+            client, pool_manager_addr, tick_index, tick_spacing, bitmap_base_slot, ticks_base_slot, block_ref,
+        )
+        self.phantom_ticks_excluded += phantom_count
+        init_reason = "OK"
+        initialized = True
+        if scan_err is not None:
+            initialized, init_reason = False, scan_err
+        elif phantom_count > 0:
+            initialized, init_reason = False, f"TICK_BITMAP_TICKS_INCONSISTENT:{phantom_count}_phantom_tick(s)"
+        win = LocalTickWindow(
+            ticks=ticks, min_observed_tick=min_t, max_observed_tick=max_t,
+            tick_spacing=tick_spacing, fee_pips=fee_pips, initialized=initialized,
+            last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
+            init_reason=init_reason, sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
+            v4_protocol_fee=v4_protocol_fee, v4_lp_fee=v4_lp_fee,
+            bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block,
+        )
+        self.windows[wkey] = win
+        return win
+
+    def _scan_v4_bitmap_batch(
+        self, client: Any, pool_manager_addr: str, tick_index: int, tick_spacing: int,
+        bitmap_base_slot: bytes, ticks_base_slot: bytes, block_ref: Any,
+    ) -> Tuple[Dict[int, int], int, int, int, Optional[str]]:
+        center_word, _ = _word_pos(tick_index)
+        lo_word = center_word - self.half_width_words
+        hi_word = center_word + self.half_width_words
+        min_observed = lo_word * 256 * tick_spacing
+        max_observed = (hi_word * 256 + 255) * tick_spacing
+        ticks: Dict[int, int] = {}
+        words = list(range(lo_word, hi_word + 1))
+        # slot derivation identical to _scan_v4_bitmap (formula untouched)
+        slots2 = [_keccak256((w & ((1 << 256) - 1)).to_bytes(32, "big") + bitmap_base_slot) for w in words]
+        res2, err2 = self._extsload_many(client, pool_manager_addr, slots2, block_ref)
+        if res2 is None:
+            return ticks, min_observed, max_observed, 0, "V4_TICK_BITMAP_EXTSLOAD_FAILED" + (f": {err2}" if err2 else "")
+        initialized_indices: List[int] = []
+        for w, word_b in zip(words, res2):
+            bitmap = int.from_bytes(word_b, "big")
+            if bitmap == 0:
+                continue
+            for bit in range(256):
+                if (bitmap >> bit) & 1:
+                    initialized_indices.append(w * 256 + bit)
+        phantom_count = 0
+        if initialized_indices:
+            raw_ticks = [idx * tick_spacing for idx in initialized_indices]
+            slots3 = [_keccak256(_int24_word(rt) + ticks_base_slot) for rt in raw_ticks]
+            res3, err3 = self._extsload_many(client, pool_manager_addr, slots3, block_ref)
+            if res3 is None:
+                return ticks, min_observed, max_observed, 0, "V4_TICKS_EXTSLOAD_FAILED" + (f": {err3}" if err3 else "")
+            for raw_tick, word_b in zip(raw_ticks, res3):
+                word_val = int.from_bytes(word_b, "big")
+                liquidity_gross = word_val & ((1 << 128) - 1)
+                liquidity_net = _to_signed((word_val >> 128) & ((1 << 128) - 1), 128)
+                if liquidity_gross == 0:
+                    phantom_count += 1
+                    continue
+                ticks[raw_tick] = liquidity_net
+        return ticks, min_observed, max_observed, phantom_count, None
 
     # ---- incremental, zero-network updates ----
 

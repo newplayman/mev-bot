@@ -637,11 +637,20 @@ class PipelineConfig:
     local_bootstrap_request_cap: int = 60000
     local_bootstrap_workers: int = 2
     # audit-only: a pool whose bootstrap/refresh failed is not retried for this long.
-    local_bootstrap_cooldown_seconds: float = 300.0
+    # R20-LBATCH: default 300 -> 60, plus 0-20% random jitter (see local_bootstrap_cooldown_jitter).
+    local_bootstrap_cooldown_seconds: float = 60.0
+    local_bootstrap_cooldown_jitter: float = 0.2
     # audit-only: the pinned snapshot block is taken from the feed head when a worker
     # DEQUEUES the job; a job aborts (pin_expired) as soon as feed_head - pinned exceeds this
     # many blocks (the free RPC tier only serves the most recent ~100-150 blocks).
-    local_bootstrap_max_pin_age_blocks: int = 80
+    # R20-LBATCH: 80 -> 600 (batch bootstrap needs <= 3 requests; the old per-field path took ~13 s).
+    local_bootstrap_max_pin_age_blocks: int = 600
+    # R20-LBATCH: "batch" (Multicall3 / extsload(bytes32[]), <= 3 requests per pool) | "legacy" (one
+    # eth_call per field). The runner CLI defaults to "batch"; this dataclass default stays "legacy"
+    # so every pre-existing caller/test that scripts per-field eth_call fakes is unchanged.
+    local_bootstrap_mode: str = "legacy"
+    # R20-LBATCH: max sub-calls (V3) / slots (V4) per batched request; larger sets are split.
+    local_bootstrap_multicall_max_subcalls: int = 256
     # audit-only: bounded bootstrap queue; excess requests are counted and dropped.
     local_bootstrap_queue_max: int = 64
     # audit-only: CPU-time budget (ms of estimate CPU per wall-clock second); 0 disables.
@@ -796,6 +805,53 @@ class _BootstrapPinExpired(Exception):
     served window)."""
 
 
+HOT_POOL_WINDOW_SECONDS = 60.0
+
+
+def _percentile_sorted(sorted_vals: List[int], pct: float) -> Optional[int]:
+    """R20-LBATCH: nearest-rank percentile of an already-sorted list (None when empty)."""
+    if not sorted_vals:
+        return None
+    k = max(0, min(len(sorted_vals) - 1, int(-(-pct * len(sorted_vals) // 100)) - 1))
+    return sorted_vals[k]
+
+
+class _HotPoolQueue:
+    """R20-LBATCH: bounded-by-the-caller bootstrap job queue that hands out the HOTTEST pool first.
+    Items are (pool_key, meta, pinned_hint) tuples (or None = worker stop sentinel). get() picks the
+    job whose pool triggered the most signals in the last HOT_POOL_WINDOW_SECONDS (score evaluated
+    at dequeue time), FIFO among equals. A stop sentinel is only handed out when no real job is
+    left (same drain-then-stop order as the plain FIFO queue it replaces). Size is bounded by
+    --local-bootstrap-queue-max, enforced by the producer via qsize()."""
+
+    def __init__(self, hot_score: Callable[[str], int]) -> None:
+        self._hot_score = hot_score
+        self._items: List[Tuple[int, Any]] = []
+        self._seq = 0
+        self._cv = threading.Condition()
+
+    def put(self, item: Any) -> None:
+        with self._cv:
+            self._seq += 1
+            self._items.append((self._seq, item))
+            self._cv.notify()
+
+    def qsize(self) -> int:
+        with self._cv:
+            return sum(1 for _, it in self._items if it is not None)
+
+    def get(self) -> Any:
+        with self._cv:
+            while True:
+                real = [(i, e) for i, e in enumerate(self._items) if e[1] is not None]
+                if real:
+                    best_i, _ = max(real, key=lambda ie: (self._hot_score(ie[1][1][0]), -ie[1][0]))
+                    return self._items.pop(best_i)[1]
+                if self._items:
+                    return self._items.pop(0)[1]
+                self._cv.wait()
+
+
 class _BootstrapClient:
     """R20-LPAUDIT: thin per-job proxy over the pipeline's JSON-RPC client used
     by the background bootstrap workers. Every call_raw (a) reserves one slot
@@ -861,6 +917,10 @@ class LocalPrescreenStats:
     bootstrap_skipped_no_pinned_block: int = 0
     bootstrap_skipped_queue_full: int = 0
     bootstrap_jobs_pin_expired: int = 0
+    # R20-LBATCH: batched-request accounting (V3 aggregate3 sub-calls / V4 extsload slots)
+    multicall_subcalls: int = 0
+    multicall_subcall_failures: int = 0
+    multicall_rpc_failures: int = 0
     window_state_overrides: int = 0  # state sqrtPrice/tick/liquidity replaced by the snapshot's at install
     window_liquidity_only_overrides: int = 0  # snapshot had no price/tick: only liquidity replaced
     bootstrap_inflight_max: int = 0
@@ -1513,7 +1573,7 @@ class SignalPipeline:
         self.prescreen_stats = LocalPrescreenStats()
         # Background window bootstrap (audit mode ONLY). --quote-mode local
         # keeps its original synchronous, cu_budget-gated _ensure_local_window.
-        self._bootstrap_queue: Optional[queue.Queue] = None
+        self._bootstrap_queue: Optional[_HotPoolQueue] = None
         self._bootstrap_results: Optional[queue.Queue] = None
         self._bootstrap_workers: List[threading.Thread] = []
         self._bootstrap_in_flight: Set[str] = set()
@@ -1523,13 +1583,18 @@ class SignalPipeline:
         self._bootstrap_fail_until: Dict[str, float] = {}  # pool key -> monotonic deadline
         self._bootstrap_issued = 0  # requests actually issued (all workers), under _bootstrap_lock
         self._bootstrap_lock = threading.Lock()
+        # R20-LBATCH: per-pool signal hit times (last 60 s) for hot-pool-first bootstrap ordering, and
+        # the real request count of the last N finished bootstrap jobs (p50/p99 in the summary).
+        self._pool_hits: Dict[str, Deque[float]] = {}
+        self._pool_hits_lock = threading.Lock()
+        self._bootstrap_job_calls: Deque[int] = deque(maxlen=4096)
         self._audit_clock: Callable[[], float] = time.monotonic  # injectable for tests
         self._audit_bucket_sec = -1
         self._audit_bucket_count = 0
         self._audit_bucket_cpu_ms = 0.0
         self._audit_bucket_sec_cpu = -1
         if self.local_state_store is not None and self._audit_mode:
-            self._bootstrap_queue = queue.Queue()
+            self._bootstrap_queue = _HotPoolQueue(self._pool_hot_score)
             self._bootstrap_results = queue.Queue()
             for i in range(max(1, int(config.local_bootstrap_workers))):
                 t = threading.Thread(
@@ -2868,6 +2933,31 @@ class SignalPipeline:
 
     # ---- R20-LPAUDIT: background window bootstrap / refresh (audit mode only) ----
 
+    def _record_pool_signal_hit(self, key: str) -> None:
+        """R20-LBATCH (caller thread): one signal touched this pool (called for every bootstrap
+        request, whatever its outcome) -- feeds the hot-pool-first queue ordering."""
+        now = float(self._audit_clock())
+        with self._pool_hits_lock:
+            dq = self._pool_hits.get(key)
+            if dq is None:
+                dq = self._pool_hits[key] = deque()
+            dq.append(now)
+            cut = now - HOT_POOL_WINDOW_SECONDS
+            while dq and dq[0] < cut:
+                dq.popleft()
+
+    def _pool_hot_score(self, key: str) -> int:
+        """R20-LBATCH: signals that touched `key` in the last 60 s (thread-safe; any thread)."""
+        now = float(self._audit_clock())
+        with self._pool_hits_lock:
+            dq = self._pool_hits.get(key)
+            if not dq:
+                return 0
+            cut = now - HOT_POOL_WINDOW_SECONDS
+            while dq and dq[0] < cut:
+                dq.popleft()
+            return len(dq)
+
     def _request_window_async(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> str:
         """Caller thread. Enqueue a pinned-block bootstrap (no window yet / failed
         window) or an age-based refresh (window older than
@@ -2885,6 +2975,7 @@ class SignalPipeline:
         key = canonical_pool_key(pool_meta.get("pool", ""))
         if not key:
             return "no_key"
+        self._record_pool_signal_hit(key)  # R20-LBATCH
         if key in self._bootstrap_in_flight:
             return "in_flight"
         if not store.needs_refresh(key, current_block):
@@ -2949,6 +3040,7 @@ class SignalPipeline:
             proxy = _BootstrapClient(self.client, self, pinned=pinned)
             win = None
             err: Optional[str] = None
+            scratch = None
             try:
                 cap = self.config.local_bootstrap_request_cap
                 with self._bootstrap_lock:
@@ -2956,7 +3048,11 @@ class SignalPipeline:
                 if capped:  # dequeue-time cap check (the per-request check is in the proxy)
                     err = "REQUEST_CAP_REACHED"
                 else:
-                    scratch = LocalStateStore(half_width_words=self.config.local_state_half_width_words)
+                    scratch = LocalStateStore(
+                        half_width_words=self.config.local_state_half_width_words,
+                        bootstrap_mode=self.config.local_bootstrap_mode,
+                        multicall_max_subcalls=self.config.local_bootstrap_multicall_max_subcalls,
+                    )
                     block_ref = hex(pinned)
                     fee_pips = int(meta.get("fee", 0))
                     if meta.get("is_v4"):
@@ -2978,7 +3074,12 @@ class SignalPipeline:
                 err = f"{type(e).__name__}:{e}"
                 win = None
             try:
-                self._bootstrap_results.put((key, win, proxy.calls, pinned, err))
+                # R20-LBATCH: 6th element = batched-request accounting of this job (scratch store)
+                mc = None
+                if scratch is not None:
+                    mc = (scratch.multicall_subcalls, scratch.multicall_subcall_failures,
+                          scratch.multicall_rpc_failures)
+                self._bootstrap_results.put((key, win, proxy.calls, pinned, err, mc))
             except Exception:  # noqa: BLE001
                 pass
 
@@ -2994,9 +3095,16 @@ class SignalPipeline:
         ps = self.prescreen_stats
         while True:
             try:
-                key, win, calls, pinned, err = self._bootstrap_results.get_nowait()
+                item = self._bootstrap_results.get_nowait()
             except queue.Empty:
                 break
+            key, win, calls, pinned, err = item[:5]
+            mc = item[5] if len(item) > 5 else None  # R20-LBATCH (older 5-tuples still accepted)
+            if mc:
+                ps.multicall_subcalls += mc[0]
+                ps.multicall_subcall_failures += mc[1]
+                ps.multicall_rpc_failures += mc[2]
+            self._bootstrap_job_calls.append(int(calls))
             self._bootstrap_in_flight.discard(key)
             self._bootstrap_inflight_est_cu.pop(key, None)
             if calls > 0:
@@ -3037,7 +3145,10 @@ class SignalPipeline:
                     ps.bootstrap_jobs_pin_expired += 1
                 elif err is not None:
                     ps.bootstrap_jobs_timeout_or_exception += 1
-                self._bootstrap_fail_until[key] = time.monotonic() + float(self.config.local_bootstrap_cooldown_seconds)
+                # R20-LBATCH: 0-20% random jitter so a burst of failures does not retry in lockstep
+                cd_jit = max(0.0, float(self.config.local_bootstrap_cooldown_jitter))
+                self._bootstrap_fail_until[key] = time.monotonic() + float(
+                    self.config.local_bootstrap_cooldown_seconds) * (1.0 + self._jitter_rng.uniform(0.0, cd_jit))
                 # A failed REFRESH keeps the old good window; a failed first
                 # bootstrap records the uninitialized window (its init_reason
                 # shows up in the audit rows).
@@ -3756,6 +3867,14 @@ class SignalPipeline:
             }
         with self._bootstrap_lock:
             d["bootstrap_requests_issued"] = self._bootstrap_issued
+        # R20-LBATCH
+        d["bootstrap_mode"] = self.config.local_bootstrap_mode
+        jc = sorted(self._bootstrap_job_calls)
+        d["bootstrap_job_requests_p50"] = _percentile_sorted(jc, 50.0)
+        d["bootstrap_job_requests_p99"] = _percentile_sorted(jc, 99.0)
+        d["bootstrap_jobs_measured"] = len(jc)
+        d["multicall_subcalls_total"] = ps.multicall_subcalls
+        d["multicall_subcall_failures_total"] = ps.multicall_subcall_failures
         d["config"] = {
             "local_prescreen": self.config.local_prescreen,
             "max_per_sec": self.config.local_audit_max_per_sec,
@@ -3766,6 +3885,9 @@ class SignalPipeline:
             "bootstrap_cooldown_seconds": self.config.local_bootstrap_cooldown_seconds,
             "bootstrap_max_pin_age_blocks": self.config.local_bootstrap_max_pin_age_blocks,
             "bootstrap_queue_max": self.config.local_bootstrap_queue_max,
+            "bootstrap_mode": self.config.local_bootstrap_mode,
+            "bootstrap_multicall_max_subcalls": self.config.local_bootstrap_multicall_max_subcalls,
+            "bootstrap_cooldown_jitter": self.config.local_bootstrap_cooldown_jitter,
             "max_cpu_ms_per_sec": self.config.local_audit_max_cpu_ms_per_sec,
             "refresh_jitter": self.config.local_state_refresh_jitter,
             "half_width_words": self.config.local_state_half_width_words,

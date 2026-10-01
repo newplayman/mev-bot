@@ -343,8 +343,9 @@ def test_runner_parser_defaults_and_refresh_semantics():
     assert a.local_state_refresh_interval_seconds == 300.0  # pre-existing default UNCHANGED
     assert a.local_state_refresh_seconds == 1800.0  # audit-only
     assert (a.local_audit_max_rows, a.local_audit_max_per_sec) == (200000, 200)
-    assert (a.local_bootstrap_request_cap, a.local_bootstrap_workers, a.local_bootstrap_cooldown_seconds) == (60000, 2, 300.0)
-    assert (a.local_bootstrap_max_pin_age_blocks, a.local_bootstrap_queue_max, a.local_audit_max_cpu_ms_per_sec) == (80, 64, 100.0)
+    assert (a.local_bootstrap_request_cap, a.local_bootstrap_workers, a.local_bootstrap_cooldown_seconds) == (60000, 2, 60.0)  # R20-LBATCH: 300 -> 60
+    assert (a.local_bootstrap_max_pin_age_blocks, a.local_bootstrap_queue_max, a.local_audit_max_cpu_ms_per_sec) == (600, 64, 100.0)  # R20-LBATCH: pin age 80 -> 600
+    assert a.local_bootstrap_mode == "batch" and a.local_bootstrap_multicall_max_subcalls == 256
 
 
 def test_audit_mode_does_not_change_orders_stats_or_rpc_path(tmp_path):
