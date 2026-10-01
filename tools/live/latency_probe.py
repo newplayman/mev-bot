@@ -37,6 +37,13 @@ RISK BOUNDARY (read this before approving a live run)
       error/rejection (incl. compliance rejections), hash mismatch, transport
       failure. On stop the scene (stop.json + jsonl records) is saved and the
       probe exits non-zero for abnormal reasons.
+    * Conditional test: the unsatisfiable condition is timestampMax = now - 120 s. NOTE (learned in the first
+      real run): on Arbitrum/Nitro the block numbers inside conditional options (blockNumberMin/Max) are L1
+      block numbers (receipt l1BlockNumber ~26M), NOT L2 numbers (~77M); an "L2 block - 10" blockNumberMax is
+      in the future of L1, is satisfied, and the tx gets included. Do not use L2 numbers there.
+    * Spend accounting: every tx that may be on chain (accepted sends, an unexpectedly accepted conditional tx,
+      ambiguous sends) is receipt-checked; spend_actual_kind is "exact" only if all receipts parsed AND the
+      balance difference (start - end, reported as spend_balance_diff_wei) equals the receipts sum.
     * HTTP sessions use trust_env=False (no proxy/netrc/env overrides). Output dir is 0700,
       records/summary/stop files 0600 (default out dir probe_out/ is git-ignored).
     * Two endpoints. SEND: the sequencer (sequencer.mainnet.chain.robinhood.com) which only serves send
@@ -115,6 +122,9 @@ HARD_MAX_RECEIPT_SECONDS = 120.0
 RECEIPT_MIN_INTERVAL = 0.1  # <= 10 receipt reads per second
 RECEIPT_ROUND_SLEEP = 0.5
 SIGNAL_FINALIZE_SECONDS = 5.0
+NONCE_LAG_RETRY_SECONDS = 3.0
+NONCE_LAG_POLL_SECONDS = 0.25
+CONDITIONAL_PAST_SECONDS = 120
 
 NORMAL_STOP_REASONS = frozenset({"max_txs", "window", "max_spend", "kill_file"})
 
@@ -936,6 +946,10 @@ class Probe:
         self.stop_reason: Optional[str] = None
         self.stop_detail: Optional[str] = None
         self.sent: List[Dict[str, Any]] = []  # send records (normal txs accepted by the sequencer)
+        # Everything else that may have been included on chain and must therefore be receipt-checked and
+        # counted in the real-spend accounting: a conditional tx that was (unexpectedly) accepted, and any
+        # send whose outcome is ambiguous (timeout / 5xx / hash mismatch).
+        self.extra_tracked: List[Dict[str, Any]] = []
         self.cond_records: List[Dict[str, Any]] = []
         self.balance_start: Optional[int] = None
         self.balance_before_cond: Optional[int] = None
@@ -1170,6 +1184,7 @@ class Probe:
             rec["note"] = "returned hash differs from locally computed hash"
             self._stop("hash_mismatch", rec["note"])
         if ok:
+            rec["tracked_kind"] = "ok"
             self.writer.append("send", **rec)
             self.sent.append(rec)
             self.n_normal += 1
@@ -1178,9 +1193,18 @@ class Probe:
             return
         reason, detail = self._classify_failure(outcome)
         rec["failure"] = {"reason": reason, "detail": detail}
+        if tx_hash and self._maybe_included(outcome):
+            rec["tracked_kind"] = "ambiguous"
+            self.extra_tracked.append(rec)
         self.writer.append("send_failed", **rec)
         self._stop(reason, detail)
         self._complete_send()
+
+    @staticmethod
+    def _maybe_included(outcome: SendOutcome) -> bool:
+        """True when the send outcome does not prove the tx was rejected (timeout, 5xx, odd body)."""
+        return bool(outcome.transport_error or (outcome.http_status or 0) >= 500
+                    or (outcome.rpc_error is None and outcome.result is not None))
 
     def _refresh_fees(self) -> None:
         r = self.reader
@@ -1198,9 +1222,21 @@ class Probe:
                             worst_cost_per_tx=new_worst)
 
     def _verify_nonce(self) -> None:
-        pending = _hex_int(self.reader.call("eth_getTransactionCount", [self.address, "pending"]))
-        if pending != self.nonce:
-            self._stop("nonce_mismatch", f"local nonce {self.nonce} != pending nonce {pending}")
+        """pending > local => an EXTERNAL tx used our nonce: stop at once. pending < local is normally just
+        read-node lag: re-read for up to NONCE_LAG_RETRY_SECONDS and stop only if it stays low."""
+        deadline = self.clock.monotonic() + NONCE_LAG_RETRY_SECONDS
+        while True:
+            pending = _hex_int(self.reader.call("eth_getTransactionCount", [self.address, "pending"]))
+            if pending == self.nonce:
+                return
+            if pending > self.nonce:
+                self._stop("nonce_mismatch", f"pending nonce {pending} > local nonce {self.nonce} (external transaction?)")
+                return
+            if self.clock.monotonic() >= deadline:
+                self._stop("nonce_mismatch", f"pending nonce {pending} < local nonce {self.nonce} for "
+                                             f">{NONCE_LAG_RETRY_SECONDS:g}s (sent tx not visible)")
+                return
+            self.clock.sleep(NONCE_LAG_POLL_SECONDS)
 
     # ---- phases ----
     def _conditional_phase(self) -> None:
@@ -1213,8 +1249,10 @@ class Probe:
             if reason:
                 self._stop(reason)
                 break
-            block = _hex_int(self.reader.call("eth_blockNumber")) if live else 1000
-            options = {"blockNumberMax": max(block - 10, 0)}  # always already in the past => can never hold
+            # Unsatisfiable condition: timestampMax 120 s in the past. NOT blockNumberMax: on Arbitrum/Nitro the
+            # block numbers in conditional options are L1 block numbers (receipt l1BlockNumber ~26M), not the L2
+            # numbers (~77M) our reader returns, so "L2 block - 10" was in the FUTURE of L1 and the tx got included.
+            options = {"timestampMax": int(self.clock.utc_epoch()) - CONDITIONAL_PAST_SECONDS}
             outcome, tx_hash = self._do_send(options)
             try:
                 proceed = self._conditional_outcome(outcome, tx_hash, options, live)
@@ -1251,12 +1289,17 @@ class Probe:
             if unexpected_rejection and reason == "send_rejected":
                 reason = "conditional_unexpected_rejection"
             rec["failure"] = {"reason": reason, "detail": detail}
+            if tx_hash and self._maybe_included(outcome):
+                rec["tracked_kind"] = "ambiguous"
+                self.extra_tracked.append(rec)
             self.writer.append("conditional_failed", **rec)
             self.cond_records.append(rec)
             self._stop(reason, detail)
             return False
         if outcome.rpc_error is None and outcome.result is not None and live:
             rec["outcome"] = "accepted_unexpectedly"
+            rec["tracked_kind"] = "conditional_accepted"
+            self.extra_tracked.append(rec)
             self.writer.append("conditional", **rec)
             self.cond_records.append(rec)
             self.nonce += 1
@@ -1344,7 +1387,7 @@ class Probe:
         if self._signalled:
             timeout = min(timeout, SIGNAL_FINALIZE_SECONDS)
         receipts: Dict[str, Dict[str, Any]] = {}
-        todo = [r["tx_hash"] for r in self.sent]
+        todo = [r["tx_hash"] for r in self.sent + self.extra_tracked if r.get("tx_hash")]
         deadline = self.clock.monotonic() + timeout
         last_req: Optional[float] = None
         shrunk = self._signalled
@@ -1390,7 +1433,7 @@ class Probe:
     def _final_records(self, extra: Dict[str, Any]) -> List[Dict[str, Any]]:
         out = []
         receipts = extra.get("receipts", {})
-        for rec in self.sent:
+        for rec in self.sent + self.extra_tracked:
             f = dict(rec)
             h = rec["tx_hash"]
             try:
@@ -1422,15 +1465,40 @@ class Probe:
         live = self.cfg.mode == "live"
         by_conn = {"reused": [], "new": []}
         first = next((r for r in list(finals) + list(self.cond_records) if r.get("seq") == 1), None)
-        for f in finals:
+        ok_finals = [f for f in finals if f.get("tracked_kind", "ok") == "ok"]  # latency stats: clean normal sends only
+        for f in ok_finals:
             if f.get("seq") == 1:  # the very first send is reported on its own, never in reused/new stats
                 continue
             by_conn.setdefault(f["conn"], []).append(f["rtt_ms"])
         actual = [f["actual_cost_wei"] for f in finals if "actual_cost_wei" in f]
         positions = [f["transaction_index"] for f in finals if "transaction_index" in f]
         unparsed = len(self.unparsed_receipts)
-        missing = max(0, len(self.sent) - len(actual) - unparsed) if live else 0
-        lower_bound = live and (unparsed > 0 or missing > 0)
+        tracked_total = len([r for r in self.sent + self.extra_tracked if r.get("tx_hash")]) if live else 0
+        missing = max(0, tracked_total - len(actual) - unparsed)
+        # Real-spend accounting. Every tx that MAY be on chain (accepted normal sends, an unexpectedly accepted
+        # conditional tx, ambiguous sends) must have a parsed receipt, otherwise the receipt sum is only a floor.
+        # The balance difference (start - end) is the independent cross-check.
+        bal_end = extra.get("balance_end")
+        bal_diff = (self.balance_start - bal_end) if (live and self.balance_start is not None and bal_end is not None) else None
+        receipts_sum = sum(actual)
+        incomplete = live and (unparsed > 0 or missing > 0)
+        if not live:
+            spend_kind = None
+        elif incomplete:
+            spend_kind = "lower_bound"
+        elif bal_diff is not None and bal_diff != receipts_sum:
+            spend_kind = "mismatch"
+        else:
+            spend_kind = "exact"
+        lower_bound = spend_kind in ("lower_bound", "mismatch")
+        if spend_kind == "lower_bound":
+            spend_note = (f"下界 (lower bound): {unparsed} receipt(s) unparsed, {missing} not found; true spend may be higher"
+                          + (f"; balance difference start-end = {bal_diff} wei" if bal_diff is not None else ""))
+        elif spend_kind == "mismatch":
+            spend_note = (f"mismatch: receipts sum {receipts_sum} wei != balance difference {bal_diff} wei "
+                          "(external transfer, or a tx outside the receipt set?)")
+        else:
+            spend_note = None
         delta = None
         if self.balance_before_cond is not None and self.balance_after_cond is not None:
             delta = self.balance_after_cond - self.balance_before_cond
@@ -1454,7 +1522,7 @@ class Probe:
                             "kind": "conditional" if first.get("conditional") else "normal"} if first else None),
             "conn_detection": sorted({r.get("conn_source", "heuristic") for r in list(finals) + list(self.cond_records)}),
             "latency_ms": {
-                "rtt_all": stats([f["rtt_ms"] for f in finals]),
+                "rtt_all": stats([f["rtt_ms"] for f in ok_finals]),
                 "rtt_reused_conn": stats(by_conn["reused"]),
                 "rtt_new_conn": stats(by_conn["new"]),
                 "send_to_feed": stats([f["send_to_feed_ms"] for f in finals if "send_to_feed_ms" in f]),
@@ -1466,13 +1534,15 @@ class Probe:
             "tx_index_stats": stats(positions),
             "spend_upper_bound_wei": self.spent_upper,
             "spend_upper_bound_eth": str(Decimal(self.spent_upper) / WEI_PER_ETH),
-            "spend_actual_wei": sum(actual) if live else None,
-            "spend_actual_eth": str(Decimal(sum(actual)) / WEI_PER_ETH) if live else None,
+            "spend_actual_wei": receipts_sum if live else None,
+            "spend_actual_eth": str(Decimal(receipts_sum) / WEI_PER_ETH) if live else None,
+            "spend_balance_diff_wei": bal_diff,
+            "spend_balance_diff_eth": str(Decimal(bal_diff) / WEI_PER_ETH) if bal_diff is not None else None,
+            "spend_tracked_txs": tracked_total,
             "receipts_unparsed_count": unparsed,
             "receipts_missing_count": missing,
-            "spend_actual_kind": ("lower_bound" if lower_bound else "exact") if live else None,
-            "spend_actual_note": (f"下界 (lower bound): {unparsed} receipt(s) unparsed, {missing} not found; true spend may be higher"
-                                  if lower_bound else None),
+            "spend_actual_kind": spend_kind,
+            "spend_actual_note": spend_note,
             "balance_start_wei": self.balance_start,
             "balance_end_wei": extra.get("balance_end"),
             "conditional_balance_delta_wei": delta,

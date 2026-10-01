@@ -55,10 +55,12 @@ class FakeChain:
         self.estimate: Optional[int] = kw.get("estimate", 21000)
         self.sent: List[str] = []
         self.no_receipts = kw.get("no_receipts", False)
+        self.pending_lag = 0  # next N "pending" nonce reads return nonce-1 (read-node lag)
         self.read_calls: List[str] = []
         self.receipt_override: Any = kw.get("receipt_override")  # callable(hash) -> anything
 
     def accept(self, h: str) -> None:
+        self.balance -= 21000 * GAS_PRICE  # what the real receipt (gasUsed * effectiveGasPrice) would cost
         self.nonce += 1
         self.sent.append(h)
 
@@ -92,7 +94,11 @@ class FakeReadTransport:
         elif m == "eth_maxPriorityFeePerGas":
             r = hex(c.prio)
         elif m == "eth_getTransactionCount":
-            r = hex(c.nonce + (c.pending_extra if p[1] == "pending" else 0))
+            lag = 0
+            if p[1] == "pending" and c.pending_lag > 0:
+                c.pending_lag -= 1
+                lag = -1
+            r = hex(c.nonce + lag + (c.pending_extra if p[1] == "pending" else 0))
         elif m == "eth_getBalance":
             r = hex(c.balance)
         elif m == "eth_blockNumber":
@@ -640,7 +646,9 @@ def test_conditional_tests_expected_rejection(tmp_path: Path):
     methods = send_methods(e)
     assert methods[:2] == ["eth_sendRawTransactionConditional"] * 2 and methods[2:] == ["eth_sendRawTransaction"] * 3
     for p, _ in e.transport.calls[:2]:
-        assert p["params"][1]["blockNumberMax"] < e.chain.block  # can never be satisfied
+        opts = p["params"][1]
+        assert set(opts) == {"timestampMax"} and opts["timestampMax"] < int(e.clock.utc_epoch()) - 100  # can never hold
+        assert "blockNumberMax" not in opts  # Nitro block numbers in conditions are L1 numbers; we do not guess them
     assert [t["nonce"] for t in e.signer.signed] == [7, 7, 7, 8, 9]  # rejected conditionals never consume a nonce
     assert s["n_conditional"] == 2 and s["n_sent_normal"] == 3 and s["stop_reason"] == "max_txs"
     assert [c["outcome"] for c in s["conditional_outcomes"]] == ["rejected", "rejected"]
@@ -755,7 +763,7 @@ def test_summary_statistics(tmp_path: Path):
     assert s["spend_upper_bound_wei"] == 5 * WORST
     assert s["spend_actual_wei"] == 5 * 21000 * GAS_PRICE  # from receipts: gasUsed * effectiveGasPrice
     assert s["receipts_found"] == 5 and s["distinct_blocks"] == 2
-    assert s["balance_start_wei"] == 5 * 10**15 and s["balance_end_wei"] == 5 * 10**15
+    assert s["balance_start_wei"] == 5 * 10**15 and s["balance_end_wei"] == 5 * 10**15 - 5 * 21000 * GAS_PRICE
     assert s["pending_txs_at_end"] is False and s["nonce_local"] == 12 == s["nonce_latest_end"]
     finals = [r for r in records(e) if r["kind"] == "final"]
     assert finals[0]["block_number"] == 1000 and finals[0]["transaction_index"] == 0
@@ -2264,3 +2272,148 @@ def test_main_dry_run_read_chain_wires_read_endpoint_and_sequencer_probes(tmp_pa
     assert lp.main(["run", "--dry-run-read-chain", "--max-txs", "1", "--handshake-probes", "0", "--out-dir", str(tmp_path / "o2"),
                     "--kill-file", str(tmp_path / "K")], env={"RH_PROBE_READ_RPC": other}) == 0
     assert other in built and lp.READ_RPC_URL not in built
+
+
+# ===========================================================================
+# Review round 6 (first real run): L1-block semantics, spend accounting, nonce lag
+# ===========================================================================
+def test_conditional_uses_timestamp_max_120s_in_the_past(tmp_path: Path):
+    seen: List[Any] = []
+
+    def script(idx, payload, t):
+        if payload["method"].endswith("Conditional"):
+            seen.append((int(t.clock.utc_epoch()), payload["params"][1]))
+        return None
+
+    e = make(tmp_path, max_txs=3, conditional_tests=2, script=script)
+    e.probe.run()
+    assert len(seen) == 2
+    for now, opts in seen:
+        assert opts == {"timestampMax": now - 120}  # exactly 120 s before "now"; an int, as accepted by the node
+    assert e.chain.read_calls.count("eth_blockNumber") == 1  # preflight only: no L2 block number feeds the condition
+
+
+def test_conditional_dry_run_option_shape(tmp_path: Path):
+    e = make(tmp_path, mode="dry-run", max_txs=3, conditional_tests=2)
+    e.probe.run()
+    conds = [r for r in records(e) if r["kind"] == "conditional"]
+    assert len(conds) == 2 and all(set(c["options"]) == {"timestampMax"} for c in conds)
+
+
+def test_docstring_explains_l1_block_numbers_in_conditions():
+    src = Path(lp.__file__).read_text()
+    assert "L1 block" in src and "timestampMax" in src
+
+
+def _accepted_conditional_script(e_holder):
+    def script(idx, payload, t):
+        if payload["method"].endswith("Conditional"):
+            raw = bytes.fromhex(payload["params"][0][2:])
+            t.chain.accept(keccak(raw))
+            return lp.TransportResult(200, {"result": keccak(raw)}, None, "reused")
+        return None
+    return script
+
+
+def test_unexpectedly_accepted_conditional_is_receipt_tracked_and_counted(tmp_path: Path):
+    e = make(tmp_path, max_txs=5, conditional_tests=1, script=_accepted_conditional_script(None))
+    s = e.probe.run()
+    assert s["stop_reason"] == "conditional_unexpectedly_accepted" and s["n_sent_normal"] == 0
+    assert s["spend_tracked_txs"] == 1 and s["receipts_found"] == 1  # its receipt WAS fetched
+    assert s["spend_actual_wei"] == 21000 * GAS_PRICE == s["spend_balance_diff_wei"]
+    assert s["spend_actual_kind"] == "exact" and s["spend_actual_note"] is None
+    fin = [r for r in records(e) if r["kind"] == "final"]
+    assert len(fin) == 1 and fin[0]["tracked_kind"] == "conditional_accepted" and "block_number" in fin[0]
+    assert s["latency_ms"]["rtt_all"]["n"] == 0  # not mixed into the normal-send latency stats
+
+
+def test_accepted_conditional_without_receipt_is_lower_bound_not_exact_zero(tmp_path: Path):
+    """The first real run: receipts_found=0 but the balance had dropped. Must not say 'exact 0'."""
+    e = make(tmp_path, max_txs=5, conditional_tests=1, script=_accepted_conditional_script(None),
+             chain=FakeChain(no_receipts=True))
+    s = e.probe.run()
+    assert s["receipts_found"] == 0 and s["spend_actual_wei"] == 0
+    assert s["spend_actual_kind"] == "lower_bound" != "exact"
+    assert s["spend_balance_diff_wei"] == 21000 * GAS_PRICE  # the independent cross-check shows the real cost
+    assert str(21000 * GAS_PRICE) in s["spend_actual_note"] and "lower bound" in s["spend_actual_note"]
+    assert s["receipts_missing_count"] == 1 and s["pending_txs_at_end"] is True
+
+
+def test_ambiguous_send_is_tracked_and_makes_spend_a_lower_bound(tmp_path: Path):
+    def script(idx, payload, t):
+        if idx == 2:
+            return lp.TransportResult(None, None, "ReadTimeout", "reused")  # timed out: may or may not be on chain
+        return None
+
+    e = make(tmp_path, max_txs=5, script=script, chain=FakeChain())
+    s = e.probe.run()
+    assert s["stop_reason"] == "transport_error" and s["n_sent_normal"] == 1
+    assert s["spend_tracked_txs"] == 2 and s["receipts_found"] == 1 and s["receipts_missing_count"] == 1
+    assert s["spend_actual_kind"] == "lower_bound"
+    fin = [r for r in records(e) if r["kind"] == "final"]
+    assert [f["tracked_kind"] for f in fin] == ["ok", "ambiguous"]
+    assert s["latency_ms"]["rtt_all"]["n"] == 1  # the timed-out send is not a latency sample
+
+
+def test_rejected_send_is_not_tracked(tmp_path: Path):
+    e = make(tmp_path, max_txs=5, script=lambda i, p, t: err("insufficient funds") if i == 2 else None)
+    s = e.probe.run()
+    assert s["spend_tracked_txs"] == 1 and s["spend_actual_kind"] == "exact"
+
+
+def test_balance_diff_reported_and_cross_checked(tmp_path: Path):
+    e = make(tmp_path, max_txs=3)
+    s = e.probe.run()
+    assert s["spend_balance_diff_wei"] == 3 * 21000 * GAS_PRICE == s["spend_actual_wei"]
+    assert s["spend_balance_diff_eth"] == str(Decimal(3 * 21000 * GAS_PRICE) / lp.WEI_PER_ETH)
+    assert s["spend_actual_kind"] == "exact" and s["balance_start_wei"] - s["balance_end_wei"] == s["spend_balance_diff_wei"]
+
+
+def test_balance_diff_mismatch_is_flagged(tmp_path: Path):
+    e = make(tmp_path, max_txs=3)
+    e.transport.script = lambda i, p, t: setattr(t.chain, "balance", t.chain.balance - 777) if i == 3 else None  # hidden outflow
+    s = e.probe.run()
+    assert s["spend_actual_kind"] == "mismatch"
+    assert s["spend_balance_diff_wei"] == s["spend_actual_wei"] + 777 and "mismatch" in s["spend_actual_note"]
+
+
+def test_dry_run_has_no_spend_kind_or_balance_diff(tmp_path: Path):
+    s = make(tmp_path, mode="dry-run", max_txs=2).probe.run()
+    assert s["spend_actual_kind"] is None and s["spend_balance_diff_wei"] is None and s["spend_tracked_txs"] == 0
+
+
+# ---- nonce verification: lag vs external tx ----
+def test_nonce_pending_ahead_stops_immediately_without_retry(tmp_path: Path):
+    e = make(tmp_path, max_txs=10, nonce_check_every=1)
+    e.transport.script = lambda i, p, t: setattr(t.chain, "pending_extra", 1) if i == 1 else None
+    t0 = e.clock.monotonic()
+    s = e.probe.run()
+    assert s["stop_reason"] == "nonce_mismatch" and "external" in s["stop_detail"] and len(e.transport.calls) == 1
+    pend_reads = e.chain.read_calls.count("eth_getTransactionCount")
+    assert pend_reads == 2 + 1 + 2  # preflight latest+pending, ONE verify read, finalize latest+pending
+
+
+def test_nonce_pending_behind_is_retried_and_recovers(tmp_path: Path):
+    e = make(tmp_path, max_txs=3, nonce_check_every=1)
+    e.transport.script = lambda i, p, t: setattr(t.chain, "pending_lag", 3) if i == 1 else None
+    s = e.probe.run()
+    assert s["stop_reason"] == "max_txs" and s["n_sent_normal"] == 3  # lag of 3 reads self-healed within the window
+
+
+def test_nonce_pending_persistently_behind_stops_after_about_three_seconds(tmp_path: Path):
+    e = make(tmp_path, max_txs=10, nonce_check_every=1)
+    e.transport.script = lambda i, p, t: setattr(t.chain, "pending_lag", 10**9) if i == 1 else None
+    s = e.probe.run()
+    assert s["stop_reason"] == "nonce_mismatch" and "not visible" in s["stop_detail"] and len(e.transport.calls) == 1
+    # it kept re-reading: ~3 s / 0.25 s poll
+    assert 12 <= e.chain.read_calls.count("eth_getTransactionCount") - 4 <= 15
+
+
+def test_nonce_lag_constants():
+    assert lp.NONCE_LAG_RETRY_SECONDS == 3.0 and lp.NONCE_LAG_POLL_SECONDS <= 0.5
+
+
+def test_live_allowed_read_hosts_constant_exact():
+    assert lp.LIVE_ALLOWED_READ_HOSTS == frozenset({"rpc.mainnet.chain.robinhood.com"})
+    assert lp.LIVE_ALLOWED_SEQUENCER_HOSTS == frozenset({"sequencer.mainnet.chain.robinhood.com"})
+    assert lp.LIVE_ALLOWED_READ_HOSTS.isdisjoint(lp.LIVE_ALLOWED_SEQUENCER_HOSTS)
