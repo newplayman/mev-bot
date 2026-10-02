@@ -270,6 +270,9 @@ class PoolStateStore:
         if prev is not None:  # R20-LQFIX: carry the last observed per-direction V4 swapFee forward
             state.v4_swap_fee_zfo = prev.v4_swap_fee_zfo
             state.v4_swap_fee_ofz = prev.v4_swap_fee_ofz
+            if venue_kind == "v2_swap":
+                state.reserve0 = prev.reserve0
+                state.reserve1 = prev.reserve1
 
         if venue_kind in ("v2_sync",):
             data_hex = (log.get("data") or "")[2:]

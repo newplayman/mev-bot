@@ -276,6 +276,11 @@ class ShadowOrder:
     is_hooked_expensive: Optional[bool] = None
     rate_limit_wait_ms: Optional[float] = None
 
+    # R20-LOCAL2: local2 quote source and latency bookkeeping
+    quote_source: Optional[str] = None
+    local_window_age_blocks: Optional[int] = None
+    local_estimate_cpu_ms: Optional[float] = None
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see
@@ -310,6 +315,9 @@ class ShadowOrder:
             # R20-S8: observability off -> pre-S8 JSON shape byte-for-byte. When on, is_hooked_* are always bool and
             # rate_limit_wait_ms is written even when null.
             for key in ("is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"):
+                payload.pop(key, None)
+        if payload.get("quote_source") is None:
+            for key in ("quote_source", "local_window_age_blocks", "local_estimate_cpu_ms"):
                 payload.pop(key, None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
