@@ -44,7 +44,8 @@
   - 原始数据（1.1GB）留在 Ohio `~/shadow_runs/20261002_S5/`，拆分目录 `~/r18_split/20261002/`，**没有回传 U26D**。
 - **Ohio 上没有执行端的进程或 tmux**（S5 runner 与看门狗都已结束）。代码仍是本地分支 s8-deploy@aecf0aa。税缓存 `rh_tax_probe_cache.json` = `.S5.json` = merged_S5b（16ab5c58，TTL 到 10/2 约 20:25Z，其中补探条目到 10/3 约 13:45Z）。**下一场之前必须再刷新一次**（见 9.4 第 3 条）。
 - **U26D**：ats-capture active；bsc-forward-capture 在 17:13:33Z 按用户指示重启（PID 1509275）；磁盘经主脑压缩后约 54G（17:45Z）。
-- **下一场（S6）的方案**：等主脑裁决（代码版本、参数、cu-budget、RU 上限、定时）。主脑提到今晚到明早 Chainstack 额度要留给"新引擎无资金演练"和早上的实盘。
+- **裁决 #28（10/2 20:3xZ）**：新引擎 micro-live 用的税缓存已写到 Ohio `~/rh/inputs/rh_tax_probe_cache.engine.json`（merged_engine_20261002.json，sha 38ca9ddb，TTL 到 10/3 约 20:24Z）。用 S5 订单检验，24h 内新鲜的覆盖率为 91.7%。S5 的文件没有动。还有 25 个缺槽 token 没有定槽（0xc9a981fe、0x18e67423、0xa30fa36d 等，名单见 PR #62 评论 5960986129）。**周末不开新场次**。
+- **下一场（周一 10/5）的方案**：由主脑在周一开盘前裁决（代码版本、参数、cu-budget、RU 上限、定时）。刷新税缓存时，应以 **merged_engine_20261002.json** 为底。主脑提到今晚到明早 Chainstack 额度要留给"新引擎无资金演练"和早上的实盘。
 - **执行端会话交接**：用户 10/2 本人选择**另开一个新的执行端会话**（本会话不清空）。
 
 ## 6. 各场次结果（详见 PR #62 的 reports/r18/<日期>/）
