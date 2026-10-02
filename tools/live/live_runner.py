@@ -473,9 +473,7 @@ def classify_sim_error(ex: ls.RpcError) -> Tuple[str, str]:
     if getattr(ex, "kind", "rpc") != "rpc":
         return RPC_ERROR, f"{ex.kind}: {ex}"[:300]
     cls, reason = classify_rpc_error({"message": str(ex), "data": getattr(ex, "data", None), "code": getattr(ex, "code", None)})
-    if "ArbSkipped" in reason or "ARB_SKIPPED" in reason:
-        cls = REVERT_NO_EDGE
-    elif cls == REVERT_OTHER and "EXPIRED" in reason:
+    if cls == REVERT_OTHER and "EXPIRED" in reason:
         cls = REVERT_DEADLINE
     return cls, reason[:300]
 
@@ -1488,16 +1486,16 @@ class LiveRunner:
         sim_q: Optional[SimOutcome] = None
         sim_l: Optional[SimOutcome] = None
         if quote_block is not None:
-            sim_q = sim = self._simulate(pr.calldata, hex(quote_block))
+            sim_q = sim = self._simulate(pr.sim_calldata or pr.calldata, hex(quote_block))
             m.sim_classes_quote_block[sim_q.cls] += 1
             if cfg.also_latest:
-                sim_l = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+                sim_l = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
                 if sim_l.head_unavailable:
                     self._skip_gate_head_unavailable(oid, sim_l, "reference_call")
                     return
                 m.sim_classes_latest[sim_l.cls] += 1
         else:  # no quote block on the order (rehearsal modes only): the best available state is `latest`
-            sim_l = sim = self._simulate(pr.calldata, hex(self._max_head))
+            sim_l = sim = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head))
             if sim.head_unavailable:
                 self._skip_gate_head_unavailable(oid, sim, "reference_call")
                 return
@@ -1556,7 +1554,7 @@ class LiveRunner:
             assert plan is not None
             gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
             # 3. gate: the FINAL calldata must still be profitable on `latest` (a dead opportunity would only burn gas)
-            gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`
+            gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`
             if gate.head_unavailable:
                 self._skip_gate_head_unavailable(oid, gate, "latest_gate")
                 return
@@ -1616,7 +1614,7 @@ class LiveRunner:
         assert plan is not None
         gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
         # the ONE gate: pinned to the highest head seen (never `latest`), must be OK_PROFIT
-        gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+        gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
         if gate.head_unavailable:
             self._skip_gate_head_unavailable(oid, gate, "latest_gate")
             return
@@ -1700,7 +1698,7 @@ class LiveRunner:
     def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float,
                           *, quote_block: Optional[int], head_first: int, head_lag: Optional[int], wait_ms: float,
                           sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome]) -> None:
-        self._append(self._sim_path, {
+        rec = {
             "quote_block": quote_block,
             "head_at_sim": head,  # public-RPC head when the simulation ran (>= quote_block unless it is unknown)
             "head_first": head_first,  # ... at the first read of this order, before any waiting
@@ -1730,7 +1728,23 @@ class LiveRunner:
             "pool_cheap": order.get("pool_cheap"),
             "pool_expensive": order.get("pool_expensive"),
             "rpc_calls_used": self.budget.calls,
-        })
+        }
+        if getattr(self.cfg, "executor_version", "v1") == "v2":
+            def _k8(cd: str) -> str:
+                if not cd:
+                    return ""
+                b = bytes.fromhex(cd[2:] if cd.startswith("0x") else cd)
+                from eth_utils import keccak
+                return bytes(keccak(b)).hex()[:8]
+
+            k_guarded = _k8(pr.calldata)
+            k_sim = _k8(getattr(pr, "sim_calldata", None) or pr.calldata)
+            rec["guarded_calldata_keccak8"] = k_guarded
+            rec["sim_calldata_keccak8"] = k_sim
+            rec["calldata_guarded_keccak8"] = k_guarded
+            rec["calldata_sim_keccak8"] = k_sim
+
+        self._append(self._sim_path, rec)
 
     # ---- sign / submit ----
     def _release_pre(self, oid: str) -> None:
@@ -1767,6 +1781,7 @@ class LiveRunner:
                 gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
                 min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)
                 options=options,
+                sim_calldata=getattr(pr, "sim_calldata", None),
             )
         except (fast_read.FastRateLimited, PreChargeSkip) as exc:
             # raised by a READ inside submit(), i.e. strictly before the charge: nothing is reserved at the submitter, nothing

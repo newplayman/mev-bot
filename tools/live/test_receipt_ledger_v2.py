@@ -62,19 +62,23 @@ def make_stack_v2(tmp_path: Path, skip_counts_as_failure: bool = True):
 
 
 def test_parse_arb_skipped():
-    """parse_arb_skipped correctly decodes guardIndex and observed value."""
+    """parse_arb_skipped correctly decodes guardIndex, observed value, and observed_read_failed."""
+    sentinel = (1 << 256) - 1
     logs = (
         arb_skipped_log(guard_index=1, observed=123456789),
+        arb_skipped_log(guard_index=2, observed=sentinel),
         arb_skipped_log(guard_index=3, observed=987654321, address="0x" + "99" * 20),
     )
     parsed_all = parse_arb_skipped(logs)
-    assert len(parsed_all) == 2
-    assert parsed_all[0] == {"guardIndex": 1, "observed": 123456789}
-    assert parsed_all[1] == {"guardIndex": 3, "observed": 987654321}
+    assert len(parsed_all) == 3
+    assert parsed_all[0] == {"guardIndex": 1, "observed": 123456789, "observed_read_failed": False}
+    assert parsed_all[1] == {"guardIndex": 2, "observed": sentinel, "observed_read_failed": True}
+    assert parsed_all[2] == {"guardIndex": 3, "observed": 987654321, "observed_read_failed": False}
 
     parsed_filtered = parse_arb_skipped(logs, executor_address=EXECUTOR)
-    assert len(parsed_filtered) == 1
-    assert parsed_filtered[0] == {"guardIndex": 1, "observed": 123456789}
+    assert len(parsed_filtered) == 2
+    assert parsed_filtered[0] == {"guardIndex": 1, "observed": 123456789, "observed_read_failed": False}
+    assert parsed_filtered[1] == {"guardIndex": 2, "observed": sentinel, "observed_read_failed": True}
 
 
 def test_skipped_onchain_settlement_and_pnl(tmp_path: Path):
@@ -88,6 +92,8 @@ def test_skipped_onchain_settlement_and_pnl(tmp_path: Path):
     assert res.outcome == OUTCOME_SETTLED
     assert res.result == "skipped_onchain"
     assert res.gross_usd == 0.0
+    assert res.observed_read_failed is False
+    assert led.get("o1")["settlement"]["observed_read_failed"] is False
     expected_gas_usd = float(Decimal(150_000 * GAS_PRICE) / Decimal(10**18) * Decimal(str(ETH_USD)))
     assert res.gas_usd == pytest.approx(expected_gas_usd)
     assert res.pnl_usd == pytest.approx(-expected_gas_usd)
@@ -95,6 +101,23 @@ def test_skipped_onchain_settlement_and_pnl(tmp_path: Path):
     # Governor state checks
     assert gov.state.daily_gas_wei_used == 150_000 * GAS_PRICE
     assert gov.state.daily_loss_usd == pytest.approx(expected_gas_usd)
+
+
+def test_skipped_onchain_sentinel_observed_read_failed(tmp_path: Path):
+    """When ArbSkipped observed value equals type(uint256).max, observed_read_failed is true in settlement."""
+    cfg, gov, led = make_stack_v2(tmp_path)
+    open_order(led, "o1", H1, 1)
+
+    sentinel = (1 << 256) - 1
+    rcpt = rpc_receipt(H1, status=1, gas_used=120_000, logs=[arb_skipped_log(0, sentinel)])
+    res = led.settle_from_receipt(rcpt, eth_usd=ETH_USD)
+
+    assert res.outcome == OUTCOME_SETTLED
+    assert res.result == "skipped_onchain"
+    assert res.observed_read_failed is True
+    settlement = led.get("o1")["settlement"]
+    assert settlement is not None
+    assert settlement.get("observed_read_failed") is True
 
 
 def test_skip_counts_as_failure_true_increments_consecutive_failures(tmp_path: Path):

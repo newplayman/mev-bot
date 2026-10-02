@@ -194,6 +194,9 @@ def parse_arb_executed(
     return out
 
 
+UINT256_MAX = (1 << 256) - 1
+
+
 def parse_arb_skipped(
     logs: Tuple[Mapping[str, Any], ...], executor_address: Optional[str] = None
 ) -> List[Dict[str, Any]]:
@@ -211,9 +214,11 @@ def parse_arb_skipped(
             raise ReceiptError(f"ArbSkipped data must be 64 bytes, got {len(data)}")
         guard_index = int.from_bytes(data[0:32], "big")
         observed = int.from_bytes(data[32:64], "big")
+        read_failed = (observed == UINT256_MAX)
         out.append({
             "guardIndex": guard_index,
             "observed": observed,
+            "observed_read_failed": read_failed,
         })
     return out
 
@@ -231,6 +236,7 @@ class SettleResult:
     gas_usd: float = 0.0
     pnl_usd: float = 0.0
     alert: Optional[str] = None
+    observed_read_failed: bool = False
 
 
 @dataclass
@@ -542,6 +548,7 @@ class ReceiptLedger:
 
             gas_wei = rcpt.gas_wei
             gas_usd = float(Decimal(gas_wei) / Decimal(10**18) * Decimal(str(eth_usd)))
+            skipped_events: List[Dict[str, Any]] = []
 
             if rcpt.status != 1:
                 gross_raw = 0
@@ -580,18 +587,25 @@ class ReceiptLedger:
             # Governor first (it persists its own state), then the ledger commit; see sync_with_governor for
             # the crash window between the two.
             self.governor.record_outcome(oid, result, pnl_usd, gas_wei)
-            self._commit("settle", order_id=oid, settlement={
+            observed_read_failed = (
+                any(ev.get("observed_read_failed", False) for ev in skipped_events) if skipped_events else False
+            )
+            settlement_dict = {
                 "source": "receipt", "result": result, "status": rcpt.status,
                 "gas_used": rcpt.gas_used, "effective_gas_price": rcpt.effective_gas_price, "gas_wei": gas_wei,
                 "l1": {"gas_used_for_l1": rcpt.gas_used_for_l1, "l1_fee_wei": None, "included_in_gas_used": True},
                 "gross_realized_raw": gross_raw, "gross_usd": gross_usd, "gas_usd": gas_usd, "pnl_usd": pnl_usd,
                 "receipt_tx_hash": rcpt.tx_hash, "block_number": rcpt.block_number,
                 "alerts": alerts, "settled_at_utc": self._clock(),
-            })
+            }
+            if len(skipped_events) > 0:
+                settlement_dict["observed_read_failed"] = observed_read_failed
+            self._commit("settle", order_id=oid, settlement=settlement_dict)
             return SettleResult(
                 outcome=OUTCOME_SETTLED, order_id=oid, result=result, gas_wei=gas_wei,
                 gross_usd=gross_usd, gas_usd=gas_usd, pnl_usd=pnl_usd,
                 alert=alerts[0] if alerts else None,
+                observed_read_failed=observed_read_failed,
             )
 
     def _price_gross(

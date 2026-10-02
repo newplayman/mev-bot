@@ -425,7 +425,8 @@ class ExecutorSigner:
 
     # ---- validation (every check is a separate statement so each guard can be mutation-tested) ----
     def _validate_plan_calldata(
-        self, data: Any, now: float, current_block: int, min_profit_floor: Optional[int] = None
+        self, data: Any, now: float, current_block: int, min_profit_floor: Optional[int] = None,
+        sim_calldata: Optional[str] = None,
     ) -> Dict[str, Any]:
         if type(data) is not str or not data.startswith("0x"):
             raise SignRefused("data must be a 0x hex string")
@@ -564,6 +565,42 @@ class ExecutorSigner:
                         if g["poolId"].lower() not in valid_v4_pool_ids:
                             raise SignRefused("guard kind 3 poolId not in plan")
 
+        if sim_calldata is not None:
+            if type(sim_calldata) is not str or not sim_calldata.startswith("0x"):
+                raise SignRefused("sim_calldata must be a 0x hex string")
+            if len(sim_calldata) < 10 or sim_calldata[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+                raise SignRefused("sim_calldata selector must be executeArb (0x5e24f239)")
+            try:
+                d_sim = decode_execute_arb_calldata(sim_calldata)
+            except ValueError:
+                raise SignRefused("sim_calldata does not decode as an executeArb ArbPlan") from None
+            try:
+                canon_sim = encode_execute_arb(
+                    bytes.fromhex(d_sim["legA"][2:]),
+                    bytes.fromhex(d_sim["legB"][2:]),
+                    d_sim["tokenQuote"],
+                    d_sim["tokenBase"],
+                    d_sim["direction"],
+                    d_sim["amountIn"],
+                    d_sim["minProfit"],
+                    d_sim["deadline"],
+                    d_sim["maxBlockNumber"],
+                )
+            except Exception:
+                raise SignRefused("sim_calldata cannot be re-encoded") from None
+            if canon_sim.lower() != sim_calldata.lower():
+                raise SignRefused("sim_calldata is not in canonical ABI form")
+            fields = ("legA", "legB", "tokenQuote", "tokenBase", "direction", "amountIn", "minProfit", "deadline", "maxBlockNumber")
+            for f in fields:
+                val_guarded = d[f]
+                val_sim = d_sim[f]
+                if isinstance(val_guarded, str):
+                    if val_guarded.lower() != str(val_sim).lower():
+                        raise SignRefused(f"plan in guarded calldata does not match simulation plan: {f}")
+                else:
+                    if val_guarded != val_sim:
+                        raise SignRefused(f"plan in guarded calldata does not match simulation plan: {f}")
+
         if d["minProfit"] <= 0:
             raise SignRefused("minProfit must be > 0")
         if min_profit_floor is not None and not (d["minProfit"] >= min_profit_floor):
@@ -602,7 +639,8 @@ class ExecutorSigner:
         return d
 
     def _assert_tx(
-        self, tx: Dict[str, Any], now: float, current_block: int, min_profit_floor: Optional[int] = None
+        self, tx: Dict[str, Any], now: float, current_block: int, min_profit_floor: Optional[int] = None,
+        sim_calldata: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Hard gate, called directly before signing, on the exact dict that will be signed."""
         if not isinstance(tx, dict) or set(tx) != _EXPECTED_TX_KEYS:
@@ -624,7 +662,7 @@ class ExecutorSigner:
             raise SignRefused("maxPriorityFeePerGas out of bounds")
         if not _is_int(tx["nonce"]) or not (0 <= tx["nonce"] <= MAX_NONCE):
             raise SignRefused("nonce must be an int in [0, 2**64)")
-        return self._validate_plan_calldata(tx["data"], now, current_block, min_profit_floor)
+        return self._validate_plan_calldata(tx["data"], now, current_block, min_profit_floor, sim_calldata=sim_calldata)
 
     def sign_execute_arb(
         self,
@@ -637,6 +675,7 @@ class ExecutorSigner:
         current_block: int,
         now: Optional[float] = None,
         min_profit_floor: Optional[int] = None,
+        sim_calldata: Optional[str] = None,
     ) -> SignedExecArb:
         """Sign ONE executeArb transaction to the pinned executor. ``current_block`` is the caller's fresh L2
         head (eth_blockNumber); ``now`` defaults to the injected clock. ``min_profit_floor`` (optional, raw units
@@ -658,7 +697,7 @@ class ExecutorSigner:
         t = self._clock() if now is None else now
         if type(t) not in (int, float) or not math.isfinite(t) or t <= 0:
             raise SignRefused("now must be a finite positive number")
-        plan = self._assert_tx(tx, t, current_block, min_profit_floor)  # hard gate, directly before signing
+        plan = self._assert_tx(tx, t, current_block, min_profit_floor, sim_calldata=sim_calldata)  # hard gate, directly before signing
         # R20-LIVE-SIGN: eth-account frames hold the private key in their locals. Any failure inside the signing
         # call is converted to a bare SignRefused raised OUTSIDE the except block (no __context__/__traceback__
         # chain to the eth-account frames), so capture_locals tracebacks can never show key material.

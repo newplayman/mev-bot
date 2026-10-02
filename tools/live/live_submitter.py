@@ -869,7 +869,6 @@ class LiveSubmitter:
                 raise SendRefused("cannot persist the charge; nothing was sent") from None
         return worst
 
-    # ---- public API ----
     def submit(
         self,
         calldata_hex: str,
@@ -884,6 +883,7 @@ class LiveSubmitter:
         current_block: Optional[int] = None,
         min_profit_floor: Optional[int] = None,
         eoa_balance_wei: Optional[int] = None,
+        sim_calldata: Optional[str] = None,
     ) -> SubmitResult:
         options = copy.deepcopy(options)  # snapshot at the entry: later mutation by the caller cannot matter
         if self._stop_requested:
@@ -893,14 +893,14 @@ class LiveSubmitter:
             try:
                 return self._submit_locked(
                     calldata_hex, order_id, nonce, gas_limit, max_fee_per_gas, max_priority_fee_per_gas, order, options,
-                    current_block, min_profit_floor, eoa_balance_wei,
+                    current_block, min_profit_floor, eoa_balance_wei, sim_calldata=sim_calldata,
                 )
             finally:
                 self._finish_critical()
 
     def _submit_locked(
         self, calldata_hex, order_id, nonce, gas_limit, max_fee_per_gas, max_priority_fee_per_gas, order, options,
-        current_block, min_profit_floor, eoa_balance_wei,
+        current_block, min_profit_floor, eoa_balance_wei, sim_calldata: Optional[str] = None,
     ) -> SubmitResult:
         if self._stop_requested:
             raise SubmitterHalted(f"stop requested: {self._stop_requested}")
@@ -942,6 +942,7 @@ class LiveSubmitter:
             max_priority_fee_per_gas=max_priority_fee_per_gas,
             current_block=current_block,
             now=self.clock.utc_epoch(),
+            sim_calldata=sim_calldata,
             min_profit_floor=min_profit_floor,
         )
         if order is not None:

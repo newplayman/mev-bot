@@ -153,6 +153,7 @@ class LivePlanResult:
     reject_detail: str = ""
     plan: Optional[ArbPlan] = None
     calldata: str = ""
+    sim_calldata: str = ""
     min_profit_raw: int = 0
     breakdown: Dict[str, Any] = field(default_factory=dict)
 
@@ -441,15 +442,25 @@ def build_live_plan(
             calldata = encode_execute_arb_guarded(plan, guards)
         except Exception as exc:
             return _reject(PLAN_BUILD_ERROR, f"encode_execute_arb_guarded failed: {exc}", **breakdown)
+        try:
+            sim_calldata = encode_execute_arb_calldata(plan)
+        except Exception as exc:
+            return _reject(PLAN_BUILD_ERROR, f"encode_execute_arb_calldata failed: {exc}", **breakdown)
 
         # -- self-check through the INDEPENDENT decoder --------------------------------------------------
         try:
             decoded = decode_execute_arb_guarded_calldata(calldata)
         except ValueError as exc:
             return _reject(PLAN_SELF_CHECK_FAILED, f"calldata does not decode: {exc}", **breakdown)
+        try:
+            decoded_sim = decode_execute_arb_calldata(sim_calldata)
+        except ValueError as exc:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"sim_calldata does not decode: {exc}", **breakdown)
         problems = []
         if decoded["selector"].lower() != EXECUTE_ARB_GUARDED_SELECTOR.lower():
             problems.append("selector")
+        if decoded_sim["selector"].lower() != EXECUTE_ARB_SELECTOR.lower():
+            problems.append("sim_selector")
         dec_plan = decoded
         if dec_plan["minProfit"] != min_profit_raw:
             problems.append("minProfit")
@@ -467,6 +478,11 @@ def build_live_plan(
             problems.append("legs")
         if len(decoded["guards"]) != len(guards):
             problems.append("guards_len")
+        # Ensure sim_calldata decodes to the exact same plan fields
+        if decoded_sim["minProfit"] != min_profit_raw or decoded_sim["amountIn"] != amount_in:
+            problems.append("sim_plan_mismatch")
+        if decoded_sim["legA"].lower() != dec_plan["legA"].lower() or decoded_sim["legB"].lower() != dec_plan["legB"].lower():
+            problems.append("sim_legs_mismatch")
         if problems:
             return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
     else:
@@ -474,6 +490,7 @@ def build_live_plan(
             calldata = encode_execute_arb_calldata(plan)
         except ArbPlanError as exc:
             return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
+        sim_calldata = calldata
 
         # -- self-check through the INDEPENDENT decoder --------------------------------------------------
         try:
@@ -501,7 +518,7 @@ def build_live_plan(
             return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
 
     breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head})
-    return LivePlanResult(ok=True, plan=plan, calldata=calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
+    return LivePlanResult(ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
 
 
 # ---------------------------------------------------------------------------

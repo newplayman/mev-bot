@@ -1,5 +1,11 @@
 """Generate guarded calldata fixtures for Foundry E2E tests."""
+import sys
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, encode_execute_arb_guarded
 
 FIXTURES_DIR = Path(__file__).resolve().parent

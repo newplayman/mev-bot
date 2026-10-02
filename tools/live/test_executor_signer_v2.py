@@ -206,3 +206,112 @@ def test_v2_signer_refuses_non_canonical_roundtrip():
 
     with pytest.raises(es.SignRefused, match="canonical"):
         signer.sign_execute_arb(dirty_calldata, **SIGN_KW)
+
+
+def test_v2_signer_accepts_when_sim_calldata_matches():
+    """Signer succeeds when sim_calldata's plan matches guarded calldata's plan exactly."""
+    signer = make_signer(executor_version="v2", allowed_pools=[POOL_V2, POOL_V3])
+    plan = _make_v2_plan("v3")
+    calldata = encode_execute_arb_guarded(plan, [PoolGuard(kind=2, target=POOL_V3, lo=10, hi=10)])
+    sim_calldata = encode_execute_arb(
+        leg_a_bytes=plan.leg_a,
+        leg_b_bytes=plan.leg_b,
+        token_quote=plan.token_quote,
+        token_base=plan.token_base,
+        direction=plan.direction,
+        amount_in=plan.amount_in,
+        min_profit=plan.min_profit,
+        deadline=plan.deadline,
+        max_block_number=plan.max_block_number,
+    )
+
+    out = signer.sign_execute_arb(calldata, sim_calldata=sim_calldata, **SIGN_KW)
+    assert Account.recover_transaction(out.raw) == signer.address
+
+
+@pytest.mark.parametrize(
+    "tamper_field,tamper_val",
+    [
+        ("amount_in", 999),
+        ("min_profit", 1),
+        ("deadline", NOW + 999),
+        ("max_block_number", BLOCK + 99),
+        ("direction", 0),
+        ("token_quote", "0x1111111111111111111111111111111111111111"),
+        ("token_base", "0x2222222222222222222222222222222222222222"),
+        ("leg_a", LegSpec(kind="v2", pool=POOL_V2, fee_bps=50).encode()),
+        ("leg_b", LegSpec(kind="v2", pool=POOL_V2, fee_bps=30).encode()),
+    ],
+)
+def test_v2_signer_refuses_when_sim_calldata_plan_mismatches(tamper_field, tamper_val):
+    """Signer refuses if any plan field in sim_calldata differs from guarded calldata."""
+    signer = make_signer(executor_version="v2", allowed_pools=[POOL_V2, POOL_V3])
+    plan = _make_v2_plan("v3")
+    calldata = encode_execute_arb_guarded(plan, [PoolGuard(kind=2, target=POOL_V3, lo=10, hi=10)])
+
+    kw = {
+        "leg_a_bytes": plan.leg_a,
+        "leg_b_bytes": plan.leg_b,
+        "token_quote": plan.token_quote,
+        "token_base": plan.token_base,
+        "direction": plan.direction,
+        "amount_in": plan.amount_in,
+        "min_profit": plan.min_profit,
+        "deadline": plan.deadline,
+        "max_block_number": plan.max_block_number,
+    }
+    field_map = {
+        "amount_in": "amount_in",
+        "min_profit": "min_profit",
+        "deadline": "deadline",
+        "max_block_number": "max_block_number",
+        "direction": "direction",
+        "token_quote": "token_quote",
+        "token_base": "token_base",
+        "leg_a": "leg_a_bytes",
+        "leg_b": "leg_b_bytes",
+    }
+    kw[field_map[tamper_field]] = tamper_val
+
+    tampered_sim = encode_execute_arb(**kw)
+    with pytest.raises(es.SignRefused, match=r"plan in guarded calldata does not match simulation plan"):
+        signer.sign_execute_arb(calldata, sim_calldata=tampered_sim, **SIGN_KW)
+
+
+def test_v2_signer_refuses_when_sim_calldata_selector_invalid():
+    """Signer refuses if sim_calldata does not have executeArb selector."""
+    signer = make_signer(executor_version="v2", allowed_pools=[POOL_V2, POOL_V3])
+    plan = _make_v2_plan("v3")
+    calldata = encode_execute_arb_guarded(plan, [PoolGuard(kind=2, target=POOL_V3, lo=10, hi=10)])
+
+    # Using guarded calldata as sim_calldata (selector 0x38c73b70 instead of 0x5e24f239)
+    with pytest.raises(es.SignRefused, match=r"sim_calldata selector must be executeArb"):
+        signer.sign_execute_arb(calldata, sim_calldata=calldata, **SIGN_KW)
+
+
+def test_v2_signer_refuses_when_sim_calldata_non_canonical():
+    """Signer refuses if sim_calldata is not canonical ABI encoding."""
+    signer = make_signer(executor_version="v2", allowed_pools=[POOL_V2, POOL_V3])
+    plan = _make_v2_plan("v3")
+    calldata = encode_execute_arb_guarded(plan, [PoolGuard(kind=2, target=POOL_V3, lo=10, hi=10)])
+    sim_calldata = encode_execute_arb(
+        leg_a_bytes=plan.leg_a,
+        leg_b_bytes=plan.leg_b,
+        token_quote=plan.token_quote,
+        token_base=plan.token_base,
+        direction=plan.direction,
+        amount_in=plan.amount_in,
+        min_profit=plan.min_profit,
+        deadline=plan.deadline,
+        max_block_number=plan.max_block_number,
+    )
+    dirty_sim = sim_calldata.replace(
+        "000000000000000000000000" + plan.token_quote[2:],
+        "000000000000000000000001" + plan.token_quote[2:],
+        1,
+    )
+    assert dirty_sim != sim_calldata
+
+    with pytest.raises(es.SignRefused, match="sim_calldata.*canonical"):
+        signer.sign_execute_arb(calldata, sim_calldata=dirty_sim, **SIGN_KW)
+
