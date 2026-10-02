@@ -23,6 +23,7 @@ import argparse
 import dataclasses
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -36,7 +37,7 @@ if str(ROOT) not in sys.path:
 from tools.live import fast_read  # noqa: E402
 from tools.live import live_submitter as ls  # noqa: E402
 from tools.live.live_runner import (  # noqa: E402
-    EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
+    BALANCE_REFRESH_MAX_PER_HOUR, EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
     config_from_args, order_id_for, scrub_text,
 )
 from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parser, run_session, validate_prescreen_args  # noqa: E402
@@ -112,6 +113,8 @@ class Engine:
         self._accepting = False  # on_order() only queues while the executor thread is alive
         self._stop = threading.Event()
         self._pipeline: Any = None
+        self._loop: Any = None  # the shadow session's event loop (None: no session -- tests / standalone)
+        self.session_stop_requests = 0
         self._thread: Optional[threading.Thread] = None
         self._cur: Optional[Dict[str, Any]] = None  # the order the executor is working on: {"oid", "t_send_raw"}
         self._lock = threading.Lock()
@@ -133,7 +136,7 @@ class Engine:
         cfg = config_from_args(args)
         return dataclasses.replace(
             cfg, orders_path=None, order_source="external", live_fast_path=True, head_provider=self._feed_head, balance_cache=True,
-            nonce_local=True, on_before_send_raw=self._on_before_send_raw)
+            nonce_local=True, on_before_send_raw=self._on_before_send_raw, balance_refresh_max_per_hour=args.balance_refresh_max_per_hour)
 
     def _feed_head(self) -> Optional[int]:
         """LiveRunner's head_provider: the shadow pipeline's freshest feed head (the real L2 block number); None until the pipeline exists."""
@@ -158,6 +161,7 @@ class Engine:
 
     def on_started(self, pipeline: Any, loop: Any) -> None:
         self._pipeline = pipeline
+        self._loop = loop
         self.start_executor()
 
     def start_executor(self) -> None:
@@ -202,7 +206,9 @@ class Engine:
                     self._periodic_summary()
                     continue
                 self._dispatch(d)
-            if r.stopped:  # the runner ended the session by itself (--max-orders, Governor stop, halt, kill file, fault ...): say so
+            if r.stopped and not self._stop.is_set():  # the runner ended the session by itself (--max-orders, Governor stop, halt, kill file, fault ...)
+                if r.stop_reason == "governor_stop" and r.exit_code == EXIT_OK:
+                    r.exit_code = EXIT_FAULT  # a Governor stop is never a clean exit of the engine (live_runner has no non-zero scenario for it: 4)
                 try:
                     sys.stderr.write(r._scrub(scrub_text(f"[engine] executor stopped: runner stop reason {r.stop_reason!r}, exit code {r.exit_code}\n")))
                     sys.stderr.flush()
@@ -216,6 +222,25 @@ class Engine:
                 pass
         finally:
             self._accepting = False
+            if r.stopped and not self._stop.is_set():  # (an engine shutdown is already under way: never a second signal)
+                self._request_session_stop()
+
+    def _request_session_stop(self) -> bool:
+        """The runner has stopped by itself: end the whole process the way an operator's SIGTERM would -- the shadow's own handler runs on the
+        main thread (on_shutdown_begin -> graceful shutdown -> run_session returns -> main() exits with the runner's exit code). Only when a shadow
+        session is running (on_started got its loop) and its handler is installed; otherwise nothing (a SIGTERM with the default action would
+        kill the process outright). Sent ONCE (a second SIGTERM makes the shadow exit non-gracefully)."""
+        if self._loop is None or self.session_stop_requests:
+            return False
+        h = signal.getsignal(signal.SIGTERM)
+        if not callable(h):  # SIG_DFL / SIG_IGN / None: not the shadow's handler
+            return False
+        self.session_stop_requests += 1
+        try:
+            signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)  # to the MAIN thread: it wakes from its blocking epoll
+        except (AttributeError, OSError, ValueError):
+            return False
+        return True
 
     def _dispatch(self, d: Dict[str, Any]) -> None:
         r = self.runner
@@ -268,7 +293,8 @@ class Engine:
             "version": ENGINE_VERSION, "live_fast_path": True,
             "mailbox": {"received": self.mailbox.received, "superseded": self.mailbox.superseded, "dispatched": self.dispatched,
                         "dropped_not_accepting": self.not_accepting_drops},
-            "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash},
+            "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,
+                     "session_stop_requests": self.session_stop_requests},
             "timing_ms": timing,
         }
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
@@ -286,6 +312,9 @@ def build_engine_parser() -> argparse.ArgumentParser:
     p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
     # --governor-live-trading-config-flag is declared by the shadow parser already (the Governor CLI); LiveRunner reads the same value
     add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag",))
+    p.add_argument("--balance-refresh-max-per-hour", type=int, default=BALANCE_REFRESH_MAX_PER_HOUR,
+                   help="engine only: hard cap on the EOA balance cache's reads (background polling + after receipts) in any rolling hour; over it the "
+                        "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")
     return p
 
 

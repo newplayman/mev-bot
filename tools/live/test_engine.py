@@ -422,42 +422,25 @@ def test_3e_the_balance_is_refreshed_right_after_each_receipt_and_never_read_per
     assert ee.bnode.methods().count("eth_getBalance") >= 2  # priming + the post-receipt refresh
 
 
-class FastNode429:
-    """A fast endpoint that answers HTTP 429 to everything (counts the requests)."""
-
-    def __init__(self) -> None:
-        self.hits = 0
-        self.last_retry_after = None
-
-    def post(self, payload):
-        self.hits += 1
-        return ls.TransportResult(429, None, None)
-
-
-def test_3f_the_cache_uses_its_own_transport_instance(ee, monkeypatch):
+def test_3f_the_cache_uses_its_own_transport_instance_on_the_public_rpc(ee, monkeypatch):
     eng = ee.started()
     cache = eng.runner._balance_cache
     assert cache.reader.transport is ee.bnode and cache.reader.transport is not ee.node
     assert cache.reader.transport is not eng.runner.budget and cache.reader.transport is not eng.runner.chain.reader.transport
-    # production path (nothing injected): its own HttpTransport on the public read endpoint, never the executor's transport
+    # production path (nothing injected): its own HttpTransport on the PUBLIC read endpoint, never the executor's transport
     e2 = E.Engine(ee.parse("refuse", out_dir=ee.tmp / "o2"), clock=ee.env.clock, read_transport=ee.node, send_transport=ee.send)
     ee.engines.append(e2)
     t2 = e2.runner._balance_cache.reader.transport
-    assert isinstance(t2, ls.HttpTransport) and t2 is not e2.runner.budget.inner
-    # with the fast read endpoint: a SECOND fast transport with its OWN small rate limiter
-    monkeypatch.setenv("FAST_URL_VAR", "https://rh-mainnet-123.core.chainstack.com/SK9f3a7c1d5e8b2046a1c3e5f7091b2d4")
+    assert isinstance(t2, ls.HttpTransport) and t2 is not e2.runner.budget.inner and t2.url == ls.READ_RPC_URL == "https://rpc.mainnet.chain.robinhood.com"
+    # WITH the paid fast read endpoint configured the cache still reads the public RPC (not a second fast transport, not the executor's limiter)
+    monkeypatch.setenv("FAST_URL_VAR", FAST_URL)
     e3 = E.Engine(ee.parse("refuse", fast_read_endpoint_env="FAST_URL_VAR", out_dir=ee.tmp / "o3"), clock=ee.env.clock, read_transport=ee.node,
                   send_transport=ee.send, fast_transport=ee.node)
     ee.engines.append(e3)
     t3 = e3.runner._balance_cache.reader.transport
-    assert isinstance(t3, fast_read.RateLimitedTransport) and t3 is not e3.runner.fast_limiter and t3.inner is not e3.runner.fast_limiter.inner
-    assert t3.max_rps == lr.BALANCE_CACHE_MAX_RPS and isinstance(t3.inner, fast_read.FastHttpTransport)
-    assert t3.patient is False, "the cache's limiter is impatient: a 429 is a failed read, not a sleep"
-    t3.inner = FastNode429()
-    cache3 = e3.runner._balance_cache
-    t0 = time.perf_counter()
-    assert cache3.refresh() is None and cache3.refresh_failed == 1 and cache3.last_error == "FastRateLimited"
-    assert time.perf_counter() - t0 < 1.0 and t3.inner.hits == 1, "one request, no retry loop"
+    assert e3.runner.fast_limiter is not None, "precondition: the executor itself reads through the fast endpoint"
+    assert type(t3) is ls.HttpTransport and t3.url == ls.READ_RPC_URL and not isinstance(t3, fast_read.FastHttpTransport)
+    assert t3 is not e3.runner.fast_limiter and getattr(t3, "inner", None) is None
 
 
 def test_3g_startup_fails_without_a_first_balance_read(ee):
@@ -554,10 +537,12 @@ def test_4c_a_nonce_mismatch_after_the_receipt_halts_and_nothing_is_sent_afterwa
             ee.node.nonce += 1  # somebody else used a nonce of this EOA
 
     ee.node.on_receipt_poll = external_tx
+    n_calls = len(ee.node.calls)
     run_one(eng, mk_order(1))
-    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch")
+    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch") and "> local" in r.submitter.halted
     assert r.stopped and r.stop_reason == "nonce_mismatch_halt" and r.exit_code == lr.EXIT_FAULT
-    assert (r.m.nonce_halts, r.m.nonce_checks_ok) == (1, 0)
+    assert (r.m.nonce_halts, r.m.nonce_checks_ok, r.m.nonce_check_retries) == (1, 0, 0)
+    assert nonce_reads(ee.node, n_calls) == ["latest"], "a count ABOVE the local nonce halts at once: exactly one read, no retry window"
     assert any(e["kind"] == "nonce_halt" for e in read_jsonl(r.out_dir / "runner_events.jsonl"))
     state = json.loads(Path(r.submitter.state_path).read_text())
     assert str(state.get("halted", "")).startswith("nonce_mismatch"), "the halt is persisted: a restart needs a human"
@@ -583,10 +568,14 @@ def test_4d_an_unreadable_nonce_after_the_receipt_halts_fail_closed(ee, exc):
             raise exc
         return real(method, params)
 
+    reads: List[float] = []
+    real_flaky = flaky
+    flaky = lambda m, p=None: (reads.append(r.clock.monotonic()) if m == "eth_getTransactionCount" and p and p[1] == "latest" else None, real_flaky(m, p))[1]  # noqa: E731
     r.chain.reader.call = flaky
     run_one(eng, mk_order(1))
-    assert r.m.sent == 1 and r.submitter.halted and r.submitter.halted.startswith("nonce_check_failed")
+    assert r.m.sent == 1 and r.submitter.halted and r.submitter.halted.startswith("nonce_check_failed") and "still failing" in r.submitter.halted
     assert r.stopped and r.stop_reason == "nonce_mismatch_halt" and r.m.nonce_halts == 1
+    assert 10 <= len(reads) <= 12 and 2.7 <= reads[-1] - reads[0] <= 3.4, (len(reads), reads[-1] - reads[0])  # re-read every 0.3 s for 3 s
     n = len(ee.send.payloads)
     run_one(eng, mk_order(2))
     assert len(ee.send.payloads) == n
@@ -990,7 +979,9 @@ def test_8d_the_engine_cli_is_the_shadow_parser_plus_the_live_group_defined_once
     assert (live - {"--session-dir", "--orders-file"}) <= set(opts) and "--orders-file" not in opts and "--session-dir" not in opts
     assert {"--registry-file", "--liquidity-state-file", "--out", "--max-runtime-seconds", "--cu-budget"} <= set(opts)
     src = Path(E.__file__).read_text()
-    assert ".add_argument(" not in src, "the engine must not define live options itself (one definition: live_runner.add_live_runner_args)"
+    assert src.count(".add_argument(") == 1 and '.add_argument("--balance-refresh-max-per-hour"' in src, \
+        "the engine defines ONE option of its own (the balance-cache cap); every live option comes from live_runner.add_live_runner_args"
+    assert "--balance-refresh-max-per-hour" in opts and "--balance-refresh-max-per-hour" not in live, "engine-only: live_runner's CLI is unchanged"
     with pytest.raises(SystemExit):
         eng.parse_args(ee.argv("refuse") + ["--orders-file", "/x"])
     with pytest.raises(ValueError, match="must already exist"):
@@ -1558,7 +1549,7 @@ def test_G1_an_unexpected_exception_in_process_order_stops_the_engine_fail_close
     eng.on_order(mk_order(2), timing())
     assert eng.dispatched == 1 and eng.not_accepting_drops == 1, "an order was taken after the engine faulted"
     assert r._nonce == n0, "an order that never reached the sequencer must not consume a local nonce"
-    assert eng.summary()["engine"]["executor"] == {"alive": False, "crash": None}
+    assert eng.summary()["engine"]["executor"] == {"alive": False, "crash": None, "session_stop_requests": 0}  # (no session: no signal)
 
 
 def test_G2_a_crash_of_the_executor_thread_itself_is_recorded_and_fails_closed(ee):
@@ -1916,21 +1907,98 @@ def test_2j_an_implausible_provider_head_in_an_order_falls_back_to_the_rpc(ee):
 
 
 def test_3k_the_balance_cache_constants_are_10s_and_30s(ee):
-    assert (lr.BALANCE_REFRESH_S, lr.BALANCE_MAX_AGE_S) == (10.0, 30.0)
+    assert (lr.BALANCE_REFRESH_S, lr.BALANCE_MAX_AGE_S, lr.BALANCE_REFRESH_MAX_PER_HOUR) == (10.0, 30.0, 720)
     assert (lr.PROVIDER_MAX_LEAD_BLOCKS, lr.PROVIDER_ANCHOR_MAX_AGE_S) == (100, 30.0)
     bc = lr.BalanceCache(ls.Reader(ee.bnode), ee.env.signer_address)
-    assert (bc.refresh_interval_s, bc.stale_ttl_s) == (10.0, 30.0)
+    assert (bc.refresh_interval_s, bc.stale_ttl_s, bc.max_per_hour) == (10.0, 30.0, 720)
     c = ee.engine().runner._balance_cache
-    assert (c.refresh_interval_s, c.stale_ttl_s) == (10.0, 30.0)
+    assert (c.refresh_interval_s, c.stale_ttl_s, c.max_per_hour) == (10.0, 30.0, 720)
 
 
-def test_4k_an_on_chain_nonce_BEHIND_the_local_one_halts_too(ee):
-    """A nonce hole (the chain is behind what we think we used) is as wrong as an external tx: any inequality halts."""
+def nonce_script(eng: E.Engine, script: List[Any]) -> List[float]:
+    """The post-receipt `latest` nonce reads answer from `script` in order (the last entry repeats): an int OFFSET from the local nonce (-1: a node
+    that has not seen our block yet), None = the real answer, an Exception = a failing read. Returns the list of read times (simulated clock)."""
+    r = eng.runner
+    real = r.chain.reader.call
+    times: List[float] = []
+
+    def call(method, params=None):
+        if method == "eth_getTransactionCount" and params and params[1] == "latest":
+            times.append(r.clock.monotonic())
+            step = script[min(len(times), len(script)) - 1]
+            if isinstance(step, Exception):
+                raise step
+            if step is not None:
+                return hex(r._nonce + step)
+        return real(method, params)
+
+    r.chain.reader.call = call
+    return times
+
+
+def test_4k_a_chain_BEHIND_the_local_nonce_halts_only_if_it_stays_behind_for_3_seconds(ee):
     eng = ee.live("window")
     r = eng.runner
-    ee.node.on_receipt_poll = lambda h: setattr(ee.node, "nonce", ee.node.nonce - 1)
+    times = nonce_script(eng, [-1])  # forever one behind
     run_one(eng, mk_order(1))
-    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch") and r.stopped and r.m.nonce_halts == 1
+    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch") and "< local" in r.submitter.halted and "still behind" in r.submitter.halted
+    assert r.stopped and r.m.nonce_halts == 1 and r.m.nonce_checks_ok == 0 and r.m.nonce_check_retries == len(times) - 1
+    assert 10 <= len(times) <= 12 and 2.7 <= times[-1] - times[0] <= 3.4, (len(times), times[-1] - times[0])
+    gaps = [round(b - a, 2) for a, b in zip(times, times[1:])]
+    assert all(abs(g - 0.3) < 0.021 for g in gaps[:-1]), f"re-read every 300 ms: {gaps}"
+
+
+def test_4n_a_node_that_catches_up_inside_the_window_passes(ee):
+    eng = ee.live("window")
+    r = eng.runner
+    times = nonce_script(eng, [-1, -1, -1, None])  # three reads behind, the fourth right
+    run_one(eng, mk_order(1))
+    assert r.submitter.halted is None and not r.stopped and r.m.nonce_halts == 0
+    assert (r.m.nonce_checks_ok, r.m.nonce_check_retries) == (1, 3) and len(times) == 4 and 0.85 <= times[-1] - times[0] <= 1.0
+    run_one(eng, mk_order(2))  # and the engine goes on trading
+    assert r.m.sent == 2 and r.m.nonce_checks_ok == 2
+
+
+def test_4o_a_count_above_the_local_nonce_halts_at_once_even_in_the_middle_of_a_retry(ee):
+    eng = ee.live("window")
+    r = eng.runner
+    times = nonce_script(eng, [-1, -1, +1])  # behind, behind, then somebody else's tx shows up
+    run_one(eng, mk_order(1))
+    assert len(times) == 3 and r.m.nonce_check_retries == 2 and r.submitter.halted and "> local" in r.submitter.halted
+    assert times[-1] - times[0] < 0.7, "halted at the read that showed the foreign tx, did not wait out the window"
+
+
+@pytest.mark.parametrize("script,reads", [
+    ([ls.RpcError("boom", kind="transport"), ls.RpcError("http 502", kind="http"), None], 3),
+    ([fast_read.FastRateLimited("429"), -1, None], 3),
+    ([OSError("timeout"), None], 2),
+])
+def test_4p_failed_reads_inside_the_window_are_retried(ee, script, reads):
+    eng = ee.live("window")
+    r = eng.runner
+    times = nonce_script(eng, script)
+    run_one(eng, mk_order(1))
+    assert len(times) == reads and r.submitter.halted is None and r.m.nonce_checks_ok == 1 and r.m.nonce_check_retries == reads - 1
+
+
+def test_4q_the_retry_window_ends_at_3_seconds_even_when_every_read_is_slow(ee):
+    """A read that itself takes 1.2 s (a slow public RPC): the window is on the clock, not a count of attempts."""
+    eng = ee.live("window")
+    r = eng.runner
+    real = r.chain.reader.call
+    times: List[float] = []
+
+    def slow(method, params=None):
+        if method == "eth_getTransactionCount" and params and params[1] == "latest":
+            times.append(r.clock.monotonic())
+            ee.env.clock.advance(1.2)
+            raise ls.RpcError("slow", kind="transport")
+        return real(method, params)
+
+    r.chain.reader.call = slow
+    run_one(eng, mk_order(1))
+    assert r.submitter.halted and r.submitter.halted.startswith("nonce_check_failed") and 3 <= len(times) <= 4
+    assert times[-1] - times[0] < 4.5
 
 
 def test_4l_with_a_local_nonce_the_pre_charge_BLOCK_margin_is_rechecked(ee):
@@ -2008,3 +2076,204 @@ def test_G14_main_finishes_the_runner_even_when_run_session_exits(ee, monkeypatc
 def test_7e_the_shutdown_wait_follows_a_long_receipt_timeout(ee):
     assert ee.engine().runner.cfg.receipt_timeout_s == 30.0 and ee.engine(out_dir=ee.tmp / "o2")._shutdown_wait_s() == 35.0
     assert ee.engine(receipt_timeout_s=60, out_dir=ee.tmp / "o3")._shutdown_wait_s() == 65.0
+
+
+# ===================================================================================================================
+# coordinator round 2: the balance cache is hard-capped per hour (public RPC), the runner stopping ends the whole process
+# ===================================================================================================================
+def test_3l_the_cache_reads_at_most_max_per_hour_in_any_rolling_hour():
+    node = FakeNode()
+    clock = ls.SimClock(1000.0, NOW)
+    bc = lr.BalanceCache(ls.Reader(node), "0x" + "11" * 20, max_per_hour=5, clock=clock)
+    for _ in range(5):
+        assert bc.refresh() == 10**16
+        clock.advance(10.0)  # t = 50 after the loop
+    assert len(node.calls) == 5
+    node.balance = 123
+    assert bc.refresh() is None and bc.refresh_capped == 1 and len(node.calls) == 5, "over the cap nothing is read"
+    assert bc.get_balance() == 10**16 and bc.age_s() == 10.0, "value and timestamp are untouched by a capped refresh"
+    clock.advance(25.0)  # last good read is now 35 s old: unknown -> fail closed
+    assert bc.get_balance() is None and bc.refresh() is None and bc.refresh_capped == 2
+    clock.advance(3599.5 - 75.0)  # t = 3599.5: the first attempt (t=0) is still inside the hour -> still capped
+    assert bc.refresh() is None and bc.refresh_capped == 3
+    clock.advance(0.5)  # t = 3600.0 -> the t=0 attempt is out of the window, one slot is free again
+    assert bc.refresh() == 123 and len(node.calls) == 6
+    assert bc.refresh() is None and bc.refresh_capped == 4, "only ONE slot came free"
+    st = bc.stats()
+    assert (st["max_per_hour"], st["refresh_capped"], st["attempts_last_hour"]) == (5, 4, 5)
+
+
+def test_3m_failed_attempts_count_against_the_cap_too():
+    class Down:
+        n = 0
+
+        def post(self, payload):
+            Down.n += 1
+            return ls.TransportResult(None, None, "ConnectError")
+
+    bc = lr.BalanceCache(ls.Reader(Down()), "0x" + "11" * 20, max_per_hour=3, clock=ls.SimClock(1000.0, NOW))
+    for _ in range(6):
+        assert bc.refresh() is None
+    assert Down.n == 3 and bc.refresh_failed == 3 and bc.refresh_capped == 3, "a failing endpoint is not hammered either"
+
+
+def test_3n_the_background_poller_honours_the_cap():
+    node = FakeNode()
+    bc = lr.BalanceCache(ls.Reader(node), "0x" + "11" * 20, refresh_interval_s=0.01, max_per_hour=3)
+    bc.start()
+    wait_for(lambda: bc.refresh_capped >= 3, what="the poller to hit the cap")
+    bc.close()
+    assert len(node.calls) == 3 and bc.refresh_ok == 3
+
+
+def test_3o_the_engine_passes_the_cap_through_and_an_exhausted_cap_fails_closed(ee):
+    eng = ee.started(balance_refresh_max_per_hour=3)  # the priming read at startup is attempt 1
+    r = eng.runner
+    cache = r._balance_cache
+    assert cache.max_per_hour == 3 and r.cfg.balance_refresh_max_per_hour == 3
+    assert cache.refresh() == 10**16 and cache.refresh() == 10**16 and cache.refresh() is None and cache.refresh_capped == 1
+    ee.env.clock.advance(31.0)  # no read is possible any more: the cache ages out
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+    assert r.m.skipped_balance_stale == 1 and r.m.would_send == 0 and r.m.rej_governor["eoa_balance_floor"] == 1 and r.stopped
+    assert r.summary()["engine_options"]["balance_cache"]["refresh_capped"] >= 1
+
+
+def test_3p_the_cap_option_defaults_to_720_validates_and_is_engine_only(ee):
+    assert ee.parse("refuse").balance_refresh_max_per_hour == 720 == lr.BALANCE_REFRESH_MAX_PER_HOUR
+    assert ee.engine().runner._balance_cache.max_per_hour == 720
+    assert ee.engine(balance_refresh_max_per_hour=9, out_dir=ee.tmp / "o9").runner._balance_cache.max_per_hour == 9
+    for bad in (0, -5):
+        with pytest.raises(lr.ConfigError, match="balance-refresh-max-per-hour"):
+            ee.engine(balance_refresh_max_per_hour=bad, out_dir=ee.tmp / f"o{bad}")
+    assert "balance_refresh_max_per_hour" not in vars(lr.build_arg_parser().parse_args(["--orders-file", "/x", "--out-dir", "/y", "--tax-cache", "/z"]))
+
+
+def test_3q_the_per_hour_budget_covers_the_polling_with_room_for_receipts():
+    """10 s polling = 360 reads / hour: a default of 720 leaves 360 for the post-receipt refreshes (one per settled order)."""
+    assert 3600 / lr.BALANCE_REFRESH_S == 360 and lr.BALANCE_REFRESH_MAX_PER_HOUR - 3600 / lr.BALANCE_REFRESH_S == 360
+
+
+class SigRecorder:
+    """Replaces the process's SIGTERM handler (the shadow's, in a real run) and records every call: (is it the main thread?)."""
+
+    def __init__(self) -> None:
+        self.calls: List[bool] = []
+        self.got = threading.Event()
+
+    def __call__(self, signum, frame) -> None:
+        self.calls.append(threading.current_thread() is threading.main_thread())
+        self.got.set()
+
+
+@pytest.fixture
+def sigterm():
+    import signal
+    rec = SigRecorder()
+    old = signal.signal(signal.SIGTERM, rec)
+    yield rec
+    signal.signal(signal.SIGTERM, old)
+
+
+def pump_signals(rec: SigRecorder, timeout: float = 5.0) -> bool:
+    """Python-level signal handlers run on the main thread between bytecodes: keep the main thread busy until it ran."""
+    t0 = time.perf_counter()
+    while not rec.got.is_set() and time.perf_counter() - t0 < timeout:
+        real_sleep(0.005)
+    return rec.got.is_set()
+
+
+def test_S1_a_runner_that_stops_by_itself_asks_the_shadow_session_to_shut_down(ee, sigterm):
+    """--max-orders used up -> the engine sends the process the SIGTERM the shadow's own handler listens to, to the MAIN thread."""
+    eng = ee.live("window", max_orders=1)
+    eng.on_started(FakePipe(), object())  # a (dummy) event loop: a shadow session is running
+    eng.on_order(mk_order(1), timing())
+    assert pump_signals(sigterm), "no shutdown was requested after the runner stopped"
+    wait_for(lambda: not eng._thread.is_alive())
+    assert sigterm.calls == [True], "exactly ONE SIGTERM, handled on the main thread (a second one would make the shadow exit non-gracefully)"
+    assert eng.runner.stop_reason == "max_orders_reached" and eng.runner.exit_code == lr.EXIT_OK and eng.session_stop_requests == 1
+    assert eng.summary()["engine"]["executor"]["session_stop_requests"] == 1
+
+
+@pytest.mark.parametrize("how", ["governor_stop", "nonce_halt", "internal_error", "kill_file"])
+def test_S2_every_way_the_runner_can_stop_ends_the_process_with_the_right_exit_code(ee, sigterm, how):
+    """Governor stop -> 4 (live_runner has no non-zero scenario for it), halt / internal error -> 4 (fault), kill file -> 0 (operator action)."""
+    if how == "governor_stop":
+        eng = ee.started()
+        ee.env.clock.advance(31.0)  # balance cache aged out: Governor EOA_BALANCE_UNKNOWN -> stop
+        order = mk_order(1, at=eng.runner.clock.utc_epoch())
+        want_code, want_reason = lr.EXIT_FAULT, "governor_stop"
+    elif how == "nonce_halt":
+        eng = ee.live("window")
+        ee.node.on_receipt_poll = lambda h: setattr(ee.node, "nonce", ee.node.nonce + 2)
+        order, want_code, want_reason = mk_order(1), lr.EXIT_FAULT, "nonce_mismatch_halt"
+    elif how == "internal_error":
+        eng = ee.started()
+        eng.runner._process_order_limited = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+        order, want_code, want_reason = mk_order(1), lr.EXIT_FAULT, "internal_error:RuntimeError"
+    else:
+        eng = ee.started()
+        order, want_code, want_reason = mk_order(1), lr.EXIT_OK, "kill_file_present"
+        ee.env.kill_file.write_text("x")
+    eng.on_started(FakePipe(), object())
+    eng.on_order(order, timing())
+    assert pump_signals(sigterm)
+    wait_for(lambda: not eng._thread.is_alive())
+    r = eng.runner
+    assert (r.stop_reason, r.exit_code) == (want_reason, want_code) and sigterm.calls == [True]
+    assert r.summary()["exit_code"] == want_code, "the summary says what the process will exit with"
+
+
+def test_S3_no_signal_without_a_running_shadow_session_or_without_its_handler(ee, sigterm):
+    import signal
+    eng = ee.live("window", max_orders=1)
+    eng.on_started(FakePipe(), None)  # no event loop: standalone / tests
+    eng.on_order(mk_order(1), timing())
+    wait_for(lambda: not eng._thread.is_alive())
+    real_sleep(0.1)
+    assert sigterm.calls == [] and eng.session_stop_requests == 0
+    # a loop but NO handler of the shadow's (SIG_IGN here: if the guard were missing the signal would still be harmless in this test)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    eng2 = ee.started(out_dir=ee.tmp / "o2")
+    eng2.on_started(FakePipe(), object())
+    ee.env.kill_file.write_text("x")  # the idle executor sees it and the runner stops
+    wait_for(lambda: not eng2._thread.is_alive())
+    assert eng2.runner.stopped and eng2.session_stop_requests == 0, "a SIGTERM must never be sent when the shadow's handler is not installed"
+
+
+def test_S4_an_engine_shutdown_in_progress_never_triggers_a_second_signal(ee, sigterm):
+    """The shadow's handler calls on_shutdown_begin on the first SIGTERM; the executor then ends because of THAT, not by itself: a SIGTERM now
+    would be the second one and make the shadow exit non-gracefully."""
+    eng = ee.live("window", max_orders=1, auto_receipt=False)
+    gate = ReceiptGate(ee.node)
+    eng.on_started(FakePipe(), object())
+    eng.on_order(mk_order(1), timing())
+    assert gate.in_wait.wait(10)
+    t = start_shutdown(eng)
+    real_sleep(0.2)
+    gate.release.set()  # the receipt arrives; --max-orders is used up while the shutdown waits
+    t.join(10)
+    assert not t.is_alive() and eng.runner.m.sent == 1
+    real_sleep(0.1)
+    assert sigterm.calls == [] and eng.session_stop_requests == 0
+
+
+def test_S5_the_session_stop_is_requested_once(ee, sigterm):
+    eng = ee.started()
+    eng.on_started(FakePipe(), object())
+    eng.runner.request_stop("x")
+    assert eng._request_session_stop() is True and eng._request_session_stop() is False
+    assert pump_signals(sigterm) and sigterm.calls == [True]
+
+
+def test_S6_main_exits_with_the_runners_code_after_the_runner_ended_the_session(ee, monkeypatch):
+    """The shadow session returns 0 after the graceful shutdown the engine asked for; main() must still exit non-zero for a Governor stop."""
+    def fake_session(args, hooks):
+        eng = ee.engines[-1]
+        ee.env.clock.advance(31.0)
+        hooks.on_started(FakePipe(), None)
+        hooks.on_order(mk_order(1, at=eng.runner.clock.utc_epoch()), timing())
+        wait_for(lambda: eng.runner.stopped and not eng._thread.is_alive())
+        hooks.on_shutdown_begin()  # what the shadow's SIGTERM handler would do
+        return 0
+
+    assert _main_with_fakes(ee, monkeypatch, ee.argv("refuse"), fake_session) == lr.EXIT_FAULT

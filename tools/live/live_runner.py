@@ -53,11 +53,11 @@ import signal
 import sys
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -141,11 +141,19 @@ STABLE_USD = 1.0
 # background every BALANCE_REFRESH_S and right after every settled receipt; older than BALANCE_MAX_AGE_S (or never read) = unknown.
 BALANCE_REFRESH_S = 10.0
 BALANCE_MAX_AGE_S = 30.0
-BALANCE_CACHE_MAX_RPS = 2.0  # the cache's OWN rate limiter (independent transport)
+# The cache reads the PUBLIC (free) read RPC, never the paid fast endpoint, through its own transport, and is capped: at most this many reads (background
+# + after receipts) in any rolling hour (--balance-refresh-max-per-hour); over the cap nothing is read, the cache simply ages past 30 s -> fail closed.
+BALANCE_REFRESH_MAX_PER_HOUR = 720
+BALANCE_CAP_WINDOW_S = 3600.0
 ORDER_SOURCES = ("file", "external")
 # R20-ENGINE head provider plausibility: a provider head is only trusted while it is at most PROVIDER_MAX_LEAD_BLOCKS (+ PROVIDER_MAX_BLOCKS_PER_S per
 # second since the anchor) ahead of the newest RPC-CONFIRMED head, and that anchor is at most PROVIDER_ANCHOR_MAX_AGE_S old (older: one head read
 # through the RPC re-anchors it). A feed that is off (an offset bug, garbage) can then not poison the highest-head-seen, which only moves up.
+# R20-ENGINE nonce check after a receipt (user-approved change 2): a node that is BEHIND (count below the local nonce) or a read that fails gets this long
+# (re-read every NONCE_CHECK_POLL_S) to come right; a count ABOVE the local nonce (somebody else sent a tx) halts at once. Still unequal / failing when the
+# window is used up: halt.
+NONCE_CHECK_WINDOW_S = 3.0
+NONCE_CHECK_POLL_S = 0.3
 PROVIDER_MAX_LEAD_BLOCKS = 100
 PROVIDER_MAX_BLOCKS_PER_S = 10.0
 PROVIDER_ANCHOR_MAX_AGE_S = 30.0
@@ -219,6 +227,7 @@ class RunnerConfig:
     order_source: str = "file"  # "file": tail orders_path (run()); "external": the caller feeds process_order() and calls finish()
     head_provider: Optional[Callable[[], Optional[int]]] = field(default=None, repr=False)  # the shadow feed head (a block number) or None
     balance_cache: bool = False  # user-approved 10/2 (1): EOA balance from a background-refreshed cache, not one RPC per order
+    balance_refresh_max_per_hour: int = BALANCE_REFRESH_MAX_PER_HOUR  # engine: hard cap on the cache's reads per rolling hour
     nonce_local: bool = False  # user-approved 10/2 (2): local nonce; verified against eth_getTransactionCount(latest) after every receipt
     on_before_send_raw: Optional[Callable[[str, Any], None]] = field(default=None, repr=False)  # timing probe, see LiveSubmitter
 
@@ -240,6 +249,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("balance_cache / nonce_local must be bool")
     elif (cfg.balance_cache or cfg.nonce_local) and cfg.mode not in ("refuse", "live"):
         problems.append("balance_cache / nonce_local act only in --mode refuse / live")
+    if type(cfg.balance_refresh_max_per_hour) is not int or cfg.balance_refresh_max_per_hour < 1:
+        problems.append("--balance-refresh-max-per-hour must be an int >= 1")
     if cfg.head_provider is not None and not callable(cfg.head_provider):
         problems.append("head_provider must be callable")
     if cfg.mode not in MODES:
@@ -595,6 +606,7 @@ class Metrics:
         self.head_provider_rejected = 0  # provider heads implausibly far ahead of the newest RPC-confirmed head (ignored, RPC asked)
         self.nonce_checks_ok = 0
         self.nonce_halts = 0
+        self.nonce_check_retries = 0  # re-reads inside the retry window (a node behind / a failing read)
 
 
 class BalanceCache:
@@ -603,15 +615,20 @@ class BalanceCache:
     Refreshed by a background thread every `refresh_interval_s` and synchronously by the runner right after every settled receipt.
     `get_balance()` is None -- "unknown": the Governor fails closed -- when it was never read or the last SUCCESSFUL read is older than
     `stale_ttl_s`. A failed read changes NOTHING (value and timestamp stay): it can never re-arm the freshness. It reads through its
-    OWN reader / transport (never the executor's); `_io` serialises the poller thread and the post-receipt refresh on that one transport."""
+    OWN reader / transport (never the executor's); `_io` serialises the poller thread and the post-receipt refresh on that one transport.
+    HARD CAP: at most `max_per_hour` read ATTEMPTS (successful or not) in any rolling hour; over the cap `refresh()` reads nothing (counted
+    `refresh_capped`) and the cache ages out -> unknown -> fail closed."""
 
     def __init__(self, reader: Any, address: str, *, refresh_interval_s: float = BALANCE_REFRESH_S,
-                 stale_ttl_s: float = BALANCE_MAX_AGE_S, clock: Any = None) -> None:
+                 stale_ttl_s: float = BALANCE_MAX_AGE_S, max_per_hour: int = BALANCE_REFRESH_MAX_PER_HOUR, clock: Any = None) -> None:
         self.reader = reader
         self.address = address
         self.refresh_interval_s = refresh_interval_s
         self.stale_ttl_s = stale_ttl_s
+        self.max_per_hour = max_per_hour
         self.clock = clock or ls.RealClock()
+        self._attempts: Deque[float] = deque()  # monotonic times of the read attempts of the last BALANCE_CAP_WINDOW_S
+        self.refresh_capped = 0
         self._lock = threading.Lock()  # guards _balance / _stamp / the counters
         self._io = threading.Lock()  # one read at a time on the cache's own transport
         self._balance: Optional[int] = None
@@ -623,8 +640,16 @@ class BalanceCache:
         self._thread: Optional[threading.Thread] = None
 
     def refresh(self) -> Optional[int]:
-        """One read. -> the balance, or None on ANY failure (nothing is updated then)."""
+        """One read. -> the balance, or None on ANY failure or when the hourly cap is used up (nothing is updated then)."""
         with self._io:
+            now = self.clock.monotonic()
+            with self._lock:
+                while self._attempts and now - self._attempts[0] >= BALANCE_CAP_WINDOW_S:
+                    self._attempts.popleft()
+                if len(self._attempts) >= self.max_per_hour:
+                    self.refresh_capped += 1
+                    return None
+                self._attempts.append(now)
             try:
                 bal = ls._hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
             except Exception as exc:  # noqa: BLE001 -- RpcError, rate limited, a broken transport ...: all mean "no fresh value"
@@ -673,6 +698,7 @@ class BalanceCache:
     def stats(self) -> Dict[str, Any]:
         with self._lock:
             return {"refresh_ok": self.refresh_ok, "refresh_failed": self.refresh_failed, "last_error": self.last_error,
+                    "refresh_capped": self.refresh_capped, "max_per_hour": self.max_per_hour, "attempts_last_hour": len(self._attempts),
                     "age_s": None if self._stamp is None else round(self.clock.monotonic() - self._stamp, 3),
                     "stale_ttl_s": self.stale_ttl_s, "refresh_interval_s": self.refresh_interval_s}
 
@@ -938,24 +964,13 @@ class LiveRunner:
 
     def _make_balance_cache(self, balance_transport: Any) -> BalanceCache:
         """R20-ENGINE: the cache reads through its OWN transport instance -- never the executor's (no shared connection, no shared
-        limiter, not counted in the executor's RPC budget; its own call counts are in the summary). With the fast read endpoint the
-        same (re-validated) URL gets a second FastHttpTransport + its own small rate limiter; otherwise the public RPC."""
+        limiter, not counted in the executor's RPC budget) -- and always on the PUBLIC read RPC (`cfg.read_rpc_url`, host allow-listed,
+        free), never on the paid fast endpoint. Its reads are capped per rolling hour (cfg.balance_refresh_max_per_hour)."""
         cfg = self.cfg
         if balance_transport is None:
-            if cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
-                try:
-                    url = fast_read.load_fast_url(cfg.fast_read_secrets_file, cfg.fast_read_endpoint_env, self._env)
-                    inner: Any = fast_read.FastHttpTransport(url, cfg.fast_read_host)
-                except fast_read.FastEndpointError as exc:  # never carries the URL
-                    raise ConfigError(f"fast read endpoint (balance cache): {exc}") from None
-                finally:
-                    url = ""  # noqa: F841
-                balance_transport = fast_read.RateLimitedTransport(inner, BALANCE_CACHE_MAX_RPS, self.clock)
-                balance_transport.patient = False  # a 429 is just a failed read (the cache ages): never a sleeping poller / executor
-            else:
-                balance_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+            balance_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         assert self.eoa_address is not None  # refuse / live (validate_config) always have the signer
-        return BalanceCache(ls.Reader(balance_transport), self.eoa_address, clock=self.clock)
+        return BalanceCache(ls.Reader(balance_transport), self.eoa_address, max_per_hour=cfg.balance_refresh_max_per_hour, clock=self.clock)
 
     def _provider_head(self) -> Optional[int]:
         """R20-ENGINE: the head provider's answer (noted into the highest head seen), or None -- no provider, it raised, or it gave
@@ -2136,18 +2151,35 @@ class LiveRunner:
 
     def _verify_local_nonce(self, oid: str) -> None:
         """user-approved change 2: the local nonce must equal eth_getTransactionCount(latest) once the receipt is booked (no tx of
-        ours is pending then, so on chain count == the nonce of the next tx). Unequal, a failed read, a timeout, a budget refusal,
-        ANYTHING else: fail closed -- the submitter is halted (persisted: it needs a human, also across a restart) and the runner
-        stops taking orders. Nothing is sent after that: submit() refuses on a halted submitter."""
+        ours is pending then, so on chain count == the nonce of the next tx).
+          * on-chain count ABOVE the local nonce: somebody else used a nonce of this EOA -> halt AT ONCE;
+          * BELOW it (a load-balanced node that has not seen our block yet), or a read that fails / is rate limited / is refused by the
+            budget: re-read every NONCE_CHECK_POLL_S for at most NONCE_CHECK_WINDOW_S; equal at any point -> fine;
+          * still below / still failing when the window is used up: halt (fail closed).
+        Halt = the submitter is halted (persisted: it needs a human, also across a restart) and the runner stops taking orders. Nothing is
+        sent after that: submit() refuses on a halted submitter."""
         assert self.signer is not None and self.submitter is not None
-        try:
-            onchain = self.chain.nonce(self.signer.address, "latest")
-            reason = None if onchain == self._nonce else f"nonce_mismatch: on-chain {onchain} != local {self._nonce}"
-        except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: all fail closed
-            reason = f"nonce_check_failed: {type(exc).__name__}"
-        if reason is None:
-            self.m.nonce_checks_ok += 1
-            return
+        deadline = self.clock.monotonic() + NONCE_CHECK_WINDOW_S
+        reason: Optional[str] = None
+        while True:
+            try:
+                onchain = self.chain.nonce(self.signer.address, "latest")
+            except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: retried, then fail closed
+                last = f"nonce_check_failed: {type(exc).__name__} (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
+            else:
+                if onchain == self._nonce:
+                    self.m.nonce_checks_ok += 1
+                    return
+                if onchain > self._nonce:
+                    reason = f"nonce_mismatch: on-chain {onchain} > local {self._nonce} (a tx of this EOA we did not send)"
+                    break
+                last = f"nonce_mismatch: on-chain {onchain} < local {self._nonce} (still behind after {NONCE_CHECK_WINDOW_S:g} s)"
+            left = deadline - self.clock.monotonic()
+            if left <= 0:
+                reason = last
+                break
+            self.m.nonce_check_retries += 1
+            self.clock.sleep(min(NONCE_CHECK_POLL_S, left))
         self.m.nonce_halts += 1
         try:
             self.submitter.halt(reason)  # FIRST: the (persisted) halt is what matters; the event below is observability
@@ -2174,7 +2206,8 @@ class LiveRunner:
             "head_provider": None if self.head_provider is None else {"used": m.head_provider_used, "fallbacks_to_rpc": m.head_provider_fallbacks,
                                                                       "rejected_implausible": m.head_provider_rejected},
             "balance_cache": None if self._balance_cache is None else dict(self._balance_cache.stats(), skipped_balance_stale=m.skipped_balance_stale),
-            "nonce_local": None if not cfg.nonce_local else {"checks_ok": m.nonce_checks_ok, "halts": m.nonce_halts, "local_nonce": self._nonce},
+            "nonce_local": None if not cfg.nonce_local else {"checks_ok": m.nonce_checks_ok, "halts": m.nonce_halts, "retries": m.nonce_check_retries,
+                                                            "local_nonce": self._nonce},
         }
 
     def _summary_base(self) -> Dict[str, Any]:
