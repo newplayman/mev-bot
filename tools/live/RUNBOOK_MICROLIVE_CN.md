@@ -175,6 +175,11 @@ python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir 
 - **架构**：`python -m tools.live.engine` = shadow runner 的参数 + `live_runner.add_live_runner_args`（同一份参数定义，不复制；无 `--orders-file` / `--session-dir`）。shadow 管线出单后，`on_order` 在事件循环线程上只做三件事（用 shadow writer 同一个 `ShadowOrder.to_json_line` 序列化 → 附 `_engine_timing` → 放进 1 槽邮箱，新单覆盖旧单，计 `superseded`）；唯一的执行器线程取单后调用 `LiveRunner.process_order()`（同步等回执 ≤ `--receipt-timeout-s`），因此最多 1 笔在途。`--live-fast-path` 由 engine 强制开启（`engine_summary.json` 的 `fast_path.requested/enabled` 与 `engine.live_fast_path` 记录）。
 - **启动顺序**：先 `runner.startup()`（含余额缓存首读），失败就打印原因并以退出码 3 退出，**不启动 shadow 会话**；成功后才 `run_session`。运行中 runner 自己停机（`--max-orders` 用完 / Governor stop / halt / 故障）时执行器退出、后续订单被丢弃并计数（`engine.mailbox.dropped_not_accepting`），shadow 采集继续；进程退出码取 shadow 的退出码，shadow 为 0 而 runner 为故障（4）时返回 4。
 - **参数差异（相对 v0）**：`--engine-max-order-age-ms` → `--max-order-age-ms`；`--engine-gas-limit` 取消（fast-path 的固定 gas limit = ceil(`gas_limit_est` × `--gas-limit-multiplier`)）；`--conditional-ttl-s` 为 live_runner 的 (0, 60]；`--eth-usd` 必填（不再回退 `--eth-price-usd`）；`--out-dir` 缺省 = `--out` 所在目录；`--mode` 只接受 `refuse` / `live`（engine 强制的余额缓存 / 本地 nonce 在 simulate / dry_sign 下直接 ConfigError）。
+- **feed head 可信度校验**：provider 的值只在不超过「最近一次 RPC 确认的 head + 100 块 + 10 块/秒 × 距该锚点的秒数」时采用；锚点超过 30s（或从未有过）就先用一次 head RPC 重新锚定（所以稳态约每 30s 多一次 `eth_blockNumber`，首单多一次）；超界值不进 highest-head-seen、改问 RPC，计入 `engine_options.head_provider.rejected_implausible`（该数持续增长 = feed 偏移配置有问题，先查 shadow 的 `feed_offset_check.jsonl`）。feed head 领先 RPC 节点时最终闸门钉的块可能节点还没有：先重试一次（`header_not_found_retries`），仍无则 `skipped_gate_head_unavailable`（fail closed）——refuse 阶段务必看这两个计数。
+- **停机等待**：`max(35s, --receipt-timeout-s + 5s)`，之后通知 runner 停止再等 5s。
+- **启动前检查**：`--registry-file` / `--liquidity-state-file` / `--secrets-file` 必须存在，否则在构造 runner 之前就以退出码 2 退出（live `--first-run` 在构造时就写首跑标记，不要让一个起不来的 shadow 会话烧掉它）。
+- **runner 自己停机后**（`--max-orders` 用完 / Governor stop / halt / kill file）进程**不会退出**：执行器线程退出，shadow 与余额轮询继续，之后不再刷新 summary，stderr 有一行 `[engine] executor stopped: ...`；由 Governor 自己触发的停机（含余额缓存超龄）退出码为 0，nonce halt / 内部错误为 4。需要时自己 SIGTERM。
+- shadow 自带的 `--governor-*` 是**另一个独立的 Governor 实例**（只给 shadow 订单打标），不要让它的状态路径与 LiveRunner 的 `--state-dir` / `--kill-file` 指向同一处。
 - **flock 独占互斥**：执行器与 live_runner 共用状态目录的 `submitter_state.json.lock` 独占文件锁。同一 state 目录绝对禁止两个实例并发运行，彻底杜绝双跑与 nonce 冲突。
 - **后台余额轮询的读量**：约 6 次 / 分钟 + 每笔回执 1 次，走独立传输实例（有 `--fast-read-*` 时是第二个 FastHttpTransport + 自己的 2 RPS 限速，否则公共 RPC），**不计入 `--max-rpc-calls`**；次数在 `engine_options.balance_cache.refresh_ok / refresh_failed`。
 
@@ -232,7 +237,7 @@ LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
 - `engine.mailbox`：`received` / `superseded`（被更新订单顶替）/ `dispatched` / `dropped_not_accepting`。
 - `engine.timing_ms`：`log_arrival_to_order_built`、`order_built_to_dequeued`（邮箱等待）、`dequeued_to_send_raw`（`t_send_raw` 由 LiveSubmitter 在调用 `_send_raw` 前最后一刻打点；refuse 模式同样有）、`log_arrival_to_send_raw` 的 p50 / p90 / p99 / max / n。n = 0 或 n < 20 标 `DEGENERATE`，p99 需 n ≥ 100，出现负值标 `SUSPECT_NEGATIVE`。
 - `engine.executor`：`alive` / `crash`。
-- `engine_options`：`head_provider.used / fallbacks_to_rpc`，`balance_cache`（读次数、失败次数、年龄、`skipped_balance_stale`），`nonce_local.checks_ok / halts / local_nonce`。
+- `engine_options`：`head_provider.used / fallbacks_to_rpc / rejected_implausible`，`balance_cache`（读次数、失败次数、年龄、`skipped_balance_stale`），`nonce_local.checks_ok / halts / local_nonce`。
 
 **紧急停止方法：**
 1. **Kill File**：`touch $KILL`。每单（`process_order`）、执行器空闲心跳（0.2s）、提交器签名前 / 发送前 / 广播前均检查，一旦发现立即停止接单。

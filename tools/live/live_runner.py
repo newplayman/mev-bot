@@ -143,6 +143,12 @@ BALANCE_REFRESH_S = 10.0
 BALANCE_MAX_AGE_S = 30.0
 BALANCE_CACHE_MAX_RPS = 2.0  # the cache's OWN rate limiter (independent transport)
 ORDER_SOURCES = ("file", "external")
+# R20-ENGINE head provider plausibility: a provider head is only trusted while it is at most PROVIDER_MAX_LEAD_BLOCKS (+ PROVIDER_MAX_BLOCKS_PER_S per
+# second since the anchor) ahead of the newest RPC-CONFIRMED head, and that anchor is at most PROVIDER_ANCHOR_MAX_AGE_S old (older: one head read
+# through the RPC re-anchors it). A feed that is off (an offset bug, garbage) can then not poison the highest-head-seen, which only moves up.
+PROVIDER_MAX_LEAD_BLOCKS = 100
+PROVIDER_MAX_BLOCKS_PER_S = 10.0
+PROVIDER_ANCHOR_MAX_AGE_S = 30.0
 
 
 class ConfigError(Exception):
@@ -585,7 +591,8 @@ class Metrics:
         # R20-ENGINE (all zero when the engine options are off)
         self.skipped_balance_stale = 0  # orders that met an unknown (never read / older than BALANCE_MAX_AGE_S) balance cache
         self.head_provider_used = 0  # head questions answered by the provider (no RPC)
-        self.head_provider_fallbacks = 0  # ... for which the provider gave None / garbage / a block below the one needed -> RPC
+        self.head_provider_fallbacks = 0  # ... for which the provider gave None / garbage / a block below the one needed / no fresh anchor -> RPC
+        self.head_provider_rejected = 0  # provider heads implausibly far ahead of the newest RPC-confirmed head (ignored, RPC asked)
         self.nonce_checks_ok = 0
         self.nonce_halts = 0
 
@@ -809,6 +816,7 @@ class LiveRunner:
         self._seen_ids: set = set()
         self._head_wait_expired = False
         self._max_head = 0
+        self._rpc_head_seen: Optional[Tuple[int, float]] = None  # R20-ENGINE: (newest RPC-confirmed head, when): the head provider's yardstick
         self._awaiting_receipt = False
         self._redact_secrets: List[str] = []  # fast endpoint URL + its key: scrubbed from every file the runner writes
         self._nonce: Optional[int] = None
@@ -954,6 +962,10 @@ class LiveRunner:
         something that is not a positive int. Never raises: a broken provider just means "ask the RPC"."""
         if self.head_provider is None:
             return None
+        anchor, now = self._rpc_head_seen, self.clock.monotonic()
+        if anchor is None or now - anchor[1] > PROVIDER_ANCHOR_MAX_AGE_S:
+            self.m.head_provider_fallbacks += 1  # no fresh RPC-confirmed head to check the provider against: the RPC answers (and re-anchors)
+            return None
         try:
             h = self.head_provider()
         except Exception:  # noqa: BLE001
@@ -961,7 +973,10 @@ class LiveRunner:
         if isinstance(h, bool) or not isinstance(h, int) or h <= 0:
             self.m.head_provider_fallbacks += 1
             return None
-        self._note_head(h)
+        if h > anchor[0] + PROVIDER_MAX_LEAD_BLOCKS + (now - anchor[1]) * PROVIDER_MAX_BLOCKS_PER_S:
+            self.m.head_provider_rejected += 1  # implausibly far ahead of the chain: not noted, not used
+            return None
+        self._note_head(h, from_provider=True)
         return h
 
     def _head(self, need: Optional[int] = None) -> int:
@@ -978,9 +993,12 @@ class LiveRunner:
         self._note_head(self.chain.block_number())
         return self._max_head
 
-    def _note_head(self, h: int) -> None:
+    def _note_head(self, h: int, *, from_provider: bool = False) -> None:
         if h > self._max_head:
             self._max_head = h
+        if self.head_provider is not None and not from_provider:  # R20-ENGINE: every RPC-sourced head re-anchors the provider's yardstick
+            a = self._rpc_head_seen
+            self._rpc_head_seen = (h if a is None else max(h, a[0]), self.clock.monotonic())
 
     def _load_pins(self) -> BuildPins:
         try:
@@ -2131,9 +2149,11 @@ class LiveRunner:
             self.m.nonce_checks_ok += 1
             return
         self.m.nonce_halts += 1
-        self._event("nonce_halt", order_id=oid, reason=reason[:200])
-        self.submitter.halt(reason)
-        self._fault("nonce_mismatch_halt")
+        try:
+            self.submitter.halt(reason)  # FIRST: the (persisted) halt is what matters; the event below is observability
+            self._event("nonce_halt", order_id=oid, reason=reason[:200])
+        finally:
+            self._fault("nonce_mismatch_halt")  # whatever failed above: stop taking orders, exit code 4
 
     # ---- summary ----
     def summary(self) -> Dict[str, Any]:
@@ -2151,7 +2171,8 @@ class LiveRunner:
         m = self.m
         return {
             "order_source": cfg.order_source,
-            "head_provider": None if self.head_provider is None else {"used": m.head_provider_used, "fallbacks_to_rpc": m.head_provider_fallbacks},
+            "head_provider": None if self.head_provider is None else {"used": m.head_provider_used, "fallbacks_to_rpc": m.head_provider_fallbacks,
+                                                                      "rejected_implausible": m.head_provider_rejected},
             "balance_cache": None if self._balance_cache is None else dict(self._balance_cache.stats(), skipped_balance_stale=m.skipped_balance_stale),
             "nonce_local": None if not cfg.nonce_local else {"checks_ok": m.nonce_checks_ok, "halts": m.nonce_halts, "local_nonce": self._nonce},
         }
@@ -2307,7 +2328,10 @@ class LiveRunner:
     def finish(self) -> None:
         """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
         if self._balance_cache is not None:
-            self._balance_cache.close()
+            try:
+                self._balance_cache.close()
+            except Exception:  # noqa: BLE001 -- never let it skip the summary / the submitter's state lock below
+                pass
         if self.ledger is not None:
             for e in self.ledger.in_flight():
                 if not any(u.get("order_id") == e["order_id"] for u in self.unresolved):

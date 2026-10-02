@@ -31,8 +31,7 @@ from tools.shadow.shadow_order import AtomicRotatingJsonlWriter, ShadowOrder
 
 _FIELDS = {f.name for f in dataclasses.fields(ShadowOrder)}
 FAST_URL = "https://rh-mainnet-123.core.chainstack.com/SK9f3a7c1d5e8b2046a1c3e5f7091b2d4"
-SHADOW_REQ = ["--registry-file", "registry.json", "--liquidity-state-file", "liquidity.json", "--cu-budget", "1000",
-              "--max-runtime-seconds", "60"]
+SHADOW_REQ = ["--cu-budget", "1000", "--max-runtime-seconds", "60"]  # + --registry-file / --liquidity-state-file (EE.argv: real, empty files)
 
 
 def mk_order(idx: int = 1, *, quote: str = "usdg", at: Optional[float] = None, **over: Any) -> ShadowOrder:
@@ -97,6 +96,9 @@ class EE:
         self.send = FakeSend(self.node)
         self.bnode = FakeNode()  # the balance cache's OWN transport
         self.engines: List[E.Engine] = []
+        self.registry, self.liquidity = tmp_path / "registry.json", tmp_path / "liquidity.json"
+        self.registry.write_text("{}")
+        self.liquidity.write_text("{}")
 
     # ---- argv ----
     def argv(self, mode: str = "refuse", **over: Any) -> List[str]:
@@ -115,7 +117,7 @@ class EE:
         else:
             o.update(stage="window")
         o.update(over)
-        out = list(SHADOW_REQ)
+        out = list(SHADOW_REQ) + ["--registry-file", str(self.registry), "--liquidity-state-file", str(self.liquidity)]
         for k, v in o.items():
             if v is None or v is False:
                 continue
@@ -273,11 +275,19 @@ def head_calls(node: FakeNode) -> int:
     return node.methods().count("eth_blockNumber")
 
 
-def provider_runner(ee, provider, **over):
-    """A refuse-mode runner (fast path) with a head provider, straight on LiveRunner."""
+def anchor(r: Any, head: int = L2_HEAD) -> None:
+    """What one head read through the RPC leaves behind for the head provider: the newest RPC-confirmed head, now (without touching the
+    highest head seen)."""
+    r._rpc_head_seen = (head, r.clock.monotonic())
+
+
+def provider_runner(ee, provider, *, anchored: bool = True, **over):
+    """A refuse-mode runner (fast path) with a head provider, straight on LiveRunner (anchored: the RPC has confirmed the head recently)."""
     over.setdefault("live_fast_path", True)
     r = ee.env.runner("refuse", ee.node, send=ee.send, head_provider=provider, **over)
     r.startup()
+    if anchored:
+        anchor(r)
     return r
 
 
@@ -750,6 +760,7 @@ def test_5_end_to_end_log_to_pipeline_to_executor_to_settlement(ee_now):
     eng = ee.started("live")
     rig.attach(eng)
     r = eng.runner
+    anchor(r)  # (the first order of a real run re-anchors through one head RPC: test_2g)
     orders = rig.signal()
     assert len(orders) == 1, "the fake logs must make the real pipeline emit exactly one order"
     wait_for(lambda: eng.dispatched >= 1 and eng._cur is None, what="the executor to process the pipeline's order")
@@ -797,6 +808,7 @@ def test_6_refuse_end_to_end_never_broadcasts(ee_now):
 
     ee.mp.setattr(ls.LiveSubmitter, "_send_raw", spy)
     rig.attach(eng)
+    anchor(eng.runner)
     assert len(rig.signal()) == 1
     wait_for(lambda: eng.dispatched >= 1 and eng._cur is None, what="the executor")
     r = eng.runner
@@ -868,7 +880,7 @@ def test_7_shutdown_waits_for_the_inflight_receipt(ee):
 def test_7b_the_shutdown_wait_is_bounded(ee, monkeypatch):
     """A receipt wait that never ends is not waited for forever: the runner is told to stop (the wait ends at its next poll) and the
     shutdown goes on after the grace period."""
-    monkeypatch.setattr(E, "SHUTDOWN_WAIT_S", 0.2)
+    monkeypatch.setattr(E.Engine, "_shutdown_wait_s", lambda self: 0.2)
     monkeypatch.setattr(E, "SHUTDOWN_GRACE_S", 0.3)
     eng = ee.live("window", max_orders=1, auto_receipt=False)
     gate = ReceiptGate(ee.node)
@@ -1843,3 +1855,156 @@ def test_hot_path_io_inventory(ee, monkeypatch, capsys):
         assert rpc.count("eth_call") == 1, "the final gate is ONE eth_call (kept)"
         assert nb == 0, "the cache's transport is not used on the way to the send (the post-receipt refresh comes after it)"
     assert rows[1][1].count("eth_gasPrice") == 0, "the second order within 2 s uses the cached gas price"
+
+
+# ===================================================================================================================
+# review round (after the first commit): head-provider plausibility, guard / nonce / finish robustness, main() pre-checks
+# ===================================================================================================================
+def test_2g_the_first_order_anchors_through_one_head_rpc_then_the_provider_answers(ee):
+    """No RPC-confirmed head yet (or older than 30 s): the provider is not even asked, one head read through the RPC re-anchors."""
+    asked: List[int] = []
+    prov = {"v": L2_HEAD + 1}
+    r = provider_runner(ee, lambda: (asked.append(1), prov["v"])[1], anchored=False)
+    n0 = head_calls(ee.node)
+    r.process_order(order_dict(mk_order(1)))  # quote block N = L2_HEAD
+    assert asked == [] and head_calls(ee.node) - n0 == 2 and r._rpc_head_seen[0] == L2_HEAD, "first order: RPC (runner's read + submitter's)"
+    n1 = head_calls(ee.node)
+    r.process_order(order_dict(mk_order(2, detected_at_block=L2_HEAD + 1)))  # a newer quote block: the head is asked again
+    assert asked and head_calls(ee.node) - n1 == 1 and r.m.head_provider_used == 1, "second order: the provider answers (anchor fresh)"
+    ee.env.clock.advance(31.0)
+    asked.clear()
+    ee.node.block, prov["v"] = L2_HEAD + 2, L2_HEAD + 2
+    n2 = head_calls(ee.node)
+    r.process_order(order_dict(mk_order(3, at=r.clock.utc_epoch(), detected_at_block=L2_HEAD + 2)))
+    assert asked == [] and head_calls(ee.node) - n2 == 2 and r.m.would_send == 3, "anchor older than 30 s: back to the RPC (which re-anchors)"
+
+
+def test_2h_a_provider_head_far_ahead_of_the_rpc_head_is_not_trusted(ee):
+    r = provider_runner(ee, lambda: 0)
+    head = {"v": L2_HEAD + 100}
+    r.head_provider = lambda: head["v"]
+    assert r._provider_head() == L2_HEAD + 100 and r._max_head == L2_HEAD + 100, "exactly the allowed lead (100 blocks) is trusted"
+    head["v"] = L2_HEAD + 101
+    assert r._provider_head() is None and r.m.head_provider_rejected == 1, "one block more is not"
+    assert r._max_head == L2_HEAD + 100, "a rejected head must not enter the highest-head-seen"
+    ee.env.clock.advance(10.0)  # the chain may have grown by up to 10 blocks / s since the anchor: +100
+    head["v"] = L2_HEAD + 200
+    assert r._provider_head() == L2_HEAD + 200
+    head["v"] = L2_HEAD + 201
+    assert r._provider_head() is None and r.m.head_provider_rejected == 2
+
+
+def test_2i_provider_heads_never_move_the_anchor_only_rpc_reads_do(ee):
+    r = provider_runner(ee, lambda: 0)
+    head = {"v": L2_HEAD + 90}
+    r.head_provider = lambda: head["v"]
+    assert r._provider_head() == L2_HEAD + 90
+    head["v"] = L2_HEAD + 180  # 90 ahead of the previous provider head, 180 ahead of the RPC-confirmed one
+    assert r._provider_head() is None, "the provider must not be judged against its own earlier answer"
+    assert r._rpc_head_seen[0] == L2_HEAD
+    r._note_head(L2_HEAD + 120)  # an RPC-sourced head (a head read / the submitter's) re-anchors
+    assert r._rpc_head_seen[0] == L2_HEAD + 120 and r._provider_head() == L2_HEAD + 180
+
+
+def test_2j_an_implausible_provider_head_in_an_order_falls_back_to_the_rpc(ee):
+    r = provider_runner(ee, lambda: L2_HEAD + 5000)
+    n0 = head_calls(ee.node)
+    r.process_order(order_dict(mk_order(1)))
+    assert r.m.head_provider_rejected >= 1 and r.m.head_provider_used == 0 and r._max_head == L2_HEAD
+    assert head_calls(ee.node) - n0 == 2 and r.m.would_send == 1
+    assert r.summary()["engine_options"]["head_provider"]["rejected_implausible"] >= 1
+
+
+def test_3k_the_balance_cache_constants_are_10s_and_30s(ee):
+    assert (lr.BALANCE_REFRESH_S, lr.BALANCE_MAX_AGE_S) == (10.0, 30.0)
+    assert (lr.PROVIDER_MAX_LEAD_BLOCKS, lr.PROVIDER_ANCHOR_MAX_AGE_S) == (100, 30.0)
+    bc = lr.BalanceCache(ls.Reader(ee.bnode), ee.env.signer_address)
+    assert (bc.refresh_interval_s, bc.stale_ttl_s) == (10.0, 30.0)
+    c = ee.engine().runner._balance_cache
+    assert (c.refresh_interval_s, c.stale_ttl_s) == (10.0, 30.0)
+
+
+def test_4k_an_on_chain_nonce_BEHIND_the_local_one_halts_too(ee):
+    """A nonce hole (the chain is behind what we think we used) is as wrong as an external tx: any inequality halts."""
+    eng = ee.live("window")
+    r = eng.runner
+    ee.node.on_receipt_poll = lambda h: setattr(ee.node, "nonce", ee.node.nonce - 1)
+    run_one(eng, mk_order(1))
+    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch") and r.stopped and r.m.nonce_halts == 1
+
+
+def test_4l_with_a_local_nonce_the_pre_charge_BLOCK_margin_is_rechecked(ee):
+    """The submitter's own head read finds the chain 12 blocks further (plan slack 25, minimum margin 15 -> 13 left): skipped before the charge."""
+    eng = ee.started()
+    r = eng.runner
+    real_post = ee.node.post
+
+    def post(payload):
+        if payload["method"] == "eth_blockNumber" and r._pre_charge._limits is not None:
+            ee.node.block += 12
+        return real_post(payload)
+
+    ee.node.post = post
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+    j = journal(eng)[-1]
+    assert j["outcome"] == "skipped_window_margin" and j["stage"] == "before_charge" and j["block_margin"] == 13, j
+    assert r.m.skipped_window_margin == 1 and ee.send.payloads == [] and r.submitter.in_flight is None
+
+
+def test_4m_the_halt_is_set_before_its_event_and_a_failing_event_write_cannot_undo_it(ee):
+    eng = ee.live("window")
+    r = eng.runner
+    real_event = r._event
+
+    def event(kind, **kw):
+        if kind == "nonce_halt":
+            raise OSError("disk full")
+        return real_event(kind, **kw)
+
+    r._event = event
+    ee.node.on_receipt_poll = lambda h: setattr(ee.node, "nonce", ee.node.nonce + 3)
+    run_one(eng, mk_order(1))
+    assert r.submitter.halted and r.submitter.halted.startswith("nonce_mismatch"), "the halt must not depend on the event write"
+    assert json.loads(Path(r.submitter.state_path).read_text())["halted"].startswith("nonce_mismatch"), "... and is persisted"
+    assert r.stopped and r.stop_reason == "nonce_mismatch_halt" and r.exit_code == lr.EXIT_FAULT
+
+
+def test_G11_finish_survives_a_failing_balance_cache_close(ee):
+    eng = ee.started()
+    run_one(eng, mk_order(1))
+    eng.runner._balance_cache.close = lambda: (_ for _ in ()).throw(OSError("transport close failed"))
+    eng.on_shutdown_begin()
+    assert (eng.runner.out_dir / "runner_summary.json").is_file() and eng.runner.submitter._sub._lock_fd == -1, "summary written, state lock released"
+
+
+def test_G12_the_returned_summary_is_scrubbed_like_the_file(ee):
+    eng = ee.engine("refuse", fast=True, node=FastNode(ee, estimate=600_000))
+    eng.executor_crash = "ConnectError: " + FAST_URL
+    s = eng.summary()
+    assert "SK9f3a7c1d5e8b2046a1c3e5f7091b2d4" not in json.dumps(s) and "REDACTED" in s["engine"]["executor"]["crash"]
+    assert "SK9f3a7c1d5e8b2046a1c3e5f7091b2d4" not in (eng.runner.out_dir / "engine_summary.json").read_text()
+
+
+def test_G13_main_checks_the_shadow_inputs_before_anything_is_created(ee, monkeypatch, capsys):
+    built: List[int] = []
+    real = E.Engine
+    monkeypatch.setattr(E, "Engine", lambda args: built.append(1) or real(args))
+    argv = ee.argv("live", registry_file=ee.tmp / "no_such_registry.json")
+    code = E.main(argv)
+    assert code == lr.EXIT_CONFIG and built == [] and "not found" in capsys.readouterr().err
+    assert not (ee.tmp / "markers_state").exists() and not (ee.tmp / "state").exists(), "a first-run marker / state dir was created for a session that cannot start"
+
+
+def test_G14_main_finishes_the_runner_even_when_run_session_exits(ee, monkeypatch):
+    def fake_session(args, hooks):
+        hooks.on_started(FakePipe(), None)
+        raise SystemExit(2)  # e.g. an argparse error / sys.exit deep inside the shadow runner; the hook was never called
+
+    with pytest.raises(SystemExit):
+        _main_with_fakes(ee, monkeypatch, ee.argv("refuse"), fake_session)
+    assert (ee.env.out / "runner_summary.json").is_file() and not ee.engines[-1]._thread.is_alive()
+
+
+def test_7e_the_shutdown_wait_follows_a_long_receipt_timeout(ee):
+    assert ee.engine().runner.cfg.receipt_timeout_s == 30.0 and ee.engine(out_dir=ee.tmp / "o2")._shutdown_wait_s() == 35.0
+    assert ee.engine(receipt_timeout_s=60, out_dir=ee.tmp / "o3")._shutdown_wait_s() == 65.0

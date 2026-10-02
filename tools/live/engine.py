@@ -43,7 +43,8 @@ from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parse
 from tools.shadow.shadow_order import ShadowOrder  # noqa: E402
 
 ENGINE_VERSION = "0.1"
-SHUTDOWN_WAIT_S = 35.0  # an order inside process_order() (receipt wait <= --receipt-timeout-s, default 30) gets this long to return
+SHUTDOWN_WAIT_S = 35.0  # an order inside process_order() (receipt wait <= --receipt-timeout-s, default 30) gets this long to return ...
+SHUTDOWN_RECEIPT_MARGIN_S = 5.0  # ... or --receipt-timeout-s + this, if that is longer (after the receipt: balance refresh + nonce read)
 SHUTDOWN_GRACE_S = 5.0  # after the runner was told to stop (the receipt wait then ends at its next poll)
 IDLE_TICK_S = 0.2  # the executor wakes this often with nothing to do (kill file / --max-runtime-s / the periodic summary)
 SUMMARY_EVERY_S = 5.0
@@ -173,7 +174,7 @@ class Engine:
         self.mailbox.close()
         t = self._thread
         if t is not None:
-            t.join(SHUTDOWN_WAIT_S)
+            t.join(self._shutdown_wait_s())
             if t.is_alive():  # a wait that long is stuck: tell the runner (its receipt wait ends at the next poll), once more
                 self.runner.request_stop("shutdown_wait_timeout")
                 t.join(SHUTDOWN_GRACE_S)
@@ -185,6 +186,9 @@ class Engine:
                 self.summary()  # engine_summary.json now (the shadow's extra_summary call writes it again, with its own final numbers)
             except Exception as exc:  # noqa: BLE001 -- observability only; runner_summary.json is already written by finish()
                 self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
+
+    def _shutdown_wait_s(self) -> float:
+        return max(SHUTDOWN_WAIT_S, self.runner.cfg.receipt_timeout_s + SHUTDOWN_RECEIPT_MARGIN_S)
 
     # ---- the executor thread (the only thread that touches the runner while it runs) ----
     def _executor_loop(self) -> None:
@@ -271,7 +275,7 @@ class Engine:
         path = self.runner.out_dir / "engine_summary.json"
         ls._write_private_file(str(path) + ".tmp", text, exclusive=False)
         os.replace(str(path) + ".tmp", path)
-        return s
+        return json.loads(text)  # the scrubbed copy (the shadow stores it in run_summary.json too)
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +293,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p = build_engine_parser()
     args = p.parse_args(argv)
     validate_prescreen_args(p, args)
+    # BEFORE anything is created (a live --first-run writes its marker when the runner is built): the shadow session's own inputs must exist
+    missing = [str(f) for f in (args.registry_file, args.liquidity_state_file, args.secrets_file) if f is not None and not Path(f).is_file()]
+    if missing:
+        print(f"[engine] config error: shadow input file(s) not found: {', '.join(missing)}", file=sys.stderr)
+        return EXIT_CONFIG
     try:
         engine = Engine(args)
     except ConfigError as exc:
@@ -317,7 +326,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     except Exception as exc:  # noqa: BLE001
         print(r._scrub(scrub_text(f"[engine] fatal {type(exc).__name__}: {exc}")), file=sys.stderr)
         code = EXIT_FAULT
-    engine.on_shutdown_begin()  # idempotent safety net (run_session calls the hook itself)
+    finally:
+        engine.on_shutdown_begin()  # idempotent safety net, also for SystemExit (run_session calls the hook itself)
     if code == EXIT_OK and r.exit_code != EXIT_OK:
         code = r.exit_code
     print(r._scrub(scrub_text(f"[engine] exit {code}: runner stop reason {r.stop_reason}; summary at {r.out_dir / 'engine_summary.json'}")))
