@@ -96,7 +96,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import urlparse
 
 from tools.live.probe_signer import HARD_MAX_FEE, HARD_MAX_GAS, ProbeSigner
@@ -126,7 +126,7 @@ NONCE_LAG_RETRY_SECONDS = 3.0
 NONCE_LAG_POLL_SECONDS = 0.25
 CONDITIONAL_PAST_SECONDS = 120
 
-NORMAL_STOP_REASONS = frozenset({"max_txs", "window", "max_spend", "kill_file"})
+NORMAL_STOP_REASONS = frozenset({"max_txs", "window", "max_spend", "kill_file", "ka_tests_done"})
 
 READ_ONLY_METHODS = frozenset(
     {
@@ -138,28 +138,56 @@ READ_ONLY_METHODS = frozenset(
         "eth_getBalance",
         "eth_getTransactionReceipt",
         "eth_estimateGas",
+        "eth_getStorageAt",
+        "eth_getLogs",
     }
 )
 
+V3_SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+DEFAULT_KA_STABLE_ADDRESS = "0xD5285F7F548794EB09e1834A94B7a344Fd72bFE9"
+
 _NONCE_ERR = re.compile(r"nonce too (low|high)|already known|replacement transaction|known transaction", re.I)
 _COMPLIANCE_ERR = re.compile(r"compliance|sanction|blocked address|blacklist|not permitted|forbidden|denied", re.I)
-# EXPECTED rejection of the conditional test, deliberately narrow: it must satisfy BOTH
-#   (a) JSON-RPC error code in CONDITIONAL_REJECT_CODES, AND
-#   (b) message contains one of the exact "condition not satisfied" phrases below,
-# AND the message must not contain any exclusion word (funds/fee/gas/rate/limit/nonce/compliance ...).
-# Everything else (incl. code -32003 with any other text) is an unexpected rejection => stop.
-CONDITIONAL_REJECT_CODES = frozenset({-32003})  # EIP-7796 style "conditional tx rejected"
+# EXPECTED rejection of the conditional test:
+#   (a) JSON-RPC error code in CONDITIONAL_REJECT_CODES ({-32003, -32000}), AND
+#   (b) message contains one of the 6 exact Nitro condition phrases (case-insensitive),
+#   AND the message must not contain any exclusion word or veto code (-32601, -32602, -32005).
+CONDITIONAL_REJECT_CODES = frozenset({-32003, -32000})
 _CONDITIONAL_EXCLUDE = re.compile(r"insufficient|underpriced|rate|limit|gas|fee|balance|nonce|compliance", re.I)
-_CONDITIONAL_PHRASE = re.compile(
-    r"block number (is )?out of range|conditions? (not (met|satisfied)|check failed)|options check failed|"
-    r"blockNumberMax (exceeded|not satisfied)",
-    re.I,
+_VETO_CODES = frozenset({-32601, -32602, -32005})
+
+_CONDITIONAL_PATTERNS = (
+    ("timestamp_max", re.compile(r"TimestampMax condition not met", re.I)),
+    ("timestamp_min", re.compile(r"TimestampMin condition not met", re.I)),
+    ("blocknumber_max", re.compile(r"BlockNumberMax condition not met", re.I)),
+    ("blocknumber_min", re.compile(r"BlockNumberMin condition not met", re.I)),
+    ("slot_value", re.compile(r"Storage slot value condition not met", re.I)),
+    ("storage_root", re.compile(r"Storage root hash condition not met", re.I)),
 )
+_OLD_STATE_PREFIX = re.compile(r"conditions check failed for old state:", re.I)
+
 # The sequencer (send) endpoint only serves send-type methods; any other method (eth_chainId ...) gets a
 # JSON-RPC "method not available" error over HTTP 200. That still proves the endpoint is reachable and
 # answers JSON-RPC, so it is a VALID reachability / RTT sample, not a failure.
 _METHOD_UNAVAILABLE = re.compile(r"does not exist|is not available|method not found|not supported|unknown method", re.I)
 _HEX_KEY = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
+
+
+def format_hex32(val: int) -> str:
+    """Format non-negative integer into exact 0x + 64 lowercase hex characters."""
+    if val < 0 or val >= (1 << 256):
+        raise ValueError(f"value out of 256-bit range: {val}")
+    return f"0x{val:064x}"
+
+
+def to_hex32(val: Union[int, str]) -> str:
+    """Convert int or hex string into exact 0x + 64 lowercase hex characters."""
+    if isinstance(val, str):
+        v = val.strip()
+        n = int(v, 16) if v.startswith(("0x", "0X")) else int(v)
+    else:
+        n = int(val)
+    return format_hex32(n)
 
 
 # ---------------------------------------------------------------------------
@@ -198,17 +226,23 @@ class Redacted:
 
 
 def match_expected_conditional_rejection(err: Optional[Dict[str, Any]]) -> Optional[str]:
-    """Return "code+phrase" only for the narrow expected "condition not met" rejection, else None.
-    Exclusion words (insufficient/underpriced/rate/limit/gas/fee/balance/nonce/compliance) veto first;
-    then BOTH the error code AND an exact phrase must match."""
+    """Return category label for expected conditional rejection, else None.
+    Accepts codes -32003 and -32000. Matches the 6 exact Nitro condition phrases (case-insensitive).
+    Prefix 'conditions check failed for old state:' yields 'old_state:<kind>'.
+    Vetoes on exclusion words, nonce/compliance errors, or veto codes (-32601, -32602, -32005)."""
     if not isinstance(err, dict):
         return None
-    msg = str(err.get("message") or "")
     code = err.get("code")
-    if _CONDITIONAL_EXCLUDE.search(msg) or _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg) or code == -32601:
+    msg = str(err.get("message") or "")
+    if code in _VETO_CODES or _CONDITIONAL_EXCLUDE.search(msg) or _NONCE_ERR.search(msg) or _COMPLIANCE_ERR.search(msg):
         return None
-    if code in CONDITIONAL_REJECT_CODES and _CONDITIONAL_PHRASE.search(msg):
-        return "code+phrase"
+    if code not in CONDITIONAL_REJECT_CODES:
+        return None
+    for kind, pat in _CONDITIONAL_PATTERNS:
+        if pat.search(msg):
+            if _OLD_STATE_PREFIX.search(msg):
+                return f"old_state:{kind}"
+            return kind
     return None
 
 
@@ -637,6 +671,12 @@ class ProbeConfig:
     feed_url: str = seq_feed.FEED_URL
     http_timeout: float = 5.0
     out_dir: str = ""
+    ka_tests: Tuple[str, ...] = ()
+    ka_stable_address: str = DEFAULT_KA_STABLE_ADDRESS
+    ka_stable_slot: int = 0
+    ka_fresh_tries: int = 3
+    ka_ttl_s: int = 10
+    skip_latency_window: bool = False
 
     @property
     def max_fee_cap_wei(self) -> int:
@@ -951,6 +991,9 @@ class Probe:
         # send whose outcome is ambiguous (timeout / 5xx / hash mismatch).
         self.extra_tracked: List[Dict[str, Any]] = []
         self.cond_records: List[Dict[str, Any]] = []
+        self.ka_records: List[Dict[str, Any]] = []
+        self.n_ka_on_chain = 0
+        self._dry_run_ka_accepted = False
         self.balance_start: Optional[int] = None
         self.balance_before_cond: Optional[int] = None
         self.balance_after_cond: Optional[int] = None
@@ -1087,7 +1130,7 @@ class Probe:
             res.error, getattr(res, "conn_source", "heuristic"),
         )
 
-    def _simulate_send(self, conditional: bool) -> SendOutcome:
+    def _simulate_send(self, conditional: bool, options: Optional[Dict[str, Any]] = None) -> SendOutcome:
         """dry-run stand-in for _send_raw: no signing, no network, mock clock only."""
         self._fresh_counter += 1
         n = self.cfg.new_conn_every
@@ -1095,9 +1138,18 @@ class Probe:
         start_m, start_u = self.clock.monotonic(), self.clock.utc_epoch()
         self.clock.sleep(0.045 if fresh else 0.005)
         ack_m, ack_u = self.clock.monotonic(), self.clock.utc_epoch()
-        err = {"code": -32003, "message": "simulated condition not met"} if conditional else None
+        err = None
+        result = None
+        if conditional:
+            if getattr(self, "_dry_run_ka_accepted", False):
+                result = "0x" + "aa" * 32
+                err = None
+            elif options and "knownAccounts" in options:
+                err = {"code": -32003, "message": "Storage slot value condition not met"}
+            else:
+                err = {"code": -32003, "message": "TimestampMax condition not met"}
         return SendOutcome(start_m, ack_m, iso_utc(start_u), iso_utc(ack_u), "new" if fresh or self._fresh_counter == 1 else "reused",
-                           200, None, err, None, "simulated")
+                           200, result, err, None, "simulated")
 
     # ---- one transaction ----
     def _do_send(self, conditional_options: Optional[Dict[str, Any]] = None) -> Tuple[SendOutcome, Optional[str]]:
@@ -1120,7 +1172,9 @@ class Probe:
         if live:
             outcome = self._send_raw(raw, conditional_options)
         else:
-            outcome = self._simulate_send(conditional_options is not None)
+            outcome = self._simulate_send(conditional_options is not None, conditional_options)
+            if outcome.result is not None:
+                tx_hash = outcome.result
         self._outcome_in = True
         self._last_send_start = outcome.start_mono
         return outcome, tx_hash
@@ -1280,7 +1334,7 @@ class Probe:
             failure = True
         elif outcome.rpc_error is not None:
             match = match_expected_conditional_rejection(outcome.rpc_error)
-            failure = match is None  # ONLY the whitelisted "condition not met" rejection is expected
+            failure = match not in ("timestamp_max", "old_state:timestamp_max")  # ONLY the whitelisted timestamp_max rejection is expected
             unexpected_rejection = failure
         else:
             failure = outcome.result is None and live  # neither result nor error: malformed
@@ -1312,6 +1366,407 @@ class Probe:
         self.cond_records.append(rec)
         self.n_conditional += 1
         return True
+
+    def _wait_receipt_single(self, tx_hash: Optional[str], timeout_seconds: float = 30.0) -> Optional[Dict[str, Any]]:
+        """Wait for a single transaction receipt. Bounded poll at <= 10 reads/sec."""
+        if not tx_hash:
+            return None
+        if self.cfg.mode != "live":
+            return {
+                "blockNumber": hex(1001),
+                "transactionIndex": "0x0",
+                "gasUsed": hex(21000),
+                "effectiveGasPrice": hex(self.fees[0]),
+                "status": "0x1",
+            }
+        deadline = self.clock.monotonic() + min(timeout_seconds, HARD_MAX_RECEIPT_SECONDS)
+        last_req: Optional[float] = None
+        while self.clock.monotonic() < deadline:
+            if last_req is not None:
+                wait_t = last_req + RECEIPT_MIN_INTERVAL - self.clock.monotonic()
+                if wait_t > 0:
+                    self.clock.sleep(wait_t)
+                if self.clock.monotonic() >= deadline:
+                    break
+            last_req = self.clock.monotonic()
+            try:
+                rc = self.reader.call("eth_getTransactionReceipt", [tx_hash])
+            except RpcError:
+                rc = None
+            if isinstance(rc, dict) and rc:
+                return rc
+            self.clock.sleep(RECEIPT_ROUND_SLEEP)
+        return None
+
+    def _run_ka_wrong(self, live: bool) -> None:
+        self._pace()
+        slot_hex = to_hex32(self.cfg.ka_stable_slot)
+        if self.reader is not None:
+            raw_v = self.reader.call("eth_getStorageAt", [self.cfg.ka_stable_address, slot_hex, "latest"])
+        else:
+            raw_v = "0x0"
+        v_int = int(raw_v or "0x0", 16)
+        wrong_val_hex = format_hex32(v_int ^ 1)
+        options = {
+            "knownAccounts": {
+                self.cfg.ka_stable_address: {
+                    slot_hex: wrong_val_hex,
+                }
+            },
+            "timestampMax": int(self.clock.utc_epoch()) + self.cfg.ka_ttl_s,
+        }
+        print(f"[ka_test:ka_wrong] options={json.dumps(options, sort_keys=True)}")
+        head_at_send: Optional[int] = None
+        if self.reader is not None:
+            try:
+                head_at_send = _hex_int(self.reader.call("eth_blockNumber"))
+            except RpcError:
+                pass
+        outcome, tx_hash = self._do_send(options)
+        try:
+            kind = None
+            if outcome.rpc_error:
+                kind = match_expected_conditional_rejection(outcome.rpc_error)
+            timestamps = {
+                "send_start_utc": outcome.start_utc,
+                "send_ack_utc": outcome.ack_utc,
+            }
+            rec: Dict[str, Any] = {
+                "test": "ka_wrong",
+                "options": options,
+                "error_code": outcome.rpc_error.get("code") if outcome.rpc_error else None,
+                "error_message": outcome.rpc_error.get("message") if outcome.rpc_error else None,
+                "classification": kind,
+                "timestamps": timestamps,
+                "tx_hash": tx_hash,
+                "receipt": None,
+                "head_at_send": head_at_send,
+            }
+            if outcome.transport_error or (outcome.http_status or 0) >= 500:
+                fail_reason, fail_detail = self._classify_failure(outcome)
+                rec["outcome"] = "transport_error"
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                self._stop(fail_reason, fail_detail)
+                return
+            if outcome.rpc_error is None and outcome.result is not None:
+                rec["outcome"] = "accepted_unexpectedly"
+                rec["classification"] = "accepted_unexpectedly"
+                self.nonce += 1
+                self.n_ka_on_chain += 1
+                base = self._base_record(outcome, tx_hash, self.n_sent)
+                base.update(conditional=True, options=options, tracked_kind="conditional_accepted")
+                self.extra_tracked.append(base)
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                self._stop("ka_wrong_unexpectedly_accepted", "sequencer accepted wrong storage condition")
+                return
+            if kind in ("slot_value", "old_state:slot_value"):
+                rec["outcome"] = "rejected"
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                return
+            rec["outcome"] = "unexpected_rejection"
+            self.writer.append("ka_test", **rec)
+            self.ka_records.append(rec)
+            reason, detail = self._classify_failure(outcome)
+            self._stop("conditional_unexpected_rejection", detail or f"unexpected rejection kind {kind}")
+        finally:
+            self._complete_send()
+
+    def _run_ka_right(self, live: bool) -> bool:
+        self._pace()
+        slot_hex = to_hex32(self.cfg.ka_stable_slot)
+        if self.reader is not None:
+            raw_v = self.reader.call("eth_getStorageAt", [self.cfg.ka_stable_address, slot_hex, "latest"])
+        else:
+            raw_v = "0x0"
+        v_int = int(raw_v or "0x0", 16)
+        right_val_hex = format_hex32(v_int)
+        options = {
+            "knownAccounts": {
+                self.cfg.ka_stable_address: {
+                    slot_hex: right_val_hex,
+                }
+            },
+            "timestampMax": int(self.clock.utc_epoch()) + self.cfg.ka_ttl_s,
+        }
+        print(f"[ka_test:ka_right] options={json.dumps(options, sort_keys=True)}")
+        head_at_send: Optional[int] = None
+        if self.reader is not None:
+            try:
+                head_at_send = _hex_int(self.reader.call("eth_blockNumber"))
+            except RpcError:
+                pass
+
+        if not live:
+            self._dry_run_ka_accepted = True
+        try:
+            outcome, tx_hash = self._do_send(options)
+        finally:
+            self._dry_run_ka_accepted = False
+
+        try:
+            kind = None
+            if outcome.rpc_error:
+                kind = match_expected_conditional_rejection(outcome.rpc_error)
+            timestamps = {
+                "send_start_utc": outcome.start_utc,
+                "send_ack_utc": outcome.ack_utc,
+            }
+            rec: Dict[str, Any] = {
+                "test": "ka_right",
+                "options": options,
+                "error_code": outcome.rpc_error.get("code") if outcome.rpc_error else None,
+                "error_message": outcome.rpc_error.get("message") if outcome.rpc_error else None,
+                "classification": kind,
+                "timestamps": timestamps,
+                "tx_hash": tx_hash,
+                "receipt": None,
+                "head_at_send": head_at_send,
+            }
+            if outcome.transport_error or (outcome.http_status or 0) >= 500:
+                fail_reason, fail_detail = self._classify_failure(outcome)
+                rec["outcome"] = "transport_error"
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                self._stop(fail_reason, fail_detail)
+                return True
+            if outcome.rpc_error is not None:
+                if kind is None:
+                    rec["outcome"] = "unexpected_rejection"
+                    self.writer.append("ka_test", **rec)
+                    self.ka_records.append(rec)
+                    reason, detail = self._classify_failure(outcome)
+                    self._stop("conditional_unexpected_rejection", detail)
+                    return True
+                rec["outcome"] = "rejected"
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                return True
+
+            rec["outcome"] = "accepted"
+            rec["classification"] = "accepted"
+            self.nonce += 1
+            self.n_ka_on_chain += 1
+            base = self._base_record(outcome, tx_hash, self.n_sent)
+            base.update(conditional=True, options=options, tracked_kind="conditional_accepted")
+            self.extra_tracked.append(base)
+
+            rc = self._wait_receipt_single(tx_hash, self.cfg.receipt_timeout_seconds)
+            if rc:
+                st_code = _hex_int(rc.get("status")) if rc.get("status") is not None else None
+                gas_used = _hex_int(rc.get("gasUsed")) if rc.get("gasUsed") is not None else None
+                bn = _hex_int(rc.get("blockNumber")) if rc.get("blockNumber") is not None else None
+                rec["receipt"] = {
+                    "status": st_code,
+                    "gas_used": gas_used,
+                    "block_number": bn,
+                }
+            self.writer.append("ka_test", **rec)
+            self.ka_records.append(rec)
+            return False
+        finally:
+            self._complete_send()
+
+    def _run_ka_fresh(self, live: bool, ka_max_on_chain: int) -> None:
+        for try_idx in range(self.cfg.ka_fresh_tries):
+            if self.stop_reason:
+                break
+            reason = self._should_stop()
+            if reason:
+                self._stop(reason)
+                break
+            if self.n_ka_on_chain >= ka_max_on_chain:
+                break
+
+            self._pace()
+            if self.reader is not None:
+                try:
+                    H = _hex_int(self.reader.call("eth_blockNumber"))
+                except RpcError as ex:
+                    self._stop("read_error", str(ex))
+                    break
+            else:
+                H = 10000
+
+            logs: List[Dict[str, Any]] = []
+            if self.reader is not None:
+                try:
+                    logs = self.reader.call("eth_getLogs", [{"fromBlock": hex(H), "toBlock": hex(H), "topics": [V3_SWAP_TOPIC]}]) or []
+                except RpcError:
+                    logs = []
+                if not logs:
+                    start_b = max(0, H - 3)
+                    if start_b <= H - 1:
+                        try:
+                            logs = self.reader.call("eth_getLogs", [{"fromBlock": hex(start_b), "toBlock": hex(H - 1), "topics": [V3_SWAP_TOPIC]}]) or []
+                        except RpcError:
+                            logs = []
+            if not logs and not live:
+                logs = [{"address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "blockNumber": hex(H - 1)}]
+
+            if not logs:
+                rec = {
+                    "test": "ka_fresh",
+                    "try": try_idx + 1,
+                    "options": {},
+                    "outcome": "no_swap_logs",
+                    "queried_head": H,
+                    "timestamps": {"utc": iso_utc(self.clock.utc_epoch())},
+                }
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                self.clock.sleep(0.5)
+                continue
+
+            P = logs[0]["address"]
+            B = _hex_int(logs[0]["blockNumber"])
+
+            read_s_utc = iso_utc(self.clock.utc_epoch())
+            read_s_mono = self.clock.monotonic()
+            slot0_hex = "0x" + "0" * 64
+            if self.reader is not None:
+                try:
+                    s_raw = self.reader.call("eth_getStorageAt", [P, slot0_hex, "latest"])
+                except RpcError as ex:
+                    self._stop("read_error", str(ex))
+                    break
+            else:
+                s_raw = "0x0"
+            s_val = to_hex32(s_raw or "0x0")
+
+            options = {
+                "knownAccounts": {
+                    P: {
+                        slot0_hex: s_val,
+                    }
+                },
+                "timestampMax": int(self.clock.utc_epoch()) + self.cfg.ka_ttl_s,
+            }
+            print(f"[ka_test:ka_fresh try={try_idx + 1}] options={json.dumps(options, sort_keys=True)}")
+            head_at_send = H
+            if self.reader is not None:
+                try:
+                    head_at_send = _hex_int(self.reader.call("eth_blockNumber"))
+                except RpcError:
+                    pass
+
+            outcome, tx_hash = self._do_send(options)
+            try:
+                kind = None
+                if outcome.rpc_error:
+                    kind = match_expected_conditional_rejection(outcome.rpc_error)
+                timestamps = {
+                    "read_s_utc": read_s_utc,
+                    "read_s_mono": read_s_mono,
+                    "send_start_utc": outcome.start_utc,
+                    "send_ack_utc": outcome.ack_utc,
+                }
+                rec = {
+                    "test": "ka_fresh",
+                    "try": try_idx + 1,
+                    "options": options,
+                    "error_code": outcome.rpc_error.get("code") if outcome.rpc_error else None,
+                    "error_message": outcome.rpc_error.get("message") if outcome.rpc_error else None,
+                    "classification": kind,
+                    "timestamps": timestamps,
+                    "tx_hash": tx_hash,
+                    "receipt": None,
+                    "head_at_send": head_at_send,
+                    "queried_head": H,
+                    "swap_block": B,
+                    "pool_address": P,
+                }
+
+                if outcome.transport_error or (outcome.http_status or 0) >= 500:
+                    fail_reason, fail_detail = self._classify_failure(outcome)
+                    rec["outcome"] = "transport_error"
+                    self.writer.append("ka_test", **rec)
+                    self.ka_records.append(rec)
+                    self._stop(fail_reason, fail_detail)
+                    break
+
+                if outcome.rpc_error is not None:
+                    if kind is None:
+                        rec["outcome"] = "unexpected_rejection"
+                        self.writer.append("ka_test", **rec)
+                        self.ka_records.append(rec)
+                        reason, detail = self._classify_failure(outcome)
+                        self._stop("conditional_unexpected_rejection", detail)
+                        break
+                    if kind.startswith("old_state:"):
+                        rec["outcome"] = "stopped_old_state"
+                        self.writer.append("ka_test", **rec)
+                        self.ka_records.append(rec)
+                        break
+                    if kind == "slot_value":
+                        rec["outcome"] = "race_condition"
+                        self.writer.append("ka_test", **rec)
+                        self.ka_records.append(rec)
+                        continue
+                    rec["outcome"] = "unexpected_rejection"
+                    self.writer.append("ka_test", **rec)
+                    self.ka_records.append(rec)
+                    self._stop("conditional_unexpected_rejection", f"expected slot_value/old_state, got {kind}")
+                    break
+
+                rec["outcome"] = "accepted"
+                rec["classification"] = "accepted"
+                self.nonce += 1
+                self.n_ka_on_chain += 1
+                base = self._base_record(outcome, tx_hash, self.n_sent)
+                base.update(conditional=True, options=options, tracked_kind="conditional_accepted")
+                self.extra_tracked.append(base)
+
+                rc = self._wait_receipt_single(tx_hash, self.cfg.receipt_timeout_seconds)
+                if rc:
+                    st_code = _hex_int(rc.get("status")) if rc.get("status") is not None else None
+                    gas_used = _hex_int(rc.get("gasUsed")) if rc.get("gasUsed") is not None else None
+                    bn = _hex_int(rc.get("blockNumber")) if rc.get("blockNumber") is not None else None
+                    rec["receipt"] = {
+                        "status": st_code,
+                        "gas_used": gas_used,
+                        "block_number": bn,
+                    }
+                self.writer.append("ka_test", **rec)
+                self.ka_records.append(rec)
+                break
+            finally:
+                self._complete_send()
+
+    def _ka_phase(self) -> None:
+        if not self.cfg.ka_tests:
+            return
+        live = self.cfg.mode == "live"
+        if live and self.reader is not None:
+            if self.balance_before_cond is None:
+                try:
+                    self.balance_before_cond = _hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
+                except RpcError:
+                    pass
+        ka_max_on_chain = 1 + self.cfg.ka_fresh_tries
+        stop_subsequent = False
+        for test_name in self.cfg.ka_tests:
+            if self.stop_reason or stop_subsequent:
+                break
+            reason = self._should_stop()
+            if reason:
+                self._stop(reason)
+                break
+            if self.n_ka_on_chain >= ka_max_on_chain:
+                break
+            if test_name == "ka_wrong":
+                self._run_ka_wrong(live)
+            elif test_name == "ka_right":
+                stop_subsequent = self._run_ka_right(live)
+            elif test_name == "ka_fresh":
+                self._run_ka_fresh(live, ka_max_on_chain)
+        if live and self.reader is not None:
+            try:
+                self.balance_after_cond = _hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
+            except RpcError:
+                pass
 
     def _external_stop(self) -> Optional[str]:
         """Stop conditions that apply before the measurement window opens."""
@@ -1550,6 +2005,24 @@ class Probe:
                 {"outcome": c.get("outcome"), "rpc_error": c.get("rpc_error"), "http_status": c.get("http_status"),
                  "rtt_ms": c.get("rtt_ms")} for c in self.cond_records
             ],
+            "ka_results": [
+                {
+                    k: v
+                    for k, v in {
+                        "test": r.get("test"),
+                        "outcome": r.get("outcome"),
+                        "classification": r.get("classification"),
+                        "error_code": r.get("error_code"),
+                        "receipt_status": r["receipt"].get("status") if r.get("receipt") else None,
+                        "gas_used": r["receipt"].get("gas_used") if r.get("receipt") else None,
+                        "block_number": r["receipt"].get("block_number") if r.get("receipt") else None,
+                        "tx_hash": r.get("tx_hash"),
+                        "try": r.get("try"),
+                    }.items()
+                    if v is not None
+                }
+                for r in self.ka_records
+            ],
             "pending_txs_at_end": extra.get("pending_txs_at_end"),
             "nonce_local": self.nonce,
             "nonce_latest_end": extra.get("nonce_latest_end"),
@@ -1604,7 +2077,12 @@ class Probe:
                 self._window_start = self.clock.monotonic()  # window opens only now
                 if not self.stop_reason:
                     self._conditional_phase()
+                if not self.stop_reason:
+                    self._ka_phase()
+                if not self.stop_reason and not self.cfg.skip_latency_window:
                     self._main_phase()
+                if not self.stop_reason and self.cfg.skip_latency_window:
+                    self._stop("ka_tests_done")
             except RpcError as ex:
                 self._stop("read_error", str(ex))
             except PlanError as ex:
@@ -1656,6 +2134,7 @@ class Probe:
                 "mode": self.cfg.mode, "simulated": self.cfg.mode != "live", "stop_reason": self.stop_reason,
                 "stop_detail": self.stop_detail, "address": self.address, "n_attempts": self.n_sent,
                 "n_sent_normal": self.n_normal, "spend_upper_bound_wei": self.spent_upper,
+                "ka_results": [],
                 "finalize_error": self.finalize_errors[:5] or None,
             }
         for step in (
@@ -1735,6 +2214,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--assume-gas-price-gwei", default="0.02")
     p.add_argument("--assume-nonce", type=int, default=0)
     p.add_argument("--assume-balance-eth", default="0.005")
+    p.add_argument("--ka-tests", default="", help="comma-separated knownAccounts tests: ka_wrong,ka_right,ka_fresh")
+    p.add_argument("--ka-stable-address", default=DEFAULT_KA_STABLE_ADDRESS)
+    p.add_argument("--ka-stable-slot", default="0")
+    p.add_argument("--ka-fresh-tries", type=int, default=3)
+    p.add_argument("--ka-ttl-s", type=int, default=10)
+    p.add_argument("--skip-latency-window", action="store_true")
     return p
 
 
@@ -1784,6 +2269,36 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
     su = urlparse(args.sequencer_url)
     if su.username or su.password or su.query or su.fragment or su.path not in ("", "/"):
         errs.append("--sequencer-url must be a bare origin (no credentials/path/query); keyed URLs go in env RH_PROBE_READ_RPC")
+
+    ka_tests_tuple: Tuple[str, ...] = ()
+    if getattr(args, "ka_tests", None):
+        raw_tests = [t.strip() for t in args.ka_tests.split(",") if t.strip()]
+        allowed_ka = {"ka_wrong", "ka_right", "ka_fresh"}
+        for t in raw_tests:
+            if t not in allowed_ka:
+                errs.append(f"--ka-tests unknown test '{t}' (allowed: ka_wrong, ka_right, ka_fresh)")
+        ka_tests_tuple = tuple(raw_tests)
+    ka_addr = (getattr(args, "ka_stable_address", None) or DEFAULT_KA_STABLE_ADDRESS).strip()
+    if not (ka_addr.startswith("0x") and len(ka_addr) == 42 and all(c in "0123456789abcdefABCDEF" for c in ka_addr[2:])):
+        errs.append("--ka-stable-address must be a 20-byte hex address (0x...)")
+    raw_slot = getattr(args, "ka_stable_slot", "0")
+    try:
+        if isinstance(raw_slot, str) and raw_slot.strip().startswith(("0x", "0X")):
+            stable_slot = int(raw_slot.strip(), 16)
+        else:
+            stable_slot = int(raw_slot)
+        if not (0 <= stable_slot < (1 << 256)):
+            errs.append("--ka-stable-slot must be 0..2^256-1")
+    except (ValueError, TypeError):
+        errs.append("--ka-stable-slot must be an integer or hex quantity")
+        stable_slot = 0
+    fresh_tries = getattr(args, "ka_fresh_tries", 3)
+    if not (1 <= fresh_tries <= 5):
+        errs.append("--ka-fresh-tries must be 1..5")
+    ttl_s = getattr(args, "ka_ttl_s", 10)
+    if not (1 <= ttl_s <= 30):
+        errs.append("--ka-ttl-s must be 1..30")
+
     if errs:
         return None, errs
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -1798,6 +2313,8 @@ def config_from_args(args: argparse.Namespace, env: Dict[str, str]) -> Tuple[Opt
         read_rpc_url=env.get("RH_PROBE_READ_RPC") or READ_RPC_URL,
         feed_url=args.feed_url, http_timeout=args.http_timeout,
         out_dir=args.out_dir or os.path.join("probe_out", stamp),
+        ka_tests=ka_tests_tuple, ka_stable_address=ka_addr, ka_stable_slot=stable_slot,
+        ka_fresh_tries=fresh_tries, ka_ttl_s=ttl_s, skip_latency_window=bool(getattr(args, "skip_latency_window", False)),
     )
     return cfg, []
 
@@ -1809,7 +2326,8 @@ def _print_plan(cfg: ProbeConfig, plan: Plan) -> None:
           f"prio={plan.max_priority_fee_per_gas} wei worst_cost/tx={eth(plan.worst_cost_per_tx)} ETH")
     print(f"[plan] planned_txs<={plan.planned_txs} (first limiter: {plan.predicted_stop}) "
           f"max_spend={eth(cfg.max_spend_wei)} ETH rate<={cfg.max_rate_per_sec}/s window={cfg.window_seconds}s "
-          f"conditional_tests={cfg.conditional_tests} kill_file={cfg.kill_file}")
+          f"conditional_tests={cfg.conditional_tests} ka_tests={','.join(cfg.ka_tests) if cfg.ka_tests else 'none'} "
+          f"skip_latency_window={cfg.skip_latency_window} kill_file={cfg.kill_file}")
 
 
 def run_main(argv: Sequence[str], env: Dict[str, str]) -> int:

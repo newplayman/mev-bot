@@ -59,10 +59,19 @@ class FakeChain:
         self.read_calls: List[str] = []
         self.receipt_override: Any = kw.get("receipt_override")  # callable(hash) -> anything
 
+        self.storage: Dict[Tuple[str, str], str] = kw.get("storage", {})
+        self.logs: List[Dict[str, Any]] = kw.get("logs", [])
+
     def accept(self, h: str) -> None:
         self.balance -= 21000 * GAS_PRICE  # what the real receipt (gasUsed * effectiveGasPrice) would cost
         self.nonce += 1
         self.sent.append(h)
+
+    def get_storage(self, addr: str, slot: str) -> str:
+        return self.storage.get((addr.lower(), slot.lower()), "0x" + "0" * 64)
+
+    def get_logs(self, filter_obj: Dict[str, Any]) -> List[Dict[str, Any]]:
+        return self.logs
 
     def receipt(self, h: str) -> Any:
         if self.receipt_override is not None and h in self.sent:
@@ -109,6 +118,10 @@ class FakeReadTransport:
             r = hex(c.estimate)
         elif m == "eth_getTransactionReceipt":
             r = c.receipt(p[0])
+        elif m == "eth_getStorageAt":
+            r = c.get_storage(p[0], p[1])
+        elif m == "eth_getLogs":
+            r = c.get_logs(p[0])
         else:
             raise AssertionError(f"unexpected read method {m}")
         return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": r}, None, "reused")
@@ -169,7 +182,7 @@ class FakeSendTransport:
         raw = bytes.fromhex(payload["params"][0][2:])
         h = keccak(raw)
         if method.endswith("Conditional"):
-            body: Dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "error": {"code": -32003, "message": "condition not met"}}
+            body: Dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "error": {"code": -32003, "message": "TimestampMax condition not met"}}
         else:
             self.chain.accept(h)
             body = {"jsonrpc": "2.0", "id": 1, "result": h}
@@ -652,7 +665,7 @@ def test_conditional_tests_expected_rejection(tmp_path: Path):
     assert [t["nonce"] for t in e.signer.signed] == [7, 7, 7, 8, 9]  # rejected conditionals never consume a nonce
     assert s["n_conditional"] == 2 and s["n_sent_normal"] == 3 and s["stop_reason"] == "max_txs"
     assert [c["outcome"] for c in s["conditional_outcomes"]] == ["rejected", "rejected"]
-    assert s["conditional_outcomes"][0]["rpc_error"]["message"] == "condition not met"
+    assert s["conditional_outcomes"][0]["rpc_error"]["message"] == "TimestampMax condition not met"
     assert s["conditional_balance_delta_wei"] == 0  # no charge for rejected conditionals
     assert s["spend_upper_bound_wei"] == 5 * WORST  # but counted conservatively against the cap
 
@@ -1467,17 +1480,21 @@ def test_live_read_host_default_and_docs():
 
 
 # ---- item 6: conditional whitelist ----
-@pytest.mark.parametrize("msg", [
-    "block number out of range", "transaction rejected: conditions not met", "condition not met",
-    "conditional options check failed", "blockNumberMax exceeded", "Block Number is out of range",
+@pytest.mark.parametrize("msg,expected_match", [
+    ("TimestampMax condition not met", "timestamp_max"),
+    ("timestampmax condition not met", "timestamp_max"),
+    ("TIMESTAMPMAX CONDITION NOT MET", "timestamp_max"),
+    ("conditions check failed for old state:TimestampMax condition not met", "old_state:timestamp_max"),
+    ("conditions check failed for old state: TimestampMax condition not met", "old_state:timestamp_max"),
 ])
-def test_conditional_expected_rejections_whitelisted(tmp_path: Path, msg: str):
-    e = make(tmp_path, max_txs=4, conditional_tests=2, script=lambda i, p, t: err_code(-32003, msg) if i <= 2 else None)
+@pytest.mark.parametrize("code", [-32003, -32000])
+def test_conditional_expected_rejections_whitelisted(tmp_path: Path, msg: str, expected_match: str, code: int):
+    e = make(tmp_path, max_txs=4, conditional_tests=2, script=lambda i, p, t: err_code(code, msg) if i <= 2 else None)
     s = e.probe.run()
     assert s["stop_reason"] == "max_txs" and s["n_conditional"] == 2 and s["n_sent_normal"] == 2
     cond = [r for r in records(e) if r["kind"] == "conditional"]
-    assert [c["rejection_match"] for c in cond] == ["code+phrase"] * 2
-    assert cond[0]["rpc_error"] == {"code": -32003, "message": msg}  # original text preserved
+    assert [c["rejection_match"] for c in cond] == [expected_match] * 2
+    assert cond[0]["rpc_error"] == {"code": code, "message": msg}  # original text preserved
     assert s["conditional_outcomes"][0]["rpc_error"]["message"] == msg
 
 
@@ -1525,11 +1542,54 @@ def test_conditional_unexpected_rejections_stop(tmp_path: Path, code: int, msg: 
 
 def test_match_expected_conditional_rejection_unit():
     f = lp.match_expected_conditional_rejection
-    assert f({"code": -32003, "message": "conditions not met"}) == "code+phrase"
-    assert f({"code": -32003, "message": ""}) is None  # code alone is never enough
+
+    # 6 phrases x 2 error codes
+    phrases = [
+        ("BlockNumberMin condition not met", "blocknumber_min"),
+        ("BlockNumberMax condition not met", "blocknumber_max"),
+        ("TimestampMin condition not met", "timestamp_min"),
+        ("TimestampMax condition not met", "timestamp_max"),
+        ("Storage slot value condition not met", "slot_value"),
+        ("Storage root hash condition not met", "storage_root"),
+    ]
+    for code in (-32003, -32000):
+        for text, kind in phrases:
+            assert f({"code": code, "message": text}) == kind
+            assert f({"code": code, "message": text.lower()}) == kind
+            assert f({"code": code, "message": text.upper()}) == kind
+            # with old state prefix (with and without space after colon)
+            assert f({"code": code, "message": f"conditions check failed for old state:{text}"}) == f"old_state:{kind}"
+            assert f({"code": code, "message": f"conditions check failed for old state: {text}"}) == f"old_state:{kind}"
+
+    # Veto codes
+    for veto_code in (-32601, -32602, -32005):
+        assert f({"code": veto_code, "message": "Storage slot value condition not met"}) is None
+
+    # Other codes
+    for other_code in (-32001, -32002, 1, 0, 200):
+        assert f({"code": other_code, "message": "Storage slot value condition not met"}) is None
+
+    # Nonce errors veto
+    for nonce_msg in ("nonce too low", "nonce too high", "already known", "replacement transaction"):
+        assert f({"code": -32003, "message": f"{nonce_msg}: Storage slot value condition not met"}) is None
+
+    # Compliance errors veto
+    for comp_msg in ("compliance", "sanction", "blocked address", "blacklist"):
+        assert f({"code": -32003, "message": f"{comp_msg}: Storage slot value condition not met"}) is None
+
+    # Exclusion words veto
+    assert f({"code": -32003, "message": "max fee per gas less than block base fee"}) is None
+    assert f({"code": -32003, "message": "insufficient funds: Storage slot value condition not met"}) is None
+    assert f({"code": -32000, "message": "gas limit exceeded: BlockNumberMax condition not met"}) is None
+
+    # Unrelated message on -32000 / -32003
+    assert f({"code": -32000, "message": "rate limit exceeded"}) is None
+    assert f({"code": -32000, "message": "internal error"}) is None
     assert f({"code": -32003, "message": "anything at all"}) is None
-    assert f({"code": 1, "message": "Block Number Out Of Range"}) is None  # phrase alone is never enough
-    assert f({"code": -32000, "message": "nope"}) is None
+    assert f({"code": -32003, "message": ""}) is None
+    assert f({"code": -32003, "message": "conditions not met"}) is None
+
+    # Malformed inputs
     assert f(None) is None and f("x") is None and f({}) is None  # type: ignore[arg-type]
 
 
@@ -2417,3 +2477,220 @@ def test_live_allowed_read_hosts_constant_exact():
     assert lp.LIVE_ALLOWED_READ_HOSTS == frozenset({"rpc.mainnet.chain.robinhood.com"})
     assert lp.LIVE_ALLOWED_SEQUENCER_HOSTS == frozenset({"sequencer.mainnet.chain.robinhood.com"})
     assert lp.LIVE_ALLOWED_READ_HOSTS.isdisjoint(lp.LIVE_ALLOWED_SEQUENCER_HOSTS)
+
+
+# ---------------------------------------------------------------------------
+# knownAccounts (ka) condition tests
+# ---------------------------------------------------------------------------
+def test_hex32_formatting_unit():
+    assert lp.format_hex32(0) == "0x" + "0" * 64
+    assert lp.format_hex32(1) == "0x" + "0" * 63 + "1"
+    assert lp.format_hex32((1 << 256) - 1) == "0x" + "f" * 64
+    with pytest.raises(ValueError):
+        lp.format_hex32(-1)
+    with pytest.raises(ValueError):
+        lp.format_hex32(1 << 256)
+
+    assert lp.to_hex32(0) == "0x" + "0" * 64
+    assert lp.to_hex32("0x0") == "0x" + "0" * 64
+    assert lp.to_hex32("0x1") == "0x" + "0" * 63 + "1"
+    assert lp.to_hex32("1") == "0x" + "0" * 63 + "1"
+
+    # XOR 1: 0 becomes 1, 1 becomes 0, length remains 66
+    v0 = int(lp.to_hex32(0), 16) ^ 1
+    assert lp.to_hex32(v0) == "0x" + "0" * 63 + "1"
+    v1 = int(lp.to_hex32(1), 16) ^ 1
+    assert lp.to_hex32(v1) == "0x" + "0" * 64
+
+
+def test_ka_cli_config_parsing():
+    p = lp._build_parser()
+    args = p.parse_args([
+        "--ka-tests", "ka_wrong,ka_right,ka_fresh",
+        "--ka-stable-address", "0xD5285F7F548794EB09e1834A94B7a344Fd72bFE9",
+        "--ka-stable-slot", "0",
+        "--ka-fresh-tries", "4",
+        "--ka-ttl-s", "20",
+        "--skip-latency-window",
+    ])
+    cfg, errs = lp.config_from_args(args, {})
+    assert cfg is not None and not errs
+    assert cfg.ka_tests == ("ka_wrong", "ka_right", "ka_fresh")
+    assert cfg.ka_stable_address == "0xD5285F7F548794EB09e1834A94B7a344Fd72bFE9"
+    assert cfg.ka_stable_slot == 0
+    assert cfg.ka_fresh_tries == 4
+    assert cfg.ka_ttl_s == 20
+    assert cfg.skip_latency_window is True
+
+    # Bad ka-tests
+    args_bad = p.parse_args(["--ka-tests", "ka_wrong,invalid_test"])
+    cfg_bad, errs_bad = lp.config_from_args(args_bad, {})
+    assert cfg_bad is None and any("unknown test" in e for e in errs_bad)
+
+    # Bad ka-stable-address
+    args_bad_addr = p.parse_args(["--ka-stable-address", "0x123"])
+    cfg_bad, errs_bad = lp.config_from_args(args_bad_addr, {})
+    assert cfg_bad is None and any("--ka-stable-address" in e for e in errs_bad)
+
+    # Bad ka-fresh-tries
+    for bad_tries in ("0", "6"):
+        args_bad_t = p.parse_args(["--ka-fresh-tries", bad_tries])
+        cfg_bad, errs_bad = lp.config_from_args(args_bad_t, {})
+        assert cfg_bad is None and any("--ka-fresh-tries" in e for e in errs_bad)
+
+    # Bad ka-ttl-s
+    for bad_ttl in ("0", "31"):
+        args_bad_ttl = p.parse_args(["--ka-ttl-s", bad_ttl])
+        cfg_bad, errs_bad = lp.config_from_args(args_bad_ttl, {})
+        assert cfg_bad is None and any("--ka-ttl-s" in e for e in errs_bad)
+
+
+def test_ka_wrong_unexpectedly_accepted_stops_probe(tmp_path: Path):
+    def script(i, p, t):
+        if p["method"] == "eth_sendRawTransactionConditional":
+            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": "0x" + "aa" * 32}, None, "reused")
+        return None
+
+    e = make(tmp_path, max_txs=5, ka_tests=("ka_wrong", "ka_right"), skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_wrong_unexpectedly_accepted"
+    ka_tests_run = [r["test"] for r in records(e) if r.get("kind") == "ka_test"]
+    assert ka_tests_run == ["ka_wrong"]
+    assert s["ka_results"][0]["outcome"] == "accepted_unexpectedly"
+
+
+def test_ka_right_rejected_stops_subsequent_ka(tmp_path: Path):
+    def script(i, p, t):
+        if p["method"] == "eth_sendRawTransactionConditional":
+            opts = p["params"][1]
+            return err_code(-32003, "Storage slot value condition not met")
+        return None
+
+    e = make(tmp_path, max_txs=5, ka_tests=("ka_wrong", "ka_right", "ka_fresh"), skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_tests_done"
+    ka_recs = [r for r in records(e) if r.get("kind") == "ka_test"]
+    assert len(ka_recs) == 2
+    assert ka_recs[0]["test"] == "ka_wrong" and ka_recs[0]["outcome"] == "rejected"
+    assert ka_recs[1]["test"] == "ka_right" and ka_recs[1]["outcome"] == "rejected"
+    assert "ka_fresh" not in [r["test"] for r in ka_recs]
+
+
+def test_ka_fresh_race_then_old_state_stops(tmp_path: Path):
+    call_count = 0
+
+    def script(i, p, t):
+        nonlocal call_count
+        if p["method"] == "eth_sendRawTransactionConditional":
+            call_count += 1
+            if call_count == 1:
+                return err_code(-32003, "Storage slot value condition not met")
+            return err_code(-32003, "conditions check failed for old state: Storage slot value condition not met")
+        return None
+
+    chain = FakeChain(block=5000)
+    chain.logs = [{"address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "blockNumber": hex(4999)}]
+    e = make(tmp_path, max_txs=5, chain=chain, ka_tests=("ka_fresh",), ka_fresh_tries=4, skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_tests_done"
+    ka_recs = [r for r in records(e) if r.get("kind") == "ka_test"]
+    assert len(ka_recs) == 2
+    assert ka_recs[0]["outcome"] == "race_condition" and ka_recs[0]["classification"] == "slot_value"
+    assert ka_recs[1]["outcome"] == "stopped_old_state" and ka_recs[1]["classification"] == "old_state:slot_value"
+    assert ka_recs[1]["swap_block"] == 4999
+
+
+def test_ka_fresh_accepted_stops(tmp_path: Path):
+    def script(i, p, t):
+        if p["method"] == "eth_sendRawTransactionConditional":
+            raw = bytes.fromhex(p["params"][0][2:])
+            h = keccak(raw)
+            t.chain.accept(h)
+            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": h}, None, "reused")
+        return None
+
+    chain = FakeChain(block=5000)
+    chain.logs = [{"address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "blockNumber": hex(4999)}]
+    e = make(tmp_path, max_txs=5, chain=chain, ka_tests=("ka_fresh",), ka_fresh_tries=3, skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_tests_done"
+    ka_recs = [r for r in records(e) if r.get("kind") == "ka_test"]
+    assert len(ka_recs) == 1
+    assert ka_recs[0]["outcome"] == "accepted"
+    assert ka_recs[0]["classification"] == "accepted"
+    assert ka_recs[0]["receipt"]["status"] == 1
+    assert ka_recs[0]["receipt"]["gas_used"] == 21000
+
+
+def test_ka_fresh_hits_tries_limit(tmp_path: Path):
+    def script(i, p, t):
+        if p["method"] == "eth_sendRawTransactionConditional":
+            return err_code(-32003, "Storage slot value condition not met")
+        return None
+
+    chain = FakeChain(block=5000)
+    chain.logs = [{"address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "blockNumber": hex(4999)}]
+    e = make(tmp_path, max_txs=5, chain=chain, ka_tests=("ka_fresh",), ka_fresh_tries=3, skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_tests_done"
+    ka_recs = [r for r in records(e) if r.get("kind") == "ka_test"]
+    assert len(ka_recs) == 3
+    assert all(r["outcome"] == "race_condition" for r in ka_recs)
+
+
+def test_ka_dry_run_no_network_and_prints_options(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    e = make(tmp_path, mode="dry-run", ka_tests=("ka_wrong", "ka_right", "ka_fresh"),
+             skip_latency_window=True, assume_nonce=7)
+    s = e.probe.run()
+    out = capsys.readouterr().out
+    assert "[ka_test:ka_wrong] options=" in out
+    assert "[ka_test:ka_right] options=" in out
+    assert "[ka_test:ka_fresh try=1] options=" in out
+
+    assert "ka_results" in s
+    assert len(s["ka_results"]) >= 3
+    wrong_res = next(r for r in s["ka_results"] if r["test"] == "ka_wrong")
+    assert wrong_res["outcome"] == "rejected"
+    assert wrong_res["classification"] == "slot_value"
+    right_res = next(r for r in s["ka_results"] if r["test"] == "ka_right")
+    assert right_res["outcome"] == "accepted"
+
+
+def test_ka_respects_kill_file(tmp_path: Path):
+    e = make(tmp_path, ka_tests=("ka_wrong", "ka_right"), skip_latency_window=True)
+    Path(e.cfg.kill_file).write_text("STOP")
+    s = e.probe.run()
+    assert s["stop_reason"] == "kill_file"
+    assert len(e.transport.calls) == 0
+
+
+def test_ka_respects_max_spend(tmp_path: Path):
+    # max_spend_wei is only enough for 1 tx; 2nd ka attempt stops by max_spend
+    script = lambda i, p, t: err_code(-32003, "Storage slot value condition not met")
+    e = make(tmp_path, max_txs=5, max_spend_wei=WORST, ka_tests=("ka_wrong", "ka_right"),
+             skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "max_spend"
+    assert len(s["ka_results"]) == 1
+    assert s["ka_results"][0]["test"] == "ka_wrong"
+
+
+def test_ka_right_full_receipt_and_balance_accounting(tmp_path: Path):
+    def script(i, p, t):
+        if p["method"] == "eth_sendRawTransactionConditional":
+            raw = bytes.fromhex(p["params"][0][2:])
+            h = keccak(raw)
+            t.chain.accept(h)
+            return lp.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": h}, None, "reused")
+        return None
+
+    e = make(tmp_path, max_txs=5, ka_tests=("ka_right",), skip_latency_window=True, script=script)
+    s = e.probe.run()
+    assert s["stop_reason"] == "ka_tests_done"
+    assert s["spend_actual_kind"] == "exact"
+    assert s["spend_actual_wei"] == 21000 * GAS_PRICE
+    assert s["spend_balance_diff_wei"] == 21000 * GAS_PRICE
+    assert len(s["ka_results"]) == 1
+    assert s["ka_results"][0]["outcome"] == "accepted"
+    assert s["ka_results"][0]["receipt_status"] == 1
+    assert s["ka_results"][0]["gas_used"] == 21000
