@@ -113,7 +113,7 @@ def test_state_override_injects_pinned_runtime_and_owner(env):
         assert ov["stateDiff"]["0x" + "00" * 32] == "0x" + tx["from"][2:].lower().zfill(64)  # slot 0 = owner = sender
         assert ov["stateDiff"]["0x" + "00" * 31 + "01"] == "0x" + "00" * 31 + "01"
         assert tx["to"] == addr
-    assert [c["params"][1] for c in calls] == [hex(77_000_000), hex(77_000_000), "latest"]  # N = detected_at_block of make_order
+    assert [c["params"][1] for c in calls] == [hex(77_000_000), hex(77_000_000), hex(L2_HEAD)]  # N = detected_at_block of make_order; then the highest head seen (never `latest`)
     assert calls[0]["params"][0]["gas"] == lr.ARB_EXEC_GAS_HEX
     # startup recorded WHY the on-chain checks were skipped
     skipped = {c["check"]: c for c in r.startup_checks if c["skipped"]}
@@ -1138,7 +1138,7 @@ def test_waits_for_the_rpc_head_then_pins_eth_call_and_estimate_at_the_quote_blo
     assert round(env.clock.monotonic() - t0, 6) == 0.15  # two polls, 75 ms apart
     ex = exec_calls(node)
     assert [(c["method"], c["params"][1]) for c in ex] == [
-        ("eth_call", hex(N0)), ("eth_estimateGas", hex(N0)), ("eth_call", "latest"),
+        ("eth_call", hex(N0)), ("eth_estimateGas", hex(N0)), ("eth_call", hex(N0)),  # the reference call is pinned to the highest head seen (= N0 now)
     ]
     # ordering: nothing was simulated before the head reached N
     ms = node.methods()
@@ -1159,7 +1159,7 @@ def test_head_already_at_or_past_the_quote_block_does_not_wait(env):
     assert node.methods().count("eth_blockNumber") == 2 and env.clock.monotonic() == t0  # one read per order, no sleep
     recs = read_jsonl(r.out_dir / "simulate.jsonl")
     assert [x["wait_ms"] for x in recs] == [0.0, 0.0] and [x["head_lag_blocks"] for x in recs] == [0, -7]
-    assert [c["params"][1] for c in exec_calls(node) if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest", hex(L2_HEAD - 7), "latest"]
+    assert [c["params"][1] for c in exec_calls(node) if c["method"] == "eth_call"] == [hex(L2_HEAD), hex(L2_HEAD), hex(L2_HEAD - 7), hex(L2_HEAD)]
 
 
 def test_head_wait_timeout_is_skipped_head_lag_and_nothing_is_simulated(env):
@@ -1204,21 +1204,22 @@ def test_head_wait_polls_only_spend_the_surplus_of_the_rpc_budget(env):
 def test_also_latest_records_both_results_separately(env):
     node = FakeNode()
     # alive at the quote block, gone on latest
-    node.call_hook = lambda tx, blk: REV("INSUFFICIENT_QUOTE_FOR_REPAY") if blk == "latest" else None
+    n2 = L2_HEAD - 2  # N differs from the head, so the head-pinned reference call is told apart by its block
+    node.call_hook = lambda tx, blk: REV("INSUFFICIENT_QUOTE_FOR_REPAY") if blk == hex(L2_HEAD) else None
     r = env.runner("simulate", node)
     r.startup()
-    r.process_order(lag_order(n=L2_HEAD))
+    r.process_order(lag_order(n=n2))
     rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
     assert rec["class"] == lr.OK_PROFIT  # the decision follows the quote-block state
-    assert rec["sim_at_quote_block"]["class"] == lr.OK_PROFIT and rec["sim_at_quote_block"]["block"] == hex(L2_HEAD)
+    assert rec["sim_at_quote_block"]["class"] == lr.OK_PROFIT and rec["sim_at_quote_block"]["block"] == hex(n2)
     assert rec["sim_at_quote_block"]["gas_estimate"] == 600_000
-    assert rec["sim_at_latest"]["class"] == lr.REVERT_NO_EDGE and rec["sim_at_latest"]["block"] == "latest"
+    assert rec["sim_at_latest"]["class"] == lr.REVERT_NO_EDGE and rec["sim_at_latest"]["block"] == hex(L2_HEAD)
     # and the other way round: reverts at N (the decision), alive on latest
     node2 = FakeNode()
-    node2.call_hook = lambda tx, blk: None if blk == "latest" else REV("INSUFFICIENT_PROFIT")
+    node2.call_hook = lambda tx, blk: None if blk == hex(L2_HEAD) else REV("INSUFFICIENT_PROFIT")
     r2 = env.runner("simulate", node2, out_dir=env.tmp / "out2")
     r2.startup()
-    r2.process_order(lag_order(n=L2_HEAD))
+    r2.process_order(lag_order(n=n2))
     rec2 = read_jsonl(r2.out_dir / "simulate.jsonl")[0]
     assert rec2["class"] == lr.REVERT_MIN_PROFIT and rec2["sim_at_quote_block"]["class"] == lr.REVERT_MIN_PROFIT
     assert rec2["sim_at_latest"]["class"] == lr.OK_PROFIT and r2.m.would_send == 0
@@ -1247,7 +1248,7 @@ def test_order_without_a_quote_block_simulates_once_on_latest_in_rehearsal_and_i
     r = env.runner("simulate", node)
     r.startup()
     r.process_order(make_order(detected_at_block=None))
-    assert [(c["method"], c["params"][1]) for c in exec_calls(node)] == [("eth_call", "latest"), ("eth_estimateGas", "latest")]
+    assert [(c["method"], c["params"][1]) for c in exec_calls(node)] == [("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD))]
     rec = read_jsonl(r.out_dir / "simulate.jsonl")[0]
     assert rec["quote_block"] is None and rec["sim_at_quote_block"] is None and rec["sim_at_latest"]["class"] == lr.OK_PROFIT
     # live fails closed: it cannot prove the RPC state contains the signal
@@ -1314,7 +1315,9 @@ def regressing_head(r, *vals):
 
     def _head():
         calls.append(1)
-        return seq.pop(0) if len(seq) > 1 else seq[0]
+        v = seq.pop(0) if len(seq) > 1 else seq[0]
+        r._max_head = max(r._max_head, v)  # (the pinned reference call reads the highest head seen)
+        return v
 
     r._head = _head
     return calls
@@ -1357,14 +1360,14 @@ def test_head_wait_config_is_validated(env, over):
 # coordinator rulings: pre-send `latest` gate (skipped_dead_at_latest) and the plan rebuild after the head wait
 # ---------------------------------------------------------------------------
 def dies_on_gate(node):
-    """Alive on N and on the informational `latest` call; dead on the LAST `latest` call before signing (the gate)."""
-    seen = {"latest": 0}
+    """Alive on N and on the informational head-pinned call; dead on the LAST call before signing (the gate). Calls are
+    counted per eth_call: 1 = N, 2 = the reference call, 3 = the gate (both of the latter are pinned to the highest head seen)."""
+    seen = {"calls": 0}
 
     def hook(tx, blk):
-        if blk == "latest":
-            seen["latest"] += 1
-            if seen["latest"] >= 2:
-                return REV("INSUFFICIENT_QUOTE_FOR_REPAY")
+        seen["calls"] += 1
+        if seen["calls"] >= 3:
+            return REV("INSUFFICIENT_QUOTE_FOR_REPAY")
         return None
 
     node.call_hook = hook
@@ -1395,7 +1398,7 @@ def test_latest_gate_skips_a_dead_opportunity_in_dry_sign_refuse_and_live(env):
     r.process_order(make_order(idx=1))
     assert r.m.skipped_dead_at_latest == 1 and r.m.sent == 0 and send.payloads == []
     assert r.governor.state.pending_orders == {} and r.governor.state.orders_total == 0 and r.ledger.in_flight() == []
-    seen["latest"] = -10  # the opportunity is alive again
+    seen["calls"] = -10  # the opportunity is alive again
     r.process_order(make_order(idx=2, plan={"amountIn": 24_000_000}))
     assert r.m.sent == 1 and r.m.skipped_dead_at_latest == 1 and len(send.payloads) == 1
 
@@ -1409,8 +1412,8 @@ def test_latest_gate_is_one_fresh_head_read_plus_one_latest_call_right_before_si
     seq = [(c["method"], c["params"][1] if c["method"] in ("eth_call", "eth_estimateGas") else None) for c in node.calls[before:]]
     assert seq == [
         ("eth_blockNumber", None), ("eth_gasPrice", None),
-        ("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD)), ("eth_call", "latest"),  # N, N, informational
-        ("eth_blockNumber", None), ("eth_call", "latest"), ("eth_blockNumber", None),  # the gate, then the margin head
+        ("eth_call", hex(L2_HEAD)), ("eth_estimateGas", hex(L2_HEAD)), ("eth_call", hex(L2_HEAD)),  # N, N, informational (pinned to the max head)
+        ("eth_blockNumber", None), ("eth_call", hex(L2_HEAD)), ("eth_blockNumber", None),  # the gate (pinned, not `latest`), then the margin head
     ]
     assert r.m.signed == 1 and r.m.skipped_dead_at_latest == 0
     # the gate is not run in simulate mode (nothing is signed there)
@@ -1418,7 +1421,7 @@ def test_latest_gate_is_one_fresh_head_read_plus_one_latest_call_right_before_si
     r2 = env.runner("simulate", node2, out_dir=env.tmp / "o_sim")
     r2.startup()
     r2.process_order(lag_order(n=L2_HEAD))
-    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest"]
+    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), hex(L2_HEAD)]
 
 
 def test_latest_gate_fails_closed_on_an_rpc_error_and_on_a_lagging_head(env):
@@ -1426,10 +1429,9 @@ def test_latest_gate_fails_closed_on_an_rpc_error_and_on_a_lagging_head(env):
     state = {"n": 0}
 
     def hook(tx, blk):
-        if blk == "latest":
-            state["n"] += 1
-            if state["n"] >= 2:
-                return {"code": -32005, "message": "rate limit exceeded"}
+        state["n"] += 1  # 1 = N, 2 = the reference call, 3 = the gate
+        if state["n"] >= 3:
+            return {"code": -32005, "message": "rate limit exceeded"}
         return None
 
     node.call_hook = hook
@@ -1445,7 +1447,7 @@ def test_latest_gate_fails_closed_on_an_rpc_error_and_on_a_lagging_head(env):
     regressing_head(r2, L2_HEAD, L2_HEAD - 4)
     r2.process_order(lag_order(n=L2_HEAD))
     assert r2.m.skipped_head_lag == 1 and r2.m.signed == 0 and r2.m.skipped_dead_at_latest == 0
-    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest"]
+    assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), hex(L2_HEAD)]
 
 
 @pytest.mark.parametrize("mode,extra", [("dry_sign", {}), ("refuse", {}), ("live", {"live": True})])

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 read_jsonl, summary, lag_order = T.read_jsonl, T.summary, T.lag_order
 
 FAST_KEY = "SK9f3a7c1d5e8b2046a1c3e5f7091b2d4"
-FAST_HOST = "nd-123-456-789.p2pify.com"
+FAST_HOST = "rh-mainnet-123.core.chainstack.com"
 FAST_URL = f"https://{FAST_HOST}/{FAST_KEY}"
 FAST_ENV = "FAST_RH_URL"
 
@@ -223,43 +223,170 @@ def test_a_lower_head_answer_does_not_stall_the_wait_or_shrink_the_margin(env):
     assert r.m.skipped_head_lag == 0 and r.m.signed == 1
 
 
-def test_header_not_found_at_n_is_retried_once(env):
-    node = FakeNode()
-    state = {"n": 0}
+NQ = L2_HEAD - 2  # a quote block that differs from the head, so N calls and head-pinned calls are told apart by their block tag
+HEADTAG = hex(L2_HEAD)
+
+
+def block_tags(node, method="eth_call"):
+    return [c["params"][1] for c in node.calls if c["method"] == method]
+
+
+def fails_on(node, tag, message="header not found", times=1):
+    """eth_call at block `tag` answers `message` the first `times` times, then works."""
+    st = {"n": 0}
 
     def hook(tx, blk):
-        if blk == hex(L2_HEAD):
-            state["n"] += 1
-            if state["n"] == 1:
-                return {"code": -32000, "message": "header not found"}
+        if blk == tag:
+            st["n"] += 1
+            if st["n"] <= times:
+                return {"code": -32000, "message": message}
         return None
 
     node.call_hook = hook
+    return st
+
+
+def test_header_not_found_at_n_is_retried_once(env):
+    node = FakeNode()
+    fails_on(node, hex(NQ), times=1)
     r = env.runner("simulate", node)
     r.startup()
-    r.process_order(lag_order(n=L2_HEAD))
-    assert [c["params"][1] for c in node.calls if c["method"] == "eth_call"].count(hex(L2_HEAD)) == 2
+    r.process_order(lag_order(n=NQ))
+    assert block_tags(node).count(hex(NQ)) == 2
     assert r.m.header_not_found_retries == 1 and r.m.would_send == 1
 
 
 def test_header_not_found_twice_is_a_failed_simulation_not_an_endless_retry(env):
     node = FakeNode()
-    node.call_hook = lambda tx, blk: {"code": -32000, "message": "header not found"} if blk == hex(L2_HEAD) else None
+    fails_on(node, hex(NQ), times=99)
     r = env.runner("simulate", node)
     r.startup()
-    r.process_order(lag_order(n=L2_HEAD))
-    assert [c["params"][1] for c in node.calls if c["method"] == "eth_call"].count(hex(L2_HEAD)) == 2
+    r.process_order(lag_order(n=NQ))
+    assert block_tags(node).count(hex(NQ)) == 2
     assert r.m.would_send == 0 and r.m.sim_classes_quote_block.get(lr.OK_PROFIT, 0) == 0
 
 
-def test_other_errors_and_the_latest_tag_are_never_retried(env):
+def test_the_latest_tag_is_never_retried_on_header_not_found(env):
     node = FakeNode()
     node.call_hook = lambda tx, blk: {"code": -32000, "message": "header not found"} if blk == "latest" else None
+    r = env.runner("simulate", node)
+    r.startup()
+    out = r._simulate("0x5e24f239", "latest", estimate=False)
+    assert block_tags(node) == ["latest"] and r.m.header_not_found_retries == 0 and out.head_unavailable is False
+
+
+# ---------------------------------------------------------------------------
+# the reference call and the final gate are pinned to the highest head seen (never `latest`)
+# ---------------------------------------------------------------------------
+def test_reference_call_and_final_gate_are_pinned_to_the_highest_head_not_latest(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD, L2_HEAD + 4]  # the pre-send / margin reads see a higher head
     r = env.runner("dry_sign", node, send=FakeSend())
     r.startup()
-    r.process_order(lag_order(n=L2_HEAD))
-    assert [c["params"][1] for c in node.calls if c["method"] == "eth_call"].count("latest") == 2  # informational + gate, no retries
-    assert r.m.header_not_found_retries == 0 and r.m.signed == 0
+    r.process_order(lag_order(n=NQ))
+    tags = block_tags(node)
+    assert "latest" not in tags and "latest" not in block_tags(node, "eth_estimateGas")
+    assert tags == [hex(NQ), hex(L2_HEAD), hex(L2_HEAD + 4)]  # N, reference (max head then), gate (max head after the pre-send read)
+    assert r.m.signed == 1
+
+
+def test_no_quote_block_order_is_simulated_once_at_the_highest_head(env):
+    node = FakeNode()
+    r = env.runner("simulate", node)
+    r.startup()
+    r.process_order(make_order(detected_at_block=None))
+    assert block_tags(node) == [HEADTAG] and block_tags(node, "eth_estimateGas") == [HEADTAG]
+
+
+@pytest.mark.parametrize("message", ["header not found", "unknown block", "Unknown Block"])
+def test_gate_retries_once_when_the_backend_does_not_have_the_head_block(env, message):
+    node = FakeNode()
+    calls = {"n": 0}
+
+    def hook(tx, blk):
+        calls["n"] += 1  # 1 = N, 2 = reference, 3 = gate (first try), 4 = gate (retry on another request)
+        return {"code": -32000, "message": message} if calls["n"] == 3 else None
+
+    node.call_hook = hook
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    r.process_order(lag_order(n=NQ))
+    assert calls["n"] == 4 and r.m.signed == 1 and r.m.skipped_gate_head_unavailable == 0
+    assert block_tags(node)[2:] == [HEADTAG, HEADTAG] and r.m.header_not_found_retries == 1
+
+
+@pytest.mark.parametrize("message", ["header not found", "unknown block"])
+def test_gate_that_stays_unavailable_skips_the_order_fail_closed(env, message):
+    node = FakeNode()
+    st = {"n": 0}
+
+    def hook(tx, blk):
+        st["n"] += 1
+        return {"code": -32000, "message": message} if st["n"] >= 3 else None  # the reference call is fine, the gate never is
+
+    node.call_hook = hook
+    send = FakeSend(node)
+    r = env.runner("refuse", node, send=send)
+    r.startup()
+    r.process_order(lag_order(n=NQ))
+    assert r.m.skipped_gate_head_unavailable == 1 and r.m.skipped_dead_at_latest == 0
+    assert r.m.refused_at_send_raw == 0 and r.m.would_send == 0 and send.payloads == [] and r.submitter.in_flight is None
+    last = outcomes(r)[-1]
+    assert last["outcome"] == "skipped_gate_head_unavailable" and last["stage"] == "latest_gate" and last["block"] == HEADTAG
+    assert block_tags(node).count(HEADTAG) == 3  # reference + gate + ONE retry, no more
+    r.write_summary()
+    s = summary(r)
+    assert s["rejections"]["skipped_gate_head_unavailable"] == 1
+
+
+def test_a_live_gate_that_stays_unavailable_reserves_and_sends_nothing(env):
+    node = FakeNode(estimate=600_000)
+    st = {"n": 0}
+
+    def hook(tx, blk):
+        st["n"] += 1
+        return {"code": -32000, "message": "header not found"} if st["n"] >= 3 else None
+
+    node.call_hook = hook
+    node.auto_receipt = True
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, max_rpc_calls=500)
+    r.startup()
+    r.process_order(lag_order(n=NQ))
+    assert r.m.skipped_gate_head_unavailable == 1 and r.m.sent == 0 and send.payloads == []
+    assert r.governor.state.pending_orders == {} and r.governor.state.orders_total == 0 and r.ledger.in_flight() == []
+
+
+def test_reference_call_that_stays_unavailable_also_skips_the_order(env):
+    node = FakeNode()
+    st = {"n": 0}
+
+    def hook(tx, blk):
+        st["n"] += 1
+        return {"code": -32000, "message": "header not found"} if st["n"] >= 2 else None  # N is fine, every head-pinned call is not
+
+    node.call_hook = hook
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    r.process_order(lag_order(n=NQ))
+    assert r.m.skipped_gate_head_unavailable == 1 and r.m.signed == 0
+    assert outcomes(r)[-1]["stage"] == "reference_call"
+    assert r.m.sim_classes_latest == {} and not (r.out_dir / "simulate.jsonl").exists()  # nothing was decided on a missing state
+
+
+def test_a_plain_revert_at_the_gate_is_still_skipped_dead_at_latest_not_head_unavailable(env):
+    node = FakeNode()
+    st = {"n": 0}
+
+    def hook(tx, blk):
+        st["n"] += 1
+        return T.REV("INSUFFICIENT_QUOTE_FOR_REPAY") if st["n"] >= 3 else None
+
+    node.call_hook = hook
+    r = env.runner("dry_sign", node, send=FakeSend())
+    r.startup()
+    r.process_order(lag_order(n=NQ))
+    assert r.m.skipped_dead_at_latest == 1 and r.m.skipped_gate_head_unavailable == 0
 
 
 # ---------------------------------------------------------------------------
@@ -292,7 +419,7 @@ def test_the_fast_endpoint_is_off_by_default(env):
     args = lr.build_arg_parser().parse_args(["--orders-file", "/x", "--out-dir", "/y", "--tax-cache", "/z"])
     c = lr.config_from_args(args)
     assert c.fast_read_secrets_file is None and c.fast_read_endpoint_env is None and c.fast_read_host is None
-    assert c.fast_read_max_rps == 6 == fr.DEFAULT_MAX_RPS
+    assert c.fast_read_max_rps == 8 == fr.DEFAULT_MAX_RPS
 
 
 def test_cli_flags_map_to_the_config():
@@ -306,37 +433,39 @@ def test_cli_flags_map_to_the_config():
 @pytest.mark.parametrize("url", [
     f"https://{FAST_HOST}/{FAST_KEY}",
     f"https://rh-mainnet-12345.core.chainstack.com/{FAST_KEY}",
-    f"https://NODE-1.P2PIFY.COM/{FAST_KEY}",
-    f"https://node-1.p2pify.com:443/{FAST_KEY}/",
+    f"https://NODE-1.CORE.CHAINSTACK.COM/{FAST_KEY}",
+    f"https://node-1.core.chainstack.com:443/{FAST_KEY}/",
 ])
 def test_good_chainstack_hosts_are_accepted(url):
     secret, host, shown = fr.validate_fast_endpoint(url)
-    assert host == host.lower() and host.endswith((".p2pify.com", ".chainstack.com")) and shown == f"https://{host}/REDACTED"
+    assert host == host.lower() and host.endswith(".core.chainstack.com") and shown == f"https://{host}/REDACTED"
     assert FAST_KEY not in shown
 
 
 @pytest.mark.parametrize("url", [
     "https://evil.example.com/" + FAST_KEY,
-    "https://p2pify.com/" + FAST_KEY,  # the bare domain: no node label in front
+    "https://nd-123-456-789.p2pify.com/" + FAST_KEY,  # only *.core.chainstack.com is accepted
+    "https://node-1.chainstack.com/" + FAST_KEY,
+    "https://core.chainstack.com/" + FAST_KEY,  # the bare domain: no node label in front
     "https://chainstack.com/" + FAST_KEY,
-    "https://evilp2pify.com/" + FAST_KEY,  # suffix must start at a label boundary
-    "https://node-1.p2pify.com.evil.com/" + FAST_KEY,  # the suffix is not at the END of the host
-    "https://evil.com/.p2pify.com/" + FAST_KEY,  # in the path, not the host
-    "https://node-1.p2pify.com@evil.com/" + FAST_KEY,  # userinfo trick
-    "https://user:pw@node-1.p2pify.com/" + FAST_KEY,
-    "http://node-1.p2pify.com/" + FAST_KEY,
-    "wss://node-1.p2pify.com/" + FAST_KEY,
-    "https://node-1.p2pify.com:8443/" + FAST_KEY,
-    "https://node-1.p2pify.com/" + FAST_KEY + "?apikey=1",
-    "https://node-1.p2pify.com/" + FAST_KEY + "#frag",
-    "https://node-1.p2pify.com/../" + FAST_KEY,
-    "https://node-1.p2pify.com/" + FAST_KEY + "%2f",
-    "https://node_1.p2pify.com/" + FAST_KEY,
-    "https://node-1.p2pify.com./" + FAST_KEY,
+    "https://evilcore.chainstack.com/" + FAST_KEY,  # suffix must start at a label boundary
+    "https://node-1.core.chainstack.com.evil.com/" + FAST_KEY,  # the suffix is not at the END of the host
+    "https://evil.com/.core.chainstack.com/" + FAST_KEY,  # in the path, not the host
+    "https://node-1.core.chainstack.com@evil.com/" + FAST_KEY,  # userinfo trick
+    "https://user:pw@node-1.core.chainstack.com/" + FAST_KEY,
+    "http://node-1.core.chainstack.com/" + FAST_KEY,
+    "wss://node-1.core.chainstack.com/" + FAST_KEY,
+    "https://node-1.core.chainstack.com:8443/" + FAST_KEY,
+    "https://node-1.core.chainstack.com/" + FAST_KEY + "?apikey=1",
+    "https://node-1.core.chainstack.com/" + FAST_KEY + "#frag",
+    "https://node-1.core.chainstack.com/../" + FAST_KEY,
+    "https://node-1.core.chainstack.com/" + FAST_KEY + "%2f",
+    "https://node_1.core.chainstack.com/" + FAST_KEY,
+    "https://node-1.core.chainstack.com./" + FAST_KEY,
     "https://rpc.mainnet.chain.robinhood.com/" + FAST_KEY,
     "https://sequencer.mainnet.chain.robinhood.com/" + FAST_KEY,
-    " https://node-1.p2pify.com/" + FAST_KEY,
-    "https://node-1.p2pify.com/ " + FAST_KEY,
+    " https://node-1.core.chainstack.com/" + FAST_KEY,
+    "https://node-1.core.chainstack.com/ " + FAST_KEY,
     "",
     "not a url",
 ])
@@ -349,9 +478,9 @@ def test_bad_hosts_and_urls_are_refused_without_echoing_them(url):
 def test_the_optional_host_pin_is_an_exact_match():
     fr.validate_fast_endpoint(FAST_URL, FAST_HOST)
     with pytest.raises(fr.FastEndpointError, match="does not equal"):
-        fr.validate_fast_endpoint(FAST_URL, "nd-999.p2pify.com")
+        fr.validate_fast_endpoint(FAST_URL, "nd-999.core.chainstack.com")
     with pytest.raises(fr.FastEndpointError):
-        fr.validate_fast_endpoint(FAST_URL, "*.p2pify.com")
+        fr.validate_fast_endpoint(FAST_URL, "*.core.chainstack.com")
     with pytest.raises(fr.FastEndpointError, match="sequencer"):
         fr.validate_pin_host("sequencer.mainnet.chain.robinhood.com")
 
@@ -373,7 +502,7 @@ def test_config_errors_never_carry_the_url(env):
         dict(url=f"http://{FAST_HOST}/{FAST_KEY}"),
         dict(url=f"https://u:p@{FAST_HOST}/{FAST_KEY}"),
         dict(url=f"https://{FAST_HOST}/{FAST_KEY}?x=1"),
-        dict(url=FAST_URL, fast_read_host="nd-999.p2pify.com"),
+        dict(url=FAST_URL, fast_read_host="nd-999.core.chainstack.com"),
     ]
     for c in cases:
         url = c.pop("url")
@@ -439,7 +568,7 @@ def test_every_read_goes_to_the_fast_endpoint_and_none_to_the_public_rpc(env):
     assert used <= ls.READ_ONLY_METHODS
     f = r.summary()["fast_read"]
     assert f["enabled"] is True and f["calls"] == len(fast.calls) == r.budget.calls and f["source"] == f"env_var:{FAST_ENV}"
-    assert r.summary()["rpc_channel"] == "fast" and f["max_rps"] == 6.0
+    assert r.summary()["rpc_channel"] == "fast" and f["max_rps"] == 8.0
 
 
 def test_the_submitters_reads_use_the_same_fast_transport_and_the_send_stays_on_the_sequencer(env):
@@ -450,7 +579,7 @@ def test_the_submitters_reads_use_the_same_fast_transport_and_the_send_stays_on_
     r.process_order(lag_order(n=L2_HEAD))
     assert r.m.refused_at_send_raw == 1 and send.payloads == [] and r.public.calls == []
     # the submitter's own reader sits on the runner's budgeted (= fast) transport; its send transport is the injected sequencer fake
-    assert r.submitter._sub.reader.transport is r.budget and r.budget.inner is r.fast_limiter
+    assert r.submitter._sub.reader.transport.inner is r.budget and r.budget.inner is r.fast_limiter  # (via the pre-charge guard)
     assert r.submitter._sub._send_transport is send
     assert r.submitter._sub.cfg.sequencer_url == ls.SEQUENCER_URL and ls.LIVE_ALLOWED_SEQUENCER_HOSTS == frozenset({"sequencer.mainnet.chain.robinhood.com"})
     assert fr.FAST_CHANNEL not in str(ls.LIVE_ALLOWED_SEQUENCER_HOSTS)
@@ -617,6 +746,37 @@ def test_an_exception_that_carries_the_url_is_scrubbed_from_every_file(env):
     assert "REDACTED" in ev["error"]
 
 
+def test_main_scrubs_the_stop_reason_and_every_stderr_line(env, capsys, monkeypatch):
+    monkeypatch.setenv(FAST_ENV, FAST_URL)
+    argv = ["--orders-file", str(env.orders), "--out-dir", str(env.out), "--tax-cache", str(env.tax), "--limits-file", str(env.limits),
+            "--stage", "window", "--eth-usd", "2700", "--kill-file", str(env.kill_file), "--fast-read-endpoint-env", FAST_ENV]
+
+    def fake_run(self):
+        self.stop_reason = f"internal_error:RuntimeError: GET {FAST_URL} failed ({FAST_KEY})"
+        return 4
+
+    monkeypatch.setattr(lr.LiveRunner, "run", fake_run)
+    assert lr.main(argv) == 4
+    cap = capsys.readouterr()
+    assert FAST_KEY not in cap.out + cap.err and "REDACTED" in cap.out
+
+    def boom(self):
+        raise RuntimeError(f"connection to {FAST_URL} failed")
+
+    monkeypatch.setattr(lr.LiveRunner, "run", boom)
+    assert lr.main(argv) == lr.EXIT_FAULT
+    cap = capsys.readouterr()
+    assert FAST_KEY not in cap.out + cap.err and "fatal RuntimeError" in cap.err
+
+
+def test_scrub_text_redacts_any_chainstack_url_and_known_secrets_but_not_other_text():
+    t = lr.scrub_text(f"a https://x.core.chainstack.com/{FAST_KEY} b https://rpc.mainnet.chain.robinhood.com c {FAST_KEY}", [FAST_KEY])
+    assert FAST_KEY not in t and "https://x.core.chainstack.com/REDACTED" in t and "https://rpc.mainnet.chain.robinhood.com" in t
+    # with NO known secret the URL pattern alone still catches a Chainstack URL
+    u = lr.scrub_text(f"boom https://x.core.chainstack.com/{FAST_KEY} end")
+    assert FAST_KEY not in u and u == "boom https://x.core.chainstack.com/REDACTED end"
+
+
 def test_main_never_prints_a_pasted_url(env, capsys):
     rc = lr.main(["--orders-file", str(env.orders), "--out-dir", str(env.out), "--tax-cache", str(env.tax),
                   "--fast-read-endpoint-env", FAST_URL])
@@ -647,10 +807,10 @@ def limiter(max_rps=6, **kw):
     return fr.RateLimitedTransport(inner, max_rps, clock), inner, clock
 
 
-def test_default_rate_limit_is_six_per_second():
-    assert fr.DEFAULT_MAX_RPS == 6.0
-    lim, inner, clock = limiter()
-    assert lim.limit == 6
+def test_default_rate_limit_is_eight_per_second():
+    assert fr.DEFAULT_MAX_RPS == 8.0
+    lim, inner, clock = limiter(fr.DEFAULT_MAX_RPS)
+    assert lim.limit == 8
 
 
 def test_calls_beyond_the_rate_wait_for_a_slot_and_never_exceed_it_even_while_an_order_is_evaluated():
@@ -751,39 +911,148 @@ def test_an_order_that_is_rate_limited_is_skipped_and_never_goes_to_the_public_r
     assert s["fast_read"]["http_429"] == 1
 
 
-def test_a_rate_limit_after_the_submit_step_began_is_never_swallowed_as_a_skip(env):
+def live_fast(env, tmp_path, monkeypatch, **over):
+    monkeypatch.delenv("RH_SHADOW_RPC_HTTP_URL", raising=False)
+    monkeypatch.delenv("RH_SHADOW_SECRETS_FILE", raising=False)
+    sec = tmp_path / "shadow.env"
+    sec.write_text(f"RH_SHADOW_RPC_HTTP_URL={FAST_URL}\n")
     fast = fast_node(env)
-    r = fast_runner(env, "refuse", fast=fast)
+    fast.auto_receipt = True
+    fast.executor, fast.runtime_code, fast.owner = EXECUTOR, load_build_pins().runtime, env.signer_address
+    send = FakeSend(fast)
+    r = env.runner("live", FakeNode(), send=send, fast_transport=fast, fast_read_secrets_file=sec, max_rpc_calls=500, **over)
+    r.fast, r.send = fast, send
+    return r
+
+
+def after_startup_429(r, env, methods, times=None):
+    """After startup: the fast endpoint answers 429 to `methods` (`times` times, None = always)."""
+    fast = r.fast
+    orig, hits = fast.post, []
+
+    def post(p):
+        if p["method"] in methods and (times is None or len(hits) < times):
+            hits.append(1)
+            return TransportResult(429, None, None)
+        return orig(p)
+
     r.startup()
-    orig = fast.post
-    fast.post = lambda p: TransportResult(429, None, None) if p["method"] == "eth_getTransactionCount" else orig(p)
     env.clock.advance(1.5)  # (the startup burst has left the limiter window)
-    with pytest.raises(fr.FastRateLimited):
-        r.process_order(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() - 0.1))
-    assert r.m.skipped_fast_rate_limited == 0
-    assert r.fast_limiter.patient is True and r._in_submit is False
-    # through run(): the generic fail-closed handler stops the runner (the order is NOT quietly skipped)
-    fast2 = fast_node(env)
-    r2 = fast_runner(env, "refuse", fast=fast2, out_dir=env.tmp / "o2")
-    armed = []
-    real_startup, orig2 = r2.startup, fast2.post
-    r2.startup = lambda: (real_startup(), armed.append(1), env.clock.advance(1.5))[0]
-    fast2.post = lambda p: TransportResult(429, None, None) if (armed and p["method"] == "eth_getTransactionCount") else orig2(p)
-    r2.tailer = lr.OrderTailer(env.orders, start_at_end=False)
-    env.write_orders(lag_order(n=L2_HEAD, idx=5, detected_at_utc=env.clock.utc_epoch() + 1.4, plan={"amountIn": 25_000_005}))
-    assert r2.run() == lr.EXIT_FAULT and r2.stop_reason.startswith("internal_error") and r2.m.skipped_fast_rate_limited == 0
+    fast.post = post
+    return hits
 
 
-def test_the_submit_step_is_patient_a_single_429_there_is_waited_out_and_retried(env):
+def test_a_429_before_the_charge_skips_the_order_for_free_in_refuse_mode(env):
     fast = fast_node(env)
     r = fast_runner(env, "refuse", fast=fast)
+    orig = fast.post
     r.startup()
     env.clock.advance(1.5)
-    orig, hits = fast.post, []
-    fast.post = lambda p: (hits.append(1), TransportResult(429, None, None))[1] if (p["method"] == "eth_getTransactionCount" and not hits) else orig(p)
+    fast.post = lambda p: TransportResult(429, None, None) if p["method"] == "eth_getTransactionCount" else orig(p)
     r.process_order(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() - 0.1))
-    assert r.m.refused_at_send_raw == 1 and r.m.skipped_fast_rate_limited == 0 and r.fast_limiter.http_429 == 1
+    assert r.m.skipped_fast_rate_limited == 1 and r.m.refused_at_send_raw == 0
+    assert r.submitter.in_flight is None and r.submitter.halted is None and r.fast_limiter.patient is True
+    j = outcomes(r)[-1]
+    assert j["outcome"] == "skipped_fast_rate_limited" and j["stage"] == "before_charge"
+    assert r.public.calls == []
+
+
+def test_a_429_before_the_charge_in_live_mode_releases_the_reservation_and_sends_nothing(env, tmp_path, monkeypatch):
+    r = live_fast(env, tmp_path, monkeypatch)
+    after_startup_429(r, env, {"eth_getTransactionCount"})
+    r.process_order(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() - 0.1))
+    assert r.m.skipped_fast_rate_limited == 1 and r.m.sent == 0 and r.send.payloads == []
+    assert r.governor.state.pending_orders == {} and r.governor.state.orders_total == 0 and r.ledger.in_flight() == []
+    assert r.submitter.in_flight is None and r.stop_reason is None and r.exit_code == lr.EXIT_OK
+
+
+def test_the_receipt_wait_is_patient_a_429_there_is_waited_out(env, tmp_path, monkeypatch):
+    r = live_fast(env, tmp_path, monkeypatch)
+    hits = after_startup_429(r, env, {"eth_getTransactionReceipt"}, times=2)
+    r.process_order(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() - 0.1))
+    assert len(hits) == 2 and r.m.sent == 1 and r.m.settled["success"] == 1 and r.m.skipped_fast_rate_limited == 0
+    assert r.fast_limiter.patient is True and r.fast_limiter.http_429 == 2
+
+
+def test_a_429_that_never_ends_during_the_receipt_wait_is_never_swallowed_as_a_skip(env, tmp_path, monkeypatch):
+    r = live_fast(env, tmp_path, monkeypatch)
+    after_startup_429(r, env, {"eth_getTransactionReceipt"})
+    with pytest.raises(fr.FastRateLimited):
+        r.process_order(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() - 0.1))
+    assert r.m.sent == 1 and r.m.skipped_fast_rate_limited == 0 and r._awaiting_receipt is False
+    assert r.ledger.in_flight()  # the tx stays an unresolved in-flight order (a human / the next start settles it)
     assert r.fast_limiter.patient is True
+
+
+def test_through_run_a_receipt_429_storm_stops_fail_closed(env, tmp_path, monkeypatch):
+    r = live_fast(env, tmp_path, monkeypatch)
+    fast = r.fast
+    orig = fast.post
+    state = {"armed": False}
+    real_startup = r.startup
+    r.startup = lambda: (real_startup(), state.update(armed=True), env.clock.advance(1.5))[0]
+    fast.post = lambda p: TransportResult(429, None, None) if (state["armed"] and p["method"] == "eth_getTransactionReceipt") else orig(p)
+    env.write_orders(lag_order(n=L2_HEAD, detected_at_utc=env.clock.utc_epoch() + 1.4))
+    r.tailer = lr.OrderTailer(env.orders, start_at_end=False)
+    assert r.run() == lr.EXIT_FAULT and r.stop_reason.startswith("internal_error") and r.m.sent == 1
+
+
+# ---------------------------------------------------------------------------
+# the margins are re-checked right before the charge (after the submitter's own reads)
+# ---------------------------------------------------------------------------
+def test_deadline_margin_is_rechecked_before_the_charge(env):
+    node = FakeNode()
+    send = FakeSend(node)
+    r = env.runner("refuse", node, send=send)
+    r.startup()
+    orig = node.post
+
+    def slow_nonce(p):
+        if p["method"] == "eth_getTransactionCount":
+            env.clock.advance(1.6)  # the submitter's nonce read takes 1.6 s: 3.0 - 1.6 = 1.4 s left < 1.5
+        return orig(p)
+
+    node.post = slow_nonce
+    r.process_order(lag_order(n=L2_HEAD))
+    assert r.m.skipped_window_margin == 1 and r.m.refused_at_send_raw == 0 and send.payloads == []
+    j = outcomes(r)[-1]
+    assert j["outcome"] == "skipped_window_margin" and j["stage"] == "before_charge" and j["deadline_margin_s"] == pytest.approx(1.4, abs=1e-3)
+    assert r.submitter.in_flight is None and r.submitter.halted is None and r.submitter.seen_order_ids == []
+
+
+def test_exactly_the_minimum_deadline_margin_before_the_charge_is_enough(env):
+    node = FakeNode()
+    r = env.runner("refuse", node, send=FakeSend(node))
+    r.startup()
+    orig = node.post
+    node.post = lambda p: (env.clock.advance(1.5), orig(p))[1] if p["method"] == "eth_getTransactionCount" else orig(p)
+    r.process_order(lag_order(n=L2_HEAD))
+    assert r.m.refused_at_send_raw == 1 and r.m.skipped_window_margin == 0
+
+
+def test_block_margin_is_rechecked_against_the_submitters_own_fresher_head(env):
+    node = FakeNode()
+    node.block_seq = [L2_HEAD, L2_HEAD, L2_HEAD, L2_HEAD + 20]  # runner head, pre-send, margin head, then the SUBMITTER's own read: +20
+    send = FakeSend(node)
+    r = env.runner("refuse", node, send=send)
+    r.startup()
+    r.process_order(lag_order(n=L2_HEAD))
+    assert r.m.skipped_window_margin == 1 and send.payloads == [] and r.submitter.in_flight is None
+    j = outcomes(r)[-1]
+    assert j["stage"] == "before_charge" and j["block_margin"] == 5 and j["min_block_margin"] == 15
+    assert r._max_head == L2_HEAD + 20
+
+
+def test_a_live_margin_skip_before_the_charge_reserves_nothing(env):
+    node = FakeNode(estimate=600_000)
+    node.block_seq = [L2_HEAD, L2_HEAD, L2_HEAD, L2_HEAD + 20]
+    node.auto_receipt = True
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, max_rpc_calls=500)
+    r.startup()
+    r.process_order(lag_order(n=L2_HEAD))
+    assert r.m.skipped_window_margin == 1 and r.m.sent == 0 and send.payloads == []
+    assert r.governor.state.pending_orders == {} and r.governor.state.orders_total == 0 and r.ledger.in_flight() == []
 
 
 def test_a_rate_limited_startup_is_a_startup_failure_not_a_crash(env):

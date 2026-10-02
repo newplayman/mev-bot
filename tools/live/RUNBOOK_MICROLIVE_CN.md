@@ -120,11 +120,13 @@ python3 -m tools.live.live_runner --mode refuse \
 **fast 读端点（`--fast-read-secrets-file PATH` 或 `--fast-read-endpoint-env ENV_NAME`，默认全关）**
 - 作用：runner 的**全部只读调用**（`eth_blockNumber` / `eth_call`（N 与 latest）/ `eth_estimateGas` / `eth_gasPrice` / `eth_getBalance` / `eth_getCode` / `eth_chainId` / `eth_getBlockByNumber` / 回执与 nonce 查询）以及 submitter 的 Reader（同一个带预算的 transport，构造时传入）都改走这一个端点；**没有任何回退到公共 RPC 的路径**。**发送端点仍然只能是 sequencer，一行未改**。
 - URL（含 API key）**只能**来自：`--fast-read-secrets-file`（与 shadow 同格式的 dotenv，键 `RH_SHADOW_RPC_HTTP_URL`，由 `tools.shadow.provider.load_provider_config` 读取——它会**先看进程环境变量 `RH_SHADOW_RPC_HTTP_URL`**，再看文件；live 单向导入 shadow，shadow 不 import live），或 `--fast-read-endpoint-env` 指定名字的环境变量。**绝不进命令行、日志、summary、异常**：任何地方只显示 `https://<host>/REDACTED`；写进 `runner_*.jsonl` / summary 的文本还会再过一遍 URL/key 的清洗（`_scrub`）。把 URL 误贴到 `--fast-read-endpoint-env` 会被拒，且报错里不回显它。
-- host 守卫：URL 必须是 `https`、host 以 Chainstack 域名结尾（`fast_read.CHAINSTACK_HOST_SUFFIXES = .core.chainstack.com / .chainstack.com / .p2pify.com`，且前面至少还有一个 label）、无 userinfo、端口只能 443、无 query/fragment、path 只含保守字符集（即 key）。可选 `--fast-read-host HOST` 要求 host **精确等于**它。**仓库里没有真实的 RH Chainstack host（只有 `example-chainstack.invalid`），上面的后缀表来自对 Chainstack 域名的了解，启用前要用真实端点核对。**
+- host 守卫：URL 必须是 `https`、host 以 `.core.chainstack.com` 结尾（`fast_read.CHAINSTACK_HOST_SUFFIXES`，主脑已核实真实 host；前面至少还有一个 label，不接受 `.chainstack.com` / `.p2pify.com`）、无 userinfo、端口只能 443、无 query/fragment、path 只含保守字符集（即 key）。可选 `--fast-read-host HOST` 要求 host **精确等于**它。
 - 只读 + 护栏：全部调用仍走 `live_submitter.Reader` 的只读方法白名单，transport 与公共路径同一套（`trust_env=False`、不跟随重定向、失败只报异常类名）。
 - 预算与计费：每次调用都计入同一个 `--max-rpc-calls`；`runner_summary.json` 的 `fast_read` 单独统计（`calls` / `http_requests` / `http_429` / `slot_waits` / `refused_rate_limited` / `skipped_fast_rate_limited`），Chainstack 按 RU 计费，请按 `calls` 登记 RU 台账。
-- 限速：进程内滑动窗口 `--fast-read-max-rps`（默认 **6**；Chainstack 免费档约 25 RPS，且与 S5 共用账号）。超速的调用会睡到有名额（≤1 s）。**注意：6 RPS 会给多调用的单加延迟**（refuse/live 每单 8–10 次读，超出首个 6 次突发的部分每次要等约 1/6 s）；协调好与 S5 的配额后再上调。收到 HTTP 429 → 指数退避（0.5 s 起，翻倍，封顶 5 s，尊重 `Retry-After`）；**正在评估某单时**遇到退避/429 → 该单整体跳过（`skipped_fast_rate_limited`），**绝不回退到公共 RPC**；**一旦进入提交步骤**（`_submit`：tx 可能已发出）限速器改为"耐心"：等退避结束并重试（最多 5 次），不会把半发的单当"跳过"丢掉；耐心也失败则 `internal_error` fail-closed 停机。启动自检阶段同样耐心。
-- **已知风险（审查必看）**：Chainstack 是负载均衡，各后端 head 有 ±十几块抖动。最终闸门的 `eth_call(latest)` 可能落在落后的后端上，用旧状态验证——比公共 RPC 好但不是绝对；是否把闸门改成固定到"见过的最大 head"（落后的后端会报 `header not found` 而 fail-closed）需要审查时拍板。另：state-override 演练（无 `--executor-address`）要求 Chainstack 支持 `eth_call` 的第三个参数（state override），否则所有模拟会 `RPC_ERROR`。
+- 限速：进程内滑动窗口 `--fast-read-max-rps`（默认 **8**：Chainstack 账号约 25 RPS 且与 S5 共用，S5 自身限速 22）。超速的调用会睡到有名额（≤1 s）。**注意：限速会给多调用的单加延迟**（refuse/live 每单 8–10 次读，超出首个突发额度的部分每次要等约 1/rps s）。收到 HTTP 429 → 指数退避（0.5 s 起，翻倍，封顶 5 s，尊重 `Retry-After`）；**从评估到扣费（charge）之前的整个阶段**（含签名、submitter 的发送前读取）遇到退避/429 → 该单整体跳过（`skipped_fast_rate_limited`，此时还没扣费；live 下会释放预占），**绝不回退到公共 RPC**；**只有 tx 已发出之后的回执等待**（以及启动自检）限速器才改为"耐心"：等退避结束并重试（最多 5 次）；耐心也失败则 `internal_error` fail-closed 停机，tx 留在账本未决里。
+- **扣费前再复查余量（任何端点都生效）**：submitter 在 refuse/live 里签名之后、charge 之前还要读 head 和 nonce（可能被限速/重试拖慢）。runner 让 submitter 经一个守卫 transport 读取：读到的 head 计入"见过的最大 head"，并在 nonce 读完（charge 之前的最后一次读）后复查 `maxBlock - 最大 head ≥ --min-block-margin`（15）与 `deadline - 现在 ≥ --min-deadline-margin-s`（1.5 s），不够就跳过（`skipped_window_margin`，journal `stage=before_charge`，释放预占，不扣费）。
+- **输出清洗**：`main()` 打印的 stop_reason、致命异常等所有 stderr/stdout 输出都经过 `scrub_text`（已知 URL/key + 任意 `*.chainstack.com` URL → `REDACTED`）。
+- **负载均衡与闸门（已处理）**：Chainstack 各后端 head 有 ±十几块抖动，所以最终闸门的 `eth_call` 与 simulate 阶段那次参考调用**不再用 `latest`，而是钉在"见过的最大 head"（hex 块号）**。落后的后端会报 `header not found` / `unknown block`：换一次请求重试一次（负载均衡可能分到另一个后端）；仍失败则跳过该单（`skipped_gate_head_unavailable`，fail-closed）。N 上的模拟仍沿用 header-not-found 单次重试。另：state-override 演练（无 `--executor-address`）要求 Chainstack 支持 `eth_call` 的第三个参数（state override），否则所有模拟会 `RPC_ERROR`。
 - **启用前必须经过安全审查（硬要求）**：fast 端点会把 API key 交给一个新的网络出口，并把每笔单的读状态（含最终闸门）移到一个不同的、负载均衡的后端。审查清单：(1) `fast_read.py` 全文（URL 来源、host/路径校验、日志/异常/summary 中的 URL 清洗、transport 护栏）；(2) `live_runner.py` 里 `_setup_fast_read` / `_head` / `process_order` 包装（耐心/不耐心切换、`_in_submit`）；(3) 确认发送路径（`live_submitter.LIVE_ALLOWED_SEQUENCER_HOSTS` 与 sequencer transport）未被触碰；(4) 在 `refuse` 模式用真实端点完整演练一轮、核对 `fast_read.*` 计数与 `rpc.used` 一致、核对没有任何 key 出现在 `$OUT` 目录（`grep -r <key片段> $OUT`）；(5) 上述负载均衡闸门风险的取舍。**审查通过并由用户批准之前，不要在 `--mode live` 上启用。**
 
 示例（refuse 演练，URL 在 shadow 的 secrets 文件里，不在命令行）：
@@ -132,7 +134,7 @@ python3 -m tools.live.live_runner --mode refuse \
 ```bash
 python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir $OUT --tax-cache $TAX_CACHE \
   --limits-file $LIMITS --key-file $KEY --pool-whitelist $OUT.pools.json \
-  --queue-policy newest --fast-read-secrets-file ~/rh/secrets/shadow.env --fast-read-max-rps 6
+  --queue-policy newest --fast-read-secrets-file ~/rh/secrets/shadow.env --fast-read-max-rps 8
 ```
 
 ## 3. 部署（B3）——**先 dry-run，再由用户自己 `--send`**

@@ -43,6 +43,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import signal
 import sys
 import time
@@ -484,6 +485,7 @@ class SimOutcome:
     call_ms: float = 0.0
     estimate_ms: float = 0.0
     block: str = "latest"  # the eth_call/estimateGas block tag this outcome was produced at
+    head_unavailable: bool = False  # the pinned block was still "header not found" / "unknown block" after the one retry
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -533,6 +535,7 @@ class Metrics:
         self.rpc_errors = 0
         self.header_not_found_retries = 0
         self.skipped_fast_rate_limited = 0
+        self.skipped_gate_head_unavailable = 0
         self.skipped_superseded = 0  # queue-policy newest: orders overtaken by a newer one of the same poll batch (no RPC at all)
         self.dropped_stale_head_wait = 0  # of dropped_stale: the order aged out WHILE waiting for the head
         self.processed_detect_to_start_ms: List[float] = []  # detected_at -> start, only the orders that were actually processed
@@ -542,6 +545,57 @@ class Metrics:
 # ---------------------------------------------------------------------------
 # the runner
 # ---------------------------------------------------------------------------
+class PreChargeSkip(Exception):
+    """Raised by _PreChargeGuard: the signed window no longer leaves the minimum margin right before the charge."""
+
+    def __init__(self, detail: Dict[str, Any]) -> None:
+        super().__init__("window margin too small right before the charge")
+        self.detail = detail
+
+
+class _PreChargeGuard:
+    """Transport the SUBMITTER reads through (refuse / live). It forwards to the runner's budgeted transport and, while armed
+    (only during submit()), (1) feeds every eth_blockNumber answer into the runner's highest-head-seen, and (2) after the
+    nonce read -- the last read before the submitter charges and sends -- re-checks the block margin (maxBlock - highest
+    head >= --min-block-margin) and the deadline margin (>= --min-deadline-margin-s): too little left -> PreChargeSkip,
+    raised strictly before the charge, so the order is skipped for free. The reads of submit() can take a while (rate
+    limit slots, retries); this closes the gap between the runner's own margin check and the charge."""
+
+    def __init__(self, inner: Any, runner: "LiveRunner") -> None:
+        self.inner = inner
+        self.runner = runner
+        self._limits: Optional[Tuple[int, float]] = None
+
+    def arm(self, max_block: int, deadline: float) -> None:
+        self._limits = (max_block, deadline)
+
+    def disarm(self) -> None:
+        self._limits = None
+
+    def post(self, payload: Dict[str, Any]) -> Any:
+        res = self.inner.post(payload)
+        if self._limits is None:
+            return res
+        method = payload.get("method")
+        if method == "eth_blockNumber" and isinstance(res.body, dict) and isinstance(res.body.get("result"), str):
+            try:
+                self.runner._note_head(int(res.body["result"], 16))
+            except ValueError:
+                pass
+        elif method == "eth_getTransactionCount":
+            r = self.runner
+            max_block, deadline = self._limits
+            block_margin = max_block - r._max_head
+            deadline_margin = deadline - r.clock.utc_epoch()
+            if block_margin < r.cfg.min_block_margin or deadline_margin < r.cfg.min_deadline_margin_s:
+                raise PreChargeSkip({"block_margin": block_margin, "deadline_margin_s": round(deadline_margin, 3),
+                                     "min_block_margin": r.cfg.min_block_margin, "min_deadline_margin_s": r.cfg.min_deadline_margin_s})
+        return res
+
+    def close(self) -> None:
+        pass
+
+
 class LiveRunner:
     def __init__(
         self,
@@ -568,7 +622,7 @@ class LiveRunner:
         self._seen_ids: set = set()
         self._head_wait_expired = False
         self._max_head = 0
-        self._in_submit = False
+        self._awaiting_receipt = False
         self._redact_secrets: List[str] = []  # fast endpoint URL + its key: scrubbed from every file the runner writes
         self._nonce: Optional[int] = None
         self._gas_price_cache: Optional[Tuple[float, int]] = None
@@ -683,10 +737,12 @@ class LiveRunner:
     def _head(self) -> int:
         """The head every freshness-critical decision uses: the HIGHEST head ever seen (a load-balanced endpoint may answer
         a lower block than the previous read; the chain never goes backwards, so the max is the true lower bound)."""
-        h = self.chain.block_number()
+        self._note_head(self.chain.block_number())
+        return self._max_head
+
+    def _note_head(self, h: int) -> None:
         if h > self._max_head:
             self._max_head = h
-        return self._max_head
 
     def _load_pins(self) -> BuildPins:
         try:
@@ -731,7 +787,8 @@ class LiveRunner:
         if cfg.mode == "live" and cfg.first_run:
             self._check_first_run_marker(executor)  # before the submitter creates any state file
         # the submitter reads through the SAME budgeted transport (dry_sign: no reads at all, see submit())
-        read_t = self.budget if cfg.mode in ("refuse", "live") else None
+        self._pre_charge = _PreChargeGuard(self.budget, self)  # the submitter's reads go through it (see _PreChargeGuard)
+        read_t = self._pre_charge if cfg.mode in ("refuse", "live") else None
         try:
             self.submitter = self._make_adapter(read_t, send_transport, cfg)
         except adapter.AdapterConfigError as exc:
@@ -1186,24 +1243,25 @@ class LiveRunner:
 
     # ---- one order ----
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
-        """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT while the order is
-        being evaluated: a call that is rate limited / backed off skips the whole order (skipped_fast_rate_limited, no
-        fallback to the public RPC). From the submit step on it is patient again (see _process_order)."""
+        """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
+        up to the charge (evaluation, signing, the submitter's pre-charge reads): a call that is rate limited / backed off
+        skips the whole order (skipped_fast_rate_limited; nothing is charged yet, no fallback to the public RPC). It is
+        patient only while a SENT tx's receipt is awaited (see _await_receipt) and at startup."""
         lim = self.fast_limiter
         if lim is None:
             return self._process_order(order, observed_mono, backlog)
         lim.patient = False
-        self._in_submit = False
+        self._awaiting_receipt = False
         try:
             self._process_order(order, observed_mono, backlog)
         except fast_read.FastRateLimited:
-            if self._in_submit:
-                raise  # a send may be half done: never "skip" it -- the run() handler stops fail-closed
+            if self._awaiting_receipt:
+                raise  # the tx is out: never "skip" the order -- the run() handler stops fail-closed
             self.m.skipped_fast_rate_limited += 1
             self._journal(order_id_for(order), "skipped_fast_rate_limited")
         finally:
             lim.patient = True
-            self._in_submit = False
+            self._awaiting_receipt = False
 
     def _process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         m = self.m
@@ -1369,10 +1427,16 @@ class LiveRunner:
             sim_q = sim = self._simulate(pr.calldata, hex(quote_block))
             m.sim_classes_quote_block[sim_q.cls] += 1
             if cfg.also_latest:
-                sim_l = self._simulate(pr.calldata, "latest", estimate=False)
+                sim_l = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+                if sim_l.head_unavailable:
+                    self._skip_gate_head_unavailable(oid, sim_l, "reference_call")
+                    return
                 m.sim_classes_latest[sim_l.cls] += 1
         else:  # no quote block on the order (rehearsal modes only): the best available state is `latest`
-            sim_l = sim = self._simulate(pr.calldata, "latest")
+            sim_l = sim = self._simulate(pr.calldata, hex(self._max_head))
+            if sim.head_unavailable:
+                self._skip_gate_head_unavailable(oid, sim, "reference_call")
+                return
             m.sim_classes_latest[sim_l.cls] += 1
         m.sim_classes[sim.cls] += 1
         if sim.gas_estimate is not None:
@@ -1428,7 +1492,10 @@ class LiveRunner:
             assert plan is not None
             gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
             # 3. gate: the FINAL calldata must still be profitable on `latest` (a dead opportunity would only burn gas)
-            gate = self._simulate(pr.calldata, "latest", estimate=False)
+            gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`
+            if gate.head_unavailable:
+                self._skip_gate_head_unavailable(oid, gate, "latest_gate")
+                return
             m.latest_gate_classes[gate.cls] += 1
             if gate.cls != OK_PROFIT:
                 m.skipped_dead_at_latest += 1
@@ -1453,19 +1520,27 @@ class LiveRunner:
                               min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
                 return
         m.would_send += 1
-        self._in_submit = True  # from here a rate-limited read must not abandon the order: the limiter turns patient
-        if self.fast_limiter is not None:
-            self.fast_limiter.patient = True
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
 
     # ---- simulation ----
+    @staticmethod
+    def _is_head_unavailable(ex: Exception) -> bool:
+        msg = str(ex).lower()
+        return getattr(ex, "kind", "rpc") == "rpc" and ("header not found" in msg or "unknown block" in msg)
+
+    def _skip_gate_head_unavailable(self, oid: str, out: SimOutcome, stage: str) -> None:
+        """Fail closed: the block the reference / final call is pinned to (the highest head seen) is not served by the
+        backend that answered, twice in a row. The order is skipped, never simulated on an older state."""
+        self.m.skipped_gate_head_unavailable += 1
+        self._journal(oid, "skipped_gate_head_unavailable", stage=stage, block=out.block, reason=out.reason[:160])
+
     def _at_block(self, fn: Any, block: str) -> Any:
         """Run a state read pinned to the explicit block `block`. A load-balanced endpoint may not have block N yet
         ("header not found"): retry ONCE after one head-poll interval (R20-LIVE-SPEED). `latest` is never retried."""
         try:
             return fn()
         except ls.RpcError as ex:
-            if block == "latest" or getattr(ex, "kind", "rpc") != "rpc" or "header not found" not in str(ex).lower():
+            if block == "latest" or not self._is_head_unavailable(ex):
                 raise
             self.m.header_not_found_retries += 1
             self.clock.sleep(self.cfg.head_poll_ms / 1000.0)
@@ -1482,7 +1557,8 @@ class LiveRunner:
             cls, reason = classify_sim_error(ex)
             if cls == RPC_ERROR:
                 self.m.rpc_errors += 1
-            return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0, block=block)
+            return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0, block=block,
+                              head_unavailable=block != "latest" and self._is_head_unavailable(ex))
         call_ms = (self.clock.monotonic() - t0) * 1000.0
         out = SimOutcome(OK_PROFIT, "eth_call succeeded: balanceAfter >= balanceBefore + minProfit", call_ms=call_ms, block=block)
         if not estimate:
@@ -1558,12 +1634,32 @@ class LiveRunner:
         options = None
         if live and cfg.conditional_ttl_s:
             options = {"timestampMax": int(self.clock.utc_epoch()) + int(cfg.conditional_ttl_s)}
-        out = self.submitter.submit(
-            pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
-            gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
-            min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)
-            options=options,
-        )
+        guard = getattr(self, "_pre_charge", None)
+        if guard is not None:
+            guard.arm(int(pr.plan.max_block_number), float(pr.plan.deadline))
+        try:
+            out = self.submitter.submit(
+                pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
+                gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
+                min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)
+                options=options,
+            )
+        except (fast_read.FastRateLimited, PreChargeSkip) as exc:
+            # raised by a READ inside submit(), i.e. strictly before the charge: nothing is reserved at the submitter, nothing
+            # is signed-and-sent. Anything that left an in-flight record or a halt is NOT a free skip: re-raise (fail closed).
+            if self.submitter.in_flight is not None or self.submitter.halted:
+                raise
+            if isinstance(exc, PreChargeSkip):
+                m.skipped_window_margin += 1
+                self._journal(oid, "skipped_window_margin", stage="before_charge", **exc.detail)
+            else:
+                m.skipped_fast_rate_limited += 1
+                self._journal(oid, "skipped_fast_rate_limited", stage="before_charge")
+            self._release_pre(oid)
+            return
+        finally:
+            if guard is not None:
+                guard.disarm()
         if out.kind == adapter.SIGN_REFUSED or out.kind == adapter.SEND_REFUSED:
             if out.kind == adapter.SIGN_REFUSED:
                 m.rej_other["sign_refused"] += 1
@@ -1637,6 +1733,9 @@ class LiveRunner:
 
     def _await_receipt(self, oid: str, tx_hash: str, eth_usd: float) -> None:
         assert self.submitter is not None and self.ledger is not None
+        self._awaiting_receipt = True  # the tx is out: a rate-limited read must not abandon the order -> the limiter turns patient
+        if self.fast_limiter is not None:
+            self.fast_limiter.patient = True
         deadline = self.clock.monotonic() + self.cfg.receipt_timeout_s
         while True:
             if self._stop:
@@ -1690,6 +1789,7 @@ class LiveRunner:
                 "skipped_window_margin": m.skipped_window_margin,
                 "skipped_superseded": m.skipped_superseded,
                 "skipped_fast_rate_limited": m.skipped_fast_rate_limited,
+                "skipped_gate_head_unavailable": m.skipped_gate_head_unavailable,
             },
             "window_margin": {
                 # measured at signing time in dry_sign / refuse / live: what maxBlock / deadline really leave
@@ -1900,7 +2000,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--fast-read-host", default=None, metavar="HOST",
                    help="optional: the loaded fast URL's host must EQUAL this (it must end with a Chainstack domain either way)")
     p.add_argument("--fast-read-max-rps", type=float, default=fast_read.DEFAULT_MAX_RPS,
-                   help="process-local rate limit on the fast endpoint (default 6; the account is shared with the shadow, free tier ~25 RPS)")
+                   help="process-local rate limit on the fast endpoint (default 8; the Chainstack account is shared with the shadow, ~25 RPS in total, the shadow limits itself to 22)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
     return p
@@ -1940,16 +2040,37 @@ def install_signal_handlers(runner: LiveRunner) -> None:
         runner.submitter.install_signal_handlers(lambda name: runner.request_stop(f"signal:{name}"))
 
 
+_URL_RE = re.compile(r"https?://[^\s'\"<>]+")
+
+
+def scrub_text(text: str, secrets: Any = ()) -> str:
+    """Everything the process prints goes through this: known secrets (the fast URL and its key) and ANY URL on a Chainstack
+    host become REDACTED, whatever produced the text (a message, an exception, a stop reason)."""
+    for sec in secrets:
+        if sec and sec in text:
+            text = text.replace(sec, fast_read.REDACTED)
+
+    def _url(mo: Any) -> str:
+        host = (urlparse(mo.group(0)).hostname or "").lower()
+        return mo.group(0) if not host.endswith(".chainstack.com") else fast_read.redacted_display(host)
+
+    return _URL_RE.sub(_url, text)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
     try:
         runner = LiveRunner(config_from_args(args))
     except ConfigError as exc:
-        print(f"[live_runner] config error: {exc}", file=sys.stderr)
+        print(scrub_text(f"[live_runner] config error: {exc}"), file=sys.stderr)
         return EXIT_CONFIG
     install_signal_handlers(runner)
-    code = runner.run()
-    print(f"[live_runner] exit {code}: {runner.stop_reason}; summary at {runner.out_dir / 'runner_summary.json'}")
+    try:
+        code = runner.run()
+    except Exception as exc:  # noqa: BLE001 -- nothing escapes as a raw traceback: it could carry the fast URL
+        print(runner._scrub(scrub_text(f"[live_runner] fatal {type(exc).__name__}: {exc}")), file=sys.stderr)
+        return EXIT_FAULT
+    print(runner._scrub(scrub_text(f"[live_runner] exit {code}: {runner.stop_reason}; summary at {runner.out_dir / 'runner_summary.json'}")))
     return code
 
 

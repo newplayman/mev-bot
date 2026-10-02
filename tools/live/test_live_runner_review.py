@@ -41,14 +41,14 @@ def spy_submit(r):
 
 
 def advance_on_latest_call(env, node, nth, seconds):
-    """Advances the simulated clock during the nth eth_call on `latest` (1 = the informational one, 2 = the pre-send gate)."""
+    """Advances the simulated clock during the nth head-pinned eth_call (1 = the informational one, 2 = the pre-send gate;
+    the call at the quote block N, which always comes first, is not counted)."""
     st = {"n": 0}
 
     def hook(tx, blk):
-        if blk == "latest":
-            st["n"] += 1
-            if st["n"] == nth:
-                env.clock.advance(seconds)
+        st["n"] += 1
+        if st["n"] == nth + 1:
+            env.clock.advance(seconds)
         return None
 
     node.call_hook = hook

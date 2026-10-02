@@ -17,12 +17,12 @@ Rules (every one of them is covered by a test and by a mutation experiment):
   * only read methods: calls still go through ``live_submitter.Reader`` (read-method allow-list) and the ONE
     ``BudgetedTransport`` (every fast call counts in the RPC budget); same session guard rails as the public path
     (``trust_env = False``, redirects never followed -- it uses ``HttpTransport``'s session factory);
-  * a process-local rate limit (``--fast-read-max-rps``, default 6: the Chainstack free tier is ~25 RPS and the account
-    is shared with the shadow; a sliding 1 s window, a call over the rate sleeps for its slot) and HTTP 429 back-off. A
-    call that hits a 429 back-off while an order is being evaluated raises ``FastRateLimited``: the runner skips the
-    order (``skipped_fast_rate_limited``) -- it NEVER falls back to the public RPC. From the submit step on (the tx may
-    already be on its way) the limiter is patient instead: it waits out the back-off and retries rather than abandoning
-    a half-finished send;
+  * a process-local rate limit (``--fast-read-max-rps``, default 8: the Chainstack account is shared with the shadow, ~25 RPS
+    in total, the shadow limits itself to 22; a sliding 1 s window, a call over the rate sleeps for its slot) and HTTP
+    429 back-off. A call that hits a 429 back-off raises ``FastRateLimited``: for the whole order up to the charge
+    (evaluation, signing, the submitter's pre-charge reads) the runner skips the order (``skipped_fast_rate_limited``;
+    nothing is charged yet) -- it NEVER falls back to the public RPC. Only while the receipt of an already SENT tx is
+    awaited (and at startup) the limiter is patient instead: it waits out the back-off and retries;
   * this module has NOTHING to do with the send path: the broadcast endpoint stays the sequencer allow-list in
     ``live_submitter`` (untouched).
 
@@ -47,11 +47,10 @@ from tools.live.live_submitter import TransportResult  # noqa: E402
 
 FAST_CHANNEL = "fast"
 REDACTED = "REDACTED"
-DEFAULT_MAX_RPS = 6.0
-# The repo documents no real RH endpoint host (only "Chainstack ... free tier ~25 RPS"); these are the domains Chainstack
-# serves its node endpoints from (dedicated/global *.p2pify.com, shared *.core.chainstack.com). The loaded URL's host
-# must end with one of them AND have at least one more label in front. VERIFY against the real endpoint before enabling.
-CHAINSTACK_HOST_SUFFIXES = (".core.chainstack.com", ".chainstack.com", ".p2pify.com")
+DEFAULT_MAX_RPS = 8.0
+# The real RH Chainstack endpoint host ends with .core.chainstack.com (confirmed by the coordinator): the loaded URL's host
+# must end with it AND have at least one more label in front. Nothing wider (no .chainstack.com, no .p2pify.com).
+CHAINSTACK_HOST_SUFFIXES = (".core.chainstack.com",)
 BACKOFF_BASE_S = 0.5
 BACKOFF_CAP_S = 5.0
 PATIENT_MAX_ATTEMPTS = 5
