@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 
 from tools.shadow.amm_state import (
     PoolStateStore,
+    V2_SWAP_TOPIC,
     V2_SYNC_TOPIC,
     V3_SWAP_TOPICS,
     V4_SWAP_TOPIC,
@@ -217,3 +218,113 @@ def test_exact_duplicate_log_is_treated_as_stale_not_reapplied():
     assert state is None
     assert store.skipped_stale_out_of_order == 1
     assert store.states[V2_POOL].update_count == 1
+
+
+def _v2_swap_log(
+    amount0_in: int, amount1_in: int, amount0_out: int, amount1_out: int,
+    block_number: int = 100, log_index: int = 1, tx_hash: str = "0x" + "11" * 32,
+):
+    data = (
+        amount0_in.to_bytes(32, "big").hex()
+        + amount1_in.to_bytes(32, "big").hex()
+        + amount0_out.to_bytes(32, "big").hex()
+        + amount1_out.to_bytes(32, "big").hex()
+    )
+    return {
+        "address": V2_POOL,
+        "topics": [V2_SWAP_TOPIC, "0x" + "aa" * 32, "0x" + "bb" * 32],
+        "data": "0x" + data,
+        "blockNumber": hex(block_number),
+        "transactionHash": tx_hash,
+        "logIndex": hex(log_index),
+    }
+
+
+def test_v2_swap_inherits_reserves_from_sync():
+    store = PoolStateStore(_watchlist())
+    sync_log = _v2_sync_log_with_index(
+        reserve0=1000 * 10**18, reserve1=4000 * 10**18, block_number=100, log_index=0
+    )
+    sync_state = store.update_from_log(sync_log, received_monotonic_ns=1)
+    assert sync_state is not None
+    assert sync_state.reserve0 == 1000 * 10**18
+    assert sync_state.reserve1 == 4000 * 10**18
+
+    # Swap 1 in same tx, log_index=1
+    swap_log1 = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=100, log_index=1,
+    )
+    swap_state1 = store.update_from_log(swap_log1, received_monotonic_ns=2)
+    assert swap_state1 is not None
+    assert swap_state1.venue == "v2"
+    assert store.states[V2_POOL].reserve0 == 1000 * 10**18
+    assert store.states[V2_POOL].reserve1 == 4000 * 10**18
+
+    # Swap 2 consecutive in same block, log_index=2
+    swap_log2 = _v2_swap_log(
+        amount0_in=5 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=19 * 10**18,
+        block_number=100, log_index=2,
+    )
+    swap_state2 = store.update_from_log(swap_log2, received_monotonic_ns=3)
+    assert swap_state2 is not None
+    assert store.states[V2_POOL].reserve0 == 1000 * 10**18
+    assert store.states[V2_POOL].reserve1 == 4000 * 10**18
+
+    # Subsequent Sync in same block, log_index=3 overwrites reserves
+    sync_log2 = _v2_sync_log_with_index(
+        reserve0=1015 * 10**18, reserve1=3942 * 10**18, block_number=100, log_index=3
+    )
+    sync_state2 = store.update_from_log(sync_log2, received_monotonic_ns=4)
+    assert sync_state2 is not None
+    assert sync_state2.reserve0 == 1015 * 10**18
+    assert sync_state2.reserve1 == 3942 * 10**18
+    assert store.states[V2_POOL].reserve0 == 1015 * 10**18
+    assert store.states[V2_POOL].reserve1 == 3942 * 10**18
+
+
+def test_v2_swap_without_prior_sync_reserves_are_none():
+    store = PoolStateStore(_watchlist())
+    swap_log = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=100, log_index=1,
+    )
+    swap_state = store.update_from_log(swap_log, received_monotonic_ns=1)
+    assert swap_state is not None
+    assert swap_state.venue == "v2"
+    assert swap_state.reserve0 is None
+    assert swap_state.reserve1 is None
+
+
+def test_v3_partial_field_inheritance_on_truncated_log():
+    store = PoolStateStore(_watchlist())
+    sqrt_p = 2 * (2**96)
+    log1 = _v3_swap_log(sqrt_price_x96=sqrt_p, block_number=100)
+    log1["logIndex"] = "0x1"
+    state1 = store.update_from_log(log1, received_monotonic_ns=1)
+    assert state1.sqrt_price_x96 == sqrt_p
+    assert state1.liquidity == 10**18
+    assert state1.tick == 0
+
+    # Truncated V3 log (length 192 bytes = 384 hex chars: missing tick at bytes [128:160] / data[256:320])
+    # price is at data[128:192] hex
+    data = (0).to_bytes(32, "big") + (0).to_bytes(32, "big") + (3 * 2**96).to_bytes(32, "big") + (2 * 10**18).to_bytes(32, "big")
+    log2 = {
+        "address": V3_POOL,
+        "topics": [V3_SWAP_TOPICS[0]],
+        "data": "0x" + data.hex(),  # length 256 hex chars -> len(data_hex) = 256, tick omitted
+        "blockNumber": hex(100),
+        "transactionHash": "0x" + "22" * 32,
+        "logIndex": "0x2",
+    }
+    state2 = store.update_from_log(log2, received_monotonic_ns=2)
+    assert state2 is not None
+    assert state2.sqrt_price_x96 == 3 * 2**96
+    assert state2.liquidity == 2 * 10**18
+    # Tick inherited from state1
+    assert state2.tick == 0
+
+

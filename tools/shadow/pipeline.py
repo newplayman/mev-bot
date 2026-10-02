@@ -714,6 +714,8 @@ class PipelineConfig:
     # accounting and is_valid_sample are untouched. Only meaningful with
     # async_quoting=True.
     quote_scheduler: str = "fifo"
+    # R20-ENGPREP: immediate wakeup of event loop when quote worker enqueues result ("off" | "on")
+    quote_result_wakeup: str = "off"
     # R20-QSCHED: any signal dropped as stale / queue_full / coalesced whose
     # gap_bps >= dropped_big_signal_bps is counted (by reason) and, when
     # dropped_big_signals_path is set, sampled into that JSONL (at most one
@@ -1930,6 +1932,69 @@ class SignalPipeline:
                 t.start()
                 self._side_workers.append(t)
 
+        # R20-ENGPREP: immediate wakeup of event loop when quote worker enqueues result
+        self._event_loop: Optional[Any] = None
+        self._wakeup_lock = threading.Lock()
+        self._wakeup_pending = False
+        self._quote_result_pickup_ms_samples: List[float] = []
+
+    def set_event_loop(self, loop: Optional[Any]) -> None:
+        """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
+        self._event_loop = loop
+
+    def _schedule_quote_result_wakeup(self) -> None:
+        """R20-ENGPREP: called by quote worker thread after putting a result into self._quote_results.
+        Wakes up the event loop thread to run pump_quote_results() immediately. Coalesces pending wakeups."""
+        if self.config.quote_result_wakeup != "on":
+            return
+        loop = self._event_loop
+        if loop is None:
+            return
+        try:
+            if loop.is_closed():
+                return
+            with self._wakeup_lock:
+                if self._wakeup_pending:
+                    return
+                self._wakeup_pending = True
+            try:
+                loop.call_soon_threadsafe(self._on_wakeup_pump)
+            except RuntimeError:
+                with self._wakeup_lock:
+                    self._wakeup_pending = False
+        except Exception:
+            pass
+
+    def _on_wakeup_pump(self) -> None:
+        """R20-ENGPREP: executed on the event loop thread to immediately drain quote results."""
+        with self._wakeup_lock:
+            self._wakeup_pending = False
+        try:
+            self.pump_quote_results()
+            self.pump_side_http_results()
+            self.ru_meter.maybe_flush()
+            self._maybe_write_stats_snapshot()
+        except Exception:
+            logger.exception("Error in quote result wakeup pump")
+
+    def quote_result_pickup_summary(self) -> Dict[str, Any]:
+        """R20-ENGPREP: p50/p90/p99/max/n of quote result pickup latency (enqueued -> pumped)."""
+        samples = self._quote_result_pickup_ms_samples
+        n = len(samples)
+        if n == 0:
+            return {"p50": None, "p90": None, "p99": None, "max": None, "n": 0}
+        s = sorted(samples)
+        def _pct(p: float) -> float:
+            k = max(0, min(n - 1, int(-(-p * n // 100)) - 1))
+            return round(float(s[k]), 4)
+        return {
+            "p50": _pct(50.0),
+            "p90": _pct(90.0),
+            "p99": _pct(99.0),
+            "max": round(float(s[-1]), 4),
+            "n": n,
+        }
+
     def set_summary_provider(self, name: str, fn: Callable[[], Any]) -> None:
         """R20-LOOPSTALL: attaches an extra top-level key to stats_summary()
         (therefore to stats snapshots and run_summary.json). A provider that
@@ -2062,6 +2127,10 @@ class SignalPipeline:
                 summary[name] = fn()
             except Exception:  # diagnostics only -- never break a snapshot/summary
                 pass
+        if "quote_result_pickup_ms" not in summary and (
+            self.config.quote_result_wakeup == "on" or "quote_result_pickup_ms" in self._summary_providers
+        ):
+            summary["quote_result_pickup_ms"] = self.quote_result_pickup_summary()
         return summary
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
@@ -4157,7 +4226,9 @@ class SignalPipeline:
             lag_raw_dequeue = (feed_head_now - job.signal.block_number) if feed_head_now is not None else None
             lag_at_dequeue = None if lag_raw_dequeue is None else max(0, lag_raw_dequeue)
             if lag_at_dequeue is not None and lag_at_dequeue > self.config.max_quote_lag_blocks:
-                self._quote_results.put(("STALE", job, lag_at_dequeue))
+                enqueued_m = time.monotonic()
+                self._quote_results.put(("STALE", job, lag_at_dequeue, enqueued_m))
+                self._schedule_quote_result_wakeup()
                 continue
             job.quote_started_at_utc = time.time()
             if self._obs_s8:
@@ -4175,7 +4246,9 @@ class SignalPipeline:
                 quote = QuoteResult(ok=False, reason=f"ETH_CALL_FAILED:QUOTE_WORKER_EXCEPTION_{type(e).__name__}")
             if self._obs_s8:
                 job.rate_limit_wait_ms = self._rl_wait_read()  # R20-S8: set before the hand-off below
-            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue))
+            enqueued_m = time.monotonic()
+            self._quote_results.put(("QUOTED", job, quote, lag_at_dequeue, lag_raw_dequeue, enqueued_m))
+            self._schedule_quote_result_wakeup()
 
     def _rl_wait_reset(self) -> None:
         """R20-S8: zero this thread's accumulated rate-limiter wait (no-op for clients without a limiter)."""
@@ -4616,20 +4689,32 @@ class SignalPipeline:
         self.pump_bootstrap_results()
         if self._quote_results is None:
             return orders
+        now_m = time.monotonic()
         while True:
             try:
                 item = self._quote_results.get_nowait()
             except queue.Empty:
                 break
+            enqueued_m = None
             if item[0] == "STALE":
-                _, job, lag_at_dequeue = item
+                if len(item) >= 4:
+                    _, job, lag_at_dequeue, enqueued_m = item[:4]
+                else:
+                    _, job, lag_at_dequeue = item[:3]
+                if enqueued_m is not None:
+                    self._quote_result_pickup_ms_samples.append(max(0.0, (now_m - enqueued_m) * 1000.0))
                 self._prescreen_pass_stale(job)  # R20-LPON-FIX2 (no-op outside on mode)
                 self._count_stale_drop(
                     job.signal, job.meta_cheap, job.meta_expensive, job.lag_blocks_at_signal, lag_at_dequeue,
                     job.record_extra.get("ru_degrade_level_at_detection", 0),
                 )
                 continue
-            _, job, quote, lag_at_dequeue, lag_raw_dequeue = item
+            if len(item) >= 6:
+                _, job, quote, lag_at_dequeue, lag_raw_dequeue, enqueued_m = item[:6]
+            else:
+                _, job, quote, lag_at_dequeue, lag_raw_dequeue = item[:5]
+            if enqueued_m is not None:
+                self._quote_result_pickup_ms_samples.append(max(0.0, (now_m - enqueued_m) * 1000.0))
             if job.enqueued_at_utc is not None and job.dequeued_at_utc is not None:
                 # R20-QSCHED: observation-only; both scheduler modes.
                 job.record_extra["quote_queue_wait_ms"] = max(0.0, (job.dequeued_at_utc - job.enqueued_at_utc) * 1000.0)

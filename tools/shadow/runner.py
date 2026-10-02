@@ -392,6 +392,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "the lowest-priority task instead of rejecting the new one (counted in "
                          "signals_dropped_queue_full + queue_evicted_low_priority). Quoting itself "
                          "(eth_call) and RU accounting are unchanged. Needs async quoting.")
+    p.add_argument("--quote-result-wakeup", choices=["off", "on"], default="off",
+                    help="R20-ENGPREP: immediate wakeup of event loop when quote worker produces a result. "
+                         "Default 'off'. When 'on', loop.call_soon_threadsafe triggers pump_quote_results.")
     p.add_argument("--dropped-big-signal-bps", type=float, default=50.0,
                     help="R20-QSCHED: a signal dropped as stale/queue_full/coalesced with gap_bps >= "
                          "this is counted by reason in run_summary stats (dropped_big_signals_by_reason) "
@@ -681,6 +684,7 @@ def main() -> None:
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
+        quote_result_wakeup=args.quote_result_wakeup,
         dropped_big_signal_bps=args.dropped_big_signal_bps,
         dropped_big_signals_path=args.out.parent / "dropped_big_signals.jsonl",
         # R20-LOOPSTALL: tx-sender lookup + eth_gasPrice refresh off the event loop
@@ -784,6 +788,7 @@ def main() -> None:
         v4_pool_manager_address=None,
         topics=topics_v2v3, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
         ru_meter=pipeline.ru_meter, extra_filters=v4_filters,
+        pipeline=pipeline,
     )
     # Q1 re-verify fix: wires the small, explicit health interface
     # (FeedController.health() via WsFeedRunner.health()) into the
@@ -798,6 +803,8 @@ def main() -> None:
     # stats, surfaced in every stats snapshot and run_summary.json.
     loop_lag_probe = LoopLagProbe()
     pipeline.set_summary_provider("event_loop_lag", loop_lag_probe.summary)
+    # R20-ENGPREP: quote result pickup latency (enqueued -> pumped) provider
+    pipeline.set_summary_provider("quote_result_pickup_ms", pipeline.quote_result_pickup_summary)
     # R20-KEEPALIVE: per-thread new/reused/retry connection counters (run_summary + every stats snapshot).
     if callable(getattr(http_client, "stats", None)):
         pipeline.set_summary_provider("rpc_http_conn", http_client.stats)
@@ -908,6 +915,8 @@ def main() -> None:
         stop_event = asyncio.Event()
         shutdown_state["loop"] = loop
         shutdown_state["stop_event"] = stop_event
+        # R20-ENGPREP: wire event loop to pipeline for immediate quote result wakeup
+        pipeline.set_event_loop(loop)
         if shutdown_state["signal_count"] > 0:
             # A signal arrived in the tiny window between process start and
             # this coroutine actually running -- honor it immediately rather
@@ -1030,6 +1039,8 @@ def main() -> None:
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]
+            # R20-ENGPREP: quote result immediate wakeup setting
+            run_summary["quote_result_wakeup"] = args.quote_result_wakeup
             # R20 fix, take 2 (adversarial review of PR #81): the FIRST version of
             # this fix guarded this write with `if not watchdog_fired.is_set():` --
             # that is itself racy and WRONG: watchdog_fired only means "the

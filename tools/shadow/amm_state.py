@@ -276,6 +276,13 @@ class PoolStateStore:
             if len(data_hex) >= 128:
                 state.reserve0 = int(data_hex[0:64], 16)
                 state.reserve1 = int(data_hex[64:128], 16)
+            elif prev is not None:
+                state.reserve0 = prev.reserve0
+                state.reserve1 = prev.reserve1
+        elif venue_kind == "v2_swap":
+            if prev is not None:
+                state.reserve0 = prev.reserve0
+                state.reserve1 = prev.reserve1
         elif venue_kind == "v3":
             data_hex = (log.get("data") or "")[2:]
             # Swap(address,address,int256,int256,uint160,uint128,int24):
@@ -292,14 +299,20 @@ class PoolStateStore:
             # eth_call -- see quote_leg_v3_v4's `tick is None` check.
             if len(data_hex) >= 192:
                 state.sqrt_price_x96 = int(data_hex[128:192], 16)
+            elif prev is not None:
+                state.sqrt_price_x96 = prev.sqrt_price_x96
             if len(data_hex) >= 256:
                 state.liquidity = int(data_hex[192:256], 16)
+            elif prev is not None:
+                state.liquidity = prev.liquidity
             if len(data_hex) >= 320:
                 state.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
+            elif prev is not None:
+                state.tick = prev.tick
         elif venue_kind == "v4":
-            state.sqrt_price_x96 = v4dec["sqrtPriceX96"]
-            state.liquidity = v4dec["liquidity"]
-            state.tick = v4dec["tick"]
+            state.sqrt_price_x96 = v4dec.get("sqrtPriceX96") if v4dec.get("sqrtPriceX96") is not None else (prev.sqrt_price_x96 if prev else None)
+            state.liquidity = v4dec.get("liquidity") if v4dec.get("liquidity") is not None else (prev.liquidity if prev else None)
+            state.tick = v4dec.get("tick") if v4dec.get("tick") is not None else (prev.tick if prev else None)
             # R20-LQFIX: keep the Swap event's actual swapFee (previously discarded).
             # PoolManager emits Swap with the SWAPPER's deltas (negative = swapper pays),
             # so amount0 < 0 <=> zeroForOne (exact-in and exact-out alike).

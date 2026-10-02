@@ -397,6 +397,7 @@ class WsFeedRunner:
         on_new_head: Optional[Callable[[int, int], None]] = None,
         ru_meter: Optional[Any] = None,
         extra_filters: Optional[Sequence[Dict[str, Any]]] = None,
+        pipeline: Optional[Any] = None,
     ) -> None:
         self.ws_url = ws_url
         self.http_client = http_client
@@ -429,6 +430,8 @@ class WsFeedRunner:
         # runner makes, so a run's ru_meter.jsonl reflects the WS layer's own
         # RU spend too, not just the pipeline's eth_call/eth_getTransactionByHash.
         self.ru_meter = ru_meter
+        # R20-ENGPREP: optional pipeline reference for injecting asyncio event loop
+        self.pipeline = pipeline
         # R18-C3 (H3): the previously-swallowed `except Exception:` around
         # the receive loop is now logged and counted by exception TYPE.
         self.exceptions_by_type: Dict[str, int] = {}
@@ -641,6 +644,12 @@ class WsFeedRunner:
         never requires the dependency to be installed.
         """
         import websockets  # noqa: local import by design, see class docstring
+
+        if self.pipeline is not None and hasattr(self.pipeline, "set_event_loop"):
+            try:
+                self.pipeline.set_event_loop(asyncio.get_running_loop())
+            except Exception:
+                pass
 
         start = time.monotonic()
 
