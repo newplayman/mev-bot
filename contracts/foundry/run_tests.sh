@@ -12,4 +12,12 @@ case "$SHA" in
   *) echo "solc sha256 $SHA is not an official 0.8.26 digest" >&2; exit 2;;
 esac
 export FOUNDRY_SOLC="$SOLC"
-exec forge test "$@"
+
+if [ $# -gt 0 ]; then
+  exec forge test "$@"
+else
+  echo "=== Step 1/2: Standard Unit & Invariant Test Suite ==="
+  forge test --no-match-contract "(GasReal|GasBurn)"
+  echo "=== Step 2/2: Gas Benchmark & Burn Test Suite (--isolate / profile.gas) ==="
+  FOUNDRY_PROFILE=gas forge test --match-contract "(GasReal|GasBurn)"
+fi

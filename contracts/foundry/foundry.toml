@@ -28,3 +28,6 @@ seed = "0x4172624578656356"
 runs = 256
 depth = 60
 fail_on_revert = false
+
+[profile.gas]
+isolate = true

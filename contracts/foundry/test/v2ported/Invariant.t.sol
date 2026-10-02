@@ -51,8 +51,9 @@ contract V2PortedInvariantTest is StdInvariant, V2PortedScnBase {
     function h_attack(uint8 actorSeed, uint8 which, bytes memory args, uint96 ethIn) external {
         address[6] memory actors = [attacker, a2, MORPHO, PM, WETH, poolActor];
         address actor = actors[actorSeed % 6];
-        bytes4[16] memory sels = [
+        bytes4[17] memory sels = [
             ArbExecutorV2.executeArb.selector,
+            ArbExecutorV2.executeArbGuarded.selector,
             ArbExecutorV2.withdraw.selector,
             ArbExecutorV2.setPaused.selector,
             ArbExecutorV2.transferOwnership.selector,
@@ -75,7 +76,7 @@ contract V2PortedInvariantTest is StdInvariant, V2PortedScnBase {
             ethGiven[actor] += v;
         }
         vm.prank(actor);
-        (bool ok, ) = address(exec).call(abi.encodePacked(sels[which % 16], args));
+        (bool ok, ) = address(exec).call(abi.encodePacked(sels[which % 17], args));
         ok;
         _track();
     }

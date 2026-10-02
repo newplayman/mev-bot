@@ -42,6 +42,7 @@ contract GasRealTest is ExecBaseV2 {
         vm.prank(owner);
         execV2.executeArbGuarded(pl, g);
         lg = vm.lastCallGas();
+        assertGe(lg.gasTotalUsed, 21000, "gasTotalUsed must be >= 21000 base tx gas (requires isolate mode)");
         emit log_named_string("case", tag);
         emit log_named_uint("  calldata_len", cd.length);
         emit log_named_uint("  calldata_nonzero_bytes", nz);
@@ -102,14 +103,6 @@ contract GasRealTest is ExecBaseV2 {
     }
 
     function test_real_guard_pass_overhead_vs_v1() public {
-        ArbExecutorV2.PoolGuard[] memory g = new ArbExecutorV2.PoolGuard[](2);
-        g[0] = ArbExecutorV2.PoolGuard({kind: 1, target: address(v2), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
-        g[1] = ArbExecutorV2.PoolGuard({kind: 2, target: address(v3), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
-
-        vm.prank(owner);
-        execV2.executeArbGuarded(p, g);
-        VmSafe.Gas memory lgGuarded = vm.lastCallGas();
-
         ArbExecutorV1.ArbPlan memory pV1 = ArbExecutorV1.ArbPlan({
             legA: p.legA,
             legB: p.legB,
@@ -122,15 +115,54 @@ contract GasRealTest is ExecBaseV2 {
             maxBlockNumber: p.maxBlockNumber
         });
 
+        ArbExecutorV2.PoolGuard[] memory g = new ArbExecutorV2.PoolGuard[](2);
+        g[0] = ArbExecutorV2.PoolGuard({kind: 1, target: address(v2), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
+        g[1] = ArbExecutorV2.PoolGuard({kind: 2, target: address(v3), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
+
+        bytes memory cdV1 = abi.encodeCall(exec.executeArb, (pV1));
+        bytes memory cdV2 = abi.encodeCall(execV2.executeArb, (p));
+        bytes memory cdGuarded = abi.encodeCall(execV2.executeArbGuarded, (p, g));
+
+        emit log_named_uint("calldata len V1 executeArb", cdV1.length);
+        emit log_named_uint("calldata len V2 executeArb", cdV2.length);
+        emit log_named_uint("calldata len V2 guarded(2 guards)", cdGuarded.length);
+        assertEq(cdV1.length, 516, "V1 calldata len must be 516 B");
+        assertEq(cdV2.length, 516, "V2 calldata len must be 516 B");
+        assertEq(cdGuarded.length, 964, "V2 guarded calldata len must be 964 B");
+
+        // Measure on identical starting state via snapshot/revert
+        uint256 s0 = vm.snapshotState();
         vm.prank(owner);
         exec.executeArb(pV1);
-        VmSafe.Gas memory lgV1 = vm.lastCallGas();
+        uint256 gasV1 = vm.lastCallGas().gasTotalUsed;
+        vm.revertToState(s0);
 
-        emit log_named_uint("guarded success totalGas", lgGuarded.gasTotalUsed);
-        emit log_named_uint("v1 executeArb totalGas", lgV1.gasTotalUsed);
-        if (lgGuarded.gasTotalUsed >= lgV1.gasTotalUsed) {
-            emit log_named_uint("extra overhead vs V1", lgGuarded.gasTotalUsed - lgV1.gasTotalUsed);
-        }
+        s0 = vm.snapshotState();
+        vm.prank(owner);
+        execV2.executeArb(p);
+        uint256 gasV2Plain = vm.lastCallGas().gasTotalUsed;
+        vm.revertToState(s0);
+
+        s0 = vm.snapshotState();
+        vm.prank(owner);
+        execV2.executeArbGuarded(p, g);
+        uint256 gasGuarded = vm.lastCallGas().gasTotalUsed;
+        vm.revertToState(s0);
+
+        assertGe(gasV1, 21000, "isolate mode required: gasV1 >= 21000");
+        assertGe(gasV2Plain, 21000, "isolate mode required: gasV2Plain >= 21000");
+        assertGe(gasGuarded, 21000, "isolate mode required: gasGuarded >= 21000");
+
+        emit log_named_uint("[same-state] V1 executeArb", gasV1);
+        emit log_named_uint("[same-state] V2 executeArb (no guards)", gasV2Plain);
+        emit log_named_uint("[same-state] V2 guarded 2 pass", gasGuarded);
+        emit log_named_uint("[same-state] guarded - V1", gasGuarded - gasV1);
+        emit log_named_uint("[same-state] guarded - V2 unguarded", gasGuarded - gasV2Plain);
+
+        assertEq(gasV1, 306409, "V1 executeArb gas on same-state");
+        assertEq(gasV2Plain, 306543, "V2 unguarded executeArb gas on same-state");
+        assertEq(gasGuarded, 314991, "V2 guarded 2-pass gas on same-state");
+        assertEq(gasGuarded - gasV1, 8582, "guard overhead vs V1 must be +8,582 gas");
     }
 
     function test_real_kind1_in_gasleft_style() public {

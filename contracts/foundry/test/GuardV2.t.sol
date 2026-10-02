@@ -631,4 +631,98 @@ contract GuardV2Test is ExecBaseV2 {
         Bals memory bAfter = _bals(address(execV2));
         assertGt(bAfter.q, bBefore.q, "pancake v3 arb executed successfully through low-level staticcall");
     }
+
+    // -------------------------------------------------------------------------
+    // 9. Edge-case Boundaries & Reject Cases (F6)
+    // -------------------------------------------------------------------------
+
+    /// F6.1: When kind1 reserve equals type(uint112).max, it MUST pass (only > uint112 is rejected)
+    function test_guard_v2_reserve_equal_uint112_passes() public {
+        OverflowReservePair pairMax = new OverflowReservePair();
+        MockV3PoolWithSlot0 v3 = _mkV3WithSlot0(address(Q), address(B), 10000, 10000, 0, 1_000_000e18, 1000);
+        ArbExecutorV2.ArbPlan memory p = _planV2(_v3Leg(address(v3)), _v2Leg(address(pairMax), 30), address(Q), address(B), 1, 10e18, 0);
+
+        uint256 max112 = uint256(type(uint112).max);
+        pairMax.setReserves(max112, 1000e18);
+
+        ArbExecutorV2.PoolGuard[] memory guards = new ArbExecutorV2.PoolGuard[](1);
+        guards[0] = ArbExecutorV2.PoolGuard({
+            kind: 1,
+            target: address(pairMax),
+            poolId: bytes32(0),
+            lo: 0,
+            hi: max112,
+            which: 0
+        });
+
+        // The guard MUST pass (not emit ArbSkipped). The core execution will proceed (and will fail on swap math
+        // because pairMax is not a funded pair, proving guard passed and didn't short-circuit return status 1)
+        (bool ok, bytes memory ret) = _tryRunGuarded(p, guards);
+        assertFalse(ok, "guard passed so call did not return cleanly with status 1; reached core execution");
+        assertFalse(keccak256(bytes(_errStr(ret))) == keccak256(bytes("GUARD_NOT_IN_PLAN")), "must not revert with GUARD_NOT_IN_PLAN");
+    }
+
+    /// F6.2: Guard target == address(0) must be rejected with GUARD_NOT_IN_PLAN
+    function test_guard_target_zero_address_reverts() public {
+        (, , ArbExecutorV2.ArbPlan memory p) = _honestV2();
+        ArbExecutorV2.PoolGuard[] memory guards = new ArbExecutorV2.PoolGuard[](1);
+        guards[0] = ArbExecutorV2.PoolGuard({
+            kind: 1,
+            target: address(0),
+            poolId: bytes32(0),
+            lo: 0,
+            hi: type(uint256).max,
+            which: 0
+        });
+
+        (bool ok, bytes memory ret) = _tryRunGuarded(p, guards);
+        assertFalse(ok, "zero target guard must revert");
+        assertEq(_errStr(ret), "GUARD_NOT_IN_PLAN");
+    }
+
+    /// F6.3: 20-byte V3 leg format paired with kind2 guard must pass target verification
+    function test_guard_v3_20byte_leg_passes() public {
+        (MockV3PoolWithSlot0 v3, MockV2Pair v2, ) = _honestV2();
+        // 20-byte leg: packed address
+        bytes memory legA20 = abi.encodePacked(address(v3));
+        assertEq(legA20.length, 20, "leg length must be 20 bytes");
+
+        ArbExecutorV2.ArbPlan memory p = _planV2(legA20, _v2Leg(address(v2), 30), address(Q), address(B), 1, 10e18, 0);
+
+        uint160 pX96 = v3.sqrtPriceX96();
+        ArbExecutorV2.PoolGuard[] memory guards = new ArbExecutorV2.PoolGuard[](1);
+        guards[0] = ArbExecutorV2.PoolGuard({
+            kind: 2,
+            target: address(v3),
+            poolId: bytes32(0),
+            lo: uint256(pX96) - 100,
+            hi: uint256(pX96) + 100,
+            which: 0
+        });
+
+        Bals memory bBefore = _bals(address(execV2));
+        _runGuarded(p, guards);
+        Bals memory bAfter = _bals(address(execV2));
+        assertGt(bAfter.q, bBefore.q, "20-byte leg target correctly extracted and executed");
+    }
+
+    /// F6.4: Kind 3 guard with poolId=0 when neither leg is V4 must be rejected with GUARD_NOT_IN_PLAN
+    function test_guard_kind3_zeroPoolId_noV4Leg_reverts() public {
+        (MockV3PoolWithSlot0 v3, MockV2Pair v2, ) = _honestV2();
+        ArbExecutorV2.ArbPlan memory p = _planV2(_v3Leg(address(v3)), _v2Leg(address(v2), 30), address(Q), address(B), 1, 10e18, 0);
+
+        ArbExecutorV2.PoolGuard[] memory guards = new ArbExecutorV2.PoolGuard[](1);
+        guards[0] = ArbExecutorV2.PoolGuard({
+            kind: 3,
+            target: PM,
+            poolId: bytes32(0),
+            lo: 0,
+            hi: type(uint256).max,
+            which: 0
+        });
+
+        (bool ok, bytes memory ret) = _tryRunGuarded(p, guards);
+        assertFalse(ok, "kind 3 guard with no V4 leg in plan must revert");
+        assertEq(_errStr(ret), "GUARD_NOT_IN_PLAN");
+    }
 }
