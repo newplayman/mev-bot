@@ -54,6 +54,7 @@ SAFETY-DOC: this file makes no signing or broadcast call of any kind (not even e
 """
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timezone
 import json
 import logging
@@ -681,6 +682,7 @@ class PipelineConfig:
     local2_verify_sample_pct: float = 2.0
     local2_verify_path: Optional[Path] = None
     local2_microbatch: str = "on"  # "on" | "off"
+    local2_microbatch_ms: float = 3.0  # window duration in ms (0-20, default 3.0; 0 means immediate)
     local_half_width_words: Optional[int] = None
 
     # R20-S8 (all default off = byte-for-byte the pre-S8 behaviour, orders/stats/summary unchanged):
@@ -876,6 +878,9 @@ class _HotPoolQueue:
     def qsize(self) -> int:
         with self._cv:
             return sum(1 for _, it in self._items if it is not None)
+
+    def empty(self) -> bool:
+        return self.qsize() == 0
 
     def get(self) -> Any:
         with self._cv:
@@ -1229,6 +1234,9 @@ class PipelineStats:
     local2_verify_attempted: int = 0
     local2_verify_match: int = 0
     local2_verify_mismatch: int = 0
+    local2_verify_stale: int = 0
+    local2_verify_rpc_failed: int = 0
+    bootstrap_pump_exceptions: int = 0
     local2_microbatch_delays_ms: List[float] = field(default_factory=list)
     eager_bootstrap_completed_at: Optional[float] = None
     eager_bootstrap_duration_s: Optional[float] = None
@@ -1661,10 +1669,12 @@ class SignalPipeline:
         self._audit_mode = config.local_prescreen == "audit"
         self._on_mode = config.local_prescreen == "on"
         self._local2_mode = config.quote_mode == "local2"
+        if config.local_half_width_words is not None:
+            config.local_state_half_width_words = config.local_half_width_words
+            if not self._local2_mode:
+                logger.warning("--local-half-width-words is specified outside local2 mode")
         if self._local2_mode:
-            if config.local_half_width_words is not None:
-                config.local_state_half_width_words = config.local_half_width_words
-            elif config.local_state_half_width_words == 8:
+            if config.local_half_width_words is None and config.local_state_half_width_words == 8:
                 config.local_state_half_width_words = 16
             if config.local_audit_max_per_sec == 200:
                 config.local_audit_max_per_sec = 2000
@@ -1728,7 +1738,10 @@ class SignalPipeline:
 
         # R20-LOCAL2: eager bootstrap pools for local2 mode
         self._eager_bootstrap_pools: Set[str] = set()
+        self._eager_todo: List[Dict[str, Any]] = []
+        self._eager_completed_pools: Set[str] = set()
         self._eager_bootstrap_start_time: Optional[float] = None
+        self._local2_last_quoted: Dict[Tuple[Tuple[str, str], int], Any] = {}
 
         self._local_audit_writer: Optional[Any] = None
         self._final_audit_writer_stats: Optional[Dict[str, Any]] = None
@@ -1988,19 +2001,22 @@ class SignalPipeline:
                         self._eager_bootstrap_pools.add(_p.lower())
             self.stats.eager_bootstrap_pools_total = len(self._eager_bootstrap_pools)
             self._eager_bootstrap_start_time = time.time()
-            for _p_pair, _pools in self.pair_index.items():
-                for _p in _pools:
-                    _pmeta = self.watchlist.get(_p)
-                    if _pmeta and (_pmeta.get("is_v3") or _pmeta.get("is_v4")):
-                        self._request_window_async(_pmeta, current_block=None)
+            self._eager_todo = [self.watchlist[p] for p in sorted(self._eager_bootstrap_pools) if p in self.watchlist]
         # R20-ENGPREP: immediate wakeup of event loop when quote worker enqueues result
         self._event_loop: Optional[Any] = None
         self._wakeup_lock = threading.Lock()
         self._wakeup_pending = False
-        self._quote_result_pickup_ms_samples: List[float] = []
+        self._quote_result_pickup_ms_samples: Deque[float] = deque(maxlen=4096)
+        self._quote_result_pickup_n: int = 0
+        self._quote_result_pickup_max: Optional[float] = None
+        self._wakeup_scheduled_count: int = 0
+        self._wakeup_coalesced_count: int = 0
+        self._wakeup_degraded_count: int = 0
 
     def set_event_loop(self, loop: Optional[Any]) -> None:
         """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
+        with self._wakeup_lock:
+            self._wakeup_pending = False
         self._event_loop = loop
 
     def _schedule_quote_result_wakeup(self) -> None:
@@ -2010,21 +2026,28 @@ class SignalPipeline:
             return
         loop = self._event_loop
         if loop is None:
+            self._wakeup_degraded_count += 1
             return
         try:
             if loop.is_closed():
+                self._wakeup_degraded_count += 1
                 return
             with self._wakeup_lock:
                 if self._wakeup_pending:
+                    self._wakeup_coalesced_count += 1
                     return
                 self._wakeup_pending = True
             try:
                 loop.call_soon_threadsafe(self._on_wakeup_pump)
+                self._wakeup_scheduled_count += 1
             except RuntimeError:
                 with self._wakeup_lock:
                     self._wakeup_pending = False
+                self._wakeup_degraded_count += 1
         except Exception:
-            pass
+            with self._wakeup_lock:
+                self._wakeup_pending = False
+            self._wakeup_degraded_count += 1
 
     def _on_wakeup_pump(self) -> None:
         """R20-ENGPREP: executed on the event loop thread to immediately drain quote results."""
@@ -2038,22 +2061,29 @@ class SignalPipeline:
         except Exception:
             logger.exception("Error in quote result wakeup pump")
 
+    def _record_pickup_sample(self, latency_ms: float) -> None:
+        self._quote_result_pickup_ms_samples.append(latency_ms)
+        self._quote_result_pickup_n += 1
+        if self._quote_result_pickup_max is None or latency_ms > self._quote_result_pickup_max:
+            self._quote_result_pickup_max = latency_ms
+
     def quote_result_pickup_summary(self) -> Dict[str, Any]:
         """R20-ENGPREP: p50/p90/p99/max/n of quote result pickup latency (enqueued -> pumped)."""
         samples = self._quote_result_pickup_ms_samples
-        n = len(samples)
-        if n == 0:
+        n_ring = len(samples)
+        total_n = self._quote_result_pickup_n
+        if n_ring == 0:
             return {"p50": None, "p90": None, "p99": None, "max": None, "n": 0}
         s = sorted(samples)
         def _pct(p: float) -> float:
-            k = max(0, min(n - 1, int(-(-p * n // 100)) - 1))
+            k = max(0, min(n_ring - 1, int(-(-p * n_ring // 100)) - 1))
             return round(float(s[k]), 4)
         return {
             "p50": _pct(50.0),
             "p90": _pct(90.0),
             "p99": _pct(99.0),
-            "max": round(float(s[-1]), 4),
-            "n": n,
+            "max": round(float(self._quote_result_pickup_max), 4) if self._quote_result_pickup_max is not None else round(float(s[-1]), 4),
+            "n": total_n,
         }
 
     def set_summary_provider(self, name: str, fn: Callable[[], Any]) -> None:
@@ -2161,16 +2191,26 @@ class SignalPipeline:
             stats_dict.pop("signals_dropped_local_prescreen_by_reason", None)
             stats_dict.pop("signals_dropped_local_prescreen_by_hour", None)
         if self.config.quote_mode != "local2":
-            stats_dict.pop("local2_no_estimate_by_reason", None)
-            stats_dict.pop("local2_untrusted_by_reason", None)
-            stats_dict.pop("local2_orders_emitted", None)
+            for _k in (
+                "local2_no_estimate_by_reason",
+                "local2_untrusted_by_reason",
+                "local2_orders_emitted",
+                "local2_below_min_net_profit",
+                "local2_microbatch_delays_ms",
+                "local2_verify_attempted",
+                "local2_verify_match",
+                "local2_verify_mismatch",
+                "local2_verify_stale",
+                "local2_verify_rpc_failed",
+                "bootstrap_pump_exceptions",
+                "eager_bootstrap_completed_at",
+                "eager_bootstrap_duration_s",
+                "eager_bootstrap_pools_total",
+                "eager_bootstrap_pools_completed",
+            ):
+                stats_dict.pop(_k, None)
+        else:
             stats_dict.pop("local2_microbatch_delays_ms", None)
-            stats_dict.pop("local2_verify_attempted", None)
-            stats_dict.pop("local2_verify_match", None)
-            stats_dict.pop("local2_verify_mismatch", None)
-            stats_dict.pop("local2_bootstrap_eager_attempted", None)
-            stats_dict.pop("local2_bootstrap_eager_succeeded", None)
-            stats_dict.pop("local2_bootstrap_eager_duration_ms", None)
         # R20-S8: keep the pre-S8 PipelineStats shape unless the corresponding switch is on.
         if not self.config.skip_hooked_signals:
             stats_dict.pop("signals_skipped_hooked", None)
@@ -2207,13 +2247,19 @@ class SignalPipeline:
             except Exception:  # diagnostics only
                 pass
         if self.config.quote_mode == "local2":
-            delays = self.stats.local2_microbatch_delays_ms
+            delays = list(self.stats.local2_microbatch_delays_ms)
             mb_p50 = 0.0
+            mb_p90 = 0.0
             mb_p99 = 0.0
-            if delays:
+            n_delays = len(delays)
+            if n_delays > 0:
                 s_delays = sorted(delays)
-                mb_p50 = s_delays[len(s_delays) // 2]
-                mb_p99 = s_delays[int(len(s_delays) * 0.99)]
+                def _pct(p: float) -> float:
+                    k = max(0, min(n_delays - 1, int(-(-p * n_delays // 100)) - 1))
+                    return round(float(s_delays[k]), 4)
+                mb_p50 = _pct(50.0)
+                mb_p90 = _pct(90.0)
+                mb_p99 = _pct(99.0)
             summary["local2"] = {
                 "orders_emitted": self.stats.local2_orders_emitted,
                 "no_estimate_by_reason": dict(self.stats.local2_no_estimate_by_reason),
@@ -2222,20 +2268,31 @@ class SignalPipeline:
                 "verify_match": self.stats.local2_verify_match,
                 "verify_mismatch": self.stats.local2_verify_mismatch,
                 "microbatch_delay_ms_p50": mb_p50,
+                "microbatch_delay_ms_p90": mb_p90,
                 "microbatch_delay_ms_p99": mb_p99,
-                "bootstrap_eager_attempted": self.stats.local2_bootstrap_eager_attempted,
-                "bootstrap_eager_succeeded": self.stats.local2_bootstrap_eager_succeeded,
-                "bootstrap_eager_duration_ms": self.stats.local2_bootstrap_eager_duration_ms,
+                "microbatch_delay_ms_n": n_delays,
+                "bootstrap_eager_attempted": self.stats.eager_bootstrap_pools_total,
+                "bootstrap_eager_succeeded": self.stats.eager_bootstrap_pools_completed,
+                "bootstrap_eager_duration_ms": (
+                    None if self.stats.eager_bootstrap_duration_s is None
+                    else round(self.stats.eager_bootstrap_duration_s * 1000.0, 3)
+                ),
             }
         for name, fn in self._summary_providers.items():
+            if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
+                continue
             try:
                 summary[name] = fn()
             except Exception:  # diagnostics only -- never break a snapshot/summary
                 pass
-        if "quote_result_pickup_ms" not in summary and (
-            self.config.quote_result_wakeup == "on" or "quote_result_pickup_ms" in self._summary_providers
-        ):
-            summary["quote_result_pickup_ms"] = self.quote_result_pickup_summary()
+        if self.config.quote_result_wakeup == "on":
+            if "quote_result_pickup_ms" not in summary:
+                summary["quote_result_pickup_ms"] = self.quote_result_pickup_summary()
+            summary["quote_result_wakeup"] = {
+                "scheduled": self._wakeup_scheduled_count,
+                "coalesced": self._wakeup_coalesced_count,
+                "degraded": self._wakeup_degraded_count,
+            }
         return summary
 
     def _write_stats_snapshot_line(self, record: Dict[str, Any]) -> bool:
@@ -2373,6 +2430,10 @@ class SignalPipeline:
             self.block_time_table_source_counts["block_clock"] += 1
         if self.feed_head is None or block_number > self.feed_head:
             self.feed_head = block_number
+        if self._local2_mode:
+            if self._local2_microbatch_pending:
+                self.flush_microbatch()
+            self._pump_eager_bootstrap_queue()
         # R18-C1 (H1): a fresh block-time anchor may be exactly what a
         # LOCKED (pending_anchor) watch was waiting on to finally judge its
         # already-fixed closing_block -- retry those BEFORE the (log-clock
@@ -3139,7 +3200,7 @@ class SignalPipeline:
             return []
 
         self.stats.logs_applied += 1
-        if self._audit_mode or self._on_mode:
+        if self._audit_mode or self._on_mode or self._local2_mode:
             self._note_swap_position(updated.pool, updated.block_number, updated.log_index)  # R20-LQ2
         if self.stats.first_block is None or updated.block_number < self.stats.first_block:
             self.stats.first_block = updated.block_number
@@ -3356,11 +3417,8 @@ class SignalPipeline:
         head = self._current_feed_head()
         pinned = head if head else current_block
         if not isinstance(pinned, int) or pinned <= 0:
-            if self._local2_mode:
-                pinned = 1
-            else:
-                ps.bootstrap_skipped_no_pinned_block += 1
-                return "no_pinned_block"
+            ps.bootstrap_skipped_no_pinned_block += 1
+            return "no_pinned_block"
         old = store.windows.get(key)
         if old is not None and old.applied_event_max_block >= pinned:
             # A Mint/Burn newer than the would-be snapshot block was already
@@ -3470,6 +3528,9 @@ class SignalPipeline:
                 ps.bootstrap_requests += calls
             old = store.windows.get(key)
             if win is not None and win.initialized:
+                if key in self._eager_bootstrap_pools:
+                    self._eager_completed_pools.add(key)
+                    self.stats.eager_bootstrap_pools_completed = len(self._eager_completed_pools)
                 jit = max(0.0, float(self.config.local_state_refresh_jitter))
                 win.refresh_jitter = 1.0 + self._jitter_rng.uniform(-jit, jit) if jit > 0 else 1.0
                 store.windows[key] = win
@@ -3524,21 +3585,32 @@ class SignalPipeline:
                 ps.liquidity_logs_replayed += 1
                 self._try_apply_liquidity_event(plog, replay=True)
 
-        if self._local2_mode and self._eager_bootstrap_pools:
-            completed = sum(
-                1 for p in self._eager_bootstrap_pools
-                if (p in store.windows and store.windows[p].initialized)
-            )
-            self.stats.eager_bootstrap_pools_completed = completed
-            if self.stats.eager_bootstrap_completed_at is None and (
-                completed == len(self._eager_bootstrap_pools)
-                or (not self._bootstrap_in_flight and (self._bootstrap_queue is None or self._bootstrap_queue.empty()))
-            ):
-                self.stats.eager_bootstrap_completed_at = time.time()
-                if self._eager_bootstrap_start_time is not None:
-                    self.stats.eager_bootstrap_duration_s = round(
-                        self.stats.eager_bootstrap_completed_at - self._eager_bootstrap_start_time, 3
-                    )
+        self._pump_eager_bootstrap_queue()
+        try:
+            if self._local2_mode and self._eager_bootstrap_pools and self.stats.eager_bootstrap_completed_at is None:
+                completed = self.stats.eager_bootstrap_pools_completed
+                total = self.stats.eager_bootstrap_pools_total
+                queue_empty = self._bootstrap_queue is None or self._bootstrap_queue.empty()
+                if completed >= total or (not self._eager_todo and not self._bootstrap_in_flight and queue_empty):
+                    self.stats.eager_bootstrap_completed_at = time.time()
+                    if self._eager_bootstrap_start_time is not None:
+                        self.stats.eager_bootstrap_duration_s = round(
+                            self.stats.eager_bootstrap_completed_at - self._eager_bootstrap_start_time, 3
+                        )
+        except Exception:
+            logger.exception("Error in pump_bootstrap_results diagnostics")
+            self.stats.bootstrap_pump_exceptions += 1
+
+    def _pump_eager_bootstrap_queue(self) -> None:
+        if not self._local2_mode or not self._eager_todo or self._bootstrap_queue is None:
+            return
+        head = self._current_feed_head()
+        if head is None:
+            return
+        batch_limit = max(1, int(self.config.local_bootstrap_queue_max) // 2)
+        while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
+            pmeta = self._eager_todo.pop(0)
+            self._request_window_async(pmeta, current_block=head)
 
     def _stop_bootstrap_workers(self) -> None:
         if self._bootstrap_queue is not None:
@@ -3707,6 +3779,10 @@ class SignalPipeline:
                 blk = signal.block_number
                 if blk not in self._local2_microbatch_pending:
                     self._local2_microbatch_pending[blk] = {}
+                snap = {
+                    signal.pool_cheap: copy.copy(self.store.states.get(signal.pool_cheap)),
+                    signal.pool_expensive: copy.copy(self.store.states.get(signal.pool_expensive)),
+                }
                 self._local2_microbatch_pending[blk][pair_key] = {
                     "signal": signal,
                     "meta_cheap": meta_cheap,
@@ -3718,8 +3794,11 @@ class SignalPipeline:
                     "lag_blocks_at_signal": lag_blocks_at_signal,
                     "lag_at_signal_raw": lag_at_signal_raw,
                     "ru_degrade_level_at_detection": ru_degrade_level_at_detection,
+                    "pool_states_snapshot": snap,
                 }
-                self._schedule_microbatch_flush()
+                if not self._schedule_microbatch_flush():
+                    _orders = self.flush_microbatch()
+                    return _orders[0] if _orders else None
                 return None
             return self._execute_local2_estimate_and_order(
                 signal=signal,
@@ -4373,16 +4452,20 @@ class SignalPipeline:
                 self._count_queue_full_drop(victim, evicted=True)
         return queued
 
-    def _schedule_microbatch_flush(self) -> None:
+    def _schedule_microbatch_flush(self) -> bool:
         if self._microbatch_scheduled:
-            return
+            return True
         try:
             import asyncio
             loop = asyncio.get_running_loop()
-            loop.call_soon(self.flush_microbatch)
-            self._microbatch_scheduled = True
         except RuntimeError:
-            pass
+            return False
+        delay_s = max(0.0, float(self.config.local2_microbatch_ms)) / 1000.0
+        if delay_s <= 0.0:
+            return False
+        loop.call_later(delay_s, self.flush_microbatch)
+        self._microbatch_scheduled = True
+        return True
 
     def flush_microbatch(self) -> List[ShadowOrder]:
         self._microbatch_scheduled = False
@@ -4396,6 +4479,8 @@ class SignalPipeline:
                 if rec_ns is not None:
                     delay_ms = max(0.0, (now_ns - rec_ns) / 1e6)
                     self.stats.local2_microbatch_delays_ms.append(delay_ms)
+                    if len(self.stats.local2_microbatch_delays_ms) > 10_000:
+                        del self.stats.local2_microbatch_delays_ms[:5_000]
                 order = self._execute_local2_estimate_and_order(
                     signal=item["signal"],
                     meta_cheap=item["meta_cheap"],
@@ -4407,6 +4492,7 @@ class SignalPipeline:
                     lag_blocks_at_signal=item.get("lag_blocks_at_signal"),
                     lag_at_signal_raw=item.get("lag_at_signal_raw"),
                     ru_degrade_level_at_detection=item.get("ru_degrade_level_at_detection", 0),
+                    pool_states_snapshot=item.get("pool_states_snapshot"),
                 )
                 if order is not None:
                     orders.append(order)
@@ -4424,6 +4510,7 @@ class SignalPipeline:
         lag_blocks_at_signal: Optional[int] = None,
         lag_at_signal_raw: Optional[int] = None,
         ru_degrade_level_at_detection: int = 0,
+        pool_states_snapshot: Optional[Dict[str, Any]] = None,
     ) -> Optional[ShadowOrder]:
         lag_at_quote_gate = self._compute_lag(signal.block_number)
         if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
@@ -4457,26 +4544,49 @@ class SignalPipeline:
             return None
         self._audit_bucket_count += 1
 
+        states = self.store.states
+        if pool_states_snapshot is not None and any(
+            getattr(states.get(p), "block_number", 0) > signal.block_number
+            for p in (signal.pool_cheap, signal.pool_expensive)
+        ):
+            states = {**self.store.states, **pool_states_snapshot}
+
+        st_c = states.get(signal.pool_cheap)
+        st_e = states.get(signal.pool_expensive)
+        b_c = getattr(st_c, "block_number", signal.block_number)
+        b_e = getattr(st_e, "block_number", signal.block_number)
+        used_state_block = max(b_c, b_e, signal.block_number)
+
         t0_cpu = time.perf_counter_ns()
         from tools.shadow.local_quote import local_prescreen_estimate
-        res = local_prescreen_estimate(
-            signal=signal,
-            pool_meta_cheap=meta_cheap,
-            pool_meta_expensive=meta_expensive,
-            pool_states=self.store.states,
-            local_windows=(self.local_state_store.windows if self.local_state_store else {}),
-            eth_price_usd=self.config.eth_price_usd,
-            flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
-            v2_fee_table=self.config.v2_fee_table,
-            tax_probe_cache=self.config.tax_probe_cache,
-            base_fee_wei=self.config.base_fee_wei,
-            median_gas_used=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
-            min_net_profit_usd=self.config.min_net_profit_usd,
-            prune_directions=self.config.local_prescreen_prune_directions,
-            unsupported_v3_variants=self.config.unsupported_v3_variants,
-        )
+        try:
+            res = local_prescreen_estimate(
+                signal=signal,
+                pool_meta_cheap=meta_cheap,
+                pool_meta_expensive=meta_expensive,
+                pool_states=states,
+                local_windows=(self.local_state_store.windows if self.local_state_store else {}),
+                eth_price_usd=self.config.eth_price_usd,
+                flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
+                v2_fee_table=self.config.v2_fee_table,
+                tax_probe_cache=self.config.tax_probe_cache,
+                base_fee_wei=self.config.base_fee_wei,
+                median_gas_used=self.config.median_gas_used or DEFAULT_MEDIAN_GAS_USED,
+                min_net_profit_usd=self.config.min_net_profit_usd,
+                prune_directions=self.config.local_prescreen_prune_directions,
+                unsupported_v3_variants=self.config.unsupported_v3_variants,
+            )
+        except Exception:
+            logger.exception("local2 estimate failed")
+            self.stats.local2_no_estimate_by_reason["ESTIMATE_EXCEPTION"] = (
+                self.stats.local2_no_estimate_by_reason.get("ESTIMATE_EXCEPTION", 0) + 1
+            )
+            return None
         t_cpu_ms = (time.perf_counter_ns() - t0_cpu) / 1e6
         self._audit_bucket_cpu_ms += t_cpu_ms
+
+        self._request_window_async(meta_cheap, signal.block_number)
+        self._request_window_async(meta_expensive, signal.block_number)
 
         if not res.ok:
             reason = res.reason
@@ -4486,9 +4596,6 @@ class SignalPipeline:
                 e_pool = signal.pool_expensive.lower()
                 if (c_pool in self._eager_bootstrap_pools or e_pool in self._eager_bootstrap_pools) and self.stats.eager_bootstrap_completed_at is None:
                     reason = "not_bootstrapped"
-                else:
-                    self._request_window_async(meta_cheap, signal.block_number)
-                    self._request_window_async(meta_expensive, signal.block_number)
             self.stats.local2_no_estimate_by_reason[reason] = self.stats.local2_no_estimate_by_reason.get(reason, 0) + 1
             return None
 
@@ -4543,6 +4650,11 @@ class SignalPipeline:
         rec_extra["quote_source"] = "local2"
         rec_extra["local_window_age_blocks"] = local_window_age_blocks
         rec_extra["local_estimate_cpu_ms"] = t_cpu_ms
+        rec_extra["trigger_block"] = signal.block_number
+        rec_extra["state_block_cheap"] = b_c
+        rec_extra["state_block_expensive"] = b_e
+        if used_state_block > signal.block_number:
+            rec_extra["quote_block_number_used"] = used_state_block
 
         order = self._finalize_quote_result(
             signal=signal,
@@ -4556,7 +4668,7 @@ class SignalPipeline:
             quote_started_at_utc=detected_at,
             record_extra=rec_extra,
             lag_at_signal_raw=lag_at_signal_raw,
-            lag_at_quote_raw=lag_at_quote_gate,
+            lag_at_quote_raw=self._compute_lag_raw(signal.block_number),
         )
         if order is not None:
             self.stats.local2_orders_emitted += 1
@@ -4581,7 +4693,10 @@ class SignalPipeline:
                     order_id = getattr(order, "order_id", None) or f"{signal.block_number}:{rec_extra.get('signal_log_index')}"
                     verify_job.order_id = order_id
                     try:
-                        self._quote_queue.put_nowait(verify_job)
+                        if hasattr(self._quote_queue, "offer"):
+                            self._quote_queue.offer(("local2_verify", order_id), -1.0, verify_job)
+                        else:
+                            self._quote_queue.put_nowait(verify_job)
                     except queue.Full:
                         pass
         return order
@@ -5067,12 +5182,12 @@ class SignalPipeline:
         self.pump_bootstrap_results()
         if self._quote_results is None:
             return orders
-        now_m = time.monotonic()
         while True:
             try:
                 item = self._quote_results.get_nowait()
             except queue.Empty:
                 break
+            now_m = time.monotonic()
             enqueued_m = None
             if item[0] == "STALE":
                 if len(item) >= 4:
@@ -5080,7 +5195,10 @@ class SignalPipeline:
                 else:
                     _, job, lag_at_dequeue = item[:3]
                 if enqueued_m is not None:
-                    self._quote_result_pickup_ms_samples.append(max(0.0, (now_m - enqueued_m) * 1000.0))
+                    self._record_pickup_sample(max(0.0, (now_m - enqueued_m) * 1000.0))
+                if getattr(job, "is_local2_verify", False):
+                    self.stats.local2_verify_stale += 1
+                    continue
                 self._prescreen_pass_stale(job)  # R20-LPON-FIX2 (no-op outside on mode)
                 self._count_stale_drop(
                     job.signal, job.meta_cheap, job.meta_expensive, job.lag_blocks_at_signal, lag_at_dequeue,
@@ -5092,9 +5210,14 @@ class SignalPipeline:
             else:
                 _, job, quote, lag_at_dequeue, lag_raw_dequeue = item[:5]
             if enqueued_m is not None:
-                self._quote_result_pickup_ms_samples.append(max(0.0, (now_m - enqueued_m) * 1000.0))
+                self._record_pickup_sample(max(0.0, (now_m - enqueued_m) * 1000.0))
             if getattr(job, "is_local2_verify", False):
                 self.stats.local2_verify_attempted += 1
+                if not _quote_dropped_locally(quote):
+                    self.stats.cu_used += job.est_cu
+                    self._record_ru("eth_call")
+                if not quote.ok or _quote_dropped_locally(quote):
+                    self.stats.local2_verify_rpc_failed += 1
                 rpc_net = None
                 rpc_ok = quote.ok
                 rpc_reason = quote.reason if not quote.ok else "OK"
@@ -5127,11 +5250,12 @@ class SignalPipeline:
                     self.later_same_block_swap(job.signal.pool_cheap, job.signal.block_number, sig_log_idx)
                     or self.later_same_block_swap(job.signal.pool_expensive, job.signal.block_number, sig_log_idx)
                 )
-                is_match = diff_usd is not None and abs(diff_usd) < 0.05
-                if is_match:
-                    self.stats.local2_verify_match += 1
-                else:
-                    self.stats.local2_verify_mismatch += 1
+                if quote.ok and not _quote_dropped_locally(quote):
+                    is_match = diff_usd is not None and abs(diff_usd) < 0.05
+                    if is_match:
+                        self.stats.local2_verify_match += 1
+                    else:
+                        self.stats.local2_verify_mismatch += 1
                 vrow = {
                     "order_id": job.order_id,
                     "block_number": job.signal.block_number,
@@ -5389,7 +5513,7 @@ class SignalPipeline:
             signal_log_index=record_extra.get("signal_log_index"),
             signal_log_arrival_logs_utc=record_extra.get("signal_log_arrival_logs_utc"),
             signal_log_arrival_feed_utc=record_extra.get("signal_log_arrival_feed_utc"),
-            quote_block_number_used=signal.block_number,
+            quote_block_number_used=record_extra.get("quote_block_number_used", signal.block_number),
             quote_block_ref_mode=self.config.quote_block_ref_mode,
             quote_started_at_utc=quote_started_at_utc,
             pool_state_cheap_pre_quote=record_extra.get("pool_state_cheap_pre_quote", {}),

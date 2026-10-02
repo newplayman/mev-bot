@@ -339,6 +339,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LOCAL2: path to local2_verify.jsonl. Defaults to <--out's directory>/local2_verify.jsonl.")
     p.add_argument("--local2-microbatch", choices=("on", "off"), default="on",
                     help="R20-LOCAL2: coalescing per-block per-pool estimates to the latest state within micro-batch. Default on.")
+    p.add_argument("--local2-microbatch-ms", type=float, default=3.0,
+                    help="R20-LOCAL2: window duration in milliseconds for microbatch coalescing (0-20, default 3.0; 0 means immediate).")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -660,7 +662,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     median_gas_used, gas_source = load_default_gas_estimate()
     print(f"[*] gas_source={gas_source}")
 
-    local_half_width_words = args.local_half_width_words if args.local_half_width_words is not None else (16 if args.quote_mode == "local2" else 8)
+    local_half_width_words = args.local_half_width_words
     local_audit_max_per_sec = args.local_audit_max_per_sec
     local_audit_max_cpu_ms_per_sec = args.local_audit_max_cpu_ms_per_sec
     if args.quote_mode == "local2":
@@ -705,6 +707,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         local2_verify_sample_pct=args.local2_verify_sample_pct,
         local2_verify_path=args.local2_verify_path or (args.out.parent / "local2_verify.jsonl"),
         local2_microbatch=(args.local2_microbatch == "on"),
+        local2_microbatch_ms=max(0.0, min(20.0, float(args.local2_microbatch_ms))),
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,
         prescreen_m_abs_usd=args.prescreen_m_abs_usd,
         prescreen_m_bps=args.prescreen_m_bps,
@@ -713,7 +716,11 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         prescreen_drop_sample_pct=args.prescreen_drop_sample_pct,
         prescreen_seed=args.prescreen_seed,
         unsupported_v3_variants=unsupported_v3_variants,
-        prescreen_max_window_age_s=args.prescreen_max_window_age_s,
+        prescreen_max_window_age_s=(
+            1800.0
+            if (args.quote_mode == "local2" and args.prescreen_max_window_age_s == 0.0 and not any(arg.startswith("--prescreen-max-window-age-s") for arg in sys.argv))
+            else args.prescreen_max_window_age_s
+        ),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
