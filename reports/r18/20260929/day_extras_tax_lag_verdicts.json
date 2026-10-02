@@ -1,0 +1,288 @@
+{
+  "20260929_S1": {
+    "orders": 21,
+    "tax_status_orders_file": {
+      "UNKNOWN": 16,
+      "KNOWN": 5
+    },
+    "tax_known_pct_orders_file": 23.8,
+    "run_summary_tax": {
+      "known": 5,
+      "unknown": 16
+    },
+    "unknown_top10_missing_cache_keys": [
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 7
+      },
+      {
+        "key": "0xf6589f11bc40b669e584073f428b05562f568733|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "state": "MISSING",
+        "unknown_orders": 4
+      },
+      {
+        "key": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|V3_POOL|0xc61284332117c3fb23a2a56cceffd07f7af60029",
+        "state": "MISSING",
+        "unknown_orders": 3
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0xc61284332117c3fb23a2a56cceffd07f7af60029",
+        "state": "MISSING",
+        "unknown_orders": 3
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 3
+      },
+      {
+        "key": "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0xc5a01c57b2851202dcf8507a0f2bd08a8025e2c8",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 3
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0x5ad1a528cd9de3962cb6c75ff250e434887479c1",
+        "state": "MISSING",
+        "unknown_orders": 2
+      },
+      {
+        "key": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|V3_POOL|0x5ad1a528cd9de3962cb6c75ff250e434887479c1",
+        "state": "MISSING",
+        "unknown_orders": 2
+      },
+      {
+        "key": "0xab093def657f15df31b33922a95e047add645b29|V3_POOL|0x57dde9d1677603ac5729d4753b8d64d79c7c8446",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 2
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0x57dde9d1677603ac5729d4753b8d64d79c7c8446",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 2
+      }
+    ],
+    "lag_blocks_at_signal_dist": {
+      "0": 16,
+      "1": 2,
+      "2": 3
+    },
+    "lag_blocks_at_signal_negative_count": 0,
+    "lag_blocks_at_signal_negative_counted_valid": 0,
+    "lag_blocks_at_quote_dist": {
+      "0": 7,
+      "1": 2,
+      "2": 12
+    },
+    "lag_blocks_at_quote_negative_count": 0,
+    "lag_blocks_at_quote_negative_counted_valid": 0,
+    "verdict_unmatched": 0,
+    "by_pool_class": {
+      "V3": {
+        "LOSE": 3,
+        "WIN": 6,
+        "win_rate_decided_pct": 66.7
+      },
+      "V4": {
+        "STILL_OPEN": 1,
+        "LOSE": 1,
+        "win_rate_decided_pct": 0.0
+      },
+      "V4+V3": {
+        "LOSE": 5,
+        "TIE": 2,
+        "WIN": 3,
+        "win_rate_decided_pct": 37.5
+      }
+    },
+    "by_lag_at_quote": {
+      "0": {
+        "TIE": 1,
+        "WIN": 2,
+        "LOSE": 3,
+        "STILL_OPEN": 1,
+        "win_rate_decided_pct": 40.0
+      },
+      "1": {
+        "LOSE": 1,
+        "WIN": 1,
+        "win_rate_decided_pct": 50.0
+      },
+      "2": {
+        "WIN": 6,
+        "LOSE": 5,
+        "TIE": 1,
+        "win_rate_decided_pct": 54.5
+      }
+    },
+    "by_open": {
+      "post_1330Z": {
+        "LOSE": 4,
+        "WIN": 5,
+        "STILL_OPEN": 1,
+        "win_rate_decided_pct": 55.6
+      },
+      "pre_1330Z": {
+        "LOSE": 5,
+        "WIN": 4,
+        "TIE": 2,
+        "win_rate_decided_pct": 44.4
+      }
+    }
+  },
+  "20260929_S2b": {
+    "orders": 749,
+    "tax_status_orders_file": {
+      "KNOWN": 360,
+      "UNKNOWN": 389
+    },
+    "tax_known_pct_orders_file": 48.1,
+    "run_summary_tax": {
+      "known": 360,
+      "unknown": 389
+    },
+    "unknown_top10_missing_cache_keys": [
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 159
+      },
+      {
+        "key": "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 80
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 80
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 43
+      },
+      {
+        "key": "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 43
+      },
+      {
+        "key": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|V3_POOL|0x3bf2a8c1443446c11bf8bbdbbd27eda5941c2f8a",
+        "state": "MISSING",
+        "unknown_orders": 38
+      },
+      {
+        "key": "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0x3bf2a8c1443446c11bf8bbdbbd27eda5941c2f8a",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 38
+      },
+      {
+        "key": "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0xc4a21f9d6485fc5893dd4a491b320a83daf4da1d",
+        "state": "STALE_OR_FUTURE",
+        "unknown_orders": 32
+      },
+      {
+        "key": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|V3_POOL|0xc4a21f9d6485fc5893dd4a491b320a83daf4da1d",
+        "state": "MISSING",
+        "unknown_orders": 32
+      },
+      {
+        "key": "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V3_POOL|0x647bfd55cc873f3a4165064cf423d505d95289cd",
+        "state": "MISSING",
+        "unknown_orders": 24
+      }
+    ],
+    "lag_blocks_at_signal_dist": {
+      "-73": 2,
+      "-35": 1,
+      "-6": 3,
+      "-4": 1,
+      "-3": 6,
+      "-2": 9,
+      "-1": 50,
+      "0": 617,
+      "1": 40,
+      "2": 20
+    },
+    "lag_blocks_at_signal_negative_count": 72,
+    "lag_blocks_at_signal_negative_counted_valid": 25,
+    "lag_blocks_at_quote_dist": {
+      "-3": 6,
+      "-2": 7,
+      "-1": 16,
+      "0": 293,
+      "1": 120,
+      "2": 307
+    },
+    "lag_blocks_at_quote_negative_count": 29,
+    "lag_blocks_at_quote_negative_counted_valid": 7,
+    "verdict_unmatched": 0,
+    "by_pool_class": {
+      "V3": {
+        "WIN": 359,
+        "LOSE": 279,
+        "TIE": 93,
+        "STILL_OPEN": 4,
+        "win_rate_decided_pct": 56.3
+      },
+      "V3+V2": {
+        "TIE": 3,
+        "LOSE": 4,
+        "WIN": 5,
+        "STILL_OPEN": 2,
+        "win_rate_decided_pct": 55.6
+      }
+    },
+    "by_lag_at_quote": {
+      "-1": {
+        "WIN": 9,
+        "LOSE": 6,
+        "TIE": 1,
+        "win_rate_decided_pct": 60.0
+      },
+      "-2": {
+        "LOSE": 3,
+        "WIN": 3,
+        "TIE": 1,
+        "win_rate_decided_pct": 50.0
+      },
+      "-3": {
+        "WIN": 3,
+        "TIE": 1,
+        "LOSE": 2,
+        "win_rate_decided_pct": 60.0
+      },
+      "0": {
+        "WIN": 124,
+        "LOSE": 126,
+        "TIE": 42,
+        "STILL_OPEN": 1,
+        "win_rate_decided_pct": 49.6
+      },
+      "1": {
+        "LOSE": 56,
+        "WIN": 53,
+        "TIE": 9,
+        "STILL_OPEN": 2,
+        "win_rate_decided_pct": 48.6
+      },
+      "2": {
+        "WIN": 172,
+        "LOSE": 90,
+        "TIE": 42,
+        "STILL_OPEN": 3,
+        "win_rate_decided_pct": 65.6
+      }
+    },
+    "by_open": {
+      "post_1330Z": {
+        "WIN": 364,
+        "LOSE": 283,
+        "TIE": 96,
+        "STILL_OPEN": 6,
+        "win_rate_decided_pct": 56.3
+      }
+    }
+  }
+}

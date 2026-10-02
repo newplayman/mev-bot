@@ -1,0 +1,62 @@
+{
+  "phase": "T0",
+  "generated_at_utc": "2026-09-27T11:35:00Z",
+  "executor": "Mac mini local Claude Code session (ops executor)",
+  "connectivity": {
+    "u26d": {"ok": true, "via": "ssh alias u26d (tailscale), user u00", "hostname": "U26D"},
+    "ohio": {"ok": true, "via": "ssh from Mac mini with aws-rh key, user ubuntu", "hostname": "ip-172-31-33-161", "arch": "aarch64"}
+  },
+  "u26d": {
+    "running_repo_dir": "~/Documents/ChatGPT/work/RH_ATOMIC_TURNOVER_SHADOW_v1.1",
+    "mev_bot_dir_exists": false,
+    "branch": "codex/audit-9fc5044-fixes",
+    "head": "3c0dad2",
+    "origin_main": "1c42c1c",
+    "commits_behind_main": 33,
+    "dirty_files": 91,
+    "dirty_files_v11": 65,
+    "process_cwds": {
+      "ats-capture": "RH_ATOMIC_TURNOVER_SHADOW_v1.1",
+      "ats-panel": "RH_ATOMIC_TURNOVER_SHADOW_v1.1 (listens 127.0.0.1:8788)",
+      "pb-collector": "RH_NONATOMIC_RADAR",
+      "bsc-forward-capture": "ATS_R17BSC_wt (drop-in 20-r17-worktree.conf)"
+    },
+    "units_active": ["ats-capture", "ats-panel", "pb-collector", "bsc-forward-capture", "ats-panel-refresh.timer", "rh-radar-hourly.timer", "stock-arb-radar.timer", "bsc-capture-watchdog.timer"],
+    "failed_units": 0,
+    "ats_radar_service_present": false,
+    "bsc_forward_capture": {"main_pid": 1384180, "n_restarts": 1, "v11_expected": {"main_pid": 3913952, "n_restarts": 0}, "discrepancy": true},
+    "disk_root": {"size": "196G", "used": "127G", "avail": "59G", "v11_avail": "74G", "note": "-15G since 2026-09-26T09:29Z"},
+    "journal_warnings_24h": {"lines": 83, "sources": {"gnome-keyring-daemon": 58, "rustdesk": 24, "systemd": 1}, "from_project_units": 0},
+    "cu_ledger_lines": 52,
+    "chainstack_ru_24h": "not readable by executor (console only); v11: user reported ~15% (~360k RU) used at 2026-09-26T09:40Z",
+    "other_actor_artifacts": ["~/r14_artifacts/codex_r17_a1", "~/r14_artifacts/codex_rh_integrity_20260927"]
+  },
+  "ohio": {
+    "repo_dir": "~/rh/mevbot_v2",
+    "mev_bot_dir_exists": false,
+    "branch": "r16/shadow-live-reconcile",
+    "head": "3c0dad2",
+    "dirty_files": 0,
+    "runner_processes": 0,
+    "bytecode_dir": "~/rh/bytecode (built at 3c0dad2; no .sol changes 3c0dad2..1c42c1c)",
+    "secrets_files_paths_only": ["~/rh/rh_shadow_secrets.env (600)", "~/rh/secrets.env (600)"],
+    "shadow_runs_dir": "~/rh/shadow_runs (latest 20260926T163000Z_r17flowcontrol)",
+    "registry_file": "UNRESOLVED - no running runner; must be taken from previous run command line",
+    "liquidity_state_file": "UNRESOLVED - same",
+    "crontab": "1 comment line only: Codex A2 isolated shadow schedule (stopped 2026-09-27T07:01Z; backup ~/rh/codex-r17-shadow-a1-20260926/cron_before_stop_*.txt)",
+    "other_actor_dir": "~/rh/codex-r17-shadow-a1-20260926 (a2_schedule_3day.cron, runs/, run.lock, source.bundle)",
+    "linger": false,
+    "disk_root_avail": "24G",
+    "mem_available_mb": 3382
+  },
+  "github": {"open_prs": 0, "ops_status_branch_existed": false},
+  "blocked_items_not_executed": [
+    "U26D unit diff (runbook 2.3): reading installed unit files was denied by executor permission classifier; needs user decision",
+    "O1 2.4/2.8 overwrite+enable --now ats-capture/ats-panel/stock-arb-radar units: conflicts with v11 1.4 hard line (do not restart these); runbook does not cover",
+    "O1 bsc-capture.service (new) vs running bsc-forward-capture.service (+ r17 drop-in, whitelist v2): enabling both would run two BSC collectors; runbook does not cover the rename/migration",
+    "O1 bsc-watchdog.timer (new) vs existing bsc-capture-watchdog.timer: duplicate watchdogs; runbook does not cover",
+    "O1 retention sweep target paths vs ATS_R14BSCINT_wt data dir (v11: must not delete) not verified",
+    "Runbook assumes ~/mev-bot on both hosts; neither exists. Production checkout on U26D is on a non-main branch with 91 dirty files: git pull there is not a fast-forward of main",
+    "O2 registry/liquidity-state file paths not yet resolved"
+  ]
+}

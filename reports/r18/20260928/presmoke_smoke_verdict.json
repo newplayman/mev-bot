@@ -1,0 +1,36 @@
+{
+  "alignment_ok": true,
+  "alignment_rate_pct": 100.0,
+  "code": "mevbot_v2",
+  "elapsed_s": 601.2,
+  "eth_price_never_set": false,
+  "fail_reasons": [
+    "queue_p99>100_or_missing"
+  ],
+  "flag_missing_eth_price": true,
+  "http403_pct": 0.0,
+  "missing_eth_price": 33,
+  "missing_eth_price_pct": 0.33,
+  "offset_dir": "/home/ubuntu/shadow_runs/20260928_presmoke_offset",
+  "queue_p99": 249,
+  "queue_p99_logged": 249,
+  "quote_fail_reasons": {
+    "ETH_CALL_FAILED:JSONRPC_-32000": 1,
+    "MISSING_ETH_PRICE": 33,
+    "QUOTER_REVERT_OR_ZERO_SIZE": 2197
+  },
+  "quotes_failed": 2231,
+  "quotes_ok": 7779,
+  "ru_counts": {
+    "eth_call": 10010,
+    "eth_gasPrice": 9,
+    "eth_getTransactionByHash": 68,
+    "ws_log_push": 14225
+  },
+  "ru_cumulative_meter": 24312,
+  "ru_per_hour_meter": 145581,
+  "ru_per_hour_v11_1ru_each": 145581,
+  "runtime_s": 3600,
+  "session_dir": "/home/ubuntu/shadow_runs/20260928_presmoke_session",
+  "tier": "FALLBACK"
+}

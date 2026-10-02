@@ -1,0 +1,56 @@
+{
+  "drops_by_hour": {
+    "13": {
+      "queue_full_pct": 25.0,
+      "quotes_failed": 5571,
+      "quotes_ok": 45873,
+      "signals_detected": 490254,
+      "signals_dropped_queue_full": 122542,
+      "signals_dropped_stale": 316244,
+      "stale_pct": 64.5
+    },
+    "14": {
+      "queue_full_pct": 21.9,
+      "quotes_failed": 6541,
+      "quotes_ok": 57726,
+      "signals_detected": 717321,
+      "signals_dropped_queue_full": 156966,
+      "signals_dropped_stale": 495871,
+      "stale_pct": 69.1
+    }
+  },
+  "ru_by_hour": {
+    "13": {
+      "eth_call": 88226,
+      "other": 561,
+      "raw": {
+        "eth_call": 51465,
+        "other": 327,
+        "ws_push": 73964
+      },
+      "total": 215582,
+      "window_s": 2100,
+      "ws_push": 126795
+    },
+    "14": {
+      "eth_call": 85677,
+      "other": 274,
+      "raw": {
+        "eth_call": 65686,
+        "other": 210,
+        "ws_push": 71853
+      },
+      "total": 179672,
+      "window_s": 2760,
+      "ws_push": 93721
+    }
+  },
+  "ru_cumulative": {
+    "eth_blockNumber": 1,
+    "eth_call": 117151,
+    "eth_gasPrice": 80,
+    "eth_getLogs": 3,
+    "eth_getTransactionByHash": 453,
+    "ws_log_push": 145817
+  }
+}

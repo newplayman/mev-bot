@@ -1,0 +1,61 @@
+{
+  "alignment_ok": true,
+  "alignment_rate_pct": 100.0,
+  "code": "mevbot_r18",
+  "elapsed_s": 600.7,
+  "eth_price_never_set": false,
+  "fail_reasons": [],
+  "flag_missing_eth_price": true,
+  "flag_v4_zero_or_ack_mismatch": false,
+  "hooked_v4_removed_count": 123,
+  "http403_pct": 0.0,
+  "lag_feed_stalled": 4,
+  "missing_eth_price": 2,
+  "missing_eth_price_pct": 0.02,
+  "offset_dir": "/home/ubuntu/shadow_runs/20260930_presmoke_offset",
+  "open_closing_watches_at_exit": 0,
+  "queue_p99": 235,
+  "queue_p99_logged": 235,
+  "queue_p99_over_100": true,
+  "quote_fail_messages_top5": [
+    [
+      "header not found",
+      1
+    ]
+  ],
+  "quote_fail_reasons": {
+    "ETH_CALL_FAILED:JSONRPC_-32000": 1,
+    "MISSING_ETH_PRICE": 2,
+    "QUOTER_REVERT_OR_ZERO_SIZE": 1596
+  },
+  "quotes_failed": 1599,
+  "quotes_ok": 8413,
+  "ru_counts": {
+    "eth_call": 10012,
+    "eth_gasPrice": 9,
+    "eth_getTransactionByHash": 19,
+    "ws_log_push": 12083
+  },
+  "ru_cumulative_meter": 22123,
+  "ru_per_hour_meter": 132583,
+  "ru_per_hour_v11_1ru_each": 132583,
+  "run_summary_present": true,
+  "runtime_s": null,
+  "session_dir": "/home/ubuntu/shadow_runs/20260930_presmoke_session",
+  "shutdown_reason": "signal:SIGTERM",
+  "sigterm_test_ok": true,
+  "tax_cache_missing_logged": false,
+  "tax_known": 13,
+  "tax_unknown": 7,
+  "tier": "RUN_TO_2000Z",
+  "ws_logs_sub_ids_acked": 3,
+  "ws_logs_sub_ids_expected": 3,
+  "ws_pushes_by_sub": {
+    "logs[0]": 9547,
+    "logs[1]": 2520,
+    "logs[2]": 16
+  },
+  "ws_subscribe_ack_errors": {},
+  "ws_unknown_sub_id_frames_dropped": 0,
+  "ws_v4_pushes": 2536
+}

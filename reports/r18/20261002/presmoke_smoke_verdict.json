@@ -1,0 +1,204 @@
+{
+  "alignment_ok": true,
+  "alignment_rate_pct": 100.0,
+  "closing_tx_sender_incomplete_at_shutdown": 0,
+  "coalesced": {
+    "signals_coalesced": 6462
+  },
+  "code": "mevbot_r18",
+  "connection_errors": 0,
+  "degrade_keepalive_off": false,
+  "degrade_prescreen_off": false,
+  "degrade_record_off": false,
+  "elapsed_s": 600.6,
+  "eth_call_quote_ms_p50_p90": [
+    125.2,
+    216.2
+  ],
+  "eth_price_never_set": false,
+  "eth_price_source_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+  "eth_price_source_pool_hooked": false,
+  "event_loop_lag_count_gt_1000ms": 0,
+  "event_loop_lag_max_ms": 135.988,
+  "event_loop_lag_p99_ms": 104.983,
+  "fail_reasons": [],
+  "feed_recording": {
+    "bytes_written": null,
+    "frames_dropped_queue_full": null,
+    "frames_dropped_size_limit": null,
+    "frames_written": null,
+    "path": null,
+    "size_limit_hit": null
+  },
+  "flag_missing_eth_price": true,
+  "flag_rate_limit_issue": false,
+  "flag_v4_zero_or_ack_mismatch": false,
+  "hooked_v4_removed_count": 123,
+  "http403_pct": 0.0,
+  "http_429_in_fail_reasons": 0,
+  "http_requests": 8374,
+  "lag_feed_stalled": 1,
+  "local_prescreen": {
+    "audit_rows_dropped": 0,
+    "audit_write_errors": 0,
+    "bootstrap_inflight_max": 8,
+    "bootstrap_job_requests_p50": 3,
+    "bootstrap_job_requests_p99": 4,
+    "bootstrap_jobs_failed": 6,
+    "bootstrap_jobs_measured": 133,
+    "bootstrap_jobs_ok": 127,
+    "bootstrap_jobs_pin_expired": 0,
+    "bootstrap_jobs_queued": 133,
+    "bootstrap_jobs_timeout_or_exception": 0,
+    "bootstrap_mode": "batch",
+    "bootstrap_refresh_queued": 0,
+    "bootstrap_requests": 397,
+    "bootstrap_requests_issued": 397,
+    "bootstrap_skipped_cap": 0,
+    "bootstrap_skipped_cooldown": 1,
+    "bootstrap_skipped_cu_budget": 0,
+    "bootstrap_skipped_no_pinned_block": 0,
+    "bootstrap_skipped_queue_full": 0,
+    "bootstrap_skipped_unsupported_v3_variant": 2861,
+    "estimates_done": 20748,
+    "estimates_ok": 13669,
+    "estimates_skipped_cpu_budget": 0,
+    "estimates_skipped_rate_limit": 1291
+  },
+  "local_prescreen_audit_writer": {
+    "last_error": null,
+    "queue_depth": 0,
+    "rows_accepted": 7836,
+    "rows_dropped": 0,
+    "rows_dropped_cap": 0,
+    "rows_dropped_queue_full": 0,
+    "rows_dropped_writer_failed": 0,
+    "rows_failed_serialize": 0,
+    "rows_written": 7836,
+    "write_errors": 0,
+    "writer_failed": false
+  },
+  "local_prescreen_bootstrap_mode": "batch",
+  "local_prescreen_estimate_reasons": {
+    "LOCAL_STATE_NOT_INITIALIZED:cheap": 117,
+    "LOCAL_STATE_NOT_INITIALIZED:expensive": 94,
+    "MISSING_ETH_PRICE": 442,
+    "NO_FEASIBLE_SIZE_FOUND:LEG1_MISSING_OR_ZERO_V2_RESERVES": 119,
+    "NO_FEASIBLE_SIZE_FOUND:LEG2_MISSING_OR_ZERO_V2_RESERVES": 1220,
+    "UNSUPPORTED_V2_FACTORY:cheap": 122,
+    "UNSUPPORTED_V2_FACTORY:expensive": 2334,
+    "UNSUPPORTED_V3_VARIANT:cheap": 1239,
+    "UNSUPPORTED_V3_VARIANT:expensive": 1392
+  },
+  "local_prescreen_estimates_ok_done": [
+    13669,
+    20748
+  ],
+  "local_prescreen_pin_expired": 0,
+  "min_net_profit_usd_registered": 0.03,
+  "missing_eth_price": 3,
+  "missing_eth_price_pct": 0.038,
+  "offset_dir": "/home/ubuntu/shadow_runs/20261002_presmoke_offset",
+  "open_closing_watches_at_exit": 0,
+  "orders_any_hooked": 0,
+  "orders_hooked_field_present": 50,
+  "orders_n": 50,
+  "queue_p99": 117,
+  "queue_p99_logged": 117,
+  "queue_p99_over_100": true,
+  "quote_fail_messages_top5": [
+    [
+      "header not found",
+      4
+    ]
+  ],
+  "quote_fail_reasons": {
+    "ETH_CALL_FAILED:JSONRPC_-32000": 4,
+    "MISSING_ETH_PRICE": 3,
+    "QUOTER_REVERT_OR_ZERO_SIZE": 1834
+  },
+  "quote_queue_wait_ms_p50_p90": [
+    63.4,
+    155.9
+  ],
+  "quote_scheduler_in_orders": {
+    "priority": 50
+  },
+  "quote_scheduler_summary": "priority",
+  "quotes_attempted_by_type": {
+    "v2/v2": 27,
+    "v2/v3": 2394,
+    "v2/v4": 478,
+    "v3/v3": 2251,
+    "v3/v4": 2531,
+    "v4/v4": 271
+  },
+  "quotes_below_min_net_profit": 5744,
+  "quotes_failed": 1841,
+  "quotes_local_ok": 0,
+  "quotes_ok": 6111,
+  "rate_limit_wait_ms_p50_p90": [
+    31.8,
+    112.8
+  ],
+  "rate_limited_local": 0,
+  "rate_limited_local_pct_of_quotes": 0.0,
+  "rpc_http_conn": {
+    "keepalive": true,
+    "new_connections": 8,
+    "reused": 8363,
+    "transport_retries": 0
+  },
+  "rpc_rate_limit": {
+    "backoff_events": 0,
+    "bootstrap_max_rps": 4.0,
+    "burst": 5.0,
+    "effective_rps": 22.0,
+    "enabled": true,
+    "local_dropped": 4,
+    "max_rps": 22.0,
+    "max_wait_ms": 2000.0,
+    "min_effective_rps_seen": 22.0,
+    "overdraft_no_wait": 0,
+    "recover_events": 0,
+    "server_429": 0
+  },
+  "ru_counts": {
+    "eth_call": 8349,
+    "eth_gasPrice": 10,
+    "eth_getTransactionByHash": 15,
+    "ws_log_push": 7442
+  },
+  "ru_cumulative_meter": 15816,
+  "ru_per_hour_meter": 94801,
+  "ru_per_hour_v11_1ru_each": 94801,
+  "run_summary_present": true,
+  "runtime_s": null,
+  "seq_feed_frame_gap_gt_1s": 0,
+  "seq_feed_frame_gap_max_s": 0.364207,
+  "session_dir": "/home/ubuntu/shadow_runs/20261002_presmoke_session",
+  "shutdown_reason": "signal:SIGTERM",
+  "signals_skipped_hooked": 5156,
+  "signals_skipped_hooked_by_type": {
+    "v2/v4h": 46,
+    "v3/v4h": 4322,
+    "v4/v4h": 763,
+    "v4h/v4h": 25
+  },
+  "sigterm_test_ok": true,
+  "tax_cache_missing_logged": false,
+  "tax_known": 12,
+  "tax_unknown": 38,
+  "tier": "RUN_TO_2000Z",
+  "transport_retry_pct": 0.0,
+  "ws_logs_sub_ids_acked": 3,
+  "ws_logs_sub_ids_expected": 3,
+  "ws_pushes_by_sub": {
+    "logs[0]": 5521,
+    "logs[1]": 1915,
+    "logs[2]": 6
+  },
+  "ws_subscribe_ack_errors": {},
+  "ws_unknown_sub_id_frames_dropped": 0,
+  "ws_v4_pushes": 1921
+}
