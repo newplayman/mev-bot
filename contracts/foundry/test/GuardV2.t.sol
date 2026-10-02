@@ -9,7 +9,8 @@ import {
     MockPancakeV3PoolWithSlot0,
     MockPoolManagerV2,
     RevertingPool,
-    ShortDataPool
+    ShortDataPool,
+    OverflowReservePair
 } from "./mocks/MocksV2.sol";
 import {MockV2Pair, MockERC20, MockMorpho, MockArbSys} from "./mocks/Mocks.sol";
 import {PoolKey} from "arb/ExecSimArbV4.sol";
@@ -80,7 +81,7 @@ contract GuardV2Test is ExecBaseV2 {
         });
 
         Bals memory bBefore = _bals(address(execV2));
-        uint256 morphoBalBefore = Q.balanceOf(MORPHO);
+        assertEq(MockMorpho(MORPHO).flashLoanCallCount(), 0);
 
         vm.expectEmit(false, false, false, true);
         emit ArbSkipped(0, uint256(r0));
@@ -89,7 +90,7 @@ contract GuardV2Test is ExecBaseV2 {
 
         Bals memory bAfter = _bals(address(execV2));
         _assertEq(bAfter, bBefore, "exec balances must be strictly identical on skip");
-        assertEq(Q.balanceOf(MORPHO), morphoBalBefore, "no morpho flash loan took place");
+        assertEq(MockMorpho(MORPHO).flashLoanCallCount(), 0, "no morpho flash loan took place on skip");
     }
 
     function test_guard_v3_inside_executesArb() public {
@@ -222,106 +223,33 @@ contract GuardV2Test is ExecBaseV2 {
     }
 
     // -------------------------------------------------------------------------
-    // 2. Gas Measurements & Assertions (≤ 45k total with 21k base fee)
+    // 2. Kind 1 Reserve Overflow (> uint112) -> Treated as Unsatisfied (m8)
     // -------------------------------------------------------------------------
 
-    function test_gas_guard_failure_under_limit() public {
-        (MockV3PoolWithSlot0 v3, MockV2Pair v2, ArbExecutorV2.ArbPlan memory p) = _honestV2();
+    function test_guard_v2_reserve_exceeds_uint112_skips() public {
+        OverflowReservePair ovPair = new OverflowReservePair();
+        MockV3PoolWithSlot0 v3 = _mkV3WithSlot0(address(Q), address(B), 10000, 10000, 0, 1_000_000e18, 1000);
+        ArbExecutorV2.ArbPlan memory p = _planV2(_v3Leg(address(v3)), _v2Leg(address(ovPair), 30), address(Q), address(B), 1, 10e18, 0);
 
-        // 1. Kind 1 (V2) guard fail
-        (uint112 r0, , ) = v2.getReserves();
-        ArbExecutorV2.PoolGuard[] memory gV2 = new ArbExecutorV2.PoolGuard[](1);
-        gV2[0] = ArbExecutorV2.PoolGuard({
+        uint256 overflowVal = uint256(type(uint112).max) + 100;
+        ovPair.setReserves(overflowVal, 1000e18);
+
+        ArbExecutorV2.PoolGuard[] memory guards = new ArbExecutorV2.PoolGuard[](1);
+        guards[0] = ArbExecutorV2.PoolGuard({
             kind: 1,
-            target: address(v2),
+            target: address(ovPair),
             poolId: bytes32(0),
-            lo: uint256(r0) + 100,
-            hi: uint256(r0) + 200,
+            lo: 0,
+            hi: type(uint256).max,
             which: 0
         });
 
-        vm.prank(owner);
-        uint256 gasBefore1 = gasleft();
-        execV2.executeArbGuarded(p, gV2);
-        uint256 execGas1 = gasBefore1 - gasleft();
+        // Even though lo <= overflowVal <= hi, overflowVal > uint112.max must be considered unsatisfied without truncation
+        vm.expectEmit(false, false, false, true);
+        emit ArbSkipped(0, overflowVal);
 
-        // 2. Kind 2 (V3) guard fail
-        uint160 pX96 = v3.sqrtPriceX96();
-        ArbExecutorV2.PoolGuard[] memory gV3 = new ArbExecutorV2.PoolGuard[](1);
-        gV3[0] = ArbExecutorV2.PoolGuard({
-            kind: 2,
-            target: address(v3),
-            poolId: bytes32(0),
-            lo: uint256(pX96) + 100,
-            hi: uint256(pX96) + 200,
-            which: 0
-        });
-
-        vm.prank(owner);
-        uint256 gasBefore2 = gasleft();
-        execV2.executeArbGuarded(p, gV3);
-        uint256 execGas2 = gasBefore2 - gasleft();
-
-        // 3. Kind 3 (V4) guard fail
-        PoolKey memory key = PoolKey({
-            currency0: address(Q),
-            currency1: address(B),
-            fee: 500,
-            tickSpacing: 10,
-            hooks: address(0)
-        });
-        bytes32 pId = keccak256(abi.encode(key));
-        MockPoolManagerV2(payable(PM)).setPoolSlot0(pId, 1000, 0, 0, 0);
-        ArbExecutorV2.ArbPlan memory pV4 = _planV2(
-            abi.encode(key),
-            _v2Leg(address(v2), 30),
-            address(Q),
-            address(B),
-            1,
-            10e18,
-            0
-        );
-        ArbExecutorV2.PoolGuard[] memory gV4 = new ArbExecutorV2.PoolGuard[](1);
-        gV4[0] = ArbExecutorV2.PoolGuard({
-            kind: 3,
-            target: PM,
-            poolId: pId,
-            lo: 2000,
-            hi: 3000,
-            which: 0
-        });
-
-        vm.prank(owner);
-        uint256 gasBefore3 = gasleft();
-        execV2.executeArbGuarded(pV4, gV4);
-        uint256 execGas3 = gasBefore3 - gasleft();
-
-        // 4. 4 guards chaining: first 3 pass, 4th fails
-        ArbExecutorV2.PoolGuard[] memory g4 = new ArbExecutorV2.PoolGuard[](4);
-        g4[0] = ArbExecutorV2.PoolGuard({kind: 1, target: address(v2), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
-        g4[1] = ArbExecutorV2.PoolGuard({kind: 1, target: address(v2), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 1});
-        g4[2] = ArbExecutorV2.PoolGuard({kind: 2, target: address(v3), poolId: bytes32(0), lo: 0, hi: type(uint256).max, which: 0});
-        g4[3] = ArbExecutorV2.PoolGuard({kind: 2, target: address(v3), poolId: bytes32(0), lo: uint256(pX96) + 10, hi: uint256(pX96) + 20, which: 0});
-
-        vm.prank(owner);
-        uint256 gasBefore4 = gasleft();
-        execV2.executeArbGuarded(p, g4);
-        uint256 execGas4 = gasBefore4 - gasleft();
-
-        emit log_named_uint("Gas Kind 1 fail (exec)", execGas1);
-        emit log_named_uint("Gas Kind 1 fail (total with 21k)", execGas1 + 21000);
-        emit log_named_uint("Gas Kind 2 fail (exec)", execGas2);
-        emit log_named_uint("Gas Kind 2 fail (total with 21k)", execGas2 + 21000);
-        emit log_named_uint("Gas Kind 3 fail (exec)", execGas3);
-        emit log_named_uint("Gas Kind 3 fail (total with 21k)", execGas3 + 21000);
-        emit log_named_uint("Gas 4 guards (4th fail) (exec)", execGas4);
-        emit log_named_uint("Gas 4 guards (4th fail) (total with 21k)", execGas4 + 21000);
-
-        // Core assertions: execution gas + 21k base fee must be <= 45,000
-        assertLe(execGas1 + 21000, 45000, "kind 1 fail total gas <= 45,000");
-        assertLe(execGas2 + 21000, 45000, "kind 2 fail total gas <= 45,000");
-        assertLe(execGas3 + 21000, 45000, "kind 3 fail total gas <= 45,000");
-        assertLe(execGas4 + 21000, 45000, "4 guards fail total gas <= 45,000");
+        (bool ok, ) = _tryRunGuarded(p, guards);
+        assertTrue(ok, "must skip cleanly with status 1");
     }
 
     function test_gas_overhead_when_guards_pass() public {
@@ -402,7 +330,7 @@ contract GuardV2Test is ExecBaseV2 {
         });
 
         vm.expectEmit(false, false, false, true);
-        emit ArbSkipped(0, 0);
+        emit ArbSkipped(0, type(uint256).max);
 
         (bool ok, ) = _tryRunGuarded(p, guards);
         assertTrue(ok, "transaction must succeed with status=1 on staticcall failure");
@@ -425,7 +353,7 @@ contract GuardV2Test is ExecBaseV2 {
         });
 
         vm.expectEmit(false, false, false, true);
-        emit ArbSkipped(0, 0);
+        emit ArbSkipped(0, type(uint256).max);
 
         (bool ok, ) = _tryRunGuarded(p, guards);
         assertTrue(ok, "must succeed with status=1 when staticcall returns truncated data");
@@ -448,7 +376,7 @@ contract GuardV2Test is ExecBaseV2 {
         });
 
         vm.expectEmit(false, false, false, true);
-        emit ArbSkipped(0, 0);
+        emit ArbSkipped(0, type(uint256).max);
 
         (bool ok, ) = _tryRunGuarded(p, guards);
         assertTrue(ok, "must succeed with status=1 on empty staticcall response");

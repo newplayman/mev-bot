@@ -136,3 +136,19 @@ contract ShortDataPool {
         }
     }
 }
+
+/// @notice Mock pair that returns reserve exceeding uint112.
+contract OverflowReservePair {
+    uint256 internal _r0;
+    uint256 internal _r1;
+
+    function setReserves(uint256 r0, uint256 r1) external {
+        _r0 = r0;
+        _r1 = r1;
+    }
+
+    function getReserves() external view returns (uint256, uint256, uint32) {
+        return (_r0, _r1, 0);
+    }
+}
+
