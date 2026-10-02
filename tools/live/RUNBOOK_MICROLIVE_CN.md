@@ -257,6 +257,44 @@ python3 -m tools.live.live_runner --mode live --orders-file $S5_DIR/shadow_order
    这个工具**故意不看 kill file**（刹车必须在 kill file 存在时也能用）。恢复：`--value false`。（withdraw 则会看 kill file。）
 3. 然后 `kill -TERM` runner（如果还在跑）。
 
+## 6.1 熔断复位（用户执行）
+
+当连续失败达到限额（如 3 次）触发 `max_consecutive_failures` 熔断后，Governor 会拒绝后续一切订单。经人工排查确认安全后，**由用户本人在 Ohio 现场执行复位工具**。
+
+### 命令模板
+
+1. **查看 Governor 当前状态及最近 5 条审计记录（只读，不修改任何文件）**：
+   ```bash
+   python3 -m tools.live.governor_admin show --state-dir $STATE
+   ```
+
+2. **复位连败熔断计数**：
+   ```bash
+   python3 -m tools.live.governor_admin reset-breaker \
+     --state-dir $STATE \
+     --reason "人工排查完成确认无内存泄漏或逻辑异常" \
+     --i-am-the-user-and-approve-reset
+   ```
+   若自定义了 kill file 路径，可加 `--kill-file <path>`。
+
+### 安全条件（任一不满足立刻拒绝）
+
+工具在执行复位前与复位期间执行强安全校验，任一条件不满足即拒绝并打印明确原因：
+1. **排他锁独占**：能以非阻塞方式拿到 `$STATE/submitter_state.json.lock` 的 flock。拿不到说明有 runner 或 engine 正在运行，拒绝。整个复位流程期间持续持有该排他锁。
+2. **提交器无在途与异常**：`$STATE/submitter_state.json` 中 `in_flight` 必须为空，且 `halted` 必须为空。
+3. **Governor 无未决单**：`$STATE/governor/governor_state.json` 中 `pending_orders` 必须为空。
+4. **有效说明**：`--reason` 必须非空且有效长度 ≥ 8 个字符。
+5. **显式确认**：必须显式传入 `--i-am-the-user-and-approve-reset` 确认 flag。
+6. **状态文件完好**：状态文件损坏或缺失时拒绝，且绝不静默新建或重置状态文件。
+7. **kill file 提醒**：若检测到 kill file 存在（默认 `/home/ubuntu/rh/secrets/LIVE_STOP`），输出提醒信息，但不会阻止复位（因为复位本身不发送交易）。
+
+### 复位只清连败计数（核心原则）
+
+- **只把 `consecutive_failures` 清零**：日亏 `daily_loss_usd`、累计亏损 `cumulative_loss_from_baseline_usd`、已执行总单数 `orders_total`、gas 统计 `daily_gas_wei_used` 等其它所有风控与统计字段**一律原样保留**。
+- **原子写回**：采用与 Governor 完全相同的临时文件原子替换 + fsync 刷盘方式更新 `governor_state.json`。
+- **审计留痕**：往 `$STATE/governor/governor_audit.jsonl` 追加一条审计记录（包含前后对比、复位原因、时间戳及 `operator: user-cli`）并执行 fsync。
+- **对比输出**：终端打印复位前后的明确数值对比。
+
 ## 7. 每日 withdraw（只能提到 owner，用户本人执行）
 
 合约只会把钱付给 `owner`，工具再多一道保险：调用前先读余额、先 `eth_call` 预演同样的 calldata，预演失败/金额超过余额就拒绝，并把"收款人=owner"打印出来。
