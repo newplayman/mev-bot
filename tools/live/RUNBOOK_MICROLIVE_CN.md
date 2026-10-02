@@ -164,6 +164,86 @@ python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir 
 
 `--fast-read-max-rps 15`：Chainstack 账号约 25 RPS 与 S5 共用（S5 自限 22），15 是在突发容量 6 的前提下的建议值，请先在 refuse 模式用真实端点核对 `fast_read.http_429` 为 0 再上 live。`--max-rpc-calls`：fast path 每单预留 6（live）+ 20（回执）次读，原 §1 的估算可相应下调，但不必下调。
 
+### 2.3 engine（进程内执行器，R20/engine-v0）
+
+> **用户已批准（2026-10-02，主脑 0927-3）以下护栏改动**：
+> ① 余额本地缓存：回执后立即刷新，后台每 10s 刷新；EOA 下限检查使用缓存值；超过 30s 视为未知并跳过（`skipped_balance_stale`）。
+> ② nonce 本地维护：不再每单 RPC 读 pending nonce；回执后与链上核对，不一致立即停机并阻断后续发送。
+> ③ 最终闸门 `eth_call`：钉在已见最大 head，必须 `OK_PROFIT` 才签名发送。
+
+- **核心价值**：将 shadow 信号检测管线与 live 执行器合并到同一个进程中（`python -m tools.live.engine`）。订单生成瞬间直接通过 1-slot 邮箱回调接单，零文件落盘、零轮询开销。端到端"订单生成 → 交易发出"耗时从约 356ms 降至 ≤ 90ms（其中约 80ms 为保留的最终闸门 `eth_call`）。
+- **flock 独占互斥**：执行器与 live_runner 共用状态目录的 `submitter_state.json.lock` 独占文件锁。同一 state 目录绝对禁止两个实例并发运行，彻底杜绝双跑与 nonce 冲突。
+
+**演练模式（`--mode refuse`，不发交易、不花钱）：**
+
+```bash
+python3 -m tools.live.engine \
+  --out $OUT/shadow_orders.jsonl \
+  --registry-file config/registry.json \
+  --liquidity-state-file config/liquidity_state.json \
+  --max-runtime-seconds 3600 \
+  --cu-budget 1000000 \
+  --eth-price-usd 2500.0 \
+  --mode refuse \
+  --stage window \
+  --state-dir $STATE \
+  --tax-cache $TAX_CACHE \
+  --limits-file $LIMITS \
+  --key-file $KEY \
+  --pool-whitelist $OUT.pools.json \
+  --kill-file $KILL \
+  --fast-read-secrets-file ~/rh/secrets/shadow.env \
+  --engine-max-order-age-ms 400 \
+  --engine-gas-limit 910000
+```
+
+**实盘模式（`--mode live`，仅用户本人执行）：**
+
+```bash
+LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
+  --out $OUT/shadow_orders.jsonl \
+  --registry-file config/registry.json \
+  --liquidity-state-file config/liquidity_state.json \
+  --max-runtime-seconds 3600 \
+  --cu-budget 1000000 \
+  --eth-price-usd 2500.0 \
+  --mode live \
+  --stage canary \
+  --max-orders 1 \
+  --state-dir $STATE \
+  --tax-cache $TAX_CACHE \
+  --limits-file ~/rh/secrets/live_limits.approved.toml \
+  --executor-address 0x... \
+  --key-file $KEY \
+  --pool-whitelist $OUT.pools.json \
+  --kill-file $KILL \
+  --fast-read-secrets-file ~/rh/secrets/shadow.env \
+  --governor-live-trading-config-flag \
+  --i-understand-this-sends-real-transactions \
+  --conditional-ttl-s 2 \
+  --engine-max-order-age-ms 400 \
+  --engine-gas-limit 910000
+```
+
+**指标说明（`engine_summary.json`）：**
+- `orders_seen`: 回调收到的订单总数
+- `orders_processed`: 执行器处理的订单数
+- `mailbox.superseded`: 邮箱中被更新订单顶替的订单数
+- `dropped_stale`: 年龄超过 `--engine-max-order-age-ms` 丢弃的订单数
+- `skipped_in_flight`: 因已有在途单等待回执而跳过的订单数
+- `skipped_balance_stale`: 余额缓存超龄（>30s）跳过的订单数
+- `skipped_dead_at_latest`: 最终闸门 `eth_call` 失败（非 `OK_PROFIT`）跳过的订单数
+- `would_send`: refuse 模式下通过所有检查拟发出的订单数
+- `sent`: live 模式下成功通过 sequencer 发出的交易数
+- `conditional_rejected`: 被 sequencer 条件拒绝（零成本）的单数
+- `latencies_ms`: `detect_to_dequeued`（邮箱排队延时）、`dequeued_to_signed`、`signed_to_send_ack`、`observe_to_sign` 分布
+
+**紧急停止方法：**
+1. **Kill File**：`touch $KILL`。执行器每个热路径循环和启动自检均会检查 kill file，一旦检测到立即停止处理并退出。
+2. **SIGTERM / SIGINT (Ctrl+C)**：发送终止信号后，执行器触发优雅停机流程（`on_shutdown_begin`），立刻停止接单，并在最多 30s 内等待已发送的在途单获取回执、核对 nonce 并安全刷盘。
+3. **合约暂停**：如需链上硬刹车，按 §6 执行 `set-paused`。
+
+
 ## 3. 部署（B3）——**先 dry-run，再由用户自己 `--send`**
 
 只能部署 `contracts/build/` 里钉住的 creation 字节码（hash 全部从 `BUILD_INFO.json` 读，先验文件 sha256 再验字节码 sha256；改了字节码不重建就会被拒）。

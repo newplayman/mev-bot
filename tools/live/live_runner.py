@@ -615,6 +615,50 @@ class _PreChargeGuard:
         pass
 
 
+def marker_path(marker_dir: Optional[Path], signer_addr: str, executor: str) -> Path:
+    d = Path(os.path.expanduser(str(marker_dir))) if marker_dir else Path(os.path.expanduser("~/rh/secrets"))
+    return d / f"live_first_run_{signer_addr.lower()}_{executor.lower()}.json"
+
+
+def check_first_run_marker(marker_dir: Optional[Path], signer_addr: str, executor: str) -> None:
+    m = marker_path(marker_dir, signer_addr, executor)
+    if os.path.lexists(m):
+        try:
+            info = json.loads(m.read_text())
+            when, where = info.get("created_at_utc"), info.get("state_dir")
+        except (OSError, ValueError):
+            when = where = "unreadable"
+        raise ConfigError(
+            f"--first-run refused: {m} exists (a first run for this signer+executor already created state at {when}, "
+            f"state dir {where}). Use the existing --state-dir without --first-run; if that state is lost, see the RUNBOOK "
+            "'first run failed / state lost' manual procedure -- the marker is never removed automatically"
+        )
+
+
+def write_first_run_marker(marker_dir: Optional[Path], signer_addr: str, executor: str,
+                           state_dir: str, limits_sha256: str, utc_epoch: float) -> None:
+    m = marker_path(marker_dir, signer_addr, executor)
+    ls._ensure_private_dir(str(m.parent))
+    rec = {"created_at_utc": utc_epoch, "state_dir": str(state_dir), "limits_sha256": limits_sha256,
+           "signer": signer_addr, "executor": executor}
+    try:
+        ls._write_private_file(str(m), json.dumps(rec, indent=2, sort_keys=True), exclusive=True)
+    except FileExistsError:
+        raise ConfigError(f"--first-run refused: {m} appeared meanwhile (another first run?)") from None
+
+
+def token_usd_table(eth_usd: float) -> Dict[str, Tuple[int, float]]:
+    return {WETH_ADDR.lower(): (18, float(eth_usd)), USDG_ADDR.lower(): (6, STABLE_USD)}
+
+
+def settle_order_receipt(
+    ledger: ReceiptLedger,
+    raw_receipt: Mapping[str, Any],
+    eth_usd: float,
+) -> SettleResult:
+    return ledger.settle_from_receipt(raw_receipt, eth_usd=eth_usd, token_usd=token_usd_table(eth_usd))
+
+
 class LiveRunner:
     def __init__(
         self,
@@ -828,35 +872,17 @@ class LiveRunner:
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
-        d = Path(os.path.expanduser(str(self.cfg.first_run_marker_dir))) if self.cfg.first_run_marker_dir else Path(os.path.expanduser("~/rh/secrets"))
         assert self.signer is not None
-        return d / f"live_first_run_{self.signer.address.lower()}_{executor.lower()}.json"
+        return marker_path(self.cfg.first_run_marker_dir, self.signer.address, executor)
 
     def _check_first_run_marker(self, executor: str) -> None:
-        """--first-run is refused for ever once a marker for this signer+executor exists. The marker lives OUTSIDE the
-        state dir, so deleting / replacing the state dir cannot re-open a "first run" (which would reset every counter)."""
-        m = self._marker_path(executor)
-        if os.path.lexists(m):
-            try:
-                info = json.loads(m.read_text())
-                when, where = info.get("created_at_utc"), info.get("state_dir")
-            except (OSError, ValueError):
-                when = where = "unreadable"
-            raise ConfigError(
-                f"--first-run refused: {m} exists (a first run for this signer+executor already created state at {when}, "
-                f"state dir {where}). Use the existing --state-dir without --first-run; if that state is lost, see the RUNBOOK "
-                "'first run failed / state lost' manual procedure -- the marker is never removed automatically"
-            )
+        assert self.signer is not None
+        check_first_run_marker(self.cfg.first_run_marker_dir, self.signer.address, executor)
 
     def _write_first_run_marker(self, executor: str) -> None:
-        m = self._marker_path(executor)
-        ls._ensure_private_dir(str(m.parent))
-        rec = {"created_at_utc": self.clock.utc_epoch(), "state_dir": str(self.state_root), "limits_sha256": self.limits.source_sha256,
-               "signer": self.signer.address, "executor": executor}  # type: ignore[union-attr]
-        try:
-            ls._write_private_file(str(m), json.dumps(rec, indent=2, sort_keys=True), exclusive=True)
-        except FileExistsError:
-            raise ConfigError(f"--first-run refused: {m} appeared meanwhile (another first run?)") from None
+        assert self.signer is not None
+        write_first_run_marker(self.cfg.first_run_marker_dir, self.signer.address, executor,
+                               str(self.state_root), self.limits.source_sha256, self.clock.utc_epoch())
 
     # ---- state dir ----
     def _state_files(self) -> Dict[str, Path]:
@@ -1869,7 +1895,7 @@ class LiveRunner:
                 self._fault("submitter_halted")
                 break
             if parsed is not None:
-                sr = self.ledger.settle_from_receipt(parsed["raw"], eth_usd=eth_usd, token_usd=self._token_usd(eth_usd))
+                sr = settle_order_receipt(self.ledger, parsed["raw"], eth_usd=eth_usd)
                 self.m.settled[sr.result or sr.outcome] += 1
                 self._journal(oid, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
                 return

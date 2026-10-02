@@ -1000,6 +1000,7 @@ class PipelineStats:
     quotes_ok: int = 0
     quotes_failed: int = 0
     shadow_orders_written: int = 0
+    on_order_errors: int = 0
     cu_used: int = 0
     first_block: Optional[int] = None
     last_block: Optional[int] = None
@@ -1577,6 +1578,7 @@ class SignalPipeline:
         on_signal: Optional[Any] = None,
         closing_out_path: Optional[Path] = None,
         governor: Optional[Governor] = None,
+        on_order: Optional[Callable[[ShadowOrder, Dict[str, Any]], None]] = None,
     ) -> None:
         if config.quote_mode not in QUOTE_MODES:
             raise ValueError(f"invalid quote_mode {config.quote_mode!r}, must be one of {QUOTE_MODES}")
@@ -1704,6 +1706,7 @@ class SignalPipeline:
         # only a CU-budget-limited fraction of signals ever reach quote_signal.
         self.on_signal = on_signal
         self.governor = governor
+        self.on_order = on_order
 
         # R18-C4 (M1): resolved ONCE here (not per-order) if the caller left
         # config.median_gas_used/gas_source unset -- see
@@ -2031,6 +2034,8 @@ class SignalPipeline:
         if not self._obs_s8:
             stats_dict.pop("quotes_attempted_by_type", None)
             stats_dict.pop("quotes_below_min_net_profit", None)
+        if self.on_order is None:
+            stats_dict.pop("on_order_errors", None)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
@@ -2187,6 +2192,11 @@ class SignalPipeline:
         prefers the explicit block-clock (self.feed_head), falls back to the
         log-processing clock when no block-clock source is wired at all."""
         return self.feed_head if self.feed_head is not None else self.log_clock
+
+    def current_feed_head(self) -> Optional[int]:
+        """Thread-safe read of the freshest known feed head (or log clock).
+        In CPython, reading an int/None reference attribute is atomic."""
+        return self._current_feed_head()
 
     def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
@@ -3469,6 +3479,7 @@ class SignalPipeline:
         lag_at_signal_raw = self._compute_lag_raw(signal.block_number)
         lag_blocks_at_signal = None if lag_at_signal_raw is None else max(0, lag_at_signal_raw)
         detected_at = time.time()
+        detect_monotonic_ns = time.monotonic_ns()
         block_hash = log.get("blockHash") or ""
         meta_cheap = self.watchlist[signal.pool_cheap]
         meta_expensive = self.watchlist[signal.pool_expensive]
@@ -3494,6 +3505,8 @@ class SignalPipeline:
             signal_log_arrival_logs_utc=signal_log_arrival_logs_utc,
             signal_log_arrival_feed_utc=signal_log_arrival_feed_utc,
             ru_degrade_level_at_detection=ru_degrade_level_at_detection,
+            received_monotonic_ns=received_monotonic_ns,
+            detect_monotonic_ns=detect_monotonic_ns,
         )
 
         local_quote_latency_ms: Optional[float] = None
@@ -4751,6 +4764,7 @@ class SignalPipeline:
         if fee_bps_expensive_int is None:
             fee_bps_expensive_int = int(round(fee_bps_for(meta_expensive, self.config.v2_fee_table).fee_bps))
         quote_completed_at = time.time()
+        quote_completed_monotonic_ns = time.monotonic_ns()
         planned_submit_at = quote_completed_at + self.config.submit_latency_ms / 1000.0
         calldata = build_exec_sim_arb_v4_calldata(
             pool_cheap_key=signal.pool_cheap, pool_cheap_meta=meta_cheap,
@@ -4891,6 +4905,20 @@ class SignalPipeline:
             # R20-S8 observability (None = not emitted, see ShadowOrder.to_json_line)
             **self._s8_order_fields(meta_cheap, meta_expensive, record_extra),
         )
+        if self.on_order is not None:
+            order_built_ns = time.monotonic_ns()
+            timing = {
+                "t_log_arrival_ns": record_extra.get("received_monotonic_ns"),
+                "t_detect": record_extra.get("detect_monotonic_ns") or int(detected_at * 1e9),
+                "t_quote_done": quote_completed_monotonic_ns,
+                "t_order_built": order_built_ns,
+                "detected_at_utc": detected_at,
+                "quote_completed_at_utc": quote_completed_at,
+            }
+            try:
+                self.on_order(order, timing)
+            except Exception:
+                self.stats.on_order_errors += 1
         # R19-GOV (audit finding M3): evaluated BEFORE the order is written
         # (previously this ran after -- purely cosmetic, since nothing ever
         # consumed the decision) so the decision can be recorded ON the

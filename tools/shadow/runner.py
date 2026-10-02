@@ -53,8 +53,9 @@ import signal
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Dict, Optional
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -498,13 +499,20 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
                 f"--quote-mode {args.quote_mode} it would silently do nothing useful)")
 
 
-def main() -> None:
+@dataclass
+class SessionHooks:
+    on_order: Optional[Callable[[Any, Dict[str, Any]], None]] = None
+    on_started: Optional[Callable[[Any, asyncio.AbstractEventLoop], None]] = None
+    on_shutdown_begin: Optional[Callable[[], None]] = None
+    extra_summary: Optional[Callable[[], Dict[str, Any]]] = None
+
+
+def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) -> int:
     # Hard safety gate: refuses to start at all if a future edit ever
     # introduces a signing/broadcast path anywhere under tools/shadow/.
     safety.assert_no_signing_source(Path(__file__).resolve().parent)
 
     p = build_parser()
-    args = p.parse_args()
     validate_prescreen_args(p, args)  # R20-LPON-FIX
 
     if args.bytecode_dir is not None:
@@ -701,7 +709,8 @@ def main() -> None:
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
     pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config,
-                               closing_out_path=closing_out_path, governor=governor)
+                               closing_out_path=closing_out_path, governor=governor,
+                               on_order=(hooks.on_order if hooks is not None else None))
     print(f"[*] R16-SHADOW-OHIO in-process reconciliation output: {closing_out_path}")
     print(f"[*] async_quoting={args.async_quoting} quote_worker_threads={args.quote_worker_threads} "
           f"quote_queue_maxsize={args.quote_queue_maxsize} max_quote_lag_blocks={args.max_quote_lag_blocks} "
@@ -839,6 +848,7 @@ def main() -> None:
         "loop": None,
         "stop_event": None,
     }
+    shutdown_begin_called = [False]
 
     def _handle_shutdown_signal(signum, _frame):
         try:
@@ -848,6 +858,13 @@ def main() -> None:
         shutdown_state["signal_count"] += 1
         if shutdown_state["signal_count"] == 1:
             shutdown_state["reason"] = f"signal:{name}"
+            if not shutdown_begin_called[0] and hooks is not None and hooks.on_shutdown_begin is not None:
+                shutdown_begin_called[0] = True
+                try:
+                    hooks.on_shutdown_begin()
+                except Exception as hook_exc:
+                    sys.stderr.write(f"[!] hooks.on_shutdown_begin error: {hook_exc}\n")
+                    sys.stderr.flush()
             sys.stderr.write(
                 f"[!] received {name} -- initiating graceful shutdown (finalize pending closing "
                 f"watches, flush writers, write run_summary.json; bounded by "
@@ -908,6 +925,12 @@ def main() -> None:
         stop_event = asyncio.Event()
         shutdown_state["loop"] = loop
         shutdown_state["stop_event"] = stop_event
+        if hooks is not None and hooks.on_started is not None:
+            try:
+                hooks.on_started(pipeline, loop)
+            except Exception as hook_exc:
+                sys.stderr.write(f"[!] hooks.on_started error: {hook_exc}\n")
+                sys.stderr.flush()
         if shutdown_state["signal_count"] > 0:
             # A signal arrived in the tiny window between process start and
             # this coroutine actually running -- honor it immediately rather
@@ -923,6 +946,12 @@ def main() -> None:
             shutdown_state["reason"] = f"exception:{type(exc).__name__}"
         raise
     finally:
+        if not shutdown_begin_called[0] and hooks is not None and hooks.on_shutdown_begin is not None:
+            shutdown_begin_called[0] = True
+            try:
+                hooks.on_shutdown_begin()
+            except Exception:
+                pass
         if shutdown_state["reason"] is None:
             shutdown_state["reason"] = "max_runtime"
         run_summary_path = args.out.parent / "run_summary.json"
@@ -986,6 +1015,11 @@ def main() -> None:
                     best_effort_summary["shutdown_timeout_exceeded"] = True
                     if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
                         best_effort_summary["feed_recording"] = feed_frame_recorder.stats()
+                    if hooks is not None and hooks.extra_summary is not None:
+                        try:
+                            best_effort_summary["engine"] = hooks.extra_summary()
+                        except Exception:
+                            pass
                     run_summary_path.write_text(
                         json.dumps(best_effort_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                     )
@@ -1056,6 +1090,11 @@ def main() -> None:
                     run_summary["seq_feed_decode"] = _seq_feed_decode_summary(seq_client)
                 if feed_frame_recorder is not None and "feed_recording" not in run_summary:
                     run_summary["feed_recording"] = feed_frame_recorder.stats()
+                if hooks is not None and hooks.extra_summary is not None:
+                    try:
+                        run_summary["engine"] = hooks.extra_summary()
+                    except Exception:
+                        pass
                 run_summary_path.write_text(
                     json.dumps(run_summary, indent=2, sort_keys=True, default=str), encoding="utf-8",
                 )
@@ -1148,6 +1187,16 @@ def main() -> None:
                   f"daily_loss_usd={governor.state.daily_loss_usd:.2f}, "
                   f"consecutive_failures={governor.state.consecutive_failures}, "
                   f"cumulative_loss_from_baseline_usd={governor.state.cumulative_loss_from_baseline_usd:.2f}")
+
+    return 0
+
+
+def main() -> None:
+    p = build_parser()
+    args = p.parse_args()
+    code = run_session(args, None)
+    if code != 0:
+        sys.exit(code)
 
 
 if __name__ == "__main__":
