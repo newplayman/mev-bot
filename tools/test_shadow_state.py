@@ -175,9 +175,13 @@ def test_last_seen_block_tracks_max():
 
 # ---- R18-C3 (H3): (block, logIndex) monotonic guard ----
 
-def _v2_sync_log_with_index(reserve0: int, reserve1: int, block_number: int, log_index: int) -> dict:
+def _v2_sync_log_with_index(
+    reserve0: int, reserve1: int, block_number: int, log_index: int, tx_hash: Optional[str] = None
+) -> dict:
     log = _v2_sync_log(reserve0, reserve1, block_number=block_number)
     log["logIndex"] = hex(log_index)
+    if tx_hash is not None:
+        log["transactionHash"] = tx_hash
     return log
 
 
@@ -299,32 +303,90 @@ def test_v2_swap_without_prior_sync_reserves_are_none():
     assert swap_state.reserve1 is None
 
 
-def test_v3_partial_field_inheritance_on_truncated_log():
+def test_v2_swap_cross_block_reserves_are_none():
     store = PoolStateStore(_watchlist())
-    sqrt_p = 2 * (2**96)
-    log1 = _v3_swap_log(sqrt_price_x96=sqrt_p, block_number=100)
-    log1["logIndex"] = "0x1"
-    state1 = store.update_from_log(log1, received_monotonic_ns=1)
-    assert state1.sqrt_price_x96 == sqrt_p
-    assert state1.liquidity == 10**18
-    assert state1.tick == 0
+    tx_hash = "0x" + "11" * 32
+    # Sync in block 100
+    sync_log = _v2_sync_log_with_index(
+        reserve0=1000 * 10**18, reserve1=4000 * 10**18, block_number=100, log_index=1, tx_hash=tx_hash
+    )
+    store.update_from_log(sync_log, received_monotonic_ns=1)
 
-    # Truncated V3 log (length 192 bytes = 384 hex chars: missing tick at bytes [128:160] / data[256:320])
-    # price is at data[128:192] hex
-    data = (0).to_bytes(32, "big") + (0).to_bytes(32, "big") + (3 * 2**96).to_bytes(32, "big") + (2 * 10**18).to_bytes(32, "big")
-    log2 = {
-        "address": V3_POOL,
-        "topics": [V3_SWAP_TOPICS[0]],
-        "data": "0x" + data.hex(),  # length 256 hex chars -> len(data_hex) = 256, tick omitted
-        "blockNumber": hex(100),
-        "transactionHash": "0x" + "22" * 32,
-        "logIndex": "0x2",
-    }
-    state2 = store.update_from_log(log2, received_monotonic_ns=2)
-    assert state2 is not None
-    assert state2.sqrt_price_x96 == 3 * 2**96
-    assert state2.liquidity == 2 * 10**18
-    # Tick inherited from state1
-    assert state2.tick == 0
+    # Swap in block 101 with same tx_hash
+    swap_log = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=101, log_index=2, tx_hash=tx_hash,
+    )
+    swap_state = store.update_from_log(swap_log, received_monotonic_ns=2)
+    assert swap_state is not None
+    assert swap_state.reserve0 is None
+    assert swap_state.reserve1 is None
+
+
+def test_v2_swap_different_tx_lost_sync_reserves_are_none():
+    store = PoolStateStore(_watchlist())
+    # Sync in tx1
+    sync_log = _v2_sync_log_with_index(
+        reserve0=1000 * 10**18, reserve1=4000 * 10**18, block_number=100, log_index=1, tx_hash="0x" + "11" * 32
+    )
+    store.update_from_log(sync_log, received_monotonic_ns=1)
+
+    # Swap in tx2 (Sync for tx2 was missed/lost)
+    swap_log = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=100, log_index=2, tx_hash="0x" + "22" * 32,
+    )
+    swap_state = store.update_from_log(swap_log, received_monotonic_ns=2)
+    assert swap_state is not None
+    assert swap_state.reserve0 is None
+    assert swap_state.reserve1 is None
+
+
+def test_v2_swap_out_of_order_reserves_are_none():
+    store = PoolStateStore(_watchlist())
+    tx_hash = "0x" + "11" * 32
+    # Sync at log_index=5
+    sync_log = _v2_sync_log_with_index(
+        reserve0=1000 * 10**18, reserve1=4000 * 10**18, block_number=100, log_index=5, tx_hash=tx_hash
+    )
+    store.update_from_log(sync_log, received_monotonic_ns=1)
+
+    # Out of order Swap at log_index=3 (smaller than Sync)
+    swap_log = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=100, log_index=3, tx_hash=tx_hash,
+    )
+    # If store treats it as stale or updates it, reserve must not inherit
+    swap_state = store.update_from_log(swap_log, received_monotonic_ns=2)
+    if swap_state is not None:
+        assert swap_state.reserve0 is None
+        assert swap_state.reserve1 is None
+
+
+def test_v2_swap_same_tx_normal_inheritance():
+    store = PoolStateStore(_watchlist())
+    tx_hash = "0x" + "11" * 32
+    sync_log = _v2_sync_log_with_index(
+        reserve0=1000 * 10**18, reserve1=4000 * 10**18, block_number=100, log_index=1, tx_hash=tx_hash
+    )
+    store.update_from_log(sync_log, received_monotonic_ns=1)
+
+    swap_log = _v2_swap_log(
+        amount0_in=10 * 10**18, amount1_in=0,
+        amount0_out=0, amount1_out=39 * 10**18,
+        block_number=100, log_index=2, tx_hash=tx_hash,
+    )
+    swap_state = store.update_from_log(swap_log, received_monotonic_ns=2)
+    assert swap_state is not None
+    assert swap_state.reserve0 == 1000 * 10**18
+    assert swap_state.reserve1 == 4000 * 10**18
+    assert swap_state.reserve_source_tx == tx_hash
+    assert swap_state.reserve_source_log_index == 1
+
+
+
 
 

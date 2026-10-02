@@ -57,6 +57,24 @@ V2_SYNC_TOPIC = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbb
 V2_SWAP_TOPIC = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
 
 
+@pytest.fixture(autouse=True)
+def _auto_cleanup_pipelines(monkeypatch):
+    created = []
+    orig_init = SignalPipeline.__init__
+
+    def new_init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        created.append(self)
+
+    monkeypatch.setattr(SignalPipeline, "__init__", new_init)
+    yield
+    for p in created:
+        try:
+            p.close()
+        except Exception:
+            pass
+
+
 def _v2_meta(pool: str, factory: str = "0xf1") -> dict:
     return {
         "pool": pool,
@@ -345,23 +363,27 @@ def test_local2_microbatch_coalesce_and_off(tmp_path):
     writer1 = AtomicRotatingJsonlWriter(tmp_path / "orders_mbon.jsonl")
     pipe_on = SignalPipeline(watchlist=watchlist, client=client, writer=writer1, config=cfg_on)
 
-    # Prime POOL_A
-    pipe_on.handle_log(_sync_log(POOL_A, 100, 10 * 10**18, 25_000 * 10**6, "0x1", 1), 1)
+    async def run_mb_on():
+        # Prime POOL_A
+        pipe_on.handle_log(_sync_log(POOL_A, 100, 10 * 10**18, 25_000 * 10**6, "0x1", 1), 1)
 
-    # Log 1 on POOL_B: 8 ETH, 25,000 USDG
-    pipe_on.handle_log(_sync_log(POOL_B, 100, 8 * 10**18, 25_000 * 10**6, "0x2", 2), 2)
-    # Log 2 on POOL_B in same block: 7 ETH, 25,000 USDG (even more expensive)
-    pipe_on.handle_log(_sync_log(POOL_B, 100, 7 * 10**18, 25_000 * 10**6, "0x3", 3), 3)
+        # Log 1 on POOL_B: 8 ETH, 25,000 USDG
+        pipe_on.handle_log(_sync_log(POOL_B, 100, 8 * 10**18, 25_000 * 10**6, "0x2", 2), 2)
+        # Log 2 on POOL_B in same block: 7 ETH, 25,000 USDG (even more expensive)
+        pipe_on.handle_log(_sync_log(POOL_B, 100, 7 * 10**18, 25_000 * 10**6, "0x3", 3), 3)
 
-    # Before microbatch flush, no order should be emitted yet
-    assert pipe_on.stats.local2_orders_emitted == 0
-    # Flush microbatch
-    pipe_on.flush_microbatch()
-    # Coalesced: only 1 order emitted for this pair in this block
-    assert pipe_on.stats.local2_orders_emitted == 1
-    # Check that it used POOL_B's latest reserve (7 ETH)
-    b_state = pipe_on.store.states[POOL_B]
-    assert b_state.reserve0 == 7 * 10**18
+        # Before microbatch flush, no order should be emitted yet
+        assert pipe_on.stats.local2_orders_emitted == 0
+        # Flush microbatch
+        pipe_on.flush_microbatch()
+        # Coalesced: only 1 order emitted for this pair in this block
+        assert pipe_on.stats.local2_orders_emitted == 1
+        # Check that it used POOL_B's latest reserve (7 ETH)
+        b_state = pipe_on.store.states[POOL_B]
+        assert b_state.reserve0 == 7 * 10**18
+
+    import asyncio
+    asyncio.run(run_mb_on())
 
     # 3.2 microbatch OFF
     cfg_off = PipelineConfig(
@@ -476,13 +498,20 @@ def test_v2_reserve_inheritance():
     assert state1.reserve0 == 100 * 10**18
     assert state1.reserve1 == 250_000 * 10**6
 
-    # Then apply a v2_swap log
-    swap = _swap_log(POOL_A, 101, 10**18, 0, 0, 2500 * 10**6, "0x2", 2)
-    state2 = manager.update_from_log(swap)
+    # Then apply a v2_swap log in SAME tx and SAME block -> inherits reserves
+    swap_same_tx = _swap_log(POOL_A, 100, 10**18, 0, 0, 2500 * 10**6, "0x1", 2)
+    state2 = manager.update_from_log(swap_same_tx)
     assert state2 is not None
-    assert state2.reserve0 == 100 * 10**18, "reserve0 must be inherited from prev"
-    assert state2.reserve1 == 250_000 * 10**6, "reserve1 must be inherited from prev"
-    assert state2.block_number == 101
+    assert state2.reserve0 == 100 * 10**18, "reserve0 must be inherited from prev when same tx"
+    assert state2.reserve1 == 250_000 * 10**6, "reserve1 must be inherited from prev when same tx"
+    assert state2.block_number == 100
+
+    # Then apply a v2_swap in DIFFERENT tx -> reserves become None
+    swap_diff_tx = _swap_log(POOL_A, 100, 10**18, 0, 0, 2500 * 10**6, "0x2", 3)
+    state3 = manager.update_from_log(swap_diff_tx)
+    assert state3 is not None
+    assert state3.reserve0 is None
+    assert state3.reserve1 is None
 
 
 # ===========================================================================
@@ -519,6 +548,8 @@ def test_local2_eager_bootstrap_queuing(tmp_path):
     assert v4_pool.lower() in pipe._eager_bootstrap_pools
     assert POOL_A.lower() not in pipe._eager_bootstrap_pools
     assert pipe.stats.eager_bootstrap_pools_total == 2
+    # Eager bootstrap is drip-fed once first feed head is known (B9 / D6 / D7)
+    pipe.on_new_head(100, time.monotonic_ns())
     # Verify bootstrap queue has items queued
     assert pipe._bootstrap_queue is not None
     assert pipe._bootstrap_queue.qsize() >= 2
@@ -634,3 +665,81 @@ def test_rpc_default_mode_golden_parity(tmp_path):
     assert "local2" not in summary
     assert "local2_orders_emitted" not in summary["stats"]
     assert "local2_no_estimate_by_reason" not in summary["stats"]
+
+
+# ===========================================================================
+# 9. local2 端到端 asyncio loop + V3 + microbatch + on_order 回调
+# ===========================================================================
+def test_local2_asyncio_e2e_v3_microbatch_on_order(tmp_path):
+    """End-to-end local2 with real asyncio loop and V3 pool:
+    feed log -> microbatch -> order emitted -> on_order called once.
+    """
+    import asyncio
+    import math
+    import tools.shadow.amm_math.tickmath as tickmath
+    from tools.shadow.local_state import LocalTickWindow
+
+    watchlist = {
+        POOL_A: _v2_meta(POOL_A),
+        POOL_B: _v3_meta(POOL_B, tick_spacing=60, fee_bps=30),
+    }
+    orders_seen = []
+
+    def on_order(order, order_type):
+        orders_seen.append((order, order_type))
+
+    cfg = PipelineConfig(
+        eth_price_usd=2500.0,
+        base_fee_wei=1_000_000_000,
+        run_mode="live",
+        run_id="test-local2-v3-e2e",
+        quote_mode="local2",
+        local2_microbatch=True,
+        local2_microbatch_ms=3.0,
+        local2_verify_sample_pct=0.0,
+        v2_fee_table=FEE_TABLE,
+        min_net_profit_usd=0.01,
+        async_quoting=False,
+        local_bootstrap_workers=0,
+    )
+    writer = AtomicRotatingJsonlWriter(tmp_path / "orders.jsonl")
+    pipe = SignalPipeline(watchlist=watchlist, client=MagicMock(), writer=writer, config=cfg, on_order=on_order)
+
+    # Set up V3 pool in local_state_store and PoolStateStore
+    raw_price = 3125.0 * 1e6 / 1e18
+    tick = int(math.log(raw_price) / math.log(1.0001))
+    tick = (tick // 60) * 60
+    sqrt = tickmath.get_sqrt_ratio_at_tick(tick)
+    ticks = {tick - 40 * 60: 3 * 10**15, tick + 39 * 60: -3 * 10**15}
+    win = LocalTickWindow(
+        ticks=ticks, min_observed_tick=tick - 100 * 60, max_observed_tick=tick + 100 * 60,
+        tick_spacing=60, fee_pips=3000, initialized=True, init_reason="OK", last_refresh_block=100,
+        pinned_block=100,
+    )
+    win.last_refresh_monotonic_ns = time.monotonic_ns()
+    pipe.local_state_store.windows[POOL_B.lower()] = win
+    st_b = PoolState(
+        pool=POOL_B, venue="v3", pair=(TOK0, TOK1), price=raw_price, block_number=100, tx_hash="0x2", log_index=2,
+        updated_local_monotonic_ns=time.monotonic_ns(), updated_wall_utc=time.time(), sqrt_price_x96=sqrt,
+        tick=tick, liquidity=3 * 10**15,
+    )
+    pipe.store.states[POOL_B] = st_b
+
+    async def run():
+        pipe.handle_log(_sync_log(POOL_A, 100, 10 * 10**18, 25_000 * 10**6, "0x1", 1), time.monotonic_ns())
+
+        # Microbatch is active: orders shouldn't be emitted immediately
+        assert len(orders_seen) == 0
+
+        # Wait for the microbatch timer (3ms) to fire in the loop
+        await asyncio.sleep(0.05)
+
+        # Order must have been emitted via microbatch and on_order called once
+        assert len(orders_seen) == 1
+        order, otype = orders_seen[0]
+        assert order.quote_source == "local2"
+        assert order.pool_cheap in (POOL_A, POOL_B)
+        assert order.pool_expensive in (POOL_A, POOL_B)
+        assert pipe.stats.local2_orders_emitted == 1
+
+    asyncio.run(run())

@@ -134,9 +134,12 @@ class PoolState:
     # in that direction. The Swap event's trailing `fee` (uint24) is exactly the
     # swapFee Pool.swap used for that swap; the protocolFee part is per-direction,
     # so the two directions are tracked separately. None = not observed yet.
-    # Carried forward across updates (a log of the other direction keeps the old value).
     v4_swap_fee_zfo: Optional[int] = None  # zeroForOne (token0 -> token1) swaps
     v4_swap_fee_ofz: Optional[int] = None  # oneForZero (token1 -> token0) swaps
+    # R20-ENGPREP/LOCAL2: provenance of V2 reserves (only inherited from same-tx Sync)
+    reserve_source_tx: Optional[str] = None
+    reserve_source_log_index: Optional[int] = None
+    reserve_source_block: Optional[int] = None
 
 
 class PoolStateStore:
@@ -172,6 +175,7 @@ class PoolStateStore:
         # against the live subscription, or any out-of-order redelivery)
         # must never overwrite the newer state.
         self.skipped_stale_out_of_order = 0
+        self.inherit_v2_swap_reserves = True  # the pipeline switches it off for default rpc mode (1654a14 parity)
 
     def _pair_for(self, pool_addr: str) -> Optional[Tuple[str, str]]:
         meta = self.pool_meta.get(pool_addr.lower())
@@ -270,22 +274,38 @@ class PoolStateStore:
         if prev is not None:  # R20-LQFIX: carry the last observed per-direction V4 swapFee forward
             state.v4_swap_fee_zfo = prev.v4_swap_fee_zfo
             state.v4_swap_fee_ofz = prev.v4_swap_fee_ofz
-            if venue_kind == "v2_swap":
-                state.reserve0 = prev.reserve0
-                state.reserve1 = prev.reserve1
 
         if venue_kind in ("v2_sync",):
             data_hex = (log.get("data") or "")[2:]
             if len(data_hex) >= 128:
                 state.reserve0 = int(data_hex[0:64], 16)
                 state.reserve1 = int(data_hex[64:128], 16)
-            elif prev is not None:
-                state.reserve0 = prev.reserve0
-                state.reserve1 = prev.reserve1
+                state.reserve_source_tx = state.tx_hash
+                state.reserve_source_log_index = state.log_index
+                state.reserve_source_block = state.block_number
         elif venue_kind == "v2_swap":
-            if prev is not None:
+            tx_h = log.get("transactionHash")
+            if (
+                self.inherit_v2_swap_reserves
+                and prev is not None
+                and prev.reserve_source_tx is not None
+                and prev.reserve_source_tx == tx_h
+                and prev.reserve_source_block == block_number
+                and prev.block_number == block_number
+                and prev.reserve_source_log_index is not None
+                and log_index is not None
+                and prev.reserve_source_log_index < log_index
+                and prev.reserve0 is not None
+                and prev.reserve1 is not None
+            ):
                 state.reserve0 = prev.reserve0
                 state.reserve1 = prev.reserve1
+                state.reserve_source_tx = prev.reserve_source_tx
+                state.reserve_source_log_index = prev.reserve_source_log_index
+                state.reserve_source_block = prev.reserve_source_block
+            else:
+                state.reserve0 = None
+                state.reserve1 = None
         elif venue_kind == "v3":
             data_hex = (log.get("data") or "")[2:]
             # Swap(address,address,int256,int256,uint160,uint128,int24):
@@ -302,20 +322,14 @@ class PoolStateStore:
             # eth_call -- see quote_leg_v3_v4's `tick is None` check.
             if len(data_hex) >= 192:
                 state.sqrt_price_x96 = int(data_hex[128:192], 16)
-            elif prev is not None:
-                state.sqrt_price_x96 = prev.sqrt_price_x96
             if len(data_hex) >= 256:
                 state.liquidity = int(data_hex[192:256], 16)
-            elif prev is not None:
-                state.liquidity = prev.liquidity
             if len(data_hex) >= 320:
                 state.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
-            elif prev is not None:
-                state.tick = prev.tick
         elif venue_kind == "v4":
-            state.sqrt_price_x96 = v4dec.get("sqrtPriceX96") if v4dec.get("sqrtPriceX96") is not None else (prev.sqrt_price_x96 if prev else None)
-            state.liquidity = v4dec.get("liquidity") if v4dec.get("liquidity") is not None else (prev.liquidity if prev else None)
-            state.tick = v4dec.get("tick") if v4dec.get("tick") is not None else (prev.tick if prev else None)
+            state.sqrt_price_x96 = v4dec.get("sqrtPriceX96")
+            state.liquidity = v4dec.get("liquidity")
+            state.tick = v4dec.get("tick")
             # R20-LQFIX: keep the Swap event's actual swapFee (previously discarded).
             # PoolManager emits Swap with the SWAPPER's deltas (negative = swapper pays),
             # so amount0 < 0 <=> zeroForOne (exact-in and exact-out alike).
