@@ -97,7 +97,12 @@ contract ArbExecutorV2 is IMorphoFlashLoanCallback {
     address public constant WETH_ADDR = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
     address public constant MORPHO_BLUE = 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010;
 
-    /// @dev Fixed Arbitrum Nitro/Orbit precompile address (100 decimal).
+    /// @dev Fixed Arbitrum Nitro/Orbit precompile address (100 decimal), identical on every
+    ///      Arbitrum-derived chain including RH. Not a deployed contract with real EVM
+    ///      bytecode (`eth_getCode` returns the single-byte Nitro precompile marker `0xfe`,
+    ///      confirmed on RH 2026-09-26) -- calls to it are dispatched natively by the node,
+    ///      so it cannot be overridden via eth_call state override the way ordinary
+    ///      contract code can.
     address public constant ARBSYS = 0x0000000000000000000000000000000000000064;
 
     uint160 internal constant MIN_SQRT_RATIO = 4295128739 + 1;
