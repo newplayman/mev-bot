@@ -1,0 +1,45 @@
+{
+  "contract": "ArbExecutorV2",
+  "solc_version": "0.8.26+commit.8a97fa7a",
+  "solc_binary_platform_used": "Darwin-arm64",
+  "solc_binary_sha256_used": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+  "solc_official_sha256": {
+    "macosx-amd64": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+    "linux-amd64": "d5f23436f443edb85d8e76906d12f0a86ce0490e7663a9e608efeb7a93f149ef"
+  },
+  "optimizer": {
+    "enabled": true,
+    "runs": 200,
+    "via_ir": true
+  },
+  "evm_version": "solc 0.8.26 default (cancun)",
+  "command": [
+    "solc",
+    "--via-ir",
+    "--optimize",
+    "--optimize-runs",
+    "200",
+    "--bin",
+    "--bin-runtime",
+    "--abi",
+    "contracts/ArbExecutorV2.sol"
+  ],
+  "source_path": "contracts/ArbExecutorV2.sol",
+  "source_sha256": "d81b10a4804fc5122f10491ff651d89be39fd1f93bc616f82cf5a260acaddd38",
+  "imports_sha256": {
+    "contracts/ExecSimArbV4.sol": "0dbd5295164e1fc475fd92d6e9745d8f3cce1632b019407d45df0630347430bb"
+  },
+  "creation": {
+    "file": "ArbExecutorV2.creation.hex",
+    "bytes": 15590,
+    "sha256_of_bytes": "7a5eb72ad088e51b9bc303318657709f7928dc6ac8ecf1b282a79aecd16adaf3",
+    "sha256_of_file": "6f32163369b5018b6de9e4c209b979d82086eb78a7815d2645aa69e3157f4fc0"
+  },
+  "runtime": {
+    "file": "ArbExecutorV2.runtime.hex",
+    "bytes": 15504,
+    "sha256_of_bytes": "bc201ad06697de9ba6b35d6ce22c2898cf5d700c80050dda02aaf597c1ea73c5",
+    "sha256_of_file": "c2eeae89a4d98be2372e862e4357ce75f5e377403f7bb3772b4caee79421da10"
+  },
+  "note": "hex files carry a 0x prefix + trailing newline; sha256_of_bytes is over the decoded bytecode."
+}
