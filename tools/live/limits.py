@@ -194,6 +194,7 @@ def load_live_limits(
         reservation_ttl_seconds=float(gov.get("reservation_ttl_seconds", 120.0)),
         inflight_worst_loss_usd_default=float(gov.get("inflight_worst_loss_usd_default", 0.0)),
         max_orders_total=max_orders_total,
+        skip_counts_as_failure=bool(gov.get("skip_counts_as_failure", True)),
     )
 
     plan = raw.get("plan") or {}

@@ -111,7 +111,7 @@ ASSET_LABEL_TO_ADDRESS: Dict[str, str] = {
     "USDC": USDC_ADDR,
 }
 
-VALID_OUTCOME_RESULTS = ("success", "revert", "not_included", "expired_unknown")
+VALID_OUTCOME_RESULTS = ("success", "revert", "not_included", "expired_unknown", "skipped_onchain")
 
 # Q1 review of PR #64: a reservation whose real outcome never arrives (a
 # shadow closing watch that never resolves, a live tx whose receipt never
@@ -277,6 +277,11 @@ class GovernorConfig:
     # never arrive through normal channels (a live tx receipt query gave up,
     # a shadow closing watch already timed out some other way).
     reservation_ttl_seconds: float = DEFAULT_RESERVATION_TTL_SECONDS
+    # R20-LIVE: whether an ArbSkipped outcome counts as a failure against max_consecutive_failures.
+    # Defaults to True (most conservative: back-to-back skips trip the consecutive-failures breaker).
+    # When False, skipped_onchain is recorded as success=None (gas/loss charged against daily caps,
+    # but consecutive_failures unchanged).
+    skip_counts_as_failure: bool = True
 
 
 @dataclass
@@ -934,7 +939,12 @@ class Governor:
         reserved = self.state.pending_orders.pop(order_id, None)
         if reserved is not None:
             self.state.daily_gas_wei_reserved = max(0, self.state.daily_gas_wei_reserved - reserved["gas_wei_estimate"])
-        success = result == "success"
+        if result == "success":
+            success: Optional[bool] = True
+        elif result == "skipped_onchain":
+            success = False if self.config.skip_counts_as_failure else None
+        else:
+            success = False
         self.state.record_outcome(gas_spent_wei, realized_pnl_usd, success)
         self._persist_state()
 

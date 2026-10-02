@@ -44,8 +44,21 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional
 
-from tools.live.arbplan import EXECUTE_ARB_SELECTOR, L2_BLOCK_SANITY_MIN, encode_execute_arb
+from tools.live.arbplan import (
+    EXECUTE_ARB_SELECTOR,
+    L2_BLOCK_SANITY_MIN,
+    encode_execute_arb,
+    ArbPlan,
+    PoolGuard,
+    POOL_MANAGER,
+    encode_execute_arb_guarded,
+    _extract_leg_target_info,
+)
 from tools.live.arbplan_decode import decode_execute_arb_calldata  # R20-LIVE-SIGN: no tools.shadow.pipeline import chain
+from tools.live.arbplan_decode import (
+    decode_execute_arb_guarded_calldata,
+    EXECUTE_ARB_GUARDED_SELECTOR_LITERAL,
+)
 
 __all__ = [
     "ExecutorSigner",
@@ -316,6 +329,7 @@ class ExecutorSigner:
         "_deadline_horizon",
         "_block_horizon",
         "_clock",
+        "_executor_version",
     )
 
     def __init__(
@@ -331,8 +345,12 @@ class ExecutorSigner:
         max_deadline_horizon_s: int = DEFAULT_MAX_DEADLINE_HORIZON_S,
         max_block_horizon: int = DEFAULT_MAX_BLOCK_HORIZON,
         clock: Callable[[], float] = time.time,
+        executor_version: str = "v1",
     ) -> None:
+        if executor_version not in ("v1", "v2"):
+            raise ValueError(f"executor_version must be 'v1' or 'v2', got {executor_version!r}")
         if not isinstance(key, Redacted):
+
             raise TypeError("key must be a Redacted (load it with load_key_file)")
         eu = _eth_utils()
         if not isinstance(executor_address, str) or not eu.is_checksum_address(executor_address):
@@ -382,6 +400,7 @@ class ExecutorSigner:
         object.__setattr__(self, "_deadline_horizon", max_deadline_horizon_s)
         object.__setattr__(self, "_block_horizon", max_block_horizon)
         object.__setattr__(self, "_clock", clock)
+        object.__setattr__(self, "_executor_version", executor_version)
 
     @classmethod
     def from_key_file(cls, path: str, **kwargs: Any) -> "ExecutorSigner":
@@ -397,6 +416,7 @@ class ExecutorSigner:
 
     @property
     def max_gas_limit(self) -> int:
+
         return self._max_gas
 
     @property
@@ -409,31 +429,141 @@ class ExecutorSigner:
     ) -> Dict[str, Any]:
         if type(data) is not str or not data.startswith("0x"):
             raise SignRefused("data must be a 0x hex string")
-        if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
-            raise SignRefused("calldata selector must be executeArb (0x5e24f239)")
-        try:
-            d = decode_execute_arb_calldata(data)
-        except ValueError:
-            raise SignRefused("calldata does not decode as an executeArb ArbPlan") from None
-        if d["selector"].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
-            raise SignRefused("decoded selector mismatch")
-        # canonical-form check: re-encoding the decoded plan must reproduce the calldata exactly
-        try:
-            canon = encode_execute_arb(
-                bytes.fromhex(d["legA"][2:]),
-                bytes.fromhex(d["legB"][2:]),
-                d["tokenQuote"],
-                d["tokenBase"],
-                d["direction"],
-                d["amountIn"],
-                d["minProfit"],
-                d["deadline"],
-                d["maxBlockNumber"],
-            )
-        except Exception:  # noqa: BLE001
-            raise SignRefused("calldata cannot be re-encoded") from None
-        if canon.lower() != data.lower():
-            raise SignRefused("calldata is not in canonical ABI form")
+        if self._executor_version == "v1":
+            if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+                raise SignRefused("calldata selector must be executeArb (0x5e24f239)")
+            try:
+                d = decode_execute_arb_calldata(data)
+            except ValueError:
+                raise SignRefused("calldata does not decode as an executeArb ArbPlan") from None
+            if d["selector"].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+                raise SignRefused("decoded selector mismatch")
+            # canonical-form check: re-encoding the decoded plan must reproduce the calldata exactly
+            try:
+                canon = encode_execute_arb(
+                    bytes.fromhex(d["legA"][2:]),
+                    bytes.fromhex(d["legB"][2:]),
+                    d["tokenQuote"],
+                    d["tokenBase"],
+                    d["direction"],
+                    d["amountIn"],
+                    d["minProfit"],
+                    d["deadline"],
+                    d["maxBlockNumber"],
+                )
+            except Exception:  # noqa: BLE001
+                raise SignRefused("calldata cannot be re-encoded") from None
+            if canon.lower() != data.lower():
+                raise SignRefused("calldata is not in canonical ABI form")
+        else:
+            sel = data[:10].lower() if len(data) >= 10 else ""
+            if sel not in (EXECUTE_ARB_SELECTOR_LITERAL, EXECUTE_ARB_GUARDED_SELECTOR_LITERAL):
+                raise SignRefused("calldata selector must be executeArb or executeArbGuarded")
+            if sel == EXECUTE_ARB_SELECTOR_LITERAL:
+                try:
+                    d = decode_execute_arb_calldata(data)
+                except ValueError:
+                    raise SignRefused("calldata does not decode as an executeArb ArbPlan") from None
+                if d["selector"].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+                    raise SignRefused("decoded selector mismatch")
+                try:
+                    canon_arb = encode_execute_arb(
+                        bytes.fromhex(d["legA"][2:]),
+                        bytes.fromhex(d["legB"][2:]),
+                        d["tokenQuote"],
+                        d["tokenBase"],
+                        d["direction"],
+                        d["amountIn"],
+                        d["minProfit"],
+                        d["deadline"],
+                        d["maxBlockNumber"],
+                    )
+                except Exception:
+                    raise SignRefused("calldata cannot be re-encoded") from None
+                if canon_arb.lower() != data.lower():
+                    raise SignRefused("calldata is not in canonical ABI form")
+
+            else:
+                try:
+                    d = decode_execute_arb_guarded_calldata(data)
+                except ValueError:
+                    raise SignRefused("calldata does not decode as an executeArbGuarded plan") from None
+                guards = d["guards"]
+                if len(guards) > 4:
+                    raise SignRefused("guards count exceeds 4")
+
+                for g in guards:
+                    kind = g["kind"]
+                    if kind not in (1, 2, 3):
+                        raise SignRefused("guard kind invalid")
+                    if g["lo"] > g["hi"]:
+                        raise SignRefused("guard lo > hi")
+                    if kind == 1 and g["which"] not in (0, 1):
+                        raise SignRefused("guard which invalid for kind 1")
+
+                try:
+                    guards_objs = [
+                        PoolGuard(
+                            kind=g["kind"],
+                            target=g["target"],
+                            pool_id=g["poolId"],
+                            lo=g["lo"],
+                            hi=g["hi"],
+                            which=g["which"],
+                        )
+                        for g in guards
+                    ]
+                    plan_obj = ArbPlan(
+                        leg_a=bytes.fromhex(d["legA"][2:]),
+                        leg_b=bytes.fromhex(d["legB"][2:]),
+                        token_quote=d["tokenQuote"],
+                        token_base=d["tokenBase"],
+                        direction=d["direction"],
+                        amount_in=d["amountIn"],
+                        min_profit=d["minProfit"],
+                        deadline=d["deadline"],
+                        max_block_number=d["maxBlockNumber"],
+                    )
+                    canon_guarded = encode_execute_arb_guarded(plan_obj, guards_objs)
+                except Exception:
+                    raise SignRefused("guarded calldata cannot be re-encoded") from None
+                if canon_guarded.lower() != data.lower():
+                    raise SignRefused("guarded calldata is not in canonical ABI form")
+
+                leg_a_bytes = bytes.fromhex(d["legA"][2:])
+                leg_b_bytes = bytes.fromhex(d["legB"][2:])
+                leg_info_a = _extract_leg_target_info(leg_a_bytes)
+                leg_info_b = _extract_leg_target_info(leg_b_bytes)
+
+                valid_non_v4_targets = set()
+                valid_v4_pool_ids = set()
+                if leg_info_a[0] in ("v2", "v3"):
+                    valid_non_v4_targets.add(leg_info_a[1].lower())
+                elif leg_info_a[0] == "v4":
+                    valid_v4_pool_ids.add("0x" + leg_info_a[2].hex().lower())
+
+                if leg_info_b[0] in ("v2", "v3"):
+                    valid_non_v4_targets.add(leg_info_b[1].lower())
+                elif leg_info_b[0] == "v4":
+                    valid_v4_pool_ids.add("0x" + leg_info_b[2].hex().lower())
+
+                for g in guards:
+                    kind = g["kind"]
+                    if kind not in (1, 2, 3):
+                        raise SignRefused("guard kind invalid")
+                    if g["lo"] > g["hi"]:
+                        raise SignRefused("guard lo > hi")
+                    if kind == 1 and g["which"] not in (0, 1):
+                        raise SignRefused("guard which invalid for kind 1")
+                    if kind in (1, 2):
+                        if g["target"].lower() not in valid_non_v4_targets:
+                            raise SignRefused("guard target not in plan")
+                    elif kind == 3:
+                        if g["target"].lower() != POOL_MANAGER.lower():
+                            raise SignRefused("guard kind 3 target must be PoolManager")
+                        if g["poolId"].lower() not in valid_v4_pool_ids:
+                            raise SignRefused("guard kind 3 poolId not in plan")
+
         if d["minProfit"] <= 0:
             raise SignRefused("minProfit must be > 0")
         if min_profit_floor is not None and not (d["minProfit"] >= min_profit_floor):

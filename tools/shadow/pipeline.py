@@ -80,7 +80,9 @@ if str(ROOT) not in sys.path:
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
 from tools.live.arbplan import (  # noqa: E402
     build_arb_plan, encode_execute_arb_calldata, leg_spec_from_pool_meta,
+    build_guards_for_plan, encode_execute_arb_guarded,
 )
+
 from tools.live.governor import Governor  # noqa: E402
 from tools.radar_full_scanner import USDC_ADDR, USDG_ADDR, WETH_ADDR, normalize_token_addr  # noqa: E402
 from tools.shadow.amm_math.v2_math import resolve_v2_fee  # noqa: E402
@@ -816,6 +818,9 @@ class PipelineConfig:
 
     # R20: set True when --tax-cache-file is missing or has zero tax_results entries
     tax_cache_missing_or_empty: bool = False
+
+    # R20-V2INT: executor contract version ("v1" | "v2")
+    executor_version: str = "v1"
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -4806,6 +4811,90 @@ class SignalPipeline:
             except Exception as exc:  # noqa: BLE001 -- pure/offline only (incl. ArbPlanError); never abort order emission
                 arbplan_error = f"{type(exc).__name__}: {exc}"
 
+        guard_observed: Optional[List[Dict[str, Any]]] = None
+        arb_executor_v2_calldata = ""
+        guard_status = ""
+        if self.config.executor_version == "v2":
+            guard_observed = []
+            legs_status = []
+            obs_ok = True
+            for pool_key, meta in (
+                (signal.pool_cheap, meta_cheap),
+                (signal.pool_expensive, meta_expensive),
+            ):
+                st = self.store.states.get(pool_key.lower()) if hasattr(self, "store") and self.store else None
+                if st is None:
+                    obs_ok = False
+                    legs_status.append(f"MISSING_STATE:{pool_key}")
+                    continue
+
+                is_v4 = bool(meta.get("is_v4"))
+                is_v3 = bool(meta.get("is_v3"))
+                is_v2 = not is_v4 and not is_v3
+
+                if is_v2:
+                    if st.reserve0 is None or st.reserve1 is None:
+                        obs_ok = False
+                        legs_status.append(f"MISSING_RESERVES:{pool_key}")
+                    else:
+                        guard_observed.append({
+                            "pool": pool_key,
+                            "kind": 1,
+                            "reserve0": int(st.reserve0),
+                            "reserve1": int(st.reserve1),
+                            "block": int(st.block_number),
+                            "log_index": st.log_index,
+                        })
+                elif is_v3:
+                    is_algebra = False
+                    if self.config.unsupported_v3_variants is not None:
+                        try:
+                            is_algebra = self.config.unsupported_v3_variants.is_unsupported(pool_key)
+                        except Exception:
+                            pass
+                    if is_algebra:
+                        obs_ok = False
+                        legs_status.append(f"ALGEBRA_POOL:{pool_key}")
+                    elif st.sqrt_price_x96 is None:
+                        obs_ok = False
+                        legs_status.append(f"MISSING_PRICE:{pool_key}")
+                    else:
+                        guard_observed.append({
+                            "pool": pool_key,
+                            "kind": 2,
+                            "value": int(st.sqrt_price_x96),
+                            "block": int(st.block_number),
+                            "log_index": st.log_index,
+                        })
+                elif is_v4:
+                    if st.sqrt_price_x96 is None:
+                        obs_ok = False
+                        legs_status.append(f"MISSING_PRICE:{pool_key}")
+                    else:
+                        guard_observed.append({
+                            "pool": pool_key,
+                            "kind": 3,
+                            "value": int(st.sqrt_price_x96),
+                            "block": int(st.block_number),
+                            "log_index": st.log_index,
+                        })
+
+            if obs_ok and arb_plan_json and not arbplan_error:
+                try:
+                    guards = build_guards_for_plan(arb_plan, guard_observed)
+                    if guards is None:
+                        guard_status = "GUARDS_BUILD_RETURNED_NONE"
+                        arb_executor_v2_calldata = ""
+                    else:
+                        arb_executor_v2_calldata = encode_execute_arb_guarded(arb_plan, guards)
+                        guard_status = "OK"
+                except Exception as exc:  # noqa: BLE001
+                    guard_status = f"{type(exc).__name__}: {exc}"
+                    arb_executor_v2_calldata = ""
+            else:
+                guard_status = "; ".join(legs_status) if legs_status else (arbplan_error or "MISSING_OBSERVATION")
+                arb_executor_v2_calldata = ""
+
         order = ShadowOrder(
             detected_at_utc=detected_at, detected_at_block=signal.block_number,
             quote_completed_at_utc=quote_completed_at, planned_submit_at_utc=planned_submit_at,
@@ -4826,7 +4915,11 @@ class SignalPipeline:
             arb_executor_v1_calldata=arb_executor_v1_calldata,
             arb_plan=arb_plan_json,
             arbplan_error=arbplan_error,
+            guard_observed=guard_observed,
+            arb_executor_v2_calldata=arb_executor_v2_calldata,
+            guard_status=guard_status,
             run_mode=self.config.run_mode, run_id=self.config.run_id,
+
             # R19-RU: carried from the signal (set at detection time in
             # _try_signal) -- see PipelineStats.signals_warmup's docstring.
             warmup=bool(getattr(signal, "warmup", False)),

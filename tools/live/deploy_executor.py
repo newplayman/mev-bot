@@ -165,6 +165,7 @@ def run_deploy(
     fee_multiplier: float = at.DEFAULT_FEE_MULTIPLIER,
     kill_file: Optional[str] = ls.DEFAULT_KILL_FILE,
     expect_creation_sha256: Optional[str] = None,
+    executor_version: str = "v1",
 ) -> Dict[str, Any]:
     """Returns the result dict (also printed/written). Raises DeployRefused / AdminTxError on a refusal. One process
     per out-dir (flock). With send=True the broadcast needs: the three keys, a fail-closed kill-file check, and
@@ -176,15 +177,16 @@ def run_deploy(
             send_transport=send_transport, clock=clock, env=env, build_dir=build_dir, read_rpc_url=read_rpc_url,
             sequencer_url=sequencer_url, max_read_calls=max_read_calls, receipt_timeout_s=receipt_timeout_s,
             fee_multiplier=fee_multiplier, kill_file=kill_file, expect_creation_sha256=expect_creation_sha256,
+            executor_version=executor_version,
         )
 
 
 def _run_deploy_locked(*, key_file, out_dir, send, i_understand, read_transport, send_transport, clock, env, build_dir,
                        read_rpc_url, sequencer_url, max_read_calls, receipt_timeout_s, fee_multiplier, kill_file,
-                       expect_creation_sha256) -> Dict[str, Any]:
+                       expect_creation_sha256, executor_version="v1") -> Dict[str, Any]:
     clock = clock or ls.RealClock()
     try:
-        pins: BuildPins = load_build_pins(build_dir)
+        pins: BuildPins = load_build_pins(build_dir, version=executor_version)
     except BuildPinError as exc:
         raise DeployRefused(f"pinned build artifacts rejected: {exc}") from None
     record_path = out_dir / "deploy_record.json"
@@ -242,6 +244,7 @@ def _run_deploy_locked(*, key_file, out_dir, send, i_understand, read_transport,
             "runtime_sha256_expected": pins.runtime_sha256,
             "build_info_sha256": pins.build_info_sha256,
             "solc_version": pins.solc_version,
+            "executor_version": executor_version,
             "sent": False,
         }
         if balance < fees.worst_case_wei:
@@ -324,6 +327,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="fail-closed kill file honoured by --send")
     p.add_argument("--expect-creation-sha256", default=None,
                    help="REQUIRED with --send: the creation bytecode sha256 you mean to deploy (must equal BUILD_INFO.json)")
+    p.add_argument("--executor-version", choices=["v1", "v2"], default="v1",
+                   help="executor contract version to deploy (default: v1)")
     return p
 
 
@@ -335,6 +340,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             build_dir=args.build_dir, max_read_calls=args.max_read_calls, receipt_timeout_s=args.receipt_timeout_s,
             fee_multiplier=args.fee_multiplier, kill_file=args.kill_file,
             expect_creation_sha256=args.expect_creation_sha256,
+            executor_version=args.executor_version,
         )
     except at.SendFailed as exc:
         print(f"[deploy_executor] SEND UNCERTAIN: {exc}", file=sys.stderr)

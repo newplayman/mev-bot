@@ -202,6 +202,7 @@ class RunnerConfig:
     fast_read_max_rps: float = fast_read.DEFAULT_MAX_RPS
     # R20-LIVE-SPEED (explicitly approved by the user on 10/2): refuse / live only, default OFF. See LiveRunner._fast_tail.
     live_fast_path: bool = False
+    executor_version: str = "v1"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -213,6 +214,8 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.executor_version not in ("v1", "v2"):
+        problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.mode not in MODES:
         problems.append(f"--mode must be one of {MODES}")
     if cfg.stage is not None and cfg.stage not in STAGES:
@@ -470,7 +473,9 @@ def classify_sim_error(ex: ls.RpcError) -> Tuple[str, str]:
     if getattr(ex, "kind", "rpc") != "rpc":
         return RPC_ERROR, f"{ex.kind}: {ex}"[:300]
     cls, reason = classify_rpc_error({"message": str(ex), "data": getattr(ex, "data", None), "code": getattr(ex, "code", None)})
-    if cls == REVERT_OTHER and "EXPIRED" in reason:
+    if "ArbSkipped" in reason or "ARB_SKIPPED" in reason:
+        cls = REVERT_NO_EDGE
+    elif cls == REVERT_OTHER and "EXPIRED" in reason:
         cls = REVERT_DEADLINE
     return cls, reason[:300]
 
@@ -709,6 +714,7 @@ class LiveRunner:
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
+            executor_version=cfg.executor_version,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -770,7 +776,7 @@ class LiveRunner:
 
     def _load_pins(self) -> BuildPins:
         try:
-            return load_build_pins(self.cfg.build_dir)
+            return load_build_pins(self.cfg.build_dir, version=self.cfg.executor_version)
         except BuildPinError as exc:
             raise ConfigError(f"build pins: {exc}") from None
 
@@ -805,6 +811,7 @@ class LiveRunner:
                 allowed_pools=wl,
                 max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
                 clock=lambda: self.clock.utc_epoch(),
+                executor_version=cfg.executor_version,
             )
         except (KeyFileError, ValueError) as exc:
             raise ConfigError(f"signer: {exc}") from None
@@ -2142,6 +2149,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
                         "Explicitly approved by the user on 10/2 (RUNBOOK)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
+    p.add_argument("--executor-version", choices=["v1", "v2"], default="v1", help="executor version (v1 or v2, default v1)")
+    p.add_argument("--build-dir", type=Path, default=None, help="contracts/build dir (defaults to repository default)")
     return p
 
 
@@ -2165,6 +2174,8 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         fast_read_host=args.fast_read_host, fast_read_max_rps=args.fast_read_max_rps, live_fast_path=args.live_fast_path,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
+        executor_version=getattr(args, "executor_version", "v1"),
+        build_dir=getattr(args, "build_dir", None),
     )
 
 

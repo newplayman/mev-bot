@@ -82,16 +82,23 @@ def _load_artifact(build_dir: Path, info: Dict[str, Any], kind: str) -> bytes:
     return code
 
 
-def load_build_pins(build_dir: Optional[Path] = None) -> BuildPins:
+def load_build_pins(build_dir: Optional[Path] = None, version: str = "v1") -> BuildPins:
     build_dir = Path(build_dir) if build_dir is not None else DEFAULT_BUILD_DIR
-    info_path = build_dir / "BUILD_INFO.json"
+    v = str(version).strip().lower()
+    if v in ("v1", "1"):
+        info_file = "BUILD_INFO.json"
+    elif v in ("v2", "2"):
+        info_file = "BUILD_INFO_V2.json"
+    else:
+        raise BuildPinError(f"unsupported executor version {version!r}; expected 'v1' or 'v2'")
+    info_path = build_dir / info_file
     try:
         info_raw = info_path.read_bytes()
         info = json.loads(info_raw)
     except (OSError, ValueError) as exc:
         raise BuildPinError(f"cannot read/parse {info_path}: {exc}") from None
     if not isinstance(info, dict):
-        raise BuildPinError("BUILD_INFO.json is not an object")
+        raise BuildPinError(f"{info_file} is not an object")
     creation = _load_artifact(build_dir, info, "creation")
     runtime = _load_artifact(build_dir, info, "runtime")
     return BuildPins(

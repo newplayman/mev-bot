@@ -464,7 +464,7 @@ def classify_rpc_error(error: Any) -> Tuple[str, str]:
         _, decoded = decode_revert_data(error)
         # ArbExecutorV1.sol:371 -- the round trip did not even earn back the flash-loaned principal (out2 < amountIn):
         # the price gap is not there in the state that was simulated. Not an encoding problem -> own class.
-        if "INSUFFICIENT_QUOTE_FOR_REPAY" in decoded:
+        if "INSUFFICIENT_QUOTE_FOR_REPAY" in decoded or "ArbSkipped" in decoded or "ARB_SKIPPED" in decoded:
             return "REVERT_NO_EDGE", decoded
         if "INSUFFICIENT_PROFIT" in decoded:
             return "REVERT_MIN_PROFIT", decoded

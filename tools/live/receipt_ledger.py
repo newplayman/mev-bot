@@ -92,6 +92,17 @@ def _event_topic0() -> str:
 
 ARB_EXECUTED_TOPIC0 = _event_topic0()
 
+ARB_SKIPPED_SIGNATURE = "ArbSkipped(uint8,uint256)"
+
+
+def _skipped_event_topic0() -> str:
+    k = keccak.new(digest_bits=256)
+    k.update(ARB_SKIPPED_SIGNATURE.encode("utf-8"))
+    return "0x" + k.hexdigest()
+
+
+ARB_SKIPPED_TOPIC0 = _skipped_event_topic0()
+
 
 # ---------------------------------------------------------------------------
 # Receipt normalisation
@@ -179,6 +190,30 @@ def parse_arb_executed(
             "amountIn": words[1],
             "minProfit": words[2],
             "realizedProfit": words[3],
+        })
+    return out
+
+
+def parse_arb_skipped(
+    logs: Tuple[Mapping[str, Any], ...], executor_address: Optional[str] = None
+) -> List[Dict[str, Any]]:
+    """Decodes every ArbSkipped(uint8 guardIndex, uint256 observed) log (optionally only those emitted by `executor_address`)."""
+    out: List[Dict[str, Any]] = []
+    for lg in logs:
+        topics = [str(t).lower() for t in (lg.get("topics") or [])]
+        if len(topics) != 1 or topics[0] != ARB_SKIPPED_TOPIC0:
+            continue
+        if executor_address is not None and str(lg.get("address", "")).lower() != executor_address.lower():
+            continue
+        data_str = str(lg.get("data", "0x"))
+        data = bytes.fromhex(data_str[2:] if data_str.startswith("0x") else data_str)
+        if len(data) != 2 * 32:
+            raise ReceiptError(f"ArbSkipped data must be 64 bytes, got {len(data)}")
+        guard_index = int.from_bytes(data[0:32], "big")
+        observed = int.from_bytes(data[32:64], "big")
+        out.append({
+            "guardIndex": guard_index,
+            "observed": observed,
         })
     return out
 
@@ -507,9 +542,40 @@ class ReceiptLedger:
 
             gas_wei = rcpt.gas_wei
             gas_usd = float(Decimal(gas_wei) / Decimal(10**18) * Decimal(str(eth_usd)))
-            gross_raw, gross_usd, alerts = self._price_gross(rcpt, token_usd or {})
-            pnl_usd = gross_usd - gas_usd
-            result = "success" if rcpt.status == 1 else "revert"
+
+            if rcpt.status != 1:
+                gross_raw = 0
+                gross_usd = 0.0
+                alerts = []
+                pnl_usd = -gas_usd
+                result = "revert"
+            else:
+                executed_events = parse_arb_executed(rcpt.logs, self.executor_address)
+                skipped_events = parse_arb_skipped(rcpt.logs, self.executor_address)
+                alerts = []
+
+                if len(skipped_events) > 0 and len(executed_events) > 0:
+                    alerts.append("CONFLICTING_SKIPPED_AND_EXECUTED_LOGS")
+                    gross_raw = 0
+                    gross_usd = 0.0
+                    pnl_usd = -gas_usd
+                    result = "revert"
+                elif len(executed_events) > 1:
+                    alerts.append("MULTIPLE_ARB_EXECUTED_LOGS")
+                    gross_raw = 0
+                    gross_usd = 0.0
+                    pnl_usd = -gas_usd
+                    result = "revert"
+                elif len(skipped_events) > 0:
+                    result = "skipped_onchain"
+                    gross_raw = 0
+                    gross_usd = 0.0
+                    pnl_usd = -gas_usd
+                else:
+                    gross_raw, gross_usd, pricing_alerts = self._price_gross(rcpt, token_usd or {})
+                    alerts.extend(pricing_alerts)
+                    pnl_usd = gross_usd - gas_usd
+                    result = "success"
 
             # Governor first (it persists its own state), then the ledger commit; see sync_with_governor for
             # the crash window between the two.
@@ -525,6 +591,7 @@ class ReceiptLedger:
             return SettleResult(
                 outcome=OUTCOME_SETTLED, order_id=oid, result=result, gas_wei=gas_wei,
                 gross_usd=gross_usd, gas_usd=gas_usd, pnl_usd=pnl_usd,
+                alert=alerts[0] if alerts else None,
             )
 
     def _price_gross(
