@@ -18,6 +18,11 @@ Modes (``--mode``):
     live      simulate, then really broadcast. Needs the four keys of LiveSubmitter, an APPROVED limits file,
               ``--max-orders N`` (hard cap, the runner exits when it is used up) and a deployed executor.
 
+--live-fast-path (default OFF; refuse / live only; explicitly approved by the user on 10/2, see RUNBOOK 2.2): the real send path drops the
+diagnostic eth_call / eth_estimateGas on N. The plan is built from max(N, highest head seen), gas_limit is the fixed ceil(gas_limit_est x multiplier),
+and ONE final-gate eth_call pinned to the highest head seen (must be OK_PROFIT) decides send / don't send. Governor, keys and every submitter /
+signer guard rail are untouched (see LiveRunner._fast_tail).
+
 Guard rails (all enforced here, on top of the ones inside ExecutorSigner / LiveSubmitter / Governor):
   * every RPC goes through ``live_submitter.Reader`` (read-method allow-list) over an HttpTransport whose host is
     allow-listed (the RH public RPC; there is no way to point it at another host) and through ONE
@@ -116,6 +121,10 @@ DEFAULT_ETH_USD_DRIFT_MAX = 0.2
 # Head-wait polls (eth_blockNumber) are NOT in this number: each poll is only made while the budget still covers
 # everything the rest of the order needs, so the polls consume only the surplus.
 CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 7, "refuse": 9, "live": 10}
+# R20-LIVE-SPEED --live-fast-path (refuse / live only): head (only while it is still below N), gas price (cached 2 s), the ONE final gate
+# eth_call, the submitter's head + nonce reads, live also the balance read. No eth_call / estimateGas on N, no extra head reads.
+CALLS_PER_ORDER_FAST = {"refuse": 5, "live": 6}
+FAST_PATH_MODES = ("refuse", "live")  # the only modes the fast path may ever act in (simulate / dry_sign are never touched)
 # R2 diagnosis (R2_REVERT_DIAG_CN.md): the public RPC head trails the shadow signal block N by 2-6 blocks, so a
 # simulation on its `latest` does not contain the swap that created the price gap.
 DEFAULT_MAX_HEAD_WAIT_MS = 1500
@@ -191,6 +200,8 @@ class RunnerConfig:
     fast_read_endpoint_env: Optional[str] = None
     fast_read_host: Optional[str] = None  # optional exact-host pin for the loaded URL
     fast_read_max_rps: float = fast_read.DEFAULT_MAX_RPS
+    # R20-LIVE-SPEED (explicitly approved by the user on 10/2): refuse / live only, default OFF. See LiveRunner._fast_tail.
+    live_fast_path: bool = False
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -224,6 +235,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--also-latest must be a bool")
     if cfg.queue_policy not in QUEUE_POLICIES:
         problems.append(f"--queue-policy must be one of {QUEUE_POLICIES}")
+    if type(cfg.live_fast_path) is not bool:
+        problems.append("--live-fast-path must be a bool")
     fast_src = [x for x in (cfg.fast_read_secrets_file, cfg.fast_read_endpoint_env) if x is not None]
     if len(fast_src) > 1:
         problems.append("--fast-read-secrets-file and --fast-read-endpoint-env are alternatives: give only one")
@@ -540,6 +553,12 @@ class Metrics:
         self.dropped_stale_head_wait = 0  # of dropped_stale: the order aged out WHILE waiting for the head
         self.processed_detect_to_start_ms: List[float] = []  # detected_at -> start, only the orders that were actually processed
         self.superseded_per_pick: List[float] = []  # newest policy: rows skipped as superseded each time an order is picked
+        # --live-fast-path (all zero / empty when it is off)
+        self.fp_orders = 0  # orders that went through the fast path (counted when processing starts, after the freshness checks)
+        self.fp_gate_ok = 0  # ... whose single final gate came back OK_PROFIT
+        self.fp_submitted = 0  # ... that reached the submitter
+        self.fp_reads_per_order: List[float] = []  # budgeted reads from processing start to the end of submit() (the send), per fast order
+        self.fp_observe_to_sign_ms: List[float] = []
 
 
 # ---------------------------------------------------------------------------
@@ -626,6 +645,10 @@ class LiveRunner:
         self._redact_secrets: List[str] = []  # fast endpoint URL + its key: scrubbed from every file the runner writes
         self._nonce: Optional[int] = None
         self._gas_price_cache: Optional[Tuple[float, int]] = None
+        # --live-fast-path acts ONLY in refuse / live: in simulate / dry_sign the flag is accepted and ignored
+        self.fast_path: bool = bool(cfg.live_fast_path) and cfg.mode in FAST_PATH_MODES
+        self._fp_reads0: Optional[int] = None
+        self._fp_reads_end: Optional[int] = None
         self._tax_cache: Optional[Dict[str, Any]] = None
         self._tax_sig: Optional[Tuple[int, int]] = None
         self.unresolved: List[Dict[str, Any]] = []
@@ -731,7 +754,8 @@ class LiveRunner:
             raise ConfigError(f"fast read endpoint: {exc}") from None
         finally:
             url = ""  # noqa: F841 -- the secret is not kept in a local either
-        self.fast_limiter = fast_read.RateLimitedTransport(inner, cfg.fast_read_max_rps, self.clock)
+        self.fast_limiter = fast_read.RateLimitedTransport(
+            inner, cfg.fast_read_max_rps, self.clock, burst=fast_read.FAST_PATH_BURST if self.fast_path else None)
         return self.fast_limiter
 
     def _head(self) -> int:
@@ -1165,6 +1189,8 @@ class LiveRunner:
         )
 
     def _calls_needed(self) -> int:
+        if self.fast_path:
+            return CALLS_PER_ORDER_FAST[self.cfg.mode] + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
         n = CALLS_PER_ORDER[self.cfg.mode] + (1 if self.cfg.also_latest else 0)
         return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
 
@@ -1243,6 +1269,17 @@ class LiveRunner:
 
     # ---- one order ----
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
+        """One order, start to finish (the fast-path read counter wraps the whole thing; see _process_order_limited)."""
+        self._fp_reads0 = self._fp_reads_end = None
+        try:
+            self._process_order_limited(order, observed_mono, backlog)
+        finally:
+            if self._fp_reads0 is not None:
+                end = self._fp_reads_end if self._fp_reads_end is not None else self.budget.calls
+                self.m.fp_reads_per_order.append(float(end - self._fp_reads0))
+            self._fp_reads0 = self._fp_reads_end = None
+
+    def _process_order_limited(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
         up to the charge (evaluation, signing, the submitter's pre-charge reads): a call that is rate limited / backed off
         skips the whole order (skipped_fast_rate_limited; nothing is charged yet, no fallback to the public RPC). It is
@@ -1312,10 +1349,22 @@ class LiveRunner:
             return
         m.orders_processed += 1
         m.processed_detect_to_start_ms.append(age_ms)
+        fp = self.fast_path
+        if fp:
+            m.fp_orders += 1
+            self._fp_reads0 = self.budget.calls
 
         # 2. chain inputs
         try:
-            head = self._head()
+            if fp:
+                # --live-fast-path: eth_blockNumber only while the highest head seen is still below N (or nothing was ever seen);
+                # the gas price comes from the 2 s cache (_gas_price)
+                qb0 = quote_block_of(order)
+                head = self._max_head
+                if head <= 0 or (qb0 is not None and head < qb0):
+                    head = self._head()
+            else:
+                head = self._head()
             gas_price = self._gas_price()
         except ls.RpcError as exc:
             m.rpc_errors += 1
@@ -1386,11 +1435,15 @@ class LiveRunner:
         # 4. governor
         max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))
         gas_est_plan = int(self.plan_cfg.gas_limit_est)
-        worst_wei = gas_est_plan * max_fee
+        # --live-fast-path: gas_limit is FIXED = ceil(gas_limit_est x multiplier) (no estimateGas); the Governor, the in-flight worst
+        # loss and the signer all see exactly that value (stricter than the normal path, where the Governor sees the plan estimate)
+        fixed_gas_limit = self._fast_gas_limit() if fp else None
+        gov_units = fixed_gas_limit if fp else gas_est_plan
+        worst_wei = gov_units * max_fee
         worst_usd = worst_wei / 1e18 * float(eth_usd)
         gov_order = GovOrder(
             flashloan_amount_wei=int(plan.amount_in), flashloan_asset=plan.token_quote.lower(),
-            gas_estimate_units=gas_est_plan, gas_price_wei=max_fee, gas_cost_usd=worst_usd,
+            gas_estimate_units=gov_units, gas_price_wei=max_fee, gas_cost_usd=worst_usd,
             est_net_profit_usd=float(order.get("est_net_profit_usd") or 0.0), run_id=str(order.get("run_id") or ""),
             target_block=int(plan.max_block_number),
         )
@@ -1418,6 +1471,10 @@ class LiveRunner:
                 m.rej_governor[k] += 1
             self._journal(oid, "rejected_governor", failed=failed, stop=decision.stop)
             return
+
+        if fp:
+            return self._fast_tail(oid, order, pr, gov_order, plan, quote_block, quote_usd, head, head_first, head_lag, wait_ms,
+                                   gas_price, float(eth_usd), fixed_gas_limit, max_fee, observed, bal)
 
         # 5. simulate (every mode)
         # P0-a: eth_call / estimateGas are pinned to N (never `latest`); `latest` is a second, informational call
@@ -1521,6 +1578,66 @@ class LiveRunner:
                 return
         m.would_send += 1
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
+
+    # ---- --live-fast-path ----
+    def _fast_gas_limit(self) -> int:
+        """The fixed gas limit of the fast path: ceil(gas_limit_est x --gas-limit-multiplier). Nothing is estimated."""
+        return max(1, math.ceil(int(self.plan_cfg.gas_limit_est) * self.cfg.gas_limit_multiplier))
+
+    def _fast_tail(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, plan: Any, quote_block: Optional[int],
+                   quote_usd: float, head: int, head_first: int, head_lag: Optional[int], wait_ms: float, gas_price: int, eth_usd: float,
+                   gas_limit: int, max_fee: int, observed: float, bal: Optional[int]) -> None:
+        """--live-fast-path, refuse / live only (the caller guarantees it). Reached after the Governor said yes. NO eth_call and NO
+        eth_estimateGas on N: the signing plan is built from max(N, highest head seen), then ONE final-gate eth_call pinned to the
+        highest head seen decides send / don't send (same semantics as the normal path's final gate: it must be OK_PROFIT). Nothing
+        else is removed: the Governor ran above, the window margins are checked here (and again by the pre-charge guard after the
+        submitter's own reads), the submitter and the signer apply all their guard rails inside _submit."""
+        m, cfg = self.m, self.cfg
+        assert self.fast_path and cfg.mode in FAST_PATH_MODES
+        if self._max_head <= 0:  # cannot happen after a successful head read; fail closed
+            m.rpc_errors += 1
+            m.rej_other["rpc_error_inputs"] += 1
+            self._journal(oid, "rpc_error_inputs", error="no head seen", stage="fast_path")
+            return
+        send_head = self._max_head
+        pr = self._build_plan(order, quote_block, send_head, gas_price, eth_usd, quote_usd)
+        if not pr.ok:
+            m.rej_plan[pr.reject_code] += 1
+            self._journal(oid, "rejected_plan", code=pr.reject_code, detail=pr.reject_detail[:200], stage="fast_path")
+            return
+        plan = pr.plan
+        assert plan is not None
+        gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
+        # the ONE gate: pinned to the highest head seen (never `latest`), must be OK_PROFIT
+        gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+        if gate.head_unavailable:
+            self._skip_gate_head_unavailable(oid, gate, "latest_gate")
+            return
+        m.latest_gate_classes[gate.cls] += 1
+        self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                               head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate)
+        if gate.cls != OK_PROFIT:
+            m.skipped_dead_at_latest += 1
+            self._journal(oid, "skipped_dead_at_latest", cls=gate.cls, reason=gate.reason[:160], head=send_head, fast_path=True)
+            return
+        m.fp_gate_ok += 1
+        # window margin against the highest head seen (no extra read: the submitter reads the head itself and the pre-charge guard
+        # re-checks both margins after its nonce read, strictly before the charge)
+        send_head = max(send_head, self._max_head)
+        block_margin = int(plan.max_block_number) - send_head
+        deadline_margin = float(plan.deadline) - self.clock.utc_epoch()
+        m.block_margin.append(float(block_margin))
+        m.deadline_margin_s.append(deadline_margin)
+        if block_margin < cfg.min_block_margin or deadline_margin < cfg.min_deadline_margin_s:
+            m.skipped_window_margin += 1
+            self._journal(oid, "skipped_window_margin", block_margin=block_margin, deadline_margin_s=round(deadline_margin, 3),
+                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
+            return
+        m.would_send += 1
+        m.fp_submitted += 1
+        worst_wei = max_fee * gas_limit  # (the fixed gas limit that is signed)
+        worst_usd = worst_wei / 1e18 * eth_usd
+        self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, eth_usd)
 
     # ---- simulation ----
     @staticmethod
@@ -1660,6 +1777,8 @@ class LiveRunner:
         finally:
             if guard is not None:
                 guard.disarm()
+            if self._fp_reads0 is not None:
+                self._fp_reads_end = self.budget.calls  # fast path: the reads before the send end here (receipt polling is not counted)
         if out.kind == adapter.SIGN_REFUSED or out.kind == adapter.SEND_REFUSED:
             if out.kind == adapter.SIGN_REFUSED:
                 m.rej_other["sign_refused"] += 1
@@ -1727,6 +1846,8 @@ class LiveRunner:
     def _record_sign_latency(self, order: Mapping[str, Any], observed: float) -> None:
         done = self.clock.monotonic()
         self.m.observe_to_sign_ms.append((done - observed) * 1000.0)
+        if self.fast_path:
+            self.m.fp_observe_to_sign_ms.append((done - observed) * 1000.0)
         ts = order.get(self.cfg.age_field) or order.get("detected_at")
         if isinstance(ts, (int, float)) and not isinstance(ts, bool):
             self.m.detect_to_sign_ms.append((self.clock.utc_epoch() - float(ts)) * 1000.0)
@@ -1855,6 +1976,18 @@ class LiveRunner:
                 "skipped_fast_rate_limited": m.skipped_fast_rate_limited,
                 "header_not_found_retries": m.header_not_found_retries,
                 "max_head_seen": self._max_head,
+            },
+            "fast_path": {
+                # --live-fast-path (OFF by default; refuse / live only; in simulate / dry_sign it is accepted and ignored)
+                "requested": bool(self.cfg.live_fast_path),
+                "enabled": self.fast_path,
+                "orders": m.fp_orders,
+                "gate_ok": m.fp_gate_ok,
+                "submitted": m.fp_submitted,
+                "reads_per_order": _dist(m.fp_reads_per_order),  # budgeted reads from processing start to the end of submit()
+                "reads_per_order_histogram": {str(int(k)): v for k, v in sorted(Counter(m.fp_reads_per_order).items())},
+                "observe_to_sign_ms": _dist(m.fp_observe_to_sign_ms),
+                "gas_limit_fixed": self._fast_gas_limit() if self.fast_path else None,
             },
             "rpc_channel": self.budget.channel,
             "rpc_errors": m.rpc_errors,
@@ -2001,6 +2134,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
                    help="optional: the loaded fast URL's host must EQUAL this (it must end with a Chainstack domain either way)")
     p.add_argument("--fast-read-max-rps", type=float, default=fast_read.DEFAULT_MAX_RPS,
                    help="process-local rate limit on the fast endpoint (default 8; the Chainstack account is shared with the shadow, ~25 RPS in total, the shadow limits itself to 22)")
+    p.add_argument("--live-fast-path", action="store_true", default=False, dest="live_fast_path",
+                   help="OFF by default; only acts in --mode refuse / live (ignored in simulate / dry_sign). Drops the diagnostic eth_call / eth_estimateGas on N: "
+                        "the signing plan is built from max(N, highest head seen), gas_limit = ceil(gas_limit_est x multiplier) (fixed), and ONE final-gate "
+                        "eth_call pinned to the highest head seen decides send / don't send (must be OK_PROFIT). Governor, the four keys, signer / submitter "
+                        "guard rails and the pre-charge margin checks are unchanged. With --fast-read-*: the rate limiter gets a burst of 6 tokens. "
+                        "Explicitly approved by the user on 10/2 (RUNBOOK)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
     return p
@@ -2023,7 +2162,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         max_head_wait_ms=args.max_head_wait_ms, head_poll_ms=args.head_poll_ms, also_latest=args.also_latest,
         eth_usd_drift_max=args.eth_usd_drift_max, queue_policy=args.queue_policy,
         fast_read_secrets_file=args.fast_read_secrets_file, fast_read_endpoint_env=args.fast_read_endpoint_env,
-        fast_read_host=args.fast_read_host, fast_read_max_rps=args.fast_read_max_rps,
+        fast_read_host=args.fast_read_host, fast_read_max_rps=args.fast_read_max_rps, live_fast_path=args.live_fast_path,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
     )

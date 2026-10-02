@@ -137,6 +137,33 @@ python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir 
   --queue-policy newest --fast-read-secrets-file ~/rh/secrets/shadow.env --fast-read-max-rps 8
 ```
 
+### 2.2 `--live-fast-path`（真实发送路径提速；默认关）
+
+> **live-fast-path 由用户于 10/2 明确批准**（用户在 10/2 明确批准：真实发送路径上可以去掉两个仅用于诊断的步骤——"在信号块 N 上做 eth_call 模拟"和"在 N 上做 eth_estimateGas"；最终闸门、风控（Governor）、四把钥匙、submitter 的全部护栏必须保留）。
+
+背景：canary 在 RH 主网真实发出的第 1 笔回滚（`INSUFFICIENT_QUOTE_FOR_REPAY`），账与链上一致，但 detect→observe 236 ms、observe→sign 1219 ms；每单约 11 次读，在 8 RPS 限速下排队 8 次，闸门通过时链上已是 N+10，交易在 N+15 落块，到 N+14 时机会已经不在。
+
+**只对 `--mode refuse` / `--mode live` 生效；`simulate` / `dry_sign` 里该参数被接受但完全忽略**（行为与不带参数逐字节一致，`fast_path.enabled=false`）。**不带该参数时整个 runner 与提交 f6acf31 逐字节一致**（`test_live_fast_path.py` 用 f6acf31 的黄金文件逐字节比对 RPC 调用序列、journal、sim 记录、签名文件、Governor 状态、summary）。
+
+行为：
+1. 跳过 N 上的 `eth_call` 与 `eth_estimateGas`（也跳过 `--also-latest` 的参考调用与发送前的两次额外 head 读取）。签名计划直接按 `max(N, 见过的最大 head)` 构建（`maxBlockNumber = 该值 + slack_blocks`）。
+2. 然后**只做一次**最终闸门 `eth_call`，**钉在"见过的最大 head"（hex 块号，不是 `latest`、也不是 N）**。闸门仍是"发还是不发"的**唯一**决策，语义不变：必须是 `OK_PROFIT`，否则 `skipped_dead_at_latest`（不预占、不签名、不发送、submitter 都不会被调用）；块不可用（`header not found` / `unknown block`，重试一次仍失败）→ `skipped_gate_head_unavailable`，fail-closed。
+3. `gas_limit` 用**固定值** `ceil(gas_limit_est × --gas-limit-multiplier)`（不估算）。**Governor（`max_gas_wei_per_trade` / `max_gas_wei_per_day` / 余额下限）、账本里的在途最坏亏损、signer 的 `max_gas_limit` 硬上限、submitter 的花费上限全部按这个固定值检查**（比普通路径更严：普通路径里 Governor 只看计划估算值 `gas_limit_est`）。超过 signer 硬上限 → `sign_refused`，释放预占，不发送。
+4. `eth_gasPrice` 每 2 秒最多读一次（缓存）；`eth_blockNumber` **只在"见过的最大 head 仍低于 N"（或还没见过任何 head）时**才读/轮询（`--max-head-wait-ms` 的等待与过期丢弃规则不变）。
+5. 发送前保持不变的部分：submitter 自己的 head 读取与 nonce 读取（nonce 不一致 → halt）、charge 之前的"余量复查"（`--min-block-margin` / `--min-deadline-margin-s`，见 §2.1；闸门返回后 runner 自己再对"最大 head"查一次，不额外读 head）、Governor、四把钥匙、kill file、`--max-orders`、替换保护、live 模式每单一次 `eth_getBalance`（Governor 余额下限用）。
+6. 每单发送前的读调用：refuse 3–5 次、live 4–6 次（head 仅在低于 N 时读、gasPrice 2 s 内缓存；最少的情形 = 闸门 1 + submitter 的 head 与 nonce 2，live 再加 1 次余额）。`runner_summary.json` 的 `fast_path`：`orders` / `gate_ok` / `submitted`、`reads_per_order`（分布 + `reads_per_order_histogram`）、`observe_to_sign_ms`（分布）、`gas_limit_fixed`。回执轮询不计入"发送前读调用"。
+7. 带 `--fast-read-*` 时限速器改为**令牌桶**（容量 6，按 `--fast-read-max-rps` 持续补充，初始满）：一单的头几次读不排队；持续速率仍是 `--fast-read-max-rps`。
+
+**window 阶段推荐参数**（在 §5 的命令上加；canary 之后、同一个 `--state-dir`）：
+
+```bash
+  ... --stage window --max-orders 20 --queue-policy newest \
+  --fast-read-secrets-file ~/rh/secrets/shadow.env \
+  --live-fast-path --fast-read-max-rps 15
+```
+
+`--fast-read-max-rps 15`：Chainstack 账号约 25 RPS 与 S5 共用（S5 自限 22），15 是在突发容量 6 的前提下的建议值，请先在 refuse 模式用真实端点核对 `fast_read.http_429` 为 0 再上 live。`--max-rpc-calls`：fast path 每单预留 6（live）+ 20（回执）次读，原 §1 的估算可相应下调，但不必下调。
+
 ## 3. 部署（B3）——**先 dry-run，再由用户自己 `--send`**
 
 只能部署 `contracts/build/` 里钉住的 creation 字节码（hash 全部从 `BUILD_INFO.json` 读，先验文件 sha256 再验字节码 sha256；改了字节码不重建就会被拒）。

@@ -48,6 +48,9 @@ from tools.live.live_submitter import TransportResult  # noqa: E402
 FAST_CHANNEL = "fast"
 REDACTED = "REDACTED"
 DEFAULT_MAX_RPS = 8.0
+# --live-fast-path: the limiter becomes a token bucket (capacity FAST_PATH_BURST, refilled at max_rps tokens / s, starts full): an order's
+# ~4-6 reads go out back to back instead of queueing behind a sliding window, while the sustained rate is still max_rps.
+FAST_PATH_BURST = 6
 # The real RH Chainstack endpoint host ends with .core.chainstack.com (confirmed by the coordinator): the loaded URL's host
 # must end with it AND have at least one more label in front. Nothing wider (no .chainstack.com, no .p2pify.com).
 CHAINSTACK_HOST_SUFFIXES = (".core.chainstack.com",)
@@ -192,9 +195,14 @@ class RateLimitedTransport:
     FastRateLimited WITHOUT (further) touching the network. ``patient`` True (startup, the submit step, receipt polling):
     waits out the back-off and retries a 429 (up to PATIENT_MAX_ATTEMPTS)."""
 
-    def __init__(self, inner: Any, max_rps: float, clock: Any) -> None:
+    def __init__(self, inner: Any, max_rps: float, clock: Any, burst: Optional[int] = None) -> None:
         if not (isinstance(max_rps, (int, float)) and not isinstance(max_rps, bool) and 0 < max_rps <= 1000):
             raise ValueError("max_rps must be in (0, 1000]")
+        if burst is not None and not (type(burst) is int and 1 <= burst <= 1000):
+            raise ValueError("burst must be an int in [1, 1000] (or None: sliding window)")
+        self.burst = burst  # None: sliding 1 s window (default behaviour); int: token bucket of that capacity
+        self._tokens = float(burst) if burst is not None else 0.0
+        self._tokens_at: Optional[float] = None
         self.inner = inner
         self.max_rps = float(max_rps)
         self.clock = clock
@@ -225,14 +233,25 @@ class RateLimitedTransport:
                     self._refuse()
                 self.clock.sleep(wait)
                 continue
-            while self._window and now - self._window[0] >= 1.0:
-                self._window.popleft()
-            if len(self._window) >= self.limit:
-                wait = self._window[0] + 1.0 - now
-                self.slot_waits += 1
-                self.clock.sleep(max(wait, 0.0))
-                continue
-            self._window.append(now)
+            if self.burst is not None:
+                if self._tokens_at is not None:
+                    self._tokens = min(float(self.burst), self._tokens + (now - self._tokens_at) * self.max_rps)
+                self._tokens_at = now
+                if self._tokens < 1.0 - 1e-9:
+                    wait = (1.0 - self._tokens) / self.max_rps
+                    self.slot_waits += 1
+                    self.clock.sleep(max(wait, 1e-6))
+                    continue
+                self._tokens -= 1.0
+            else:
+                while self._window and now - self._window[0] >= 1.0:
+                    self._window.popleft()
+                if len(self._window) >= self.limit:
+                    wait = self._window[0] + 1.0 - now
+                    self.slot_waits += 1
+                    self.clock.sleep(max(wait, 0.0))
+                    continue
+                self._window.append(now)
             self.http_requests += 1
             attempts += 1
             res = self.inner.post(payload)
