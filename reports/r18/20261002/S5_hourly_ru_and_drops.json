@@ -1,0 +1,181 @@
+{
+  "drops_by_hour": {
+    "13": {
+      "queue_full_pct": 1.0,
+      "quotes_failed": 9925,
+      "quotes_ok": 28060,
+      "signals_detected": 294816,
+      "signals_dropped_queue_full": 2979,
+      "signals_dropped_stale": 153278,
+      "stale_pct": 52.0
+    },
+    "14": {
+      "queue_full_pct": 1.6,
+      "quotes_failed": 14464,
+      "quotes_ok": 53041,
+      "signals_detected": 512765,
+      "signals_dropped_queue_full": 8232,
+      "signals_dropped_stale": 258246,
+      "stale_pct": 50.4
+    },
+    "15": {
+      "queue_full_pct": 0.9,
+      "quotes_failed": 7293,
+      "quotes_ok": 32794,
+      "signals_detected": 379173,
+      "signals_dropped_queue_full": 3265,
+      "signals_dropped_stale": 132641,
+      "stale_pct": 35.0
+    },
+    "16": {
+      "queue_full_pct": 1.3,
+      "quotes_failed": -26462,
+      "quotes_ok": -92755,
+      "signals_detected": -1102321,
+      "signals_dropped_queue_full": -14476,
+      "signals_dropped_stale": -502403,
+      "stale_pct": 45.6
+    },
+    "17": {
+      "queue_full_pct": 0.4,
+      "quotes_failed": 11709,
+      "quotes_ok": 44511,
+      "signals_detected": 235715,
+      "signals_dropped_queue_full": 946,
+      "signals_dropped_stale": 124845,
+      "stale_pct": 53.0
+    },
+    "18": {
+      "queue_full_pct": 4.5,
+      "quotes_failed": 11614,
+      "quotes_ok": 48678,
+      "signals_detected": 400946,
+      "signals_dropped_queue_full": 17848,
+      "signals_dropped_stale": 175568,
+      "stale_pct": 43.8
+    },
+    "19": {
+      "queue_full_pct": 0.0,
+      "quotes_failed": 108,
+      "quotes_ok": 2691,
+      "signals_detected": 230443,
+      "signals_dropped_queue_full": 0,
+      "signals_dropped_stale": 10107,
+      "stale_pct": 4.4
+    },
+    "20": {
+      "queue_full_pct": 0.0,
+      "quotes_failed": 0,
+      "quotes_ok": 0,
+      "signals_detected": 1455,
+      "signals_dropped_queue_full": 0,
+      "signals_dropped_stale": 0,
+      "stale_pct": 0.0
+    }
+  },
+  "ru_by_hour": {
+    "13": {
+      "eth_call": 67423,
+      "other": 427,
+      "raw": {
+        "eth_call": 39330,
+        "other": 249,
+        "ws_push": 74183
+      },
+      "total": 195021,
+      "window_s": 2100,
+      "ws_push": 127171
+    },
+    "14": {
+      "eth_call": 69518,
+      "other": 183,
+      "raw": {
+        "eth_call": 69518,
+        "other": 183,
+        "ws_push": 98667
+      },
+      "total": 168368,
+      "window_s": 3600,
+      "ws_push": 98667
+    },
+    "15": {
+      "eth_call": 41161,
+      "other": 123,
+      "raw": {
+        "eth_call": 41161,
+        "other": 123,
+        "ws_push": 76048
+      },
+      "total": 117332,
+      "window_s": 3600,
+      "ws_push": 76048
+    },
+    "16": {
+      "eth_call": 30697,
+      "other": 98,
+      "raw": {
+        "eth_call": 27116,
+        "other": 87,
+        "ws_push": 49700
+      },
+      "total": 87059,
+      "window_s": 3180,
+      "ws_push": 56264
+    },
+    "17": {
+      "eth_call": 57916,
+      "other": 182,
+      "raw": {
+        "eth_call": 57916,
+        "other": 182,
+        "ws_push": 58919
+      },
+      "total": 117017,
+      "window_s": 3600,
+      "ws_push": 58919
+    },
+    "18": {
+      "eth_call": 62169,
+      "other": 235,
+      "raw": {
+        "eth_call": 62169,
+        "other": 235,
+        "ws_push": 80772
+      },
+      "total": 143176,
+      "window_s": 3600,
+      "ws_push": 80772
+    },
+    "19": {
+      "eth_call": 2807,
+      "other": 85,
+      "raw": {
+        "eth_call": 2807,
+        "other": 85,
+        "ws_push": 65129
+      },
+      "total": 68021,
+      "window_s": 3600,
+      "ws_push": 65129
+    },
+    "20": {
+      "eth_call": 0,
+      "other": 60,
+      "raw": {
+        "other": 1,
+        "ws_push": 382
+      },
+      "total": 22980,
+      "window_s": 60,
+      "ws_push": 22920
+    }
+  },
+  "ru_cumulative": {
+    "eth_blockNumber": 1,
+    "eth_call": 150008,
+    "eth_gasPrice": 211,
+    "eth_getLogs": 3,
+    "eth_getTransactionByHash": 350,
+    "ws_log_push": 230552
+  }
+}
