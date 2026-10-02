@@ -1,12 +1,16 @@
 """Generate guarded calldata fixtures for Foundry E2E tests."""
 import sys
 from pathlib import Path
+from typing import Dict
+
+import eth_abi
+from Crypto.Hash import keccak
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, encode_execute_arb_guarded
+from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, POOL_MANAGER, encode_execute_arb_guarded
 
 FIXTURES_DIR = Path(__file__).resolve().parent
 
@@ -21,40 +25,104 @@ SQRT_P = 79228162514264337593543950336
 RESERVE0 = 1000000000000000000000  # 1000e18
 RESERVE1 = 1100000000000000000000  # 1100e18
 
-leg_a = LegSpec(kind="v3", pool=V3_POOL).encode()
-leg_b = LegSpec(kind="v2", pool=V2_POOL, fee_bps=30).encode()
+DEADLINE = 100_000_000_000
+MAX_BLOCK_NUMBER = 80_000_000_000
+MIN_PROFIT = 1_000
 
-plan = ArbPlan(
-    leg_a=leg_a,
-    leg_b=leg_b,
-    token_quote=Q,
-    token_base=B,
-    direction=1,
-    amount_in=10 * 10**18,
-    min_profit=0,
-    deadline=100_000_000_000,
-    max_block_number=100_000_000_000,
-)
 
-# 1. Passing guards: exact matches
-guards_pass = [
-    PoolGuard(kind=2, target=V3_POOL, lo=SQRT_P, hi=SQRT_P),
-    PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
-    PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
-]
+def _compute_v4_pool_id(c0: str, c1: str, fee: int, tick_spacing: int, hooks: str) -> bytes:
+    encoded = eth_abi.encode(
+        ["address", "address", "uint24", "int24", "address"],
+        [c0, c1, fee, tick_spacing, hooks],
+    )
+    k = keccak.new(digest_bits=256)
+    k.update(encoded)
+    return k.digest()
 
-calldata_pass = encode_execute_arb_guarded(plan, guards_pass)
-(FIXTURES_DIR / "guarded_calldata_pass.hex").write_text(calldata_pass + "\n")
 
-# 2. Failing guards: lo > observed (so guard fails)
-guards_fail = [
-    PoolGuard(kind=2, target=V3_POOL, lo=SQRT_P + 100, hi=SQRT_P + 1000),
-    PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
-    PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
-]
+def generate_all_fixtures() -> Dict[str, str]:
+    # Plan 1: V3 + V2
+    leg_a_v3 = LegSpec(kind="v3", pool=V3_POOL).encode()
+    leg_b_v2 = LegSpec(kind="v2", pool=V2_POOL, fee_bps=30).encode()
 
-calldata_fail = encode_execute_arb_guarded(plan, guards_fail)
-(FIXTURES_DIR / "guarded_calldata_fail.hex").write_text(calldata_fail + "\n")
+    plan_v3_v2 = ArbPlan(
+        leg_a=leg_a_v3,
+        leg_b=leg_b_v2,
+        token_quote=Q,
+        token_base=B,
+        direction=1,
+        amount_in=10 * 10**18,
+        min_profit=MIN_PROFIT,
+        deadline=DEADLINE,
+        max_block_number=MAX_BLOCK_NUMBER,
+    )
 
-print(f"Generated {FIXTURES_DIR / 'guarded_calldata_pass.hex'}")
-print(f"Generated {FIXTURES_DIR / 'guarded_calldata_fail.hex'}")
+    # 1. Passing guards: exact matches
+    guards_pass = [
+        PoolGuard(kind=2, target=V3_POOL, lo=SQRT_P, hi=SQRT_P, which=0),
+        PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
+        PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
+    ]
+
+    # 2. Failing guards: guard 0 fails (lo > observed)
+    guards_fail_first = [
+        PoolGuard(kind=2, target=V3_POOL, lo=SQRT_P + 100, hi=SQRT_P + 1000, which=0),
+        PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
+        PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
+    ]
+
+    # 3. Failing guards: guard 1 fails (second guard fails)
+    guards_fail_second = [
+        PoolGuard(kind=2, target=V3_POOL, lo=SQRT_P, hi=SQRT_P, which=0),
+        PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0 + 100, hi=RESERVE0 + 1000),
+        PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
+    ]
+
+    # Plan 2: V4 + V2
+    v4_pool_id = _compute_v4_pool_id(Q, B, 500, 10, "0x0000000000000000000000000000000000000000")
+    leg_a_v4 = LegSpec(kind="v4", token0=Q, token1=B, fee=500, tick_spacing=10).encode()
+
+    plan_v4_v2 = ArbPlan(
+        leg_a=leg_a_v4,
+        leg_b=leg_b_v2,
+        token_quote=Q,
+        token_base=B,
+        direction=1,
+        amount_in=10 * 10**18,
+        min_profit=MIN_PROFIT,
+        deadline=DEADLINE,
+        max_block_number=MAX_BLOCK_NUMBER,
+    )
+
+    # 4. V4 passing guards
+    guards_v4_pass = [
+        PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=SQRT_P, hi=SQRT_P, which=0),
+        PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
+        PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
+    ]
+
+    # 5. V4 failing guards
+    guards_v4_fail = [
+        PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=SQRT_P + 100, hi=SQRT_P + 1000, which=0),
+        PoolGuard(kind=1, target=V2_POOL, which=0, lo=RESERVE0, hi=RESERVE0),
+        PoolGuard(kind=1, target=V2_POOL, which=1, lo=RESERVE1, hi=RESERVE1),
+    ]
+
+    return {
+        "guarded_calldata_pass.hex": encode_execute_arb_guarded(plan_v3_v2, guards_pass),
+        "guarded_calldata_fail.hex": encode_execute_arb_guarded(plan_v3_v2, guards_fail_first),
+        "guarded_calldata_fail_second.hex": encode_execute_arb_guarded(plan_v3_v2, guards_fail_second),
+        "guarded_calldata_v4_pass.hex": encode_execute_arb_guarded(plan_v4_v2, guards_v4_pass),
+        "guarded_calldata_v4_fail.hex": encode_execute_arb_guarded(plan_v4_v2, guards_v4_fail),
+    }
+
+
+def write_fixtures() -> None:
+    fixtures = generate_all_fixtures()
+    for filename, calldata in fixtures.items():
+        (FIXTURES_DIR / filename).write_text(calldata + "\n")
+        print(f"Generated {FIXTURES_DIR / filename}")
+
+
+if __name__ == "__main__":
+    write_fixtures()

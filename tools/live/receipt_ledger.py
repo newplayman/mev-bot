@@ -282,6 +282,7 @@ class ReceiptLedger:
         executor_address: Optional[str] = None,
         clock: Callable[[], float] = time.time,
         snapshot_every: int = SNAPSHOT_EVERY_EVENTS,
+        executor_version: str = "v1",
     ) -> None:
         self.dir = Path(ledger_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -289,6 +290,7 @@ class ReceiptLedger:
         self.snapshot_path = self.dir / SNAPSHOT_NAME
         self.governor = governor
         self.executor_address = executor_address
+        self.executor_version = executor_version
         self._clock = clock
         self._snapshot_every = max(1, int(snapshot_every))
         self._lock = threading.RLock()
@@ -567,7 +569,7 @@ class ReceiptLedger:
                     gross_usd = 0.0
                     pnl_usd = -gas_usd
                     result = "revert"
-                elif len(executed_events) > 1:
+                elif self.executor_version == "v2" and len(executed_events) > 1:
                     alerts.append("MULTIPLE_ARB_EXECUTED_LOGS")
                     gross_raw = 0
                     gross_usd = 0.0
@@ -601,10 +603,11 @@ class ReceiptLedger:
             if len(skipped_events) > 0:
                 settlement_dict["observed_read_failed"] = observed_read_failed
             self._commit("settle", order_id=oid, settlement=settlement_dict)
+            res_alert = alerts[0] if (alerts and self.executor_version != "v1") else None
             return SettleResult(
                 outcome=OUTCOME_SETTLED, order_id=oid, result=result, gas_wei=gas_wei,
                 gross_usd=gross_usd, gas_usd=gas_usd, pnl_usd=pnl_usd,
-                alert=alerts[0] if alerts else None,
+                alert=res_alert,
                 observed_read_failed=observed_read_failed,
             )
 

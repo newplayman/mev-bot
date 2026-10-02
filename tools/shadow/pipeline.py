@@ -821,6 +821,7 @@ class PipelineConfig:
 
     # R20-V2INT: executor contract version ("v1" | "v2")
     executor_version: str = "v1"
+    algebra_pools: Optional[Container[str]] = None
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -1628,6 +1629,14 @@ class SignalPipeline:
         self.stats = PipelineStats()
         self.stats.quote_scheduler = config.quote_scheduler  # R20-QSCHED
         self.stats.tax_cache_missing_or_empty = bool(config.tax_cache_missing_or_empty)
+        if config.executor_version == "v2":
+            if config.algebra_pools is not None:
+                self.algebra_pools = config.algebra_pools
+            else:
+                from tools.live.arbplan import load_algebra_pools
+                self.algebra_pools = load_algebra_pools()
+        else:
+            self.algebra_pools = config.algebra_pools
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) with --local-prescreen off never touches this, so its
@@ -4815,7 +4824,7 @@ class SignalPipeline:
         arb_executor_v2_calldata = ""
         guard_status = ""
         if self.config.executor_version == "v2":
-            guard_observed = []
+            collected_observed: List[Dict[str, Any]] = []
             legs_status = []
             obs_ok = True
             for pool_key, meta in (
@@ -4837,7 +4846,7 @@ class SignalPipeline:
                         obs_ok = False
                         legs_status.append(f"MISSING_RESERVES:{pool_key}")
                     else:
-                        guard_observed.append({
+                        collected_observed.append({
                             "pool": pool_key,
                             "kind": 1,
                             "reserve0": int(st.reserve0),
@@ -4859,7 +4868,7 @@ class SignalPipeline:
                         obs_ok = False
                         legs_status.append(f"MISSING_PRICE:{pool_key}")
                     else:
-                        guard_observed.append({
+                        collected_observed.append({
                             "pool": pool_key,
                             "kind": 2,
                             "value": int(st.sqrt_price_x96),
@@ -4871,7 +4880,7 @@ class SignalPipeline:
                         obs_ok = False
                         legs_status.append(f"MISSING_PRICE:{pool_key}")
                     else:
-                        guard_observed.append({
+                        collected_observed.append({
                             "pool": pool_key,
                             "kind": 3,
                             "value": int(st.sqrt_price_x96),
@@ -4881,19 +4890,23 @@ class SignalPipeline:
 
             if obs_ok and arb_plan_json and not arbplan_error:
                 try:
-                    guards = build_guards_for_plan(arb_plan, guard_observed)
+                    guards = build_guards_for_plan(arb_plan, collected_observed, algebra_pools=self.algebra_pools)
                     if guards is None:
                         guard_status = "GUARDS_BUILD_RETURNED_NONE"
                         arb_executor_v2_calldata = ""
+                        guard_observed = None
                     else:
                         arb_executor_v2_calldata = encode_execute_arb_guarded(arb_plan, guards)
                         guard_status = "OK"
+                        guard_observed = collected_observed
                 except Exception as exc:  # noqa: BLE001
                     guard_status = f"{type(exc).__name__}: {exc}"
                     arb_executor_v2_calldata = ""
+                    guard_observed = None
             else:
                 guard_status = "; ".join(legs_status) if legs_status else (arbplan_error or "MISSING_OBSERVATION")
                 arb_executor_v2_calldata = ""
+                guard_observed = None
 
         order = ShadowOrder(
             detected_at_utc=detected_at, detected_at_block=signal.block_number,

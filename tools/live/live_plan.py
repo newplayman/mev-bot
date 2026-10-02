@@ -429,6 +429,9 @@ def build_live_plan(
         return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
 
     if cfg.executor_version == "v2":
+        guard_status = o.get("guard_status")
+        if guard_status is not None and str(guard_status).strip().upper() not in ("OK", ""):
+            return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"order guard_status is {guard_status!r} (expected 'OK')", **breakdown)
         guard_observed = o.get("guard_observed")
         if not guard_observed:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, "order has no guard_observed for v2 plan", **breakdown)
@@ -524,20 +527,5 @@ def build_live_plan(
 # ---------------------------------------------------------------------------
 # Algebra pool discovery (offline, from the repo's own config + registry)
 # ---------------------------------------------------------------------------
-def load_algebra_pools(
-    variants_toml: Path = ROOT / "config" / "unsupported_v3_variants.toml",
-    registry_json: Optional[Path] = ROOT / "tools" / "fixtures" / "incmkt" / "pool_registry.json",
-) -> FrozenSet[str]:
-    """Lowercase addresses of V3-style pools known to be Algebra: the hand-curated `pools` list plus
-    every registry pool whose `factory` is in the curated `factories` list. Pure file reads."""
-    with open(variants_toml, "rb") as f:
-        cfg = tomllib.load(f)
-    pools = {str(p).lower() for p in cfg.get("pools", [])}
-    factories = {str(p).lower() for p in cfg.get("factories", [])}
-    if registry_json is not None and factories and Path(registry_json).exists():
-        with open(registry_json, "r", encoding="utf-8") as f:
-            reg = json.load(f)
-        for addr, meta in (reg.get("pools") or {}).items():
-            if str(meta.get("factory", "")).lower() in factories:
-                pools.add(str(addr).lower())
-    return frozenset(pools)
+from tools.live.arbplan import load_algebra_pools  # noqa: F401
+

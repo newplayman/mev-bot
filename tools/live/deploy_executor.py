@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-tools/live/deploy_executor.py -- R20-LIVE-RUN (B3): deploy the PINNED ArbExecutorV1 to RH mainnet (chain 4663).
+tools/live/deploy_executor.py -- R20-LIVE-RUN (B3): deploy the PINNED ArbExecutorV1 or ArbExecutorV2 to RH mainnet (chain 4663).
 
-This tool can deploy exactly one thing: the creation bytecode recorded in contracts/build/BUILD_INFO.json
+This tool can deploy exactly one of two things: the creation bytecode recorded in contracts/build/BUILD_INFO.json
+(for --executor-version v1, default) or contracts/build/BUILD_INFO_V2.json (for --executor-version v2).
 (``load_build_pins`` verifies the hex file's sha256, then the decoded bytecode's sha256 and length; no hash is
 hard-coded here). ``DeploySigner`` signs exactly one transaction shape -- a contract creation (no ``to``) whose
 ``data`` is byte-for-byte that creation bytecode, value 0, type 2, chainId 4663, gas <= 5,000,000, fees under a
@@ -244,9 +245,10 @@ def _run_deploy_locked(*, key_file, out_dir, send, i_understand, read_transport,
             "runtime_sha256_expected": pins.runtime_sha256,
             "build_info_sha256": pins.build_info_sha256,
             "solc_version": pins.solc_version,
-            "executor_version": executor_version,
             "sent": False,
         }
+        if executor_version == "v2":
+            result["executor_version"] = "v2"
         if balance < fees.worst_case_wei:
             raise DeployRefused(f"balance {balance} wei < worst-case fee {fees.worst_case_wei} wei")
         if not send:

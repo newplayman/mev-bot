@@ -21,10 +21,13 @@ Lifecycle (R19-GOV):
     3. Once the order's real-world outcome is known, the caller calls
        record_outcome(order_id, result, realized_pnl_usd, gas_spent_wei) --
        result is one of "success" / "revert" / "not_included" /
-       "expired_unknown". This is the ONLY place daily_gas_wei_used,
+       "expired_unknown" / "skipped_onchain". This is the ONLY place daily_gas_wei_used,
        daily_loss_usd, cumulative_loss_from_baseline_usd, and
        consecutive_failures actually change. It also releases that
        order_id's reservation (if any).
+       For "skipped_onchain" (ArbExecutorV2 emitted ArbSkipped): gas spent and loss
+       are booked against daily limits; consecutive_failures increments if
+       config.skip_counts_as_failure is True (default), or remains unchanged if False.
 
 A reservation that is NEVER resolved by record_outcome() (a shadow closing
 watch that times out STILL_OPEN, a live tx whose receipt never arrives) would

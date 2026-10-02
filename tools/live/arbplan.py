@@ -51,11 +51,15 @@ rather than silently accepting whatever a caller passes.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Container, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Container, Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
+
+import eth_abi
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -655,10 +659,34 @@ def _extract_leg_target_info(leg_bytes: bytes) -> Tuple[str, str, bytes]:
     elif n == 32 and leg_bytes[:12] == b"\x00" * 12:
         return "v3", "0x" + leg_bytes[12:].hex().lower(), b"\x00" * 32
     elif n >= 160:
-        k = keccak.new(digest_bits=256)
-        k.update(leg_bytes)
-        return "v4", POOL_MANAGER.lower(), k.digest()
+        try:
+            key = eth_abi.decode(["address", "address", "uint24", "int24", "address"], leg_bytes[:160])
+            norm_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key)
+            k = keccak.new(digest_bits=256)
+            k.update(norm_bytes)
+            return "v4", POOL_MANAGER.lower(), k.digest()
+        except Exception:
+            return "unknown", "", b"\x00" * 32
     return "unknown", "", b"\x00" * 32
+
+
+def load_algebra_pools(
+    variants_toml: Path = ROOT / "config" / "unsupported_v3_variants.toml",
+    registry_json: Optional[Path] = ROOT / "tools" / "fixtures" / "incmkt" / "pool_registry.json",
+) -> FrozenSet[str]:
+    """Lowercase addresses of V3-style pools known to be Algebra: the hand-curated `pools` list plus
+    every registry pool whose `factory` is in the curated `factories` list. Pure file reads."""
+    with open(variants_toml, "rb") as f:
+        cfg = tomllib.load(f)
+    pools = {str(p).lower() for p in cfg.get("pools", [])}
+    factories = {str(p).lower() for p in cfg.get("factories", [])}
+    if registry_json is not None and factories and Path(registry_json).exists():
+        with open(registry_json, "r", encoding="utf-8") as f:
+            reg = json.load(f)
+        for addr, meta in (reg.get("pools") or {}).items():
+            if str(meta.get("factory", "")).lower() in factories:
+                pools.add(str(addr).lower())
+    return frozenset(pools)
 
 
 def build_guards_for_plan(
@@ -672,11 +700,7 @@ def build_guards_for_plan(
     Raises ArbPlanError if total guard count > 4.
     """
     if algebra_pools is None:
-        try:
-            from tools.live.live_plan import load_algebra_pools
-            algebra_pools = load_algebra_pools()
-        except Exception:
-            algebra_pools = frozenset()
+        algebra_pools = load_algebra_pools()
 
     algebra_set = {str(a).lower() for a in algebra_pools}
 
@@ -748,11 +772,6 @@ def build_guards_for_plan(
         elif v_kind == "v4":
             pid_hex = "0x" + pid_bytes.hex().lower()
             obs = obs_map.get(pid_hex)
-            if obs is None:
-                for o in obs_map.values():
-                    if isinstance(o, dict) and o.get("kind") in (3, "v4"):
-                        obs = o
-                        break
             if obs is None:
                 return None
             val = obs.get("value") if obs.get("value") is not None else obs.get("sqrt_price_x96")

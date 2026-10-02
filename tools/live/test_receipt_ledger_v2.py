@@ -57,7 +57,7 @@ def arb_executed_log(realized: int, address: str = EXECUTOR, token_quote: str = 
 def make_stack_v2(tmp_path: Path, skip_counts_as_failure: bool = True):
     cfg = make_cfg(tmp_path, skip_counts_as_failure=skip_counts_as_failure)
     gov = Governor(cfg)
-    led = ReceiptLedger(tmp_path / "ledger", gov, executor_address=EXECUTOR)
+    led = ReceiptLedger(tmp_path / "ledger", gov, executor_address=EXECUTOR, executor_version="v2")
     return cfg, gov, led
 
 
@@ -192,3 +192,23 @@ def test_multiple_arb_executed_logs_treated_as_revert_with_alert(tmp_path: Path)
     assert res.alert == "MULTIPLE_ARB_EXECUTED_LOGS"
     assert "MULTIPLE_ARB_EXECUTED_LOGS" in led.get("o1")["settlement"]["alerts"]
     assert gov.state.consecutive_failures == 1
+
+
+def test_v1_multiple_arb_executed_keeps_legacy_behavior(tmp_path: Path):
+    """Under v1, multiple ArbExecuted logs are summed and treated as success (legacy behavior), alert is None."""
+    cfg = make_cfg(tmp_path)
+    gov = Governor(cfg)
+    led = ReceiptLedger(tmp_path / "ledger", gov, executor_address=EXECUTOR, executor_version="v1")
+    open_order(led, "o1", H1, 1)
+
+    multi_rcpt = rpc_receipt(
+        H1, status=1, gas_used=300_000,
+        logs=[arb_executed_log(100_000), arb_executed_log(200_000)]
+    )
+    token_usd = {USDG_ADDR.lower(): (6, 1.0)}
+    res = led.settle_from_receipt(multi_rcpt, eth_usd=ETH_USD, token_usd=token_usd)
+
+    assert res.result == "success"
+    assert res.gross_usd == pytest.approx(0.3)
+    assert res.alert is None
+

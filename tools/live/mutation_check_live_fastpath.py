@@ -28,7 +28,7 @@ TESTS = [
     "tools/live/test_live_runner_speed.py", "tools/live/test_live_core_safety.py",
 ]
 
-GATE_CALL = "        gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)\n        if gate.head_unavailable:"
+GATE_CALL = "        gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)\n        if gate.head_unavailable:"
 MARGIN = ("        send_head = max(send_head, self._max_head)\n        block_margin = int(plan.max_block_number) - send_head\n"
           "        deadline_margin = float(plan.deadline) - self.clock.utc_epoch()\n        m.block_margin.append(float(block_margin))\n"
           "        m.deadline_margin_s.append(deadline_margin)\n        if block_margin < cfg.min_block_margin or deadline_margin < cfg.min_deadline_margin_s:")

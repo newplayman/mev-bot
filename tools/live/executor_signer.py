@@ -430,6 +430,7 @@ class ExecutorSigner:
     ) -> Dict[str, Any]:
         if type(data) is not str or not data.startswith("0x"):
             raise SignRefused("data must be a 0x hex string")
+        is_guarded = False
         if self._executor_version == "v1":
             if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
                 raise SignRefused("calldata selector must be executeArb (0x5e24f239)")
@@ -460,6 +461,7 @@ class ExecutorSigner:
             sel = data[:10].lower() if len(data) >= 10 else ""
             if sel not in (EXECUTE_ARB_SELECTOR_LITERAL, EXECUTE_ARB_GUARDED_SELECTOR_LITERAL):
                 raise SignRefused("calldata selector must be executeArb or executeArbGuarded")
+            is_guarded = sel == EXECUTE_ARB_GUARDED_SELECTOR_LITERAL
             if sel == EXECUTE_ARB_SELECTOR_LITERAL:
                 try:
                     d = decode_execute_arb_calldata(data)
@@ -489,9 +491,63 @@ class ExecutorSigner:
                     d = decode_execute_arb_guarded_calldata(data)
                 except ValueError:
                     raise SignRefused("calldata does not decode as an executeArbGuarded plan") from None
+
+                if sim_calldata is None:
+                    raise SignRefused("sim_calldata is required for guarded calldata in v2")
+                if type(sim_calldata) is not str or not sim_calldata.startswith("0x"):
+                    raise SignRefused("sim_calldata must be a 0x hex string")
+                if len(sim_calldata) < 10 or sim_calldata[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
+                    raise SignRefused("sim_calldata selector must be executeArb (0x5e24f239)")
+                try:
+                    d_sim = decode_execute_arb_calldata(sim_calldata)
+                except ValueError:
+                    raise SignRefused("sim_calldata does not decode as an executeArb ArbPlan") from None
+                try:
+                    canon_sim = encode_execute_arb(
+                        bytes.fromhex(d_sim["legA"][2:]),
+                        bytes.fromhex(d_sim["legB"][2:]),
+                        d_sim["tokenQuote"],
+                        d_sim["tokenBase"],
+                        d_sim["direction"],
+                        d_sim["amountIn"],
+                        d_sim["minProfit"],
+                        d_sim["deadline"],
+                        d_sim["maxBlockNumber"],
+                    )
+                except Exception:
+                    raise SignRefused("sim_calldata cannot be re-encoded") from None
+                if canon_sim.lower() != sim_calldata.lower():
+                    raise SignRefused("sim_calldata is not in canonical ABI form")
+                fields = ("legA", "legB", "tokenQuote", "tokenBase", "direction", "amountIn", "minProfit", "deadline", "maxBlockNumber")
+                for f in fields:
+                    val_guarded = d[f]
+                    val_sim = d_sim[f]
+                    if isinstance(val_guarded, str):
+                        if val_guarded.lower() != str(val_sim).lower():
+                            raise SignRefused(f"plan in guarded calldata does not match simulation plan: {f}")
+                    else:
+                        if val_guarded != val_sim:
+                            raise SignRefused(f"plan in guarded calldata does not match simulation plan: {f}")
+
                 guards = d["guards"]
-                if len(guards) > 4:
-                    raise SignRefused("guards count exceeds 4")
+                if not (1 <= len(guards) <= 4):
+                    raise SignRefused("guards count must be between 1 and 4")
+
+                leg_a_bytes = bytes.fromhex(d["legA"][2:])
+                leg_b_bytes = bytes.fromhex(d["legB"][2:])
+                leg_info_a = _extract_leg_target_info(leg_a_bytes)
+                leg_info_b = _extract_leg_target_info(leg_b_bytes)
+
+                if leg_info_a[0] == "unknown" or leg_info_b[0] == "unknown":
+                    raise SignRefused("unknown leg kind in plan")
+
+                v2_pools = {info[1].lower() for info in (leg_info_a, leg_info_b) if info[0] == "v2"}
+                v3_pools = {info[1].lower() for info in (leg_info_a, leg_info_b) if info[0] == "v3"}
+                v4_pool_ids = {"0x" + info[2].hex().lower() for info in (leg_info_a, leg_info_b) if info[0] == "v4"}
+
+                seen_v2_guards = set()
+                seen_v3_guards = set()
+                seen_v4_guards = set()
 
                 for g in guards:
                     kind = g["kind"]
@@ -499,8 +555,48 @@ class ExecutorSigner:
                         raise SignRefused("guard kind invalid")
                     if g["lo"] > g["hi"]:
                         raise SignRefused("guard lo > hi")
-                    if kind == 1 and g["which"] not in (0, 1):
-                        raise SignRefused("guard which invalid for kind 1")
+                    which = g["which"]
+
+                    if kind == 1:
+                        if which not in (0, 1):
+                            raise SignRefused("guard which invalid for kind 1")
+                        tgt = g["target"].lower()
+                        if tgt not in v2_pools:
+                            raise SignRefused("guard kind 1 target must be a V2 pair in the plan")
+                        seen_v2_guards.add((tgt, which))
+
+                    elif kind == 2:
+                        if which != 0:
+                            raise SignRefused("guard which must be 0 for kind 2")
+                        tgt = g["target"].lower()
+                        if tgt not in v3_pools:
+                            raise SignRefused("guard kind 2 target must be a V3 pool in the plan")
+                        seen_v3_guards.add(tgt)
+
+                    elif kind == 3:
+                        if which != 0:
+                            raise SignRefused("guard which must be 0 for kind 3")
+                        if g["target"].lower() != POOL_MANAGER.lower():
+                            raise SignRefused("guard kind 3 target must be PoolManager")
+                        pid = g["poolId"].lower()
+                        if pid not in v4_pool_ids:
+                            raise SignRefused("guard kind 3 poolId not in plan")
+                        seen_v4_guards.add(pid)
+
+                for leg_info in (leg_info_a, leg_info_b):
+                    k = leg_info[0]
+                    if k == "v2":
+                        pair = leg_info[1].lower()
+                        if (pair, 0) not in seen_v2_guards or (pair, 1) not in seen_v2_guards:
+                            raise SignRefused(f"V2 pool {pair} requires both reserve0 and reserve1 guards")
+                    elif k == "v3":
+                        pool = leg_info[1].lower()
+                        if pool not in seen_v3_guards:
+                            raise SignRefused(f"V3 pool {pool} requires a sqrtPrice guard")
+                    elif k == "v4":
+                        pid = "0x" + leg_info[2].hex().lower()
+                        if pid not in seen_v4_guards:
+                            raise SignRefused(f"V4 pool {pid} requires a sqrtPrice guard")
 
                 try:
                     guards_objs = [
@@ -531,41 +627,7 @@ class ExecutorSigner:
                 if canon_guarded.lower() != data.lower():
                     raise SignRefused("guarded calldata is not in canonical ABI form")
 
-                leg_a_bytes = bytes.fromhex(d["legA"][2:])
-                leg_b_bytes = bytes.fromhex(d["legB"][2:])
-                leg_info_a = _extract_leg_target_info(leg_a_bytes)
-                leg_info_b = _extract_leg_target_info(leg_b_bytes)
-
-                valid_non_v4_targets = set()
-                valid_v4_pool_ids = set()
-                if leg_info_a[0] in ("v2", "v3"):
-                    valid_non_v4_targets.add(leg_info_a[1].lower())
-                elif leg_info_a[0] == "v4":
-                    valid_v4_pool_ids.add("0x" + leg_info_a[2].hex().lower())
-
-                if leg_info_b[0] in ("v2", "v3"):
-                    valid_non_v4_targets.add(leg_info_b[1].lower())
-                elif leg_info_b[0] == "v4":
-                    valid_v4_pool_ids.add("0x" + leg_info_b[2].hex().lower())
-
-                for g in guards:
-                    kind = g["kind"]
-                    if kind not in (1, 2, 3):
-                        raise SignRefused("guard kind invalid")
-                    if g["lo"] > g["hi"]:
-                        raise SignRefused("guard lo > hi")
-                    if kind == 1 and g["which"] not in (0, 1):
-                        raise SignRefused("guard which invalid for kind 1")
-                    if kind in (1, 2):
-                        if g["target"].lower() not in valid_non_v4_targets:
-                            raise SignRefused("guard target not in plan")
-                    elif kind == 3:
-                        if g["target"].lower() != POOL_MANAGER.lower():
-                            raise SignRefused("guard kind 3 target must be PoolManager")
-                        if g["poolId"].lower() not in valid_v4_pool_ids:
-                            raise SignRefused("guard kind 3 poolId not in plan")
-
-        if sim_calldata is not None:
+        if sim_calldata is not None and not is_guarded:
             if type(sim_calldata) is not str or not sim_calldata.startswith("0x"):
                 raise SignRefused("sim_calldata must be a 0x hex string")
             if len(sim_calldata) < 10 or sim_calldata[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:
