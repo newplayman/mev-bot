@@ -480,12 +480,18 @@ class LiveSubmitter:
         read_transport: Any = None,
         clock: Any = None,
         env: Optional[Mapping[str, str]] = None,
+        nonce_source: str = "rpc",
+        head_source: Optional[Callable[[], int]] = None,
     ) -> None:
         live = cfg.mode == "live"
         if live and env is not None:
             raise SendRefused("live mode reads os.environ itself: an injected env is not accepted")
         if live and clock is not None and type(clock) is not RealClock:
             raise SendRefused("live mode requires the real clock")
+        if nonce_source not in ("rpc", "local"):
+            raise ValueError(f"invalid nonce_source {nonce_source!r}, must be 'rpc' or 'local'")
+        self.nonce_source = nonce_source
+        self.head_source = head_source
         self.cfg = cfg
         self.signer = signer
         self.governor = governor
@@ -923,7 +929,10 @@ class LiveSubmitter:
         if order_id in self.seen_order_ids or calldata_hash in self.seen_calldata_hashes:
             raise SendRefused("order_id or calldata was already submitted")
         self._check_kill("before signing")
-        if self.reader is not None:
+        if self.head_source is not None:
+            own_head = int(self.head_source())
+            current_block = own_head if current_block is None else max(own_head, current_block)
+        elif self.reader is not None:
             try:
                 own_head = _hex_int(self._read("eth_blockNumber"))
             except RpcError as ex:
@@ -951,7 +960,9 @@ class LiveSubmitter:
 
         # refuse / live: reconcile nonce (read-only), consult the Governor, then charge-then-send
         nonce_ok = False
-        if self.reader is not None:
+        if self.nonce_source == "local":
+            nonce_ok = True
+        elif self.reader is not None:
             try:
                 self._reconcile_nonce(nonce)
             except RpcError as ex:
