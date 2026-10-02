@@ -95,6 +95,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.radar_full_scanner import V2_TRANSFER_TAX_TOLERANCE_BPS_DEFAULT  # noqa: E402
+from tools.shadow.amm_math.tickmath import MAX_TICK, MIN_TICK  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
 
@@ -326,6 +327,14 @@ def _word_pos(tick_index: int) -> Tuple[int, int]:
         pass
     bit_pos = tick_index & 255
     return word_pos, bit_pos
+
+
+def clamp_tick_window(raw_min: int, raw_max: int, tick_spacing: int) -> Tuple[int, int]:
+    """Clamps window bounds to valid [MIN_TICK, MAX_TICK], aligned to tickSpacing."""
+    ts = max(1, tick_spacing)
+    min_bound = -((-MIN_TICK) // ts) * ts
+    max_bound = (MAX_TICK // ts) * ts
+    return max(min_bound, raw_min), min(max_bound, raw_max)
 
 
 @dataclass
@@ -588,6 +597,7 @@ class LocalStateStore:
         hi_word = center_word + self.half_width_words
         min_observed = lo_word * 256 * tick_spacing
         max_observed = (hi_word * 256 + 255) * tick_spacing
+        min_observed, max_observed = clamp_tick_window(min_observed, max_observed, tick_spacing)
         return ticks, min_observed, max_observed, phantom_count
 
     def init_v4_window(
@@ -730,6 +740,7 @@ class LocalStateStore:
         hi_word = center_word + self.half_width_words
         min_observed = lo_word * 256 * tick_spacing
         max_observed = (hi_word * 256 + 255) * tick_spacing
+        min_observed, max_observed = clamp_tick_window(min_observed, max_observed, tick_spacing)
         return ticks, min_observed, max_observed, phantom_count
 
     # ---- R20-LBATCH: batched bootstrap (Multicall3 for V3, extsload(bytes32[]) for V4) ----
@@ -890,6 +901,7 @@ class LocalStateStore:
         hi_word = center_word + self.half_width_words
         min_observed = lo_word * 256 * tick_spacing
         max_observed = (hi_word * 256 + 255) * tick_spacing
+        min_observed, max_observed = clamp_tick_window(min_observed, max_observed, tick_spacing)
         ticks: Dict[int, int] = {}
         words = list(range(lo_word, hi_word + 1))
         calls2 = [
@@ -1004,6 +1016,7 @@ class LocalStateStore:
         hi_word = center_word + self.half_width_words
         min_observed = lo_word * 256 * tick_spacing
         max_observed = (hi_word * 256 + 255) * tick_spacing
+        min_observed, max_observed = clamp_tick_window(min_observed, max_observed, tick_spacing)
         ticks: Dict[int, int] = {}
         words = list(range(lo_word, hi_word + 1))
         # slot derivation identical to _scan_v4_bitmap (formula untouched)

@@ -330,6 +330,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=60.0,
                     help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
                          "this long (plus 0-20%% random jitter). R20-LBATCH: default 300 -> 60.")
+    p.add_argument("--local-half-width-words", type=int, default=None,
+                    help="R20-LOCAL2: tick window half-width in 256-bit words. Default 16 for --quote-mode local2, 8 for other modes.")
+    p.add_argument("--local2-verify-sample-pct", type=float, default=2.0,
+                    help="R20-LOCAL2: percentage of local2 orders to submit for asynchronous eth_call verification. Default 2.0.")
+    p.add_argument("--local2-verify-path", type=Path, default=None,
+                    help="R20-LOCAL2: path to local2_verify.jsonl. Defaults to <--out's directory>/local2_verify.jsonl.")
+    p.add_argument("--local2-microbatch", choices=("on", "off"), default="on",
+                    help="R20-LOCAL2: coalescing per-block per-pool estimates to the latest state within micro-batch. Default on.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -496,6 +504,10 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
     if args.local_prescreen == "on" and args.quote_mode != "rpc":
         p.error("--local-prescreen on requires --quote-mode rpc (on-mode prescreens the eth_call path; combined with "
                 f"--quote-mode {args.quote_mode} it would silently do nothing useful)")
+    if not (0.0 <= args.local2_verify_sample_pct <= 100.0):
+        p.error(f"--local2-verify-sample-pct must be within [0, 100], got {args.local2_verify_sample_pct}")
+    if args.quote_mode == "local2" and args.local_prescreen == "on":
+        p.error("--quote-mode local2 is mutually exclusive with --local-prescreen on (local2 quotes directly from local state)")
 
 
 def main() -> None:
@@ -637,6 +649,15 @@ def main() -> None:
     median_gas_used, gas_source = load_default_gas_estimate()
     print(f"[*] gas_source={gas_source}")
 
+    local_half_width_words = args.local_half_width_words if args.local_half_width_words is not None else (16 if args.quote_mode == "local2" else 8)
+    local_audit_max_per_sec = args.local_audit_max_per_sec
+    local_audit_max_cpu_ms_per_sec = args.local_audit_max_cpu_ms_per_sec
+    if args.quote_mode == "local2":
+        if local_audit_max_per_sec == 200:
+            local_audit_max_per_sec = 2000
+        if local_audit_max_cpu_ms_per_sec == 100.0:
+            local_audit_max_cpu_ms_per_sec = 400.0
+
     signals_jsonl_path = args.signals_jsonl or (args.out.parent / "dropped_signals.jsonl")
     ru_meter_out_path = args.out.parent / "ru_meter.jsonl"
     block_arrivals_jsonl_path = args.out.parent / "block_arrivals.jsonl"
@@ -659,7 +680,7 @@ def main() -> None:
         local_prescreen=args.local_prescreen,
         local_audit_path=(args.local_audit_path or (args.out.parent / "local_audit.jsonl")) if args.local_prescreen in ("audit", "on") else None,
         local_audit_max_rows=args.local_audit_max_rows,
-        local_audit_max_per_sec=args.local_audit_max_per_sec,
+        local_audit_max_per_sec=local_audit_max_per_sec,
         local_state_refresh_seconds=args.local_state_refresh_seconds,
         local_bootstrap_request_cap=args.local_bootstrap_request_cap,
         local_bootstrap_workers=args.local_bootstrap_workers,
@@ -668,7 +689,11 @@ def main() -> None:
         local_bootstrap_mode=args.local_bootstrap_mode,
         local_bootstrap_multicall_max_subcalls=args.local_bootstrap_multicall_max_subcalls,
         local_bootstrap_queue_max=args.local_bootstrap_queue_max,
-        local_audit_max_cpu_ms_per_sec=args.local_audit_max_cpu_ms_per_sec,
+        local_audit_max_cpu_ms_per_sec=local_audit_max_cpu_ms_per_sec,
+        local_half_width_words=local_half_width_words,
+        local2_verify_sample_pct=args.local2_verify_sample_pct,
+        local2_verify_path=args.local2_verify_path or (args.out.parent / "local2_verify.jsonl"),
+        local2_microbatch=(args.local2_microbatch == "on"),
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,
         prescreen_m_abs_usd=args.prescreen_m_abs_usd,
         prescreen_m_bps=args.prescreen_m_bps,

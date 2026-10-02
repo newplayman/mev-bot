@@ -45,7 +45,7 @@ if str(ROOT) not in sys.path:
 
 from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.amm_math.swapmath import compute_swap_step  # noqa: E402
-from tools.shadow.amm_math.tickmath import get_sqrt_ratio_at_tick  # noqa: E402
+from tools.shadow.amm_math.tickmath import MAX_TICK, MIN_TICK, get_sqrt_ratio_at_tick  # noqa: E402
 from tools.shadow.amm_math.v2_math import V2FeeResolution, get_v2_amount_out, resolve_v2_fee  # noqa: E402
 from tools.shadow.local_state import LocalTickWindow, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.quote import DEFAULT_MEDIAN_GAS_USED, QuoteResult  # noqa: E402
@@ -224,10 +224,12 @@ def quote_leg_v3_v4(
         # result: zfo -> greatest tick <= curr_tick; oneForZero -> smallest tick > curr_tick).
         idx = bisect_right(sorted_ticks, curr_tick)
         if zero_for_one:
-            next_tick = sorted_ticks[idx - 1] if idx > 0 else window.min_observed_tick
+            next_tick = sorted_ticks[idx - 1] if idx > 0 else max(MIN_TICK, window.min_observed_tick)
         else:
-            next_tick = sorted_ticks[idx] if idx < len(sorted_ticks) else window.max_observed_tick
+            next_tick = sorted_ticks[idx] if idx < len(sorted_ticks) else min(MAX_TICK, window.max_observed_tick)
 
+        if next_tick < MIN_TICK or next_tick > MAX_TICK:
+            return LocalLegResult(ok=False, reason="TICK_OUT_OF_BOUNDS")
         if next_tick < window.min_observed_tick or next_tick > window.max_observed_tick:
             return LocalLegResult(ok=False, reason="STATE_RANGE_INCOMPLETE")
 
@@ -673,6 +675,7 @@ class LocalPrescreenResult:
     # R20-LPON-FIX2: partial_grid_reason(grid_evals) of an OK estimate (None = grid fully judged); stored so audit rows
     # (local_partial_grid_reason) carry the input the on-mode decision uses and analyze can replay it.
     partial_grid_reason: Optional[str] = None
+    best_quote: Optional[QuoteResult] = None
 
     @property
     def trusted(self) -> bool:
@@ -902,16 +905,19 @@ def local_prescreen_estimate(
 
     def _two_leg(amount_in: int, dir_idx: int) -> QuoteResult:
         info: Dict[str, Any] = {}
-        q, _ = local_quote_two_leg(
-            tok_quote=tok_quote, tok_base=tok_base, amount_in=amount_in,
-            pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
-            state_cheap=state_cheap, state_expensive=state_expensive,
-            local_windows=local_windows, v2_fee_table=v2_fee_table,
-            tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,
-        )
-        if q.ok:
-            grid_leg_info[(dir_idx, amount_in)] = info
-        return q
+        try:
+            q, _ = local_quote_two_leg(
+                tok_quote=tok_quote, tok_base=tok_base, amount_in=amount_in,
+                pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
+                state_cheap=state_cheap, state_expensive=state_expensive,
+                local_windows=local_windows, v2_fee_table=v2_fee_table,
+                tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,
+            )
+            if q.ok:
+                grid_leg_info[(dir_idx, amount_in)] = info
+            return q
+        except Exception as exc:
+            return QuoteResult(ok=False, reason=f"ESTIMATE_POINT_EXCEPTION:{type(exc).__name__}")
 
     def _eval_dir(dir_idx: int):
         best_q: Optional[QuoteResult] = None
@@ -984,6 +990,7 @@ def local_prescreen_estimate(
         window_pinned_cheap=pin_c, window_pinned_expensive=pin_e,
         grid_leg_info=grid_leg_info, window_n_ticks_cheap=nt_c, window_n_ticks_expensive=nt_e,
         partial_grid_reason=partial_grid_reason(grid_evals),
+        best_quote=bq,
     )
 
 
