@@ -230,6 +230,7 @@ class RunnerConfig:
     balance_refresh_max_per_hour: int = BALANCE_REFRESH_MAX_PER_HOUR  # engine: hard cap on the cache's reads per rolling hour
     nonce_local: bool = False  # user-approved 10/2 (2): local nonce; verified against eth_getTransactionCount(latest) after every receipt
     on_before_send_raw: Optional[Callable[[str, Any], None]] = field(default=None, repr=False)  # timing probe, see LiveSubmitter
+    executor_version: str = "v1"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -241,6 +242,8 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.executor_version not in ("v1", "v2"):
+        problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.order_source not in ORDER_SOURCES:
         problems.append(f"order_source must be one of {ORDER_SOURCES}")
     if cfg.order_source == "file" and cfg.orders_path is None:
@@ -911,6 +914,7 @@ class LiveRunner:
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
+            executor_version=cfg.executor_version,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1017,7 +1021,7 @@ class LiveRunner:
 
     def _load_pins(self) -> BuildPins:
         try:
-            return load_build_pins(self.cfg.build_dir)
+            return load_build_pins(self.cfg.build_dir, version=self.cfg.executor_version)
         except BuildPinError as exc:
             raise ConfigError(f"build pins: {exc}") from None
 
@@ -1054,6 +1058,7 @@ class LiveRunner:
                 allowed_pools=wl,
                 max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
                 clock=lambda: self.clock.utc_epoch(),
+                executor_version=cfg.executor_version,
             )
         except (KeyFileError, ValueError) as exc:
             raise ConfigError(f"signer: {exc}") from None
@@ -1068,7 +1073,10 @@ class LiveRunner:
             raise ConfigError(f"submitter: {exc}") from None
         if cfg.mode == "live":
             self.ledger = ReceiptLedger(
-                self.state_root / "ledger", self.governor, executor_address=executor, clock=self.clock.utc_epoch,
+                self.state_root / "ledger", self.governor,
+                executor_address=executor,
+                clock=self.clock.utc_epoch,
+                executor_version=cfg.executor_version,
             )
             if cfg.first_run:
                 self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
@@ -1717,16 +1725,16 @@ class LiveRunner:
         sim_q: Optional[SimOutcome] = None
         sim_l: Optional[SimOutcome] = None
         if quote_block is not None:
-            sim_q = sim = self._simulate(pr.calldata, hex(quote_block))
+            sim_q = sim = self._simulate(pr.sim_calldata or pr.calldata, hex(quote_block))
             m.sim_classes_quote_block[sim_q.cls] += 1
             if cfg.also_latest:
-                sim_l = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+                sim_l = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
                 if sim_l.head_unavailable:
                     self._skip_gate_head_unavailable(oid, sim_l, "reference_call")
                     return
                 m.sim_classes_latest[sim_l.cls] += 1
         else:  # no quote block on the order (rehearsal modes only): the best available state is `latest`
-            sim_l = sim = self._simulate(pr.calldata, hex(self._max_head))
+            sim_l = sim = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head))
             if sim.head_unavailable:
                 self._skip_gate_head_unavailable(oid, sim, "reference_call")
                 return
@@ -1785,7 +1793,7 @@ class LiveRunner:
             assert plan is not None
             gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
             # 3. gate: the FINAL calldata must still be profitable on `latest` (a dead opportunity would only burn gas)
-            gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`
+            gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`
             if gate.head_unavailable:
                 self._skip_gate_head_unavailable(oid, gate, "latest_gate")
                 return
@@ -1870,7 +1878,7 @@ class LiveRunner:
         assert plan is not None
         gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
         # the ONE gate: pinned to the highest head seen (never `latest`), must be OK_PROFIT
-        gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)
+        gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
         if gate.head_unavailable:
             self._skip_gate_head_unavailable(oid, gate, "latest_gate")
             return
@@ -1954,7 +1962,7 @@ class LiveRunner:
     def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float,
                           *, quote_block: Optional[int], head_first: int, head_lag: Optional[int], wait_ms: float,
                           sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome]) -> None:
-        self._append(self._sim_path, {
+        rec = {
             "quote_block": quote_block,
             "head_at_sim": head,  # public-RPC head when the simulation ran (>= quote_block unless it is unknown)
             "head_first": head_first,  # ... at the first read of this order, before any waiting
@@ -1984,7 +1992,24 @@ class LiveRunner:
             "pool_cheap": order.get("pool_cheap"),
             "pool_expensive": order.get("pool_expensive"),
             "rpc_calls_used": self.budget.calls,
-        })
+        }
+        if getattr(self.cfg, "executor_version", "v1") == "v2":
+            def _k8(cd: str) -> str:
+                if not cd:
+                    return ""
+                b = bytes.fromhex(cd[2:] if cd.startswith("0x") else cd)
+                from eth_utils import keccak
+                return bytes(keccak(b)).hex()[:8]
+
+            k_guarded = _k8(pr.calldata)
+            assert getattr(pr, "sim_calldata", None) is not None, "v2 requires sim_calldata"
+            k_sim = _k8(pr.sim_calldata)
+            rec["guarded_calldata_keccak8"] = k_guarded
+            rec["sim_calldata_keccak8"] = k_sim
+            rec["calldata_guarded_keccak8"] = k_guarded
+            rec["calldata_sim_keccak8"] = k_sim
+
+        self._append(self._sim_path, rec)
 
     # ---- sign / submit ----
     def _release_pre(self, oid: str) -> None:
@@ -2015,12 +2040,16 @@ class LiveRunner:
         guard = getattr(self, "_pre_charge", None)
         if guard is not None:
             guard.arm(int(pr.plan.max_block_number), float(pr.plan.deadline))
+        sim_cd = getattr(pr, "sim_calldata", None)
+        if getattr(self.cfg, "executor_version", "v1") == "v2":
+            assert sim_cd is not None, "v2 submit requires sim_calldata"
         try:
             out = self.submitter.submit(
                 pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
                 gov_order=gov_order, current_block=head, eoa_balance_wei=balance,
                 min_profit_floor=pr.min_profit_raw,  # gas + tax + target-net floor, raw tokenQuote units (build_live_plan)
                 options=options,
+                sim_calldata=sim_cd,
             )
         except (fast_read.FastRateLimited, PreChargeSkip) as exc:
             # raised by a READ inside submit(), i.e. strictly before the charge: nothing is reserved at the submitter, nothing
@@ -2470,7 +2499,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--stage", choices=STAGES, default=None, help="limits [stages.<name>] (required when the file defines stages)")
     p.add_argument("--eth-usd", type=float, default=None,
                    help="ETH/USD used to convert USD caps at load time (default: newest eth_price_usd_used in the shadow orders file)")
-    p.add_argument("--executor-address", default=None, help="deployed ArbExecutorV1 (EIP-55). Omit => state-override rehearsal")
+    p.add_argument("--executor-address", default=None, help="deployed ArbExecutor (V1 or V2, EIP-55). Omit => state-override rehearsal")
     p.add_argument("--owner-address", default=None, help="eth_call sender for --mode simulate against a deployed executor")
     p.add_argument("--key-file", type=Path, default=None, help="owner key FILE (0600, dir 0700); never passed on the command line")
     p.add_argument("--pool-whitelist", type=Path, default=None, dest="pool_whitelist")
@@ -2529,6 +2558,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
                         "Explicitly approved by the user on 10/2 (RUNBOOK)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
+    p.add_argument("--executor-version", choices=["v1", "v2"], default="v1", help="executor version (v1 or v2, default v1)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -2558,6 +2588,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         fast_read_host=args.fast_read_host, fast_read_max_rps=args.fast_read_max_rps, live_fast_path=args.live_fast_path,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
+        executor_version=getattr(args, "executor_version", "v1"),
     )
 
 

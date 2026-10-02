@@ -341,7 +341,7 @@ class Env:
             node.clock = self.clock
         if cfg.executor_address and not node.executor:
             node.executor = cfg.executor_address
-            node.runtime_code = load_build_pins().runtime
+            node.runtime_code = load_build_pins(version=getattr(cfg, "executor_version", "v1")).runtime
             node.owner = self.signer_address
         r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock, fast_transport=fast_transport)
         r.node = node  # type: ignore[attr-defined]

@@ -217,6 +217,7 @@ def run_admin(
     receipt_timeout_s: float = at.DEFAULT_RECEIPT_TIMEOUT_S,
     fee_multiplier: float = at.DEFAULT_FEE_MULTIPLIER,
     kill_file: Optional[str] = ls.DEFAULT_KILL_FILE,
+    executor_version: str = "v1",
 ) -> Dict[str, Any]:
     if command not in ("set-paused", "withdraw"):
         raise AdminRefused("command must be set-paused or withdraw")
@@ -227,16 +228,16 @@ def run_admin(
             i_understand=i_understand, paused_value=paused_value, token=token, amount=amount, read_transport=read_transport,
             send_transport=send_transport, clock=clock, env=env, build_dir=build_dir, read_rpc_url=read_rpc_url,
             sequencer_url=sequencer_url, max_read_calls=max_read_calls, receipt_timeout_s=receipt_timeout_s,
-            fee_multiplier=fee_multiplier, kill_file=kill_file,
+            fee_multiplier=fee_multiplier, kill_file=kill_file, executor_version=executor_version,
         )
 
 
 def _run_admin_locked(*, command, executor_address, key_file, out_dir, send, i_understand, paused_value, token, amount,
                       read_transport, send_transport, clock, env, build_dir, read_rpc_url, sequencer_url, max_read_calls,
-                      receipt_timeout_s, fee_multiplier, kill_file) -> Dict[str, Any]:
+                      receipt_timeout_s, fee_multiplier, kill_file, executor_version="v1") -> Dict[str, Any]:
     clock = clock or ls.RealClock()
     try:
-        pins = load_build_pins(build_dir)
+        pins = load_build_pins(build_dir, version=executor_version)
     except BuildPinError as exc:
         raise AdminRefused(f"pinned build artifacts rejected: {exc}") from None
     # set-paused is the emergency brake: it never consults the kill file; withdraw does (fail-closed)
@@ -272,8 +273,9 @@ def _run_admin_locked(*, command, executor_address, key_file, out_dir, send, i_u
             if cid != CHAIN_ID:
                 raise AdminRefused(f"eth_chainId={cid}, expected {CHAIN_ID}: refusing")
             code_hash = chain.code_sha256(executor_address)
+            info_name = "BUILD_INFO_V2.json" if executor_version == "v2" else "BUILD_INFO.json"
             if code_hash != pins.runtime_sha256:
-                raise AdminRefused(f"executor code sha256 {code_hash} != pinned runtime {pins.runtime_sha256} (BUILD_INFO.json)")
+                raise AdminRefused(f"executor code sha256 {code_hash} != pinned runtime {pins.runtime_sha256} ({info_name})")
             owner = chain.view_address(executor_address, OWNER_SELECTOR)
             if owner.lower() != signer.address.lower():
                 raise AdminRefused(f"owner() is {owner}, not the key's address {signer.address}")
@@ -286,6 +288,8 @@ def _run_admin_locked(*, command, executor_address, key_file, out_dir, send, i_u
                 "from": signer.address, "nonce": pending, "calldata": calldata, "sent": False,
                 "executor_code_sha256": code_hash,
             }
+            if executor_version == "v2":
+                result["executor_version"] = "v2"
             if command == "set-paused":
                 current = chain.view_bool(executor_address, PAUSED_SELECTOR)
                 result.update({"paused_before": current, "paused_target": paused_value})
@@ -379,8 +383,8 @@ def _parse_bool(v: str) -> bool:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Owner-only admin of the deployed ArbExecutorV1 (dry-run by default).")
-    p.add_argument("--executor-address", required=True, help="deployed executor (EIP-55 checksummed)")
+    p = argparse.ArgumentParser(description="Owner-only admin of the deployed ArbExecutor (V1 or V2, dry-run by default).")
+    p.add_argument("--executor-address", required=True, help="deployed executor (V1 or V2, EIP-55 checksummed)")
     p.add_argument("--key-file", type=Path, required=True, help="owner key FILE (0600, dir 0700)")
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--send", action="store_true")
@@ -390,6 +394,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--receipt-timeout-s", type=float, default=at.DEFAULT_RECEIPT_TIMEOUT_S)
     p.add_argument("--fee-multiplier", type=float, default=at.DEFAULT_FEE_MULTIPLIER)
     p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="fail-closed kill file honoured by withdraw (NOT by set-paused)")
+    p.add_argument("--executor-version", choices=["v1", "v2"], default="v1", help="executor version: 'v1' (default) or 'v2'")
     sub = p.add_subparsers(dest="command", required=True)
     sp = sub.add_parser("set-paused", help="setPaused(true|false)")
     sp.add_argument("--value", type=_parse_bool, required=True, dest="paused_value")
@@ -407,7 +412,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             send=args.send, i_understand=args.i_understand, paused_value=getattr(args, "paused_value", None),
             token=getattr(args, "token", None), amount=getattr(args, "amount", None), build_dir=args.build_dir,
             max_read_calls=args.max_read_calls, receipt_timeout_s=args.receipt_timeout_s, fee_multiplier=args.fee_multiplier,
-            kill_file=args.kill_file,
+            kill_file=args.kill_file, executor_version=args.executor_version,
         )
     except at.SendFailed as exc:
         print(f"[executor_admin] SEND UNCERTAIN: {exc}", file=sys.stderr)

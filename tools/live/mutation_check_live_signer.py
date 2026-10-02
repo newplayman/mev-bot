@@ -30,7 +30,19 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 S = "tools/live/executor_signer.py"
 L = "tools/live/live_submitter.py"
 G = "tools/live/governor.py"
-TESTS = ["tools/live/test_executor_signer.py", "tools/live/test_live_submitter.py"]
+R = "tools/live/live_runner.py"
+P = "tools/live/live_plan.py"
+REC = "tools/live/receipt_ledger.py"
+TESTS = [
+    "tools/live/test_executor_signer.py",
+    "tools/live/test_live_submitter.py",
+    "tools/live/test_executor_signer_v2.py",
+    "tools/live/test_receipt_ledger_v2.py",
+    "tools/live/test_live_runner_v2.py",
+    "tools/live/test_live_plan_v2.py",
+    "tools/live/test_live_plan.py",
+]
+
 
 Pair = Tuple[str, str, int]
 MUTANTS: List[Tuple[str, str, List[Pair], str]] = []
@@ -260,6 +272,28 @@ m("R17b", L, "        for attempt in range(READ_RETRIES + 1):", "        for att
 m("R18a", L, "        if not self._busy:\n            raise SystemExit(130)", "        if True:\n            raise SystemExit(130)", "minor 18: signal exits in the middle of a send")
 m("R18b", L, "        try:\n            self._write_stop_json(self._stop_requested)\n        except OSError:\n            pass\n        if not self._busy:", "        if not self._busy:", "minor 18: no stop.json written by the handler")
 m("R18c", L, "            raise SystemExit(130)\n\n    # ---- keys ----", "            pass\n\n    # ---- keys ----", "minor 18: deferred exit never happens")
+# ---------------------------------------------------------------- signer: ArbExecutorV2 rails (V01-V06)
+m("V01", S, 'if not (1 <= len(guards) <= 4):\n                    raise SignRefused("guards count must be between 1 and 4")', 'if False:\n                    raise SignRefused("guards count must be between 1 and 4")', "signer v2: drop guards <= 4 check")
+m("V02", S, 'if tgt not in v3_pools:\n                            raise SignRefused("guard kind 2 target must be a V3 pool in the plan")', 'if False:\n                            raise SignRefused("guard kind 2 target must be a V3 pool in the plan")', "signer v2: drop guard target in plan check")
+mm("V03", S, [('if g["lo"] > g["hi"]:\n                        raise SignRefused("guard lo > hi")', 'if False:\n                        raise SignRefused("guard lo > hi")', 1)], "signer v2: drop guard lo <= hi check")
+m("V04", S, 'if canon_guarded.lower() != data.lower():\n                    raise SignRefused("guarded calldata is not in canonical ABI form")', 'if False:\n                    raise SignRefused("guarded calldata is not in canonical ABI form")', "signer v2: drop guarded canonical calldata check")
+m("V05", S, 'if len(data) < 10 or data[:10].lower() != EXECUTE_ARB_SELECTOR_LITERAL:', 'if len(data) < 10 or data[:10].lower() not in (EXECUTE_ARB_SELECTOR_LITERAL, EXECUTE_ARB_GUARDED_SELECTOR_LITERAL):', "signer v2: v1 erroneously accepts guarded selector")
+m("V06", S, 'if pid not in v4_pool_ids:\n                            raise SignRefused("guard kind 3 poolId not in plan")', 'if False:\n                            raise SignRefused("guard kind 3 poolId not in plan")', "signer v2: drop kind 3 poolId in plan check")
+# ---------------------------------------------------------------- v2 fix1 additions (V07-V10)
+m("V07", R, 'gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)',
+  'gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)',
+  "runner v2: gate simulates using guarded calldata instead of un-guarded calldata",
+  count=2)
+m("V08", S, '                fields = ("legA", "legB", "tokenQuote", "tokenBase", "direction", "amountIn", "minProfit", "deadline", "maxBlockNumber")\n                for f in fields:',
+  '                fields = ()\n                for f in fields:',
+  "signer v2: drop sim_calldata vs guarded_calldata plan mismatch check")
+m("V09", REC, 'read_failed = (observed == UINT256_MAX)',
+  'read_failed = False',
+  "receipt_ledger v2: drop sentinel UINT256_MAX observed_read_failed detection")
+m("V10", P, 'if cfg.executor_version == "v2":',
+  'if cfg.executor_version in ("v1", "v2"):',
+  "live_plan: v1 path altered to run v2 guarded plan logic")
+
 
 
 def run_tests(workdir: Path) -> Tuple[int, str]:
@@ -314,6 +348,10 @@ def main() -> int:
         for j in range(max(1, args.jobs)):
             d = base / f"w{j}"
             shutil.copytree(ROOT / "tools", d / "tools", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            for sub in ("contracts", "config", "fixtures"):
+                src = ROOT / sub
+                if src.exists():
+                    (d / sub).symlink_to(src)
             dirs.append(d)
         rc, out = run_tests(dirs[0])
         print(f"control (unmutated): {'PASS' if rc == 0 else 'FAIL'}")

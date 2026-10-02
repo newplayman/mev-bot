@@ -170,12 +170,14 @@ class SubmitAdapter:
         eoa_balance_wei: Optional[int],
         min_profit_floor: int,
         options: Optional[Dict[str, Any]] = None,
+        sim_calldata: Optional[str] = None,
     ) -> AdapterOutcome:
         try:
             res = self._sub.submit(
                 calldata_hex, order_id=order_id, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee_per_gas,
                 max_priority_fee_per_gas=0, order=gov_order, options=options, current_block=current_block,
                 min_profit_floor=min_profit_floor, eoa_balance_wei=eoa_balance_wei,
+                sim_calldata=sim_calldata,
             )
         except SignRefused as exc:
             return AdapterOutcome(SIGN_REFUSED, error=str(exc)[:200])

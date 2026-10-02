@@ -42,14 +42,18 @@ if str(ROOT) not in sys.path:
 
 from tools.live.arbplan import (  # noqa: E402
     EXECUTE_ARB_SELECTOR,
+    EXECUTE_ARB_GUARDED_SELECTOR,
     L2_BLOCK_SANITY_MIN,
     ArbPlan,
     ArbPlanError,
     build_arb_plan,
     encode_execute_arb_calldata,
+    encode_execute_arb_guarded,
+    build_guards_for_plan,
 )
 from tools.live.governor import USDG_ADDR, WETH_ADDR  # noqa: E402
 from tools.live.verify_arbplan_calldata import decode_execute_arb_calldata  # noqa: E402
+from tools.live.arbplan_decode import decode_execute_arb_guarded_calldata  # noqa: E402
 from tools.live import tax_gate as _tax_gate  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -71,12 +75,13 @@ PLAN_TAX_NONZERO = _tax_gate.PLAN_TAX_NONZERO
 PLAN_TAX_STALE = _tax_gate.PLAN_TAX_STALE
 PLAN_BUILD_ERROR = "PLAN_BUILD_ERROR"
 PLAN_SELF_CHECK_FAILED = "PLAN_SELF_CHECK_FAILED"
+PLAN_V2_GUARD_UNAVAILABLE = "V2_GUARD_UNAVAILABLE"
 
 ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
     PLAN_TOKEN_NOT_WHITELISTED, PLAN_BAD_AMOUNT, PLAN_AMOUNT_EXCEEDS_CAP, PLAN_POOL_TYPE_HOOKED_V4,
     PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_TAX_UNKNOWN, PLAN_TAX_NONZERO, PLAN_TAX_STALE,
-    PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED,
+    PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED, PLAN_V2_GUARD_UNAVAILABLE,
 )
 
 ZERO_ADDRESS = "0x" + "0" * 40
@@ -125,6 +130,7 @@ class LivePlanConfig:
     # evidence at all.
     allow_hooked_v4: bool = False
     allow_algebra: bool = False
+    executor_version: str = "v1"
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -147,6 +153,7 @@ class LivePlanResult:
     reject_detail: str = ""
     plan: Optional[ArbPlan] = None
     calldata: str = ""
+    sim_calldata: str = ""
     min_profit_raw: int = 0
     breakdown: Dict[str, Any] = field(default_factory=dict)
 
@@ -418,56 +425,107 @@ def build_live_plan(
             max_block_slack=int(cfg.slack_blocks),
             min_profit_override=min_profit_raw,
         )
-        calldata = encode_execute_arb_calldata(plan)
     except ArbPlanError as exc:
         return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
 
-    # -- self-check through the INDEPENDENT decoder --------------------------------------------------
-    try:
-        decoded = decode_execute_arb_calldata(calldata)
-    except ValueError as exc:
-        return _reject(PLAN_SELF_CHECK_FAILED, f"calldata does not decode: {exc}", **breakdown)
-    problems = []
-    if decoded["selector"].lower() != EXECUTE_ARB_SELECTOR.lower():
-        problems.append("selector")
-    if decoded["minProfit"] != min_profit_raw:
-        problems.append("minProfit")
-    if decoded["maxBlockNumber"] != l2_head + int(cfg.slack_blocks):
-        problems.append("maxBlockNumber")
-    if decoded["deadline"] != deadline:
-        problems.append("deadline")
-    if decoded["amountIn"] != amount_in:
-        problems.append("amountIn")
-    if decoded["direction"] != direction:
-        problems.append("direction")
-    if decoded["tokenQuote"].lower() != token_quote or decoded["tokenBase"].lower() != token_base:
-        problems.append("tokens")
-    if decoded["legA"].lower() != "0x" + leg_a.hex() or decoded["legB"].lower() != "0x" + leg_b.hex():
-        problems.append("legs")
-    if problems:
-        return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
+    if cfg.executor_version == "v2":
+        guard_status = o.get("guard_status")
+        if guard_status is not None and str(guard_status).strip().upper() not in ("OK", ""):
+            return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"order guard_status is {guard_status!r} (expected 'OK')", **breakdown)
+        guard_observed = o.get("guard_observed")
+        if not guard_observed:
+            return _reject(PLAN_V2_GUARD_UNAVAILABLE, "order has no guard_observed for v2 plan", **breakdown)
+        try:
+            guards = build_guards_for_plan(plan, guard_observed, algebra_pools=cfg.algebra_pools)
+        except Exception as exc:
+            return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"build_guards_for_plan failed: {exc}", **breakdown)
+        if guards is None:
+            return _reject(PLAN_V2_GUARD_UNAVAILABLE, "guards could not be built (missing observed or algebra pool)", **breakdown)
+        try:
+            calldata = encode_execute_arb_guarded(plan, guards)
+        except Exception as exc:
+            return _reject(PLAN_BUILD_ERROR, f"encode_execute_arb_guarded failed: {exc}", **breakdown)
+        try:
+            sim_calldata = encode_execute_arb_calldata(plan)
+        except Exception as exc:
+            return _reject(PLAN_BUILD_ERROR, f"encode_execute_arb_calldata failed: {exc}", **breakdown)
+
+        # -- self-check through the INDEPENDENT decoder --------------------------------------------------
+        try:
+            decoded = decode_execute_arb_guarded_calldata(calldata)
+        except ValueError as exc:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"calldata does not decode: {exc}", **breakdown)
+        try:
+            decoded_sim = decode_execute_arb_calldata(sim_calldata)
+        except ValueError as exc:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"sim_calldata does not decode: {exc}", **breakdown)
+        problems = []
+        if decoded["selector"].lower() != EXECUTE_ARB_GUARDED_SELECTOR.lower():
+            problems.append("selector")
+        if decoded_sim["selector"].lower() != EXECUTE_ARB_SELECTOR.lower():
+            problems.append("sim_selector")
+        dec_plan = decoded
+        if dec_plan["minProfit"] != min_profit_raw:
+            problems.append("minProfit")
+        if dec_plan["maxBlockNumber"] != l2_head + int(cfg.slack_blocks):
+            problems.append("maxBlockNumber")
+        if dec_plan["deadline"] != deadline:
+            problems.append("deadline")
+        if dec_plan["amountIn"] != amount_in:
+            problems.append("amountIn")
+        if dec_plan["direction"] != direction:
+            problems.append("direction")
+        if dec_plan["tokenQuote"].lower() != token_quote or dec_plan["tokenBase"].lower() != token_base:
+            problems.append("tokens")
+        if dec_plan["legA"].lower() != "0x" + leg_a.hex() or dec_plan["legB"].lower() != "0x" + leg_b.hex():
+            problems.append("legs")
+        if len(decoded["guards"]) != len(guards):
+            problems.append("guards_len")
+        # Ensure sim_calldata decodes to the exact same plan fields
+        if decoded_sim["minProfit"] != min_profit_raw or decoded_sim["amountIn"] != amount_in:
+            problems.append("sim_plan_mismatch")
+        if decoded_sim["legA"].lower() != dec_plan["legA"].lower() or decoded_sim["legB"].lower() != dec_plan["legB"].lower():
+            problems.append("sim_legs_mismatch")
+        if problems:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
+    else:
+        try:
+            calldata = encode_execute_arb_calldata(plan)
+        except ArbPlanError as exc:
+            return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
+        sim_calldata = calldata
+
+        # -- self-check through the INDEPENDENT decoder --------------------------------------------------
+        try:
+            decoded = decode_execute_arb_calldata(calldata)
+        except ValueError as exc:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"calldata does not decode: {exc}", **breakdown)
+        problems = []
+        if decoded["selector"].lower() != EXECUTE_ARB_SELECTOR.lower():
+            problems.append("selector")
+        if decoded["minProfit"] != min_profit_raw:
+            problems.append("minProfit")
+        if decoded["maxBlockNumber"] != l2_head + int(cfg.slack_blocks):
+            problems.append("maxBlockNumber")
+        if decoded["deadline"] != deadline:
+            problems.append("deadline")
+        if decoded["amountIn"] != amount_in:
+            problems.append("amountIn")
+        if decoded["direction"] != direction:
+            problems.append("direction")
+        if decoded["tokenQuote"].lower() != token_quote or decoded["tokenBase"].lower() != token_base:
+            problems.append("tokens")
+        if decoded["legA"].lower() != "0x" + leg_a.hex() or decoded["legB"].lower() != "0x" + leg_b.hex():
+            problems.append("legs")
+        if problems:
+            return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
 
     breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head})
-    return LivePlanResult(ok=True, plan=plan, calldata=calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
+    return LivePlanResult(ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
 
 
 # ---------------------------------------------------------------------------
 # Algebra pool discovery (offline, from the repo's own config + registry)
 # ---------------------------------------------------------------------------
-def load_algebra_pools(
-    variants_toml: Path = ROOT / "config" / "unsupported_v3_variants.toml",
-    registry_json: Optional[Path] = ROOT / "tools" / "fixtures" / "incmkt" / "pool_registry.json",
-) -> FrozenSet[str]:
-    """Lowercase addresses of V3-style pools known to be Algebra: the hand-curated `pools` list plus
-    every registry pool whose `factory` is in the curated `factories` list. Pure file reads."""
-    with open(variants_toml, "rb") as f:
-        cfg = tomllib.load(f)
-    pools = {str(p).lower() for p in cfg.get("pools", [])}
-    factories = {str(p).lower() for p in cfg.get("factories", [])}
-    if registry_json is not None and factories and Path(registry_json).exists():
-        with open(registry_json, "r", encoding="utf-8") as f:
-            reg = json.load(f)
-        for addr, meta in (reg.get("pools") or {}).items():
-            if str(meta.get("factory", "")).lower() in factories:
-                pools.add(str(addr).lower())
-    return frozenset(pools)
+from tools.live.arbplan import load_algebra_pools  # noqa: F401
+

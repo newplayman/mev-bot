@@ -8,7 +8,8 @@ cache_path = "cache"
 libs = ["lib"]
 remappings = ["forge-std/=lib/forge-std/src/", "arb/=../"]
 allow_paths = ["../"]
-fs_permissions = [{ access = "read", path = "../build" }]
+fs_permissions = [{ access = "read", path = "../build" }, { access = "read", path = "./test/fixtures" }]
+
 auto_detect_solc = false
 solc_version = "0.8.26"
 evm_version = "cancun"
@@ -27,3 +28,6 @@ seed = "0x4172624578656356"
 runs = 256
 depth = 60
 fail_on_revert = false
+
+[profile.gas]
+isolate = true

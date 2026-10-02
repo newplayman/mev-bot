@@ -396,6 +396,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "(tools.live.arbplan) for every ShadowOrder -- pure/offline, zero RPC. "
                          "ON by default. Use --no-emit-arbplan to skip it entirely.")
     p.add_argument("--no-emit-arbplan", dest="emit_arbplan", action="store_false")
+    p.add_argument("--executor-version", choices=["v1", "v2"], default="v1",
+                   help="ArbExecutor version: v1 (default) or v2 (with pool state guards).")
+
     p.add_argument("--quote-queue-maxsize", type=int, default=256,
                     help="R18-C2: bounded async quote queue capacity; a signal enqueued when full is "
                          "dropped and counted in signals_dropped_queue_full.")
@@ -755,7 +758,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         stats_snapshot_path=stats_snapshot_path,
         stats_snapshot_interval_seconds=args.stats_snapshot_interval_seconds,
         tax_cache_missing_or_empty=tax_cache_missing_or_empty,
+        executor_version=args.executor_version,
     )
+
     writer = AtomicRotatingJsonlWriter(args.out)
     closing_out_path = args.out.with_name(args.out.stem + ".live_reconcile.jsonl")
     pipeline = SignalPipeline(watchlist=watchlist, client=http_client, writer=writer, config=config,

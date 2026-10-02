@@ -310,8 +310,9 @@ class Engine:
 def build_engine_parser() -> argparse.ArgumentParser:
     p = build_shadow_parser()
     p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
-    # --governor-live-trading-config-flag is declared by the shadow parser already (the Governor CLI); LiveRunner reads the same value
-    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag",))
+    # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
+    # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
+    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version"))
     p.add_argument("--balance-refresh-max-per-hour", type=int, default=BALANCE_REFRESH_MAX_PER_HOUR,
                    help="engine only: hard cap on the EOA balance cache's reads (background polling + after receipts) in any rolling hour; over it the "
                         "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")

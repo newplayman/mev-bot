@@ -159,11 +159,11 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "runner: head-wait polls ignore the RPC budget the rest of the order needs"),
     ("H15", RUN, "            m.head_lag_blocks.append(float(head_lag))", "            pass", "runner: head lag is not recorded"),
     ("H16", RUN, '        if quote_block is None and cfg.mode == "live":', "        if False:", "runner: live accepts an order without a quote block"),
-    ("H17", RUN, "            sim_q = sim = self._simulate(pr.calldata, hex(quote_block))", "            sim_q = sim = self._simulate(pr.calldata, \"latest\")",
+    ("H17", RUN, "            sim_q = sim = self._simulate(pr.sim_calldata or pr.calldata, hex(quote_block))", "            sim_q = sim = self._simulate(pr.sim_calldata or pr.calldata, \"latest\")",
      "runner: the decision simulation runs on `latest`"),
     # ---- coordinator rulings: pre-send latest gate + plan rebuild after the head wait ----
     ("L01", RUN, "            if gate.cls != OK_PROFIT:", "            if False:", "runner: the pre-send latest gate is removed (a dead opportunity is signed)"),
-    ("L02", RUN, '            gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`', "            gate = SimOutcome(OK_PROFIT)",
+    ("L02", RUN, '            gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`', "            gate = SimOutcome(OK_PROFIT)",
      "runner: the gate no longer calls eth_call on latest"),
     ("L03", RUN, '        if cfg.mode != "simulate":\n            # ---- pre-send (every mode that would sign) ----', '        if False:\n            # ---- pre-send (every mode that would sign) ----',
      "runner: no pre-send gate / head re-check in dry_sign, refuse and live"),

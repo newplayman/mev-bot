@@ -94,9 +94,9 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "the limiter stays impatient after an order"),
     ("L09", RUN, "            self.m.skipped_fast_rate_limited += 1\n", "            pass\n", "rate-limited skips are not counted"),
     # ---- pinned gate / reference call, narrowed host, pre-charge guard, scrubbed output ----
-    ("G01", RUN, "            gate = self._simulate(pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`",
-     '            gate = self._simulate(pr.calldata, "latest", estimate=False)  # pinned to the highest head seen, not `latest`', "the final gate is on `latest` again"),
-    ("G02", RUN, "                sim_l = self._simulate(pr.calldata, hex(self._max_head), estimate=False)", '                sim_l = self._simulate(pr.calldata, "latest", estimate=False)',
+    ("G01", RUN, "            gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)  # pinned to the highest head seen, not `latest`",
+     '            gate = self._simulate(pr.sim_calldata or pr.calldata, "latest", estimate=False)  # pinned to the highest head seen, not `latest`', "the final gate is on `latest` again"),
+    ("G02", RUN, "                sim_l = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)", '                sim_l = self._simulate(pr.sim_calldata or pr.calldata, "latest", estimate=False)',
      "the reference call is on `latest` again"),
     ("G03", RUN, "            if gate.head_unavailable:", "            if False:", "an unavailable gate block is not a skip (it is judged as a plain class)"),
     ("G04", RUN, '        return getattr(ex, "kind", "rpc") == "rpc" and ("header not found" in msg or "unknown block" in msg)',

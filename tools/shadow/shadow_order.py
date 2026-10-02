@@ -80,6 +80,13 @@ class ShadowOrder:
     arb_plan: Dict[str, Any] = field(default_factory=dict)
     arbplan_error: str = ""
 
+    # R20-V2INT: ArbExecutorV2 guarded calldata and observed pool state.
+    # guard_observed is None under v1 (dropped from the JSON line in to_json_line() so
+    # pre-change / v1 orders keep their wire format byte-for-byte).
+    guard_observed: Optional[List[Dict[str, Any]]] = None
+    arb_executor_v2_calldata: str = ""
+    guard_status: str = ""
+
     # Provenance / run metadata
     run_mode: str = ""  # "live" | "replay"
     run_id: str = ""
@@ -325,7 +332,12 @@ class ShadowOrder:
                 "trigger_block", "state_block_cheap", "state_block_expensive",
             ):
                 payload.pop(key, None)
+        if payload.get("guard_observed") is None:
+            # R20-V2INT: v1 orders keep their wire shape byte-for-byte.
+            for key in ("guard_observed", "arb_executor_v2_calldata", "guard_status"):
+                payload.pop(key, None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+
 
 
 class AtomicRotatingJsonlWriter:

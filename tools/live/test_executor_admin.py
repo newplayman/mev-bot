@@ -469,3 +469,87 @@ def test_admin_signer_constructor_failure_has_no_context(monkeypatch):
     with pytest.raises(KeyFileError, match="invalid private key") as ei:
         ea.AdminSigner(Redacted(bytes.fromhex(_KEYHEX)), EXECUTOR)
     assert ei.value.__cause__ is None and ei.value.__context__ is None
+
+
+def test_executor_admin_v2_dry_run_set_paused_and_withdraw(tmp_path):
+    kf = Path(write_key_file(str(tmp_path / "keys")))
+    acct = Account.from_key(bytes.fromhex(kf.read_text().strip()))
+    node = FakeNode(
+        executor=EXECUTOR,
+        runtime_code=load_build_pins(version="v2").runtime,
+        owner=acct.address,
+        balance=10**17,
+        nonce=9,
+        estimate=60_000,
+    )
+    node.balances[EXECUTOR.lower()] = 5 * 10**15
+    node.token_balances[TOKEN] = 1_234_567
+    node.auto_receipt = True
+    send = FakeSend(node)
+    kill = tmp_path / "killdir" / "LIVE_STOP"
+    kill.parent.mkdir(parents=True, exist_ok=True)
+
+    from tools.live.live_submitter import SimClock
+
+    # set-paused dry run
+    r_pause = ea.run_admin(
+        command="set-paused", executor_address=EXECUTOR, key_file=kf, out_dir=tmp_path / "out_p", send=False,
+        i_understand=True, read_transport=node, send_transport=send, clock=SimClock(),
+        env=ARMED, kill_file=str(kill), paused_value=True, executor_version="v2",
+    )
+    assert r_pause["mode"] == "dry_run"
+    assert r_pause["executor_version"] == "v2"
+    assert r_pause["calldata"] == "0x16c38b3c" + "00" * 31 + "01"
+
+    # withdraw dry run
+    r_with = ea.run_admin(
+        command="withdraw", executor_address=EXECUTOR, key_file=kf, out_dir=tmp_path / "out_w", send=False,
+        i_understand=True, read_transport=node, send_transport=send, clock=SimClock(),
+        env=ARMED, kill_file=str(kill), token=TOKEN, amount="500000", executor_version="v2",
+    )
+    assert r_with["mode"] == "dry_run"
+    assert r_with["executor_version"] == "v2"
+    assert r_with["amount_to_send"] == 500000
+
+
+def test_executor_admin_cross_version_pins_refused(tmp_path):
+    kf = Path(write_key_file(str(tmp_path / "keys")))
+    acct = Account.from_key(bytes.fromhex(kf.read_text().strip()))
+
+    from tools.live.live_submitter import SimClock
+
+    kill = tmp_path / "killdir" / "LIVE_STOP"
+    kill.parent.mkdir(parents=True, exist_ok=True)
+
+    # 1. On-chain is V2, admin uses v1 pins (default) -> refused
+    node_v2 = FakeNode(
+        executor=EXECUTOR,
+        runtime_code=load_build_pins(version="v2").runtime,
+        owner=acct.address,
+        balance=10**17,
+        nonce=9,
+        estimate=60_000,
+    )
+    with pytest.raises(ea.AdminRefused, match="BUILD_INFO.json"):
+        ea.run_admin(
+            command="set-paused", executor_address=EXECUTOR, key_file=kf, out_dir=tmp_path / "out_1", send=False,
+            i_understand=True, read_transport=node_v2, send_transport=FakeSend(node_v2), clock=SimClock(),
+            env=ARMED, kill_file=str(kill), paused_value=True, executor_version="v1",
+        )
+
+    # 2. On-chain is V1, admin uses v2 pins -> refused
+    node_v1 = FakeNode(
+        executor=EXECUTOR,
+        runtime_code=load_build_pins(version="v1").runtime,
+        owner=acct.address,
+        balance=10**17,
+        nonce=9,
+        estimate=60_000,
+    )
+    with pytest.raises(ea.AdminRefused, match="BUILD_INFO_V2.json"):
+        ea.run_admin(
+            command="set-paused", executor_address=EXECUTOR, key_file=kf, out_dir=tmp_path / "out_2", send=False,
+            i_understand=True, read_transport=node_v1, send_transport=FakeSend(node_v1), clock=SimClock(),
+            env=ARMED, kill_file=str(kill), paused_value=True, executor_version="v2",
+        )
+

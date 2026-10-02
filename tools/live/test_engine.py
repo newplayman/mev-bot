@@ -148,7 +148,8 @@ class EE:
                 self.env.set_live_env()
             self.env.patch_time()
             clock = None
-            node.executor, node.runtime_code, node.owner = EXECUTOR, load_build_pins().runtime, self.env.signer_address
+            node.executor, node.owner = EXECUTOR, self.env.signer_address
+            node.runtime_code = load_build_pins(version=over.get("executor_version", "v1")).runtime
         eng = E.Engine(self.parse(mode, **over), clock=clock, read_transport=node, send_transport=send, balance_transport=bnode,
                        fast_transport=node if fast else None)
         if pipe is not None:
@@ -921,7 +922,7 @@ def test_7d_the_mailbox_is_reentrant_for_the_signal_handler(ee):
 # spec test 8: with the engine options OFF the runner is the old one
 # ===================================================================================================================
 BASE_LIVE_OPTIONS = sorted([
-    "--also-latest", "--no-also-latest", "--age-field", "--conditional-ttl-s", "--eth-usd", "--eth-usd-drift-max", "--executor-address",
+    "--also-latest", "--no-also-latest", "--age-field", "--conditional-ttl-s", "--eth-usd", "--eth-usd-drift-max", "--executor-address", "--executor-version",
     "--fast-read-endpoint-env", "--fast-read-host", "--fast-read-max-rps", "--fast-read-secrets-file", "--first-run",
     "--first-run-marker-dir", "--gas-limit-est", "--gas-limit-multiplier", "--governor-live-trading-config-flag", "--head-poll-ms",
     "--i-understand-this-sends-real-transactions", "--key-file", "--kill-file", "--limits-file", "--live-fast-path", "--max-clock-ahead-s",
@@ -929,7 +930,7 @@ BASE_LIVE_OPTIONS = sorted([
     "--max-runtime-s", "--max-spend-wei", "--min-block-margin", "--min-deadline-margin-s", "--mode", "--orders-file", "--out-dir",
     "--owner-address", "--poll-interval-ms", "--pool-whitelist", "--queue-policy", "--read-rpc-url", "--receipt-timeout-s",
     "--session-dir", "--stage", "--state-dir", "--tax-cache",
-])  # build_arg_parser() at 99cbe17 (the f6acf31 live runner CLI + the later flags), every option string, -h excluded
+])  # build_arg_parser() at 99cbe17 (the f6acf31 live runner CLI + the later flags) + r20/v2-integration's --executor-version, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():
@@ -2277,3 +2278,42 @@ def test_S6_main_exits_with_the_runners_code_after_the_runner_ended_the_session(
         return 0
 
     assert _main_with_fakes(ee, monkeypatch, ee.argv("refuse"), fake_session) == lr.EXIT_FAULT
+
+
+# ===================================================================================================================
+# r20/v2-integration (ArbExecutorV2) through the engine
+# ===================================================================================================================
+def test_V2a_executor_version_is_one_value_for_the_shadow_and_the_runner(ee):
+    a = ee.parse("refuse")
+    assert a.executor_version == "v1" and ee.engine(out_dir=ee.tmp / "v1").runner.cfg.executor_version == "v1"
+    a2 = ee.parse("refuse", executor_version="v2")
+    assert a2.executor_version == "v2", "the shadow parser's --executor-version is the one the runner reads"
+    assert ee.engine(executor_version="v2", out_dir=ee.tmp / "v2").runner.cfg.executor_version == "v2"
+    with pytest.raises(SystemExit):
+        E.build_engine_parser().parse_args(ee.argv("refuse", executor_version="v3"))
+    opts = [o for ac in E.build_engine_parser()._actions for o in ac.option_strings]
+    assert opts.count("--executor-version") == 1
+
+
+def test_V2b_the_engine_gates_unguarded_and_sends_guarded_under_v2(ee):
+    """The v2int contract (test_live_runner_v2.py) through the engine's options: head provider, cached balance, local nonce, fast path."""
+    from eth_account.typed_transactions import TypedTransaction
+    from hexbytes import HexBytes
+    from tools.live.arbplan import EXECUTE_ARB_GUARDED_SELECTOR, EXECUTE_ARB_SELECTOR
+    guards = [{"pool": POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
+              {"pool": POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2}]
+    eng = ee.live("window", executor_version="v2")
+    eng._pipeline = FakePipe()
+    r = eng.runner
+    anchor(r)
+    assert r.cfg.executor_version == "v2" and r.fast_path and r.cfg.nonce_local and r._balance_cache is not None
+    run_one(eng, mk_order(1, guard_observed=guards))
+    assert r.m.sent == 1 and len(ee.send.payloads) == 1 and (r.m.nonce_checks_ok, r.m.nonce_halts) == (1, 0)
+    gate_calls = [c["params"][0]["data"] for c in ee.node.calls
+                  if c["method"] == "eth_call" and c["params"][0].get("to", "").lower() == ee.node.executor.lower()
+                  and c["params"][0].get("data", "")[:10] not in ("0x8da5cb5b", "0x5c975abb")]
+    assert len(gate_calls) == 1 and gate_calls[0].startswith(EXECUTE_ARB_SELECTOR), "the final gate simulates the UNGUARDED executeArb"
+    tx = TypedTransaction.from_bytes(HexBytes(ee.send.payloads[0]["params"][0]))
+    assert ("0x" + bytes(tx.as_dict()["data"]).hex()).startswith(EXECUTE_ARB_GUARDED_SELECTOR), "the transaction that is signed carries the guards"
+    sim = read_jsonl(r.out_dir / "simulate.jsonl")[-1]
+    assert sim["calldata_guarded_keccak8"] != sim["calldata_sim_keccak8"] and r.m.head_provider_used >= 1

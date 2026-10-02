@@ -274,6 +274,45 @@ python3 -m tools.live.live_runner --mode simulate --executor-address $EXECUTOR -
 ```
 此时启动自检会真的核对：`eth_getCode` hash、`owner()`、`paused()`。
 
+### 3.1 ArbExecutorV2 部署（带池状态守卫）
+
+ArbExecutorV2 引入链上状态守卫（PoolGuard），支持在执行前核对池储备和价格，并在偏离时触发 `ArbSkipped` 避免巨额回滚。部署时需带 `--executor-version v2`：
+
+> **⚠️ 强约束：V1 和 V2 必须用不同的 deploy out-dir！**
+> 部署工具通过 `--out-dir` 内的 `deploy_record.json` 保证单次部署与幂等锁定。**严禁 V1 和 V2 共用同一个 deploy out-dir**（例如 V1 用 `$HOME/rh/deploy_v1`，V2 必须用 `$HOME/rh/deploy_v2`），换目录或混用会导致版本记录覆盖与部署防重锁失效。
+
+**① V2 dry-run（任何人可跑）：**
+```bash
+python3 -m tools.live.deploy_executor --key-file $KEY --out-dir $OUT/deploy_v2 --executor-version v2
+```
+核对：`creation_sha256` 必须为 `bd08c6e67ba33938cfa981f3c8a76e1196976ad09e117a7b4f6a6f5fb3d69246`（与 `BUILD_INFO_V2.json` 一致）。
+
+**② V2 真发（用户本人执行）：**
+```bash
+RH_LIVE_ARMED=1 python3 -m tools.live.deploy_executor --key-file $KEY --out-dir $OUT/deploy_v2 \
+  --send --i-understand-this-sends-real-transactions --kill-file $KILL \
+  --executor-version v2 \
+  --expect-creation-sha256 bd08c6e67ba33938cfa981f3c8a76e1196976ad09e117a7b4f6a6f5fb3d69246
+```
+验证链上字节码：runtime hash 必须为 `9675976418b9fe141587523699b925b22c4e9eece66894a507439cbf0853b396`，`deploy_record.json` 中 `verified: true` 且 `executor_version: "v2"`。
+
+### 3.2 ArbExecutorV2 运行与管理
+
+**① 运行 live_runner 时指定 V2：**
+在 runner 的各模式（`simulate` / `dry_sign` / `refuse` / `live`）中增加 `--executor-version v2`：
+```bash
+python3 -m tools.live.live_runner --mode live --executor-version v2 \
+  --executor-address $EXECUTOR_V2 --owner-address <owner 地址> ...
+```
+- **签名器强要求**：V2 下签 guarded calldata 时强制要求传入 `sim_calldata`，且必须覆盖 plan 中的所有腿池（V2 两项 reserve，V3/V4 一项 sqrtPrice）；
+- **结算与跳过**：链上若触发 `ArbSkipped`，账本记为 `skipped_onchain`，损益记为 `-gas_usd`；默认 `skip_counts_as_failure = true` 会使连续失败计数器递增。
+
+**② 管理工具指定 V2：**
+`tools.live.executor_admin` 进行紧急暂停或资金提取时必须带 `--executor-version v2`，比对 V2 runtime hash：
+```bash
+python3 -m tools.live.executor_admin --executor-address $EXECUTOR_V2 --key-file $KEY --out-dir $OUT/admin --executor-version v2 set-paused --value true
+```
+
 ## 4. canary：只发 1 笔（用户本人执行）
 
 前提：R2/R3/R6 都验收过；§3 部署已 `verified`；限额文件是用户批准的副本（见下面的"approved 限额文件的强校验"）；owner EOA 已入金（仅 gas）；`$KILL` 路径可达（先 `touch $KILL; rm $KILL` 试一下）。

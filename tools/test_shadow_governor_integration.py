@@ -285,6 +285,8 @@ def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
             "quote_source", "local_window_age_blocks", "local_estimate_cpu_ms",
             "trigger_block", "state_block_cheap", "state_block_expensive",
         }
+        # R20-V2INT: omitted from the JSON line unless executor-version v2
+        - {"guard_observed", "arb_executor_v2_calldata", "guard_status"}
     )
 
     pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)
