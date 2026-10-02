@@ -186,6 +186,10 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
         pass
 
 
+atomic_write_json = _atomic_write_json
+
+
+
 @runtime_checkable
 class ShadowOrderLike(Protocol):
     """Structural protocol defining required fields of an order intent."""
