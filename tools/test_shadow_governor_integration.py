@@ -281,7 +281,10 @@ def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
         # R20-S8: omitted from the JSON line unless S8 observability is on
         - {"is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"}
         # Local/Local2 / audit optional fields omitted unless present
-        - {"quote_source", "local_window_age_blocks", "local_estimate_cpu_ms"}
+        - {
+            "quote_source", "local_window_age_blocks", "local_estimate_cpu_ms",
+            "trigger_block", "state_block_cheap", "state_block_expensive",
+        }
     )
 
     pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)

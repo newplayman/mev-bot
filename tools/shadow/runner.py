@@ -158,6 +158,14 @@ def compute_subscription_topics(quote_mode: str, local_prescreen: str):
     return (SUBSCRIBE_TOPICS_V2V3 + extra_v2v3, SUBSCRIBE_TOPICS_V4 + extra_v4, len(extra_v2v3) + len(extra_v4))
 
 
+class _Explicit(argparse.Action):
+    """Stores the value AND remembers the flag was given (works with abbreviations, no sys.argv probing)."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        setattr(namespace, self.dest + "_explicit", True)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="R16-SHADOW0 live shadow runner (never signs, never broadcasts)")
     p.add_argument("--registry-file", type=Path, required=True)
@@ -284,9 +292,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LQ2 (audit/on only): TOML list of non-standard V3 variants (factories/pools) that get "
                          "reason UNSUPPORTED_V3_VARIANT (a drop candidate) and are never bootstrapped. Default "
                          "config/unsupported_v3_variants.toml. Hand-maintained; never fed by runtime failures.")
-    p.add_argument("--prescreen-max-window-age-s", type=float, default=0.0,
+    p.add_argument("--prescreen-max-window-age-s", type=float, default=0.0, action=_Explicit,
                     help="R20-LPON-FIX (on only): a local tick window older than this many seconds makes the signal "
-                         "untrusted_pass (UNTRUSTED:WINDOW_STALE, never dropped). 0 (default) = no limit.")
+                         "untrusted_pass (UNTRUSTED:WINDOW_STALE, never dropped). 0 = no limit. None = 1800.0 under local2, 0.0 otherwise.")
     p.add_argument("--local-prescreen-prune-directions", action="store_true", default=False,
                     help="R20-LQFIX (audit only): skip estimating a direction whose fee-adjusted mid-price round "
                          "trip loses more than 50 bps (at least one direction is always evaluated). Default off: "
@@ -295,18 +303,18 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LPAUDIT: path to local_audit.jsonl. Defaults to <--out's directory>/local_audit.jsonl.")
     p.add_argument("--local-audit-max-rows", type=int, default=200000,
                     help="R20-LPAUDIT: maximum rows written to local_audit.jsonl before stopping. Default 200000.")
-    p.add_argument("--local-audit-max-per-sec", type=int, default=200,
+    p.add_argument("--local-audit-max-per-sec", type=int, default=200, action=_Explicit,
                     help="R20-LPAUDIT (audit/on): max local estimates per wall-clock second; the excess is "
-                         "counted (local_prescreen.estimates_skipped_rate_limit) and skipped. Default 200.")
+                         "counted (local_prescreen.estimates_skipped_rate_limit) and skipped. None = 2000 under local2, 200 otherwise.")
     p.add_argument("--local-state-refresh-seconds", type=float, default=1800.0,
                     help="R20-LPAUDIT (audit only): a local tick window older than this is re-bootstrapped in "
                          "the background (non-blocking) the next time a signal touches its pool. Default 1800. "
                          "--quote-mode local keeps using --local-state-refresh-interval-seconds (default 300, "
                          "unchanged).")
-    p.add_argument("--local-bootstrap-request-cap", type=int, default=60000,
+    p.add_argument("--local-bootstrap-request-cap", type=int, default=60000, action=_Explicit,
                     help="R20-LPAUDIT (audit only): hard cap on cumulative eth_call requests spent on background "
                          "window bootstraps (in-flight requests included; checked at dequeue and before every "
-                         "request). Default 60000.")
+                         "request). None = 6000/hr under local2, 60000 total otherwise.")
     p.add_argument("--local-bootstrap-workers", type=int, default=2,
                     help="R20-LPAUDIT (audit only): background bootstrap worker threads. Default 2.")
     p.add_argument("--local-bootstrap-max-pin-age-blocks", type=int, default=200,
@@ -325,9 +333,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "batched request; a bigger tick set is split into several requests. Default 256.")
     p.add_argument("--local-bootstrap-queue-max", type=int, default=64,
                     help="R20-LPAUDIT (audit only): bootstrap queue bound; excess requests are counted and dropped.")
-    p.add_argument("--local-audit-max-cpu-ms-per-sec", type=float, default=100.0,
+    p.add_argument("--local-audit-max-cpu-ms-per-sec", type=float, default=100.0, action=_Explicit,
                     help="R20-LPAUDIT (audit/on): CPU-time budget for local estimates per wall-clock second "
-                         "(ms); excess is skipped and counted. 0 disables. Default 100.")
+                         "(ms); excess is skipped and counted. 0 disables. None = 400.0 under local2, 100.0 otherwise.")
     p.add_argument("--local-bootstrap-cooldown-seconds", type=float, default=60.0,
                     help="R20-LPAUDIT (audit only): a pool whose bootstrap/refresh failed is not retried for "
                          "this long (plus 0-20%% random jitter). R20-LBATCH: default 300 -> 60.")
@@ -505,7 +513,7 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
             p.error(f"--{name.replace('_', '-')} must be within [0, 100], got {v}")
     for name in ("prescreen_m_abs_usd", "prescreen_m_bps", "prescreen_max_window_age_s"):
         v = getattr(args, name)
-        if not (v >= 0.0):
+        if v is not None and not (v >= 0.0):
             p.error(f"--{name.replace('_', '-')} must be >= 0, got {v}")
     if args.local_prescreen == "on" and args.quote_mode != "rpc":
         p.error("--local-prescreen on requires --quote-mode rpc (on-mode prescreens the eth_call path; combined with "
@@ -665,11 +673,20 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     local_half_width_words = args.local_half_width_words
     local_audit_max_per_sec = args.local_audit_max_per_sec
     local_audit_max_cpu_ms_per_sec = args.local_audit_max_cpu_ms_per_sec
+    prescreen_max_window_age_s = args.prescreen_max_window_age_s
+
     if args.quote_mode == "local2":
-        if local_audit_max_per_sec == 200:
+        if not getattr(args, "local_audit_max_per_sec_explicit", False):
             local_audit_max_per_sec = 2000
-        if local_audit_max_cpu_ms_per_sec == 100.0:
+        if not getattr(args, "local_audit_max_cpu_ms_per_sec_explicit", False):
             local_audit_max_cpu_ms_per_sec = 400.0
+        if not getattr(args, "prescreen_max_window_age_s_explicit", False):
+            prescreen_max_window_age_s = 1800.0
+
+    local_bootstrap_request_cap = args.local_bootstrap_request_cap
+    if args.quote_mode == "local2":
+        if not getattr(args, "local_bootstrap_request_cap_explicit", False):
+            local_bootstrap_request_cap = 6000
 
     signals_jsonl_path = args.signals_jsonl or (args.out.parent / "dropped_signals.jsonl")
     ru_meter_out_path = args.out.parent / "ru_meter.jsonl"
@@ -695,7 +712,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         local_audit_max_rows=args.local_audit_max_rows,
         local_audit_max_per_sec=local_audit_max_per_sec,
         local_state_refresh_seconds=args.local_state_refresh_seconds,
-        local_bootstrap_request_cap=args.local_bootstrap_request_cap,
+        local_bootstrap_request_cap=local_bootstrap_request_cap,
         local_bootstrap_workers=args.local_bootstrap_workers,
         local_bootstrap_cooldown_seconds=args.local_bootstrap_cooldown_seconds,
         local_bootstrap_max_pin_age_blocks=args.local_bootstrap_max_pin_age_blocks,
@@ -716,11 +733,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         prescreen_drop_sample_pct=args.prescreen_drop_sample_pct,
         prescreen_seed=args.prescreen_seed,
         unsupported_v3_variants=unsupported_v3_variants,
-        prescreen_max_window_age_s=(
-            1800.0
-            if (args.quote_mode == "local2" and args.prescreen_max_window_age_s == 0.0 and not any(arg.startswith("--prescreen-max-window-age-s") for arg in sys.argv))
-            else args.prescreen_max_window_age_s
-        ),
+        prescreen_max_window_age_s=prescreen_max_window_age_s,
+        local2_budget_defaults_applied=True,
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
@@ -1073,6 +1087,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         watchdog_timer.daemon = True
         watchdog_timer.start()
         try:
+            pipeline.flush_pending()
             # R18-C2: drain the async quote queue BEFORE finalize_all_remaining --
             # any order still in flight when shutdown was requested gets its
             # closing watch registered in time to be flushed as STILL_OPEN below,
@@ -1105,8 +1120,6 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             # R20: "max_runtime" | "signal:SIGTERM" | "signal:SIGINT" |
             # "signal:SIGHUP" | "exception:<type>" -- see shutdown_state above.
             run_summary["shutdown_reason"] = shutdown_state["reason"]
-            # R20-ENGPREP: quote result immediate wakeup setting
-            run_summary["quote_result_wakeup"] = args.quote_result_wakeup
             # R20 fix, take 2 (adversarial review of PR #81): the FIRST version of
             # this fix guarded this write with `if not watchdog_fired.is_set():` --
             # that is itself racy and WRONG: watchdog_fired only means "the

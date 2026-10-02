@@ -280,6 +280,9 @@ class ShadowOrder:
     quote_source: Optional[str] = None
     local_window_age_blocks: Optional[int] = None
     local_estimate_cpu_ms: Optional[float] = None
+    trigger_block: Optional[int] = None
+    state_block_cheap: Optional[int] = None
+    state_block_expensive: Optional[int] = None
 
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
@@ -317,7 +320,10 @@ class ShadowOrder:
             for key in ("is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"):
                 payload.pop(key, None)
         if payload.get("quote_source") is None:
-            for key in ("quote_source", "local_window_age_blocks", "local_estimate_cpu_ms"):
+            for key in (
+                "quote_source", "local_window_age_blocks", "local_estimate_cpu_ms",
+                "trigger_block", "state_block_cheap", "state_block_expensive",
+            ):
                 payload.pop(key, None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 

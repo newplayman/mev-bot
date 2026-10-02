@@ -683,6 +683,7 @@ class PipelineConfig:
     local2_verify_path: Optional[Path] = None
     local2_microbatch: str = "on"  # "on" | "off"
     local2_microbatch_ms: float = 3.0  # window duration in ms (0-20, default 3.0; 0 means immediate)
+    local2_budget_defaults_applied: bool = False  # True: caller already resolved local2 budget defaults
     local_half_width_words: Optional[int] = None
 
     # R20-S8 (all default off = byte-for-byte the pre-S8 behaviour, orders/stats/summary unchanged):
@@ -916,9 +917,23 @@ class _BootstrapClient:
                 raise _BootstrapPinExpired()
         cap = p.config.local_bootstrap_request_cap
         with p._bootstrap_lock:
-            if cap is not None and p._bootstrap_issued >= cap:
-                raise _BootstrapCapReached()
-            p._bootstrap_issued += 1
+            if cap is not None:
+                if getattr(p, "_local2_mode", False):
+                    cur_hr = utc_hour_key()
+                    if getattr(p, "_bootstrap_hour_key", None) != cur_hr:
+                        p._bootstrap_hour_key = cur_hr
+                        p._bootstrap_issued_current_hour = 0
+                    if getattr(p, "_bootstrap_issued_current_hour", 0) >= cap:
+                        raise _BootstrapCapReached()
+                elif getattr(p, "_bootstrap_issued", 0) >= cap:
+                    raise _BootstrapCapReached()
+            p._bootstrap_issued = getattr(p, "_bootstrap_issued", 0) + 1
+            if getattr(p, "_local2_mode", False):
+                cur_hr = utc_hour_key()
+                if getattr(p, "_bootstrap_hour_key", None) != cur_hr:
+                    p._bootstrap_hour_key = cur_hr
+                    p._bootstrap_issued_current_hour = 0
+                p._bootstrap_issued_current_hour = getattr(p, "_bootstrap_issued_current_hour", 0) + 1
             self.calls += 1
         # R20-RPS: bootstrap priority -- limited to its own small RPS share and yields to quotes.
         res = call_with_priority(self._inner, method, params, PRIORITY_BOOTSTRAP)
@@ -926,6 +941,8 @@ class _BootstrapClient:
             # R20-RPS: never sent -> give the cap slot back and do not count it (no RU).
             with p._bootstrap_lock:
                 p._bootstrap_issued -= 1
+                if getattr(p, "_local2_mode", False):
+                    p._bootstrap_issued_current_hour = getattr(p, "_bootstrap_issued_current_hour", 0) - 1
                 self.calls -= 1
         return res
 
@@ -1669,11 +1686,16 @@ class SignalPipeline:
         self._audit_mode = config.local_prescreen == "audit"
         self._on_mode = config.local_prescreen == "on"
         self._local2_mode = config.quote_mode == "local2"
+        self.store.inherit_v2_swap_reserves = bool(self._local2_mode or self._audit_mode or self._on_mode)
         if config.local_half_width_words is not None:
             config.local_state_half_width_words = config.local_half_width_words
             if not self._local2_mode:
-                logger.warning("--local-half-width-words is specified outside local2 mode")
-        if self._local2_mode:
+                logger.warning(
+                    "--local-half-width-words is specified outside local2 mode; "
+                    "applied to local state store (quote_mode=%s)",
+                    config.quote_mode,
+                )
+        if self._local2_mode and not config.local2_budget_defaults_applied:
             if config.local_half_width_words is None and config.local_state_half_width_words == 8:
                 config.local_state_half_width_words = 16
             if config.local_audit_max_per_sec == 200:
@@ -1715,6 +1737,8 @@ class SignalPipeline:
         self._bootstrap_pending_log_total = 0
         self._bootstrap_fail_until: Dict[str, float] = {}  # pool key -> monotonic deadline
         self._bootstrap_issued = 0  # requests actually issued (all workers), under _bootstrap_lock
+        self._bootstrap_hour_key: str = ""
+        self._bootstrap_issued_current_hour = 0
         self._bootstrap_lock = threading.Lock()
         # R20-LBATCH: per-pool signal hit times (last 60 s) for hot-pool-first bootstrap ordering, and
         # the real request count of the last N finished bootstrap jobs (p50/p99 in the summary).
@@ -1740,8 +1764,11 @@ class SignalPipeline:
         self._eager_bootstrap_pools: Set[str] = set()
         self._eager_todo: List[Dict[str, Any]] = []
         self._eager_completed_pools: Set[str] = set()
+        self._eager_retry: List[Dict[str, Any]] = []
+        self._eager_retries: Dict[str, int] = {}
         self._eager_bootstrap_start_time: Optional[float] = None
-        self._local2_last_quoted: Dict[Tuple[Tuple[str, str], int], Any] = {}
+        self._local2_last_quoted: Dict[Any, Any] = {}
+        self._microbatch_handle = None
 
         self._local_audit_writer: Optional[Any] = None
         self._final_audit_writer_stats: Optional[Dict[str, Any]] = None
@@ -2428,12 +2455,17 @@ class SignalPipeline:
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
         if self.block_time_table.record(block_number, wall_utc, source="block_clock"):
             self.block_time_table_source_counts["block_clock"] += 1
+        _prev_head = self.feed_head
         if self.feed_head is None or block_number > self.feed_head:
             self.feed_head = block_number
         if self._local2_mode:
-            if self._local2_microbatch_pending:
-                self.flush_microbatch()
-            self._pump_eager_bootstrap_queue()
+            if self._local2_microbatch_pending and (_prev_head is None or block_number > _prev_head):
+                self.flush_pending()
+            try:
+                self._pump_eager_bootstrap_queue()
+            except Exception:
+                logger.exception("Error feeding the eager bootstrap queue")
+                self.stats.bootstrap_pump_exceptions += 1
         # R18-C1 (H1): a fresh block-time anchor may be exactly what a
         # LOCKED (pending_anchor) watch was waiting on to finally judge its
         # already-fixed closing_block -- retry those BEFORE the (log-clock
@@ -3399,7 +3431,14 @@ class SignalPipeline:
             return "cooldown"
         cap = self.config.local_bootstrap_request_cap
         with self._bootstrap_lock:
-            issued = self._bootstrap_issued
+            if self._local2_mode:
+                cur_hr = utc_hour_key()
+                if self._bootstrap_hour_key != cur_hr:
+                    self._bootstrap_hour_key = cur_hr
+                    self._bootstrap_issued_current_hour = 0
+                issued = self._bootstrap_issued_current_hour
+            else:
+                issued = self._bootstrap_issued
         if cap is not None and issued >= cap:
             ps.bootstrap_skipped_cap += 1
             return "cap"
@@ -3458,7 +3497,14 @@ class SignalPipeline:
             try:
                 cap = self.config.local_bootstrap_request_cap
                 with self._bootstrap_lock:
-                    capped = cap is not None and self._bootstrap_issued >= cap
+                    if self._local2_mode:
+                        cur_hr = utc_hour_key()
+                        if self._bootstrap_hour_key != cur_hr:
+                            self._bootstrap_hour_key = cur_hr
+                            self._bootstrap_issued_current_hour = 0
+                        capped = cap is not None and self._bootstrap_issued_current_hour >= cap
+                    else:
+                        capped = cap is not None and self._bootstrap_issued >= cap
                 if capped:  # dequeue-time cap check (the per-request check is in the proxy)
                     err = "REQUEST_CAP_REACHED"
                 else:
@@ -3566,6 +3612,11 @@ class SignalPipeline:
                         ps.window_liquidity_only_overrides += 1
             else:
                 ps.bootstrap_jobs_failed += 1
+                if key in self._eager_bootstrap_pools and key in self.watchlist:
+                    _n = self._eager_retries.get(key, 0)
+                    if _n < 3 and self.watchlist[key] not in self._eager_retry:
+                        self._eager_retries[key] = _n + 1
+                        self._eager_retry.append(self.watchlist[key])
                 if err == "PIN_EXPIRED":
                     ps.bootstrap_jobs_pin_expired += 1
                 elif err is not None:
@@ -3585,7 +3636,11 @@ class SignalPipeline:
                 ps.liquidity_logs_replayed += 1
                 self._try_apply_liquidity_event(plog, replay=True)
 
-        self._pump_eager_bootstrap_queue()
+        try:
+            self._pump_eager_bootstrap_queue()
+        except Exception:
+            logger.exception("Error feeding the eager bootstrap queue")
+            self.stats.bootstrap_pump_exceptions += 1
         try:
             if self._local2_mode and self._eager_bootstrap_pools and self.stats.eager_bootstrap_completed_at is None:
                 completed = self.stats.eager_bootstrap_pools_completed
@@ -3602,7 +3657,7 @@ class SignalPipeline:
             self.stats.bootstrap_pump_exceptions += 1
 
     def _pump_eager_bootstrap_queue(self) -> None:
-        if not self._local2_mode or not self._eager_todo or self._bootstrap_queue is None:
+        if not self._local2_mode or (not self._eager_todo and not self._eager_retry) or self._bootstrap_queue is None:
             return
         head = self._current_feed_head()
         if head is None:
@@ -3611,6 +3666,12 @@ class SignalPipeline:
         while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
             pmeta = self._eager_todo.pop(0)
             self._request_window_async(pmeta, current_block=head)
+        budget = len(self._eager_retry)
+        while budget > 0 and self._eager_retry and self._bootstrap_queue.qsize() < batch_limit:
+            budget -= 1
+            pmeta = self._eager_retry.pop(0)
+            if self._request_window_async(pmeta, current_block=head) == "cooldown":
+                self._eager_retry.append(pmeta)
 
     def _stop_bootstrap_workers(self) -> None:
         if self._bootstrap_queue is not None:
@@ -3731,10 +3792,11 @@ class SignalPipeline:
             self.stats.signals_skipped_excess_threshold_degraded += 1
             return None
 
-        est_cu = CU_WEIGHTS.get("eth_call", 26)
-        if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
-            self.stats.quotes_skipped_cu_budget += 1
-            return None
+        if not self._local2_mode:
+            est_cu = CU_WEIGHTS.get("eth_call", 26)
+            if self.config.cu_budget is not None and self.stats.cu_used + est_cu > self.config.cu_budget:
+                self.stats.quotes_skipped_cu_budget += 1
+                return None
 
         lag_at_signal_raw = self._compute_lag_raw(signal.block_number)
         lag_blocks_at_signal = None if lag_at_signal_raw is None else max(0, lag_at_signal_raw)
@@ -4463,17 +4525,35 @@ class SignalPipeline:
         delay_s = max(0.0, float(self.config.local2_microbatch_ms)) / 1000.0
         if delay_s <= 0.0:
             return False
-        loop.call_later(delay_s, self.flush_microbatch)
+        self._microbatch_handle = loop.call_later(delay_s, self.flush_microbatch)
         self._microbatch_scheduled = True
         return True
 
+    def flush_pending(self) -> List[ShadowOrder]:
+        """Shutdown hook (runner calls it BEFORE finalize_all_remaining / writer.close()). Never raises."""
+        if self.config.quote_mode != "local2":
+            return []
+        try:
+            return self.flush_microbatch()
+        except Exception:  # noqa: BLE001
+            logger.exception("flush_pending failed")
+            return []
+
     def flush_microbatch(self) -> List[ShadowOrder]:
         self._microbatch_scheduled = False
+        _h = getattr(self, "_microbatch_handle", None)
+        self._microbatch_handle = None
+        if _h is not None:
+            try:
+                _h.cancel()
+            except Exception:
+                pass
         pending = self._local2_microbatch_pending
         self._local2_microbatch_pending = {}
         orders: List[ShadowOrder] = []
         now_ns = time.monotonic_ns()
         for blk in sorted(pending.keys()):
+            block_orders: List[ShadowOrder] = []
             for pair_key, item in pending[blk].items():
                 rec_ns = item.get("received_monotonic_ns")
                 if rec_ns is not None:
@@ -4481,22 +4561,50 @@ class SignalPipeline:
                     self.stats.local2_microbatch_delays_ms.append(delay_ms)
                     if len(self.stats.local2_microbatch_delays_ms) > 10_000:
                         del self.stats.local2_microbatch_delays_ms[:5_000]
-                order = self._execute_local2_estimate_and_order(
-                    signal=item["signal"],
-                    meta_cheap=item["meta_cheap"],
-                    meta_expensive=item["meta_expensive"],
-                    log=item["log"],
-                    received_monotonic_ns=item["received_monotonic_ns"],
-                    detected_at=item["detected_at"],
-                    record_extra=item["record_extra"],
-                    lag_blocks_at_signal=item.get("lag_blocks_at_signal"),
-                    lag_at_signal_raw=item.get("lag_at_signal_raw"),
-                    ru_degrade_level_at_detection=item.get("ru_degrade_level_at_detection", 0),
-                    pool_states_snapshot=item.get("pool_states_snapshot"),
-                )
+                try:
+                    order = self._execute_local2_estimate_and_order(
+                        signal=item["signal"],
+                        meta_cheap=item["meta_cheap"],
+                        meta_expensive=item["meta_expensive"],
+                        log=item["log"],
+                        received_monotonic_ns=item["received_monotonic_ns"],
+                        detected_at=item["detected_at"],
+                        record_extra=item["record_extra"],
+                        lag_blocks_at_signal=item.get("lag_blocks_at_signal"),
+                        lag_at_signal_raw=item.get("lag_at_signal_raw"),
+                        ru_degrade_level_at_detection=item.get("ru_degrade_level_at_detection", 0),
+                        pool_states_snapshot=item.get("pool_states_snapshot"),
+                        defer_on_order=True,
+                    )
+                except Exception:  # noqa: BLE001 -- never lose the rest of the batch
+                    logger.exception("local2 order tail failed")
+                    self.stats.local2_no_estimate_by_reason["ORDER_EXCEPTION"] = (
+                        self.stats.local2_no_estimate_by_reason.get("ORDER_EXCEPTION", 0) + 1
+                    )
+                    continue
                 if order is not None:
-                    orders.append(order)
+                    block_orders.append(order)
+
+            # 同块按 est_net_profit 从小到大排列，使利润最大的那张最后发出（engine 的 1 槽邮箱只保留最后一张）
+            block_orders.sort(key=lambda o: (o.est_net_profit_usd if o.est_net_profit_usd is not None else -1e18))
+            for bo in block_orders:
+                timing = getattr(bo, "_deferred_timing", None)
+                if self.on_order is not None and timing is not None:
+                    try:
+                        self.on_order(bo, timing)
+                    except Exception:
+                        self.stats.on_order_errors += 1
+                orders.append(bo)
         return orders
+
+    def _force_window_refresh(self, pool_meta: Dict[str, Any]) -> None:
+        store = self.local_state_store
+        if store is None:
+            return
+        w = store.windows.get(canonical_pool_key(pool_meta.get("pool", "")))
+        if w is not None and w.initialized:
+            w.refresh_jitter = 0.0               # needs_refresh() -> True
+        self._request_window_async(pool_meta, None if self.feed_head is None else self.feed_head)
 
     def _execute_local2_estimate_and_order(
         self,
@@ -4511,6 +4619,7 @@ class SignalPipeline:
         lag_at_signal_raw: Optional[int] = None,
         ru_degrade_level_at_detection: int = 0,
         pool_states_snapshot: Optional[Dict[str, Any]] = None,
+        defer_on_order: bool = False,
     ) -> Optional[ShadowOrder]:
         lag_at_quote_gate = self._compute_lag(signal.block_number)
         if lag_at_quote_gate is not None and lag_at_quote_gate > self.config.max_quote_lag_blocks:
@@ -4557,6 +4666,19 @@ class SignalPipeline:
         b_e = getattr(st_e, "block_number", signal.block_number)
         used_state_block = max(b_c, b_e, signal.block_number)
 
+        _mb = self.local_state_store.mint_burn_applied if self.local_state_store is not None else 0
+        _fp = tuple(
+            None if s is None else (s.reserve0, s.reserve1, s.sqrt_price_x96, s.liquidity, s.tick, s.block_number)
+            for s in (st_c, st_e)
+        ) + (_mb,)
+        _dk = (min(signal.pool_cheap, signal.pool_expensive), max(signal.pool_cheap, signal.pool_expensive),
+               signal.block_number)
+        if self._local2_last_quoted.get(_dk) == _fp:
+            self.stats.local2_no_estimate_by_reason["DEDUP_UNCHANGED_STATE"] = (
+                self.stats.local2_no_estimate_by_reason.get("DEDUP_UNCHANGED_STATE", 0) + 1
+            )
+            return None
+
         t0_cpu = time.perf_counter_ns()
         from tools.shadow.local_quote import local_prescreen_estimate
         try:
@@ -4585,6 +4707,9 @@ class SignalPipeline:
         t_cpu_ms = (time.perf_counter_ns() - t0_cpu) / 1e6
         self._audit_bucket_cpu_ms += t_cpu_ms
 
+        if not res.ok and "STATE_RANGE_INCOMPLETE" in (res.reason or ""):
+            self._force_window_refresh(meta_cheap)
+            self._force_window_refresh(meta_expensive)
         self._request_window_async(meta_cheap, signal.block_number)
         self._request_window_async(meta_expensive, signal.block_number)
 
@@ -4607,6 +4732,8 @@ class SignalPipeline:
             ages = [a for a in (res.window_age_s_cheap, res.window_age_s_expensive) if a is not None]
             if ages and max(ages) > self.config.prescreen_max_window_age_s:
                 self.stats.local2_untrusted_by_reason["WINDOW_STALE"] = self.stats.local2_untrusted_by_reason.get("WINDOW_STALE", 0) + 1
+                self._force_window_refresh(meta_cheap)
+                self._force_window_refresh(meta_expensive)
                 return None
         if res.best_net_usd is None or not math.isfinite(res.best_net_usd):
             self.stats.local2_untrusted_by_reason["NONFINITE_NET"] = self.stats.local2_untrusted_by_reason.get("NONFINITE_NET", 0) + 1
@@ -4669,36 +4796,44 @@ class SignalPipeline:
             record_extra=rec_extra,
             lag_at_signal_raw=lag_at_signal_raw,
             lag_at_quote_raw=self._compute_lag_raw(signal.block_number),
+            defer_on_order=defer_on_order,
         )
         if order is not None:
+            self._local2_last_quoted[_dk] = _fp
+            if len(self._local2_last_quoted) > 4096:
+                for _k in [k for k in self._local2_last_quoted if k[2] < signal.block_number - 8]:
+                    self._local2_last_quoted.pop(_k, None)
             self.stats.local2_orders_emitted += 1
             if self.config.local2_verify_sample_pct > 0 and self._quote_queue is not None:
-                if self._prescreen_rng.random() * 100.0 < self.config.local2_verify_sample_pct:
-                    block_hash = log.get("blockHash") or ""
-                    verify_job = _QuoteJob(
-                        signal=signal,
-                        meta_cheap=meta_cheap,
-                        meta_expensive=meta_expensive,
-                        block_hash=block_hash,
-                        detected_at=detected_at,
-                        est_cu=CU_WEIGHTS.get("eth_call", 26),
-                        lag_blocks_at_signal=lag_blocks_at_signal,
-                        lag_at_signal_raw=lag_at_signal_raw,
-                        fee_bps_cheap=rec_extra.get("fee_bps_cheap", 0),
-                        fee_bps_expensive=rec_extra.get("fee_bps_expensive", 0),
-                        record_extra=dict(rec_extra),
-                    )
-                    verify_job.is_local2_verify = True
-                    verify_job.local_net_usd = order.est_net_profit_usd
-                    order_id = getattr(order, "order_id", None) or f"{signal.block_number}:{rec_extra.get('signal_log_index')}"
-                    verify_job.order_id = order_id
-                    try:
-                        if hasattr(self._quote_queue, "offer"):
-                            self._quote_queue.offer(("local2_verify", order_id), -1.0, verify_job)
-                        else:
-                            self._quote_queue.put_nowait(verify_job)
-                    except queue.Full:
-                        pass
+                est_cu = CU_WEIGHTS.get("eth_call", 26)
+                if self.config.cu_budget is None or self.stats.cu_used + est_cu <= self.config.cu_budget:
+                    if self._prescreen_rng.random() * 100.0 < self.config.local2_verify_sample_pct:
+                        block_hash = log.get("blockHash") or ""
+                        verify_job = _QuoteJob(
+                            signal=signal,
+                            meta_cheap=meta_cheap,
+                            meta_expensive=meta_expensive,
+                            block_hash=block_hash,
+                            detected_at=detected_at,
+                            est_cu=est_cu,
+                            lag_blocks_at_signal=lag_blocks_at_signal,
+                            lag_at_signal_raw=lag_at_signal_raw,
+                            fee_bps_cheap=rec_extra.get("fee_bps_cheap", 0),
+                            fee_bps_expensive=rec_extra.get("fee_bps_expensive", 0),
+                            record_extra=dict(rec_extra),
+                        )
+                        verify_job.is_local2_verify = True
+                        verify_job.local_net_usd = order.est_net_profit_usd
+                        order_id = getattr(order, "order_id", None) or (
+                            f"{signal.block_number}:{rec_extra.get('signal_log_index')}:{signal.pool_cheap[-8:]}:{signal.pool_expensive[-8:]}")
+                        verify_job.order_id = order_id
+                        try:
+                            if hasattr(self._quote_queue, "offer"):
+                                self._quote_queue.offer(("local2_verify", order_id), -1.0, verify_job)
+                            else:
+                                self._quote_queue.put_nowait(verify_job)
+                        except queue.Full:
+                            pass
         return order
 
     def _quote_worker_loop(self) -> None:
@@ -4818,6 +4953,9 @@ class SignalPipeline:
         )
         data = res.to_dict()
         # Bootstrap (first use / failed) AND age-based refresh, both enqueue-only.
+        if not res.ok and "STATE_RANGE_INCOMPLETE" in (res.reason or ""):
+            self._force_window_refresh(meta_cheap)
+            self._force_window_refresh(meta_expensive)
         self._ensure_local_window(meta_cheap, signal.block_number)
         self._ensure_local_window(meta_expensive, signal.block_number)
         cpu_ms = (time.perf_counter_ns() - t0) / 1e6
@@ -5308,6 +5446,7 @@ class SignalPipeline:
         lag_blocks_at_signal: Optional[int], lag_blocks_at_quote: Optional[int],
         quote_started_at_utc: Optional[float] = None, record_extra: Optional[Dict[str, Any]] = None,
         lag_at_signal_raw: Optional[int] = None, lag_at_quote_raw: Optional[int] = None,
+        defer_on_order: bool = False,
     ) -> Optional[ShadowOrder]:
         """The shared post-quote tail for BOTH the synchronous path
         (_try_signal calling quote_signal/local_quote_signal inline) and the
@@ -5486,6 +5625,9 @@ class SignalPipeline:
             quote_source=record_extra.get("quote_source"),
             local_window_age_blocks=record_extra.get("local_window_age_blocks"),
             local_estimate_cpu_ms=record_extra.get("local_estimate_cpu_ms"),
+            trigger_block=record_extra.get("trigger_block"),
+            state_block_cheap=record_extra.get("state_block_cheap"),
+            state_block_expensive=record_extra.get("state_block_expensive"),
             lag_blocks_at_signal=lag_blocks_at_signal,
             lag_blocks_at_quote=lag_blocks_at_quote,
             lag_at_signal_raw=lag_at_signal_raw,
@@ -5553,10 +5695,12 @@ class SignalPipeline:
                 "detected_at_utc": detected_at,
                 "quote_completed_at_utc": quote_completed_at,
             }
-            try:
-                self.on_order(order, timing)
-            except Exception:
-                self.stats.on_order_errors += 1
+            order._deferred_timing = timing
+            if not defer_on_order:
+                try:
+                    self.on_order(order, timing)
+                except Exception:
+                    self.stats.on_order_errors += 1
         # R19-GOV (audit finding M3): evaluated BEFORE the order is written
         # (previously this ran after -- purely cosmetic, since nothing ever
         # consumed the decision) so the decision can be recorded ON the

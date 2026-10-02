@@ -175,6 +175,7 @@ class PoolStateStore:
         # against the live subscription, or any out-of-order redelivery)
         # must never overwrite the newer state.
         self.skipped_stale_out_of_order = 0
+        self.inherit_v2_swap_reserves = True  # the pipeline switches it off for default rpc mode (1654a14 parity)
 
     def _pair_for(self, pool_addr: str) -> Optional[Tuple[str, str]]:
         meta = self.pool_meta.get(pool_addr.lower())
@@ -285,7 +286,8 @@ class PoolStateStore:
         elif venue_kind == "v2_swap":
             tx_h = log.get("transactionHash")
             if (
-                prev is not None
+                self.inherit_v2_swap_reserves
+                and prev is not None
                 and prev.reserve_source_tx is not None
                 and prev.reserve_source_tx == tx_h
                 and prev.reserve_source_block == block_number
