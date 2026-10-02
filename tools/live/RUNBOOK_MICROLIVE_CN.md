@@ -52,7 +52,7 @@ export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新�
 
 ## 2. 演练（不花钱、不发交易）——跟随 S5 的订单文件
 
-所有演练都读读端点 `https://rpc.mainnet.chain.robinhood.com`（公共 RPC，**不走 Chainstack**，runner 里没有办法指到别的主机）。
+所有演练默认都读读端点 `https://rpc.mainnet.chain.robinhood.com`（公共 RPC；**默认不走 Chainstack**，runner 里没有办法指到别的主机）。唯一的例外是下面 §2.1 的 `--fast-read-*`（默认关，**启用前必须过安全审查**）。
 没有 `--executor-address` 时，runner 把 `contracts/build/` 里钉住的 runtime 字节码用 **state override** 塞到一个占位地址，sender 就是 owner，所以**没部署也能演练**。
 
 ### R2：模拟（eth_call + estimateGas）
@@ -68,7 +68,7 @@ python3 -m tools.live.live_runner --mode simulate \
 - **发送前闸门（refuse / dry_sign / live，simulate 不做）**：签名前先重读一次 head（必须仍 ≥ N，否则按 `skipped_head_lag`），再在 `latest` 上对最终计划做一次 `eth_call`，必须 `OK_PROFIT` 才签名/发送；否则计入 `skipped_dead_at_latest`（机会已经消失，省下必然 revert 的 gas），不签名、不占 `--max-orders` 名额、不留 Governor 预留。`eth_call` 报 RPC 错误同样按失败处理（fail-closed）。`runner_summary.json` 的 `rejections.skipped_dead_at_latest` 和 `latest_gate_classes` 给出统计。等 head 结束后计划先重建一次；发送前的闸门里，计划按 `max(N, 最新 head)` 和签名时刻**再重建一次**，闸门对的就是这份最终 calldata。发送前还要检查**窗口余量**：`maxBlock − head ≥ 15` 且 `deadline − 现在 ≥ 1.5 s`（`--min-block-margin`（默认 15）/ `--min-deadline-margin-s`，签名前最后一刻再读一次 head），不满足就计入 `skipped_window_margin` 并跳过，不签名、不占名额。发送前的 head 如果倒退到 N 以下，不再等待，直接按 `skipped_head_lag` 跳过。
 - **gas 实测分布与 `gas_limit_est`**：R2 诊断（状态重放）estimateGas 为 384k–535k；用 `61d78f8` 在 Ohio 重跑 R2 的实测 **p50 520k、p90 625k、max 685k**。因此 `gas_limit_est` 默认值定为 **700,000**（代码默认值、limits 加载器的回退值、两份 toml 的 `[plan]` 都是 700000）。它是 minProfit floor 定价所用的 gas 假设：真实 estimateGas 超过它的单会被 `sim_gas_above_plan_assumption` 拒绝。发送用的 `gas_limit` 仍是 estimateGas×1.3，685k×1.3≈890k，远低于 signer 的 3,000,000 硬上限。
 - **同一次 R2 重跑的结论**：在报价块 N 上模拟 11/11 `OK_PROFIT`（状态对齐修复有效）；在 `latest` 上只有 1/11 OK，其余 10 个 `REVERT_NO_EDGE`——机会在 N 之后很快就没了，这是延迟竞争问题，所以才有发送前的 `latest` 闸门。
-- **已知限制：顺序处理与积压（`queue_backlog`）**：runner 一次只处理一单，而且每单可能要等 head（最多 `--max-head-wait-ms`）。订单一扎堆，后面的单在队里等，轮到时已经超过 `--max-order-age-ms`，被 `freshness_stale` 丢掉。Ohio 重跑 46 单里有 20 单这样被丢，丢弃时的年龄中位数 2.7 s。**本次不改架构**，只加指标：`runner_summary.json` 的 `queue_backlog` —— `backlog_rows`（开始处理某单时，同一批里还排在它后面的行数）、`detect_to_start_ms`（发现→开始处理，每单）、`observe_to_start_ms`（tailer 读到该行→开始处理，即 runner 自己的排队时间）、`dropped_stale` / `dropped_stale_age_ms`（因过期被丢的单数及其年龄分布）。`backlog_rows` 的 p90 大于 0、或 `dropped_stale` 占比高，说明机会损失主要来自排队而不是行情本身；放量之前需要先做并发/抢占式处理（超期的单先丢、新单优先）。
+- **已知限制：顺序处理与积压（`queue_backlog`）**：runner 一次只处理一单，而且每单可能要等 head（最多 `--max-head-wait-ms`）。订单一扎堆，后面的单在队里等，轮到时已经超过 `--max-order-age-ms`，被 `freshness_stale` 丢掉。Ohio 重跑 46 单里有 20 单这样被丢，丢弃时的年龄中位数 2.7 s。**（R20-LIVE-SPEED 之后默认 `--queue-policy newest` 已针对性缓解，见 §2.1；下面是原始指标说明。）** 当时只加指标：`runner_summary.json` 的 `queue_backlog` —— `backlog_rows`（开始处理某单时，同一批里还排在它后面的行数）、`detect_to_start_ms`（发现→开始处理，每单）、`observe_to_start_ms`（tailer 读到该行→开始处理，即 runner 自己的排队时间）、`dropped_stale` / `dropped_stale_age_ms`（因过期被丢的单数及其年龄分布）。`backlog_rows` 的 p90 大于 0、或 `dropped_stale` 占比高，说明机会损失主要来自排队而不是行情本身；放量之前需要先做并发/抢占式处理（超期的单先丢、新单优先）。
 - **gas 乘数**：runner 发送（dry_sign / refuse / live）的 `gas_limit` = `estimateGas × 1.3`（`--gas-limit-multiplier`，默认 1.3，要覆盖 Nitro 的 L1 部分），受 signer 的硬上限（3,000,000）约束。§3 部署工具的 ×1.2 是它自己的乘数，只用于部署交易，与此无关。
 - `simulate.jsonl`：每单一行，`class` 是 `OK_PROFIT / REVERT_MIN_PROFIT / REVERT_NO_EDGE（INSUFFICIENT_QUOTE_FOR_REPAY：这一圈连本金都没赚回）/ REVERT_MAX_BLOCK / REVERT_DEADLINE / REVERT_OTHER（带原因）/ RPC_ERROR`，还有 `gas_estimate`、延迟；`quote_block`、`head_at_sim`、`head_first`、`head_lag_blocks`、`wait_ms`，以及 `sim_at_quote_block` / `sim_at_latest` 两个结果（`class` 以 N 处的结果为准）。`realized_profit_raw` 恒为 null（eth_call 看不到事件，不猜）；`OK_PROFIT` 的意思是"链上利润下限 minProfit 过了"。
 - `runner_summary.json`：本该发的单数 `would_send`、各类拒绝（plan / governor / 新鲜度 / 模拟）、模拟结果分布、gas 估计分布、延迟 p50/p90、RPC 用量、启动自检每一项。
@@ -103,6 +103,37 @@ python3 -m tools.live.live_runner --mode refuse \
 - 会后可以把 `simulate.jsonl` 里的模拟成功/失败，对照 shadow 的收敛裁决（WIN/LOSE）做 R6 对比。
 
 > 演练模式下 Governor 的 `LIVE_TRADING` 两把开关是关的，所以 runner 用 Governor 的 `would_allow_if_live`（其余所有风控检查都照常生效）。
+
+### 2.1 速度参数（R20-LIVE-SPEED）：newest 队列 / 新鲜度前移 / fast 读端点
+
+背景（S5 实测）：orders_seen 169 单里 114 单因 `freshness_stale` 被丢；`queue_backlog` 的 `detect_to_start_ms` p50 2241 ms、p90 6193 ms；走到 `OK_PROFIT` 的 9 单在发送前的 `latest` 闸门上全部 `REVERT_NO_EDGE`。根因：按到达顺序逐单处理 + 公共 RPC 每次调用约 1 s（每单 5–8 次）。
+
+**`--queue-policy {newest,fifo}`（默认 `newest`）**
+- `newest`：每次 `poll`（文件尾部自上次以来新出现的全部行，一次读完）里，只处理 `detected_at_utc` 最新的那一单（并列取后写入的行）；该批里其余有时间戳的单直接计入 `skipped_superseded`（journal 里 `outcome=skipped_superseded`、带 `superseded_by`），**不做任何 RPC**。时间戳缺失/乱码的行不算"可处理"：原样交给 `process_order`，仍按 `freshness_age_unknown` 丢弃，不计入 superseded，也永远不会被选为"最新"。在途单 / 正在处理的单不受影响（处理是同步的；下一批里被选中的单遇到未决在途单照旧触发 `in_flight_unresolved` 故障）。
+- `fifo`：旧行为，每单按到达顺序处理（`--queue-policy fifo` 显式指定）。
+- `runner_summary.json`：`rejections.skipped_superseded`、`queue_backlog.skipped_superseded` / `superseded_per_pick`（每次选单时被顶掉的行数分布）/ `queue_policy`，以及 `queue_backlog.processed_detect_to_start_ms`（**真正被处理的单**在开始处理时的年龄分布，这才是"检测→开始"的真实延迟；`detect_to_start_ms` 仍是所有单）。
+
+**新鲜度前移**：年龄（`detected_at_utc` 起算）超过 `--max-order-age-ms` 的单在**任何 RPC 之前**就丢（本来如此，现在有测试锁死：stale 单的 RPC 用量为 0）；并且等 head 的循环里一旦年龄超限就**立即放弃**（`dropped_stale`，journal `stage=head_wait`，`queue_backlog.dropped_stale_in_head_wait`），不再傻等满 `--max-head-wait-ms`。
+
+**head 取"见过的最大值"**：公共/负载均衡端点可能读到比上一次更低的 head。runner 记录见过的最大 head（summary `fast_read.max_head_seen`），等 head、plan 基准块、窗口余量计算一律用它。N 上的 `eth_call` / `eth_estimateGas` 若报 `header not found`，**只重试一次**（间隔一个 `--head-poll-ms`，`fast_read.header_not_found_retries` 计数；`latest` 永不重试）。
+
+**fast 读端点（`--fast-read-secrets-file PATH` 或 `--fast-read-endpoint-env ENV_NAME`，默认全关）**
+- 作用：runner 的**全部只读调用**（`eth_blockNumber` / `eth_call`（N 与 latest）/ `eth_estimateGas` / `eth_gasPrice` / `eth_getBalance` / `eth_getCode` / `eth_chainId` / `eth_getBlockByNumber` / 回执与 nonce 查询）以及 submitter 的 Reader（同一个带预算的 transport，构造时传入）都改走这一个端点；**没有任何回退到公共 RPC 的路径**。**发送端点仍然只能是 sequencer，一行未改**。
+- URL（含 API key）**只能**来自：`--fast-read-secrets-file`（与 shadow 同格式的 dotenv，键 `RH_SHADOW_RPC_HTTP_URL`，由 `tools.shadow.provider.load_provider_config` 读取——它会**先看进程环境变量 `RH_SHADOW_RPC_HTTP_URL`**，再看文件；live 单向导入 shadow，shadow 不 import live），或 `--fast-read-endpoint-env` 指定名字的环境变量。**绝不进命令行、日志、summary、异常**：任何地方只显示 `https://<host>/REDACTED`；写进 `runner_*.jsonl` / summary 的文本还会再过一遍 URL/key 的清洗（`_scrub`）。把 URL 误贴到 `--fast-read-endpoint-env` 会被拒，且报错里不回显它。
+- host 守卫：URL 必须是 `https`、host 以 Chainstack 域名结尾（`fast_read.CHAINSTACK_HOST_SUFFIXES = .core.chainstack.com / .chainstack.com / .p2pify.com`，且前面至少还有一个 label）、无 userinfo、端口只能 443、无 query/fragment、path 只含保守字符集（即 key）。可选 `--fast-read-host HOST` 要求 host **精确等于**它。**仓库里没有真实的 RH Chainstack host（只有 `example-chainstack.invalid`），上面的后缀表来自对 Chainstack 域名的了解，启用前要用真实端点核对。**
+- 只读 + 护栏：全部调用仍走 `live_submitter.Reader` 的只读方法白名单，transport 与公共路径同一套（`trust_env=False`、不跟随重定向、失败只报异常类名）。
+- 预算与计费：每次调用都计入同一个 `--max-rpc-calls`；`runner_summary.json` 的 `fast_read` 单独统计（`calls` / `http_requests` / `http_429` / `slot_waits` / `refused_rate_limited` / `skipped_fast_rate_limited`），Chainstack 按 RU 计费，请按 `calls` 登记 RU 台账。
+- 限速：进程内滑动窗口 `--fast-read-max-rps`（默认 **6**；Chainstack 免费档约 25 RPS，且与 S5 共用账号）。超速的调用会睡到有名额（≤1 s）。**注意：6 RPS 会给多调用的单加延迟**（refuse/live 每单 8–10 次读，超出首个 6 次突发的部分每次要等约 1/6 s）；协调好与 S5 的配额后再上调。收到 HTTP 429 → 指数退避（0.5 s 起，翻倍，封顶 5 s，尊重 `Retry-After`）；**正在评估某单时**遇到退避/429 → 该单整体跳过（`skipped_fast_rate_limited`），**绝不回退到公共 RPC**；**一旦进入提交步骤**（`_submit`：tx 可能已发出）限速器改为"耐心"：等退避结束并重试（最多 5 次），不会把半发的单当"跳过"丢掉；耐心也失败则 `internal_error` fail-closed 停机。启动自检阶段同样耐心。
+- **已知风险（审查必看）**：Chainstack 是负载均衡，各后端 head 有 ±十几块抖动。最终闸门的 `eth_call(latest)` 可能落在落后的后端上，用旧状态验证——比公共 RPC 好但不是绝对；是否把闸门改成固定到"见过的最大 head"（落后的后端会报 `header not found` 而 fail-closed）需要审查时拍板。另：state-override 演练（无 `--executor-address`）要求 Chainstack 支持 `eth_call` 的第三个参数（state override），否则所有模拟会 `RPC_ERROR`。
+- **启用前必须经过安全审查（硬要求）**：fast 端点会把 API key 交给一个新的网络出口，并把每笔单的读状态（含最终闸门）移到一个不同的、负载均衡的后端。审查清单：(1) `fast_read.py` 全文（URL 来源、host/路径校验、日志/异常/summary 中的 URL 清洗、transport 护栏）；(2) `live_runner.py` 里 `_setup_fast_read` / `_head` / `process_order` 包装（耐心/不耐心切换、`_in_submit`）；(3) 确认发送路径（`live_submitter.LIVE_ALLOWED_SEQUENCER_HOSTS` 与 sequencer transport）未被触碰；(4) 在 `refuse` 模式用真实端点完整演练一轮、核对 `fast_read.*` 计数与 `rpc.used` 一致、核对没有任何 key 出现在 `$OUT` 目录（`grep -r <key片段> $OUT`）；(5) 上述负载均衡闸门风险的取舍。**审查通过并由用户批准之前，不要在 `--mode live` 上启用。**
+
+示例（refuse 演练，URL 在 shadow 的 secrets 文件里，不在命令行）：
+
+```bash
+python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir $OUT --tax-cache $TAX_CACHE \
+  --limits-file $LIMITS --key-file $KEY --pool-whitelist $OUT.pools.json \
+  --queue-policy newest --fast-read-secrets-file ~/rh/secrets/shadow.env --fast-read-max-rps 6
+```
 
 ## 3. 部署（B3）——**先 dry-run，再由用户自己 `--send`**
 

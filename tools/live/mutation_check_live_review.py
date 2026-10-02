@@ -95,7 +95,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "runner: no block-margin check"),
     ("M04", RUN, "            if block_margin < cfg.min_block_margin or deadline_margin < cfg.min_deadline_margin_s:", "            if block_margin < cfg.min_block_margin:",
      "runner: no deadline-margin check"),
-    ("M05", RUN, "                send_head = max(send_head, self.chain.block_number())", "                send_head = send_head", "runner: the margin is measured against a stale head"),
+    ("M05", RUN, "                send_head = max(send_head, self._head())", "                send_head = send_head", "runner: the margin is measured against a stale head"),
     ("M06", PLAN, "DEFAULT_SLACK_BLOCKS = 25\n", "DEFAULT_SLACK_BLOCKS = 5\n", "plan: default slack_blocks back to 5"),
     ("M07", PLAN, "DEFAULT_SLACK_SECONDS = 3\n", "DEFAULT_SLACK_SECONDS = 2\n", "plan: default slack_seconds back to 2"),
     ("M08", LIM, 'plan.get("slack_blocks", 25)', 'plan.get("slack_blocks", 5)', "limits loader: default slack_blocks back to 5"),

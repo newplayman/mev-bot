@@ -30,8 +30,9 @@ Guard rails (all enforced here, on top of the ones inside ExecutorSigner / LiveS
   * SIGTERM / SIGINT only set a flag: the runner finishes the current step, writes runner_summary.json and exits;
     an order still in flight stays in the ledger as ``submitted`` (unresolved) and is listed in the summary.
 
-This process never imports anything from tools/shadow except through tax_gate (read-only resolver) and the
-verifier helpers; tools/shadow never imports this file. It holds no key material itself: the key is read by
+This process never imports anything from tools/shadow except through tax_gate (read-only resolver), the
+verifier helpers and -- only when --fast-read-secrets-file is used -- tools.shadow.provider.load_provider_config
+(the shadow's own never-print URL loader); tools/shadow never imports this file. It holds no key material itself: the key is read by
 ``ExecutorSigner.from_key_file`` only.
 """
 from __future__ import annotations
@@ -50,12 +51,14 @@ from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.live import live_submitter as ls  # noqa: E402
+from tools.live import fast_read  # noqa: E402
 from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # noqa: E402
 from tools.live import live_submit_adapter as adapter  # noqa: E402
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
@@ -75,6 +78,11 @@ from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_er
 CHAIN_ID = 4663
 MODES = ("simulate", "dry_sign", "refuse", "live")
 STAGES = ("canary", "window")
+# R20-LIVE-SPEED: which order of a poll batch is worked on. fifo = every order, in arrival order (the old behaviour);
+# newest = only the newest processable order of what arrived since the last poll, the rest is skipped_superseded
+# (an order that has waited behind others is stale anyway: 114 of 169 S5 orders were dropped as freshness_stale).
+QUEUE_POLICIES = ("fifo", "newest")
+DEFAULT_QUEUE_POLICY = "newest"
 
 # simulation classes
 OK_PROFIT = "OK_PROFIT"
@@ -173,7 +181,15 @@ class RunnerConfig:
     governor_live_trading_config_flag: bool = False
     i_understand_this_sends_real_transactions: bool = False
     build_dir: Optional[Path] = None
-    env: Optional[Mapping[str, str]] = None  # None => os.environ (RH_LIVE_ARMED is read at call time)
+    # repr=False: an injected env (tests) may hold the fast-endpoint URL, which carries the API key
+    env: Optional[Mapping[str, str]] = field(default=None, repr=False)  # None => os.environ (RH_LIVE_ARMED is read at call time)
+    queue_policy: str = DEFAULT_QUEUE_POLICY
+    # optional low-latency read endpoint (default OFF): the URL carries the API key and is NEVER part of the config --
+    # only WHERE it is read from (a dotenv secrets file, shared format with the shadow, or the NAME of an env var)
+    fast_read_secrets_file: Optional[Path] = None
+    fast_read_endpoint_env: Optional[str] = None
+    fast_read_host: Optional[str] = None  # optional exact-host pin for the loaded URL
+    fast_read_max_rps: float = fast_read.DEFAULT_MAX_RPS
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -205,6 +221,26 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--head-poll-ms must be in [10, 1000]")
     if type(cfg.also_latest) is not bool:
         problems.append("--also-latest must be a bool")
+    if cfg.queue_policy not in QUEUE_POLICIES:
+        problems.append(f"--queue-policy must be one of {QUEUE_POLICIES}")
+    fast_src = [x for x in (cfg.fast_read_secrets_file, cfg.fast_read_endpoint_env) if x is not None]
+    if len(fast_src) > 1:
+        problems.append("--fast-read-secrets-file and --fast-read-endpoint-env are alternatives: give only one")
+    if cfg.fast_read_host is not None and not fast_src:
+        problems.append("--fast-read-host needs --fast-read-secrets-file or --fast-read-endpoint-env")
+    if not (isinstance(cfg.fast_read_max_rps, (int, float)) and not isinstance(cfg.fast_read_max_rps, bool)
+            and 0 < cfg.fast_read_max_rps <= 100):
+        problems.append("--fast-read-max-rps must be in (0, 100]")
+    if cfg.fast_read_endpoint_env is not None:
+        try:
+            fast_read.validate_env_name(cfg.fast_read_endpoint_env)
+        except fast_read.FastEndpointError as exc:  # messages never echo the offending value
+            problems.append(str(exc))
+    if cfg.fast_read_host is not None:
+        try:
+            fast_read.validate_pin_host(cfg.fast_read_host)
+        except fast_read.FastEndpointError as exc:
+            problems.append(str(exc))
     if type(cfg.min_block_margin) is not int or cfg.min_block_margin < 0:
         problems.append("--min-block-margin must be an int >= 0")
     if not (isinstance(cfg.min_deadline_margin_s, (int, float)) and not isinstance(cfg.min_deadline_margin_s, bool)
@@ -495,6 +531,12 @@ class Metrics:
         self.detect_to_sign_ms: List[float] = []
         self.skipped_rpc_budget = 0
         self.rpc_errors = 0
+        self.header_not_found_retries = 0
+        self.skipped_fast_rate_limited = 0
+        self.skipped_superseded = 0  # queue-policy newest: orders overtaken by a newer one of the same poll batch (no RPC at all)
+        self.dropped_stale_head_wait = 0  # of dropped_stale: the order aged out WHILE waiting for the head
+        self.processed_detect_to_start_ms: List[float] = []  # detected_at -> start, only the orders that were actually processed
+        self.superseded_per_pick: List[float] = []  # newest policy: rows skipped as superseded each time an order is picked
 
 
 # ---------------------------------------------------------------------------
@@ -509,6 +551,7 @@ class LiveRunner:
         send_transport: Any = None,
         clock: Any = None,
         tailer: Optional[OrderTailer] = None,
+        fast_transport: Any = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
@@ -523,6 +566,10 @@ class LiveRunner:
         self._started_mono = self.clock.monotonic()
         self.startup_checks: List[Dict[str, Any]] = []
         self._seen_ids: set = set()
+        self._head_wait_expired = False
+        self._max_head = 0
+        self._in_submit = False
+        self._redact_secrets: List[str] = []  # fast endpoint URL + its key: scrubbed from every file the runner writes
         self._nonce: Optional[int] = None
         self._gas_price_cache: Optional[Tuple[float, int]] = None
         self._tax_cache: Optional[Dict[str, Any]] = None
@@ -590,10 +637,19 @@ class LiveRunner:
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
 
         # transports: ONE budget for everything that reads
-        if read_transport is None:
-            read_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         ls.validate_endpoint(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS, "read rpc")
-        self.budget = BudgetedTransport(read_transport, cfg.max_rpc_calls)
+        # R20-LIVE-SPEED: with the optional fast read endpoint (default OFF) EVERY read of the runner and of the submitter
+        # (same budgeted transport) goes there instead of the public RPC; there is no fallback to the public RPC.
+        self.fast_limiter: Optional[fast_read.RateLimitedTransport] = None
+        self.fast_display: Optional[str] = None
+        self.fast_host: Optional[str] = None
+        channel = "public"
+        if cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
+            read_transport = self._setup_fast_read(fast_transport)
+            channel = fast_read.FAST_CHANNEL
+        elif read_transport is None:
+            read_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+        self.budget = BudgetedTransport(read_transport, cfg.max_rpc_calls, channel=channel)
         self.chain = ChainReader(ls.Reader(self.budget))
 
         # signer / submitter (not in plain simulate mode)
@@ -607,6 +663,31 @@ class LiveRunner:
         self._events_path = self.out_dir / "runner_events.jsonl"
 
     # ---- construction helpers ----
+    def _setup_fast_read(self, fast_transport: Any) -> Any:
+        """-> the rate-limited fast transport that becomes the ONE read transport. The URL exists only inside this
+        function and the transport object (`_secret_url`); `fast_transport` (tests) replaces the HTTP part, the URL is
+        validated either way."""
+        cfg = self.cfg
+        try:
+            url = fast_read.load_fast_url(cfg.fast_read_secrets_file, cfg.fast_read_endpoint_env, self._env)
+            secret, self.fast_host, self.fast_display = fast_read.validate_fast_endpoint(url, cfg.fast_read_host)
+            self._redact_secrets = [x for x in (url, secret, urlparse(secret).path.strip("/")) if len(x) >= 8]
+            inner = fast_transport if fast_transport is not None else fast_read.FastHttpTransport(url, cfg.fast_read_host)
+        except fast_read.FastEndpointError as exc:  # never carries the URL
+            raise ConfigError(f"fast read endpoint: {exc}") from None
+        finally:
+            url = ""  # noqa: F841 -- the secret is not kept in a local either
+        self.fast_limiter = fast_read.RateLimitedTransport(inner, cfg.fast_read_max_rps, self.clock)
+        return self.fast_limiter
+
+    def _head(self) -> int:
+        """The head every freshness-critical decision uses: the HIGHEST head ever seen (a load-balanced endpoint may answer
+        a lower block than the previous read; the chain never goes backwards, so the max is the true lower bound)."""
+        h = self.chain.block_number()
+        if h > self._max_head:
+            self._max_head = h
+        return self._max_head
+
     def _load_pins(self) -> BuildPins:
         try:
             return load_build_pins(self.cfg.build_dir)
@@ -815,8 +896,16 @@ class LiveRunner:
         return self._tax_cache
 
     # ---- events / journal ----
+    def _scrub(self, text: str) -> str:
+        """Defence in depth for the fast endpoint's key: whatever text reaches a file (an exception message from some
+        library layer, say) never carries the URL or its key -- every occurrence becomes REDACTED."""
+        for sec in self._redact_secrets:
+            if sec in text:
+                text = text.replace(sec, fast_read.REDACTED)
+        return text
+
     def _append(self, path: Path, rec: Dict[str, Any]) -> None:
-        line = json.dumps(rec, sort_keys=True, default=str) + "\n"
+        line = self._scrub(json.dumps(rec, sort_keys=True, default=str)) + "\n"
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
             os.write(fd, line.encode())
@@ -1022,11 +1111,14 @@ class LiveRunner:
         n = CALLS_PER_ORDER[self.cfg.mode] + (1 if self.cfg.also_latest else 0)
         return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
 
-    def _await_head(self, quote_block: Optional[int], head: int) -> Tuple[int, float, bool]:
+    def _await_head(self, quote_block: Optional[int], head: int, expires_epoch: Optional[float] = None) -> Tuple[int, float, bool]:
         """P0-a: the simulation (and a live send) must see the swap that created the gap, i.e. the public RPC head
         must have reached the quote block N. Polls eth_blockNumber every `head_poll_ms` for at most
         `max_head_wait_ms`; never past what the RPC budget still has to cover for the rest of the order.
+        `expires_epoch` (R20-LIVE-SPEED): the wall-clock time after which the order is too old (detected_at +
+        --max-order-age-ms); the wait is abandoned the moment it passes (`self._head_wait_expired` is set).
         Returns (head, waited_ms, reached)."""
+        self._head_wait_expired = False
         if quote_block is None or head >= quote_block:
             return head, 0.0, True
         t0 = self.clock.monotonic()
@@ -1037,9 +1129,12 @@ class LiveRunner:
             waited = self.clock.monotonic() - t0
             if limit_s - waited < 1e-6 or self.budget.remaining - 1 < keep:  # (epsilon: float clocks never hit the limit exactly)
                 break
+            if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                self._head_wait_expired = True  # too old to be worth a single further RPC
+                break
             self.clock.sleep(min(poll_s, limit_s - waited))
             try:
-                head = self.chain.block_number()
+                head = self._head()
             except ls.RpcError:
                 self.m.rpc_errors += 1
                 break
@@ -1047,8 +1142,70 @@ class LiveRunner:
                 return head, (self.clock.monotonic() - t0) * 1000.0, True
         return head, (self.clock.monotonic() - t0) * 1000.0, False
 
+    # ---- queue policy ----
+    def _order_ts(self, order: Mapping[str, Any]) -> Optional[float]:
+        """The order's detection timestamp (epoch s, --age-field, falling back to `detected_at` for the default field);
+        None when missing / garbled (such an order is dropped as freshness_age_unknown, fail closed)."""
+        raw_ts = order.get(self.cfg.age_field)
+        if raw_ts is None and self.cfg.age_field == "detected_at_utc":
+            raw_ts = order.get("detected_at")
+        if isinstance(raw_ts, bool) or not isinstance(raw_ts, (int, float)) or not (raw_ts > 0):
+            return None
+        return float(raw_ts)
+
+    def _pick_orders(self, recs: List[Dict[str, Any]]) -> List[Tuple[Dict[str, Any], int]]:
+        """Orders to process out of ONE poll batch (everything appended since the previous poll), as (order, backlog).
+        fifo: all of them in arrival order, `backlog` = rows still waiting behind. newest: the order with the newest
+        timestamp (ties: the later line) is the ONLY one worked on; every other timestamped order of the batch is
+        skipped_superseded WITHOUT any RPC. Rows without a usable timestamp are not 'processable': they are passed on
+        (process_order drops them as freshness_age_unknown, no RPC) and are never counted as superseded."""
+        if self.cfg.queue_policy == "fifo":
+            return [(rec, len(recs) - pos - 1) for pos, rec in enumerate(recs)]
+        stamped = [(self._order_ts(rec), pos) for pos, rec in enumerate(recs)]
+        valid = [(ts, pos) for ts, pos in stamped if ts is not None]
+        out: List[Tuple[Dict[str, Any], int]] = [(recs[pos], 0) for ts, pos in stamped if ts is None]
+        if not valid:
+            return out
+        _best_ts, best_pos = max(valid)  # newest timestamp; equal timestamps -> the later line
+        winner = recs[best_pos]
+        winner_id = order_id_for(winner)
+        superseded = 0
+        for ts, pos in valid:
+            if pos == best_pos:
+                continue
+            loser = recs[pos]
+            oid = order_id_for(loser)
+            self.m.orders_seen += 1
+            self.m.skipped_superseded += 1
+            superseded += 1
+            self._seen_ids.add(oid)
+            self._journal(oid, "skipped_superseded", superseded_by=winner_id)
+        self.m.superseded_per_pick.append(float(superseded))
+        out.append((winner, 0))
+        return out
+
     # ---- one order ----
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
+        """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT while the order is
+        being evaluated: a call that is rate limited / backed off skips the whole order (skipped_fast_rate_limited, no
+        fallback to the public RPC). From the submit step on it is patient again (see _process_order)."""
+        lim = self.fast_limiter
+        if lim is None:
+            return self._process_order(order, observed_mono, backlog)
+        lim.patient = False
+        self._in_submit = False
+        try:
+            self._process_order(order, observed_mono, backlog)
+        except fast_read.FastRateLimited:
+            if self._in_submit:
+                raise  # a send may be half done: never "skip" it -- the run() handler stops fail-closed
+            self.m.skipped_fast_rate_limited += 1
+            self._journal(order_id_for(order), "skipped_fast_rate_limited")
+        finally:
+            lim.patient = True
+            self._in_submit = False
+
+    def _process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         m = self.m
         cfg = self.cfg
         m.orders_seen += 1
@@ -1060,10 +1217,8 @@ class LiveRunner:
         self._seen_ids.add(oid)
 
         # 1. freshness (fail closed on a missing/garbled timestamp)
-        raw_ts = order.get(cfg.age_field)
-        if raw_ts is None and cfg.age_field == "detected_at_utc":
-            raw_ts = order.get("detected_at")
-        if isinstance(raw_ts, bool) or not isinstance(raw_ts, (int, float)) or not (raw_ts > 0):
+        raw_ts = self._order_ts(order)
+        if raw_ts is None:
             m.dropped_age_unknown += 1
             self._journal(oid, "dropped_age_unknown")
             return
@@ -1098,10 +1253,11 @@ class LiveRunner:
             self._fault("in_flight_unresolved")
             return
         m.orders_processed += 1
+        m.processed_detect_to_start_ms.append(age_ms)
 
         # 2. chain inputs
         try:
-            head = self.chain.block_number()
+            head = self._head()
             gas_price = self._gas_price()
         except ls.RpcError as exc:
             m.rpc_errors += 1
@@ -1143,9 +1299,17 @@ class LiveRunner:
         assert plan is not None
 
         # 3b. the public RPC head must have reached N before anything is simulated (or sent)
-        head, wait_ms, reached = self._await_head(quote_block, head)
+        head, wait_ms, reached = self._await_head(quote_block, head, float(raw_ts) + cfg.max_order_age_ms / 1000.0)
         if quote_block is not None:
             m.head_wait_ms.append(wait_ms)
+        if not reached and self._head_wait_expired:
+            # R20-LIVE-SPEED: aged out while waiting for the head -> drop at once (same class as freshness_stale)
+            age_now = (self.clock.utc_epoch() - float(raw_ts)) * 1000.0
+            m.stale_age_ms.append(age_now)
+            m.dropped_stale += 1
+            m.dropped_stale_head_wait += 1
+            self._journal(oid, "dropped_stale", age_ms=round(age_now, 1), stage="head_wait")
+            return
         if not reached:
             m.skipped_head_lag += 1
             self._journal(oid, "skipped_head_lag", quote_block=quote_block, head=head, head_first=head_first,
@@ -1242,7 +1406,7 @@ class LiveRunner:
             # 1. the head right now (a load-balanced RPC may answer older than before); it only moves forward, so a
             #    head still below N is skipped, not waited for (the wait already happened, and the deadline is ticking)
             try:
-                h2 = self.chain.block_number()
+                h2 = self._head()
             except ls.RpcError as exc:
                 m.rpc_errors += 1
                 m.rej_other["rpc_error_inputs"] += 1
@@ -1273,7 +1437,7 @@ class LiveRunner:
             # 4. window margin at signing time: enough blocks and seconds left for the tx to land (the head is read
             #    once more, as late as possible: the gate call above took time)
             try:
-                send_head = max(send_head, self.chain.block_number())
+                send_head = max(send_head, self._head())
             except ls.RpcError as exc:
                 m.rpc_errors += 1
                 m.rej_other["rpc_error_inputs"] += 1
@@ -1289,16 +1453,31 @@ class LiveRunner:
                               min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
                 return
         m.would_send += 1
+        self._in_submit = True  # from here a rate-limited read must not abandon the order: the limiter turns patient
+        if self.fast_limiter is not None:
+            self.fast_limiter.patient = True
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
 
     # ---- simulation ----
+    def _at_block(self, fn: Any, block: str) -> Any:
+        """Run a state read pinned to the explicit block `block`. A load-balanced endpoint may not have block N yet
+        ("header not found"): retry ONCE after one head-poll interval (R20-LIVE-SPEED). `latest` is never retried."""
+        try:
+            return fn()
+        except ls.RpcError as ex:
+            if block == "latest" or getattr(ex, "kind", "rpc") != "rpc" or "header not found" not in str(ex).lower():
+                raise
+            self.m.header_not_found_retries += 1
+            self.clock.sleep(self.cfg.head_poll_ms / 1000.0)
+            return fn()
+
     def _simulate(self, calldata: str, block: str = "latest", *, estimate: bool = True) -> SimOutcome:
         """eth_call (+ eth_estimateGas when `estimate`) at the explicit block tag `block` -- the caller passes hex(N)
         for the quote block; `latest` only for the informational "alive now?" call."""
         tx = {"from": self.sim_from, "to": self.sim_to, "data": calldata, "gas": ARB_EXEC_GAS_HEX}
         t0 = self.clock.monotonic()
         try:
-            self.chain.call(tx, block, self.sim_override)
+            self._at_block(lambda: self.chain.call(tx, block, self.sim_override), block)
         except ls.RpcError as ex:
             cls, reason = classify_sim_error(ex)
             if cls == RPC_ERROR:
@@ -1310,9 +1489,9 @@ class LiveRunner:
             return out
         t1 = self.clock.monotonic()
         try:
-            out.gas_estimate = self.chain.estimate_gas(
+            out.gas_estimate = self._at_block(lambda: self.chain.estimate_gas(
                 {"from": self.sim_from, "to": self.sim_to, "data": calldata}, block, self.sim_override
-            )
+            ), block)
         except ls.RpcError as ex:
             out.gas_estimate_error = f"{getattr(ex, 'kind', 'rpc')}: {ex}"[:200]
         out.estimate_ms = (self.clock.monotonic() - t1) * 1000.0
@@ -1509,6 +1688,8 @@ class LiveRunner:
                 "skipped_head_lag": m.skipped_head_lag,
                 "skipped_dead_at_latest": m.skipped_dead_at_latest,
                 "skipped_window_margin": m.skipped_window_margin,
+                "skipped_superseded": m.skipped_superseded,
+                "skipped_fast_rate_limited": m.skipped_fast_rate_limited,
             },
             "window_margin": {
                 # measured at signing time in dry_sign / refuse / live: what maxBlock / deadline really leave
@@ -1535,12 +1716,18 @@ class LiveRunner:
                 "observe_to_start_ms": _dist(m.observe_to_start_ms),
                 "dropped_stale": m.dropped_stale,
                 "dropped_stale_age_ms": _dist(m.stale_age_ms),
+                # R20-LIVE-SPEED
+                "queue_policy": self.cfg.queue_policy,
+                "skipped_superseded": m.skipped_superseded,
+                "superseded_per_pick": _dist(m.superseded_per_pick),
+                "dropped_stale_in_head_wait": m.dropped_stale_head_wait,
+                "processed_detect_to_start_ms": _dist(m.processed_detect_to_start_ms),  # age at the start of the orders that were really worked on
             },
             "plan_params": {
                 "slack_blocks": self.plan_cfg.slack_blocks, "slack_seconds": self.plan_cfg.slack_seconds,
                 "gas_limit_est": self.plan_cfg.gas_limit_est, "gas_limit_multiplier": self.cfg.gas_limit_multiplier,
                 "max_head_wait_ms": self.cfg.max_head_wait_ms, "head_poll_ms": self.cfg.head_poll_ms,
-                "also_latest": self.cfg.also_latest, "max_spend_wei": self.cfg.max_spend_wei,
+                "also_latest": self.cfg.also_latest, "queue_policy": self.cfg.queue_policy, "max_spend_wei": self.cfg.max_spend_wei,
                 "max_clock_behind_s": self.cfg.max_clock_behind_s, "max_clock_ahead_s": self.cfg.max_clock_ahead_s,
             },
             "gas_estimate": _dist(m.gas_estimates),
@@ -1552,6 +1739,24 @@ class LiveRunner:
                 "max_calls": self.budget.max_calls, "used": self.budget.calls, "refused_after_cap": self.budget.refused,
                 "by_method": dict(self.budget.by_method),
             },
+            "fast_read": {
+                # OFF by default. The URL carries the API key: only host + REDACTED are ever shown. With it on, EVERY read
+                # (runner + submitter) goes there (rpc.used counts them; Chainstack bills RU per call); never the public RPC.
+                "enabled": self.fast_limiter is not None,
+                "endpoint": self.fast_display,
+                "source": ("secrets_file" if self.cfg.fast_read_secrets_file is not None else
+                           ("env_var:" + str(self.cfg.fast_read_endpoint_env) if self.cfg.fast_read_endpoint_env else None)),
+                "max_rps": self.cfg.fast_read_max_rps if self.fast_limiter is not None else None,
+                "calls": self.budget.calls if self.fast_limiter is not None else 0,
+                "http_requests": self.fast_limiter.http_requests if self.fast_limiter is not None else 0,
+                "http_429": self.fast_limiter.http_429 if self.fast_limiter is not None else 0,
+                "slot_waits": self.fast_limiter.slot_waits if self.fast_limiter is not None else 0,
+                "refused_rate_limited": self.fast_limiter.refused if self.fast_limiter is not None else 0,
+                "skipped_fast_rate_limited": m.skipped_fast_rate_limited,
+                "header_not_found_retries": m.header_not_found_retries,
+                "max_head_seen": self._max_head,
+            },
+            "rpc_channel": self.budget.channel,
             "rpc_errors": m.rpc_errors,
             "bad_order_lines": self.tailer.bad_lines,
             "unresolved_orders": list(self.unresolved),
@@ -1566,7 +1771,7 @@ class LiveRunner:
         }
 
     def write_summary(self) -> None:
-        text = json.dumps(self.summary(), indent=2, sort_keys=True, default=str)
+        text = self._scrub(json.dumps(self.summary(), indent=2, sort_keys=True, default=str))
         ls._write_private_file(str(self.out_dir / "runner_summary.json.tmp"), text, exclusive=False)
         os.replace(self.out_dir / "runner_summary.json.tmp", self.out_dir / "runner_summary.json")
 
@@ -1579,6 +1784,11 @@ class LiveRunner:
                 self.exit_code = EXIT_STARTUP
                 self.stop_reason = f"startup_check_failed: {exc}"
                 self._event("startup_failed", error=str(exc)[:300])
+                return self.exit_code
+            except fast_read.FastRateLimited:
+                self.exit_code = EXIT_STARTUP
+                self.stop_reason = "startup_check_failed: fast read endpoint rate limited (HTTP 429 back-off exhausted)"
+                self._event("startup_failed", error=self.stop_reason)
                 return self.exit_code
             self._event("started", mode=self.cfg.mode, orders_file=str(self.cfg.orders_path))
             while not self._stop:
@@ -1593,11 +1803,17 @@ class LiveRunner:
                     self.clock.sleep(self.cfg.poll_interval_s)
                     continue
                 observed = self.clock.monotonic()
-                for pos, rec in enumerate(recs):
+                try:
+                    picked = self._pick_orders(recs)
+                except Exception as exc:  # noqa: BLE001 -- fail closed, like a failure inside process_order
+                    self._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
+                    self._fault(f"internal_error:{type(exc).__name__}")
+                    break
+                for rec, backlog in picked:
                     if self._stop:
                         break
                     try:
-                        self.process_order(rec, observed, backlog=len(recs) - pos - 1)
+                        self.process_order(rec, observed, backlog=backlog)
                     except Exception as exc:  # noqa: BLE001 -- fail closed: stop on ANY unexpected error
                         self._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
                         self._fault(f"internal_error:{type(exc).__name__}")
@@ -1671,6 +1887,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--also-latest", action=argparse.BooleanOptionalAction, default=True,
                    help="also simulate on `latest` (sim_at_latest: is the opportunity still alive now?); --no-also-latest to skip")
     p.add_argument("--eth-usd-drift-max", type=float, default=DEFAULT_ETH_USD_DRIFT_MAX)
+    p.add_argument("--queue-policy", choices=QUEUE_POLICIES, default=DEFAULT_QUEUE_POLICY,
+                   help="newest (default): per poll batch only the newest order is worked on, the rest is skipped_superseded without any RPC; "
+                        "fifo: every order in arrival order (old behaviour)")
+    p.add_argument("--fast-read-secrets-file", type=Path, default=None, metavar="PATH",
+                   help="OFF by default. Dotenv file (same format as the shadow's --secrets-file) whose RH_SHADOW_RPC_HTTP_URL is a Chainstack URL "
+                        "(it contains an API key: the URL is never passed on the command line). When set, EVERY read of the runner and the submitter "
+                        "goes to that endpoint instead of the public RPC (no fallback). The send endpoint stays the sequencer. "
+                        "SAFETY REVIEW REQUIRED before use (RUNBOOK)")
+    p.add_argument("--fast-read-endpoint-env", default=None, metavar="ENV_VAR_NAME",
+                   help="alternative to --fast-read-secrets-file: the NAME of an environment variable holding the URL")
+    p.add_argument("--fast-read-host", default=None, metavar="HOST",
+                   help="optional: the loaded fast URL's host must EQUAL this (it must end with a Chainstack domain either way)")
+    p.add_argument("--fast-read-max-rps", type=float, default=fast_read.DEFAULT_MAX_RPS,
+                   help="process-local rate limit on the fast endpoint (default 6; the account is shared with the shadow, free tier ~25 RPS)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
     return p
@@ -1691,7 +1921,9 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         max_clock_behind_s=args.max_clock_behind_s, max_clock_ahead_s=args.max_clock_ahead_s,
         first_run_marker_dir=args.first_run_marker_dir, min_block_margin=args.min_block_margin, min_deadline_margin_s=args.min_deadline_margin_s,
         max_head_wait_ms=args.max_head_wait_ms, head_poll_ms=args.head_poll_ms, also_latest=args.also_latest,
-        eth_usd_drift_max=args.eth_usd_drift_max,
+        eth_usd_drift_max=args.eth_usd_drift_max, queue_policy=args.queue_policy,
+        fast_read_secrets_file=args.fast_read_secrets_file, fast_read_endpoint_env=args.fast_read_endpoint_env,
+        fast_read_host=args.fast_read_host, fast_read_max_rps=args.fast_read_max_rps,
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
     )

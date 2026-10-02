@@ -133,7 +133,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "        projected_daily_gas = self.state.daily_gas_wei_used + self.state.daily_gas_wei_reserved + gas_wei_estimate",
      "governor: an order's own pre-reservation is double counted in the daily gas cap"),
     # ---- R2 diagnosis fixes ----
-    ("H01", RUN, "            self.chain.call(tx, block, self.sim_override)", '            self.chain.call(tx, "latest", self.sim_override)',
+    ("H01", RUN, "            self._at_block(lambda: self.chain.call(tx, block, self.sim_override), block)", '            self._at_block(lambda: self.chain.call(tx, "latest", self.sim_override), block)',
      "runner: eth_call falls back to `latest` instead of the quote block"),
     ("H02", RUN, '{"from": self.sim_from, "to": self.sim_to, "data": calldata}, block, self.sim_override', '{"from": self.sim_from, "to": self.sim_to, "data": calldata}, "latest", self.sim_override',
      "runner: eth_estimateGas falls back to `latest`"),
@@ -174,7 +174,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("L06", RUN, 'CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 7, "refuse": 9, "live": 10}', 'CALLS_PER_ORDER = {"simulate": 4, "dry_sign": 4, "refuse": 7, "live": 8}',
      "runner: the gate's two calls are not in CALLS_PER_ORDER"),
     ("L07", RUN, "            send_head = max(head, h2)\n", "            send_head = head\n", "runner: the fresher pre-send head is not used as current_block"),
-    ("Q01", RUN, "self.process_order(rec, observed, backlog=len(recs) - pos - 1)", "self.process_order(rec, observed)", "runner: queue backlog rows are not passed to process_order"),
+    ("Q01", RUN, "self.process_order(rec, observed, backlog=backlog)", "self.process_order(rec, observed)", "runner: queue backlog rows are not passed to process_order"),
     ("Q02", RUN, "            m.stale_age_ms.append(age_ms)\n", "            pass\n", "runner: the age of stale-dropped orders is not recorded"),
     ("Q03", RUN, "        m.detect_to_start_ms.append(age_ms)\n", "        pass\n", "runner: detect-to-start delay is not recorded"),
     ("Q04", RUN, "        m.observe_to_start_ms.append((self.clock.monotonic() - observed) * 1000.0)\n", "        pass\n", "runner: observe-to-start delay is not recorded"),

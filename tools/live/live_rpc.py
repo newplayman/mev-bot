@@ -3,7 +3,8 @@
 tools/live/live_rpc.py -- R20-LIVE-RUN: read-path helpers shared by live_runner / deploy_executor / executor_admin.
 
 Everything here rides on `live_submitter.Reader` (read-method allow-list) over an `HttpTransport` whose host is
-allow-listed (the RH public RPC; never a Chainstack URL). `BudgetedTransport` wraps ANY transport with a hard
+allow-listed (the RH public RPC) -- or, only when the operator enabled it (R20-LIVE-SPEED, tools/live/fast_read.py),
+over the fast read endpoint (a Chainstack URL read from a secrets file / env var, never from the command line). `BudgetedTransport` wraps ANY transport with a hard
 call cap: eth_call / eth_estimateGas count against the RU budget exactly like every other read, and once the cap
 is reached the transport answers with a transport error WITHOUT touching the network (it never exceeds the cap).
 
@@ -47,10 +48,11 @@ if selector("owner()") != OWNER_SELECTOR or selector("paused()") != PAUSED_SELEC
 class BudgetedTransport:
     """Counts every post(); refuses (without calling the inner transport) once `max_calls` is reached."""
 
-    def __init__(self, inner: Any, max_calls: int) -> None:
+    def __init__(self, inner: Any, max_calls: int, channel: str = "public") -> None:
         if type(max_calls) is not int or max_calls < 0:
             raise ValueError("max_calls must be a non-negative int")
         self.inner = inner
+        self.channel = channel  # which endpoint `inner` is: "public" (RH public RPC) or "fast" (the optional low-latency read endpoint)
         self.max_calls = max_calls
         self.calls = 0
         self.refused = 0

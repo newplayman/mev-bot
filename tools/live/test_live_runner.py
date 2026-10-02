@@ -1306,18 +1306,31 @@ def test_real_measured_gas_fits_the_700k_assumption_and_anything_above_it_is_ref
             assert signed and json.loads(signed[0].read_text())["gas_limit"] == math.ceil(est * r.cfg.gas_limit_multiplier)
 
 
+def regressing_head(r, *vals):
+    """Replace the runner's head source by a scripted one (the last value repeats). Returns the list of calls made.
+    (R20-LIVE-SPEED: the runner's `_head()` never goes backwards on a lower ENDPOINT answer -- that is what the
+    max-head tests cover; this helper exercises the pre-send re-check on its own.)"""
+    seq, calls = list(vals), []
+
+    def _head():
+        calls.append(1)
+        return seq.pop(0) if len(seq) > 1 else seq[0]
+
+    r._head = _head
+    return calls
+
+
 def test_live_rechecks_the_head_right_before_the_send_and_does_not_wait_again(env):
     # the public RPC answers with an OLDER head right before the send: skipped at once (no second head wait), nothing reserved
     node = FakeNode(estimate=600_000)
     r, node, send = live(env, node, max_head_wait_ms=300.0)
     r.startup()
-    node.block_seq = [L2_HEAD, L2_HEAD - 3]  # 1st read ok (N = L2_HEAD), the pre-send read regresses and stays there
-    before = node.methods().count("eth_blockNumber")
+    head_calls = regressing_head(r, L2_HEAD, L2_HEAD - 3)  # 1st read ok (N = L2_HEAD), the pre-send read regresses and stays there
     t0 = env.clock.monotonic()
     r.process_order(lag_order(n=L2_HEAD))
     assert r.m.skipped_head_lag == 1 and send.payloads == [] and r.governor.state.pending_orders == {}
     assert r.ledger.in_flight() == [] and r.m.sent == 0
-    assert node.methods().count("eth_blockNumber") - before == 2  # first read + the pre-send read: NO polling
+    assert len(head_calls) == 2  # first read + the pre-send read: NO polling
     assert env.clock.monotonic() == t0  # and no sleeping
     j = read_jsonl(r.out_dir / "runner_orders.jsonl")[-1]
     assert j["outcome"] == "skipped_head_lag" and j["stage"] == "before_send" and j["wait_ms"] == 0.0
@@ -1429,7 +1442,7 @@ def test_latest_gate_fails_closed_on_an_rpc_error_and_on_a_lagging_head(env):
     node2 = FakeNode()
     r2 = env.runner("dry_sign", node2, send=FakeSend(), out_dir=env.tmp / "o2", max_head_wait_ms=150.0)
     r2.startup()
-    node2.block_seq = [L2_HEAD, L2_HEAD - 4]
+    regressing_head(r2, L2_HEAD, L2_HEAD - 4)
     r2.process_order(lag_order(n=L2_HEAD))
     assert r2.m.skipped_head_lag == 1 and r2.m.signed == 0 and r2.m.skipped_dead_at_latest == 0
     assert [c["params"][1] for c in node2.calls if c["method"] == "eth_call"] == [hex(L2_HEAD), "latest"]
@@ -1514,19 +1527,20 @@ def test_the_fresher_pre_send_head_is_what_the_signer_gets_as_current_block(env)
 # ---------------------------------------------------------------------------
 def test_queue_backlog_metrics_show_a_burst_piling_up_behind_the_head_wait(env):
     node = FakeNode()
-    node.block_seq = [L2_HEAD]  # the head never reaches N: every order that STARTS burns the whole head wait
-    r = env.runner("simulate", node, max_head_wait_ms=400.0, max_order_age_ms=450.0, max_runtime_s=3.0)
+    node.block_seq = [L2_HEAD]  # the head never reaches N: the order that STARTS burns its head wait (fifo = the legacy strict order)
+    r = env.runner("simulate", node, max_head_wait_ms=400.0, max_order_age_ms=450.0, max_runtime_s=3.0, queue_policy="fifo")
     env.write_orders(*(lag_order(idx=i, age_s=0.1) for i in (1, 2, 3)))  # one burst, one poll batch
     assert r.run() == lr.EXIT_OK
-    assert r.m.skipped_head_lag == 1 and r.m.dropped_stale == 2  # #1 waited and was skipped; #2, #3 aged out behind it
+    # R20-LIVE-SPEED: #1 ages out WHILE it waits for the head (abandoned at 375 ms, not after the full 400 ms); #2, #3 are stale on start
+    assert r.m.skipped_head_lag == 0 and r.m.dropped_stale == 3 and r.m.dropped_stale_head_wait == 1
     s = summary(r)["queue_backlog"]
     assert s["backlog_rows"] == {"n": 3, "min": 0.0, "p50": 1.0, "p90": 2.0, "max": 2.0}  # 2, 1, 0 rows behind
     assert s["detect_to_start_ms"]["n"] == 3 and s["detect_to_start_ms"]["min"] == pytest.approx(100.0, abs=1e-3)
-    assert s["detect_to_start_ms"]["max"] == pytest.approx(500.0, abs=1e-3)  # the last order starts 0.4 s after the first
-    assert s["observe_to_start_ms"]["min"] == 0.0 and s["observe_to_start_ms"]["max"] == pytest.approx(400.0, abs=1e-3)
-    assert s["dropped_stale"] == 2 and s["dropped_stale_age_ms"]["n"] == 2
-    assert s["dropped_stale_age_ms"]["min"] == pytest.approx(500.0, abs=1e-3)
-    assert summary(r)["rejections"]["freshness_stale"] == 2
+    assert s["detect_to_start_ms"]["max"] == pytest.approx(475.0, abs=1e-3)  # #2/#3 start 0.375 s after #1
+    assert s["observe_to_start_ms"]["min"] == 0.0 and s["observe_to_start_ms"]["max"] == pytest.approx(375.0, abs=1e-3)
+    assert s["dropped_stale"] == 3 and s["dropped_stale_age_ms"]["n"] == 3
+    assert s["dropped_stale_age_ms"]["min"] == pytest.approx(475.0, abs=1e-3)
+    assert summary(r)["rejections"]["freshness_stale"] == 3
 
 
 def test_queue_backlog_is_empty_but_present_when_nothing_was_processed(env):

@@ -284,6 +284,7 @@ class Env:
             mode=mode, orders_path=self.orders, out_dir=self.out, tax_cache_path=self.tax, limits_file=self.limits,
             stage="canary" if mode == "live" else "window", eth_usd=ETH_USD, kill_file=str(self.kill_file),
             poll_interval_s=0.001, max_runtime_s=5.0,
+            queue_policy="fifo",  # the legacy tests were written for strict arrival order; test_live_runner_speed.py covers `newest`
         )
         if mode in ("dry_sign", "refuse", "live"):
             base.update(key_file=self.key, pool_whitelist_path=self.pools)
@@ -319,6 +320,8 @@ class Env:
     def runner(self, mode: str = "simulate", node: Optional[FakeNode] = None, send: Any = None, **over: Any) -> "LiveRunner":
         from tools.live.build_pins import load_build_pins
 
+        fast_transport = over.pop("fast_transport", None)  # R20-LIVE-SPEED: replaces the HTTP part of the fast read endpoint
+
         if mode == "live":
             assert self.mp is not None, "live tests need Env(..., mp=monkeypatch)"
             self.set_live_env(over.pop("env", None))
@@ -340,7 +343,7 @@ class Env:
             node.executor = cfg.executor_address
             node.runtime_code = load_build_pins().runtime
             node.owner = self.signer_address
-        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock)
+        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock, fast_transport=fast_transport)
         r.node = node  # type: ignore[attr-defined]
         return r
 
