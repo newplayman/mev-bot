@@ -261,6 +261,12 @@ python3 -m tools.live.live_runner --mode live --orders-file $S5_DIR/shadow_order
 
 当连续失败达到限额（如 3 次）触发 `max_consecutive_failures` 熔断后，Governor 会拒绝后续一切订单。经人工排查确认安全后，**由用户本人在 Ohio 现场执行复位工具**。
 
+### 前提与操作顺序
+
+1. **先 SIGTERM 停机**：先 SIGTERM 停掉所有 runner/engine，复位期间不要启动任何 runner。
+2. **代码目录与分支部署**：命令必须在部署的代码目录下执行。如何部署本分支：在部署机代码目录下执行 `git fetch origin && git checkout r20/governor-admin`（或 `git pull origin r20/governor-admin`）。
+3. **复位后重启**：复位后用同一个 `$STATE`、不带 `--first-run` 重启。
+
 ### 命令模板
 
 1. **查看 Governor 当前状态及最近 5 条审计记录（只读，不修改任何文件）**：
@@ -272,28 +278,30 @@ python3 -m tools.live.live_runner --mode live --orders-file $S5_DIR/shadow_order
    ```bash
    python3 -m tools.live.governor_admin reset-breaker \
      --state-dir $STATE \
-     --reason "人工排查完成确认无内存泄漏或逻辑异常" \
+     --reason "<你的具体原因，≥8字>" \
      --i-am-the-user-and-approve-reset
    ```
-   若自定义了 kill file 路径，可加 `--kill-file <path>`。
+   若自定义了 kill file 路径，可加 `--kill-file <path>`（默认 `~/rh/secrets/LIVE_STOP`）。
 
 ### 安全条件（任一不满足立刻拒绝）
 
 工具在执行复位前与复位期间执行强安全校验，任一条件不满足即拒绝并打印明确原因：
-1. **排他锁独占**：能以非阻塞方式拿到 `$STATE/submitter_state.json.lock` 的 flock。拿不到说明有 runner 或 engine 正在运行，拒绝。整个复位流程期间持续持有该排他锁。
-2. **提交器无在途与异常**：`$STATE/submitter_state.json` 中 `in_flight` 必须为空，且 `halted` 必须为空。
+1. **排他锁独占**：能以非阻塞方式拿到 `$STATE/submitter_state.json.lock` 的 flock。拿不到说明有 runner 或 engine 正在运行，拒绝。整个复位流程期间持续持有该排他锁。（注：lock 文件在缺失时会被创建，属主 0600，且带 O_NOFOLLOW 保护拒绝软链）。
+2. **提交器无在途与异常**：`$STATE/submitter_state.json` 中 `in_flight` 必须为空（`is not None` 即拒），且 `halted` 必须为空。**说明：in_flight/halted 非空导致拒绝时，应先按 §8 对账，再找主脑处理**。
 3. **Governor 无未决单**：`$STATE/governor/governor_state.json` 中 `pending_orders` 必须为空。
 4. **有效说明**：`--reason` 必须非空且有效长度 ≥ 8 个字符。
 5. **显式确认**：必须显式传入 `--i-am-the-user-and-approve-reset` 确认 flag。
-6. **状态文件完好**：状态文件损坏或缺失时拒绝，且绝不静默新建或重置状态文件。
-7. **kill file 提醒**：若检测到 kill file 存在（默认 `/home/ubuntu/rh/secrets/LIVE_STOP`），输出提醒信息，但不会阻止复位（因为复位本身不发送交易）。
+6. **状态目录与文件安全**：`--state-dir` 必须是绝对路径、非软链、属主为当前用户、权限 0700，且禁止以 root 身份运行（`os.geteuid() == 0` 拒绝）。状态文件损坏或缺失时拒绝，且绝不静默新建或重置状态文件。
+7. **已为 0 无需复位**：若 `consecutive_failures` 已为 0，直接返回"无需复位"（rc=0），不写状态、不写审计。
+8. **kill file 提醒**：若检测到 kill file 存在（默认 `~/rh/secrets/LIVE_STOP`），输出提醒信息，但不会阻止复位（因为复位本身不发送交易）。
 
 ### 复位只清连败计数（核心原则）
 
 - **只把 `consecutive_failures` 清零**：日亏 `daily_loss_usd`、累计亏损 `cumulative_loss_from_baseline_usd`、已执行总单数 `orders_total`、gas 统计 `daily_gas_wei_used` 等其它所有风控与统计字段**一律原样保留**。
-- **原子写回**：采用与 Governor 完全相同的临时文件原子替换 + fsync 刷盘方式更新 `governor_state.json`。
-- **审计留痕**：往 `$STATE/governor/governor_audit.jsonl` 追加一条审计记录（包含前后对比、复位原因、时间戳及 `operator: user-cli`）并执行 fsync。
+- **先审计后写状态**：先追加审计日志（记录 intent，fsync），成功后再原子写回状态；审计失败时不动状态，并给出明确报错（rc≠0），不抛裸回溯。
+- **原子写回**：采用与 Governor 完全相同的临时文件原子替换 + fsync 刷盘方式（`atomic_write_json`）更新 `governor_state.json`。
 - **对比输出**：终端打印复位前后的明确数值对比。
+
 
 ## 7. 每日 withdraw（只能提到 owner，用户本人执行）
 
