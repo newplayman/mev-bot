@@ -51,12 +51,13 @@ import os
 import re
 import signal
 import sys
+import threading
 import time
 from collections import Counter
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -136,6 +137,12 @@ MAX_CLOCK_AHEAD_S = 5.0  # ... a local clock FASTER than the chain by more than 
 DEFAULT_HEAD_POLL_MS = 75.0  # one eth_blockNumber every 50-100 ms while waiting
 LIVE_RECEIPT_CALL_ALLOWANCE = 20
 STABLE_USD = 1.0
+# R20-ENGINE (engine only, default OFF; the two guard-rail changes the user approved on 10/2): the EOA balance cache is refreshed in the
+# background every BALANCE_REFRESH_S and right after every settled receipt; older than BALANCE_MAX_AGE_S (or never read) = unknown.
+BALANCE_REFRESH_S = 10.0
+BALANCE_MAX_AGE_S = 30.0
+BALANCE_CACHE_MAX_RPS = 2.0  # the cache's OWN rate limiter (independent transport)
+ORDER_SOURCES = ("file", "external")
 
 
 class ConfigError(Exception):
@@ -152,7 +159,7 @@ class StartupCheckFailed(Exception):
 @dataclass
 class RunnerConfig:
     mode: str
-    orders_path: Path
+    orders_path: Optional[Path]  # None only with order_source == "external"
     out_dir: Path
     tax_cache_path: Path
     limits_file: Path = DEFAULT_LIMITS_PATH
@@ -202,6 +209,12 @@ class RunnerConfig:
     fast_read_max_rps: float = fast_read.DEFAULT_MAX_RPS
     # R20-LIVE-SPEED (explicitly approved by the user on 10/2): refuse / live only, default OFF. See LiveRunner._fast_tail.
     live_fast_path: bool = False
+    # R20-ENGINE (the in-process engine, tools/live/engine.py). ALL default OFF; with the defaults the runner is byte-for-byte the old one.
+    order_source: str = "file"  # "file": tail orders_path (run()); "external": the caller feeds process_order() and calls finish()
+    head_provider: Optional[Callable[[], Optional[int]]] = field(default=None, repr=False)  # the shadow feed head (a block number) or None
+    balance_cache: bool = False  # user-approved 10/2 (1): EOA balance from a background-refreshed cache, not one RPC per order
+    nonce_local: bool = False  # user-approved 10/2 (2): local nonce; verified against eth_getTransactionCount(latest) after every receipt
+    on_before_send_raw: Optional[Callable[[str, Any], None]] = field(default=None, repr=False)  # timing probe, see LiveSubmitter
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -213,6 +226,16 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.order_source not in ORDER_SOURCES:
+        problems.append(f"order_source must be one of {ORDER_SOURCES}")
+    if cfg.order_source == "file" and cfg.orders_path is None:
+        problems.append("order_source \"file\" needs orders_path")
+    if type(cfg.balance_cache) is not bool or type(cfg.nonce_local) is not bool:
+        problems.append("balance_cache / nonce_local must be bool")
+    elif (cfg.balance_cache or cfg.nonce_local) and cfg.mode not in ("refuse", "live"):
+        problems.append("balance_cache / nonce_local act only in --mode refuse / live")
+    if cfg.head_provider is not None and not callable(cfg.head_provider):
+        problems.append("head_provider must be callable")
     if cfg.mode not in MODES:
         problems.append(f"--mode must be one of {MODES}")
     if cfg.stage is not None and cfg.stage not in STAGES:
@@ -559,6 +582,92 @@ class Metrics:
         self.fp_submitted = 0  # ... that reached the submitter
         self.fp_reads_per_order: List[float] = []  # budgeted reads from processing start to the end of submit() (the send), per fast order
         self.fp_observe_to_sign_ms: List[float] = []
+        # R20-ENGINE (all zero when the engine options are off)
+        self.skipped_balance_stale = 0  # orders that met an unknown (never read / older than BALANCE_MAX_AGE_S) balance cache
+        self.head_provider_used = 0  # head questions answered by the provider (no RPC)
+        self.head_provider_fallbacks = 0  # ... for which the provider gave None / garbage / a block below the one needed -> RPC
+        self.nonce_checks_ok = 0
+        self.nonce_halts = 0
+
+
+class BalanceCache:
+    """R20-ENGINE (user-approved 10/2, change 1): the EOA balance the Governor's floor / baseline-drawdown checks use, cached.
+
+    Refreshed by a background thread every `refresh_interval_s` and synchronously by the runner right after every settled receipt.
+    `get_balance()` is None -- "unknown": the Governor fails closed -- when it was never read or the last SUCCESSFUL read is older than
+    `stale_ttl_s`. A failed read changes NOTHING (value and timestamp stay): it can never re-arm the freshness. It reads through its
+    OWN reader / transport (never the executor's); `_io` serialises the poller thread and the post-receipt refresh on that one transport."""
+
+    def __init__(self, reader: Any, address: str, *, refresh_interval_s: float = BALANCE_REFRESH_S,
+                 stale_ttl_s: float = BALANCE_MAX_AGE_S, clock: Any = None) -> None:
+        self.reader = reader
+        self.address = address
+        self.refresh_interval_s = refresh_interval_s
+        self.stale_ttl_s = stale_ttl_s
+        self.clock = clock or ls.RealClock()
+        self._lock = threading.Lock()  # guards _balance / _stamp / the counters
+        self._io = threading.Lock()  # one read at a time on the cache's own transport
+        self._balance: Optional[int] = None
+        self._stamp: Optional[float] = None  # clock.monotonic() of the last SUCCESSFUL read
+        self.refresh_ok = 0
+        self.refresh_failed = 0
+        self.last_error: Optional[str] = None  # exception class name only (messages may embed a URL)
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def refresh(self) -> Optional[int]:
+        """One read. -> the balance, or None on ANY failure (nothing is updated then)."""
+        with self._io:
+            try:
+                bal = ls._hex_int(self.reader.call("eth_getBalance", [self.address, "latest"]))
+            except Exception as exc:  # noqa: BLE001 -- RpcError, rate limited, a broken transport ...: all mean "no fresh value"
+                with self._lock:
+                    self.refresh_failed += 1
+                    self.last_error = type(exc).__name__
+                return None
+            with self._lock:
+                self._balance, self._stamp = bal, self.clock.monotonic()
+                self.refresh_ok += 1
+            return bal
+
+    def age_s(self) -> Optional[float]:
+        with self._lock:
+            return None if self._stamp is None else self.clock.monotonic() - self._stamp
+
+    def is_stale(self) -> bool:
+        age = self.age_s()
+        return age is None or age > self.stale_ttl_s
+
+    def get_balance(self) -> Optional[int]:
+        with self._lock:
+            if self._stamp is None or self.clock.monotonic() - self._stamp > self.stale_ttl_s:
+                return None
+            return self._balance
+
+    def start(self) -> None:
+        """Background polling (daemon thread). The caller primes the cache first (`refresh()`)."""
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._poll, name="balance-cache", daemon=True)
+            self._thread.start()
+
+    def _poll(self) -> None:
+        while not self._stop.wait(self.refresh_interval_s):
+            self.refresh()
+
+    def close(self) -> None:
+        self._stop.set()
+        t = self._thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout=2.0)
+        close = getattr(self.reader.transport, "close", None)
+        if callable(close):
+            close()
+
+    def stats(self) -> Dict[str, Any]:
+        with self._lock:
+            return {"refresh_ok": self.refresh_ok, "refresh_failed": self.refresh_failed, "last_error": self.last_error,
+                    "age_s": None if self._stamp is None else round(self.clock.monotonic() - self._stamp, 3),
+                    "stale_ttl_s": self.stale_ttl_s, "refresh_interval_s": self.refresh_interval_s}
 
 
 # ---------------------------------------------------------------------------
@@ -601,6 +710,8 @@ class _PreChargeGuard:
                 self.runner._note_head(int(res.body["result"], 16))
             except ValueError:
                 pass
+            if self.runner.cfg.nonce_local:
+                self._recheck_margins()  # R20-ENGINE: no nonce read follows (local nonce): the head read is the last read before the charge
         elif method == "eth_getTransactionCount":
             r = self.runner
             max_block, deadline = self._limits
@@ -610,6 +721,17 @@ class _PreChargeGuard:
                 raise PreChargeSkip({"block_margin": block_margin, "deadline_margin_s": round(deadline_margin, 3),
                                      "min_block_margin": r.cfg.min_block_margin, "min_deadline_margin_s": r.cfg.min_deadline_margin_s})
         return res
+
+    def _recheck_margins(self) -> None:
+        """The block / deadline margin check of the nonce read below, for the local-nonce mode where submit() makes no nonce read:
+        it runs after the head read instead (still strictly before the charge; only signing and the Governor re-evaluation follow)."""
+        assert self._limits is not None
+        r = self.runner
+        blocks_left = self._limits[0] - r._max_head
+        secs_left = self._limits[1] - r.clock.utc_epoch()
+        if blocks_left < r.cfg.min_block_margin or secs_left < r.cfg.min_deadline_margin_s:
+            raise PreChargeSkip({"block_margin": blocks_left, "deadline_margin_s": round(secs_left, 3),
+                                 "min_block_margin": r.cfg.min_block_margin, "min_deadline_margin_s": r.cfg.min_deadline_margin_s})
 
     def close(self) -> None:
         pass
@@ -669,9 +791,11 @@ class LiveRunner:
         clock: Any = None,
         tailer: Optional[OrderTailer] = None,
         fast_transport: Any = None,
+        balance_transport: Any = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
+        self.head_provider = cfg.head_provider  # R20-ENGINE: None => the RPC head only (the old behaviour)
         if cfg.mode == "live" and clock is not None and type(clock) is not ls.RealClock:
             raise ConfigError("--mode live requires the real clock")
         self.clock = clock or ls.RealClock()
@@ -778,7 +902,9 @@ class LiveRunner:
             self._build_signer_and_submitter(send_transport)
         # sender / target used for simulation
         self._setup_sim_target()
-        self.tailer = tailer or OrderTailer(cfg.orders_path)
+        # R20-ENGINE: an external order source has no tailer (the caller feeds process_order(); run() is unavailable)
+        self.tailer: Optional[OrderTailer] = None if cfg.order_source == "external" else (tailer or OrderTailer(cfg.orders_path))  # type: ignore[arg-type]
+        self._balance_cache: Optional[BalanceCache] = self._make_balance_cache(balance_transport) if cfg.balance_cache else None
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
@@ -802,9 +928,53 @@ class LiveRunner:
             inner, cfg.fast_read_max_rps, self.clock, burst=fast_read.FAST_PATH_BURST if self.fast_path else None)
         return self.fast_limiter
 
-    def _head(self) -> int:
+    def _make_balance_cache(self, balance_transport: Any) -> BalanceCache:
+        """R20-ENGINE: the cache reads through its OWN transport instance -- never the executor's (no shared connection, no shared
+        limiter, not counted in the executor's RPC budget; its own call counts are in the summary). With the fast read endpoint the
+        same (re-validated) URL gets a second FastHttpTransport + its own small rate limiter; otherwise the public RPC."""
+        cfg = self.cfg
+        if balance_transport is None:
+            if cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
+                try:
+                    url = fast_read.load_fast_url(cfg.fast_read_secrets_file, cfg.fast_read_endpoint_env, self._env)
+                    inner: Any = fast_read.FastHttpTransport(url, cfg.fast_read_host)
+                except fast_read.FastEndpointError as exc:  # never carries the URL
+                    raise ConfigError(f"fast read endpoint (balance cache): {exc}") from None
+                finally:
+                    url = ""  # noqa: F841
+                balance_transport = fast_read.RateLimitedTransport(inner, BALANCE_CACHE_MAX_RPS, self.clock)
+                balance_transport.patient = False  # a 429 is just a failed read (the cache ages): never a sleeping poller / executor
+            else:
+                balance_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+        assert self.eoa_address is not None  # refuse / live (validate_config) always have the signer
+        return BalanceCache(ls.Reader(balance_transport), self.eoa_address, clock=self.clock)
+
+    def _provider_head(self) -> Optional[int]:
+        """R20-ENGINE: the head provider's answer (noted into the highest head seen), or None -- no provider, it raised, or it gave
+        something that is not a positive int. Never raises: a broken provider just means "ask the RPC"."""
+        if self.head_provider is None:
+            return None
+        try:
+            h = self.head_provider()
+        except Exception:  # noqa: BLE001
+            h = None
+        if isinstance(h, bool) or not isinstance(h, int) or h <= 0:
+            self.m.head_provider_fallbacks += 1
+            return None
+        self._note_head(h)
+        return h
+
+    def _head(self, need: Optional[int] = None) -> int:
         """The head every freshness-critical decision uses: the HIGHEST head ever seen (a load-balanced endpoint may answer
-        a lower block than the previous read; the chain never goes backwards, so the max is the true lower bound)."""
+        a lower block than the previous read; the chain never goes backwards, so the max is the true lower bound).
+        R20-ENGINE: with a head provider (the shadow's sequencer-feed head) it is asked FIRST and no RPC is made, unless it has no
+        answer or its block is below `need` (the block this decision needs the head to have reached): then the RPC decides."""
+        ph = self._provider_head()
+        if ph is not None:
+            if need is None or ph >= need:
+                self.m.head_provider_used += 1
+                return self._max_head
+            self.m.head_provider_fallbacks += 1
         self._note_head(self.chain.block_number())
         return self._max_head
 
@@ -824,6 +994,8 @@ class LiveRunner:
                 raise ConfigError("--eth-usd must be > 0")
             self.eth_usd_source = "cli"
             return float(self.cfg.eth_usd)
+        if self.cfg.orders_path is None:  # R20-ENGINE: an external order source has no orders file to take the price from
+            raise ConfigError("no ETH/USD price: pass --eth-usd (there is no shadow orders file to take it from)")
         v = latest_eth_usd_from_orders(self.cfg.orders_path)
         if v is None:
             raise ConfigError(
@@ -941,6 +1113,7 @@ class LiveRunner:
             kill_file=cfg.kill_file, max_spend_wei=cfg.max_spend_wei, sequencer_url=cfg.sequencer_url,
             read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
+            nonce_source=("local" if cfg.nonce_local else "rpc"), on_before_send_raw=cfg.on_before_send_raw,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -1115,6 +1288,12 @@ class LiveRunner:
             except ls.RpcError as exc:
                 self._check("nonce", False, f"read failed: {exc}")
             self._check("nonce", True, f"pending nonce {self._nonce}")
+        if self._balance_cache is not None:
+            # R20-ENGINE: prime the cache through its own transport (no cache value => no trading), then start the background polling
+            primed = self._balance_cache.refresh()
+            self._check("balance_cache_primed", primed is not None,
+                        f"first read through the cache's own transport {'ok: ' + str(primed) + ' wei' if primed is not None else 'FAILED'}")
+            self._balance_cache.start()
 
     def _check_state_and_stage(self) -> None:
         """live only: the persisted state must be self-consistent, and the stage may only move canary -> window."""
@@ -1230,6 +1409,11 @@ class LiveRunner:
         self._head_wait_expired = False
         if quote_block is None or head >= quote_block:
             return head, 0.0, True
+        if self.head_provider is not None:  # R20-ENGINE: the feed head may have reached N meanwhile: no RPC, no wait
+            ph = self._provider_head()
+            if ph is not None and self._max_head >= quote_block:
+                self.m.head_provider_used += 1
+                return self._max_head, 0.0, True
         t0 = self.clock.monotonic()
         limit_s = self.cfg.max_head_wait_ms / 1000.0
         poll_s = self.cfg.head_poll_ms / 1000.0
@@ -1243,7 +1427,7 @@ class LiveRunner:
                 break
             self.clock.sleep(min(poll_s, limit_s - waited))
             try:
-                head = self._head()
+                head = self._head(need=quote_block)
             except ls.RpcError:
                 self.m.rpc_errors += 1
                 break
@@ -1388,7 +1572,7 @@ class LiveRunner:
                 qb0 = quote_block_of(order)
                 head = self._max_head
                 if head <= 0 or (qb0 is not None and head < qb0):
-                    head = self._head()
+                    head = self._head(need=qb0)
             else:
                 head = self._head()
             gas_price = self._gas_price()
@@ -1474,16 +1658,9 @@ class LiveRunner:
             target_block=int(plan.max_block_number),
         )
         equity = None
-        bal = getattr(self, "_eoa_balance", None)
-        if cfg.mode == "live" and self.eoa_address is not None:
-            try:
-                bal = self.chain.balance(self.eoa_address)
-                self._eoa_balance = bal
-            except ls.RpcError as exc:
-                m.rpc_errors += 1
-                m.rej_other["rpc_error_balance"] += 1
-                self._journal(oid, "rpc_error_balance", error=str(exc)[:200])
-                return
+        bal, bal_ok = self._balance_for_order(oid)
+        if not bal_ok:
+            return
         if bal is not None and self.governor.config.stop_loss_baseline_usd > 0:
             equity = bal / 1e18 * float(eth_usd)  # EOA ETH balance in USD: the baseline must be measured the same way
         decision = self.governor.evaluate(gov_order, oid, eoa_balance_wei=bal, eoa_equity_usd=equity)
@@ -1604,6 +1781,31 @@ class LiveRunner:
                 return
         m.would_send += 1
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, float(eth_usd))
+
+    def _balance_for_order(self, oid: str) -> Tuple[Optional[int], bool]:
+        """The EOA balance this order's Governor evaluation (and the submitter's re-evaluation) sees. -> (balance, proceed); proceed
+        False: the order was rejected here (live: the balance read failed). Code moved verbatim out of _process_order (R20-ENGINE)
+        so the cache branch fits in front of it; with the cache off the behaviour is unchanged."""
+        m, cfg = self.m, self.cfg
+        bal = getattr(self, "_eoa_balance", None)
+        if self._balance_cache is not None:
+            # R20-ENGINE (user-approved 10/2, change 1): no RPC. Never read / older than BALANCE_MAX_AGE_S => None: the Governor
+            # fails closed on an unknown balance (EOA_BALANCE_UNKNOWN: floor check False -> stop), exactly as for a caller without one.
+            bal = self._balance_cache.get_balance()
+            if bal is None:
+                m.skipped_balance_stale += 1
+            self._eoa_balance = bal
+            return bal, True
+        if cfg.mode == "live" and self.eoa_address is not None:
+            try:
+                bal = self.chain.balance(self.eoa_address)
+                self._eoa_balance = bal
+            except ls.RpcError as exc:
+                m.rpc_errors += 1
+                m.rej_other["rpc_error_balance"] += 1
+                self._journal(oid, "rpc_error_balance", error=str(exc)[:200])
+                return None, False
+        return bal, True
 
     # ---- --live-fast-path ----
     def _fast_gas_limit(self) -> int:
@@ -1898,6 +2100,7 @@ class LiveRunner:
                 sr = settle_order_receipt(self.ledger, parsed["raw"], eth_usd=eth_usd)
                 self.m.settled[sr.result or sr.outcome] += 1
                 self._journal(oid, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                self._after_settlement(oid)
                 return
             if self.clock.monotonic() >= deadline:
                 break
@@ -1905,8 +2108,55 @@ class LiveRunner:
         self.unresolved.append({"order_id": oid, "tx_hash": tx_hash, "state": "submitted"})
         self._journal(oid, "unresolved", tx_hash=tx_hash)
 
+    def _after_settlement(self, oid: str) -> None:
+        """R20-ENGINE, right after a receipt was booked (no-op when both engine options are off): (1) refresh the balance cache
+        (user-approved change 1: its own transport, synchronous), (2) verify the local nonce (user-approved change 2)."""
+        if self._balance_cache is not None:
+            self._balance_cache.refresh()  # a failed read leaves value + timestamp alone (the cache simply ages)
+        if self.cfg.nonce_local:
+            self._verify_local_nonce(oid)
+
+    def _verify_local_nonce(self, oid: str) -> None:
+        """user-approved change 2: the local nonce must equal eth_getTransactionCount(latest) once the receipt is booked (no tx of
+        ours is pending then, so on chain count == the nonce of the next tx). Unequal, a failed read, a timeout, a budget refusal,
+        ANYTHING else: fail closed -- the submitter is halted (persisted: it needs a human, also across a restart) and the runner
+        stops taking orders. Nothing is sent after that: submit() refuses on a halted submitter."""
+        assert self.signer is not None and self.submitter is not None
+        try:
+            onchain = self.chain.nonce(self.signer.address, "latest")
+            reason = None if onchain == self._nonce else f"nonce_mismatch: on-chain {onchain} != local {self._nonce}"
+        except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: all fail closed
+            reason = f"nonce_check_failed: {type(exc).__name__}"
+        if reason is None:
+            self.m.nonce_checks_ok += 1
+            return
+        self.m.nonce_halts += 1
+        self._event("nonce_halt", order_id=oid, reason=reason[:200])
+        self.submitter.halt(reason)
+        self._fault("nonce_mismatch_halt")
+
     # ---- summary ----
     def summary(self) -> Dict[str, Any]:
+        s = self._summary_base()
+        eng = self._engine_options_summary()
+        if eng is not None:  # only with the engine options on: the default summary is byte-for-byte the old one (golden)
+            s["engine_options"] = eng
+            s["rejections"]["skipped_balance_stale"] = self.m.skipped_balance_stale
+        return s
+
+    def _engine_options_summary(self) -> Optional[Dict[str, Any]]:
+        cfg = self.cfg
+        if cfg.order_source == "file" and self.head_provider is None and self._balance_cache is None and not cfg.nonce_local:
+            return None
+        m = self.m
+        return {
+            "order_source": cfg.order_source,
+            "head_provider": None if self.head_provider is None else {"used": m.head_provider_used, "fallbacks_to_rpc": m.head_provider_fallbacks},
+            "balance_cache": None if self._balance_cache is None else dict(self._balance_cache.stats(), skipped_balance_stale=m.skipped_balance_stale),
+            "nonce_local": None if not cfg.nonce_local else {"checks_ok": m.nonce_checks_ok, "halts": m.nonce_halts, "local_nonce": self._nonce},
+        }
+
+    def _summary_base(self) -> Dict[str, Any]:
         m = self.m
         return {
             "mode": self.cfg.mode,
@@ -2017,7 +2267,7 @@ class LiveRunner:
             },
             "rpc_channel": self.budget.channel,
             "rpc_errors": m.rpc_errors,
-            "bad_order_lines": self.tailer.bad_lines,
+            "bad_order_lines": self.tailer.bad_lines if self.tailer is not None else 0,
             "unresolved_orders": list(self.unresolved),
             "startup_checks": self.startup_checks,
             "eth_usd_start": self.eth_usd_start,
@@ -2034,8 +2284,47 @@ class LiveRunner:
         ls._write_private_file(str(self.out_dir / "runner_summary.json.tmp"), text, exclusive=False)
         os.replace(self.out_dir / "runner_summary.json.tmp", self.out_dir / "runner_summary.json")
 
+    # ---- external order source (R20-ENGINE): the caller drives startup() / process_order() and ends with finish() ----
+    @property
+    def stopped(self) -> bool:
+        return self._stop
+
+    def check_stop_conditions(self) -> bool:
+        """The two checks at the head of run()'s loop (--max-runtime-s, kill file), for a caller that owns the loop. -> stopped?"""
+        if self.cfg.max_runtime_s is not None and self.clock.monotonic() - self._started_mono >= self.cfg.max_runtime_s:
+            self.request_stop("max_runtime_reached")
+        elif kill_file_present(self.cfg.kill_file):
+            self.request_stop("kill_file_present")
+        return self._stop
+
+    def abort_startup(self, reason: str) -> None:
+        """What run() does when startup() fails (exit code, stop reason, event), then finish(): for a caller that owns the loop."""
+        self.exit_code = EXIT_STARTUP
+        self.stop_reason = f"startup_check_failed: {reason}"
+        self._event("startup_failed", error=reason[:300])
+        self.finish()
+
+    def finish(self) -> None:
+        """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
+        if self._balance_cache is not None:
+            self._balance_cache.close()
+        if self.ledger is not None:
+            for e in self.ledger.in_flight():
+                if not any(u.get("order_id") == e["order_id"] for u in self.unresolved):
+                    self.unresolved.append({"order_id": e["order_id"], "tx_hash": e.get("tx_hash"), "state": e.get("state")})
+        try:
+            self.write_summary()
+        finally:
+            if self.tailer is not None:
+                self.tailer.close()
+            self.budget.close()
+            if self.submitter is not None:
+                self.submitter.close()
+
     # ---- main loop ----
     def run(self) -> int:
+        if self.tailer is None:
+            raise RuntimeError("run() needs an order tailer: with order_source == 'external' the caller drives process_order() and finish()")
         try:
             try:
                 self.startup()
@@ -2080,28 +2369,43 @@ class LiveRunner:
                     self.write_summary()
             return self.exit_code
         finally:
-            if self.ledger is not None:
-                for e in self.ledger.in_flight():
-                    if not any(u.get("order_id") == e["order_id"] for u in self.unresolved):
-                        self.unresolved.append({"order_id": e["order_id"], "tx_hash": e.get("tx_hash"), "state": e.get("state")})
-            try:
-                self.write_summary()
-            finally:
-                self.tailer.close()
-                self.budget.close()
-                if self.submitter is not None:
-                    self.submitter.close()
+            self.finish()
 
 
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
-def build_arg_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="R20-LIVE-RUN micro-live runner (tails a shadow session's orders).")
-    src = p.add_mutually_exclusive_group(required=True)
-    src.add_argument("--session-dir", type=Path, help="shadow session directory (follows <dir>/shadow_orders.jsonl)")
-    src.add_argument("--orders-file", type=Path, help="explicit shadow_orders.jsonl path")
-    p.add_argument("--out-dir", type=Path, required=True, help="runner output dir (created 0700)")
+class _ArgSink:
+    """Wraps an argparse parser: add_argument() silently drops the options in `skip` (the host parser already declares them)."""
+
+    def __init__(self, parser: argparse.ArgumentParser, skip: Tuple[str, ...]) -> None:
+        self._parser = parser
+        self._skip = frozenset(skip)
+
+    def add_argument(self, *names: str, **kw: Any) -> Any:
+        if names and names[0] in self._skip:
+            return None
+        return self._parser.add_argument(*names, **kw)
+
+    def add_mutually_exclusive_group(self, **kw: Any) -> Any:
+        return self._parser.add_mutually_exclusive_group(**kw)
+
+
+def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bool = True, require_out_dir: bool = True,
+                         skip: Tuple[str, ...] = ()) -> None:
+    """The micro-live runner's CLI definition, shared by live_runner and the in-process engine (tools/live/engine.py), which adds it to the
+    shadow runner's parser: include_sources=False (no --session-dir / --orders-file: the engine feeds the orders itself),
+    require_out_dir=False, skip=<options the host parser already declares: they must exist there, else ValueError>.
+    With the defaults this is exactly the old build_arg_parser() definition."""
+    missing = [o for o in skip if o not in parser._option_string_actions]
+    if missing:
+        raise ValueError(f"skipped options must already exist on the host parser: {missing}")
+    p = _ArgSink(parser, skip)
+    if include_sources:
+        src = p.add_mutually_exclusive_group(required=True)
+        src.add_argument("--session-dir", type=Path, help="shadow session directory (follows <dir>/shadow_orders.jsonl)")
+        src.add_argument("--orders-file", type=Path, help="explicit shadow_orders.jsonl path")
+    p.add_argument("--out-dir", type=Path, required=require_out_dir, help="runner output dir (created 0700)")
     p.add_argument("--mode", choices=MODES, default="simulate")
     p.add_argument("--tax-cache", type=Path, required=True, dest="tax_cache",
                    help="rh_tax_probe_cache.json (REQUIRED in every mode; use the day's freshly refreshed cache)")
@@ -2168,13 +2472,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
                         "Explicitly approved by the user on 10/2 (RUNBOOK)")
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="R20-LIVE-RUN micro-live runner (tails a shadow session's orders).")
+    add_live_runner_args(p)
     return p
 
 
 def config_from_args(args: argparse.Namespace) -> RunnerConfig:
-    orders = args.orders_file or (args.session_dir / "shadow_orders.jsonl")
+    orders_file, session_dir = getattr(args, "orders_file", None), getattr(args, "session_dir", None)  # the engine's CLI has neither
+    orders = orders_file or (session_dir / "shadow_orders.jsonl" if session_dir is not None else None)
     return RunnerConfig(
-        mode=args.mode, orders_path=Path(orders), out_dir=args.out_dir, tax_cache_path=args.tax_cache,
+        mode=args.mode, orders_path=(Path(orders) if orders is not None else None), out_dir=args.out_dir, tax_cache_path=args.tax_cache,
         limits_file=args.limits_file, stage=args.stage, eth_usd=args.eth_usd, executor_address=args.executor_address,
         owner_address=args.owner_address, key_file=args.key_file, pool_whitelist_path=args.pool_whitelist,
         max_order_age_ms=args.max_order_age_ms, age_field=args.age_field, max_rpc_calls=args.max_rpc_calls,

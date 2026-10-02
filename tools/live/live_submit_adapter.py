@@ -16,7 +16,7 @@ import signal
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -71,6 +71,8 @@ class SubmitAdapter:
         read_rpc_url: str,
         receipt_timeout_s: float,
         i_understand_this_sends_real_transactions: bool,
+        nonce_source: str = "rpc",
+        on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -90,6 +92,7 @@ class SubmitAdapter:
             self._sub = ls.LiveSubmitter(
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
                 clock=(None if live else clock), env=(None if live else env),
+                nonce_source=nonce_source, on_before_send_raw=on_before_send_raw,
             )
         except ls.SendRefused as exc:
             raise AdapterConfigError(str(exc)) from None
@@ -99,6 +102,11 @@ class SubmitAdapter:
 
     def release_start_halt(self) -> bool:
         return self._sub.release_start_halt()
+
+    def halt(self, reason: str) -> None:
+        """Fail-closed stop (R20-ENGINE nonce check): halts the submitter through LiveSubmitter._halt -- persisted in its state file,
+        so it needs a human, also across a restart. Every later submit() refuses."""
+        self._sub._halt(reason)
 
     def install_signal_handlers(self, on_signal: Any) -> None:
         """Calls LiveSubmitter.install_signal_handlers() (stop.json on SIGTERM/SIGINT), then chains the runner's

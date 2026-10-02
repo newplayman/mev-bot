@@ -164,17 +164,21 @@ python3 -m tools.live.live_runner --mode refuse --session-dir $S5_DIR --out-dir 
 
 `--fast-read-max-rps 15`：Chainstack 账号约 25 RPS 与 S5 共用（S5 自限 22），15 是在突发容量 6 的前提下的建议值，请先在 refuse 模式用真实端点核对 `fast_read.http_429` 为 0 再上 live。`--max-rpc-calls`：fast path 每单预留 6（live）+ 20（回执）次读，原 §1 的估算可相应下调，但不必下调。
 
-### 2.3 engine（进程内执行器，R20/engine-v0）
+### 2.3 engine（进程内执行器，R20/engine-v0.1：复用 LiveRunner）
 
-> **用户已批准（2026-10-02，主脑 0927-3）以下护栏改动**：
-> ① 余额本地缓存：回执后立即刷新，后台每 10s 刷新；EOA 下限检查使用缓存值；超过 30s 视为未知并跳过（`skipped_balance_stale`）。
-> ② nonce 本地维护：不再每单 RPC 读 pending nonce；回执后与链上核对，不一致立即停机并阻断后续发送。
-> ③ 最终闸门 `eth_call`：钉在已见最大 head，必须 `OK_PROFIT` 才签名发送。
+> **用户已批准（2026-10-02，主脑 0927-3）以下护栏改动，且只有这两项**（仅 engine 使用，live_runner 默认全关、行为不变）：
+> ① 余额本地缓存：后台每 10s 刷新（独立传输实例，不与执行器共用连接），每笔回执结算后同步刷新一次；缓存年龄 > 30s 或从未读成功 = 余额未知，按 Governor 现有 fail-closed 路径处理（`EOA_BALANCE_UNKNOWN`：下限检查为假并触发 stop，计数 `skipped_balance_stale`）；EOA 下限检查保留。
+> ② nonce 本地维护：每单不再 RPC 读 pending nonce；每笔回执结算后用 `eth_getTransactionCount(latest)` 与本地 nonce 核对，不一致 / 读失败 / 超时一律 halt（写入 submitter 状态文件，重启也不会自动解除），之后不再发送任何交易。
+> 最终闸门（fast-path 的一次 `eth_call`，钉在已见最大 head，必须 `OK_PROFIT`）保留。除此之外 LiveRunner 的全部护栏原样生效：Governor、四把钥匙、首跑标记 / stage / canary 先行、窗口余量与预充值前复核、eth_usd 漂移、`--max-orders`、`--max-spend-wei`（默认 1e15）、`--max-rpc-calls`、kill file。
+> 另一项与护栏无关的换源：`head_provider` = shadow 管线的 feed head（真实 L2 块号）代替 head RPC；provider 无答案或低于所需区块时回落 RPC。
 
-- **核心价值**：将 shadow 信号检测管线与 live 执行器合并到同一个进程中（`python -m tools.live.engine`）。订单生成瞬间直接通过 1-slot 邮箱回调接单，零文件落盘、零轮询开销。端到端"订单生成 → 交易发出"耗时从约 356ms 降至 ≤ 90ms（其中约 80ms 为保留的最终闸门 `eth_call`）。
+- **架构**：`python -m tools.live.engine` = shadow runner 的参数 + `live_runner.add_live_runner_args`（同一份参数定义，不复制；无 `--orders-file` / `--session-dir`）。shadow 管线出单后，`on_order` 在事件循环线程上只做三件事（用 shadow writer 同一个 `ShadowOrder.to_json_line` 序列化 → 附 `_engine_timing` → 放进 1 槽邮箱，新单覆盖旧单，计 `superseded`）；唯一的执行器线程取单后调用 `LiveRunner.process_order()`（同步等回执 ≤ `--receipt-timeout-s`），因此最多 1 笔在途。`--live-fast-path` 由 engine 强制开启（`engine_summary.json` 的 `fast_path.requested/enabled` 与 `engine.live_fast_path` 记录）。
+- **启动顺序**：先 `runner.startup()`（含余额缓存首读），失败就打印原因并以退出码 3 退出，**不启动 shadow 会话**；成功后才 `run_session`。运行中 runner 自己停机（`--max-orders` 用完 / Governor stop / halt / 故障）时执行器退出、后续订单被丢弃并计数（`engine.mailbox.dropped_not_accepting`），shadow 采集继续；进程退出码取 shadow 的退出码，shadow 为 0 而 runner 为故障（4）时返回 4。
+- **参数差异（相对 v0）**：`--engine-max-order-age-ms` → `--max-order-age-ms`；`--engine-gas-limit` 取消（fast-path 的固定 gas limit = ceil(`gas_limit_est` × `--gas-limit-multiplier`)）；`--conditional-ttl-s` 为 live_runner 的 (0, 60]；`--eth-usd` 必填（不再回退 `--eth-price-usd`）；`--out-dir` 缺省 = `--out` 所在目录；`--mode` 只接受 `refuse` / `live`（engine 强制的余额缓存 / 本地 nonce 在 simulate / dry_sign 下直接 ConfigError）。
 - **flock 独占互斥**：执行器与 live_runner 共用状态目录的 `submitter_state.json.lock` 独占文件锁。同一 state 目录绝对禁止两个实例并发运行，彻底杜绝双跑与 nonce 冲突。
+- **后台余额轮询的读量**：约 6 次 / 分钟 + 每笔回执 1 次，走独立传输实例（有 `--fast-read-*` 时是第二个 FastHttpTransport + 自己的 2 RPS 限速，否则公共 RPC），**不计入 `--max-rpc-calls`**；次数在 `engine_options.balance_cache.refresh_ok / refresh_failed`。
 
-**演练模式（`--mode refuse`，不发交易、不花钱）：**
+**演练模式（`--mode refuse`，整套流程含干签，在 `_send_raw` 被拒，不发交易、不花钱）：**
 
 ```bash
 python3 -m tools.live.engine \
@@ -183,7 +187,7 @@ python3 -m tools.live.engine \
   --liquidity-state-file config/liquidity_state.json \
   --max-runtime-seconds 3600 \
   --cu-budget 1000000 \
-  --eth-price-usd 2500.0 \
+  --eth-price-usd 2500.0 --eth-usd 2500.0 \
   --mode refuse \
   --stage window \
   --state-dir $STATE \
@@ -193,11 +197,10 @@ python3 -m tools.live.engine \
   --pool-whitelist $OUT.pools.json \
   --kill-file $KILL \
   --fast-read-secrets-file ~/rh/secrets/shadow.env \
-  --engine-max-order-age-ms 400 \
-  --engine-gas-limit 910000
+  --max-order-age-ms 400
 ```
 
-**实盘模式（`--mode live`，仅用户本人执行）：**
+**实盘模式（`--mode live`，仅用户本人执行；首跑 / stage / 首跑标记规则与 §4、§5 完全相同）：**
 
 ```bash
 LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
@@ -206,9 +209,9 @@ LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
   --liquidity-state-file config/liquidity_state.json \
   --max-runtime-seconds 3600 \
   --cu-budget 1000000 \
-  --eth-price-usd 2500.0 \
+  --eth-price-usd 2500.0 --eth-usd 2500.0 \
   --mode live \
-  --stage canary \
+  --stage canary --first-run \
   --max-orders 1 \
   --state-dir $STATE \
   --tax-cache $TAX_CACHE \
@@ -221,26 +224,19 @@ LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
   --governor-live-trading-config-flag \
   --i-understand-this-sends-real-transactions \
   --conditional-ttl-s 2 \
-  --engine-max-order-age-ms 400 \
-  --engine-gas-limit 910000
+  --max-order-age-ms 400
 ```
 
-**指标说明（`engine_summary.json`）：**
-- `orders_seen`: 回调收到的订单总数
-- `orders_processed`: 执行器处理的订单数
-- `mailbox.superseded`: 邮箱中被更新订单顶替的订单数
-- `dropped_stale`: 年龄超过 `--engine-max-order-age-ms` 丢弃的订单数
-- `skipped_in_flight`: 因已有在途单等待回执而跳过的订单数
-- `skipped_balance_stale`: 余额缓存超龄（>30s）跳过的订单数
-- `skipped_dead_at_latest`: 最终闸门 `eth_call` 失败（非 `OK_PROFIT`）跳过的订单数
-- `would_send`: refuse 模式下通过所有检查拟发出的订单数
-- `sent`: live 模式下成功通过 sequencer 发出的交易数
-- `conditional_rejected`: 被 sequencer 条件拒绝（零成本）的单数
-- `latencies_ms`: `detect_to_dequeued`（邮箱排队延时）、`dequeued_to_signed`、`signed_to_send_ack`、`observe_to_sign` 分布
+**指标说明（`engine_summary.json`）= runner_summary（平铺，与 §9 同一份）+ `engine` + `engine_options`：**
+- `orders_seen / orders_processed / would_send / sent / settled / rejections.*`、`rejections.skipped_balance_stale`、`window_margin`、`latency_ms.observe_to_sign / detect_to_sign`、`fast_path`、`rpc`、`unresolved_orders`：LiveRunner 原有含义。
+- `engine.mailbox`：`received` / `superseded`（被更新订单顶替）/ `dispatched` / `dropped_not_accepting`。
+- `engine.timing_ms`：`log_arrival_to_order_built`、`order_built_to_dequeued`（邮箱等待）、`dequeued_to_send_raw`（`t_send_raw` 由 LiveSubmitter 在调用 `_send_raw` 前最后一刻打点；refuse 模式同样有）、`log_arrival_to_send_raw` 的 p50 / p90 / p99 / max / n。n = 0 或 n < 20 标 `DEGENERATE`，p99 需 n ≥ 100，出现负值标 `SUSPECT_NEGATIVE`。
+- `engine.executor`：`alive` / `crash`。
+- `engine_options`：`head_provider.used / fallbacks_to_rpc`，`balance_cache`（读次数、失败次数、年龄、`skipped_balance_stale`），`nonce_local.checks_ok / halts / local_nonce`。
 
 **紧急停止方法：**
-1. **Kill File**：`touch $KILL`。执行器每个热路径循环和启动自检均会检查 kill file，一旦检测到立即停止处理并退出。
-2. **SIGTERM / SIGINT (Ctrl+C)**：发送终止信号后，执行器触发优雅停机流程（`on_shutdown_begin`），立刻停止接单，并在最多 30s 内等待已发送的在途单获取回执、核对 nonce 并安全刷盘。
+1. **Kill File**：`touch $KILL`。每单（`process_order`）、执行器空闲心跳（0.2s）、提交器签名前 / 发送前 / 广播前均检查，一旦发现立即停止接单。
+2. **SIGTERM / SIGINT (Ctrl+C)**：由 shadow 的信号处理器调用 `on_shutdown_begin`：立刻停止接单，若执行器正在 `process_order`（含等回执）就等它自然返回（最长 35s，之后通知 runner 停止再等 5s），然后 `runner.finish()` 写 `runner_summary.json` / `engine_summary.json`。不会调用 `LiveSubmitter.install_signal_handlers`。第二次信号由 shadow 强制退出。
 3. **合约暂停**：如需链上硬刹车，按 §6 执行 `set-paused`。
 
 

@@ -115,7 +115,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "runner: conditional_rejected is treated like a sent order"),
     ("I03", RUN, '            self._journal(oid, "conditional_rejected")\n            self._release_pre(oid)', '            self._journal(oid, "conditional_rejected")\n            pass',
      "runner: conditional_rejected keeps the Governor/ledger reservation"),
-    ("I04", RUN, "                if self.submitter is not None:\n                    self.submitter.close()", "                if False:\n                    self.submitter.close()",
+    ("I04", RUN, "            if self.submitter is not None:\n                self.submitter.close()", "            if False:\n                self.submitter.close()",
      "runner: the submitter (state lock) is never closed"),
     ("I05", RUN, '        runner.submitter.install_signal_handlers(lambda name: runner.request_stop(f"signal:{name}"))', "        pass",
      "runner: LiveSubmitter.install_signal_handlers is never called"),

@@ -482,6 +482,7 @@ class LiveSubmitter:
         env: Optional[Mapping[str, str]] = None,
         nonce_source: str = "rpc",
         head_source: Optional[Callable[[], int]] = None,
+        on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
     ) -> None:
         live = cfg.mode == "live"
         if live and env is not None:
@@ -492,6 +493,8 @@ class LiveSubmitter:
             raise ValueError(f"invalid nonce_source {nonce_source!r}, must be 'rpc' or 'local'")
         self.nonce_source = nonce_source
         self.head_source = head_source
+        # R20-ENGINE timing probe (default None = nothing happens): called as (order_id, signed) at the last moment before _send_raw()
+        self.on_before_send_raw = on_before_send_raw
         self.cfg = cfg
         self.signer = signer
         self.governor = governor
@@ -984,6 +987,11 @@ class LiveSubmitter:
                 raise SendRefused("Governor did not allow this order")
         self._check_kill("before send")
         self._check_caps_and_charge(order_id, signed, calldata_hash, live)
+        if self.on_before_send_raw is not None:  # the probe never changes what is sent: its failure is ignored
+            try:
+                self.on_before_send_raw(order_id, signed)
+            except Exception:  # noqa: BLE001
+                pass
         try:
             outcome = self._send_raw(signed, options)
         except SendRefused:

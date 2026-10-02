@@ -1,1215 +1,328 @@
 #!/usr/bin/env python3
 """
-tools/live/engine.py -- In-process live executor integrated with the shadow detection pipeline.
-r20/engine-v0: Single-process execution, in-memory mailbox, local balance cache, local nonce management.
+tools/live/engine.py -- R20-ENGINE v0.1: the in-process executor. It REUSES LiveRunner (two review rounds of guard rails); it re-implements nothing.
+
+    shadow session (tools/shadow/runner.run_session)  --on_order-->  1-slot mailbox  -->  executor thread  -->  LiveRunner.process_order()
+
+* startup first: `runner.startup()` fails -> the reason is printed and the process exits (exit 3) WITHOUT starting the shadow session.
+* `on_order(order, timing)` runs on the shadow's event-loop thread and does exactly three things: serialise the ShadowOrder with the
+  very function the shadow writer uses (ShadowOrder.to_json_line -> the dict IS the JSONL line), stamp `_engine_timing`, drop it into a
+  1-slot mailbox (a newer order overwrites an older one, counted `superseded`). No RPC, no file, no waiting.
+* ONE executor thread owns the LiveRunner: it takes the order from the mailbox and calls `runner.process_order()`, which waits for the
+  receipt (<= --receipt-timeout-s) itself: orders arriving meanwhile are overwritten in the mailbox -> at most ONE tx in flight.
+* shutdown (`hooks.on_shutdown_begin`, called by the shadow's SIGTERM handler): stop accepting, let an order that is inside
+  process_order() (receipt wait included) return on its own (<= 35 s), then `runner.finish()`. The engine never installs
+  LiveSubmitter's signal handlers (the shadow runner owns signal handling) and never stops the runner before the executor is done.
+* The three engine-only LiveRunner options (default OFF in live_runner, forced ON here) are: head_provider (the shadow's feed head instead
+  of a head RPC; RPC fallback), balance_cache and nonce_local (the two guard-rail changes the user approved on 2026-10-02).
+  --live-fast-path is forced ON (and recorded in the summary). Every other guard rail is LiveRunner's own code, unchanged.
 """
 from __future__ import annotations
 
 import argparse
-import asyncio
-import copy
 import dataclasses
 import json
-import logging
-import math
 import os
-from pathlib import Path
-import queue
-import re
-import signal
 import sys
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import tools.live.fast_read as fast_read
-from tools.live import live_submit_adapter as adapter
-from tools.live import live_submitter as ls
-from tools.live.build_pins import BuildPins, load_build_pins
-from tools.live.executor_signer import ExecutorSigner, KeyFileError
-from tools.live.governor import Governor, add_governor_cli_arguments, build_governor_from_cli_args
-from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap
-from tools.live.live_plan import (
-    USDG_ADDR,
-    WETH_ADDR,
-    build_live_plan,
-    load_algebra_pools,
+from tools.live import fast_read  # noqa: E402
+from tools.live import live_submitter as ls  # noqa: E402
+from tools.live.live_runner import (  # noqa: E402
+    EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
+    config_from_args, order_id_for, scrub_text,
 )
-from tools.live.live_runner import (
-    CHAIN_ID,
-    FAST_PATH_MODES,
-    MAX_CLOCK_AHEAD_S,
-    MAX_CLOCK_BEHIND_S,
-    MIN_BLOCK_MARGIN,
-    MIN_DEADLINE_MARGIN_S,
-    OK_PROFIT,
-    OWNER_SELECTOR,
-    PAUSED_SELECTOR,
-    RPC_ERROR,
-    SIM_CLASSES,
-    STAGES,
-    ConfigError,
-    GovOrder,
-    SimOutcome,
-    StartupCheckFailed,
-    check_first_run_marker,
-    classify_sim_error,
-    kill_file_present,
-    load_pool_whitelist,
-    settle_order_receipt,
-    token_usd_table,
-    write_first_run_marker,
-)
-from tools.live.live_submitter import (
-    LiveSubmitter,
-    Reader,
-    SendRefused,
-    SubmitResult,
-    SubmitterConfig,
-    SubmitterHalted,
-    _hex_int,
-    _keccak_hex,
-)
-from tools.live.receipt_ledger import (
-    LedgerCorrupt,
-    LedgerError,
-    ReceiptLedger,
-)
-from tools.live.tax_gate import check_base_token_tax
-from tools.shadow.pipeline import SignalPipeline
-from tools.shadow.runner import (
-    SessionHooks,
-    build_parser as build_shadow_parser,
-    run_session,
-    validate_prescreen_args,
-)
-from tools.shadow.shadow_order import ShadowOrder
+from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parser, run_session, validate_prescreen_args  # noqa: E402
+from tools.shadow.shadow_order import ShadowOrder  # noqa: E402
 
-logger = logging.getLogger("tools.live.engine")
-
-DEFAULT_ENGINE_MAX_ORDER_AGE_MS = 400.0
-DEFAULT_ENGINE_GAS_LIMIT = 910000
-DEFAULT_CONDITIONAL_TTL_S = 2
-DEFAULT_MAX_RPC_CALLS = 10000
+ENGINE_VERSION = "0.1"
+SHUTDOWN_WAIT_S = 35.0  # an order inside process_order() (receipt wait <= --receipt-timeout-s, default 30) gets this long to return
+SHUTDOWN_GRACE_S = 5.0  # after the runner was told to stop (the receipt wait then ends at its next poll)
+IDLE_TICK_S = 0.2  # the executor wakes this often with nothing to do (kill file / --max-runtime-s / the periodic summary)
+SUMMARY_EVERY_S = 5.0
+SEGMENTS = ("log_arrival_to_order_built", "order_built_to_dequeued", "dequeued_to_send_raw", "log_arrival_to_send_raw")  # all in ms
+MIN_N, MIN_N_P99 = 20, 100  # fewer samples than this: the distribution is flagged DEGENERATE / p99 is not reported
 
 
-# ---------------------------------------------------------------------------
-# Mailbox & Caches
-# ---------------------------------------------------------------------------
+def dist_ms(values: List[float]) -> Dict[str, Any]:
+    """p50 / p90 / p99 / max / n of a list of ms values (nearest rank); flagged, never silently thin: n=0 -> DEGENERATE (no numbers),
+    n < MIN_N -> DEGENERATE, p99 only from MIN_N_P99 samples on, a negative value (clock-domain bug) -> SUSPECT_NEGATIVE."""
+    n = len(values)
+    if n == 0:
+        return {"n": 0, "status": "DEGENERATE", "reason": "n=0", "p50": None, "p90": None, "p99": None, "max": None}
+    neg = sum(1 for v in values if v < 0)
+    rd = lambda v: None if v is None else round(v, 3)  # noqa: E731
+    status, reason = "OK", None
+    if neg:
+        status, reason = "SUSPECT_NEGATIVE", f"{neg} of {n} values < 0"
+    elif n < MIN_N:
+        status, reason = "DEGENERATE", f"n={n} < {MIN_N}"
+    return {"n": n, "status": status, "reason": reason, "negative": neg, "p50": rd(_pct(values, 50)), "p90": rd(_pct(values, 90)),
+            "p99": rd(_pct(values, 99)) if n >= MIN_N_P99 else None, "max": rd(max(values))}
+
+
 class OneSlotMailbox:
-    """1-slot mailbox on the event loop. New order overwrites old order.
-    The overwritten order is counted as superseded.
-    """
+    """1 slot: put() never blocks and never fails -- a newer order overwrites an unprocessed older one (`superseded`). An RLock, because
+    close() is reached from the shadow's signal handler, which runs on the very thread that may be inside put()."""
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._cond = threading.Condition(self._lock)
-        self._slot: Optional[Tuple[ShadowOrder, Dict[str, Any]]] = None
-        self.superseded_count: int = 0
+        self._cond = threading.Condition(threading.RLock())
+        self._slot: Optional[Dict[str, Any]] = None
+        self._closed = False
+        self.received = 0
+        self.superseded = 0
 
-    def put(self, order: ShadowOrder, timing: Dict[str, Any]) -> None:
-        with self._lock:
+    def put(self, item: Dict[str, Any]) -> None:
+        with self._cond:
+            if self._closed:
+                return
+            self.received += 1
             if self._slot is not None:
-                self.superseded_count += 1
-            self._slot = (order, timing)
+                self.superseded += 1
+            self._slot = item
             self._cond.notify()
 
-    def get(self, timeout: Optional[float] = None) -> Optional[Tuple[ShadowOrder, Dict[str, Any]]]:
-        with self._lock:
-            if self._slot is None:
-                if timeout is not None:
-                    self._cond.wait(timeout)
-                else:
-                    self._cond.wait()
-            item = self._slot
-            self._slot = None
+    def get(self, timeout: float) -> Optional[Dict[str, Any]]:
+        with self._cond:
+            if self._slot is None and not self._closed:
+                self._cond.wait(timeout)
+            item, self._slot = self._slot, None
             return item
 
-
-class BalanceCache:
-    """EOA balance cache: refreshed on each receipt and background-polled every 10s.
-    If age > 30s, balance is considered stale/unknown.
-    """
-
-    def __init__(
-        self,
-        reader: Reader,
-        address: str,
-        refresh_interval_s: float = 10.0,
-        stale_ttl_s: float = 30.0,
-        clock: Any = None,
-    ) -> None:
-        self.reader = reader
-        self.address = address
-        self.refresh_interval_s = refresh_interval_s
-        self.stale_ttl_s = stale_ttl_s
-        self.clock = clock or ls.RealClock()
-        self._lock = threading.Lock()
-        self._balance: Optional[int] = None
-        self._last_refresh_mono: float = -1.0
-        self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-
-    def get_balance(self) -> Optional[int]:
-        with self._lock:
-            if self.is_stale_locked():
-                return None
-            return self._balance
-
-    def is_stale(self) -> bool:
-        with self._lock:
-            return self.is_stale_locked()
-
-    def is_stale_locked(self) -> bool:
-        if self._last_refresh_mono < 0:
-            return True
-        return (self.clock.monotonic() - self._last_refresh_mono) > self.stale_ttl_s
-
-    def refresh(self) -> Optional[int]:
-        try:
-            res = self.reader.call("eth_getBalance", [self.address, "latest"])
-            bal = _hex_int(res)
-            with self._lock:
-                self._balance = bal
-                self._last_refresh_mono = self.clock.monotonic()
-            return bal
-        except Exception as exc:
-            logger.warning("BalanceCache refresh failed: %s", exc)
-            return None
-
-    def start(self) -> None:
-        self.refresh()
-        self._thread = threading.Thread(target=self._run, daemon=True, name="BalanceCache")
-        self._thread.start()
-
-    def _run(self) -> None:
-        while not self._stop_event.wait(self.refresh_interval_s):
-            self.refresh()
-
-    def stop(self) -> None:
-        self._stop_event.set()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=1.0)
-
-
-class NonceManager:
-    """Locally maintained nonce. Checked against latest at startup and after each receipt."""
-
-    def __init__(self, reader: Reader, address: str) -> None:
-        self.reader = reader
-        self.address = address
-        self._lock = threading.Lock()
-        self._nonce: int = 0
-        self.halted: bool = False
-        self.halt_reason: Optional[str] = None
-        self.events: List[Dict[str, Any]] = []
-
-    def bootstrap(self) -> int:
-        pending = _hex_int(self.reader.call("eth_getTransactionCount", [self.address, "pending"]))
-        latest = _hex_int(self.reader.call("eth_getTransactionCount", [self.address, "latest"]))
-        if pending != latest:
-            raise StartupCheckFailed(f"nonce mismatch at startup: pending={pending} latest={latest}")
-        with self._lock:
-            self._nonce = pending
-        return pending
-
-    def current_nonce(self) -> int:
-        with self._lock:
-            if self.halted:
-                raise SubmitterHalted(f"NonceManager halted: {self.halt_reason}")
-            return self._nonce
-
-    def increment(self) -> int:
-        with self._lock:
-            self._nonce += 1
-            return self._nonce
-
-    def check_on_receipt(self, chain_latest: int) -> bool:
-        with self._lock:
-            if chain_latest != self._nonce:
-                self.halted = True
-                self.halt_reason = f"nonce mismatch: local={self._nonce} chain_latest={chain_latest}"
-                self.events.append({
-                    "event": "nonce_mismatch_halt",
-                    "local_nonce": self._nonce,
-                    "chain_latest_nonce": chain_latest,
-                })
-                return False
-            return True
-
-
-class GasPriceCache:
-    """Gas price cache: polled every 2s via fast_read / reader."""
-
-    def __init__(self, reader: Reader, refresh_interval_s: float = 2.0, clock: Any = None) -> None:
-        self.reader = reader
-        self.refresh_interval_s = refresh_interval_s
-        self.clock = clock or ls.RealClock()
-        self._lock = threading.Lock()
-        self._gas_price_wei: int = 100_000_000  # 0.1 gwei default fallback
-        self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-
-    def get(self) -> int:
-        with self._lock:
-            return self._gas_price_wei
-
-    def refresh(self) -> Optional[int]:
-        try:
-            res = self.reader.call("eth_gasPrice", [])
-            gp = _hex_int(res)
-            with self._lock:
-                self._gas_price_wei = gp
-            return gp
-        except Exception as exc:
-            logger.warning("GasPriceCache refresh failed: %s", exc)
-            return None
-
-    def start(self) -> None:
-        self.refresh()
-        self._thread = threading.Thread(target=self._run, daemon=True, name="GasPriceCache")
-        self._thread.start()
-
-    def _run(self) -> None:
-        while not self._stop_event.wait(self.refresh_interval_s):
-            self.refresh()
-
-    def stop(self) -> None:
-        self._stop_event.set()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=1.0)
-
-
-class AsyncOrderWriter:
-    """Async background writer for engine_orders.jsonl (no fsync on hot path)."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self._queue: queue.Queue = queue.Queue()
-        self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-
-    def start(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._thread = threading.Thread(target=self._run, daemon=True, name="AsyncOrderWriter")
-        self._thread.start()
-
-    def write(self, record: Dict[str, Any]) -> None:
-        self._queue.put(record)
-
-    def _run(self) -> None:
-        with open(self.path, "a", encoding="utf-8") as f:
-            while not self._stop_event.is_set() or not self._queue.empty():
-                try:
-                    record = self._queue.get(timeout=0.1)
-                    f.write(json.dumps(record, sort_keys=True, default=str) + "\n")
-                    f.flush()
-                    self._queue.task_done()
-                except queue.Empty:
-                    continue
-
     def close(self) -> None:
-        self._stop_event.set()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=2.0)
+        with self._cond:
+            self._closed = True
+            self._slot = None
+            self._cond.notify_all()
 
 
-def calc_latency_stats(samples: List[float]) -> Dict[str, Any]:
-    if not samples:
-        return {"n": 0, "p50": 0.0, "p90": 0.0, "p99": 0.0, "max": 0.0}
-    s = sorted(samples)
-    n = len(s)
-    return {
-        "n": n,
-        "p50": round(s[int(n * 0.50)], 3),
-        "p90": round(s[min(n - 1, int(n * 0.90))], 3),
-        "p99": round(s[min(n - 1, int(n * 0.99))], 3),
-        "max": round(s[-1], 3),
-    }
-
-
-# ---------------------------------------------------------------------------
-# Engine Executor Core
-# ---------------------------------------------------------------------------
 class Engine:
-    def __init__(
-        self,
-        args: argparse.Namespace,
-        *,
-        read_transport: Any = None,
-        send_transport: Any = None,
-        clock: Any = None,
-        fast_transport: Any = None,
-    ) -> None:
+    def __init__(self, args: argparse.Namespace, *, clock: Any = None, read_transport: Any = None, send_transport: Any = None,
+                 fast_transport: Any = None, balance_transport: Any = None) -> None:
         self.args = args
-        self.mode = args.mode
-        self.stage = args.stage
-        self.clock = clock or ls.RealClock()
-        self.started_mono = self.clock.monotonic()
-
         self.mailbox = OneSlotMailbox()
-        self.stop_requested = threading.Event()
-        self.in_flight_active = threading.Event()
-        self.current_in_flight: Optional[Dict[str, Any]] = None
+        self._accepting = False  # on_order() only queues while the executor thread is alive
+        self._stop = threading.Event()
+        self._pipeline: Any = None
+        self._thread: Optional[threading.Thread] = None
+        self._cur: Optional[Dict[str, Any]] = None  # the order the executor is working on: {"oid", "t_send_raw"}
+        self._lock = threading.Lock()
+        self._seg: Dict[str, List[float]] = {k: [] for k in SEGMENTS}
+        self.not_accepting_drops = 0
+        self.dispatched = 0
+        self.executor_crash: Optional[str] = None
+        self._finished = False
+        self._summary_mark = (0.0, -1)  # (monotonic of the last periodic summary, orders_seen then)
+        self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
+                                 fast_transport=fast_transport, balance_transport=balance_transport)
 
-        self.max_order_age_ms = getattr(args, "engine_max_order_age_ms", DEFAULT_ENGINE_MAX_ORDER_AGE_MS)
-        self.engine_gas_limit = getattr(args, "engine_gas_limit", DEFAULT_ENGINE_GAS_LIMIT)
-        self.conditional_ttl_s = getattr(args, "conditional_ttl_s", DEFAULT_CONDITIONAL_TTL_S) or DEFAULT_CONDITIONAL_TTL_S
-        if not (1 <= self.conditional_ttl_s <= 10):
-            raise ConfigError(f"--conditional-ttl-s must be between 1 and 10, got {self.conditional_ttl_s}")
+    # ---- construction ----
+    def _runner_config(self, args: argparse.Namespace) -> Any:
+        if args.mode not in ("refuse", "live"):  # (the live parser's default is `simulate`: say so instead of failing on the forced options)
+            raise ConfigError(f"the engine runs --mode refuse or --mode live (got --mode {args.mode}); it forces the balance cache / local nonce on")
+        if getattr(args, "out_dir", None) is None:
+            args.out_dir = Path(args.out).parent  # the shadow's output directory (shadow --out is a file inside it)
+        cfg = config_from_args(args)
+        return dataclasses.replace(
+            cfg, orders_path=None, order_source="external", live_fast_path=True, head_provider=self._feed_head, balance_cache=True,
+            nonce_local=True, on_before_send_raw=self._on_before_send_raw)
 
-        self.out_dir = Path(args.out).parent
-        self.state_dir = Path(args.state_dir) if args.state_dir else (self.out_dir / "state")
-        self.state_root = self.state_dir
-        self.kill_file = getattr(args, "kill_file", ls.DEFAULT_KILL_FILE)
+    def _feed_head(self) -> Optional[int]:
+        """LiveRunner's head_provider: the shadow pipeline's freshest feed head (the real L2 block number); None until the pipeline exists."""
+        p = self._pipeline
+        return None if p is None else p.current_feed_head()
 
-        self.orders_writer = AsyncOrderWriter(self.out_dir / "engine_orders.jsonl")
+    def _on_before_send_raw(self, order_id: str, signed: Any) -> None:
+        """LiveSubmitter's probe, executor thread, the last moment before _send_raw(): stamps t_send_raw for the order in progress."""
+        cur = self._cur
+        if cur is not None and cur["oid"] == order_id:
+            cur["t_send_raw"] = time.monotonic_ns()
 
-        # Counters & Metrics
-        self.orders_seen = 0
-        self.orders_processed = 0
-        self.dropped_stale = 0
-        self.skipped_in_flight = 0
-        self.skipped_kill_file = 0
-        self.skipped_balance_stale = 0
-        self.skipped_dead_at_latest = 0
-        self.skipped_gate_head_unavailable = 0
-        self.would_send = 0
-        self.sent = 0
-        self.conditional_rejected = 0
-        self.conditional_rejection_reasons: Dict[str, int] = {}
-        self.rej_plan: Dict[str, int] = {}
-        self.rej_governor: Dict[str, int] = {}
-        self.settled: Dict[str, int] = {}
-        self.unresolved: List[Dict[str, Any]] = []
+    # ---- shadow hooks ----
+    def on_order(self, order: ShadowOrder, timing: Dict[str, Any]) -> None:
+        """Event-loop thread. Serialise like the shadow writer (the dict IS the JSONL line), stamp the timing, put it in the slot."""
+        if not self._accepting:
+            self.not_accepting_drops += 1
+            return
+        d = json.loads(order.to_json_line())  # AtomicRotatingJsonlWriter.write() writes exactly order.to_json_line()
+        d["_engine_timing"] = dict(timing)
+        self.mailbox.put(d)
 
-        # Latency samples (ms)
-        self.lat_order_built_to_send_ms: List[float] = []
-        self.lat_log_arrival_to_send_ms: List[float] = []
-        self.lat_dequeue_to_plan_ms: List[float] = []
-        self.lat_plan_to_gov_ms: List[float] = []
-        self.lat_gov_to_gate_ms: List[float] = []
-        self.lat_gate_to_sign_ms: List[float] = []
-        self.lat_sign_to_send_ms: List[float] = []
-        self.lat_fsync_gov_ms: List[float] = []
-        self.lat_fsync_ledger_ms: List[float] = []
+    def on_started(self, pipeline: Any, loop: Any) -> None:
+        self._pipeline = pipeline
+        self.start_executor()
 
-        self._max_head_seen: int = 0
-        self.pipeline: Optional[SignalPipeline] = None
-        self.loop: Optional[asyncio.AbstractEventLoop] = None
-        self._executor_thread: Optional[threading.Thread] = None
-
-        # Build limits and Governor
-        try:
-            self.limits = load_live_limits(
-                args.limits_file,
-                state_dir=self.state_dir / "governor",
-                allow_unapproved=(self.mode != "live"),
-                live_trading_env_flag=bool(os.environ.get("LIVE_TRADING") == "1"),
-                live_trading_config_flag=getattr(args, "governor_live_trading_config_flag", False),
-                stage=getattr(args, "stage", None),
-                eth_usd=getattr(args, "eth_usd", None) or getattr(args, "eth_price_usd", None),
-            )
-        except (LimitsError, ValueError) as exc:
-            raise ConfigError(f"limits: {exc}") from None
-        if self.mode == "live" and not self.limits.approved:
-            raise ConfigError(f"limits file {args.limits_file} is not APPROVED")
-
-        gov_cfg = dataclasses.replace(
-            self.limits.governor,
-            kill_switch_file=Path(os.path.expanduser(self.kill_file)),
-            kill_switch_fail_closed=True,
-        )
-        if self.mode != "live" and args.executor_address is None and args.key_file is None:
-            gov_cfg = dataclasses.replace(gov_cfg, min_eoa_balance_wei=0)
-        self.gov_cfg = gov_cfg
-
-        if self.mode == "live":
-            if not os.environ.get("LIVE_TRADING") or not os.environ.get("RH_LIVE_ARMED"):
-                raise ConfigError("live mode requires environment variables LIVE_TRADING=1 and RH_LIVE_ARMED=1")
-            if not getattr(args, "governor_live_trading_config_flag", False):
-                raise ConfigError("live mode requires --governor-live-trading-config-flag")
-            if not getattr(args, "i_understand_this_sends_real_transactions", False):
-                raise ConfigError("live mode requires --i-understand-this-sends-real-transactions")
-            if args.max_orders is None or args.max_orders <= 0:
-                raise ConfigError("--max-orders must be > 0 in live mode")
-            if gov_cfg.max_orders_total is not None and args.max_orders > gov_cfg.max_orders_total:
-                raise ConfigError(f"--max-orders {args.max_orders} exceeds stage max_orders_total {gov_cfg.max_orders_total}")
-
-        # Setup transports
-        self.fast_limiter: Optional[fast_read.RateLimitedTransport] = None
-        read_rpc_url = getattr(args, "read_rpc_url", ls.READ_RPC_URL)
-        if args.fast_read_secrets_file is not None or getattr(args, "fast_read_endpoint_env", None) is not None:
-            url = fast_read.load_fast_url(args.fast_read_secrets_file, getattr(args, "fast_read_endpoint_env", None), os.environ)
-            secret, host, _ = fast_read.validate_fast_endpoint(url, getattr(args, "fast_read_host", None))
-            inner = fast_transport if fast_transport is not None else fast_read.FastHttpTransport(url, getattr(args, "fast_read_host", None))
-            self.fast_limiter = fast_read.RateLimitedTransport(
-                inner, getattr(args, "fast_read_max_rps", fast_read.DEFAULT_MAX_RPS), self.clock, burst=fast_read.FAST_PATH_BURST
-            )
-            base_reader_transport = self.fast_limiter
-        elif read_transport is not None:
-            base_reader_transport = read_transport
-        else:
-            base_reader_transport = ls.HttpTransport(read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
-
-        self.reader = Reader(base_reader_transport)
-
-        # Plan config & tax cache
-        self.tax_cache_path = Path(args.tax_cache) if getattr(args, "tax_cache", None) else Path(args.tax_cache_file)
-        self._tax_cache: Optional[Dict[str, Any]] = None
-        self._tax_sig: Optional[Tuple[int, int]] = None
-        self.tax_cache = self._load_tax_cache()
-
-        self.plan_cfg = dataclasses.replace(
-            self.limits.plan,
-            algebra_pools=load_algebra_pools(),
-            gas_limit_est=self.engine_gas_limit,
-        )
-
-        # Signer & Address setup
-        self.pool_whitelist = load_pool_whitelist(args.pool_whitelist) if getattr(args, "pool_whitelist", None) else None
-        self.signer: Optional[ExecutorSigner] = None
-        self._setup_signer(args)
-
-        # Governor instance
-        gov_init_cfg = dataclasses.replace(self.gov_cfg, reservation_ttl_seconds=0.0) if self.mode == "live" else self.gov_cfg
-        self.governor = Governor(gov_init_cfg)
-        gov_stopped_reasons = []
-        if self.governor.state.consecutive_failures >= self.governor.config.max_consecutive_failures:
-            gov_stopped_reasons.append(f"consecutive_failures {self.governor.state.consecutive_failures} >= {self.governor.config.max_consecutive_failures}")
-        if self.governor.state.cumulative_loss_from_baseline_usd >= self.governor.config.total_stop_loss_usd:
-            gov_stopped_reasons.append(f"total_stop_loss {self.governor.state.cumulative_loss_from_baseline_usd} >= {self.governor.config.total_stop_loss_usd}")
-        if self.governor.state.daily_loss_usd >= self.governor.config.max_loss_usd_per_day:
-            gov_stopped_reasons.append(f"daily_loss {self.governor.state.daily_loss_usd} >= {self.governor.config.max_loss_usd_per_day}")
-        if self.governor.config.max_orders_total is not None and self.governor.state.orders_total >= self.governor.config.max_orders_total:
-            gov_stopped_reasons.append(f"orders_total {self.governor.state.orders_total} >= {self.governor.config.max_orders_total}")
-        if gov_stopped_reasons:
-            raise ConfigError(f"Governor already stopped at startup: {'; '.join(gov_stopped_reasons)}")
-
-        # Ledger & Submitter
-        self.ledger: Optional[ReceiptLedger] = None
-        self.submitter: Optional[LiveSubmitter] = None
-        self._setup_submitter_and_ledger(args, send_transport)
-
-        # Caches
-        self.balance_cache = BalanceCache(self.reader, self.eoa_address, clock=self.clock)
-        self.nonce_mgr = NonceManager(self.reader, self.eoa_address)
-        self.gas_price_cache = GasPriceCache(self.reader, clock=self.clock)
-
-    def plan_cfg_quote_tokens(self) -> List[str]:
-        return [WETH_ADDR.lower(), USDG_ADDR.lower()]
-
-    def _tax_cache_tokens(self) -> set:
-        from datetime import datetime, timezone
-        from tools.live.tax_gate import zero_tax_tokens
-
-        cache = self._load_tax_cache(force=True)
-        return zero_tax_tokens(
-            cache,
-            now_utc=datetime.fromtimestamp(self.clock.utc_epoch(), tz=timezone.utc),
-            ttl_seconds=self.plan_cfg.tax_ttl_seconds,
-            tolerance_bps=self.plan_cfg.tax_tolerance_bps,
-        )
-
-    def _setup_signer(self, args: argparse.Namespace) -> None:
-        executor = args.executor_address or self._placeholder_address()
-        tokens = set(self.plan_cfg_quote_tokens()) | self._tax_cache_tokens()
-        pools = self.pool_whitelist or []
-        if args.key_file is not None:
-            self.signer = ExecutorSigner.from_key_file(
-                str(args.key_file),
-                executor_address=executor,
-                allowed_tokens=sorted(tokens),
-                allowed_pools=pools,
-                max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
-                clock=lambda: self.clock.utc_epoch(),
-            )
-            self.eoa_address = self.signer.address
-        elif getattr(args, "owner_address", None) is not None:
-            self.eoa_address = args.owner_address
-            if self.mode == "refuse":
-                self.signer = ExecutorSigner.from_address(
-                    self.eoa_address,
-                    executor_address=executor,
-                    allowed_tokens=sorted(tokens),
-                    allowed_pools=pools,
-                    max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
-                    clock=lambda: self.clock.utc_epoch(),
-                )
-        else:
-            self.eoa_address = "0x" + "11" * 20
-            if self.mode == "refuse":
-                self.signer = ExecutorSigner.from_address(
-                    self.eoa_address,
-                    executor_address=executor,
-                    allowed_tokens=sorted(tokens),
-                    allowed_pools=pools,
-                    max_amount_in_by_token=dict(self.limits.plan.max_amount_in_by_asset),
-                    clock=lambda: self.clock.utc_epoch(),
-                )
-
-    def _setup_submitter_and_ledger(self, args: argparse.Namespace, send_transport: Any) -> None:
-        if self.mode == "live":
-            executor = args.executor_address
-            assert executor is not None and self.signer is not None
-            sub_cfg = SubmitterConfig(
-                mode="live",
-                state_file=str(self.state_dir / "submitter_state.json"),
-                out_dir=str(self.out_dir),
-                kill_file=str(self.kill_file),
-                i_understand_this_sends_real_transactions=True,
-                sequencer_url=getattr(args, "sequencer_url", ls.SEQUENCER_URL),
-                read_rpc_url=getattr(args, "read_rpc_url", ls.READ_RPC_URL),
-            )
-            self.submitter = LiveSubmitter(
-                sub_cfg,
-                self.signer,
-                governor=self.governor,
-                send_transport=send_transport,
-                read_transport=self.reader.transport,
-                clock=self.clock if isinstance(self.clock, ls.RealClock) else None,
-                nonce_source="local",
-                head_source=self.current_head,
-            )
-            self.ledger = ReceiptLedger(
-                self.state_dir / "ledger",
-                self.governor,
-                executor_address=executor,
-                clock=self.clock.utc_epoch,
-            )
-        elif self.mode == "refuse" and self.signer is not None:
-            sub_cfg = SubmitterConfig(
-                mode="refuse",
-                state_file=str(self.state_dir / "submitter_state.json"),
-                out_dir=str(self.out_dir),
-                kill_file=str(self.kill_file),
-                read_rpc_url=getattr(args, "read_rpc_url", ls.READ_RPC_URL),
-            )
-            self.submitter = LiveSubmitter(
-                sub_cfg,
-                self.signer,
-                governor=self.governor,
-                send_transport=send_transport,
-                read_transport=self.reader.transport,
-                clock=self.clock,
-                nonce_source="local",
-                head_source=self.current_head,
-            )
-
-    def close(self) -> None:
-        self.stop_requested.set()
-        if self.submitter is not None:
-            self.submitter.close()
-        self.orders_writer.close()
-        if self.fast_limiter is not None:
-            self.fast_limiter.close()
-
-    @staticmethod
-    def _placeholder_address() -> str:
-        import eth_utils
-
-        from tools.exec_verify_candidates import TARGET_OVERRIDE_ADDR
-
-        return eth_utils.to_checksum_address(TARGET_OVERRIDE_ADDR)
-
-    def _load_tax_cache(self, force: bool = False) -> Dict[str, Any]:
-        import tools.rh_tax_probe_cache as tc
-
-        p = self.tax_cache_path
-        try:
-            st = os.stat(p)
-            sig: Optional[Tuple[int, int]] = (st.st_mtime_ns, st.st_size)
-        except OSError:
-            sig = None
-        if force or self._tax_cache is None or sig != self._tax_sig:
-            self._tax_cache = tc.load_cache(p)
-            self._tax_sig = sig
-        return self._tax_cache
-
-    def current_head(self) -> int:
-        h = 0
-        if self.pipeline is not None:
-            feed_h = self.pipeline.current_feed_head()
-            if feed_h is not None:
-                h = feed_h
-        if h == 0 and self.reader is not None:
-            try:
-                raw = self.reader.call("eth_blockNumber", [])
-                h = _hex_int(raw)
-            except Exception:
-                pass
-        self._max_head_seen = max(self._max_head_seen, h)
-        return self._max_head_seen
-
-    def startup_checks(self) -> None:
-        """Run all startup self-checks before entering shadow session."""
-        if kill_file_present(self.kill_file):
-            raise StartupCheckFailed(f"kill file {self.kill_file} present")
-
-        # Chain ID check
-        try:
-            cid = _hex_int(self.reader.call("eth_chainId", []))
-            if cid != CHAIN_ID:
-                raise StartupCheckFailed(f"eth_chainId={cid}, expected {CHAIN_ID}")
-        except Exception as exc:
-            raise StartupCheckFailed(f"chain_id read failed: {exc}") from None
-
-        # Clock skew check
-        try:
-            block = self.reader.call("eth_getBlockByNumber", ["latest", False])
-            block_ts = _hex_int(block.get("timestamp"))
-            skew = self.clock.utc_epoch() - block_ts
-            if not (-MAX_CLOCK_BEHIND_S <= skew <= MAX_CLOCK_AHEAD_S):
-                raise StartupCheckFailed(f"clock skew {skew:+.2f}s outside limits")
-        except Exception as exc:
-            raise StartupCheckFailed(f"clock skew read failed: {exc}") from None
-
-        # On-chain executor checks (if executor address is specified)
-        if self.args.executor_address:
-            try:
-                pins = load_build_pins(getattr(self.args, "build_dir", None))
-                code = self.reader.call("eth_getCode", [self.args.executor_address, "latest"])
-                code_bytes = bytes.fromhex(code[2:] if code.startswith("0x") else code)
-                import hashlib
-
-                code_sha = hashlib.sha256(code_bytes).hexdigest()
-                if code_sha != pins.runtime_sha256:
-                    raise StartupCheckFailed(f"executor code hash mismatch: got {code_sha}, expected {pins.runtime_sha256}")
-
-                # Owner check
-                owner_raw = self.reader.call("eth_call", [{"to": self.args.executor_address, "data": OWNER_SELECTOR}, "latest"])
-                owner_addr = "0x" + owner_raw[-40:].lower()
-                if owner_addr != self.eoa_address.lower():
-                    raise StartupCheckFailed(f"owner mismatch: on-chain={owner_addr}, expected={self.eoa_address.lower()}")
-
-                # Paused check
-                paused_raw = self.reader.call("eth_call", [{"to": self.args.executor_address, "data": PAUSED_SELECTOR}, "latest"])
-                if _hex_int(paused_raw) != 0:
-                    raise StartupCheckFailed("executor contract is paused")
-            except Exception as exc:
-                if isinstance(exc, StartupCheckFailed):
-                    raise
-                raise StartupCheckFailed(f"executor checks failed: {exc}") from None
-
-        # State dir & first-run checks
-        if self.mode == "live":
-            if getattr(self.args, "first_run", False):
-                check_first_run_marker(getattr(self.args, "first_run_marker_dir", None), self.eoa_address, self.args.executor_address)
-            else:
-                if not self.state_dir.is_dir():
-                    raise ConfigError(f"state dir {self.state_dir} does not exist (pass --first-run for first run)")
-
-            # Check submitter state & ledger state
-            assert self.submitter is not None
-            if self.submitter.halted is not None:
-                raise StartupCheckFailed(f"submitter halted: {self.submitter.halted}")
-            if self.submitter.in_flight is not None:
-                raise StartupCheckFailed(f"submitter has unresolved in_flight: {self.submitter.in_flight}")
-            assert self.ledger is not None
-            unres = self.ledger.in_flight()
-            if unres:
-                raise StartupCheckFailed(f"ledger has {len(unres)} unresolved in-flight orders")
-
-        # Balance check
-        bal = self.balance_cache.refresh()
-        if bal is None:
-            raise StartupCheckFailed("initial balance read failed")
-        floor = self.gov_cfg.min_eoa_balance_wei
-        if floor > 0 and bal < floor:
-            raise StartupCheckFailed(f"EOA balance {bal} below Governor floor {floor}")
-
-        # Nonce bootstrap
-        self.nonce_mgr.bootstrap()
-
-    # -----------------------------------------------------------------------
-    # Lifecycle Hooks
-    # -----------------------------------------------------------------------
-    def on_started(self, pipeline: SignalPipeline, loop: asyncio.AbstractEventLoop) -> None:
-        self.pipeline = pipeline
-        self.loop = loop
-
-        # Start caches and writer
-        self.balance_cache.start()
-        self.gas_price_cache.start()
-        self.orders_writer.start()
-
-        # Start executor thread
-        self._executor_thread = threading.Thread(target=self._executor_loop, daemon=True, name="EngineExecutor")
-        self._executor_thread.start()
-
-    def on_order_callback(self, order: ShadowOrder, timing: Dict[str, Any]) -> None:
-        """Invoked on the asyncio event loop thread: MUST NOT do I/O or block."""
-        self.orders_seen += 1
-        self.mailbox.put(order, timing)
+    def start_executor(self) -> None:
+        if self._thread is None and not self._stop.is_set():
+            self._accepting = True
+            self._thread = threading.Thread(target=self._executor_loop, name="engine-executor", daemon=True)
+            self._thread.start()
 
     def on_shutdown_begin(self) -> None:
-        """Called when shutdown begins (SIGTERM or timeout): stop accepting and wait for in-flight."""
-        self.stop_requested.set()
-        # Wait up to 30s if there is an in-flight order being awaited
-        deadline = self.clock.monotonic() + 30.0
-        while self.in_flight_active.is_set() and self.clock.monotonic() < deadline:
-            time.sleep(0.05)
+        """Stop accepting; let the order inside process_order() (receipt wait included) return by itself; THEN stop the runner and finish.
+        Called from the shadow's signal handler (or its finally): it blocks the event loop for at most SHUTDOWN_WAIT_S + SHUTDOWN_GRACE_S."""
+        self._accepting = False
+        self._stop.set()
+        self.mailbox.close()
+        t = self._thread
+        if t is not None:
+            t.join(SHUTDOWN_WAIT_S)
+            if t.is_alive():  # a wait that long is stuck: tell the runner (its receipt wait ends at the next poll), once more
+                self.runner.request_stop("shutdown_wait_timeout")
+                t.join(SHUTDOWN_GRACE_S)
+        self.runner.request_stop("shutdown")
+        if not self._finished:
+            self._finished = True
+            self.runner.finish()
+            try:
+                self.summary()  # engine_summary.json now (the shadow's extra_summary call writes it again, with its own final numbers)
+            except Exception as exc:  # noqa: BLE001 -- observability only; runner_summary.json is already written by finish()
+                self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
 
-        # Stop worker threads
-        self.balance_cache.stop()
-        self.gas_price_cache.stop()
-        if self._executor_thread and self._executor_thread.is_alive():
-            self._executor_thread.join(timeout=1.0)
-        self.orders_writer.close()
-
-        # Write engine_summary.json
-        self.write_summary()
-
-    # -----------------------------------------------------------------------
-    # Hot-Path Executor Worker
-    # -----------------------------------------------------------------------
+    # ---- the executor thread (the only thread that touches the runner while it runs) ----
     def _executor_loop(self) -> None:
-        while not self.stop_requested.is_set():
-            item = self.mailbox.get(timeout=0.05)
-            if item is None:
-                continue
-            order, timing = item
-            t_dequeued = time.monotonic_ns()
-            timing["t_dequeued"] = t_dequeued
-            try:
-                self._process_order(order, timing)
-            except Exception as exc:
-                logger.exception("Engine unhandled error processing order: %s", exc)
-
-    def _process_order(self, order: ShadowOrder, timing: Dict[str, Any]) -> None:
-        self.orders_processed += 1
-        t_dequeued = timing.setdefault("t_dequeued", time.monotonic_ns())
-        t_detect = timing.get("t_detect") or t_dequeued
-        age_ms = (t_dequeued - t_detect) / 1e6
-        if age_ms > self.max_order_age_ms:
-            self.dropped_stale += 1
-            self.orders_writer.write({
-                "order_id": order.order_id if hasattr(order, "order_id") else "",
-                "status": "dropped_stale",
-                "age_ms": age_ms,
-                "timing": timing,
-            })
-            return
-
-        if self.in_flight_active.is_set() or (self.submitter is not None and self.submitter.in_flight is not None):
-            self.skipped_in_flight += 1
-            self.orders_writer.write({
-                "order_id": getattr(order, "order_id", ""),
-                "status": "skipped_in_flight",
-                "timing": timing,
-            })
-            return
-
-        if kill_file_present(self.kill_file):
-            self.skipped_kill_file += 1
-            self.orders_writer.write({
-                "order_id": getattr(order, "order_id", ""),
-                "status": "skipped_kill_file",
-                "timing": timing,
-            })
-            return
-
-        if self.nonce_mgr.halted:
-            self.orders_writer.write({
-                "order_id": getattr(order, "order_id", ""),
-                "status": "halted_nonce_mismatch",
-                "timing": timing,
-            })
-            return
-
-        # 2. Build live plan
-        l2_head = self.current_head()
-        if l2_head <= 0:
-            return
-        gas_price = self.gas_price_cache.get()
-        eth_usd = float(order.eth_price_usd_used or 0.0)
-        quote_usd = eth_usd if order.pair_token0.lower() == WETH_ADDR.lower() or order.pair_token1.lower() == WETH_ADDR.lower() else 1.0
-
-        plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
-        plan_res = build_live_plan(
-            order,
-            l2_head_block=l2_head,
-            now_unix=int(self.clock.utc_epoch()),
-            gas_price_wei=gas_price,
-            eth_usd=eth_usd,
-            quote_token_usd=quote_usd,
-            cfg=plan_cfg,
-            gas_limit_est=self.engine_gas_limit,
-            tax_now_unix=self.clock.utc_epoch(),
-        )
-        t_plan_done = time.monotonic_ns()
-        timing["t_plan_done"] = t_plan_done
-        if not plan_res.ok:
-            self.rej_plan[plan_res.reject_code] = self.rej_plan.get(plan_res.reject_code, 0) + 1
-            self.orders_writer.write({
-                "status": "rejected_plan",
-                "reject_code": plan_res.reject_code,
-                "timing": timing,
-            })
-            return
-
-        plan = plan_res.plan
-        assert plan is not None
-
-        # 3. Pool whitelist
-        if self.pool_whitelist is not None:
-            if getattr(order, "pool_cheap", "") not in self.pool_whitelist or getattr(order, "pool_expensive", "") not in self.pool_whitelist:
-                return
-
-        # 4. Governor evaluate
-        if self.balance_cache.is_stale():
-            self.skipped_balance_stale += 1
-            self.orders_writer.write({
-                "status": "skipped_balance_stale",
-                "timing": timing,
-            })
-            return
-        bal = self.balance_cache.get_balance()
-        if bal is not None and self.gov_cfg.min_eoa_balance_wei > 0 and bal < self.gov_cfg.min_eoa_balance_wei:
-            self.rej_governor["eoa_balance_below_floor"] = self.rej_governor.get("eoa_balance_below_floor", 0) + 1
-            return
-
-        order_id = f"{order.run_id}:{order.target_block}:{order.detected_at_utc:.6f}"
-        worst_wei = self.engine_gas_limit * gas_price
-        worst_usd = worst_wei / 1e18 * float(eth_usd)
-        gov_order = GovOrder(
-            flashloan_amount_wei=int(plan.amount_in),
-            flashloan_asset=plan.token_quote.lower(),
-            gas_estimate_units=self.engine_gas_limit,
-            gas_price_wei=gas_price,
-            gas_cost_usd=worst_usd,
-            est_net_profit_usd=float(getattr(order, "est_net_profit_usd", 0.0) or 0.0),
-            run_id=str(getattr(order, "run_id", "") or ""),
-            target_block=int(plan.max_block_number),
-        )
-        decision = self.governor.evaluate(gov_order, order_id, eoa_balance_wei=bal)
-        t_gov_done = time.monotonic_ns()
-        timing["t_gov_done"] = t_gov_done
-
-        if decision.stop:
-            self.stop_requested.set()
-
-        gov_ok = decision.allowed if self.mode == "live" else decision.would_allow_if_live
-        if not gov_ok:
-            for reason in decision.reasons:
-                self.rej_governor[reason] = self.rej_governor.get(reason, 0) + 1
-            self.orders_writer.write({
-                "order_id": order_id,
-                "status": "rejected_governor",
-                "reasons": decision.reasons,
-                "timing": timing,
-            })
-            return
-
-        # 5. Final Gate (eth_call pinned to max head seen)
-        pinned_head = max(l2_head, self._max_head_seen)
-        sim_res = self._gate_simulate(plan_res.calldata, pinned_head)
-        t_gate_done = time.monotonic_ns()
-        timing["t_gate_done"] = t_gate_done
-
-        if sim_res.head_unavailable:
-            self.skipped_gate_head_unavailable += 1
-            self.orders_writer.write({
-                "order_id": order_id,
-                "status": "skipped_gate_head_unavailable",
-                "timing": timing,
-            })
-            return
-
-        if sim_res.cls != OK_PROFIT:
-            self.skipped_dead_at_latest += 1
-            self.orders_writer.write({
-                "order_id": order_id,
-                "status": "skipped_dead_at_latest",
-                "cls": sim_res.cls,
-                "reason": sim_res.reason,
-                "timing": timing,
-            })
-            return
-
-        # 6. Sign
-        nonce = self.nonce_mgr.current_nonce()
-        max_fee = gas_price
-        signed = None
-        if self.signer is not None:
-            signed = self.signer.sign_execute_arb(
-                plan_res.calldata,
-                nonce=nonce,
-                gas_limit=self.engine_gas_limit,
-                max_fee_per_gas=max_fee,
-                max_priority_fee_per_gas=max_fee,
-                current_block=pinned_head,
-                now=self.clock.utc_epoch(),
-                min_profit_floor=plan_res.min_profit_raw,
-            )
-        t_signed = time.monotonic_ns()
-        timing["t_signed"] = t_signed
-
-        # Refuse mode: STOP HERE, record would_send
-        if self.mode == "refuse":
-            self.would_send += 1
-            self._record_timings(timing)
-            self.orders_writer.write({
-                "order_id": order_id,
-                "status": "would_send",
-                "signed_tx_hash": signed.tx_hash if signed else None,
-                "nonce": nonce,
-                "timing": timing,
-            })
-            return
-
-        # 7. Live Submit
-        if self.mode == "live":
-            assert self.submitter is not None and self.ledger is not None and signed is not None
-            worst_wei = self.engine_gas_limit * max_fee
-            worst_usd = worst_wei / 1e18 * eth_usd
-
-            # Ledger register (retains fsync)
-            t_fsync_led0 = time.monotonic_ns()
-            self.ledger.register_order(order_id, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
-            timing["t_fsync_ledger_ms"] = (time.monotonic_ns() - t_fsync_led0) / 1e6
-
-            t_send_start = time.monotonic_ns()
-            timing["t_send_start"] = t_send_start
-            options = {"timestampMax": int(self.clock.utc_epoch()) + int(self.conditional_ttl_s)}
-
-            out = self.submitter.submit(
-                plan_res.calldata,
-                order_id=order_id,
-                nonce=nonce,
-                gas_limit=self.engine_gas_limit,
-                max_fee_per_gas=max_fee,
-                max_priority_fee_per_gas=max_fee,
-                order=gov_order,
-                options=options,
-                current_block=pinned_head,
-                min_profit_floor=plan_res.min_profit_raw,
-                eoa_balance_wei=bal,
-            )
-            t_send_ack = time.monotonic_ns()
-            timing["t_send_ack"] = t_send_ack
-            self._record_timings(timing)
-
-            if out.sent:
-                self.sent += 1
-                self.nonce_mgr.increment()
-                self.in_flight_active.set()
-                self.current_in_flight = {"order_id": order_id, "tx_hash": signed.tx_hash, "eth_usd": eth_usd}
-                self.orders_writer.write({
-                    "order_id": order_id,
-                    "status": "sent",
-                    "tx_hash": signed.tx_hash,
-                    "nonce": nonce,
-                    "timing": timing,
-                })
-                # Launch receipt tracker in thread
-                t = threading.Thread(target=self._track_receipt, args=(order_id, signed.tx_hash, eth_usd), daemon=True)
-                t.start()
-            elif out.note == "conditional_rejected":
-                self.conditional_rejected += 1
-                reason_code = str(out.note or "conditional_rejected")
-                self.conditional_rejection_reasons[reason_code] = self.conditional_rejection_reasons.get(reason_code, 0) + 1
-                self.orders_writer.write({
-                    "order_id": order_id,
-                    "status": "conditional_rejected",
-                    "error": out.note,
-                    "timing": timing,
-                })
-            else:
-                self.governor.release_reservation(order_id)
-                self.ledger.sync_with_governor()
-                self.orders_writer.write({
-                    "order_id": order_id,
-                    "status": out.kind,
-                    "error": out.error,
-                    "timing": timing,
-                })
-
-    def _gate_simulate(self, calldata: str, block_num: int) -> SimOutcome:
-        sim_to = self.args.executor_address or self._placeholder_address()
-        sim_from = self.eoa_address
-        tx = {"from": sim_from, "to": sim_to, "data": calldata, "gas": "0x300000"}
-
-        def do_call(b_tag: str) -> SimOutcome:
-            t0 = self.clock.monotonic()
-            try:
-                self.reader.call("eth_call", [tx, b_tag])
-                return SimOutcome(OK_PROFIT, "eth_call ok", call_ms=(self.clock.monotonic() - t0) * 1000.0, block=b_tag)
-            except Exception as ex:
-                cls, reason = classify_sim_error(ex)
-                is_unavail = "header not found" in str(ex).lower() or "unknown block" in str(ex).lower()
-                return SimOutcome(cls, reason, call_ms=(self.clock.monotonic() - t0) * 1000.0, block=b_tag, head_unavailable=is_unavail)
-
-        res = do_call(hex(block_num))
-        if res.head_unavailable and block_num > 1:
-            # Retry once on previous block
-            res2 = do_call(hex(block_num - 1))
-            return res2
-        return res
-
-    def _track_receipt(self, order_id: str, tx_hash: str, eth_usd: float) -> None:
+        r = self.runner
         try:
-            deadline = self.clock.monotonic() + 30.0
-            found = False
-            while self.clock.monotonic() < deadline and not self.stop_requested.is_set():
-                try:
-                    raw = self.reader.call("eth_getTransactionReceipt", [tx_hash])
-                except Exception:
-                    raw = None
-                if isinstance(raw, dict):
-                    assert self.ledger is not None
-                    sr = settle_order_receipt(self.ledger, raw, eth_usd)
-                    res_key = sr.result or sr.outcome
-                    self.settled[res_key] = self.settled.get(res_key, 0) + 1
-                    found = True
-
-                    # Refresh balance immediately
-                    self.balance_cache.refresh()
-
-                    # Check nonce
-                    try:
-                        chain_latest = _hex_int(self.reader.call("eth_getTransactionCount", [self.eoa_address, "latest"]))
-                        if not self.nonce_mgr.check_on_receipt(chain_latest):
-                            logger.error("NONCE MISMATCH AFTER RECEIPT: halting engine executor!")
-                    except Exception as exc:
-                        logger.error("Failed to read latest nonce after receipt: %s", exc)
+            while not self._stop.is_set() and not r.stopped:
+                d = self.mailbox.get(IDLE_TICK_S)
+                if r.check_stop_conditions():
                     break
-                time.sleep(0.1)
-
-            if not found:
-                self.unresolved.append({"order_id": order_id, "tx_hash": tx_hash, "state": "submitted"})
+                if d is None:
+                    self._periodic_summary()
+                    continue
+                self._dispatch(d)
+            if r.stopped:  # the runner ended the session by itself (--max-orders, Governor stop, halt, kill file, fault ...): say so
+                try:
+                    sys.stderr.write(r._scrub(scrub_text(f"[engine] executor stopped: runner stop reason {r.stop_reason!r}, exit code {r.exit_code}\n")))
+                    sys.stderr.flush()
+                except OSError:
+                    pass
+        except BaseException as exc:  # noqa: BLE001 -- the thread must never die silently while the engine looks alive
+            self.executor_crash = f"{type(exc).__name__}: {exc}"[:300]
+            try:
+                r._fault(f"executor_crash:{type(exc).__name__}")
+            except Exception:  # noqa: BLE001
+                pass
         finally:
-            self.in_flight_active.clear()
-            self.current_in_flight = None
+            self._accepting = False
 
-    def _record_timings(self, timing: Dict[str, Any]) -> None:
-        t_order_built = timing.get("t_order_built")
-        t_log_arrival = timing.get("t_log_arrival_ns")
-        t_dequeued = timing.get("t_dequeued")
-        t_plan_done = timing.get("t_plan_done")
-        t_gov_done = timing.get("t_gov_done")
-        t_gate_done = timing.get("t_gate_done")
-        t_signed = timing.get("t_signed")
-        t_send_start = timing.get("t_send_start") or t_signed
-        t_send_ack = timing.get("t_send_ack") or t_send_start
-
-        if t_order_built and t_send_start:
-            self.lat_order_built_to_send_ms.append((t_send_start - t_order_built) / 1e6)
-        if t_log_arrival and t_send_start:
-            self.lat_log_arrival_to_send_ms.append((t_send_start - t_log_arrival) / 1e6)
-        if t_dequeued and t_plan_done:
-            self.lat_dequeue_to_plan_ms.append((t_plan_done - t_dequeued) / 1e6)
-        if t_plan_done and t_gov_done:
-            self.lat_plan_to_gov_ms.append((t_gov_done - t_plan_done) / 1e6)
-        if t_gov_done and t_gate_done:
-            self.lat_gov_to_gate_ms.append((t_gate_done - t_gov_done) / 1e6)
-        if t_gate_done and t_signed:
-            self.lat_gate_to_sign_ms.append((t_signed - t_gate_done) / 1e6)
-        if t_signed and t_send_ack:
-            self.lat_sign_to_send_ms.append((t_send_ack - t_signed) / 1e6)
-        if timing.get("t_fsync_ledger_ms") is not None:
-            self.lat_fsync_ledger_ms.append(timing["t_fsync_ledger_ms"])
-
-    def summary(self) -> Dict[str, Any]:
-        return {
-            "mode": self.mode,
-            "stage": self.stage,
-            "orders_seen": self.orders_seen,
-            "orders_processed": self.orders_processed,
-            "superseded": self.mailbox.superseded_count,
-            "dropped_stale": self.dropped_stale,
-            "skipped_in_flight": self.skipped_in_flight,
-            "skipped_kill_file": self.skipped_kill_file,
-            "skipped_balance_stale": self.skipped_balance_stale,
-            "skipped_dead_at_latest": self.skipped_dead_at_latest,
-            "skipped_gate_head_unavailable": self.skipped_gate_head_unavailable,
-            "would_send": self.would_send,
-            "sent": self.sent,
-            "conditional_rejected": self.conditional_rejected,
-            "conditional_rejection_reasons": self.conditional_rejection_reasons,
-            "settled": dict(self.settled),
-            "unresolved": list(self.unresolved),
-            "rejections": {
-                "plan": dict(self.rej_plan),
-                "governor": dict(self.rej_governor),
-            },
-            "latencies": {
-                "order_built_to_send_ms": calc_latency_stats(self.lat_order_built_to_send_ms),
-                "log_arrival_to_send_ms": calc_latency_stats(self.lat_log_arrival_to_send_ms),
-                "dequeue_to_plan_ms": calc_latency_stats(self.lat_dequeue_to_plan_ms),
-                "plan_to_gov_ms": calc_latency_stats(self.lat_plan_to_gov_ms),
-                "gov_to_gate_ms": calc_latency_stats(self.lat_gov_to_gate_ms),
-                "gate_to_sign_ms": calc_latency_stats(self.lat_gate_to_sign_ms),
-                "sign_to_send_ms": calc_latency_stats(self.lat_sign_to_send_ms),
-                "fsync_ledger_ms": calc_latency_stats(self.lat_fsync_ledger_ms),
-            },
-            "nonce_manager": {
-                "current_nonce": self.nonce_mgr._nonce,
-                "halted": self.nonce_mgr.halted,
-                "halt_reason": self.nonce_mgr.halt_reason,
-                "events": list(self.nonce_mgr.events),
-            },
-        }
-
-    def write_summary(self) -> None:
-        path = self.out_dir / "engine_summary.json"
+    def _dispatch(self, d: Dict[str, Any]) -> None:
+        r = self.runner
+        t_deq = time.monotonic_ns()
+        timing = d.pop("_engine_timing", None) or {}
+        cur = self._cur = {"oid": order_id_for(d), "t_send_raw": None}
+        self.dispatched += 1
         try:
-            path.write_text(json.dumps(self.summary(), indent=2, sort_keys=True, default=str), encoding="utf-8")
-        except Exception as exc:
-            logger.error("Failed to write engine_summary.json: %s", exc)
+            r.process_order(d, observed_mono=r.clock.monotonic(), backlog=0)
+        except Exception as exc:  # noqa: BLE001 -- exactly run()'s handler: fail closed, stop taking orders
+            r._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
+            r._fault(f"internal_error:{type(exc).__name__}")
+        finally:
+            self._cur = None
+            self._record(timing, t_deq, cur["t_send_raw"])
+
+    def _record(self, timing: Dict[str, Any], t_deq: int, t_send: Optional[int]) -> None:
+        isint = lambda v: isinstance(v, int) and not isinstance(v, bool)  # noqa: E731
+        t_log, t_built = timing.get("t_log_arrival_ns"), timing.get("t_order_built")
+        with self._lock:
+            if isint(t_log) and isint(t_built):
+                self._seg["log_arrival_to_order_built"].append((t_built - t_log) / 1e6)
+            if isint(t_built):
+                self._seg["order_built_to_dequeued"].append((t_deq - t_built) / 1e6)
+            if t_send is not None:
+                self._seg["dequeued_to_send_raw"].append((t_send - t_deq) / 1e6)
+                if isint(t_log):
+                    self._seg["log_arrival_to_send_raw"].append((t_send - t_log) / 1e6)
+
+    def _periodic_summary(self) -> None:
+        """Idle only (never between an order and its send): refresh runner_summary.json / engine_summary.json now and then."""
+        now, seen = time.monotonic(), self.runner.m.orders_seen
+        if now - self._summary_mark[0] < SUMMARY_EVERY_S or seen == self._summary_mark[1]:
+            return
+        self._summary_mark = (now, seen)
+        try:
+            self.runner.write_summary()
+            self.summary()
+        except Exception as exc:  # noqa: BLE001 -- observability only
+            self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
+
+    # ---- summary ----
+    def summary(self) -> Dict[str, Any]:
+        """runner_summary (flat) + an "engine" section; also written to <out-dir>/engine_summary.json. The shadow stores it in run_summary.json."""
+        with self._lock:
+            timing = {k: dist_ms(list(v)) for k, v in self._seg.items()}
+        t = self._thread
+        s = self.runner.summary()
+        s["engine"] = {
+            "version": ENGINE_VERSION, "live_fast_path": True,
+            "mailbox": {"received": self.mailbox.received, "superseded": self.mailbox.superseded, "dispatched": self.dispatched,
+                        "dropped_not_accepting": self.not_accepting_drops},
+            "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash},
+            "timing_ms": timing,
+        }
+        text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
+        path = self.runner.out_dir / "engine_summary.json"
+        ls._write_private_file(str(path) + ".tmp", text, exclusive=False)
+        os.replace(str(path) + ".tmp", path)
+        return s
 
 
 # ---------------------------------------------------------------------------
-# CLI Parser & Entrypoint
+# CLI: the shadow runner's parser + the micro-live runner's parameter group (ONE definition, live_runner.add_live_runner_args)
 # ---------------------------------------------------------------------------
 def build_engine_parser() -> argparse.ArgumentParser:
     p = build_shadow_parser()
-
-    # Add live/engine arguments
-    p.add_argument("--mode", choices=["refuse", "live"], default="refuse", help="Execution mode (refuse | live)")
-    p.add_argument("--stage", choices=STAGES, default=None, help="Stage limits (canary | window)")
-    p.add_argument("--max-orders", type=int, default=None, help="Hard limit on orders sent (required in live mode)")
-    p.add_argument("--state-dir", type=Path, default=None, help="Directory for state persistence")
-    p.add_argument("--tax-cache", type=Path, default=None, help="Tax probe cache path")
-    p.add_argument("--limits-file", type=Path, default=DEFAULT_LIMITS_PATH, help="Path to limits file")
-    p.add_argument("--executor-address", default=None, help="Deployed ArbExecutorV1 contract address")
-    p.add_argument("--key-file", type=Path, default=None, help="Private key file")
-    p.add_argument("--pool-whitelist", type=Path, default=None, help="Pool whitelist file")
-    p.add_argument("--kill-file", default=ls.DEFAULT_KILL_FILE, help="Kill file path")
-    p.add_argument("--fast-read-secrets-file", type=Path, default=None, help="Fast read secrets dotenv file")
-    p.add_argument("--fast-read-max-rps", type=float, default=fast_read.DEFAULT_MAX_RPS, help="Max RPS for fast reader")
-    p.add_argument("--max-rpc-calls", type=int, default=DEFAULT_MAX_RPC_CALLS, help="Max RPC call budget")
-    p.add_argument("--conditional-ttl-s", type=int, default=DEFAULT_CONDITIONAL_TTL_S, help="Conditional timestampMax TTL in seconds (1-10)")
-    p.add_argument("--engine-max-order-age-ms", type=float, default=DEFAULT_ENGINE_MAX_ORDER_AGE_MS, help="Max order age before discard in ms")
-    p.add_argument("--engine-gas-limit", type=int, default=DEFAULT_ENGINE_GAS_LIMIT, help="Fixed gas limit for live execution")
-    p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions", help="Required confirmation flag for live sending")
-
+    p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
+    # --governor-live-trading-config-flag is declared by the shadow parser already (the Governor CLI); LiveRunner reads the same value
+    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag",))
     return p
 
 
-def main() -> None:
+def main(argv: Optional[List[str]] = None) -> int:
     p = build_engine_parser()
-    args = p.parse_args()
+    args = p.parse_args(argv)
     validate_prescreen_args(p, args)
-
-    engine = Engine(args)
-    engine.startup_checks()
-
-    hooks = SessionHooks(
-        on_order=engine.on_order_callback,
-        on_started=engine.on_started,
-        on_shutdown_begin=engine.on_shutdown_begin,
-        extra_summary=engine.summary,
-    )
-
-    code = run_session(args, hooks)
-    if code != 0:
-        sys.exit(code)
+    try:
+        engine = Engine(args)
+    except ConfigError as exc:
+        print(scrub_text(f"[engine] config error: {exc}"), file=sys.stderr)
+        return EXIT_CONFIG
+    r = engine.runner
+    reason = None
+    try:
+        r.startup()
+    except StartupCheckFailed as exc:
+        reason = str(exc)
+    except fast_read.FastRateLimited:
+        reason = "fast read endpoint rate limited (HTTP 429 back-off exhausted)"
+    except Exception as exc:  # noqa: BLE001 -- nothing escapes as a raw traceback: it could carry the fast URL
+        r.finish()
+        print(r._scrub(scrub_text(f"[engine] fatal {type(exc).__name__} at startup: {exc}")), file=sys.stderr)
+        return EXIT_FAULT
+    if reason is not None:  # the shadow session is NOT started
+        r.abort_startup(reason)
+        print(r._scrub(scrub_text(f"[engine] startup check failed: {reason}")), file=sys.stderr)
+        return EXIT_STARTUP
+    hooks = SessionHooks(on_order=engine.on_order, on_started=engine.on_started, on_shutdown_begin=engine.on_shutdown_begin,
+                         extra_summary=engine.summary)
+    try:
+        code = run_session(args, hooks)
+    except Exception as exc:  # noqa: BLE001
+        print(r._scrub(scrub_text(f"[engine] fatal {type(exc).__name__}: {exc}")), file=sys.stderr)
+        code = EXIT_FAULT
+    engine.on_shutdown_begin()  # idempotent safety net (run_session calls the hook itself)
+    if code == EXIT_OK and r.exit_code != EXIT_OK:
+        code = r.exit_code
+    print(r._scrub(scrub_text(f"[engine] exit {code}: runner stop reason {r.stop_reason}; summary at {r.out_dir / 'engine_summary.json'}")))
+    return code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
