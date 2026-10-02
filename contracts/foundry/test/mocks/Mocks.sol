@@ -135,12 +135,14 @@ interface IMorphoCb {
 contract MockMorpho {
     /// If non-zero, the callback is invoked with `assets + assetsSkew` (a lying Morpho).
     int256 public assetsSkew;
+    uint256 public flashLoanCallCount;
 
     function setSkew(int256 s) external {
         assetsSkew = s;
     }
 
     function flashLoan(address token, uint256 assets, bytes calldata data) external {
+        flashLoanCallCount++;
         TK.send(token, msg.sender, assets);
         uint256 cbAssets = uint256(int256(assets) + assetsSkew);
         IMorphoCb(msg.sender).onMorphoFlashLoan(cbAssets, data);
