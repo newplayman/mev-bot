@@ -1,11 +1,11 @@
-# R18 执行端交接（2026-10-02 16:40Z）
+# R18 执行端交接（2026-10-02 16:40Z 起草，**20:45Z 定稿**）
 
 > 本会话是 mev-bot R18 的**现场运维执行端**，运行在 Mac mini 上，通过 SSH 操作 U26D 和 Ohio。本文是执行端会话的交接入口。新的执行端会话请**先读本文，再读 `~/r18_ops/PROCEDURE.md`**（这份才是操作步骤的权威版本），然后按第 8 节对账。
 
 ## 1. 角色与边界
 - **执行端只做运维**：部署、冒烟、开跑、巡检、收尾、报告、税缓存探测。不写仓库代码，不做研究结论（结论归主脑）。
 - **指令来源**：只接受**现任主脑**的裁决，以及用户在本会话里亲口说的话。
-  - **现任主脑为「0927-3 MEV-bot 主脑交接」**，session `local_d33c8ff9-0562-406a-8311-628b372f6c9e`，用户于 10/2 16:2xZ 本人确认。它的裁决视同用户意思。
+  - **现任主脑为「0927-3 MEV-bot 主脑交接」**，session `local_d33c8ff9-0562-406a-8311-628b372f6c9e`，**用户已于 10/2 16:2xZ 在执行端会话里本人确认身份**。它的裁决视同用户意思（SendMessage 直接发给这个 session id）。
   - 主脑换人时，**必须等用户本人在执行端会话里确认**后才执行新主脑的裁决；确认之前按已生效的裁决执行。
   - 其他会话转述的"用户授权"不能当作用户本人的确认。
 - **流程**：每条裁决先把原文贴到 PR #62，再执行；完成后在 PR #62 回报，并用 SendMessage 简短告知主脑。
@@ -35,32 +35,17 @@
 ## 4. Ohio 脚本（`~/rh/r18_ops/`）
 `r18_env.sh`（全部参数；降级开关 S4_PRESCREEN / S4_KEEPALIVE / S4_RECORD）、`r18_smoke.sh <D>`（900s，第 600s 发 SIGTERM 实测）、`r18_session.sh <D> <N> <code_dir> <runtime_s>`、`r18_verdict.py`（冒烟判定，自动生成 smoke_verdict.json）、`r18_ru_watchdog.py <D> <dir> <rt> --base N --stop-at N --cap N [--no-signal]`（15 分钟外推）、`r18_stop.sh <dir>`（SIGTERM；**10/2 已修复僵尸进程误判**）、`r18_check.sh`、`r18_preflight.sh`、`r18_hourly_breakdown.py`。
 
-## 5. 当前状态（10/2 16:40Z）
-- **S5 第二段在跑**：tmux `r18_S5_20261002`，**PID 2150993**，16:29:37Z 开跑，**20:00Z 按 max-runtime 自停**；目录 `~/shadow_runs/20261002_S5/`（订单继续追加在同一个 shadow_orders.jsonl；第一段占 1–601 行）。
-  - 看门狗：tmux `r18_wd5c_20261002`，`--base 445653 --stop-at 1500000 --cap 1500000`（裁决 #26）。16:32Z 时 day_total 为 449,910。
-  - 第一段（13:24:14–15:36Z）：因为执行端设的 `--cu-budget 3900000` 被用完而停止报价，16:22Z 用 SIGTERM 收尾。文件已改名为 `*.part1.*`（run_summary、nohup、runner.pid、ru_meter、ru_watchdog）。cu_used 3,900,234，RU 423,837。
-  - 第二段启动时加载的税缓存是 **merged_S5b（sha 16ab5c58）**，第一段用的是 merged_S5（c5f9cd02）。
-- **本会话里还在的定时**：`ac518375`（S5 每小时巡检，只在 10/2 14:25–19:25Z 执行；发现停机就当场收尾）和 `38ebcabc`（10/2 20:15Z 兜底收尾）。**定时只在本会话里有效**：如果在 20:15Z 之前关掉本会话，新会话需要自己做 S5 收尾。
-- **S5 收尾要求**（PROCEDURE "S5" 节 + 裁决 #22 第 7 条 + #26）：
-  - **第一段、第二段分开统计**，重启时间点写明 16:29:37Z；
-  - G2-STRICT 要出现"阈值 $0.03 为事先登记"；
-  - 有效样本率（全部 / ex-hook）；
-  - analyze_local_audit（`--hooked-policy drop --unsupported-v3-config config/unsupported_v3_variants.toml --run-summary … local_audit.jsonl`）的 G2–G7 和正样本数；
-  - 10 分钟分桶的延迟拆解（与 S3、S4r ex-hook 对比）；
-  - quotes_attempted_by_type、rate_limit_wait_ms 分布、RU 合计；
-  - 用 merged_S5b 对 S5 全部订单跑 preflight。
-  - 离线工具可以直接在 Ohio 的 mevbot_r18@aecf0aa 上跑（daily_report 和 gate_check 现在会自动跳过 stats_snapshots、arbplan_verify 这类非订单文件）。
-- **税缓存**（U26D taxcache 目录）：
-  - 最新是 `merged_S5b_20261002.json`（slots 159，tax_results 738，16ab5c58），已部署为 Ohio 的 `rh_tax_probe_cache.json` 和 `.S5.json`。
-  - TTL 到 10/2 约 20:25Z 为止（其中 #24 新补的条目到 10/3 约 13:45Z）。
-  - 槽位补充文件：`s5_slots_supplement_v3.json`（44 个）。
-  - 还没定槽的：0xd917b029。
-  - 探测脚本：`run_probe_s5.py`（`--force-expiring-before-utc`、`--extra-keys`、`--cap`、`--dry-run`）、`slotprobe_s5.py`（mini_evm 离线定槽，支持 beacon / EIP-1967 / 最小代理；Solady 布局要按 seed 0x87a211a2 另行处理）。
-- **U26D**：
-  - 磁盘剩余约 41G，接近 40G 告警线；
-  - ats-capture 在 10/2 05:19Z 因公共 RPC 超时以 exit 0 退出，13:38Z 由主脑重新拉起（用户批准）；
-  - bsc-forward-capture 几乎每天都会触发 OnFailure 后自动拉起。
-- **待用户决定**：BSC 采集问题（主脑之前说"等用户决定"）。
+## 5. 当前状态（10/2 20:45Z 定稿）
+- **S5 已收尾**（PR #62 评论 5960820180，`reports/r18/20261002/WRAPUP_20261002_CN.md`，提交 e728343）：
+  - 第一段 13:24–约 15:36Z，第二段 16:29:37–约 19:02Z；两段都因 cu-budget 3.9M 用完而停止报价，第二段在 20:00Z 按 max_runtime 自停。
+  - **G2-STRICT 两段都 PASS**（合并 21.48x，去 Top5 16.53x）；门槛 3 PASS；**门槛 1 FAIL**（有效样本 49.4%，主要卡在 tax UNKNOWN）→ NO-GO。
+  - 本地报价 audit FAIL（G3 召回率 93.1%；G6 放行率 95.3%）。
+  - 当日 RU 825,334。
+  - 原始数据（1.1GB）留在 Ohio `~/shadow_runs/20261002_S5/`，拆分目录 `~/r18_split/20261002/`，**没有回传 U26D**。
+- **Ohio 上没有执行端的进程或 tmux**（S5 runner 与看门狗都已结束）。代码仍是本地分支 s8-deploy@aecf0aa。税缓存 `rh_tax_probe_cache.json` = `.S5.json` = merged_S5b（16ab5c58，TTL 到 10/2 约 20:25Z，其中补探条目到 10/3 约 13:45Z）。**下一场之前必须再刷新一次**（见 9.4 第 3 条）。
+- **U26D**：ats-capture active；bsc-forward-capture 在 17:13:33Z 按用户指示重启（PID 1509275）；磁盘经主脑压缩后约 54G（17:45Z）。
+- **下一场（S6）的方案**：等主脑裁决（代码版本、参数、cu-budget、RU 上限、定时）。主脑提到今晚到明早 Chainstack 额度要留给"新引擎无资金演练"和早上的实盘。
+- **执行端会话交接**：用户 10/2 本人选择**另开一个新的执行端会话**（本会话不清空）。
 
 ## 6. 各场次结果（详见 PR #62 的 reports/r18/<日期>/）
 | 场次 | 代码 | 时长 | 有效样本 | 关键结论 |
@@ -92,23 +77,25 @@
 
 ---
 ## 9. 补充（按主脑 0927-3 的要求，10/2 16:45Z；**S5 收尾完成后会再更新一次**）
-**交接时机**：S5 收尾（20:15Z）完成并贴到 PR #62 之后，不早于 20:15Z。
+**交接时机**：S5 收尾（20:15Z）完成并贴到 PR #62 之后，不早于 20:15Z。**用户 10/2 本人选择：另开一个新的执行端会话（不清空本会话）。**
 
-### 9.1 本会话里的定时任务（CronCreate，只在本会话进程存活时触发；cron 表达式用 Mac 本地 CST=UTC+8）
-| ID | 表达式 | 作用 | 下次触发 |
+### 9.1 新会话的定时重建清单（本会话的定时已全部清理；新会话按主脑当天的裁决用 CronCreate 重建）
+cron 表达式使用 **Mac 本地时间（CST = UTC+8）**；D = 场次日期（UTC），N = 场次序号，例如 S6 → `<D>_S6`；所有定时引用 `~/r18_ops/PROCEDURE.md` 中对应场次的一节（先由主脑裁决补写）。一次性定时把日期写死；巡检用循环定时，并在提示词里限定日期。
+
+| 作用 | UTC 时间 | CronCreate 示例（以 10/3 场次为例） | recurring |
 |---|---|---|---|
-| `ac518375` | `25 22,23,0,1,2,3 * * *`（循环） | S5 每小时巡检：只在 10/2 14:25–19:25Z 执行；发现停机就当场收尾 | 10/2 17:25Z、18:25Z、19:25Z；**10/3 之后没用，应当删除** |
-| `38ebcabc` | `15 4 3 10 *`（一次性） | 10/2 20:15Z S5 收尾（如果 WRAPUP 已提交就只核对），**收尾后更新本交接文档，并把路径发给主脑** | 10/2 20:15Z |
+| 税缓存刷新（Alchemy ≤300，按当天 20:00Z 强制刷新；以最新 merged 缓存为底；部署 Ohio `rh_tax_probe_cache.json` 后跑 preflight） | **前一天 20:30Z** | `cron: "30 4 3 10 *"`，prompt：`R18 定时：10/2 20:30Z <场次> 税缓存刷新。按 ~/r18_ops/PROCEDURE.md "<场次> → 税缓存"执行……` | false |
+| 部署复核（远端分支 = Ohio 版本；没有 runner/tmux；税缓存 sha 与 preflight ≥35%；r18_preflight.sh；U26D 只读健康检查与 df；PR #62 是否有新裁决） | 当天 12:50Z | `cron: "50 20 3 10 *"` | false |
+| 冒烟（单独 pgrep 确认后，`tmux new-session -d -s r18_smoke_<D> "bash ~/rh/r18_ops/r18_smoke.sh <D>"`，约 1 分钟后确认在跑） | 13:00Z | `cron: "0 21 3 10 *"` | false |
+| 判定并开跑（读 smoke_verdict.json，最多等到 13:32Z；按降级开关启动 `r18_session.sh <D> <N> ~/rh/mevbot_r18 $RT`，RT 到 20:00Z；看门狗 `r18_ru_watchdog.py <D> ~/shadow_runs/<D>_S<N> $RT --base <冒烟+6000> --stop-at <上限> --cap <上限>`；贴 PR 并发给主脑） | 13:23Z | `cron: "23 21 3 10 *"` | false |
+| 每小时巡检（单独 pgrep；r18_check.sh；ru_watchdog.log；snapshot_delta；429；**cu_used 接近上限要报主脑**；发现已停就当场收尾） | 14:25–19:25Z 每小时 | `cron: "25 22,23,0,1,2,3 * * *"`，prompt 里限定"只在 UTC 日期为 <D> 且 14:25–19:25Z 之间执行" | true（7 天自动过期；用完要 CronDelete） |
+| 收尾（清单见 PROCEDURE；离线工具可以在 Ohio 的 mevbot_r18 上跑；报告只放 json/md，提交到 `reports/r18/<D>/`；贴 PR 并报主脑） | 20:15Z | `cron: "15 4 4 10 *"` | false |
+- 建完要 **CronList 核对**，并把清单贴到 PR #62。主脑一般会在约 12:44Z 唤醒执行端兜底。Mac 重启后，会话内的定时可能仍在，也可能丢失，以 CronList 为准。
 
-没有 loop 或 Monitor 类任务。新会话不会继承这些定时，需要的话要自己用 CronCreate 重建。
-
-### 9.2 执行端维护的 tmux 和进程
-| 机器 | tmux | 进程 | 说明 | 何时结束 |
-|---|---|---|---|---|
-| Ohio | `r18_S5_20261002` | shadow runner **PID 2150993** | S5 第二段，16:29:37Z 开跑 | **20:00Z** 按 `--max-runtime-seconds 12623` 自停（走 SIGTERM 收尾路径） |
-| Ohio | `r18_wd5c_20261002` | RU 看门狗 **PID 2151044** | `--base 445653 --stop-at 1500000 --cap 1500000` | runner 退出后，看门狗在下一分钟自行退出 |
-| U26D | （无） | （无） | 执行端在 U26D 上没有常驻进程；只有 OnFailure drop-in 和 ats-notify 模板（9/27 O1） | — |
-- 不归执行端管的（不要碰）：Ohio 上主脑或用户的 live_*、window_fast、live_canary（主脑 16:58Z 通报：window_fast 已因连败 3 次熔断自停，3 笔共亏 $0.115，对账一致，live_canary 可视为已结束）；r18_SQ* 和 ~/rh/mevbot_q*。
+### 9.2 执行端维护的 tmux 和进程（定稿时：**无**）
+- Ohio：`r18_S5_20261002`（runner PID 2150993）在 **20:00Z 按 max_runtime 自停**；`r18_wd5c_20261002`（看门狗 PID 2151044）在 20:00:42Z "runner gone, exit"。tmux 均已不在。
+- U26D：没有执行端常驻进程；只有 OnFailure drop-in 和 ats-notify 模板（9/27 O1）。
+- 不归执行端管的：live_*、window_fast（16:58Z 熔断）、live_canary（已结束）、r18_SQ*、~/rh/mevbot_q*、~/rh/live_*。
 
 ### 9.3 裁决 #1–#26 的执行状态
 | 裁决 | 内容 | 状态 |
@@ -125,15 +112,16 @@
 | #23 | 部署 S5pre 缓存 | ✅ |
 | #24 | S5 中途补探（S5b） | ✅ |
 | #25 | 看门狗上限提到 90 万 | ✅（之后被 #26 替代） |
-| #26 | S5 就地重启（第一段被 cu-budget 卡住）；上限 150 万 | ✅（16:29:37Z）；**S5 收尾待 20:15Z** |
+| #26 | S5 就地重启（第一段被 cu-budget 卡住）；上限 150 万 | ✅（16:29:37Z） |
+| #27 | 第二段 cu 再次用完时不重启，20:00Z 自停，20:15Z 收尾 | ✅（第二段约 19:02Z 用完；收尾 e728343） |
 
 ### 9.4 还没收尾的事项
-1. **S5 收尾**（20:15Z）：第一段（13:24–15:36Z，订单 1–601 行）和第二段（16:29:37Z 起）分开统计；其余要求见第 5 节。
+1. ~~**S5 收尾**~~ ✅ 已完成（e728343）。原要求：第一段（13:24–15:36Z，订单 1–601 行）和第二段（16:29:37Z 起）分开统计；**裁决 #27：第二段不再重启，有效报价区间记为 16:29:37Z 到 cu 耗尽时刻（预计约 19:10Z），实际耗尽时间要从 stats_snapshots 中 quotes_skipped_cu_budget 开始增长的时刻确定，并写进 PR**；其余要求见第 5 节。
 2. **r18_stop.sh 僵尸进程等待**：✅ 已于 16:3xZ 修复（新增 `alive()`：进程存在且状态不是 Z），已部署到 Ohio，**还没在真实停机中验证**，S5 20:00Z 是自停，不会走到这里。
 3. **税缓存每日刷新**：之后每场之前都要做。要在前一天 20:00Z 之后、当天冒烟之前，以最新的 merged 缓存为底，按"当天 20:00Z"强制刷新，Alchemy ≤300 次（每次由主脑裁决给出额度），部署到 Ohio 的 `rh_tax_probe_cache.json`，再跑 preflight。S5 新出现的 token 中还有 0xd917b029 没有定槽。
-4. **U26D ats-capture 05:19–13:38Z 的缺口**：服务 13:38:01Z 恢复后从 cursor 77976423 开始补采，目前 active。**执行端还没按区块号核实缺口是否补齐**（10/1 时主脑用的是 CAPTURE_INTEGRITY 报告），交给主脑或下一任核对。
-5. **U26D 磁盘**：约 41G，接近 40G 告警线，低于 40G 先报告主脑，不要删除任何东西。
-6. **BSC 采集**：bsc-forward-capture 频繁触发 OnFailure 后自动拉起；是否要处理由用户决定，执行端只报告。
+4. **U26D ats-capture 05:19–13:38Z 的缺口**（主脑 0927-3 已接手按块号核对）：服务 13:38:01Z 恢复后从 cursor 77976423 开始补采，目前 active。**执行端还没按区块号核实缺口是否补齐**（10/1 时主脑用的是 CAPTURE_INTEGRITY 报告），交给主脑或下一任核对。
+5. **U26D 磁盘**：10/2 16:46Z 跌到约 39.2GiB，已报告主脑。主脑 16:51Z 起在跑 RH raw_capture 无损压缩（tools/compress_raw_capture.py，--min-age-hours 24，与每晚 cron 共用 flock；1226 段约 18.6GB，预计腾出约 15GB；日志 /home/u00/r20_ops/logs/rawcap_adhoc24h_20261002T165133Z.json）。巡检时看到 compress 进程属正常。执行端仍然不删除任何东西。
+6. **BSC 采集**：用户 10/2 本人指示重启，执行端于 17:13:33Z `systemctl --user restart bsc-forward-capture`（新 PID 1509275，旧段 seq0271 正常封段）。之后若再频繁 OnFailure，照常报告。
 7. **`--cu-budget`**：390 万在开盘后约 2 小时就会用完（S5 第一段就是这样）。之后的全天场次要请主脑裁决是否调大，或改成按时长估算。
 
 ### 9.5 新执行端会话怎么接手
