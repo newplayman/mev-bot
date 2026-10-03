@@ -142,6 +142,13 @@ class Engine:
     def _feed_head(self) -> Optional[int]:
         """LiveRunner's head_provider: the shadow pipeline's freshest feed head (the real L2 block number); None until the pipeline exists."""
         p = self._pipeline
+        if getattr(self, "runner", None) is not None and p is not None:
+            try:
+                _h = p.current_feed_head()
+                if _h is not None:
+                    self.runner.notify_head(_h)
+            except Exception:
+                pass
         return None if p is None else p.current_feed_head()
 
     def _on_before_send_raw(self, order_id: str, signed: Any) -> None:
@@ -163,6 +170,18 @@ class Engine:
     def on_started(self, pipeline: Any, loop: Any) -> None:
         self._pipeline = pipeline
         self._loop = loop
+        if pipeline is not None and hasattr(pipeline, "on_new_head"):
+            orig_on_new_head = pipeline.on_new_head
+
+            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int) -> None:
+                orig_on_new_head(block_number, received_monotonic_ns)
+                if getattr(self, "runner", None) is not None:
+                    try:
+                        self.runner.notify_head(block_number)
+                    except Exception:
+                        pass
+
+            pipeline.on_new_head = _hooked_on_new_head
         self.start_executor()
 
     def start_executor(self) -> None:

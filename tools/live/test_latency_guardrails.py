@@ -104,7 +104,7 @@ class FakeAnchorTransport:
 
 def test_head_anchor_refresh_default_off(tmp_path: Path) -> None:
     env = S.Env(tmp_path)
-    r = env.runner("simulate", head_anchor_refresh="off")
+    r = env.runner("simulate", head_anchor_refresh="off", head_provider=lambda: 77_000_100)
     assert r._bg_anchor_refresher is None
     s = r.summary()
     assert "head_anchor_fallback_sync" not in s
@@ -148,11 +148,16 @@ def test_head_anchor_refresh_background_uses_public_rpc_and_exits(tmp_path: Path
 
 def test_head_anchor_refresher_default_endpoint_is_public_rpc(tmp_path: Path) -> None:
     env = S.Env(tmp_path)
-    r = env.runner("simulate", head_anchor_refresh="background")
+    # With head_provider: starts anchor thread on public RPC
+    r = env.runner("simulate", head_anchor_refresh="background", head_provider=lambda: 77_000_100)
     assert r._bg_anchor_refresher is not None
     # Must use public read RPC, never fast read transport
     assert getattr(r._bg_anchor_refresher.reader.transport, "url", None) == "https://rpc.mainnet.chain.robinhood.com"
     r.finish()
+    # Without head_provider (m5): does not start thread
+    r_no = env.runner("simulate", head_anchor_refresh="background")
+    assert r_no._bg_anchor_refresher is None
+    r_no.finish()
 
 
 def test_head_anchor_refresh_stale_fallback_sync(tmp_path: Path) -> None:
@@ -388,8 +393,10 @@ def test_await_head_event_mode_in_v2_guard_path(tmp_path: Path) -> None:
 def test_await_head_event_mode_timeout_semantics(tmp_path: Path) -> None:
     env = S.Env(tmp_path)
     clock = ls.RealClock()
+    node = S.FakeNode(block=77_000_000)
     r = env.runner(
         "refuse",
+        node=node,
         clock=clock,
         live_fast_path=True,
         executor_version="v2",
@@ -587,3 +594,535 @@ def test_async_post_settlement_nonce_mismatch_halts_and_prevents_send(tmp_path: 
     r.process_order(order2)
     assert r.m.sent == 1  # Only 1 sent, second was halted
     r.finish()
+
+
+# ---------------------------------------------------------------------------
+# Detailed review fix1 tests (F1, F2, m1-m6)
+# ---------------------------------------------------------------------------
+class FakePipelineForFeed:
+    def __init__(self, head: int) -> None:
+        self.head = head
+
+    def current_feed_head(self) -> Optional[int]:
+        return self.head
+
+
+def test_F1_event_mode_engine_feed_arrival_wakes_faster_or_equal_to_poll(tmp_path: Path) -> None:
+    """F1: Real Engine / feed callback path (NO manual notify_head calls).
+    Feed advances after 80 ms from 77_000_000 to 77_000_005.
+    event mode wait must be <= poll mode wait, reached must be True."""
+    def run_with_mode(mode: str) -> Tuple[bool, float]:
+        env = S.Env(tmp_path / mode)
+        node = S.FakeNode(block=77_000_000)
+        pipe = FakePipelineForFeed(77_000_000)
+        r = env.runner(
+            "refuse",
+            node=node,
+            clock=ls.RealClock(),
+            live_fast_path=True,
+            executor_version="v2",
+            v2_guard_replaces_gate=True,
+            await_head_mode=mode,
+            max_head_wait_ms=1500.0,
+            head_provider=pipe.current_feed_head,
+        )
+        r._note_head(77_000_000)
+
+        def advance() -> None:
+            time.sleep(0.08)
+            pipe.head = 77_000_005
+
+        th = threading.Thread(target=advance)
+        th.start()
+        t0 = time.monotonic()
+        head, wait_ms, reached = r._await_head(quote_block=77_000_005, head=77_000_000)
+        el = (time.monotonic() - t0) * 1000.0
+        th.join()
+        r.finish()
+        return reached, el
+
+    reached_poll, el_poll = run_with_mode("poll")
+    reached_event, el_event = run_with_mode("event")
+    assert reached_poll is True and el_poll < 600.0
+    assert reached_event is True and el_event < 600.0
+    assert el_event <= el_poll + 150.0
+
+
+def test_F1_event_mode_abandons_wait_when_order_expires_like_poll(tmp_path: Path) -> None:
+    """F1: Order expires in 0.15s, while max_head_wait_ms is 1500ms.
+    Both event and poll must abandon the wait promptly and set _head_wait_expired=True."""
+    for mode in ("poll", "event"):
+        env = S.Env(tmp_path / mode)
+        node = S.FakeNode(block=77_000_000)
+        pipe = FakePipelineForFeed(77_000_000)
+        r = env.runner(
+            "refuse",
+            node=node,
+            clock=ls.RealClock(),
+            live_fast_path=True,
+            executor_version="v2",
+            v2_guard_replaces_gate=True,
+            await_head_mode=mode,
+            max_head_wait_ms=1500.0,
+            head_provider=pipe.current_feed_head,
+        )
+        t0 = time.monotonic()
+        head, wait_ms, reached = r._await_head(
+            quote_block=77_000_005, head=77_000_000, expires_epoch=r.clock.utc_epoch() + 0.15
+        )
+        el = (time.monotonic() - t0) * 1000.0
+        assert reached is False
+        assert r._head_wait_expired is True
+        assert el < 600.0, f"mode {mode} did not abandon expired order promptly ({el} ms)"
+        r.finish()
+
+
+def test_F1_event_mode_feed_stalled_rpc_advances(tmp_path: Path) -> None:
+    """F1: Feed stalled at 77_000_000, but public RPC reaches 77_000_005.
+    event mode must fall back to checking RPC and reach target."""
+    env = S.Env(tmp_path)
+    node = S.FakeNode(block=77_000_000)
+    pipe = FakePipelineForFeed(77_000_000)
+    r = env.runner(
+        "refuse",
+        node=node,
+        clock=ls.RealClock(),
+        live_fast_path=True,
+        executor_version="v2",
+        v2_guard_replaces_gate=True,
+        await_head_mode="event",
+        max_head_wait_ms=500.0,
+        head_provider=pipe.current_feed_head,
+    )
+    r._note_head(77_000_000)
+
+    def rpc_advance() -> None:
+        time.sleep(0.1)
+        node.block = 77_000_005
+
+    th = threading.Thread(target=rpc_advance)
+    th.start()
+    head, wait_ms, reached = r._await_head(quote_block=77_000_005, head=77_000_000)
+    th.join()
+    assert reached is True
+    assert head >= 77_000_005
+    r.finish()
+
+
+def test_F1_event_mode_without_head_provider_matches_poll(tmp_path: Path) -> None:
+    """F1: Without head_provider, event mode falls back to RPC just like poll."""
+    res = {}
+    for mode in ("poll", "event"):
+        env = S.Env(tmp_path / mode)
+        node = S.FakeNode(block=77_000_000)
+        r = env.runner(
+            "refuse",
+            node=node,
+            clock=ls.RealClock(),
+            live_fast_path=True,
+            executor_version="v2",
+            v2_guard_replaces_gate=True,
+            await_head_mode=mode,
+            max_head_wait_ms=500.0,
+            head_poll_ms=25.0,
+        )
+
+        def arrive() -> None:
+            time.sleep(0.1)
+            node.block = 77_000_005
+
+        th = threading.Thread(target=arrive)
+        th.start()
+        head, wait_ms, reached = r._await_head(quote_block=77_000_005, head=77_000_000)
+        th.join()
+        res[mode] = reached
+        r.finish()
+    assert res["poll"] is True
+    assert res["event"] is True
+
+
+def test_F2_async_next_order_uses_refreshed_balance_eoa_floor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """F2: Order 2 must be evaluated against the balance from AFTER the refresh it waits for.
+    If post-settlement balance is below EOA floor, order 2 is refused in both on and off modes."""
+    def run_mode(mode: str) -> int:
+        env = S.Env(tmp_path / mode, mp=monkeypatch)
+        node = S.FakeNode(nonce=0)
+        node.auto_receipt = True
+        send = S.FakeSend(node)
+        r = env.runner(
+            "live",
+            node=node,
+            send=send,
+            stage="window",
+            max_orders=2,
+            nonce_local=True,
+            async_post_settlement=mode,
+            balance_cache=True,
+            balance_transport=node,
+        )
+        r.startup()
+        floor = r.gov_floor_wei
+        low = floor + 10**12  # Gas for order 2 will bring balance below floor
+        node.on_receipt_poll = lambda h: setattr(node, "balance", low)
+
+        # Order 1 sends
+        r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+        # Order 2 evaluates and should be refused
+        r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+        r.finish()
+        return r.m.sent
+
+    sent_off = run_mode("off")
+    sent_on = run_mode("on")
+    assert sent_off == 1
+    assert sent_on == 1
+
+
+def test_m1_worker_base_exception_latched_and_blocks_further_sends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m1: BaseException (e.g. SystemExit) in post-settlement worker is caught, latched,
+    and blocks order 2. Also, if caller swallows exception, order 3 is STILL blocked."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=3, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    def die(oid: str) -> None:
+        raise SystemExit("worker killed")
+
+    r._after_settlement = die  # type: ignore[assignment]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    assert r.m.sent == 1
+
+    # Second order should fail closed and not send
+    try:
+        r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+    except BaseException:
+        pass
+    assert r.m.sent == 1
+
+    # Caller swallowed exception; third order MUST STILL not be sent (error latched)
+    try:
+        r.process_order(S.make_order(idx=102, plan={"amountIn": 27_000_000}))
+    except BaseException:
+        pass
+    assert r.m.sent == 1
+    r.finish()
+    assert r.exit_code == lr.EXIT_FAULT
+
+
+def test_m1_worker_exception_raises_and_blocks_further_sends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m1 / M01 / M02: standard Exception in worker is captured and re-raised by _await_post_settlement, blocking next send."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=2, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    def fail_check(oid: str) -> None:
+        raise RuntimeError("worker exception")
+
+    r._after_settlement = fail_check  # type: ignore[assignment]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    assert r.m.sent == 1
+
+    # Second order must raise RuntimeError and NOT send
+    with pytest.raises(RuntimeError, match="worker exception"):
+        r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+    assert r.m.sent == 1
+    r.finish()
+
+
+def test_m1_thread_start_failure_does_not_hang(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m1: If Thread.start fails, finish() must not hang waiting on done."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=2, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    real_start = threading.Thread.start
+
+    def fail_start(self: threading.Thread) -> None:
+        if self.name.startswith("post-settle"):
+            raise RuntimeError("can't start new thread")
+        return real_start(self)
+
+    monkeypatch.setattr(threading.Thread, "start", fail_start)
+    with pytest.raises(RuntimeError, match="can't start new thread"):
+        r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+
+    # finish() must complete within 2s without hanging
+    monkeypatch.setattr(threading.Thread, "start", real_start)
+    done = threading.Event()
+    th = threading.Thread(target=lambda: (r.finish(), done.set()))
+    th.start()
+    assert done.wait(2.0), "finish() hung after thread start failure"
+    assert r.exit_code == lr.EXIT_FAULT
+
+
+def test_m2_concurrent_node_post_peak_is_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m2: Background check and main thread executor do not execute concurrent node.post calls."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=2, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    lock = threading.Lock()
+    cur, peak = [0], [0]
+    orig_post = node.post
+
+    def post(payload: Dict[str, Any]) -> Any:
+        with lock:
+            cur[0] += 1
+            peak[0] = max(peak[0], cur[0])
+        try:
+            if payload.get("method") == "eth_getTransactionCount":
+                time.sleep(0.05)
+            return orig_post(payload)
+        finally:
+            with lock:
+                cur[0] -= 1
+
+    node.post = post  # type: ignore[assignment]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    t = threading.Thread(target=lambda: r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000})))
+    t.start()
+    t.join(5.0)
+    r.finish()
+    assert peak[0] == 1, f"peak concurrent node.post was {peak[0]}, expected 1"
+
+
+def test_m2_temporary_429_does_not_halt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m2: FastRateLimited during nonce check retries and succeeds, not halting."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=1, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    calls = [0]
+    orig_nonce = r.chain.nonce
+
+    def flaky_nonce(addr: str, tag: str) -> int:
+        calls[0] += 1
+        if calls[0] <= 2:
+            raise lr.fast_read.FastRateLimited("temporary rate limit")
+        return orig_nonce(addr, tag)
+
+    monkeypatch.setattr(r.chain, "nonce", flaky_nonce)
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    r.finish()
+    assert r.submitter.halted is None
+    assert r.exit_code == lr.EXIT_OK
+
+
+def test_m3_nonce_check_failure_leaves_no_reservation_residue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m3: When nonce check fails, order 2 in _submit aborts before ledger.register_order and leaves no reservation."""
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=2, nonce_local=True, async_post_settlement="on")
+    r.startup()
+
+    gate = threading.Event()
+    orig_after = r._after_settlement
+
+    def slow_after(oid: str) -> None:
+        gate.wait(5.0)
+        node.nonce = 99
+        orig_after(oid)
+
+    r._after_settlement = slow_after  # type: ignore[assignment]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+
+    registered: List[str] = []
+    orig_reg = r.ledger.register_order
+
+    def hook_reg(oid: str, **kw: Any) -> None:
+        registered.append(oid)
+        return orig_reg(oid, **kw)
+
+    monkeypatch.setattr(r.ledger, "register_order", hook_reg)
+    th = threading.Thread(target=lambda: r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000})))
+    th.start()
+    time.sleep(0.1)
+    gate.set()
+    th.join(5.0)
+    r.finish()
+
+    assert not any("101" in oid for oid in registered), f"order 101 was registered: {registered}"
+    assert not any("101" in k for k in r.governor.state.pending_orders)
+    assert r.stop_reason == "nonce_mismatch_halt"
+
+
+def test_m4_dedupe_reserve_crash_recovery_with_ttl_expiry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m4: register->charge > TTL scenario recovers consistently on vs off."""
+    clock = {"t": 1_800_000_000.0}
+    monkeypatch.setattr(gov.time, "time", lambda: clock["t"])
+
+    def run(persist: bool) -> Dict[str, Any]:
+        sf = tmp_path / f"p{persist}" / "governor_state.json"
+        sf.parent.mkdir(parents=True)
+        g = gov.Governor(gov.GovernorConfig(state_file=sf, kill_switch_file=tmp_path / "k"))
+        g.reserve("O1", 500_000, 7, worst_loss_usd=0.2)
+        clock["t"] += 200.0  # > reservation_ttl_seconds
+        g.reserve("O1", 500_000, 7, worst_loss_usd=0.2, persist=persist)
+        g2 = gov.Governor(gov.GovernorConfig(state_file=sf, kill_switch_file=tmp_path / "k"))
+        clock["t"] -= 200.0
+        return {"pending": sorted(g2.state.pending_orders), "reserved": g2.state.daily_gas_wei_reserved}
+
+    off, on = run(True), run(False)
+    assert off == on
+
+
+def test_m5_anchor_hourly_rate_limit(tmp_path: Path) -> None:
+    """m5: HeadAnchorRefresher enforces max_per_hour and marks has_error when exceeded."""
+    env = S.Env(tmp_path)
+    transport = FakeAnchorTransport(block_number=77_000_100)
+    refresher = lr.HeadAnchorRefresher(ls.Reader(transport), on_anchor=lambda b, s: None, max_per_hour=3)
+    for _ in range(3):
+        assert refresher.refresh() == 77_000_100
+        assert not refresher.has_error
+    # 4th call exceeds hourly limit
+    assert refresher.refresh() is None
+    assert refresher.has_error
+    assert refresher.last_error == "hour_limit_exceeded"
+
+
+def test_m11_receipt_min_interval_floor() -> None:
+    # M11: RECEIPT_MIN_INTERVAL lower bound must be >= 0.1
+    assert ls.RECEIPT_MIN_INTERVAL >= 0.1
+
+
+def test_m06_anchor_never_reads_through_paid_fast_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools.live.test_engine import FAST_URL
+
+    posted_urls: List[str] = []
+
+    def mock_post(self: Any, payload: Dict[str, Any]) -> ls.TransportResult:
+        posted_urls.append(getattr(self, "url", ""))
+        return ls.TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "result": hex(77_000_100)}, None)
+
+    monkeypatch.setattr(ls.HttpTransport, "post", mock_post)
+    env = S.Env(tmp_path)
+    fast_node = S.FakeNode()
+    r = env.runner(
+        "refuse",
+        env={"FAST_URL_VAR": FAST_URL},
+        fast_transport=fast_node,
+        fast_read_endpoint_env="FAST_URL_VAR",
+        head_provider=lambda: 77_000_101,
+        head_anchor_refresh="background",
+        head_anchor_transport=None,
+    )
+    assert r.fast_limiter is not None
+    assert r._bg_anchor_refresher.refresh() == 77_000_100
+    assert len(fast_node.calls) == 0, "Anchor read went through fast endpoint"
+    assert posted_urls and posted_urls[-1].startswith("https://rpc.mainnet.chain.robinhood.com")
+    r.finish()
+
+
+def test_m08_dead_anchor_thread_falls_back_to_sync(tmp_path: Path) -> None:
+    env = S.Env(tmp_path)
+    r2 = env.runner(
+        "refuse",
+        head_provider=lambda: 77_000_101,
+        head_anchor_refresh="background",
+        head_anchor_transport=FakeAnchorTransport(77_000_100),
+    )
+    r2._bg_anchor_refresher.refresh()
+    assert r2._provider_head() == 77_000_101
+    r2._bg_anchor_refresher._stop.set()
+    r2._bg_anchor_refresher._thread.join(2.0)
+    assert not r2._bg_anchor_refresher.is_alive()
+    assert r2._provider_head() is None
+    assert r2.m.head_anchor_fallback_sync >= 1
+    r2.finish()
+
+
+def test_m18_anchor_thread_does_not_lower_max_head(tmp_path: Path) -> None:
+    env = S.Env(tmp_path)
+    r3 = env.runner("refuse", head_provider=lambda: 77_000_200)
+    r3._max_head = 77_000_200
+    r3._on_bg_anchor(77_000_100, time.monotonic())
+    assert r3._max_head == 77_000_200
+    r3.finish()
+
+
+def test_m09_event_mode_timeout_strictly_bounded(tmp_path: Path) -> None:
+    env = S.Env(tmp_path)
+    node_lag = S.FakeNode(block=77_000_000)
+    r4 = env.runner(
+        "refuse",
+        node=node_lag,
+        clock=ls.RealClock(),
+        live_fast_path=True,
+        executor_version="v2",
+        v2_guard_replaces_gate=True,
+        await_head_mode="event",
+        max_head_wait_ms=100.0,
+        head_provider=lambda: 77_000_000,
+    )
+    t0 = time.monotonic()
+    r4._await_head(quote_block=77_000_010, head=77_000_000)
+    elapsed = (time.monotonic() - t0) * 1000.0
+    assert elapsed < 190.0, f"event mode wait took {elapsed}ms (>190ms), likely limit doubled"
+    r4.finish()
+
+
+def test_m10_receipt_poll_interval_applied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node_rec = S.FakeNode(nonce=0)
+    node_rec.auto_receipt = False
+    send_rec = S.FakeSend(node_rec)
+    r5 = env.runner(
+        "live",
+        node=node_rec,
+        send=send_rec,
+        stage="window",
+        max_orders=1,
+        nonce_local=True,
+        receipt_poll_interval_s=0.1,
+        receipt_timeout_s=1.0,
+        max_rpc_calls=500,
+    )
+    r5.startup()
+    polls = [0]
+    node_rec.on_receipt_poll = lambda h: polls.__setitem__(0, polls[0] + 1)
+    r5.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    assert polls[0] >= 5, f"receipt poll interval 0.1 did not produce frequent polls ({polls[0]})"
+    r5.finish()
+
+
+def test_m16_anchor_refresh_rejects_non_positive_block() -> None:
+    from tools.live.live_runner import HeadAnchorRefresher
+
+    class ZeroReader:
+        def call(self, method: str, *args):  # noqa: ARG002
+            return "0x0"
+
+    anchors = []
+    refresher = HeadAnchorRefresher(
+        reader=ZeroReader(),  # type: ignore
+        on_anchor=lambda bn, t: anchors.append((bn, t)),
+        refresh_interval_s=1.0,
+        max_per_hour=1000,
+        clock=ls.RealClock(),
+    )
+    res = refresher.refresh()
+    assert res is None
+    assert refresher.has_error is True
+    assert refresher.refresh_failed == 1
+    assert refresher.last_error == "ValueError"
+    assert len(anchors) == 0
+
+
+

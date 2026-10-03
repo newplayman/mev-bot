@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
+import threading
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -57,18 +58,21 @@ class BudgetedTransport:
         self.calls = 0
         self.refused = 0
         self.by_method: Counter = Counter()
+        self._lock = threading.Lock()
 
     @property
     def remaining(self) -> int:
-        return max(0, self.max_calls - self.calls)
+        with getattr(self, "_lock", threading.Lock()):
+            return max(0, self.max_calls - self.calls)
 
     def post(self, payload: Dict[str, Any]) -> TransportResult:
-        if self.calls >= self.max_calls:
-            self.refused += 1
-            return TransportResult(None, None, BUDGET_EXHAUSTED_ERROR)
-        self.calls += 1
-        self.by_method[str(payload.get("method"))] += 1
-        return self.inner.post(payload)
+        with getattr(self, "_lock", threading.Lock()):
+            if self.calls >= self.max_calls:
+                self.refused += 1
+                return TransportResult(None, None, BUDGET_EXHAUSTED_ERROR)
+            self.calls += 1
+            self.by_method[str(payload.get("method"))] += 1
+            return self.inner.post(payload)
 
     def close(self) -> None:
         close = getattr(self.inner, "close", None)

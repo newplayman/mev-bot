@@ -245,6 +245,7 @@ class RunnerConfig:
     send_uncertain_receipt_check_s: float = 0.0
     head_anchor_refresh: str = "off"
     head_anchor_refresh_s: float = 5.0
+    head_anchor_refresh_max_per_hour: int = 1000
     dedupe_reserve_fsync: str = "off"
     await_head_mode: str = "poll"
     receipt_poll_interval_s: float = 0.5
@@ -873,10 +874,11 @@ class HeadAnchorRefresher:
     """R20-LATENCY-GUARDRAILS (1): refreshes RPC head anchor periodically in the background on the PUBLIC read RPC."""
 
     def __init__(self, reader: Any, on_anchor: Callable[[int, float], None], *,
-                 refresh_interval_s: float = HEAD_ANCHOR_REFRESH_S, clock: Any = None) -> None:
+                 refresh_interval_s: float = HEAD_ANCHOR_REFRESH_S, max_per_hour: int = 1000, clock: Any = None) -> None:
         self.reader = reader
         self.on_anchor = on_anchor
         self.refresh_interval_s = refresh_interval_s
+        self.max_per_hour = max_per_hour
         self.clock = clock or ls.RealClock()
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -885,9 +887,16 @@ class HeadAnchorRefresher:
         self.refresh_failed = 0
         self.last_error: Optional[str] = None
         self.has_error = False
+        self._stamps: List[float] = []
 
     def refresh(self) -> Optional[int]:
         now = self.clock.monotonic()
+        with self._lock:
+            self._stamps = [s for s in self._stamps if now - s <= 3600.0]
+            if len(self._stamps) >= self.max_per_hour:
+                self.has_error = True
+                self.last_error = "hour_limit_exceeded"
+                return None
         try:
             raw = self.reader.call("eth_blockNumber")
             bn = ls._hex_int(raw)
@@ -900,6 +909,7 @@ class HeadAnchorRefresher:
                 self.has_error = True
             return None
         with self._lock:
+            self._stamps.append(now)
             self.refresh_ok += 1
             self.has_error = False
         self.on_anchor(bn, now)
@@ -1183,8 +1193,11 @@ class LiveRunner:
         self._balance_cache: Optional[BalanceCache] = self._make_balance_cache(balance_transport) if cfg.balance_cache else None
         self._bg_gas_price_cache: Optional[GasPriceCache] = self._make_gas_price_cache(gas_price_transport) if cfg.gas_price_cache == "background" else None
         self._bg_anchor_refresher: Optional[HeadAnchorRefresher] = self._make_head_anchor_refresher(head_anchor_transport) if cfg.head_anchor_refresh == "background" else None
+        if self._bg_anchor_refresher is not None and self.head_provider is None:
+            self._bg_anchor_refresher = None
         if self._bg_anchor_refresher is not None:
             self._bg_anchor_refresher.start()
+        self._rpc_lock = threading.Lock()
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
@@ -1257,6 +1270,7 @@ class LiveRunner:
             ls.Reader(head_anchor_transport),
             on_anchor=self._on_bg_anchor,
             refresh_interval_s=cfg.head_anchor_refresh_s,
+            max_per_hour=getattr(cfg, "head_anchor_refresh_max_per_hour", 1000),
             clock=self.clock,
         )
 
@@ -1579,7 +1593,9 @@ class LiveRunner:
 
     def _fault(self, reason: str) -> None:
         self.exit_code = EXIT_FAULT
-        self.request_stop(reason)
+        self._stop = True
+        if self.stop_reason is None or self.stop_reason in ("max_orders_reached", "signal", "orders_exhausted", "clean_shutdown"):
+            self.stop_reason = reason
 
     def _apply_durability_error(self) -> None:
         if getattr(self, "_durability_error", False) and not self._stop:
@@ -1806,6 +1822,8 @@ class LiveRunner:
             t0 = self.clock.monotonic()
             limit_s = self.cfg.max_head_wait_ms / 1000.0
             with self._head_cond:
+                poll_s = self.cfg.head_poll_ms / 1000.0
+                keep = self._calls_needed() - 2
                 while True:
                     if self.head_provider is not None:
                         ph = self._provider_head()
@@ -1815,16 +1833,30 @@ class LiveRunner:
                     if self._max_head >= quote_block:
                         return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
                     waited = self.clock.monotonic() - t0
-                    rem = limit_s - waited
-                    if rem <= 1e-6:
+                    if limit_s - waited < 1e-6 or self.budget.remaining - 1 < keep:
                         break
-                    if expires_epoch is not None and (self.clock.utc_epoch() > expires_epoch):
+                    if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
                         self._head_wait_expired = True
                         break
-                    if isinstance(self.clock, ls.SimClock):
-                        self.clock.sleep(rem)
+                    step = min(poll_s, limit_s - waited)
+                    if expires_epoch is not None:
+                        rem_exp = expires_epoch - self.clock.utc_epoch()
+                        if rem_exp <= 1e-6:
+                            self._head_wait_expired = True
+                            break
+                        step = min(step, rem_exp)
+                    # (removed: isinstance(self.clock, ls.SimClock) test-only branch)
+                    self._head_cond.wait(timeout=step)
+                    if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                        self._head_wait_expired = True
                         break
-                    self._head_cond.wait(timeout=rem)
+                    try:
+                        head = self._head(need=quote_block)
+                    except ls.RpcError:
+                        self.m.rpc_errors += 1
+                        break
+                    if head >= quote_block:
+                        return head, (self.clock.monotonic() - t0) * 1000.0, True
             return self._max_head, (self.clock.monotonic() - t0) * 1000.0, False
         t0 = self.clock.monotonic()
         limit_s = self.cfg.max_head_wait_ms / 1000.0
@@ -2707,6 +2739,17 @@ class LiveRunner:
                 max_fee: int, observed: float, balance: Optional[int], worst_wei: int, worst_usd: float, eth_usd: float) -> None:
         m, cfg = self.m, self.cfg
         self._await_post_settlement()
+        if self._post_settlement_error is not None or (self.submitter is not None and self.submitter.halted) or self.stopped:
+            if self.submitter is not None and self.submitter.halted:
+                self._journal(oid, "halted", error=self.submitter.halted)
+            self._release_pre(oid)
+            return
+        if cfg.async_post_settlement == "on":
+            fresh_bal, bal_ok = self._balance_for_order(oid)
+            if not bal_ok:
+                self._release_pre(oid)
+                return
+            balance = fresh_bal
         assert self.submitter is not None and self._nonce is not None
         nonce = self._nonce
         live = cfg.mode == "live"
@@ -2874,9 +2917,19 @@ class LiveRunner:
                 self._post_settlement_error = exc
             finally:
                 self._post_settlement_done.set()
+                _cur_err = sys.exc_info()[1]
+                if _cur_err is not None:
+                    self._post_settlement_error = _cur_err
+                    self._fault("post_settlement_failed")
 
-        self._post_settlement_thread = threading.Thread(target=_worker, name=f"post-settle-{oid}", daemon=True)
-        self._post_settlement_thread.start()
+        try:
+            self._post_settlement_thread = threading.Thread(target=_worker, name=f"post-settle-{oid}", daemon=True)
+            self._post_settlement_thread.start()
+        except BaseException as exc:
+            self._post_settlement_error = exc
+            self._post_settlement_done.set()
+            self._fault("post_settlement_start_failed")
+            raise
 
     def _await_post_settlement(self) -> None:
         if self.cfg.async_post_settlement != "on":
@@ -2888,7 +2941,6 @@ class LiveRunner:
             self._post_settlement_thread = None
         if self._post_settlement_error is not None:
             err = self._post_settlement_error
-            self._post_settlement_error = None
             raise err
 
     def _after_settlement(self, oid: str) -> None:
@@ -2913,7 +2965,16 @@ class LiveRunner:
         reason: Optional[str] = None
         while True:
             try:
-                onchain = self.chain.nonce(self.signer.address, "latest")
+                with getattr(self, "_rpc_lock", threading.Lock()):
+                    onchain = self.chain.nonce(self.signer.address, "latest")
+            except fast_read.FastRateLimited:
+                left = deadline - self.clock.monotonic()
+                if left <= 0:
+                    reason = f"nonce_check_failed: FastRateLimited (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
+                    break
+                self.m.nonce_check_retries += 1
+                self.clock.sleep(min(NONCE_CHECK_POLL_S, left))
+                continue
             except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: retried, then fail closed
                 last = f"nonce_check_failed: {type(exc).__name__} (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
             else:
@@ -3162,9 +3223,12 @@ class LiveRunner:
             except Exception:  # noqa: BLE001
                 pass
         try:
+            if not self._post_settlement_done.is_set():
+                self._post_settlement_done.wait(timeout=10.0)
             self._await_post_settlement()
-        except Exception:  # noqa: BLE001
-            pass
+        except BaseException as exc:  # noqa: BLE001
+            self.exit_code = EXIT_FAULT
+            self._fault("post_settlement_failed_at_finish")
         if hasattr(self, "durability"):
             self.durability.flush()
         if self._balance_cache is not None:

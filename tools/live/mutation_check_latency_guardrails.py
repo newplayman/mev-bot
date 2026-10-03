@@ -110,6 +110,62 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "                if True:  # LG12: always run async\n                    self._start_async_post_settlement(oid)\n                else:\n                    self._after_settlement(oid)",
         "post settlement runs asynchronously even when flag is off",
     ),
+    (
+        "LG13",
+        RUN,
+        "            raise err\n",
+        "            pass  # M01\n",
+        "async: an exception of the post-settlement worker is swallowed in _await_post_settlement -> next send goes out",
+    ),
+    (
+        "LG14",
+        RUN,
+        "            except Exception as exc:  # noqa: BLE001\n                self._post_settlement_error = exc",
+        "            except Exception as exc:  # noqa: BLE001\n                pass  # M02",
+        "async: the worker swallows its own exception (check could not run) -> next send goes out",
+    ),
+    (
+        "LG15",
+        RUN,
+        "head_anchor_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)",
+        "head_anchor_transport = self.fast_limiter if self.fast_limiter is not None else ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)  # M06",
+        "anchor thread reads through the PAID fast endpoint when one is configured",
+    ),
+    (
+        "LG16",
+        RUN,
+        "(not self._bg_anchor_refresher.is_alive() or self._bg_anchor_refresher.has_error)",
+        "(self._bg_anchor_refresher.has_error)",
+        "a DEAD anchor thread is not noticed (only an error flag is)",
+    ),
+    (
+        "LG17",
+        RUN,
+        "            t0 = self.clock.monotonic()\n            limit_s = self.cfg.max_head_wait_ms / 1000.0\n            with self._head_cond:",
+        "            t0 = self.clock.monotonic()\n            limit_s = 2 * self.cfg.max_head_wait_ms / 1000.0  # M09\n            with self._head_cond:",
+        "event mode: timeout limit doubled (2x max_head_wait_ms)",
+    ),
+    (
+        "LG18",
+        SUB,
+        "self.clock.sleep(self.cfg.receipt_poll_interval_s)\n",
+        "self.clock.sleep(0.5)  # M10\n",
+        "poll_receipt ignores --receipt-poll-interval-s (always 0.5)",
+    ),
+    (
+        "LG19",
+        RUN,
+        "            if bn > self._max_head:\n                self._max_head = bn\n        self.notify_head(bn)",
+        "            self._max_head = bn  # M18\n        self.notify_head(bn)",
+        "anchor thread overwrites _max_head with the (possibly older / lower) RPC head instead of raising it",
+    ),
+    (
+        "LG20",
+        SUB,
+        "RECEIPT_MIN_INTERVAL = 0.1",
+        "RECEIPT_MIN_INTERVAL = 0.0  # M11",
+        "the <=10 receipt reads/s floor is removed",
+    ),
 ]
 
 
@@ -141,6 +197,16 @@ def run_one(m: Tuple[str, str, str, str, str]) -> Tuple[str, str, str]:
         if src.count(old) != 1:
             return mid, "INVALID", f"pattern occurs {src.count(old)}x: {desc}"
         (work / rel).write_text(src.replace(old, new))
+        imp = subprocess.run(
+            [sys.executable, "-c", "import tools.live.live_runner, tools.live.live_submitter, tools.live.governor, tools.live.engine"],
+            cwd=work,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=120,
+        )
+        if imp.returncode != 0:
+            return mid, "INVALID", f"import check failed: {imp.stdout[-200:]}"
         p = _pytest(work)
         fails = [ln for ln in p.stdout.splitlines() if ln.startswith("FAILED") or ln.startswith("ERROR")][:1]
         status = "KILLED" if p.returncode == 1 else ("SURVIVED" if p.returncode == 0 else "INVALID")
