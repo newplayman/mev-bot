@@ -145,21 +145,30 @@ class Engine:
         else:
             self._gil_switch_interval_s = None
 
-        self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
-                                 fast_transport=fast_transport, balance_transport=balance_transport)
-        from tools.shadow.late_log import LateLogTracker, LateLogInvalidation
+        from tools.shadow.late_log import LateLogTracker
+        from tools.live.late_log_hook import LateLogInvalidation
         self.late_log_tracker = LateLogTracker(enabled=(getattr(args, "late_log_invalidation", "off") == "on"))
-        self.runner.set_late_log_tracker(self.late_log_tracker)
+        pre_send_hook = None
         if self.late_log_tracker.enabled:
-            sub = getattr(self.runner.submitter, "_sub", None) if self.runner.submitter else None
-            if sub is not None:
-                def pre_send_hook(order_id: str, signed: Any) -> None:
-                    if self.late_log_tracker and self.late_log_tracker.enabled:
-                        inval = self.late_log_tracker.check_invalidation(order_id)
-                        if inval:
+            def pre_send_hook(order_id: str, signed: Any) -> None:
+                if self.late_log_tracker and self.late_log_tracker.enabled:
+                    inval = self.late_log_tracker.check_invalidation(order_id)
+                    if inval:
+                        sub = getattr(self.runner.submitter, "_sub", None) if (self.runner and self.runner.submitter) else None
+                        if sub is not None:
                             sub._release_charge(order_id)
-                            raise LateLogInvalidation(inval)
-                sub.pre_send_hook = pre_send_hook
+                        raise LateLogInvalidation(inval)
+
+        self.runner = LiveRunner(
+            self._runner_config(args),
+            read_transport=read_transport,
+            send_transport=send_transport,
+            clock=clock,
+            fast_transport=fast_transport,
+            balance_transport=balance_transport,
+            pre_send_hook=pre_send_hook,
+        )
+        self.runner.set_late_log_tracker(self.late_log_tracker)
         self._trace: Optional[Any] = None
         if getattr(args, "latency_trace", "off") == "on":
             from tools.live import latency_trace

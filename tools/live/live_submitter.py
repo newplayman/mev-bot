@@ -75,6 +75,7 @@ from urllib.parse import urlparse
 
 from tools.live.executor_signer import ExecutorSigner, SignedExecArb, SignRefused
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, WETH_ADDR, kill_file_present, read_live_trading_env_flag
+from tools.live.late_log_hook import LateLogInvalidation
 
 __all__ = [
     "LiveSubmitter",
@@ -1178,6 +1179,8 @@ class LiveSubmitter:
                 pass
         try:
             outcome = self._send_raw(signed, options)
+        except LateLogInvalidation:
+            raise
         except SendRefused:
             if live:
                 self._halt("send_refused_after_charge")  # charge stays booked: conservative, needs a human

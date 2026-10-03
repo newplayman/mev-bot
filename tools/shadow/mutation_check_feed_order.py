@@ -36,7 +36,7 @@ LIVE_RUN = "tools/live/live_runner.py"
 PIPE_MOD = "tools/shadow/pipeline.py"
 WS_FEED = "tools/shadow/ws_feed.py"
 ENGINE_MOD = "tools/live/engine.py"
-TESTS = ["tools/shadow/test_feed_order.py"]
+TESTS = ["tools/shadow/test_feed_order.py", "tools/live/test_r2_engine_path.py"]
 
 CMP = 'is_earlier_or_equal = (block < entry["quote_block"]) or (block == entry["quote_block"] and log_index <= trig_idx)'
 
@@ -84,9 +84,9 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # F06: no check before send_raw
     (
         "F06",
-        LIVE_RUN,
-        "            def hook(order_id: str, signed: Any) -> None:\n                if self.late_log_tracker and getattr(self.late_log_tracker, \"enabled\", False):",
-        "            def hook(order_id: str, signed: Any) -> None:\n                if False and self.late_log_tracker and getattr(self.late_log_tracker, \"enabled\", False):",
+        ENGINE_MOD,
+        "            def pre_send_hook(order_id: str, signed: Any) -> None:\n                if self.late_log_tracker and self.late_log_tracker.enabled:",
+        "            def pre_send_hook(order_id: str, signed: Any) -> None:\n                if False and self.late_log_tracker and self.late_log_tracker.enabled:",
         "no check before send_raw",
     ),
     # F07: invalidation active when off
@@ -137,9 +137,9 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ),
     (
         "M04",
-        LIVE_RUN,
-        "                            getattr(sub, \"_release_charge\")(cur_oid)\n",
-        "                            pass\n",
+        ENGINE_MOD,
+        "                        if sub is not None:\n                            sub._release_charge(order_id)",
+        "                        if sub is not None:\n                            pass",
         "send_raw-time invalidation does NOT release the submitter charge",
     ),
     (
@@ -225,10 +225,31 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ),
     (
         "M16",
-        LIVE_RUN,
-        "        sub = getattr(self.submitter, \"_sub\", None)\n        send_fn_name",
-        "        sub = None\n        send_fn_name",
+        ENGINE_MOD,
+        "            pre_send_hook=pre_send_hook,\n",
+        "            pre_send_hook=None,\n",
         "send_raw hook never installed in production path",
+    ),
+    (
+        "M17",
+        ENGINE_MOD,
+        "                        raise LateLogInvalidation(inval)",
+        "                        class OtherLateLogInvalidation(Exception): pass\n                        raise OtherLateLogInvalidation(inval)",
+        "engine hook 抛另一个异常类",
+    ),
+    (
+        "M18",
+        LIVE_RUN,
+        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        self.late_log_tracker = tracker",
+        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        self.late_log_tracker = tracker\n        sub = getattr(self.submitter, \"_sub\", None)\n        if sub is not None:\n            sub.pre_send_hook = lambda oid, s: None",
+        "runner 也安装 hook 导致双 hook",
+    ),
+    (
+        "M19",
+        PIPE_MOD,
+        "            if self.late_log_tracker.enabled and not log.get(\"removed\", False) and log.get(\"blockNumber\") is not None:\n                from tools.shadow.late_log import extract_log_pool_key\n                _log_pk = extract_log_pool_key(log)\n                _log_blk = _hex_to_int(log.get(\"blockNumber\")) or 0\n                _log_idx = _hex_to_int(log.get(\"logIndex\"))\n                self.late_log_tracker.on_log(\n                    _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns\n                )",
+        "            pass",
+        "Mint/Burn 不喂 tracker",
     ),
 ]
 

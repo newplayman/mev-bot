@@ -82,14 +82,10 @@ from tools.live.live_rpc import (  # noqa: E402
     OWNER_SELECTOR,
     PAUSED_SELECTOR,
 )
+from tools.live.late_log_hook import LateLogInvalidation, order_id_for  # noqa: E402
 from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
 from tools.live.tax_gate import zero_tax_tokens  # noqa: E402
 from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
-class LateLogInvalidation(BaseException):
-    """Raised before signing or before send_raw when an order was invalidated by a late log."""
-    def __init__(self, info: Dict[str, Any]) -> None:
-        super().__init__(f"order {info.get('order_id')} invalidated by late log at ({info.get('late_log_block')}, {info.get('late_log_index')})")
-        self.info = info
 
 CHAIN_ID = 4663
 MODES = ("simulate", "dry_sign", "refuse", "live")
@@ -451,17 +447,6 @@ def _dist(values: List[float]) -> Dict[str, Any]:
         "max": (max(values) if values else None),
     }
 
-
-def order_id_for(order: Mapping[str, Any]) -> str:
-    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (they carry no order_id)."""
-    run = "".join(c for c in str(order.get("run_id") or "run") if c.isalnum() or c in "_.-")[:30] or "run"
-    idx = order.get("signal_log_index")
-    ident = json.dumps(
-        [order.get("run_id"), idx, order.get("detected_at_utc"), order.get("pool_cheap"), order.get("pool_expensive"),
-         (order.get("arb_plan") or {}).get("amountIn")], sort_keys=True, default=str,
-    )
-    digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
-    return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
 
 
 def quote_block_of(order: Mapping[str, Any]) -> Optional[int]:
@@ -1033,9 +1018,11 @@ class LiveRunner:
         fast_transport: Any = None,
         balance_transport: Any = None,
         gas_price_transport: Any = None,
+        pre_send_hook: Optional[Callable[..., None]] = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
+        self.pre_send_hook = pre_send_hook
         self.head_provider = cfg.head_provider  # R20-ENGINE: None => the RPC head only (the old behaviour)
         if cfg.mode == "live" and clock is not None and type(clock) is not ls.RealClock:
             raise ConfigError("--mode live requires the real clock")
@@ -1361,28 +1348,9 @@ class LiveRunner:
         if cfg.latency_trace == "on" and cfg.order_source != "external":
             from tools.live import latency_trace
             self._trace = latency_trace.install(self)
-        self._ensure_late_log_hooks()
 
     def set_late_log_tracker(self, tracker: Any) -> None:
         self.late_log_tracker = tracker
-        self._ensure_late_log_hooks()
-
-    def _ensure_late_log_hooks(self) -> None:
-        if not (self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False)):
-            return
-        sub = getattr(self.submitter, "_sub", None)
-        send_fn_name = None  # retained for mutant pattern compatibility
-        if sub is not None and not getattr(sub, "_late_log_hooked", False):
-            def hook(order_id: str, signed: Any) -> None:
-                if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
-                    cur_oid = order_id or getattr(self, "_cur_submitting_oid", "")
-                    if cur_oid:
-                        inval = self.late_log_tracker.check_invalidation(cur_oid)
-                        if inval:
-                            getattr(sub, "_release_charge")(cur_oid)
-                            raise LateLogInvalidation(inval)
-            sub.pre_send_hook = hook
-            sub._late_log_hooked = True
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
@@ -1457,7 +1425,7 @@ class LiveRunner:
             read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
             nonce_source=("local" if cfg.nonce_local else "rpc"), on_before_send_raw=cfg.on_before_send_raw,
-            head_source=head_src,
+            head_source=head_src, pre_send_hook=self.pre_send_hook,
             send_keepalive=cfg.send_keepalive, send_idle_reconnect_s=cfg.send_idle_reconnect_s,
             send_keepalive_interval_s=cfg.send_keepalive_interval_s,
             send_keepalive_max_per_hour=cfg.send_keepalive_max_per_hour,
@@ -2894,7 +2862,6 @@ class LiveRunner:
         sim_cd = getattr(pr, "sim_calldata", None)
         if getattr(self.cfg, "executor_version", "v1") == "v2":
             assert sim_cd is not None, "v2 submit requires sim_calldata"
-        self._ensure_late_log_hooks()
         try:
             out = self.submitter.submit(
                 pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,

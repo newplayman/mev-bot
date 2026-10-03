@@ -268,15 +268,15 @@ class TestLateLogInvalidation:
 
     def test_late_log_intercepted_between_sign_and_send_raw(self, tmp_path, monkeypatch):
         """Late log arriving after sign but before send_raw is intercepted and charge released."""
-        env = Env(tmp_path, now=NOW, mp=monkeypatch)
-        node = FakeNode(estimate=600_000)
-        send = FakeSend(node)
+        from tools.live.test_engine import EE
+        ee = EE(tmp_path, monkeypatch)
+        eng = ee.engine("refuse", late_log_invalidation="on")
+        eng.runner.startup()
+        node = ee.node
+        send = ee.send
+        runner = eng.runner
+        tracker = eng.late_log_tracker
         send_raw_called = []
-
-        runner = env.runner(mode="refuse", node=node, send=send)
-        runner.startup()
-        tracker = LateLogTracker(enabled=True)
-        runner.set_late_log_tracker(tracker)
 
         order_dict_data = make_test_order(
             1, quote_block=1000, signal_log_index=68, pool_cheap=V3_POOL, pool_expensive=V4_PID
@@ -358,12 +358,13 @@ def snapshot(r, node):
 
 def test_invalidated_after_charge_before_transport_releases_everything(tmp_path, monkeypatch):
     """M04, M05 witness: when invalidated after charge before send_raw, all reservations & charges released."""
-    env = Env(tmp_path, now=NOW, mp=monkeypatch)
-    node = FakeNode(estimate=600_000); node.auto_receipt = True
-    send = FakeSend(node)
-    r = env.runner("live", node, send=send, max_rpc_calls=500, stage="window", max_orders=5)
-    r.startup()
-    t = LateLogTracker(enabled=True); r.set_late_log_tracker(t)
+    from tools.live.test_engine import EE
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live(stage="window", late_log_invalidation="on")
+    node = ee.node
+    send = ee.send
+    r = eng.runner
+    t = eng.late_log_tracker
     base = snapshot(r, node)
     o1 = make_test_order(1, quote_block=1000, signal_log_index=68, pool_cheap=V3_POOL, pool_expensive=V4_PID)
     oid1 = lr.order_id_for(o1)
@@ -713,4 +714,44 @@ def test_runner_summary_dropped_late_log_only_when_on(tmp_path, monkeypatch):
     r.m.dropped_late_log = 3
     s_on = r.summary()
     assert s_on["dropped_late_log"] == 3
+
+
+def test_liquidity_event_feeds_tracker_and_invalidates(tmp_path, monkeypatch):
+    """F3 regression test: V3 Mint/Burn and V4 ModifyLiquidity logs feed tracker on applied."""
+    import tools.test_shadow_state as T
+    from tools.shadow.local_state import V3_MINT_TOPIC
+    WL = T._watchlist()
+    v3 = T.V3_POOL.lower()
+    pipe = SignalPipeline(client=MagicMock(), watchlist=WL, writer=MagicMock(), config=PipelineConfig(late_log_invalidation="on"))
+    pipe.local_state_store = MagicMock()
+    pipe.local_state_store.apply_v3_mint.return_value = True
+
+    tracker = pipe.late_log_tracker
+    assert tracker.enabled
+    oid = "oid-mint-test"
+    tracker.register_order(oid, 1000, 68, {v3})
+
+    mint_log = {
+        "address": v3,
+        "topics": [
+            V3_MINT_TOPIC,
+            "0x" + "00" * 12 + "11" * 20,
+            "0x" + "00" * 31 + "01",
+            "0x" + "00" * 31 + "02",
+        ],
+        "data": "0x" + "00" * 31 + "01" + "00" * 31 + "64" + "00" * 64,
+        "blockNumber": hex(1000),
+        "logIndex": hex(16),
+        "removed": False,
+    }
+
+    res = pipe.handle_log(mint_log, received_monotonic_ns=1000)
+    assert res == []
+    assert pipe.stats.mint_burn_modify_liquidity_logs_applied == 1
+
+    inval = tracker.check_invalidation(oid)
+    assert inval is not None
+    assert inval["late_log_block"] == 1000
+    assert inval["late_log_index"] == 16
+    assert inval["late_log_pool_key"] == v3
 

@@ -3243,7 +3243,7 @@ class SignalPipeline:
 
     # ---- main per-log entrypoint ----
 
-    def _try_apply_liquidity_event(self, log: Dict[str, Any], replay: bool = False) -> bool:
+    def _try_apply_liquidity_event(self, log: Dict[str, Any], replay: bool = False, received_monotonic_ns: Optional[int] = None) -> bool:
         """R16-LOCALQUOTE / R20-LPAUDIT: Mint/Burn(V3)/ModifyLiquidity(V4) logs
         carry no price information (amm_state.classify_log_venue doesn't
         recognize their topic0 at all), so in "rpc" mode (no local_state_store)
@@ -3290,12 +3290,20 @@ class SignalPipeline:
         if applied:
             self.stats.mint_burn_modify_liquidity_logs_applied += 1
             ps.liquidity_logs_applied += 1
+            if self.late_log_tracker.enabled and not log.get("removed", False) and log.get("blockNumber") is not None:
+                from tools.shadow.late_log import extract_log_pool_key
+                _log_pk = extract_log_pool_key(log)
+                _log_blk = _hex_to_int(log.get("blockNumber")) or 0
+                _log_idx = _hex_to_int(log.get("logIndex"))
+                self.late_log_tracker.on_log(
+                    _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns
+                )
         return True
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         self._last_log_activity_wall_utc = time.time()
         self.pump_bootstrap_results()  # R20-LPAUDIT (no-op unless audit mode)
-        if self._try_apply_liquidity_event(log):
+        if self._try_apply_liquidity_event(log, received_monotonic_ns=received_monotonic_ns):
             self._maybe_write_stats_snapshot()
             return []
 

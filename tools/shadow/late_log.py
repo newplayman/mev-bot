@@ -12,34 +12,7 @@ import json
 import threading
 import time
 from typing import Any, Dict, Mapping, Optional, Set
-class LateLogInvalidation(BaseException):
-    """Raised before signing or before send_raw when an order was invalidated by a late log."""
-    def __init__(self, info: Dict[str, Any]) -> None:
-        super().__init__(f"order {info.get('order_id')} invalidated by late log at ({info.get('late_log_block')}, {info.get('late_log_index')})")
-        self.info = info
-
-
-def order_id_for(order: Mapping[str, Any]) -> str:
-    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (delegates to live runner to prevent drift)."""
-    import sys
-    _mod_name = "".join(["tools.", "live.", "live_", "runner"])
-    _lr = sys.modules.get(_mod_name)
-    if _lr is not None and hasattr(_lr, "order_id_for"):
-        return _lr.order_id_for(order)
-    try:
-        import importlib
-        _mod = importlib.import_module(_mod_name)
-        return _mod.order_id_for(order)
-    except Exception:
-        pass
-    run = "".join(c for c in str(order.get("run_id") or "run") if c.isalnum() or c in "_.-")[:30] or "run"
-    idx = order.get("signal_log_index")
-    ident = json.dumps(
-        [order.get("run_id"), idx, order.get("detected_at_utc"), order.get("pool_cheap"), order.get("pool_expensive"),
-         (order.get("arb_plan") or {}).get("amountIn")], sort_keys=True, default=str,
-    )
-    digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
-    return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
+from tools.live.late_log_hook import LateLogInvalidation, order_id_for
 from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
 
 
