@@ -362,6 +362,8 @@ class SubmitterConfig:
     send_keepalive_interval_s: float = 15.0
     send_keepalive_max_per_hour: int = 300
     send_uncertain_receipt_check_s: float = 0.0
+    dedupe_reserve_fsync: str = "off"
+    receipt_poll_interval_s: float = 0.5
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -394,6 +396,10 @@ class SubmitterConfig:
             raise SendRefused("send_idle_reconnect_s cannot be less than send_keepalive_interval_s when send_keepalive is 'on'")
         if self.send_uncertain_receipt_check_s > HARD_MAX_RECEIPT_SECONDS:
             object.__setattr__(self, "send_uncertain_receipt_check_s", HARD_MAX_RECEIPT_SECONDS)
+        if self.dedupe_reserve_fsync not in ("off", "on"):
+            raise SendRefused("dedupe_reserve_fsync must be 'off' or 'on'")
+        if not (isinstance(self.receipt_poll_interval_s, (int, float)) and not isinstance(self.receipt_poll_interval_s, bool) and 0.1 <= self.receipt_poll_interval_s <= 1.0):
+            raise SendRefused("receipt_poll_interval_s must be between 0.1 and 1.0")
         object.__setattr__(self, "sequencer_url", validate_endpoint(self.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer"))
         object.__setattr__(self, "read_rpc_url", validate_endpoint(self.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, "read rpc"))
         if self.mode == "live":
@@ -428,6 +434,8 @@ def add_cli_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--send-keepalive-interval-s", type=float, default=15.0)
     p.add_argument("--send-keepalive-max-per-hour", type=int, default=300)
     p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0)
+    p.add_argument("--dedupe-reserve-fsync", choices=["off", "on"], default="off")
+    p.add_argument("--receipt-poll-interval-s", type=float, default=0.5)
 
 
 def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> SubmitterConfig:
@@ -440,6 +448,8 @@ def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> S
         send_keepalive_interval_s=float(getattr(args, "send_keepalive_interval_s", 15.0)),
         send_keepalive_max_per_hour=int(getattr(args, "send_keepalive_max_per_hour", 300)),
         send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
+        dedupe_reserve_fsync=getattr(args, "dedupe_reserve_fsync", "off"),
+        receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
         **kwargs,
     )
 
@@ -992,7 +1002,9 @@ class LiveSubmitter:
         """worst_loss_usd is passed through only when the Governor's reserve() knows the keyword."""
         return {"worst_loss_usd": prev.get("worst_loss_usd")} if _accepts_kw(g.reserve, "worst_loss_usd") else {}
 
-    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, calldata_hash: str, live: bool) -> int:
+    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, calldata_hash: str, live: bool, order: Any = None) -> int:
+        if order is None:
+            order = getattr(self, "_active_order", None)
         worst = signed.gas_limit * signed.max_fee_per_gas
         if worst <= 0:
             raise SendRefused("worst-case cost must be positive")
@@ -1024,7 +1036,28 @@ class LiveSubmitter:
                 # keep the caller's earlier target block and worst_loss_usd (reserve() replaces the whole entry;
                 # dropping worst_loss_usd would silently zero this order's in-flight loss in the daily-loss gate);
                 # the gas estimate becomes the exact worst case, never lower than what was already reserved.
-                g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"), **self._reserve_kw(g, prev))
+                req_target = getattr(order, "target_block", None) if order is not None else None
+                if req_target is None and isinstance(order, dict):
+                    req_target = order.get("target_block")
+                new_target = req_target if req_target is not None else prev.get("target_block")
+
+                req_loss = getattr(order, "worst_loss_usd", None) if order is not None else None
+                if req_loss is None and isinstance(order, dict):
+                    req_loss = order.get("worst_loss_usd")
+                new_loss = req_loss if req_loss is not None else prev.get("worst_loss_usd")
+
+                kw = {"worst_loss_usd": new_loss} if (_accepts_kw(g.reserve, "worst_loss_usd") and new_loss is not None) else {}
+                new_gas = max(worst, prev_gas)
+                target = new_target
+                prev_loss = prev.get("worst_loss_usd")
+                req_loss = new_loss
+                if self.cfg.dedupe_reserve_fsync == "on" and bool(prev) and _accepts_kw(g.reserve, "persist"):
+                    if prev_gas == new_gas and prev.get("target_block") == target and prev_loss == req_loss:
+                        g.reserve(order_id, new_gas, target, persist=False, **kw)
+                    else:
+                        g.reserve(order_id, new_gas, target, persist=True, **kw)
+                else:
+                    g.reserve(order_id, max(worst, prev_gas), prev.get("target_block"), **self._reserve_kw(g, prev))
             snapshot = (self.spent_upper, self.n_sent, self.in_flight, list(self.seen_order_ids), list(self.seen_calldata_hashes))
             self.spent_upper += worst
             self.n_sent += 1
@@ -1164,6 +1197,7 @@ class LiveSubmitter:
             if not gov_allowed:
                 raise SendRefused("Governor did not allow this order")
         self._check_kill("before send")
+        self._active_order = order
         self._check_caps_and_charge(order_id, signed, calldata_hash, live)
         if self.on_before_send_raw is not None:  # the probe never changes what is sent: its failure is ignored
             try:
@@ -1289,7 +1323,7 @@ class LiveSubmitter:
                 return False
             if self.clock.monotonic() >= deadline:
                 return False
-            self.clock.sleep(min(0.5, max(0.0, deadline - self.clock.monotonic())))
+            self.clock.sleep(min(self.cfg.receipt_poll_interval_s, max(0.0, deadline - self.clock.monotonic())))
 
     @staticmethod
     def _classify_failure(outcome: SendOutcome, tx_hash: str) -> str:
@@ -1381,4 +1415,4 @@ class LiveSubmitter:
                 return parsed
             if self.clock.monotonic() >= deadline:
                 return None
-            self.clock.sleep(0.5)
+            self.clock.sleep(self.cfg.receipt_poll_interval_s)

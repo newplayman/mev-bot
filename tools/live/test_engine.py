@@ -933,7 +933,8 @@ BASE_LIVE_OPTIONS = sorted([
     "--session-dir", "--stage", "--state-dir", "--submitter-head-source", "--tax-cache", "--v2-guard-replaces-gate",
     "--v2-guard-band", "--v2-guard-adverse-frac", "--v2-guard-favorable-bps", "--v2-guard-band-max-excess-bps",
     "--send-idle-reconnect-s", "--send-keepalive", "--send-keepalive-interval-s", "--send-keepalive-max-per-hour", "--send-uncertain-receipt-check-s",
-])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist and r20/latency-instr options included, every option string, -h excluded
+    "--head-anchor-refresh", "--head-anchor-refresh-s", "--dedupe-reserve-fsync", "--await-head-mode", "--receipt-poll-interval-s", "--async-post-settlement",
+])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, and r20/latency-guardrails options included, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():

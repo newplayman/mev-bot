@@ -886,6 +886,7 @@ class Governor:
         gas_wei_estimate: int,
         target_block: Optional[int] = None,
         worst_loss_usd: Optional[float] = None,
+        persist: bool = True,
     ) -> None:
         """Step 2 of the lifecycle: reserve `gas_wei_estimate` against the
         daily gas cap for an order that evaluate() allowed (or would have
@@ -902,11 +903,13 @@ class Governor:
         previous = self.state.pending_orders.get(order_id)
         if previous is None:
             self.state.orders_total += 1  # R20-LIVE: a re-reserve of the same id is not a new order
+            persist = True  # Never skip persist if there was no previous pending order (e.g. expired by _expire_stale_reservations)
         previous_gas = previous["gas_wei_estimate"] if previous is not None else 0
         self.state.daily_gas_wei_reserved += gas_wei_estimate - previous_gas
+        created_at = (previous["created_at_utc"] if (not persist and previous is not None and "created_at_utc" in previous) else time.time())
         entry: Dict[str, Any] = {
             "gas_wei_estimate": gas_wei_estimate,
-            "created_at_utc": time.time(),
+            "created_at_utc": created_at,
             "target_block": target_block,
         }
         if worst_loss_usd is not None:
@@ -915,7 +918,8 @@ class Governor:
             # pipeline's reservations keep their pre-R20 persisted shape.
             entry["worst_loss_usd"] = float(worst_loss_usd)
         self.state.pending_orders[order_id] = entry
-        self._persist_state()
+        if persist:
+            self._persist_state()
 
     @_locked
     def record_outcome(

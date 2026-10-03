@@ -252,6 +252,13 @@ class RunnerConfig:
     v2_guard_band_max_excess_bps: float = 1000.0
     v4_hook_allowlist: Optional[Path] = None
     latency_trace: str = "off"
+    head_anchor_refresh: str = "off"
+    head_anchor_refresh_s: float = 5.0
+    head_anchor_refresh_max_per_hour: int = 1000
+    dedupe_reserve_fsync: str = "off"
+    await_head_mode: str = "poll"
+    receipt_poll_interval_s: float = 0.5
+    async_post_settlement: str = "off"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -297,6 +304,18 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append(f"--v2-guard-favorable-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_favorable_bps!r})")
     if not (isinstance(cfg.v2_guard_band_max_excess_bps, (int, float)) and not isinstance(cfg.v2_guard_band_max_excess_bps, bool) and 0 < cfg.v2_guard_band_max_excess_bps <= 2000.0):
         problems.append(f"--v2-guard-band-max-excess-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_band_max_excess_bps!r})")
+    if cfg.head_anchor_refresh not in ("off", "background"):
+        problems.append(f"--head-anchor-refresh must be 'off' or 'background' (got {cfg.head_anchor_refresh!r})")
+    if not (isinstance(cfg.head_anchor_refresh_s, (int, float)) and not isinstance(cfg.head_anchor_refresh_s, bool) and 1.0 <= cfg.head_anchor_refresh_s <= 10.0):
+        problems.append("--head-anchor-refresh-s must be between 1.0 and 10.0")
+    if cfg.dedupe_reserve_fsync not in ("off", "on"):
+        problems.append(f"--dedupe-reserve-fsync must be 'off' or 'on' (got {cfg.dedupe_reserve_fsync!r})")
+    if cfg.await_head_mode not in ("poll", "event"):
+        problems.append(f"--await-head-mode must be 'poll' or 'event' (got {cfg.await_head_mode!r})")
+    if not (isinstance(cfg.receipt_poll_interval_s, (int, float)) and not isinstance(cfg.receipt_poll_interval_s, bool) and 0.1 <= cfg.receipt_poll_interval_s <= 1.0):
+        problems.append("--receipt-poll-interval-s must be between 0.1 and 1.0")
+    if cfg.async_post_settlement not in ("off", "on"):
+        problems.append(f"--async-post-settlement must be 'off' or 'on' (got {cfg.async_post_settlement!r})")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -701,6 +720,7 @@ class Metrics:
         self.band_guard_pass_count = 0
         self.hook_allowlist_orders = 0
         self.hook_gate_kept = 0
+        self.head_anchor_fallback_sync = 0
 
 
 class BalanceCache:
@@ -889,6 +909,81 @@ class GasPriceCache:
                     "refresh_interval_s": self.refresh_interval_s}
 
 
+HEAD_ANCHOR_REFRESH_S = 5.0
+
+
+class HeadAnchorRefresher:
+    """R20-LATENCY-GUARDRAILS (1): refreshes RPC head anchor periodically in the background on the PUBLIC read RPC."""
+
+    def __init__(self, reader: Any, on_anchor: Callable[[int, float], None], *,
+                 refresh_interval_s: float = HEAD_ANCHOR_REFRESH_S, max_per_hour: int = 1000, clock: Any = None) -> None:
+        self.reader = reader
+        self.on_anchor = on_anchor
+        self.refresh_interval_s = refresh_interval_s
+        self.max_per_hour = max_per_hour
+        self.clock = clock or ls.RealClock()
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self.refresh_ok = 0
+        self.refresh_failed = 0
+        self.last_error: Optional[str] = None
+        self.has_error = False
+        self._stamps: List[float] = []
+
+    def refresh(self) -> Optional[int]:
+        now = self.clock.monotonic()
+        with self._lock:
+            self._stamps = [s for s in self._stamps if now - s <= 3600.0]
+            if len(self._stamps) >= self.max_per_hour:
+                self.has_error = True
+                self.last_error = "hour_limit_exceeded"
+                return None
+        try:
+            raw = self.reader.call("eth_blockNumber")
+            bn = ls._hex_int(raw)
+            if bn <= 0:
+                raise ValueError("non-positive blockNumber")
+        except Exception as exc:  # noqa: BLE001
+            with self._lock:
+                self.refresh_failed += 1
+                self.last_error = type(exc).__name__
+                self.has_error = True
+            return None
+        with self._lock:
+            self._stamps.append(now)
+            self.refresh_ok += 1
+            self.has_error = False
+        self.on_anchor(bn, now)
+        return bn
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._poll, name="head-anchor-refresh", daemon=True)
+            self._thread.start()
+
+    def _poll(self) -> None:
+        while not self._stop.wait(self.refresh_interval_s):
+            self.refresh()
+
+    def is_alive(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def close(self) -> None:
+        self._stop.set()
+        th = self._thread
+        if th is not None and th is not threading.current_thread():
+            th.join(timeout=2.0)
+        close_fn = getattr(self.reader.transport, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def stats(self) -> Dict[str, Any]:
+        with self._lock:
+            return {"refresh_ok": self.refresh_ok, "refresh_failed": self.refresh_failed,
+                    "last_error": self.last_error, "refresh_interval_s": self.refresh_interval_s}
+
+
 # ---------------------------------------------------------------------------
 # the runner
 # ---------------------------------------------------------------------------
@@ -1027,6 +1122,7 @@ class LiveRunner:
         fast_transport: Any = None,
         balance_transport: Any = None,
         gas_price_transport: Any = None,
+        head_anchor_transport: Any = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
@@ -1044,6 +1140,12 @@ class LiveRunner:
         self._seen_ids: set = set()
         self._head_wait_expired = False
         self._max_head = 0
+        self._anchor_lock = threading.Lock()
+        self._head_cond = threading.Condition()
+        self._post_settlement_thread: Optional[threading.Thread] = None
+        self._post_settlement_error: Optional[Exception] = None
+        self._post_settlement_done = threading.Event()
+        self._post_settlement_done.set()
         self._rpc_head_seen: Optional[Tuple[int, float]] = None  # R20-ENGINE: (newest RPC-confirmed head, when): the head provider's yardstick
         self._awaiting_receipt = False
         self._redact_secrets: List[str] = []  # fast endpoint URL + its key: scrubbed from every file the runner writes
@@ -1156,7 +1258,16 @@ class LiveRunner:
         elif read_transport is None:
             read_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         self.budget = BudgetedTransport(read_transport, cfg.max_rpc_calls, channel=channel)
-        self.chain = ChainReader(ls.Reader(self.budget))
+        self._rpc_lock = threading.RLock()
+        reader = ls.Reader(self.budget)
+        orig_reader_call = reader.call
+
+        def _rpc_locked_call(*a: Any, **kw: Any) -> Any:
+            with self._rpc_lock:
+                return orig_reader_call(*a, **kw)
+
+        reader.call = _rpc_locked_call
+        self.chain = ChainReader(reader)
 
         # signer / submitter (not in plain simulate mode)
         if cfg.mode in ("dry_sign", "refuse", "live"):
@@ -1167,6 +1278,11 @@ class LiveRunner:
         self.tailer: Optional[OrderTailer] = None if cfg.order_source == "external" else (tailer or OrderTailer(cfg.orders_path))  # type: ignore[arg-type]
         self._balance_cache: Optional[BalanceCache] = self._make_balance_cache(balance_transport) if cfg.balance_cache else None
         self._bg_gas_price_cache: Optional[GasPriceCache] = self._make_gas_price_cache(gas_price_transport) if cfg.gas_price_cache == "background" else None
+        self._bg_anchor_refresher: Optional[HeadAnchorRefresher] = self._make_head_anchor_refresher(head_anchor_transport) if cfg.head_anchor_refresh == "background" else None
+        if self._bg_anchor_refresher is not None and self.head_provider is None:
+            self._bg_anchor_refresher = None
+        if self._bg_anchor_refresher is not None:
+            self._bg_anchor_refresher.start()
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
@@ -1207,8 +1323,17 @@ class LiveRunner:
         something that is not a positive int. Never raises: a broken provider just means "ask the RPC"."""
         if self.head_provider is None:
             return None
-        anchor, now = self._rpc_head_seen, self.clock.monotonic()
+        with self._anchor_lock:
+            anchor, now = self._rpc_head_seen, self.clock.monotonic()
+        refresher_error = (self._bg_anchor_refresher is not None and (not self._bg_anchor_refresher.is_alive() or self._bg_anchor_refresher.has_error))
+        if refresher_error:
+            if self.cfg.head_anchor_refresh == "background":
+                self.m.head_anchor_fallback_sync += 1
+            self.m.head_provider_fallbacks += 1
+            return None
         if anchor is None or now - anchor[1] > PROVIDER_ANCHOR_MAX_AGE_S:
+            if self.cfg.head_anchor_refresh == "background":
+                self.m.head_anchor_fallback_sync += 1  # sync fallback for stale anchor
             self.m.head_provider_fallbacks += 1  # no fresh RPC-confirmed head to check the provider against: the RPC answers (and re-anchors)
             return None
         try:
@@ -1223,6 +1348,30 @@ class LiveRunner:
             return None
         self._note_head(h, from_provider=True)
         return h
+
+    def _make_head_anchor_refresher(self, head_anchor_transport: Any) -> HeadAnchorRefresher:
+        cfg = self.cfg
+        if head_anchor_transport is None:
+            head_anchor_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+        return HeadAnchorRefresher(
+            ls.Reader(head_anchor_transport),
+            on_anchor=self._on_bg_anchor,
+            refresh_interval_s=cfg.head_anchor_refresh_s,
+            max_per_hour=getattr(cfg, "head_anchor_refresh_max_per_hour", 1000),
+            clock=self.clock,
+        )
+
+    def _on_bg_anchor(self, bn: int, stamp: float) -> None:
+        with self._anchor_lock:
+            a = self._rpc_head_seen
+            self._rpc_head_seen = (bn if a is None else max(bn, a[0]), stamp)
+            if bn > self._max_head:
+                self._max_head = bn
+        self.notify_head(bn)
+
+    def notify_head(self, h: Optional[int] = None) -> None:
+        with self._head_cond:
+            self._head_cond.notify_all()
 
     def _make_gas_price_cache(self, gas_price_transport: Any) -> GasPriceCache:
         """R20-SPEED-3 (F3): gasPrice cache reads through its OWN transport on the PUBLIC read RPC."""
@@ -1284,8 +1433,10 @@ class LiveRunner:
         if h > self._max_head:
             self._max_head = h
         if self.head_provider is not None and not from_provider:  # R20-ENGINE: every RPC-sourced head re-anchors the provider's yardstick
-            a = self._rpc_head_seen
-            self._rpc_head_seen = (h if a is None else max(h, a[0]), self.clock.monotonic())
+            with self._anchor_lock:
+                a = self._rpc_head_seen
+                self._rpc_head_seen = (h if a is None else max(h, a[0]), self.clock.monotonic())
+        self.notify_head(h)
 
     def _load_pins(self) -> BuildPins:
         try:
@@ -1433,6 +1584,8 @@ class LiveRunner:
             send_keepalive_interval_s=cfg.send_keepalive_interval_s,
             send_keepalive_max_per_hour=cfg.send_keepalive_max_per_hour,
             send_uncertain_receipt_check_s=cfg.send_uncertain_receipt_check_s,
+            dedupe_reserve_fsync=cfg.dedupe_reserve_fsync,
+            receipt_poll_interval_s=cfg.receipt_poll_interval_s,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -1529,7 +1682,12 @@ class LiveRunner:
 
     def _fault(self, reason: str) -> None:
         self.exit_code = EXIT_FAULT
-        self.request_stop(reason)
+        if getattr(self.cfg, "async_post_settlement", "off") != "on":
+            self.request_stop(reason)
+            return
+        self._stop = True
+        if self.stop_reason is None or self.stop_reason in ("max_orders_reached", "signal", "orders_exhausted", "clean_shutdown"):
+            self.stop_reason = reason
 
     def _apply_durability_error(self) -> None:
         if getattr(self, "_durability_error", False) and self._stop:
@@ -1764,6 +1922,47 @@ class LiveRunner:
             if ph is not None and self._max_head >= quote_block:
                 self.m.head_provider_used += 1
                 return self._max_head, 0.0, True
+        if self.cfg.await_head_mode == "event" and self.cfg.v2_guard_replaces_gate:
+            t0 = self.clock.monotonic()
+            limit_s = self.cfg.max_head_wait_ms / 1000.0
+            with self._head_cond:
+                poll_s = self.cfg.head_poll_ms / 1000.0
+            keep = self._calls_needed() - 2
+            while True:
+                if self.head_provider is not None:
+                    ph = self._provider_head()
+                    if ph is not None and int(self._max_head) >= quote_block:
+                        self.m.head_provider_used += 1
+                        return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                if self._max_head >= quote_block:
+                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                waited = self.clock.monotonic() - t0
+                if (limit_s - waited < 1e-6) or (self.budget.remaining - 1 < keep):
+                    break
+                if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                    self._head_wait_expired = True
+                    break
+                step = min(poll_s, limit_s - waited)
+                if expires_epoch is not None:
+                    rem_exp = expires_epoch - self.clock.utc_epoch()
+                    if rem_exp <= 1e-6:
+                        self._head_wait_expired = True
+                        break
+                    step = min(step, rem_exp)
+                # (removed: isinstance(self.clock, ls.SimClock) test-only branch)
+                with self._head_cond:
+                    self._head_cond.wait(timeout=step)
+                if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                    self._head_wait_expired = True
+                    break
+                try:
+                    head = self._head(need=quote_block)
+                except ls.RpcError:
+                    self.m.rpc_errors += 1
+                    break
+                if head >= quote_block:
+                    return head, (self.clock.monotonic() - t0) * 1000.0, True
+            return self._max_head, (self.clock.monotonic() - t0) * 1000.0, False
         t0 = self.clock.monotonic()
         limit_s = self.cfg.max_head_wait_ms / 1000.0
         poll_s = self.cfg.head_poll_ms / 1000.0
@@ -2830,6 +3029,18 @@ class LiveRunner:
     def _submit(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, head: int, gas_limit: int,
                 max_fee: int, observed: float, balance: Optional[int], worst_wei: int, worst_usd: float, eth_usd: float) -> None:
         m, cfg = self.m, self.cfg
+        self._await_post_settlement()
+        if cfg.async_post_settlement == "on":
+            if self._post_settlement_error is not None or (self.submitter is not None and self.submitter.halted) or self.stopped:
+                if self.submitter is not None and self.submitter.halted:
+                    self._journal(oid, "halted", error=self.submitter.halted)
+                self._release_pre(oid)
+                return
+            fresh_bal, bal_ok = self._balance_for_order(oid)
+            if not bal_ok:
+                self._release_pre(oid)
+                return
+            balance = fresh_bal
         assert self.submitter is not None and self._nonce is not None
         nonce = self._nonce
         live = cfg.mode == "live"
@@ -2974,13 +3185,54 @@ class LiveRunner:
                 sr = settle_order_receipt(self.ledger, parsed["raw"], eth_usd=eth_usd)
                 self.m.settled[sr.result or sr.outcome] += 1
                 self._journal(oid, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
-                self._after_settlement(oid)
+                if self.cfg.async_post_settlement == "on":
+                    self._start_async_post_settlement(oid)
+                else:
+                    self._after_settlement(oid)
                 return
             if self.clock.monotonic() >= deadline:
                 break
         # unresolved: stays `submitted` in the ledger (the Governor reservation TTL books the worst case later)
         self.unresolved.append({"order_id": oid, "tx_hash": tx_hash, "state": "submitted"})
         self._journal(oid, "unresolved", tx_hash=tx_hash)
+
+    def _start_async_post_settlement(self, oid: str) -> None:
+        self._await_post_settlement()
+        self._post_settlement_done.clear()
+        self._post_settlement_error = None
+
+        def _worker() -> None:
+            try:
+                self._after_settlement(oid)
+            except Exception as exc:  # noqa: BLE001
+                self._post_settlement_error = exc
+            finally:
+                self._post_settlement_done.set()
+                _cur_err = sys.exc_info()[1]
+                if _cur_err is not None:
+                    self._post_settlement_error = _cur_err
+                    self._fault("post_settlement_failed")
+
+        try:
+            self._post_settlement_thread = threading.Thread(target=_worker, name=f"post-settle-{oid}", daemon=True)
+            self._post_settlement_thread.start()
+        except BaseException as exc:
+            self._post_settlement_error = exc
+            self._post_settlement_done.set()
+            self._fault("post_settlement_start_failed")
+            raise
+
+    def _await_post_settlement(self) -> None:
+        if self.cfg.async_post_settlement != "on":
+            return
+        if not self._post_settlement_done.is_set():
+            self._post_settlement_done.wait()
+        if self._post_settlement_thread is not None:
+            self._post_settlement_thread.join()
+            self._post_settlement_thread = None
+        if self._post_settlement_error is not None:
+            err = self._post_settlement_error
+            raise err
 
     def _after_settlement(self, oid: str) -> None:
         """R20-ENGINE, right after a receipt was booked (no-op when both engine options are off): (1) refresh the balance cache
@@ -3004,7 +3256,16 @@ class LiveRunner:
         reason: Optional[str] = None
         while True:
             try:
-                onchain = self.chain.nonce(self.signer.address, "latest")
+                with getattr(self, "_rpc_lock", threading.Lock()):
+                    onchain = self.chain.nonce(self.signer.address, "latest")
+            except fast_read.FastRateLimited:
+                left = deadline - self.clock.monotonic()
+                if left <= 0:
+                    reason = f"nonce_check_failed: FastRateLimited (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
+                    break
+                self.m.nonce_check_retries = self.m.nonce_check_retries + 1
+                self.clock.sleep(min(NONCE_CHECK_POLL_S, left))
+                continue
             except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: retried, then fail closed
                 last = f"nonce_check_failed: {type(exc).__name__} (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
             else:
@@ -3067,6 +3328,12 @@ class LiveRunner:
             s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
+        if self.cfg.head_anchor_refresh == "background":
+            s["head_anchor_fallback_sync"] = self.m.head_anchor_fallback_sync
+            if self._bg_anchor_refresher is not None:
+                stats = self._bg_anchor_refresher.stats()
+                s["head_anchor_refresh_ok"] = stats["refresh_ok"]
+                s["head_anchor_refresh_failed"] = stats["refresh_failed"]
         if self.cfg.send_keepalive == "on" or self.cfg.send_uncertain_receipt_check_s > 0:
             sub = self.submitter
             s["send_keepalive_pings"] = sub.send_keepalive_pings if sub is not None else 0
@@ -3270,13 +3537,25 @@ class LiveRunner:
 
     def finish(self) -> None:
         """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
+        if hasattr(self, "durability"):
+            self.durability.flush()
         if self._bg_gas_price_cache is not None:
             try:
                 self._bg_gas_price_cache.close()
             except Exception:  # noqa: BLE001
                 pass
-        if hasattr(self, "durability"):
-            self.durability.flush()
+        if self._bg_anchor_refresher is not None:
+            try:
+                self._bg_anchor_refresher.close()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            if not self._post_settlement_done.is_set():
+                self._post_settlement_done.wait(timeout=10.0)
+            self._await_post_settlement()
+        except BaseException as exc:  # noqa: BLE001
+            self.exit_code = EXIT_FAULT
+            self._fault("post_settlement_failed_at_finish")
         if self._balance_cache is not None:
             try:
                 self._balance_cache.close()
@@ -3463,6 +3742,12 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--v2-guard-favorable-bps", type=float, default=500.0, help="favorable price bound in bps (default 500, 0 < v <= 2000)")
     p.add_argument("--v2-guard-band-max-excess-bps", type=float, default=1000.0, help="max excess_bps before falling back to exact guards (default 1000, 0 < v <= 2000)")
     p.add_argument("--latency-trace", choices=("off", "on"), default="off", help="per-order timing and latency instrumentation (default off)")
+    p.add_argument("--head-anchor-refresh", choices=["off", "background"], default="off", help="head anchor refresh mode (off or background, default off)")
+    p.add_argument("--head-anchor-refresh-s", type=float, default=5.0, help="head anchor refresh interval in seconds (default 5.0, 1 <= v <= 10)")
+    p.add_argument("--dedupe-reserve-fsync", choices=["off", "on"], default="off", help="skip duplicate reserve fsync when amount and target match existing reservation")
+    p.add_argument("--await-head-mode", choices=["poll", "event"], default="poll", help="await head mode in v2 guard path (poll or event, default poll)")
+    p.add_argument("--receipt-poll-interval-s", type=float, default=0.5, help="receipt polling sleep interval in seconds (default 0.5, 0.1 <= v <= 1.0)")
+    p.add_argument("--async-post-settlement", choices=["off", "on"], default="off", help="async post-settlement balance refresh and nonce check (default off)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3510,6 +3795,12 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
         v4_hook_allowlist=getattr(args, "v4_hook_allowlist", None),
         latency_trace=getattr(args, "latency_trace", "off"),
+        head_anchor_refresh=getattr(args, "head_anchor_refresh", "off"),
+        head_anchor_refresh_s=float(getattr(args, "head_anchor_refresh_s", 5.0)),
+        dedupe_reserve_fsync=getattr(args, "dedupe_reserve_fsync", "off"),
+        await_head_mode=getattr(args, "await_head_mode", "poll"),
+        receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
+        async_post_settlement=getattr(args, "async_post_settlement", "off"),
     )
 
 

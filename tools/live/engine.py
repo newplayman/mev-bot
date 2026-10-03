@@ -176,6 +176,18 @@ class Engine:
     def on_started(self, pipeline: Any, loop: Any) -> None:
         self._pipeline = pipeline
         self._loop = loop
+        if pipeline is not None and hasattr(pipeline, "on_new_head"):
+            orig_on_new_head = pipeline.on_new_head
+
+            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int) -> None:
+                if getattr(self, "runner", None) is not None:
+                    try:
+                        self.runner.notify_head(block_number)
+                    except Exception:
+                        pass
+                orig_on_new_head(block_number, received_monotonic_ns)
+
+            pipeline.on_new_head = _hooked_on_new_head
         self.start_executor()
 
     def start_executor(self) -> None:
