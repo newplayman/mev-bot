@@ -933,7 +933,14 @@ class LiveSubmitter:
             raise SendRefused("order_id or calldata was already submitted")
         self._check_kill("before signing")
         if self.head_source is not None:
-            own_head = int(self.head_source())
+            try:
+                own_head = int(self.head_source())
+            except Exception as ex:
+                from tools.live.live_runner import PreChargeSkip
+                if isinstance(ex, PreChargeSkip):
+                    raise
+                self._halt("read_error")
+                raise SubmitterHalted(f"read failed: {ex}") from None
             current_block = own_head if current_block is None else max(own_head, current_block)
         elif self.reader is not None:
             try:

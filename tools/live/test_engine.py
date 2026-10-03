@@ -924,13 +924,14 @@ def test_7d_the_mailbox_is_reentrant_for_the_signal_handler(ee):
 BASE_LIVE_OPTIONS = sorted([
     "--also-latest", "--no-also-latest", "--age-field", "--conditional-ttl-s", "--eth-usd", "--eth-usd-drift-max", "--executor-address", "--executor-version",
     "--fast-read-endpoint-env", "--fast-read-host", "--fast-read-max-rps", "--fast-read-secrets-file", "--first-run",
-    "--first-run-marker-dir", "--gas-limit-est", "--gas-limit-multiplier", "--governor-live-trading-config-flag", "--head-poll-ms",
+    "--first-run-marker-dir", "--gas-limit-est", "--gas-limit-multiplier", "--gas-price-cache", "--gas-price-refresh-max-per-hour", "--gas-price-refresh-s",
+    "--governor-live-trading-config-flag", "--head-poll-ms",
     "--i-understand-this-sends-real-transactions", "--key-file", "--kill-file", "--limits-file", "--live-fast-path", "--max-clock-ahead-s",
     "--max-clock-behind-s", "--max-fee-multiplier", "--max-head-wait-ms", "--max-order-age-ms", "--max-orders", "--max-rpc-calls",
     "--max-runtime-s", "--max-spend-wei", "--min-block-margin", "--min-deadline-margin-s", "--mode", "--orders-file", "--out-dir",
     "--owner-address", "--poll-interval-ms", "--pool-whitelist", "--queue-policy", "--read-rpc-url", "--receipt-timeout-s",
-    "--session-dir", "--stage", "--state-dir", "--tax-cache",
-])  # build_arg_parser() at 99cbe17 (the f6acf31 live runner CLI + the later flags) + r20/v2-integration's --executor-version, every option string, -h excluded
+    "--session-dir", "--stage", "--state-dir", "--submitter-head-source", "--tax-cache", "--v2-guard-replaces-gate",
+])  # build_arg_parser() with r20/guard-gate options included, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():

@@ -73,6 +73,7 @@ class SubmitAdapter:
         i_understand_this_sends_real_transactions: bool,
         nonce_source: str = "rpc",
         on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
+        head_source: Optional[Callable[[], int]] = None,
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -93,6 +94,7 @@ class SubmitAdapter:
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
                 clock=(None if live else clock), env=(None if live else env),
                 nonce_source=nonce_source, on_before_send_raw=on_before_send_raw,
+                head_source=head_source,
             )
         except ls.SendRefused as exc:
             raise AdapterConfigError(str(exc)) from None

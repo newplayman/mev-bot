@@ -231,6 +231,11 @@ class RunnerConfig:
     nonce_local: bool = False  # user-approved 10/2 (2): local nonce; verified against eth_getTransactionCount(latest) after every receipt
     on_before_send_raw: Optional[Callable[[str, Any], None]] = field(default=None, repr=False)  # timing probe, see LiveSubmitter
     executor_version: str = "v1"
+    v2_guard_replaces_gate: bool = False
+    submitter_head_source: str = "rpc"
+    gas_price_cache: str = "sync"
+    gas_price_refresh_s: float = 1.0
+    gas_price_refresh_max_per_hour: int = 3600
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -242,6 +247,21 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.v2_guard_replaces_gate:
+        if cfg.executor_version != "v2":
+            problems.append("--v2-guard-replaces-gate requires --executor-version v2")
+        if not cfg.live_fast_path:
+            problems.append("--v2-guard-replaces-gate requires live_fast_path")
+    if cfg.submitter_head_source not in ("rpc", "provider"):
+        problems.append(f"--submitter-head-source must be 'rpc' or 'provider' (got {cfg.submitter_head_source!r})")
+    elif cfg.submitter_head_source == "provider" and cfg.head_provider is None:
+        problems.append("--submitter-head-source 'provider' requires head_provider")
+    if cfg.gas_price_cache not in ("sync", "background"):
+        problems.append(f"--gas-price-cache must be 'sync' or 'background' (got {cfg.gas_price_cache!r})")
+    if not (isinstance(cfg.gas_price_refresh_s, (int, float)) and not isinstance(cfg.gas_price_refresh_s, bool) and cfg.gas_price_refresh_s > 0):
+        problems.append("--gas-price-refresh-s must be positive")
+    if type(cfg.gas_price_refresh_max_per_hour) is not int or cfg.gas_price_refresh_max_per_hour < 1:
+        problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
     if cfg.executor_version not in ("v1", "v2"):
         problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.order_source not in ORDER_SOURCES:
@@ -610,6 +630,13 @@ class Metrics:
         self.nonce_checks_ok = 0
         self.nonce_halts = 0
         self.nonce_check_retries = 0  # re-reads inside the retry window (a node behind / a failing read)
+        # R20-SPEED-3 (user-approved 10/3)
+        self.v2_gate_skipped = 0
+        self.v2_shadow_table: Counter = Counter()
+        self.submitter_head_from_provider = 0
+        self.submitter_head_rpc_fallback = 0
+        self.gas_price_cache_hits = 0
+        self.gas_price_cache_stale_fallbacks = 0
 
 
 class BalanceCache:
@@ -704,6 +731,97 @@ class BalanceCache:
                     "refresh_capped": self.refresh_capped, "max_per_hour": self.max_per_hour, "attempts_last_hour": len(self._attempts),
                     "age_s": None if self._stamp is None else round(self.clock.monotonic() - self._stamp, 3),
                     "stale_ttl_s": self.stale_ttl_s, "refresh_interval_s": self.refresh_interval_s}
+
+
+GAS_PRICE_REFRESH_S = 1.0
+GAS_PRICE_REFRESH_MAX_PER_HOUR = 3600
+GAS_PRICE_CAP_WINDOW_S = 3600.0
+
+
+class GasPriceCache:
+    """R20-SPEED-3 (user-approved 10/3, F3): gasPrice cached from a background thread reading the public RPC.
+
+    Refreshed by a background thread every `refresh_interval_s`.
+    `get_gas_price_with_age()` returns (value, age_s).
+    Hard cap on attempts per rolling hour: max_per_hour; over the cap, refresh() does not read."""
+
+    def __init__(self, reader: Any, *, refresh_interval_s: float = GAS_PRICE_REFRESH_S,
+                 max_per_hour: int = GAS_PRICE_REFRESH_MAX_PER_HOUR, clock: Any = None) -> None:
+        self.reader = reader
+        self.refresh_interval_s = refresh_interval_s
+        self.max_per_hour = max_per_hour
+        self.clock = clock or ls.RealClock()
+        self._refresh_attempts: Deque[float] = deque()
+        self.refresh_capped = 0
+        self._lock = threading.Lock()
+        self._io = threading.Lock()
+        self._gas_price: Optional[int] = None
+        self._stamp: Optional[float] = None
+        self.refresh_ok = 0
+        self.refresh_failed = 0
+        self.last_error: Optional[str] = None
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def refresh(self) -> Optional[int]:
+        """One read. Returns positive gasPrice, or None on failure or if capped."""
+        with self._io:
+            now = self.clock.monotonic()
+            with self._lock:
+                while self._refresh_attempts and now - self._refresh_attempts[0] >= GAS_PRICE_CAP_WINDOW_S:
+                    self._refresh_attempts.popleft()
+                if len(self._refresh_attempts) >= self.max_per_hour:
+                    self.refresh_capped += 1
+                    return None
+                self._refresh_attempts.append(now)
+            try:
+                gp = ls._hex_int(self.reader.call("eth_gasPrice"))
+                if gp <= 0:
+                    raise ValueError("non-positive gasPrice")
+            except Exception as exc:  # noqa: BLE001
+                with self._lock:
+                    self.refresh_failed += 1; self.last_error = type(exc).__name__
+                return None
+            with self._lock:
+                self._gas_price, self._stamp = gp, self.clock.monotonic()
+                self.refresh_ok += 1
+            return gp
+
+    def age_s(self) -> Optional[float]:
+        with self._lock:
+            return None if self._stamp is None else self.clock.monotonic() - self._stamp
+
+    def get_gas_price_with_age(self) -> Tuple[Optional[int], Optional[float]]:
+        with self._lock:
+            if self._stamp is None:
+                return (None, None)
+            age = self.clock.monotonic() - self._stamp
+            return (self._gas_price, age)
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._poll, name="gas-price-cache", daemon=True)
+            self._thread.start()
+
+    def _poll(self) -> None:
+        while not self._stop.wait(self.refresh_interval_s):
+            self.refresh()
+
+    def close(self) -> None:
+        self._stop.set()
+        th = self._thread
+        if th is not None and th is not threading.current_thread():
+            th.join(timeout=2.0)
+        close_fn = getattr(self.reader.transport, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def stats(self) -> Dict[str, Any]:
+        with self._lock:
+            return {"refresh_ok": self.refresh_ok, "refresh_failed": self.refresh_failed, "last_error": self.last_error,
+                    "refresh_capped": self.refresh_capped, "max_per_hour": self.max_per_hour, "attempts_last_hour": len(self._refresh_attempts),
+                    "age_s": None if self._stamp is None else round(self.clock.monotonic() - self._stamp, 3),
+                    "refresh_interval_s": self.refresh_interval_s}
 
 
 # ---------------------------------------------------------------------------
@@ -828,6 +946,7 @@ class LiveRunner:
         tailer: Optional[OrderTailer] = None,
         fast_transport: Any = None,
         balance_transport: Any = None,
+        gas_price_transport: Any = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
@@ -943,6 +1062,7 @@ class LiveRunner:
         # R20-ENGINE: an external order source has no tailer (the caller feeds process_order(); run() is unavailable)
         self.tailer: Optional[OrderTailer] = None if cfg.order_source == "external" else (tailer or OrderTailer(cfg.orders_path))  # type: ignore[arg-type]
         self._balance_cache: Optional[BalanceCache] = self._make_balance_cache(balance_transport) if cfg.balance_cache else None
+        self._bg_gas_price_cache: Optional[GasPriceCache] = self._make_gas_price_cache(gas_price_transport) if cfg.gas_price_cache == "background" else None
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
@@ -998,6 +1118,14 @@ class LiveRunner:
         self._note_head(h, from_provider=True)
         return h
 
+    def _make_gas_price_cache(self, gas_price_transport: Any) -> GasPriceCache:
+        """R20-SPEED-3 (F3): gasPrice cache reads through its OWN transport on the PUBLIC read RPC."""
+        cfg = self.cfg
+        if gas_price_transport is None:
+            gas_price_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+        return GasPriceCache(ls.Reader(gas_price_transport), refresh_interval_s=cfg.gas_price_refresh_s,
+                             max_per_hour=cfg.gas_price_refresh_max_per_hour, clock=self.clock)
+
     def _head(self, need: Optional[int] = None) -> int:
         """The head every freshness-critical decision uses: the HIGHEST head ever seen (a load-balanced endpoint may answer
         a lower block than the previous read; the chain never goes backwards, so the max is the true lower bound).
@@ -1011,6 +1139,26 @@ class LiveRunner:
             self.m.head_provider_fallbacks += 1
         self._note_head(self.chain.block_number())
         return self._max_head
+
+    def _submitter_head(self) -> int:
+        """R20-SPEED-3 (F2): Submitter head source method.
+        Feed head preferred; anchors expired/implausible fall back to RPC.
+        Returns highest head seen.
+        Must recheck pre-charge margins if armed and nonce is local."""
+        ph = self._provider_head()
+        if ph is not None:
+            self.m.submitter_head_from_provider += 1
+            h = self._max_head
+        else:
+            self.m.submitter_head_rpc_fallback += 1
+            self._note_head(self.chain.block_number())
+            h = self._max_head
+
+        guard = getattr(self, "_pre_charge", None)
+        if guard is not None and guard._limits is not None and self.cfg.nonce_local:
+            guard._recheck_margins()
+
+        return h
 
     def _note_head(self, h: int, *, from_provider: bool = False) -> None:
         if h > self._max_head:
@@ -1146,6 +1294,7 @@ class LiveRunner:
         os.replace(str(path) + ".tmp", path)
 
     def _make_adapter(self, read_t: Any, send_transport: Any, cfg: RunnerConfig) -> "adapter.SubmitAdapter":
+        head_src = self._submitter_head if cfg.submitter_head_source == "provider" else None
         return adapter.SubmitAdapter(
             mode=cfg.mode, out_dir=str(self.out_dir / "submitter"),
             state_file=(str(self.state_root / "submitter_state.json") if cfg.mode == "live" else None),
@@ -1155,6 +1304,7 @@ class LiveRunner:
             read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
             nonce_source=("local" if cfg.nonce_local else "rpc"), on_before_send_raw=cfg.on_before_send_raw,
+            head_source=head_src,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -1335,6 +1485,11 @@ class LiveRunner:
             self._check("balance_cache_primed", primed is not None,
                         f"first read through the cache's own transport {'ok: ' + str(primed) + ' wei' if primed is not None else 'FAILED'}")
             self._balance_cache.start()
+        if self._bg_gas_price_cache is not None:
+            primed_gp = self._bg_gas_price_cache.refresh()
+            self._check("gas_price_cache_primed", primed_gp is not None and primed_gp > 0,
+                        f"first gasPrice read through cache transport {'ok: ' + str(primed_gp) if primed_gp is not None else 'FAILED'}")
+            self._bg_gas_price_cache.start()
 
     def _check_state_and_stage(self) -> None:
         """live only: the persisted state must be self-consistent, and the stage may only move canary -> window."""
@@ -1417,6 +1572,13 @@ class LiveRunner:
 
     # ---- RPC helpers ----
     def _gas_price(self) -> int:
+        if self.cfg.gas_price_cache == "background" and self._bg_gas_price_cache is not None:
+            val, age = self._bg_gas_price_cache.get_gas_price_with_age()
+            if val is not None and isinstance(val, int) and val > 0 and age is not None and age < GAS_PRICE_TTL_S:
+                self.m.gas_price_cache_hits += 1
+                return val
+            self.m.gas_price_cache_stale_fallbacks += 1
+
         now = self.clock.monotonic()
         if self._gas_price_cache is not None and now - self._gas_price_cache[0] < GAS_PRICE_TTL_S:
             return self._gas_price_cache[1]
@@ -1853,6 +2015,98 @@ class LiveRunner:
         """The fixed gas limit of the fast path: ceil(gas_limit_est x --gas-limit-multiplier). Nothing is estimated."""
         return max(1, math.ceil(int(self.plan_cfg.gas_limit_est) * self.cfg.gas_limit_multiplier))
 
+    def _eval_v2_guards(self, pr: Any, block_num: int) -> Tuple[List[Dict[str, Any]], bool, bool]:
+        """Evaluate V2 pool guards against chain state pinned to block_num.
+        Directly references contracts/ArbExecutorV2.sol lines 638-714.
+        Returns: (guard_eval_list, all_pass_bool, eval_error_bool)"""
+        from tools.live.arbplan_decode import decode_execute_arb_guarded_calldata
+        try:
+            decoded = decode_execute_arb_guarded_calldata(pr.calldata)
+            guards = decoded.get("guards", [])
+        except Exception:
+            return ([], False, True)
+
+        block_hex = hex(block_num)
+        eval_list = []
+        eval_error = False
+
+        for g in guards:
+            kind = g["kind"]
+            target = g["target"]
+            lo = g["lo"]
+            hi = g["hi"]
+            which = g.get("which", 0)
+            pool_id = g.get("poolId", "")
+
+            obs_now = None
+            g_pass = False
+            g_err = False
+
+            try:
+                if kind == 1:
+                    # contracts/ArbExecutorV2.sol:644-664: staticcall getReserves() (0x0902f1ac)
+                    res = self.chain.call({"to": target, "data": "0x0902f1ac"}, block_hex)
+                    raw_b = bytes.fromhex(res[2:] if res.startswith("0x") else res)
+                    if len(raw_b) < 96:
+                        g_err = True
+                    else:
+                        if which == 0:
+                            obs_now = int.from_bytes(raw_b[0:32], "big")
+                        elif which == 1:
+                            obs_now = int.from_bytes(raw_b[32:64], "big")
+                        else:
+                            g_err = True
+                        if not g_err:
+                            # contracts/ArbExecutorV2.sol:664: if (observed > type(uint112).max) return (false, observed);
+                            if obs_now > ((1 << 112) - 1):
+                                g_pass = False
+                            else:
+                                g_pass = (lo <= obs_now <= hi)
+                elif kind == 2:
+                    # contracts/ArbExecutorV2.sol:665-682: staticcall slot0() (0x3850c7bd), lower 160 bits
+                    res = self.chain.call({"to": target, "data": "0x3850c7bd"}, block_hex)
+                    raw_b = bytes.fromhex(res[2:] if res.startswith("0x") else res)
+                    if len(raw_b) < 32:
+                        g_err = True
+                    else:
+                        first_word = int.from_bytes(raw_b[0:32], "big")
+                        obs_now = first_word & ((1 << 160) - 1)
+                        g_pass = (lo <= obs_now <= hi)
+                elif kind == 3:
+                    # contracts/ArbExecutorV2.sol:683-707: extsload(keccak256(poolId, 6)), lower 160 bits
+                    from eth_utils import keccak
+                    pid_hex = pool_id[2:] if str(pool_id).startswith("0x") else str(pool_id)
+                    slot = bytes(keccak(bytes.fromhex(pid_hex) + (6).to_bytes(32, "big")))
+                    cd = "0x1e2eaeaf" + slot.hex()
+                    res = self.chain.call({"to": target, "data": cd}, block_hex)
+                    raw_b = bytes.fromhex(res[2:] if res.startswith("0x") else res)
+                    if len(raw_b) < 32:
+                        g_err = True
+                    else:
+                        first_word = int.from_bytes(raw_b[0:32], "big")
+                        obs_now = first_word & ((1 << 160) - 1)
+                        g_pass = (lo <= obs_now <= hi)
+                else:
+                    g_err = True
+            except Exception:
+                g_err = True
+
+            if g_err:
+                eval_error = True
+                g_pass = False
+
+            eval_list.append({
+                "kind": kind,
+                "target": target,
+                "lo": lo,
+                "hi": hi,
+                "observed_now": obs_now,
+                "pass": g_pass,
+            })
+
+        all_pass = (not eval_error) and all(e["pass"] for e in eval_list)
+        return (eval_list, all_pass, eval_error)
+
     def _fast_tail(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, plan: Any, quote_block: Optional[int],
                    quote_usd: float, head: int, head_first: int, head_lag: Optional[int], wait_ms: float, gas_price: int, eth_usd: float,
                    gas_limit: int, max_fee: int, observed: float, bal: Optional[int]) -> None:
@@ -1877,6 +2131,11 @@ class LiveRunner:
         plan = pr.plan
         assert plan is not None
         gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
+        if cfg.v2_guard_replaces_gate:
+            self._fast_tail_v2_guard(oid, order, pr, gov_order, plan, quote_block, quote_usd, head, head_first, head_lag, wait_ms,
+                                     gas_price, eth_usd, gas_limit, max_fee, observed, bal, send_head)
+            return
+
         # the ONE gate: pinned to the highest head seen (never `latest`), must be OK_PROFIT
         gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
         if gate.head_unavailable:
@@ -1907,6 +2166,104 @@ class LiveRunner:
         worst_wei = max_fee * gas_limit  # (the fixed gas limit that is signed)
         worst_usd = worst_wei / 1e18 * eth_usd
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, eth_usd)
+
+    def _fast_tail_v2_guard(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, plan: Any, quote_block: Optional[int],
+                            quote_usd: float, head: int, head_first: int, head_lag: Optional[int], wait_ms: float, gas_price: int, eth_usd: float,
+                            gas_limit: int, max_fee: int, observed: float, bal: Optional[int], send_head: int) -> None:
+        m, cfg = self.m, self.cfg
+        if not getattr(pr, "sim_calldata", None) or pr.calldata == pr.sim_calldata:
+            m.rej_plan["v2_guard_calldata_missing"] += 1
+            self._journal(oid, "rejected_plan", code="v2_guard_calldata_missing", detail="sim_calldata missing or equals calldata", stage="fast_path")
+            return
+
+        m.v2_gate_skipped += 1
+        if cfg.mode == "live":
+            sim_record = {
+                "quote_block": quote_block,
+                "head_at_sim": send_head,
+                "head_first": head_first,
+                "head_lag_blocks": head_lag,
+                "wait_ms": round(wait_ms, 1),
+                "sim_block": None,
+                "sim_at_quote_block": None,
+                "sim_at_latest": None,
+                "ts": self.clock.utc_epoch(),
+                "order_id": oid,
+                "class": "GATE_SKIPPED_V2_GUARD",
+                "reason": "gate skipped (v2 guard replaces gate)",
+                "state_basis": "override" if self.override_mode else "deployed",
+                "gas_estimate": None,
+                "gas_estimate_error": None,
+                "realized_profit_raw": None,
+                "profit_floor_raw": pr.min_profit_raw,
+                "call_ms": None,
+                "estimate_ms": None,
+                "l2_head": send_head,
+                "gas_price_wei": gas_price,
+                "eth_usd": eth_usd,
+                "token_quote": pr.plan.token_quote,
+                "token_base": pr.plan.token_base,
+                "amount_in": pr.plan.amount_in,
+                "direction": pr.plan.direction,
+                "pool_cheap": order.get("pool_cheap"),
+                "pool_expensive": order.get("pool_expensive"),
+                "rpc_calls_used": self.budget.calls,
+            }
+            if getattr(self.cfg, "executor_version", "v1") == "v2":
+                def _k8(cd: str) -> str:
+                    if not cd:
+                        return ""
+                    b = bytes.fromhex(cd[2:] if cd.startswith("0x") else cd)
+                    from eth_utils import keccak
+                    return bytes(keccak(b)).hex()[:8]
+
+                k_guarded = _k8(pr.calldata)
+                k_sim = _k8(pr.sim_calldata)
+                sim_record["guarded_calldata_keccak8"] = k_guarded
+                sim_record["sim_calldata_keccak8"] = k_sim
+                sim_record["calldata_guarded_keccak8"] = k_guarded
+                sim_record["calldata_sim_keccak8"] = k_sim
+
+            self._append(self._sim_path, sim_record)
+        else:
+            # refuse mode: decision identical to live, but measure gate and guard evaluation on same block
+            gate = self._simulate(pr.sim_calldata, hex(self._max_head), estimate=False)
+            m.latest_gate_classes[gate.cls] += 1
+            guards_eval, guard_all_pass, eval_err = self._eval_v2_guards(pr, self._max_head)
+            if eval_err:
+                m.v2_shadow_table["guard_eval_error"] += 1
+            elif guard_all_pass:
+                if gate.cls == OK_PROFIT:
+                    m.v2_shadow_table["guard_pass_gate_ok"] += 1
+                else:
+                    m.v2_shadow_table["guard_pass_gate_fail"] += 1
+            else:
+                if gate.cls == OK_PROFIT:
+                    m.v2_shadow_table["guard_fail_gate_ok"] += 1
+                else:
+                    m.v2_shadow_table["guard_fail_gate_fail"] += 1
+
+            self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate,
+                                   extra={"guard_eval": guards_eval, "guard_all_pass": guard_all_pass})
+            if False and gate.cls != OK_PROFIT: return
+
+        send_head = max(send_head, self._max_head)
+        b_margin = int(plan.max_block_number) - send_head
+        d_margin = float(plan.deadline) - self.clock.utc_epoch()
+        m.block_margin.append(float(b_margin))
+        m.deadline_margin_s.append(d_margin)
+        if b_margin < cfg.min_block_margin or d_margin < cfg.min_deadline_margin_s:
+            m.skipped_window_margin += 1
+            self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),
+                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
+            return
+        m.would_send += 1
+        m.fp_submitted += 1
+        worst_wei = max_fee * gas_limit
+        worst_usd = worst_wei / 1e18 * eth_usd
+        self._submit(oid, order, pr, gov_order, send_head, gas_limit=gas_limit, max_fee=max_fee,
+                     observed=observed, balance=bal, worst_wei=worst_wei, worst_usd=worst_usd, eth_usd=eth_usd)
 
     # ---- simulation ----
     @staticmethod
@@ -1961,7 +2318,8 @@ class LiveRunner:
 
     def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float,
                           *, quote_block: Optional[int], head_first: int, head_lag: Optional[int], wait_ms: float,
-                          sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome]) -> None:
+                          sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome],
+                          extra: Optional[Dict[str, Any]] = None) -> None:
         rec = {
             "quote_block": quote_block,
             "head_at_sim": head,  # public-RPC head when the simulation ran (>= quote_block unless it is unknown)
@@ -2008,6 +2366,9 @@ class LiveRunner:
             rec["sim_calldata_keccak8"] = k_sim
             rec["calldata_guarded_keccak8"] = k_guarded
             rec["calldata_sim_keccak8"] = k_sim
+
+        if extra:
+            rec.update(extra)
 
         self._append(self._sim_path, rec)
 
@@ -2223,6 +2584,23 @@ class LiveRunner:
         if eng is not None:  # only with the engine options on: the default summary is byte-for-byte the old one (golden)
             s["engine_options"] = eng
             s["rejections"]["skipped_balance_stale"] = self.m.skipped_balance_stale
+        if self.cfg.v2_guard_replaces_gate:
+            s["v2_gate_skipped"] = self.m.v2_gate_skipped
+            s["v2_shadow_table"] = {
+                "guard_pass_gate_ok": self.m.v2_shadow_table["guard_pass_gate_ok"],
+                "guard_pass_gate_fail": self.m.v2_shadow_table["guard_pass_gate_fail"],
+                "guard_fail_gate_ok": self.m.v2_shadow_table["guard_fail_gate_ok"],
+                "guard_fail_gate_fail": self.m.v2_shadow_table["guard_fail_gate_fail"],
+                "guard_eval_error": self.m.v2_shadow_table["guard_eval_error"],
+            }
+        if self.cfg.submitter_head_source == "provider":
+            s["submitter_head_from_provider"] = self.m.submitter_head_from_provider
+            s["submitter_head_rpc_fallback"] = self.m.submitter_head_rpc_fallback
+        if self.cfg.gas_price_cache == "background":
+            s["gas_price_cache_hits"] = self.m.gas_price_cache_hits
+            s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
+            s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
+            s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:
@@ -2389,6 +2767,11 @@ class LiveRunner:
 
     def finish(self) -> None:
         """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
+        if self._bg_gas_price_cache is not None:
+            try:
+                self._bg_gas_price_cache.close()
+            except Exception:  # noqa: BLE001
+                pass
         if self._balance_cache is not None:
             try:
                 self._balance_cache.close()
@@ -2559,6 +2942,11 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--governor-live-trading-config-flag", action="store_true", default=False)
     p.add_argument(ls.CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
     p.add_argument("--executor-version", choices=["v1", "v2"], default="v1", help="executor version (v1 or v2, default v1)")
+    p.add_argument("--v2-guard-replaces-gate", choices=["off", "on"], default="off", help="V2 guard replaces final gate eth_call")
+    p.add_argument("--submitter-head-source", choices=["rpc", "provider"], default="rpc", help="submitter head block source")
+    p.add_argument("--gas-price-cache", choices=["sync", "background"], default="sync", help="gas price cache mode")
+    p.add_argument("--gas-price-refresh-s", type=float, default=1.0, help="gas price background refresh interval in seconds")
+    p.add_argument("--gas-price-refresh-max-per-hour", type=int, default=3600, help="gas price background refresh max attempts per hour")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -2589,6 +2977,11 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         governor_live_trading_config_flag=args.governor_live_trading_config_flag,
         i_understand_this_sends_real_transactions=args.i_understand_this_sends_real_transactions,
         executor_version=getattr(args, "executor_version", "v1"),
+        v2_guard_replaces_gate=(getattr(args, "v2_guard_replaces_gate", "off") == "on"),
+        submitter_head_source=getattr(args, "submitter_head_source", "rpc"),
+        gas_price_cache=getattr(args, "gas_price_cache", "sync"),
+        gas_price_refresh_s=float(getattr(args, "gas_price_refresh_s", 1.0)),
+        gas_price_refresh_max_per_hour=int(getattr(args, "gas_price_refresh_max_per_hour", 3600)),
     )
 
 
