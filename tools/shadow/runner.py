@@ -64,7 +64,12 @@ if str(ROOT) not in sys.path:
 from tools.shadow.hook_policy import EMPTY, load_hook_policy  # noqa: E402
 from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
-from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC  # noqa: E402
+from tools.shadow.local_state import (  # noqa: E402
+    RAMSES_FEE_ADJUSTMENT_TOPIC,
+    V3_BURN_TOPIC,
+    V3_MINT_TOPIC,
+    V4_MODIFY_LIQUIDITY_TOPIC,
+)
 from tools.shadow.pipeline import (  # noqa: E402
     PipelineConfig, QUOTE_MODES, QUOTE_BLOCK_REF_MODES, SignalPipeline, SUBMIT_LATENCY_MS_OHIO_DEFAULT,
     DEFAULT_CLOSING_HORIZON_BLOCKS, DEFAULT_LOG_STALL_SECONDS,
@@ -148,14 +153,21 @@ LOCALQUOTE_EXTRA_TOPICS_V2V3 = [V3_MINT_TOPIC, V3_BURN_TOPIC]
 LOCALQUOTE_EXTRA_TOPICS_V4 = [V4_MODIFY_LIQUIDITY_TOPIC]
 
 
-def compute_subscription_topics(quote_mode: str, local_prescreen: str):
+def compute_subscription_topics(
+    quote_mode: str, local_prescreen: str,
+    v3_onchain_fee_venues: Optional[Any] = None,
+):
     """R20-LPAUDIT / R20-LPON: (topics_v2v3, topics_v4, extra_subscription_count). The
     Mint/Burn/ModifyLiquidity extras are added ONLY for --quote-mode
     local/local+verify or --local-prescreen audit/on; "rpc" + "off" gets exactly
-    the pre-existing topic lists (extra count 0)."""
+    the pre-existing topic lists (extra count 0).
+    R20-RAMSES-FEE: FeeAdjustment topic0 is added to topics_v2v3 ONLY when
+    v3_onchain_fee_venues is configured and non-empty."""
     extra_needed = (quote_mode != "rpc") or (local_prescreen in ("audit", "on"))
     extra_v2v3 = list(LOCALQUOTE_EXTRA_TOPICS_V2V3) if extra_needed else []
     extra_v4 = list(LOCALQUOTE_EXTRA_TOPICS_V4) if extra_needed else []
+    if v3_onchain_fee_venues:
+        extra_v2v3.append(RAMSES_FEE_ADJUSTMENT_TOPIC)
     return (SUBSCRIBE_TOPICS_V2V3 + extra_v2v3, SUBSCRIBE_TOPICS_V4 + extra_v4, len(extra_v2v3) + len(extra_v4))
 
 
@@ -354,8 +366,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LOCAL2: partial grid policy ('strict' or 'interior'). Default 'interior' for local2, 'strict' otherwise.")
     p.add_argument("--v3-onchain-fee-venues", type=str, default="",
                     help="R20-RAMSES-FEE: comma-separated list of V3 venues with dynamic on-chain fees (e.g. ramses_v3) for which fee() is read on-chain during bootstrap/refresh.")
-    p.add_argument("--v3-onchain-fee-refresh-s", type=float, default=60.0,
-                    help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 60.0.")
+    p.add_argument("--v3-onchain-fee-refresh-s", type=float, default=300.0,
+                    help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 300.0.")
+    p.add_argument("--v3-onchain-fee-max-age-s", type=float, default=600.0,
+                    help="R20-RAMSES-FEE: maximum age in seconds for on-chain fee freshness before marking local2 untrusted (30 <= v <= 3600). Default 600.0.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -538,6 +552,9 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
     v3_fee_refresh = getattr(args, "v3_onchain_fee_refresh_s", None)
     if v3_fee_refresh is not None and not (10.0 <= float(v3_fee_refresh) <= 3600.0):
         p.error(f"--v3-onchain-fee-refresh-s must be between 10 and 3600, got {v3_fee_refresh}")
+    v3_fee_max_age = getattr(args, "v3_onchain_fee_max_age_s", None)
+    if v3_fee_max_age is not None and not (30.0 <= float(v3_fee_max_age) <= 3600.0):
+        p.error(f"--v3-onchain-fee-max-age-s must be between 30 and 3600, got {v3_fee_max_age}")
 
 
 @dataclass
@@ -579,6 +596,18 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
     print(f"[*] watchlist: {watchlist_report}")
+    v3_venues_raw = getattr(args, "v3_onchain_fee_venues", "") or ""
+    v3_venues = frozenset(v.strip().lower() for v in str(v3_venues_raw).split(",") if v.strip())
+    if v3_venues:
+        matched_venues = {
+            str(meta.get("venue", "")).strip().lower()
+            for meta in watchlist.values()
+            if meta.get("is_v3")
+        }
+        unmatched = set(v3_venues) - matched_venues
+        if unmatched:
+            print(f"[!] FATAL: --v3-onchain-fee-venues contains venue(s) with no matching V3 pools in watchlist: {sorted(unmatched)}", file=sys.stderr)
+            sys.exit(1)
     # R20: .get(..., 0) tolerates pre-R20 test doubles/mocks of
     # build_runtime_watchlist (several existing tests monkeypatch it with a
     # hand-built report dict) that don't carry these R20-added keys -- the
@@ -767,7 +796,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         prescreen_max_window_age_s=prescreen_max_window_age_s,
         local2_budget_defaults_applied=True,
         v3_onchain_fee_venues=frozenset(v.strip().lower() for v in (getattr(args, "v3_onchain_fee_venues", "") or "").split(",") if v.strip()),
-        v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 60.0) or 60.0),
+        v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 300.0) or 300.0),
+        v3_onchain_fee_max_age_s=float(getattr(args, "v3_onchain_fee_max_age_s", 600.0) or 600.0),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
@@ -865,7 +895,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # 90s Ohio capture's ws_log_push volume was exactly that waste).
     # R20-LPAUDIT: enable Mint/Burn/ModifyLiquidity extra topics if quote_mode != rpc OR local_prescreen == audit
     topics_v2v3, topics_v4, extra_subscriptions_count = compute_subscription_topics(
-        args.quote_mode, args.local_prescreen,
+        args.quote_mode, args.local_prescreen, v3_onchain_fee_venues=v3_venues,
     )
     v4_filters = build_v4_poolid_filters(
         v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=args.max_topics_per_filter,

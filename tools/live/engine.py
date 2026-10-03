@@ -353,6 +353,7 @@ class Engine:
                     "v3_onchain_fee": {
                         "venues": sorted(v.strip().lower() for v in str(self.args.v3_onchain_fee_venues).split(",") if v.strip()),
                         "refresh_s": float(self.args.v3_onchain_fee_refresh_s),
+                        "max_age_s": float(getattr(self.args, "v3_onchain_fee_max_age_s", 600.0)),
                     }
                 }
                 if getattr(self.args, "v3_onchain_fee_venues", None)

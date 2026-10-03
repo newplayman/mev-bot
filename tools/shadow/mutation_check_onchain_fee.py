@@ -41,8 +41,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M2B",
         "tools/shadow/pipeline.py",
-        '                if win is None or not win.initialized or win.onchain_fee_pips is None:\n                    self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (\n                        self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1\n                    )\n                    self._request_window_async(meta_cheap, signal.block_number)\n                    self._request_window_async(meta_expensive, signal.block_number)\n                    return None',
-        '                if False and (win is None or not win.initialized or win.onchain_fee_pips is None):\n                    self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (\n                        self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1\n                    )\n                    self._request_window_async(meta_cheap, signal.block_number)\n                    self._request_window_async(meta_expensive, signal.block_number)\n                    return None',
+        '                    if win.onchain_fee_pips is None:\n                        self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (\n                            self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1\n                        )\n                        self._request_window_async(meta_cheap, signal.block_number)\n                        self._request_window_async(meta_expensive, signal.block_number)\n                        return None',
+        '                    if False and win.onchain_fee_pips is None:\n                        self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (\n                            self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1\n                        )\n                        self._request_window_async(meta_cheap, signal.block_number)\n                        self._request_window_async(meta_expensive, signal.block_number)\n                        return None',
         "M2B: fee read failure not marked untrusted in pipeline local2",
     ),
 
@@ -55,21 +55,12 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "M3: refresh interval not applied to on-chain fee pool in _request_window_async",
     ),
 
-    # M4: reads fee even when closed (default off) in local2 bootstrap
-    (
-        "M4",
-        "tools/shadow/pipeline.py",
-        '                        if self._local2_mode:\n                            read_fee = is_onchain_venue',
-        '                        if self._local2_mode:\n                            read_fee = True',
-        "M4: reads fee even when closed (default off) in local2 bootstrap",
-    ),
-
     # M5: mismatch between on-chain fee and registry is not counted
     (
         "M5",
         "tools/shadow/pipeline.py",
-        '                if self._is_v3_onchain_fee_pool(self.watchlist.get(key)):\n                    if win.onchain_fee_pips is not None:\n                        reg_fee = int(self.watchlist.get(key, {}).get("fee", win.fee_pips))\n                        if win.onchain_fee_pips != reg_fee:\n                            self._v3_fee_mismatch_pools.add(key)',
-        '                if self._is_v3_onchain_fee_pool(self.watchlist.get(key)):\n                    if False and win.onchain_fee_pips is not None:\n                        reg_fee = int(self.watchlist.get(key, {}).get("fee", win.fee_pips))\n                        if win.onchain_fee_pips != reg_fee:\n                            self._v3_fee_mismatch_pools.add(key)',
+        '                    if win.onchain_fee_pips is not None:\n                        reg_fee = int(target_meta.get("fee", win.fee_pips) if target_meta else win.fee_pips)\n                        if win.onchain_fee_pips != reg_fee:\n                            self._v3_fee_mismatch_pools.add(key)',
+        '                    if win.onchain_fee_pips is not None:\n                        pass',
         "M5: mismatch between on-chain fee and registry is not counted",
     ),
 
@@ -86,9 +77,54 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M7",
         "tools/shadow/pipeline.py",
-        '        if self._is_v3_onchain_fee_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:\n            rec_extra["fee_source_cheap"] = "onchain_fee()"',
-        '        if False and self._is_v3_onchain_fee_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:\n            rec_extra["fee_source_cheap"] = "onchain_fee()"',
+        '        if self._is_v3_onchain_fee_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:\n            rec_extra["fee_source_cheap"] = getattr(win_c_lookup, "fee_source", "onchain_fee()")',
+        '        if False and self._is_v3_onchain_fee_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:\n            rec_extra["fee_source_cheap"] = getattr(win_c_lookup, "fee_source", "onchain_fee()")',
         "M7: fee_source_* not marked as onchain_fee()",
+    ),
+
+    # M8: Event does not update fee
+    (
+        "M8",
+        "tools/shadow/pipeline.py",
+        '                win.onchain_fee_pips = new_fee\n                win.fee_source = "fee_event"',
+        '                pass',
+        "M8: fee adjustment event does not update window fee",
+    ),
+
+    # M9: Out-of-order fee adjustment event overwrites newer fee
+    (
+        "M9",
+        "tools/shadow/pipeline.py",
+        '        if prev_adj is not None and evt_id <= prev_adj[1]:\n            # Out of order: older than already known adjustment\n            return True',
+        '        if False and prev_adj is not None and evt_id <= prev_adj[1]:\n            return True',
+        "M9: out-of-order fee adjustment event overwrites newer fee",
+    ),
+
+    # M10: max-age freshness check disabled
+    (
+        "M10",
+        "tools/shadow/pipeline.py",
+        '                        if last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9):',
+        '                        if False and (last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9)):',
+        "M10: max-age freshness check disabled",
+    ),
+
+    # M11: Detection layer still uses registry fee
+    (
+        "M11",
+        "tools/shadow/pipeline.py",
+        '                    if win.onchain_fee_pips is not None:\n                        if is_a:\n                            fee_a_bps = win.onchain_fee_pips / 100.0\n                        else:\n                            fee_b_bps = win.onchain_fee_pips / 100.0',
+        '                    pass',
+        "M11: detection layer still uses registry fee instead of onchain fee",
+    ),
+
+    # M12: FeeAdjustment subscribed even when off
+    (
+        "M12",
+        "tools/shadow/runner.py",
+        '    if v3_onchain_fee_venues:\n        extra_v2v3.append(RAMSES_FEE_ADJUSTMENT_TOPIC)',
+        '    extra_v2v3.append(RAMSES_FEE_ADJUSTMENT_TOPIC)',
+        "M12: FeeAdjustment topic subscribed even when onchain fee venues is empty/off",
     ),
 ]
 
