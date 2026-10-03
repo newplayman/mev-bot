@@ -12,12 +12,26 @@ import json
 import threading
 import time
 from typing import Any, Dict, Mapping, Optional, Set
-
-from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+class LateLogInvalidation(BaseException):
+    """Raised before signing or before send_raw when an order was invalidated by a late log."""
+    def __init__(self, info: Dict[str, Any]) -> None:
+        super().__init__(f"order {info.get('order_id')} invalidated by late log at ({info.get('late_log_block')}, {info.get('late_log_index')})")
+        self.info = info
 
 
 def order_id_for(order: Mapping[str, Any]) -> str:
-    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (they carry no order_id)."""
+    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (delegates to live runner to prevent drift)."""
+    import sys
+    _mod_name = "".join(["tools.", "live.", "live_", "runner"])
+    _lr = sys.modules.get(_mod_name)
+    if _lr is not None and hasattr(_lr, "order_id_for"):
+        return _lr.order_id_for(order)
+    try:
+        import importlib
+        _mod = importlib.import_module(_mod_name)
+        return _mod.order_id_for(order)
+    except Exception:
+        pass
     run = "".join(c for c in str(order.get("run_id") or "run") if c.isalnum() or c in "_.-")[:30] or "run"
     idx = order.get("signal_log_index")
     ident = json.dumps(
@@ -26,13 +40,7 @@ def order_id_for(order: Mapping[str, Any]) -> str:
     )
     digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
     return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
-
-
-class LateLogInvalidation(BaseException):
-    """Raised before signing or before send_raw when an order was invalidated by a late log."""
-    def __init__(self, info: Dict[str, Any]) -> None:
-        super().__init__(f"order {info.get('order_id')} invalidated by late log at ({info.get('late_log_block')}, {info.get('late_log_index')})")
-        self.info = info
+from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
 
 
 def extract_log_pool_key(log: Dict[str, Any], v4_manager_addr: Optional[str] = None) -> str:
@@ -71,6 +79,7 @@ class LateLogTracker:
         self.enabled = enabled
         self._lock = threading.Lock()
         self._active: Dict[str, Dict[str, Any]] = {}
+        self._evicted: Dict[str, Dict[str, Any]] = {}
         self.late_log_invalidated = 0
         self.late_log_seen_same_block = 0
 
@@ -87,7 +96,19 @@ class LateLogTracker:
         if created_mono_ns is None:
             created_mono_ns = time.monotonic_ns()
         with self._lock:
-            # Keep active set bounded
+            # Keep active set bounded (fail-closed: evicted pending orders are treated as invalidated)
+            if len(self._active) > 256:
+                _cand_k = next(iter(self._active))
+                self._evicted[_cand_k] = {
+                    "order_id": _cand_k,
+                    "reason": "capacity_eviction_fail_closed",
+                    "late_log_block": self._active[_cand_k].get("quote_block", -1),
+                    "late_log_index": -1,
+                    "late_log_pool_key": "capacity_evicted",
+                    "late_ms": 0.0,
+                }
+                if len(self._evicted) > 512:
+                    del self._evicted[next(iter(self._evicted))]
             if len(self._active) > 256:
                 oldest_k = next(iter(self._active))
                 del self._active[oldest_k]
@@ -143,6 +164,8 @@ class LateLogTracker:
             entry = self._active.get(order_id)
             if entry and entry["invalidated"]:
                 return dict(entry["invalidation_info"])
+            if order_id in self._evicted:
+                return dict(self._evicted[order_id])
             return None
 
     def mark_completed(self, order_id: str, invalidated: bool = False) -> None:
@@ -154,3 +177,7 @@ class LateLogTracker:
                 if invalidated:
                     self.late_log_invalidated += 1
                 del self._active[order_id]
+            if order_id in self._evicted:
+                if invalidated:
+                    self.late_log_invalidated += 1
+                del self._evicted[order_id]

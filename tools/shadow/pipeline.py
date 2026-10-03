@@ -3294,14 +3294,6 @@ class SignalPipeline:
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         self._last_log_activity_wall_utc = time.time()
-        if self.late_log_tracker.enabled:
-            from tools.shadow.late_log import extract_log_pool_key
-            _log_pk = extract_log_pool_key(log)
-            _log_blk = _hex_to_int(log.get("blockNumber")) or 0
-            _log_idx = _hex_to_int(log.get("logIndex"))
-            self.late_log_tracker.on_log(
-                _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns
-            )
         self.pump_bootstrap_results()  # R20-LPAUDIT (no-op unless audit mode)
         if self._try_apply_liquidity_event(log):
             self._maybe_write_stats_snapshot()
@@ -3323,6 +3315,16 @@ class SignalPipeline:
                 self.stats.logs_skipped_unknown_pool += 1
             self._maybe_write_stats_snapshot()
             return []
+
+        # F3: feed tracker only after store deduplication, checking for removed and valid blockNumber
+        if self.late_log_tracker.enabled and not log.get("removed", False) and log.get("blockNumber") is not None:
+            from tools.shadow.late_log import extract_log_pool_key
+            _log_pk = extract_log_pool_key(log)
+            _log_blk = _hex_to_int(log.get("blockNumber")) or 0
+            _log_idx = _hex_to_int(log.get("logIndex"))
+            self.late_log_tracker.on_log(
+                _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns
+            )
 
         self.stats.logs_applied += 1
         if self._audit_mode or self._on_mode or self._local2_mode:
@@ -5951,9 +5953,13 @@ class SignalPipeline:
             expensive_pk = pool_key_for_leg(order.pool_expensive, meta_expensive)
             _oid = order_id_for(json.loads(order.to_json_line()))
             _q_blk = order.quote_block_number_used or signal.block_number
+            _orig_sig_idx = order.signal_log_index
+            if _q_blk > signal.block_number:
+                order.signal_log_index = -1
             self.late_log_tracker.register_order(
                 _oid, _q_blk, order.signal_log_index, {cheap_pk, expensive_pk}, created_mono_ns=time.monotonic_ns()
             )
+            order.signal_log_index = _orig_sig_idx
         if self.on_order is not None:
             order_built_ns = time.monotonic_ns()
             timing = {

@@ -75,20 +75,25 @@ class OneSlotMailbox:
     """1 slot: put() never blocks and never fails -- a newer order overwrites an unprocessed older one (`superseded`). An RLock, because
     close() is reached from the shadow's signal handler, which runs on the very thread that may be inside put()."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_evicted: Optional[Callable[[Dict[str, Any]], None]] = None) -> None:
         self._cond = threading.Condition(threading.RLock())
         self._slot: Optional[Dict[str, Any]] = None
         self._closed = False
         self.received = 0
         self.superseded = 0
+        self.on_evicted = on_evicted
 
     def put(self, item: Dict[str, Any]) -> None:
         with self._cond:
             if self._closed:
+                if self.on_evicted is not None:
+                    self.on_evicted(item)
                 return
             self.received += 1
             if self._slot is not None:
                 self.superseded += 1
+                if self.on_evicted is not None:
+                    self.on_evicted(self._slot)
             self._slot = item
             self._cond.notify()
 
@@ -102,6 +107,8 @@ class OneSlotMailbox:
     def close(self) -> None:
         with self._cond:
             self._closed = True
+            if self._slot is not None and self.on_evicted is not None:
+                self.on_evicted(self._slot)
             self._slot = None
             self._cond.notify_all()
 
@@ -110,7 +117,11 @@ class Engine:
     def __init__(self, args: argparse.Namespace, *, clock: Any = None, read_transport: Any = None, send_transport: Any = None,
                  fast_transport: Any = None, balance_transport: Any = None) -> None:
         self.args = args
-        self.mailbox = OneSlotMailbox()
+        def _on_mailbox_evicted(evicted_item: Dict[str, Any]) -> None:
+            if hasattr(self, "late_log_tracker") and self.late_log_tracker and self.late_log_tracker.enabled:
+                self.late_log_tracker.mark_completed(order_id_for(evicted_item), invalidated=False)
+
+        self.mailbox = OneSlotMailbox(on_evicted=_on_mailbox_evicted)
         self._accepting = False  # on_order() only queues while the executor thread is alive
         self._stop = threading.Event()
         self._pipeline: Any = None
@@ -136,9 +147,19 @@ class Engine:
 
         self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
                                  fast_transport=fast_transport, balance_transport=balance_transport)
-        from tools.shadow.late_log import LateLogTracker
+        from tools.shadow.late_log import LateLogTracker, LateLogInvalidation
         self.late_log_tracker = LateLogTracker(enabled=(getattr(args, "late_log_invalidation", "off") == "on"))
         self.runner.set_late_log_tracker(self.late_log_tracker)
+        if self.late_log_tracker.enabled:
+            sub = getattr(self.runner.submitter, "_sub", None) if self.runner.submitter else None
+            if sub is not None:
+                def pre_send_hook(order_id: str, signed: Any) -> None:
+                    if self.late_log_tracker and self.late_log_tracker.enabled:
+                        inval = self.late_log_tracker.check_invalidation(order_id)
+                        if inval:
+                            sub._release_charge(order_id)
+                            raise LateLogInvalidation(inval)
+                sub.pre_send_hook = pre_send_hook
         self._trace: Optional[Any] = None
         if getattr(args, "latency_trace", "off") == "on":
             from tools.live import latency_trace
@@ -171,6 +192,9 @@ class Engine:
         """Event-loop thread. Serialise like the shadow writer (the dict IS the JSONL line), stamp the timing, put it in the slot."""
         if not self._accepting:
             self.not_accepting_drops += 1
+            if self.late_log_tracker and self.late_log_tracker.enabled:
+                d_drop = json.loads(order.to_json_line())
+                self.late_log_tracker.mark_completed(order_id_for(d_drop), invalidated=False)
             return
         d = json.loads(order.to_json_line())  # AtomicRotatingJsonlWriter.write() writes exactly order.to_json_line()
         d["_engine_timing"] = dict(timing)

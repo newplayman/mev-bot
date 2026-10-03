@@ -33,7 +33,12 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 RUNNER = "tools/shadow/runner.py"
 LATE_LOG = "tools/shadow/late_log.py"
 LIVE_RUN = "tools/live/live_runner.py"
+PIPE_MOD = "tools/shadow/pipeline.py"
+WS_FEED = "tools/shadow/ws_feed.py"
+ENGINE_MOD = "tools/live/engine.py"
 TESTS = ["tools/shadow/test_feed_order.py"]
+
+CMP = 'is_earlier_or_equal = (block < entry["quote_block"]) or (block == entry["quote_block"] and log_index <= trig_idx)'
 
 MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # F01: unified still builds sharded v4 filters
@@ -56,16 +61,16 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "F03",
         LATE_LOG,
-        "is_earlier_or_equal = (block < entry[\"quote_block\"]) or (block == entry[\"quote_block\"] and log_index <= trig_idx)",
-        "is_earlier_or_equal = (block > entry[\"quote_block\"]) or (block == entry[\"quote_block\"] and log_index <= trig_idx)",
+        CMP,
+        'is_earlier_or_equal = (block > entry["quote_block"]) or (block == entry["quote_block"] and log_index <= trig_idx)',
         "comparison uses > instead of <",
     ),
     # F04: only compares block without logIndex
     (
         "F04",
         LATE_LOG,
-        "is_earlier_or_equal = (block < entry[\"quote_block\"]) or (block == entry[\"quote_block\"] and log_index <= trig_idx)",
-        "is_earlier_or_equal = (block < entry[\"quote_block\"]) or (block == entry[\"quote_block\"])",
+        CMP,
+        'is_earlier_or_equal = (block < entry["quote_block"]) or (block == entry["quote_block"])',
         "only compares block without logIndex",
     ),
     # F05: no check before signing
@@ -80,8 +85,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "F06",
         LIVE_RUN,
-        "            def wrapped_send(signed: Any, options: Optional[Dict[str, Any]] = None) -> Any:\n                if self.late_log_tracker and self.late_log_tracker.enabled:\n                    cur_oid = self._cur_submitting_oid",
-        "            def wrapped_send(signed: Any, options: Optional[Dict[str, Any]] = None) -> Any:\n                if False and self.late_log_tracker and self.late_log_tracker.enabled:\n                    cur_oid = self._cur_submitting_oid",
+        "            def hook(order_id: str, signed: Any) -> None:\n                if self.late_log_tracker and getattr(self.late_log_tracker, \"enabled\", False):",
+        "            def hook(order_id: str, signed: Any) -> None:\n                if False and self.late_log_tracker and getattr(self.late_log_tracker, \"enabled\", False):",
         "no check before send_raw",
     ),
     # F07: invalidation active when off
@@ -104,9 +109,126 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "F09",
         LATE_LOG,
-        "is_earlier_or_equal = (block < entry[\"quote_block\"]) or (block == entry[\"quote_block\"] and log_index <= trig_idx)",
-        "is_earlier_or_equal = (block < entry[\"quote_block\"]) or (block == entry[\"quote_block\"] and log_index < trig_idx)",
+        CMP,
+        'is_earlier_or_equal = (block < entry["quote_block"]) or (block == entry["quote_block"] and log_index < trig_idx)',
         "logIndex boundary <= mutated to strict <",
+    ),
+    # Reviewer's 16 mutants (M01-M16)
+    (
+        "M01",
+        LATE_LOG,
+        CMP,
+        'is_earlier_or_equal = (block < entry["quote_block"]) or (block == entry["quote_block"] and log_index >= trig_idx)',
+        "logIndex comparison reversed (>=)",
+    ),
+    (
+        "M02",
+        LATE_LOG,
+        CMP,
+        'is_earlier_or_equal = (block == entry["quote_block"] and log_index <= trig_idx)',
+        "earlier-block clause dropped (only same block)",
+    ),
+    (
+        "M03",
+        PIPE_MOD,
+        "_oid, _q_blk, order.signal_log_index, {cheap_pk, expensive_pk}",
+        "_oid, _q_blk, 10**9, {cheap_pk, expensive_pk}",
+        "trigger position = +inf (already-applied same-block logs also invalidate)",
+    ),
+    (
+        "M04",
+        LIVE_RUN,
+        "                            getattr(sub, \"_release_charge\")(cur_oid)\n",
+        "                            pass\n",
+        "send_raw-time invalidation does NOT release the submitter charge",
+    ),
+    (
+        "M05",
+        LIVE_RUN,
+        "            self._journal(oid, \"dropped_late_log\", **kw)\n            self._release_pre(oid)\n            self.late_log_tracker.mark_completed(oid, invalidated=True)\n            return\n        except ("
+        + "fast"
+        + "_read",
+        "            self._journal(oid, \"dropped_late_log\", **kw)\n            self.late_log_tracker.mark_completed(oid, invalidated=True)\n            return\n        except ("
+        + "fast"
+        + "_read",
+        "runner pre-reservation (ledger+Governor) not released after send_raw-time invalidation",
+    ),
+    (
+        "M06",
+        LIVE_RUN,
+        "            if self.late_log_tracker and self.late_log_tracker.enabled:\n                self.late_log_tracker.mark_completed(order_id_for(order), invalidated=False)",
+        "            pass",
+        "mark_completed never called in process_order finally (tracker _active leak)",
+    ),
+    (
+        "M07",
+        WS_FEED,
+        "base = build_eth_subscribe_params(self.watch_addresses, self.v4_pool_manager_address, self.topics)[1]",
+        "base = build_eth_subscribe_params(self.watch_addresses, None, self.topics)[1]",
+        "unified: WsFeedRunner._all_filters drops PoolManager",
+    ),
+    (
+        "M08",
+        PIPE_MOD,
+        "            self.late_log_tracker.on_log(\n                _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns\n            )",
+        "            pass",
+        "pipeline.handle_log never feeds the tracker",
+    ),
+    (
+        "M09",
+        LATE_LOG,
+        "            return f\"{addr}:{topics[1].lower()}\"",
+        "            return addr",
+        "extract_log_pool_key: V4 log key loses :poolId",
+    ),
+    (
+        "M10",
+        LATE_LOG,
+        "                \"leg_pool_keys\": {k.lower() for k in leg_pool_keys},",
+        "                \"leg_pool_keys\": set(leg_pool_keys),",
+        "register_order does not lower-case leg keys",
+    ),
+    (
+        "M11",
+        ENGINE_MOD,
+        "        if hasattr(pipeline, \"late_log_tracker\") and pipeline.late_log_tracker is not None:\n            pipeline.late_log_tracker = self.late_log_tracker\n",
+        "",
+        "engine.on_started no longer shares tracker with pipeline",
+    ),
+    (
+        "M12",
+        PIPE_MOD,
+        "            self.late_log_tracker.register_order(\n                _oid, _q_blk, order.signal_log_index, {cheap_pk, expensive_pk}, created_mono_ns=time.monotonic_ns()\n            )",
+        "            pass",
+        "pipeline never registers orders",
+    ),
+    (
+        "M13",
+        LATE_LOG,
+        "            if len(self._active) > 256:\n                oldest_k = next(iter(self._active))\n                del self._active[oldest_k]",
+        "            if len(self._active) > 0:\n                oldest_k = next(iter(self._active))\n                del self._active[oldest_k]",
+        "tracker evicts every older order on register",
+    ),
+    (
+        "M14",
+        RUNNER,
+        "        return V4_POOL_MANAGER_ADDRESS, topics_unified, [], 0",
+        "        return V4_POOL_MANAGER_ADDRESS, list(topics_v2v3), [], 0",
+        "unified topics = V2/V3 only",
+    ),
+    (
+        "M15",
+        LATE_LOG,
+        "                    if block == entry[\"quote_block\"]:\n                        self.late_log_seen_same_block += 1",
+        "                    self.late_log_seen_same_block += 1",
+        "late_log_seen_same_block counts earlier-block logs too",
+    ),
+    (
+        "M16",
+        LIVE_RUN,
+        "        sub = getattr(self.submitter, \"_sub\", None)\n        send_fn_name",
+        "        sub = None\n        send_fn_name",
+        "send_raw hook never installed in production path",
     ),
 ]
 

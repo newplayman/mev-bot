@@ -75,6 +75,7 @@ class SubmitAdapter:
         nonce_source: str = "rpc",
         on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
         head_source: Optional[Callable[[], int]] = None,
+        pre_send_hook: Optional[Callable[..., None]] = None,
         send_keepalive: str = "off",
         send_idle_reconnect_s: float = 20.0,
         send_keepalive_interval_s: float = 15.0,
@@ -105,7 +106,7 @@ class SubmitAdapter:
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
                 clock=(None if live else clock), env=(None if live else env),
                 nonce_source=nonce_source, on_before_send_raw=on_before_send_raw,
-                head_source=head_source,
+                head_source=head_source, pre_send_hook=pre_send_hook,
             )
         except ls.SendRefused as exc:
             raise AdapterConfigError(str(exc)) from None

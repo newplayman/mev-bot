@@ -168,6 +168,8 @@ def configure_feed_subscriptions(
 ) -> Tuple[Optional[str], List[str], List[Dict[str, Any]], int]:
     """R20-FEEDORDER: builds feed subscription parameters based on ws_v4_subscription mode."""
     topics_v2v3, topics_v4, extra_count = compute_subscription_topics(quote_mode, local_prescreen)
+    if ws_v4_subscription == "unified" and not v4_pool_ids:
+        return None, list(topics_v2v3), [], 0
     if ws_v4_subscription == "unified":
         topics_unified = list(dict.fromkeys(list(topics_v2v3) + list(topics_v4)))
         return V4_POOL_MANAGER_ADDRESS, topics_unified, [], 0

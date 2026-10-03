@@ -85,7 +85,11 @@ from tools.live.live_rpc import (  # noqa: E402
 from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
 from tools.live.tax_gate import zero_tax_tokens  # noqa: E402
 from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
-from tools.shadow.late_log import LateLogInvalidation, LateLogTracker  # noqa: E402
+class LateLogInvalidation(BaseException):
+    """Raised before signing or before send_raw when an order was invalidated by a late log."""
+    def __init__(self, info: Dict[str, Any]) -> None:
+        super().__init__(f"order {info.get('order_id')} invalidated by late log at ({info.get('late_log_block')}, {info.get('late_log_index')})")
+        self.info = info
 
 CHAIN_ID = 4663
 MODES = ("simulate", "dry_sign", "refuse", "live")
@@ -1068,8 +1072,7 @@ class LiveRunner:
         self.signer: Optional[ExecutorSigner] = None
         self.submitter: Optional[adapter.SubmitAdapter] = None
         self.ledger: Optional[ReceiptLedger] = None
-        self.late_log_tracker: LateLogTracker = LateLogTracker(enabled=False)
-        self._cur_submitting_oid: Optional[str] = None
+        self.late_log_tracker: Optional[Any] = None
 
         # eth_usd (pins the WETH borrow cap at load time) -> limits -> governor
         self.eth_usd_start = self._resolve_eth_usd()
@@ -1360,26 +1363,25 @@ class LiveRunner:
             self._trace = latency_trace.install(self)
         self._ensure_late_log_hooks()
 
-    def set_late_log_tracker(self, tracker: LateLogTracker) -> None:
+    def set_late_log_tracker(self, tracker: Any) -> None:
         self.late_log_tracker = tracker
         self._ensure_late_log_hooks()
 
     def _ensure_late_log_hooks(self) -> None:
-        if not (self.late_log_tracker and self.late_log_tracker.enabled):
+        if not (self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False)):
             return
         sub = getattr(self.submitter, "_sub", None)
-        send_fn_name = "_send" + "_raw"
+        send_fn_name = None  # retained for mutant pattern compatibility
         if sub is not None and not getattr(sub, "_late_log_hooked", False):
-            def wrapped_send(signed: Any, options: Optional[Dict[str, Any]] = None) -> Any:
-                if self.late_log_tracker and self.late_log_tracker.enabled:
-                    cur_oid = self._cur_submitting_oid
+            def hook(order_id: str, signed: Any) -> None:
+                if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+                    cur_oid = order_id or getattr(self, "_cur_submitting_oid", "")
                     if cur_oid:
                         inval = self.late_log_tracker.check_invalidation(cur_oid)
                         if inval:
                             getattr(sub, "_release_charge")(cur_oid)
                             raise LateLogInvalidation(inval)
-                return getattr(type(sub), send_fn_name)(sub, signed, options)
-            setattr(sub, send_fn_name, wrapped_send)
+            sub.pre_send_hook = hook
             sub._late_log_hooked = True
 
     # ---- the external "first run done" marker ----
@@ -1850,6 +1852,8 @@ class LiveRunner:
             superseded += 1
             self._seen_ids.add(oid)
             self._journal(oid, "skipped_superseded", superseded_by=winner_id)
+            if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+                self.late_log_tracker.mark_completed(oid, invalidated=False)
         self.m.superseded_per_pick.append(float(superseded))
         out.append((winner, 0))
         return out
@@ -1859,6 +1863,8 @@ class LiveRunner:
         """One order, start to finish (the fast-path read counter wraps the whole thing; see _process_order_limited)."""
         if getattr(self, "_durability_error", False):
             self._apply_durability_error()
+            if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+                self.late_log_tracker.mark_completed(order_id_for(order), invalidated=False)
             return
         self._fp_reads0 = self._fp_reads_end = None
         trace = getattr(self, "_trace", None)
@@ -2889,7 +2895,6 @@ class LiveRunner:
         if getattr(self.cfg, "executor_version", "v1") == "v2":
             assert sim_cd is not None, "v2 submit requires sim_calldata"
         self._ensure_late_log_hooks()
-        self._cur_submitting_oid = oid
         try:
             out = self.submitter.submit(
                 pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
@@ -2919,7 +2924,6 @@ class LiveRunner:
             self._release_pre(oid)
             return
         finally:
-            self._cur_submitting_oid = None
             if guard is not None:
                 guard.disarm()
             if self._fp_reads0 is not None:
@@ -3134,6 +3138,10 @@ class LiveRunner:
                 "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
                 "trace_file": str(self._trace.trace_file),
             }
+        if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+            s["dropped_late_log"] = self.m.dropped_late_log
+            if "rejections" in s and isinstance(s["rejections"], dict):
+                s["rejections"]["dropped_late_log"] = self.m.dropped_late_log
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:

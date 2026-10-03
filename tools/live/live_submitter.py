@@ -543,6 +543,7 @@ class LiveSubmitter:
         nonce_source: str = "rpc",
         head_source: Optional[Callable[[], int]] = None,
         on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
+        pre_send_hook: Optional[Callable[..., None]] = None,
     ) -> None:
         live = cfg.mode == "live"
         if live and env is not None:
@@ -555,6 +556,7 @@ class LiveSubmitter:
         self.head_source = head_source
         # R20-ENGINE timing probe (default None = nothing happens): called as (order_id, signed) at the last moment before _send_raw()
         self.on_before_send_raw = on_before_send_raw
+        self.pre_send_hook = pre_send_hook
         self.cfg = cfg
         self.signer = signer
         self.governor = governor
@@ -890,6 +892,9 @@ class LiveSubmitter:
     def _send_raw(self, signed: SignedExecArb, options: Optional[Dict[str, Any]] = None) -> SendOutcome:
         """Single choke point for broadcasting. Refuses unless every key is turned AND ``signed`` is exactly the
         charged in-flight transaction."""
+        if self.pre_send_hook is not None:
+            oid = (self.in_flight or {}).get("order_id") or getattr(self, "_cur_order_id", "")
+            self.pre_send_hook(oid, signed)
         self._require_keys()
         if not isinstance(signed, SignedExecArb):
             raise SendRefused("_send_raw takes the SignedExecArb produced by ExecutorSigner")
@@ -1066,6 +1071,7 @@ class LiveSubmitter:
         sim_calldata: Optional[str] = None,
     ) -> SubmitResult:
         options = copy.deepcopy(options)  # snapshot at the entry: later mutation by the caller cannot matter
+        self._cur_order_id = order_id
         if self._stop_requested:
             raise SubmitterHalted(f"stop requested: {self._stop_requested}")
         with self._mutex:
