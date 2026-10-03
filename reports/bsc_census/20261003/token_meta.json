@@ -1,0 +1,32 @@
+{
+  "0x55d398326f99059ff775485246999027b3197955": {
+    "symbol": "USDT",
+    "decimals": 18,
+    "valid_usd": true,
+    "error": null
+  },
+  "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": {
+    "symbol": "USDC",
+    "decimals": 18,
+    "valid_usd": true,
+    "error": null
+  },
+  "0xe9e7cea3dedca5984780bafc599bd69add087d56": {
+    "symbol": "BUSD",
+    "decimals": 18,
+    "valid_usd": true,
+    "error": null
+  },
+  "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409": {
+    "symbol": "FDUSD",
+    "decimals": 18,
+    "valid_usd": true,
+    "error": null
+  },
+  "0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d": {
+    "symbol": "USD1",
+    "decimals": 18,
+    "valid_usd": true,
+    "error": null
+  }
+}
