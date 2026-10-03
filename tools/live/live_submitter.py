@@ -62,6 +62,7 @@ import copy
 import fcntl
 import inspect
 import json
+import math
 import os
 import re
 import signal
@@ -370,12 +371,13 @@ class SubmitterConfig:
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
         if self.send_keepalive not in ("off", "on"):
             raise SendRefused("send_keepalive must be 'off' or 'on'")
-        import math
         for name, val in [
             ("send_idle_reconnect_s", self.send_idle_reconnect_s),
             ("send_keepalive_interval_s", self.send_keepalive_interval_s),
             ("send_uncertain_receipt_check_s", self.send_uncertain_receipt_check_s),
         ]:
+            if isinstance(val, int) and val.bit_length() > 1024:
+                raise SendRefused(f"{name} must be a finite number")
             if not isinstance(val, (int, float)) or math.isnan(val) or math.isinf(val):
                 raise SendRefused(f"{name} must be a finite number")
         if not isinstance(self.send_keepalive_max_per_hour, int) or isinstance(self.send_keepalive_max_per_hour, bool):
@@ -589,6 +591,7 @@ class LiveSubmitter:
         self._keepalive_timestamps: List[float] = []
         self._stop_keepalive = threading.Event()
         self._keepalive_thread: Optional[threading.Thread] = None
+        self._heartbeat_dispatched: bool = False
         self._state_path = cfg.state_path
         _ensure_private_dir(os.path.dirname(self._state_path))
         self._acquire_lock()
@@ -629,13 +632,17 @@ class LiveSubmitter:
         payload = {"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []}
         try:
             try:
+                self._heartbeat_dispatched = True
+                sig = inspect.signature(self._send_transport.post)
+                if "timeout" not in sig.parameters and not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+                    raise TypeError("timeout not supported")
                 res = self._send_transport.post(payload, timeout=1.0)
             except TypeError:
                 res = self._send_transport.post(payload)
-            if res.error is not None and getattr(res, "http_status", None) is not None:
-                # HTTP response received (even if invalid_json): transport connection is alive
-                res = TransportResult(res.http_status, res.body, None)
-            if True:
+            if res is not None:
+                if res.error is not None and getattr(res, "http_status", None) is not None:
+                    # HTTP response received (even if invalid_json): transport connection is alive
+                    res = TransportResult(res.http_status, res.body, None)
                 if res.error is not None:
                     self.send_keepalive_failures += 1
                     self._send_needs_reconnect = True
@@ -663,12 +670,11 @@ class LiveSubmitter:
             self._keepalive_timestamps.append(now)
             self.send_keepalive_pings += 1
             self._send_keepalive_ping()
+            if not self._heartbeat_dispatched:
+                self.send_keepalive_pings -= 1
+                self._keepalive_timestamps.pop()
         finally:
-            if acquired and self._send_transport_mutex.locked():
-                try:
-                    self._send_transport_mutex.release()
-                except RuntimeError:
-                    pass
+            self._send_transport_mutex.release()
 
     # ---- process lock ----
     def _acquire_lock(self) -> None:

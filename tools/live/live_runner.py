@@ -256,13 +256,14 @@ def validate_config(cfg: RunnerConfig) -> None:
     problems: List[str] = []
     if cfg.send_keepalive not in ("off", "on"):
         problems.append(f"--send-keepalive must be 'off' or 'on' (got {cfg.send_keepalive!r})")
-    import math
 
     for name, val in [
         ("--send-idle-reconnect-s", cfg.send_idle_reconnect_s),
         ("--send-keepalive-interval-s", cfg.send_keepalive_interval_s),
         ("--send-uncertain-receipt-check-s", cfg.send_uncertain_receipt_check_s),
     ]:
+        if isinstance(val, int) and val.bit_length() > 1024:
+            problems.append(f"{name} must be a finite number")
         if not isinstance(val, (int, float)) or math.isnan(val) or math.isinf(val):
             problems.append(f"{name} must be a finite number")
     if not isinstance(cfg.send_keepalive_max_per_hour, int) or isinstance(cfg.send_keepalive_max_per_hour, bool):
@@ -889,8 +890,23 @@ class _PreChargeGuard:
     def disarm(self) -> None:
         self._limits = None
 
-    def post(self, payload: Dict[str, Any]) -> Any:
-        res = self.inner.post(payload)
+    @property
+    def timeout(self) -> Any:
+        return getattr(self.inner, "timeout", None)
+
+    @timeout.setter
+    def timeout(self, val: Any) -> None:
+        if hasattr(self.inner, "timeout"):
+            self.inner.timeout = val
+
+    def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> Any:
+        if timeout is not None:
+            try:
+                res = self.inner.post(payload, timeout=timeout)
+            except TypeError:
+                res = self.inner.post(payload)
+        else:
+            res = self.inner.post(payload)
         if self._limits is None:
             return res
         method = payload.get("method")

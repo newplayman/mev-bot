@@ -62,12 +62,26 @@ class BudgetedTransport:
     def remaining(self) -> int:
         return max(0, self.max_calls - self.calls)
 
-    def post(self, payload: Dict[str, Any]) -> TransportResult:
+    @property
+    def timeout(self) -> Any:
+        return getattr(self.inner, "timeout", None)
+
+    @timeout.setter
+    def timeout(self, val: Any) -> None:
+        if hasattr(self.inner, "timeout"):
+            self.inner.timeout = val
+
+    def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> TransportResult:
         if self.calls >= self.max_calls:
             self.refused += 1
             return TransportResult(None, None, BUDGET_EXHAUSTED_ERROR)
         self.calls += 1
         self.by_method[str(payload.get("method"))] += 1
+        if timeout is not None:
+            try:
+                return self.inner.post(payload, timeout=timeout)
+            except TypeError:
+                pass
         return self.inner.post(payload)
 
     def close(self) -> None:

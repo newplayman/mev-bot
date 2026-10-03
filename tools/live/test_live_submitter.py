@@ -165,9 +165,13 @@ def test_send_transport_only_touched_in_init_and_send_raw():
     users = set()
 
     def walk(node: ast.AST, fn: Optional[str]) -> None:
-        if isinstance(node, ast.FunctionDef):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             fn = node.name
         if isinstance(node, ast.Attribute) and node.attr == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Constant) and node.value == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Name) and node.id == "_send_transport":
             users.add(fn)
         for c in ast.iter_child_nodes(node):
             walk(c, fn)

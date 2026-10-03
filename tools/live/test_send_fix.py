@@ -11,6 +11,7 @@ Covers:
 """
 from __future__ import annotations
 
+import ast
 import json
 import threading
 import time
@@ -1037,19 +1038,40 @@ def test_heartbeat_hang_blocks_send_at_most_1s(tmp_path, monkeypatch, sim_time):
     release_hb = threading.Event()
 
     class HangSend(SubFakeSend):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self.send_entered_at = None
+            self.reset_calls = 0
+            self.active = 0
+            self.overlap = False
+            self._lk = threading.Lock()
+
+        def reset_session(self):
+            self.reset_calls += 1
+
         def post(self, payload, timeout=None):
-            if payload.get("method") == "eth_chainId":
-                assert timeout is not None and timeout <= 1.0, f"Heartbeat timeout was {timeout}, expected <= 1.0"
-                entered_hb.set()
-                if not release_hb.wait(timeout):
-                    return TransportResult(None, None, "ConnectTimeout")
-                return TransportResult(200, {"jsonrpc": "2.0", "id": 0, "result": "0x1"}, None)
-            return super().post(payload)
+            with self._lk:
+                self.active += 1
+                if self.active > 1:
+                    self.overlap = True
+            try:
+                if payload.get("method") == "eth_chainId":
+                    assert timeout is not None and timeout <= 1.0, f"Heartbeat timeout was {timeout}, expected <= 1.0"
+                    entered_hb.set()
+                    if not release_hb.wait(timeout if timeout is not None else 1.0):
+                        return TransportResult(None, None, "ReadTimeout")
+                    return TransportResult(200, {"jsonrpc": "2.0", "id": 0, "result": "0x1"}, None)
+                if self.send_entered_at is None:
+                    self.send_entered_at = time.perf_counter()
+                return super().post(payload)
+            finally:
+                with self._lk:
+                    self.active -= 1
 
     send = HangSend()
     r = Rig(tmp_path, monkeypatch, send=send, send_keepalive="on", send_idle_reconnect_s=7200.0, send_keepalive_interval_s=3600.0)
 
-    t_hb = threading.Thread(target=r.sub._send_keepalive_ping)
+    t_hb = threading.Thread(target=r.sub._keepalive_ping)
     t_hb.start()
     assert entered_hb.wait(2.0)
 
@@ -1062,10 +1084,14 @@ def test_heartbeat_hang_blocks_send_at_most_1s(tmp_path, monkeypatch, sim_time):
 
     t_send.join(5.0)
     t_hb.join(5.0)
-    elapsed = time.perf_counter() - t_start
+    assert send.send_entered_at is not None
+    waited = send.send_entered_at - t_start
 
-    assert elapsed <= 1.5, f"Send was blocked for {elapsed:.2f}s, expected <= 1.5s"
+    assert 0.8 <= waited <= 2.0, f"Send was blocked for {waited:.2f}s, expected ~1.0s (0.8..2.0s)"
     assert out.get("res") is not None and out["res"].sent is True
+    assert send.overlap is False
+    assert send.reset_calls == 1
+    assert r.sub.send_keepalive_failures == 1
     r.sub.close()
 
 
@@ -1127,4 +1153,144 @@ def test_runner_summary_keys_only_when_feature_enabled(tmp_path, monkeypatch):
     for k in keys:
         assert k in s3
     r3.finish()
+
+
+def test_second_instance_refused_starts_no_keepalive_thread(tmp_path, monkeypatch, sim_time):
+    """N05: Submitter refused by state lock must not leak or start keepalive thread."""
+    from tools.live.test_live_submitter import Rig
+    from tools.live._live_test_support import FakeSend as SubFakeSend
+
+    def alive():
+        return [t for t in threading.enumerate() if t.name == "submitter-keepalive" and t.is_alive()]
+
+    n0 = len(alive())
+    r = Rig(tmp_path, monkeypatch, send=SubFakeSend(), send_keepalive="on", send_keepalive_interval_s=0.01)
+    assert len(alive()) == n0 + 1
+    with pytest.raises(ls.SendRefused, match="state lock"):
+        r.another(send=SubFakeSend())
+    assert len(alive()) == n0 + 1  # 第二实例绝对不能泄漏心跳线程
+    r.sub.close()
+    assert len(alive()) == n0
+
+
+def test_runner_validate_config_rejects_nan_inf_and_idle_less_than_interval(tmp_path, monkeypatch):
+    """N09c, N09d: live_runner.validate_config must reject NaN/inf and idle < interval."""
+    from tools.live.live_runner import ConfigError, validate_config
+
+    d = tmp_path / "cfg_test"
+    d.mkdir()
+    env = Env(d, mp=monkeypatch)
+
+    cfg = env.cfg("simulate")
+    validate_config(cfg)
+
+    # N09c: NaN / inf 拒绝
+    for k, bad_val in [
+        ("send_uncertain_receipt_check_s", float("nan")),
+        ("send_uncertain_receipt_check_s", float("inf")),
+        ("send_idle_reconnect_s", float("nan")),
+        ("send_idle_reconnect_s", float("inf")),
+        ("send_keepalive_interval_s", float("nan")),
+        ("send_keepalive_interval_s", float("inf")),
+    ]:
+        bad_cfg = env.cfg("simulate", **{k: bad_val})
+        with pytest.raises(ConfigError):
+            validate_config(bad_cfg)
+
+    # N09d: send_keepalive=="on" 且 idle < interval 拒绝
+    bad_idle_cfg = env.cfg("simulate", send_keepalive="on", send_idle_reconnect_s=5.0, send_keepalive_interval_s=15.0)
+    with pytest.raises(ConfigError):
+        validate_config(bad_idle_cfg)
+
+
+def test_poll_window_production_chain_clamp_bounds_total_time(tmp_path, monkeypatch, sim_time):
+    """N1, N11: per-read timeout clamp must take effect on production chain _PreChargeGuard(BudgetedTransport(HttpTransport)).
+    With N=7.0s and 5.0s hangs, total window <= 7.5s, second read clamped to <= 2.0s."""
+    from tools.live import live_rpc
+    from tools.live.test_live_submitter import Rig
+    from tools.live._live_test_support import FakeSend as SubFakeSend
+
+    read_timeouts = []
+
+    class SlowReceiptSession:
+        def __init__(self):
+            self.headers = {}
+            self.trust_env = True
+
+        def post(self, url, data="", timeout=None, allow_redirects=False):
+            p = json.loads(data)
+            m = p["method"]
+            if m == "eth_getTransactionReceipt":
+                read_timeouts.append(timeout)
+                sim_time.advance(float(timeout))
+                raise requests.exceptions.ReadTimeout("hung receipt read")
+            res = {"eth_blockNumber": hex(72_000_000), "eth_getTransactionCount": hex(7)}.get(m)
+
+            class R:
+                status_code = 200
+
+                def json(self_inner):
+                    return {"jsonrpc": "2.0", "id": p["id"], "result": res}
+
+            return R()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(requests, "Session", SlowReceiptSession)
+    http = ls.HttpTransport(ls.READ_RPC_URL, ls.LIVE_ALLOWED_READ_HOSTS, timeout=5.0)
+    chain = lr._PreChargeGuard(live_rpc.BudgetedTransport(http, 1000), None)
+    r = Rig(tmp_path, monkeypatch, send=SubFakeSend(error="ConnectTimeout"), read=chain, send_uncertain_receipt_check_s=7.0)
+
+    t_first = []
+    orig_post = http.post
+
+    def spy(payload, *a, **k):
+        if payload.get("method") == "eth_getTransactionReceipt" and not t_first:
+            t_first.append(sim_time.monotonic())
+        return orig_post(payload, *a, **k)
+
+    http.post = spy
+
+    with pytest.raises(ls.SubmitterHalted):
+        r.submit()
+
+    assert t_first, "Receipt check was never reached"
+    elapsed = sim_time.monotonic() - t_first[0]
+    assert elapsed <= 7.5, f"Poll check took {elapsed}s, expected <= 7.5s"
+    assert len(read_timeouts) >= 2
+    assert read_timeouts[0] == 5.0
+    assert read_timeouts[1] <= 2.01
+    assert http.timeout == 5.0
+
+
+def test_send_transport_only_touched_in_init_and_send_raw():
+    """N16: AST guard verifying that _send_transport is only used in permitted functions."""
+    root = Path(__file__).resolve().parent.parent.parent
+    src = (root / "tools" / "live" / "live_submitter.py").read_text()
+    tree = ast.parse(src)
+    users = set()
+
+    def walk(node: ast.AST, fn: Optional[str]) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fn = node.name
+        if isinstance(node, ast.Attribute) and node.attr == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Constant) and node.value == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Name) and node.id == "_send_transport":
+            users.add(fn)
+        for c in ast.iter_child_nodes(node):
+            walk(c, fn)
+
+    walk(tree, None)
+    assert users == {"__init__", "_send_raw", "_send_keepalive_ping"}
+
+    ping_fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_send_keepalive_ping")
+    methods_in_ping = set()
+    for n in ast.walk(ping_fn):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if n.value.startswith("eth_"):
+                methods_in_ping.add(n.value)
+    assert methods_in_ping == {"eth_chainId"}, f"Unexpected RPC methods in _send_keepalive_ping: {methods_in_ping}"
 
