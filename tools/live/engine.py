@@ -290,19 +290,21 @@ class Engine:
             timing = {k: dist_ms(list(v)) for k, v in self._seg.items()}
         t = self._thread
         s = self.runner.summary()
-        s["engine"] = {
+        engine_dict = {
             "version": ENGINE_VERSION, "live_fast_path": True,
             "v2_guard_replaces_gate": self.runner.cfg.v2_guard_replaces_gate,
             "submitter_head_source": self.runner.cfg.submitter_head_source,
             "gas_price_cache": self.runner.cfg.gas_price_cache,
-            "send_keepalive": self.runner.cfg.send_keepalive,
-            "send_uncertain_receipt_check_s": self.runner.cfg.send_uncertain_receipt_check_s,
             "mailbox": {"received": self.mailbox.received, "superseded": self.mailbox.superseded, "dispatched": self.dispatched,
                         "dropped_not_accepting": self.not_accepting_drops},
             "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,
                      "session_stop_requests": self.session_stop_requests},
             "timing_ms": timing,
         }
+        if self.runner.cfg.send_keepalive == "on" or self.runner.cfg.send_uncertain_receipt_check_s > 0:
+            engine_dict["send_keepalive"] = self.runner.cfg.send_keepalive
+            engine_dict["send_uncertain_receipt_check_s"] = self.runner.cfg.send_uncertain_receipt_check_s
+        s["engine"] = engine_dict
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"
         ls._write_private_file(str(path) + ".tmp", text, exclusive=False)

@@ -62,6 +62,7 @@ import copy
 import fcntl
 import inspect
 import json
+import math
 import os
 import re
 import signal
@@ -260,11 +261,16 @@ class HttpTransport:
         s.headers.update({"Content-Type": "application/json", "User-Agent": "rh-live-submitter/1.0"})
         return s
 
-    def post(self, payload: Dict[str, Any]) -> TransportResult:
+    def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> TransportResult:
         if self._session is None:
             self._session = self._new_session()
+        to = timeout
         try:
-            resp = self._session.post(self.url, data=json.dumps(payload), timeout=self.timeout, allow_redirects=False)
+            resp = (
+                self._session.post(self.url, data=json.dumps(payload), timeout=self.timeout, allow_redirects=False)
+                if to is None
+                else self._session.post(self.url, data=json.dumps(payload), timeout=to, allow_redirects=False)
+            )
             try:
                 body = resp.json()
             except ValueError:
@@ -365,6 +371,17 @@ class SubmitterConfig:
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
         if self.send_keepalive not in ("off", "on"):
             raise SendRefused("send_keepalive must be 'off' or 'on'")
+        for name, val in [
+            ("send_idle_reconnect_s", self.send_idle_reconnect_s),
+            ("send_keepalive_interval_s", self.send_keepalive_interval_s),
+            ("send_uncertain_receipt_check_s", self.send_uncertain_receipt_check_s),
+        ]:
+            if isinstance(val, int) and val.bit_length() > 1024:
+                raise SendRefused(f"{name} must be a finite number")
+            if not isinstance(val, (int, float)) or math.isnan(val) or math.isinf(val):
+                raise SendRefused(f"{name} must be a finite number")
+        if not isinstance(self.send_keepalive_max_per_hour, int) or isinstance(self.send_keepalive_max_per_hour, bool):
+            raise SendRefused("send_keepalive_max_per_hour must be an int")
         if self.send_idle_reconnect_s <= 0:
             raise SendRefused("send_idle_reconnect_s must be > 0")
         if self.send_keepalive_interval_s <= 0:
@@ -373,6 +390,10 @@ class SubmitterConfig:
             raise SendRefused("send_keepalive_max_per_hour must be > 0")
         if self.send_uncertain_receipt_check_s < 0:
             raise SendRefused("send_uncertain_receipt_check_s must be >= 0")
+        if self.send_keepalive == "on" and self.send_idle_reconnect_s < self.send_keepalive_interval_s:
+            raise SendRefused("send_idle_reconnect_s cannot be less than send_keepalive_interval_s when send_keepalive is 'on'")
+        if self.send_uncertain_receipt_check_s > HARD_MAX_RECEIPT_SECONDS:
+            object.__setattr__(self, "send_uncertain_receipt_check_s", HARD_MAX_RECEIPT_SECONDS)
         object.__setattr__(self, "sequencer_url", validate_endpoint(self.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer"))
         object.__setattr__(self, "read_rpc_url", validate_endpoint(self.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, "read rpc"))
         if self.mode == "live":
@@ -570,8 +591,7 @@ class LiveSubmitter:
         self._keepalive_timestamps: List[float] = []
         self._stop_keepalive = threading.Event()
         self._keepalive_thread: Optional[threading.Thread] = None
-        if self.cfg.send_keepalive == "on":
-            self._start_keepalive_thread()
+        self._heartbeat_dispatched: bool = False
         self._state_path = cfg.state_path
         _ensure_private_dir(os.path.dirname(self._state_path))
         self._acquire_lock()
@@ -582,6 +602,8 @@ class LiveSubmitter:
         except BaseException:
             self.close()
             raise
+        if self.cfg.send_keepalive == "on":
+            self._start_keepalive_thread()
 
     def _start_keepalive_thread(self) -> None:
         if self._keepalive_thread is None and not self._stop_keepalive.is_set():
@@ -599,6 +621,37 @@ class LiveSubmitter:
                 break
             self._keepalive_ping()
 
+    def _send_keepalive_ping(self) -> None:
+        """Dedicated method for keepalive heartbeat ping over self._send_transport.
+
+        This is the ONLY place outside __init__ and _send_raw permitted to touch
+        self._send_transport, and it only ever issues eth_chainId.
+        """
+        if self._send_transport is None:
+            return
+        payload = {"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []}
+        try:
+            try:
+                self._heartbeat_dispatched = True
+                sig = inspect.signature(self._send_transport.post)
+                if "timeout" not in sig.parameters and not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+                    raise TypeError("timeout not supported")
+                res = self._send_transport.post(payload, timeout=1.0)
+            except TypeError:
+                res = self._send_transport.post(payload)
+            if res is not None:
+                if res.error is not None and getattr(res, "http_status", None) is not None:
+                    # HTTP response received (even if invalid_json): transport connection is alive
+                    res = TransportResult(res.http_status, res.body, None)
+                if res.error is not None:
+                    self.send_keepalive_failures += 1
+                    self._send_needs_reconnect = True
+                else:
+                    self._send_last_success_mono = self.clock.monotonic()
+        except Exception:
+            self.send_keepalive_failures += 1
+            self._send_needs_reconnect = True
+
     def _keepalive_ping(self) -> None:
         if self._stop_keepalive.is_set():
             return
@@ -614,22 +667,12 @@ class LiveSubmitter:
         try:
             if self._stop_keepalive.is_set():
                 return
-            transport = getattr(self, "_send_transport")
-            if transport is None:
-                return
             self._keepalive_timestamps.append(now)
             self.send_keepalive_pings += 1
-            payload = {"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []}
-            try:
-                res = transport.post(payload)
-                if res.error is not None:
-                    self.send_keepalive_failures += 1
-                    self._send_needs_reconnect = True
-                else:
-                    self._send_last_success_mono = self.clock.monotonic()
-            except Exception:
-                self.send_keepalive_failures += 1
-                self._send_needs_reconnect = True
+            self._send_keepalive_ping()
+            if not self._heartbeat_dispatched:
+                self.send_keepalive_pings -= 1
+                self._keepalive_timestamps.pop()
         finally:
             self._send_transport_mutex.release()
 
@@ -1202,20 +1245,35 @@ class LiveSubmitter:
         raise SubmitterHalted(f"send failed: {reason}")
 
     def _check_uncertain_receipt(self, signed: SignedExecArb) -> bool:
+        try:
+            return self._do_check_uncertain_receipt(signed)
+        except Exception:
+            return False
+
+    def _do_check_uncertain_receipt(self, signed: SignedExecArb) -> bool:
         if self.reader is None:
             return False
         tx_hash = signed.tx_hash
         expected_from = self.signer.address.lower()
-        limit = self.cfg.send_uncertain_receipt_check_s
+        limit = min(float(self.cfg.send_uncertain_receipt_check_s), HARD_MAX_RECEIPT_SECONDS)
         deadline = self.clock.monotonic() + limit
         while True:
             if self._last_receipt_read is not None:
                 wait_s = self._last_receipt_read + RECEIPT_MIN_INTERVAL - self.clock.monotonic()
                 if wait_s > 0:
                     self.clock.sleep(wait_s)
+            remaining = max(0.001, deadline - self.clock.monotonic())
             self._last_receipt_read = self.clock.monotonic()
+            old_timeout = getattr(self.reader.transport, "timeout", None) if hasattr(self.reader, "transport") else None
             try:
-                rc = self.reader.call("eth_getTransactionReceipt", [signed.tx_hash])
+                if old_timeout is not None:
+                    try:
+                        self.reader.transport.timeout = min(old_timeout, remaining)
+                        rc = self.reader.call("eth_getTransactionReceipt", [signed.tx_hash])
+                    finally:
+                        self.reader.transport.timeout = old_timeout
+                else:
+                    rc = self.reader.call("eth_getTransactionReceipt", [signed.tx_hash])
             except Exception:
                 rc = None
             if isinstance(rc, dict):

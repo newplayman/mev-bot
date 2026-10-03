@@ -160,19 +160,32 @@ def test_broadcast_method_names_only_inside__send_raw():
 
 
 def test_send_transport_only_touched_in_init_and_send_raw():
-    tree = ast.parse((ROOT / "tools" / "live" / "live_submitter.py").read_text())
+    src = (ROOT / "tools" / "live" / "live_submitter.py").read_text()
+    tree = ast.parse(src)
     users = set()
 
     def walk(node: ast.AST, fn: Optional[str]) -> None:
-        if isinstance(node, ast.FunctionDef):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             fn = node.name
         if isinstance(node, ast.Attribute) and node.attr == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Constant) and node.value == "_send_transport":
+            users.add(fn)
+        elif isinstance(node, ast.Name) and node.id == "_send_transport":
             users.add(fn)
         for c in ast.iter_child_nodes(node):
             walk(c, fn)
 
     walk(tree, None)
-    assert users == {"__init__", "_send_raw"}
+    assert users == {"__init__", "_send_raw", "_send_keepalive_ping"}
+
+    ping_fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_send_keepalive_ping")
+    methods_in_ping = set()
+    for n in ast.walk(ping_fn):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if n.value.startswith("eth_"):
+                methods_in_ping.add(n.value)
+    assert methods_in_ping == {"eth_chainId"}, f"Unexpected RPC methods in _send_keepalive_ping: {methods_in_ping}"
 
 
 def test_reader_allowlist_and_refusals():
