@@ -256,6 +256,17 @@ def validate_config(cfg: RunnerConfig) -> None:
     problems: List[str] = []
     if cfg.send_keepalive not in ("off", "on"):
         problems.append(f"--send-keepalive must be 'off' or 'on' (got {cfg.send_keepalive!r})")
+    import math
+
+    for name, val in [
+        ("--send-idle-reconnect-s", cfg.send_idle_reconnect_s),
+        ("--send-keepalive-interval-s", cfg.send_keepalive_interval_s),
+        ("--send-uncertain-receipt-check-s", cfg.send_uncertain_receipt_check_s),
+    ]:
+        if not isinstance(val, (int, float)) or math.isnan(val) or math.isinf(val):
+            problems.append(f"{name} must be a finite number")
+    if not isinstance(cfg.send_keepalive_max_per_hour, int) or isinstance(cfg.send_keepalive_max_per_hour, bool):
+        problems.append("--send-keepalive-max-per-hour must be an int")
     if cfg.send_idle_reconnect_s <= 0:
         problems.append("--send-idle-reconnect-s must be > 0")
     if cfg.send_keepalive_interval_s <= 0:
@@ -264,6 +275,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--send-keepalive-max-per-hour must be > 0")
     if cfg.send_uncertain_receipt_check_s < 0:
         problems.append("--send-uncertain-receipt-check-s must be >= 0")
+    if cfg.send_keepalive == "on" and cfg.send_idle_reconnect_s < cfg.send_keepalive_interval_s:
+        problems.append("--send-idle-reconnect-s cannot be less than --send-keepalive-interval-s when send_keepalive is 'on'")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -2737,12 +2750,13 @@ class LiveRunner:
             s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
-        sub = self.submitter
-        s["send_keepalive_pings"] = sub.send_keepalive_pings if sub is not None else 0
-        s["send_keepalive_failures"] = sub.send_keepalive_failures if sub is not None else 0
-        s["send_reconnects_idle"] = sub.send_reconnects_idle if sub is not None else 0
-        s["send_uncertain_recovered"] = sub.send_uncertain_recovered if sub is not None else 0
-        s["send_uncertain_unrecovered"] = sub.send_uncertain_unrecovered if sub is not None else 0
+        if self.cfg.send_keepalive == "on" or self.cfg.send_uncertain_receipt_check_s > 0:
+            sub = self.submitter
+            s["send_keepalive_pings"] = sub.send_keepalive_pings if sub is not None else 0
+            s["send_keepalive_failures"] = sub.send_keepalive_failures if sub is not None else 0
+            s["send_reconnects_idle"] = sub.send_reconnects_idle if sub is not None else 0
+            s["send_uncertain_recovered"] = sub.send_uncertain_recovered if sub is not None else 0
+            s["send_uncertain_unrecovered"] = sub.send_uncertain_unrecovered if sub is not None else 0
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:

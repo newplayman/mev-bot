@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R20-SEND-FIX: Mutation check for send channel keepalive and uncertain receipt check.
 
-Validates that each bug / regression (S01~S10) is detected and killed by tests in tools/live/test_send_fix.py:
+Validates that each bug / regression (S01~S10, M01, M04, M05, M11, M13, M14) is detected and killed by tests in tools/live/test_send_fix.py:
 - S01: 回执查到也 halt
 - S02: 回执未查到也不 halt
 - S03: 不核对回执 hash/from
@@ -12,6 +12,12 @@ Validates that each bug / regression (S01~S10) is detected and killed by tests i
 - S08: 闲置阈值判断用错时间（例如用上次发送而不是上次成功响应）
 - S09: 回执检查期间重发交易
 - S10: 未查到回执时释放了 in_flight
+- M01: 回执 transactionHash 未比对
+- M04: 轮询窗口到期返回 True
+- M05: 轮询期间读错误当作查到
+- M11: 未查到回执时释放了 Governor 预留
+- M13: _send_raw 未持有传输互斥锁
+- M14: reset_session 是空操作
 
 Usage:
     python3 -m tools.live.mutation_check_send_fix [--only S01,S02] [--jobs 8]
@@ -102,6 +108,48 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "            self.send_uncertain_unrecovered += 1",
         "            self.send_uncertain_unrecovered += 1\n            self.in_flight = None",
         "未查到回执时释放了 in_flight (releases in_flight when receipt not found)",
+    ),
+    (
+        "M01",
+        SUB,
+        "                    and rc_hash.lower() == tx_hash.lower()\n",
+        "",
+        "回执 transactionHash 未比对 (receipt transactionHash is not compared)",
+    ),
+    (
+        "M04",
+        SUB,
+        "            if self.clock.monotonic() >= deadline:\n                return False\n            self.clock.sleep(min(0.5",
+        "            if self.clock.monotonic() >= deadline:\n                return True\n            self.clock.sleep(min(0.5",
+        "轮询窗口到期返回 True (poll window expiry returns True)",
+    ),
+    (
+        "M05",
+        SUB,
+        "            except Exception:\n                rc = None\n            if isinstance(rc, dict):",
+        "            except Exception:\n                return True\n            if isinstance(rc, dict):",
+        "轮询期间读错误当作查到 (read error during poll counts as found)",
+    ),
+    (
+        "M11",
+        SUB,
+        "            self.send_uncertain_unrecovered += 1\n",
+        "            self.send_uncertain_unrecovered += 1\n            if self.governor is not None:\n                self.governor.release_reservation(order_id)\n",
+        "未查到回执时释放了 Governor 预留 (Governor reservation released when unrecovered)",
+    ),
+    (
+        "M13",
+        SUB,
+        "        with self._send_transport_mutex:\n            now = self.clock.monotonic()\n            self._send_last_send_mono = now",
+        "        if True:\n            now = self.clock.monotonic()\n            self._send_last_send_mono = now",
+        "_send_raw 未持有传输互斥锁 (send_raw does not hold transport mutex)",
+    ),
+    (
+        "M14",
+        SUB,
+        "    def reset_session(self) -> None:\n        if self._session is not None:\n            try:",
+        "    def reset_session(self) -> None:\n        if False:\n            try:",
+        "reset_session 是空操作 (reset_session is a no-op)",
     ),
 ]
 
