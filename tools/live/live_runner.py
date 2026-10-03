@@ -82,6 +82,7 @@ from tools.live.live_rpc import (  # noqa: E402
     OWNER_SELECTOR,
     PAUSED_SELECTOR,
 )
+from tools.live.late_log_hook import LateLogInvalidation, order_id_for  # noqa: E402
 from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
 from tools.live.tax_gate import zero_tax_tokens  # noqa: E402
 from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
@@ -466,17 +467,6 @@ def _dist(values: List[float]) -> Dict[str, Any]:
     }
 
 
-def order_id_for(order: Mapping[str, Any]) -> str:
-    """Deterministic, ledger-safe id ([A-Za-z0-9_.:-]{1,80}) for a shadow order (they carry no order_id)."""
-    run = "".join(c for c in str(order.get("run_id") or "run") if c.isalnum() or c in "_.-")[:30] or "run"
-    idx = order.get("signal_log_index")
-    ident = json.dumps(
-        [order.get("run_id"), idx, order.get("detected_at_utc"), order.get("pool_cheap"), order.get("pool_expensive"),
-         (order.get("arb_plan") or {}).get("amountIn")], sort_keys=True, default=str,
-    )
-    digest = hashlib.sha256(ident.encode()).hexdigest()[:10]
-    return f"lr-{run}-{idx if isinstance(idx, int) else 'x'}-{digest}"
-
 
 def quote_block_of(order: Mapping[str, Any]) -> Optional[int]:
     """N: the L2 block the shadow quoted at (`quote_block_number_used`; `detected_at_block` is the same block when the
@@ -654,6 +644,7 @@ class Metrics:
         self.duplicates = 0
         self.dropped_stale = 0
         self.dropped_age_unknown = 0
+        self.dropped_late_log = 0
         self.rej_plan: Counter = Counter()
         self.rej_governor: Counter = Counter()
         self.rej_other: Counter = Counter()
@@ -1123,9 +1114,11 @@ class LiveRunner:
         balance_transport: Any = None,
         gas_price_transport: Any = None,
         head_anchor_transport: Any = None,
+        pre_send_hook: Optional[Callable[..., None]] = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
+        self.pre_send_hook = pre_send_hook
         self.head_provider = cfg.head_provider  # R20-ENGINE: None => the RPC head only (the old behaviour)
         if cfg.mode == "live" and clock is not None and type(clock) is not ls.RealClock:
             raise ConfigError("--mode live requires the real clock")
@@ -1168,6 +1161,7 @@ class LiveRunner:
         self.signer: Optional[ExecutorSigner] = None
         self.submitter: Optional[adapter.SubmitAdapter] = None
         self.ledger: Optional[ReceiptLedger] = None
+        self.late_log_tracker: Optional[Any] = None
 
         # eth_usd (pins the WETH borrow cap at load time) -> limits -> governor
         self.eth_usd_start = self._resolve_eth_usd()
@@ -1506,6 +1500,9 @@ class LiveRunner:
             from tools.live import latency_trace
             self._trace = latency_trace.install(self)
 
+    def set_late_log_tracker(self, tracker: Any) -> None:
+        self.late_log_tracker = tracker
+
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
         assert self.signer is not None
@@ -1579,7 +1576,7 @@ class LiveRunner:
             read_rpc_url=cfg.read_rpc_url, receipt_timeout_s=cfg.receipt_timeout_s,
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
             nonce_source=("local" if cfg.nonce_local else "rpc"), on_before_send_raw=cfg.on_before_send_raw,
-            head_source=head_src,
+            head_source=head_src, pre_send_hook=self.pre_send_hook,
             send_keepalive=cfg.send_keepalive, send_idle_reconnect_s=cfg.send_idle_reconnect_s,
             send_keepalive_interval_s=cfg.send_keepalive_interval_s,
             send_keepalive_max_per_hour=cfg.send_keepalive_max_per_hour,
@@ -2022,6 +2019,8 @@ class LiveRunner:
             superseded += 1
             self._seen_ids.add(oid)
             self._journal(oid, "skipped_superseded", superseded_by=winner_id)
+            if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+                self.late_log_tracker.mark_completed(oid, invalidated=False)
         self.m.superseded_per_pick.append(float(superseded))
         out.append((winner, 0))
         return out
@@ -2031,6 +2030,8 @@ class LiveRunner:
         """One order, start to finish (the fast-path read counter wraps the whole thing; see _process_order_limited)."""
         if getattr(self, "_durability_error", False):
             self._apply_durability_error()
+            if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+                self.late_log_tracker.mark_completed(order_id_for(order), invalidated=False)
             return
         self._fp_reads0 = self._fp_reads_end = None
         trace = getattr(self, "_trace", None)
@@ -2055,6 +2056,8 @@ class LiveRunner:
             if hasattr(self, "durability"):
                 self.durability.flush()
             self._apply_durability_error()
+            if self.late_log_tracker and self.late_log_tracker.enabled:
+                self.late_log_tracker.mark_completed(order_id_for(order), invalidated=False)
 
     def _process_order_limited(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
@@ -3044,6 +3047,14 @@ class LiveRunner:
         assert self.submitter is not None and self._nonce is not None
         nonce = self._nonce
         live = cfg.mode == "live"
+        if self.late_log_tracker and self.late_log_tracker.enabled:
+            inval = self.late_log_tracker.check_invalidation(oid)
+            if inval:
+                m.dropped_late_log += 1
+                kw = {k: v for k, v in inval.items() if k != "order_id"}
+                self._journal(oid, "dropped_late_log", **kw)
+                self.late_log_tracker.mark_completed(oid, invalidated=True)
+                return
         if live:
             # the runner reserves FIRST (ledger entry + Governor reservation); LiveSubmitter then upgrades it
             try:
@@ -3070,6 +3081,13 @@ class LiveRunner:
                 options=options,
                 sim_calldata=sim_cd,
             )
+        except LateLogInvalidation as exc:
+            m.dropped_late_log += 1
+            kw = {k: v for k, v in exc.info.items() if k != "order_id"}
+            self._journal(oid, "dropped_late_log", **kw)
+            self._release_pre(oid)
+            self.late_log_tracker.mark_completed(oid, invalidated=True)
+            return
         except (fast_read.FastRateLimited, PreChargeSkip) as exc:
             # raised by a READ inside submit(), i.e. strictly before the charge: nothing is reserved at the submitter, nothing
             # is signed-and-sent. Anything that left an in-flight record or a halt is NOT a free skip: re-raise (fail closed).
@@ -3354,6 +3372,10 @@ class LiveRunner:
                 "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
                 "trace_file": str(self._trace.trace_file),
             }
+        if self.late_log_tracker and getattr(self.late_log_tracker, "enabled", False):
+            s["dropped_late_log"] = self.m.dropped_late_log
+            if "rejections" in s and isinstance(s["rejections"], dict):
+                s["rejections"]["dropped_late_log"] = self.m.dropped_late_log
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:

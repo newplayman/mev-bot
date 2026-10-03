@@ -75,20 +75,25 @@ class OneSlotMailbox:
     """1 slot: put() never blocks and never fails -- a newer order overwrites an unprocessed older one (`superseded`). An RLock, because
     close() is reached from the shadow's signal handler, which runs on the very thread that may be inside put()."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_evicted: Optional[Callable[[Dict[str, Any]], None]] = None) -> None:
         self._cond = threading.Condition(threading.RLock())
         self._slot: Optional[Dict[str, Any]] = None
         self._closed = False
         self.received = 0
         self.superseded = 0
+        self.on_evicted = on_evicted
 
     def put(self, item: Dict[str, Any]) -> None:
         with self._cond:
             if self._closed:
+                if self.on_evicted is not None:
+                    self.on_evicted(item)
                 return
             self.received += 1
             if self._slot is not None:
                 self.superseded += 1
+                if self.on_evicted is not None:
+                    self.on_evicted(self._slot)
             self._slot = item
             self._cond.notify()
 
@@ -102,6 +107,8 @@ class OneSlotMailbox:
     def close(self) -> None:
         with self._cond:
             self._closed = True
+            if self._slot is not None and self.on_evicted is not None:
+                self.on_evicted(self._slot)
             self._slot = None
             self._cond.notify_all()
 
@@ -110,7 +117,11 @@ class Engine:
     def __init__(self, args: argparse.Namespace, *, clock: Any = None, read_transport: Any = None, send_transport: Any = None,
                  fast_transport: Any = None, balance_transport: Any = None) -> None:
         self.args = args
-        self.mailbox = OneSlotMailbox()
+        def _on_mailbox_evicted(evicted_item: Dict[str, Any]) -> None:
+            if hasattr(self, "late_log_tracker") and self.late_log_tracker and self.late_log_tracker.enabled:
+                self.late_log_tracker.mark_completed(order_id_for(evicted_item), invalidated=False)
+
+        self.mailbox = OneSlotMailbox(on_evicted=_on_mailbox_evicted)
         self._accepting = False  # on_order() only queues while the executor thread is alive
         self._stop = threading.Event()
         self._pipeline: Any = None
@@ -134,8 +145,30 @@ class Engine:
         else:
             self._gil_switch_interval_s = None
 
-        self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
-                                 fast_transport=fast_transport, balance_transport=balance_transport)
+        from tools.shadow.late_log import LateLogTracker
+        from tools.live.late_log_hook import LateLogInvalidation
+        self.late_log_tracker = LateLogTracker(enabled=(getattr(args, "late_log_invalidation", "off") == "on"))
+        pre_send_hook = None
+        if self.late_log_tracker.enabled:
+            def pre_send_hook(order_id: str, signed: Any) -> None:
+                if self.late_log_tracker and self.late_log_tracker.enabled:
+                    inval = self.late_log_tracker.check_invalidation(order_id)
+                    if inval:
+                        sub = getattr(self.runner.submitter, "_sub", None) if (self.runner and self.runner.submitter) else None
+                        if sub is not None:
+                            sub._release_charge(order_id)
+                        raise LateLogInvalidation(inval)
+
+        self.runner = LiveRunner(
+            self._runner_config(args),
+            read_transport=read_transport,
+            send_transport=send_transport,
+            clock=clock,
+            fast_transport=fast_transport,
+            balance_transport=balance_transport,
+            pre_send_hook=pre_send_hook,
+        )
+        self.runner.set_late_log_tracker(self.late_log_tracker)
         self._trace: Optional[Any] = None
         if getattr(args, "latency_trace", "off") == "on":
             from tools.live import latency_trace
@@ -168,6 +201,9 @@ class Engine:
         """Event-loop thread. Serialise like the shadow writer (the dict IS the JSONL line), stamp the timing, put it in the slot."""
         if not self._accepting:
             self.not_accepting_drops += 1
+            if self.late_log_tracker and self.late_log_tracker.enabled:
+                d_drop = json.loads(order.to_json_line())
+                self.late_log_tracker.mark_completed(order_id_for(d_drop), invalidated=False)
             return
         d = json.loads(order.to_json_line())  # AtomicRotatingJsonlWriter.write() writes exactly order.to_json_line()
         d["_engine_timing"] = dict(timing)
@@ -180,14 +216,23 @@ class Engine:
             orig_on_new_head = pipeline.on_new_head
 
             def _hooked_on_new_head(block_number: int, received_monotonic_ns: int) -> None:
-                orig_on_new_head(block_number, received_monotonic_ns)
                 if getattr(self, "runner", None) is not None:
                     try:
                         self.runner.notify_head(block_number)
                     except Exception:
                         pass
+                try:
+                    orig_on_new_head(block_number, received_monotonic_ns)
+                finally:
+                    if getattr(self, "runner", None) is not None:
+                        try:
+                            self.runner.notify_head(block_number)
+                        except Exception:
+                            pass
 
             pipeline.on_new_head = _hooked_on_new_head
+        if hasattr(pipeline, "late_log_tracker") and pipeline.late_log_tracker is not None:
+            pipeline.late_log_tracker = self.late_log_tracker
         self.start_executor()
 
     def start_executor(self) -> None:
@@ -369,6 +414,16 @@ class Engine:
             engine_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
             engine_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
             engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
+        if getattr(self.args, "late_log_invalidation", "off") == "on":
+            inv_count = self.late_log_tracker.late_log_invalidated if hasattr(self, "late_log_tracker") else 0
+            same_blk_count = self.late_log_tracker.late_log_seen_same_block if hasattr(self, "late_log_tracker") else 0
+            engine_dict["late_log_invalidated"] = inv_count
+            engine_dict["late_log_seen_same_block"] = same_blk_count
+            s["late_log_invalidated"] = inv_count
+            s["late_log_seen_same_block"] = same_blk_count
+        if getattr(self.args, "ws_v4_subscription", "split") != "split":
+            engine_dict["ws_v4_subscription"] = self.args.ws_v4_subscription
+            s["ws_v4_subscription"] = self.args.ws_v4_subscription
         s["engine"] = engine_dict
         if self._gil_switch_interval_s is not None:
             s["engine"]["gil_switch_interval_s"] = self._gil_switch_interval_s
