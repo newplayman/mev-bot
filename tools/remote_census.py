@@ -14,12 +14,16 @@ Design rules (fix2, answering REVIEW_CN.txt / REVIEW_ROUND2_CN.txt):
   recorded request windows (coverage) is not contiguous.  Coverage of a record that carries no usable
   window is inferred as [first log block, last log block] (sound: one response is one contiguous range
   query) and disclosed.
-* Ordering.  Segments are read ordered by first block, but parallel / overlapping runs are merged with a
-  bounded reorder buffer (``reorder_window_blocks``): logs are deduplicated by (blockHash|block,
-  logIndex, tx, address), buffered per block, and blocks are processed in ascending order once they are
-  older than ``max_seen_block - window``.  A log that arrives for an already processed block (beyond the
-  window) is counted as ``late``; a getLogs response whose own logs go backwards in block number is a
-  hard fail-closed error.
+* Time vs blocks.  received_utc is the capture / backfill time, NOT the block time (a gapfill run captured
+  today holds weeks-old blocks), so it is never used to filter or order.  A pre-scan builds an index of every
+  segment (request windows, log span, ordering; cached as index.json); the target is a BLOCK range
+  (--start-block/--end-block; --start-utc/--end-utc are converted with block_time_anchors, error reported).
+* Ordering.  Only segments intersecting the block range are opened and their logs are k-way merged by
+  (blockNumber, logIndex) with a heap (segments activated lazily, at most ``max_open_segments`` open together,
+  else fail-closed); logs are deduplicated by (blockHash|block, logIndex, tx, address) per block.  A segment
+  that is not internally ordered is buffered and sorted; an "ordered" segment that regresses, or a getLogs
+  response whose own logs go backwards, is a hard fail-closed error.  Coverage holes are known up front from
+  the index and applied between blocks.
 * Prices are block-END prices (all logs of a block are ingested before any spread is evaluated).  V2
   prices come only from Sync reserves; V2 pools seen only through Swap events are PRICE_UNRELIABLE and
   excluded (disclosed with counts).
@@ -62,7 +66,7 @@ if str(ROOT) not in sys.path:
 
 from tools.segment_io import iter_segment_files, open_segment_text
 from tools.capture_integrity import extract_log_interval
-from tools.block_time_index import BlockTimeIndex, load_anchors_from_file
+from tools.block_time_index import BlockTimeIndex, compute_fit_check, load_anchors_from_file
 from tools.radar_full_scanner import (
     WETH_ADDR,
     USDG_ADDR,
@@ -135,6 +139,7 @@ RAWGAP_SEGMENT = "V4_DYNAMIC_FEE_RAWGAP"
 ALL_SEGMENTS: List[str] = [
     "STOCK_TOKEN_MARKET_HOURS",
     "STOCK_TOKEN_OFF_HOURS",
+    "STOCK_TOKEN_TIME_UNKNOWN",
     "TAX_TOKEN",
     "TAX_UNKNOWN",
     "TRIANGLE",
@@ -472,7 +477,7 @@ def classify_episode(
 ) -> str:
     """
     Classifies an episode into exactly one segment (priority order):
-    1. STOCK_TOKEN_MARKET_HOURS / STOCK_TOKEN_OFF_HOURS (open time: block time if known, else received_utc)
+    1. STOCK_TOKEN_MARKET_HOURS / STOCK_TOKEN_OFF_HOURS (open time: log blockTimestamp or block-time anchors; unknown -> STOCK_TOKEN_TIME_UNKNOWN, never received_utc)
     2. TAX_TOKEN (confirmed positive transfer tax)
     3. TAX_UNKNOWN (tax probe failed / unmeasured)
     4. TRIANGLE
@@ -484,7 +489,9 @@ def classify_episode(
 
     if any(t in stock_tokens for t in tokens):
         open_utc = parse_iso_utc(episode.get("open_block_time") or episode.get("open_utc"))
-        if open_utc and is_stock_market_hours(open_utc):
+        if open_utc is None:
+            return "STOCK_TOKEN_TIME_UNKNOWN"
+        if is_stock_market_hours(open_utc):
             return "STOCK_TOKEN_MARKET_HOURS"
         return "STOCK_TOKEN_OFF_HOURS"
 
@@ -869,6 +876,233 @@ def _rate(price: float, pair: Tuple[str, str], tok_from: str, tok_to: str) -> Op
     return None
 
 
+# ---------------------------------------------------------------------------
+# Segment index (pre-scan): per-segment request windows, log span, ordering; cached as index.json
+# ---------------------------------------------------------------------------
+
+INDEX_SCHEMA = "remote-census-index/1"
+
+
+def run_type_of(run_name: str) -> str:
+    """overnight-wNNNN -> 'overnight', gapfill-NNNN -> 'gapfill', anything else -> 'other'."""
+    n = run_name.lower()
+    if n.startswith("overnight"):
+        return "overnight"
+    if n.startswith("gapfill"):
+        return "gapfill"
+    return "other"
+
+
+def scan_segment_index(path: Path, run_name: str) -> Dict[str, Any]:
+    """
+    Reads one segment completely (once) and returns its index entry: merged request windows (coverage), log block
+    span, counts and whether the segment is globally ordered (each record's logs continue where the previous record
+    stopped, so it can be streamed without buffering).  Coverage rule per record (shared with the ingest path):
+    the declared [fromBlock,toBlock] when it contains every returned log, else the span of the returned logs
+    (declared window untrusted -> counted as interval_mismatch; no window at all -> coverage_inferred).
+    """
+    cov = CoverageSet()
+    st = Counter()
+    min_log: Optional[int] = None
+    max_log: Optional[int] = None
+    prev_last: Optional[Tuple[int, int]] = None
+    ordered = True
+    first_utc: Optional[str] = None
+    last_utc: Optional[str] = None
+    with open_segment_text(path, "r", encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or "eth_getLogs" not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                st["corrupt_records"] += 1
+                continue
+            if not isinstance(rec, dict):
+                st["corrupt_records"] += 1
+                continue
+            pj = rec.get("payload_json")
+            result = pj.get("result") if isinstance(pj, dict) else None
+            if not isinstance(result, list):
+                st["records_without_result"] += 1
+                continue
+            st["getlogs_records"] += 1
+            utc = rec.get("received_utc")
+            if isinstance(utc, str):
+                first_utc = utc if first_utc is None or utc < first_utc else first_utc
+                last_utc = utc if last_utc is None or utc > last_utc else last_utc
+            keys: List[Tuple[int, int]] = []
+            for lg in result:
+                if not isinstance(lg, dict) or lg.get("removed") is True:
+                    continue
+                try:
+                    bn = lg.get("blockNumber")
+                    b = int(bn, 16) if isinstance(bn, str) else int(bn)
+                    li = lg.get("logIndex", 0)
+                    i = int(li, 16) if isinstance(li, str) else int(li)
+                except Exception:
+                    continue
+                keys.append((b, i))
+            st["logs"] += len(result)
+            iv = extract_log_interval(rec)
+            if keys:
+                lo_l = min(k[0] for k in keys)
+                hi_l = max(k[0] for k in keys)
+                min_log = lo_l if min_log is None else min(min_log, lo_l)
+                max_log = hi_l if max_log is None else max(max_log, hi_l)
+                if iv is not None and iv[0] <= lo_l and hi_l <= iv[1]:
+                    c = iv
+                else:
+                    c = (lo_l, hi_l)
+                    st["interval_mismatch_records" if iv is not None else "coverage_inferred_records"] += 1
+                if any(keys[i] < keys[i - 1] for i in range(1, len(keys))):
+                    ordered = False
+                if prev_last is not None and keys[0] < prev_last:
+                    ordered = False
+                kmax = max(keys)
+                prev_last = kmax if prev_last is None else max(prev_last, kmax)
+                cov.add(c[0], c[1])
+            elif iv is not None:
+                cov.add(iv[0], iv[1])
+            else:
+                st["records_without_coverage"] += 1
+    return {
+        "run": run_name,
+        "run_type": run_type_of(run_name),
+        "intervals": [[a, b] for a, b in zip(cov.starts, cov.ends)],
+        "min_log_block": min_log,
+        "max_log_block": max_log,
+        "ordered": ordered,
+        "first_utc": first_utc,
+        "last_utc": last_utc,
+        "counts": dict(st),
+    }
+
+
+def build_or_load_index(
+    raw_root: Path,
+    files: List[Path],
+    index_file: Optional[Path],
+) -> Tuple[Dict[str, Any], Dict[str, int]]:
+    """
+    Returns ({relpath: entry}, stats).  Entries cached in `index_file` are reused when the file's size and mtime_ns
+    still match; everything else is (re)scanned.  The cache is rewritten when anything was scanned.
+    """
+    cached: Dict[str, Any] = {}
+    if index_file is not None and Path(index_file).exists():
+        try:
+            with open(index_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("schema") == INDEX_SCHEMA and isinstance(data.get("files"), dict):
+                cached = data["files"]
+        except Exception as exc:
+            raise ValueError(f"index file unreadable: {index_file}: {exc} (fail-closed; delete or fix it)") from exc
+    entries: Dict[str, Any] = {}
+    stats = {"reused": 0, "scanned": 0}
+    base = raw_root if raw_root.is_dir() else raw_root.parent
+    for path in files:
+        rel = path.relative_to(base).as_posix()
+        stt = path.stat()
+        c = cached.get(rel)
+        if isinstance(c, dict) and c.get("size") == stt.st_size and c.get("mtime_ns") == stt.st_mtime_ns:
+            entries[rel] = c
+            stats["reused"] += 1
+            continue
+        run_name = path.parent.name
+        e = scan_segment_index(path, run_name)
+        e["size"] = stt.st_size
+        e["mtime_ns"] = stt.st_mtime_ns
+        entries[rel] = e
+        stats["scanned"] += 1
+    if index_file is not None and (stats["scanned"] > 0 or not Path(index_file).exists()):
+        Path(index_file).parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(str(index_file) + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"schema": INDEX_SCHEMA, "raw_root": str(raw_root), "files": entries}, f)
+        os.replace(tmp, index_file)
+    return entries, stats
+
+
+def compute_coverage_stats(
+    entries: List[Dict[str, Any]],
+    start_block: Optional[int],
+    end_block: Optional[int],
+) -> Tuple[Dict[str, Any], List[Tuple[int, int]], Optional[int], Optional[int]]:
+    """
+    Coverage of the target block range by the union of request windows.
+    Returns (stats, holes, first_covered, last_covered); holes are the uncovered blocks BETWEEN covered blocks
+    (inside the target range).
+    """
+    lo_t = start_block if start_block is not None else 0
+    hi_t = end_block if end_block is not None else (1 << 62)
+    union = CoverageSet()
+    per_type_cov: Dict[str, CoverageSet] = defaultdict(CoverageSet)
+    events: List[Tuple[int, int, str]] = []
+    seg_by_type: Counter = Counter()
+    prefixes: Counter = Counter()
+    for e in entries:
+        used = False
+        for a, b in e["intervals"]:
+            a2, b2 = max(a, lo_t), min(b, hi_t)
+            if a2 > b2:
+                continue
+            used = True
+            union.add(a2, b2)
+            per_type_cov[e["run_type"]].add(a2, b2)
+            events.append((a2, 1, e["run_type"]))
+            events.append((b2 + 1, -1, e["run_type"]))
+        if used:
+            seg_by_type[e["run_type"]] += 1
+            if e["run_type"] == "other":
+                prefixes[str(e.get("run", "")).split("-")[0]] += 1
+    first_cov = union.starts[0] if union.starts else None
+    last_cov = union.ends[-1] if union.ends else None
+    holes: List[Tuple[int, int]] = []
+    for i in range(1, len(union.starts)):
+        holes.append((union.ends[i - 1] + 1, union.starts[i] - 1))
+    covered = sum(b - a + 1 for a, b in zip(union.starts, union.ends))
+    t_lo = start_block if start_block is not None else first_cov
+    t_hi = end_block if end_block is not None else last_cov
+    target_blocks = (t_hi - t_lo + 1) if (t_lo is not None and t_hi is not None and t_hi >= t_lo) else 0
+    # exclusive contribution per run type (sweep)
+    exclusive: Counter = Counter()
+    events.sort()
+    active: Counter = Counter()
+    prev_pos: Optional[int] = None
+    for pos, delta, typ in events:
+        if prev_pos is not None and pos > prev_pos:
+            live = [t for t, c in active.items() if c > 0]
+            if len(live) == 1:
+                exclusive[live[0]] += pos - prev_pos
+        active[typ] += delta
+        prev_pos = pos
+    by_type = {}
+    for typ in sorted(per_type_cov):
+        cs = per_type_cov[typ]
+        by_type[typ] = {
+            "segments": seg_by_type[typ],
+            "blocks_covered": sum(b - a + 1 for a, b in zip(cs.starts, cs.ends)),
+            "blocks_exclusive": exclusive[typ],
+        }
+    stats = {
+        "requested_block_range": [start_block, end_block],
+        "effective_block_range": [first_cov, last_cov],
+        "target_blocks": target_blocks,
+        "covered_blocks": covered,
+        "covered_pct": round(covered / target_blocks * 100.0, 4) if target_blocks > 0 else None,
+        "holes_count": len(holes),
+        "holes_blocks_total": sum(b - a + 1 for a, b in holes),
+        "max_hole_blocks": max((b - a + 1 for a, b in holes), default=0),
+        "holes_top": sorted(([a, b, b - a + 1] for a, b in holes), key=lambda t: -t[2])[:10],
+        "leading_uncovered_blocks": (first_cov - t_lo) if (first_cov is not None and t_lo is not None and first_cov > t_lo) else 0,
+        "trailing_uncovered_blocks": (t_hi - last_cov) if (last_cov is not None and t_hi is not None and t_hi > last_cov) else 0,
+        "by_run_type": by_type,
+        "other_run_prefixes": dict(prefixes),
+        "segments_selected": sum(seg_by_type.values()),
+    }
+    return stats, holes, first_cov, last_cov
+
+
 class RemoteCensusScanner:
     """
     Offline stream processing engine for arbitrage opportunity durability census.
@@ -877,7 +1111,7 @@ class RemoteCensusScanner:
 
     def __init__(
         self,
-        registry_file: Path,
+        registry_file: Optional[Path],
         raw_root: Path,
         out_dir: Path,
         start_utc: Optional[str] = None,
@@ -887,17 +1121,19 @@ class RemoteCensusScanner:
         competitors: Optional[List[str]] = None,
         max_rss_mb: Optional[float] = None,
         gas_usd: float = 0.003,
-        reorder_window_blocks: int = 1000,
         max_corrupt_logs: int = 10,
         max_corrupt_ratio: float = 0.001,
         rawgap_floor_bps: float = 10.0,
         block_time_anchors_file: Optional[Path] = None,
+        start_block: Optional[int] = None,
+        end_block: Optional[int] = None,
+        index_file: Optional[Path] = None,
+        max_open_segments: int = 64,
+        index_only: bool = False,
     ):
         self.registry_file = registry_file
         self.raw_root = raw_root
         self.out_dir = out_dir
-        self.start_utc_dt = parse_iso_utc(start_utc)
-        self.end_utc_dt = parse_iso_utc(end_utc)
         self.tax_cache_file = tax_cache_file
         self.stock_registry_file = stock_registry_file
         self.competitor_set = {
@@ -906,17 +1142,69 @@ class RemoteCensusScanner:
         }
         self.max_rss_mb = max_rss_mb
         self.gas_usd = gas_usd
-        self.window = max(1, int(reorder_window_blocks))
         self.max_corrupt_logs = int(max_corrupt_logs)
         self.max_corrupt_ratio = float(max_corrupt_ratio)
         self.rawgap_floor_bps = float(rawgap_floor_bps)
+        self.max_open_segments = max(1, int(max_open_segments))
+        self.index_only = bool(index_only)
+        self.index_file = Path(index_file) if index_file is not None else None
         self.block_time_index: Optional[BlockTimeIndex] = None
+        self.block_time_fit: Optional[Dict[str, Any]] = None
         if block_time_anchors_file is not None:
             anchors = load_anchors_from_file(block_time_anchors_file)
             if anchors:
                 self.block_time_index = BlockTimeIndex(anchors)
+                self.block_time_fit = compute_fit_check(anchors)
 
-        self._load_registries()
+        # Target block range.  UTC bounds are converted with the block-time anchors (received_utc is the capture /
+        # backfill time, NOT the block time, and is never used to filter logs).
+        self.start_block = start_block
+        self.end_block = end_block
+        self.utc_conversion: Optional[Dict[str, Any]] = None
+        s_dt, e_dt = parse_iso_utc(start_utc), parse_iso_utc(end_utc)
+        if start_utc and s_dt is None or end_utc and e_dt is None:
+            raise ValueError("start_utc/end_utc not parseable")
+        if s_dt is not None or e_dt is not None:
+            if start_block is not None and s_dt is not None or end_block is not None and e_dt is not None:
+                raise ValueError("give either a UTC bound or a block bound for each side, not both")
+            if self.block_time_index is None:
+                raise ValueError(
+                    "--start-utc/--end-utc need --block-time-anchors (data/block_time_anchors.json) to be converted to "
+                    "block numbers; received_utc cannot be used (fail-closed). Use --start-block/--end-block instead."
+                )
+            conv: Dict[str, Any] = {"method": "block_time_anchors linear interpolation (no extrapolation)",
+                                    "anchors": len(self.block_time_index),
+                                    "anchor_blocks": [self.block_time_index.min_block, self.block_time_index.max_block],
+                                    "loocv_max_error_seconds": self.block_time_fit.get("max_error_seconds") if self.block_time_fit else None,
+                                    "fit_status": self.block_time_fit.get("fit_status") if self.block_time_fit else None,
+                                    "seconds_per_block": self.block_time_fit.get("fitted_seconds_per_block") if self.block_time_fit else None}
+            for label, dt in (("start", s_dt), ("end", e_dt)):
+                if dt is None:
+                    continue
+                blk = self.block_time_index.ts_to_block(dt.timestamp())
+                if blk is None:
+                    raise ValueError(
+                        f"--{label}-utc {dt.isoformat()} is outside the block-time anchor range "
+                        f"[{self.block_time_index.min_timestamp}, {self.block_time_index.max_timestamp}] (fail-closed)"
+                    )
+                conv[f"{label}_utc"] = dt.isoformat()
+                conv[f"{label}_block"] = blk
+                if label == "start":
+                    self.start_block = blk
+                else:
+                    self.end_block = blk
+            spb = conv["seconds_per_block"]
+            conv["error_blocks_estimate"] = (
+                round(conv["loocv_max_error_seconds"] / spb, 1) if spb and conv["loocv_max_error_seconds"] is not None else None
+            )
+            self.utc_conversion = conv
+        if self.start_block is not None and self.end_block is not None and self.end_block < self.start_block:
+            raise ValueError("end block < start block")
+
+        if registry_file is not None:
+            self._load_registries()
+        elif not self.index_only:
+            raise ValueError("registry_file is required unless index_only")
 
         # Price state (forgotten across coverage gaps)
         self.pool_prices: Dict[str, float] = {}
@@ -937,37 +1225,37 @@ class RemoteCensusScanner:
         self.episode_counter = 0
         self._ep_writer: Optional[Any] = None
 
-        # Ordering / coverage / dedup (all bounded by the block window)
-        self.pending: Dict[int, Dict[str, Any]] = {}
-        self.pending_heap: List[int] = []
-        self.dedup: Dict[int, Set[Tuple]] = {}
-        self.coverage = CoverageSet()
-        self.final_through: Optional[int] = None
-        self.max_seen_block: Optional[int] = None
-        self.span_start_block: Optional[int] = None
+        # Merge / coverage state (set by run_census)
+        self.holes: List[Tuple[int, int]] = []
+        self.cov_first: Optional[int] = None
+        self.cov_last: Optional[int] = None
+        self.coverage_stats: Dict[str, Any] = {}
+        self.index_stats: Dict[str, int] = {}
+        self.selected_entries: List[Dict[str, Any]] = []
         self.gap_blocks_total = 0
         self.data_gaps: List[Dict[str, Any]] = []
-        self._seq = 0
+        self.max_active_sources = 0
+        self.buffered_segments = 0
+        self.buffered_logs = 0
+        self.last_block_processed: Optional[int] = None
+        self._hole_ptr = 0
+        self._blocks_flushed = 0
+        self._index_logs_selected = 0
 
-        # Integrity & timing
-        self.min_observed_utc: Optional[str] = None
-        self.max_observed_utc: Optional[str] = None
+        # Integrity
         self.total_segments_scanned = 0
-        self.total_records_processed = 0
         self.total_logs_processed = 0
         self.corrupt_logs_count = 0
         self.corrupt_records_count = 0
         self.records_without_result = 0
-        self.records_without_coverage = 0
-        self.coverage_inferred_records = 0
-        self.interval_mismatch_records = 0
         self.removed_logs_ignored = 0
         self.duplicate_logs_ignored = 0
-        self.late_logs_dropped = 0
+        self.out_of_range_logs_skipped = 0
         self.conflicting_blockhash_logs = 0
 
         # Segment statistics accumulators
         self.seg: Dict[str, Dict[str, Any]] = {}
+        self.seg_left: Dict[str, Dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ registry
     def _load_registries(self) -> None:
@@ -1103,11 +1391,8 @@ class RemoteCensusScanner:
                     f"Memory limit exceeded: {rss:.2f} MB > {self.max_rss_mb} MB (fail-closed)"
                 )
 
-    def _discover_segments(self) -> List[Path]:
-        """
-        Discovers raw segment files (.jsonl and .jsonl.gz) ordered by first block number
-        (ties by path). Overlap between runs is resolved by the reorder buffer, not by this order.
-        """
+    def _discover_files(self) -> List[Path]:
+        """All segment files (.jsonl / .jsonl.gz) under raw_root (sorted by path; order is irrelevant: merge is by block)."""
         raw_files_list: List[Path] = []
         if self.raw_root.is_dir():
             for sub in sorted(p for p in self.raw_root.iterdir() if p.is_dir()):
@@ -1115,38 +1400,12 @@ class RemoteCensusScanner:
             raw_files_list.extend(iter_segment_files(self.raw_root))
         elif self.raw_root.is_file():
             raw_files_list.append(self.raw_root)
+        return sorted(set(raw_files_list))
 
-        raw_files = sorted(set(raw_files_list))
-        seg_metas = []
-        for s_path in raw_files:
-            first_b = None
-            try:
-                with open_segment_text(s_path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        if not line.strip() or "eth_getLogs" not in line:
-                            continue
-                        try:
-                            rec = json.loads(line)
-                            logs = rec.get("payload_json", {}).get("result", [])
-                            if logs:
-                                for lg in logs:
-                                    bn_str = lg.get("blockNumber")
-                                    if bn_str:
-                                        first_b = int(bn_str, 16)
-                                        break
-                        except Exception:
-                            continue
-                        if first_b is not None:
-                            break
-            except Exception:
-                pass
-            seg_metas.append((first_b if first_b is not None else 0, s_path))
-
-        seg_metas.sort(key=lambda x: (x[0], str(x[1])))
-        return [m[1] for m in seg_metas]
-
-    def _segstat(self, name: str) -> Dict[str, Any]:
-        st = self.seg.get(name)
+    def _segstat(self, name: str, left: bool = False) -> Dict[str, Any]:
+        """Accumulator of a segment; left-censored episodes (true opening unobserved) live in a separate one."""
+        store = self.seg_left if left else self.seg
+        st = store.get(name)
         if st is None:
             st = {
                 "n": 0, "uncensored": 0, "censored": 0, "right_censored": 0, "gap_censored": 0, "left_censored": 0,
@@ -1160,10 +1419,10 @@ class RemoteCensusScanner:
                 "top_pools": Counter(), "top_tokens": Counter(),
                 "rawgap_underlying": Counter(),
             }
-            self.seg[name] = st
+            store[name] = st
         return st
 
-    # ------------------------------------------------------------------ ingest
+    # ------------------------------------------------------------------ ingest (index + k-way merge)
     def _validate_log(self, log: Any) -> Optional[Tuple[int, int]]:
         """Returns (block, logIndex) for a structurally valid log, else None (counted as corrupt by caller)."""
         if not isinstance(log, dict):
@@ -1204,80 +1463,33 @@ class RemoteCensusScanner:
         return b_num, log_idx
 
     def _check_bad_events(self) -> None:
-        bad = (
-            self.corrupt_logs_count
-            + self.corrupt_records_count
-            + self.late_logs_dropped
-            + self.conflicting_blockhash_logs
-        )
+        corrupt = self.corrupt_logs_count + self.corrupt_records_count      # parse failures
+        bad = corrupt + self.conflicting_blockhash_logs
         if bad <= 0:
             return
-        denom = max(1, self.total_logs_processed + self.corrupt_records_count)
+        denom = max(1, max(self.total_logs_processed, self._index_logs_selected) + self.corrupt_records_count)
         ratio = bad / denom
-        if bad >= self.max_corrupt_logs or ratio > self.max_corrupt_ratio:
+        # absolute count applies to parse failures only; blockHash conflicts are judged by ratio
+        if corrupt >= self.max_corrupt_logs or ratio > self.max_corrupt_ratio:
             raise RuntimeError(
                 f"Bad data exceeded limit: {bad} bad events (corrupt logs {self.corrupt_logs_count}, corrupt records "
-                f"{self.corrupt_records_count}, late logs {self.late_logs_dropped}, conflicting blockHash "
-                f"{self.conflicting_blockhash_logs}) of {denom} ({ratio * 100.0:.3f}%); limits: {self.max_corrupt_logs} "
-                f"events or {self.max_corrupt_ratio * 100.0:.2f}%. Fail-closed "
-                f"(late logs: increase --reorder-window-blocks)."
+                f"{self.corrupt_records_count}, conflicting blockHash {self.conflicting_blockhash_logs}) of {denom} "
+                f"({ratio * 100.0:.3f}%); limits: {self.max_corrupt_logs} parse failures or {self.max_corrupt_ratio * 100.0:.2f}% "
+                f"of all logs. Fail-closed."
             )
 
-    def _accept_log(self, b_num: int, log_idx: int, log: Dict[str, Any], r_utc_str: Optional[str]) -> None:
-        tx = log.get("transactionHash") or ""
-        bh_raw = log.get("blockHash")
-        bh = bh_raw.lower() if isinstance(bh_raw, str) and bh_raw else None
-        key = (bh or b_num, log_idx, tx, str(log.get("address", "")).lower())
-
-        if self.final_through is not None and b_num <= self.final_through:
-            bucket = self.dedup.get(b_num)
-            if bucket is not None and key in bucket:
-                self.duplicate_logs_ignored += 1
-            else:
-                self.late_logs_dropped += 1
-            return
-
-        bucket = self.dedup.get(b_num)
-        if bucket is None:
-            bucket = set()
-            self.dedup[b_num] = bucket
-        if key in bucket:
-            self.duplicate_logs_ignored += 1
-            return
-        bucket.add(key)
-
-        pb = self.pending.get(b_num)
-        if pb is None:
-            pb = {"logs": [], "utc": r_utc_str, "hash": None, "ts": 0}
-            self.pending[b_num] = pb
-            heapq.heappush(self.pending_heap, b_num)
-        if bh is not None:
-            if pb["hash"] is None:
-                pb["hash"] = bh
-            elif pb["hash"] != bh:
-                self.conflicting_blockhash_logs += 1
-                return
-        ts_raw = log.get("blockTimestamp")
-        if pb["ts"] <= 0 and ts_raw is not None:
-            try:
-                ts_v = int(ts_raw, 16) if isinstance(ts_raw, str) else int(ts_raw)
-                if ts_v > 0:
-                    pb["ts"] = ts_v
-            except Exception:
-                pass
-        self._seq += 1
-        pb["logs"].append((log_idx, self._seq, log))
-
-    def _ingest_record(self, rec: Dict[str, Any], r_utc_str: Optional[str]) -> None:
+    def _record_logs(self, rec: Dict[str, Any], path: Path) -> Tuple[List[Tuple[int, int, Dict[str, Any]]], int]:
+        """Valid in-range logs of one getLogs response (+ highest block seen); a response going backwards fails closed."""
         pj = rec.get("payload_json")
         result = pj.get("result") if isinstance(pj, dict) else None
         if not isinstance(result, list):
             self.records_without_result += 1
-            return
-        self.total_records_processed += 1
-
-        parsed: List[Tuple[int, int, Dict[str, Any]]] = []
+            return [], -1
+        lo = self.start_block if self.start_block is not None else -1
+        hi = self.end_block if self.end_block is not None else (1 << 62)
+        out: List[Tuple[int, int, Dict[str, Any]]] = []
         prev_b: Optional[int] = None
+        max_b = -1
         for log in result:
             self.total_logs_processed += 1
             if isinstance(log, dict) and log.get("removed") is True:
@@ -1290,79 +1502,163 @@ class RemoteCensusScanner:
             b_num, log_idx = v
             if prev_b is not None and b_num < prev_b:
                 raise RuntimeError(
-                    f"Block number went backwards inside one getLogs response: {b_num} < {prev_b} (fail-closed)"
+                    f"Block number went backwards inside one getLogs response: {b_num} < {prev_b} in {path} (fail-closed)"
                 )
             prev_b = b_num
-            parsed.append((b_num, log_idx, log))
-
-        # Coverage of this record (request window, else the span of the logs it returned)
-        iv = extract_log_interval(rec)
-        cov: Optional[Tuple[int, int]] = None
-        if parsed:
-            lo_l, hi_l = parsed[0][0], parsed[-1][0]
-            if iv is not None and iv[0] <= lo_l and hi_l <= iv[1]:
-                cov = iv
-            else:
-                cov = (lo_l, hi_l)
-                if iv is not None:
-                    self.interval_mismatch_records += 1
-                else:
-                    self.coverage_inferred_records += 1
-        elif iv is not None:
-            cov = iv
-        else:
-            self.records_without_coverage += 1
-
-        if cov is not None:
-            s, e = cov
-            if self.final_through is not None:
-                s = max(s, self.final_through + 1)
-            if e >= s:
-                self.coverage.add(s, e)
-            self.max_seen_block = e if self.max_seen_block is None else max(self.max_seen_block, e)
-            if self.span_start_block is None or cov[0] < self.span_start_block:
-                self.span_start_block = cov[0]
-        if parsed:
-            self.max_seen_block = max(self.max_seen_block or 0, parsed[-1][0])
-
-        for b_num, log_idx, log in parsed:
-            self._accept_log(b_num, log_idx, log, r_utc_str)
-
-        self._check_bad_events()
-        if self.max_seen_block is not None:
-            self._finalize_through(self.max_seen_block - self.window)
-
-    # ------------------------------------------------------------------ ordered finalisation
-    def _finalize_through(self, target: int) -> None:
-        """Processes every block <= target in ascending order, handling coverage holes in between."""
-        if self.final_through is not None and target <= self.final_through:
-            return
-        if self.final_through is None:
-            first = self.coverage.first_start
-            if first is None or target < first:
-                return  # nothing old enough yet; do not freeze the start of the processed range
-            lo = first
-        else:
-            lo = self.final_through + 1
-        for h1, h2 in self.coverage.holes(lo, target):
-            self._process_pending_through(h1 - 1)
-            self._on_gap(h1 - 1, h2 + 1)
-        self._process_pending_through(target)
-        self.final_through = target
-        self.coverage.prune_through(target)
-        cutoff = target - self.window
-        if cutoff > 0 and self.dedup:
-            for b in [b for b in self.dedup if b < cutoff]:
-                del self.dedup[b]
-
-    def _process_pending_through(self, x: int) -> None:
-        while self.pending_heap and self.pending_heap[0] <= x:
-            b = heapq.heappop(self.pending_heap)
-            pb = self.pending.pop(b, None)
-            if pb is None:
+            max_b = max(max_b, b_num)
+            if b_num < lo or b_num > hi:
+                self.out_of_range_logs_skipped += 1
                 continue
-            logs = [t[2] for t in sorted(pb["logs"], key=lambda t: (t[0], t[1]))]
-            self._finalize_block(b, logs, pb["utc"], pb["ts"])
+            out.append((b_num, log_idx, log))
+        return out, max_b
+
+    def _iter_segment_logs(self, entry: Dict[str, Any], path: Path):
+        """
+        Logs of one segment as (block, logIndex, log) in non-decreasing order.  Segments whose index says `ordered`
+        are streamed (and verified while streaming: a regression is a hard error); other segments are buffered,
+        sorted and counted.
+        """
+        hi = self.end_block if self.end_block is not None else (1 << 62)
+        self.total_segments_scanned += 1
+        buffered: Optional[List[Tuple[int, int, int, Dict[str, Any]]]] = None if entry.get("ordered", False) else []
+        last_key: Optional[Tuple[int, int]] = None
+        seq = 0
+        with open_segment_text(path, "r", encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or "eth_getLogs" not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue          # corrupt records were counted by the index pre-scan
+                if not isinstance(rec, dict):
+                    continue
+                items, max_b = self._record_logs(rec, path)
+                if buffered is not None:
+                    for b, i, lg in items:
+                        seq += 1
+                        buffered.append((b, i, seq, lg))
+                    continue
+                for b, i, lg in items:
+                    if last_key is not None and (b, i) < last_key:
+                        raise RuntimeError(
+                            f"Segment {path} is out of order ({(b, i)} after {last_key}) although the index marked it "
+                            f"ordered (stale index?). Fail-closed."
+                        )
+                    last_key = (b, i)
+                    yield b, i, lg
+                if max_b > hi:
+                    return
+        if buffered:
+            buffered.sort(key=lambda t: (t[0], t[1], t[2]))
+            self.buffered_segments += 1
+            self.buffered_logs += len(buffered)
+            for b, i, _, lg in buffered:
+                yield b, i, lg
+
+    def _merged_logs(self, sources: List[Tuple[Dict[str, Any], Path]]):
+        """
+        k-way merge of segment log streams by (block, logIndex).  Sources are activated lazily when the merge reaches
+        their first log block, so only segments that overlap in block range are open together; more than
+        `max_open_segments` simultaneously open segments fails closed.
+        """
+        srcs = sorted(sources, key=lambda t: (t[0]["min_log_block"], str(t[1])))
+        heap: List[Tuple[int, int, int, int, Dict[str, Any]]] = []
+        gens: Dict[int, Any] = {}
+        nxt = 0
+        seq = 0
+
+        def activate(i: int) -> None:
+            nonlocal seq
+            gen = self._iter_segment_logs(srcs[i][0], srcs[i][1])
+            first = next(gen, None)
+            if first is None:
+                return
+            gens[i] = gen
+            if len(gens) > self.max_open_segments:
+                raise RuntimeError(
+                    f"{len(gens)} segments overlap in block range at block {first[0]} (> --max-open-segments "
+                    f"{self.max_open_segments}); fail-closed. Raise --max-open-segments (memory ~ open files) or "
+                    f"narrow --start-block/--end-block."
+                )
+            self.max_active_sources = max(self.max_active_sources, len(gens))
+            seq += 1
+            heapq.heappush(heap, (first[0], first[1], seq, i, first[2]))
+
+        while heap or nxt < len(srcs):
+            if not heap:
+                activate(nxt)
+                nxt += 1
+                continue
+            while nxt < len(srcs) and srcs[nxt][0]["min_log_block"] <= heap[0][0]:
+                activate(nxt)
+                nxt += 1
+            b, i, _, src_i, lg = heapq.heappop(heap)
+            yield b, i, lg
+            nxt_item = next(gens[src_i], None)
+            if nxt_item is None:
+                del gens[src_i]
+                continue
+            seq += 1
+            heapq.heappush(heap, (nxt_item[0], nxt_item[1], seq, src_i, nxt_item[2]))
+
+    def _advance_holes(self, b_num: int) -> None:
+        """Applies every coverage hole that lies entirely before block b_num (truncation + price reset)."""
+        while self._hole_ptr < len(self.holes) and self.holes[self._hole_ptr][1] < b_num:
+            h1, h2 = self.holes[self._hole_ptr]
+            self._on_gap(h1 - 1, h2 + 1)
+            self._hole_ptr += 1
+        if self._hole_ptr < len(self.holes) and self.holes[self._hole_ptr][0] <= b_num:
+            raise RuntimeError(
+                f"log at block {b_num} lies inside coverage hole {self.holes[self._hole_ptr]}: index inconsistent (fail-closed)"
+            )
+
+    def _flush_block(self, b_num: int, logs: List[Dict[str, Any]], block_ts: int) -> None:
+        self._advance_holes(b_num)
+        self._finalize_block(b_num, logs, None, block_ts)
+        self.last_block_processed = b_num
+        self._blocks_flushed += 1
+        self._check_bad_events()
+        if self._blocks_flushed % 2000 == 0:
+            self.check_memory()
+
+    def _process_stream(self, merged) -> None:
+        cur_b: Optional[int] = None
+        logs: List[Dict[str, Any]] = []
+        seen: Set[Tuple] = set()
+        cur_hash: Optional[str] = None
+        cur_ts = 0
+        for b_num, log_idx, log in merged:
+            if b_num != cur_b:
+                if cur_b is not None:
+                    self._flush_block(cur_b, logs, cur_ts)
+                cur_b, logs, seen, cur_hash, cur_ts = b_num, [], set(), None, 0
+            tx = log.get("transactionHash") or ""
+            bh_raw = log.get("blockHash")
+            bh = bh_raw.lower() if isinstance(bh_raw, str) and bh_raw else None
+            key = (bh or b_num, log_idx, tx, str(log.get("address", "")).lower())
+            if key in seen:
+                self.duplicate_logs_ignored += 1
+                continue
+            seen.add(key)
+            if bh is not None:
+                if cur_hash is None:
+                    cur_hash = bh
+                elif cur_hash != bh:
+                    self.conflicting_blockhash_logs += 1
+                    self._check_bad_events()
+                    continue
+            if cur_ts <= 0 and log.get("blockTimestamp") is not None:
+                try:
+                    ts_raw = log["blockTimestamp"]
+                    ts_v = int(ts_raw, 16) if isinstance(ts_raw, str) else int(ts_raw)
+                    if ts_v > 0:
+                        cur_ts = ts_v
+                except Exception:
+                    pass
+            logs.append(log)
+        if cur_b is not None:
+            self._flush_block(cur_b, logs, cur_ts)
 
     def _on_gap(self, last_covered: int, next_covered: int) -> None:
         gap_blocks = next_covered - last_covered - 1
@@ -1421,7 +1717,7 @@ class RemoteCensusScanner:
             ts = self.block_time_index.block_to_ts(b_num)
             if ts is not None:
                 return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), "anchors"
-        return None, "received_utc"
+        return None, "unknown"
 
     def _attribute_transition(
         self,
@@ -1473,7 +1769,6 @@ class RemoteCensusScanner:
         ep["right_censored"] = False
         ep["close_block"] = b_num
         ep["close_tx"] = close_tx
-        ep["close_utc"] = utc or ""
         touched = tx_pools.get(close_tx, set())
         ep["touched_pools_in_tx"] = len(touched) if touched else 1
         ep["is_arbitrage_close"] = bool(ep["touched_pools_in_tx"] >= 2)
@@ -1566,10 +1861,10 @@ class RemoteCensusScanner:
             self._ep_writer.write((json.dumps(ep, ensure_ascii=False) + "\n").encode("utf-8"))
 
         # Accumulate
-        st = self._segstat(segment)
+        # Left-censored episodes (a leg's first observation / first block after a coverage gap) have an unknown true
+        # opening: they are counted in a separate accumulator and never enter n, the +3 denominator, durations or profit.
+        st = self._segstat(segment, left=bool(ep.get("left_censored")))
         st["n"] += 1
-        if ep.get("left_censored"):
-            st["left_censored"] += 1
         if censored:
             st["censored"] += 1
             if ep.get("right_censored"):
@@ -1611,7 +1906,7 @@ class RemoteCensusScanner:
 
         if is_rawgap:
             st["rawgap_underlying"][underlying] += 1
-        st["time_sources"][ep.get("open_time_source", "received_utc")] += 1
+        st["time_sources"][ep.get("open_time_source", "unknown")] += 1
         if any(
             normalize_token_addr(t) not in self._tax_known
             and normalize_token_addr(t) not in (MAINSTREAM_WETH, MAINSTREAM_USDG, MAINSTREAM_USDC)
@@ -1864,7 +2159,6 @@ class RemoteCensusScanner:
             "factory_b": meta_exp.get("factory", ""),
             "is_v4": bool(meta_cheap.get("is_v4") or meta_exp.get("is_v4")),
             "open_block": b_num,
-            "open_utc": block_r_utc or "",
             "open_tx": open_tx,
             "left_censored": left_censored,
             "gap_bps": round(gap, 2),
@@ -1957,7 +2251,6 @@ class RemoteCensusScanner:
                         "pool_b": p_vw,
                         "pool_c": p_wu,
                         "open_block": b_num,
-                        "open_utc": block_r_utc or "",
                         "open_tx": tri_open_tx,
                         "left_censored": any(self.pool_first_obs.get(p) == b_num for p in legs),
                         "gap_bps": round((excess + tri_hurdle), 2),
@@ -1985,58 +2278,75 @@ class RemoteCensusScanner:
                 self._close_episode(ep_key, b_num, close_tx, block_r_utc, tx_pools, tx_logs)
 
     # ------------------------------------------------------------------ main loop
+    def _prepare_coverage(self) -> None:
+        """Pre-scan (or load) the segment index, select segments by block range, compute coverage and holes."""
+        files = self._discover_files()
+        index_path = self.index_file if self.index_file is not None else self.out_dir / "index.json"
+        entries, self.index_stats = build_or_load_index(self.raw_root, files, index_path)
+        self.index_stats["files_total"] = len(files)
+        self.index_path = index_path
+        lo = self.start_block if self.start_block is not None else -1
+        hi = self.end_block if self.end_block is not None else (1 << 62)
+        self.selected_entries = []
+        for rel in sorted(entries):
+            e = dict(entries[rel])
+            e["rel"] = rel
+            if any(a <= hi and b >= lo for a, b in e["intervals"]):
+                self.selected_entries.append(e)
+        self.coverage_stats, self.holes, self.cov_first, self.cov_last = compute_coverage_stats(
+            self.selected_entries, self.start_block, self.end_block
+        )
+        self.coverage_stats["index"] = dict(self.index_stats)
+        self.coverage_stats["segments_total_in_index"] = len(entries)
+        self.coverage_stats["utc_conversion"] = self.utc_conversion
+        utcs = [(e["first_utc"], e["last_utc"]) for e in self.selected_entries if e.get("first_utc")]
+        self.min_observed_utc = min((u[0] for u in utcs), default=None)
+        self.max_observed_utc = max((u[1] for u in utcs), default=None)
+        ic = Counter()
+        for e in self.selected_entries:
+            ic.update(e.get("counts", {}))
+        self.coverage_stats["scan_counts"] = {k: int(v) for k, v in ic.items()}
+        self.corrupt_records_count = int(ic.get("corrupt_records", 0))
+        self._index_logs_selected = int(ic.get("logs", 0))
+        self._check_bad_events()
+
     def run_census(self) -> Dict[str, Any]:
-        """Main execution loop streaming all raw segments and writing outputs."""
+        """Pre-scan index -> block-range selection -> k-way merge by (block, logIndex) -> episodes -> reports."""
         self.out_dir.mkdir(parents=True, exist_ok=True)
         episodes_file = self.out_dir / "episodes.jsonl.gz"
         summary_file = self.out_dir / "summary.json"
         report_file = self.out_dir / "REPORT_CN.md"
 
-        files = self._discover_segments()
-        print(f"[*] Discovered {len(files)} raw segment files.")
+        self._prepare_coverage()
+        print(f"[*] Index: {self.index_stats['files_total']} segment files "
+              f"({self.index_stats['scanned']} scanned, {self.index_stats['reused']} reused); "
+              f"{self.coverage_stats['segments_selected']} intersect the block range.")
+        with open(self.out_dir / "coverage.json", "w", encoding="utf-8") as f:
+            json.dump(self.coverage_stats, f, indent=2, ensure_ascii=False)
+        with open(self.out_dir / "COVERAGE_CN.md", "w", encoding="utf-8") as f:
+            f.write("\n".join(["# 块覆盖统计（--index-only 同款）", ""] + self._coverage_lines(self.coverage_stats)) + "\n")
+        if self.index_only:
+            print("\n".join(self._coverage_lines(self.coverage_stats)))
+            return {"coverage": self.coverage_stats}
+
+        lo = self.start_block if self.start_block is not None else -1
+        hi = self.end_block if self.end_block is not None else (1 << 62)
+        sources = []
+        for e in self.selected_entries:
+            if e["min_log_block"] is None or e["max_log_block"] < lo or e["min_log_block"] > hi:
+                continue
+            base = self.raw_root if self.raw_root.is_dir() else self.raw_root.parent
+            sources.append((e, base / e["rel"]))
 
         with gzip.open(episodes_file, "wb") as ep_writer:
             self._ep_writer = ep_writer
             try:
-                for s_path in files:
-                    self.total_segments_scanned += 1
-                    self.check_memory()
-                    with open_segment_text(s_path, "r", encoding="utf-8") as f:
-                        for line in f:
-                            if not line.strip() or "eth_getLogs" not in line:
-                                continue
-                            try:
-                                rec = json.loads(line)
-                            except Exception:
-                                self.corrupt_records_count += 1
-                                self._check_bad_events()
-                                continue
-                            if not isinstance(rec, dict):
-                                self.corrupt_records_count += 1
-                                self._check_bad_events()
-                                continue
-
-                            r_utc_str = rec.get("received_utc")
-                            r_utc_dt = parse_iso_utc(r_utc_str) if r_utc_str else None
-                            if r_utc_dt is not None:
-                                if self.start_utc_dt and r_utc_dt < self.start_utc_dt:
-                                    continue
-                                if self.end_utc_dt and r_utc_dt > self.end_utc_dt:
-                                    continue
-                                if not self.min_observed_utc or r_utc_str < self.min_observed_utc:
-                                    self.min_observed_utc = r_utc_str
-                                if not self.max_observed_utc or r_utc_str > self.max_observed_utc:
-                                    self.max_observed_utc = r_utc_str
-
-                            self._ingest_record(rec, r_utc_str)
-                            if self.total_records_processed % 2000 == 0:
-                                self.check_memory()
-
-                # Stream end: process everything still buffered, then right-censor what is still open
-                if self.max_seen_block is not None:
-                    self._finalize_through(self.max_seen_block)
-                    if self.final_through is not None:
-                        self._truncate_all(self.final_through, "eof")
+                self.check_memory()
+                self._hole_ptr = 0
+                self._process_stream(self._merged_logs(sources))
+                self._advance_holes(1 << 62)
+                if self.cov_last is not None:
+                    self._truncate_all(self.cov_last, "eof")
                 self._check_bad_events()
             finally:
                 self._ep_writer = None
@@ -2051,6 +2361,40 @@ class RemoteCensusScanner:
 
         print(f"[ok] Remote Census completed successfully. Reports written to {self.out_dir}")
         return summary_data
+
+    @staticmethod
+    def _coverage_lines(cov: Dict[str, Any]) -> List[str]:
+        """Report lines (Chinese) describing block-range coverage by getLogs request windows."""
+        eff = cov["effective_block_range"]
+        req = cov["requested_block_range"]
+        pct = f"{cov['covered_pct']:.2f}%" if cov["covered_pct"] is not None else "不可计算"
+        lines = [
+            f"- **目标块范围**：请求 `{req[0]}` – `{req[1]}`（None 表示不限），有效覆盖 `{eff[0]}` – `{eff[1]}`；"
+            f"目标 {cov['target_blocks']} 块，被 getLogs 请求区间覆盖 **{cov['covered_blocks']} 块（{pct}）**；"
+            f"范围头部未覆盖 {cov['leading_uncovered_blocks']} 块、尾部未覆盖 {cov['trailing_uncovered_blocks']} 块（头尾不算缺口，只表示数据没有伸到那里）。",
+            f"- **覆盖空洞**：{cov['holes_count']} 处（合计 {cov['holes_blocks_total']} 块），最大空洞 {cov['max_hole_blocks']} 块"
+            + ("；最大的几处 " + "、".join(f"[{a},{b}]({n}块)" for a, b, n in cov["holes_top"][:5]) if cov["holes_top"] else "")
+            + "。空洞处 episode 会被截尾（censored）。",
+        ]
+        bt = cov["by_run_type"]
+        if bt:
+            lines.append("- **按 run 类型的贡献**（相交 segment 数 / 覆盖块数 / 仅该类型覆盖的块数）：" + "；".join(
+                f"`{k}` {v['segments']} / {v['blocks_covered']} / {v['blocks_exclusive']}" for k, v in bt.items()
+            ) + (f"（other 的前缀：{cov['other_run_prefixes']}）" if cov["other_run_prefixes"] else "") + "。")
+        idx = cov.get("index", {})
+        lines.append(
+            f"- **索引**：{cov.get('segments_total_in_index', 0)} 个 segment 在索引中，相交 {cov['segments_selected']} 个；"
+            f"本次扫描 {idx.get('scanned', 0)} 个、复用缓存 {idx.get('reused', 0)} 个。"
+        )
+        conv = cov.get("utc_conversion")
+        if conv:
+            lines.append(
+                f"- **UTC → 块号换算**：{conv['method']}；锚点 {conv['anchors']} 个（块 {conv['anchor_blocks'][0]}–{conv['anchor_blocks'][1]}），"
+                f"留一法最大误差 {conv['loocv_max_error_seconds']} 秒（约 {conv['error_blocks_estimate']} 块，{conv['seconds_per_block']} 秒/块），拟合状态 {conv['fit_status']}；"
+                f"start `{conv.get('start_utc')}`→块 {conv.get('start_block')}，end `{conv.get('end_utc')}`→块 {conv.get('end_block')}。"
+                "received_utc 是采集/回补时间而非出块时间，不用于过滤。"
+            )
+        return lines
 
     # ------------------------------------------------------------------ summary
     def _observability(self, seg_name: str, exclusions: Dict[str, Any]) -> Tuple[bool, str]:
@@ -2104,12 +2448,16 @@ class RemoteCensusScanner:
 
     def _generate_summary(self) -> Dict[str, Any]:
         """Assembles structured summary dictionary."""
-        coverage_hours = 0.0
-        if self.min_observed_utc and self.max_observed_utc:
-            t_min = parse_iso_utc(self.min_observed_utc)
-            t_max = parse_iso_utc(self.max_observed_utc)
-            if t_min and t_max:
-                coverage_hours = max(0.001, (t_max - t_min).total_seconds() / 3600.0)
+        # Wall-clock hours of the covered blocks need block times (anchors); received_utc is not a block time.
+        coverage_hours: Optional[float] = None
+        hours_basis = "UNKNOWN (no block-time anchors covering the range)"
+        if self.block_time_index is not None and self.cov_first is not None and self.cov_last is not None:
+            t0 = self.block_time_index.block_to_ts(self.cov_first)
+            t1 = self.block_time_index.block_to_ts(self.cov_last)
+            if t0 is not None and t1 is not None and self.cov_last > self.cov_first and t1 > t0:
+                spb = (t1 - t0) / (self.cov_last - self.cov_first)
+                coverage_hours = max(0.001, self.coverage_stats["covered_blocks"] * spb / 3600.0)
+                hours_basis = f"covered blocks x {spb:.4f} s/block (block_time_anchors)"
 
         exclusions = self._build_exclusions()
         all_unc: Counter = Counter()
@@ -2122,10 +2470,13 @@ class RemoteCensusScanner:
         segments_summary: Dict[str, Any] = {}
         for seg_name in ALL_SEGMENTS:
             st = self._segstat(seg_name)
+            lst = self._segstat(seg_name, left=True)
             n = st["n"]
             observable, obs_note = self._observability(seg_name, exclusions)
             is_degen = bool(n < 20)
-            daily_freq = round((n / coverage_hours * 24.0), 2) if coverage_hours >= 24.0 else round(float(n), 2)
+            daily_freq = (
+                round((n / coverage_hours * 24.0), 2) if (coverage_hours is not None and coverage_hours >= 24.0) else round(float(n), 2)
+            )
             alive_den = st["alive_den"]
             alive_ratio = round(st["alive_true"] / alive_den * 100.0, 2) if alive_den > 0 else None
             closed = st["closed"]
@@ -2138,7 +2489,16 @@ class RemoteCensusScanner:
                 "censored_count": st["censored"],
                 "right_censored_count": st["right_censored"],
                 "gap_censored_count": st["gap_censored"],
-                "left_censored_count": st["left_censored"],
+                "left_censored_count": lst["n"],
+                "left_censored": {
+                    "episode_count": lst["n"],
+                    "closed_count": lst["closed"],
+                    "censored_count": lst["censored"],
+                    "alive_known_count": lst["alive_den"],
+                    "alive_at_plus_3_count": lst["alive_true"],
+                    "duration_p50_lower_bound": percentile_from_counter(lst["dur_all_lb"], 50),
+                    "duration_p90_lower_bound": percentile_from_counter(lst["dur_all_lb"], 90),
+                },
                 "is_degenerate": is_degen,
                 "is_hurdle_unknown": seg_name == RAWGAP_SEGMENT,
                 "daily_frequency": daily_freq,
@@ -2174,39 +2534,40 @@ class RemoteCensusScanner:
         total_priced_alive = sum(s["alive_priced_count"] for s in regular)
         total_profit = round(sum((s["total_net_profit_approx_usd"] or 0.0) for s in regular), 4) if total_priced_alive > 0 else None
 
-        covered_blocks = None
-        if self.span_start_block is not None and self.final_through is not None:
-            covered_blocks = max(0, self.final_through - self.span_start_block + 1 - self.gap_blocks_total)
-
         return {
             "schema_version": "remote-census/2.0",
             "run_window": {
-                "start_utc": self.min_observed_utc,
-                "end_utc": self.max_observed_utc,
-                "coverage_hours": round(coverage_hours, 2),
-                "is_full_day": coverage_hours >= 24.0,
-                "block_span": [self.span_start_block, self.final_through],
-                "covered_blocks": covered_blocks,
+                "requested_block_range": self.coverage_stats["requested_block_range"],
+                "effective_block_range": self.coverage_stats["effective_block_range"],
+                "covered_blocks": self.coverage_stats["covered_blocks"],
+                "covered_pct": self.coverage_stats["covered_pct"],
+                "coverage_hours": round(coverage_hours, 2) if coverage_hours is not None else None,
+                "coverage_hours_basis": hours_basis,
+                "is_full_day": bool(coverage_hours is not None and coverage_hours >= 24.0),
+                "capture_received_utc_range": [self.min_observed_utc, self.max_observed_utc],
+                "utc_conversion": self.utc_conversion,
                 "extrapolation_note": "净利合计为观测覆盖窗口内的近似值，禁止按 24h 线性外推",
             },
+            "coverage": self.coverage_stats,
             "integrity": {
                 "total_segments_scanned": self.total_segments_scanned,
-                "total_records_processed": self.total_records_processed,
                 "total_logs_processed": self.total_logs_processed,
+                "out_of_range_logs_skipped": self.out_of_range_logs_skipped,
                 "corrupt_logs_count": self.corrupt_logs_count,
                 "corrupt_records_count": self.corrupt_records_count,
                 "corrupt_logs_ratio_pct": round(
                     (self.corrupt_logs_count + self.corrupt_records_count) / max(1, self.total_logs_processed) * 100.0, 4
                 ),
                 "records_without_result": self.records_without_result,
-                "records_without_coverage": self.records_without_coverage,
-                "coverage_inferred_records": self.coverage_inferred_records,
-                "interval_mismatch_records": self.interval_mismatch_records,
                 "duplicate_logs_ignored": self.duplicate_logs_ignored,
                 "removed_logs_ignored": self.removed_logs_ignored,
-                "late_logs_dropped": self.late_logs_dropped,
                 "conflicting_blockhash_logs": self.conflicting_blockhash_logs,
-                "reorder_window_blocks": self.window,
+                "max_open_segments_used": self.max_active_sources,
+                "max_open_segments_limit": self.max_open_segments,
+                "buffered_unordered_segments": self.buffered_segments,
+                "buffered_unordered_logs": self.buffered_logs,
+                "coverage_inferred_records": self.coverage_stats["scan_counts"].get("coverage_inferred_records", 0),
+                "interval_mismatch_records": self.coverage_stats["scan_counts"].get("interval_mismatch_records", 0),
                 "data_gaps_count": len(self.data_gaps),
                 "gap_blocks_total": self.gap_blocks_total,
                 "data_gaps": self.data_gaps[:20],
@@ -2217,6 +2578,11 @@ class RemoteCensusScanner:
                 "total_censored": sum(s["censored_count"] for s in regular),
                 "total_right_censored": sum(s["right_censored_count"] for s in regular),
                 "total_left_censored": sum(s["left_censored_count"] for s in regular),
+                "left_censored_share_pct": (
+                    round(sum(s["left_censored_count"] for s in regular)
+                          / max(1, sum(s["left_censored_count"] for s in regular) + total_episodes) * 100.0, 2)
+                ),
+                "rawgap_left_censored": segments_summary[RAWGAP_SEGMENT]["left_censored_count"],
                 "rawgap_episodes": segments_summary[RAWGAP_SEGMENT]["episode_count"],
                 "duration_p50": global_p50,
                 "duration_p90": global_p90,
@@ -2247,7 +2613,7 @@ class RemoteCensusScanner:
         rawgap = segs[RAWGAP_SEGMENT]
 
         stock_src: Counter = Counter()
-        for sname in ("STOCK_TOKEN_MARKET_HOURS", "STOCK_TOKEN_OFF_HOURS"):
+        for sname in ("STOCK_TOKEN_MARKET_HOURS", "STOCK_TOKEN_OFF_HOURS", "STOCK_TOKEN_TIME_UNKNOWN"):
             stock_src.update(segs[sname]["open_time_source_counts"])
         if sum(stock_src.values()) == 0:
             stock_time_line = "- **STOCK 时段来源**：窗口内无股票代币 episode。"
@@ -2255,15 +2621,24 @@ class RemoteCensusScanner:
             stock_time_line = (
                 "- **STOCK 时段来源**：股票代币 episode 的开仓时间来源 "
                 + "、".join(f"{k} {v} 笔" for k, v in sorted(stock_src.items()))
-                + ("（含 received_utc 近似：回补采集时它是拉取时间而非出块时间，该部分市场/非市场时段划分不可靠）" if stock_src.get("received_utc") else "（均为出块时间）")
+                + ("（unknown 的无出块时间，单列为 STOCK_TOKEN_TIME_UNKNOWN，不按 received_utc 猜）" if stock_src.get("unknown") else "（均有出块时间）")
             )
+        no_anchor_stock_unreliable = bool(self.block_time_index is None and sum(stock_src.values()) > 0
+                                          and stock_src.get("block_timestamp", 0) < sum(stock_src.values()))
+        stock_warning = (
+            "- **【警告】STOCK 两段不可靠**：未提供 `--block-time-anchors` 且 log 的 blockTimestamp 缺失（真实 capture 为 0x0）时，无法得知开仓出块时间；"
+            f"本次 {stock_src.get('unknown', 0)} 个股票代币 episode 归入 `STOCK_TOKEN_TIME_UNKNOWN`，"
+            "`STOCK_TOKEN_MARKET_HOURS` / `STOCK_TOKEN_OFF_HOURS` 的划分不可靠或为空；请提供 block_time_anchors 后重跑。"
+            if no_anchor_stock_unreliable else ""
+        )
 
         lines: List[str] = [
             "# Robinhood Chain「偏远地区」机会持续性普查报告 (Remote Census)",
             "",
             "> **核心问题**：在主流池拼速度输给 +1 落块对手（0x2b83...）的前提下，哪类池子的价差能活得足够久（落块 +3 仍存活），让扣除 gas 后仍有净利？",
             "",
-            "## 0. 被排除 / 不可观测披露（先读这一节）",
+            "## 0. 覆盖、被排除 / 不可观测披露（先读这一节）",
+        ] + ([stock_warning] if stock_warning else []) + self._coverage_lines(summary_data["coverage"]) + [
             f"- **V2 池**：注册表 {ex['v2_pools_in_registry']} 个；观测到 Sync（价格可得）{ex['v2_pools_with_sync_observed']} 个；"
             f"只有 Swap 无 Sync 因价格不可得而排除 {ex['v2_pools_swap_only_excluded']} 个；窗口内无事件 {ex['v2_pools_unobserved']} 个。"
             "V2 Swap 成交均价不是池价，不用于价差。",
@@ -2277,7 +2652,7 @@ class RemoteCensusScanner:
             ),
             f"- **解析失败**：注册表条目解析失败 {ex['registry_parse_failures']} 个（另有未解析状态跳过 {ex['registry_unresolved_skipped']} 个）；"
             f"坏 log {ex['log_parse_failures']} 条、坏记录 {ex['record_parse_failures']} 条、"
-            f"迟到被丢 log {integ['late_logs_dropped']} 条、blockHash 冲突 log {integ['conflicting_blockhash_logs']} 条（任一达 10 条或占比 >0.1% 即中止）。",
+            f"blockHash 冲突 log {integ['conflicting_blockhash_logs']} 条（任一达 10 条或占比 >0.1% 即中止）。",
         ]
         unobservable = [s for s in segs.values() if not s["observable"]]
         if unobservable:
@@ -2290,22 +2665,28 @@ class RemoteCensusScanner:
         lines.extend([
             "",
             "## 1. 运行与数据完整性",
-            f"- **覆盖窗口**：`{rw['start_utc']}` 至 `{rw['end_utc']}`（按 received_utc，约 `{rw['coverage_hours']:.2f}` 小时；回补采集时 received_utc 是拉取时间而非出块时间）；"
-            f"块区间 `{rw['block_span'][0]}` – `{rw['block_span'][1]}`，已覆盖块数 `{rw['covered_blocks']}`",
-            f"- **扫描**：{integ['total_segments_scanned']} 个 segment 文件、{integ['total_records_processed']} 条 RPC 记录、{integ['total_logs_processed']} 条事件日志"
-            f"（重复 {integ['duplicate_logs_ignored']}、removed {integ['removed_logs_ignored']}、无 result {integ['records_without_result']}）",
+            f"- **时间跨度**：" + (
+                f"覆盖块折合约 `{rw['coverage_hours']:.2f}` 小时（{rw['coverage_hours_basis']}）"
+                if rw["coverage_hours"] is not None else f"无法折算（{rw['coverage_hours_basis']}），频次按“/窗口”计数，不做日均")
+            + f"；涉及 segment 的采集时间（received_utc，仅供参考，非块时间）`{rw['capture_received_utc_range'][0]}` – `{rw['capture_received_utc_range'][1]}`",
+            f"- **扫描**：本次打开 {integ['total_segments_scanned']} 个 segment（同时打开最多 {integ['max_open_segments_used']}/{integ['max_open_segments_limit']}，"
+            f"需缓冲排序的乱序 segment {integ['buffered_unordered_segments']} 个）、读取 {integ['total_logs_processed']} 条事件日志"
+            f"（范围外跳过 {integ['out_of_range_logs_skipped']}、重复 {integ['duplicate_logs_ignored']}、removed {integ['removed_logs_ignored']}、无 result 记录 {integ['records_without_result']}）",
             f"- **缺口判定**：只按 getLogs 请求覆盖区间 ([fromBlock,toBlock]) 的不连续处判缺口（块号稀疏不算缺口）；"
-            f"检测到 {integ['data_gaps_count']} 处缺口、合计 {integ['gap_blocks_total']} 块；"
+            f"处理中应用了 {integ['data_gaps_count']} 处缺口、合计 {integ['gap_blocks_total']} 块；"
             f"无请求区间而按返回 log 跨度推断覆盖的记录 {integ['coverage_inferred_records']} 条、区间与 log 不符 {integ['interval_mismatch_records']} 条",
-            f"- **截尾**：缺口/流末截尾 episode `{ov['total_censored']}` 笔（其中流末右截尾 `{ov['total_right_censored']}`），"
-            f"开仓即首次观测的左截尾 `{ov['total_left_censored']}` 笔；已观察存活到 open+3 的截尾记为“已知存活”，未决者不进 +3 分母",
+            f"- **截尾**：缺口/流末（右）截尾 episode `{ov['total_censored']}` 笔（其中流末右截尾 `{ov['total_right_censored']}`）；"
+            f"已观察存活到 open+3 的右截尾记为“已知存活”，未决者不进 +3 分母。",
+            f"- **左截尾（单列）**：开仓块即某条腿的首次观测（含每个覆盖空洞之后的第一块）的 episode，真实开仓时间未知，"
+            f"共 `{ov['total_left_censored']}` 笔（占全部 {ov['left_censored_share_pct']}%）；它们**不计入**样本数 n、+3 存活分母、持续块数、净利合计，"
+            "只在表格最后一列与 summary.json 的 `left_censored` 单列（同一长期价差在每个覆盖孤岛里会各出现一次左截尾，计入会抬高存活率和利润）。",
             f"- **外推约束**：**{rw['extrapolation_note']}**",
             stock_time_line,
             "",
             "## 2. 细分市场机会持续性汇总对比",
             "",
-            f"| 分段 (Segment) | 样本数 (n) | +3 已知分母 | 状态 | {freq_header} | 持续块数 (p50/p90，仅未截尾) | +3 块存活率 | +3 且净利>0 (已估价/已知存活) | 净利合计近似 ($) | 对手关闭占比 |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            f"| 分段 (Segment) | 样本数 (n) | +3 已知分母 | 状态 | {freq_header} | 持续块数 (p50/p90，仅未截尾) | +3 块存活率 | +3 且净利>0 (已估价/已知存活) | 净利合计近似 ($) | 对手关闭占比 | 左截尾(单列，不计入左侧各列) |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ])
 
         regular_segs = [s for s in segs.values() if s["segment_name"] != RAWGAP_SEGMENT and s["observable"]]
@@ -2333,13 +2714,20 @@ class RemoteCensusScanner:
                 profit_sum = f"${s['total_net_profit_approx_usd']:.4f}" if s["total_net_profit_approx_usd"] is not None else "-"
             closed = s["closed_count"]
             comp = f"{s['closer_distribution']['competitor'] / closed * 100.0:.1f}% ({s['closer_distribution']['competitor']}/{closed})" if closed > 0 else "-"
+            lc = s["left_censored"]
+            left = f"{lc['episode_count']}" + (f" (+3已知存活 {lc['alive_at_plus_3_count']}/{lc['alive_known_count']})" if lc["alive_known_count"] else "")
             return (f"| `{s['segment_name']}` | {n} | {s['alive_known_count']} | `{status}` | {freq} | {p50} / {p90} | "
-                    f"{alive} | {prof_n} | {profit_sum} | {comp} |")
+                    f"{alive} | {prof_n} | {profit_sum} | {comp} | {left} |")
+
+        def status_for(s: Dict[str, Any], default: str) -> str:
+            if s["segment_name"] in ("STOCK_TOKEN_MARKET_HOURS", "STOCK_TOKEN_OFF_HOURS") and no_anchor_stock_unreliable:
+                return "UNRELIABLE-NO-ANCHORS"
+            return default
 
         for s in ranked_valid:
-            lines.append(fmt_row(s, "NORMAL"))
+            lines.append(fmt_row(s, status_for(s, "NORMAL")))
         for s in sorted_degen:
-            lines.append(fmt_row(s, "DEGENERATE"))
+            lines.append(fmt_row(s, status_for(s, "DEGENERATE")))
         lines.append(fmt_row(rawgap, "RAWGAP-HURDLE-UNKNOWN"))
         for s in unobservable:
             lines.append(f"| `{s['segment_name']}` | - | - | `UNOBSERVABLE` | - | - | - | - | - | - |")
@@ -2386,11 +2774,12 @@ class RemoteCensusScanner:
                 if vs["hurdle_unreliable_count"] > 0:
                     flags.append(f"{vs['hurdle_unreliable_count']} 笔 hurdle 不可信（动态费/Algebra/V4 hook 可能改费）")
                 if vs["left_censored_count"] > 0:
-                    flags.append(f"{vs['left_censored_count']} 笔为左截尾（开仓即首次观测）")
+                    lc = vs["left_censored"]
+                    flags.append(f"另有 {lc['episode_count']} 笔左截尾单列、未计入以上数字（其中 +3 已知存活 {lc['alive_at_plus_3_count']}/{lc['alive_known_count']}）")
                 src = vs["open_time_source_counts"]
                 if vs["segment_name"].startswith("STOCK_TOKEN") and src:
                     flags.append("开仓时间来源 " + "/".join(f"{k}:{v}" for k, v in sorted(src.items())) +
-                                 ("；含 received_utc 近似，时段划分不可靠" if src.get("received_utc") else ""))
+                                 ("；含无出块时间者" if src.get("unknown") else ""))
                 flag_txt = ("；注意：" + "；".join(flags)) if flags else ""
                 lines.append(
                     f"  * `{vs['segment_name']}`（n={vs['episode_count']}，未截尾 {vs['uncensored_count']}）：持续块数 p50={vs['duration_p50']}/p90={vs['duration_p90']}，"
@@ -2482,8 +2871,8 @@ class RemoteCensusScanner:
             "- 利润为零 RPC 近似：V2/V2 为含费闭式解；V3/V4/混合为不跨 tick 的恒定流动性模型（受 ±1% 深度限制）；TRIANGLE 仅为宽松上界；均不是报价。",
             "- 价格只来自池事件的块末状态；V2 无 Sync、动态费 V4 的 hurdle 见第 0 节；registry 的 V3 fork/Algebra/V4 hook 费率可能与实际不符（见各段 hurdle 不可信计数）。",
             "- 覆盖只按块区间计：假定每个 getLogs 请求都带完整的地址/topic 过滤；若不同 run 用不同过滤集，区间并集不等于全部事件被覆盖（params_summary 不记录过滤集）。",
-            "- 一个 getLogs 响应若被节点静默截断（无报错）无法识别；乱序迟到超过 reorder 窗口的 log 会计数并触发中止判据。",
-            "- STOCK 时段优先用 log 的 blockTimestamp、其次 block_time_anchors，最后才是 received_utc（后者在回补采集时不是出块时间）。",
+            "- 一个 getLogs 响应若被节点静默截断（无报错）无法识别；segment 内乱序会被缓冲排序并披露，已标有序的 segment 若回退则中止。",
+            "- STOCK 时段优先用 log 的 blockTimestamp、其次 block_time_anchors；都没有则单列 STOCK_TOKEN_TIME_UNKNOWN（received_utc 是采集/回补时间，不用于推断出块时间）。",
             "",
             "---",
             "*Report generated by tools/remote_census.py (Offline Zero-RPC)*",
@@ -2493,11 +2882,19 @@ class RemoteCensusScanner:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Robinhood Chain Remote Census (R20-RCENSUS fix2)")
+    parser = argparse.ArgumentParser(description="Robinhood Chain Remote Census (R20-RCENSUS fix3)")
     parser.add_argument("--raw-root", type=Path, required=True, help="Path to raw capture data directory or segment")
-    parser.add_argument("--start-utc", type=str, default=None, help="Filter start UTC timestamp (ISO 8601)")
-    parser.add_argument("--end-utc", type=str, default=None, help="Filter end UTC timestamp (ISO 8601)")
-    parser.add_argument("--registry-file", type=Path, required=True, help="Pool registry JSON file")
+    parser.add_argument("--start-block", type=int, default=None, help="First block of the target range (inclusive)")
+    parser.add_argument("--end-block", type=int, default=None, help="Last block of the target range (inclusive)")
+    parser.add_argument("--start-utc", type=str, default=None,
+                        help="BLOCK-time bound converted to a block number with --block-time-anchors (error reported); not received_utc")
+    parser.add_argument("--end-utc", type=str, default=None, help="see --start-utc")
+    parser.add_argument("--index-file", type=Path, default=None,
+                        help="segment index cache (default: <out-dir>/index.json); reused when size/mtime still match")
+    parser.add_argument("--index-only", action="store_true", help="only build the index and print/write coverage statistics")
+    parser.add_argument("--max-open-segments", type=int, default=64,
+                        help="max segments open together in the block merge (fail-closed above)")
+    parser.add_argument("--registry-file", type=Path, default=None, help="Pool registry JSON file (required unless --index-only)")
     parser.add_argument("--tax-cache-file", type=Path, default=None, help="Token tax cache JSON file (fail-closed if corrupt)")
     parser.add_argument("--stock-registry", type=Path, default=None, help="Stock token registry JSON file")
     parser.add_argument("--block-time-anchors", type=Path, default=None,
@@ -2506,13 +2903,13 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, required=True, help="Output directory for reports and jsonl")
     parser.add_argument("--max-rss-mb", type=float, default=None, help="Maximum allowed RSS in MB (fail-closed)")
     parser.add_argument("--gas-usd", type=float, default=0.003, help="Gas cost per arbitrage transaction in USD")
-    parser.add_argument("--reorder-window-blocks", type=int, default=1000,
-                        help="Lateness tolerated when merging overlapping runs (blocks); bounds buffer/dedup memory")
     parser.add_argument("--max-corrupt-logs", type=int, default=10, help="Abort when this many bad logs/records are seen")
     parser.add_argument("--rawgap-floor-bps", type=float, default=10.0,
                         help="Floor (bps, on top of trusted leg fees) for V4_DYNAMIC_FEE_RAWGAP episodes")
 
     args = parser.parse_args()
+    if args.registry_file is None and not args.index_only:
+        parser.error("--registry-file is required unless --index-only")
 
     anchors = args.block_time_anchors
     if anchors is None:
@@ -2530,7 +2927,11 @@ def main() -> None:
         competitors=args.competitor,
         max_rss_mb=args.max_rss_mb,
         gas_usd=args.gas_usd,
-        reorder_window_blocks=args.reorder_window_blocks,
+        start_block=args.start_block,
+        end_block=args.end_block,
+        index_file=args.index_file,
+        max_open_segments=args.max_open_segments,
+        index_only=args.index_only,
         max_corrupt_logs=args.max_corrupt_logs,
         rawgap_floor_bps=args.rawgap_floor_bps,
         block_time_anchors_file=anchors,

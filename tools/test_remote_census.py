@@ -555,11 +555,15 @@ def test_record_without_request_window_infers_coverage_from_log_span(tmp_path: P
     bad = rec(UTC, seed(90), lo=0, hi=10)
     sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [bad], name="mismatch")
     assert summ["integrity"]["interval_mismatch_records"] == 1
+    assert summ["coverage"]["effective_block_range"] == [90, 90]       # log span, NOT the untrusted [0,10] window
     # an empty response with no window carries no coverage information
     empty = rec(UTC, [])
     empty.pop("params_summary")
-    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [empty], name="emptynowin")
-    assert summ["integrity"]["records_without_coverage"] == 1
+    from tools.remote_census import scan_segment_index
+    seg = tmp_path / "empty_seg.jsonl"
+    seg.write_text(json.dumps(empty) + "\n")
+    ent = scan_segment_index(seg, "run_x")
+    assert ent["counts"]["records_without_coverage"] == 1 and ent["intervals"] == []
 
 
 def test_contiguous_windows_do_not_create_gap_but_adjacent_overlap_merges(tmp_path: Path):
@@ -579,9 +583,8 @@ def test_w27_overlapping_runs_merge_and_dedup(tmp_path: Path):
     run_a[0]["payload_json"]["result"].append(shared)   # same log also present in A -> duplicate
     run_a[0]["payload_json"]["result"].sort(key=lambda lg: (int(lg["blockNumber"], 16), int(lg["logIndex"], 16)))
     sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"run_a": run_a, "run_b": run_b}, name="w27")
-    assert summ["integrity"]["late_logs_dropped"] == 0
     assert summ["integrity"]["duplicate_logs_ignored"] >= 1
-    assert summ["integrity"]["data_gaps_count"] == 0
+    assert summ["integrity"]["max_open_segments_used"] == 2 and summ["integrity"]["data_gaps_count"] == 0
     e = [x for x in eps if x["open_block"] == 180]
     assert len(e) == 1 and e[0]["close_block"] == 200 and e[0]["close_tx"] == "0xa200"   # PA(A) closes B's spread
 
@@ -602,29 +605,218 @@ def test_backwards_blocks_inside_one_response_fail_closed(tmp_path: Path):
         run_census_test(tmp_path, POOLS_AB, [r], name="back")
 
 
-def test_late_log_beyond_reorder_window_is_counted_and_fails_closed(tmp_path: Path):
-    run_a = [rec(UTC, seed(100) + [v3_log(PA, 400, "0xa400", sq(1.0))], lo=100, hi=400)]
-    run_b = [rec(UTC, [v3_log(PB, 110, "0xb110", sq(1.02))], lo=100, hi=150)]   # arrives after the window passed block 110
-    with pytest.raises(RuntimeError, match="late"):
-        run_census_test(tmp_path, POOLS_AB, {"run_a": run_a, "run_b": run_b}, name="late", reorder_window_blocks=50)
-    # a late DUPLICATE is harmless
-    run_a2 = [rec(UTC, seed(100) + [v3_log(PA, 160, "0xa160", sq(1.0))], lo=100, hi=200)]   # block 100 processed, its dedup bucket retained
-    run_b2 = [rec(UTC, [seed(100)[0]], lo=100, hi=150)]
-    sc, summ, _, _ = run_census_test(tmp_path, POOLS_AB, {"run_a": run_a2, "run_b": run_b2}, name="late_dup", reorder_window_blocks=50)
-    assert summ["integrity"]["late_logs_dropped"] == 0 and summ["integrity"]["duplicate_logs_ignored"] >= 1
+def _write_runs(tmp_path: Path, name: str, runs: Dict[str, List[Dict[str, Any]]], pools: Dict[str, Any] = POOLS_AB) -> Tuple[Path, Path]:
+    root = tmp_path / ("raw_" + name)
+    for run_name, recs in runs.items():
+        d = root / run_name
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / "segment_000000.jsonl", "w") as f:
+            for r in recs:
+                f.write(json.dumps(r) + "\n")
+    regp = tmp_path / ("reg_" + name + ".json")
+    regp.write_text(json.dumps({"pools": pools}))
+    return root, regp
 
 
-def test_segments_ordered_by_first_block(tmp_path: Path):
-    """W10: discovery orders by first block, not by run directory name."""
-    root = tmp_path / "w10_tree"
-    for name, blk in [("run_a_late", 500), ("run_b_early", 10)]:
-        d = root / name
-        d.mkdir(parents=True)
-        (d / "segment_000000.jsonl").write_text(json.dumps(rec(UTC, [v3_log(PA, blk, f"0x{name}", sq(1.0))])) + "\n")
-    regp = tmp_path / "reg.json"
-    regp.write_text(json.dumps({"pools": POOLS_AB}))
-    sc = RemoteCensusScanner(regp, root, tmp_path / "out")
-    assert [p.parent.name for p in sc._discover_segments()] == ["run_b_early", "run_a_late"]
+def test_real_world_shape_gapfill_old_blocks_with_new_received_utc_and_reversed_dir_names(tmp_path: Path):
+    """received_utc != block time: a gapfill captured TODAY holds OLD blocks, an overnight run captured days ago holds
+    NEW blocks, and directory order is the opposite of block order.  The merge is by block, not by capture order."""
+    # old blocks 100..200 (gapfill, captured 2026-10-02): seed + spread opens at 150
+    gap = [rec("2026-10-02T16:00:00Z", seed(100) + [v3_log(PB, 150, "0xgf_open", sq(1.02))], lo=100, hi=200)]
+    # blocks 201..400 (overnight, captured 2026-09-24 = earlier than the gapfill): PA catches up at 300
+    night = [rec("2026-09-24T00:00:00Z", [v3_log(PA, 300, "0xon_close", sq(1.02), sender=COMP, recip=COMP)], lo=201, hi=400)]
+    tail = [rec("2026-09-30T00:00:00Z", [v3_log(PA, 420, "0xz", sq(1.02))], lo=401, hi=450)]       # newest blocks, alphabetically FIRST run
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"audit8-x": tail, "overnight-w0001": night, "gapfill-0001": gap}, name="realshape")
+    assert [(e["open_block"], e["close_block"], e["duration_blocks"], e["censored"]) for e in eps] == [(150, 300, 150, False)]
+    assert eps[0]["close_tx"] == "0xon_close" and eps[0]["is_competitor_close"] is True
+    assert summ["integrity"]["data_gaps_count"] == 0                      # windows 100-200 / 201-400 are adjacent
+    bt = summ["coverage"]["by_run_type"]
+    assert bt["gapfill"]["blocks_covered"] == 101 and bt["overnight"]["blocks_covered"] == 200 and bt["other"]["blocks_covered"] == 50
+    assert bt["gapfill"]["blocks_exclusive"] == 101 and bt["overnight"]["blocks_exclusive"] == 200
+    assert "gapfill" in rep and "overnight" in rep and "按 run 类型的贡献" in rep
+
+
+def test_crossing_run_intervals_merge_in_block_order(tmp_path: Path):
+    """Three runs whose block ranges cross each other; the result equals a single run holding all the logs."""
+    logs = seed(100) + [v3_log(PB, 120, "0xo1", sq(1.02)), v3_log(PA, 140, "0xc1", sq(1.02)),
+                        v3_log(PA, 160, "0xo2", sq(1.0)), v3_log(PB, 180, "0xc2", sq(1.0)), v3_log(PB, 190, "0xo3", sq(1.03))]
+    single = [rec(UTC, logs, lo=100, hi=200)]
+    r1 = [rec("2026-09-30T00:00:00Z", [lg for lg in logs if int(lg["blockNumber"], 16) <= 140], lo=100, hi=150)]
+    r2 = [rec("2026-09-25T00:00:00Z", [lg for lg in logs if 130 <= int(lg["blockNumber"], 16) <= 180], lo=130, hi=185)]
+    r3 = [rec("2026-10-02T00:00:00Z", [lg for lg in logs if int(lg["blockNumber"], 16) >= 170], lo=170, hi=200)]
+    _, s_one, e_one, _ = run_census_test(tmp_path, POOLS_AB, single, name="cross_one")
+    sc, s_x, e_x, _ = run_census_test(tmp_path, POOLS_AB, {"r_z": r1, "r_a": r2, "r_m": r3}, name="cross_three")
+    key = lambda e: (e["open_block"], e["close_block"], e["close_tx"], e["open_tx"], e["censored"])  # noqa: E731
+    assert [key(e) for e in e_x] == [key(e) for e in e_one] and len(e_one) == 3
+    assert s_x["integrity"]["data_gaps_count"] == 0 and s_x["integrity"]["duplicate_logs_ignored"] > 0
+    assert s_x["integrity"]["max_open_segments_used"] >= 2
+
+
+def test_block_range_selects_segments_and_filters_logs(tmp_path: Path):
+    old = [rec(UTC, seed(100) + [v3_log(PB, 150, "0xold", sq(1.02))], lo=100, hi=200)]       # outside the target range
+    mid = [rec(UTC, seed(1000) + [v3_log(PB, 1010, "0xo", sq(1.02)), v3_log(PA, 1030, "0xc", sq(1.02)),
+                                  v3_log(PA, 1900, "0xafter", sq(1.0))], lo=1000, hi=2000)]
+    root, regp = _write_runs(tmp_path, "brange", {"run_old": old, "run_mid": mid})
+    sc = RemoteCensusScanner(regp, root, tmp_path / "out_brange", start_block=1005, end_block=1500)
+    summ = sc.run_census()
+    assert summ["coverage"]["segments_selected"] == 1 and summ["coverage"]["segments_total_in_index"] == 2
+    assert summ["coverage"]["effective_block_range"] == [1005, 1500] and summ["coverage"]["covered_pct"] == 100.0
+    assert summ["integrity"]["total_segments_scanned"] == 1
+    assert summ["integrity"]["out_of_range_logs_skipped"] == 3        # seed x2 (block 1000) + block 1900
+    eps = [json.loads(l) for l in gzip.open(tmp_path / "out_brange" / "episodes.jsonl.gz", "rt")]
+    # the seed at block 1000 is outside the range: PB's opening log (1010) is the first observation of PB -> left-censored
+    assert len(eps) == 0 or eps[0]["left_censored"] is True
+    sc2 = RemoteCensusScanner(regp, root, tmp_path / "out_brange2", start_block=1000, end_block=1500)
+    s2 = sc2.run_census()
+    e2 = [json.loads(l) for l in gzip.open(tmp_path / "out_brange2" / "episodes.jsonl.gz", "rt")]
+    assert len(e2) == 1 and e2[0]["left_censored"] is False and (e2[0]["open_block"], e2[0]["close_block"]) == (1010, 1030)
+    # boundaries are inclusive
+    sc3 = RemoteCensusScanner(regp, root, tmp_path / "out_brange3", start_block=1000, end_block=1010)
+    s3 = sc3.run_census()
+    e3 = [json.loads(l) for l in gzip.open(tmp_path / "out_brange3" / "episodes.jsonl.gz", "rt")]
+    assert len(e3) == 1 and e3[0]["censored"] is True and e3[0]["observed_until_block"] == 1010
+    # a range that touches nothing
+    sc4 = RemoteCensusScanner(regp, root, tmp_path / "out_brange4", start_block=5000, end_block=6000)
+    s4 = sc4.run_census()
+    assert s4["coverage"]["covered_blocks"] == 0 and s4["overall_stats"]["total_episodes"] == 0
+
+
+def test_utc_bounds_convert_to_blocks_with_anchors_and_never_use_received_utc(tmp_path: Path):
+    t0 = int(datetime(2026, 10, 2, 0, 0, tzinfo=timezone.utc).timestamp())
+    anchors = tmp_path / "anchors.json"
+    # 0.1 s/block: block 1000 at t0, block 2000 at t0+100
+    anchors.write_text(json.dumps({"anchors": [[1000 + 100 * i, t0 + 10 * i] for i in range(11)]}))
+    mid = [rec("2026-01-01T00:00:00Z", seed(1000) + [v3_log(PB, 1100, "0xo", sq(1.02)), v3_log(PA, 1300, "0xc", sq(1.02))], lo=1000, hi=2000)]
+    root, regp = _write_runs(tmp_path, "utc", {"run_mid": mid})
+    sc = RemoteCensusScanner(regp, root, tmp_path / "out_utc", start_utc="2026-10-02T00:00:05Z", end_utc="2026-10-02T00:01:00Z",
+                             block_time_anchors_file=anchors)
+    assert (sc.start_block, sc.end_block) == (1050, 1600)
+    summ = sc.run_census()
+    conv = summ["run_window"]["utc_conversion"]
+    assert conv["start_block"] == 1050 and conv["end_block"] == 1600 and conv["anchors"] == 11
+    assert conv["loocv_max_error_seconds"] is not None and conv["seconds_per_block"] == 0.1
+    rep = (tmp_path / "out_utc" / "REPORT_CN.md").read_text()
+    assert "UTC → 块号换算" in rep and "留一法最大误差" in rep and "不用于过滤" in rep
+    # received_utc (2026-01-01) is irrelevant: the segment is selected by block range
+    assert summ["coverage"]["segments_selected"] == 1
+    # without anchors a UTC bound is refused (fail-closed), outside the anchors too
+    with pytest.raises(ValueError, match="block-time-anchors"):
+        RemoteCensusScanner(regp, root, tmp_path / "o2", start_utc="2026-10-02T00:00:05Z")
+    with pytest.raises(ValueError, match="outside the block-time anchor range"):
+        RemoteCensusScanner(regp, root, tmp_path / "o3", start_utc="2026-10-05T00:00:00Z", block_time_anchors_file=anchors)
+    with pytest.raises(ValueError, match="either a UTC bound or a block bound"):
+        RemoteCensusScanner(regp, root, tmp_path / "o4", start_utc="2026-10-02T00:00:05Z", start_block=5, block_time_anchors_file=anchors)
+
+
+def test_index_is_cached_reused_and_rescans_changed_segments(tmp_path: Path):
+    recs = [rec(UTC, seed(100) + [v3_log(PB, 110, "0xo", sq(1.02)), v3_log(PA, 130, "0xc", sq(1.02))], lo=100, hi=200)]
+    root, regp = _write_runs(tmp_path, "idx", {"run_a": recs, "run_b": [rec(UTC, [v3_log(PA, 500, "0xz", sq(1.0))], lo=400, hi=600)]})
+    idx = tmp_path / "my_index.json"
+    s1 = RemoteCensusScanner(regp, root, tmp_path / "o1", index_file=idx).run_census()
+    assert idx.exists() and s1["coverage"]["index"] == {"reused": 0, "scanned": 2, "files_total": 2}
+    s2 = RemoteCensusScanner(regp, root, tmp_path / "o2", index_file=idx).run_census()
+    assert s2["coverage"]["index"] == {"reused": 2, "scanned": 0, "files_total": 2}
+    assert s2["segments"]["MAINSTREAM"]["episode_count"] == s1["segments"]["MAINSTREAM"]["episode_count"] == 1
+    # default location is <out-dir>/index.json and is reused too
+    RemoteCensusScanner(regp, root, tmp_path / "o3").run_census()
+    s4 = RemoteCensusScanner(regp, root, tmp_path / "o3").run_census()
+    assert (tmp_path / "o3" / "index.json").exists() and s4["coverage"]["index"]["scanned"] == 0
+    # a changed segment (size differs) is rescanned, the other one reused
+    seg = root / "run_b" / "segment_000000.jsonl"
+    seg.write_text(json.dumps(rec(UTC, [v3_log(PA, 500, "0xz", sq(1.0)), v3_log(PB, 520, "0xy", sq(1.0))], lo=400, hi=700)) + "\n")
+    s5 = RemoteCensusScanner(regp, root, tmp_path / "o5", index_file=idx).run_census()
+    assert s5["coverage"]["index"] == {"reused": 1, "scanned": 1, "files_total": 2}
+    assert s5["coverage"]["effective_block_range"][1] == 700
+    # a corrupt index file is refused, not ignored
+    idx.write_text("{broken")
+    with pytest.raises(ValueError, match="index file unreadable"):
+        RemoteCensusScanner(regp, root, tmp_path / "o6", index_file=idx).run_census()
+
+
+def test_coverage_statistics_holes_and_run_type_contribution(tmp_path: Path):
+    runs = {
+        "overnight-w0001": [rec(UTC, [], lo=100, hi=299), rec(UTC, [], lo=300, hi=399)],        # 100..399
+        "overnight-w0002": [rec(UTC, [], lo=350, hi=449)],                                      # 350..449 overlaps the first
+        "gapfill-0001": [rec(UTC, [v3_log(PA, 700, "0xg", sq(1.0))], lo=600, hi=799)],          # 600..799 (hole 450..599)
+        "smoke-test": [rec(UTC, [], lo=380, hi=389)],                                           # fully inside the overnight blocks
+    }
+    root, regp = _write_runs(tmp_path, "covstat", runs)
+    sc = RemoteCensusScanner(regp, root, tmp_path / "o", start_block=50, end_block=900, index_only=True)
+    out = sc.run_census()
+    cov = out["coverage"]
+    assert cov["covered_blocks"] == 350 + 200 and cov["target_blocks"] == 851
+    assert cov["covered_pct"] == round(550 / 851 * 100, 4)
+    assert cov["holes_count"] == 1 and cov["max_hole_blocks"] == 150 and cov["holes_top"][0] == [450, 599, 150]
+    assert cov["leading_uncovered_blocks"] == 50 and cov["trailing_uncovered_blocks"] == 101
+    bt = cov["by_run_type"]
+    assert bt["overnight"] == {"segments": 2, "blocks_covered": 350, "blocks_exclusive": 340}   # 10 blocks shared with "other"
+    assert bt["gapfill"] == {"segments": 1, "blocks_covered": 200, "blocks_exclusive": 200}
+    assert bt["other"] == {"segments": 1, "blocks_covered": 10, "blocks_exclusive": 0}
+    assert cov["other_run_prefixes"] == {"smoke": 1}
+    # --index-only: coverage artifacts only, no episodes
+    assert (tmp_path / "o" / "coverage.json").exists() and (tmp_path / "o" / "COVERAGE_CN.md").exists()
+    assert not (tmp_path / "o" / "episodes.jsonl.gz").exists() and not (tmp_path / "o" / "REPORT_CN.md").exists()
+    assert "最大空洞 150 块" in (tmp_path / "o" / "COVERAGE_CN.md").read_text()
+    # index-only needs no registry at all
+    RemoteCensusScanner(None, root, tmp_path / "o_noreg", index_only=True).run_census()
+    with pytest.raises(ValueError, match="registry_file is required"):
+        RemoteCensusScanner(None, root, tmp_path / "o_noreg2")
+
+
+def test_unordered_segment_is_buffered_sorted_and_counted(tmp_path: Path):
+    """A segment whose requests come in reverse block order is buffered/sorted (disclosed), result unchanged."""
+    first = rec(UTC, seed(90) + [v3_log(PB, 100, "0xo", sq(1.02))], lo=80, hi=120)
+    second = rec(UTC, [v3_log(PA, 140, "0xc", sq(1.02))], lo=121, hi=160)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [second, first], name="unord")      # reversed file order
+    assert summ["integrity"]["buffered_unordered_segments"] == 1 and summ["integrity"]["buffered_unordered_logs"] == 4
+    assert [(e["open_block"], e["close_block"]) for e in eps] == [(100, 140)]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [first, second], name="ord")
+    assert summ["integrity"]["buffered_unordered_segments"] == 0
+
+
+def test_stale_index_ordered_segment_that_regresses_fails_closed(tmp_path: Path):
+    from tools.remote_census import INDEX_SCHEMA
+    first = rec(UTC, seed(90) + [v3_log(PB, 100, "0xo", sq(1.02))], lo=80, hi=120)
+    second = rec(UTC, [v3_log(PA, 140, "0xc", sq(1.02))], lo=121, hi=160)
+    root, regp = _write_runs(tmp_path, "stale", {"run_a": [second, first]})
+    idx = tmp_path / "stale_index.json"
+    RemoteCensusScanner(regp, root, tmp_path / "o1", index_file=idx).run_census()
+    data = json.loads(idx.read_text())
+    assert [e["ordered"] for e in data["files"].values()] == [False]
+    for e in data["files"].values():
+        e["ordered"] = True                       # lie: claims the segment is ordered
+    idx.write_text(json.dumps(data))
+    with pytest.raises(RuntimeError, match="out of order"):
+        RemoteCensusScanner(regp, root, tmp_path / "o2", index_file=idx).run_census()
+    # an index whose coverage disagrees with the logs is refused as well (log inside a hole)
+    data["files"][next(iter(data["files"]))].update(ordered=False, intervals=[[80, 95], [105, 160]])
+    idx.write_text(json.dumps(data))
+    with pytest.raises(RuntimeError, match="inside coverage hole"):
+        RemoteCensusScanner(regp, root, tmp_path / "o3", index_file=idx).run_census()
+
+
+def test_max_open_segments_is_enforced_fail_closed(tmp_path: Path):
+    runs = {f"run_{i}": [rec(UTC, [v3_log(PA, 100 + i, f"0xa{i}", sq(1.0)), v3_log(PA, 200 + i, f"0xb{i}", sq(1.0))], lo=100, hi=300)]
+            for i in range(3)}
+    root, regp = _write_runs(tmp_path, "maxopen", runs)
+    with pytest.raises(RuntimeError, match="max-open-segments"):
+        RemoteCensusScanner(regp, root, tmp_path / "o1", max_open_segments=2).run_census()
+    summ = RemoteCensusScanner(regp, root, tmp_path / "o2", max_open_segments=3).run_census()
+    assert summ["integrity"]["max_open_segments_used"] == 3
+    # non-overlapping segments never hold more than one open file, however many there are
+    runs2 = {f"run_{i:02d}": [rec(UTC, [v3_log(PA, 1000 * i + 5, f"0xs{i}", sq(1.0))], lo=1000 * i, hi=1000 * i + 99)] for i in range(40)}
+    root2, regp2 = _write_runs(tmp_path, "maxopen2", runs2)
+    s2 = RemoteCensusScanner(regp2, root2, tmp_path / "o3", max_open_segments=1).run_census()
+    assert s2["integrity"]["max_open_segments_used"] == 1 and s2["integrity"]["total_segments_scanned"] == 40
+    assert s2["integrity"]["data_gaps_count"] == 39
+
+
+def test_merge_orders_equal_blocks_by_logindex_across_segments(tmp_path: Path):
+    """Two segments contribute logs to the SAME block; logIndex (not segment order) decides the replay order."""
+    a = [rec(UTC, seed(90) + [v3_log(PB, 100, "0xo", sq(1.02)), v3_log(PB, 101, "0xtx2", sq(1.0005), idx=1)], lo=80, hi=130)]
+    b = [rec(UTC, [v3_log(PB, 101, "0xtx1", sq(1.0), idx=0)], lo=101, hi=101)]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"run_a": a, "run_b": b}, name="eqblock")
+    assert len(eps) == 1 and eps[0]["close_block"] == 101 and eps[0]["close_tx"] == "0xtx1"
 
 
 def test_gz_and_plain_segments_both_readable(tmp_path: Path):
@@ -641,20 +833,6 @@ def test_gz_and_plain_segments_both_readable(tmp_path: Path):
     summ = RemoteCensusScanner(regp, root, tmp_path / "out_gz").run_census()
     assert summ["integrity"]["total_segments_scanned"] == 2
     assert summ["segments"]["MAINSTREAM"]["uncensored_count"] == 1
-
-
-def test_time_window_filter_boundaries(tmp_path: Path):
-    recs = [
-        rec("2026-09-23T11:59:59Z", seed(90), lo=80, hi=95),
-        rec("2026-09-23T12:00:00Z", [v3_log(PB, 100, "0xo", sq(1.02))], lo=96, hi=120),
-        rec("2026-09-23T12:30:00Z", [v3_log(PA, 130, "0xc", sq(1.02))], lo=121, hi=140),
-        rec("2026-09-23T12:30:01Z", [v3_log(PA, 150, "0xz", sq(1.0))], lo=141, hi=160),
-    ]
-    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, recs, name="tf", start_utc="2026-09-23T12:00:00Z", end_utc="2026-09-23T12:30:00Z")
-    assert summ["integrity"]["total_records_processed"] == 2          # inclusive on both bounds
-    assert summ["run_window"]["start_utc"] == "2026-09-23T12:00:00Z" and summ["run_window"]["end_utc"] == "2026-09-23T12:30:00Z"
-    # the seed record was filtered out, so the opening evaluation is the first observation of PB only
-    assert len(eps) == 0
 
 
 # ===========================================================================
@@ -806,12 +984,88 @@ def test_w3b_eof_with_short_observation_is_undecided_and_excluded(tmp_path: Path
     assert eps[0]["alive_at_plus_3"] is None
 
 
-def test_left_censored_flag_when_opening_block_is_first_observation(tmp_path: Path):
-    logs = [v3_log(PA, 100, "0xa", sq(1.0)), v3_log(PB, 100, "0xb", sq(1.02), idx=1)]   # both first seen at 100
-    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=90, hi=110)], name="left")
-    assert eps[0]["left_censored"] is True
-    assert summ["segments"]["MAINSTREAM"]["left_censored_count"] == 1
-    assert summ["overall_stats"]["total_left_censored"] == 1
+def test_left_censored_episodes_are_listed_separately_and_never_counted(tmp_path: Path):
+    """M-1: an episode whose opening block is a leg's first observation has an unknown true opening: it is written
+    out and counted in its own column, but is not part of n, the +3 denominator, durations or profit."""
+    logs = [v3_log(PA, 100, "0xa", sq(1.0)), v3_log(PB, 100, "0xb", sq(1.02), idx=1), v3_log(PA, 120, "0xc", sq(1.02))]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=90, hi=140)], name="left")
+    assert len(eps) == 1 and eps[0]["left_censored"] is True and eps[0]["segment"] == "MAINSTREAM"
+    s = summ["segments"]["MAINSTREAM"]
+    assert (s["episode_count"], s["uncensored_count"], s["alive_known_count"], s["alive_at_plus_3_count"]) == (0, 0, 0, 0)
+    assert s["duration_p50"] is None and s["total_net_profit_approx_usd"] is None and s["closed_count"] == 0
+    assert s["left_censored_count"] == 1 and s["left_censored"]["closed_count"] == 1 and s["left_censored"]["alive_at_plus_3_count"] == 1
+    assert summ["overall_stats"]["total_episodes"] == 0 and summ["overall_stats"]["total_left_censored"] == 1
+    assert summ["overall_stats"]["left_censored_share_pct"] == 100.0
+    assert "左截尾（单列）" in rep and "不计入" in rep and "| 1 (+3已知存活 1/1) |" in rep
+
+
+def test_w31_standing_spread_in_many_coverage_islands_is_not_counted_per_island(tmp_path: Path):
+    """The same standing spread re-observed in 30 coverage islands gives 30 left-censored episodes, zero counted."""
+    recs = []
+    for k in range(30):
+        b0 = 1000 + k * 500
+        recs.append(rec(UTC, [v3_log(PA, b0, f"0xa{k}", sq(1.0)), v3_log(PB, b0, f"0xb{k}", sq(1.02), idx=1)], lo=b0, hi=b0 + 20))
+        recs.append(rec(UTC, [v3_log(PA, b0 + 15, f"0xc{k}", sq(1.0))], lo=b0 + 21, hi=b0 + 40))
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, recs, name="w31")
+    s = summ["segments"]["MAINSTREAM"]
+    assert len(eps) == 30 and all(e["left_censored"] for e in eps)
+    assert s["episode_count"] == 0 and s["alive_known_count"] == 0 and s["alive_and_profitable_count"] == 0
+    assert s["left_censored_count"] == 30 and summ["integrity"]["data_gaps_count"] == 29
+
+
+def test_gap_forgets_first_observation_so_next_block_is_left_censored(tmp_path: Path):
+    """M07d: after a coverage hole both pools are first-observed again; a spread appearing there is left-censored."""
+    first = rec(UTC, seed(90), lo=80, hi=100)
+    second = rec(UTC, [v3_log(PA, 205, "0xa", sq(1.0)), v3_log(PB, 205, "0xb", sq(1.02), idx=1), v3_log(PA, 230, "0xc", sq(1.02))], lo=200, hi=260)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [first, second], name="gapleft")
+    assert summ["integrity"]["data_gaps_count"] == 1
+    assert len(eps) == 1 and eps[0]["open_block"] == 205 and eps[0]["left_censored"] is True
+    # same data without the hole: PA/PB were observed before -> NOT left-censored
+    one = rec(UTC, seed(90) + [v3_log(PA, 205, "0xa", sq(1.0)), v3_log(PB, 205, "0xb", sq(1.02), idx=1), v3_log(PA, 230, "0xc", sq(1.02))], lo=80, hi=260)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [one], name="nogapleft")
+    assert eps[0]["left_censored"] is False and summ["segments"]["MAINSTREAM"]["episode_count"] == 1
+
+
+def test_gaps_are_judged_on_the_union_of_all_runs_not_per_run(tmp_path: Path):
+    """C: run A has a hole (201-299) that run B covers (with no logs): no gap, the episode survives it."""
+    run_a = [rec(UTC, seed(100) + [v3_log(PB, 150, "0xo", sq(1.02))], lo=100, hi=200),
+             rec(UTC, [v3_log(PA, 350, "0xc", sq(1.02))], lo=300, hi=400)]
+    run_b = [rec("2026-01-01T00:00:00Z", [], lo=201, hi=299)]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"run_a": run_a, "run_b": run_b}, name="union")
+    assert summ["integrity"]["data_gaps_count"] == 0 and summ["coverage"]["holes_count"] == 0
+    assert len(eps) == 1 and (eps[0]["open_block"], eps[0]["close_block"], eps[0]["censored"]) == (150, 350, False)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"run_a": run_a}, name="union_missing")
+    assert summ["integrity"]["data_gaps_count"] == 1 and eps[0]["censored"] is True and eps[0]["observed_until_block"] == 200
+
+
+def test_estimate_direction_native_eth_v4_leg_equals_v3_leg(tmp_path: Path):
+    """N11 / W35: a V4 leg with native ETH as token0 (reversed vs the sorted pair) estimates exactly like the V3 leg."""
+    X = "0x" + "01" * 20
+    assert X < WETH_ADDR
+    p3a, p3b, p4 = "0x" + "c1" * 20, "0x" + "c2" * 20, "0x" + "42" * 32
+    meta3 = v3pool(X, WETH_ADDR)
+    meta4 = {"token0": "0x" + "00" * 20, "token1": X, "fee": 500, "hooks": "0x" + "00" * 20, "venue": "uniswap_v4", "is_v4": True, "status": "RESOLVED"}
+    L, p = 10**20, 1e-3                                      # pair price: WETH per X (raw)
+    st_a = {"liquidity": L, "sqrtPriceX96": sq(p)}
+    st_b = {"liquidity": L, "sqrtPriceX96": sq(p * 1.02)}
+    st_4 = {"liquidity": L, "sqrtPriceX96": sq(1 / (p * 1.02))}      # token1/token0 = X per ETH (inverse orientation)
+    ep = {"pool_a": p3a, "pool_b": p3b, "tokens": [X, WETH_ADDR]}
+    same = estimate_trade_and_profit(ep, {p3a: meta3, p3b: meta3}, {p3a: st_a, p3b: st_b}, 2600.0, 0.003, 100.0)
+    rev = estimate_trade_and_profit(dict(ep, pool_b=p4), {p3a: meta3, p4: meta4}, {p3a: st_a, p4: st_4}, 2600.0, 0.003, 100.0)
+    assert same[0] is not None and same == rev
+
+
+def test_overall_duration_percentiles_are_asserted_on_a_mixed_distribution(tmp_path: Path):
+    """N19: nine episodes lasting 5 blocks and one lasting 50: overall p50 = 5, p90 = 9.5 (linear interpolation)."""
+    logs = seed(50)
+    b = 100
+    for i, dur in enumerate([5] * 9 + [50]):
+        logs += [v3_log(PB, b, f"0xo{i}", sq(1.02)), v3_log(PB, b + dur, f"0xc{i}", sq(1.0))]
+        b += 100
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=40, hi=b + 50)], name="pctl")
+    s = summ["segments"]["MAINSTREAM"]
+    assert s["episode_count"] == 10 and s["duration_p50"] == 5.0 and math.isclose(s["duration_p90"], 9.5)
+    assert summ["overall_stats"]["duration_p50"] == 5.0 and math.isclose(summ["overall_stats"]["duration_p90"], 9.5)
 
 
 def test_w4_w6b_v2_swap_only_capture_is_excluded_and_disclosed(tmp_path: Path):
@@ -848,12 +1102,11 @@ def test_v2_sync_reserves_episode_with_state_open_estimate(tmp_path: Path):
     assert summ["segments"][e["segment"]]["observable"] is True
 
 
-def test_w8_all_buffers_bounded_by_block_window(tmp_path: Path):
+def test_w8_single_segment_stream_keeps_one_source_open_and_nothing_buffered(tmp_path: Path):
     logs = [v3_log(PA, 1000 + i, f"0xtx{i}", sq(1.0)) for i in range(600)]
-    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=1000, hi=1600)], name="w8", reorder_window_blocks=100)
-    assert len(sc.pending) == 0 and not sc.pending_heap
-    assert len(sc.dedup) <= 101        # retention = window behind the processed range
-    assert sc.active_episodes == {}
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=1000, hi=1600)], name="w8")
+    assert sc.max_active_sources == 1 and sc._blocks_flushed == 600 and sc.buffered_segments == 0
+    assert sc.active_episodes == {} and sc.last_block_processed == 1599
 
 
 def test_dedup_removed_and_conflicting_hash(tmp_path: Path):
@@ -891,14 +1144,29 @@ def test_corrupt_log_thresholds_apply_to_small_samples_too(tmp_path: Path):
     many["payload_json"]["result"] += [dict(bad) for _ in range(10)]
     with pytest.raises(RuntimeError, match="Bad data"):
         run_census_test(tmp_path, POOLS_AB, [many], name="bad_many")
-    # unparsable JSON record
+    # unparsable JSON record next to a good one (counted by the index pre-scan, applies to the selected segments)
     root = tmp_path / "raw_badjson" / "run_01"
     root.mkdir(parents=True)
-    (root / "segment_000000.jsonl").write_text('{"method": "eth_getLogs", broken\n')
+    (root / "segment_000000.jsonl").write_text(json.dumps(rec(UTC, seed(90), lo=80, hi=100)) + "\n" + '{"method": "eth_getLogs", broken\n')
     regp = tmp_path / "reg_badjson.json"
     regp.write_text(json.dumps({"pools": POOLS_AB}))
     with pytest.raises(RuntimeError, match="Bad data"):
         RemoteCensusScanner(regp, root.parent, tmp_path / "o_badjson").run_census()
+
+
+def test_blockhash_conflicts_are_judged_by_ratio_not_absolute_count(tmp_path: Path):
+    """B: the absolute limit (10) applies to parse failures only; 12 conflicting hashes among 20,000 logs pass."""
+    logs = [dict(v3_log(PA, 1000 + i, f"0xt{i}", sq(1.0)), blockHash="0x" + "11" * 32) for i in range(20000)]
+    for i in range(12):
+        logs.append(dict(v3_log(PA, 1000 + i, f"0xconf{i}", sq(1.0), idx=5), blockHash="0x" + "22" * 32))
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=1000, hi=21100)], name="conf_ratio")
+    assert summ["integrity"]["conflicting_blockhash_logs"] == 12
+    # ... but 12 parse failures abort at any ratio, and a high conflict ratio aborts too
+    many = [v3_log(PA, 1000 + i, f"0xu{i}", sq(1.0)) for i in range(20000)]
+    r = rec(UTC, many, lo=1000, hi=21100)
+    r["payload_json"]["result"] += [{"address": PA, "blockNumber": "0xZZ", "topics": [], "data": "0x"} for _ in range(10)]
+    with pytest.raises(RuntimeError, match="Bad data"):
+        run_census_test(tmp_path, POOLS_AB, [r], name="conf_abs")
 
 
 def test_memory_limit_is_enforced_fail_closed(tmp_path: Path):
@@ -1018,6 +1286,7 @@ def test_stock_hours_use_block_timestamp_then_anchors_then_received_utc(tmp_path
     # 1) blockTimestamp present: block time (14:30 UTC) wins although received_utc says 22:00
     _, s1, e1, rep1 = run_census_test(tmp_path, pools, [rec("2026-09-23T22:00:00Z", logs(wed_1430))], name="st1", stock_registry_file=stock)
     assert e1[0]["segment"] == "STOCK_TOKEN_MARKET_HOURS" and e1[0]["open_time_source"] == "block_timestamp"
+    assert s1["segments"]["STOCK_TOKEN_MARKET_HOURS"]["observable"] is True
     # 2) opposite
     _, s2, e2, _ = run_census_test(tmp_path, pools, [rec("2026-09-23T14:30:00Z", logs(wed_2200))], name="st2", stock_registry_file=stock)
     assert e2[0]["segment"] == "STOCK_TOKEN_OFF_HOURS" and e2[0]["open_time_source"] == "block_timestamp"
@@ -1028,12 +1297,14 @@ def test_stock_hours_use_block_timestamp_then_anchors_then_received_utc(tmp_path
     _, s3, e3, _ = run_census_test(tmp_path, pools, [rec("2026-09-23T22:00:00Z", logs(0, anchored=False))], name="st3",
                                    stock_registry_file=stock, block_time_anchors_file=anchors)
     assert e3[0]["segment"] == "STOCK_TOKEN_MARKET_HOURS" and e3[0]["open_time_source"] == "anchors"
-    # 4) neither: received_utc fallback, flagged in summary and report
-    _, s4, e4, rep4 = run_census_test(tmp_path, pools, [rec("2026-09-23T22:00:00Z", logs(0, anchored=False))], name="st4", stock_registry_file=stock)
-    assert e4[0]["segment"] == "STOCK_TOKEN_OFF_HOURS" and e4[0]["open_time_source"] == "received_utc"
-    assert s4["segments"]["STOCK_TOKEN_OFF_HOURS"]["open_time_source_counts"] == {"received_utc": 1}
-    assert "received_utc 1 笔" in rep4 and "不可靠" in rep4
-    assert "均为出块时间" in rep1 and "block_timestamp 1 笔" in rep1
+    # 4) neither: received_utc is NOT a block time -> STOCK_TOKEN_TIME_UNKNOWN, loudly flagged in the report
+    _, s4, e4, rep4 = run_census_test(tmp_path, pools, [rec("2026-09-23T14:30:00Z", logs(0, anchored=False))], name="st4", stock_registry_file=stock)
+    assert e4[0]["segment"] == "STOCK_TOKEN_TIME_UNKNOWN" and e4[0]["open_time_source"] == "unknown" and e4[0]["open_block_time"] is None
+    assert s4["segments"]["STOCK_TOKEN_TIME_UNKNOWN"]["open_time_source_counts"] == {"unknown": 1}
+    assert "【警告】STOCK 两段不可靠" in rep4 and "STOCK_TOKEN_TIME_UNKNOWN" in rep4
+    assert "block_timestamp 1 笔" in rep1 and "均有出块时间" in rep1 and "【警告】" not in rep1   # block timestamps present -> reliable
+    assert "【警告】" not in run_census_test(tmp_path, pools, [rec(UTC, logs(wed_1430))], name="st5", stock_registry_file=stock,
+                                          block_time_anchors_file=anchors)[3]
 
 
 def test_tax_token_and_tax_unknown_segments_end_to_end(tmp_path: Path):
@@ -1185,7 +1456,7 @@ def test_30000_blocks_memory_growth_through_run_census(tmp_path: Path):
     regp.write_text(json.dumps({"pools": POOLS_AB}))
     tracemalloc.start()
     try:
-        sc = _ProbeScanner(regp, root.parent, tmp_path / "out_rss", reorder_window_blocks=1000)
+        sc = _ProbeScanner(regp, root.parent, tmp_path / "out_rss")
         summ = sc.run_census()
         growth = sc.samples[29900] - sc.samples[5000]
     finally:
@@ -1193,7 +1464,7 @@ def test_30000_blocks_memory_growth_through_run_census(tmp_path: Path):
     print(f"\n[tracemalloc current] block 5000: {sc.samples[5000] / 1e6:.2f} MB, block 29900: {sc.samples[29900] / 1e6:.2f} MB, growth {growth / 1e6:.3f} MB")
     assert summ["segments"]["MAINSTREAM"]["episode_count"] >= 2900          # episodes really flowed through the engine
     assert summ["segments"]["MAINSTREAM"]["uncensored_count"] >= 2900
-    assert len(sc.dedup) <= 1002 and len(sc.pending) == 0
+    assert sc.max_active_sources == 1 and sc.buffered_segments == 0
     assert growth < 5 * 1024 * 1024
     assert get_current_rss_mb() > 0
 
@@ -1213,11 +1484,14 @@ def test_w13_unpriceable_episode_is_null_not_zero_in_summary_and_report(tmp_path
     assert "$0.0000" not in rep
 
 
-def test_w22_dedup_set_is_bounded_with_default_window_through_run_census(tmp_path: Path):
-    logs = [v3_log(PA, 1000 + i, f"0xtx{i}", sq(1.0)) for i in range(5000)]
-    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=1000, hi=6000)], name="w22")
-    assert summ["integrity"]["total_logs_processed"] == 5000
-    assert len(sc.dedup) <= 1001 and sum(len(v) for v in sc.dedup.values()) <= 1001   # NOT 5000
+def test_w22_duplicates_across_many_runs_use_per_block_dedup_only(tmp_path: Path):
+    """Three runs hold the same 2000 logs: 4000 duplicates dropped by the per-block set, results identical to one run."""
+    logs = [v3_log(PA, 1000 + i, f"0xtx{i}", sq(1.0)) for i in range(2000)]
+    runs = {f"run_{k}": [rec(UTC, list(logs), lo=1000, hi=3000)] for k in range(3)}
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, runs, name="w22")
+    assert summ["integrity"]["duplicate_logs_ignored"] == 4000 and summ["integrity"]["max_open_segments_used"] == 3
+    assert not hasattr(sc, "dedup") and not hasattr(sc, "seen_logs")
+    assert sc._blocks_flushed == 2000
 
 
 def test_dynamic_fee_forks_and_hooks_flag_hurdle_unreliable(tmp_path: Path):
@@ -1365,11 +1639,12 @@ def test_cli_main_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     regp.write_text(json.dumps({"pools": POOLS_AB}))
     out = tmp_path / "out_cli"
     monkeypatch.setattr(sys, "argv", ["remote_census.py", "--raw-root", str(raw.parent), "--registry-file", str(regp),
-                                      "--out-dir", str(out), "--reorder-window-blocks", "200", "--rawgap-floor-bps", "15",
+                                      "--out-dir", str(out), "--start-block", "80", "--end-block", "500", "--max-open-segments", "7", "--rawgap-floor-bps", "15",
                                       "--max-corrupt-logs", "5", "--competitor", COMP])
     remote_census.main()
     summ = json.loads((out / "summary.json").read_text())
-    assert summ["segments"]["MAINSTREAM"]["episode_count"] == 1 and summ["integrity"]["reorder_window_blocks"] == 200
+    assert summ["segments"]["MAINSTREAM"]["episode_count"] == 1 and summ["integrity"]["max_open_segments_limit"] == 7
+    assert summ["coverage"]["requested_block_range"] == [80, 500] and (out / "index.json").exists()
     assert (out / "REPORT_CN.md").read_text().startswith("# Robinhood Chain")
 
 
