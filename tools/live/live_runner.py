@@ -2737,10 +2737,16 @@ class LiveRunner:
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
         if getattr(self, "_trace", None) is not None:
+            try:
+                self._trace.flush(timeout=0.5)
+            except Exception:
+                pass
             s["latency_trace"] = {
                 "enabled": True,
                 "orders_traced": self._trace.orders_traced,
                 "write_errors": self._trace.write_errors,
+                "latency_trace_write_errors": self._trace.write_errors,
+                "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
                 "trace_file": str(self._trace.trace_file),
             }
         return s

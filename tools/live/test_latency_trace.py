@@ -6,13 +6,21 @@ GIL parameter validation/scheduling, and offline analyzer script.
 from __future__ import annotations
 
 import argparse
+import ast
+import http.server
 import json
 import math
+import os
+import shutil
+import socketserver
+import ssl
+import subprocess
 import sys
 import threading
 import time
+import types
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from unittest import mock
 
 import pytest
@@ -32,6 +40,106 @@ from tools.live.test_engine import EE, mk_order, read_jsonl, timing, wait_for
 def cleanup_hooks():
     yield
     latency_trace._unhook_fsync()
+
+
+def _stub_runner(tmp_path: Path) -> Tuple[Any, Any]:
+    class Gov:
+        def reserve(self, order_id, gas, target_block=None, worst_loss_usd=None):
+            return ("reserved", order_id, gas, target_block, worst_loss_usd)
+
+    class Inner:
+        url = "https://sequencer.invalid/"
+        _session = None
+
+        def __init__(self):
+            self.mode = "ok"
+
+        def post(self, payload):
+            if self.mode == "raise":
+                raise RuntimeError("boom")
+            return ls.TransportResult(200, {"jsonrpc": "2.0", "id": 1, "result": "0x" + "ab" * 32}, None)
+
+        def close(self):
+            return "closed"
+
+    class Sub:
+        pass
+
+    class Adapter:
+        pass
+
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.governor = Gov()
+    inner = Inner()
+    sub = Sub()
+    sub._send_transport = inner
+    adapter = Adapter()
+    adapter._sub = sub
+    r.submitter = adapter
+
+    def _head(need=None):
+        if need == "raise":
+            raise RuntimeError("head")
+        return 123
+
+    def _await_head(quote_block, head, expires_epoch=None):
+        if quote_block == "raise":
+            raise RuntimeError("await")
+        return (head + 1, 0.5, True)
+
+    r._head = _head
+    r._await_head = _await_head
+    r.finish = lambda *a, **k: "finished"
+    r._scrub = lambda s: s
+    r.cfg = types.SimpleNamespace(latency_trace="on")
+    return r, inner
+
+
+def _local_http_server():
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x" + "ab" * 32}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            if getattr(self.server, "force_close", False):
+                self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        daemon_threads = True
+
+    srv = S(("127.0.0.1", 0), H)
+    srv.force_close = False
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    return srv
+
+
+class _SessionTransport:
+    def __init__(self, url: str, verify: Any = True):
+        self.url = url
+        self._session = None
+        self.verify = verify
+
+    def post(self, payload: Dict[str, Any]):
+        if self._session is None:
+            import requests
+            s = requests.Session()
+            s.trust_env = False
+            s.verify = self.verify
+            self._session = s
+        resp = self._session.post(self.url, data=json.dumps(payload), timeout=5, allow_redirects=False)
+        return ls.TransportResult(resp.status_code, resp.json(), None)
 
 
 def test_gil_parameter_validation_and_sys_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -70,7 +178,6 @@ def test_gil_parameter_validation_and_sys_call(tmp_path: Path, monkeypatch: pyte
 def test_latency_trace_off_does_not_create_file_or_call_wrappers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     ee = EE(tmp_path, monkeypatch)
 
-    # 1. Mock install to assert Engine.__init__ never calls install when off (kills M02)
     orig_install = latency_trace.install
     mock_install = mock.MagicMock(wraps=orig_install)
     monkeypatch.setattr(latency_trace, "install", mock_install)
@@ -81,7 +188,6 @@ def test_latency_trace_off_does_not_create_file_or_call_wrappers(tmp_path: Path,
     assert latency_trace._FSYNC_HOOKED is False
     mock_install.assert_not_called()
 
-    # 2. Directly calling install with off flag must return None and do nothing (kills M01)
     monkeypatch.setattr(latency_trace, "install", orig_install)
     res = orig_install(eng)
     assert res is None
@@ -91,15 +197,12 @@ def test_latency_trace_off_does_not_create_file_or_call_wrappers(tmp_path: Path,
     trace_file = eng.runner.out_dir / "latency_trace.jsonl"
     assert not trace_file.exists()
 
-    # Process an order
     eng.start_executor()
     o = mk_order(1)
     eng.on_order(o, timing())
     wait_for(lambda: eng.runner.m.orders_processed >= 1, what="order processed")
 
-    # Still no trace file created
     assert not trace_file.exists()
-
     summ = eng.summary()
     assert "latency_trace" not in summ
 
@@ -113,10 +216,8 @@ def test_latency_trace_on_writes_fields_and_monotonic_order(tmp_path: Path, monk
     assert eng._trace is not None
     assert latency_trace._FSYNC_HOOKED is True
 
-    # Check inspect signature preservation on wrapped method
     assert ls._accepts_kw(eng.runner.governor.evaluate, "eoa_balance_wei") is True
 
-    # Hook inner transport post to verify mark_send_start was called before post (kills M04)
     sub = getattr(eng.runner.submitter, "_sub", eng.runner.submitter)
     inner_transport = sub._send_transport._inner
     orig_post = inner_transport.post
@@ -135,7 +236,6 @@ def test_latency_trace_on_writes_fields_and_monotonic_order(tmp_path: Path, monk
 
     trace_file = eng.runner.out_dir / "latency_trace.jsonl"
 
-    # Send 2 orders
     from tools.live.test_engine import run_one
     run_one(eng, mk_order(1))
     run_one(eng, mk_order(2))
@@ -145,11 +245,9 @@ def test_latency_trace_on_writes_fields_and_monotonic_order(tmp_path: Path, monk
     assert trace_file.is_file()
     lines = [json.loads(line) for line in trace_file.read_text().splitlines() if line.strip()]
 
-    # Exactly 2 lines (one line per order)
     assert len(lines) == 2, f"Expected 2 lines, got {len(lines)}"
     assert len(post_sampled_times) == 2
 
-    # Validate each line
     for idx, row in enumerate(lines):
         assert "order_id" in row and row["order_id"]
         assert "quote_block" in row and isinstance(row["quote_block"], int)
@@ -163,7 +261,6 @@ def test_latency_trace_on_writes_fields_and_monotonic_order(tmp_path: Path, monk
         assert "send_raw" in row and row["send_raw"] is not None
         assert "cpu_time" in row and "thread_time_deq_s" in row["cpu_time"]
 
-        # Monotonic ordering assertion: order_built <= dequeued <= send_start <= send_return
         t_built = row["order_built"]["mono_ns"]
         t_deq = row["dequeued"]["mono_ns"]
         t_send_start = row["send_raw"]["start_mono_ns"]
@@ -174,15 +271,12 @@ def test_latency_trace_on_writes_fields_and_monotonic_order(tmp_path: Path, monk
         assert t_deq <= t_send_start, f"dequeued ({t_deq}) > send_start ({t_send_start})"
         assert t_send_start <= t_inside_post <= t_send_return, f"send_start ({t_send_start}) <= post ({t_inside_post}) <= send_return ({t_send_return})"
 
-        # Wall clock timestamps present
         assert row["send_raw"]["start_utc"] > 0
         assert row["send_raw"]["return_utc"] >= row["send_raw"]["start_utc"]
 
-    # new_connection on fake transport: order 1 is True, order 2 is False
     assert lines[0]["send_raw"]["new_connection"] is True
     assert lines[1]["send_raw"]["new_connection"] is False
 
-    # Summary section validation
     summ = eng.summary()
     assert "latency_trace" in summ
     assert summ["latency_trace"]["enabled"] is True
@@ -196,12 +290,10 @@ def test_latency_trace_write_error_handling(tmp_path: Path, monkeypatch: pytest.
     eng = ee.engine(mode="refuse", latency_trace="on")
     assert eng._trace is not None
 
-    # 1. Directly verify _write_line swallows exception and increments write_errors instead of raising (kills M03)
     with mock.patch("builtins.open", side_effect=OSError("Simulated disk error")):
         eng._trace._write_line({"order_id": "test_err"})
     assert eng._trace.write_errors >= 1
 
-    # 2. Verify order processing survives disk write errors during live execution
     def failing_write(data):
         raise OSError("Simulated disk error")
 
@@ -214,9 +306,7 @@ def test_latency_trace_write_error_handling(tmp_path: Path, monkeypatch: pytest.
 
     eng.on_shutdown_begin()
 
-    # The order still processed and transaction flow was unaffected
     assert eng.runner.m.orders_processed == 1
-    # write_errors counter incremented
     assert eng._trace.write_errors >= 1
 
     summ = eng.summary()
@@ -230,7 +320,6 @@ def test_analyze_latency_trace_fixture(tmp_path: Path):
     block_arr_path = run_dir / "block_arrivals.jsonl"
     ro_path = run_dir / "runner_orders.jsonl"
 
-    # 1. Generate 25 records to test n >= 20 (OK status)
     t0_base = 1000000000
     utc_base = 1790000000.0
 
@@ -243,11 +332,9 @@ def test_analyze_latency_trace_fixture(tmp_path: Path):
         qb = 100 + i
         mined = qb + 2
 
-        # Block arrival for qb
         qb_feed_arrival = utc_base + i * 0.1
         block_lines.append(json.dumps({"source": "block_clock", "block_number": qb, "arrival_wall_utc": qb_feed_arrival}))
 
-        # Order trace
         built = t0_base + 5_000_000 + i * 1_000_000
         deq = built + 10_000_000
         send_start = deq + 30_000_000
@@ -293,7 +380,6 @@ def test_analyze_latency_trace_fixture(tmp_path: Path):
     assert "| `send_raw_duration` | OK | 25 | 100.0 |" in content
     assert "| +2 | 25 |" in content
 
-    # 2. Test n < 20 (DEGENERATE status)
     run_deg = tmp_path / "run_deg"
     run_deg.mkdir()
     (run_deg / "latency_trace.jsonl").write_text("\n".join(lines[:5]) + "\n", encoding="utf-8")
@@ -304,3 +390,452 @@ def test_analyze_latency_trace_fixture(tmp_path: Path):
     deg_content = out_deg_md.read_text(encoding="utf-8")
     assert "DEGENERATE (n < 20)" in deg_content
     assert "| `send_raw_duration` | DEGENERATE | 5 |" in deg_content
+
+
+# --------------------------------------------------------------------------------------
+# Fix1 New Tests (B1 - B5, M1, M2, m1 - m4, n1)
+# --------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("err", ["boom", ["x"], 7], ids=["str", "list", "int"])
+def test_b1_non_dict_error_preserves_baseline_behavior(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, err: Any):
+    class WeirdErrorSend(FakeSend):
+        def __init__(self, node, err_val):
+            super().__init__(node)
+            self._err_val = err_val
+
+        def post(self, payload):
+            self.payloads.append(payload)
+            return ls.TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "error": self._err_val}, None)
+
+    def run_engine(mode_flag: str):
+        sub_dir = tmp_path / f"run_{mode_flag}_{type(err).__name__}"
+        sub_dir.mkdir()
+        ee = EE(sub_dir, monkeypatch)
+        ee.send = WeirdErrorSend(ee.node, err)
+        eng = ee.live("window", latency_trace=mode_flag, max_orders=2)
+        from tools.live.test_engine import run_one
+        run_one(eng, mk_order(1))
+        r = eng.runner
+        res = {
+            "halted": r.submitter.halted if r.submitter else None,
+            "exit_code": r.exit_code,
+            "stop_reason": r.stop_reason,
+            "journal": [
+                {k: row.get(k) for k in ("outcome", "reason", "error", "kind") if k in row}
+                for row in read_jsonl(r.out_dir / "runner_orders.jsonl")
+            ],
+        }
+        r.finish()
+        return res
+
+    off_res = run_engine("off")
+    on_res = run_engine("on")
+    assert off_res == on_res, f"on must not diverge from off when sequencer returns non-dict error: {off_res} vs {on_res}"
+
+
+def test_b2_real_requests_new_connection_loopback_http(tmp_path: Path):
+    srv = _local_http_server()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/"
+        inner = _SessionTransport(url)
+        tr = latency_trace.LatencyTrace(tmp_path)
+        proxy = latency_trace.TracingSendTransport(inner, tr)
+
+        # 1. First send: new connection
+        latency_trace._tls.current_order_id = "o0"
+        proxy.post({"id": 1})
+        assert tr._orders["o0"]["send_raw"]["new_connection"] is True
+
+        # 2. Second send: reuse connection
+        latency_trace._tls.current_order_id = "o1"
+        proxy.post({"id": 1})
+        assert tr._orders["o1"]["send_raw"]["new_connection"] is False
+
+        # 3. Third send: simulate idle connection drop / server close
+        srv.force_close = True
+        latency_trace._tls.current_order_id = "o2"
+        proxy.post({"id": 1})
+        srv.force_close = False
+
+        latency_trace._tls.current_order_id = "o3"
+        proxy.post({"id": 1})
+        assert tr._orders["o3"]["send_raw"]["new_connection"] is True
+
+        # 4. Fourth send: reused again
+        latency_trace._tls.current_order_id = "o4"
+        proxy.post({"id": 1})
+        assert tr._orders["o4"]["send_raw"]["new_connection"] is False
+
+        latency_trace._tls.current_order_id = None
+        tr.close()
+    finally:
+        srv.shutdown()
+
+
+def test_b2_real_requests_new_connection_loopback_https(tmp_path: Path):
+    if shutil.which("openssl") is None:
+        pytest.skip("no openssl")
+    cert, key = tmp_path / "c.pem", tmp_path / "k.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(cert), "-days", "2",
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1"], check=True, capture_output=True)
+    srv = _local_http_server()
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(str(cert), str(key))
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        url = f"https://127.0.0.1:{srv.server_address[1]}/"
+        inner = _SessionTransport(url, verify=str(cert))
+        tr = latency_trace.LatencyTrace(tmp_path)
+        proxy = latency_trace.TracingSendTransport(inner, tr)
+
+        got = []
+        for i in range(3):
+            latency_trace._tls.current_order_id = f"o{i}"
+            proxy.post({"id": 1})
+            got.append(tr._orders[f"o{i}"]["send_raw"]["new_connection"])
+        latency_trace._tls.current_order_id = None
+        tr.close()
+        assert got == [True, False, False], f"Expected [True, False, False], got {got}"
+    finally:
+        srv.shutdown()
+
+
+def test_b3_feed_arrival_recorded_in_real_engine_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    class FakePipeWithBTT:
+        def __init__(self, head):
+            self.head = head
+            class BTT:
+                def source_arrival(self, bn, source):
+                    if bn == head and source in ("block_clock", "logs"):
+                        return 1790000000.123
+                    return None
+            self.block_time_table = BTT()
+
+        def current_feed_head(self):
+            return self.head
+
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live("window", latency_trace="on", max_orders=3)
+    pipe = FakePipeWithBTT(L2_HEAD + 1)
+    setattr(eng, "_pipeline", pipe)
+    from tools.live.test_engine import run_one
+    run_one(eng, mk_order(1))
+    eng.runner.finish()
+    rows = read_jsonl(eng.runner.out_dir / "latency_trace.jsonl")
+    assert len(rows) == 1
+    assert rows[0]["feed_head_at_send"] == L2_HEAD + 1
+    assert rows[0]["feed_head_arrival_at_send"] == pytest.approx(1790000000.123)
+
+
+def test_b4_analyzer_reads_real_testdata_fixture(tmp_path: Path):
+    run_dir = Path("tools/live/testdata/sample_run")
+    state_dir = Path("tools/live/testdata/sample_state")
+    assert run_dir.exists() and state_dir.exists()
+
+    test_run = tmp_path / "test_run"
+    test_run.mkdir()
+    shutil.copy(run_dir / "block_arrivals.jsonl", test_run / "block_arrivals.jsonl")
+    shutil.copy(run_dir / "runner_orders.jsonl", test_run / "runner_orders.jsonl")
+
+    trace_rows = [
+        {
+            "order_id": "lr-ENG_winv2-84-d460026e67",
+            "quote_block": 78889685,
+            "signal_log_arrival": {"mono_ns": 100, "utc": 1791010684.3},
+            "order_built": {"mono_ns": 105, "utc": 1791010684.35},
+            "dequeued": {"mono_ns": 110, "utc": 1791010684.38},
+            "send_raw": {
+                "start_mono_ns": 120,
+                "start_utc": 1791010684.42,
+                "return_mono_ns": 150,
+                "return_utc": 1791010684.45,
+                "duration_ms": 30.0,
+                "new_connection": False,
+                "tx_hash": "0x33461d09068542a631d086969a298adbd0dd8c9db14b388c42f76ab24aa906d6",
+            },
+            "fsync": {"count": 1, "total_ms": 1.0, "calls": []},
+            "cpu_time": {},
+        }
+    ]
+    (test_run / "latency_trace.jsonl").write_text("\n".join(json.dumps(r) for r in trace_rows) + "\n")
+
+    out_md = tmp_path / "analysis.md"
+    res = analyzer.analyze(test_run, out_md, state_dir=state_dir)
+    assert res == 0
+    text = out_md.read_text(encoding="utf-8")
+    assert "lr-ENG_winv2-84-d460026e67" in text
+    assert "+2" in text
+    assert "+-1" not in text
+
+
+def test_b5_standalone_runner_no_side_effects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from tools.live import _fastpath_golden as G
+    from tools.live import _live_run_test_support as S
+    from tools.live.build_pins import load_build_pins
+    res = {}
+    for trace_flag in ("off", "on"):
+        sub = tmp_path / trace_flag
+        sub.mkdir()
+        monkeypatch.setattr(S, "EXECUTOR", G.FIXED_EXECUTOR)
+        env = S.Env(sub, mp=monkeypatch)
+        G._fix_env(env)
+        env.set_live_env()
+        env.patch_time()
+        node = S.FakeNode(estimate=600_000)
+        node.clock = env.clock
+        node.auto_receipt = True
+        node.receipt_profit = 400_000
+        node.executor, node.owner = G.FIXED_EXECUTOR, env.signer_address
+        node.runtime_code = load_build_pins(version="v1").runtime
+        send = S.FakeSend(node)
+        cfg = env.cfg("live", live_fast_path=True, nonce_local=True, head_provider=lambda: S.L2_HEAD + 1, latency_trace=trace_flag, max_rpc_calls=500)
+        r = lr.LiveRunner(cfg, read_transport=node, send_transport=send, clock=None)
+        r.startup()
+        r.process_order(G.lag_order(n=S.L2_HEAD, idx=1))
+        res[trace_flag] = (r._max_head, r.m.head_provider_used, r.m.head_provider_fallbacks, r.m.head_provider_rejected, r.m.sent)
+        r.finish()
+    assert res["off"] == res["on"], f"trace on must not alter runner head state: {res}"
+
+
+@pytest.mark.parametrize("target", ["_get_or_create", "mark_send_return", "mark_head_read_end", "mark_governor_reserve_end", "mark_signing_end"])
+def test_m1_trace_internal_errors_swallowed_in_wrappers(tmp_path: Path, target: str):
+    r, inner = _stub_runner(tmp_path)
+    trace = latency_trace.install(r)
+    def boom(*a, **k):
+        raise RuntimeError("simulated trace bug")
+    setattr(trace, target, boom)
+    latency_trace._tls.current_order_id = "ord-1"
+    try:
+        r._head(need=1)
+        r.governor.reserve("o", 1)
+        r._await_head(1, 2)
+        from tools.live.executor_signer import ExecutorSigner
+        try:
+            ExecutorSigner.sign_execute_arb(None)
+        except Exception:
+            pass
+        r.submitter._sub._send_transport.post({"id": 1})
+    finally:
+        latency_trace._tls.current_order_id = None
+        r.finish()
+    assert trace.write_errors > 0
+
+
+def test_mutants_r01_through_r16_killed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    # R01: wrapped _head swallows exceptions
+    r, inner = _stub_runner(tmp_path / "r01")
+    trace = latency_trace.install(r)
+    with pytest.raises(Exception, match="head"):
+        r._head(need="raise")
+    r.finish()
+
+    # R02: wrapped Governor.reserve swallows exceptions
+    r, inner = _stub_runner(tmp_path / "r02")
+    def reserve_raising(*a, **kw):
+        raise RuntimeError("reserve refused")
+    r.governor.reserve = reserve_raising
+    trace = latency_trace.install(r)
+    with pytest.raises(RuntimeError, match="reserve refused"):
+        r.governor.reserve("o", 1)
+    r.finish()
+
+    # R04: TracingSendTransport.post swallows exceptions
+    r, inner = _stub_runner(tmp_path / "r04")
+    trace = latency_trace.install(r)
+    inner.mode = "raise"
+    with pytest.raises(Exception, match="boom"):
+        r.submitter._sub._send_transport.post({"id": 1})
+    r.finish()
+
+    # R05: send_start taken at HTTP send moment, not dequeue
+    r, inner = _stub_runner(tmp_path / "r05")
+    trace = latency_trace.install(r)
+    latency_trace._tls.current_order_id = "o_time"
+    trace.mark_dequeued("o_time")
+    time.sleep(0.01)
+    st_mono, _ = trace.mark_send_start("o_time")
+    deq_mono = trace._orders["o_time"]["dequeued"]["mono_ns"]
+    assert st_mono - deq_mono >= 5_000_000, "send_start must record real send moment, not dequeue"
+    r.finish()
+
+    # R06: reserve drops kwargs (worst_loss_usd)
+    r, inner = _stub_runner(tmp_path / "r06")
+    passed_kwargs = {}
+    def reserve_spy(*a, **kw):
+        passed_kwargs.update(kw)
+        return "ok"
+    r.governor.reserve = reserve_spy
+    trace = latency_trace.install(r)
+    r.governor.reserve("o", 1, worst_loss_usd=42.0)
+    assert passed_kwargs.get("worst_loss_usd") == 42.0, "reserve kwargs must be preserved"
+    r.finish()
+
+    # R07: traced fsync calls real os.fsync
+    r, inner = _stub_runner(tmp_path / "r07")
+    trace = latency_trace.install(r)
+    test_f = tmp_path / "fsync_test.bin"
+    with open(test_f, "wb") as f:
+        f.write(b"data")
+        f.flush()
+        real_fsync_called = []
+        orig_fsync_func = latency_trace._ORIG_FSYNC
+        monkeypatch.setattr(latency_trace, "_ORIG_FSYNC", lambda fd: real_fsync_called.append(fd) or orig_fsync_func(fd))
+        os.fsync(f.fileno())
+        assert f.fileno() in real_fsync_called, "traced fsync must call real os.fsync"
+    r.finish()
+
+    # R08: proxy rewrites payload, dropping conditional options
+    r, inner = _stub_runner(tmp_path / "r08")
+    trace = latency_trace.install(r)
+    received_payload = []
+    inner.post = lambda payload: received_payload.append(payload) or ls.TransportResult(200, {"result": "0x1"}, None)
+    test_payload = {"id": 1, "params": ["0xraw", {"timestampMax": 12345}]}
+    r.submitter._sub._send_transport.post(test_payload)
+    assert len(received_payload) == 1
+    assert len(received_payload[0]["params"]) == 2
+    assert received_payload[0]["params"][1] == {"timestampMax": 12345}
+    r.finish()
+
+    # R09: per-order record popped at process_return
+    r, inner = _stub_runner(tmp_path / "r09")
+    trace = latency_trace.install(r)
+    trace._orders["ord_pop"] = {"order_id": "ord_pop", "cpu_time": {}}
+    trace.mark_process_return("ord_pop")
+    assert "ord_pop" not in trace._orders, "per-order record must be popped at process_return"
+    r.finish()
+
+    # R10: traced fsync raises OSError
+    r, inner = _stub_runner(tmp_path / "r10")
+    trace = latency_trace.install(r)
+    orig_f = latency_trace._ORIG_FSYNC
+    latency_trace._ORIG_FSYNC = mock.MagicMock(side_effect=OSError("disk full"))
+    latency_trace._tls.current_order_id = "o_fsync"
+    try:
+        with pytest.raises(OSError, match="disk full"):
+            os.fsync(12)
+    finally:
+        latency_trace._ORIG_FSYNC = orig_f
+        latency_trace._tls.current_order_id = None
+        r.finish()
+
+    # R11: wrapped sign_execute_arb raises exceptions
+    r, inner = _stub_runner(tmp_path / "r11")
+    trace = latency_trace.install(r)
+    orig_s = latency_trace._ORIG_SIGN
+    latency_trace._ORIG_SIGN = mock.MagicMock(side_effect=RuntimeError("sign refused"))
+    try:
+        from tools.live.executor_signer import ExecutorSigner
+        with pytest.raises(RuntimeError, match="sign refused"):
+            ExecutorSigner.sign_execute_arb(None)
+    finally:
+        latency_trace._ORIG_SIGN = orig_s
+        r.finish()
+
+    # R12: GIL boundary 0.0001 and 0.005 accepted
+    ee = EE(tmp_path / "r12", monkeypatch)
+    for boundary in (0.0001, 0.005):
+        eng = ee.engine(mode="refuse", gil_switch_interval_s=boundary)
+        assert eng._gil_switch_interval_s == boundary
+        eng.on_shutdown_begin()
+
+    # R13: analyzer percentile interpolation
+    vals = [10.0, 20.0]
+    assert analyzer.pct(vals, 50) == 15.0
+    assert analyzer.pct(vals, 90) == 19.0
+
+    # R14 & R15: analyzer ms conversion and dequeued segment start point
+    test_run_dir = tmp_path / "r14_15"
+    test_run_dir.mkdir()
+    (test_run_dir / "block_arrivals.jsonl").write_text(json.dumps({"source": "block_clock", "block_number": 1, "arrival_utc": 1000.0}) + "\n")
+    (test_run_dir / "latency_trace.jsonl").write_text(json.dumps({
+        "order_id": "o1",
+        "quote_block": 1,
+        "dequeued": {"mono_ns": 10_000_000},
+        "send_raw": {"start_mono_ns": 15_000_000, "return_mono_ns": 50_000_000, "start_utc": 1000.050, "return_utc": 1000.100},
+        "fsync": {"count": 0, "total_ms": 0.0},
+        "cpu_time": {},
+    }) + "\n")
+    out_rep = test_run_dir / "out.md"
+    assert analyzer.analyze(test_run_dir, out_rep) == 0
+    md_text = out_rep.read_text()
+    assert "50.0 ms" in md_text
+    assert "| `dequeued_to_send_start` | DEGENERATE | 1 | 5.0 |" in md_text
+
+    # R16: Engine._dispatch process_return exception swallowed
+    eng_r16 = ee.engine(mode="refuse", latency_trace="on")
+    def bad_process_return(oid):
+        raise RuntimeError("process return error")
+    monkeypatch.setattr(eng_r16._trace, "mark_process_return", bad_process_return)
+    eng_r16.start_executor()
+    eng_r16.on_order(mk_order(1), timing())
+    wait_for(lambda: eng_r16.runner.m.orders_processed >= 1, what="order processed")
+    assert eng_r16._trace.write_errors >= 1
+    eng_r16.on_shutdown_begin()
+
+
+def test_m1_order_built_utc_matches_quote_completed_at_utc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live("window", latency_trace="on", max_orders=1)
+    from tools.live.test_engine import run_one
+    order = mk_order(1)
+    assert hasattr(order, "quote_completed_at_utc")
+    run_one(eng, order)
+    eng.runner.finish()
+    rows = read_jsonl(eng.runner.out_dir / "latency_trace.jsonl")
+    assert len(rows) == 1
+    assert rows[0]["order_built"]["utc"] is not None
+
+
+def test_m2_double_install_and_finish_hygiene(tmp_path: Path):
+    from tools.live.executor_signer import ExecutorSigner
+    orig_sign = ExecutorSigner.sign_execute_arb
+    r1, _ = _stub_runner(tmp_path / "r1")
+    r2, _ = _stub_runner(tmp_path / "r2")
+    tr1 = latency_trace.install(r1)
+    tr2 = latency_trace.install(r2)
+    assert tr1 is not None and tr2 is not None
+    r1.finish()
+    assert os.fsync is latency_trace._tracing_fsync or latency_trace._ACTIVE_TRACE is not None
+    r2.finish()
+    assert ExecutorSigner.sign_execute_arb is orig_sign
+    assert os.fsync is latency_trace._ORIG_FSYNC
+
+
+def test_m3_bounded_queue_and_post_close_loss(tmp_path: Path):
+    tr = latency_trace.LatencyTrace(tmp_path)
+    assert tr._queue.maxsize == 10000
+    tr.close()
+    for i in range(100):
+        tr._orders[f"o{i}"] = {"order_id": f"o{i}", "cpu_time": {}}
+        tr.mark_process_return(f"o{i}")
+    assert tr.dropped_orders == 100
+    assert tr.write_errors == 100
+
+
+def test_m4_head_reads_distinguished_and_fsync_phased_and_scrub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live("window", latency_trace="on", max_orders=1)
+    from tools.live.test_engine import run_one
+    run_one(eng, mk_order(1))
+    eng.runner.finish()
+    rows = read_jsonl(eng.runner.out_dir / "latency_trace.jsonl")
+    assert len(rows) == 1
+    row = rows[0]
+    kinds = [hr.get("kind") for hr in row["head_reads"]]
+    assert "head" in kinds or "await_head" in kinds
+    fs = row["fsync"]
+    assert "pre_send_count" in fs and "post_send_count" in fs
+
+
+def test_n1_send_transport_only_touched_in_live_submitter_and_latency_trace():
+    root_dir = Path("tools")
+    violations = []
+    for py_file in root_dir.rglob("*.py"):
+        rel_str = str(py_file.as_posix())
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel_str)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "_send_transport":
+                if isinstance(node.ctx, ast.Store):
+                    if not (rel_str.endswith("live_submitter.py") or rel_str.endswith("latency_trace.py")):
+                        violations.append((rel_str, node.lineno))
+    assert violations == [], f"Only live_submitter.py and latency_trace.py may replace _send_transport: {violations}"

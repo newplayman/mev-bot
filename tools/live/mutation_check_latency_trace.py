@@ -40,7 +40,14 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "log write exception is raised instead of swallowed"),
 
     ("M04", TRC,
-        '''        send_start_mono, send_start_utc = self._trace.mark_send_start(current_oid)
+        '''        try:
+            send_start_mono, send_start_utc = self._trace.mark_send_start(current_oid)
+        except Exception:
+            try:
+                self._trace.write_errors += 1
+            except Exception:
+                pass
+
         res = None
         exc = None
         try:
@@ -66,6 +73,41 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      '    status = "OK" if n >= MIN_N else "DEGENERATE"',
      '    status = "OK"',
      "analyzer fails to flag DEGENERATE when n < 20"),
+
+    ("M08", TRC,
+     '        val = None\n        try:\n            val = orig_head(*a, **kw)\n            return val\n        finally:',
+     '        val = None\n        try:\n            val = orig_head(*a, **kw)\n            return val\n        except Exception:\n            return None\n        finally:',
+     "wrapped _head swallows exceptions and returns None"),
+
+    ("M09", TRC,
+     '            try:\n                return orig_reserve(*a, **kw)\n            finally:',
+     '            try:\n                return orig_reserve(*a, **kw)\n            except Exception:\n                return None\n            finally:',
+     "wrapped Governor.reserve swallows exceptions and returns None"),
+
+    ("M10", TRC,
+     '        except Exception as e:\n            exc = e\n            raise',
+     '        except Exception as e:\n            exc = e\n            return None',
+     "TracingSendTransport.post swallows transport exceptions"),
+
+    ("M11", TRC,
+     '        t0 = time.monotonic_ns()\n        try:\n            _ORIG_FSYNC(fd)\n        finally:',
+     '        t0 = time.monotonic_ns()\n        try:\n            pass\n        finally:',
+     "traced fsync never calls the real os.fsync"),
+
+    ("M12", TRC,
+     '            res = self._inner.post(payload)\n            return res',
+     '            res = self._inner.post(dict(payload, params=list(payload["params"])[:1]))\n            return res',
+     "proxy drops conditional options from send payload"),
+
+    ("M13", TRC,
+     '    def mark_send_start(self, order_id: Optional[str] = None) -> Tuple[int, float]:\n        start_mono = time.monotonic_ns()\n        start_utc = time.time()',
+     '    def mark_send_start(self, order_id: Optional[str] = None) -> Tuple[int, float]:\n        start_mono = (self._orders.get(order_id or getattr(_tls, "current_order_id", None)) or {}).get("dequeued_mono_ns") or time.monotonic_ns()\n        start_utc = time.time()',
+     "send_start records dequeue timestamp instead of HTTP send moment"),
+
+    ("M14", TRC,
+     '            rec = self._orders.pop(order_id, None)',
+     '            rec = self._orders.get(order_id)',
+     "per-order record never popped from memory"),
 ]
 
 

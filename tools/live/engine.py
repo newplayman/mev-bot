@@ -333,10 +333,16 @@ class Engine:
         if self._gil_switch_interval_s is not None:
             s["engine"]["gil_switch_interval_s"] = self._gil_switch_interval_s
         if self._trace is not None:
+            try:
+                self._trace.flush(timeout=0.5)
+            except Exception:
+                pass
             s["latency_trace"] = {
                 "enabled": True,
                 "orders_traced": self._trace.orders_traced,
                 "write_errors": self._trace.write_errors,
+                "latency_trace_write_errors": self._trace.write_errors,
+                "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
                 "trace_file": str(self._trace.trace_file),
             }
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))

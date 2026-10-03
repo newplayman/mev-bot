@@ -2,7 +2,7 @@
 """tools/live/analyze_latency_trace.py -- Offline latency trace analyzer.
 
 Usage:
-    python3 -m tools.live.analyze_latency_trace --run-dir <dir> --out <md>
+    python3 -m tools.live.analyze_latency_trace --run-dir <dir> [--state-dir <dir>] --out <md>
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def load_block_arrivals(path: Path) -> Dict[str, Dict[int, float]]:
                     row = json.loads(line)
                     src = row.get("source")
                     bn = row.get("block_number")
-                    ts = row.get("arrival_wall_utc") or row.get("wall_utc") or row.get("ts")
+                    ts = row.get("arrival_utc") or row.get("arrival_wall_utc") or row.get("wall_utc") or row.get("ts")
                     if isinstance(bn, int) and isinstance(ts, (int, float)):
                         if src in ("block_clock", "feed"):
                             arrivals["feed"].setdefault(bn, float(ts))
@@ -73,8 +73,48 @@ def load_block_arrivals(path: Path) -> Dict[str, Dict[int, float]]:
     return arrivals
 
 
-def load_order_settlements(run_dir: Path) -> Dict[str, Dict[str, Any]]:
+def load_order_settlements(run_dir: Path, state_dir: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
     settled: Dict[str, Dict[str, Any]] = {}
+
+    ledger_candidates: List[Path] = []
+    if state_dir is not None:
+        ledger_candidates.extend([
+            state_dir / "ledger" / "receipt_ledger.jsonl",
+            state_dir / "receipt_ledger.jsonl",
+        ])
+    ledger_candidates.extend([
+        run_dir / "receipt_ledger.jsonl",
+        run_dir / "ledger" / "receipt_ledger.jsonl",
+        run_dir.parent / "live_state_v2" / "ledger" / "receipt_ledger.jsonl",
+    ])
+
+    for ledger_path in ledger_candidates:
+        if ledger_path.is_file():
+            try:
+                with open(ledger_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            row = json.loads(line)
+                            oid = row.get("order_id")
+                            if not oid:
+                                continue
+                            bn = None
+                            settlement = row.get("settlement")
+                            if isinstance(settlement, dict):
+                                bn = settlement.get("block_number")
+                            if bn is None:
+                                bn = row.get("block_number") or row.get("receipt_block")
+                            if isinstance(bn, int):
+                                settled.setdefault(oid, {})
+                                settled[oid]["mined_block"] = bn
+                        except Exception:
+                            continue
+            except Exception:
+                pass
+
     # 1. runner_orders.jsonl
     ro_path = run_dir / "runner_orders.jsonl"
     if ro_path.is_file():
@@ -92,31 +132,8 @@ def load_order_settlements(run_dir: Path) -> Dict[str, Dict[str, Any]]:
                             settled.setdefault(oid, {})
                             if "tx_hash" in row:
                                 settled[oid]["tx_hash"] = row["tx_hash"]
-                            if "block_number" in row:
+                            if "block_number" in row and "mined_block" not in settled[oid]:
                                 settled[oid]["mined_block"] = row["block_number"]
-                    except Exception:
-                        continue
-        except Exception:
-            pass
-
-    # 2. receipts / ledger
-    ledger_path = run_dir / "receipt_ledger.jsonl"
-    if not ledger_path.is_file():
-        ledger_path = run_dir / "ledger" / "receipt_ledger.jsonl"
-    if ledger_path.is_file():
-        try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        row = json.loads(line)
-                        oid = row.get("order_id")
-                        bn = row.get("block_number") or row.get("receipt_block")
-                        if oid and isinstance(bn, int):
-                            settled.setdefault(oid, {})
-                            settled[oid]["mined_block"] = bn
                     except Exception:
                         continue
         except Exception:
@@ -125,13 +142,13 @@ def load_order_settlements(run_dir: Path) -> Dict[str, Dict[str, Any]]:
     return settled
 
 
-def analyze(run_dir: Path, out_path: Path) -> int:
+def analyze(run_dir: Path, out_path: Path, state_dir: Optional[Path] = None) -> int:
     run_dir = Path(run_dir)
     trace_path = run_dir / "latency_trace.jsonl"
     block_arr_path = run_dir / "block_arrivals.jsonl"
 
     block_arrivals = load_block_arrivals(block_arr_path)
-    settlements = load_order_settlements(run_dir)
+    settlements = load_order_settlements(run_dir, state_dir=state_dir)
 
     orders: List[Dict[str, Any]] = []
     if trace_path.is_file():
@@ -209,7 +226,7 @@ def analyze(run_dir: Path, out_path: Path) -> int:
             "oid": oid,
             "quote_block": qb if qb is not None else "无数据",
             "mined_block": mined_b if mined_b is not None else "无数据",
-            "k": f"+{k}" if (k is not None and k >= 0) else (str(k) if k is not None else "无数据"),
+            "k": f"{k:+d}" if k is not None else "无数据",
             "log_to_built": f"{d_log_built:.2f}" if d_log_built is not None else "无数据",
             "built_to_deq": f"{d_built_deq:.2f}" if d_built_deq is not None else "无数据",
             "deq_to_send": f"{d_deq_send:.2f}" if d_deq_send is not None else "无数据",
@@ -261,7 +278,7 @@ def analyze(run_dir: Path, out_path: Path) -> int:
         for k_val in sorted(k_distribution.keys()):
             v_list = k_distribution[k_val]
             k_st = calc_stats(v_list)
-            md.append(f"| +{k_val} | {len(v_list)} | {k_st['p50']} | {k_st['min']} ~ {k_st['max']} |")
+            md.append(f"| {k_val:+d} | {len(v_list)} | {k_st['p50']} | {k_st['min']} ~ {k_st['max']} |")
     else:
         md.append("> *未发现链上落块确认记录或缺乏报价块 feed 到达时刻，无法构建落块关系表。*")
 
@@ -289,9 +306,10 @@ def analyze(run_dir: Path, out_path: Path) -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Analyze per-order latency trace jsonl.")
     p.add_argument("--run-dir", type=Path, required=True, help="Directory containing latency_trace.jsonl")
+    p.add_argument("--state-dir", type=Path, default=None, help="Directory containing ledger/receipt_ledger.jsonl")
     p.add_argument("--out", type=Path, required=True, help="Output markdown path")
     args = p.parse_args(argv)
-    return analyze(args.run_dir, args.out)
+    return analyze(args.run_dir, args.out, state_dir=args.state_dir)
 
 
 if __name__ == "__main__":

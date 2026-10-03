@@ -15,49 +15,168 @@ import inspect
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 _tls = threading.local()
 _ORIG_FSYNC = os.fsync
-_FSYNC_HOOKED = False
+_ORIG_SIGN: Optional[Callable[..., Any]] = None
+_ACTIVE_TRACES: List["LatencyTrace"] = []
+_FSYNC_HOOKED: bool = False
 _ACTIVE_TRACE: Optional["LatencyTrace"] = None
 _GLOBAL_LOCK = threading.Lock()
 
 
-def _hook_fsync(trace: "LatencyTrace") -> None:
-    global _FSYNC_HOOKED, _ACTIVE_TRACE
+def _scrub_string(s: Optional[str]) -> Optional[str]:
+    if not s or not isinstance(s, str):
+        return s
+    # Scrub common sensitive patterns (private keys, urls, credentials)
+    s = re.sub(r"0x[a-fA-F0-9]{64}", "0x[SCRUBBED_KEY]", s)
+    s = re.sub(r"https?://[^\s\"']+", "[SCRUBBED_URL]", s)
+    return s
+
+
+def _get_active_conn_info(session: Any) -> Tuple[int, Set[int]]:
+    if session is None:
+        return 0, set()
+    total_conns = 0
+    active_socks: Set[int] = set()
+    adapters = getattr(session, "adapters", None)
+    if isinstance(adapters, dict):
+        for adapter in adapters.values():
+            pm = getattr(adapter, "poolmanager", None)
+            if pm is not None:
+                pools = getattr(pm, "pools", None)
+                if pools is not None:
+                    container = getattr(pools, "_container", None)
+                    lock = getattr(pools, "lock", None)
+                    if lock is not None and container is not None:
+                        with lock:
+                            pool_list = list(container.values())
+                    elif isinstance(pools, dict):
+                        pool_list = list(pools.values())
+                    else:
+                        pool_list = []
+                    for pool in pool_list:
+                        total_conns += getattr(pool, "num_connections", 0)
+                        q = getattr(getattr(pool, "pool", None), "queue", None)
+                        if q:
+                            for c in list(q):
+                                if c is not None and getattr(c, "sock", None) is not None:
+                                    try:
+                                        if getattr(c, "is_connected", False):
+                                            active_socks.add(id(c.sock))
+                                    except Exception:
+                                        pass
+    return total_conns, active_socks
+
+
+def _hook_global(trace: "LatencyTrace") -> None:
+    global _ORIG_SIGN, _ORIG_FSYNC, _FSYNC_HOOKED, _ACTIVE_TRACE
     with _GLOBAL_LOCK:
-        _ACTIVE_TRACE = trace
-        if not _FSYNC_HOOKED:
+        if not _ACTIVE_TRACES:
+            _ORIG_FSYNC = os.fsync
             os.fsync = _tracing_fsync
-            _FSYNC_HOOKED = True
+            from tools.live.executor_signer import ExecutorSigner
+            _ORIG_SIGN = ExecutorSigner.sign_execute_arb
+            wrapped_sign = functools.wraps(_ORIG_SIGN)(_tracing_sign)
+            ExecutorSigner.sign_execute_arb = wrapped_sign
+        if trace not in _ACTIVE_TRACES:
+            _ACTIVE_TRACES.append(trace)
+        _FSYNC_HOOKED = True
+        _ACTIVE_TRACE = trace
+
+
+def _unhook_global(trace: "LatencyTrace") -> None:
+    global _ORIG_SIGN, _FSYNC_HOOKED, _ACTIVE_TRACE
+    with _GLOBAL_LOCK:
+        if trace in _ACTIVE_TRACES:
+            _ACTIVE_TRACES.remove(trace)
+        if not _ACTIVE_TRACES:
+            if os.fsync is _tracing_fsync:
+                os.fsync = _ORIG_FSYNC
+            if _ORIG_SIGN is not None:
+                try:
+                    from tools.live.executor_signer import ExecutorSigner
+                    ExecutorSigner.sign_execute_arb = _ORIG_SIGN
+                except Exception:
+                    pass
+                _ORIG_SIGN = None
+            _FSYNC_HOOKED = False
+            _ACTIVE_TRACE = None
+        else:
+            _ACTIVE_TRACE = _ACTIVE_TRACES[-1]
 
 
 def _unhook_fsync() -> None:
-    global _FSYNC_HOOKED, _ACTIVE_TRACE
+    """Convenience helper for tests and fixtures to clean up global patches."""
+    global _ORIG_SIGN, _FSYNC_HOOKED, _ACTIVE_TRACE
     with _GLOBAL_LOCK:
-        if _FSYNC_HOOKED:
+        _ACTIVE_TRACES.clear()
+        if os.fsync is _tracing_fsync:
             os.fsync = _ORIG_FSYNC
-            _FSYNC_HOOKED = False
+        if _ORIG_SIGN is not None:
+            try:
+                from tools.live.executor_signer import ExecutorSigner
+                ExecutorSigner.sign_execute_arb = _ORIG_SIGN
+            except Exception:
+                pass
+            _ORIG_SIGN = None
+        _FSYNC_HOOKED = False
         _ACTIVE_TRACE = None
 
 
 def _tracing_fsync(fd: int) -> None:
     current_oid = getattr(_tls, "current_order_id", None)
-    trace = _ACTIVE_TRACE
+    with _GLOBAL_LOCK:
+        trace = _ACTIVE_TRACES[-1] if _ACTIVE_TRACES else None
     if current_oid is not None and trace is not None:
         t0 = time.monotonic_ns()
         try:
             _ORIG_FSYNC(fd)
         finally:
             t1 = time.monotonic_ns()
-            trace.mark_fsync(current_oid, (t1 - t0) / 1e6, fd)
+            try:
+                trace.mark_fsync(current_oid, (t1 - t0) / 1e6, fd)
+            except Exception:
+                try:
+                    trace.write_errors += 1
+                except Exception:
+                    pass
     else:
         _ORIG_FSYNC(fd)
+
+
+def _tracing_sign(self: Any, *a: Any, **kw: Any) -> Any:
+    current_oid = getattr(_tls, "current_order_id", None)
+    with _GLOBAL_LOCK:
+        trace = _ACTIVE_TRACES[-1] if _ACTIVE_TRACES else None
+    t0 = time.monotonic_ns()
+    if trace is not None:
+        try:
+            t0 = trace.mark_signing_start(current_oid)
+        except Exception:
+            try:
+                trace.write_errors += 1
+            except Exception:
+                pass
+    try:
+        if _ORIG_SIGN is not None:
+            return _ORIG_SIGN(self, *a, **kw)
+        raise RuntimeError("No original ExecutorSigner.sign_execute_arb available")
+    finally:
+        if trace is not None:
+            try:
+                trace.mark_signing_end(t0, current_oid)
+            except Exception:
+                try:
+                    trace.write_errors += 1
+                except Exception:
+                    pass
 
 
 class TracingSendTransport:
@@ -76,23 +195,25 @@ class TracingSendTransport:
         is_new_conn = False
 
         session = getattr(self._inner, "_session", None)
-        if hasattr(self._inner, "_session"):
-            if session is None:
-                is_new_conn = True
-            else:
-                try:
-                    url = getattr(self._inner, "url", "")
-                    adapter = session.get_adapter(url)
-                    pool = adapter.poolmanager.connection_from_url(url)
-                    if pool.num_connections == 0:
-                        is_new_conn = True
-                except Exception:
-                    is_new_conn = (self._calls == 0)
-        else:
-            is_new_conn = (self._calls == 0)
+        url = getattr(self._inner, "url", "")
+        if session is not None and hasattr(session, "get_adapter"):
+            try:
+                _ = session.get_adapter(url)
+            except Exception:
+                pass
+        conns_before, socks_before = _get_active_conn_info(session)
         self._calls += 1
 
-        send_start_mono, send_start_utc = self._trace.mark_send_start(current_oid)
+        send_start_mono = time.monotonic_ns()
+        send_start_utc = time.time()
+        try:
+            send_start_mono, send_start_utc = self._trace.mark_send_start(current_oid)
+        except Exception:
+            try:
+                self._trace.write_errors += 1
+            except Exception:
+                pass
+
         res = None
         exc = None
         try:
@@ -102,36 +223,75 @@ class TracingSendTransport:
             exc = e
             raise
         finally:
-            self._trace.mark_send_return(current_oid, send_start_mono, send_start_utc, res, exc, is_new_conn)
+            session_after = getattr(self._inner, "_session", None)
+            conns_after, socks_after = _get_active_conn_info(session_after)
+            if hasattr(self._inner, "_session"):
+                if session is None or len(socks_before) == 0:
+                    is_new_conn = True
+                elif conns_after > conns_before:
+                    is_new_conn = True
+                elif socks_after and not (socks_after & socks_before):
+                    is_new_conn = True
+                else:
+                    is_new_conn = False
+            else:
+                is_new_conn = (self._calls == 1)
+
+            try:
+                self._trace.mark_send_return(current_oid, send_start_mono, send_start_utc, res, exc, is_new_conn)
+            except Exception:
+                try:
+                    self._trace.write_errors += 1
+                except Exception:
+                    pass
 
 
 class LatencyTrace:
     def __init__(self, out_dir: Path, *, feed_head_fn: Optional[Callable[[], Optional[int]]] = None,
-                 feed_head_arrival_fn: Optional[Callable[[int], Optional[float]]] = None) -> None:
+                 feed_head_arrival_fn: Optional[Callable[[int], Optional[float]]] = None,
+                 scrub_fn: Optional[Callable[[str], str]] = None) -> None:
         self.out_dir = Path(out_dir)
         self.trace_file = self.out_dir / "latency_trace.jsonl"
         self.write_errors = 0
+        self.dropped_orders = 0
         self.orders_traced = 0
         self._feed_head_fn = feed_head_fn
         self._feed_head_arrival_fn = feed_head_arrival_fn
+        self._scrub_fn = scrub_fn or _scrub_string
 
         self._lock = threading.Lock()
         self._orders: Dict[str, Dict[str, Any]] = {}
-        self._queue: queue.SimpleQueue = queue.SimpleQueue()
+        self._queue: queue.Queue = queue.Queue(maxsize=10000)
         self._stop_event = threading.Event()
         self._writer_thread: Optional[threading.Thread] = None
         self._file_opened = False
 
         self._start_writer()
 
+    def _scrub(self, s: Optional[str]) -> Optional[str]:
+        if s is None:
+            return None
+        try:
+            return self._scrub_fn(s)
+        except Exception:
+            return _scrub_string(s)
+
     def _start_writer(self) -> None:
         if self._writer_thread is None:
             self._writer_thread = threading.Thread(target=self._writer_loop, name="latency-trace-writer", daemon=True)
             self._writer_thread.start()
 
+    def flush(self, timeout: float = 1.0) -> None:
+        t0 = time.monotonic()
+        while not self._queue.empty() and (time.monotonic() - t0 < timeout):
+            time.sleep(0.002)
+
     def close(self, timeout: float = 5.0) -> None:
         self._stop_event.set()
-        self._queue.put(None)
+        try:
+            self._queue.put_nowait(None)
+        except queue.Full:
+            pass
         t = self._writer_thread
         if t is not None and t.is_alive():
             t.join(timeout)
@@ -187,7 +347,7 @@ class LatencyTrace:
                     "head_reads": [],
                     "governor_reserves": [],
                     "signing": None,
-                    "fsync": {"count": 0, "total_ms": 0.0, "calls": []},
+                    "fsync": {"count": 0, "pre_send_count": 0, "post_send_count": 0, "total_ms": 0.0, "calls": []},
                     "send_raw": None,
                     "cpu_time": {},
                     "feed_head_at_send": None,
@@ -227,7 +387,9 @@ class LatencyTrace:
 
             # order_built
             t_built = timing.get("t_order_built")
-            t_built_utc = order_dict.get("quote_completed_at")
+            t_built_utc = order_dict.get("quote_completed_at_utc")
+            if t_built_utc is None:
+                t_built_utc = order_dict.get("quote_completed_at")
             if t_built is not None:
                 rec["order_built"] = {"mono_ns": t_built, "utc": t_built_utc}
                 rec["order_built_mono_ns"] = t_built
@@ -253,7 +415,7 @@ class LatencyTrace:
     def mark_head_read_start(self, order_id: Optional[str] = None) -> int:
         return time.monotonic_ns()
 
-    def mark_head_read_end(self, start_mono: int, head_val: Any, order_id: Optional[str] = None) -> None:
+    def mark_head_read_end(self, start_mono: int, head_val: Any, order_id: Optional[str] = None, kind: str = "head") -> None:
         end_mono = time.monotonic_ns()
         dur_ms = round((end_mono - start_mono) / 1e6, 3)
         oid = order_id or getattr(_tls, "current_order_id", None)
@@ -262,6 +424,7 @@ class LatencyTrace:
         rec = self._get_or_create(oid)
         with self._lock:
             rec["head_reads"].append({
+                "kind": kind,
                 "start_mono_ns": start_mono,
                 "end_mono_ns": end_mono,
                 "duration_ms": dur_ms,
@@ -311,10 +474,15 @@ class LatencyTrace:
             return
         rec = self._get_or_create(oid)
         with self._lock:
+            phase = "post_send" if rec.get("send_start_mono_ns") is not None else "pre_send"
             f = rec["fsync"]
             f["count"] += 1
+            if phase == "pre_send":
+                f["pre_send_count"] += 1
+            else:
+                f["post_send_count"] += 1
             f["total_ms"] = round(f["total_ms"] + elapsed_ms, 3)
-            f["calls"].append({"elapsed_ms": round(elapsed_ms, 3), "fd": fd})
+            f["calls"].append({"elapsed_ms": round(elapsed_ms, 3), "fd": fd, "phase": phase})
             rec["fsync_count"] = f["count"]
             rec["fsync_total_ms"] = f["total_ms"]
 
@@ -354,13 +522,17 @@ class LatencyTrace:
         error = None
         if res is not None:
             http_status = getattr(res, "http_status", None)
-            body = getattr(res, "body", None) or {}
-            tx_hash = body.get("result")
-            err_dict = body.get("error")
-            if err_dict:
-                error = err_dict.get("message")
+            body = getattr(res, "body", None)
+            if isinstance(body, dict):
+                tx_hash = body.get("result")
+                err_val = body.get("error")
+                if isinstance(err_val, dict):
+                    msg = err_val.get("message")
+                    error = self._scrub(str(msg if msg is not None else err_val))
+                elif err_val is not None:
+                    error = self._scrub(str(err_val))
         if exc is not None:
-            error = f"{type(exc).__name__}: {exc}"
+            error = self._scrub(f"{type(exc).__name__}: {exc}")
 
         rec = self._get_or_create(oid)
         with self._lock:
@@ -393,7 +565,15 @@ class LatencyTrace:
                 if cpu_deq is not None:
                     rec["cpu_time"]["total_cpu_time_ms"] = round((cpu_end - cpu_deq) * 1000.0, 3)
                 rec["thread_time_s"] = cpu_end
-                self._queue.put(rec)
+                if self._stop_event.is_set():
+                    self.dropped_orders += 1
+                    self.write_errors += 1
+                else:
+                    try:
+                        self._queue.put_nowait(rec)
+                    except queue.Full:
+                        self.dropped_orders += 1
+                        self.write_errors += 1
         self.set_active_order(None)
 
 
@@ -414,6 +594,11 @@ def install(target: Any) -> Optional[LatencyTrace]:
     if flag != "on":
         return None
 
+    # Idempotence: if already installed on target, return it
+    existing = getattr(target, "_trace", None)
+    if existing is not None:
+        return existing
+
     # Determine out_dir
     runner = getattr(target, "runner", None) or target
     out_dir = getattr(runner, "out_dir", None)
@@ -422,49 +607,76 @@ def install(target: Any) -> Optional[LatencyTrace]:
     if out_dir is None:
         out_dir = Path(".")
 
-    # Pipeline feed functions if available
-    pipeline = getattr(target, "_pipeline", None)
+    # Pipeline feed functions: B3 lazy lookup, B5 no provider_head side-effects
     feed_head_fn = None
-    feed_head_arrival_fn = None
     if hasattr(target, "_feed_head"):
         feed_head_fn = target._feed_head
-    elif hasattr(runner, "_provider_head"):
-        feed_head_fn = runner._provider_head
 
-    if pipeline is not None and hasattr(pipeline, "block_time_table"):
-        btt = pipeline.block_time_table
-        feed_head_arrival_fn = lambda b: btt.source_arrival(b, "block_clock") or btt.source_arrival(b, "feed")
+    def _feed_head_arrival_fn(b: int) -> Optional[float]:
+        pipeline = getattr(target, "_pipeline", None)
+        if pipeline is not None and hasattr(pipeline, "block_time_table"):
+            btt = pipeline.block_time_table
+            if hasattr(btt, "source_arrival"):
+                return btt.source_arrival(b, "block_clock") or btt.source_arrival(b, "logs")
+        return None
 
-    trace = LatencyTrace(out_dir, feed_head_fn=feed_head_fn, feed_head_arrival_fn=feed_head_arrival_fn)
+    scrub_fn = getattr(runner, "_scrub", None)
+    trace = LatencyTrace(out_dir, feed_head_fn=feed_head_fn, feed_head_arrival_fn=_feed_head_arrival_fn, scrub_fn=scrub_fn)
 
-    # 1. Hook fsync
-    _hook_fsync(trace)
+    # 1. Global hooks for fsync and ExecutorSigner
+    _hook_global(trace)
 
     # 2. Wrap runner._head
     orig_head = runner._head
     @functools.wraps(orig_head)
     def wrapped_head(*a: Any, **kw: Any) -> Any:
-        t0 = trace.mark_head_read_start()
+        t0 = time.monotonic_ns()
+        try:
+            t0 = trace.mark_head_read_start()
+        except Exception:
+            try:
+                trace.write_errors += 1
+            except Exception:
+                pass
         val = None
         try:
             val = orig_head(*a, **kw)
             return val
         finally:
-            trace.mark_head_read_end(t0, val)
+            try:
+                trace.mark_head_read_end(t0, val, kind="head")
+            except Exception:
+                try:
+                    trace.write_errors += 1
+                except Exception:
+                    pass
     runner._head = wrapped_head
 
     # 3. Wrap runner._await_head
     orig_await_head = runner._await_head
     @functools.wraps(orig_await_head)
     def wrapped_await_head(*a: Any, **kw: Any) -> Any:
-        t0 = trace.mark_head_read_start()
+        t0 = time.monotonic_ns()
+        try:
+            t0 = trace.mark_head_read_start()
+        except Exception:
+            try:
+                trace.write_errors += 1
+            except Exception:
+                pass
         res = None
         try:
             res = orig_await_head(*a, **kw)
             return res
         finally:
             head_val = res[0] if isinstance(res, tuple) and len(res) > 0 else None
-            trace.mark_head_read_end(t0, head_val)
+            try:
+                trace.mark_head_read_end(t0, head_val, kind="await_head")
+            except Exception:
+                try:
+                    trace.write_errors += 1
+                except Exception:
+                    pass
     runner._await_head = wrapped_await_head
 
     # 4. Wrap governor.reserve if present
@@ -472,41 +684,44 @@ def install(target: Any) -> Optional[LatencyTrace]:
         orig_reserve = runner.governor.reserve
         @functools.wraps(orig_reserve)
         def wrapped_reserve(*a: Any, **kw: Any) -> Any:
-            t0 = trace.mark_governor_reserve_start()
+            t0 = time.monotonic_ns()
+            try:
+                t0 = trace.mark_governor_reserve_start()
+            except Exception:
+                try:
+                    trace.write_errors += 1
+                except Exception:
+                    pass
             try:
                 return orig_reserve(*a, **kw)
             finally:
-                trace.mark_governor_reserve_end(t0)
+                try:
+                    trace.mark_governor_reserve_end(t0)
+                except Exception:
+                    try:
+                        trace.write_errors += 1
+                    except Exception:
+                        pass
         runner.governor.reserve = wrapped_reserve
 
-    # 5. Wrap ExecutorSigner.sign_execute_arb on class level (instance is immutable)
-    from tools.live.executor_signer import ExecutorSigner
-    orig_sign = ExecutorSigner.sign_execute_arb
-    @functools.wraps(orig_sign)
-    def wrapped_sign(self: Any, *a: Any, **kw: Any) -> Any:
-        t0 = trace.mark_signing_start()
-        try:
-            return orig_sign(self, *a, **kw)
-        finally:
-            trace.mark_signing_end(t0)
-    ExecutorSigner.sign_execute_arb = wrapped_sign
-
-    # 6. Wrap send_transport
+    # 5. Wrap send_transport
     if hasattr(runner, "submitter") and runner.submitter is not None:
         sub = getattr(runner.submitter, "_sub", runner.submitter)
         if hasattr(sub, "_send_transport") and sub._send_transport is not None:
             sub._send_transport = TracingSendTransport(sub._send_transport, trace)
 
-    # 7. Wrap shutdown/finish
+    # 6. Wrap shutdown/finish
     orig_finish = runner.finish
     @functools.wraps(orig_finish)
     def wrapped_finish(*a: Any, **kw: Any) -> Any:
         try:
             return orig_finish(*a, **kw)
         finally:
-            trace.close()
-            _unhook_fsync()
-            ExecutorSigner.sign_execute_arb = orig_sign
+            try:
+                trace.close()
+            except Exception:
+                pass
+            _unhook_global(trace)
     runner.finish = wrapped_finish
 
     target._trace = trace
