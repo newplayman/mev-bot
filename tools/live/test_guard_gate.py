@@ -1710,3 +1710,283 @@ def test_mut_engine_summary_carries_the_three_switches(tmp_path, monkeypatch):
     finally:
         ee.shutdown_all()
 
+
+# ======================================================================================================== FIX1 WITNESS TESTS (N-series mutants)
+from eth_abi import encode as _abi_encode
+from types import SimpleNamespace
+from tools.live.arbplan import encode_execute_arb_calldata
+from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+from tools.live import fast_read
+from tools.live import live_submitter as ls
+
+_validate = lr.LiveRunner._validate_v2_guarded_calldata
+_V4_KEY = dict(token0=USDG_ADDR, token1=WETH_ADDR, fee=500, tick_spacing=10)
+
+
+def _v4_pool_id(hooks: str = "0x" + "00" * 20) -> str:
+    raw = _abi_encode(["address", "address", "uint24", "int24", "address"], [USDG_ADDR, WETH_ADDR, 500, 10, hooks])
+    return "0x" + bytes(keccak(raw)).hex()
+
+
+def _mkplan(kind_a: str = "v3", kind_b: str = "v3", **over: Any) -> ArbPlan:
+    def leg(kind: str, pool: str) -> bytes:
+        if kind == "v2":
+            return LegSpec(kind="v2", pool=pool, fee_bps=30).encode()
+        if kind == "v3":
+            return LegSpec(kind="v3", pool=pool).encode()
+        return LegSpec(kind="v4", **_V4_KEY).encode()
+
+    f = dict(leg_a=leg(kind_a, S.POOL_A), leg_b=leg(kind_b, S.POOL_B), token_quote=USDG_ADDR, token_base=WETH_ADDR, direction=1,
+             amount_in=25_000_000, min_profit=7, deadline=1_790_000_100, max_block_number=77_000_100)
+    f.update(over)
+    return ArbPlan(**f)
+
+
+def _good_guards(kind_a: str = "v3", kind_b: str = "v3") -> List[PoolGuard]:
+    gs: List[PoolGuard] = []
+    for kind, pool in ((kind_a, S.POOL_A), (kind_b, S.POOL_B)):
+        if kind == "v2":
+            gs += [PoolGuard(kind=1, target=pool, which=0, lo=111, hi=111), PoolGuard(kind=1, target=pool, which=1, lo=222, hi=222)]
+        elif kind == "v3":
+            gs.append(PoolGuard(kind=2, target=pool, lo=333, hi=333))
+        else:
+            gs.append(PoolGuard(kind=3, target=V4_POOL_MANAGER_ADDRESS, pool_id=_v4_pool_id(), lo=444, hi=444))
+    return gs
+
+
+def _pr_of(plan: Optional[ArbPlan] = None, guards: Optional[List[PoolGuard]] = None, sim_plan: Optional[ArbPlan] = None,
+           kinds: Tuple[str, str] = ("v3", "v3")) -> Any:
+    plan = plan or _mkplan(*kinds)
+    guards = _good_guards(*kinds) if guards is None else guards
+    return SimpleNamespace(calldata=encode_execute_arb_guarded(plan, guards), sim_calldata=encode_execute_arb_calldata(sim_plan or plan), plan=plan)
+
+
+def _ok(pr: Any) -> Tuple[bool, str]:
+    return _validate(None, pr)
+
+
+def test_fix1_validator_rejects_wrong_selectors():
+    pr = _pr_of()
+    assert _ok(SimpleNamespace(calldata=pr.sim_calldata, sim_calldata=pr.sim_calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata=pr.calldata, sim_calldata=pr.calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata=pr.calldata, sim_calldata=None))[0] is False
+    assert _ok(SimpleNamespace(calldata=None, sim_calldata=pr.sim_calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata="0x38c73b70", sim_calldata=pr.sim_calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata=pr.calldata + "00", sim_calldata=pr.sim_calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata="0x" + "zz" * 40, sim_calldata=pr.sim_calldata))[0] is False
+    assert _ok(SimpleNamespace(calldata=pr.calldata[2:], sim_calldata=pr.sim_calldata))[0] is False
+
+
+def test_fix1_validator_enforces_one_to_four_guards():
+    assert _ok(_pr_of(guards=[]))[0] is False
+    five = _good_guards("v2", "v2") + [PoolGuard(kind=2, target=S.POOL_A, lo=1, hi=1)]
+    good, why = _ok(_pr_of(guards=five, kinds=("v2", "v2")))
+    assert good is False
+
+
+def test_fix1_validator_rejects_a_fifth_duplicate_guard():
+    four = _good_guards("v2", "v2")
+    assert _ok(_pr_of(guards=four, kinds=("v2", "v2"))) == (True, "")
+    good, why = _ok(_pr_of(guards=four + [four[0]], kinds=("v2", "v2")))
+    assert good is False and "between 1 and 4" in why, why
+
+
+@pytest.mark.parametrize("field,value", [("amount_in", 24_999_999), ("min_profit", 8), ("deadline", 1_790_000_101), ("max_block_number", 77_000_101),
+                                         ("direction", 0), ("token_quote", WETH_ADDR), ("token_base", USDG_ADDR),
+                                         ("leg_a", LegSpec(kind="v3", pool=S.POOL_B).encode()), ("leg_b", LegSpec(kind="v3", pool=S.POOL_A).encode())])
+def test_fix1_validator_rejects_every_plan_field_that_differs_from_sim_calldata(field, value):
+    base = _mkplan()
+    altered = _mkplan(**{field: value})
+    pr = SimpleNamespace(calldata=encode_execute_arb_guarded(altered, _good_guards()), sim_calldata=encode_execute_arb_calldata(base))
+    good, why = _ok(pr)
+    assert good is False and ("mismatch" in why or "guard" in why), (field, why)
+
+
+def test_fix1_validator_requires_per_leg_coverage_and_rejects_extras():
+    g = _good_guards()
+    assert _ok(_pr_of(guards=g[:1]))[0] is False
+    assert _ok(_pr_of(guards=g[1:]))[0] is False
+    assert _ok(_pr_of(guards=g + [PoolGuard(kind=2, target="0x" + "99" * 20, lo=1, hi=1)]))[0] is False
+    gv2 = _good_guards("v2", "v3")
+    assert _ok(_pr_of(guards=gv2[:1] + gv2[2:], kinds=("v2", "v3")))[0] is False
+    assert _ok(_pr_of(guards=gv2[1:], kinds=("v2", "v3")))[0] is False
+    wrong_kind = [PoolGuard(kind=2, target=S.POOL_A, lo=3, hi=3), PoolGuard(kind=2, target=S.POOL_A, lo=3, hi=3)]
+    assert _ok(_pr_of(guards=wrong_kind))[0] is False
+    v2_as_v3 = [PoolGuard(kind=2, target=S.POOL_A, lo=3, hi=3), g[1]]
+    assert _ok(_pr_of(guards=v2_as_v3, kinds=("v2", "v3")))[0] is False
+
+
+def test_fix1_validator_v4_legs_need_the_poolmanager_guard_with_the_legs_pool_id():
+    kinds = ("v4", "v3")
+    assert _ok(_pr_of(kinds=kinds)) == (True, "")
+    g = _good_guards(*kinds)
+    other_pid = "0x" + "ab" * 32
+    bad_pid = [PoolGuard(kind=3, target=V4_POOL_MANAGER_ADDRESS, pool_id=other_pid, lo=444, hi=444), g[1]]
+    assert _ok(_pr_of(guards=bad_pid, kinds=kinds))[0] is False
+    bad_target = [PoolGuard(kind=3, target=S.POOL_A, pool_id=_v4_pool_id(), lo=444, hi=444), g[1]]
+    assert _ok(_pr_of(guards=bad_target, kinds=kinds))[0] is False
+    as_kind2 = [PoolGuard(kind=2, target=V4_POOL_MANAGER_ADDRESS, lo=444, hi=444), g[1]]
+    assert _ok(_pr_of(guards=as_kind2, kinds=kinds))[0] is False
+
+
+def test_fix1_validator_rejects_a_non_exact_guard_in_any_position():
+    for pos in range(2):
+        gs = _good_guards()
+        gs[pos] = PoolGuard(kind=2, target=gs[pos].target, lo=gs[pos].lo, hi=gs[pos].hi + 1)
+        good, why = _ok(_pr_of(guards=gs))
+        assert good is False and "lo != hi" in why, (pos, why)
+    gs = _good_guards("v2", "v3")
+    gs[1] = PoolGuard(kind=1, target=S.POOL_A, which=1, lo=0, hi=2**255)
+    assert _ok(_pr_of(guards=gs, kinds=("v2", "v3")))[0] is False
+
+
+def test_fix1_validator_unknown_leg_kinds_fail_closed():
+    weird = _mkplan(leg_a=b"\x01" * 50)
+    pr = SimpleNamespace(calldata=encode_execute_arb_guarded(weird, _good_guards()[1:]), sim_calldata=encode_execute_arb_calldata(weird))
+    assert _ok(pr)[0] is False
+    v2_bad_kind = _mkplan(leg_a=(1).to_bytes(32, "big") + b"\x00" * 64)
+    pr = SimpleNamespace(calldata=encode_execute_arb_guarded(v2_bad_kind, _good_guards()[1:]), sim_calldata=encode_execute_arb_calldata(v2_bad_kind))
+    assert _ok(pr)[0] is False
+
+
+def _fix1_fallback_run(tmp_path: Path, monkeypatch: Any, src: str, fault: Any) -> Dict[str, Any]:
+    sub = tmp_path / src
+    sub.mkdir(parents=True, exist_ok=True)
+    e = S.Env(sub, mp=monkeypatch)
+    node = node_for()
+    over: Dict[str, Any] = dict(nonce_local=True, head_provider=(lambda: None))
+    if src == "provider":
+        over["submitter_head_source"] = "provider"
+    r = mk(e, "refuse", node, flag=False, **over)
+    orig = node.post
+    state = {"n": 0}
+
+    def post(p: Dict[str, Any]) -> Any:
+        if p["method"] == "eth_blockNumber" and r._pre_charge._limits is not None:
+            state["n"] += 1
+            out = fault(state["n"], p)
+            if out is not None:
+                return out
+        return orig(p)
+
+    node.post = post
+    r.startup()
+    t0 = e.clock.monotonic()
+    r.process_order(G.lag_order(n=S.L2_HEAD, idx=1, guard_observed=V3_OBS))
+    res = dict(halted=r.submitter.halted, exit=r.exit_code, out=outcomes(r), attempts=state["n"], slept=round(e.clock.monotonic() - t0, 6),
+               fast_skip=r.m.skipped_fast_rate_limited, rpc_errors=r.m.rpc_errors)
+    r.finish()
+    return res
+
+
+def _fix1_transport(n_failures: int) -> Any:
+    return lambda k, p: TransportResult(None, None, "ConnectionError") if k <= n_failures else None
+
+
+@pytest.mark.parametrize("n_failures", [0, 1, 2, 3, 4])
+def test_fix1_head_read_retries_exactly_like_read(tmp_path, monkeypatch, n_failures):
+    a = _fix1_fallback_run(tmp_path, monkeypatch, "rpc", _fix1_transport(n_failures))
+    b = _fix1_fallback_run(tmp_path, monkeypatch, "provider", _fix1_transport(n_failures))
+    assert a == b, f"rpc={a} provider={b}"
+    assert a["attempts"] == min(n_failures + 1, ls.READ_RETRIES + 1)
+    if n_failures <= ls.READ_RETRIES:
+        assert a["halted"] is None and a["out"] == ["refused_at_send_raw"]
+        assert a["slept"] == pytest.approx(n_failures * ls.READ_RETRY_SLEEP_S)
+    else:
+        assert a["halted"] == "read_error" and a["slept"] == pytest.approx(ls.READ_RETRIES * ls.READ_RETRY_SLEEP_S)
+
+
+def test_fix1_head_read_http_and_rpc_errors_retry_but_malformed_and_refused_do_not(tmp_path, monkeypatch):
+    def http500(k: int, p: Dict[str, Any]) -> Any:
+        return TransportResult(500, {"jsonrpc": "2.0", "id": p["id"], "result": "0x1"}, None) if k == 1 else None
+
+    def rpcerr(k: int, p: Dict[str, Any]) -> Any:
+        return TransportResult(200, {"jsonrpc": "2.0", "id": p["id"], "error": {"code": -32000, "message": "busy"}}, None) if k == 1 else None
+
+    def bad_id(k: int, p: Dict[str, Any]) -> Any:
+        return TransportResult(200, {"jsonrpc": "2.0", "id": p["id"] + 999, "result": "0x1"}, None) if k == 1 else None
+
+    def negative(k: int, p: Dict[str, Any]) -> Any:
+        return TransportResult(200, {"jsonrpc": "2.0", "id": p["id"], "result": "0xzz"}, None) if k == 1 else None
+
+    for name, fault, want_attempts, want_halt in (("http500", http500, 2, None), ("rpcerr", rpcerr, 2, None), ("bad_id", bad_id, 1, "read_error"),
+                                                  ("bad_hex", negative, 1, "read_error")):
+        a = _fix1_fallback_run(tmp_path / name, monkeypatch, "rpc", fault)
+        b = _fix1_fallback_run(tmp_path / (name + "_p"), monkeypatch, "provider", fault)
+        assert a == b, (name, a, b)
+        assert a["attempts"] == want_attempts and a["halted"] == want_halt, (name, a)
+
+
+def test_fix1_calls_needed_values(tmp_path, monkeypatch):
+    got = {}
+    for mode in ("refuse", "live"):
+        for flag in (False, True):
+            sub = tmp_path / f"{mode}{int(flag)}"
+            sub.mkdir()
+            e = S.Env(sub, mp=monkeypatch)
+            node = node_for()
+            r = mk(e, mode, node, flag=flag)
+            got[(mode, flag)] = r._calls_needed()
+            r.finish()
+    assert got[("refuse", True)] - got[("refuse", False)] == 4 and got[("live", True)] == got[("live", False)], got
+
+
+def test_fix1_gas_cache_stamps_the_request_time_not_the_response_time():
+    node = S.FakeNode(gas_price=33_000_000)
+    clock = ls.SimClock(mono=1000.0)
+    orig = node.post
+
+    def slow(p: Dict[str, Any]) -> Any:
+        clock.sleep(1.5)
+        return orig(p)
+
+    node.post = slow
+    c = lr.GasPriceCache(ls.Reader(node), clock=clock)
+    assert c.refresh() == 33_000_000
+    val, age = c.get_gas_price_with_age()
+    assert val == 33_000_000 and age == pytest.approx(1.5), f"age right after a 1.5 s read: {age}"
+    clock.sleep(0.499)
+    assert c.get_gas_price_with_age()[1] < lr.GAS_PRICE_TTL_S
+    clock.sleep(0.001)
+    assert c.get_gas_price_with_age()[1] >= lr.GAS_PRICE_TTL_S
+
+
+def test_fix1_refuse_survives_an_exploding_guard_evaluation(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise RuntimeError("bug in the evaluation")
+
+    r._eval_v2_guards = boom
+    r.startup()
+    r.process_order(order(1))
+    try:
+        assert outcomes(r) == ["refused_at_send_raw"] and r.m.fp_submitted == 1
+        assert {k: v for k, v in r.m.v2_shadow_table.items() if v} == {"guard_eval_error": 1}
+    finally:
+        r.finish()
+
+
+def test_fix1_summary_has_gate_skipped_and_rejection_counts_only_where_they_belong(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1))
+    rebuild_with_guards(r, lambda gs: [PoolGuard(kind=g.kind, target=g.target, lo=0, hi=2**255, pool_id=g.pool_id, which=g.which) for g in gs])
+    r.process_order(order(2, amount=24_000_000))
+    r.finish()
+    s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    assert s["fast_path"]["gate_skipped"] == 1 and s["fast_path"]["gate_ok"] == 0
+    assert s["rejections"]["plan"]["v2_guard_check_failed"] == 1 and r.m.v2_guard_check_failed == 1
+    assert s["latest_gate_classes"]["OK_PROFIT"] == 1
+    sub = Path(str(env.tmp) + "_off")
+    sub.mkdir()
+    e2 = S.Env(sub, mp=env.mp)
+    r2 = mk(e2, "refuse", node_for(), flag=False)
+    r2.startup()
+    r2.process_order(order(1))
+    r2.finish()
+    s2 = json.loads((r2.out_dir / "runner_summary.json").read_text())
+    assert "gate_skipped" not in s2["fast_path"] and s2["fast_path"]["gate_ok"] == 1
+

@@ -37,13 +37,13 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "G02: gate skipped even when v2_guard_replaces_gate is off"),
 
     ("G03", RUN,
-     "            if False and gate.cls != OK_PROFIT: return",
-     "            if gate.cls != OK_PROFIT: return",
-     "G03: refuse mode: gate result affects decision (diverges from live decision)"),
+     '            if eval_err:\n                m.v2_shadow_table["guard_eval_error"] += 1',
+     '            if eval_err:\n                return',
+     "G03: refuse mode: guard evaluation error affects decision (diverges from live decision)"),
 
     ("G04", RUN,
-     '        if cfg.mode == "live":\n            sim_record = {',
-     '        if False and cfg.mode == "live":\n            sim_record = {',
+     '        if cfg.mode != "live":\n            gate = None',
+     '        if True:\n            gate = None',
      "G04: live mode executes guard evaluation / extra simulation"),
 
     ("G05", RUN,
@@ -83,9 +83,9 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      "G11: head_source exception swallowed without halting submitter"),
 
     ("G12", SUB,
-     '                from tools.live.live_runner import PreChargeSkip\n                if isinstance(ex, PreChargeSkip):\n                    raise',
-     '                from tools.live.live_runner import PreChargeSkip\n                if False and isinstance(ex, PreChargeSkip):\n                    raise',
-     "G12: PreChargeSkip treated as read_error and halts submitter"),
+     '            except PassThroughSkip:\n                raise',
+     '            except PassThroughSkip:\n                pass',
+     "G12: PassThroughSkip swallowed and treated as read_error"),
 
     ("G13", SUB,
      '        if self.head_source is not None:\n            try:\n                own_head = int(self.head_source())',

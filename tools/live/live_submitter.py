@@ -941,14 +941,8 @@ class LiveSubmitter:
         if self.head_source is not None:
             try:
                 own_head = int(self.head_source())
-            except PassThroughSkip as ex:
-                if type(ex).__module__ != "tools.live.live_runner":
-                    raise
-                from tools.live.live_runner import PreChargeSkip
-                if isinstance(ex, PreChargeSkip):
-                    raise
-                self._halt("read_error")
-                raise SubmitterHalted(f"read failed: {ex}") from None
+            except PassThroughSkip:
+                raise
             except RpcError as ex:
                 self._halt("read_error")
                 raise SubmitterHalted(f"read failed: {ex}") from None
