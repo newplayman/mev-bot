@@ -601,3 +601,13 @@ def test_v7_needs_gate_kept_in_live_runner(tmp_path: Path, monkeypatch: pytest.M
         assert r.m.sent == 1
     finally:
         r.finish()
+
+
+def test_e2_closed_engine_summary_no_hook_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """R37 & E2: In closed mode, engine summary must not contain hook allowlist keys."""
+    from tools.live.test_engine import EE
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.started("refuse")
+    s = eng.summary()
+    assert not [k for k in s if "hook" in k.lower()], f"Unexpected hook keys in summary root: {s}"
+    assert not [k for k in s.get("engine", {}) if "hook" in k.lower()], f"Unexpected hook keys in engine summary: {s.get('engine')}"
