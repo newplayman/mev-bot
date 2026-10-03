@@ -459,3 +459,235 @@ def test_cli_execution(tmp_path: Path, capsys):
     assert "chainstack: configured=True" in captured.out
     assert "alchemy: configured=False" in captured.out
 
+
+def test_multiple_secrets_files_precedence_and_redaction(tmp_path: Path):
+    """
+    Verifies that multiple secrets files are merged in order of appearance:
+    earlier files take precedence and later files do not overwrite existing keys.
+    Also verifies all secrets across files are redacted.
+    """
+    f1 = tmp_path / "secrets1.env"
+    f2 = tmp_path / "secrets2.env"
+    f3 = tmp_path / "secrets3.env"
+
+    token_f1_alc = "secret_alc_token_111111"
+    token_f1_drpc = "secret_drpc_token_111111"
+    token_f2_drpc = "secret_drpc_token_222222"
+    token_f2_qn = "secret_qn_token_222222"
+    token_f3_qn = "secret_qn_token_333333"
+    token_f3_cs = "secret_cs_token_333333"
+
+    f1.write_text(
+        f"ATS_ALCHEMY_RH_WS=wss://alchemy.example.com/v2/{token_f1_alc}\n"
+        f"ATS_DRPC_RH_WS=wss://drpc.example.com/{token_f1_drpc}\n",
+        encoding="utf-8",
+    )
+    f2.write_text(
+        f"ATS_DRPC_RH_WS=wss://drpc.example.com/{token_f2_drpc}\n"
+        f"ATS_QUICKNODE_RH_WS=wss://quicknode.example.com/{token_f2_qn}\n",
+        encoding="utf-8",
+    )
+    f3.write_text(
+        f"ATS_QUICKNODE_RH_WS=wss://quicknode.example.com/{token_f3_qn}\n"
+        f"RH_SHADOW_RPC_WS_URL=wss://chainstack.example.com/{token_f3_cs}\n",
+        encoding="utf-8",
+    )
+
+    redactor = SecretRedactor()
+    urls, statuses = load_endpoints_config(
+        secrets_file=[f1, f2, f3],
+        endpoint_names=["chainstack", "alchemy", "drpc", "quicknode"],
+        redactor=redactor,
+    )
+
+    assert statuses["alchemy"] is True
+    assert statuses["drpc"] is True
+    assert statuses["quicknode"] is True
+    assert statuses["chainstack"] is True
+
+    # Earlier file takes precedence: drpc comes from f1, not f2
+    assert token_f1_drpc in urls["drpc"]
+    assert token_f2_drpc not in urls["drpc"]
+
+    # quicknode comes from f2, not f3
+    assert token_f2_qn in urls["quicknode"]
+    assert token_f3_qn not in urls["quicknode"]
+
+    # alchemy comes from f1, chainstack from f3
+    assert token_f1_alc in urls["alchemy"]
+    assert token_f3_cs in urls["chainstack"]
+
+    # Redaction checks: all configured tokens must be redacted
+    test_str = f"urls: {urls['alchemy']}, {urls['drpc']}, {urls['quicknode']}, {urls['chainstack']}"
+    redacted_str = redactor.redact(test_str)
+    assert token_f1_alc not in redacted_str
+    assert token_f1_drpc not in redacted_str
+    assert token_f2_qn not in redacted_str
+    assert token_f3_cs not in redacted_str
+    assert REDACTED in redacted_str
+
+
+@pytest.mark.asyncio
+async def test_offline_newheads_only_mock_server(tmp_path: Path):
+    """
+    Verifies that when --newheads-only is enabled:
+    1. The mock RPC server receives ZERO logs subscription requests.
+    2. Only newHeads is subscribed.
+    3. Summary records logs_subscribed=False.
+    """
+    import websockets
+
+    feed_port = _get_free_port()
+    rpc_port = _get_free_port()
+    secret_token = "secret_newheads_token_777777"
+    fake_rpc_url = f"ws://127.0.0.1:{rpc_port}/{secret_token}"
+    fake_feed_url = f"ws://127.0.0.1:{feed_port}/feed"
+
+    dotenv_path = tmp_path / ".env.newheads"
+    dotenv_path.write_text(f"RH_SHADOW_RPC_WS_URL={fake_rpc_url}\n", encoding="utf-8")
+
+    received_rpc_requests: List[Dict[str, Any]] = []
+
+    async def rpc_handler(websocket):
+        new_heads_sub = "0xsub_heads_only"
+        async for raw in websocket:
+            try:
+                req = json.loads(raw)
+            except Exception:
+                continue
+            received_rpc_requests.append(req)
+            params = req.get("params", [])
+            if params and params[0] == "newHeads":
+                await websocket.send(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": new_heads_sub}))
+                # Immediately push a couple newHeads blocks
+                for b in range(105):
+                    head_frame = {
+                        "jsonrpc": "2.0",
+                        "method": "eth_subscription",
+                        "params": {
+                            "subscription": new_heads_sub,
+                            "result": {"number": hex(b), "hash": f"0xhash{b}"},
+                        },
+                    }
+                    await websocket.send(json.dumps(head_frame))
+                    await asyncio.sleep(0.002)
+
+    async def feed_handler(websocket):
+        for b in range(105):
+            msg = {
+                "version": 1,
+                "messages": [
+                    {
+                        "sequenceNumber": b,
+                        "message": {
+                            "message": {
+                                "header": {"kind": 3, "blockNumber": b, "timestamp": 1700000000 + b}
+                            }
+                        },
+                    }
+                ],
+            }
+            await websocket.send(json.dumps(msg))
+            await asyncio.sleep(0.002)
+        try:
+            await websocket.wait_closed()
+        except Exception:
+            pass
+
+    async with websockets.serve(feed_handler, "127.0.0.1", feed_port), websockets.serve(
+        rpc_handler, "127.0.0.1", rpc_port
+    ):
+        out_dir = tmp_path / "newheads_out"
+        summary = await run_benchmark(
+            secrets_file=dotenv_path,
+            endpoints=["chainstack"],
+            duration_s=1.0,
+            out_dir=out_dir,
+            feed_url=fake_feed_url,
+            newheads_only=True,
+        )
+
+        # 1. Verify fake server received NO logs subscriptions
+        assert len(received_rpc_requests) > 0
+        for req in received_rpc_requests:
+            params = req.get("params", [])
+            assert "logs" not in params, f"Unexpected logs subscription received: {req}"
+            assert req.get("method") == "eth_subscribe"
+            assert params[0] == "newHeads"
+
+        # 2. Verify summary outputs indicate logs_subscribed=False
+        assert summary["logs_subscribed"] is False
+        assert summary["newheads_only"] is True
+
+        cs_res = summary["results"]["chainstack"]
+        assert cs_res["logs_subscribed"] is False
+        assert cs_res["logs"]["logs_subscribed"] is False
+        assert cs_res["logs"]["n"] == 0
+        assert cs_res["logs"]["status"] == "DEGENERATE"
+        assert cs_res["newHeads"]["status"] == "OK"
+
+        # Check summary.md
+        md_text = (out_dir / "summary.md").read_text(encoding="utf-8")
+        assert "- **Logs Subscribed**: false" in md_text
+
+        # Check secret redaction
+        json_text = (out_dir / "summary.json").read_text(encoding="utf-8")
+        assert secret_token not in json_text
+        assert secret_token not in md_text
+
+
+def test_cli_multiple_secrets_and_newheads_only(tmp_path: Path, capsys):
+    """
+    Verifies that passing multiple --secrets-file and --newheads-only flags via CLI
+    works correctly and leaves no secrets in stdout.
+    """
+    from tools.rpc_push_bench import main
+
+    f1 = tmp_path / "env1"
+    f2 = tmp_path / "env2"
+    secret1 = "super_cli_secret_token_111"
+    secret2 = "super_cli_secret_token_222"
+
+    f1.write_text(f"RH_SHADOW_RPC_WS_URL=wss://test1.io/{secret1}\n", encoding="utf-8")
+    f2.write_text(f"ATS_ALCHEMY_RH_WS=wss://test2.io/{secret2}\n", encoding="utf-8")
+
+    out_dir = tmp_path / "cli_multi_out"
+    dummy_port = _get_free_port()
+
+    rc = main([
+        "--secrets-file",
+        str(f1),
+        "--secrets-file",
+        str(f2),
+        "--newheads-only",
+        "--endpoints",
+        "chainstack,alchemy",
+        "--duration-s",
+        "0.2",
+        "--out",
+        str(out_dir),
+        "--feed-url",
+        f"ws://127.0.0.1:{dummy_port}/feed",
+    ])
+    assert rc == 0
+
+    summary_json_file = out_dir / "summary.json"
+    summary_md_file = out_dir / "summary.md"
+    assert summary_json_file.exists()
+    assert summary_md_file.exists()
+
+    summary_data = json.loads(summary_json_file.read_text(encoding="utf-8"))
+    assert summary_data["logs_subscribed"] is False
+    assert summary_data["newheads_only"] is True
+    assert "chainstack" in summary_data["configured_endpoints"]
+    assert "alchemy" in summary_data["configured_endpoints"]
+
+    captured = capsys.readouterr()
+    assert secret1 not in captured.out
+    assert secret2 not in captured.out
+    assert secret1 not in summary_json_file.read_text(encoding="utf-8")
+    assert secret2 not in summary_json_file.read_text(encoding="utf-8")
+    assert secret1 not in summary_md_file.read_text(encoding="utf-8")
+    assert secret2 not in summary_md_file.read_text(encoding="utf-8")
+
+

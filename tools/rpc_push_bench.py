@@ -19,7 +19,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Deque, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Deque, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 # Import sequencer feed client from tools.shadow
 from tools.shadow.seq_feed import FEED_URL as DEFAULT_SEQUENCER_FEED_URL, SeqFeedClient
@@ -149,22 +149,40 @@ def resolve_endpoint_url(name: str, env: Dict[str, str]) -> Optional[str]:
     return None
 
 
+def _normalize_secrets_files(
+    secrets_file: Optional[Union[Path, str, Sequence[Union[Path, str]]]]
+) -> List[Path]:
+    if secrets_file is None:
+        env_val = os.environ.get("RH_SHADOW_SECRETS_FILE")
+        if env_val:
+            return [Path(p.strip()) for p in env_val.split(os.pathsep) if p.strip()]
+        return []
+    if isinstance(secrets_file, (str, Path)):
+        return [Path(secrets_file)]
+    return [Path(p) for p in secrets_file]
+
+
 def load_endpoints_config(
-    secrets_file: Optional[Path],
+    secrets_file: Optional[Union[Path, str, Sequence[Union[Path, str]]]],
     endpoint_names: Sequence[str],
     redactor: SecretRedactor,
 ) -> Tuple[Dict[str, str], Dict[str, bool]]:
     """
-    Merges environment and secrets_file, resolves URLs for each endpoint,
+    Merges environment and secrets_file(s), resolves URLs for each endpoint,
     adds URLs to redactor, and returns:
     (configured_urls_dict, endpoint_status_dict)
+    Earlier secrets files take precedence (later ones do not overwrite existing keys).
+    Process environment has the highest precedence.
     """
-    merged_env: Dict[str, str] = {}
-    if secrets_file is not None:
-        merged_env.update(_read_dotenv(secrets_file))
-    elif os.environ.get("RH_SHADOW_SECRETS_FILE"):
-        merged_env.update(_read_dotenv(Path(os.environ["RH_SHADOW_SECRETS_FILE"])))
+    sf_list = _normalize_secrets_files(secrets_file)
+    merged_file_env: Dict[str, str] = {}
+    for sf in sf_list:
+        file_env = _read_dotenv(sf)
+        for k, v in file_env.items():
+            if k not in merged_file_env:
+                merged_file_env[k] = v
 
+    merged_env: Dict[str, str] = dict(merged_file_env)
     # Process env has highest precedence
     merged_env.update(os.environ)
 
@@ -279,6 +297,7 @@ class SeriesSummary:
     reconnect_count: int
     logs_unsupported: bool
     status: str  # "OK" or "DEGENERATE"
+    logs_subscribed: bool = True
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -298,6 +317,7 @@ class RpcWsEndpointWorker:
         duration_s: float,
         redactor: SecretRedactor,
         max_requests_per_hour: int = DEFAULT_MAX_REQUESTS_PER_HOUR,
+        newheads_only: bool = False,
     ) -> None:
         self.name = name
         self.ws_url = ws_url
@@ -305,6 +325,7 @@ class RpcWsEndpointWorker:
         self.duration_s = duration_s
         self.redactor = redactor
         self.max_requests_per_hour = max_requests_per_hour
+        self.newheads_only = newheads_only
 
         self.reconnect_count = 0
         self.logs_unsupported = False
@@ -360,7 +381,7 @@ class RpcWsEndpointWorker:
                     await ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]}))
 
                     # 2. Subscribe to logs (Uniswap V2 Sync + V3 Swap, unconstrained address)
-                    if not self.logs_unsupported:
+                    if not self.newheads_only and not self.logs_unsupported:
                         self._record_request()
                         await ws.send(
                             json.dumps({
@@ -447,6 +468,7 @@ def generate_benchmark_summary(
     configured_endpoints: Sequence[str],
     workers: Dict[str, RpcWsEndpointWorker],
     feed_reconnects: int = 0,
+    newheads_only: bool = False,
 ) -> Dict[str, Any]:
     """Generates structured statistics matching requirements."""
     feed_records = recorder.by_source_type.get(("feed", "feed"), {})
@@ -458,17 +480,20 @@ def generate_benchmark_summary(
         worker = workers.get(src)
         reconnects = worker.reconnect_count if worker else 0
         logs_unsupported = worker.logs_unsupported if worker else False
+        endpoint_newheads_only = worker.newheads_only if worker else newheads_only
+        logs_subscribed = not endpoint_newheads_only
 
         src_summary: Dict[str, Any] = {
             "reconnect_count": reconnects,
             "logs_unsupported": logs_unsupported,
+            "logs_subscribed": logs_subscribed,
             "newHeads": None,
             "logs": None,
             "best": None,
         }
 
         for sub_type in ("newHeads", "logs"):
-            if sub_type == "logs" and logs_unsupported:
+            if sub_type == "logs" and (logs_unsupported or not logs_subscribed):
                 src_summary[sub_type] = {
                     "n": 0,
                     "p10_ms": 0.0,
@@ -478,7 +503,8 @@ def generate_benchmark_summary(
                     "earlier_than_feed_pct": 0.0,
                     "missing_blocks": len(feed_blocks),
                     "reconnect_count": reconnects,
-                    "logs_unsupported": True,
+                    "logs_unsupported": logs_unsupported,
+                    "logs_subscribed": logs_subscribed,
                     "status": "DEGENERATE",
                 }
                 continue
@@ -504,12 +530,17 @@ def generate_benchmark_summary(
                 "missing_blocks": missing_count,
                 "reconnect_count": reconnects,
                 "logs_unsupported": logs_unsupported,
+                "logs_subscribed": logs_subscribed,
                 "status": status,
             }
 
         # Also calculate 'best' (earliest arrival per block across newHeads and logs)
         nh_records = recorder.by_source_type.get((src, "newHeads"), {})
-        log_records = recorder.by_source_type.get((src, "logs"), {}) if not logs_unsupported else {}
+        log_records = (
+            recorder.by_source_type.get((src, "logs"), {})
+            if (logs_subscribed and not logs_unsupported)
+            else {}
+        )
         all_src_blocks = set(nh_records.keys()) | set(log_records.keys())
         best_common = sorted(feed_blocks.intersection(all_src_blocks))
         best_deltas_ms = []
@@ -538,6 +569,7 @@ def generate_benchmark_summary(
             "missing_blocks": missing_best,
             "reconnect_count": reconnects,
             "logs_unsupported": logs_unsupported,
+            "logs_subscribed": logs_subscribed,
             "status": status_best,
         }
 
@@ -553,10 +585,12 @@ def format_markdown_summary(
     configured: Sequence[str],
     unconfigured: Sequence[str],
 ) -> str:
+    logs_subscribed = summary_data.get("logs_subscribed", True)
     lines = [
         "# RPC Push Latency Benchmark Summary",
         "",
         f"- **Duration**: {duration_s:.1f} s",
+        f"- **Logs Subscribed**: {'true' if logs_subscribed else 'false'}",
         f"- **Total Sequencer Feed Blocks**: {feed_blocks_count}",
         f"- **Configured Endpoints**: {', '.join(configured) if configured else 'none'}",
         f"- **Unconfigured Endpoints**: {', '.join(unconfigured) if unconfigured else 'none'}",
@@ -594,12 +628,13 @@ def format_markdown_summary(
 
 
 async def run_benchmark(
-    secrets_file: Optional[Path],
+    secrets_file: Optional[Union[Path, str, Sequence[Union[Path, str]]]],
     endpoints: Sequence[str],
     duration_s: float,
     out_dir: Path,
     feed_url: str = DEFAULT_SEQUENCER_FEED_URL,
     max_requests_per_hour: int = DEFAULT_MAX_REQUESTS_PER_HOUR,
+    newheads_only: bool = False,
 ) -> Dict[str, Any]:
     redactor = SecretRedactor()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -646,6 +681,7 @@ async def run_benchmark(
             duration_s=duration_s,
             redactor=redactor,
             max_requests_per_hour=max_requests_per_hour,
+            newheads_only=newheads_only,
         )
         workers[name] = worker
         tasks.append(asyncio.create_task(worker.run()))
@@ -675,12 +711,15 @@ async def run_benchmark(
         configured_endpoints=configured,
         workers=workers,
         feed_reconnects=seq_client.stats.reconnects,
+        newheads_only=newheads_only,
     )
 
     final_payload = {
         "start_time_utc": start_iso,
         "end_time_utc": end_iso,
         "duration_s": duration_s,
+        "logs_subscribed": not newheads_only,
+        "newheads_only": newheads_only,
         "total_feed_blocks": feed_blocks_count,
         "configured_endpoints": configured,
         "unconfigured_endpoints": unconfigured,
@@ -710,9 +749,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WebSocket RPC vs Sequencer Feed Push Latency Benchmark")
     parser.add_argument(
         "--secrets-file",
+        action="append",
         type=Path,
+        dest="secrets_file",
         default=None,
-        help="Path to dotenv file with secrets",
+        help="Path to dotenv file with secrets (can be specified multiple times; earlier files take precedence)",
+    )
+    parser.add_argument(
+        "--newheads-only",
+        action="store_true",
+        default=False,
+        help="Only subscribe to newHeads, do not subscribe to logs (avoids per-log billing)",
     )
     parser.add_argument(
         "--endpoints",
@@ -762,6 +809,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             out_dir=args.out,
             feed_url=args.feed_url,
             max_requests_per_hour=args.max_requests_per_hour,
+            newheads_only=args.newheads_only,
         )
     )
     return 0
