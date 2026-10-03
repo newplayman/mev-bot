@@ -191,6 +191,10 @@ class Engine:
                 self.summary()  # engine_summary.json now (the shadow's extra_summary call writes it again, with its own final numbers)
             except Exception as exc:  # noqa: BLE001 -- observability only; runner_summary.json is already written by finish()
                 self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
+        if hasattr(self.runner, "durability"):
+            self.runner.durability.flush()
+            if hasattr(self.runner, "_apply_durability_error"):
+                self.runner._apply_durability_error()
 
     def _shutdown_wait_s(self) -> float:
         return max(SHUTDOWN_WAIT_S, self.runner.cfg.receipt_timeout_s + SHUTDOWN_RECEIPT_MARGIN_S)
@@ -253,6 +257,8 @@ class Engine:
             r.process_order(d, observed_mono=r.clock.monotonic(), backlog=0)
         except Exception as exc:  # noqa: BLE001 -- exactly run()'s handler: fail closed, stop taking orders
             r._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
+            if hasattr(r, "durability"):
+                r.durability.flush()
             r._fault(f"internal_error:{type(exc).__name__}")
         finally:
             self._cur = None
@@ -282,6 +288,8 @@ class Engine:
             self.summary()
         except Exception as exc:  # noqa: BLE001 -- observability only
             self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
+            if hasattr(self.runner, "durability"):
+                self.runner.durability.flush()
 
     # ---- summary ----
     def summary(self) -> Dict[str, Any]:

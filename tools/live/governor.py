@@ -85,6 +85,11 @@ from typing import Any, Dict, Optional, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 import stat as _stat
 
+try:
+    from tools.live.durability import AUX_FILENAMES
+except ImportError:
+    AUX_FILENAMES = frozenset()
+
 # ---------------------------------------------------------------------------
 # Canonical RH-chain (chain ID 4663) token addresses, all-lowercase.
 #
@@ -964,7 +969,7 @@ class Governor:
         with open(audit_path, "a", encoding="utf-8") as f:
             f.write(line)
             f.flush()
-            if getattr(self, "durability", None) is not None:
+            if getattr(self, "durability", None) is not None and audit_path.name in AUX_FILENAMES:
                 self.durability.defer_or_fsync(f.fileno(), audit_path)
             else:
                 os.fsync(f.fileno())

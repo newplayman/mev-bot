@@ -32,14 +32,14 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "D01",
         SUB,
         "        with os.fdopen(fd, \"w\", encoding=\"utf-8\") as f:\n            fd = -1\n            f.write(text)\n            f.flush()\n            os.fsync(f.fileno())",
-        "        with os.fdopen(fd, \"w\", encoding=\"utf-8\") as f:\n            fd = -1\n            f.write(text)\n            f.flush()\n            pass  # D01: submitter state fsync deferred/skipped",
+        "        with os.fdopen(fd, \"w\", encoding=\"utf-8\") as f:\n            fd = -1\n            f.write(text)\n            f.flush()\n            _d = getattr(self.governor, 'durability', None)\n            if not (_d is not None and _d.mode == 'deferred_aux'):\n                os.fsync(f.fileno())",
         "state durability: submitter state fsync skipped or deferred under deferred_aux",
     ),
     (
         "D02",
         DUR,
-        "            if self.mode == MODE_STRICT:\n                os.fsync(fd)\n            else:",
-        "            if False:  # D02: strict mode also defers\n                os.fsync(fd)\n            else:",
+        "        if self.mode == MODE_STRICT:\n            os.fsync(fd)\n        else:",
+        "        if False:  # D02: strict mode also defers\n            os.fsync(fd)\n        else:",
         "durability mode: strict mode defers auxiliary log fsyncs instead of syncing immediately",
     ),
     (
@@ -59,16 +59,16 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "D05",
         RUN,
-        "        try:\n            os.write(fd, line.encode())\n            if hasattr(self, \"durability\"):",
-        "        try:\n            if hasattr(self, \"durability\") and self.durability.mode == MODE_STRICT: os.write(fd, line.encode())\n            if hasattr(self, \"durability\"):",
-        "immediate write: deferred_aux defers OS write and flush until later instead of immediate write",
+        "        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, \"O_NOFOLLOW\", 0), 0o600)\n        try:\n            os.write(fd, line.encode())",
+        "        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, \"O_NOFOLLOW\", 0), 0o600)\n        try:\n            if hasattr(self, 'durability') and self.durability.mode == 'deferred_aux' and not getattr(self, '_deferred_write_unlocked', False):\n                pass  # D05: defer OS write until after send\n            else:\n                os.write(fd, line.encode())",
+        "immediate write: auxiliary file OS write skipped under deferred_aux (write dropped)",
     ),
     (
         "D06",
         RUN,
         "        self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n                               head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate)",
-        "        pass  # D06: simulate record write skipped or swapped after send",
-        "write ordering: simulate record writing order broken relative to order submission",
+        "        # D06: simulate record write swapped to run after send instead of before\n        setattr(self, '_post_send_sim', lambda: self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block, head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate))",
+        "write ordering: simulate record write dropped (scheduled to uncalled post_send hook)",
     ),
     (
         "D07",
@@ -77,7 +77,88 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "            self._apply(record)\n            self._append_line(record)",
         "ledger discipline: memory state mutated before appending and fsyncing JSONL log",
     ),
+    (
+        "D08",
+        RUN,
+        "            self._fp_reads0 = self._fp_reads_end = None\n            if hasattr(self, \"durability\"):\n                self.durability.flush()",
+        "            self._fp_reads0 = self._fp_reads_end = None\n        if hasattr(self, \"durability\"):\n            self.durability.flush()",
+        "M05 flush: process_order flushes only when no exception propagates (finally -> after)",
+    ),
+    (
+        "D09",
+        DUR,
+        "        self._lock = threading.RLock()",
+        "        import contextlib\n        self._lock = contextlib.nullcontext()",
+        "M06 thread safety: coordinator lock removed",
+    ),
+    (
+        "D10",
+        LED,
+        "        _atomic_write_json(self.snapshot_path, payload)\n        self._events_since_snapshot = 0",
+        "        _d = getattr(self.governor, 'durability', None)\n        if _d is not None and _d.mode == 'deferred_aux':\n            with open(self.snapshot_path, 'w', encoding='utf-8') as _f:\n                json.dump(payload, _f, separators=(',', ':'), sort_keys=True, default=str)\n        else:\n            _atomic_write_json(self.snapshot_path, payload)\n        self._events_since_snapshot = 0",
+        "M09 core (post-send): ledger snapshot fsync/dir fsync skipped in deferred_aux",
+    ),
+    (
+        "D11",
+        DUR,
+        "        self._pending_paths: Set[Path] = set()",
+        "        self._pending_paths = []",
+        "M17 efficiency: pending 'set' -> list (a path appended N times is fsynced N times)",
+    ),
+    (
+        "D12",
+        DUR,
+        "        if self.mode == MODE_STRICT:\n            os.fsync(fd)",
+        "        if self.mode == MODE_STRICT:\n            if Path(path).name != 'runner_orders.jsonl':\n                os.fsync(fd)",
+        "M18 strict: the journal (runner_orders.jsonl) is never fsynced in strict mode",
+    ),
+    (
+        "F05",
+        DUR,
+        "        if self._flush_owner == threading.get_ident():\n            return 0\n",
+        "",
+        "N3: the same-thread re-entrancy guard removed (nested flush self-deadlocks)",
+    ),
+    (
+        "F06",
+        DUR,
+        "                        self._pending_rotated.add(resolved)\n",
+        "                        pass\n",
+        "N4: a rotation between two deferred appends is not remembered",
+    ),
+    (
+        "F11",
+        DUR,
+        "                            failed_paths.add(p)\n                            if self.on_error is not None:\n                                try:\n                                    self.on_error(\"durability_flush_error\", OSError(f\"inode mismatch for {p}\"))\n                                except Exception:\n                                    pass\n                            continue\n                        if expected_ino",
+        "                            if self.on_error is not None:\n                                try:\n                                    self.on_error(\"durability_flush_error\", OSError(f\"inode mismatch for {p}\"))\n                                except Exception:\n                                    pass\n                            continue\n                        if expected_ino",
+        "N4: a path that failed the rotation check is forgotten instead of staying pending",
+    ),
+    (
+        "F12",
+        DUR,
+        "                            self._pending_inodes.pop(p, None)\n",
+        "                            pass\n",
+        "N4: the inode record is not dropped after a successful sync (a later benign rotation is flagged)",
+    ),
+    (
+        "F13",
+        DUR,
+        "                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1\n                                self._pending_rotated.discard(p)\n",
+        "                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1\n",
+        "N4: the rotation mark is not cleared after it was reported (error repeats on every flush)",
+    ),
+    (
+        "F14",
+        DUR,
+        "            try:\n                yield\n            finally:\n                self._flush_owner = None\n",
+        "            yield\n            self._flush_owner = None\n",
+        "N3: owner not reset when flush raises",
+    ),
 ]
+
+EXTRA = {
+    "D11": [("                self._pending_paths.add(Path(path).resolve())", "                self._pending_paths.append(Path(path).resolve())")],
+}
 
 
 def _copy_tree(work: Path) -> None:
