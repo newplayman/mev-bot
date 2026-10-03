@@ -75,7 +75,7 @@ from tools.live.durability import DURABILITY_MODES, MODE_DEFERRED_AUX, MODE_STRI
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap  # noqa: E402
-from tools.live.live_plan import build_live_plan, load_algebra_pools  # noqa: E402
+from tools.live.live_plan import HookGate, build_live_plan, load_algebra_pools  # noqa: E402
 from tools.live.live_rpc import (  # noqa: E402
     BudgetedTransport,
     ChainReader,
@@ -1046,6 +1046,7 @@ class LiveRunner:
             if cfg.stage != "canary":
                 raise ConfigError("--first-run must start with --stage canary")
         effective_allowed_v4_hooks = {}
+        effective_deny_pools = frozenset()
         if cfg.v4_hook_allowlist is not None:
             from tools.shadow.hook_policy import load_hook_policy
             shadow_policy = load_hook_policy(cfg.v4_hook_allowlist)
@@ -1057,11 +1058,13 @@ class LiveRunner:
                 else:
                     logger.warning("[live_runner] V4 hook %s in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", hook_addr)
                     print(f"[live_runner] WARNING: V4 hook {hook_addr} in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", file=sys.stderr)
+            effective_deny_pools = shadow_policy.deny_pools
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
             executor_version=cfg.executor_version,
             allowed_v4_hooks=effective_allowed_v4_hooks,
+            deny_pools=effective_deny_pools,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -2185,7 +2188,7 @@ class LiveRunner:
         assert plan is not None
         gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
         if cfg.v2_guard_replaces_gate:
-            if not getattr(pr, "needs_gate", False):
+            if not pr.needs_gate:
                 self._fast_tail_v2_guard(oid, order, pr, gov_order, plan, quote_block, quote_usd, head, head_first, head_lag, wait_ms,
                                          gas_price, eth_usd, gas_limit, max_fee, observed, bal, send_head)
                 return

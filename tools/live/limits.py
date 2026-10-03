@@ -10,13 +10,18 @@ plan_health do; a live runner must not). It never reads a key, never signs, neve
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
+import re
 import sys
 import tomllib
 from dataclasses import dataclass
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+logger = logging.getLogger(__name__)
+HEX_ADDR_RE = re.compile(r"^0x[0-9a-f]{40}$")
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -96,14 +101,10 @@ def _parse_allowed_v4_hooks(raw_table: Any, path: Path) -> Dict[str, HookGate]:
     for raw_addr, entry in raw_table.items():
         if not isinstance(entry, dict):
             raise LimitsError(f"{path}: hook entry for {raw_addr} must be a table")
-        s = str(raw_addr).strip()
-        if not (s.startswith("0x") or s.startswith("0X")) or len(s) != 42:
+        addr_lower = str(raw_addr).lower()
+        if not HEX_ADDR_RE.match(addr_lower):
             raise LimitsError(f"{path}: invalid hook address format: {raw_addr!r}")
-        try:
-            val = int(s[2:], 16)
-        except ValueError:
-            raise LimitsError(f"{path}: non-hex hook address: {raw_addr!r}")
-        addr_lower = s.lower()
+        val = int(addr_lower[2:], 16)
         if addr_lower in result:
             raise LimitsError(f"{path}: duplicate hook address: {addr_lower}")
 
@@ -252,6 +253,17 @@ def load_live_limits(
 
     plan = raw.get("plan") or {}
     allowed_v4_hooks = _parse_allowed_v4_hooks(plan.get("allowed_v4_hooks"), path)
+    if bool(plan.get("allow_hooked_v4", False)) and allowed_v4_hooks:
+        logger.warning(
+            "%s: allow_hooked_v4=true and [plan.allowed_v4_hooks] are both set; "
+            "allowed_v4_hooks table is bypassed by allow_hooked_v4",
+            path,
+        )
+        print(
+            f"[limits] WARNING: {path}: allow_hooked_v4=true and [plan.allowed_v4_hooks] are both set; "
+            "allowed_v4_hooks table is bypassed by allow_hooked_v4",
+            file=sys.stderr,
+        )
     plan_cfg = LivePlanConfig(
         max_amount_in_by_asset=dict(caps_by_addr),
         gas_limit_est=int(plan.get("gas_limit_est", 700_000)),

@@ -16,10 +16,14 @@ Enforces fail-closed validation for allowlisted hooked V4 pools.
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, Mapping, Optional, Union
+
+HEX_ADDR_RE = re.compile(r"^0x[0-9a-f]{40}$")
+HEX_POOL_ID_RE = re.compile(r"^0x[0-9a-f]{64}$")
 
 ZERO_ADDRESS = "0x" + "0" * 40
 DYNAMIC_FEE_FLAG = 0x800000
@@ -79,15 +83,20 @@ class HookPolicy:
         if hooks_lower not in self.hooks:
             return False
 
-        # Dynamic fee pools are never allowed
+        # Dynamic fee pools are never allowed (fail closed: fee must be present and parseable)
         fee = meta.get("fee") if meta.get("fee") is not None else key_obj.get("fee")
-        if fee is not None:
-            try:
-                fee_int = int(fee, 16) if isinstance(fee, str) and fee.startswith("0x") else int(fee)
-                if fee_int == DYNAMIC_FEE_FLAG:
-                    return False
-            except ValueError:
-                pass
+        if fee is None:
+            return False
+        try:
+            if isinstance(fee, str):
+                s = fee.strip()
+                fee_int = int(s, 16) if s.lower().startswith("0x") else int(s)
+            else:
+                fee_int = int(fee)
+        except ValueError:
+            return False
+        if fee_int == DYNAMIC_FEE_FLAG:
+            return False
 
         # Deny pools check (pool or id or key)
         pool_id = meta.get("pool") or meta.get("id") or meta.get("pool_id")
@@ -114,25 +123,17 @@ EMPTY = HookPolicy(hooks={}, deny_pools=frozenset(), sha256="")
 
 
 def _validate_hex_address(addr_str: str) -> str:
-    s = addr_str.strip()
-    if not (s.startswith("0x") or s.startswith("0X")) or len(s) != 42:
-        raise HookPolicyError(f"hook address must be 0x-prefixed 40-hex characters, got {addr_str!r}")
-    try:
-        int(s[2:], 16)
-    except ValueError:
-        raise HookPolicyError(f"hook address contains non-hex characters: {addr_str!r}")
-    return s.lower()
+    s = str(addr_str).lower()
+    if not HEX_ADDR_RE.match(s):
+        raise HookPolicyError(f"hook address must match ^0x[0-9a-f]{{40}}$, got {addr_str!r}")
+    return s
 
 
 def _validate_pool_id(pool_str: str) -> str:
-    s = pool_str.strip()
-    if not (s.startswith("0x") or s.startswith("0X")) or len(s) != 66:
-        raise HookPolicyError(f"pool id must be 0x-prefixed 64-hex characters, got {pool_str!r}")
-    try:
-        int(s[2:], 16)
-    except ValueError:
-        raise HookPolicyError(f"pool id contains non-hex characters: {pool_str!r}")
-    return s.lower()
+    s = str(pool_str).lower()
+    if not HEX_POOL_ID_RE.match(s):
+        raise HookPolicyError(f"pool id must match ^0x[0-9a-f]{{64}}$, got {pool_str!r}")
+    return s
 
 
 def load_hook_policy(path: Union[str, Path]) -> HookPolicy:

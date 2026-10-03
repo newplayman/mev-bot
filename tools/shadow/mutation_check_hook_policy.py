@@ -21,8 +21,8 @@ TESTS = ["tools/shadow/test_hook_policy.py"]
 MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M1: trusts() ignores fee == 0x800000 dynamic fee check
     ("M1", "tools/shadow/hook_policy.py",
-     '                if fee_int == DYNAMIC_FEE_FLAG:\n                    return False',
-     '                if False and fee_int == DYNAMIC_FEE_FLAG:\n                    return False',
+     '        if fee_int == DYNAMIC_FEE_FLAG:\n            return False',
+     '        if False and fee_int == DYNAMIC_FEE_FLAG:\n            return False',
      "M1: trusts() ignores fee == 0x800000 dynamic fee check"),
 
     # M2: load_hook_policy does not check ASRD bit
@@ -57,8 +57,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
 
     # M13: run_summary includes hook_allowlist even when --v4-hook-allowlist is None
     ("M13", "tools/shadow/runner.py",
-     '            if args.v4_hook_allowlist is not None:\n                run_summary["hook_allowlist"] = {',
-     '            if True:\n                run_summary["hook_allowlist"] = {',
+     '            if args.v4_hook_allowlist is not None:\n                ha_dict: Dict[str, Any] = {',
+     '            if True:\n                ha_dict: Dict[str, Any] = {',
      "M13: run_summary includes hook_allowlist even when --v4-hook-allowlist is None"),
 ]
 
@@ -99,6 +99,38 @@ def run_one(m: Tuple[str, str, str, str, str]) -> Tuple[str, str, str]:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def verify_mutant_importability(m: Tuple[str, str, str, str, str]) -> None:
+    """Pre-flight check: mutant must parse as valid AST and import cleanly."""
+    import ast
+    mid, rel, old, new, desc = m
+    src = (ROOT / rel).read_text(encoding="utf-8")
+    assert src.count(old) == 1, f"Mutant {mid}: pattern occurs {src.count(old)}x, expected 1"
+    mutated_src = src.replace(old, new)
+    try:
+        ast.parse(mutated_src)
+    except SyntaxError as e:
+        raise AssertionError(f"Mutant {mid} produces SyntaxError: {e}") from e
+
+    work = Path(tempfile.mkdtemp(prefix=f"chk_import_sh_{mid}_"))
+    try:
+        _copy_tree(work)
+        (work / rel).write_text(mutated_src, encoding="utf-8")
+        mod_name = (rel[:-3] if rel.endswith(".py") else rel).replace("/", ".")
+        p = subprocess.run(
+            [sys.executable, "-c", f"import {mod_name}"],
+            cwd=work,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=30,
+        )
+        if p.returncode != 0:
+            raise AssertionError(f"Mutant {mid} failed to import cleanly:\n{p.stdout}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def control() -> int:
     work = Path(tempfile.mkdtemp(prefix="mutsh_ctl_"))
     try:
@@ -122,6 +154,12 @@ def main() -> int:
     if c != 0:
         return 2
     ms = [m for m in MUTANTS if not only or m[0] in only]
+
+    print(f"Pre-flight import check on {len(ms)} mutants...")
+    for m in ms:
+        verify_mutant_importability(m)
+    print("All mutants are syntactically valid and import cleanly!")
+
     bad = []
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
         for mid, status, desc in ex.map(run_one, ms):

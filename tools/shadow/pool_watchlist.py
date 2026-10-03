@@ -324,12 +324,22 @@ def prune_watchlist_exclude_hooked_v4(
     EXCEPT:
       1. A pricing-reference pool (is_pricing_reference_pool -- WETH<->
          USDG or WETH<->USDC, incl. V4 native-ETH variants), which is ALWAYS
-         retained regardless of its hooks status.
+         retained regardless of its hooks status -- same rationale as
+         prune_watchlist_to_arb_pairs's own pricing-reference exception: dropping
+         the pipeline's only zero-RPC eth_price_usd source would silently fail
+         every net-profit/tax-USD calculation for the whole run
+         (MISSING_ETH_PRICE).
       2. Pools trusted by policy (policy.trusts(meta) is True), which are
          retained and tagged with meta["hook_tier"] = policy.tier_for(meta).
 
     V4 pools with an "unknown" hooks status (missing/invalid field) are
-    KEPT -- conservative for coverage.
+    KEPT -- conservative for coverage, since a missing field is not evidence
+    the pool is safe, but dropping every pool we cannot positively classify
+    would also throw away pools that in fact have hooks==0. These are still
+    separately tagged HOOK_UNKNOWN by the offline gate tools
+    (tools.rh_radar_rollup.classify_v4_hook / tools/shadow/gate_check.py) --
+    this function only decides what the LIVE runner watches, not how the
+    offline gate later classifies orders that did occur.
 
     Non-V4 pools (is_v4 falsy) are never touched by this function.
 

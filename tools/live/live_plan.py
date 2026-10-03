@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from Crypto.Hash import keccak  # noqa: E402
 from tools.live.arbplan import (  # noqa: E402
     EXECUTE_ARB_SELECTOR,
     EXECUTE_ARB_GUARDED_SELECTOR,
@@ -68,6 +69,7 @@ PLAN_BAD_AMOUNT = "PLAN_BAD_AMOUNT"
 PLAN_AMOUNT_EXCEEDS_CAP = "PLAN_AMOUNT_EXCEEDS_CAP"
 PLAN_POOL_TYPE_HOOKED_V4 = "PLAN_POOL_TYPE_HOOKED_V4"
 PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE = "PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE"
+PLAN_POOL_HOOK_DENIED = "PLAN_POOL_HOOK_DENIED"
 PLAN_POOL_TYPE_ALGEBRA = "PLAN_POOL_TYPE_ALGEBRA"
 PLAN_POOL_TYPE_UNKNOWN = "PLAN_POOL_TYPE_UNKNOWN"
 PLAN_MIN_PROFIT_UNREACHABLE = "PLAN_MIN_PROFIT_UNREACHABLE"
@@ -81,7 +83,7 @@ PLAN_V2_GUARD_UNAVAILABLE = "V2_GUARD_UNAVAILABLE"
 ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
     PLAN_TOKEN_NOT_WHITELISTED, PLAN_BAD_AMOUNT, PLAN_AMOUNT_EXCEEDS_CAP, PLAN_POOL_TYPE_HOOKED_V4,
-    PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE,
+    PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE, PLAN_POOL_HOOK_DENIED,
     PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_TAX_UNKNOWN, PLAN_TAX_NONZERO, PLAN_TAX_STALE,
     PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED, PLAN_V2_GUARD_UNAVAILABLE,
 )
@@ -141,6 +143,7 @@ class LivePlanConfig:
     executor_version: str = "v1"
     # R20 hook allowlist: hook address -> HookGate(extra_gas, gate). Default empty (fail closed).
     allowed_v4_hooks: Mapping[str, HookGate] = field(default_factory=dict)
+    deny_pools: FrozenSet[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -220,6 +223,7 @@ def compute_gross_min_profit(
 class LegInfo:
     kind: str  # "v2" | "v3" | "v4" | "unknown"
     pool: str = ""  # v2/v3 pool address (lowercase)
+    pool_id: str = ""  # v4 pool id (lowercase 0x + 64 hex)
     hooks: str = ""  # v4 hooks address
     tokens: Tuple[str, ...] = ()  # v4 currencies (lowercase; zero address == native ETH)
     detail: str = ""
@@ -242,8 +246,11 @@ def classify_leg(leg: bytes) -> LegInfo:
     if n == 96 and int.from_bytes(leg[0:32], "big") == 2:
         return LegInfo(kind="v2", pool=_addr_word(leg[32:64]))
     if n == 160:
+        k = keccak.new(digest_bits=256)
+        k.update(leg)
         return LegInfo(
             kind="v4",
+            pool_id="0x" + k.hexdigest().lower(),
             tokens=(_addr_word(leg[0:32]), _addr_word(leg[32:64])),
             fee=int.from_bytes(leg[64:96], "big"),
             hooks=_addr_word(leg[128:160]),
@@ -388,6 +395,11 @@ def build_live_plan(
                         PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE,
                         f"{label}: V4 pool has hooks {info.hooks} with dynamic fee (0x800000); dynamic fee pools are never allowed",
                     )
+                if cfg.deny_pools and (info.pool_id.lower() in cfg.deny_pools or info.pool_id in cfg.deny_pools):
+                    return _reject(
+                        PLAN_POOL_HOOK_DENIED,
+                        f"{label}: V4 pool {info.pool_id} is in deny_pools",
+                    )
                 gate_entry = allowed_hooks[hook_lower]
                 extra_gas_total += gate_entry.extra_gas
                 if gate_entry.gate:
@@ -428,7 +440,8 @@ def build_live_plan(
         quote_token_usd=quote_usd,
         decimals=decimals,
     )
-    breakdown["hook_extra_gas"] = extra_gas_total
+    if cfg.allowed_v4_hooks:
+        breakdown["hook_extra_gas"] = extra_gas_total
     if min_profit_raw <= 0:
         return _reject(PLAN_BAD_INPUT, "computed minProfit <= 0 (would disable the on-chain profit floor)", **breakdown)
 

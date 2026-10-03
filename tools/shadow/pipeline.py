@@ -58,8 +58,6 @@ import copy
 from datetime import datetime, timezone
 import json
 import logging
-
-from tools.shadow.hook_policy import EMPTY, HookPolicy
 import math
 import os
 import queue
@@ -94,6 +92,7 @@ from tools.shadow.amm_state import PoolState, PoolStateStore  # noqa: E402
 from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
+from tools.shadow.hook_policy import EMPTY, HookPolicy  # noqa: E402
 from tools.shadow.local_state import LocalStateStore, canonical_pool_key, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.provider import (  # noqa: E402
     PRIORITY_BOOTSTRAP, PRIORITY_SIDE, RATE_LIMITED_LOCAL, PriorityClient, call_with_priority, is_local_rate_limited,
@@ -343,8 +342,7 @@ def _hooks_field_nonzero(meta: Dict[str, Any]) -> bool:
     well-formed, non-zero hex value, regardless of whether it is allowlisted.
     Used for ETH price source filtering (C7) to always exclude hooked pools.
     """
-    key_obj = meta.get("key") if isinstance(meta.get("key"), dict) else {}
-    hooks = meta.get("hooks") or key_obj.get("hooks")
+    hooks = meta.get("hooks")
     if not isinstance(hooks, str) or not hooks.strip():
         return False
     try:
@@ -357,7 +355,26 @@ def _hooks_field_nonzero(meta: Dict[str, Any]) -> bool:
 def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
     """
     Returns True iff a V4 pool meta's registry 'hooks' field parses to a
-    well-formed, non-zero hex value and the pool has not been allowlisted (hook_tier).
+    well-formed, non-zero hex value and the pool has not been allowlisted (hook_tier)
+    -- i.e. iff tools.rh_radar_rollup's classify_v4_hook would tag this leg HOOK_RISK
+    (not CLEAN, not UNKNOWN_HOOKS).
+
+    Deliberately does NOT use tools.shadow.local_state.v4_hooks_nonzero: that
+    classifier fails open (treats a missing/blank/non-hex 'hooks' value as
+    hooked whenever it isn't in its own narrow zero-value string set, e.g.
+    a malformed or whitespace-only field), which silently disagrees with
+    classify_v4_hook's conservative UNKNOWN_HOOKS-for-anything-unparseable
+    behavior -- exactly the live/offline hook-risk drift PR #80 (a4a1028)
+    fixed for --exclude-hooked-v4's own hooks-field parser
+    (pool_watchlist._v4_hooks_field_status). This is a field-for-field
+    mirror of THAT parser (isinstance/strip/int(s, 16)), kept local rather
+    than importing tools.rh_radar_rollup.classify_v4_hook or reaching into
+    pool_watchlist's private helper, so a pool this function calls
+    hook-risk is always the SAME pool the offline HOOK_RISK/HOOK_UNKNOWN
+    gate tagging (tools/shadow/gate_check.py, tools/shadow/daily_report.py)
+    would call HOOK_RISK -- a missing/blank/non-hex hooks value is
+    UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
+    either.
     """
     if meta.get("hook_tier"):
         return False

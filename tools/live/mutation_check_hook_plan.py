@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Mutation testing for live execution-side hook allowlist planning (R20).
-Mutants M5, M6, M7, M8, M9, M10, M14, M15 against tools/live/test_hook_plan.py.
+Mutants M5, M6, M7, M8, M9, M10, M14, M15, R1, R2, R24, R28, R45 against tools/live/test_hook_plan.py.
 Every mutant must be KILLED.
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import shutil
 import subprocess
@@ -51,7 +52,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
 
     # M10: needs_gate=True orders incorrectly take v2_guard path
     ("M10", "tools/live/live_runner.py",
-     'if cfg.v2_guard_replaces_gate:\n            if not getattr(pr, "needs_gate", False):',
+     'if cfg.v2_guard_replaces_gate:\n            if not pr.needs_gate:',
      'if cfg.v2_guard_replaces_gate:\n            if True:',
      "M10: needs_gate=True orders incorrectly take v2_guard path"),
 
@@ -61,11 +62,41 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      'plan = raw.get("plan") or {}\n    if bool(plan.get("allow_hooked_v4")) and plan.get("allowed_v4_hooks"):\n        raise LimitsError("cannot specify both allow_hooked_v4 and allowed_v4_hooks")\n    allowed_v4_hooks = _parse_allowed_v4_hooks(plan.get("allowed_v4_hooks"), path)',
      "M14: rejecting allow_hooked_v4=True and allowed_v4_hooks coexistence"),
 
-    # M15: allowed hooks takes union instead of intersection
+    # M15: allowed hooks takes union instead of intersection (fixed: valid syntax)
     ("M15", "tools/live/live_runner.py",
-     '            for hook_addr in shadow_policy.hooks:\n                h_lower = hook_addr.lower()\n                if h_lower in signed_hooks:\n                    effective_allowed_v4_hooks[h_lower] = signed_hooks[h_lower]',
-     '            for hook_addr in shadow_policy.hooks:\n                h_lower = hook_addr.lower()\n                effective_allowed_v4_hooks[h_lower] = signed_hooks.get(h_lower, HookGate(extra_gas=0, gate=False))',
+     '                if h_lower in signed_hooks:\n                    effective_allowed_v4_hooks[h_lower] = signed_hooks[h_lower]\n                else:\n                    logger.warning("[live_runner] V4 hook %s in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", hook_addr)\n                    print(f"[live_runner] WARNING: V4 hook {hook_addr} in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", file=sys.stderr)',
+     '                effective_allowed_v4_hooks[h_lower] = signed_hooks.get(h_lower, HookGate(extra_gas=0, gate=False))',
      "M15: allowed hooks takes union instead of intersection"),
+
+    # R1: effective table takes default values instead of signed values
+    ("R1", "tools/live/live_runner.py",
+     "            effective_allowed_v4_hooks[h_lower] = signed_hooks[h_lower]",
+     "            effective_allowed_v4_hooks[h_lower] = type(signed_hooks[h_lower])(extra_gas=0, gate=False)",
+     "R1: effective table takes DEFAULT HookGate(0,False) instead of signed values"),
+
+    # R2: signed table alone is effective when --v4-hook-allowlist is not given
+    ("R2", "tools/live/live_runner.py",
+     "        effective_allowed_v4_hooks = {}\n        effective_deny_pools = frozenset()\n        if cfg.v4_hook_allowlist is not None:",
+     "        effective_allowed_v4_hooks = {k.lower(): v for k, v in self.limits.plan.allowed_v4_hooks.items()}\n        effective_deny_pools = frozenset()\n        if cfg.v4_hook_allowlist is not None:",
+     "R2: signed table alone is effective when --v4-hook-allowlist is NOT given"),
+
+    # R24: fast tail reads needs_gate from plan instead of pr
+    ("R24", "tools/live/live_runner.py",
+     "            if not pr.needs_gate:",
+     '            if not getattr(plan, "needs_gate", False):',
+     "R24: fast tail reads needs_gate from plan instead of pr"),
+
+    # R28: needs_gate overwritten by last hooked leg
+    ("R28", "tools/live/live_plan.py",
+     "                if gate_entry.gate:\n                    needs_gate = True",
+     "                needs_gate = gate_entry.gate",
+     "R28: needs_gate overwritten by the last hooked leg"),
+
+    # R45: needs_gate honoured only in refuse mode
+    ("R45", "tools/live/live_runner.py",
+     '        if cfg.v2_guard_replaces_gate:\n            if not pr.needs_gate:',
+     '        if cfg.v2_guard_replaces_gate:\n            if not (pr.needs_gate and cfg.mode == "refuse"):',
+     "R45: needs_gate honoured only in refuse mode (live skips the gate for c52)"),
 ]
 
 
@@ -86,6 +117,38 @@ def _pytest(work: Path) -> subprocess.CompletedProcess:
         text=True,
         timeout=300,
     )
+
+
+def verify_mutant_importability(m: Tuple[str, str, str, str, str]) -> None:
+    """Pre-flight check: mutant must parse as valid AST and import cleanly without error."""
+    mid, rel, old, new, desc = m
+    src = (ROOT / rel).read_text(encoding="utf-8")
+    assert src.count(old) == 1, f"Mutant {mid}: pattern occurs {src.count(old)}x, expected 1"
+    mutated_src = src.replace(old, new)
+    try:
+        ast.parse(mutated_src)
+    except SyntaxError as e:
+        raise AssertionError(f"Mutant {mid} produces SyntaxError: {e}") from e
+
+    # Test import in isolated scratch tree
+    work = Path(tempfile.mkdtemp(prefix=f"chk_import_{mid}_"))
+    try:
+        _copy_tree(work)
+        (work / rel).write_text(mutated_src, encoding="utf-8")
+        mod_name = (rel[:-3] if rel.endswith(".py") else rel).replace("/", ".")
+        p = subprocess.run(
+            [sys.executable, "-c", f"import {mod_name}"],
+            cwd=work,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=30,
+        )
+        if p.returncode != 0:
+            raise AssertionError(f"Mutant {mid} failed to import cleanly:\n{p.stdout}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def run_one(m: Tuple[str, str, str, str, str]) -> Tuple[str, str, str]:
@@ -127,7 +190,14 @@ def main() -> int:
     print(f"control (unmutated): {'PASS' if c == 0 else 'FAIL'}", flush=True)
     if c != 0:
         return 2
+
     ms = [m for m in MUTANTS if not only or m[0] in only]
+
+    print(f"Pre-flight import check on {len(ms)} mutants...")
+    for m in ms:
+        verify_mutant_importability(m)
+    print("All mutants are syntactically valid and import cleanly!")
+
     bad = []
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
         for mid, status, desc in ex.map(run_one, ms):

@@ -563,6 +563,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # "watchlist" key, and the counts the offline estimator prints can never
     # drift apart from what this runner actually subscribes to.
     hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
+    if args.v4_hook_allowlist is not None and not args.exclude_hooked_v4:
+        print("[!] WARNING: --v4-hook-allowlist provided without --exclude-hooked-v4; hook allowlist has no pruning effect on watchlist", file=sys.stderr)
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
         exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy,
@@ -1135,11 +1137,14 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             # the same numbers.
             run_summary["watchlist"] = watchlist_report
             if args.v4_hook_allowlist is not None:
-                run_summary["hook_allowlist"] = {
+                ha_dict: Dict[str, Any] = {
                     "sha256": hook_policy.sha256,
                     "entries": len(hook_policy.hooks),
                     "kept": watchlist_report.get("hook_allowlist_kept_count", 0),
                 }
+                if not args.exclude_hooked_v4:
+                    ha_dict["warning"] = "exclude_hooked_v4_disabled"
+                run_summary["hook_allowlist"] = ha_dict
             # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)

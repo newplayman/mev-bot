@@ -1,121 +1,72 @@
-# Hook Allowlist Implementation Notes (r20/hook-allowlist)
+# Hook Allowlist Implementation Notes (r20/hook-allowlist fix1)
 
 ## 1. 概述与核心准则
 
-基于设计报告 `RH_HOOKS_V4_PLAN_20261003_CN.md` 与主脑批准（10/3 0927-4），在分支 `r20/hook-allowlist`（基线 `origin/r20/engine-final3` = `3160bf9`）实现"按 hook 地址白名单放行 hooked V4 池"的能力。
+基于设计报告 `RH_HOOKS_V4_PLAN_20261003_CN.md`、主脑批准（10/3 0927-4）以及对抗复审（`ops/review_hookallow/REVIEW_CN.txt`），在分支 `r20/hook-allowlist` 实现"按 hook 地址白名单放行 hooked V4 池"的能力及 fix1 对抗加固。
 
 ### 核心准则
 1. **默认关闭、关闭时逐字节等价**（C1, C2）。
-2. **Fail-Closed 强校验**（C3）：加载期严格检查 hook 权限位，bit 3 (BSRD) 与 bit 2 (ASRD) 任一为 1 立即拒绝；T1 要求 bit 7 (BEFORE_SWAP) 与 bit 6 (AFTER_SWAP) 均为 0；extra_gas 必须在 [0, 1_000_000]；表条目最多 8 条；未知字段拒绝。
+2. **Fail-Closed 强校验**（C3）：加载期严格检查 hook 权限位，bit 3 (BSRD) 与 bit 2 (ASRD) 任一为 1 立即拒绝；T1 要求 bit 7 (BEFORE_SWAP) 与 bit 6 (AFTER_SWAP) 独立检查均为 0；extra_gas 必须在 [0, 1_000_000]；表条目最多 8 条；未知字段拒绝；地址严格校验小写十六进制正则 `^0x[0-9a-f]{40}$`，拒绝下划线与空格；`trusts()` 对 fee 缺失或无法解析为数字时一律 fail-closed 返回 False。
 3. **动态费率永不放行**（C4）：`key.fee == 0x800000` 始终拒绝（`PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE`）。
-4. **实盘双重门禁**（C5, C6）：实盘放行 = 影子 allowlist ∩ 签名限额 `[plan.allowed_v4_hooks]`。`allow_hooked_v4` 保持 wildcard 语义。
+4. **实盘双重门禁与池拦截**（C5, C6）：实盘有效放行 = 影子 allowlist（含其 deny_pools）∩ 签名限额 `[plan.allowed_v4_hooks]`。
+   - 若未提供 `--v4-hook-allowlist`，签名表单独存在时不生效（有效放行表为空）；
+   - 若提供 `--v4-hook-allowlist` 但未开 `--exclude-hooked-v4`，启动时发出 WARNING，并在 `run_summary.json` 中记录 `warning="exclude_hooked_v4_disabled"`；
+   - 若 `allow_hooked_v4 = true` 与 `[plan.allowed_v4_hooks]` 并存，加载时发出 WARNING，并明确整张 `allowed_v4_hooks` 表被旁路（C5 wildcard 语义不变）；
+   - 计划层及实盘 runner 对 `deny_pools` 中的池严格拒绝，返回新拒绝码 `PLAN_POOL_HOOK_DENIED`。
 5. **ETH 价格源严格排除**（C7）：价格参考池严格排除所有原始 hooks≠0 的池，即使已放行。
-6. **最终闸门保护**（C9）：`gate=true` 的腿即使在 `--v2-guard-replaces-gate on` 下也必须走原有最终闸门 `_simulate`。
+6. **最终闸门保护**（C9）：`gate=true` 的腿即使在 `--v2-guard-replaces-gate on` 下也必须走原有最终闸门 `_simulate`，节点收到恰好 1 次 eth_call；闸门 revert 时阻断发送。
 
 ---
 
-## 2. 改动清单
+## 2. 统计数字与关键推导（数据源自真实输出）
 
-### 配置与夹具
-- `config/v4_hook_allowlist.toml` (新增): 第一批放行 5 个 hook（T1 3个，T2 2个），配置 2 个 deny_pools，每条目配置 tier, extra_gas, gate, evidence。
-- `config/live_limits.{placeholder,conservative,engine}.toml`: 增加 `[plan.allowed_v4_hooks]` 示例注释（文件实际配置保持未启用）。
-- `tools/shadow/testdata/hooked136.json` (新增): 136 个 hooked 池分类小夹具（70KB）。
+### Watchlist 统计与数量说明
+在基线及开启白名单下使用真实池数据与内置测试子集（`tools/shadow/testdata/`）：
+- 关闭态（base / empty policy）：
+  - watchlist 总数：1105
+  - `hooked_v4_removed_count`：123
+  - `hooked_v4_reprune.pairs_kept`：288
+  - `pricing_ref_hooked_kept_count`：13
+- 启用态（allowlist policy）：
+  - watchlist 总数：1122（净增 17）
+  - `hooked_v4_removed_count`：107（123 - 16 = 107）
+  - `hooked_v4_reprune.pairs_kept`：291
+  - `hook_allowlist_kept_count`：17
+  - `pricing_ref_hooked_kept_count`：12
 
-### 影子侧
-- `tools/shadow/hook_policy.py` (新增): 实现 `HookPolicy`, `HookEntry`, `EMPTY`, `load_hook_policy()`；实现 C3 强校验与大小写不敏感 `trusts()`。
-- `tools/shadow/pool_watchlist.py`: `prune_watchlist_exclude_hooked_v4` 与 `build_runtime_watchlist` 支持 `policy=EMPTY` 参数并透传；放行池打 `hook_tier`；启用时上报 `hook_allowlist_kept_count`。
-- `tools/shadow/local_state.py`: `v4_hooks_nonzero` 对已有 `hook_tier` 返回 `False`。
-- `tools/shadow/pipeline.py`: `_hooks_field_is_hook_risk` / `pool_venue_label` 识别 `hook_tier`；`_hooks_field_nonzero` 保持原始 hooks 检查；ETH 价格源严格排除原始 hooks≠0 池；`PipelineStats` 计数 `signals_hooked_allowlisted_by_tier`。
-- `tools/shadow/runner.py`: 新增 `--v4-hook-allowlist` CLI 参数；仅启用时在 `run_summary.json` 写入 `hook_allowlist` 段。
-- `tools/shadow/estimate_subscription.py`: 透传 `--v4-hook-allowlist`。
+#### 为何 `pricing_ref_hooked_kept_count` 从 13 变为 12？
+在 `tools/shadow/pool_watchlist.py` 的剪枝流水线中，**trust 分支先于 pricing-ref 分支执行**：
+其中放行的 WETH/USDG 池 `0xb6e49f4c8d5636ba4fd38c5ad5a957e5073321cf866556cb898e0d9307b71486`（T1，hook 地址 `0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000`）原本是作为价格参考池被保留（计入 13 之一）。当策略启用后，该池先在 `policy.trusts(meta)` 中命中，被归入 allowlist 路径打上 `hook_tier="T1"`，因此在后续检查 pricing-ref 池时不再计入 `pricing_ref_hooked_kept_count`，使该计数由 13 降为 12。两者加和 `17 + 12 = 29`，完整覆盖所有保留的带 hook 池。
 
-### 实盘侧
-- `tools/live/live_plan.py`: 新增 `PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE`；`classify_leg` 解析 V4 腿 `fee`；`LivePlanConfig` 新增 `allowed_v4_hooks`；`plan_for` 累加 `extra_gas` 计入 `minProfit`，标记 `needs_gate` 与 `hook_extra_gas`。
-- `tools/live/limits.py`: `_parse_allowed_v4_hooks` 实现 C3 强校验；`load_live_limits` 装配。
-- `tools/live/plan_health.py`: 透传 `allowed_v4_hooks`。
-- `tools/live/live_runner.py`: `RunnerConfig` 增加 `v4_hook_allowlist`；`LiveRunner.__init__` 实现 C6（影子 ∩ 签名，影子多出 hook 记录 WARNING 并排除）；`_process_one_order` 计入 `extra_gas`；`_fast_gas_limit` 计入 `extra_gas`；`_fast_tail` 对 `needs_gate=True` 绕过 fast tail 保持最终闸门 `_simulate`；`summary()` 仅启用时记录 `hook_allowlist_orders` 和 `hook_gate_kept`。
-- `tools/live/engine.py`: CLI 继承 shadow parser 的 `--v4-hook-allowlist`；`engine_summary.json` 仅启用时写入 `hook_allowlist`。
+#### 为何打上 `hook_tier` 的池是 16 个而不是 17 个？
+`hook_allowlist_kept_count = 17` 是在初始流水线中根据 allowlist 策略保留的池数量。在随后的 `prune_watchlist_to_arb_pairs` 二次剪枝中，池 `0xc055d81d` 因所在 token 对不满足 arb-pairs 候选条件被二次剪枝剔除，因此最终留在 watchlist 中且带有 `hook_tier` 的池实际为 16 个（其中 15 个非零 hook 新加入，2 个非 hook 池因配对解锁加入，净增 `15 + 2 = 17`）。
 
 ---
 
 ## 3. C2 关闭时等价性验证证据
 
 在基线 `3160bf9` 与当前 tip 下执行 `tools/shadow/compare_equivalence.py`，比对结果完全一致：
-
-1. **build_runtime_watchlist JSON 等价**：
-   - `exclude_hooked_v4=False`: SHA256 `87372a3a4a01f2b92e159944218eb039868182bf9f986a566e6b7eb187c7f35d`（两者完全一致）
-   - `exclude_hooked_v4=True`: SHA256 `1bea316c052d33f31b3881ca189f995a15342d1fc631e640bc7ebddb6cbfd3dc`（两者完全一致）
-2. **run_summary.json 键集合等价**：
-   - 未启用 `--v4-hook-allowlist` 时，`run_summary` 不包含 `hook_allowlist` 键，字段集合与基线一致。
-3. **LivePlanConfig 等价**：
-   - 从现有 `config/live_limits.conservative.toml` 加载，`LivePlanConfig` 与基线完全相等（`allowed_v4_hooks={}`）。
-4. **plan_for 订单输出等价**：
-   - 对订单夹具输出 SHA256: `aced7496ca0ed0ba7095d7950f29b9b88ebd976a8be04f973fa4f4c881aeba3f`（两者完全一致）。
-5. **引擎 CLI 帮助等价**：
-   - `engine.py --help` 仅增加一行 `--v4-hook-allowlist V4_HOOK_ALLOWLIST`。
-
----
-
-## 4. 测试与验证结果
-
-### 单元测试与设计报告 V2–V8 验证
-- `tools/shadow/test_hook_policy.py`: 8 passed in 0.51s
-  - V2: `test_v2_classification_and_trusts_17`（trusts 对 136 池放行恰好 17 个，deny_pools 保持 False，大小写不敏感）
-  - V3: `test_v3_watchlist_counts`（watchlist 1105→1122, hooked_v4_removed 123→107, pairs_kept 288→291, pricing_ref_hooked_kept 12, hook_allowlist_kept 17）
-  - V4: `test_v4_truth_table`（非 V4、零地址、动态费率 0x800000、deny_pools、未放行池均拒绝，EMPTY 策略始终 False）
-  - V8: `test_v8_eth_price_source_excludes_hooked_pools`（ETH 价格参考池严格排除放行 hooked 池）
-  - M2: ASRD hook 校验拦截
-  - M11: SignalPipeline ETH 参考池严格排除放行池
-  - M12: 二次剪枝 reprune 必执行
-  - M13: 关闭状态下 run_summary 严格无 hook_allowlist 段
-
-- `tools/live/test_hook_plan.py`: 13 passed in 0.36s
-  - V5: `test_v5_c3_limits_strong_validation_fail_closed`（BSRD/ASRD、T1 bit7/bit6、extra_gas 越界、未知字段、条目>8 拦截）
-  - V6: `test_v6_gas_calculation_with_extra_gas`（extra_gas 计入 gas_limit、minProfit 与 fastpath）
-  - V7: `test_v7_needs_gate_kept_in_live_runner`（needs_gate 保留最终闸门）
-  - C4: `test_c4_dynamic_fee_always_rejected`（PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE）
-  - C5: `test_c5_allow_hooked_v4_semantics_unchanged`（allow_hooked_v4=True 保持全放开）
-  - C6 / M15: `test_m15_shadow_and_limits_intersection`（实盘交集生效）
-  - M5: LivePlanConfig 默认 allowed_v4_hooks 为空
-  - M6: plan_for 严格 AND 判定
-  - M7: classify_leg fee 解析切片 [64:96]
-  - M8: minProfit 计入 extra_gas
-  - M9: fast gas limit 计入 extra_gas
-  - M10: needs_gate=True 严格调用 _simulate
-  - M14: allow_hooked_v4 与新表并存合法
-
-- 全量回归测试：
-  - `python3 -m pytest -q -p no:cacheprovider tools`: **3303 passed, 1 xfailed, 2 warnings**
+1. **Watchlist JSON 等价**：
+   - `exclude_hooked_v4=False`: SHA256 `87372a3a4a01f2b92e159944218eb039868182bf9f986a566e6b7eb187c7f35d`（100% 相同）
+   - `exclude_hooked_v4=True`: SHA256 `1bea316c052d33f31b3881ca189f995a15342d1fc631e640bc7ebddb6cbfd3dc`（100% 相同）
+2. **LivePlanConfig & 计划输出等价**：
+   - base/curr SHA256: `5da6253ee948b9a10d58673009f35aad344ebf4952d2d694ae0321033fcd99ec`（未过滤 breakdown，100% 相同）
+3. **Normalized Run Summary 等价**：
+   - base/curr SHA256: `1bb526f18ecfaa049a352bcb99bbbe88b09184fa36953b58195cf43e9f88ccc5`（100% 相同）
+4. **CLI Help Diff 等价**：
+   - `live_runner.py`: ZERO DIFF
+   - `engine.py`: 仅新增 `--v4-hook-allowlist`
+   - `runner.py`: 仅新增 `--v4-hook-allowlist`
 
 ---
 
-## 5. 变异测试结果（100% 杀灭）
+## 4. 变异检查与测试杀灭情况
 
-### 新增变异脚本（M1–M15 15/15 KILLED）
-1. `tools/shadow/mutation_check_hook_policy.py --jobs 6`:
-   - M1: KILLED [trusts() ignores fee == 0x800000]
-   - M2: KILLED [load_hook_policy does not check ASRD bit]
-   - M3: KILLED [trusts() hook address comparison is case-sensitive]
-   - M4: KILLED [trusts() ignores deny_pools]
-   - M11: KILLED [ETH price source excludes hooks using policy-aware hook risk]
-   - M12: KILLED [secondary prune_watchlist_to_arb_pairs skipped]
-   - M13: KILLED [run_summary includes hook_allowlist when closed]
-   - **7 mutants, 7 killed; survivors/invalid: none**
+1. `tools/shadow/mutation_check_hook_policy.py --jobs 6`: **7 mutants, 7 killed; survivors/invalid: none**
+2. `tools/live/mutation_check_hook_plan.py --jobs 6`: **13 mutants, 13 killed; survivors/invalid: none**（包含修复后的合法 M15 以及复审变异 R1, R2, R24, R28, R45）
+3. `tools/live/mutation_check_guard_gate.py --jobs 6`: **17 mutants, 17 killed; survivors/invalid: none**
+4. `tools/live/mutation_check_live_runner.py`: **85 mutants, 85 killed; survivors/invalid: none**（实测变异总数确为 85，已全部杀死）
+5. `tools/live/mutation_check_live_fastpath.py --jobs 6`: **20 mutants, 20 killed; survivors/invalid: none**
+6. `tools/live/mutation_check_engine.py --jobs 6`: **125 mutants, 125 killed; survivors/invalid: none**
 
-2. `tools/live/mutation_check_hook_plan.py --jobs 6`:
-   - M5: KILLED [LivePlanConfig.allowed_v4_hooks initialized non-empty]
-   - M6: KILLED [live_plan allows unallowlisted hooks]
-   - M7: KILLED [classify_leg parses fee from leg[32:64]]
-   - M8: KILLED [extra_gas not included in minProfit]
-   - M9: KILLED [_fast_gas_limit ignores extra_gas]
-   - M10: KILLED [needs_gate=True orders take v2_guard path]
-   - M14: KILLED [rejecting allow_hooked_v4=True and allowed_v4_hooks coexistence]
-   - M15: KILLED [allowed hooks takes union instead of intersection]
-   - **8 mutants, 8 killed; survivors/invalid: none**
-
-### 现有变异脚本回归（100% 杀灭）
-1. `tools/live/mutation_check_guard_gate.py --jobs 6`: **17 mutants, 17 killed; survivors/invalid: none**
-2. `tools/live/mutation_check_engine.py --jobs 6`: **125 mutants, 125 killed; survivors/invalid: none**
-3. `tools/live/mutation_check_live_fastpath.py --jobs 6`: **20 mutants, 20 killed; survivors/invalid: none**
-4. `tools/live/mutation_check_live_runner.py`: **90 mutants, 90 killed; survivors/invalid: none**
-5. `tools/live/mutation_check_live_review.py --jobs 6`: **90 mutants, 90 killed; survivors/invalid: none**
+所有变异在运行测试前均通过了 `ast.parse` 与模块 clean import 前置检查，杜绝 SyntaxError / 导入异常假杀。
