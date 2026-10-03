@@ -336,6 +336,23 @@ def calculate_v3_midprice(
         return 1.0 / price_t1_in_t0 if price_t1_in_t0 > 0 else None
 
 
+DEFAULT_POOL_FEE_RAW = 2500  # PancakeV2 0.25%, in 1e-6 units
+
+
+def pool_fee_bps(meta: Dict[str, Any]) -> float:
+    """
+    Converts the pool_meta 'fee' field to basis points.
+
+    The 'fee' field is in 1e-6 units (hundredths of a bip) for every venue written by
+    bsc_pool_meta_fetch.py / bsc_pool_meta_v2_fetch.py (V2 default 2500, V3 fee(),
+    Uniswap V4 / Pancake Infinity PoolKey.fee), so bps = fee / 100:
+    100 -> 1, 500 -> 5, 2500 -> 25, 10000 -> 100.
+    Missing/None/0 falls back to DEFAULT_POOL_FEE_RAW (25 bps).
+    """
+    fee_raw = meta.get("fee", DEFAULT_POOL_FEE_RAW) or DEFAULT_POOL_FEE_RAW
+    return fee_raw / 100.0
+
+
 def analyze_forward_data(
     segment_files: List[Path],
     pool_meta: Dict[str, Dict[str, Any]],
@@ -732,8 +749,7 @@ def analyze_forward_data(
                 t0 = meta.get("token0", "").lower()
                 d0 = meta.get("token0_decimals", 18) or 18
                 d1 = meta.get("token1_decimals", 18) or 18
-                fee_raw = meta.get("fee", 2500) or 2500
-                fee_bps = (fee_raw / 100.0) if fee_raw > 100 else float(fee_raw)
+                fee_bps = pool_fee_bps(meta)
 
                 price = None
                 if state["version"] == "V2":

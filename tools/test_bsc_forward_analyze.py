@@ -28,6 +28,8 @@ from tools.bsc_event_topics import (
 from tools.bsc_forward_analyze import (
     calculate_v2_midprice,
     calculate_v3_midprice,
+    pool_fee_bps,
+    DEFAULT_POOL_FEE_RAW,
     parse_segment_line,
     analyze_forward_data,
     collect_segment_files,
@@ -94,6 +96,28 @@ class TestBscForwardAnalyze(unittest.TestCase):
         self.assertIsNotNone(calc_price)
         # Verify within 0.001% of 600.0
         self.assertAlmostEqual(calc_price, 600.0, places=2)
+
+    def test_pool_fee_bps_uses_1e6_units_for_all_tiers(self):
+        """
+        pool_meta 'fee' is always in 1e-6 units, so bps = fee / 100 for every tier.
+        The old `fee / 100 if fee > 100 else fee` heuristic left fee=100 (1 bp) as
+        100 bps and fee=1 (0.01 bp) as 1.0 bps; the uniform conversion must not.
+        """
+        cases = [
+            ({"fee": 100}, 1.0),
+            ({"fee": 500}, 5.0),
+            ({"fee": 2500}, 25.0),
+            ({"fee": 10000}, 100.0),
+            ({"fee": 1}, 0.01),  # old heuristic returned 1.0
+            ({"fee": 2500, "version": "V2"}, 25.0),
+            ({}, 25.0),
+            ({"fee": None}, 25.0),
+            ({"fee": 0}, 25.0),
+        ]
+        for meta, expected_bps in cases:
+            with self.subTest(meta=meta):
+                self.assertAlmostEqual(pool_fee_bps(meta), expected_bps)
+        self.assertEqual(DEFAULT_POOL_FEE_RAW, 2500)
 
     def test_dislocation_episode_open_peak_close(self):
         """
