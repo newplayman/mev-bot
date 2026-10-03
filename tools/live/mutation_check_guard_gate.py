@@ -112,6 +112,130 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      'self._bg_gas_price_cache: Optional[GasPriceCache] = self._make_gas_price_cache(gas_price_transport) if cfg.gas_price_cache == "background" else None',
      'self._bg_gas_price_cache: Optional[GasPriceCache] = self._make_gas_price_cache(gas_price_transport) if True else None',
      "G17: sync mode starts background gas price cache thread"),
+
+    # ---- Fix2 / Fix3 additions (G18 - G28) ----
+    ("G18", RUN,
+     '        if cfg.mode == "live":\n'
+     '            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n'
+     '                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)\n'
+     '\n'
+     '        send_head = max(send_head, self._max_head)\n'
+     '        b_margin = int(plan.max_block_number) - send_head\n'
+     '        d_margin = float(plan.deadline) - self.clock.utc_epoch()\n'
+     '        m.block_margin.append(float(b_margin))\n'
+     '        m.deadline_margin_s.append(d_margin)\n'
+     '        if b_margin < cfg.min_block_margin or d_margin < cfg.min_deadline_margin_s:\n'
+     '            m.skipped_window_margin += 1\n'
+     '            self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),\n'
+     '                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)\n'
+     '            return\n'
+     '\n'
+     '        m.would_send += 1\n'
+     '        m.fp_submitted += 1\n'
+     '        worst_wei = max_fee * gas_limit\n'
+     '        worst_usd = worst_wei / 1e18 * eth_usd\n'
+     '        self._submit(oid, order, pr, gov_order, send_head, gas_limit=gas_limit, max_fee=max_fee,\n'
+     '                     observed=observed, balance=bal, worst_wei=worst_wei, worst_usd=worst_usd, eth_usd=eth_usd)',
+     '        send_head = max(send_head, self._max_head)\n'
+     '        b_margin = int(plan.max_block_number) - send_head\n'
+     '        d_margin = float(plan.deadline) - self.clock.utc_epoch()\n'
+     '        m.block_margin.append(float(b_margin))\n'
+     '        m.deadline_margin_s.append(d_margin)\n'
+     '        if b_margin < cfg.min_block_margin or d_margin < cfg.min_deadline_margin_s:\n'
+     '            m.skipped_window_margin += 1\n'
+     '            self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),\n'
+     '                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)\n'
+     '            return\n'
+     '\n'
+     '        m.would_send += 1\n'
+     '        m.fp_submitted += 1\n'
+     '        worst_wei = max_fee * gas_limit\n'
+     '        worst_usd = worst_wei / 1e18 * eth_usd\n'
+     '        self._submit(oid, order, pr, gov_order, send_head, gas_limit=gas_limit, max_fee=max_fee,\n'
+     '                     observed=observed, balance=bal, worst_wei=worst_wei, worst_usd=worst_usd, eth_usd=eth_usd)\n'
+     '        if cfg.mode == "live":\n'
+     '            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n'
+     '                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)',
+     "G18: M2 regression: live record written AFTER _submit (the efe3890 bug, F09)"),
+
+    ("G19", RUN,
+     '        if cfg.mode == "live":\n'
+     '            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n'
+     '                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)\n'
+     '\n'
+     '        send_head = max(send_head, self._max_head)\n'
+     '        b_margin = int(plan.max_block_number) - send_head\n'
+     '        d_margin = float(plan.deadline) - self.clock.utc_epoch()\n'
+     '        m.block_margin.append(float(b_margin))\n'
+     '        m.deadline_margin_s.append(d_margin)\n'
+     '        if b_margin < cfg.min_block_margin or d_margin < cfg.min_deadline_margin_s:\n'
+     '            m.skipped_window_margin += 1\n'
+     '            self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),\n'
+     '                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)\n'
+     '            return\n'
+     '\n'
+     '        m.would_send += 1',
+     '        send_head = max(send_head, self._max_head)\n'
+     '        b_margin = int(plan.max_block_number) - send_head\n'
+     '        d_margin = float(plan.deadline) - self.clock.utc_epoch()\n'
+     '        m.block_margin.append(float(b_margin))\n'
+     '        m.deadline_margin_s.append(d_margin)\n'
+     '        if b_margin < cfg.min_block_margin or d_margin < cfg.min_deadline_margin_s:\n'
+     '            m.skipped_window_margin += 1\n'
+     '            self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),\n'
+     '                          min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)\n'
+     '            return\n'
+     '\n'
+     '        if cfg.mode == "live":\n'
+     '            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n'
+     '                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)\n'
+     '        m.would_send += 1',
+     "G19: MINOR-1 regression: live record written after window margin check (the 1acc0a2 bug)"),
+
+    ("G20", RUN,
+     'cls = RPC_ERROR if isinstance(exc, ls.RpcError) else "GATE_ERROR"',
+     'cls = "GATE_SKIPPED_V2_GUARD"',
+     "G20: M4: failed gate labelled GATE_SKIPPED_V2_GUARD (F13)"),
+
+    ("G21", RUN,
+     '            s["v2_shadow_gate_error"] = self.m.v2_shadow_gate_error\n',
+     '',
+     "G21: M3: v2_shadow_gate_error not exported (F10)"),
+
+    ("G22", RUN,
+     '            m.v2_guard_check_failed_by_reason[reason_cat] += 1\n',
+     '',
+     "G22: M1: per-reason counter not incremented (F01)"),
+
+    ("G23", RUN,
+     '            s["v2_guard_check_failed_by_reason"] = dict(self.m.v2_guard_check_failed_by_reason)\n',
+     '',
+     "G23: M1: by_reason not exported (F11)"),
+
+    ("G24", RUN,
+     '            s["v2_guard_check_failed"] = self.m.v2_guard_check_failed\n',
+     '',
+     "G24: M1: v2_guard_check_failed not exported (F12)"),
+
+    ("G25", RUN,
+     '                gate = SimOutcome(cls, reason=f"gate call error: {exc}", block=hex(self._max_head))\n',
+     '                gate = None\n',
+     "G25: M4 regression: failed gate leaves gate=None (F14)"),
+
+    ("G26", RUN,
+     'cls = RPC_ERROR if isinstance(exc, ls.RpcError) else "GATE_ERROR"',
+     'cls = "GATE_ERROR"',
+     "G26: M4: raised RpcError labelled GATE_ERROR instead of RPC_ERROR (F15)"),
+
+    ("G27", RUN,
+     '                gate_infra_error = True\n                exc = sys.exc_info()[1]',
+     '                gate_infra_error = False\n                exc = sys.exc_info()[1]',
+     "G27: M3/M4: raised gate error counted in a guard x gate cell (F16)"),
+
+    ("G28", RUN,
+     '                m.v2_shadow_gate_error += 1',
+     '                m.v2_shadow_gate_error += 2',
+     "G28: M3: gate error double counted (F19)"),
 ]
 
 

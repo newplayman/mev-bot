@@ -2333,6 +2333,10 @@ class LiveRunner:
 
         m.v2_gate_skipped += 1
 
+        if cfg.mode == "live":
+            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)
+
         send_head = max(send_head, self._max_head)
         b_margin = int(plan.max_block_number) - send_head
         d_margin = float(plan.deadline) - self.clock.utc_epoch()
@@ -2344,9 +2348,6 @@ class LiveRunner:
                           min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
             return
 
-        if cfg.mode == "live":
-            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
-                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)
         m.would_send += 1
         m.fp_submitted += 1
         worst_wei = max_fee * gas_limit

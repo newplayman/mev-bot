@@ -6,6 +6,7 @@ F3: --gas-price-cache {sync, background}
 """
 from __future__ import annotations
 
+import ast
 import json
 import threading
 import time
@@ -1989,4 +1990,338 @@ def test_fix1_summary_has_gate_skipped_and_rejection_counts_only_where_they_belo
     r2.finish()
     s2 = json.loads((r2.out_dir / "runner_summary.json").read_text())
     assert "gate_skipped" not in s2["fast_path"] and s2["fast_path"]["gate_ok"] == 1
+
+
+# ======================================================================================================== FIX2 WITNESS TESTS (F-series mutants)
+
+@pytest.mark.parametrize("case", [
+    ("calldata selector wrong", "selector"),
+    ("sim selector wrong", "selector"),
+    ("zero guards", "count"),
+    ("five guards", "count"),
+    ("lo != hi", "lo_ne_hi"),
+    ("leg b uncovered", "leg_coverage"),
+    ("extra guard", "extra_guard"),
+    ("kind3 wrong target", "v4_target"),
+    ("plan field differs", "plan_mismatch"),
+    ("truncated calldata", "decode_error"),
+    ("trailing byte", "decode_error"),
+    ("unknown leg", "leg_coverage"),
+    ("v4 wrong pool id", "leg_coverage"),
+], ids=lambda c: c[0])
+def test_fix2_classifier_maps_validator_messages(case):
+    name, want = case
+    g = _good_guards()
+    pr = _pr_of()
+    base = _mkplan()
+    alt = _mkplan(amount_in=24_999_999)
+    weird = _mkplan(leg_a=b"\x01" * 50)
+    gg4 = _good_guards("v4", "v3")
+    made: Dict[str, Any] = {
+        "calldata selector wrong": SimpleNamespace(calldata=pr.sim_calldata, sim_calldata=pr.sim_calldata),
+        "sim selector wrong": SimpleNamespace(calldata=pr.calldata, sim_calldata=pr.calldata),
+        "zero guards": _pr_of(guards=[]),
+        "five guards": _pr_of(guards=_good_guards("v2", "v2") + [PoolGuard(kind=2, target=S.POOL_A, lo=1, hi=1)], kinds=("v2", "v2")),
+        "lo != hi": _pr_of(guards=[PoolGuard(kind=2, target=g[0].target, lo=1, hi=2), g[1]]),
+        "leg b uncovered": _pr_of(guards=g[:1]),
+        "extra guard": _pr_of(guards=g + [PoolGuard(kind=2, target="0x" + "99" * 20, lo=1, hi=1)]),
+        "kind3 wrong target": _pr_of(guards=g + [PoolGuard(kind=3, target=S.POOL_A, pool_id="0x" + "ab" * 32, lo=1, hi=1)]),
+        "plan field differs": SimpleNamespace(calldata=encode_execute_arb_guarded(alt, g), sim_calldata=encode_execute_arb_calldata(base)),
+        "truncated calldata": SimpleNamespace(calldata=pr.calldata[:10 + 64 * 3], sim_calldata=pr.sim_calldata),
+        "trailing byte": SimpleNamespace(calldata=pr.calldata + "00", sim_calldata=pr.sim_calldata),
+        "unknown leg": SimpleNamespace(calldata=encode_execute_arb_guarded(weird, g[1:]), sim_calldata=encode_execute_arb_calldata(weird)),
+        "v4 wrong pool id": _pr_of(guards=[PoolGuard(kind=3, target=V4_POOL_MANAGER_ADDRESS, pool_id="0x" + "ab" * 32, lo=444, hi=444), gg4[1]],
+                                   kinds=("v4", "v3")),
+    }
+    good, why = _ok(made[name])
+    assert good is False, name
+    assert lr.LiveRunner._classify_v2_guard_fail_reason(why) == want, (name, want, why)
+
+
+_FAIL_CASES: List[Tuple[str, Any]] = [
+    ("lo_ne_hi", lambda gs: [PoolGuard(kind=g.kind, target=g.target, lo=0, hi=2**255, pool_id=g.pool_id, which=g.which) for g in gs]),
+    ("leg_coverage", lambda gs: gs[1:]),
+    ("extra_guard", lambda gs: gs + [PoolGuard(kind=2, target="0x" + "99" * 20, lo=1, hi=1)]),
+    ("count", lambda gs: gs + [gs[0], gs[0], gs[0]]),
+    ("v4_target", lambda gs: gs + [PoolGuard(kind=3, target=S.POOL_A, pool_id="0x" + "ab" * 32, lo=1, hi=1)]),
+]
+
+
+@pytest.mark.parametrize("mode", ["live", "refuse"])
+def test_fix2_m1_validator_failures_rejected_counted_and_exported(env, mode):
+    node = node_for()
+    r = mk(env, mode, node)
+    r.startup()
+    holder: Dict[str, Any] = {}
+
+    orig = r._build_plan
+
+    def build(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        fn = holder.get("fn")
+        if not pr.ok or fn is None:
+            return pr
+        d = decode_execute_arb_guarded_calldata(pr.calldata)
+        plan = ArbPlan(leg_a=bytes.fromhex(d["legA"][2:]), leg_b=bytes.fromhex(d["legB"][2:]), token_quote=d["tokenQuote"], token_base=d["tokenBase"],
+                       direction=d["direction"], amount_in=d["amountIn"], min_profit=d["minProfit"], deadline=d["deadline"],
+                       max_block_number=d["maxBlockNumber"])
+        gs = [PoolGuard(kind=g["kind"], target=g["target"], lo=g["lo"], hi=g["hi"], pool_id=g["poolId"], which=g["which"]) for g in d["guards"]]
+        pr.calldata = encode_execute_arb_guarded(plan, fn(gs))
+        return pr
+
+    r._build_plan = build
+
+    for i, (_cat, fn) in enumerate(_FAIL_CASES, start=1):
+        holder["fn"] = fn
+        r.process_order(order(i))
+    n = len(_FAIL_CASES)
+    try:
+        assert outcomes(r) == ["rejected_plan"] * n
+        assert r.m.sent == 0 and r.m.signed == 0
+        assert r.m.v2_gate_skipped == 0 and sims(r) == []
+        assert dict(r.m.v2_guard_check_failed_by_reason) == {c: 1 for c, _ in _FAIL_CASES}
+        assert r.m.v2_guard_check_failed == n == r.m.rej_plan["v2_guard_check_failed"] == sum(r.m.v2_guard_check_failed_by_reason.values())
+        p_j = r.out_dir / "runner_orders.jsonl"
+        rows = [json.loads(x) for x in p_j.read_text().splitlines()]
+        assert [x["reason_category"] for x in rows] == [c for c, _ in _FAIL_CASES]
+        assert all(x["code"] == "v2_guard_check_failed" and x["stage"] == "fast_path" and x["detail"] for x in rows)
+    finally:
+        r.finish()
+        s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    assert s["v2_guard_check_failed"] == n and s["v2_guard_check_failed_by_reason"] == {c: 1 for c, _ in _FAIL_CASES}
+    assert s["rejections"]["plan"]["v2_guard_check_failed"] == n and s["v2_gate_skipped"] == 0
+
+
+def test_fix2_m2_live_on_sim_record_written_before_send(env):
+    node = node_for()
+    send = S.FakeSend(node)
+    r = mk(env, "live", node, send=send)
+    seen: Dict[str, Any] = {}
+
+    def on_send(raw: bytes) -> None:
+        p = r.out_dir / "simulate.jsonl"
+        seen["rows"] = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+    send.on_send = on_send
+    r.startup()
+    r.process_order(order(1))
+    try:
+        assert r.m.sent == 1 and len(seen.get("rows", [])) == 1
+        row = seen["rows"][0]
+        assert row["class"] == "GATE_SKIPPED_V2_GUARD" and row["sim_at_latest"] is None and row["sim_block"] is None
+        assert len(sims(r)) == 1
+    finally:
+        r.finish()
+
+
+def test_fix2_m2_sim_record_exists_when_submit_raises(env):
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+
+    def boom(*a: Any, **k: Any) -> None:
+        raise RuntimeError("submit exploded")
+
+    r._submit = boom
+    with pytest.raises(RuntimeError, match="submit exploded"):
+        r.process_order(order(1))
+    try:
+        assert len(sims(r)) == 1 and sims(r)[0]["class"] == "GATE_SKIPPED_V2_GUARD"
+        assert len(r.send.payloads) == 0
+    finally:
+        r.finish()
+
+
+@pytest.mark.parametrize("mode,expected", [("live", ["write", "submit"]), ("refuse", ["submit", "write"])])
+def test_fix2_m2_call_order_live_before_submit_refuse_after(env, mode, expected):
+    node = node_for()
+    r = mk(env, mode, node)
+    r.startup()
+    calls: List[str] = []
+    ow, os_ = r._write_sim_record, r._submit
+
+    def w(*a: Any, **k: Any) -> Any:
+        calls.append("write")
+        return ow(*a, **k)
+
+    def s(*a: Any, **k: Any) -> Any:
+        calls.append("submit")
+        return os_(*a, **k)
+
+    r._write_sim_record, r._submit = w, s
+    r.process_order(order(1))
+    try:
+        assert calls == expected
+    finally:
+        r.finish()
+
+
+def test_fix2_m2_minor1_margin_skipped_order_still_has_sim_record(env):
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    orig = r._build_plan
+
+    def slow(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        env.clock.sleep(2.0)
+        return pr
+
+    r._build_plan = slow
+    r.process_order(order(1))
+    try:
+        assert outcomes(r) == ["skipped_window_margin"] and r.m.sent == 0
+        assert len(sims(r)) == 1
+        assert sims(r)[0]["class"] == "GATE_SKIPPED_V2_GUARD"
+    finally:
+        r.finish()
+
+
+def test_fix2_failopen_sim_record_write_error_fails_closed(env):
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+
+    def boom(*a: Any, **k: Any) -> None:
+        raise OSError("disk full")
+
+    r._write_sim_record = boom
+    with pytest.raises(OSError):
+        r.process_order(order(1))
+    try:
+        assert len(r.send.payloads) == 0 and r.m.sent == 0 and r.m.signed == 0
+        assert r.submitter.in_flight is None and r.submitter.halted is None
+        assert r.ledger is not None and r.ledger.in_flight() == []
+    finally:
+        r.finish()
+
+
+def _run_test_gate_failure(env: Any, how: str) -> Tuple[Any, Dict[str, Any]]:
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    if how == "transport":
+        node.call_transport_error = "ConnectionError"
+    else:
+        exc = {"runtime": RuntimeError("bug in the gate call"), "ratelimit": fast_read.FastRateLimited("429"),
+               "rpcerror": ls.RpcError("rpc down", kind="transport")}[how]
+
+        def raising(*a: Any, **k: Any) -> Any:
+            raise exc
+
+        r._simulate = raising
+    r.process_order(order(1))
+    r.finish()
+    s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    return r, s
+
+
+@pytest.mark.parametrize("how", ["transport", "runtime", "ratelimit", "rpcerror"])
+def test_fix2_m3_gate_error_counter_exported_no_cell_moves(env, how):
+    r, s = _run_test_gate_failure(env, how)
+    assert outcomes(r) == ["refused_at_send_raw"]
+    assert s["v2_shadow_gate_error"] == 1 and r.m.v2_shadow_gate_error == 1
+    assert all(v == 0 for v in s["v2_shadow_table"].values()), s["v2_shadow_table"]
+    assert s["v2_guard_check_failed"] == 0 and s["v2_guard_check_failed_by_reason"] == {} and s["v2_gate_skipped"] == 1
+
+
+def test_fix2_m3_measured_order_lands_in_exactly_one_bucket(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    real = r._simulate
+    mode = {"i": 0}
+
+    def sim(*a: Any, **k: Any) -> Any:
+        mode["i"] += 1
+        if mode["i"] == 2:
+            raise RuntimeError("gate bug")
+        return real(*a, **k)
+
+    r._simulate = sim
+    for i in (1, 2, 3):
+        r.process_order(order(i))
+    r.finish()
+    s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    cells = sum(s["v2_shadow_table"].values())
+    assert cells + s["v2_shadow_gate_error"] == 3 and s["v2_shadow_gate_error"] == 1
+
+
+def test_fix2_m3_new_summary_keys_only_when_switch_on(env):
+    keys = ("v2_gate_skipped", "v2_guard_check_failed", "v2_guard_check_failed_by_reason", "v2_shadow_gate_error", "v2_shadow_table")
+    res = {}
+    for flag in (False, True):
+        sub = Path(str(env.tmp) + ("_on" if flag else "_off"))
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+        r = mk(e, "refuse", node_for(), flag=flag)
+        r.startup()
+        r.process_order(order(1))
+        r.finish()
+        s = json.loads((r.out_dir / "runner_summary.json").read_text())
+        res[flag] = {k: (k in s) for k in keys}
+    assert not any(res[False].values())
+    assert all(res[True].values())
+
+
+@pytest.mark.parametrize("how,cls", [("runtime", "GATE_ERROR"), ("ratelimit", "GATE_ERROR"), ("rpcerror", "RPC_ERROR"), ("transport", "RPC_ERROR")])
+def test_fix2_m4_failed_gate_never_labelled_gate_skipped(env, how, cls):
+    r, _ = _run_test_gate_failure(env, how)
+    rec = sims(r)[-1]
+    assert rec["class"] == cls
+    assert rec["sim_at_latest"] is not None and rec["sim_at_latest"]["class"] == cls
+    assert rec["class"] != "GATE_SKIPPED_V2_GUARD"
+    assert "guard_eval" in rec and "guard_all_pass" in rec
+    if how != "transport":
+        assert rec["reason"].startswith("gate call error")
+
+
+def test_fix2_m4_live_record_of_skipped_gate_keeps_label(env):
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    r.process_order(order(1))
+    try:
+        rec = sims(r)[-1]
+        assert rec["class"] == "GATE_SKIPPED_V2_GUARD" and rec["sim_at_latest"] is None
+        assert "guard_eval" not in rec
+    finally:
+        r.finish()
+
+
+def test_fix2_m4_dead_code_and_dangling_sim_record_are_gone():
+    tree = ast.parse(Path(lr.__file__).read_text())
+    fn = None
+    for c in tree.body:
+        if isinstance(c, ast.ClassDef) and c.name == "LiveRunner":
+            for f in c.body:
+                if isinstance(f, ast.FunctionDef) and f.name == "_fast_tail_v2_guard":
+                    fn = f
+                    break
+    assert fn is not None
+    assigned = {t.id for n in ast.walk(fn) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    assert "sim_record" not in assigned
+    for n in ast.walk(fn):
+        if isinstance(n, ast.If) and isinstance(n.test, ast.BoolOp) and any(isinstance(v, ast.Constant) and v.value is False for v in n.test.values):
+            raise AssertionError(f"dead `if False and ...` branch at line {n.lineno}")
+    assert "if False and gate.cls" not in Path(lr.__file__).read_text()
+
+
+def test_fix2_m5_head_source_branch_ast_structure():
+    tree = ast.parse(Path(ls.__file__).read_text())
+    fn = None
+    for c in tree.body:
+        if isinstance(c, ast.ClassDef) and c.name == "LiveSubmitter":
+            for f in c.body:
+                if isinstance(f, ast.FunctionDef) and f.name == "_submit_locked":
+                    fn = f
+                    break
+    assert fn is not None
+    tries = [n for n in ast.walk(fn) if isinstance(n, ast.Try) and any("head_source()" in ast.unparse(x) for x in n.body)]
+    assert len(tries) == 1
+    t = tries[0]
+    assert [ast.unparse(h.type) for h in t.handlers] == ["PassThroughSkip", "RpcError"]
+    assert len(t.handlers[0].body) == 1 and isinstance(t.handlers[0].body[0], ast.Raise) and t.handlers[0].body[0].exc is None
+    seg = ast.unparse(t)
+    assert "import" not in seg and "__module__" not in seg and "isinstance" not in seg
 
