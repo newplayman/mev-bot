@@ -208,7 +208,7 @@ def test_coverage_set_merge_and_holes():
     assert c.holes(100, 600) == [(301, 499)]
     assert c.holes(50, 650) == [(50, 99), (301, 499), (601, 650)]
     c.add(300, 499)
-    assert c.holes(100, 600) == []
+    assert c.holes(100, 600) == [] and (c.starts, c.ends) == ([100], [600])   # right-adjacent interval merged too
     c.prune_through(250)
     assert c.starts[0] == 251
 
@@ -519,8 +519,9 @@ def test_w20b_forty_sparse_episodes_all_measured(tmp_path: Path):
 def test_true_coverage_gap_truncates_and_forgets_prices(tmp_path: Path):
     """A hole between request windows truncates (censored, alive through the last covered block) and clears prices."""
     first = rec(UTC, seed(90) + [v3_log(PB, 100, "0xopen", sq(1.02))], lo=80, hi=110)
-    # window 2 starts 90 blocks later; PA closes the old spread there, but PB's price is unknown after the gap
-    second = rec(UTC, [v3_log(PA, 205, "0xlate", sq(1.02))], lo=200, hi=220)
+    # window 2 starts 90 blocks later; PB (1.02 before the hole) is not observed again, its price is unknown now:
+    # PA trading at 1.0 must NOT be compared with the stale 1.02 (that would be a phantom episode)
+    second = rec(UTC, [v3_log(PA, 205, "0xlate", sq(1.0))], lo=200, hi=220)
     sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [first, second], name="gap")
     assert summ["integrity"]["data_gaps_count"] == 1
     assert summ["integrity"]["gap_blocks_total"] == 89
