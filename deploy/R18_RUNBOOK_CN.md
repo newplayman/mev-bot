@@ -423,6 +423,7 @@ mkdir -p "$SESSION_DIR"
 # <T0_确认>：--registry-file / --liquidity-state-file / --secrets-file /
 # --bytecode-dir / --cu-budget 用 T0 第 1.5 步记录的、Ohio 当前实际使用的
 # 路径/预算，不要照抄 U26D 的路径。
+# （注：在 local2 模式下，窗口引导与刷新不再受累计 --cu-budget 闸约束，只受每小时引导请求上限约束，运行摘要输出当前小时已用引导请求数与上限）
 nohup python3 -u -m tools.shadow.runner \
   --registry-file        <T0_确认_registry_file_path> \
   --liquidity-state-file <T0_确认_liquidity_state_file_path> \

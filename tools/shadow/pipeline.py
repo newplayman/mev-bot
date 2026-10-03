@@ -1766,6 +1766,7 @@ class SignalPipeline:
         self._eager_completed_pools: Set[str] = set()
         self._eager_retry: List[Dict[str, Any]] = []
         self._eager_retries: Dict[str, int] = {}
+        self._eager_retry_next_at = 0.0
         self._eager_bootstrap_start_time: Optional[float] = None
         self._local2_last_quoted: Dict[Any, Any] = {}
         self._microbatch_handle = None
@@ -2304,6 +2305,8 @@ class SignalPipeline:
                     None if self.stats.eager_bootstrap_duration_s is None
                     else round(self.stats.eager_bootstrap_duration_s * 1000.0, 3)
                 ),
+                "bootstrap_requests_issued_current_hour": getattr(self, "_bootstrap_issued_current_hour", 0),
+                "bootstrap_request_hourly_cap": self.config.local_bootstrap_request_cap,
             }
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
@@ -2460,7 +2463,7 @@ class SignalPipeline:
             self.feed_head = block_number
         if self._local2_mode:
             if self._local2_microbatch_pending and (_prev_head is None or block_number > _prev_head):
-                self.flush_pending()
+                self.flush_pending(before_block=block_number)
             try:
                 self._pump_eager_bootstrap_queue()
             except Exception:
@@ -3448,7 +3451,7 @@ class SignalPipeline:
         # R20-LBATCH (review MINOR-1): batch mode issues <= 3 requests per pool (legacy keeps its estimate).
         est_requests = 3 if self.config.local_bootstrap_mode == "batch" else (2 * self.config.local_state_half_width_words + 4)
         est_cu = CU_WEIGHTS.get("eth_call", 26) * est_requests
-        if self.config.cu_budget is not None:
+        if self.config.cu_budget is not None and not self._local2_mode:
             pending_est = sum(self._bootstrap_inflight_est_cu.values())
             if self.stats.cu_used + pending_est + est_cu > self.config.cu_budget:
                 ps.bootstrap_skipped_cu_budget += 1
@@ -3617,6 +3620,7 @@ class SignalPipeline:
                     if _n < 3 and self.watchlist[key] not in self._eager_retry:
                         self._eager_retries[key] = _n + 1
                         self._eager_retry.append(self.watchlist[key])
+                        self._eager_retry_next_at = 0.0
                 if err == "PIN_EXPIRED":
                     ps.bootstrap_jobs_pin_expired += 1
                 elif err is not None:
@@ -3666,12 +3670,17 @@ class SignalPipeline:
         while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
             pmeta = self._eager_todo.pop(0)
             self._request_window_async(pmeta, current_block=head)
+        now = time.monotonic()
+        if not (self._eager_retry and now >= self._eager_retry_next_at):
+            return
         budget = len(self._eager_retry)
         while budget > 0 and self._eager_retry and self._bootstrap_queue.qsize() < batch_limit:
             budget -= 1
             pmeta = self._eager_retry.pop(0)
             if self._request_window_async(pmeta, current_block=head) == "cooldown":
                 self._eager_retry.append(pmeta)
+        due = [self._bootstrap_fail_until.get(canonical_pool_key(m.get("pool", "")), 0.0) for m in self._eager_retry]
+        self._eager_retry_next_at = min(due) if due else 0.0      # nothing to look at before the earliest deadline
 
     def _stop_bootstrap_workers(self) -> None:
         if self._bootstrap_queue is not None:
@@ -4529,8 +4538,17 @@ class SignalPipeline:
         self._microbatch_scheduled = True
         return True
 
-    def flush_pending(self) -> List[ShadowOrder]:
-        """Shutdown hook (runner calls it BEFORE finalize_all_remaining / writer.close()). Never raises."""
+    def flush_pending(self, before_block: Optional[int] = None) -> List[ShadowOrder]:
+        """Shutdown hook (runner calls it BEFORE finalize_all_remaining / writer.close()); on_new_head passes
+        before_block=<new head> so only OLDER blocks are flushed. Never raises."""
+        if before_block is not None and any(b >= before_block for b in self._local2_microbatch_pending):
+            if self.config.quote_mode != "local2":
+                return []
+            try:
+                return self._flush_blocks(before_block)
+            except Exception:  # noqa: BLE001
+                logger.exception("flush_pending failed")
+                return []
         if self.config.quote_mode != "local2":
             return []
         try:
@@ -4550,9 +4568,34 @@ class SignalPipeline:
                 pass
         pending = self._local2_microbatch_pending
         self._local2_microbatch_pending = {}
-        orders: List[ShadowOrder] = []
+        return self._run_pending(pending)
+
+    def _flush_blocks(self, before_block: int) -> List[ShadowOrder]:
+        """Flush only the items of blocks OLDER than `before_block`; newer items keep their window/timer."""
+        pending = {b: v for b, v in self._local2_microbatch_pending.items() if b < before_block}
+        self._local2_microbatch_pending = {b: v for b, v in self._local2_microbatch_pending.items() if b >= before_block}
+        return self._run_pending(pending)
+
+    def _run_pending(
+        self,
+        pending: Dict[int, Dict[Tuple[str, str], Dict[str, Any]]],
+        accumulated_orders: Optional[List[ShadowOrder]] = None,
+    ) -> List[ShadowOrder]:
+        orders: List[ShadowOrder] = accumulated_orders if accumulated_orders is not None else []
         now_ns = time.monotonic_ns()
-        for blk in sorted(pending.keys()):
+        t0 = time.monotonic()
+        sorted_blks = sorted(pending.keys())
+        for idx, blk in enumerate(sorted_blks):
+            if idx > 0 and (time.monotonic() - t0) >= 0.020:
+                try:
+                    import asyncio
+                    loop = asyncio.get_running_loop()
+                    if loop.is_running():
+                        rem_pending = {b: pending[b] for b in sorted_blks[idx:]}
+                        loop.call_soon(self._run_pending, rem_pending, orders)
+                        return orders
+                except RuntimeError:
+                    pass
             block_orders: List[ShadowOrder] = []
             for pair_key, item in pending[blk].items():
                 rec_ns = item.get("received_monotonic_ns")
@@ -4666,7 +4709,10 @@ class SignalPipeline:
         b_e = getattr(st_e, "block_number", signal.block_number)
         used_state_block = max(b_c, b_e, signal.block_number)
 
-        _mb = self.local_state_store.mint_burn_applied if self.local_state_store is not None else 0
+        _ws = self.local_state_store.windows if self.local_state_store is not None else {}
+        _mb = tuple(
+            getattr(_ws.get(canonical_pool_key(p)), "revision", -1) for p in (signal.pool_cheap, signal.pool_expensive)
+        )
         _fp = tuple(
             None if s is None else (s.reserve0, s.reserve1, s.sqrt_price_x96, s.liquidity, s.tick, s.block_number)
             for s in (st_c, st_e)
