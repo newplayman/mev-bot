@@ -331,6 +331,7 @@ class Env:
         from tools.live.build_pins import load_build_pins
 
         fast_transport = over.pop("fast_transport", None)  # R20-LIVE-SPEED: replaces the HTTP part of the fast read endpoint
+        head_anchor_transport = over.pop("head_anchor_transport", None)
 
         if mode == "live":
             assert self.mp is not None, "live tests need Env(..., mp=monkeypatch)"
@@ -340,7 +341,7 @@ class Env:
             clock: Any = None
         else:
             env = over.pop("env", {})
-            clock = self.clock
+            clock = over.pop("clock", self.clock)
         if mode == "live" and over.get("stage") == "window" and "state_dir" not in over \
                 and not (self.tmp / "state" / "runner_state.json").exists():
             self.complete_canary()  # a window run is only legitimate on a state dir whose canary has been used up
@@ -353,7 +354,7 @@ class Env:
             node.executor = cfg.executor_address
             node.runtime_code = load_build_pins(version=getattr(cfg, "executor_version", "v1")).runtime
             node.owner = self.signer_address
-        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock, fast_transport=fast_transport)
+        r = LiveRunner(cfg, read_transport=node, send_transport=send, clock=clock, fast_transport=fast_transport, head_anchor_transport=head_anchor_transport)
         r.node = node  # type: ignore[attr-defined]
         return r
 

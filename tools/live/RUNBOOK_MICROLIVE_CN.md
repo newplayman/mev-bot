@@ -53,6 +53,12 @@ export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新�
    - **`strict`（默认）**：与基线 `30fed25` 完全等价，所有写盘（含辅助日志）均立即执行 `write + flush + os.fsync`。安全保守，适合日常演练与默认实盘。
    - **`deferred_aux`**：将恢复不读的 4 个辅助日志（`governor_audit.jsonl`、`simulate.jsonl`、`runner_orders.jsonl`、`runner_events.jsonl`）的 fsync 推迟至发送后（`ledger.bind_tx` 之后）及订单处理收尾时批量冲刷；核心状态文件（`receipt_ledger.jsonl`、`governor_state.json`、`submitter_state.json` 等）绝不推迟，发送前即时 fsync。每单发送前省下 3 次辅助 fsync（约 8.7 ms 关键路径耗时）。
    - **语义与风险**：在 `deferred_aux` 下，"审计先于状态"的落盘顺序不再成立（发送时刻核心状态已持久，而审计日志仍在 Page Cache 中等待发送后刷盘）；若辅助文件写盘或补做 fsync 发生 I/O 错误，runner 会计数 `flush_errors` 并记录故障状态，已发出的在途订单照常等待回执并完成完整结算（账本记账、Governor 释放预留、本地 nonce 校验），之后 runner 以故障状态停机（`_fault("durability_flush_error")`，退出码非零），此后不再发送新单；若主机在发送后与批量 flush 之间突发断电，仅辅助日志可能丢失末尾行，核心对账与恢复完全不受影响。**运维注意**：运行过程中切勿轮转、移动或改名这 4 个辅助日志文件（`governor_audit.jsonl`、`simulate.jsonl`、`runner_orders.jsonl`、`runner_events.jsonl`），否则下一次批量冲刷时将因 inode 校验不一致或文件缺失计入 `flush_errors` 并触发故障停机（失败关闭）。
+8. 提速护栏选项（`r20/latency-guardrails`，全默认关闭，逐字节基线等价）：
+   - `--head-anchor-refresh {off,background}`（默认 **`off`**）与 `--head-anchor-refresh-s`（默认 **`5`**，范围 1..10）：后台在公共 RPC 定时刷新 head 锚点。热路径用 feed head + 锚点，保留 30s 合理性校验；超龄或异常自动退回同步 RPC 并计数 `head_anchor_fallback_sync`。
+   - `--dedupe-reserve-fsync {off,on}`（默认 **`off`**）：`Governor.reserve` 重复预留且金额/目标完全相同时跳过重复落盘（`persist=False`），崩溃恢复与 off 一致。
+   - `--await-head-mode {poll,event}`（默认 **`poll`**）：在 `--v2-guard-replaces-gate on` 路径下用 Condition 事件驱动等 head；超时时间与超时语义完全不变；非 v2 路径不受影响。
+   - `--receipt-poll-interval-s`（默认 **`0.5`**，范围 0.1..1.0）：回执轮询间隔。
+   - `--async-post-settlement {off,on}`（默认 **`off`**）：结算后余额刷新与 nonce 核对异步执行；下一单发送（send_raw）前必须等待完成；若核对失败立即停机。
 
 ## 2. 演练（不花钱、不发交易）——跟随 S5 的订单文件
 

@@ -80,6 +80,8 @@ class SubmitAdapter:
         send_keepalive_interval_s: float = 15.0,
         send_keepalive_max_per_hour: int = 300,
         send_uncertain_receipt_check_s: float = 0.0,
+        dedupe_reserve_fsync: str = "off",
+        receipt_poll_interval_s: float = 0.5,
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -100,6 +102,8 @@ class SubmitAdapter:
                 send_keepalive_interval_s=send_keepalive_interval_s,
                 send_keepalive_max_per_hour=send_keepalive_max_per_hour,
                 send_uncertain_receipt_check_s=send_uncertain_receipt_check_s,
+                dedupe_reserve_fsync=dedupe_reserve_fsync,
+                receipt_poll_interval_s=receipt_poll_interval_s,
             )
             self._sub = ls.LiveSubmitter(
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
