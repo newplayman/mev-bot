@@ -297,7 +297,10 @@ def build_backfill_summary(
 
     return {
         "schema_version": "ats-cu-ledger-backfill/1.0",
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        # Use the injected now_utc, not a fresh wall-clock read:
+        # apply_backfill() uses generated_at_utc as each ledger row's ts, so
+        # it must fall in the same calendar month as "month" below.
+        "generated_at_utc": now_utc.isoformat(),
         "month": f"{now_utc.year:04d}-{now_utc.month:02d}",
         "search_roots": [str(r) for r in search_roots],
         "audit_files_found_total": len(all_paths),
