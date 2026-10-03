@@ -7,7 +7,8 @@ Scans raw capture logs and registry for 3-pool / 3-hop triangular cycles:
 - Enumerates all 3-token cycles (u < v < w) x pool combinations on all three edges.
 - Enforces strict fee verification from pool_registry.json:
   * V2 pools with unknown fee (fee <= 0) flagged FEE_UNKNOWN and excluded (no default 30 bps).
-  * V3 / V4 pools with valid fees included (fee / 100 bps).
+  * V3 / V4 pools with valid fees included (fee / 100 bps); V2 pools with a verified
+    fee (fee > 0) likewise use fee / 100 bps (registry fee is in 1e-6 units).
   * Pools with missing tokens / metadata flagged MISSING_METADATA.
   * Status != RESOLVED flagged STATUS_NOT_RESOLVED.
 - Replays raw logs block-by-block maintaining midprice & tradable depth:
@@ -351,7 +352,8 @@ def build_triangular_graph(
             if fee is None or fee <= 0:
                 excluded_counts["FEE_UNKNOWN"] += 1
                 continue
-            fee_bps = fee / 100.0 if fee >= 100 else float(fee)
+            # Registry fee is uint24 in 1e-6 units for all pool types -> bps = fee / 100
+            fee_bps = fee / 100.0
 
         pair = (min(norm_t0, norm_t1), max(norm_t0, norm_t1))
         eligible_pools[p_id] = {

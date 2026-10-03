@@ -243,6 +243,53 @@ def test_05_fee_unknown_exclusion_for_v2_pools():
     assert eligible["0xv3_standard"]["fee_bps"] == 5.0
 
 
+def test_05b_v2_fee_uses_1e6_units_below_100():
+    """
+    5b. V2 费率换算：registry fee 恒为 1e-6 单位，bps = fee / 100。
+        旧启发式 `fee / 100 if fee >= 100 else fee` 会把 fee<100 的 V2 池当作已是 bps。
+    """
+    test_pools = {
+        "0xv2_fee_100": {
+            "status": "RESOLVED",
+            "token0": "0xt0",
+            "token1": "0xt1",
+            "fee": 100,  # 1 bp
+            "is_v3": False,
+            "is_v4": False,
+        },
+        "0xv2_fee_30": {
+            "status": "RESOLVED",
+            "token0": "0xt1",
+            "token1": "0xt2",
+            "fee": 30,  # 0.3 bp (old heuristic returned 30.0)
+            "is_v3": False,
+            "is_v4": False,
+        },
+        "0xv2_fee_2500": {
+            "status": "RESOLVED",
+            "token0": "0xt2",
+            "token1": "0xt0",
+            "fee": 2500,  # 25 bps
+            "is_v3": False,
+            "is_v4": False,
+        },
+        "0xv3_fee_100": {
+            "status": "RESOLVED",
+            "token0": "0xt0",
+            "token1": "0xt1",
+            "fee": 100,  # 1 bp
+            "is_v3": True,
+        },
+    }
+
+    eligible, excluded, cycles, combos, pool_to_combos = build_triangular_graph(test_pools)
+
+    assert eligible["0xv2_fee_100"]["fee_bps"] == 1.0
+    assert eligible["0xv2_fee_30"]["fee_bps"] == pytest.approx(0.3)
+    assert eligible["0xv2_fee_2500"]["fee_bps"] == 25.0
+    assert eligible["0xv3_fee_100"]["fee_bps"] == 1.0
+
+
 @requires_solc
 def test_06_contract_compiles_and_abi_contains_quotetriangular():
     """
