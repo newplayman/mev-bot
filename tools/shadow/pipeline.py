@@ -848,6 +848,9 @@ class PipelineConfig:
     # R20-V2INT: executor contract version ("v1" | "v2")
     executor_version: str = "v1"
     algebra_pools: Optional[Container[str]] = None
+    # R20-RAMSES-FEE: venues for dynamic on-chain fee reading & refresh interval
+    v3_onchain_fee_venues: frozenset[str] = field(default_factory=frozenset)
+    v3_onchain_fee_refresh_s: float = 60.0
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -1806,6 +1809,8 @@ class SignalPipeline:
         self._pool_last_signal_time: Dict[str, float] = {}
         self._local2_last_quoted: Dict[Any, Any] = {}
         self._microbatch_handle = None
+        # R20-RAMSES-FEE: pool keys that showed mismatch between registry and onchain fee()
+        self._v3_fee_mismatch_pools: Set[str] = set()
 
         self._local_audit_writer: Optional[Any] = None
         self._final_audit_writer_stats: Optional[Dict[str, Any]] = None
@@ -2084,6 +2089,15 @@ class SignalPipeline:
             self._wakeup_pending = False
         self._event_loop = loop
 
+    def _is_v3_onchain_fee_pool(self, pool_meta: Optional[Dict[str, Any]]) -> bool:
+        """R20-RAMSES-FEE: True if pool is a V3 pool belonging to a configured on-chain fee venue."""
+        if pool_meta is None or not pool_meta.get("is_v3"):
+            return False
+        if not self.config.v3_onchain_fee_venues:
+            return False
+        venue = str(pool_meta.get("venue", "")).strip().lower()
+        return bool(venue and venue in self.config.v3_onchain_fee_venues)
+
     def _schedule_quote_result_wakeup(self) -> None:
         """R20-ENGPREP: called by quote worker thread after putting a result into self._quote_results.
         Wakes up the event loop thread to run pump_quote_results() immediately. Coalesces pending wakeups."""
@@ -2355,6 +2369,13 @@ class SignalPipeline:
                 "bootstrap_skipped_unsupported_v3_variant": getattr(self.prescreen_stats, "bootstrap_skipped_unsupported_v3_variant", 0),
                 "partial_grid_interior_trusted": self.stats.local2_partial_grid_interior_trusted,
             }
+        if self.config.v3_onchain_fee_venues:
+            mismatch_count = len(self._v3_fee_mismatch_pools)
+            summary["v3_onchain_fee_venues"] = sorted(self.config.v3_onchain_fee_venues)
+            summary["v3_onchain_fee_refresh_s"] = self.config.v3_onchain_fee_refresh_s
+            summary["v3_fee_registry_mismatch"] = mismatch_count
+            if "local2" in summary:
+                summary["local2"]["v3_fee_registry_mismatch"] = mismatch_count
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
                 continue
@@ -3504,7 +3525,8 @@ class SignalPipeline:
         self._record_pool_signal_hit(key)  # R20-LBATCH
         if key in self._bootstrap_in_flight:
             return "in_flight"
-        if not store.needs_refresh(key, current_block):
+        refresh_s = self.config.v3_onchain_fee_refresh_s if self._is_v3_onchain_fee_pool(pool_meta) else None
+        if not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):
             return "fresh"
         if pool_meta.get("fee") is None or (is_v4 and pool_meta.get("tickSpacing") is None):
             return "no_fee_or_tickspacing"
@@ -3604,8 +3626,14 @@ class SignalPipeline:
                             block_ref=block_ref, current_block=pinned,
                         )
                     else:
+                        is_onchain_venue = self._is_v3_onchain_fee_pool(meta)
+                        if self._local2_mode:
+                            read_fee = is_onchain_venue
+                        else:
+                            read_fee = is_onchain_venue or (self._audit_mode or self._on_mode)
                         win = scratch.init_v3_window(
                             proxy, key, None, fee_pips, block_ref=block_ref, current_block=pinned,
+                            read_fee=read_fee, fee_required=is_onchain_venue,
                         )
             except _BootstrapCapReached:
                 err = "REQUEST_CAP_REACHED"
@@ -3671,6 +3699,11 @@ class SignalPipeline:
                         ps.v3_fee_reads_ok += 1
                         if win.onchain_fee_pips != win.fee_pips:
                             ps.v3_fee_overrides += 1
+                if self._is_v3_onchain_fee_pool(self.watchlist.get(key)):
+                    if win.onchain_fee_pips is not None:
+                        reg_fee = int(self.watchlist.get(key, {}).get("fee", win.fee_pips))
+                        if win.onchain_fee_pips != reg_fee:
+                            self._v3_fee_mismatch_pools.add(key)
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -4827,6 +4860,18 @@ class SignalPipeline:
             )
             return None
 
+        win_c_lookup = _ws.get(canonical_pool_key(signal.pool_cheap))
+        win_e_lookup = _ws.get(canonical_pool_key(signal.pool_expensive))
+        for side, meta, win in (("cheap", meta_cheap, win_c_lookup), ("expensive", meta_expensive, win_e_lookup)):
+            if self._is_v3_onchain_fee_pool(meta):
+                if win is None or not win.initialized or win.onchain_fee_pips is None:
+                    self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (
+                        self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1
+                    )
+                    self._request_window_async(meta_cheap, signal.block_number)
+                    self._request_window_async(meta_expensive, signal.block_number)
+                    return None
+
         t0_cpu = time.perf_counter_ns()
         from tools.shadow.local_quote import local_prescreen_estimate
         try:
@@ -4873,6 +4918,16 @@ class SignalPipeline:
             return None
 
         # Trustworthiness checks
+        win_c_lookup = self.local_state_store.windows.get(canonical_pool_key(signal.pool_cheap)) if self.local_state_store else None
+        win_e_lookup = self.local_state_store.windows.get(canonical_pool_key(signal.pool_expensive)) if self.local_state_store else None
+        for side, meta, win in (("cheap", meta_cheap, win_c_lookup), ("expensive", meta_expensive, win_e_lookup)):
+            if self._is_v3_onchain_fee_pool(meta):
+                if win is None or not win.initialized or win.onchain_fee_pips is None:
+                    self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (
+                        self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1
+                    )
+                    return None
+
         is_partial_grid_interior_trusted = False
         if res.partial_grid_reason is not None:
             is_trusted = False
@@ -4940,6 +4995,14 @@ class SignalPipeline:
             rec_extra["local2_partial_grid_interior"] = True
         if used_state_block > signal.block_number:
             rec_extra["quote_block_number_used"] = used_state_block
+
+        # R20-RAMSES-FEE: mark fee_source_* as onchain_fee() when dynamic on-chain fee was used
+        if self._is_v3_onchain_fee_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:
+            rec_extra["fee_source_cheap"] = "onchain_fee()"
+            rec_extra["fee_bps_cheap"] = int(win_c_lookup.onchain_fee_pips / 100.0)
+        if self._is_v3_onchain_fee_pool(meta_expensive) and win_e_lookup is not None and win_e_lookup.onchain_fee_pips is not None:
+            rec_extra["fee_source_expensive"] = "onchain_fee()"
+            rec_extra["fee_bps_expensive"] = int(win_e_lookup.onchain_fee_pips / 100.0)
 
         order = self._finalize_quote_result(
             signal=signal,

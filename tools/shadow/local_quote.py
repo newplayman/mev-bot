@@ -391,6 +391,8 @@ def _quote_one_leg(
             return LocalLegResult(ok=False, reason="V4_DYNAMIC_FEE_UNRESOLVED")
         fee_pips = fee_opt
     else:
+        if getattr(window, "onchain_fee_required", False) and getattr(window, "onchain_fee_pips", None) is None:
+            return LocalLegResult(ok=False, reason="ONCHAIN_FEE_READ_FAILED")
         fee_pips = int(pool_meta.get("fee", 0))
         # R20-LQ2: the pool's own fee() (read by the batch bootstrap, audit/on only) beats the registry fee.
         onchain_fee = getattr(window, "onchain_fee_pips", None)
@@ -727,6 +729,8 @@ def _leg_fee_fraction(meta: Dict[str, Any], state: Any, win: Optional[LocalTickW
         fee, _src = v4_effective_fee_pips(meta, state, win, zfo)
         return None if fee is None else fee / PIPS_DENOMINATOR
     if meta.get("is_v3"):
+        if getattr(win, "onchain_fee_required", False) and getattr(win, "onchain_fee_pips", None) is None:
+            return None
         onchain_fee = getattr(win, "onchain_fee_pips", None)  # R20-LQ2
         return (int(meta.get("fee", 0) or 0) if onchain_fee is None else int(onchain_fee)) / PIPS_DENOMINATOR
     fee = resolve_v2_fee(meta, fee_table=v2_fee_table)

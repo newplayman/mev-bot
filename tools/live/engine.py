@@ -348,6 +348,16 @@ class Engine:
                 if getattr(self.args, "v4_hook_allowlist", None) is not None
                 else {}
             ),
+            **(
+                {
+                    "v3_onchain_fee": {
+                        "venues": sorted(v.strip().lower() for v in str(self.args.v3_onchain_fee_venues).split(",") if v.strip()),
+                        "refresh_s": float(self.args.v3_onchain_fee_refresh_s),
+                    }
+                }
+                if getattr(self.args, "v3_onchain_fee_venues", None)
+                else {}
+            ),
         }
         if self.runner.cfg.send_keepalive == "on" or self.runner.cfg.send_uncertain_receipt_check_s > 0:
             engine_dict["send_keepalive"] = self.runner.cfg.send_keepalive

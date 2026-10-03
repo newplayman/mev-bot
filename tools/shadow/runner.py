@@ -352,6 +352,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LOCAL2: window duration in milliseconds for microbatch coalescing (0-20, default 3.0; 0 means immediate).")
     p.add_argument("--local2-partial-grid-policy", choices=("strict", "interior"), default=None,
                     help="R20-LOCAL2: partial grid policy ('strict' or 'interior'). Default 'interior' for local2, 'strict' otherwise.")
+    p.add_argument("--v3-onchain-fee-venues", type=str, default="",
+                    help="R20-RAMSES-FEE: comma-separated list of V3 venues with dynamic on-chain fees (e.g. ramses_v3) for which fee() is read on-chain during bootstrap/refresh.")
+    p.add_argument("--v3-onchain-fee-refresh-s", type=float, default=60.0,
+                    help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 60.0.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -531,6 +535,9 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
         p.error(f"--local2-verify-sample-pct must be within [0, 100], got {args.local2_verify_sample_pct}")
     if args.quote_mode == "local2" and args.local_prescreen == "on":
         p.error("--quote-mode local2 is mutually exclusive with --local-prescreen on (local2 quotes directly from local state)")
+    v3_fee_refresh = getattr(args, "v3_onchain_fee_refresh_s", None)
+    if v3_fee_refresh is not None and not (10.0 <= float(v3_fee_refresh) <= 3600.0):
+        p.error(f"--v3-onchain-fee-refresh-s must be between 10 and 3600, got {v3_fee_refresh}")
 
 
 @dataclass
@@ -759,6 +766,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         unsupported_v3_variants=unsupported_v3_variants,
         prescreen_max_window_age_s=prescreen_max_window_age_s,
         local2_budget_defaults_applied=True,
+        v3_onchain_fee_venues=frozenset(v.strip().lower() for v in (getattr(args, "v3_onchain_fee_venues", "") or "").split(",") if v.strip()),
+        v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 60.0) or 60.0),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
