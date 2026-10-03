@@ -238,6 +238,7 @@ class RunnerConfig:
     gas_price_refresh_s: float = 1.0
     gas_price_refresh_max_per_hour: int = 3600
     durability_mode: str = MODE_STRICT
+    latency_trace: str = "off"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -266,6 +267,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
     if cfg.durability_mode not in DURABILITY_MODES:
         problems.append(f"--durability-mode must be one of {DURABILITY_MODES}")
+    if cfg.latency_trace not in ("off", "on"):
+        problems.append(f"--latency-trace must be 'off' or 'on' (got {cfg.latency_trace!r})")
     if cfg.executor_version not in ("v1", "v2"):
         problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.order_source not in ORDER_SOURCES:
@@ -1253,6 +1256,10 @@ class LiveRunner:
                 self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
                 self._write_runner_state("canary")
                 self._write_first_run_marker(executor)  # only now: the state was created successfully
+        self._trace: Optional[Any] = None
+        if cfg.latency_trace == "on" and cfg.order_source != "external":
+            from tools.live import latency_trace
+            self._trace = latency_trace.install(self)
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
@@ -1710,9 +1717,21 @@ class LiveRunner:
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish (the fast-path read counter wraps the whole thing; see _process_order_limited)."""
         self._fp_reads0 = self._fp_reads_end = None
+        trace = getattr(self, "_trace", None)
+        oid = order_id_for(order) if trace is not None and self.cfg.order_source != "external" else None
+        if trace is not None and oid is not None:
+            try:
+                trace.mark_dequeued(oid, order)
+            except Exception:
+                trace.write_errors += 1
         try:
             self._process_order_limited(order, observed_mono, backlog)
         finally:
+            if trace is not None and oid is not None:
+                try:
+                    trace.mark_process_return(oid)
+                except Exception:
+                    trace.write_errors += 1
             if self._fp_reads0 is not None:
                 end = self._fp_reads_end if self._fp_reads_end is not None else self.budget.calls
                 self.m.fp_reads_per_order.append(float(end - self._fp_reads0))
@@ -2717,6 +2736,13 @@ class LiveRunner:
             s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
+        if getattr(self, "_trace", None) is not None:
+            s["latency_trace"] = {
+                "enabled": True,
+                "orders_traced": self._trace.orders_traced,
+                "write_errors": self._trace.write_errors,
+                "trace_file": str(self._trace.trace_file),
+            }
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:
@@ -3071,6 +3097,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--gas-price-cache", choices=["sync", "background"], default="sync", help="gas price cache mode")
     p.add_argument("--gas-price-refresh-s", type=float, default=1.0, help="gas price background refresh interval in seconds")
     p.add_argument("--gas-price-refresh-max-per-hour", type=int, default=3600, help="gas price background refresh max attempts per hour")
+    p.add_argument("--latency-trace", choices=("off", "on"), default="off", help="per-order timing and latency instrumentation (default off)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3107,6 +3134,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         gas_price_refresh_s=float(getattr(args, "gas_price_refresh_s", 1.0)),
         gas_price_refresh_max_per_hour=int(getattr(args, "gas_price_refresh_max_per_hour", 3600)),
         durability_mode=getattr(args, "durability_mode", MODE_STRICT),
+        latency_trace=getattr(args, "latency_trace", "off"),
     )
 
 
