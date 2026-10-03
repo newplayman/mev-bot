@@ -2052,7 +2052,9 @@ class RemoteCensusScanner:
             if seg_name == "TAX_UNKNOWN" and not self.tax_unknown_tokens:
                 return False, "税缓存中没有探测失败/未测定的代币"
         if seg_name == "TRIANGLE" and not self.triangles:
-            return False, "注册表中没有可用三角环（动态费 V4 腿已排除）"
+            if self.triangles_total == 0:
+                return False, "注册表中不存在三角环"
+            return False, "所有三角环都含动态费 V4 腿（hurdle 不可信）而被排除"
         return True, ""
 
     def _build_exclusions(self) -> Dict[str, Any]:
@@ -2227,6 +2229,18 @@ class RemoteCensusScanner:
         unit_suffix = "/天" if is_full_day else "/窗口"
         rawgap = segs[RAWGAP_SEGMENT]
 
+        stock_src: Counter = Counter()
+        for sname in ("STOCK_TOKEN_MARKET_HOURS", "STOCK_TOKEN_OFF_HOURS"):
+            stock_src.update(segs[sname]["open_time_source_counts"])
+        if sum(stock_src.values()) == 0:
+            stock_time_line = "- **STOCK 时段来源**：窗口内无股票代币 episode。"
+        else:
+            stock_time_line = (
+                "- **STOCK 时段来源**：股票代币 episode 的开仓时间来源 "
+                + "、".join(f"{k} {v} 笔" for k, v in sorted(stock_src.items()))
+                + ("（含 received_utc 近似：回补采集时它是拉取时间而非出块时间，该部分市场/非市场时段划分不可靠）" if stock_src.get("received_utc") else "（均为出块时间）")
+            )
+
         lines: List[str] = [
             "# Robinhood Chain「偏远地区」机会持续性普查报告 (Remote Census)",
             "",
@@ -2269,6 +2283,7 @@ class RemoteCensusScanner:
             f"- **截尾**：缺口/流末截尾 episode `{ov['total_censored']}` 笔（其中流末右截尾 `{ov['total_right_censored']}`），"
             f"开仓即首次观测的左截尾 `{ov['total_left_censored']}` 笔；已观察存活到 open+3 的截尾记为“已知存活”，未决者不进 +3 分母",
             f"- **外推约束**：**{rw['extrapolation_note']}**",
+            stock_time_line,
             "",
             "## 2. 细分市场机会持续性汇总对比",
             "",

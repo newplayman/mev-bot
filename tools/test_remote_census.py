@@ -538,6 +538,29 @@ def test_true_coverage_gap_truncates_and_forgets_prices(tmp_path: Path):
     assert not any(x["open_block"] >= 200 for x in eps)
 
 
+def test_record_without_request_window_infers_coverage_from_log_span(tmp_path: Path):
+    """No params_summary: coverage = [first log block, last log block] of that response (sound), and disclosed."""
+    r = rec(UTC, seed(90) + [v3_log(PB, 100, "0xo", sq(1.02)), v3_log(PA, 140, "0xc", sq(1.02))])
+    r.pop("params_summary")
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [r], name="infer")
+    assert summ["integrity"]["coverage_inferred_records"] == 1 and summ["integrity"]["data_gaps_count"] == 0
+    assert len(eps) == 1 and eps[0]["close_block"] == 140 and eps[0]["censored"] is False
+    # a second windowless response far away is a real hole (nothing proves the blocks in between were scanned)
+    r2 = rec(UTC, [v3_log(PA, 500, "0xz", sq(1.0))])
+    r2.pop("params_summary")
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [r, r2], name="infer2")
+    assert summ["integrity"]["data_gaps_count"] == 1 and summ["integrity"]["coverage_inferred_records"] == 2
+    # declared window that does not contain the returned logs is untrusted: counted, span used instead
+    bad = rec(UTC, seed(90), lo=0, hi=10)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [bad], name="mismatch")
+    assert summ["integrity"]["interval_mismatch_records"] == 1
+    # an empty response with no window carries no coverage information
+    empty = rec(UTC, [])
+    empty.pop("params_summary")
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [empty], name="emptynowin")
+    assert summ["integrity"]["records_without_coverage"] == 1
+
+
 def test_contiguous_windows_do_not_create_gap_but_adjacent_overlap_merges(tmp_path: Path):
     r1 = rec(UTC, seed(90) + [v3_log(PB, 100, "0xopen", sq(1.02))], lo=80, hi=120)
     r2 = rec(UTC, [], lo=121, hi=160)                                   # empty window, adjacent
@@ -991,6 +1014,8 @@ def test_stock_hours_use_block_timestamp_then_anchors_then_received_utc(tmp_path
     _, s4, e4, rep4 = run_census_test(tmp_path, pools, [rec("2026-09-23T22:00:00Z", logs(0, anchored=False))], name="st4", stock_registry_file=stock)
     assert e4[0]["segment"] == "STOCK_TOKEN_OFF_HOURS" and e4[0]["open_time_source"] == "received_utc"
     assert s4["segments"]["STOCK_TOKEN_OFF_HOURS"]["open_time_source_counts"] == {"received_utc": 1}
+    assert "received_utc 1 笔" in rep4 and "不可靠" in rep4
+    assert "均为出块时间" in rep1 and "block_timestamp 1 笔" in rep1
 
 
 def test_tax_token_and_tax_unknown_segments_end_to_end(tmp_path: Path):
@@ -1236,6 +1261,77 @@ def test_same_block_logs_are_replayed_in_logindex_order_not_arrival_order(tmp_pa
     sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [first, r2, r3], name="idxorder")
     # replay: tx1 (idx0) -> price 1.0 (closed) ; tx2 (idx1) -> 1.0005 (still closed, gap 5 bps < hurdle)
     assert len(eps) == 1 and eps[0]["close_block"] == 101 and eps[0]["close_tx"] == "0xtx1"
+
+
+def _reference_census(blocks: Dict[int, List[Tuple[int, str, str, float]]], pools_: List[str], hurdle_bps: float, seed_block: int,
+                      hi_block: int) -> List[Tuple[str, str, int, Optional[int], Optional[str]]]:
+    """Naive dense reference: every block, every ordered pool pair, per-log replay for the closer."""
+    price: Dict[str, float] = {}
+    for p_ in pools_:
+        price[p_] = (sq(1.0) / S0) ** 2
+    active: Dict[Tuple[str, str], int] = {}
+    out: List[Tuple[str, str, int, Optional[int], Optional[str]]] = []
+
+    def excess(pr: Dict[str, float], c: str, e: str) -> float:
+        return (pr[e] - pr[c]) / pr[c] * 10000.0 - hurdle_bps
+
+    for b in sorted(blocks):
+        before = dict(price)
+        events: List[Tuple[str, str, Dict[str, float]]] = []
+        for _idx, p_, tx, sqrtp_price in sorted(blocks[b]):
+            price[p_] = (sq(sqrtp_price) / S0) ** 2
+            events.append((p_, tx, dict(price)))
+        # close
+        for (c, e), ob in list(active.items()):
+            if excess(price, c, e) <= 0:
+                seq = []
+                for p_, tx, snap in events:
+                    if p_ in (c, e):
+                        seq.append((tx, excess(snap, c, e)))
+                k = len(seq) - 1
+                while k > 0 and seq[k - 1][1] <= 0:
+                    k -= 1
+                out.append((c, e, ob, b, seq[k][0]))
+                del active[(c, e)]
+        # open
+        for i_, p1 in enumerate(pools_):
+            for p2 in pools_[i_ + 1:]:
+                if price[p1] == price[p2]:
+                    continue
+                c, e = (p1, p2) if price[p1] < price[p2] else (p2, p1)
+                if excess(price, c, e) > 0 and (c, e) not in active:
+                    active[(c, e)] = b
+    for (c, e), ob in active.items():
+        out.append((c, e, ob, None, None))
+    return sorted(out, key=lambda t: (t[2], t[0], t[1]))
+
+
+@pytest.mark.parametrize("seed_", list(range(12)))
+def test_randomized_sparse_blocks_match_dense_reference(tmp_path: Path, seed_: int):
+    """Randomised sparse-block streams (3 same-pair pools, several txs per block, price changes that open, close
+    and reverse spreads): the engine's episodes and close txs equal a naive dense per-block reference."""
+    import random
+    rnd = random.Random(seed_)
+    pools3 = [PA, PB, PC]
+    meta = {p_: v3pool(WETH_ADDR, USDG_ADDR, 500) for p_ in pools3}
+    levels = [1.0, 1.0, 1.004, 1.0125, 1.02, 0.985, 1.03]
+    blocks: Dict[int, List[Tuple[int, str, str, float]]] = {}
+    for b in sorted(rnd.sample(range(100, 400), 90)):
+        n = rnd.choice([1, 1, 2, 3])
+        blocks[b] = [(i, rnd.choice(pools3), f"0xtx{b}_{i}", rnd.choice(levels)) for i in range(n)]
+    logs = [v3_log(p_, 90, f"0xs{k}", sq(1.0), idx=k) for k, p_ in enumerate(pools3)]
+    for b, items in blocks.items():
+        for idx, p_, tx, lv in items:
+            logs.append(v3_log(p_, b, tx, sq(lv), idx=idx))
+    sc, summ, eps, rep = run_census_test(tmp_path, meta, [rec(UTC, logs, lo=90, hi=420)], name=f"rand{seed_}")
+    got = sorted(
+        [(e["pool_a"], e["pool_b"], e["open_block"], None if e["censored"] else e["close_block"], None if e["censored"] else e["close_tx"])
+         for e in eps if e["type"] == "CROSS_POOL"],
+        key=lambda t: (t[2], t[0], t[1]),
+    )
+    ref = _reference_census(blocks, pools3, 10.0, 90, 420)
+    assert got == ref
+    assert summ["integrity"]["data_gaps_count"] == 0 and len(ref) > 0
 
 
 def test_cli_main_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
