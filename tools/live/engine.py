@@ -295,6 +295,8 @@ class Engine:
             "v2_guard_replaces_gate": self.runner.cfg.v2_guard_replaces_gate,
             "submitter_head_source": self.runner.cfg.submitter_head_source,
             "gas_price_cache": self.runner.cfg.gas_price_cache,
+            "send_keepalive": self.runner.cfg.send_keepalive,
+            "send_uncertain_receipt_check_s": self.runner.cfg.send_uncertain_receipt_check_s,
             "mailbox": {"received": self.mailbox.received, "superseded": self.mailbox.superseded, "dispatched": self.dispatched,
                         "dropped_not_accepting": self.not_accepting_drops},
             "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,

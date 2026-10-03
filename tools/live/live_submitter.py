@@ -274,9 +274,16 @@ class HttpTransport:
             self._session = None
             return TransportResult(None, None, type(ex).__name__)
 
-    def close(self) -> None:
+    def reset_session(self) -> None:
         if self._session is not None:
-            self._session.close()
+            try:
+                self._session.close()
+            except Exception:
+                pass
+            self._session = None
+
+    def close(self) -> None:
+        self.reset_session()
 
 
 def _hex_int(v: Any) -> int:
@@ -344,6 +351,11 @@ class SubmitterConfig:
     receipt_timeout_seconds: float = 30.0
     # R20 review M5: fixed, explicit state path (does NOT follow out_dir). Required (absolute) in live mode.
     state_file: Optional[str] = None
+    send_keepalive: str = "off"
+    send_idle_reconnect_s: float = 20.0
+    send_keepalive_interval_s: float = 15.0
+    send_keepalive_max_per_hour: int = 300
+    send_uncertain_receipt_check_s: float = 0.0
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -351,6 +363,16 @@ class SubmitterConfig:
         m = self.max_spend_wei
         if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
+        if self.send_keepalive not in ("off", "on"):
+            raise SendRefused("send_keepalive must be 'off' or 'on'")
+        if self.send_idle_reconnect_s <= 0:
+            raise SendRefused("send_idle_reconnect_s must be > 0")
+        if self.send_keepalive_interval_s <= 0:
+            raise SendRefused("send_keepalive_interval_s must be > 0")
+        if self.send_keepalive_max_per_hour <= 0:
+            raise SendRefused("send_keepalive_max_per_hour must be > 0")
+        if self.send_uncertain_receipt_check_s < 0:
+            raise SendRefused("send_uncertain_receipt_check_s must be >= 0")
         object.__setattr__(self, "sequencer_url", validate_endpoint(self.sequencer_url, LIVE_ALLOWED_SEQUENCER_HOSTS, "sequencer"))
         object.__setattr__(self, "read_rpc_url", validate_endpoint(self.read_rpc_url, LIVE_ALLOWED_READ_HOSTS, "read rpc"))
         if self.mode == "live":
@@ -380,6 +402,11 @@ class SubmitterConfig:
 def add_cli_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--mode", choices=MODES, default="refuse")
     p.add_argument(CLI_FLAG, action="store_true", dest="i_understand_this_sends_real_transactions")
+    p.add_argument("--send-keepalive", choices=["off", "on"], default="off")
+    p.add_argument("--send-idle-reconnect-s", type=float, default=20.0)
+    p.add_argument("--send-keepalive-interval-s", type=float, default=15.0)
+    p.add_argument("--send-keepalive-max-per-hour", type=int, default=300)
+    p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0)
 
 
 def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> SubmitterConfig:
@@ -387,6 +414,11 @@ def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> S
         out_dir=out_dir,
         mode=args.mode,
         i_understand_this_sends_real_transactions=bool(getattr(args, "i_understand_this_sends_real_transactions", False)),
+        send_keepalive=getattr(args, "send_keepalive", "off"),
+        send_idle_reconnect_s=float(getattr(args, "send_idle_reconnect_s", 20.0)),
+        send_keepalive_interval_s=float(getattr(args, "send_keepalive_interval_s", 15.0)),
+        send_keepalive_max_per_hour=int(getattr(args, "send_keepalive_max_per_hour", 300)),
+        send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
         **kwargs,
     )
 
@@ -412,6 +444,7 @@ class SubmitResult:
     nonce_reconciled: bool = False
     note: str = ""
     expires_at: Optional[int] = None
+    recovered_from_receipt: bool = False
 
 
 def _ensure_private_dir(path: str) -> str:
@@ -525,6 +558,20 @@ class LiveSubmitter:
         self.seen_order_ids: List[str] = []
         self.seen_calldata_hashes: List[str] = []
         self._last_receipt_read: Optional[float] = None
+        self.send_keepalive_pings = 0
+        self.send_keepalive_failures = 0
+        self.send_reconnects_idle = 0
+        self.send_uncertain_recovered = 0
+        self.send_uncertain_unrecovered = 0
+        self._send_transport_mutex = threading.Lock()
+        self._send_last_success_mono: Optional[float] = None
+        self._send_last_send_mono: Optional[float] = None
+        self._send_needs_reconnect: bool = False
+        self._keepalive_timestamps: List[float] = []
+        self._stop_keepalive = threading.Event()
+        self._keepalive_thread: Optional[threading.Thread] = None
+        if self.cfg.send_keepalive == "on":
+            self._start_keepalive_thread()
         self._state_path = cfg.state_path
         _ensure_private_dir(os.path.dirname(self._state_path))
         self._acquire_lock()
@@ -535,6 +582,56 @@ class LiveSubmitter:
         except BaseException:
             self.close()
             raise
+
+    def _start_keepalive_thread(self) -> None:
+        if self._keepalive_thread is None and not self._stop_keepalive.is_set():
+            self._keepalive_thread = threading.Thread(
+                target=self._keepalive_loop,
+                name="submitter-keepalive",
+                daemon=True,
+            )
+            self._keepalive_thread.start()
+
+    def _keepalive_loop(self) -> None:
+        interval = self.cfg.send_keepalive_interval_s
+        while not self._stop_keepalive.is_set():
+            if self._stop_keepalive.wait(interval):
+                break
+            self._keepalive_ping()
+
+    def _keepalive_ping(self) -> None:
+        if self._stop_keepalive.is_set():
+            return
+        now = self.clock.monotonic()
+        cutoff = now - 3600.0
+        self._keepalive_timestamps = [t for t in self._keepalive_timestamps if t > cutoff]
+        if len(self._keepalive_timestamps) >= self.cfg.send_keepalive_max_per_hour:
+            return
+
+        acquired = self._send_transport_mutex.acquire(blocking=False)
+        if not acquired:
+            return
+        try:
+            if self._stop_keepalive.is_set():
+                return
+            transport = getattr(self, "_send_transport")
+            if transport is None:
+                return
+            self._keepalive_timestamps.append(now)
+            self.send_keepalive_pings += 1
+            payload = {"jsonrpc": "2.0", "id": 0, "method": "eth_chainId", "params": []}
+            try:
+                res = transport.post(payload)
+                if res.error is not None:
+                    self.send_keepalive_failures += 1
+                    self._send_needs_reconnect = True
+                else:
+                    self._send_last_success_mono = self.clock.monotonic()
+            except Exception:
+                self.send_keepalive_failures += 1
+                self._send_needs_reconnect = True
+        finally:
+            self._send_transport_mutex.release()
 
     # ---- process lock ----
     def _acquire_lock(self) -> None:
@@ -551,7 +648,12 @@ class LiveSubmitter:
         self._lock_fd = fd
 
     def close(self) -> None:
-        """Release the state lock. The instance must not be used afterwards."""
+        """Release the state lock and stop keepalive thread. The instance must not be used afterwards."""
+        self._stop_keepalive.set()
+        t = self._keepalive_thread
+        self._keepalive_thread = None
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=1.0)
         fd, self._lock_fd = self._lock_fd, -1
         if fd != -1:
             try:
@@ -762,7 +864,27 @@ class LiveSubmitter:
         else:
             method, params = "eth_sendRawTransaction", ["0x" + signed.raw.hex()]
         payload = {"jsonrpc": "2.0", "id": self.n_sent, "method": method, "params": params}
-        res = self._send_transport.post(payload)
+        with self._send_transport_mutex:
+            now = self.clock.monotonic()
+            self._send_last_send_mono = now
+            if self.cfg.send_keepalive == "on":
+                is_idle = (
+                    self._send_last_success_mono is not None
+                    and (now - self._send_last_success_mono) > self.cfg.send_idle_reconnect_s
+                )
+                if self._send_needs_reconnect or is_idle:
+                    if hasattr(self._send_transport, "reset_session"):
+                        self._send_transport.reset_session()
+                    elif hasattr(self._send_transport, "_session"):
+                        self._send_transport.close()
+                    if is_idle:
+                        self.send_reconnects_idle += 1
+                    self._send_needs_reconnect = False
+            res = self._send_transport.post(payload)
+            if res.error is None:
+                self._send_last_success_mono = self.clock.monotonic()
+            else:
+                self._send_needs_reconnect = True
         body = res.body or {}
         err = body.get("error")
         result = body.get("result")
@@ -1070,9 +1192,52 @@ class LiveSubmitter:
             return SubmitResult("live", order_id, signed.tx_hash, signed.nonce, False, None, gov_allowed, nonce_ok,
                                 "conditional_rejected", None)
         reason = self._classify_failure(outcome, signed.tx_hash)
+        if reason == "transport_error" and self.cfg.send_uncertain_receipt_check_s > 0:
+            recovered = self._check_uncertain_receipt(signed)
+            if recovered:
+                self.send_uncertain_recovered += 1
+                self.sent.append({"order_id": order_id, "tx_hash": signed.tx_hash, "nonce": signed.nonce, "method": outcome.method})
+                self._write_state()
+                return SubmitResult(
+                    "live", order_id, signed.tx_hash, signed.nonce, True, None, gov_allowed, nonce_ok, outcome.method,
+                    signed.plan["deadline"], recovered_from_receipt=True,
+                )
+            self.send_uncertain_unrecovered += 1
         # in_flight stays set (the tx may be on chain: ambiguous) and the state is persisted as halted
         self._halt(reason)
         raise SubmitterHalted(f"send failed: {reason}")
+
+    def _check_uncertain_receipt(self, signed: SignedExecArb) -> bool:
+        if self.reader is None:
+            return False
+        tx_hash = signed.tx_hash
+        expected_from = self.signer.address.lower()
+        limit = self.cfg.send_uncertain_receipt_check_s
+        deadline = self.clock.monotonic() + limit
+        while True:
+            if self._last_receipt_read is not None:
+                wait_s = self._last_receipt_read + RECEIPT_MIN_INTERVAL - self.clock.monotonic()
+                if wait_s > 0:
+                    self.clock.sleep(wait_s)
+            self._last_receipt_read = self.clock.monotonic()
+            try:
+                rc = self.reader.call("eth_getTransactionReceipt", [signed.tx_hash])
+            except Exception:
+                rc = None
+            if isinstance(rc, dict):
+                rc_hash = rc.get("transactionHash")
+                rc_from = rc.get("from")
+                if (
+                    isinstance(rc_hash, str)
+                    and rc_hash.lower() == tx_hash.lower()
+                    and isinstance(rc_from, str)
+                    and rc_from.lower() == expected_from
+                ):
+                    return True
+                return False
+            if self.clock.monotonic() >= deadline:
+                return False
+            self.clock.sleep(min(0.5, max(0.0, deadline - self.clock.monotonic())))
 
     @staticmethod
     def _classify_failure(outcome: SendOutcome, tx_hash: str) -> str:

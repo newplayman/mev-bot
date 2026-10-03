@@ -141,6 +141,7 @@ class FakeNode:
         self.deploy_address: Optional[str] = None
         self.admin_call_error: Optional[Dict[str, Any]] = None
         self.estimate_creation: Optional[int] = None
+        self.receipt_from: Optional[str] = None
 
     def methods(self) -> List[str]:
         return [c["method"] for c in self.calls]
@@ -226,6 +227,8 @@ class FakeNode:
         }
         if self.deploy_address:
             rc["contractAddress"] = self.deploy_address
+        if getattr(self, "receipt_from", None):
+            rc["from"] = self.receipt_from
         return rc
 
 
@@ -239,11 +242,18 @@ class FakeSend:
         self.reply_hash: Optional[str] = None  # override the returned hash
         self.error: Optional[Dict[str, Any]] = None  # JSON-RPC error object to return instead
         self.transport_error: Optional[str] = None
+        self.session_count: int = 1
+
+    def reset_session(self) -> None:
+        self.session_count += 1
 
     def post(self, payload: Dict[str, Any]) -> TransportResult:
         self.payloads.append(payload)
         if self.transport_error:
             return TransportResult(None, None, self.transport_error)
+        if payload.get("method") == "eth_chainId":
+            cid = hex(self.node.chain_id) if self.node is not None else "0x1237"
+            return TransportResult(200, {"jsonrpc": "2.0", "id": payload.get("id", 0), "result": cid}, None)
         if self.error is not None:
             return TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "error": self.error}, None)
         if self.node is not None:
