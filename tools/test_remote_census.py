@@ -1038,6 +1038,25 @@ def test_gaps_are_judged_on_the_union_of_all_runs_not_per_run(tmp_path: Path):
     assert summ["integrity"]["data_gaps_count"] == 1 and eps[0]["censored"] is True and eps[0]["observed_until_block"] == 200
 
 
+def test_two_segments_starting_on_the_same_block_are_ordered_by_logindex(tmp_path: Path):
+    """Both segments activate together with first logs on block 100 (idx 1 in run_x, idx 0 in run_y)."""
+    base = [rec(UTC, seed(90) + [v3_log(PB, 95, "0xopen", sq(1.02))], lo=80, hi=99)]
+    x = [rec(UTC, [v3_log(PB, 100, "0xtx2", sq(1.0005), idx=1)], lo=100, hi=100)]
+    y = [rec(UTC, [v3_log(PB, 100, "0xtx1", sq(1.0), idx=0)], lo=100, hi=130)]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, {"run_0": base, "run_x": x, "run_y": y}, name="samestart")
+    assert len(eps) == 1 and eps[0]["close_block"] == 100 and eps[0]["close_tx"] == "0xtx1"
+
+
+def test_hole_after_the_last_log_still_truncates_before_eof(tmp_path: Path):
+    """Coverage [80,120] then an EMPTY window [200,260]: the episode is cut by the hole (alive through 120), not by EOF."""
+    first = rec(UTC, seed(90) + [v3_log(PB, 100, "0xo", sq(1.02))], lo=80, hi=120)
+    tail = rec(UTC, [], lo=200, hi=260)
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [first, tail], name="tailhole")
+    e = eps[0]
+    assert e["censored"] and e["censor_reason"] == "coverage_gap" and e["right_censored"] is False and e["observed_until_block"] == 120
+    assert summ["coverage"]["holes_count"] == 1 and summ["integrity"]["data_gaps_count"] == 1
+
+
 def test_estimate_direction_native_eth_v4_leg_equals_v3_leg(tmp_path: Path):
     """N11 / W35: a V4 leg with native ETH as token0 (reversed vs the sorted pair) estimates exactly like the V3 leg."""
     X = "0x" + "01" * 20
