@@ -1,0 +1,2623 @@
+[
+ {
+  "pool": "0x5eac4195930d5ff8b7a34a347f2bde951c42eb730d6e26075bea3dd7c66feb40",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x11b70d0243baf75e85ce03201a92b5b7c33beb59",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 387306.0588329996,
+  "swaps": 2393,
+  "registry_swaps": 13158,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+  "hooks": "0x06a889870c8f83640d6816319f72e2aa579b6080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 120823487.2679858,
+  "swaps": 28272,
+  "registry_swaps": 9875,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x488776ea5ed245b14f601f753d11e4073938b4a5de7c58718aed43f549be19dd",
+  "hooks": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xddd4947010496b500abe96ab0965c38584413ba3",
+  "usd_volume": 1165900.497834096,
+  "swaps": 9695,
+  "registry_swaps": 6257,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x486435a1f76cd58193f854c6e6213cd05fd58d637865d02065ff558b387fa6ea",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 15873658.263826909,
+  "swaps": 17158,
+  "registry_swaps": 5244,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+  "hooks": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000",
+  "cat": "A",
+  "fee": 3000,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xfa31d04462746aaa24bc7e5626403e09e4b106ec",
+  "usd_volume": 1585842.0710093074,
+  "swaps": 6613,
+  "registry_swaps": 4074,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xabf7f005c3d6f2540d3d4fd5a196d77711a176599923b99c41ef6a01904f2cd9",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x314ad0f11422842d28b4f950a64cd40fafb029fd",
+  "usd_volume": 735015.0797547358,
+  "swaps": 6015,
+  "registry_swaps": 3490,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xff7b3bd2db34d9ed8160e6dedf1d448777abaa1fa6fc8a31144930a1a656fd92",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xedbf91223639800bcd5756815caf908df3b890be",
+  "usd_volume": 671442.0909309984,
+  "swaps": 2481,
+  "registry_swaps": 2784,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x51958cce8f6eee392b53c22005325e94ad605c24ed46f5d6fb225a69f8f9bd36",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0a574aae41da077713ba32aa05ca151c8759e2f6",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 475174.0393129968,
+  "swaps": 7672,
+  "registry_swaps": 2694,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xa24a9d77258380c7eac2ba8c30c5533cc0410f9266fea2d734f35d76f8ea6720",
+  "hooks": "0xd3be000d2d970a00c9cfe7e1a437f5003038a0cc",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xc57aa24860b56eae71e1e3e6d558d9c3f238d07c",
+  "usd_volume": 440993.8485075285,
+  "swaps": 5971,
+  "registry_swaps": 2418,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xb59001413cb070e28433826f927b7265a0813213ba21f454d86896cee3cce674",
+  "hooks": "0x594e8e6281edf2d363a0293a50004cf868e7a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+  "usd_volume": 2809609.903746539,
+  "swaps": 5874,
+  "registry_swaps": 2367,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x85aa9a7c2ef9deec7bcbc5e78c6b26d2598c2aaf3f810b267fa4f8f9b0854142",
+  "hooks": "0x4445520306c9c70952bdfec28f3989f53d9f80c4",
+  "cat": "D",
+  "fee": 25,
+  "tickSpacing": 1,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 545022.0936569992,
+  "swaps": 5341,
+  "registry_swaps": 1860,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 1,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 215017.30511599974,
+  "swaps": 4615,
+  "registry_swaps": 1763,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x31608601d541e868706aa557558a4d4f99c57e6dd13bd3362edcf05d00a16212",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 3794337.602386026,
+  "swaps": 4957,
+  "registry_swaps": 1531,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x710a3dbff44d8a2a5d3eac192dcf8a1e7bc0081815bc612839c3c7713413c27a",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x49bac47750f3dcdba49350b5d74fd399e90f97c6",
+  "usd_volume": 126207.3596820508,
+  "swaps": 2689,
+  "registry_swaps": 1398,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x1c508008e791483d2452111ca3cfc5ab8365f5a6e365d096cad2efb01623d7de",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xefab538cf3c29237a47c6afb145d50ddf204a0a3",
+  "usd_volume": 320049.5629781737,
+  "swaps": 1048,
+  "registry_swaps": 1345,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 3434575.6562130046,
+  "swaps": 5433,
+  "registry_swaps": 1198,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+  "hooks": "0x594e8e6281edf2d363a0293a50004cf868e7a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+  "usd_volume": 4181943.2995477724,
+  "swaps": 4328,
+  "registry_swaps": 1130,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x45fa36afff1833317072f355d5539496b4c2824c5120ba5da2eaa279098c7384",
+  "hooks": "0xe6491b7b28e1f0602713fd4f70c09169266845c7",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 1,
+  "token0": "0x1937cad42b17d43bb2b347ce16d5288887c46c33",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 743357.5616810016,
+  "swaps": 4345,
+  "registry_swaps": 1087,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_ADD_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x98a4968d91de2c99f2ed4015e9717a0a4683da72ee828b715e34b8c143913ca8",
+  "hooks": "0x4423589dd8505135b40597621547d18c5bd12000",
+  "cat": "A",
+  "fee": 25000,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xbc9e7b1c5c0081f4ae85e71ec95703d3dec9ffad",
+  "usd_volume": 339553.7131289998,
+  "swaps": 1404,
+  "registry_swaps": 981,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x05c53aa8db4ac905381ba999d92a40a13fc0bc93b5d0a287ca16dc107bd8d11b",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xded852de9fe9ba9b6f27f39e8e81cf851a5c79cc",
+  "usd_volume": 528459.9385739999,
+  "swaps": 2745,
+  "registry_swaps": 965,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xc2322605f92ab672c42d05c56f0ca3c09d0c8a471d7e6d8122ca9b42885fce61",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xe02c53d448a62067b2ac10ed70f5bc6c29471386",
+  "usd_volume": 439648.1064930977,
+  "swaps": 1805,
+  "registry_swaps": 903,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xd720a8c7fea098e99a86b78e4a85d8ecc709c702e6663c508586808afacb3929",
+  "hooks": "0x8a54af70908a9e2d1ea09cdad66358e758e3e0cc",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x8db244f6bf052571f4e0c6065b700e714092d4b6",
+  "usd_volume": 6453.614500391436,
+  "swaps": 3260,
+  "registry_swaps": 859,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x95f9fcf8eb2d707d6c9c8175822c6005fcce759933e54f8d5ca6df458c8ccaf0",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x9fa1c5e90a11294f83a9f135b81ad1b537a5ffdc",
+  "usd_volume": 445249.2615518584,
+  "swaps": 1962,
+  "registry_swaps": 837,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x6538e2c223ed70228114983afecbe5e69fe627e2fafdf367bdd6bdeff2ad391f",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+  "usd_volume": 612812.1546544622,
+  "swaps": 2081,
+  "registry_swaps": 781,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x79723a75c401d5c3ad66b0d0837739e502f08799ebf6a503e6e4d0827b3eb7e5",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 500,
+  "tickSpacing": 16384,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xb8fa8010833463aac5595b55b9045479239eff79",
+  "usd_volume": 458711.5666273906,
+  "swaps": 1565,
+  "registry_swaps": 763,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x170cd83bdb08dc86e24636ce8f37025f5bb72105feee620740556fed746a317d",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xba527c23903eff094a987197ccd643f2da76e4ff",
+  "usd_volume": 88003.07847500007,
+  "swaps": 828,
+  "registry_swaps": 748,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x36ab7cfb4cf0a11e38e8c640494db163a3beeec1b23e7afcc48d8e1192e0601b",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x72dc556fff14115c077a540921e5f35499a4dca7",
+  "usd_volume": 65693.44304759674,
+  "swaps": 1779,
+  "registry_swaps": 733,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x6ff5c44dbae70efd0c5124979b803395163c8e93e7d1f97a7fcdeb1ed875f5c2",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 16384,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xb8fa8010833463aac5595b55b9045479239eff79",
+  "usd_volume": 318466.86509928136,
+  "swaps": 1057,
+  "registry_swaps": 730,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x77ea11bbfb8f1259c702cb0ebc2105b7c007db89cf30c2f1a8776886a4467c07",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5",
+  "usd_volume": 478806.9210329603,
+  "swaps": 2814,
+  "registry_swaps": 726,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x06e308b77bdafd691d179645296ce8c40e33c6af4a879a913efc7eedc402581c",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x07ebb29a38fbcb41563817e5e19f2cec619c90d2",
+  "usd_volume": 3545481.429121142,
+  "swaps": 6285,
+  "registry_swaps": 706,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x8674c1c5544f3c9563565b5d4bd5916701d90b3559b072acf7cef5b4fc5b8dcd",
+  "hooks": "0xa0e8fbff13e24af2b5e61a72800e08a161bde080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 1366966.0249889977,
+  "swaps": 2144,
+  "registry_swaps": 696,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xdb9c34002d173981250969293af6f43f42a26f2110f19893bbe2ad373375e9e6",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xdf0992e440dd0be65bd8439b609d6d4366bf1cb5",
+  "usd_volume": 1032432.8975899998,
+  "swaps": 1070,
+  "registry_swaps": 574,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 120,
+  "token0": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 764999.6953020002,
+  "swaps": 1574,
+  "registry_swaps": 533,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x028f28e4c8659b11e7dd6ac128ac1b695f3936b6604b225a544967073c7413fe",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x7ba36be14dd06ba492f08be6c1b2979c1d0b652c",
+  "usd_volume": 467801.4620938729,
+  "swaps": 1717,
+  "registry_swaps": 532,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x25c0dad350613a02f2c0843f02dd15c30c45e20417909bef8a6311d54dc4d43a",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xa26992c4268a8a78a4d872fe4bdad2ed03ac287d",
+  "usd_volume": 208005.31541246086,
+  "swaps": 1128,
+  "registry_swaps": 448,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x3f10bc5674af64f7e9f8eab352752fd259b1d526927e8f13ff317c43dcdc8380",
+  "hooks": "0x5742c950ff97e303d8cb20074add46a9815d05c7",
+  "cat": "D",
+  "fee": 2500,
+  "tickSpacing": 25,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 8854.496973000001,
+  "swaps": 176,
+  "registry_swaps": 447,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_ADD_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x8660c1c24d58fdad98d9008be534240e5d79ece4d4d4ef16f215af001779ec1f",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 939443.4386730005,
+  "swaps": 913,
+  "registry_swaps": 418,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x0688e65da58f50858f1c0b35b79cd703987f398104bbc910aed245c42a279f5c",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x462dff4be800c77a61e69dc2ea6010e4237f674d",
+  "usd_volume": 185205.19613277263,
+  "swaps": 1056,
+  "registry_swaps": 411,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x713aba0fa3f49c07d2f60c064464868ac7798f57c3cd3298f784db8b4054d503",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x1cdb289befdfac8af945a288bcdccc382cb34d32",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 578796.3196309996,
+  "swaps": 3729,
+  "registry_swaps": 404,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xa2347ba69167e5602f74640ffbf737ee7cdd825e4726d3462564fc6533070147",
+  "hooks": "0x70a9a88402989226847ec122043ce5e7ff462080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+  "usd_volume": 602768.6782230007,
+  "swaps": 1605,
+  "registry_swaps": 401,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x3206ce1c4d3f9fa25cfab95de7e743f61912fcb03efa6b3bff02cc577dcda22b",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x3b4a0048a00787a644932cd648faa043410c163e",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 351566.52420300036,
+  "swaps": 2041,
+  "registry_swaps": 395,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x31f8624041c93e2abd0fb23540d259b069fa76c053eb7e3f5abc754d7194726b",
+  "hooks": "0xca89f079af00f752bfd3c345358dc38d4d73e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x05a3d1cd21d0c88145e82600e62e7e496e0f222b",
+  "usd_volume": 408524.07547530794,
+  "swaps": 1075,
+  "registry_swaps": 385,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x2944d4ea031cfb316572a7b0a4afe912a5757dec0d6be757afff4cae0a110ef1",
+  "hooks": "0x64c6103255ccc638febe3619aeb52d2b59d6a0cc",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x791229e3ebd6cfdc3d8157f48722684173c29ad9",
+  "usd_volume": 274932.30152111256,
+  "swaps": 1508,
+  "registry_swaps": 377,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xa688391c7c67551d1e24781a8060a448736472cf18d9e84f6804dfe936470fe7",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xf39a492d391970410b4ee685bdea448a5bda698a",
+  "usd_volume": 156806.58470015886,
+  "swaps": 851,
+  "registry_swaps": 341,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x447bdc0a48226918f7cb614469eb1074e991a3a32e71b5b616aba44c3c32ed80",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x398aca5e6ae801b002d684333affadc1a25e897c",
+  "usd_volume": 140209.20266405612,
+  "swaps": 1038,
+  "registry_swaps": 341,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x90b75d6e9ac1e7efc3154c89e155121f7d7c0e54ebbd3dbba379650deb64d41e",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xa92768863a55d8a0591709f7f5e594a249d36ea3",
+  "usd_volume": 489081.6245812585,
+  "swaps": 1302,
+  "registry_swaps": 332,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xfa8c9723640a9206675d7a775e8a445a5b05ae36686e25a2b4d01cca114fa1c6",
+  "hooks": "0xd1bcbcca41f3bdb6b4812652959c6df725ea2ac0",
+  "cat": "B",
+  "fee": 100,
+  "tickSpacing": 1,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 7467.7736209999985,
+  "swaps": 933,
+  "registry_swaps": 326,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_SWAP",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_REMOVE_LIQUIDITY",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xf83d00210589e5b8ca234fe8f3ffd92da753d9d9393fb53d66d53e66d8707030",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x8cd57b19033a90b753d73dbc122367a4a52b8586",
+  "usd_volume": 25275.570461183055,
+  "swaps": 247,
+  "registry_swaps": 292,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xfbadffca5e8dfa71f33f9cd22bb5ceaab6ad9e17b6f1ce8f0c21012bac3e2db3",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x3df3644bcf4ce0d993e18c86c3080e53bfea06f1",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 70735.56532599995,
+  "swaps": 844,
+  "registry_swaps": 288,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x4ac4259eb99dce57268a856719d087fa1a53569b2fed6f330aabe32d9a4aa4f5",
+  "hooks": "0x8af95932ec4484fb10c641a4cbcf19a798cb2080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xc0d6457c16cc70d6790dd43521c899c87ce02f35",
+  "usd_volume": 45748.92501600002,
+  "swaps": 740,
+  "registry_swaps": 286,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xb81d873dfb2bb1aaf08804053f8940fd06bb30a2b5a0fafcdbcc7325544452b9",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 360786.0614319999,
+  "swaps": 1092,
+  "registry_swaps": 286,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xe1c3e133c917674bd51704e47c7dfe7f0d66375c89ceb30b083de95f9a1dc5ea",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xec262a75e413fafd0df80480274532c79d42da09",
+  "usd_volume": 270760.96154000005,
+  "swaps": 815,
+  "registry_swaps": 278,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x7990aad9e8fb048f49a155a7df5603db0366f0657035b78eb4196395cccb3dcd",
+  "hooks": "0x66622f77b797d506e5376f7798b67ab288966080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 351988.423085,
+  "swaps": 1514,
+  "registry_swaps": 275,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x4e2d19ece3b24abc30ec935a3a5fadd69cc6b976983548a5e53d514b475850a4",
+  "hooks": "0xa8a5c4932ba4cc71347dcab30329c2816ba028cc",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xf0568863195770965a6d8abb0aa87f4314b80320",
+  "usd_volume": 232788.14846516328,
+  "swaps": 828,
+  "registry_swaps": 272,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xc7b615a3721594f73664eb3f62d8290d0fcc8d9d1156aed1ddecbd7f32efd9f5",
+  "hooks": "0xcb787a5cdea8b3715d984d82f1203fd7bfebe0c4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 103831.67621599996,
+  "swaps": 1200,
+  "registry_swaps": 267,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x4e2a7c0057cec67170ee71641d23d0e835afb6f1deb6b4c6a182b4c16ec8f594",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+  "usd_volume": 641940.115610999,
+  "swaps": 675,
+  "registry_swaps": 253,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xfe281bbfa9aa658c1aa9c2ad1b0c62c4286f96c7cb1074296b54e869935a7a3a",
+  "hooks": "0xb608a78761f179f7c56f15e7d13921b92f00a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xc9a981fee1f9dec688bb123ccdecc63d0debfc4e",
+  "usd_volume": 847659.4373510015,
+  "swaps": 838,
+  "registry_swaps": 249,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xc6c2cd8e0f1e9373e0e2c60da3b6619753f7ff05599d59a66a358cbbaecc5ccf",
+  "hooks": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x2531f3ca1b31086b7fc130ecda6d3253daf83ba3",
+  "usd_volume": 120647.89927633834,
+  "swaps": 769,
+  "registry_swaps": 239,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x6fde85185a34b722811f33d1759fdf3a0ce8a0f9955bb8792adbeb26fc9e2314",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xfd94257600e96578a355d4b2834930844bd24b28",
+  "usd_volume": 76180.99343403227,
+  "swaps": 343,
+  "registry_swaps": 237,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x36ac732af427fd9958b9039a0dcb2ac0da0e45e959b4429d53e0b29b6cb2aeba",
+  "hooks": "0xa4e6f5500e88691fdcb289aa0e99067481434880",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 1,
+  "token0": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 188843.98641200003,
+  "swaps": 316,
+  "registry_swaps": 234,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xd5effce87036cd858146c0c15fa825c231a9de1843200ca108e431e431331e8e",
+  "hooks": "0x67d86050d22d574df046f3d90f722045f714e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 250464.395039,
+  "swaps": 915,
+  "registry_swaps": 225,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x6b187fad6ca2dcb913f2451c5d5e24d3d77b9d09ce272c2c99f64dac672bc485",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd9db30bb0d2b8d2eae3826a1372117e058791e18",
+  "usd_volume": 1930581.4547430023,
+  "swaps": 1494,
+  "registry_swaps": 221,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x17e3cd4ed56de44f256f1ae8dcd73900b0a61594a4523eb58f0764b57a257167",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x15d36b6a28d8327abc7afabf0f106ae2c9af5c4d",
+  "usd_volume": 176404.46949602402,
+  "swaps": 1304,
+  "registry_swaps": 219,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x64c5dbbee60473344dc6f7b11391ff9c7bb7464c0d5ecfb0d311ff26df9f8c77",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x16391c40e85fb2246a2c8c17bfa2594c5d3ef84b",
+  "usd_volume": 121041.88639576576,
+  "swaps": 480,
+  "registry_swaps": 209,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x7349749a79c71e727e3d4c1aa4e32f58659d52b4459adc61067d458c482c0d7e",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 4000,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+  "usd_volume": 90302.20720345857,
+  "swaps": 1915,
+  "registry_swaps": 203,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x4aaa4f57bec2b6e67dac42909c8c4f9a6ddaf02bb63f8dcbbafb35316731d2a7",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x812486eaea648819853f8e372dc9f1516c7868bd",
+  "usd_volume": 1172623.3680159987,
+  "swaps": 686,
+  "registry_swaps": 198,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xbb15d6b62c893a86912b5d4b14599f9cc72111e5898327dcadefa0352f20ae11",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 878057.8847780003,
+  "swaps": 708,
+  "registry_swaps": 192,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x1a3c601f9bee0986053f5546bdcffe49367a5cc27ff68812b745f4f055630ab6",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 7885.007053999995,
+  "swaps": 412,
+  "registry_swaps": 192,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x7b4800d850e5d10dc7d1dd6f65e5bcc9bd224ecec3a4d50d525c3d56c22321b9",
+  "hooks": "0xb914f955294799de4b891bd2ea8af628fa1c68cc",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 400,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+  "usd_volume": 99433.01487280424,
+  "swaps": 682,
+  "registry_swaps": 190,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xa10abfe552c5823581b0b9be5db4a6778ccb93d3087376380e65a2bfa629d083",
+  "hooks": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 8,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x693ee058bbf53a21c8f94e971aa16751d8dd1e18",
+  "usd_volume": 213118.39948468367,
+  "swaps": 2793,
+  "registry_swaps": 186,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xff0aa5f0acd38204bcf7113cc8027b7269b34c675248129fff74371d7d2197b9",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xe2324ff2a59f8ecba8c321c6466e59121c00e795",
+  "usd_volume": 712192.7762137102,
+  "swaps": 3692,
+  "registry_swaps": 168,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xd40585db9c332f3dcd82a77546c9670e38f82f06f18460eb3c4fca2adeda863e",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x4a72b9702f991b790788f8afa9e7112541f4e8f8",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 316017.63350199995,
+  "swaps": 676,
+  "registry_swaps": 163,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xf50a897ae1b4dfdac5a8d573f0d0f59c75832b7832b7e631e1192d1e64019039",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+  "usd_volume": 30687.991409999988,
+  "swaps": 394,
+  "registry_swaps": 155,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xe741cb4b3b7b1c6870fd1d0937a937253964d51ef847886f2543ff5af6899d10",
+  "hooks": "0xa11bdae367d2e1c97864de3b484166546762e0cc",
+  "cat": "D",
+  "fee": 3000,
+  "tickSpacing": 60,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xd9d674b04a72affe00e06385535eaac10b988fca",
+  "usd_volume": 69563.90355213615,
+  "swaps": 185,
+  "registry_swaps": 154,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xc761f7de760d2b73cc3e3cc3d729916a4ed2f7fc6b0aa3872e2ced4258961e92",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+  "usd_volume": 1353438.8630330018,
+  "swaps": 1303,
+  "registry_swaps": 138,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xd44d41fff9964b78dda4e434b926e86e23c03018c20dee7bf5be833fae3bb704",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xe1e5f00a9b0255ca4df85b3130ee0f77d15acc2d",
+  "usd_volume": 52546.85914499997,
+  "swaps": 553,
+  "registry_swaps": 137,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xf6c9f0a8bf94ecda6751465a3097bc4c69914421126d2cbc3df723e36b8cf47b",
+  "hooks": "0x3685cc4aa1266813fa0ef346853341b0778c80cc",
+  "cat": "D",
+  "fee": 3000,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x85a574f2ff0795685f58d1d7b0d4b51f148ac489",
+  "usd_volume": 43919.30268100007,
+  "swaps": 411,
+  "registry_swaps": 133,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x845b21902932be7f77f8ccbf793c17494f0ce7c6ffdcdb675d4dec701bc7601a",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+  "usd_volume": 11317.549724000006,
+  "swaps": 357,
+  "registry_swaps": 131,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x639247ff9c6284c1bef67a76884bac0938ad2d2bb1062bc15503344cb2cead95",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 0,
+  "tickSpacing": 1200,
+  "token0": "0x05a3d1cd21d0c88145e82600e62e7e496e0f222b",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 26049.139366999996,
+  "swaps": 254,
+  "registry_swaps": 125,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x91c55e77c3220123e7dfc9d7dabd1e995f141294b9e40bf6b22d69345c47c48a",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 4595.955456000001,
+  "swaps": 164,
+  "registry_swaps": 117,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x8651473123a804b0967bf2f9d1ad24c5d7078f6946e19c77f060503695201328",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xaa40e79e987517f7462bf79315b8a118799b04e3",
+  "usd_volume": 13746.72893431084,
+  "swaps": 212,
+  "registry_swaps": 105,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x6905254116804b4505513bb8c9ef88210d9259b4856eee4ecdde7d812fe9468a",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 25,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+  "usd_volume": 17377.81162961346,
+  "swaps": 309,
+  "registry_swaps": 102,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xcd51086ef5c5426d3f412020749161035b5b4291dcf4fba30ef74b56e0b8addd",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5317c0d077d2eeb639448939b930d49c4984b63b",
+  "usd_volume": 76830.09704597558,
+  "swaps": 250,
+  "registry_swaps": 100,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xace7e9e3716679aa566f31c29bff430daf57108c6100807d921f7b60efe846d2",
+  "hooks": "0xc4a6b9e55df79289203bd6cfa4872d24567ad0c4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 2853.1010019999994,
+  "swaps": 321,
+  "registry_swaps": 98,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x00dd2df2f17d431cf3a0938f06c9cf9abc5e9643b6cc466ca3f71f3af246edf3",
+  "hooks": "0x2cd91bd228ff4c537031d6b8204782090c84c0cc",
+  "cat": "D",
+  "fee": 10000,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+  "usd_volume": 45988.04893785274,
+  "swaps": 229,
+  "registry_swaps": 97,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xed517705e7047bcb81feb3769bc6c7d1875b26867300fdfcb1a53a34c2894b5a",
+  "hooks": "0xe76ca7efdf14a9144d11b98fee72b90a2a1c8080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 4031.6164819999967,
+  "swaps": 253,
+  "registry_swaps": 92,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xcc2a7035dcb7843c92226c92d56d39c8fc89322eeb5dc62bf7d137e410d52b9b",
+  "hooks": "0xa8a245321a2ab70432618123a7fd1d1f653005c7",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 1,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xfe09fb328be1c286b4f597ed34764b7472ae72c5",
+  "usd_volume": 392705.84849800024,
+  "swaps": 2614,
+  "registry_swaps": 91,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_ADD_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x42b009f327076bc462dc1725c29221938f8f96307f356121a8445b889d036ea7",
+  "hooks": "0xca757986e932bc55776492cca0b413e9b3d02acc",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xca75082b85bb7bec8325d513f615b16bda260020",
+  "usd_volume": 40059.137190267866,
+  "swaps": 257,
+  "registry_swaps": 91,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_REMOVE_LIQUIDITY",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xfadacdc173b2ec79d973b1c718b559bfc776315524dcc9505cce505e925db9fb",
+  "hooks": "0x9756a82b4901acdbb5345bb35b21b5b79b2d60cc",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xdd0c034dada72325bc893fa39bc392e82bf847d7",
+  "usd_volume": 10691.331409032968,
+  "swaps": 500,
+  "registry_swaps": 89,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x5619cb8420678b47997f20925eb01be8750c907d6226a0df5d7eafeff966346f",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x12f190a9f9d7d37a250758b26824b97ce941bf54",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 16784.086704999998,
+  "swaps": 52,
+  "registry_swaps": 88,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x3df16f271060e4941c0386047def159f42e629dc0455db623c5b363eeacbcc1d",
+  "hooks": "0x720e649549f7bc2118acba9f4c9ae6fcc7586080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+  "usd_volume": 1276902.18196756,
+  "swaps": 3976,
+  "registry_swaps": 88,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x220e47dde1a5180cb131d4c720abf66d5c36fbdf3af91522f7b1c7f749770d8f",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x4a72b9702f991b790788f8afa9e7112541f4e8f8",
+  "usd_volume": 101917.32040835149,
+  "swaps": 402,
+  "registry_swaps": 87,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xcbbdfce25446ddcacde32fff0d7fda0ca24dcd4786dbe53e10dfdbc8b8e247c1",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x07ebb29a38fbcb41563817e5e19f2cec619c90d2",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 267631.86093699984,
+  "swaps": 4525,
+  "registry_swaps": 86,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x008f06cd38b13ddd7712ba63fb3caff0fc7c969aa32d0407f1868539f3f688c2",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 9065.024959000002,
+  "swaps": 186,
+  "registry_swaps": 82,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x286f707c75266f4633638e557c6ada1bd4c58c3d533badb8c440a851f0940aa2",
+  "hooks": "0x594e8e6281edf2d363a0293a50004cf868e7a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+  "usd_volume": 10810.241967515924,
+  "swaps": 328,
+  "registry_swaps": 81,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xb6e49f4c8d5636ba4fd38c5ad5a957e5073321cf866556cb898e0d9307b71486",
+  "hooks": "0xdf62b0884e37c77f35333bdc2f6eb13d77026800",
+  "cat": "A",
+  "fee": 2900,
+  "tickSpacing": 10,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 5260.70453,
+  "swaps": 28,
+  "registry_swaps": 80,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0x7b1478d98e6fc5507f0871b2e13053da5e7f641a1d8a8b056b3c11589a57b84c",
+  "hooks": "0x3388b5581545906c6bbaf7dc6e009ed583ce0044",
+  "cat": "D",
+  "fee": 5000,
+  "tickSpacing": 60,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x1955d3b7ee8291dfbc8188e73409a42654913a25",
+  "usd_volume": 7432.73837258344,
+  "swaps": 293,
+  "registry_swaps": 78,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x4e2885c9071ad4bc4b571671eb0798edb049e91bd05991200652892115201830",
+  "hooks": "0x60d31599d69cd9aa6644e6402857c5cbf7d7e0c4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+  "usd_volume": 18588.224399000006,
+  "swaps": 97,
+  "registry_swaps": 74,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x01b71670a61dd9175a3d1e08d4e0af00ce71e76d230c92649f3ce9857f7d4abd",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 20,
+  "token0": "0x1d11f0496982706c5e14a514d4e79f2e6bde4516",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 25196.160882000004,
+  "swaps": 147,
+  "registry_swaps": 73,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xff5e30e68690402ce94cd9466deab56ecc2014f8e2827c1a88fa6d77e9e90392",
+  "hooks": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 4112.175976999999,
+  "swaps": 217,
+  "registry_swaps": 68,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x16dce5f6a91bd93c2f5f05866dbb780afbe47d2776ea8dcdbb758efff57248a7",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+  "usd_volume": 41698.98864799999,
+  "swaps": 145,
+  "registry_swaps": 66,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x8e36bc9877b9383ae306dd937d40ab0e9df65811e7fdfb6bad25e7102bc398b2",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xff080c8ce2e5feadaca0da81314ae59d232d4afd",
+  "usd_volume": 19275.464311000003,
+  "swaps": 174,
+  "registry_swaps": 63,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x6ef20273e821b24ca2b27861d700db239c5449f6446c91d13d9c2bc01c7b8bb9",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x05a3d1cd21d0c88145e82600e62e7e496e0f222b",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 13993.349537000002,
+  "swaps": 101,
+  "registry_swaps": 62,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x58e3339895f50ae93db407028ce00358517dc08d95fe338aab213c80ab8adf89",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 0,
+  "tickSpacing": 1000,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xf6589f11bc40b669e584073f428b05562f568733",
+  "usd_volume": 7685.035810999999,
+  "swaps": 195,
+  "registry_swaps": 60,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x997b7b9fc68ba2e9d61cce56b20d8173567db1c7c6ae4dc09740ffb26e0591f3",
+  "hooks": "0x600fd7e528a3748efe3011240576c98f77ffa0cc",
+  "cat": "D",
+  "fee": 2500,
+  "tickSpacing": 25,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xab093def657f15df31b33922a95e047add645b29",
+  "usd_volume": 3200.036885999999,
+  "swaps": 321,
+  "registry_swaps": 58,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x4abc526118181921d76bf184896938ae7c8fc0921abce79ebef3d36a622968a5",
+  "hooks": "0x75a54357d9c78a2db19004a5fdc76c50f9242aec",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x8ea0eb3505f5b3bd2bbea0febae0ce850cc73ecc",
+  "usd_volume": 45281.206060626726,
+  "swaps": 182,
+  "registry_swaps": 56,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_DONATE",
+   "BEFORE_INITIALIZE",
+   "BEFORE_REMOVE_LIQUIDITY",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x6948116f31d66206c10fc6aa6eff7e58842f2fb4dc32533f972a1cd50ed77e02",
+  "hooks": "0x5eb87f69be00df39981622fd60a8de4b7837e080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x2d427692e928fa156ec22acfabafa0447c5805b7",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 2816.274929999999,
+  "swaps": 67,
+  "registry_swaps": 53,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x233d7004ca07d2dd8167be0ad6e7b822324f7dfa06c022437e40c4674bda29ff",
+  "hooks": "0xab6304c60219850474c9658375ab6a5e72ff40c4",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 1,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 34061.563895,
+  "swaps": 106,
+  "registry_swaps": 50,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xcb410a0728986ba05737420556d5fe128ffd6739823cc92fc745d37bad4b313f",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 75,
+  "tickSpacing": 400,
+  "token0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 5805.409585000001,
+  "swaps": 111,
+  "registry_swaps": 48,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xdb1442f922cc4cd020026726ca07db0b1b3e5eefe549d5c04273e4b935ea4c34",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 375,
+  "tickSpacing": 1000,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xb90a19ff0af67f7779aff50a882a9cff42446400",
+  "usd_volume": 10493.539929999999,
+  "swaps": 187,
+  "registry_swaps": 47,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x149ceb430b71eaa83152c8d0f5efbf5894cc54ee0e4cafda44d49a0e230227e3",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x92fd66527192e3e61d4ddd13322aa222de86f9b5",
+  "usd_volume": 36449.609425000046,
+  "swaps": 951,
+  "registry_swaps": 43,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x75be3080362ff5d62e795997c48a211269edbe06cd6916a94e4877cce616631e",
+  "hooks": "0xa824244844ef328745f2bf026353061263fa2880",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xc0d6457c16cc70d6790dd43521c899c87ce02f35",
+  "usd_volume": 3582.5639769999993,
+  "swaps": 81,
+  "registry_swaps": 42,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xee36a4211cc7dac138f6758f32076a3bf3682d6070c766b40496bafeb97ddb12",
+  "hooks": "0xf4f48bf7c0333ab56d418bdd5118d48674d6d040",
+  "cat": "B",
+  "fee": 500,
+  "tickSpacing": 10,
+  "token0": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 1124.0546110000002,
+  "swaps": 67,
+  "registry_swaps": 40,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP"
+  ]
+ },
+ {
+  "pool": "0xbc58bfe115b23f22d2e97ded5c791ebf6db3d3f510f412908c511da6dc8cb4ee",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xee5576fa1bcaa380e591d01245f406f3f384eb01",
+  "usd_volume": 23853.216408920634,
+  "swaps": 144,
+  "registry_swaps": 40,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xa4532c74aeb866434ac3a2e1c33ffb81f8a5778cd52a2d3eb9ca2616a3a11d40",
+  "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+  "cat": "D",
+  "fee": 0,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xb30fcc1d1dc674ae372cab38ae73f4266de794fe",
+  "usd_volume": 1522302.5911180973,
+  "swaps": 6970,
+  "registry_swaps": 36,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xec4e5662efbf3af3d211560481c29ba04b1952fabe648c753dd56e23f33ba379",
+  "hooks": "0x92ff73eba2289c3b5c1b4a2fb50ea2012df53ec4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 5,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xc9a981fee1f9dec688bb123ccdecc63d0debfc4e",
+  "usd_volume": 5869.782046000002,
+  "swaps": 123,
+  "registry_swaps": 35,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_REMOVE_LIQUIDITY",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xf0fbba24fa7f8da2132f66bad946d04d8b7293b705be71f46fa1d2c602aed461",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 1000,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xb90a19ff0af67f7779aff50a882a9cff42446400",
+  "usd_volume": 3698.6260930000003,
+  "swaps": 75,
+  "registry_swaps": 34,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x6d3ed2c32b40b5a5ce0f1214a48afde2f4dd472e6d6176c88a92321867bfb03c",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 10987,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x6245e67affa44a23077f0ea7f981a8dc743a0c47",
+  "usd_volume": 1666.0291836622307,
+  "swaps": 96,
+  "registry_swaps": 30,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xf2d7b3738515e38d5c7434dc5ccd8aa35610b8b1eae8fa37d815c4a01223802f",
+  "hooks": "0xc4d5ffaef87d6864b96d684dfe1b39c71a290080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 1,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 3503.7235579999997,
+  "swaps": 107,
+  "registry_swaps": 29,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x9ff85965e77b86d7bcf3be1fdb7fd09ed4cc1e227d23ef19db48b1d8d97f9f36",
+  "hooks": "0xe95c83dffe5870e24e41b639d33148bc4c03f8c4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 78,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5317c0d077d2eeb639448939b930d49c4984b63b",
+  "usd_volume": 2990.1623343197843,
+  "swaps": 83,
+  "registry_swaps": 25,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xdbd476102c84ca90d501b1330b11e9a6c092ab9a811a7f6a45b1d971872fab13",
+  "hooks": "0x20f8b7ec9cc3bb5c739dedb15a8b4275f84b00c8",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 6777.366951000002,
+  "swaps": 162,
+  "registry_swaps": 25,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x8ccf4dd274c2113013a717c2f7d89cc5900f7f1b49952f9715cd185dea8376a8",
+  "hooks": "0x11339fd1041614ea6e24d2b5d019fc5054256dec",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 10,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+  "usd_volume": 3374.5209395538805,
+  "swaps": 18,
+  "registry_swaps": 23,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_REMOVE_LIQUIDITY",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_DONATE",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xc055d81d2029c530aa2a549ecdd7afd9103acc64652c47034b5a4ea633d329a0",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 400,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xf0568863195770965a6d8abb0aa87f4314b80320",
+  "usd_volume": 8550.633678411748,
+  "swaps": 229,
+  "registry_swaps": 22,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xc509aaae757c89d878a910ccb4e391a3689f1a20b6ef97dbff9a798285abf1a7",
+  "hooks": "0xdf62b0884e37c77f35333bdc2f6eb13d77026800",
+  "cat": "A",
+  "fee": 3000,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 5046.051876000002,
+  "swaps": 184,
+  "registry_swaps": 21,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE"
+  ]
+ },
+ {
+  "pool": "0xdd7a512bca2c62d692d89c054653459f3fd7e250cce646d0eaa93380a55f6380",
+  "hooks": "0xe95c83dffe5870e24e41b639d33148bc4c03f8c4",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 77,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5317c0d077d2eeb639448939b930d49c4984b63b",
+  "usd_volume": 1494.0530220671096,
+  "swaps": 60,
+  "registry_swaps": 19,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_ADD_LIQUIDITY",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x794a63c9f604d852d3e5ea91fd07c557ad6418c414016487e284005653e170fa",
+  "hooks": "0x529dac3358686c4cb9f704409b30547c734e048a",
+  "cat": "D",
+  "fee": 1,
+  "tickSpacing": 1,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 4223.940708,
+  "swaps": 105,
+  "registry_swaps": 17,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_ADD_LIQUIDITY_RETURNS_DELTA",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xc3a4e9ee0713fc883517db6683f2b5d57a3736198d4fd5cc7fbeb0ea62a6c1a6",
+  "hooks": "0xb39d2b9e86439012584979b35577f5ebb821c48a",
+  "cat": "D",
+  "fee": 1,
+  "tickSpacing": 1,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 5317.2200379999995,
+  "swaps": 111,
+  "registry_swaps": 15,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_ADD_LIQUIDITY_RETURNS_DELTA",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x55c2dddc6c6b85897009759787655c6fad1e1c4d5c63d33e38bd7e18c55000d2",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 375,
+  "tickSpacing": 1000,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 3323.7818189999994,
+  "swaps": 68,
+  "registry_swaps": 15,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xcb31a5b0ba26e1233c6ff36afe0b904217c3ffc898d9a50d4c25e6392b746053",
+  "hooks": "0xcdd9b446a94fce63ea96663098ec3f714230e088",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x8ea0eb3505f5b3bd2bbea0febae0ce850cc73ecc",
+  "usd_volume": 4078.3522606444085,
+  "swaps": 59,
+  "registry_swaps": 13,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xe2d4da4e49130414b9d731308ba3a013458a0651365b6f0405a138eff0a0cdd4",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 1000,
+  "tickSpacing": 400,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+  "usd_volume": 1013.0071110199516,
+  "swaps": 72,
+  "registry_swaps": 13,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x53e74184f024eb01ceb7bbde68866bff3cc3ddf378c78745eb52bdd9ad7bcd91",
+  "hooks": "0x20f8b7ec9cc3bb5c739dedb15a8b4275f84b00c8",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "usd_volume": 10638.149692000006,
+  "swaps": 178,
+  "registry_swaps": 9,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0xf7e180365aed9c463022976c37c615f483bfbe57717b665deff31922c877c8b3",
+  "hooks": "0x08e52564bad99e05a694b4809f397edca417a080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 200,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0xe77d354898a44808ff3999947002785cd727bed5",
+  "usd_volume": 17562.21731,
+  "swaps": 33,
+  "registry_swaps": 7,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xaadbc4689784f6aed46536ad555aa7d02690e26c47b1a3b6e5f378ba0fc6d162",
+  "hooks": "0x4bfe12797a92acdbd89bb6a119532163ba9a6080",
+  "cat": "C2",
+  "fee": 8388608,
+  "tickSpacing": 60,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "usd_volume": 10277.193727999998,
+  "swaps": 297,
+  "registry_swaps": 6,
+  "pricing_ref": true,
+  "in_final_wl": true,
+  "flags": [
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0x5e22474a4138e421def449b0568dd0821578904f2f3497e7df54b35559e2a26f",
+  "hooks": "0xc52fc52698479e42f0da9a8a75296ec3871454c0",
+  "cat": "B",
+  "fee": 75,
+  "tickSpacing": 1000,
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+  "usd_volume": 10479.439744486483,
+  "swaps": 297,
+  "registry_swaps": 5,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_ADD_LIQUIDITY",
+   "AFTER_INITIALIZE",
+   "AFTER_SWAP",
+   "BEFORE_SWAP"
+  ]
+ },
+ {
+  "pool": "0xdfb0a4691029256a92198080d5f22ef30cc133c01a0bdc07c26e60c10f979424",
+  "hooks": "0x9756a82b4901acdbb5345bb35b21b5b79b2d60cc",
+  "cat": "D",
+  "fee": 8388608,
+  "tickSpacing": 2000,
+  "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "token1": "0xdd0c034dada72325bc893fa39bc392e82bf847d7",
+  "usd_volume": 1041.766387611797,
+  "swaps": 13,
+  "registry_swaps": 4,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP",
+   "AFTER_SWAP_RETURNS_DELTA",
+   "BEFORE_INITIALIZE",
+   "BEFORE_SWAP",
+   "BEFORE_SWAP_RETURNS_DELTA"
+  ]
+ },
+ {
+  "pool": "0x465aa5814c44d41f4e29e5a88fe31009ce3506081e41e92d4f30c5374c2aa594",
+  "hooks": "0xa31729621a2280c0ff9aaff5b3f357cff1bec040",
+  "cat": "B",
+  "fee": 500,
+  "tickSpacing": 10,
+  "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "token1": "0x7f129314373451f54a9edbda701d4475745f95d3",
+  "usd_volume": 1382.505058,
+  "swaps": 8,
+  "registry_swaps": 1,
+  "pricing_ref": false,
+  "in_final_wl": false,
+  "flags": [
+   "AFTER_SWAP"
+  ]
+ }
+]

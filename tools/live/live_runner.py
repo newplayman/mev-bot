@@ -46,6 +46,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -60,6 +61,8 @@ from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
+logger = logging.getLogger("live_runner")
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -72,7 +75,7 @@ from tools.live.durability import AUX_FILENAMES, DURABILITY_MODES, MODE_DEFERRED
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap  # noqa: E402
-from tools.live.live_plan import build_live_plan, load_algebra_pools  # noqa: E402
+from tools.live.live_plan import HookGate, build_live_plan, load_algebra_pools  # noqa: E402
 from tools.live.live_rpc import (  # noqa: E402
     BudgetedTransport,
     ChainReader,
@@ -247,6 +250,7 @@ class RunnerConfig:
     v2_guard_adverse_frac: float = 0.5
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
+    v4_hook_allowlist: Optional[Path] = None
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -692,6 +696,8 @@ class Metrics:
         self.v2_guard_band_fallback_large_excess = 0
         self.exact_guard_pass_count = 0
         self.band_guard_pass_count = 0
+        self.hook_allowlist_orders = 0
+        self.hook_gate_kept = 0
 
 
 class BalanceCache:
@@ -1105,6 +1111,20 @@ class LiveRunner:
         if cfg.mode == "live" and cfg.first_run:
             if cfg.stage != "canary":
                 raise ConfigError("--first-run must start with --stage canary")
+        effective_allowed_v4_hooks = {}
+        effective_deny_pools = frozenset()
+        if cfg.v4_hook_allowlist is not None:
+            from tools.shadow.hook_policy import load_hook_policy
+            shadow_policy = load_hook_policy(cfg.v4_hook_allowlist)
+            signed_hooks = {k.lower(): v for k, v in self.limits.plan.allowed_v4_hooks.items()}
+            for hook_addr in shadow_policy.hooks:
+                h_lower = hook_addr.lower()
+                if h_lower in signed_hooks:
+                    effective_allowed_v4_hooks[h_lower] = signed_hooks[h_lower]
+                else:
+                    logger.warning("[live_runner] V4 hook %s in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", hook_addr)
+                    print(f"[live_runner] WARNING: V4 hook {hook_addr} in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", file=sys.stderr)
+            effective_deny_pools = shadow_policy.deny_pools
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
@@ -1113,6 +1133,8 @@ class LiveRunner:
             v2_guard_adverse_frac=cfg.v2_guard_adverse_frac,
             v2_guard_favorable_bps=cfg.v2_guard_favorable_bps,
             v2_guard_band_max_excess_bps=cfg.v2_guard_band_max_excess_bps,
+            allowed_v4_hooks=effective_allowed_v4_hooks,
+            deny_pools=effective_deny_pools,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1972,9 +1994,13 @@ class LiveRunner:
         # 4. governor
         max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))
         gas_est_plan = int(self.plan_cfg.gas_limit_est)
+        extra_gas = getattr(pr, "extra_gas", 0) or 0
+        if extra_gas > 0:
+            m.hook_allowlist_orders += 1
+            gas_est_plan += extra_gas
         # --live-fast-path: gas_limit is FIXED = ceil(gas_limit_est x multiplier) (no estimateGas); the Governor, the in-flight worst
         # loss and the signer all see exactly that value (stricter than the normal path, where the Governor sees the plan estimate)
-        fixed_gas_limit = self._fast_gas_limit() if fp else None
+        fixed_gas_limit = self._fast_gas_limit(extra_gas) if fp else None
         gov_units = fixed_gas_limit if fp else gas_est_plan
         worst_wei = gov_units * max_fee
         worst_usd = worst_wei / 1e18 * float(eth_usd)
@@ -2135,8 +2161,10 @@ class LiveRunner:
         return bal, True
 
     # ---- --live-fast-path ----
-    def _fast_gas_limit(self) -> int:
+    def _fast_gas_limit(self, extra_gas: int = 0) -> int:
         """The fixed gas limit of the fast path: ceil(gas_limit_est x --gas-limit-multiplier). Nothing is estimated."""
+        if extra_gas > 0:
+            return max(1, math.ceil((int(self.plan_cfg.gas_limit_est) + int(extra_gas)) * self.cfg.gas_limit_multiplier))
         return max(1, math.ceil(int(self.plan_cfg.gas_limit_est) * self.cfg.gas_limit_multiplier))
 
     def _eval_v2_guards(self, pr: Any, block_num: int, order: Optional[Mapping[str, Any]] = None) -> Tuple[List[Dict[str, Any]], bool, bool]:
@@ -2299,9 +2327,11 @@ class LiveRunner:
         assert plan is not None
         gov_order.target_block = int(plan.max_block_number)  # the reservation carries the window actually signed
         if cfg.v2_guard_replaces_gate:
-            self._fast_tail_v2_guard(oid, order, pr, gov_order, plan, quote_block, quote_usd, head, head_first, head_lag, wait_ms,
-                                     gas_price, eth_usd, gas_limit, max_fee, observed, bal, send_head)
-            return
+            if not pr.needs_gate:
+                self._fast_tail_v2_guard(oid, order, pr, gov_order, plan, quote_block, quote_usd, head, head_first, head_lag, wait_ms,
+                                         gas_price, eth_usd, gas_limit, max_fee, observed, bal, send_head)
+                return
+            m.hook_gate_kept += 1
 
         # the ONE gate: pinned to the highest head seen (never `latest`), must be OK_PROFIT
         gate = self._simulate(pr.sim_calldata or pr.calldata, hex(self._max_head), estimate=False)
@@ -3171,6 +3201,14 @@ class LiveRunner:
             "state_dir": str(self.state_root), "stage_state": (self._read_runner_state() or {}).get("stage") if self.cfg.mode == "live" else None,
             "executor": {"address": self.sim_to, "state_basis": "override" if self.override_mode else "deployed",
                          "runtime_sha256_pinned": self.pins.runtime_sha256, "build_info_sha256": self.pins.build_info_sha256},
+            **(
+                {
+                    "hook_allowlist_orders": m.hook_allowlist_orders,
+                    "hook_gate_kept": m.hook_gate_kept,
+                }
+                if self.cfg.v4_hook_allowlist is not None
+                else {}
+            ),
         }
 
     def write_summary(self) -> None:
@@ -3437,6 +3475,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v2_guard_adverse_frac=float(getattr(args, "v2_guard_adverse_frac", 0.5)),
         v2_guard_favorable_bps=float(getattr(args, "v2_guard_favorable_bps", 500.0)),
         v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
+        v4_hook_allowlist=getattr(args, "v4_hook_allowlist", None),
     )
 
 

@@ -123,6 +123,7 @@ def analyze(
                 algebra_pools=cfg_base.algebra_pools,
                 allow_hooked_v4=allow_special,
                 allow_algebra=allow_special,
+                allowed_v4_hooks=cfg_base.allowed_v4_hooks,
             )
             results = []
             for r in eligible:

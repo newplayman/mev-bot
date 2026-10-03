@@ -61,6 +61,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.shadow.hook_policy import EMPTY, load_hook_policy  # noqa: E402
 from tools.shadow import safety  # noqa: E402
 from tools.shadow.amm_state import V2_SWAP_TOPIC, V2_SYNC_TOPIC, V3_SWAP_TOPICS, V4_SWAP_TOPIC  # noqa: E402
 from tools.shadow.local_state import V3_BURN_TOPIC, V3_MINT_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC  # noqa: E402
@@ -483,6 +484,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "missing/unknown hooks field are kept and counted separately "
                          "(hooks_unknown_kept_count); see "
                          "tools/shadow/pool_watchlist.py's prune_watchlist_exclude_hooked_v4.")
+    p.add_argument("--v4-hook-allowlist", type=Path, default=None,
+                    help="R20: optional path to a V4 hook allowlist TOML file (config/v4_hook_allowlist.toml). "
+                         "When set, allowlisted hooked V4 pools are retained and quoted. Default None (off).")
     p.add_argument("--tax-cache-file", type=Path, default=None,
                     help="R20: path to the persistent transfer-tax probe cache (see "
                          "tools/rh_tax_probe_cache.py). Defaults to that module's own "
@@ -558,9 +562,12 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # startup log line prints, the counts written into run_summary.json's
     # "watchlist" key, and the counts the offline estimator prints can never
     # drift apart from what this runner actually subscribes to.
+    hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
+    if args.v4_hook_allowlist is not None and not args.exclude_hooked_v4:
+        print("[!] WARNING: --v4-hook-allowlist provided without --exclude-hooked-v4; hook allowlist has no pruning effect on watchlist", file=sys.stderr)
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
-        exclude_hooked_v4=args.exclude_hooked_v4,
+        exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy,
     )
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
@@ -569,10 +576,12 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # build_runtime_watchlist (several existing tests monkeypatch it with a
     # hand-built report dict) that don't carry these R20-added keys -- the
     # real build_runtime_watchlist always sets them (see its own docstring).
+    hook_kept_msg = f" hook_allowlist_kept={watchlist_report.get('hook_allowlist_kept_count', 0)}" if args.v4_hook_allowlist is not None else ""
     print(f"[*] exclude_hooked_v4={args.exclude_hooked_v4} "
           f"hooked_v4_removed={watchlist_report.get('hooked_v4_removed_count', 0)} "
           f"hooks_unknown_kept={watchlist_report.get('hooks_unknown_kept_count', 0)} "
-          f"pricing_ref_hooked_kept={watchlist_report.get('pricing_ref_hooked_kept_count', 0)}")
+          f"pricing_ref_hooked_kept={watchlist_report.get('pricing_ref_hooked_kept_count', 0)}"
+          f"{hook_kept_msg}")
 
     # R19-RU (Q1 review of PR #65): FAIL LOUD at startup, before opening any
     # connection, rather than silently running a whole session that can
@@ -709,6 +718,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         min_pool_usd_volume=args.min_pool_usd_volume, min_net_profit_usd=args.min_net_profit_usd,
         skip_hooked_signals=args.skip_hooked_signals, eth_price_exclude_hooked=args.eth_price_exclude_hooked,
         observability_s8=args.s8_observability,  # R20-S8
+        hook_policy=hook_policy,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
@@ -1126,6 +1136,15 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             # pool_ids, watchlist size) -- see the startup log line above for
             # the same numbers.
             run_summary["watchlist"] = watchlist_report
+            if args.v4_hook_allowlist is not None:
+                ha_dict: Dict[str, Any] = {
+                    "sha256": hook_policy.sha256,
+                    "entries": len(hook_policy.hooks),
+                    "kept": watchlist_report.get("hook_allowlist_kept_count", 0),
+                }
+                if not args.exclude_hooked_v4:
+                    ha_dict["warning"] = "exclude_hooked_v4_disabled"
+                run_summary["hook_allowlist"] = ha_dict
             # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)

@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from Crypto.Hash import keccak  # noqa: E402
 from tools.live.arbplan import (  # noqa: E402
     EXECUTE_ARB_SELECTOR,
     EXECUTE_ARB_GUARDED_SELECTOR,
@@ -67,6 +68,8 @@ PLAN_TOKEN_NOT_WHITELISTED = "PLAN_TOKEN_NOT_WHITELISTED"
 PLAN_BAD_AMOUNT = "PLAN_BAD_AMOUNT"
 PLAN_AMOUNT_EXCEEDS_CAP = "PLAN_AMOUNT_EXCEEDS_CAP"
 PLAN_POOL_TYPE_HOOKED_V4 = "PLAN_POOL_TYPE_HOOKED_V4"
+PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE = "PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE"
+PLAN_POOL_HOOK_DENIED = "PLAN_POOL_HOOK_DENIED"
 PLAN_POOL_TYPE_ALGEBRA = "PLAN_POOL_TYPE_ALGEBRA"
 PLAN_POOL_TYPE_UNKNOWN = "PLAN_POOL_TYPE_UNKNOWN"
 PLAN_MIN_PROFIT_UNREACHABLE = "PLAN_MIN_PROFIT_UNREACHABLE"
@@ -80,6 +83,7 @@ PLAN_V2_GUARD_UNAVAILABLE = "V2_GUARD_UNAVAILABLE"
 ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
     PLAN_TOKEN_NOT_WHITELISTED, PLAN_BAD_AMOUNT, PLAN_AMOUNT_EXCEEDS_CAP, PLAN_POOL_TYPE_HOOKED_V4,
+    PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE, PLAN_POOL_HOOK_DENIED,
     PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_TAX_UNKNOWN, PLAN_TAX_NONZERO, PLAN_TAX_STALE,
     PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED, PLAN_V2_GUARD_UNAVAILABLE,
 )
@@ -104,6 +108,12 @@ def default_token_decimals() -> Dict[str, int]:
     """Default tokenQuote whitelist (lowercase address -> decimals): WETH and USDG only. Override via
     LivePlanConfig.quote_tokens; tokenBase is NOT whitelisted -- it is gated by the transfer-tax cache."""
     return {WETH_ADDR.lower(): 18, USDG_ADDR.lower(): 6}
+
+
+@dataclass(frozen=True)
+class HookGate:
+    extra_gas: int = 0
+    gate: bool = False
 
 
 @dataclass(frozen=True)
@@ -135,6 +145,9 @@ class LivePlanConfig:
     v2_guard_adverse_frac: float = 0.5
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
+    # R20 hook allowlist: hook address -> HookGate(extra_gas, gate). Default empty (fail closed).
+    allowed_v4_hooks: Mapping[str, HookGate] = field(default_factory=dict)
+    deny_pools: FrozenSet[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -170,6 +183,9 @@ class LivePlanResult:
     breakdown: Dict[str, Any] = field(default_factory=dict)
     v2_guard_band_fallback_exact: bool = False
     v2_guard_band_fallback_large_excess: bool = False
+    gas_limit: int = 0
+    extra_gas: int = 0
+    needs_gate: bool = False
 
 
 def _reject(code: str, detail: str, **breakdown: Any) -> LivePlanResult:
@@ -221,9 +237,11 @@ def compute_gross_min_profit(
 class LegInfo:
     kind: str  # "v2" | "v3" | "v4" | "unknown"
     pool: str = ""  # v2/v3 pool address (lowercase)
+    pool_id: str = ""  # v4 pool id (lowercase 0x + 64 hex)
     hooks: str = ""  # v4 hooks address
     tokens: Tuple[str, ...] = ()  # v4 currencies (lowercase; zero address == native ETH)
     detail: str = ""
+    fee: int = 0
 
 
 def _addr_word(word: bytes) -> str:
@@ -242,9 +260,13 @@ def classify_leg(leg: bytes) -> LegInfo:
     if n == 96 and int.from_bytes(leg[0:32], "big") == 2:
         return LegInfo(kind="v2", pool=_addr_word(leg[32:64]))
     if n == 160:
+        k = keccak.new(digest_bits=256)
+        k.update(leg)
         return LegInfo(
             kind="v4",
+            pool_id="0x" + k.hexdigest().lower(),
             tokens=(_addr_word(leg[0:32]), _addr_word(leg[32:64])),
+            fee=int.from_bytes(leg[64:96], "big"),
             hooks=_addr_word(leg[128:160]),
         )
     return LegInfo(kind="unknown", detail=f"leg length {n} matches no ArbExecutorV1 leg encoding")
@@ -366,17 +388,36 @@ def build_live_plan(
 
     # -- pool types ----------------------------------------------------------------------------------
     algebra = {a.lower() for a in cfg.algebra_pools}
+    allowed_hooks = {k.lower(): v for k, v in cfg.allowed_v4_hooks.items()}
+    extra_gas_total = 0
+    needs_gate = False
     for label, leg in (("legA", leg_a), ("legB", leg_b)):
         info = classify_leg(leg)
         if info.kind == "unknown":
             return _reject(PLAN_POOL_TYPE_UNKNOWN, f"{label}: {info.detail}")
         if info.kind == "v4":
             if info.hooks != ZERO_ADDRESS and not cfg.allow_hooked_v4:
-                return _reject(
-                    PLAN_POOL_TYPE_HOOKED_V4,
-                    f"{label}: V4 pool has hooks {info.hooks}; hookData is always empty and no malicious-hook "
-                    f"replay evidence exists",
-                )
+                hook_lower = info.hooks.lower()
+                if hook_lower not in allowed_hooks:
+                    return _reject(
+                        PLAN_POOL_TYPE_HOOKED_V4,
+                        f"{label}: V4 pool has hooks {info.hooks}; hookData is always empty and no malicious-hook "
+                        f"replay evidence exists",
+                    )
+                if info.fee == 0x800000:
+                    return _reject(
+                        PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE,
+                        f"{label}: V4 pool has hooks {info.hooks} with dynamic fee (0x800000); dynamic fee pools are never allowed",
+                    )
+                if cfg.deny_pools and (info.pool_id.lower() in cfg.deny_pools or info.pool_id in cfg.deny_pools):
+                    return _reject(
+                        PLAN_POOL_HOOK_DENIED,
+                        f"{label}: V4 pool {info.pool_id} is in deny_pools",
+                    )
+                gate_entry = allowed_hooks[hook_lower]
+                extra_gas_total += gate_entry.extra_gas
+                if gate_entry.gate:
+                    needs_gate = True
             leg_tokens = {_currency_token(t) for t in info.tokens}
             if leg_tokens != pair:
                 return _reject(
@@ -384,6 +425,8 @@ def build_live_plan(
                 )
         elif info.kind == "v3" and info.pool in algebra and not cfg.allow_algebra:
             return _reject(PLAN_POOL_TYPE_ALGEBRA, f"{label}: pool {info.pool} is Algebra-style (no replay evidence)")
+
+    gas_limit += extra_gas_total
 
     # -- tokenBase transfer-tax gate ---------------------------------------------------------------
     if cfg.require_base_tax_clear:
@@ -411,6 +454,8 @@ def build_live_plan(
         quote_token_usd=quote_usd,
         decimals=decimals,
     )
+    if cfg.allowed_v4_hooks:
+        breakdown["hook_extra_gas"] = extra_gas_total
     if min_profit_raw <= 0:
         return _reject(PLAN_BAD_INPUT, "computed minProfit <= 0 (would disable the on-chain profit floor)", **breakdown)
 
@@ -565,6 +610,7 @@ def build_live_plan(
         ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw,
         breakdown=breakdown, v2_guard_band_fallback_exact=v2_fallback_exact,
         v2_guard_band_fallback_large_excess=v2_fallback_large_excess,
+        gas_limit=gas_limit, extra_gas=extra_gas_total, needs_gate=needs_gate,
     )
 
 
