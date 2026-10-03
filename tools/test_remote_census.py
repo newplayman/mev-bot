@@ -725,6 +725,23 @@ def test_close_tx_is_the_last_transition_into_closed_state_within_a_block(tmp_pa
     assert eps[0]["close_tx"] == "0xp2"
 
 
+def test_open_tx_is_the_tx_that_opened_the_spread_for_good(tmp_path: Path):
+    """The opener is the tx after which the spread stays above the hurdle until block end (not just the last log)."""
+    logs = seed(90) + [
+        v3_log(PB, 100, "0xp1", sq(1.012), idx=0),    # gap 120 bps > 10  -> opens ...
+        v3_log(PB, 100, "0xp2", sq(1.0), idx=1),      # ... closes again
+        v3_log(PB, 100, "0xp3", sq(1.02), idx=2),     # opens for good  <- opener
+        v3_log(PB, 100, "0xp4", sq(1.03), idx=3),     # widens
+        v3_log(PA, 110, "0xc", sq(1.03)),
+    ]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=80, hi=130)], name="opentx")
+    assert len(eps) == 1 and eps[0]["open_block"] == 100 and eps[0]["open_tx"] == "0xp3"
+    # two partial moves: the spread only exceeds the hurdle after the second
+    logs2 = seed(90) + [v3_log(PB, 100, "0xq1", sq(1.0005), idx=0), v3_log(PB, 100, "0xq2", sq(1.02), idx=1), v3_log(PA, 110, "0xc", sq(1.02))]
+    sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs2, lo=80, hi=130)], name="opentx2")
+    assert eps[0]["open_tx"] == "0xq2"
+
+
 def test_equal_price_closes_episode_and_records_nonpositive_plus3_value(tmp_path: Path):
     logs = seed(90) + [v3_log(PB, 100, "0xo", sq(1.02)), v3_log(PA, 103, "0xc", sq(1.02))]
     sc, summ, eps, rep = run_census_test(tmp_path, POOLS_AB, [rec(UTC, logs, lo=80, hi=130)], name="eq")
@@ -1265,13 +1282,13 @@ def test_same_block_logs_are_replayed_in_logindex_order_not_arrival_order(tmp_pa
 
 
 def _reference_census(blocks: Dict[int, List[Tuple[int, str, str, float]]], pools_: List[str], hurdle_bps: float, seed_block: int,
-                      hi_block: int) -> List[Tuple[str, str, int, Optional[int], Optional[str]]]:
-    """Naive dense reference: every block, every ordered pool pair, per-log replay for the closer."""
+                      hi_block: int) -> List[Tuple[str, str, int, Optional[int], Optional[str], Optional[str]]]:
+    """Naive dense reference: every block, every ordered pool pair, per-log replay for the opener and the closer."""
     price: Dict[str, float] = {}
     for p_ in pools_:
         price[p_] = (sq(1.0) / S0) ** 2
-    active: Dict[Tuple[str, str], int] = {}
-    out: List[Tuple[str, str, int, Optional[int], Optional[str]]] = []
+    active: Dict[Tuple[str, str], Tuple[int, str]] = {}
+    out: List[Tuple[str, str, int, Optional[int], Optional[str], Optional[str]]] = []
 
     def excess(pr: Dict[str, float], c: str, e: str) -> float:
         return (pr[e] - pr[c]) / pr[c] * 10000.0 - hurdle_bps
@@ -1282,17 +1299,17 @@ def _reference_census(blocks: Dict[int, List[Tuple[int, str, str, float]]], pool
         for _idx, p_, tx, sqrtp_price in sorted(blocks[b]):
             price[p_] = (sq(sqrtp_price) / S0) ** 2
             events.append((p_, tx, dict(price)))
+        def transition(c: str, e: str, positive: bool) -> str:
+            seq = [(tx, excess(snap, c, e)) for p_, tx, snap in events if p_ in (c, e)]
+            k = len(seq) - 1
+            while k > 0 and ((seq[k - 1][1] > 0) if positive else (seq[k - 1][1] <= 0)):
+                k -= 1
+            return seq[k][0]
+
         # close
-        for (c, e), ob in list(active.items()):
+        for (c, e), (ob, otx) in list(active.items()):
             if excess(price, c, e) <= 0:
-                seq = []
-                for p_, tx, snap in events:
-                    if p_ in (c, e):
-                        seq.append((tx, excess(snap, c, e)))
-                k = len(seq) - 1
-                while k > 0 and seq[k - 1][1] <= 0:
-                    k -= 1
-                out.append((c, e, ob, b, seq[k][0]))
+                out.append((c, e, ob, b, otx, transition(c, e, False)))
                 del active[(c, e)]
         # open
         for i_, p1 in enumerate(pools_):
@@ -1301,9 +1318,9 @@ def _reference_census(blocks: Dict[int, List[Tuple[int, str, str, float]]], pool
                     continue
                 c, e = (p1, p2) if price[p1] < price[p2] else (p2, p1)
                 if excess(price, c, e) > 0 and (c, e) not in active:
-                    active[(c, e)] = b
-    for (c, e), ob in active.items():
-        out.append((c, e, ob, None, None))
+                    active[(c, e)] = (b, transition(c, e, True))
+    for (c, e), (ob, otx) in active.items():
+        out.append((c, e, ob, None, otx, None))
     return sorted(out, key=lambda t: (t[2], t[0], t[1]))
 
 
@@ -1326,7 +1343,8 @@ def test_randomized_sparse_blocks_match_dense_reference(tmp_path: Path, seed_: i
             logs.append(v3_log(p_, b, tx, sq(lv), idx=idx))
     sc, summ, eps, rep = run_census_test(tmp_path, meta, [rec(UTC, logs, lo=90, hi=420)], name=f"rand{seed_}")
     got = sorted(
-        [(e["pool_a"], e["pool_b"], e["open_block"], None if e["censored"] else e["close_block"], None if e["censored"] else e["close_tx"])
+        [(e["pool_a"], e["pool_b"], e["open_block"], None if e["censored"] else e["close_block"], e["open_tx"],
+          None if e["censored"] else e["close_tx"])
          for e in eps if e["type"] == "CROSS_POOL"],
         key=lambda t: (t[2], t[0], t[1]),
     )

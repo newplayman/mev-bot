@@ -29,7 +29,8 @@ Design rules (fix2, answering REVIEW_CN.txt / REVIEW_ROUND2_CN.txt):
   an undecided +3 status are excluded from the +3 denominator.  Episodes whose opening block is the first
   observation of a leg are flagged left_censored.
 * close_tx = the tx inside the closing block whose log made the spread fall back to <= hurdle and stay
-  there until block end (logs replayed in logIndex order, independent of registry order).
+  there until block end (logs replayed in logIndex order, independent of registry order); open_tx is
+  attributed the same way (the tx after which the spread stays above the hurdle until block end).
 * Dynamic-fee V4 pools have no trustworthy hurdle: they never open regular episodes; they feed the
   separate V4_DYNAMIC_FEE_RAWGAP statistic (hurdle UNKNOWN, no profit).
 * Bad data fails closed: >= max_corrupt_logs (10) bad logs/records or > 0.1% aborts the run.
@@ -1422,17 +1423,19 @@ class RemoteCensusScanner:
                 return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), "anchors"
         return None, "received_utc"
 
-    def _attribute_close(
+    def _attribute_transition(
         self,
         pools: List[str],
         excess_fn: Callable[[Dict[str, float]], Optional[float]],
         price_events: List[Tuple[str, str, float]],
         prev_price: Dict[str, Optional[float]],
+        positive: bool,
     ) -> str:
         """
-        tx whose log made the spread fall to <= hurdle and stay there until block end: replay this block's
-        price-changing logs (logIndex order) over the legs; the earliest event after which every later state
-        is also <= 0.  Independent of registry order.
+        tx whose log moved the spread across the hurdle for good within this block: replay the block's
+        price-changing logs (logIndex order) over the legs and return the earliest event after which every later
+        state is also closed (positive=False: excess <= 0) / open (positive=True: excess > 0) until block end.
+        Independent of registry order.  "" if no event touched the legs.
         """
         local: Dict[str, float] = {}
         for p in pools:
@@ -1447,8 +1450,12 @@ class RemoteCensusScanner:
                 seq.append((tx, excess_fn(local) if len(local) == len(pools) else None))
         if not seq:
             return ""
+
+        def in_state(v: Optional[float]) -> bool:
+            return v is not None and ((v > 0) if positive else (v <= 0))
+
         k = len(seq) - 1
-        while k > 0 and seq[k - 1][1] is not None and seq[k - 1][1] <= 0:
+        while k > 0 and in_state(seq[k - 1][1]):
             k -= 1
         return seq[k][0]
 
@@ -1734,10 +1741,10 @@ class RemoteCensusScanner:
                                       pools=[pa, pb], last_tx=self._last_tx(price_events, (pa, pb)))
                 else:
                     self._track_alive(ep, b_num, excess, ep_gap=None, pools=[pa, pb], last_tx=None, closing=True)
-                    close_tx = self._attribute_close(
+                    close_tx = self._attribute_transition(
                         [pa, pb],
                         lambda pr, pa=pa, pb=pb, thr=thr: signed_pair_excess_bps(pr.get(pa), pr.get(pb), thr),
-                        price_events, prev_price,
+                        price_events, prev_price, False,
                     )
                     self._close_episode(ep_key, b_num, close_tx, block_r_utc, tx_pools, tx_logs)
 
@@ -1774,7 +1781,7 @@ class RemoteCensusScanner:
                     )
                     self._open_cross_episode(
                         ep_key, pair, pair_str, cheap, expensive, spread, rawgap, left_censored, b_num,
-                        block_r_utc, block_ts, self._last_tx(price_events, (cheap, expensive)),
+                        block_r_utc, block_ts, price_events, prev_price,
                     )
 
         # Step 2c: triangles touching an updated pool
@@ -1806,7 +1813,8 @@ class RemoteCensusScanner:
         """Updates last/peak values and the +3 snapshot (last evaluation at a block <= open+3)."""
         if not closing:
             ep["last_block"] = b_num
-            ep["last_tx"] = last_tx
+            if last_tx:
+                ep["last_tx"] = last_tx
             if ep_gap is not None and ep.get("max_gap_bps") is not None:
                 ep["max_gap_bps"] = max(ep["max_gap_bps"], round(ep_gap, 2))
             ep["peak_excess_bps"] = max(ep["peak_excess_bps"], round(excess, 2))
@@ -1829,7 +1837,8 @@ class RemoteCensusScanner:
         b_num: int,
         block_r_utc: Optional[str],
         block_ts: int,
-        open_tx: str,
+        price_events: List[Tuple[str, str, float]],
+        prev_price: Dict[str, Optional[float]],
     ) -> None:
         self.episode_counter += 1
         meta_cheap = self.pool_meta_map.get(cheap, {})
@@ -1837,6 +1846,11 @@ class RemoteCensusScanner:
         gap = spread["gap_bps"]
         excess = spread["excess_bps"]
         threshold = self.pool_fees[cheap] + self.pool_fees[expensive] + (self.rawgap_floor_bps if rawgap else 0.0)
+        open_tx = self._attribute_transition(
+            [cheap, expensive],
+            lambda pr: signed_pair_excess_bps(pr.get(cheap), pr.get(expensive), threshold),
+            price_events, prev_price, True,
+        ) or self._last_tx(price_events, (cheap, expensive))
         ep: Dict[str, Any] = {
             "episode_id": f"ep-rc-{b_num}-{self.episode_counter}",
             "type": "CROSS_POOL",
@@ -1930,6 +1944,9 @@ class RemoteCensusScanner:
                     self._track_alive(active, b_num, excess, None, legs, self._last_tx(price_events, tuple(legs)))
                 else:
                     self.episode_counter += 1
+                    tri_open_tx = self._attribute_transition(
+                        legs, lambda pr, route=route: excess_for(route, pr), price_events, prev_price, True
+                    ) or self._last_tx(price_events, tuple(legs))
                     ep = {
                         "episode_id": f"ep-tri-{b_num}-{self.episode_counter}",
                         "type": "TRIANGLE",
@@ -1941,7 +1958,7 @@ class RemoteCensusScanner:
                         "pool_c": p_wu,
                         "open_block": b_num,
                         "open_utc": block_r_utc or "",
-                        "open_tx": self._last_tx(price_events, tuple(legs)),
+                        "open_tx": tri_open_tx,
                         "left_censored": any(self.pool_first_obs.get(p) == b_num for p in legs),
                         "gap_bps": round((excess + tri_hurdle), 2),
                         "hurdle_bps": round(tri_hurdle, 2),
@@ -1950,7 +1967,7 @@ class RemoteCensusScanner:
                         "excess_bps": round(excess, 2),
                         "peak_excess_bps": round(excess, 2),
                         "last_block": b_num,
-                        "last_tx": self._last_tx(price_events, tuple(legs)),
+                        "last_tx": tri_open_tx,
                         "state_open": self._snapshot(legs),
                         "weth_usd_open": self.current_weth_usd_price,
                         "excess_bps_at_plus_3": round(excess, 2),
@@ -1962,8 +1979,8 @@ class RemoteCensusScanner:
                     self._activate(ep_key, ("T", tri_idx), ep)
             elif active is not None:
                 self._track_alive(active, b_num, excess, None, legs, None, closing=True)
-                close_tx = self._attribute_close(
-                    legs, lambda pr, route=route: excess_for(route, pr), price_events, prev_price
+                close_tx = self._attribute_transition(
+                    legs, lambda pr, route=route: excess_for(route, pr), price_events, prev_price, False
                 )
                 self._close_episode(ep_key, b_num, close_tx, block_r_utc, tx_pools, tx_logs)
 
