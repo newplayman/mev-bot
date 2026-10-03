@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import List, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 ENG = "tools/live/engine.py"
 RUN = "tools/live/live_runner.py"
 TRC = "tools/live/latency_trace.py"
@@ -108,31 +110,81 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      '            rec = self._orders.pop(order_id, None)',
      '            rec = self._orders.get(order_id)',
      "per-order record never popped from memory"),
+
+    ("M15", TRC,
+     '                        self._queue.put_nowait(rec)\n                    except queue.Full:',
+     '                        self._queue.put(rec)\n                    except queue.Full:',
+     "put blocks executor when queue is full"),
+
+    ("M16", TRC,
+     '                    except queue.Full:\n                        self.dropped_orders += 1\n                        self.write_errors += 1',
+     '                    except queue.Full:\n                        pass',
+     "queue overflow drops not counted"),
+
+    ("M17", TRC,
+     '            return self._scrub_fn(s)\n',
+     '            return s\n',
+     "error strings not scrubbed with scrub_fn"),
+
+    ("M18", TRC,
+     'trace.mark_head_read_end(t0, val, kind="head")',
+     'trace.mark_head_read_end(t0, val, kind="await_head")',
+     "_head reads mislabelled as await_head"),
+
+    ("M19", TRC,
+     'phase = "post_send" if rec.get("send_start_mono_ns") is not None else "pre_send"',
+     'phase = "pre_send" if rec.get("send_start_mono_ns") is not None else "post_send"',
+     "fsync phase pre_send and post_send inverted"),
+
+    ("M20", TRC,
+     '    existing = getattr(target, "_trace", None)\n    if existing is not None:\n        return existing\n',
+     '',
+     "install not idempotent on repeated calls"),
+
+    ("M21", TRC,
+     '        t0 = time.monotonic_ns()\n        try:\n            t0 = trace.mark_head_read_start()\n        except Exception:\n            try:\n                trace.write_errors += 1\n            except Exception:\n                pass\n        val = None',
+     '        t0 = trace.mark_head_read_start()\n        val = None',
+     "wrapped _head mark_head_read_start unguarded"),
+
+    ("M22", TRC,
+     '            try:\n                trace.mark_fsync(current_oid, (t1 - t0) / 1e6, fd)\n            except Exception:\n                try:\n                    trace.write_errors += 1\n                except Exception:\n                    pass\n',
+     '            trace.mark_fsync(current_oid, (t1 - t0) / 1e6, fd)\n',
+     "traced fsync mark_fsync unguarded"),
+
+    ("M23", ENG,
+     '            try:\n                self._trace.mark_on_order(cur["oid"], timing, d)\n                self._trace.mark_dequeued(cur["oid"], d)\n            except Exception:\n                self._trace.write_errors += 1\n',
+     '            self._trace.mark_on_order(cur["oid"], timing, d)\n            self._trace.mark_dequeued(cur["oid"], d)\n',
+     "Engine._dispatch mark_on_order/dequeued unguarded"),
+
+    ("M24", ENG,
+     '                "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),\n',
+     '',
+     "engine summary lacks latency_trace_dropped field"),
 ]
 
 
 def run_one(m: Tuple[str, str, str, str, str], scratch_root: Path) -> Tuple[str, bool, str]:
     mid, rel_file, old_text, new_text, desc = m
     sdir = scratch_root / mid
-    if sdir.exists():
-        shutil.rmtree(sdir)
-    shutil.copytree(ROOT / "tools", sdir / "tools")
-    for extra in ("contracts", "config"):
-        p = ROOT / extra
-        if p.exists():
-            shutil.copytree(p, sdir / extra)
+    if not sdir.exists():
+        shutil.copytree(ROOT / "tools", sdir / "tools")
+        for extra in ("contracts", "config"):
+            p = ROOT / extra
+            if p.exists():
+                shutil.copytree(p, sdir / extra)
 
     target = sdir / rel_file
-    content = target.read_text(encoding="utf-8")
-    if content.count(old_text) != 1:
-        return mid, False, f"INVALID pattern: found {content.count(old_text)} occurrences in {rel_file}"
+    orig_content = (ROOT / rel_file).read_text(encoding="utf-8")
+    if orig_content.count(old_text) != 1:
+        return mid, False, f"INVALID pattern: found {orig_content.count(old_text)} occurrences in {rel_file}"
 
-    target.write_text(content.replace(old_text, new_text, 1), encoding="utf-8")
+    target.write_text(orig_content.replace(old_text, new_text, 1), encoding="utf-8")
 
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"] + TESTS
     env = dict(os.environ)
     env["PYTHONPATH"] = str(sdir)
     res = subprocess.run(cmd, cwd=str(sdir), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    target.write_text(orig_content, encoding="utf-8")
     if res.returncode != 0:
         return mid, True, f"{mid} KILLED: {desc} [{res.stdout.splitlines()[-1] if res.stdout else 'FAILED'}]"
     return mid, False, f"{mid} SURVIVED: {desc}"
@@ -142,6 +194,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
+
+    # Import check
+    try:
+        import tools.live.latency_trace as _lt  # noqa: F401
+        import tools.live.engine as _eng  # noqa: F401
+        import tools.live.analyze_latency_trace as _anz  # noqa: F401
+    except Exception as e:
+        print(f"import check: FAILED ({e})")
+        return 1
+    print("import check: PASS")
 
     scratch = Path(tempfile.mkdtemp(prefix="mut_latinstr_"))
     try:
@@ -175,7 +237,8 @@ def main() -> int:
             print("SOME MUTANTS SURVIVED OR INVALID")
             return 1
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+        # Retention: do not delete directories
+        pass
 
 
 if __name__ == "__main__":

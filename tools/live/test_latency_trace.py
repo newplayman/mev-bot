@@ -828,9 +828,10 @@ def test_m4_head_reads_distinguished_and_fsync_phased_and_scrub(tmp_path: Path, 
 
 
 def test_n1_send_transport_only_touched_in_live_submitter_and_latency_trace():
-    root_dir = Path("tools")
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    tools_dir = repo_root / "tools"
     violations = []
-    for py_file in root_dir.rglob("*.py"):
+    for py_file in tools_dir.rglob("*.py"):
         rel_str = str(py_file.as_posix())
         tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel_str)
         for node in ast.walk(tree):
@@ -839,3 +840,295 @@ def test_n1_send_transport_only_touched_in_live_submitter_and_latency_trace():
                     if not (rel_str.endswith("live_submitter.py") or rel_str.endswith("latency_trace.py")):
                         violations.append((rel_str, node.lineno))
     assert violations == [], f"Only live_submitter.py and latency_trace.py may replace _send_transport: {violations}"
+
+
+def test_reentrancy_signal_safety_no_deadlock(tmp_path: Path):
+    """Use reentrancy probe injection method to prove no deadlock when signal delivers during fsync/trace."""
+    import signal
+    import types
+
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.finish = lambda *a, **k: None
+    r._head = lambda need=None: 1
+    r._await_head = lambda q, h, e=None: (h, 0.0, True)
+    r.args = types.SimpleNamespace(latency_trace="on")
+    tr = latency_trace.install(r)
+
+    done = {"finish": False}
+
+    def handler(signum, frame):
+        r.finish()  # triggers latency_trace._unhook_global()
+        done["finish"] = True
+
+    class SigLock:
+        def __init__(self, real_lock):
+            self._l = real_lock
+            self.fired = False
+
+        def __enter__(self):
+            res = self._l.__enter__()
+            if not self.fired:
+                self.fired = True
+                signal.raise_signal(signal.SIGALRM)
+            return res
+
+        def __exit__(self, *a):
+            return self._l.__exit__(*a)
+
+        def acquire(self, *a, **k):
+            return self._l.acquire(*a, **k)
+
+        def release(self):
+            return self._l.release()
+
+    old_lock = latency_trace._GLOBAL_LOCK
+    old_handler = signal.signal(signal.SIGALRM, handler)
+    sig_lock = SigLock(old_lock)
+    try:
+        latency_trace._GLOBAL_LOCK = sig_lock
+        with latency_trace._GLOBAL_LOCK:
+            pass
+        assert done["finish"] is True, "finish() must return inside the signal handler without deadlock"
+    finally:
+        signal.signal(signal.SIGALRM, signal.SIG_IGN)
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
+        latency_trace._GLOBAL_LOCK = old_lock
+        latency_trace._unhook_fsync()
+
+
+def test_stale_sign_wrapper_after_finish_does_not_raise(tmp_path: Path):
+    from tools.live.executor_signer import ExecutorSigner
+    import types
+    calls = []
+    orig = ExecutorSigner.sign_execute_arb
+    ExecutorSigner.sign_execute_arb = lambda self, *a, **k: calls.append(1) or "signed_ok"
+    try:
+        r = types.SimpleNamespace()
+        r.out_dir = tmp_path
+        r.finish = lambda *a, **k: None
+        r._head = lambda need=None: 1
+        r._await_head = lambda q, h, e=None: (h, 0.0, True)
+        r.args = types.SimpleNamespace(latency_trace="on")
+        tr = latency_trace.install(r)
+        captured_sign = ExecutorSigner.sign_execute_arb
+        r.finish()
+        assert latency_trace._ORIG_SIGN is None
+        try:
+            res = captured_sign(object())
+        except RuntimeError as e:
+            pytest.fail(f"stale sign wrapper raised RuntimeError after unhook: {e}")
+        assert res == "signed_ok"
+        assert calls == [1]
+    finally:
+        ExecutorSigner.sign_execute_arb = orig
+        latency_trace._unhook_fsync()
+
+
+def test_conn_info_probe_failure_swallowed_and_counted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    class FakeTransport:
+        def __init__(self):
+            self.url = "http://127.0.0.1"
+            self._session = object()
+            self._calls = 0
+        def post(self, payload):
+            self._calls += 1
+            return "ok"
+
+    tr = latency_trace.LatencyTrace(tmp_path)
+    transport = FakeTransport()
+    proxy = latency_trace.TracingSendTransport(transport, tr)
+
+    def boom(_s):
+        raise RuntimeError("conn info failure")
+
+    monkeypatch.setattr(latency_trace, "_get_active_conn_info", boom)
+    latency_trace._tls.current_order_id = "o_conn_fail"
+    try:
+        res = proxy.post({"id": 1})
+        assert res == "ok"
+        assert transport._calls == 1
+        rec = tr._orders["o_conn_fail"]
+        assert rec["send_raw"]["new_connection"] is None
+        assert tr.write_errors >= 2
+    finally:
+        latency_trace._tls.current_order_id = None
+        tr.close()
+
+
+def test_full_queue_never_blocks_and_counts_drops(tmp_path: Path):
+    tr = latency_trace.LatencyTrace(tmp_path)
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def stuck(_row):
+        entered.set()
+        gate.wait(2)
+
+    tr._write_line = stuck
+    t0 = time.monotonic()
+    n = 10_050
+    for i in range(n):
+        tr._orders[f"o{i}"] = {"order_id": f"o{i}", "cpu_time": {}}
+        tr.mark_process_return(f"o{i}")
+    elapsed = time.monotonic() - t0
+    assert elapsed < 1.0, "mark_process_return blocked on a full queue"
+    assert entered.wait(2)
+    assert tr._queue.maxsize == 10_000
+    assert tr.dropped_orders >= n - 10_001 and tr.dropped_orders <= n - 10_000, tr.dropped_orders
+    assert tr.write_errors >= n - 10_001
+    gate.set()
+    tr.close()
+
+
+def test_error_string_scrubbed_with_custom_and_default(tmp_path: Path):
+    import types
+    secret_key = "0x" + "a1" * 32
+    secret_url = "https://sensitive.endpoint.com/key123"
+
+    def custom_scrub(s: str) -> str:
+        return s.replace(secret_key, "[REDACTED_KEY]").replace(secret_url, "[REDACTED_URL]")
+
+    tr = latency_trace.LatencyTrace(tmp_path, scrub_fn=custom_scrub)
+    raw_error = f"error connecting to {secret_url} with key {secret_key}"
+    scrubbed = tr._scrub(raw_error)
+    assert secret_key not in scrubbed
+    assert secret_url not in scrubbed
+    assert "[REDACTED_KEY]" in scrubbed
+    assert "[REDACTED_URL]" in scrubbed
+
+    tr._get_or_create("o_err")
+    res = types.SimpleNamespace(http_status=200, body={"error": {"code": -32000, "message": raw_error}})
+    tr.mark_send_return("o_err", 100, 100.0, res, None, False)
+    logged_err = tr._orders["o_err"]["send_raw"]["error"]
+    assert secret_key not in logged_err
+    assert secret_url not in logged_err
+    assert "[REDACTED_KEY]" in logged_err
+    tr.close()
+
+
+def test_head_read_kind_must_be_head(tmp_path: Path):
+    import types
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.finish = lambda *a, **k: None
+    r._head = lambda need=None: 42
+    r._await_head = lambda q, h, e=None: (h, 0.0, True)
+    r.args = types.SimpleNamespace(latency_trace="on")
+    tr = latency_trace.install(r)
+    latency_trace._tls.current_order_id = "o_head"
+    val = r._head(need=1)
+    latency_trace._tls.current_order_id = None
+    assert val == 42
+    reads = tr._orders["o_head"]["head_reads"]
+    assert len(reads) == 1
+    assert reads[0]["kind"] == "head"
+    assert reads[0]["kind"] != "await_head"
+    r.finish()
+
+
+def test_fsync_phase_values_correctly_classified(tmp_path: Path):
+    tr = latency_trace.LatencyTrace(tmp_path)
+    oid = "o_fsync"
+    tr._get_or_create(oid)
+
+    # Before send_start
+    tr.mark_fsync(oid, 1.5, 3)
+    assert tr._orders[oid]["fsync"]["calls"][-1]["phase"] == "pre_send"
+    assert tr._orders[oid]["fsync"]["calls"][-1]["phase"] != "post_send"
+
+    # Set send_start_mono_ns
+    tr._orders[oid]["send_start_mono_ns"] = time.monotonic_ns()
+    tr.mark_fsync(oid, 2.0, 4)
+    assert tr._orders[oid]["fsync"]["calls"][-1]["phase"] == "post_send"
+    assert tr._orders[oid]["fsync"]["calls"][-1]["phase"] != "pre_send"
+    tr.close()
+
+
+def test_install_same_target_twice_is_idempotent(tmp_path: Path):
+    import types
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.finish = lambda *a, **k: None
+    r._head = lambda need=None: 1
+    r._await_head = lambda q, h, e=None: (h, 0.0, True)
+    r.args = types.SimpleNamespace(latency_trace="on")
+
+    t1 = latency_trace.install(r)
+    head_after_first = r._head
+    t2 = latency_trace.install(r)
+    assert t1 is t2, "second install must return the same instance"
+    assert r._head is head_after_first, "second install must not stack wrappers"
+    r.finish()
+
+
+def test_wrapped_head_mark_head_read_start_exception_swallowed(tmp_path: Path):
+    import types
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.finish = lambda *a, **k: None
+    r._head = lambda need=None: 99
+    r._await_head = lambda q, h, e=None: (h, 0.0, True)
+    r.args = types.SimpleNamespace(latency_trace="on")
+    tr = latency_trace.install(r)
+
+    def boom():
+        raise RuntimeError("mark_head_read_start exploded")
+
+    tr.mark_head_read_start = boom
+    val = r._head(need=1)
+    assert val == 99
+    assert tr.write_errors >= 1
+    r.finish()
+
+
+def test_traced_fsync_mark_fsync_exception_swallowed(tmp_path: Path):
+    import types
+    r = types.SimpleNamespace()
+    r.out_dir = tmp_path
+    r.finish = lambda *a, **k: None
+    r._head = lambda need=None: 1
+    r._await_head = lambda q, h, e=None: (h, 0.0, True)
+    r.args = types.SimpleNamespace(latency_trace="on")
+    tr = latency_trace.install(r)
+
+    def boom(*a, **k):
+        raise RuntimeError("mark_fsync exploded")
+
+    tr.mark_fsync = boom
+    latency_trace._tls.current_order_id = "o_fsync_fail"
+    fd = os.open("/dev/null", os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+        latency_trace._tls.current_order_id = None
+        r.finish()
+    assert tr.write_errors >= 1
+
+
+def test_engine_dispatch_swallows_trace_exceptions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live("window", latency_trace="on", max_orders=2)
+    def boom(*a, **k):
+        raise RuntimeError("trace dispatch boom")
+    eng._trace.mark_on_order = boom
+    eng._trace.mark_dequeued = boom
+    from tools.live.test_engine import run_one
+    run_one(eng, mk_order(1))
+    assert eng.dispatched >= 1
+    assert eng._trace.write_errors >= 1
+    eng.runner.finish()
+
+
+def test_engine_summary_contains_latency_trace_dropped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.live("window", latency_trace="on", max_orders=1)
+    from tools.live.test_engine import run_one
+    run_one(eng, mk_order(1))
+    eng.runner.finish()
+    s = eng.summary()
+    assert "latency_trace" in s
+    assert "latency_trace_dropped" in s["latency_trace"]
+    assert s["latency_trace"]["latency_trace_dropped"] == 0

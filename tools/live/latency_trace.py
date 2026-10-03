@@ -28,7 +28,8 @@ _ORIG_SIGN: Optional[Callable[..., Any]] = None
 _ACTIVE_TRACES: List["LatencyTrace"] = []
 _FSYNC_HOOKED: bool = False
 _ACTIVE_TRACE: Optional["LatencyTrace"] = None
-_GLOBAL_LOCK = threading.Lock()
+_GLOBAL_LOCK = threading.RLock()
+_CAPTURED_SIGN: Optional[Callable[..., Any]] = None
 
 
 def _scrub_string(s: Optional[str]) -> Optional[str]:
@@ -76,14 +77,20 @@ def _get_active_conn_info(session: Any) -> Tuple[int, Set[int]]:
 
 
 def _hook_global(trace: "LatencyTrace") -> None:
-    global _ORIG_SIGN, _ORIG_FSYNC, _FSYNC_HOOKED, _ACTIVE_TRACE
+    global _ORIG_SIGN, _ORIG_FSYNC, _FSYNC_HOOKED, _ACTIVE_TRACE, _CAPTURED_SIGN
     with _GLOBAL_LOCK:
         if not _ACTIVE_TRACES:
             _ORIG_FSYNC = os.fsync
             os.fsync = _tracing_fsync
             from tools.live.executor_signer import ExecutorSigner
-            _ORIG_SIGN = ExecutorSigner.sign_execute_arb
-            wrapped_sign = functools.wraps(_ORIG_SIGN)(_tracing_sign)
+            orig_sign = ExecutorSigner.sign_execute_arb
+            _ORIG_SIGN = orig_sign
+            _CAPTURED_SIGN = orig_sign
+
+            def tracing_sign_wrapper(self: Any, *a: Any, **kw: Any) -> Any:
+                return _tracing_sign(self, *a, _orig_fallback=orig_sign, **kw)
+
+            wrapped_sign = functools.wraps(orig_sign)(tracing_sign_wrapper)
             ExecutorSigner.sign_execute_arb = wrapped_sign
         if trace not in _ACTIVE_TRACES:
             _ACTIVE_TRACES.append(trace)
@@ -114,7 +121,7 @@ def _unhook_global(trace: "LatencyTrace") -> None:
 
 def _unhook_fsync() -> None:
     """Convenience helper for tests and fixtures to clean up global patches."""
-    global _ORIG_SIGN, _FSYNC_HOOKED, _ACTIVE_TRACE
+    global _ORIG_SIGN, _FSYNC_HOOKED, _ACTIVE_TRACE, _CAPTURED_SIGN
     with _GLOBAL_LOCK:
         _ACTIVE_TRACES.clear()
         if os.fsync is _tracing_fsync:
@@ -128,12 +135,12 @@ def _unhook_fsync() -> None:
             _ORIG_SIGN = None
         _FSYNC_HOOKED = False
         _ACTIVE_TRACE = None
+        _CAPTURED_SIGN = None
 
 
 def _tracing_fsync(fd: int) -> None:
     current_oid = getattr(_tls, "current_order_id", None)
-    with _GLOBAL_LOCK:
-        trace = _ACTIVE_TRACES[-1] if _ACTIVE_TRACES else None
+    trace = _ACTIVE_TRACE
     if current_oid is not None and trace is not None:
         t0 = time.monotonic_ns()
         try:
@@ -151,10 +158,9 @@ def _tracing_fsync(fd: int) -> None:
         _ORIG_FSYNC(fd)
 
 
-def _tracing_sign(self: Any, *a: Any, **kw: Any) -> Any:
+def _tracing_sign(self: Any, *a: Any, _orig_fallback: Optional[Callable[..., Any]] = None, **kw: Any) -> Any:
     current_oid = getattr(_tls, "current_order_id", None)
-    with _GLOBAL_LOCK:
-        trace = _ACTIVE_TRACES[-1] if _ACTIVE_TRACES else None
+    trace = _ACTIVE_TRACE
     t0 = time.monotonic_ns()
     if trace is not None:
         try:
@@ -167,7 +173,10 @@ def _tracing_sign(self: Any, *a: Any, **kw: Any) -> Any:
     try:
         if _ORIG_SIGN is not None:
             return _ORIG_SIGN(self, *a, **kw)
-        raise RuntimeError("No original ExecutorSigner.sign_execute_arb available")
+        fallback = _orig_fallback or _CAPTURED_SIGN
+        if fallback is not None:
+            return fallback(self, *a, **kw)
+        return None
     finally:
         if trace is not None:
             try:
@@ -201,7 +210,16 @@ class TracingSendTransport:
                 _ = session.get_adapter(url)
             except Exception:
                 pass
-        conns_before, socks_before = _get_active_conn_info(session)
+        conns_before, socks_before = 0, set()
+        conn_info_ok = True
+        try:
+            conns_before, socks_before = _get_active_conn_info(session)
+        except Exception:
+            conn_info_ok = False
+            try:
+                self._trace.write_errors += 1
+            except Exception:
+                pass
         self._calls += 1
 
         send_start_mono = time.monotonic_ns()
@@ -224,8 +242,18 @@ class TracingSendTransport:
             raise
         finally:
             session_after = getattr(self._inner, "_session", None)
-            conns_after, socks_after = _get_active_conn_info(session_after)
-            if hasattr(self._inner, "_session"):
+            conns_after, socks_after = 0, set()
+            try:
+                conns_after, socks_after = _get_active_conn_info(session_after)
+            except Exception:
+                conn_info_ok = False
+                try:
+                    self._trace.write_errors += 1
+                except Exception:
+                    pass
+            if not conn_info_ok:
+                is_new_conn = None
+            elif hasattr(self._inner, "_session"):
                 if session is None or len(socks_before) == 0:
                     is_new_conn = True
                 elif conns_after > conns_before:
