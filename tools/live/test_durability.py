@@ -12,6 +12,7 @@ Pins:
 from __future__ import annotations
 
 import builtins
+import hashlib
 import inspect
 import json
 import os
@@ -30,7 +31,9 @@ from tools.live.test_engine import EE, FakePipe, L2_HEAD, mk_order, order_dict, 
 
 @pytest.fixture
 def ee(tmp_path, monkeypatch):
-    return EE(tmp_path, monkeypatch)
+    x = EE(tmp_path, monkeypatch)
+    yield x
+    x.shutdown_all()
 
 
 def _track_io(monkeypatch):
@@ -109,6 +112,11 @@ def test_strict_fsync_sequence_matches_baseline(ee, monkeypatch):
     assert pre_send_fsyncs[7] == "governor"
     assert pre_send_fsyncs[8] == "submitter_state.json.tmp"
 
+    # Post-send strict sequence must fsync the journal (runner_orders.jsonl)
+    all_fsyncs = [e["path"] for e in events if e["op"] == "fsync"]
+    journal_fsyncs = [p for p in all_fsyncs if p == "runner_orders.jsonl"]
+    assert len(journal_fsyncs) >= 2, f"strict must fsync journal at sent and settled, got: {journal_fsyncs}"
+
     # Summary checks
     summ = eng.summary()
     assert summ["durability"]["mode"] == "strict"
@@ -156,6 +164,11 @@ def test_deferred_aux_fsync_sequence(ee, monkeypatch):
     assert "governor_audit.jsonl" in all_fsyncs
     assert "simulate.jsonl" in all_fsyncs
     assert "runner_orders.jsonl" in all_fsyncs
+
+    # Ensure critical core files never entered durability pending set
+    assert "receipt_ledger.jsonl" not in [p.name for p in r.durability._pending_paths]
+    assert "submitter_state.json" not in [p.name for p in r.durability._pending_paths]
+    assert "governor_state.json" not in [p.name for p in r.durability._pending_paths]
 
     # Durability metrics
     summ = eng.summary()
@@ -232,142 +245,440 @@ def test_deferred_aux_immediate_write_and_order(ee, monkeypatch):
     assert written_data == ["read_ok"]
 
 
-def _run_crash_scenario(base_tmp: Path, mode: str, point: str) -> None:
-    """Helper for crash recovery testing."""
-    pass
+class _DurableTracker:
+    """Tracks byte-for-byte durable views across os.fsync and os.replace calls.
+    Critical invariant: os.replace carries ONLY what the tmp file had made durable via os.fsync.
+    Un-fsynced tmp files yield empty b'' upon replace.
+    """
+
+    def __init__(self, monkeypatch, state_root: Path):
+        self.state_root = Path(os.path.realpath(str(state_root)))
+        self.durable: Dict[str, bytes] = {}
+        self.points: Dict[str, Dict[str, bytes]] = {}
+        self.snaps: List[Tuple[str, Dict[str, bytes]]] = []
+        self._real_fsync = os.fsync
+        self._real_replace = os.replace
+        self._real_open = builtins.open
+        self._real_os_open = os.open
+        self.fd_to_path: Dict[int, str] = {}
+
+        for dp, _, fn in os.walk(str(self.state_root)):
+            for f in fn:
+                if not f.endswith(".lock"):
+                    p = os.path.realpath(os.path.join(dp, f))
+                    self.durable[p] = Path(p).read_bytes()
+        self.snaps.append(("initial", dict(self.durable)))
+
+        tracker = self
+
+        def my_open(file, *args, **kwargs):
+            f = tracker._real_open(file, *args, **kwargs)
+            try:
+                tracker.fd_to_path[f.fileno()] = os.path.realpath(str(file))
+            except Exception:
+                pass
+            return f
+
+        def my_os_open(path, *args, **kwargs):
+            fd = tracker._real_os_open(path, *args, **kwargs)
+            try:
+                tracker.fd_to_path[fd] = os.path.realpath(str(path))
+            except Exception:
+                pass
+            return fd
+
+        def my_fsync(fd):
+            res = tracker._real_fsync(fd)
+            p = tracker.fd_to_path.get(fd)
+            if p and (p == str(tracker.state_root) or p.startswith(str(tracker.state_root) + os.sep)):
+                if not os.path.isdir(p):
+                    try:
+                        tracker.durable[p] = Path(p).read_bytes()
+                    except OSError:
+                        pass
+                tracker.snaps.append((f"fsync:{os.path.basename(p)}", dict(tracker.durable)))
+            return res
+
+        def my_replace(src, dst):
+            rsrc = os.path.realpath(str(src))
+            rdst = os.path.realpath(str(dst))
+            if rdst == str(tracker.state_root) or rdst.startswith(str(tracker.state_root) + os.sep):
+                # An un-fsynced tmp file carries b''
+                tracker.durable[rdst] = tracker.durable.pop(rsrc, b"")
+                tracker.snaps.append((f"replace:{os.path.basename(rdst)}", dict(tracker.durable)))
+            return tracker._real_replace(src, dst)
+
+        monkeypatch.setattr(builtins, "open", my_open)
+        monkeypatch.setattr(os, "open", my_os_open)
+        monkeypatch.setattr(os, "fsync", my_fsync)
+        monkeypatch.setattr(os, "replace", my_replace)
+
+    def mark(self, name: str):
+        self.points[name] = dict(self.durable)
+
+    def restore(self, snap: Dict[str, bytes]):
+        for dp, _, fn in os.walk(str(self.state_root)):
+            for f in fn:
+                if not f.endswith(".lock"):
+                    p = os.path.realpath(os.path.join(dp, f))
+                    if p not in snap:
+                        try:
+                            os.unlink(p)
+                        except OSError:
+                            pass
+        for p, b in snap.items():
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            Path(p).write_bytes(b)
+
+
+def _fingerprint_engine(eng: Any) -> Dict[str, Any]:
+    r = eng.runner
+    sub = r.submitter
+    inf = getattr(sub, "in_flight", None)
+    if isinstance(inf, dict):
+        inf_keys = sorted(inf.keys())
+    elif isinstance(inf, (list, set)):
+        inf_keys = sorted(inf)
+    else:
+        inf_keys = []
+    return {
+        "in_flight": inf_keys,
+        "n_sent": getattr(sub, "n_sent", 0),
+        "orders_total": r.governor.state.orders_total if hasattr(r, "governor") else 0,
+        "daily_gas_wei": r.governor.state.daily_gas_wei_used if hasattr(r, "governor") else 0,
+        "ledger_in_flight": [x["order_id"] for x in (r.ledger.in_flight() if getattr(r, "ledger", None) else [])],
+        "nonce": getattr(r, "_nonce", 0),
+    }
 
 
 def test_crash_recovery_identical_point1(tmp_path, monkeypatch):
     """Point 1 crash: after last pre-send state fsync (submitter_state.json), before send_raw.
-    Startup recovery on the same state dir produces IDENTICAL recovery outcomes in strict and deferred_aux."""
+    Restores the exact durable view on disk and verifies strict == deferred_aux.
+    Kills M01, M02, M03 if core fsync is skipped or deferred."""
     base_tmp = tmp_path / "point1"
     base_tmp.mkdir(parents=True)
 
-    class SimulatedCrash(Exception):
-        pass
-
-    orig_charge = ls.LiveSubmitter._check_caps_and_charge
-
-    def hook_charge(sub_self, *a, **kw):
-        orig_charge(sub_self, *a, **kw)
-        raise SimulatedCrash("point1 crash")
-
-    monkeypatch.setattr(ls.LiveSubmitter, "_check_caps_and_charge", hook_charge)
-
-    # 1. Strict crash
+    # 1. Run strict to Point 1
     ee_s = EE(base_tmp / "s", monkeypatch)
     eng_s = ee_s.live("canary", durability_mode="strict")
-    r_s = eng_s.runner
-    try:
-        r_s.process_order(order_dict(mk_order(1, at=r_s.clock.utc_epoch())))
-    except SimulatedCrash:
-        pass
-    r_s.submitter.close()
+    eng_s._pipeline = FakePipe(L2_HEAD)
+    tr_s = _DurableTracker(monkeypatch, base_tmp / "s" / "state")
+    ee_s.send.on_send = lambda raw: tr_s.mark("point1")
+    run_one(eng_s, mk_order(1, at=eng_s.runner.clock.utc_epoch()))
+    snap_s = tr_s.points["point1"]
+    ee_s.shutdown_all()
 
-    # 2. Deferred crash
+    # 2. Run deferred_aux to Point 1
     ee_d = EE(base_tmp / "d", monkeypatch)
     eng_d = ee_d.live("canary", durability_mode="deferred_aux")
-    r_d = eng_d.runner
-    try:
-        r_d.process_order(order_dict(mk_order(1, at=r_d.clock.utc_epoch())))
-    except SimulatedCrash:
-        pass
-    r_d.submitter.close()
+    eng_d._pipeline = FakePipe(L2_HEAD)
+    tr_d = _DurableTracker(monkeypatch, base_tmp / "d" / "state")
+    ee_d.send.on_send = lambda raw: tr_d.mark("point1")
+    run_one(eng_d, mk_order(1, at=eng_d.runner.clock.utc_epoch()))
+    snap_d = tr_d.points["point1"]
+    ee_d.shutdown_all()
 
-    # Discard un-fsync'd auxiliary log buffers by truncating them
-    af = r_d.governor.config.audit_log_path
-    if af.exists():
-        af.write_bytes(b"")
-    sf = r_d.out_dir / "simulate.jsonl"
-    if sf.exists():
-        sf.write_bytes(b"")
+    # Core files must have been made durable (non-empty) in both modes (kills M01, M02, M03)
+    for snap in (snap_s, snap_d):
+        core_files = {os.path.basename(p): b for p, b in snap.items()}
+        assert len(core_files.get("submitter_state.json", b"")) > 10, "submitter_state.json missing or not durable"
+        assert len(core_files.get("governor_state.json", b"")) > 10, "governor_state.json missing or not durable"
+        assert len(core_files.get("receipt_ledger.jsonl", b"")) > 10, "receipt_ledger.jsonl missing or not durable"
+        # Validate that JSON states are valid JSON (an un-fsync'd tmp replace produces empty bytes)
+        json.loads(core_files["submitter_state.json"])
+        json.loads(core_files["governor_state.json"])
 
-    monkeypatch.setattr(ls.LiveSubmitter, "_check_caps_and_charge", orig_charge)
-
-    # Restart both on their existing environments
+    # 3. Restore durable state on disk and restart engines
+    tr_s.restore(snap_s)
     eng_s2 = ee_s.engine("live", stage="canary", first_run=None)
+    eng_s2._pipeline = FakePipe(L2_HEAD)
     eng_s2.runner.startup()
+    fp_s = _fingerprint_engine(eng_s2)
+    ee_s.shutdown_all()
 
+    tr_d.restore(snap_d)
     eng_d2 = ee_d.engine("live", stage="canary", first_run=None)
+    eng_d2._pipeline = FakePipe(L2_HEAD)
     eng_d2.runner.startup()
+    fp_d = _fingerprint_engine(eng_d2)
+    ee_d.shutdown_all()
 
-    rs2, rd2 = eng_s2.runner, eng_d2.runner
-    try:
-        assert rs2.submitter.in_flight == rd2.submitter.in_flight
-        assert rs2.submitter.n_sent == rd2.submitter.n_sent
-        assert rs2.governor.state.orders_total == rd2.governor.state.orders_total
-        assert rs2.governor.state.daily_gas_wei_used == rd2.governor.state.daily_gas_wei_used
-        assert rs2.ledger.in_flight() == rd2.ledger.in_flight()
-        assert rs2._nonce == rd2._nonce
-    finally:
-        rs2.submitter.close()
-        rd2.submitter.close()
+    assert fp_s == fp_d, f"Point 1 recovery differs:\nstrict: {fp_s}\ndeferred: {fp_d}"
 
 
 def test_crash_recovery_identical_point2(tmp_path, monkeypatch):
-    """Point 2 crash: after send_raw returns, before deferred aux fsync.
-    Startup recovery on the same state dir produces IDENTICAL recovery outcomes in strict and deferred_aux."""
+    """Point 2 crash: post-send and post-settlement.
+    Restores durable state and verifies restart recovery fingerprint matches strict.
+    Kills M09 if ledger snapshot is not durable."""
     base_tmp = tmp_path / "point2"
     base_tmp.mkdir(parents=True)
 
-    class SimulatedCrash(Exception):
-        pass
-
-    orig_flush = d_mod.DurabilityCoordinator.flush
-
-    def hook_flush(dur_self, *a, **kw):
-        raise SimulatedCrash("point2 crash")
-
-    monkeypatch.setattr(d_mod.DurabilityCoordinator, "flush", hook_flush)
-
-    # 1. Strict crash
+    # 1. Run strict through completion
     ee_s = EE(base_tmp / "s", monkeypatch)
     eng_s = ee_s.live("canary", durability_mode="strict")
-    r_s = eng_s.runner
-    try:
-        r_s.process_order(order_dict(mk_order(1, at=r_s.clock.utc_epoch())))
-    except SimulatedCrash:
-        pass
-    r_s.submitter.close()
+    eng_s._pipeline = FakePipe(L2_HEAD)
+    tr_s = _DurableTracker(monkeypatch, base_tmp / "s" / "state")
+    run_one(eng_s, mk_order(1, at=eng_s.runner.clock.utc_epoch()))
+    snap_s = dict(tr_s.durable)
+    ee_s.shutdown_all()
 
-    # 2. Deferred crash
+    # 2. Run deferred_aux through completion
     ee_d = EE(base_tmp / "d", monkeypatch)
     eng_d = ee_d.live("canary", durability_mode="deferred_aux")
-    r_d = eng_d.runner
-    try:
-        r_d.process_order(order_dict(mk_order(1, at=r_d.clock.utc_epoch())))
-    except SimulatedCrash:
-        pass
-    r_d.submitter.close()
+    eng_d._pipeline = FakePipe(L2_HEAD)
+    tr_d = _DurableTracker(monkeypatch, base_tmp / "d" / "state")
+    run_one(eng_d, mk_order(1, at=eng_d.runner.clock.utc_epoch()))
+    snap_d = dict(tr_d.durable)
+    ee_d.shutdown_all()
 
-    # Discard un-fsync'd auxiliary log buffers by truncating them
-    af = r_d.governor.config.audit_log_path
-    if af.exists():
-        af.write_bytes(b"")
-    sf = r_d.out_dir / "simulate.jsonl"
-    if sf.exists():
-        sf.write_bytes(b"")
+    # Verify snapshot was durable (kills M09)
+    for snap in (snap_s, snap_d):
+        core_files = {os.path.basename(p): b for p, b in snap.items()}
+        assert len(core_files.get("receipt_ledger_snapshot.json", b"")) > 10, "snapshot missing or empty"
+        json.loads(core_files["receipt_ledger_snapshot.json"])
 
-    monkeypatch.setattr(d_mod.DurabilityCoordinator, "flush", orig_flush)
-
-    # Restart both on their existing environments
+    # 3. Restore and restart both, replaying the same order
+    tr_s.restore(snap_s)
     eng_s2 = ee_s.engine("live", stage="canary", first_run=None)
+    eng_s2._pipeline = FakePipe(L2_HEAD)
     eng_s2.runner.startup()
+    run_one(eng_s2, mk_order(1, at=eng_s2.runner.clock.utc_epoch()))
+    fp_s = _fingerprint_engine(eng_s2)
+    ee_s.shutdown_all()
 
+    tr_d.restore(snap_d)
     eng_d2 = ee_d.engine("live", stage="canary", first_run=None)
+    eng_d2._pipeline = FakePipe(L2_HEAD)
     eng_d2.runner.startup()
+    run_one(eng_d2, mk_order(1, at=eng_d2.runner.clock.utc_epoch()))
+    fp_d = _fingerprint_engine(eng_d2)
+    ee_d.shutdown_all()
 
-    rs2, rd2 = eng_s2.runner, eng_d2.runner
+    assert fp_s == fp_d, f"Point 2 recovery differs:\nstrict: {fp_s}\ndeferred: {fp_d}"
+
+
+def test_crash_recovery_matrix_deferred_equals_strict(tmp_path, monkeypatch):
+    """Crash matrix across fsync/replace boundaries: restores durable state at each core boundary,
+    restarts engines WITHOUT auto_receipt=True, and asserts recovered engine state in deferred_aux
+    strictly equals strict."""
+    base_tmp = tmp_path / "matrix"
+    base_tmp.mkdir(parents=True)
+
+    def _extract_distinct_core_snaps(snaps):
+        seen = set()
+        distinct = []
+        for lbl, snap in snaps:
+            core = {os.path.basename(p): b for p, b in snap.items() if not p.endswith(".jsonl") or "ledger" in p}
+            key = tuple(sorted((k, hashlib.sha1(v).hexdigest()) for k, v in core.items()))
+            if key not in seen:
+                seen.add(key)
+                distinct.append((lbl, snap))
+        return distinct
+
+    # 1. Collect snaps for strict
+    ee_s = EE(base_tmp / "s", monkeypatch)
+    eng_s = ee_s.live("canary", durability_mode="strict")
+    eng_s._pipeline = FakePipe(L2_HEAD)
+    tr_s = _DurableTracker(monkeypatch, base_tmp / "s" / "state")
+    run_one(eng_s, mk_order(1, at=eng_s.runner.clock.utc_epoch()))
+    core_snaps_s = _extract_distinct_core_snaps(tr_s.snaps)
+    ee_s.shutdown_all()
+
+    # 2. Collect snaps for deferred_aux
+    ee_d = EE(base_tmp / "d", monkeypatch)
+    eng_d = ee_d.live("canary", durability_mode="deferred_aux")
+    eng_d._pipeline = FakePipe(L2_HEAD)
+    tr_d = _DurableTracker(monkeypatch, base_tmp / "d" / "state")
+    run_one(eng_d, mk_order(1, at=eng_d.runner.clock.utc_epoch()))
+    core_snaps_d = _extract_distinct_core_snaps(tr_d.snaps)
+    ee_d.shutdown_all()
+
+    assert len(core_snaps_s) >= 8 and len(core_snaps_d) >= 8
+    assert len(core_snaps_s) == len(core_snaps_d)
+
+    def _restart_and_fp(ee, tr, snap):
+        tr.restore(snap)
+        ee.node.auto_receipt = False  # restart without auto_receipt=True
+        eng_rec = ee.engine("live", stage="canary", first_run=None)
+        eng_rec._pipeline = FakePipe(L2_HEAD)
+        startup_res = "ok"
+        try:
+            eng_rec.runner.startup()
+        except Exception as exc:
+            startup_res = f"{type(exc).__name__}: {str(exc)[:100]}"
+        fp = _fingerprint_engine(eng_rec)
+        fp["startup"] = startup_res
+        ee.shutdown_all()
+        return fp
+
+    # 3. For each distinct core snap boundary, restore disk and restart WITHOUT auto_receipt
+    for (lbl_s, snap_s), (lbl_d, snap_d) in zip(core_snaps_s, core_snaps_d):
+        fp_s = _restart_and_fp(ee_s, tr_s, snap_s)
+        fp_d = _restart_and_fp(ee_d, tr_d, snap_d)
+        assert fp_s == fp_d, f"Recovery differs at {lbl_s}:\nstrict: {fp_s}\ndeferred: {fp_d}"
+
+
+def test_crash_recovery_sensitive_to_core_fsync_loss(tmp_path, monkeypatch):
+    """Anti-vacuity witness: verifies that simulating a lost core fsync changes recovered state or crashes."""
+    base_tmp = tmp_path / "sens"
+    base_tmp.mkdir(parents=True)
+
+    ee = EE(base_tmp, monkeypatch)
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    tr = _DurableTracker(monkeypatch, base_tmp / "state")
+    ee.send.on_send = lambda raw: tr.mark("pre_send")
+    run_one(eng, mk_order(1, at=eng.runner.clock.utc_epoch()))
+    good_snap = tr.points["pre_send"]
+    ee.shutdown_all()
+
+    # Simulate M02 (governor_state tmp lost fsync -> replaced as empty file)
+    bad_gov = {p: (b"" if os.path.basename(p) == "governor_state.json" else b) for p, b in good_snap.items()}
+    tr.restore(bad_gov)
+    eng_bad = ee.engine("live", stage="canary", first_run=None)
+    with pytest.raises(Exception):
+        eng_bad.runner.startup()
+    ee.shutdown_all()
+
+    # Simulate M03 (submitter_state tmp lost fsync -> replaced as empty file)
+    bad_sub = {p: (b"" if os.path.basename(p) == "submitter_state.json" else b) for p, b in good_snap.items()}
+    tr.restore(bad_sub)
+    eng_bad2 = ee.engine("live", stage="canary", first_run=None)
+    with pytest.raises(Exception):
+        eng_bad2.runner.startup()
+    ee.shutdown_all()
+
+
+def test_exception_inside_process_order_still_flushes(ee, monkeypatch):
+    """M05: process_order flushes inside finally; exceptions do not skip auxiliary flush."""
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+
+    def boom(*a, **kw):
+        raise RuntimeError("boom during submit")
+
+    monkeypatch.setattr(r, "_submit", boom)
+    with pytest.raises(RuntimeError):
+        r.process_order(order_dict(mk_order(1, at=r.clock.utc_epoch())))
+
+    assert r.durability.pending_count == 0
+
+
+def test_coordinator_lock_protects_concurrent_defer(tmp_path, monkeypatch):
+    """M06: coordinator lock prevents race conditions during flush."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    fa, fb = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    fda = os.open(str(fa), os.O_WRONLY | os.O_CREAT)
+    fdb = os.open(str(fb), os.O_WRONLY | os.O_CREAT)
     try:
-        assert rs2.submitter.in_flight == rd2.submitter.in_flight
-        assert rs2.submitter.n_sent == rd2.submitter.n_sent
-        assert rs2.governor.state.orders_total == rd2.governor.state.orders_total
-        assert rs2.governor.state.daily_gas_wei_used == rd2.governor.state.daily_gas_wei_used
-        assert rs2.ledger.in_flight() == rd2.ledger.in_flight()
-        assert rs2._nonce == rd2._nonce
+        c.defer_or_fsync(fda, fa)
+        synced = []
+        monkeypatch.setattr(os, "fsync", lambda f: synced.append(f))
+
+        import threading
+
+        late_thread: List[threading.Thread] = []
+
+        class HookedSet(set):
+            def clear(self_):
+                t = threading.Thread(target=lambda: c.defer_or_fsync(fdb, fb))
+                late_thread.append(t)
+                t.start()
+                t.join(0.3)
+                super().clear()
+
+        c._pending_paths = HookedSet(c._pending_paths)
+        c.flush()
+        if late_thread:
+            late_thread[0].join(2.0)
+        c.flush()
+        assert len(synced) >= 2, f"concurrent defer lost under lock: {synced}"
     finally:
-        rs2.submitter.close()
-        rd2.submitter.close()
+        os.close(fda)
+        os.close(fdb)
+
+
+def test_deferred_syncs_each_path_once_per_batch(tmp_path, monkeypatch):
+    """M17: coordinator deduplicates pending paths in set rather than list."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    p = tmp_path / "test.jsonl"
+    fd = os.open(str(p), os.O_WRONLY | os.O_CREAT)
+    try:
+        synced = []
+        monkeypatch.setattr(os, "fsync", lambda f: synced.append(f))
+        for _ in range(3):
+            c.defer_or_fsync(fd, p)
+        assert c.pending_count == 1
+        n = c.flush()
+        assert n == 1
+        assert len(synced) == 1
+    finally:
+        os.close(fd)
+
+
+def test_flush_errors_trigger_runner_stop_and_refusal(ee, monkeypatch):
+    """F1: When aux fsync fails with OSError, durability counts flush_errors,
+    triggers request_stop, and stops runner from sending subsequent orders."""
+    import errno
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+
+    real_fsync = os.fsync
+
+    def failing_fsync(fd):
+        raise OSError(errno.EIO, "disk I/O error on aux log")
+
+    # Order 1 triggers aux fsync error during post-send flush
+    monkeypatch.setattr(os, "fsync", failing_fsync)
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+
+    assert r.durability.flush_errors >= 1
+    assert r.stopped is True
+    assert r.stop_reason == "durability_flush_error"
+    assert r.durability.pending_count >= 1
+
+    # Order 2 is refused because runner has stopped
+    prev_sent = r.m.sent
+    run_one(eng, mk_order(2, at=r.clock.utc_epoch()))
+    assert r.m.sent == prev_sent
+
+
+def test_flush_barrier_between_threads(tmp_path, monkeypatch):
+    """F3: flush() acts as a barrier across threads."""
+    import threading
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "a.jsonl"
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT)
+    try:
+        c.defer_or_fsync(fd, f)
+        gate, entered, done = threading.Event(), threading.Event(), []
+
+        def slow(_fd):
+            entered.set()
+            gate.wait(0.5)
+            done.append(True)
+
+        monkeypatch.setattr(os, "fsync", slow)
+        t = threading.Thread(target=c.flush)
+        t.start()
+        assert entered.wait(2.0)
+        c.flush()
+        assert bool(done) is True
+        gate.set()
+        t.join()
+    finally:
+        os.close(fd)
+
+
+def test_append_whitelist_core_file_fsyncs_immediately(ee):
+    """F7: _append immediately fsyncs non-auxiliary filenames."""
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    r = eng.runner
+    r.durability.flush()
+    r._append(r.out_dir / "pretend_core_state.jsonl", {"core": "data"})
+    assert r.durability.pending_count == 0
 
 
 def test_ledger_discipline_fsync_before_memory(tmp_path, monkeypatch):
@@ -394,3 +705,213 @@ def test_ledger_discipline_fsync_before_memory(tmp_path, monkeypatch):
     # Before append, _entries had 0 items. At first fsync time (_append_line), it must still have 0 items!
     assert fsync_called_order[0] == 0, f"Memory was modified before JSONL append fsync: {fsync_called_order}"
     assert len(ledger._entries) == 1
+
+
+def test_aux_fsync_error_settles_in_flight_and_halts_with_fault(ee, monkeypatch):
+    """N1 + N2 + N13 + N14: When aux log fsync fails during post-send flush, the already-sent order
+    awaits receipt and settles fully (ledger settled, Governor settled, nonce validated),
+    then halts with EXIT_FAULT, carrying flush_errors in summary and refusing new orders."""
+    import errno
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+
+    real_fsync = os.fsync
+    real_open = os.open
+    fd_to_path = {}
+
+    def my_open(path, *args, **kwargs):
+        fd = real_open(path, *args, **kwargs)
+        fd_to_path[fd] = str(path)
+        return fd
+
+    def failing_aux_fsync(fd):
+        path = fd_to_path.get(fd, "")
+        if "governor_audit.jsonl" in path:
+            raise OSError(errno.EIO, "disk I/O error on aux log")
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "open", my_open)
+    monkeypatch.setattr(os, "fsync", failing_aux_fsync)
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+
+    assert r.m.sent == 1
+    assert sum(r.m.settled.values()) == 1
+    assert r.ledger.in_flight() == []
+    assert r.submitter.in_flight is None
+    assert r.unresolved == []
+    assert len(r.governor.state.pending_orders) == 0
+    assert r.stopped is True
+    assert r.stop_reason == "durability_flush_error"
+    assert r.exit_code == lr.EXIT_FAULT
+    assert r.durability.flush_errors >= 1
+    summ = r.summary()
+    assert summ.get("durability", {}).get("flush_errors") == r.durability.flush_errors >= 1
+
+    # Order 2 is refused
+    prev_sent = r.m.sent
+    run_one(eng, mk_order(2, at=r.clock.utc_epoch()))
+    assert r.m.sent == prev_sent
+
+
+def test_rotated_and_recreated_file_is_detected_by_the_inode_check(tmp_path):
+    """N04: file rotated and re-created mid-batch is caught by inode verification."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT)
+    c.defer_or_fsync(fd, f)
+    os.rename(f, tmp_path / "runner_orders.jsonl.1")
+    fd2 = os.open(str(f), os.O_WRONLY | os.O_CREAT)
+    n = c.flush()
+    os.close(fd)
+    os.close(fd2)
+    assert n == 0 and c.stats().get("flush_errors") == 1
+
+
+def test_strict_mode_does_not_hold_lock_across_fsync(tmp_path, monkeypatch):
+    """N06: In strict mode, fsync is performed outside any coordinator lock."""
+    import threading
+    c = d_mod.DurabilityCoordinator("strict")
+    fa, fb = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    fda = os.open(str(fa), os.O_WRONLY | os.O_CREAT)
+    fdb = os.open(str(fb), os.O_WRONLY | os.O_CREAT)
+    try:
+        gate, entered = threading.Event(), threading.Event()
+
+        def slow_only_a(fd):
+            if fd == fda:
+                entered.set()
+                gate.wait(3.0)
+
+        monkeypatch.setattr(os, "fsync", slow_only_a)
+        ta = threading.Thread(target=c.defer_or_fsync, args=(fda, fa))
+        ta.start()
+        assert entered.wait(2.0)
+        tb = threading.Thread(target=c.defer_or_fsync, args=(fdb, fb))
+        tb.start()
+        tb.join(0.3)
+        blocked_b = tb.is_alive()
+
+        tf = threading.Thread(target=c.flush)
+        tf.start()
+        tf.join(0.3)
+        blocked_flush = tf.is_alive()
+
+        gate.set()
+        ta.join()
+        tb.join()
+        tf.join()
+        assert not blocked_b, "strict defer_or_fsync locked behind another fsync"
+        assert not blocked_flush, "strict flush locked behind another fsync"
+    finally:
+        os.close(fda)
+        os.close(fdb)
+
+
+def test_no_flush_between_send_and_bind_tx(ee):
+    """N07: No durability flush runs between send and ledger.bind_tx."""
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+    batches_at_bind = None
+
+    orig_bind = r.ledger.bind_tx
+
+    def spy_bind(*a, **kw):
+        nonlocal batches_at_bind
+        batches_at_bind = r.durability.deferred_flush_batches
+        return orig_bind(*a, **kw)
+
+    r.ledger.bind_tx = spy_bind
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+    assert batches_at_bind == 0, f"flush ran before ledger.bind_tx: {batches_at_bind}"
+
+
+def test_engine_dispatch_internal_error_event_is_flushed(ee, monkeypatch):
+    """N10: Engine._dispatch internal_error event is flushed."""
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+
+    def boom_process(*a, **kw):
+        raise RuntimeError("boom_dispatch")
+
+    monkeypatch.setattr(r, "process_order", boom_process)
+    eng._dispatch(order_dict(mk_order(1, at=r.clock.utc_epoch())))
+    assert r.durability.pending_count == 0
+
+
+def test_engine_periodic_summary_failure_event_is_flushed(tmp_path, monkeypatch):
+    """N11: Engine._periodic_summary failure event is flushed."""
+    ee = EE(tmp_path / "periodic", monkeypatch)
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    r = eng.runner
+    monkeypatch.setattr(r, "write_summary", lambda: (_ for _ in ()).throw(RuntimeError("summary_err")))
+    eng._summary_mark = (-1e9, -1)
+    eng._periodic_summary()
+    assert r.durability.pending_count == 0
+    ee.shutdown_all()
+
+
+def test_engine_on_shutdown_begin_event_is_flushed(tmp_path, monkeypatch):
+    """N09: Engine.on_shutdown_begin failure event is flushed."""
+    ee = EE(tmp_path / "shutdown", monkeypatch)
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    r = eng.runner
+    monkeypatch.setattr(eng, "summary", lambda: (_ for _ in ()).throw(RuntimeError("summary_err2")))
+    eng.on_shutdown_begin()
+    assert r.durability.pending_count == 0
+    ee.shutdown_all()
+
+
+def test_missing_file_counted_in_flush_errors(tmp_path):
+    """N12: Missing or renamed file during flush increments flush_errors and calls on_error."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    errors = []
+    c.on_error = lambda reason, exc=None: errors.append(reason)
+    f = tmp_path / "runner_events.jsonl"
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT)
+    c.defer_or_fsync(fd, f)
+    os.close(fd)
+    os.unlink(f)
+    n = c.flush()
+    assert n == 0
+    assert c.stats().get("flush_errors") == 1
+    assert c.stats().get("flush_errors_by_category") == {"runner_events.jsonl": 1}
+    assert errors == ["durability_flush_error"]
+
+
+def test_defer_path_resolution_caching(tmp_path, monkeypatch):
+    """N6: DurabilityCoordinator caches resolved paths to avoid repeated Path.resolve() overhead."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT)
+    try:
+        c.defer_or_fsync(fd, f)
+        assert f in c._resolved_cache
+        resolves = 0
+        orig_resolve = Path.resolve
+
+        def spy_resolve(self_, *a, **kw):
+            nonlocal resolves
+            resolves += 1
+            return orig_resolve(self_, *a, **kw)
+
+        monkeypatch.setattr(Path, "resolve", spy_resolve)
+        c.defer_or_fsync(fd, f)
+        assert resolves == 0, f"Expected 0 calls to Path.resolve() on cached path, got {resolves}"
+    finally:
+        os.close(fd)
+
+
+def test_aux_whitelist_constant_is_source_of_truth():
+    """N5: AUX_FILENAMES constant is used across live_runner and governor."""
+    assert "AUX_FILENAMES" in Path(lr.__file__).read_text()
+    from tools.live import governor as gov_mod
+    assert "AUX_FILENAMES" in Path(gov_mod.__file__).read_text()
+    assert d_mod.AUX_FILENAMES == frozenset({
+        "governor_audit.jsonl",
+        "simulate.jsonl",
+        "runner_orders.jsonl",
+        "runner_events.jsonl",
+    })

@@ -49,6 +49,10 @@ export OUT=~/rh/live_runs/$(date -u +%Y%m%dT%H%M%SZ)   # 每次运行一个新�
 4. ETH 价格：runner 启动时要一个 ETH/USD 来把 USD 限额换算成 WETH 数量。我们**用的是 shadow 订单里的 `eth_price_usd_used`**（订单文件里最新那条），不是链上读数；也可以用 `--eth-usd 2700` 手工指定。订单文件里还没有任何订单时必须手工给。之后每笔订单的价格偏离启动价超过 20% 会被拒（`eth_price_drift`）。
 5. RPC 预算：**每次调用（含 eth_call / eth_estimateGas）都算 RU**。`--max-rpc-calls` 默认 50，是硬上限。每单要用的次数（含 `--also-latest` 那次 `eth_call`，不含等 head 的轮询）：simulate 5、dry_sign 8、refuse 10、live 11；live 另外**每单预留 20 次回执查询**，所以 live **每单预留 31 次**（`31 次 = 11 + 20`，来自代码里的 `CALLS_PER_ORDER` 和 `LIVE_RECEIPT_CALL_ALLOWANCE`）。等 head 的轮询只花预算的盈余。启动自检另外用约 10 次。窗口 20 单按 `31 × 20 = 620` 再加启动和余量，给 `--max-rpc-calls 900`。演练想多跑就显式加大，并先在 RU 台账登记。
 6. 订单新鲜度：`--max-order-age-ms` 默认 **1500**（距 `detected_at_utc`）。**R2 / R6 演练都用这个默认值 1500，不要改。** 理由：合约的 `minProfit` 会兜住陈旧订单（陈旧的单会 revert，只会增加白付 gas 的概率，不会损失本金）；具体阈值等 R6 数据出来再收紧。看 `runner_summary.json` 里的 `freshness_stale` 和 `latency_ms.detect_to_sign` 来决定后续收紧到多少。
+7. 持久化模式：`--durability-mode {strict,deferred_aux}`（默认 **`strict`**）。
+   - **`strict`（默认）**：与基线 `30fed25` 完全等价，所有写盘（含辅助日志）均立即执行 `write + flush + os.fsync`。安全保守，适合日常演练与默认实盘。
+   - **`deferred_aux`**：将恢复不读的 4 个辅助日志（`governor_audit.jsonl`、`simulate.jsonl`、`runner_orders.jsonl`、`runner_events.jsonl`）的 fsync 推迟至发送后（`ledger.bind_tx` 之后）及订单处理收尾时批量冲刷；核心状态文件（`receipt_ledger.jsonl`、`governor_state.json`、`submitter_state.json` 等）绝不推迟，发送前即时 fsync。每单发送前省下 3 次辅助 fsync（约 8.7 ms 关键路径耗时）。
+   - **语义与风险**：在 `deferred_aux` 下，"审计先于状态"的落盘顺序不再成立（发送时刻核心状态已持久，而审计日志仍在 Page Cache 中等待发送后刷盘）；若辅助文件写盘或补做 fsync 发生 I/O 错误，runner 会计数 `flush_errors` 并记录故障状态，已发出的在途订单照常等待回执并完成完整结算（账本记账、Governor 释放预留、本地 nonce 校验），之后 runner 以故障状态停机（`_fault("durability_flush_error")`，退出码非零），此后不再发送新单；若主机在发送后与批量 flush 之间突发断电，仅辅助日志可能丢失末尾行，核心对账与恢复完全不受影响。**运维注意**：运行过程中切勿轮转、移动或改名这 4 个辅助日志文件（`governor_audit.jsonl`、`simulate.jsonl`、`runner_orders.jsonl`、`runner_events.jsonl`），否则下一次批量冲刷时将因 inode 校验不一致或文件缺失计入 `flush_errors` 并触发故障停机（失败关闭）。
 
 ## 2. 演练（不花钱、不发交易）——跟随 S5 的订单文件
 
