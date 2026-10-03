@@ -68,6 +68,7 @@ from tools.live import live_submitter as ls  # noqa: E402
 from tools.live import fast_read  # noqa: E402
 from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # noqa: E402
 from tools.live import live_submit_adapter as adapter  # noqa: E402
+from tools.live.durability import DURABILITY_MODES, MODE_DEFERRED_AUX, MODE_STRICT, DurabilityCoordinator  # noqa: E402
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap  # noqa: E402
@@ -236,6 +237,7 @@ class RunnerConfig:
     gas_price_cache: str = "sync"
     gas_price_refresh_s: float = 1.0
     gas_price_refresh_max_per_hour: int = 3600
+    durability_mode: str = MODE_STRICT
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -262,6 +264,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--gas-price-refresh-s must be positive")
     if type(cfg.gas_price_refresh_max_per_hour) is not int or cfg.gas_price_refresh_max_per_hour < 1:
         problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
+    if cfg.durability_mode not in DURABILITY_MODES:
+        problems.append(f"--durability-mode must be one of {DURABILITY_MODES}")
     if cfg.executor_version not in ("v1", "v2"):
         problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.order_source not in ORDER_SOURCES:
@@ -1024,9 +1028,11 @@ class LiveRunner:
                     f"(--min-block-margin {cfg.min_block_margin}, --min-deadline-margin-s {cfg.min_deadline_margin_s}): "
                     "every order would be skipped as skipped_window_margin"
                 )
+        self.durability = DurabilityCoordinator(cfg.durability_mode)
         # live: the Governor is LOADED with the TTL expiry switched off; the runner restores it after its startup
         # reconcile (an unresolved tx must be reconciled BEFORE its reservation is booked as expired-unknown)
         self.governor = Governor(dataclasses.replace(gov_cfg, reservation_ttl_seconds=0.0) if cfg.mode == "live" else gov_cfg)
+        self.governor.durability = self.durability
         if cfg.mode == "live" and cfg.first_run:
             if cfg.stage != "canary":
                 raise ConfigError("--first-run must start with --stage canary")
@@ -1380,7 +1386,10 @@ class LiveRunner:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
             os.write(fd, line.encode())
-            os.fsync(fd)
+            if hasattr(self, "durability"):
+                self.durability.defer_or_fsync(fd, path)
+            else:
+                os.fsync(fd)
         finally:
             os.close(fd)
 
@@ -1691,6 +1700,8 @@ class LiveRunner:
                 end = self._fp_reads_end if self._fp_reads_end is not None else self.budget.calls
                 self.m.fp_reads_per_order.append(float(end - self._fp_reads0))
             self._fp_reads0 = self._fp_reads_end = None
+            if hasattr(self, "durability"):
+                self.durability.flush()
 
     def _process_order_limited(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
@@ -2466,6 +2477,8 @@ class LiveRunner:
             return
         # live: the tx is out. Bind it in the ledger, then chase the receipt.
         assert out.kind == adapter.SENT and out.tx_hash is not None
+        if hasattr(self, "durability"):
+            self.durability.flush()
         m.sent += 1
         self._nonce = nonce + 1
         self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce)
@@ -2726,6 +2739,11 @@ class LiveRunner:
                 "observe_to_sign_ms": _dist(m.fp_observe_to_sign_ms),
                 "gas_limit_fixed": self._fast_gas_limit() if self.fast_path else None,
             },
+            "durability": {
+                "mode": self.cfg.durability_mode,
+                "deferred_fsyncs": self.durability.deferred_fsyncs if hasattr(self, "durability") else 0,
+                "deferred_flush_batches": self.durability.deferred_flush_batches if hasattr(self, "durability") else 0,
+            },
             "rpc_channel": self.budget.channel,
             "rpc_errors": m.rpc_errors,
             "bad_order_lines": self.tailer.bad_lines if self.tailer is not None else 0,
@@ -2772,6 +2790,8 @@ class LiveRunner:
                 self._bg_gas_price_cache.close()
             except Exception:  # noqa: BLE001
                 pass
+        if hasattr(self, "durability"):
+            self.durability.flush()
         if self._balance_cache is not None:
             try:
                 self._balance_cache.close()
@@ -2982,6 +3002,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         gas_price_cache=getattr(args, "gas_price_cache", "sync"),
         gas_price_refresh_s=float(getattr(args, "gas_price_refresh_s", 1.0)),
         gas_price_refresh_max_per_hour=int(getattr(args, "gas_price_refresh_max_per_hour", 3600)),
+        durability_mode=getattr(args, "durability_mode", MODE_STRICT),
     )
 
 

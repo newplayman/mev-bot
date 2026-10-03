@@ -29,7 +29,7 @@ _SIGNER = Account.from_key(FIXED_KEY).address
 FIXED_EXECUTOR = Account.from_key(bytes.fromhex("33" * 31 + "44")).address
 N0 = L2_HEAD + 3
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden" / "live_runner_f6acf31.json"
-ADDED_SUMMARY_KEYS = ("fast_path",)  # keys the fast-path commit added to runner_summary.json (everything else must be unchanged)
+ADDED_SUMMARY_KEYS = ("fast_path", "durability")  # keys added to runner_summary.json (everything else must be unchanged)
 FAST_FLAG_FIELD = "live_fast_path"
 
 REV = lambda msg: {"code": 3, "message": "execution reverted: " + msg}  # noqa: E731

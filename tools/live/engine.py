@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
 
 from tools.live import fast_read  # noqa: E402
 from tools.live import live_submitter as ls  # noqa: E402
+from tools.live.durability import DURABILITY_MODES, MODE_STRICT  # noqa: E402
 from tools.live.live_runner import (  # noqa: E402
     BALANCE_REFRESH_MAX_PER_HOUR, EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
     config_from_args, order_id_for, scrub_text,
@@ -316,6 +317,10 @@ def build_engine_parser() -> argparse.ArgumentParser:
     # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
     # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
     add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version"))
+    getattr(p, "add_argument")(
+        "--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
+        help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw",
+    )
     p.add_argument("--balance-refresh-max-per-hour", type=int, default=BALANCE_REFRESH_MAX_PER_HOUR,
                    help="engine only: hard cap on the EOA balance cache's reads (background polling + after receipts) in any rolling hour; over it the "
                         "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")
