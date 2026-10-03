@@ -44,7 +44,7 @@
   - 仅在 `--v2-guard-replaces-gate on` 路径下生效。在 `_await_head` 中，将 event 模式重构为 **poll 模式的严格超集**：
     每次等待执行 `self._head_cond.wait(timeout=min(poll_s, 剩余时间, expires_epoch 剩余))`。
   - **唤醒与超时语义与 poll 100% 对齐**：被唤醒或单步超时后，执行与 poll 模式完全相同的检查：先检查 feed head / 见过的最大 head，再通过 `_head(need=quote_block)` 回落读取 RPC；若订单超过 `expires_epoch` 立即放弃并标记 `_head_wait_expired = True`；整体超时上限与 `max_head_wait_ms` 严格一致。
-  - **生产接线**：在 `engine.py` 的 `_feed_head` 回调 / 块时钟更新处（约 142 行及 `on_started` hook）非阻塞调用 runner 的 `notify_head(feed_head)`，实现真正的事件驱动唤醒。
+  - **生产接线**：在 `engine.py` 的 `on_started` hook 中挂接 `pipeline.on_new_head` 回调（先执行原回调更新 feed head，再非阻塞调用 runner 的 `notify_head`），实现真正的事件驱动唤醒。
   - 彻底移除 `SimClock` 测试专用分支，保证生产与测试路径代码绝对统一。
 
 ### 2.4 缩短执行器忙窗口 (`--receipt-poll-interval-s`, `--async-post-settlement`)
@@ -55,7 +55,7 @@
   - `--receipt-poll-interval-s` 控制 `LiveSubmitter.poll_receipt` 的重试睡眠间隔，保留 `RECEIPT_MIN_INTERVAL = 0.1` 硬下限（M11），确保 RPC 请求不超过 10 次/秒上限。
   - **最新余额重新读取 (F2)**：在 `_submit` 的 `self._await_post_settlement()` 完成后，仅在 `async_post_settlement == "on"` 模式下重新读取最新余额 `fresh_bal`，传给 submitter 与 Governor 进行 EOA 下限评估，保证与 off 模式在余额低于 floor 时的拒单行为绝对一致。
   - **Worker 异常锁存与停机传播 (m1)**：`_worker` 捕获 `BaseException`（含 SystemExit 等致命异常），错误永久锁存至 `_post_settlement_error` 并调用 `_fault("post_settlement_failed")`；`Thread.start()` 失败时置 error+done 并 fail-closed；`finish()` 增加 10.0s 超时保护，对异常不静默 pass，改退出码为 fault。
-  - **传输与限速并发互斥 (m2)**：`BudgetedTransport` 引入 `threading.Lock` 保护 `post()` 和 `remaining`，确保并发 `node.post` 峰值为 1；`_verify_local_nonce` 对 429 限速重试，不误 halt。
+  - **传输与限速并发互斥 (m2)**：`BudgetedTransport` 引入 `threading.Lock` 保护内部调用计数与剩余额度；`_rpc_lock`（`RLock`）包装 `chain.reader.call` 保证并发链读串行化；`_verify_local_nonce` 对 429 限速重试，不误 halt。
   - **失败预留清理与 stop_reason (m3)**：nonce 核对失败后，在下一单 `register_order` 之前检查锁存错误；submitter halted 时以 `"halted"` 记录 journal 并释放预留，`stop_reason` 与 sync 模式严格保持为 `nonce_mismatch_halt`。
 
 ---

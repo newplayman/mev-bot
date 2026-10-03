@@ -3537,8 +3537,6 @@ class LiveRunner:
 
     def finish(self) -> None:
         """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
-        if hasattr(self, "durability"):
-            self.durability.flush()
         if self._bg_gas_price_cache is not None:
             try:
                 self._bg_gas_price_cache.close()
@@ -3556,6 +3554,8 @@ class LiveRunner:
         except BaseException as exc:  # noqa: BLE001
             self.exit_code = EXIT_FAULT
             self._fault("post_settlement_failed_at_finish")
+        if hasattr(self, "durability"):
+            self.durability.flush()
         if self._balance_cache is not None:
             try:
                 self._balance_cache.close()

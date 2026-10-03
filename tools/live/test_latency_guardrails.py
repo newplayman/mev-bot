@@ -1213,6 +1213,8 @@ def test_r1_off_mode_fault_does_not_overwrite_earlier_stop_reason(tmp_path: Path
 
 
 def test_r4_notify_head_returns_fast_during_slow_rpc(tmp_path: Path) -> None:
+    import statistics
+
     env = S.Env(tmp_path)
     node = S.FakeNode(block=77_000_000)
     r = env.runner("refuse", node=node, clock=ls.RealClock(), live_fast_path=True, executor_version="v2",
@@ -1229,12 +1231,15 @@ def test_r4_notify_head_returns_fast_during_slow_rpc(tmp_path: Path) -> None:
     th = threading.Thread(target=lambda: r._await_head(quote_block=77_000_005, head=77_000_000, expires_epoch=None))
     th.start()
     time.sleep(0.15)
-    t0 = time.monotonic()
-    r.notify_head(77_000_001)
-    blocked_ms = (time.monotonic() - t0) * 1000.0
+    samples: List[float] = []
+    for _ in range(10):
+        t0 = time.monotonic()
+        r.notify_head(77_000_001)
+        samples.append((time.monotonic() - t0) * 1000.0)
     r.request_stop("test")
     th.join(5.0)
-    assert blocked_ms < 50.0, f"notify_head blocked {blocked_ms:.1f} ms (> 50ms)"
+    med_ms = statistics.median(samples)
+    assert med_ms <= 5.0, f"notify_head blocked median {med_ms:.2f} ms (> 5ms); samples={samples}"
 
 
 def test_dedupe_reserve_full_field_comparison_non_tautological(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1505,6 +1510,141 @@ def test_equiv_behavior_async_post_settlement_on_vs_off_clean(tmp_path: Path, mo
     assert len(send_off.payloads) == len(send_on.payloads) == 2
     assert r_off.exit_code == r_on.exit_code == 0
     assert r_off.stop_reason == r_on.stop_reason == "max_orders_reached"
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_L1_async_on_deferred_aux_finish_flushes_after_the_worker_has_finished(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=1, durability_mode="deferred_aux")
+    orig = r._after_settlement
+
+    def slow(oid: str) -> None:
+        time.sleep(0.4)
+        orig(oid)
+        r._event("late_worker_event", order_id=oid)
+
+    r._after_settlement = slow  # type: ignore[assignment]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    r.finish()
+    pending = list(r.durability._pending_paths)
+    assert pending == [], f"aux appends of the worker still pending (never fsynced) after finish(): {[p.name for p in pending]}"
+
+
+def test_L2_engine_hook_updates_feed_head_before_notify(tmp_path: Path) -> None:
+    from tools.live.test_engine import EE, L2_HEAD
+
+    class _Pipe:
+        def __init__(self, head: int) -> None:
+            self.feed_head = head
+
+        def current_feed_head(self) -> int:
+            return self.feed_head
+
+        def on_new_head(self, n: int, ns: int) -> None:
+            self.feed_head = n
+
+    seen: List[Any] = []
+    with pytest.MonkeyPatch.context() as mp:
+        ee = EE(tmp_path, mp)
+        eng = ee.started("refuse")
+        pipe = _Pipe(L2_HEAD)
+        eng.on_started(pipe, None)
+        r = eng.runner
+        orig_notify = r.notify_head
+
+        def spy(h=None):
+            seen.append(pipe.current_feed_head())
+            return orig_notify(h)
+
+        r.notify_head = spy  # type: ignore[assignment]
+        pipe.on_new_head(L2_HEAD + 3, time.monotonic_ns())
+        eng.on_shutdown_begin()
+    assert seen and seen[0] == L2_HEAD + 3, f"feed head visible at notify time: {seen} (new head {L2_HEAD + 3}); waiter would fall back to an RPC"
+
+
+def test_z06_rpc_lock_serialises_concurrent_chain_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="off")
+    assert hasattr(r, "_rpc_lock")
+    cur, peak, lock = [0], [0], threading.Lock()
+    orig_post = node.post
+
+    def post(payload: Dict[str, Any]) -> Any:
+        with lock:
+            cur[0] += 1
+            peak[0] = max(peak[0], cur[0])
+        try:
+            time.sleep(0.05)
+            return orig_post(payload)
+        finally:
+            with lock:
+                cur[0] -= 1
+
+    node.post = post  # type: ignore[assignment]
+    ths = [threading.Thread(target=r.chain.block_number) for _ in range(4)]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join()
+    assert peak[0] == 1, f"Expected peak concurrent chain reads to be 1 under _rpc_lock, got {peak[0]}"
+
+
+def test_budgeted_transport_timeout_proxy_and_concurrency_counting() -> None:
+    from tools.live.live_rpc import BudgetedTransport, BUDGET_EXHAUSTED_ERROR
+
+    class FakeInner:
+        def __init__(self) -> None:
+            self.timeout: Optional[float] = 12.0
+            self.received_timeouts: List[Optional[float]] = []
+            self.lock = threading.Lock()
+            self.cur_concurrent = 0
+            self.peak_concurrent = 0
+
+        def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> ls.TransportResult:
+            with self.lock:
+                self.received_timeouts.append(timeout)
+                self.cur_concurrent += 1
+                self.peak_concurrent = max(self.peak_concurrent, self.cur_concurrent)
+            time.sleep(0.01)
+            with self.lock:
+                self.cur_concurrent -= 1
+            return ls.TransportResult(200, {"id": payload.get("id"), "result": "0x1"}, None)
+
+    inner = FakeInner()
+    bt = BudgetedTransport(inner, max_calls=25)
+
+    # 1. timeout property proxy get and set
+    assert bt.timeout == 12.0
+    bt.timeout = 5.5
+    assert inner.timeout == 5.5
+    assert bt.timeout == 5.5
+
+    # 2. post passes timeout to inner
+    res = bt.post({"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber"}, timeout=3.0)
+    assert res.http_status == 200
+    assert inner.received_timeouts[-1] == 3.0
+    assert bt.calls == 1
+    assert bt.remaining == 24
+
+    # 3. Concurrent posts: counter lock protects counters, inner.post is outside lock
+    threads = []
+    def do_post(i: int) -> None:
+        bt.post({"jsonrpc": "2.0", "id": i, "method": "eth_call"}, timeout=1.0)
+
+    for i in range(30):
+        t = threading.Thread(target=do_post, args=(i,))
+        threads.append(t)
+        t.start()
+    for t in threads:
+        t.join()
+
+    # Total attempts = 1 + 30 = 31, max_calls = 25
+    assert bt.calls == 25
+    assert bt.remaining == 0
+    assert bt.refused == 6
+    assert bt.by_method["eth_blockNumber"] == 1
+    assert bt.by_method["eth_call"] == 24
+    # Because inner.post is outside the count lock, peak concurrent posts should be > 1
+    assert inner.peak_concurrent > 1, f"inner.post should execute concurrently, peak was {inner.peak_concurrent}"
+
 
 
 
