@@ -17,6 +17,9 @@
 # volume in the capture window having gone through solver/aggregator
 # contracts rather than a plain IUniswapV2Router02. This is a negative result
 # under this task's budget, not a claim that no router exists.
+#
+# Note on 0xc802a440559cee8a66e2023403d34be9084a720e and 0xa95da9b9fcef09a07f99444fe9304457d6ecdcca:
+# 这两条的 verified 标准是"池字节码 K 检查常量 + 链上 swap 日志逐 wei 重放"，与其它条目的 router.getAmountsOut 标准不同。
 
 [factories]
 
@@ -57,9 +60,9 @@ verification = "R20-V2FEEVERIFY (2026-09-28): router 0x89e5db8b5aa49aa85ac63f691
 [factories."0xa95da9b9fcef09a07f99444fe9304457d6ecdcca"]
 fee_numerator = 25
 fee_denominator = 10000
-source = "bytecode_k_invariant + onchain_swap_match"
+source = "bytecode_k_invariant + onchain_swap_match: allPairsLength()=1, n_swaps=28, fmax_hist={25: 12, 30: 16}"
 verified = true
-verification = "R20-L2COV (2026-10-03): pool bytecode decompilation confirms constant fee=25bps (balance0*10000 - amount0In*25 at pc 2403/2420); verified against on-chain swap tx 0xf3c228b3a3eca259c703c87eea57ac1261411b44c6dfa39a263e8fa1d61f9e5e (block 78673237) on pool 0x153160a35e830e0ee0c057b545f44e21dae68ee6 with exact 0-error match at 25 bps."
+verification = "R20-L2COV (2026-10-03): allPairsLength()=1 (single pool 0x2283688c7f3562b8e2ba5395a41dff31c5c94fa9); bytecode confirms 25 bps fee constant in K-check (PUSH1 25 at pc 2403/2457, PUSH2 10000 at pc 2420, PUSH4 100000000 at pc 2475, balance*10000 - amountIn*25); verified on 28 swaps with fmax histogram {25: 12, 30: 16}, 12 swaps exact 0-error match at 25 bps; example tx 0x8eb5f89fb0d78ac9a1f6184e0312fd42a10f1bd506f6b8be3b39387f2453c554 (block 78616545, diff f=0/5/10/20/25/30: -3620 / -2896 / -2172 / -724 / 0 / +724), tx 0x275643227298716125b25510e57464ea7296d206456935062b5ba633384ce481 (block 78647767), tx 0xf3c228b3a3eca259c703c87eea57ac1261411b44c6dfa39a263e8fa1d61f9e5e (block 78673237, diff at 25bps: 0, at 30bps: +1756)."
 
 [factories."0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9"]
 fee_numerator = 30
@@ -73,7 +76,7 @@ verified = false
 [factories."0xc802a440559cee8a66e2023403d34be9084a720e"]
 fee_numerator = 0
 fee_denominator = 10000
-source = "bytecode_k_invariant + onchain_swap_match"
+source = "bytecode_k_invariant + onchain_swap_match: allPairsLength()=11 (0xb), 8 pools with 113 swaps, fmax_hist={0: 77, 30: 36}"
 verified = true
-verification = "R20-L2COV (2026-10-03): zero-fee pair; pool bytecode decompilation confirms k invariant balance0*1000 * balance1*1000 >= r0*r1*1000000 with 0 deduction (fee=0bps at pc 2489/2505/2518); verified against on-chain swap tx 0x6c064ace0402bebee275c3b2d31648f35f1bb1fbcebd4808856ad45b7720c4f8 (block 78676070) on pool 0x9e7a858593a863cf17d29eb0e54d3d3c8728a474 with exact 0-error match at 0 bps."
+verification = "R20-L2COV (2026-10-03): allPairsLength()=11 (0xb, 9 in registry, 8 with swaps); pair bytecode identical across pools (8642 bytes, sha256 prefix fe6ea59be111f9d8); bytecode K-check has PUSH2 1000 / PUSH2 1000 / PUSH3 1000000 at pc 2489/2505/2518 with no fee deduction (hardcoded 0 bps); verified on 113 swaps across 8 pools with fmax histogram {0: 77, 30: 36} (no 0<fmax<30, 54 swaps exact 0-error match at 0 bps); example pool 0x7b1fb27b472730d6bde5b857393acdb00af72d37 tx 0x8ac5019e6127c7b19fb9457d3d7618cbef7f600709434731bc783632bb4db306 (block 78672473, diff f=0/5/10/20/25/30: 0 / 1539581409900 / 3079167087463 / 6158351245649 / 7697949726307 / 9237552474698), pool 0x4c84f2cf264d561b8441c14ec2306e1bcea6cfba tx 0x257c96c95ed4f348a8b1338cb2e316bda14b93609b955437577bec9471311a0b (block 78673074), pool 0xc619dec28a6c68dd2be8aeb62499059d1a138f09 tx 0x12acac0cefd258d08abc36ec0ef67c32eb4d1f0961d20e0b92df5b09fd70f970 (block 78693097); feeTo()=0x0, fee selectors revert (no dynamic fee interface)."
 

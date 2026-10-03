@@ -1266,6 +1266,8 @@ class PipelineStats:
     eager_bootstrap_duration_s: Optional[float] = None
     eager_bootstrap_pools_total: int = 0
     eager_bootstrap_pools_completed: int = 0
+    local2_partial_grid_interior_trusted: int = 0
+    bootstrap_skipped_unsupported_v3_variant: int = 0
 
 
 class BlockLocalTimeTable:
@@ -1854,12 +1856,13 @@ class SignalPipeline:
         # eth_gasPrice calls, exactly the pre-R18-C4 call-count behavior,
         # rather than an immediate refresh at construction time.
         self._last_market_refs_refresh_monotonic: Optional[float] = time.monotonic()
-        # R20-LQ2: audit/on only -- the first market-refs refresh happens right at startup (not after a full
-        # interval) while base_fee_wei / eth_price_usd is still unknown, so the first 60 s of an audit session
-        # are not all MISSING_BASE_FEE (SQ5: 307 rows). Off mode keeps the seeded-to-now behaviour (its
-        # eth_gasPrice request timing is part of the pre-change snapshot); an explicitly supplied
+        self._market_refs_backoff_s: float = 2.0
+        self._market_refs_next_interval_s: Optional[float] = None
+        # R20-LQ2: audit/on/local2 -- the first market-refs refresh happens right at startup (not after a full
+        # interval) while base_fee_wei / eth_price_usd is still unknown, so the first 60 s are not all
+        # MISSING_BASE_FEE. Off mode (non-local2) keeps the seeded-to-now behaviour; an explicitly supplied
         # --base-fee-gwei / --eth-price-usd is also left to the normal 60 s cadence.
-        if (config.local_prescreen in ("audit", "on")
+        if ((config.local_prescreen in ("audit", "on") or config.quote_mode == "local2")
                 and (config.base_fee_wei is None or config.eth_price_usd is None)):
             self._last_market_refs_refresh_monotonic = None
         # R20-LQ2 (audit/on only, caller thread only): pool key -> the last few applied Swap/Sync positions
@@ -2252,10 +2255,15 @@ class SignalPipeline:
                 "eager_bootstrap_duration_s",
                 "eager_bootstrap_pools_total",
                 "eager_bootstrap_pools_completed",
+                "local2_partial_grid_interior_trusted",
+                "bootstrap_skipped_unsupported_v3_variant",
             ):
                 stats_dict.pop(_k, None)
         else:
             stats_dict.pop("local2_microbatch_delays_ms", None)
+            stats_dict["bootstrap_skipped_unsupported_v3_variant"] = getattr(
+                self.prescreen_stats, "bootstrap_skipped_unsupported_v3_variant", 0
+            )
         # R20-S8: keep the pre-S8 PipelineStats shape unless the corresponding switch is on.
         if not self.config.skip_hooked_signals:
             stats_dict.pop("signals_skipped_hooked", None)
@@ -2324,6 +2332,8 @@ class SignalPipeline:
                 ),
                 "bootstrap_requests_issued_current_hour": getattr(self, "_bootstrap_issued_current_hour", 0),
                 "bootstrap_request_hourly_cap": self.config.local_bootstrap_request_cap,
+                "bootstrap_skipped_unsupported_v3_variant": getattr(self.prescreen_stats, "bootstrap_skipped_unsupported_v3_variant", 0),
+                "partial_grid_interior_trusted": self.stats.local2_partial_grid_interior_trusted,
             }
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
@@ -2534,9 +2544,14 @@ class SignalPipeline:
         if self.config.market_refs_refresh_interval_seconds <= 0:
             return
         now = time.monotonic() if now_monotonic is None else now_monotonic
+        interval = (
+            self._market_refs_next_interval_s
+            if self._market_refs_next_interval_s is not None
+            else self.config.market_refs_refresh_interval_seconds
+        )
         if (
             self._last_market_refs_refresh_monotonic is not None
-            and now - self._last_market_refs_refresh_monotonic < self.config.market_refs_refresh_interval_seconds
+            and now - self._last_market_refs_refresh_monotonic < interval
         ):
             return
         self._last_market_refs_refresh_monotonic = now
@@ -2568,20 +2583,35 @@ class SignalPipeline:
             res = call_with_priority(self.client, "eth_gasPrice", [], PRIORITY_SIDE)  # R20-RPS
             if not is_local_rate_limited(res):
                 self._record_ru("eth_gasPrice")
-            self._apply_gas_price_response(res)
+            self._apply_gas_price_response(res, now=now)
         except Exception:  # a failed refresh must never crash the pipeline
-            self.stats.market_refs_refresh_failed += 1
+            self._on_market_refs_refresh_failed(now)
         self.last_market_refs["refreshed_at_utc"] = time.time()
 
-    def _apply_gas_price_response(self, res: Dict[str, Any]) -> None:
+    def _on_market_refs_refresh_success(self) -> None:
+        self._market_refs_next_interval_s = None
+        self._market_refs_backoff_s = 2.0
+
+    def _on_market_refs_refresh_failed(self, now: Optional[float] = None) -> None:
+        self.stats.market_refs_refresh_failed += 1
+        if now is not None:
+            self._last_market_refs_refresh_monotonic = now
+        elif self._last_market_refs_refresh_monotonic is None:
+            self._last_market_refs_refresh_monotonic = time.monotonic()
+        backoff = getattr(self, "_market_refs_backoff_s", 2.0)
+        self._market_refs_next_interval_s = backoff
+        self._market_refs_backoff_s = min(float(self.config.market_refs_refresh_interval_seconds), backoff * 2.0)
+
+    def _apply_gas_price_response(self, res: Dict[str, Any], now: Optional[float] = None) -> None:
         if res.get("ok") and res.get("result"):
             base_fee_wei = int(res["result"], 16) if isinstance(res["result"], str) else int(res["result"])
             self.config.base_fee_wei = base_fee_wei
             self.last_market_refs["base_fee_wei"] = base_fee_wei
             self.last_market_refs["base_fee_source"] = "eth_gasPrice"
             self.stats.market_refs_refreshed += 1
+            self._on_market_refs_refresh_success()
         else:
-            self.stats.market_refs_refresh_failed += 1
+            self._on_market_refs_refresh_failed(now)
 
     def _maybe_check_eth_price_warmup_timeout(self, now_monotonic: Optional[float] = None) -> None:
         """R19-RU (Q1 review of PR #65): a session whose watchlist has no
@@ -2844,7 +2874,7 @@ class SignalPipeline:
                 self._record_ru("eth_gasPrice")
             self._apply_gas_price_response(res)
         except Exception:  # a failed refresh must never crash the pipeline
-            self.stats.market_refs_refresh_failed += 1
+            self._on_market_refs_refresh_failed()
         self.last_market_refs["refreshed_at_utc"] = time.time()
 
     def drain_side_http(self, timeout: Optional[float] = None) -> None:
@@ -3684,22 +3714,17 @@ class SignalPipeline:
         if head is None:
             return
         batch_limit = max(1, int(self.config.local_bootstrap_queue_max) // 2)
-        while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
-            best_idx = 0
-            best_score = (
-                self._pool_signal_counts.get(canonical_pool_key(self._eager_todo[0].get("pool", "")), 0),
-                self._pool_last_signal_time.get(canonical_pool_key(self._eager_todo[0].get("pool", "")), 0.0),
+        if self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
+            self._eager_todo.sort(
+                key=lambda m: (
+                    self._pool_signal_counts.get(canonical_pool_key(m.get("pool", "")), 0),
+                    self._pool_last_signal_time.get(canonical_pool_key(m.get("pool", "")), 0.0),
+                ),
+                reverse=True,
             )
-            for idx in range(1, len(self._eager_todo)):
-                score = (
-                    self._pool_signal_counts.get(canonical_pool_key(self._eager_todo[idx].get("pool", "")), 0),
-                    self._pool_last_signal_time.get(canonical_pool_key(self._eager_todo[idx].get("pool", "")), 0.0),
-                )
-                if score > best_score:
-                    best_score = score
-                    best_idx = idx
-            pmeta = self._eager_todo.pop(best_idx)
-            self._request_window_async(pmeta, current_block=head)
+            while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
+                pmeta = self._eager_todo.pop(0)
+                self._request_window_async(pmeta, current_block=head)
         now = time.monotonic()
         if not (self._eager_retry and now >= self._eager_retry_next_at):
             return
@@ -4809,6 +4834,7 @@ class SignalPipeline:
             return None
 
         # Trustworthiness checks
+        is_partial_grid_interior_trusted = False
         if res.partial_grid_reason is not None:
             is_trusted = False
             if getattr(self.config, "local2_partial_grid_policy", "interior") == "interior":
@@ -4817,6 +4843,8 @@ class SignalPipeline:
             if not is_trusted:
                 self.stats.local2_untrusted_by_reason["PARTIAL_GRID"] = self.stats.local2_untrusted_by_reason.get("PARTIAL_GRID", 0) + 1
                 return None
+            is_partial_grid_interior_trusted = True
+            self.stats.local2_partial_grid_interior_trusted += 1
         if self.config.prescreen_max_window_age_s > 0:
             ages = [a for a in (res.window_age_s_cheap, res.window_age_s_expensive) if a is not None]
             if ages and max(ages) > self.config.prescreen_max_window_age_s:
@@ -4869,6 +4897,8 @@ class SignalPipeline:
         rec_extra["trigger_block"] = signal.block_number
         rec_extra["state_block_cheap"] = b_c
         rec_extra["state_block_expensive"] = b_e
+        if is_partial_grid_interior_trusted:
+            rec_extra["local2_partial_grid_interior"] = True
         if used_state_block > signal.block_number:
             rec_extra["quote_block_number_used"] = used_state_block
 
@@ -5720,10 +5750,7 @@ class SignalPipeline:
                 elif is_v3:
                     is_algebra = False
                     if self.config.unsupported_v3_variants is not None:
-                        try:
-                            is_algebra = self.config.unsupported_v3_variants.is_unsupported(pool_key)
-                        except Exception:
-                            pass
+                        is_algebra = self.config.unsupported_v3_variants.has_pool(pool_key)
                     if is_algebra:
                         obs_ok = False
                         legs_status.append(f"ALGEBRA_POOL:{pool_key}")
@@ -5866,6 +5893,8 @@ class SignalPipeline:
             # R20-S8 observability (None = not emitted, see ShadowOrder.to_json_line)
             **self._s8_order_fields(meta_cheap, meta_expensive, record_extra),
         )
+        if record_extra and record_extra.get("local2_partial_grid_interior"):
+            order.local2_partial_grid_interior = True
         if self.on_order is not None:
             order_built_ns = time.monotonic_ns()
             timing = {

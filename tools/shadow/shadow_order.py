@@ -336,6 +336,8 @@ class ShadowOrder:
             # R20-V2INT: v1 orders keep their wire shape byte-for-byte.
             for key in ("guard_observed", "arb_executor_v2_calldata", "guard_status"):
                 payload.pop(key, None)
+        if getattr(self, "local2_partial_grid_interior", False):
+            payload["local2_partial_grid_interior"] = True
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 

@@ -671,10 +671,10 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # runs), not just "local"/"local+verify" as before this task. Zero-RPC,
     # local file read.
     v2_fee_table = load_v2_fee_table()
-    # R20-LQ2: static V3-variant drop list (audit/on only; off mode never reads it).
+    # R20-LQ2: static V3-variant drop list (audit/on/local2; off mode never reads it).
     unsupported_v3_variants = (
         load_unsupported_v3_variants(args.unsupported_v3_variants_file)
-        if args.local_prescreen in ("audit", "on") else None
+        if args.local_prescreen in ("audit", "on") or args.quote_mode == "local2" else None
     )
     median_gas_used, gas_source = load_default_gas_estimate()
     print(f"[*] gas_source={gas_source}")

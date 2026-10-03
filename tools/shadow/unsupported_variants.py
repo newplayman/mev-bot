@@ -35,6 +35,10 @@ class UnsupportedV3Variants:
     def has_pool(self, pool: Any) -> bool:
         return str(pool or "").strip().lower() in self.pools
 
+    def is_unsupported(self, pool: Any) -> bool:
+        """Alias for has_pool."""
+        return self.has_pool(pool)
+
 
 def _addrs(values: Any, what: str) -> FrozenSet[str]:
     if values is None:
