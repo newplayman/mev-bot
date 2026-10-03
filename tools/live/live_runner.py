@@ -910,6 +910,7 @@ class LiveRunner:
                     "every order would be skipped as skipped_window_margin"
                 )
         self.durability = DurabilityCoordinator(cfg.durability_mode)
+        self.durability.on_error = lambda reason, exc=None: self.request_stop("durability_flush_error")
         # live: the Governor is LOADED with the TTL expiry switched off; the runner restores it after its startup
         # reconcile (an unresolved tx must be reconciled BEFORE its reservation is booked as expired-unknown)
         self.governor = Governor(dataclasses.replace(gov_cfg, reservation_ttl_seconds=0.0) if cfg.mode == "live" else gov_cfg)
@@ -1236,7 +1237,7 @@ class LiveRunner:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
             os.write(fd, line.encode())
-            if hasattr(self, "durability"):
+            if hasattr(self, "durability") and Path(path).name in ("governor_audit.jsonl", "simulate.jsonl", "runner_orders.jsonl", "runner_events.jsonl"):
                 self.durability.defer_or_fsync(fd, path)
             else:
                 os.fsync(fd)
@@ -2116,8 +2117,6 @@ class LiveRunner:
             return
         # live: the tx is out. Bind it in the ledger, then chase the receipt.
         assert out.kind == adapter.SENT and out.tx_hash is not None
-        if hasattr(self, "durability"):
-            self.durability.flush()
         m.sent += 1
         self._nonce = nonce + 1
         self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce)
@@ -2129,6 +2128,8 @@ class LiveRunner:
             self.unresolved.append({"order_id": oid, "tx_hash": out.tx_hash, "state": "sent_not_in_ledger"})
             self._fault("ledger_failure_after_send")
             return
+        if hasattr(self, "durability"):
+            self.durability.flush()
         self._await_receipt(oid, out.tx_hash, eth_usd)
         if cfg.max_orders is not None and m.sent >= cfg.max_orders:
             self.request_stop("max_orders_reached")
@@ -2361,11 +2362,14 @@ class LiveRunner:
                 "observe_to_sign_ms": _dist(m.fp_observe_to_sign_ms),
                 "gas_limit_fixed": self._fast_gas_limit() if self.fast_path else None,
             },
-            "durability": {
-                "mode": self.cfg.durability_mode,
-                "deferred_fsyncs": self.durability.deferred_fsyncs if hasattr(self, "durability") else 0,
-                "deferred_flush_batches": self.durability.deferred_flush_batches if hasattr(self, "durability") else 0,
-            },
+            "durability": dict(
+                {
+                    "mode": self.cfg.durability_mode,
+                    "deferred_fsyncs": self.durability.deferred_fsyncs if hasattr(self, "durability") else 0,
+                    "deferred_flush_batches": self.durability.deferred_flush_batches if hasattr(self, "durability") else 0,
+                },
+                **({k: v for k, v in self.durability.stats().items() if k not in ("mode", "deferred_fsyncs", "deferred_flush_batches")} if hasattr(self, "durability") else {})
+            ),
             "rpc_channel": self.budget.channel,
             "rpc_errors": m.rpc_errors,
             "bad_order_lines": self.tailer.bad_lines if self.tailer is not None else 0,

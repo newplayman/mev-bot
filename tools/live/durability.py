@@ -3,11 +3,19 @@ from __future__ import annotations
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, Optional, Set, Tuple
 
 MODE_STRICT = "strict"
 MODE_DEFERRED_AUX = "deferred_aux"
 DURABILITY_MODES = (MODE_STRICT, MODE_DEFERRED_AUX)
+
+
+AUX_FILENAMES = frozenset({
+    "governor_audit.jsonl",
+    "simulate.jsonl",
+    "runner_orders.jsonl",
+    "runner_events.jsonl",
+})
 
 
 class DurabilityCoordinator:
@@ -30,45 +38,99 @@ class DurabilityCoordinator:
         self.mode = mode
         self.deferred_fsyncs: int = 0
         self.deferred_flush_batches: int = 0
+        self.flush_errors: int = 0
+        self.flush_errors_by_category: Dict[str, int] = {}
+        self.on_error: Optional[Any] = None
         self._pending_paths: Set[Path] = set()
-        self._lock = threading.Lock()
+        self._pending_inodes: Dict[Path, Tuple[int, int]] = {}
+        self._lock = threading.RLock()
+        self._flush_lock = threading.Lock()
 
     def defer_or_fsync(self, fd: int, path: Path | str) -> None:
         """Called immediately after write + flush on an auxiliary log file.
-        In strict mode: calls os.fsync(fd) immediately.
+        In strict mode: calls os.fsync(fd) immediately outside any coordinator lock.
         In deferred_aux mode: registers path to pending set and skips fsync.
         """
-        with self._lock:
-            if self.mode == MODE_STRICT:
-                os.fsync(fd)
-            else:
+        if self.mode == MODE_STRICT:
+            os.fsync(fd)
+        else:
+            resolved = Path(path).resolve()
+            dev_ino = None
+            try:
+                st = os.fstat(fd)
+                dev_ino = (st.st_dev, st.st_ino)
+            except OSError:
+                pass
+            with self._lock:
                 self._pending_paths.add(Path(path).resolve())
+                if dev_ino is not None:
+                    self._pending_inodes[resolved] = dev_ino
                 self.deferred_fsyncs += 1
 
     def flush(self) -> int:
         """Flush all pending deferred fsyncs to physical disk in a single batch.
+        Acts as a barrier: concurrent flush calls wait for any active fsyncs to complete.
         Returns the number of files synced.
         """
-        with self._lock:
-            if not self._pending_paths:
-                return 0
-            paths = list(self._pending_paths)
-            self._pending_paths.clear()
-            self.deferred_flush_batches += 1
+        with self._flush_lock:
+            with self._lock:
+                if not self._pending_paths:
+                    return 0
+                paths = list(self._pending_paths)
+                self._pending_paths.clear()
+                self.deferred_flush_batches += 1
 
-        synced = 0
-        for p in paths:
-            if p.exists():
+            synced = 0
+            failed_paths: Set[Path] = set()
+            for p in paths:
+                cat = p.name
+                if not p.exists():
+                    with self._lock:
+                        self.flush_errors += 1
+                        self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1
+                    failed_paths.add(p)
+                    if self.on_error is not None:
+                        try:
+                            self.on_error("durability_flush_error", FileNotFoundError(f"{p} not found"))
+                        except Exception:
+                            pass
+                    continue
                 try:
                     fd = os.open(str(p), os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0))
                     try:
+                        st = os.fstat(fd)
+                        with self._lock:
+                            expected_ino = self._pending_inodes.get(p)
+                        if expected_ino is not None and (st.st_dev, st.st_ino) != expected_ino:
+                            with self._lock:
+                                self.flush_errors += 1
+                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1
+                            failed_paths.add(p)
+                            if self.on_error is not None:
+                                try:
+                                    self.on_error("durability_flush_error", OSError(f"inode mismatch for {p}"))
+                                except Exception:
+                                    pass
+                            continue
                         os.fsync(fd)
                         synced += 1
                     finally:
                         os.close(fd)
-                except OSError:
-                    pass
-        return synced
+                except OSError as exc:
+                    with self._lock:
+                        self.flush_errors += 1
+                        self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1
+                    failed_paths.add(p)
+                    if self.on_error is not None:
+                        try:
+                            self.on_error("durability_flush_error", exc)
+                        except Exception:
+                            pass
+
+            if failed_paths:
+                with self._lock:
+                    self._pending_paths.update(failed_paths)
+            return synced
 
     @property
     def pending_count(self) -> int:
@@ -77,8 +139,13 @@ class DurabilityCoordinator:
 
     def stats(self) -> Dict[str, Any]:
         with self._lock:
-            return {
+            res: Dict[str, Any] = {
                 "mode": self.mode,
                 "deferred_fsyncs": self.deferred_fsyncs,
                 "deferred_flush_batches": self.deferred_flush_batches,
             }
+            if self.flush_errors > 0:
+                res["flush_errors"] = self.flush_errors
+            if self.flush_errors_by_category:
+                res["flush_errors_by_category"] = dict(self.flush_errors_by_category)
+            return res
