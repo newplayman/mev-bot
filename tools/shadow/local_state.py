@@ -198,6 +198,7 @@ DEFAULT_MULTICALL_MAX_SUBCALLS = 256
 V3_MINT_TOPIC = compute_topic0("Mint(address,address,int24,int24,uint128,uint256,uint256)")
 V3_BURN_TOPIC = compute_topic0("Burn(address,int24,int24,uint128,uint256,uint256)")
 V4_MODIFY_LIQUIDITY_TOPIC = compute_topic0("ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")
+RAMSES_FEE_ADJUSTMENT_TOPIC = compute_topic0("FeeAdjustment(uint24,uint24)")
 
 
 def _eth_call_raw(client: Any, to: str, data: str, block_ref: Any) -> Tuple[Optional[str], Optional[str]]:
@@ -383,6 +384,10 @@ class LocalTickWindow:
     # stays in force. When not None, local quoting of this V3 pool uses it instead of the registry fee.
     onchain_fee_pips: Optional[int] = None
     onchain_fee_attempted: bool = False
+    onchain_fee_required: bool = False
+    fee_last_confirmed_monotonic_ns: Optional[int] = None
+    fee_source: str = "onchain_fee()"
+    last_fee_event_id: Optional[Tuple[int, int]] = None
     revision: int = 0  # bumped by every applied Mint/Burn/ModifyLiquidity (per-window dedup fingerprint)
 
 
@@ -439,6 +444,7 @@ class LocalStateStore:
     def init_v3_window(
         self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
         block_ref: Any = "latest", current_block: Optional[int] = None,
+        read_fee: Optional[bool] = None, fee_required: bool = False,
     ) -> LocalTickWindow:
         """
         tick_spacing: pass None to fetch it on-chain via the pool's own
@@ -452,7 +458,10 @@ class LocalStateStore:
         that construct a known scenario without a live tickSpacing() call.
         """
         if self.bootstrap_mode == "batch":
-            return self._init_v3_window_batch(client, pool_addr, tick_spacing, fee_pips, block_ref, current_block)
+            return self._init_v3_window_batch(
+                client, pool_addr, tick_spacing, fee_pips, block_ref, current_block,
+                read_fee=read_fee, fee_required=fee_required,
+            )
         pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
         if tick_spacing is None:
@@ -812,14 +821,17 @@ class LocalStateStore:
     def _init_v3_window_batch(
         self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
         block_ref: Any, current_block: Optional[int],
+        read_fee: Optional[bool] = None, fee_required: bool = False,
     ) -> LocalTickWindow:
         pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
         pinned_block = _pinned_block_from_ref(block_ref, current_block)
+        do_read_fee = self.read_v3_fee if read_fee is None else bool(read_fee)
 
         def fail(reason: str, ts: int) -> LocalTickWindow:
             win = LocalTickWindow(tick_spacing=ts, fee_pips=fee_pips, initialized=False, init_reason=reason,
-                                   bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block)
+                                   bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block,
+                                   onchain_fee_attempted=do_read_fee, onchain_fee_required=bool(fee_required))
             self.windows[pool_addr] = win
             return win
 
@@ -829,7 +841,7 @@ class LocalStateStore:
             calls1.append((pool_addr, bytes.fromhex(SEL_TICK_SPACING[2:])))
         calls1.append((pool_addr, bytes.fromhex(SEL_SLOT0[2:])))
         calls1.append((pool_addr, bytes.fromhex(SEL_LIQUIDITY[2:])))
-        if self.read_v3_fee:
+        if do_read_fee:
             calls1.append((pool_addr, bytes.fromhex(SEL_FEE[2:])))  # R20-LQ2: last, so existing indices hold
         res1, err1 = self._multicall3(client, calls1, block_ref)
         if res1 is None:
@@ -839,7 +851,7 @@ class LocalStateStore:
         # R20-LQ2: fee() is best-effort. A failed / short / out-of-range answer keeps the registry fee and
         # never fails the window; its failure is counted apart from the slot0/tick sub-call failures.
         onchain_fee: Optional[int] = None
-        if self.read_v3_fee:
+        if do_read_fee:
             fee_ok, fee_rd = res1[len(calls1) - 1]
             fee_raw = _sub_hex(fee_ok, fee_rd)
             if fee_raw is not None and len(fee_raw) >= 2 + 64:
@@ -889,7 +901,10 @@ class LocalStateStore:
             last_refresh_block=current_block, last_refresh_monotonic_ns=time.monotonic_ns(),
             init_reason=init_reason, sqrt_price_x96=sqrt_price_x96, tick=tick, liquidity=liquidity,
             bootstrap_calls=self.bootstrap_calls - start_calls, pinned_block=pinned_block,
-            onchain_fee_pips=onchain_fee, onchain_fee_attempted=self.read_v3_fee,
+            onchain_fee_pips=onchain_fee, onchain_fee_attempted=do_read_fee,
+            onchain_fee_required=bool(fee_required),
+            fee_last_confirmed_monotonic_ns=(time.monotonic_ns() if onchain_fee is not None else None),
+            fee_source="onchain_fee()",
         )
         self.windows[pool_addr] = win
         return win
@@ -1052,14 +1067,15 @@ class LocalStateStore:
 
     # ---- incremental, zero-network updates ----
 
-    def needs_refresh(self, pool_key: str, current_block: Optional[int]) -> bool:
+    def needs_refresh(self, pool_key: str, current_block: Optional[int], refresh_interval_seconds: Optional[float] = None) -> bool:
         win = self.windows.get(canonical_pool_key(pool_key))
         if win is None or not win.initialized:
             return True
         if win.last_refresh_monotonic_ns is None:
             return True
+        interval = self.refresh_interval_seconds if refresh_interval_seconds is None else float(refresh_interval_seconds)
         age_s = (time.monotonic_ns() - win.last_refresh_monotonic_ns) / 1e9
-        return age_s >= self.refresh_interval_seconds * win.refresh_jitter
+        return age_s >= interval * win.refresh_jitter
 
     def apply_v3_mint(
         self, pool_key: str, tick_lower: int, tick_upper: int, amount: int,
@@ -1213,6 +1229,39 @@ class LocalStateStore:
             return {"kind": "v3_burn", "pool": (log.get("address") or "").lower(),
                     "tick_lower": tick_lower, "tick_upper": tick_upper, "amount": amount}
         return None
+
+    @staticmethod
+    def decode_v3_fee_adjustment_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        topics = log.get("topics") or []
+        if not topics:
+            return None
+        t0 = topics[0].lower()
+        if t0 != RAMSES_FEE_ADJUSTMENT_TOPIC.lower():
+            return None
+        data_hex = log.get("data") or ""
+        if data_hex.startswith("0x") or data_hex.startswith("0X"):
+            data_hex = data_hex[2:]
+        if len(data_hex) < 128:
+            return None
+        try:
+            old_fee = int(data_hex[0:64], 16)
+            new_fee = int(data_hex[64:128], 16)
+            blk_raw = log.get("blockNumber")
+            idx_raw = log.get("logIndex")
+            block_number = int(blk_raw, 16) if isinstance(blk_raw, str) else int(blk_raw or 0)
+            log_index = int(idx_raw, 16) if isinstance(idx_raw, str) else int(idx_raw or 0)
+        except (ValueError, TypeError):
+            return None
+        if not (0 < new_fee < PIPS_DENOMINATOR_V3):
+            return None
+        pool = canonical_pool_key(log.get("address") or "")
+        return {
+            "pool": pool,
+            "old_fee": old_fee,
+            "new_fee": new_fee,
+            "block_number": block_number,
+            "log_index": log_index,
+        }
 
     @staticmethod
     def decode_v4_modify_liquidity_log(log: Dict[str, Any]) -> Optional[Dict[str, Any]]:
