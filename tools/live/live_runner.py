@@ -1181,7 +1181,16 @@ class LiveRunner:
         elif read_transport is None:
             read_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         self.budget = BudgetedTransport(read_transport, cfg.max_rpc_calls, channel=channel)
-        self.chain = ChainReader(ls.Reader(self.budget))
+        self._rpc_lock = threading.RLock()
+        reader = ls.Reader(self.budget)
+        orig_reader_call = reader.call
+
+        def _rpc_locked_call(*a: Any, **kw: Any) -> Any:
+            with self._rpc_lock:
+                return orig_reader_call(*a, **kw)
+
+        reader.call = _rpc_locked_call
+        self.chain = ChainReader(reader)
 
         # signer / submitter (not in plain simulate mode)
         if cfg.mode in ("dry_sign", "refuse", "live"):
@@ -1197,7 +1206,6 @@ class LiveRunner:
             self._bg_anchor_refresher = None
         if self._bg_anchor_refresher is not None:
             self._bg_anchor_refresher.start()
-        self._rpc_lock = threading.Lock()
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
@@ -1284,8 +1292,6 @@ class LiveRunner:
 
     def notify_head(self, h: Optional[int] = None) -> None:
         with self._head_cond:
-            if h is not None and h > self._max_head:
-                self._max_head = h
             self._head_cond.notify_all()
 
     def _make_gas_price_cache(self, gas_price_transport: Any) -> GasPriceCache:
@@ -1593,6 +1599,9 @@ class LiveRunner:
 
     def _fault(self, reason: str) -> None:
         self.exit_code = EXIT_FAULT
+        if getattr(self.cfg, "async_post_settlement", "off") != "on":
+            self.request_stop(reason)
+            return
         self._stop = True
         if self.stop_reason is None or self.stop_reason in ("max_orders_reached", "signal", "orders_exhausted", "clean_shutdown"):
             self.stop_reason = reason
@@ -1823,40 +1832,41 @@ class LiveRunner:
             limit_s = self.cfg.max_head_wait_ms / 1000.0
             with self._head_cond:
                 poll_s = self.cfg.head_poll_ms / 1000.0
-                keep = self._calls_needed() - 2
-                while True:
-                    if self.head_provider is not None:
-                        ph = self._provider_head()
-                        if ph is not None and int(self._max_head) >= quote_block:
-                            self.m.head_provider_used += 1
-                            return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
-                    if self._max_head >= quote_block:
+            keep = self._calls_needed() - 2
+            while True:
+                if self.head_provider is not None:
+                    ph = self._provider_head()
+                    if ph is not None and int(self._max_head) >= quote_block:
+                        self.m.head_provider_used += 1
                         return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
-                    waited = self.clock.monotonic() - t0
-                    if limit_s - waited < 1e-6 or self.budget.remaining - 1 < keep:
-                        break
-                    if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                if self._max_head >= quote_block:
+                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                waited = self.clock.monotonic() - t0
+                if (limit_s - waited < 1e-6) or (self.budget.remaining - 1 < keep):
+                    break
+                if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                    self._head_wait_expired = True
+                    break
+                step = min(poll_s, limit_s - waited)
+                if expires_epoch is not None:
+                    rem_exp = expires_epoch - self.clock.utc_epoch()
+                    if rem_exp <= 1e-6:
                         self._head_wait_expired = True
                         break
-                    step = min(poll_s, limit_s - waited)
-                    if expires_epoch is not None:
-                        rem_exp = expires_epoch - self.clock.utc_epoch()
-                        if rem_exp <= 1e-6:
-                            self._head_wait_expired = True
-                            break
-                        step = min(step, rem_exp)
-                    # (removed: isinstance(self.clock, ls.SimClock) test-only branch)
+                    step = min(step, rem_exp)
+                # (removed: isinstance(self.clock, ls.SimClock) test-only branch)
+                with self._head_cond:
                     self._head_cond.wait(timeout=step)
-                    if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
-                        self._head_wait_expired = True
-                        break
-                    try:
-                        head = self._head(need=quote_block)
-                    except ls.RpcError:
-                        self.m.rpc_errors += 1
-                        break
-                    if head >= quote_block:
-                        return head, (self.clock.monotonic() - t0) * 1000.0, True
+                if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
+                    self._head_wait_expired = True
+                    break
+                try:
+                    head = self._head(need=quote_block)
+                except ls.RpcError:
+                    self.m.rpc_errors += 1
+                    break
+                if head >= quote_block:
+                    return head, (self.clock.monotonic() - t0) * 1000.0, True
             return self._max_head, (self.clock.monotonic() - t0) * 1000.0, False
         t0 = self.clock.monotonic()
         limit_s = self.cfg.max_head_wait_ms / 1000.0
@@ -2739,12 +2749,12 @@ class LiveRunner:
                 max_fee: int, observed: float, balance: Optional[int], worst_wei: int, worst_usd: float, eth_usd: float) -> None:
         m, cfg = self.m, self.cfg
         self._await_post_settlement()
-        if self._post_settlement_error is not None or (self.submitter is not None and self.submitter.halted) or self.stopped:
-            if self.submitter is not None and self.submitter.halted:
-                self._journal(oid, "halted", error=self.submitter.halted)
-            self._release_pre(oid)
-            return
         if cfg.async_post_settlement == "on":
+            if self._post_settlement_error is not None or (self.submitter is not None and self.submitter.halted) or self.stopped:
+                if self.submitter is not None and self.submitter.halted:
+                    self._journal(oid, "halted", error=self.submitter.halted)
+                self._release_pre(oid)
+                return
             fresh_bal, bal_ok = self._balance_for_order(oid)
             if not bal_ok:
                 self._release_pre(oid)
@@ -2972,7 +2982,7 @@ class LiveRunner:
                 if left <= 0:
                     reason = f"nonce_check_failed: FastRateLimited (still failing after {NONCE_CHECK_WINDOW_S:g} s)"
                     break
-                self.m.nonce_check_retries += 1
+                self.m.nonce_check_retries = self.m.nonce_check_retries + 1
                 self.clock.sleep(min(NONCE_CHECK_POLL_S, left))
                 continue
             except Exception as exc:  # noqa: BLE001 -- RpcError (transport / budget / malformed), FastRateLimited, a timeout: retried, then fail closed
@@ -3212,6 +3222,8 @@ class LiveRunner:
 
     def finish(self) -> None:
         """The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter."""
+        if hasattr(self, "durability"):
+            self.durability.flush()
         if self._bg_gas_price_cache is not None:
             try:
                 self._bg_gas_price_cache.close()
@@ -3229,8 +3241,6 @@ class LiveRunner:
         except BaseException as exc:  # noqa: BLE001
             self.exit_code = EXIT_FAULT
             self._fault("post_settlement_failed_at_finish")
-        if hasattr(self, "durability"):
-            self.durability.flush()
         if self._balance_cache is not None:
             try:
                 self._balance_cache.close()

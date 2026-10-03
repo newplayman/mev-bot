@@ -959,7 +959,9 @@ class LiveSubmitter:
         """worst_loss_usd is passed through only when the Governor's reserve() knows the keyword."""
         return {"worst_loss_usd": prev.get("worst_loss_usd")} if _accepts_kw(g.reserve, "worst_loss_usd") else {}
 
-    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, calldata_hash: str, live: bool) -> int:
+    def _check_caps_and_charge(self, order_id: str, signed: SignedExecArb, calldata_hash: str, live: bool, order: Any = None) -> int:
+        if order is None:
+            order = getattr(self, "_active_order", None)
         worst = signed.gas_limit * signed.max_fee_per_gas
         if worst <= 0:
             raise SendRefused("worst-case cost must be positive")
@@ -991,12 +993,22 @@ class LiveSubmitter:
                 # keep the caller's earlier target block and worst_loss_usd (reserve() replaces the whole entry;
                 # dropping worst_loss_usd would silently zero this order's in-flight loss in the daily-loss gate);
                 # the gas estimate becomes the exact worst case, never lower than what was already reserved.
+                req_target = getattr(order, "target_block", None) if order is not None else None
+                if req_target is None and isinstance(order, dict):
+                    req_target = order.get("target_block")
+                new_target = req_target if req_target is not None else prev.get("target_block")
+
+                req_loss = getattr(order, "worst_loss_usd", None) if order is not None else None
+                if req_loss is None and isinstance(order, dict):
+                    req_loss = order.get("worst_loss_usd")
+                new_loss = req_loss if req_loss is not None else prev.get("worst_loss_usd")
+
+                kw = {"worst_loss_usd": new_loss} if (_accepts_kw(g.reserve, "worst_loss_usd") and new_loss is not None) else {}
+                new_gas = max(worst, prev_gas)
+                target = new_target
+                prev_loss = prev.get("worst_loss_usd")
+                req_loss = new_loss
                 if self.cfg.dedupe_reserve_fsync == "on" and bool(prev) and _accepts_kw(g.reserve, "persist"):
-                    new_gas = max(worst, prev_gas)
-                    target = prev.get("target_block")
-                    kw = self._reserve_kw(g, prev)
-                    prev_loss = prev.get("worst_loss_usd")
-                    req_loss = kw.get("worst_loss_usd")
                     if prev_gas == new_gas and prev.get("target_block") == target and prev_loss == req_loss:
                         g.reserve(order_id, new_gas, target, persist=False, **kw)
                     else:
@@ -1142,6 +1154,7 @@ class LiveSubmitter:
             if not gov_allowed:
                 raise SendRefused("Governor did not allow this order")
         self._check_kill("before send")
+        self._active_order = order
         self._check_caps_and_charge(order_id, signed, calldata_hash, live)
         if self.on_before_send_raw is not None:  # the probe never changes what is sent: its failure is ignored
             try:

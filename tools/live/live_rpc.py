@@ -72,7 +72,7 @@ class BudgetedTransport:
                 return TransportResult(None, None, BUDGET_EXHAUSTED_ERROR)
             self.calls += 1
             self.by_method[str(payload.get("method"))] += 1
-            return self.inner.post(payload)
+        return self.inner.post(payload)
 
     def close(self) -> None:
         close = getattr(self.inner, "close", None)

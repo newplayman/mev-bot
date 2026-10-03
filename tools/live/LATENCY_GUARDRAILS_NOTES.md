@@ -27,7 +27,7 @@
   - **每小时上限控制 (m5)**：引入 `max_per_hour = 1000` 硬上限（滚动 1 小时窗口），超出上限置 `has_error = True`，热路径自动回退到同步 RPC 查询，并在 metrics 中计数 `head_anchor_fallback_sync += 1`。
   - **非法区块拒绝 (M16)**：`refresh()` 严格校验链上块号必须为正整数（`bn <= 0` 抛 `ValueError`），拒绝无效锚点。
   - **单调递增保证 (M18)**：RPC 读到的块号仅在 `bn > self._max_head` 时更新，防止负载均衡落后节点拉低 `_max_head`。
-  - 线程在 runner `startup()` 时按需启动，在 `finish()` 时安全退出（通过 `_stop` 事件通知，M19）。
+  - 线程在 runner `__init__` 初始化且存在 head_provider 时按需启动，在 `finish()` 时安全退出（通过 `_stop` 事件通知，M19）。
 
 ### 2.2 发送前少写盘 (`--dedupe-reserve-fsync`)
 - **配置参数**：

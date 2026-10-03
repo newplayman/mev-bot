@@ -1125,4 +1125,389 @@ def test_m16_anchor_refresh_rejects_non_positive_block() -> None:
     assert len(anchors) == 0
 
 
+# ===========================================================================
+# 6. Review Round 2 Fixes & Mutation Witnesses
+# ===========================================================================
+
+def test_r2_default_off_implausible_feed_head_does_not_poison_max_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools.live.test_engine import EE, L2_HEAD
+
+    class _Pipe:
+        def __init__(self, head: int) -> None:
+            self.feed_head = head
+
+        def current_feed_head(self) -> int:
+            return self.feed_head
+
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.started("refuse")
+    eng._pipeline = _Pipe(L2_HEAD + 100_000)
+    r = eng.runner
+    r._note_head(L2_HEAD)
+    before = r._max_head
+    assert r._provider_head() is None and r.m.head_provider_rejected == 1
+    head = r._head()
+    eng.on_shutdown_begin()
+    assert r._max_head == before and head == before, f"_max_head {before} -> {r._max_head}; _head() = {head}"
+
+
+def test_r2b_default_off_pipeline_hook_does_not_poison_max_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools.live.test_engine import EE, L2_HEAD
+
+    class _Pipe:
+        def __init__(self, head: int) -> None:
+            self.feed_head = head
+
+        def current_feed_head(self) -> int:
+            return self.feed_head
+
+        def on_new_head(self, n: int, ns: int) -> None:
+            self.feed_head = n
+
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.started("refuse")
+    pipe = _Pipe(L2_HEAD)
+    eng.on_started(pipe, None)
+    r = eng.runner
+    r._note_head(L2_HEAD)
+    pipe.on_new_head(L2_HEAD + 100_000, time.monotonic_ns())
+    got = r._max_head
+    eng.on_shutdown_begin()
+    assert got == L2_HEAD, f"_max_head became {got} without plausibility check"
+
+
+def _create_test_runner(tmp_path: Path, mp: pytest.MonkeyPatch, *, async_mode: str = "off", max_orders: int = 3, **over: Any):
+    env = S.Env(tmp_path, mp=mp)
+    node = S.FakeNode(nonce=0)
+    node.auto_receipt = True
+    send = S.FakeSend(node)
+    over.setdefault("max_rpc_calls", 500)
+    r = env.runner("live", node=node, send=send, stage="window", max_orders=max_orders, nonce_local=True, async_post_settlement=async_mode, **over)
+    r.startup()
+    return env, node, send, r
+
+
+def test_r1_off_mode_halted_submitter_ends_run_with_exit_code_4(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="off", max_orders=1)
+    r.submitter._sub._halt("test_halt")
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    assert len(send.payloads) == 0
+    assert (r.exit_code, r.stop_reason) == (lr.EXIT_FAULT, "submitter_halted")
+    r.finish()
+
+
+def test_r1_off_mode_stop_requested_during_evaluation_still_sends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="off", max_orders=1)
+    node.call_hook = lambda tx, blk: (r.request_stop("shutdown"), None)[1]
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    assert len(send.payloads) == 1
+    r.finish()
+
+
+def test_r1_off_mode_fault_does_not_overwrite_earlier_stop_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="off", max_orders=1)
+    r.request_stop("max_orders_reached")
+    r._fault("x")
+    assert (r.stop_reason, r.exit_code) == ("max_orders_reached", lr.EXIT_FAULT)
+    r.finish()
+
+
+def test_r4_notify_head_returns_fast_during_slow_rpc(tmp_path: Path) -> None:
+    env = S.Env(tmp_path)
+    node = S.FakeNode(block=77_000_000)
+    r = env.runner("refuse", node=node, clock=ls.RealClock(), live_fast_path=True, executor_version="v2",
+                   v2_guard_replaces_gate=True, await_head_mode="event", max_head_wait_ms=1500.0, head_poll_ms=20.0)
+    r._note_head(77_000_000)
+    orig = node.post
+
+    def slow(payload: Dict[str, Any]) -> Any:
+        if payload.get("method") == "eth_blockNumber":
+            threading.Event().wait(0.4)
+        return orig(payload)
+
+    node.post = slow  # type: ignore[assignment]
+    th = threading.Thread(target=lambda: r._await_head(quote_block=77_000_005, head=77_000_000, expires_epoch=None))
+    th.start()
+    time.sleep(0.15)
+    t0 = time.monotonic()
+    r.notify_head(77_000_001)
+    blocked_ms = (time.monotonic() - t0) * 1000.0
+    r.request_stop("test")
+    th.join(5.0)
+    assert blocked_ms < 50.0, f"notify_head blocked {blocked_ms:.1f} ms (> 50ms)"
+
+
+def test_dedupe_reserve_full_field_comparison_non_tautological(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode()
+    send = S.FakeSend(node)
+    r = env.runner("live", node=node, send=send, stage="window", dedupe_reserve_fsync="on", max_orders=2)
+    r.startup()
+    sub = r.submitter._sub
+    g = r.governor
+    oid = "TEST_ORDER_DEDUPE"
+    g.reserve(oid, 500_000, 77_000_010, worst_loss_usd=0.2, persist=True)
+
+    persists = []
+    orig_reserve = g.reserve
+
+    def mock_reserve(order_id: str, gas_wei: int, target_block: Optional[int] = None, worst_loss_usd: Optional[float] = None, persist: bool = True, **kw: Any) -> None:
+        persists.append(persist)
+        return orig_reserve(order_id, gas_wei, target_block, worst_loss_usd=worst_loss_usd, persist=persist, **kw)
+
+    monkeypatch.setattr(g, "reserve", mock_reserve)
+
+    class DummySigned:
+        gas_limit = 50_000
+        max_fee_per_gas = 10
+        tx_hash = "0x" + "11" * 32
+        nonce = 0
+
+    class OrderDifferentTarget:
+        target_block = 77_000_020
+        worst_loss_usd = 0.2
+
+    sub._check_caps_and_charge(oid, DummySigned(), "0x" + "22" * 32, live=True, order=OrderDifferentTarget())
+    assert len(persists) == 1 and persists[0] is True, f"Target block changed but persist was {persists[0]}"
+
+    persists.clear()
+    sub.in_flight = None
+    sub.seen_order_ids.clear()
+    sub.seen_calldata_hashes.clear()
+    sub._write_state()
+
+    class OrderIdentical:
+        target_block = 77_000_020
+        worst_loss_usd = 0.2
+
+    sub._check_caps_and_charge(oid, DummySigned(), "0x" + "33" * 32, live=True, order=OrderIdentical())
+    assert len(persists) == 1 and persists[0] is False, f"All fields identical but persist was {persists[0]}"
+
+
+def test_dedupe_crash_recovery_submitter_layer_identicalness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def simulate_crash_recovery(dedupe_flag: str) -> Dict[str, Any]:
+        p = tmp_path / f"layer_{dedupe_flag}"
+        env = S.Env(p, mp=monkeypatch)
+        node = S.FakeNode(nonce=5)
+        send = S.FakeSend(node)
+        r = env.runner("live", node=node, send=send, stage="window", dedupe_reserve_fsync=dedupe_flag, max_orders=1)
+        r.startup()
+        o = S.make_order(idx=100, plan={"amountIn": 25_000_000})
+        r.process_order(o)
+        sub = r.submitter._sub
+        state_file = Path(sub._state_path)
+        gov_file = r.governor.config.state_file
+        ledger_file = r.ledger.log_path
+
+        sub_data = json.loads(state_file.read_text()) if state_file.exists() else {}
+        gov_data = json.loads(gov_file.read_text()) if gov_file.exists() else {}
+        ledger_data = [json.loads(line) for line in ledger_file.read_text().splitlines()] if ledger_file.exists() else []
+
+        flight = sub_data.get("in_flight") or {}
+        norm_flight = {k: v for k, v in flight.items() if k != "tx_hash"}
+
+        r.finish()
+        return {
+            "n_sent": sub_data.get("n_sent"),
+            "seen": sub_data.get("seen_order_ids"),
+            "flight_norm": norm_flight,
+            "gov_reserved": gov_data.get("daily_gas_wei_reserved"),
+            "gov_used": gov_data.get("daily_gas_wei_used"),
+            "ledger_entries": len(ledger_data),
+        }
+
+    off_view = simulate_crash_recovery("off")
+    on_view = simulate_crash_recovery("on")
+    assert off_view == on_view, f"Recovery views differ: off={off_view}, on={on_view}"
+
+
+# --- Mutation Killers N01, N05, N06, N07, N08, N10, N14, N15 ---
+
+def test_n01_fresh_balance_drop_detected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=2)
+
+    captured_bals = []
+    orig_sub = r.submitter.submit
+
+    def mock_submit(*a: Any, **kw: Any) -> Any:
+        captured_bals.append(kw.get("eoa_balance_wei"))
+        return orig_sub(*a, **kw)
+
+    monkeypatch.setattr(r.submitter, "submit", mock_submit)
+
+    class FakeBalCache:
+        def __init__(self) -> None:
+            self.seq = [2 * 10**18, 2 * 10**18, 2 * 10**18, 3 * 10**18]
+
+        def get_balance(self) -> int:
+            if self.seq:
+                return self.seq.pop(0)
+            return 3 * 10**18
+
+        def update(self, val: int) -> None:
+            pass
+
+        def refresh(self) -> None:
+            pass
+
+        def stats(self) -> Dict[str, Any]:
+            return {}
+
+    r._balance_cache = FakeBalCache()  # type: ignore
+
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+
+    r.submitter._sub.in_flight = None
+    r.submitter._sub._write_state()
+    r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+
+    assert len(captured_bals) == 2
+    assert captured_bals[1] == 3 * 10**18, f"Order 2 did not use fresh balance: {captured_bals[1]}"
+    r.finish()
+
+
+def test_n05_engine_hooks_pipeline_on_new_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools.live.test_engine import EE
+
+    class _Pipe:
+        def __init__(self, head: int) -> None:
+            self.feed_head = head
+
+        def current_feed_head(self) -> int:
+            return self.feed_head
+
+        def on_new_head(self, n: int, ns: int) -> None:
+            self.feed_head = n
+
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.started("refuse")
+    pipe = _Pipe(77_000_000)
+    eng.on_started(pipe, None)
+    notified = []
+    orig_notify = eng.runner.notify_head
+    eng.runner.notify_head = lambda h=None: (notified.append(h), orig_notify(h))[1]  # type: ignore
+    pipe.on_new_head(77_000_003, time.monotonic_ns())
+    eng.on_shutdown_begin()
+    assert 77_000_003 in notified, "pipeline on_new_head hook did not call runner.notify_head"
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_n06_worker_base_exception_faults_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=1)
+
+    def die(oid: str) -> None:
+        raise SystemExit("worker killed")
+
+    r._after_settlement = die  # type: ignore
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    if r._post_settlement_thread is not None:
+        r._post_settlement_thread.join(5.0)
+    assert r.stopped is True, "Worker BaseException did not set runner.stopped"
+    assert r.exit_code == lr.EXIT_FAULT, f"Expected exit_code {lr.EXIT_FAULT}, got {r.exit_code}"
+    assert r.stop_reason == "post_settlement_failed"
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_n07_worker_error_is_latched_and_never_cleared(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=3)
+
+    def die(oid: str) -> None:
+        raise SystemExit("worker died")
+
+    r._after_settlement = die  # type: ignore
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    if r._post_settlement_thread is not None:
+        r._post_settlement_thread.join(5.0)
+
+    with pytest.raises(SystemExit):
+        r.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+
+    with pytest.raises(SystemExit):
+        r.process_order(S.make_order(idx=102, plan={"amountIn": 27_000_000}))
+
+    assert r._post_settlement_error is not None, "Worker error was cleared after first raise"
+
+
+def test_n08_persist_false_keeps_in_memory_created_at_utc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_time = [1_800_000_000.0]
+    monkeypatch.setattr(gov.time, "time", lambda: fake_time[0])
+    sf = tmp_path / "gov_state.json"
+    g = Governor(GovernorConfig(state_file=sf, kill_switch_file=tmp_path / "k"))
+    g.reserve("O1", 100, 10, worst_loss_usd=0.1, persist=True)
+    orig_created = g.state.pending_orders["O1"]["created_at_utc"]
+    assert orig_created == 1_800_000_000.0
+
+    fake_time[0] += 50.0
+    g.reserve("O1", 100, 10, worst_loss_usd=0.1, persist=False)
+    new_created = g.state.pending_orders["O1"]["created_at_utc"]
+    assert new_created == orig_created, f"In-memory created_at_utc was refreshed under persist=False: {new_created} != {orig_created}"
+
+
+def test_n10_budgeted_transport_lock_serializes_post() -> None:
+    from tools.live.live_rpc import BudgetedTransport
+
+    class FakeInner:
+        def post(self, payload: Dict[str, Any]) -> ls.TransportResult:
+            return ls.TransportResult(200, {"id": payload.get("id"), "result": "0x1"}, None)
+
+    bt = BudgetedTransport(FakeInner(), max_calls=10)
+    bt._lock.acquire()
+    executed = threading.Event()
+
+    def call_post() -> None:
+        bt.post({"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber"})
+        executed.set()
+
+    t = threading.Thread(target=call_post)
+    t.start()
+    t.join(0.05)
+    is_blocked = not executed.is_set()
+    bt._lock.release()
+    t.join(1.0)
+    assert is_blocked, "BudgetedTransport.post did not serialize on self._lock!"
+    assert executed.is_set()
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_n14_finish_catches_worker_failure_and_sets_exit_fault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=1)
+
+    def die(oid: str) -> None:
+        raise RuntimeError("background check exploded")
+
+    r._after_settlement = die  # type: ignore
+    r.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    r.finish()
+    assert r.exit_code == lr.EXIT_FAULT, f"Expected exit_code {lr.EXIT_FAULT}, got {r.exit_code}"
+
+
+def test_n15_async_fault_overwrites_clean_stop_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=1)
+    r.request_stop("max_orders_reached")
+    assert r.stop_reason == "max_orders_reached"
+    r._fault("nonce_mismatch_halt")
+    assert r.stop_reason == "nonce_mismatch_halt", f"Expected 'nonce_mismatch_halt', got {r.stop_reason}"
+    r.finish()
+
+
+def test_equiv_behavior_async_post_settlement_on_vs_off_clean(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Equivalent behavior for item 4: both on and off process orders cleanly and match journal outcomes when no error occurs."""
+    env_off, node_off, send_off, r_off = _create_test_runner(tmp_path / "off", monkeypatch, async_mode="off", max_orders=2)
+    r_off.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    r_off.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+    r_off.finish()
+
+    env_on, node_on, send_on, r_on = _create_test_runner(tmp_path / "on", monkeypatch, async_mode="on", max_orders=2)
+    r_on.process_order(S.make_order(idx=100, plan={"amountIn": 25_000_000}))
+    r_on.process_order(S.make_order(idx=101, plan={"amountIn": 26_000_000}))
+    r_on.finish()
+
+    assert len(send_off.payloads) == len(send_on.payloads) == 2
+    assert r_off.exit_code == r_on.exit_code == 0
+    assert r_off.stop_reason == r_on.stop_reason == "max_orders_reached"
+
+
+
+
+
 

@@ -166,6 +166,62 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "RECEIPT_MIN_INTERVAL = 0.0  # M11",
         "the <=10 receipt reads/s floor is removed",
     ),
+    (
+        "LG21",
+        RUN,
+        "            balance = fresh_bal\n",
+        "            pass  # N01\n",
+        "N01: async next order keeps the balance read BEFORE the wait (re-read result dropped)",
+    ),
+    (
+        "LG22",
+        "tools/live/engine.py",
+        "            pipeline.on_new_head = _hooked_on_new_head\n",
+        "            pass  # N05\n",
+        "N05: F1 wiring: the engine does not hook the pipeline's on_new_head -> nobody notifies",
+    ),
+    (
+        "LG23",
+        RUN,
+        '                    self._fault("post_settlement_failed")\n',
+        "                    pass  # N06\n",
+        "N06: m1: a BaseException of the worker does not stop the runner (no _fault in the worker)",
+    ),
+    (
+        "LG24",
+        RUN,
+        "            err = self._post_settlement_error\n            raise err",
+        "            err = self._post_settlement_error\n            self._post_settlement_error = None  # N07\n            raise err",
+        "N07: m1: the latched worker error is cleared when raised (consumed by the first raise)",
+    ),
+    (
+        "LG25",
+        GOV,
+        '        created_at = (previous["created_at_utc"] if (not persist and previous is not None and "created_at_utc" in previous) else time.time())',
+        "        created_at = time.time()  # N08",
+        "N08: m4: persist=False refreshes created_at_utc in memory only (disk keeps the old one)",
+    ),
+    (
+        "LG26",
+        "tools/live/live_rpc.py",
+        '        with getattr(self, "_lock", threading.Lock()):\n            if self.calls >= self.max_calls:',
+        "        with threading.Lock():  # N10 (fresh lock per call = no serialisation)\n            if self.calls >= self.max_calls:",
+        "N10: m2: BudgetedTransport.post no longer serialised",
+    ),
+    (
+        "LG27",
+        RUN,
+        '        except BaseException as exc:  # noqa: BLE001\n            self.exit_code = EXIT_FAULT\n            self._fault("post_settlement_failed_at_finish")\n',
+        "        except BaseException as exc:  # noqa: BLE001\n            pass  # N14\n",
+        "N14: m1: finish() swallows a worker failure again",
+    ),
+    (
+        "LG28",
+        RUN,
+        '        self._stop = True\n        if self.stop_reason is None or self.stop_reason in ("max_orders_reached", "signal", "orders_exhausted", "clean_shutdown"):\n            self.stop_reason = reason\n',
+        "        self.request_stop(reason)  # N15\n",
+        "N15: m3: _fault does not override a clean stop reason (nonce halt after max_orders reports max_orders_reached)",
+    ),
 ]
 
 
