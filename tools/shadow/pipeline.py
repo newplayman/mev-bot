@@ -848,6 +848,7 @@ class PipelineConfig:
     # R20-V2INT: executor contract version ("v1" | "v2")
     executor_version: str = "v1"
     algebra_pools: Optional[Container[str]] = None
+    late_log_invalidation: str = "off"
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -1708,6 +1709,8 @@ class SignalPipeline:
                 self.algebra_pools = load_algebra_pools()
         else:
             self.algebra_pools = config.algebra_pools
+        from tools.shadow.late_log import LateLogTracker
+        self.late_log_tracker = LateLogTracker(enabled=(config.late_log_invalidation == "on"))
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) with --local-prescreen off never touches this, so its
@@ -3291,6 +3294,14 @@ class SignalPipeline:
 
     def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:
         self._last_log_activity_wall_utc = time.time()
+        if self.late_log_tracker.enabled:
+            from tools.shadow.late_log import extract_log_pool_key
+            _log_pk = extract_log_pool_key(log)
+            _log_blk = _hex_to_int(log.get("blockNumber")) or 0
+            _log_idx = _hex_to_int(log.get("logIndex"))
+            self.late_log_tracker.on_log(
+                _log_pk, _log_blk, _log_idx if _log_idx is not None else -1, received_mono_ns=received_monotonic_ns
+            )
         self.pump_bootstrap_results()  # R20-LPAUDIT (no-op unless audit mode)
         if self._try_apply_liquidity_event(log):
             self._maybe_write_stats_snapshot()
@@ -5934,6 +5945,15 @@ class SignalPipeline:
         )
         if record_extra and record_extra.get("local2_partial_grid_interior"):
             order.local2_partial_grid_interior = True
+        if self.late_log_tracker.enabled:
+            from tools.shadow.late_log import order_id_for, pool_key_for_leg
+            cheap_pk = pool_key_for_leg(order.pool_cheap, meta_cheap)
+            expensive_pk = pool_key_for_leg(order.pool_expensive, meta_expensive)
+            _oid = order_id_for(json.loads(order.to_json_line()))
+            _q_blk = order.quote_block_number_used or signal.block_number
+            self.late_log_tracker.register_order(
+                _oid, _q_blk, order.signal_log_index, {cheap_pk, expensive_pk}, created_mono_ns=time.monotonic_ns()
+            )
         if self.on_order is not None:
             order_built_ns = time.monotonic_ns()
             timing = {

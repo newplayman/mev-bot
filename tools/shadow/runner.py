@@ -159,6 +159,24 @@ def compute_subscription_topics(quote_mode: str, local_prescreen: str):
     return (SUBSCRIBE_TOPICS_V2V3 + extra_v2v3, SUBSCRIBE_TOPICS_V4 + extra_v4, len(extra_v2v3) + len(extra_v4))
 
 
+def configure_feed_subscriptions(
+    ws_v4_subscription: str,
+    v4_pool_ids: Sequence[str],
+    quote_mode: str,
+    local_prescreen: str,
+    max_topics_per_filter: int = 10,
+) -> Tuple[Optional[str], List[str], List[Dict[str, Any]], int]:
+    """R20-FEEDORDER: builds feed subscription parameters based on ws_v4_subscription mode."""
+    topics_v2v3, topics_v4, extra_count = compute_subscription_topics(quote_mode, local_prescreen)
+    if ws_v4_subscription == "unified":
+        topics_unified = list(dict.fromkeys(list(topics_v2v3) + list(topics_v4)))
+        return V4_POOL_MANAGER_ADDRESS, topics_unified, [], 0
+    v4_filters = build_v4_poolid_filters(
+        v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=max_topics_per_filter,
+    )
+    return None, topics_v2v3, v4_filters, extra_count
+
+
 class _Explicit(argparse.Action):
     """Stores the value AND remembers the flag was given (works with abbreviations, no sys.argv probing)."""
 
@@ -510,6 +528,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--record-feed-max-mb", type=float, default=2048.0,
                     help="R20-FEEDOBS: maximum MB written by --record-feed-frames before recording "
                          "stops. Default 2048 MB.")
+    p.add_argument("--ws-v4-subscription", choices=["split", "unified"], default="split",
+                   help="R20-FEEDORDER: split (default): separate V2/V3 and V4 subscriptions; unified: single combined logs subscription.")
+    p.add_argument("--late-log-invalidation", choices=["off", "on"], default="off",
+                   help="R20-FEEDORDER: off (default): disable late log invalidation; on: invalidate pending orders when an earlier log arrives for a leg.")
     add_governor_cli_arguments(p)
     return p
 
@@ -780,6 +802,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         stats_snapshot_interval_seconds=args.stats_snapshot_interval_seconds,
         tax_cache_missing_or_empty=tax_cache_missing_or_empty,
         executor_version=args.executor_version,
+        late_log_invalidation=getattr(args, "late_log_invalidation", "off"),
     )
 
     writer = AtomicRotatingJsonlWriter(args.out)
@@ -855,19 +878,20 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # logs_skipped_unknown_pool client-side (R19-RU field evidence: 40% of a
     # 90s Ohio capture's ws_log_push volume was exactly that waste).
     # R20-LPAUDIT: enable Mint/Burn/ModifyLiquidity extra topics if quote_mode != rpc OR local_prescreen == audit
-    topics_v2v3, topics_v4, extra_subscriptions_count = compute_subscription_topics(
-        args.quote_mode, args.local_prescreen,
-    )
-    v4_filters = build_v4_poolid_filters(
-        v4_pool_ids, V4_POOL_MANAGER_ADDRESS, topics_v4, max_topics_per_filter=args.max_topics_per_filter,
+    feed_v4_manager, feed_topics, v4_filters, extra_subscriptions_count = configure_feed_subscriptions(
+        getattr(args, "ws_v4_subscription", "split"),
+        v4_pool_ids,
+        args.quote_mode,
+        args.local_prescreen,
+        args.max_topics_per_filter,
     )
     print(f"[*] v4_pool_ids={len(v4_pool_ids)} v4_subscription_filters={len(v4_filters)} "
           f"(max_topics_per_filter={args.max_topics_per_filter} -- Chainstack's real per-filter topics-list "
           f"limit is unpublished/unknown, this is a configurable safety margin)")
     feed = WsFeedRunner(
         ws_url=provider_config.ws_url, http_client=http_client, watch_addresses=addrs,
-        v4_pool_manager_address=None,
-        topics=topics_v2v3, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
+        v4_pool_manager_address=feed_v4_manager,
+        topics=feed_topics, on_log=on_log, on_new_head=on_new_head if wire_newheads_on_chainstack else None,
         ru_meter=pipeline.ru_meter, extra_filters=v4_filters,
         pipeline=pipeline,
     )
@@ -1181,6 +1205,13 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                     run_summary["seq_feed_decode"] = _seq_feed_decode_summary(seq_client)
                 if feed_frame_recorder is not None and "feed_recording" not in run_summary:
                     run_summary["feed_recording"] = feed_frame_recorder.stats()
+                if getattr(args, "ws_v4_subscription", "split") != "split":
+                    run_summary["ws_v4_subscription"] = args.ws_v4_subscription
+                    run_summary["logs_skipped_unknown_pool"] = pipeline.stats.logs_skipped_unknown_pool
+                if getattr(args, "late_log_invalidation", "off") != "off":
+                    run_summary["late_log_invalidation"] = args.late_log_invalidation
+                    if hasattr(pipeline, "late_log_tracker"):
+                        run_summary["late_log_seen_same_block"] = pipeline.late_log_tracker.late_log_seen_same_block
                 if hooks is not None and hooks.extra_summary is not None:
                     try:
                         run_summary["engine"] = hooks.extra_summary()

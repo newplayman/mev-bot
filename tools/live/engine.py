@@ -136,6 +136,9 @@ class Engine:
 
         self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
                                  fast_transport=fast_transport, balance_transport=balance_transport)
+        from tools.shadow.late_log import LateLogTracker
+        self.late_log_tracker = LateLogTracker(enabled=(getattr(args, "late_log_invalidation", "off") == "on"))
+        self.runner.set_late_log_tracker(self.late_log_tracker)
         self._trace: Optional[Any] = None
         if getattr(args, "latency_trace", "off") == "on":
             from tools.live import latency_trace
@@ -176,6 +179,8 @@ class Engine:
     def on_started(self, pipeline: Any, loop: Any) -> None:
         self._pipeline = pipeline
         self._loop = loop
+        if hasattr(pipeline, "late_log_tracker") and pipeline.late_log_tracker is not None:
+            pipeline.late_log_tracker = self.late_log_tracker
         self.start_executor()
 
     def start_executor(self) -> None:
@@ -357,6 +362,16 @@ class Engine:
             engine_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
             engine_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
             engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
+        if getattr(self.args, "late_log_invalidation", "off") == "on":
+            inv_count = self.late_log_tracker.late_log_invalidated if hasattr(self, "late_log_tracker") else 0
+            same_blk_count = self.late_log_tracker.late_log_seen_same_block if hasattr(self, "late_log_tracker") else 0
+            engine_dict["late_log_invalidated"] = inv_count
+            engine_dict["late_log_seen_same_block"] = same_blk_count
+            s["late_log_invalidated"] = inv_count
+            s["late_log_seen_same_block"] = same_blk_count
+        if getattr(self.args, "ws_v4_subscription", "split") != "split":
+            engine_dict["ws_v4_subscription"] = self.args.ws_v4_subscription
+            s["ws_v4_subscription"] = self.args.ws_v4_subscription
         s["engine"] = engine_dict
         if self._gil_switch_interval_s is not None:
             s["engine"]["gil_switch_interval_s"] = self._gil_switch_interval_s

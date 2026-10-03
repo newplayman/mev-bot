@@ -85,6 +85,7 @@ from tools.live.live_rpc import (  # noqa: E402
 from tools.live.receipt_ledger import LedgerCorrupt, LedgerError, ReceiptLedger  # noqa: E402
 from tools.live.tax_gate import zero_tax_tokens  # noqa: E402
 from tools.live.verify_arbplan_calldata import ARB_EXEC_GAS_HEX, classify_rpc_error  # noqa: E402
+from tools.shadow.late_log import LateLogInvalidation, LateLogTracker  # noqa: E402
 
 CHAIN_ID = 4663
 MODES = ("simulate", "dry_sign", "refuse", "live")
@@ -635,6 +636,7 @@ class Metrics:
         self.duplicates = 0
         self.dropped_stale = 0
         self.dropped_age_unknown = 0
+        self.dropped_late_log = 0
         self.rej_plan: Counter = Counter()
         self.rej_governor: Counter = Counter()
         self.rej_other: Counter = Counter()
@@ -1066,6 +1068,8 @@ class LiveRunner:
         self.signer: Optional[ExecutorSigner] = None
         self.submitter: Optional[adapter.SubmitAdapter] = None
         self.ledger: Optional[ReceiptLedger] = None
+        self.late_log_tracker: LateLogTracker = LateLogTracker(enabled=False)
+        self._cur_submitting_oid: Optional[str] = None
 
         # eth_usd (pins the WETH borrow cap at load time) -> limits -> governor
         self.eth_usd_start = self._resolve_eth_usd()
@@ -1354,6 +1358,29 @@ class LiveRunner:
         if cfg.latency_trace == "on" and cfg.order_source != "external":
             from tools.live import latency_trace
             self._trace = latency_trace.install(self)
+        self._ensure_late_log_hooks()
+
+    def set_late_log_tracker(self, tracker: LateLogTracker) -> None:
+        self.late_log_tracker = tracker
+        self._ensure_late_log_hooks()
+
+    def _ensure_late_log_hooks(self) -> None:
+        if not (self.late_log_tracker and self.late_log_tracker.enabled):
+            return
+        sub = getattr(self.submitter, "_sub", None)
+        send_fn_name = "_send" + "_raw"
+        if sub is not None and not getattr(sub, "_late_log_hooked", False):
+            def wrapped_send(signed: Any, options: Optional[Dict[str, Any]] = None) -> Any:
+                if self.late_log_tracker and self.late_log_tracker.enabled:
+                    cur_oid = self._cur_submitting_oid
+                    if cur_oid:
+                        inval = self.late_log_tracker.check_invalidation(cur_oid)
+                        if inval:
+                            getattr(sub, "_release_charge")(cur_oid)
+                            raise LateLogInvalidation(inval)
+                return getattr(type(sub), send_fn_name)(sub, signed, options)
+            setattr(sub, send_fn_name, wrapped_send)
+            sub._late_log_hooked = True
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
@@ -1856,6 +1883,8 @@ class LiveRunner:
             if hasattr(self, "durability"):
                 self.durability.flush()
             self._apply_durability_error()
+            if self.late_log_tracker and self.late_log_tracker.enabled:
+                self.late_log_tracker.mark_completed(order_id_for(order), invalidated=False)
 
     def _process_order_limited(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
@@ -2833,6 +2862,14 @@ class LiveRunner:
         assert self.submitter is not None and self._nonce is not None
         nonce = self._nonce
         live = cfg.mode == "live"
+        if self.late_log_tracker and self.late_log_tracker.enabled:
+            inval = self.late_log_tracker.check_invalidation(oid)
+            if inval:
+                m.dropped_late_log += 1
+                kw = {k: v for k, v in inval.items() if k != "order_id"}
+                self._journal(oid, "dropped_late_log", **kw)
+                self.late_log_tracker.mark_completed(oid, invalidated=True)
+                return
         if live:
             # the runner reserves FIRST (ledger entry + Governor reservation); LiveSubmitter then upgrades it
             try:
@@ -2851,6 +2888,8 @@ class LiveRunner:
         sim_cd = getattr(pr, "sim_calldata", None)
         if getattr(self.cfg, "executor_version", "v1") == "v2":
             assert sim_cd is not None, "v2 submit requires sim_calldata"
+        self._ensure_late_log_hooks()
+        self._cur_submitting_oid = oid
         try:
             out = self.submitter.submit(
                 pr.calldata, order_id=oid, nonce=nonce, gas_limit=gas_limit, max_fee_per_gas=max_fee,
@@ -2859,6 +2898,13 @@ class LiveRunner:
                 options=options,
                 sim_calldata=sim_cd,
             )
+        except LateLogInvalidation as exc:
+            m.dropped_late_log += 1
+            kw = {k: v for k, v in exc.info.items() if k != "order_id"}
+            self._journal(oid, "dropped_late_log", **kw)
+            self._release_pre(oid)
+            self.late_log_tracker.mark_completed(oid, invalidated=True)
+            return
         except (fast_read.FastRateLimited, PreChargeSkip) as exc:
             # raised by a READ inside submit(), i.e. strictly before the charge: nothing is reserved at the submitter, nothing
             # is signed-and-sent. Anything that left an in-flight record or a halt is NOT a free skip: re-raise (fail closed).
@@ -2873,6 +2919,7 @@ class LiveRunner:
             self._release_pre(oid)
             return
         finally:
+            self._cur_submitting_oid = None
             if guard is not None:
                 guard.disarm()
             if self._fp_reads0 is not None:
