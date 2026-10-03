@@ -1202,6 +1202,7 @@ class PipelineStats:
     # available yet, or the eth_gasPrice call itself failed).
     market_refs_refreshed: int = 0
     market_refs_refresh_failed: int = 0
+    market_refs_nonpositive_gas_price: int = 0
     # R19-RU: a signal detected while EITHER config.eth_price_usd or
     # config.base_fee_wei was still None (the startup/reconnect warm-up
     # window, before the first successful market-refs refresh -- see
@@ -1267,7 +1268,6 @@ class PipelineStats:
     eager_bootstrap_pools_total: int = 0
     eager_bootstrap_pools_completed: int = 0
     local2_partial_grid_interior_trusted: int = 0
-    bootstrap_skipped_unsupported_v3_variant: int = 0
 
 
 class BlockLocalTimeTable:
@@ -2273,6 +2273,7 @@ class SignalPipeline:
             stats_dict.pop("quotes_below_min_net_profit", None)
         if self.on_order is None:
             stats_dict.pop("on_order_errors", None)
+        stats_dict.pop("market_refs_nonpositive_gas_price", None)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
@@ -2598,13 +2599,25 @@ class SignalPipeline:
             self._last_market_refs_refresh_monotonic = now
         elif self._last_market_refs_refresh_monotonic is None:
             self._last_market_refs_refresh_monotonic = time.monotonic()
-        backoff = getattr(self, "_market_refs_backoff_s", 2.0)
-        self._market_refs_next_interval_s = backoff
-        self._market_refs_backoff_s = min(float(self.config.market_refs_refresh_interval_seconds), backoff * 2.0)
+        if self.config.quote_mode == "local2" or self.config.local_prescreen in ("audit", "on"):
+            backoff = getattr(self, "_market_refs_backoff_s", 2.0)
+            self._market_refs_next_interval_s = backoff
+            self._market_refs_backoff_s = min(float(self.config.market_refs_refresh_interval_seconds), backoff * 2.0)
+        else:
+            self._market_refs_next_interval_s = None
 
     def _apply_gas_price_response(self, res: Dict[str, Any], now: Optional[float] = None) -> None:
-        if res.get("ok") and res.get("result"):
-            base_fee_wei = int(res["result"], 16) if isinstance(res["result"], str) else int(res["result"])
+        raw_result = res.get("result") if res.get("ok") else None
+        if raw_result is not None and raw_result != "":
+            try:
+                base_fee_wei = int(raw_result, 16) if isinstance(raw_result, str) else int(raw_result)
+            except (ValueError, TypeError):
+                self._on_market_refs_refresh_failed(now)
+                return
+            if base_fee_wei <= 0:
+                self.stats.market_refs_nonpositive_gas_price += 1
+                self._on_market_refs_refresh_failed(now)
+                return
             self.config.base_fee_wei = base_fee_wei
             self.last_market_refs["base_fee_wei"] = base_fee_wei
             self.last_market_refs["base_fee_source"] = "eth_gasPrice"

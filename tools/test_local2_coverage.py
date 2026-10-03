@@ -15,6 +15,7 @@ import random
 import tempfile
 import time
 import tomllib
+from dataclasses import fields
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict
@@ -37,7 +38,12 @@ from tools.shadow.local_state import LocalTickWindow, canonical_pool_key
 from tools.shadow.pipeline import FeeResolution, PipelineConfig, SignalPipeline, fee_bps_for
 from tools.shadow.quote import QuoteResult
 from tools.shadow.runner import SessionHooks, build_parser, run_session
-from tools.shadow.unsupported_variants import DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH, load_unsupported_v3_variants
+from tools.shadow.shadow_order import ShadowOrder
+from tools.shadow.unsupported_variants import (
+    DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH,
+    UnsupportedV3Variants,
+    load_unsupported_v3_variants,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -364,6 +370,66 @@ def test_KILLER_A7_grid_net_usd_is_populated_and_includes_tax():
     assert r.grid_net_usd[(r.best_dir, r.best_size)] == pytest.approx(r.best_net_usd, rel=1e-12)
 
 
+def _real_order(want_partial: bool):
+    rng = random.Random(2)
+    for _ in range(600):
+        win, s2, s3, m2, m3, ch = _build_case(rng, rng.choice([20, 50, 100, 300, 1000]))
+        r = _estimate(win, s2, s3, m2, m3, ch)
+        if not (r.ok and r.best_net_usd and r.best_net_usd > 0):
+            continue
+        if want_partial and not (r.partial_grid_reason is not None and is_partial_grid_interior(r)):
+            continue
+        if not want_partial and r.partial_grid_reason is not None:
+            continue
+        cfg = PipelineConfig(
+            quote_mode="local2",
+            eth_price_usd=3000.0,
+            base_fee_wei=int(0.1e9),
+            median_gas_used=300000,
+            v2_fee_table=_FEE_TABLE,
+            min_net_profit_usd=-1e18,
+            local2_microbatch=False,
+        )
+        pipe = SignalPipeline(watchlist={_P2: m2, _P3: m3}, client=MagicMock(), writer=MagicMock(), config=cfg)
+        try:
+            pipe.local_state_store.windows[_P3] = win
+            pipe.store.states[_P2], pipe.store.states[_P3] = s2, s3
+            sig = SimpleNamespace(
+                pair=(WETH_ADDR, USDG_ADDR),
+                pool_cheap=(_P3 if ch else _P2),
+                pool_expensive=(_P2 if ch else _P3),
+                block_number=1,
+                gap_bps=10,
+                hurdle_bps=1,
+                excess_bps=9,
+                warmup=False,
+            )
+            mc, me = (m3, m2) if ch else (m2, m3)
+            o = pipe._execute_local2_estimate_and_order(
+                sig, mc, me, {"blockHash": "0x" + "ab" * 32, "logIndex": "0x1"}, None, 0.0, {}
+            )
+            return o, pipe.stats.local2_partial_grid_interior_trusted
+        finally:
+            pipe.close()
+    raise AssertionError("no suitable synthetic market found")
+
+
+def test_FIX_Aobs_interior_orders_are_flagged_full_grid_orders_keep_their_wire_shape():
+    """Kills N11 (order JSON flag removed) and N12 (order property removed):
+    Verifies that real finalize path flags interior orders and leaves full grid orders untouched."""
+    o, n = _real_order(True)
+    assert o is not None and n == 1
+    assert getattr(o, "local2_partial_grid_interior", False) is True
+    assert json.loads(o.to_json_line()).get("local2_partial_grid_interior") is True
+
+    o2, n2 = _real_order(False)
+    assert o2 is not None and n2 == 0
+    assert getattr(o2, "local2_partial_grid_interior", False) is False
+    assert "local2_partial_grid_interior" not in json.loads(o2.to_json_line())
+
+    assert "local2_partial_grid_interior" not in {f.name for f in fields(ShadowOrder)}
+
+
 # ---------------------------------------------------------------------------
 # Task B: V2 Fee Table Additions
 # ---------------------------------------------------------------------------
@@ -547,6 +613,37 @@ def test_KILLER_A5_runner_defaults_policy_and_bootstrap_rps():
     assert r["bootstrap_max_rps"] == 7.5
 
 
+def test_FIX_C2_is_unsupported_exists_and_v2_guard_branch_is_live(tmp_path: Path):
+    """Kills N8: UnsupportedV3Variants.is_unsupported exists and V2 guard branch in pipeline is live."""
+    from tools.shadow.test_local2 import POOL_A, POOL_B, _sync_log
+    from tools.test_shadow_local2_r2 import _make_v3_setup, _mk_pipe
+
+    assert UnsupportedV3Variants(pools=frozenset({"0x" + "ab" * 20})).is_unsupported("0x" + "AB" * 20)
+    orig = lq.local_prescreen_estimate
+    lq.local_prescreen_estimate = lambda **kw: orig(**{**kw, "unsupported_v3_variants": None})
+    out = {}
+    try:
+        for label, listed in (("ctl", None), ("lst", lambda b: [b])):
+            sub_dir = tmp_path / label
+            sub_dir.mkdir()
+            over: Dict[str, Any] = {"executor_version": "v2"}
+            if listed:
+                over["unsupported_v3_variants"] = UnsupportedV3Variants(pools=frozenset(p.lower() for p in listed(POOL_B)))
+            pipe = _mk_pipe(sub_dir, **over)
+            try:
+                _make_v3_setup(pipe)
+                orders = pipe.handle_log(_sync_log(POOL_A, 100, 10 * 10 ** 18, 25_000 * 10 ** 6, "0x1", 1), 1)
+                assert len(orders) == 1
+                out[label] = (orders[0].guard_status, orders[0].arb_executor_v2_calldata)
+            finally:
+                pipe.close()
+    finally:
+        lq.local_prescreen_estimate = orig
+
+    assert "ALGEBRA_POOL" not in out["ctl"][0]
+    assert out["lst"][0].startswith("ALGEBRA_POOL:") and out["lst"][1] == ""
+
+
 def test_eager_bootstrap_hot_score_prioritization():
     """When pools have signals, the eager bootstrap queue pops the pool with higher hot score first."""
     p1 = "0x1111111111111111111111111111111111111111"
@@ -672,3 +769,73 @@ def test_missing_base_fee_fails_closed_no_default_estimate():
     res = _estimate(win, s2, s3, m2, m3, ch, base_fee_wei=None)
     assert res.ok is False
     assert res.reason == "MISSING_BASE_FEE"
+
+
+def test_FIX_MBF2_backoff_schedule_cap_reset_and_fail_closed_sync_path():
+    """Kills N3 (backoff has no 60s cap) and N7 (writes default base fee on failure):
+    Verifies exponential backoff sequence [2, 4, 8, 16, 32, 60], 60s cap, fail closed, and reset on success."""
+    cfg = PipelineConfig(quote_mode="local2", base_fee_wei=None, eth_price_usd=3000.0)
+    client = MagicMock()
+    pipe = SignalPipeline(watchlist={}, client=client, writer=MagicMock(), config=cfg)
+    try:
+        client.call_raw.return_value = {"ok": False, "error": "persistent failure"}
+        t, fired = 1000.0, []
+        for step in range(0, 400):
+            before = client.call_raw.call_count
+            pipe._maybe_refresh_market_refs(now_monotonic=t + step)
+            if client.call_raw.call_count > before:
+                fired.append(step)
+            assert pipe.config.base_fee_wei is None
+        gaps = [b - a for a, b in zip(fired, fired[1:])]
+        assert gaps[:6] == [2, 4, 8, 16, 32, 60] and set(gaps[5:]) == {60}, gaps
+        assert len(fired) <= 12
+
+        # Success resets backoff and interval
+        client.call_raw.return_value = {"ok": True, "result": hex(10 ** 8)}
+        pipe._maybe_refresh_market_refs(now_monotonic=t + fired[-1] + 61)
+        assert pipe.config.base_fee_wei == 10 ** 8 and pipe._market_refs_next_interval_s is None and pipe._market_refs_backoff_s == 2.0
+        n = client.call_raw.call_count
+        pipe._maybe_refresh_market_refs(now_monotonic=t + fired[-1] + 61 + 30)
+        assert client.call_raw.call_count == n
+    finally:
+        pipe.close()
+
+
+def test_market_refs_rpc_mode_failure_keeps_baseline_interval():
+    """R1: Under default rpc mode, failure does NOT use short backoff, keeping baseline 60s retry cadence."""
+    cfg = PipelineConfig(quote_mode="rpc", market_refs_refresh_interval_seconds=60.0)
+    client = MagicMock()
+    client.call_raw.return_value = {"ok": False, "error": "rate limit"}
+    pipe = SignalPipeline(watchlist={}, client=client, writer=MagicMock(), config=cfg)
+    try:
+        t0 = pipe._last_market_refs_refresh_monotonic + 60.0
+        pipe._maybe_refresh_market_refs(now_monotonic=t0)
+        assert client.call_raw.call_count == 1
+        assert pipe.stats.market_refs_refresh_failed == 1
+        assert pipe._market_refs_next_interval_s is None
+        # Attempt at t0 + 2.5s should NOT fire under rpc mode
+        pipe._maybe_refresh_market_refs(now_monotonic=t0 + 2.5)
+        assert client.call_raw.call_count == 1
+        # Attempt at t0 + 60.1s should fire
+        pipe._maybe_refresh_market_refs(now_monotonic=t0 + 60.1)
+        assert client.call_raw.call_count == 2
+    finally:
+        pipe.close()
+
+
+def test_market_refs_zero_or_negative_gas_price_fails_closed():
+    """R2: When eth_gasPrice returns 0x0 or <= 0, treat as failure: do not write base_fee_wei,
+    increment market_refs_nonpositive_gas_price, and enter backoff."""
+    for bad_res in ("0x0", "0x00", 0, -1):
+        cfg = PipelineConfig(quote_mode="local2", base_fee_wei=None)
+        client = MagicMock()
+        client.call_raw.return_value = {"ok": True, "result": bad_res}
+        pipe = SignalPipeline(watchlist={}, client=client, writer=MagicMock(), config=cfg)
+        try:
+            pipe._maybe_refresh_market_refs(now_monotonic=1000.0)
+            assert pipe.config.base_fee_wei is None
+            assert pipe.stats.market_refs_nonpositive_gas_price == 1
+            assert pipe.stats.market_refs_refresh_failed == 1
+            assert pipe._market_refs_next_interval_s == 2.0
+        finally:
+            pipe.close()
