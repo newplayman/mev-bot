@@ -690,12 +690,21 @@ def load_algebra_pools(
 
 
 def build_guards_for_plan(
-    plan: ArbPlan, observed: Any, algebra_pools: Optional[Container[str]] = None
+    plan: ArbPlan,
+    observed: Any,
+    algebra_pools: Optional[Container[str]] = None,
+    *,
+    guard_band_mode: str = "exact",
+    adverse_frac: float = 0.5,
+    favorable_bps: float = 500.0,
+    excess_bps: Optional[float] = None,
 ) -> Optional[List[PoolGuard]]:
     """Builds pool state guards for ArbExecutorV2.executeArbGuarded.
-    - V2: two guards (reserve0, reserve1, lo=hi=observed)
-    - V3: sqrtPriceX96 guard (lo=hi=observed)
-    - V4: sqrtPriceX96 guard (target=POOL_MANAGER, poolId=keccak256(leg), lo=hi=observed)
+    - V2: two guards (reserve0, reserve1)
+    - V3: sqrtPriceX96 guard
+    - V4: sqrtPriceX96 guard (target=POOL_MANAGER, poolId=keccak256(leg))
+    When guard_band_mode == 'exact' (default) or excess_bps is invalid/missing/<=0, lo=hi=observed.
+    When guard_band_mode == 'profit_band' with valid excess_bps, builds range band guards.
     Returns None if any pool is an Algebra pool or if observed state is missing.
     Raises ArbPlanError if total guard count > 4.
     """
@@ -736,12 +745,26 @@ def build_guards_for_plan(
                 if getattr(v, "pool", None):
                     obs_map[str(getattr(v, "pool")).lower()] = d
 
+    use_band = False
+    if guard_band_mode == "profit_band":
+        from tools.live.range_guard import is_valid_excess_bps
+        if is_valid_excess_bps(excess_bps):
+            use_band = True
+
     guards: List[PoolGuard] = []
 
-    for leg in (plan.leg_a, plan.leg_b):
+    for leg_idx, leg in enumerate((plan.leg_a, plan.leg_b)):
         v_kind, target, pid_bytes = _extract_leg_target_info(leg)
         if v_kind == "unknown":
             return None
+
+        if use_band:
+            from tools.live.range_guard import (
+                resolve_plan_leg_direction,
+                compute_v3_v4_bounds,
+                compute_v2_reserves_box,
+            )
+            _, zero_for_one, fee_bps_v2 = resolve_plan_leg_direction(plan, leg_idx)
 
         if v_kind == "v2":
             obs = obs_map.get(target.lower())
@@ -751,11 +774,19 @@ def build_guards_for_plan(
             r1 = obs.get("reserve1")
             if r0 is None or r1 is None:
                 return None
+            if use_band and fee_bps_v2 is not None:
+                (r0_lo, r0_hi), (r1_lo, r1_hi) = compute_v2_reserves_box(
+                    int(r0), int(r1), zero_for_one, plan.amount_in, fee_bps_v2,
+                    float(excess_bps), adverse_frac, favorable_bps,
+                )
+            else:
+                r0_lo, r0_hi = int(r0), int(r0)
+                r1_lo, r1_hi = int(r1), int(r1)
             guards.append(
-                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=int(r0), hi=int(r0), which=0)
+                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=r0_lo, hi=r0_hi, which=0)
             )
             guards.append(
-                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=int(r1), hi=int(r1), which=1)
+                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=r1_lo, hi=r1_hi, which=1)
             )
         elif v_kind == "v3":
             if target.lower() in algebra_set:
@@ -766,8 +797,14 @@ def build_guards_for_plan(
             val = obs.get("value") if obs.get("value") is not None else obs.get("sqrt_price_x96")
             if val is None:
                 return None
+            if use_band:
+                lo, hi = compute_v3_v4_bounds(
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps
+                )
+            else:
+                lo, hi = int(val), int(val)
             guards.append(
-                PoolGuard(kind=2, target=target, pool_id=b"\x00" * 32, lo=int(val), hi=int(val), which=0)
+                PoolGuard(kind=2, target=target, pool_id=b"\x00" * 32, lo=lo, hi=hi, which=0)
             )
         elif v_kind == "v4":
             pid_hex = "0x" + pid_bytes.hex().lower()
@@ -777,8 +814,14 @@ def build_guards_for_plan(
             val = obs.get("value") if obs.get("value") is not None else obs.get("sqrt_price_x96")
             if val is None:
                 return None
+            if use_band:
+                lo, hi = compute_v3_v4_bounds(
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps
+                )
+            else:
+                lo, hi = int(val), int(val)
             guards.append(
-                PoolGuard(kind=3, target=POOL_MANAGER, pool_id=pid_hex, lo=int(val), hi=int(val), which=0)
+                PoolGuard(kind=3, target=POOL_MANAGER, pool_id=pid_hex, lo=lo, hi=hi, which=0)
             )
 
     if len(guards) > MAX_GUARDS:
@@ -788,10 +831,21 @@ def build_guards_for_plan(
 
 
 def build_arb_executor_v2_calldata(
-    plan: ArbPlan, observed: Any, algebra_pools: Optional[Container[str]] = None
+    plan: ArbPlan,
+    observed: Any,
+    algebra_pools: Optional[Container[str]] = None,
+    *,
+    guard_band_mode: str = "exact",
+    adverse_frac: float = 0.5,
+    favorable_bps: float = 500.0,
+    excess_bps: Optional[float] = None,
 ) -> Optional[str]:
     """Convenience wrapper: builds guards then encodes executeArbGuarded calldata. Returns None on skip."""
-    guards = build_guards_for_plan(plan, observed, algebra_pools=algebra_pools)
+    guards = build_guards_for_plan(
+        plan, observed, algebra_pools=algebra_pools,
+        guard_band_mode=guard_band_mode, adverse_frac=adverse_frac,
+        favorable_bps=favorable_bps, excess_bps=excess_bps,
+    )
     if guards is None:
         return None
     return encode_execute_arb_guarded(plan, guards)

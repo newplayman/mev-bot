@@ -290,7 +290,7 @@ class Engine:
             timing = {k: dist_ms(list(v)) for k, v in self._seg.items()}
         t = self._thread
         s = self.runner.summary()
-        s["engine"] = {
+        eng_dict = {
             "version": ENGINE_VERSION, "live_fast_path": True,
             "v2_guard_replaces_gate": self.runner.cfg.v2_guard_replaces_gate,
             "submitter_head_source": self.runner.cfg.submitter_head_source,
@@ -303,6 +303,11 @@ class Engine:
                      "session_stop_requests": self.session_stop_requests},
             "timing_ms": timing,
         }
+        if self.runner.cfg.v2_guard_band != "exact":
+            eng_dict["v2_guard_band"] = self.runner.cfg.v2_guard_band
+            eng_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
+            eng_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
+        s["engine"] = eng_dict
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"
         ls._write_private_file(str(path) + ".tmp", text, exclusive=False)

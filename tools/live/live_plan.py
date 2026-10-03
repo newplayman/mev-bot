@@ -131,6 +131,9 @@ class LivePlanConfig:
     allow_hooked_v4: bool = False
     allow_algebra: bool = False
     executor_version: str = "v1"
+    v2_guard_band: str = "exact"
+    v2_guard_adverse_frac: float = 0.5
+    v2_guard_favorable_bps: float = 500.0
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -141,6 +144,12 @@ class LivePlanConfig:
             raise ValueError("target_net_usd must be >= 0")
         if self.slack_blocks < 0 or self.slack_seconds < 0:
             raise ValueError("slack_blocks / slack_seconds must be >= 0")
+        if not (0 < self.v2_guard_adverse_frac <= 0.5):
+            raise ValueError(f"v2_guard_adverse_frac must be in (0, 0.5], got {self.v2_guard_adverse_frac}")
+        if not (0 < self.v2_guard_favorable_bps <= 2000.0):
+            raise ValueError(f"v2_guard_favorable_bps must be in (0, 2000], got {self.v2_guard_favorable_bps}")
+        if self.v2_guard_band not in ("exact", "profit_band"):
+            raise ValueError(f"v2_guard_band must be 'exact' or 'profit_band', got {self.v2_guard_band}")
 
     def token_decimals(self) -> Dict[str, int]:
         return {str(k).lower(): int(v) for k, v in dict(self.quote_tokens).items()}
@@ -156,6 +165,7 @@ class LivePlanResult:
     sim_calldata: str = ""
     min_profit_raw: int = 0
     breakdown: Dict[str, Any] = field(default_factory=dict)
+    v2_guard_band_fallback_exact: bool = False
 
 
 def _reject(code: str, detail: str, **breakdown: Any) -> LivePlanResult:
@@ -428,6 +438,7 @@ def build_live_plan(
     except ArbPlanError as exc:
         return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
 
+    v2_fallback_exact = False
     if cfg.executor_version == "v2":
         guard_status = o.get("guard_status")
         if guard_status is not None and str(guard_status).strip().upper() not in ("OK", ""):
@@ -435,8 +446,21 @@ def build_live_plan(
         guard_observed = o.get("guard_observed")
         if not guard_observed:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, "order has no guard_observed for v2 plan", **breakdown)
+
+        excess_bps = o.get("excess_bps")
+        if cfg.v2_guard_band == "profit_band":
+            from tools.live.range_guard import is_valid_excess_bps
+            if not is_valid_excess_bps(excess_bps):
+                v2_fallback_exact = True
+
         try:
-            guards = build_guards_for_plan(plan, guard_observed, algebra_pools=cfg.algebra_pools)
+            guards = build_guards_for_plan(
+                plan, guard_observed, algebra_pools=cfg.algebra_pools,
+                guard_band_mode=cfg.v2_guard_band,
+                adverse_frac=cfg.v2_guard_adverse_frac,
+                favorable_bps=cfg.v2_guard_favorable_bps,
+                excess_bps=excess_bps,
+            )
         except Exception as exc:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"build_guards_for_plan failed: {exc}", **breakdown)
         if guards is None:
@@ -520,8 +544,11 @@ def build_live_plan(
         if problems:
             return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
 
-    breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head})
-    return LivePlanResult(ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw, breakdown=breakdown)
+    breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head, "v2_guard_band_fallback_exact": v2_fallback_exact})
+    return LivePlanResult(
+        ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw,
+        breakdown=breakdown, v2_guard_band_fallback_exact=v2_fallback_exact,
+    )
 
 
 # ---------------------------------------------------------------------------
