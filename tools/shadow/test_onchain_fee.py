@@ -906,6 +906,11 @@ def test_R2_stale_event_older_than_pinned_block_ignored(tmp_path):
     assert win.fee_source == "onchain_fee()"
     assert win.fee_last_confirmed_monotonic_ns == t0
     assert p.stats.v3_fee_events_applied == 0
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=900, new_fee=1800, block=200, log_index=3), time.monotonic_ns())
+    assert win.onchain_fee_pips == 1000
+    assert win.fee_source == "onchain_fee()"
+    assert win.fee_last_confirmed_monotonic_ns == t0
+    assert p.stats.v3_fee_events_applied == 0
     _close(p)
 
 
@@ -960,4 +965,23 @@ def test_cli_v3_onchain_fee_requires_local2_and_max_age_ratio():
         "--v3-onchain-fee-max-age-s", "450.0",
     ])
     validate_prescreen_args(parser, args_good_ratio)
+
+
+def test_R1_stale_forces_refresh_despite_refresh_s(tmp_path):
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl(), refresh_s=10.0, max_age_s=0.3)
+    time.sleep(0.45)
+    assert p.handle_log(_v2_sync_log(POOL_V2, 200, 1), 1) == []
+    assert POOL_RAMSES in p._bootstrap_in_flight or p.prescreen_stats.bootstrap_jobs_ok >= 2
+    _close(p)
+
+
+def test_R9_detection_skips_stale(tmp_path):
+    chain = FeeChain({POOL_RAMSES: 1600}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl())
+    win.fee_last_confirmed_monotonic_ns = time.monotonic_ns() - int(900e9)
+    win.last_refresh_monotonic_ns = win.fee_last_confirmed_monotonic_ns
+    p.handle_log(_v2_sync_log(POOL_V2, 200, 1), 1)
+    assert p.stats.signals_detected == 0 and p.stats.signals_skipped_onchain_fee_untrusted == 1
+    _close(p)
 

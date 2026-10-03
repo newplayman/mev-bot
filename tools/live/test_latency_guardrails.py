@@ -1396,6 +1396,49 @@ def test_n05_engine_hooks_pipeline_on_new_head(tmp_path: Path, monkeypatch: pyte
     assert 77_000_003 in notified, "pipeline on_new_head hook did not call runner.notify_head"
 
 
+def test_final7_m2_engine_on_new_head_notifies_before_and_after_and_on_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools.live.test_engine import EE
+    events = []
+
+    class _Pipe:
+        def __init__(self) -> None:
+            self.fail = False
+
+        def on_new_head(self, n: int, ns: int) -> None:
+            events.append(("pipe_on_new_head", n))
+            if self.fail:
+                raise RuntimeError("pipe error")
+
+    ee = EE(tmp_path, monkeypatch)
+    eng = ee.started("refuse")
+    pipe = _Pipe()
+    eng.on_started(pipe, None)
+
+    orig_notify = eng.runner.notify_head
+    eng.runner.notify_head = lambda h=None: (events.append(("notify_head", h)), orig_notify(h))[1]  # type: ignore
+
+    # 1. Normal execution: notify_head before and after
+    events.clear()
+    pipe.on_new_head(77_000_010, time.monotonic_ns())
+    assert events == [
+        ("notify_head", 77_000_010),
+        ("pipe_on_new_head", 77_000_010),
+        ("notify_head", 77_000_010),
+    ]
+
+    # 2. When orig_on_new_head raises exception: both notify_head are still called (before and after in finally)
+    events.clear()
+    pipe.fail = True
+    with pytest.raises(RuntimeError, match="pipe error"):
+        pipe.on_new_head(77_000_011, time.monotonic_ns())
+    assert events == [
+        ("notify_head", 77_000_011),
+        ("pipe_on_new_head", 77_000_011),
+        ("notify_head", 77_000_011),
+    ]
+    eng.on_shutdown_begin()
+
+
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
 def test_n06_worker_base_exception_faults_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     env, node, send, r = _create_test_runner(tmp_path, monkeypatch, async_mode="on", max_orders=1)
@@ -1558,7 +1601,7 @@ def test_L2_engine_hook_updates_feed_head_before_notify(tmp_path: Path) -> None:
         r.notify_head = spy  # type: ignore[assignment]
         pipe.on_new_head(L2_HEAD + 3, time.monotonic_ns())
         eng.on_shutdown_begin()
-    assert seen and seen[0] == L2_HEAD + 3, f"feed head visible at notify time: {seen} (new head {L2_HEAD + 3}); waiter would fall back to an RPC"
+    assert len(seen) == 2 and seen[-1] == L2_HEAD + 3, f"feed head visible at notify time: {seen} (new head {L2_HEAD + 3}); waiter would fall back to an RPC"
 
 
 def test_z06_rpc_lock_serialises_concurrent_chain_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

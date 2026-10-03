@@ -755,3 +755,53 @@ def test_liquidity_event_feeds_tracker_and_invalidates(tmp_path, monkeypatch):
     assert inval["late_log_index"] == 16
     assert inval["late_log_pool_key"] == v3
 
+
+def test_liquidity_event_removed_or_missing_block_number_not_fed_to_tracker(tmp_path, monkeypatch):
+    """R09 regression test: removed=True or missing blockNumber does not feed tracker."""
+    import tools.test_shadow_state as T
+    from tools.shadow.local_state import V3_MINT_TOPIC
+    WL = T._watchlist()
+    v3 = T.V3_POOL.lower()
+    pipe = SignalPipeline(client=MagicMock(), watchlist=WL, writer=MagicMock(), config=PipelineConfig(late_log_invalidation="on"))
+    pipe.local_state_store = MagicMock()
+    pipe.local_state_store.apply_v3_mint.return_value = True
+
+    tracker = pipe.late_log_tracker
+    assert tracker.enabled
+    oid = "oid-mint-test-removed"
+    tracker.register_order(oid, 1000, 68, {v3})
+
+    # 1. removed=True log must NOT invalidate tracker
+    mint_log_removed = {
+        "address": v3,
+        "topics": [
+            V3_MINT_TOPIC,
+            "0x" + "00" * 12 + "11" * 20,
+            "0x" + "00" * 31 + "01",
+            "0x" + "00" * 31 + "02",
+        ],
+        "data": "0x" + "00" * 31 + "01" + "00" * 31 + "64" + "00" * 64,
+        "blockNumber": hex(1000),
+        "logIndex": hex(16),
+        "removed": True,
+    }
+    pipe.handle_log(mint_log_removed, received_monotonic_ns=1000)
+    assert tracker.check_invalidation(oid) is None
+
+    # 2. missing blockNumber log must NOT invalidate tracker
+    mint_log_no_block = {
+        "address": v3,
+        "topics": [
+            V3_MINT_TOPIC,
+            "0x" + "00" * 12 + "11" * 20,
+            "0x" + "00" * 31 + "01",
+            "0x" + "00" * 31 + "02",
+        ],
+        "data": "0x" + "00" * 31 + "01" + "00" * 31 + "64" + "00" * 64,
+        "logIndex": hex(16),
+        "removed": False,
+    }
+    pipe.handle_log(mint_log_no_block, received_monotonic_ns=1000)
+    assert tracker.check_invalidation(oid) is None
+
+

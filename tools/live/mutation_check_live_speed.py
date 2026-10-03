@@ -44,7 +44,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("S07", RUN, "            if pos == best_pos:\n                continue\n            loser", "            if False:\n                continue\n            loser",
      "the winner is also counted as superseded"),
     # ---- freshness first ----
-    ("F01", RUN, "            if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:", "            if False:",
+    ("F01", RUN, "            if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:\n                self._head_wait_expired = True  # too old",
+     "            if False:\n                self._head_wait_expired = True  # too old",
      "the head wait is not abandoned when the order ages out"),
     ("F02", RUN, "        head, wait_ms, reached = self._await_head(quote_block, head, float(raw_ts) + cfg.max_order_age_ms / 1000.0)",
      "        head, wait_ms, reached = self._await_head(quote_block, head)", "the order's expiry time is not passed to the head wait"),

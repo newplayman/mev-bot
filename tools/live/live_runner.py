@@ -1501,6 +1501,7 @@ class LiveRunner:
             self._trace = latency_trace.install(self)
 
     def set_late_log_tracker(self, tracker: Any) -> None:
+        """send_raw 前检查只在经 Engine 注入 pre_send_hook 时生效"""
         self.late_log_tracker = tracker
 
     # ---- the external "first run done" marker ----

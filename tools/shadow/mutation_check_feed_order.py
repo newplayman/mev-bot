@@ -240,8 +240,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M18",
         LIVE_RUN,
-        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        self.late_log_tracker = tracker",
-        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        self.late_log_tracker = tracker\n        sub = getattr(self.submitter, \"_sub\", None)\n        if sub is not None:\n            sub.pre_send_hook = lambda oid, s: None",
+        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        \"\"\"send_raw 前检查只在经 Engine 注入 pre_send_hook 时生效\"\"\"\n        self.late_log_tracker = tracker",
+        "    def set_late_log_tracker(self, tracker: Any) -> None:\n        \"\"\"send_raw 前检查只在经 Engine 注入 pre_send_hook 时生效\"\"\"\n        self.late_log_tracker = tracker\n        sub = getattr(self.submitter, \"_sub\", None)\n        if sub is not None:\n            sub.pre_send_hook = lambda oid, s: None",
         "runner 也安装 hook 导致双 hook",
     ),
     (
