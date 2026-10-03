@@ -655,6 +655,7 @@ class LocalPrescreenResult:
     best_net_usd: Optional[float] = None
     # Grid results for matching: (direction, size) -> (gross, leg1_out, leg2_out, reason)
     grid_evals: Dict[Tuple[int, int], GridEval] = field(default_factory=dict)
+    grid_net_usd: Dict[Tuple[int, int], Optional[float]] = field(default_factory=dict)
     # Context / tax / blocks
     tax_status: str = "UNKNOWN"
     tax_cost_usd: float = 0.0
@@ -900,6 +901,7 @@ def local_prescreen_estimate(
         return _fail("FLASHLOAN_CAP_TOO_LOW", tax_status)
 
     grid_evals: Dict[Tuple[int, int], GridEval] = {}
+    grid_net_usd: Dict[Tuple[int, int], Optional[float]] = {}
     grid_leg_info: Dict[Tuple[int, int], Dict[str, Any]] = {}
     fail_reasons: Dict[str, int] = {}
 
@@ -926,6 +928,15 @@ def local_prescreen_estimate(
             q = _two_leg(amt, dir_idx)
             if q.ok:
                 grid_evals[(dir_idx, amt)] = (q.gross_profit_quote_units, q.leg1_out, q.leg2_out, "OK")
+                sz_usd = quote_units_to_usd(q.size_quote_units, decimals, tok_quote, eth_price_usd)
+                tx_cost = sz_usd * (tax_deficit_bps / 10000.0) if sz_usd is not None else 0.0
+                nr = compute_net_profit_usd(
+                    quote=q, eth_price_usd=eth_price_usd, base_fee_wei=base_fee_wei,
+                    flashloan_cap_wei_by_asset=flashloan_cap_wei_by_asset if flashloan_cap_wei_by_asset is not None else {},
+                    tax_cost_usd=tx_cost, median_gas_used=gas_units,
+                )
+                if nr.ok:
+                    grid_net_usd[(dir_idx, amt)] = nr.net_profit_usd
                 if best_gross is None or q.gross_profit_quote_units > best_gross:
                     best_gross = q.gross_profit_quote_units
                     best_q = q
@@ -983,7 +994,7 @@ def local_prescreen_estimate(
         dir2_gross_usd=_f(r2, 2), dir2_net_usd=_f(r2, 3),
         best_dir=best_dir, best_size=bq.size_quote_units, best_size_usd=b_size_usd,
         best_gross=bq.gross_profit_quote_units, best_gross_usd=b_gross_usd, best_net_usd=b_net_usd,
-        grid_evals=grid_evals, tax_status=tax_status, tax_cost_usd=b_tax,
+        grid_evals=grid_evals, grid_net_usd=grid_net_usd, tax_status=tax_status, tax_cost_usd=b_tax,
         block_cheap=block_c, block_expensive=block_e,
         window_last_refresh_block_cheap=lrb_c, window_last_refresh_block_expensive=lrb_e,
         window_age_s_cheap=age_c, window_age_s_expensive=age_e,
@@ -1045,6 +1056,52 @@ def partial_grid_reason(grid_evals: Any) -> Optional[str]:
             continue
         return f"{key}:{reason}"
     return None
+
+
+def is_partial_grid_interior(res: Any) -> bool:
+    """R20-L2COV: True when the evaluated optimum in `res` is strictly interior.
+    Strictly interior means:
+      - Evaluated best_dir and best_size exist.
+      - There exists at least one computable grid point in best_dir with size > best_size
+        whose profit (net profit if available, else gross profit) is strictly lower than
+        the optimum's profit (i.e. the profit curve has crested and started declining).
+    If the best size is at the maximum computable size (the curve may still be rising),
+    or no evaluated larger size has strictly lower profit, returns False.
+    """
+    if res is None:
+        return False
+
+    def _g(name: str) -> Any:
+        return getattr(res, name, None) if not isinstance(res, dict) else res.get(name)
+
+    best_dir = _g("best_dir")
+    best_size = _g("best_size")
+    grid_evals = _g("grid_evals")
+    if best_dir is None or best_size is None or not grid_evals:
+        return False
+
+    best_gross = _g("best_gross")
+    best_net = _g("best_net_usd")
+    grid_net = _g("grid_net_usd") or {}
+
+    best_pt = grid_evals.get((best_dir, best_size))
+    if best_pt is None or best_pt[0] is None:
+        return False
+    base_gross = best_gross if best_gross is not None else best_pt[0]
+
+    for (d, sz), ev in grid_evals.items():
+        if d != best_dir or sz <= best_size:
+            continue
+        if not isinstance(ev, (tuple, list)) or len(ev) < 1 or ev[0] is None:
+            continue
+        sz_net = grid_net.get((d, sz))
+        if sz_net is not None and best_net is not None:
+            if sz_net < best_net:
+                return True
+        elif ev[0] < base_gross:
+            return True
+
+    return False
 
 
 def prescreen_decide(

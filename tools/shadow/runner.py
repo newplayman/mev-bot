@@ -349,6 +349,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LOCAL2: coalescing per-block per-pool estimates to the latest state within micro-batch. Default on.")
     p.add_argument("--local2-microbatch-ms", type=float, default=3.0,
                     help="R20-LOCAL2: window duration in milliseconds for microbatch coalescing (0-20, default 3.0; 0 means immediate).")
+    p.add_argument("--local2-partial-grid-policy", choices=("strict", "interior"), default=None,
+                    help="R20-LOCAL2: partial grid policy ('strict' or 'interior'). Default 'interior' for local2, 'strict' otherwise.")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -385,8 +387,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "requests outside this client, e.g. WS subscriptions).")
     p.add_argument("--rpc-burst", type=int, default=5,
                    help="R20-RPS: token-bucket burst size (default 5).")
-    p.add_argument("--rpc-bootstrap-max-rps", type=float, default=4.0,
-                   help="R20-RPS: max RPS share for bootstrap-priority requests (default 4); bootstrap also "
+    p.add_argument("--rpc-bootstrap-max-rps", type=float, default=4.0, action=_Explicit,
+                   help="R20-RPS: max RPS share for bootstrap-priority requests (default 10.0 under local2, 4.0 otherwise); bootstrap also "
                         "yields whenever the main bucket holds less than burst/2 tokens.")
     p.add_argument("--rpc-limit-max-wait-ms", type=float, default=2000.0,
                    help="R20-RPS: max time a request waits for a token before it is dropped locally with "
@@ -648,11 +650,15 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     provider_config = load_provider_config(args.secrets_file)
     # R20-KEEPALIVE: --rpc-keepalive off restores the legacy urlopen-per-call path.
     # R20-RPS: --rpc-rate-limit off passes no limiter -> exactly the pre-R20-RPS client.
+    rpc_bootstrap_max_rps = args.rpc_bootstrap_max_rps
+    if not getattr(args, "rpc_bootstrap_max_rps_explicit", False) and args.quote_mode == "local2":
+        rpc_bootstrap_max_rps = 10.0
+
     rpc_rate_limiter = None
     if args.rpc_rate_limit == "on":
         rpc_rate_limiter = RpcRateLimiter(
             max_rps=args.rpc_max_rps, burst=args.rpc_burst,
-            bootstrap_max_rps=args.rpc_bootstrap_max_rps, max_wait_ms=args.rpc_limit_max_wait_ms,
+            bootstrap_max_rps=rpc_bootstrap_max_rps, max_wait_ms=args.rpc_limit_max_wait_ms,
         )
     http_client = JsonRpcHttpClient(
         provider_config, keepalive=(args.rpc_keepalive == "on"), rate_limiter=rpc_rate_limiter,
@@ -732,6 +738,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         local2_verify_path=args.local2_verify_path or (args.out.parent / "local2_verify.jsonl"),
         local2_microbatch=(args.local2_microbatch == "on"),
         local2_microbatch_ms=max(0.0, min(20.0, float(args.local2_microbatch_ms))),
+        local2_partial_grid_policy=(args.local2_partial_grid_policy or ("interior" if args.quote_mode == "local2" else "strict")),
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,
         prescreen_m_abs_usd=args.prescreen_m_abs_usd,
         prescreen_m_bps=args.prescreen_m_bps,

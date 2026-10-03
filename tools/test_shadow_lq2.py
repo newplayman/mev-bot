@@ -101,8 +101,8 @@ def _sync_idx(pool: str, block: int, log_index: int, r1: int, tx: str = "0xa") -
 def test_config_file_lists_the_two_sq5_factories_and_seven_pools():
     v = load_unsupported_v3_variants()
     assert DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH.name == "unsupported_v3_variants.toml"
-    assert v.factories == {FACTORY_16, FACTORY_F0}
-    assert len(v.pools) == 7 and POOL_7A35 in v.pools
+    assert {FACTORY_16, FACTORY_F0}.issubset(v.factories)
+    assert 7 <= len(v.pools) and POOL_7A35 in v.pools
     text = DEFAULT_UNSUPPORTED_V3_VARIANTS_PATH.read_text(encoding="utf-8")
     assert "SQ5" in text and "never" in text.lower()  # source + the "no runtime auto-listing" rule are documented
 

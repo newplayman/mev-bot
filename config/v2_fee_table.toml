@@ -54,7 +54,12 @@ fee_denominator = 10000
 source = "inferred_from_logs: n_pools=557, n_swaps=36905, min_f_max=30, tight_mode=30, tight_share=0.9867"
 verified = true
 verification = "R20-V2FEEVERIFY (2026-09-28): router 0x89e5db8b5aa49aa85ac63f691524311aeb649eba confirmed via router.factory()==this factory; 3/3 sampled pools (0x6ac6b3a1e78c32ab48152ec079c12014d2a72e8c, 0x3416b8d8aa6ae642ffdc2f65165ff479d4bd3007, 0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0) matched router.getAmountsOut() EXACTLY at 30bps and mismatched at both 29bps and 31bps, all at block 0x46afe11. Evidence: reports/r20/v2_fee_verify_20260928.json."
-# excluded 0xa95da9b9fcef09a07f99444fe9304457d6ecdcca: tight_share=0.2759 < 0.8 (inferred_from_logs: n_pools=1, n_swaps=87, min_f_max=25, tight_mode=25, tight_share=0.2759)
+[factories."0xa95da9b9fcef09a07f99444fe9304457d6ecdcca"]
+fee_numerator = 25
+fee_denominator = 10000
+source = "bytecode_k_invariant + onchain_swap_match"
+verified = true
+verification = "R20-L2COV (2026-10-03): pool bytecode decompilation confirms constant fee=25bps (balance0*10000 - amount0In*25 at pc 2403/2420); verified against on-chain swap tx 0xf3c228b3a3eca259c703c87eea57ac1261411b44c6dfa39a263e8fa1d61f9e5e (block 78673237) on pool 0x153160a35e830e0ee0c057b545f44e21dae68ee6 with exact 0-error match at 25 bps."
 
 [factories."0xaa5f8c18ef9be81ffed30c223f9cd0d012a2adb9"]
 fee_numerator = 30
@@ -64,3 +69,11 @@ verified = false
 # R20-V2FEEVERIFY (2026-09-28): router discovery attempted and inconclusive.
 # 5 candidate txs on the only pool (0xc5c960aa..) all had a `to` that
 # reverted on factory() -- see reports/r20/v2_fee_verify_20260928.json.
+
+[factories."0xc802a440559cee8a66e2023403d34be9084a720e"]
+fee_numerator = 0
+fee_denominator = 10000
+source = "bytecode_k_invariant + onchain_swap_match"
+verified = true
+verification = "R20-L2COV (2026-10-03): zero-fee pair; pool bytecode decompilation confirms k invariant balance0*1000 * balance1*1000 >= r0*r1*1000000 with 0 deduction (fee=0bps at pc 2489/2505/2518); verified against on-chain swap tx 0x6c064ace0402bebee275c3b2d31648f35f1bb1fbcebd4808856ad45b7720c4f8 (block 78676070) on pool 0x9e7a858593a863cf17d29eb0e54d3d3c8728a474 with exact 0-error match at 0 bps."
+

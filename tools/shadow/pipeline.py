@@ -687,6 +687,7 @@ class PipelineConfig:
     local2_microbatch_ms: float = 3.0  # window duration in ms (0-20, default 3.0; 0 means immediate)
     local2_budget_defaults_applied: bool = False  # True: caller already resolved local2 budget defaults
     local_half_width_words: Optional[int] = None
+    local2_partial_grid_policy: str = "interior"  # R20-L2COV: "strict" | "interior"
 
     # R20-S8 (all default off = byte-for-byte the pre-S8 behaviour, orders/stats/summary unchanged):
     # skip_hooked_signals: a signal with a hooked-V4 leg (pool-type bucket contains "v4h") is skipped right after
@@ -1782,6 +1783,8 @@ class SignalPipeline:
         self._eager_retries: Dict[str, int] = {}
         self._eager_retry_next_at = 0.0
         self._eager_bootstrap_start_time: Optional[float] = None
+        self._pool_signal_counts: Dict[str, int] = {}
+        self._pool_last_signal_time: Dict[str, float] = {}
         self._local2_last_quoted: Dict[Any, Any] = {}
         self._microbatch_handle = None
 
@@ -3682,7 +3685,20 @@ class SignalPipeline:
             return
         batch_limit = max(1, int(self.config.local_bootstrap_queue_max) // 2)
         while self._eager_todo and self._bootstrap_queue.qsize() < batch_limit:
-            pmeta = self._eager_todo.pop(0)
+            best_idx = 0
+            best_score = (
+                self._pool_signal_counts.get(canonical_pool_key(self._eager_todo[0].get("pool", "")), 0),
+                self._pool_last_signal_time.get(canonical_pool_key(self._eager_todo[0].get("pool", "")), 0.0),
+            )
+            for idx in range(1, len(self._eager_todo)):
+                score = (
+                    self._pool_signal_counts.get(canonical_pool_key(self._eager_todo[idx].get("pool", "")), 0),
+                    self._pool_last_signal_time.get(canonical_pool_key(self._eager_todo[idx].get("pool", "")), 0.0),
+                )
+                if score > best_score:
+                    best_score = score
+                    best_idx = idx
+            pmeta = self._eager_todo.pop(best_idx)
             self._request_window_async(pmeta, current_block=head)
         now = time.monotonic()
         if not (self._eager_retry and now >= self._eager_retry_next_at):
@@ -3753,6 +3769,14 @@ class SignalPipeline:
             return None
         self.stats.signals_detected += 1
         self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
+        if self._local2_mode:
+            now_mono = time.monotonic()
+            c_p = canonical_pool_key(signal.pool_cheap)
+            e_p = canonical_pool_key(signal.pool_expensive)
+            self._pool_signal_counts[c_p] = self._pool_signal_counts.get(c_p, 0) + 1
+            self._pool_last_signal_time[c_p] = now_mono
+            self._pool_signal_counts[e_p] = self._pool_signal_counts.get(e_p, 0) + 1
+            self._pool_last_signal_time[e_p] = now_mono
         # R19-RU: mark (and count) a signal detected while market refs were
         # still unknown -- see PipelineStats.signals_warmup's docstring. Set
         # BEFORE the on_signal callback / unpriced-pair check below so every
@@ -4786,8 +4810,13 @@ class SignalPipeline:
 
         # Trustworthiness checks
         if res.partial_grid_reason is not None:
-            self.stats.local2_untrusted_by_reason["PARTIAL_GRID"] = self.stats.local2_untrusted_by_reason.get("PARTIAL_GRID", 0) + 1
-            return None
+            is_trusted = False
+            if getattr(self.config, "local2_partial_grid_policy", "interior") == "interior":
+                from tools.shadow.local_quote import is_partial_grid_interior
+                is_trusted = is_partial_grid_interior(res)
+            if not is_trusted:
+                self.stats.local2_untrusted_by_reason["PARTIAL_GRID"] = self.stats.local2_untrusted_by_reason.get("PARTIAL_GRID", 0) + 1
+                return None
         if self.config.prescreen_max_window_age_s > 0:
             ages = [a for a in (res.window_age_s_cheap, res.window_age_s_expensive) if a is not None]
             if ages and max(ages) > self.config.prescreen_max_window_age_s:
