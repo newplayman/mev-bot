@@ -246,6 +246,7 @@ class RunnerConfig:
     v2_guard_band: str = "exact"
     v2_guard_adverse_frac: float = 0.5
     v2_guard_favorable_bps: float = 500.0
+    v2_guard_band_max_excess_bps: float = 1000.0
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -269,10 +270,14 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--send-uncertain-receipt-check-s must be >= 0")
     if cfg.v2_guard_band not in ("exact", "profit_band"):
         problems.append(f"--v2-guard-band must be 'exact' or 'profit_band' (got {cfg.v2_guard_band!r})")
+    if cfg.v2_guard_band == "profit_band" and not cfg.v2_guard_replaces_gate:
+        problems.append("--v2-guard-band profit_band requires --v2-guard-replaces-gate on")
     if not (isinstance(cfg.v2_guard_adverse_frac, (int, float)) and not isinstance(cfg.v2_guard_adverse_frac, bool) and 0 < cfg.v2_guard_adverse_frac <= 0.5):
         problems.append(f"--v2-guard-adverse-frac must satisfy 0 < f <= 0.5 (got {cfg.v2_guard_adverse_frac!r})")
     if not (isinstance(cfg.v2_guard_favorable_bps, (int, float)) and not isinstance(cfg.v2_guard_favorable_bps, bool) and 0 < cfg.v2_guard_favorable_bps <= 2000.0):
         problems.append(f"--v2-guard-favorable-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_favorable_bps!r})")
+    if not (isinstance(cfg.v2_guard_band_max_excess_bps, (int, float)) and not isinstance(cfg.v2_guard_band_max_excess_bps, bool) and 0 < cfg.v2_guard_band_max_excess_bps <= 2000.0):
+        problems.append(f"--v2-guard-band-max-excess-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_band_max_excess_bps!r})")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -670,6 +675,7 @@ class Metrics:
         self.gas_price_cache_stale_fallbacks = 0
         # R20-RANGEGUARD (user-approved 10/3)
         self.v2_guard_band_fallback_exact = 0
+        self.v2_guard_band_fallback_large_excess = 0
         self.exact_guard_pass_count = 0
         self.band_guard_pass_count = 0
 
@@ -1075,6 +1081,7 @@ class LiveRunner:
             v2_guard_band=cfg.v2_guard_band,
             v2_guard_adverse_frac=cfg.v2_guard_adverse_frac,
             v2_guard_favorable_bps=cfg.v2_guard_favorable_bps,
+            v2_guard_band_max_excess_bps=cfg.v2_guard_band_max_excess_bps,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1107,6 +1114,8 @@ class LiveRunner:
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
+        self._fallback_exact_order_ids: Set[str] = set()
+        self._fallback_large_excess_order_ids: Set[str] = set()
 
     # ---- construction helpers ----
     def _setup_fast_read(self, fast_transport: Any) -> Any:
@@ -1657,8 +1666,15 @@ class LiveRunner:
             order, l2_head_block=plan_base_block(quote_block, head), now_unix=int(now), gas_price_wei=gas_price, eth_usd=eth_usd,
             quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
         )
+        oid = order_id_for(order) if order else ""
         if getattr(pr, "v2_guard_band_fallback_exact", False):
-            self.m.v2_guard_band_fallback_exact += 1
+            if oid not in self._fallback_exact_order_ids:
+                self._fallback_exact_order_ids.add(oid)
+                self.m.v2_guard_band_fallback_exact += 1
+        if getattr(pr, "v2_guard_band_fallback_large_excess", False):
+            if oid not in self._fallback_large_excess_order_ids:
+                self._fallback_large_excess_order_ids.add(oid)
+                self.m.v2_guard_band_fallback_large_excess += 1
         return pr
 
     def _calls_needed(self) -> int:
@@ -2407,6 +2423,7 @@ class LiveRunner:
                 algebra_pools = getattr(getattr(self, "plan_cfg", None), "algebra_pools", None)
                 adverse_frac = getattr(getattr(self, "cfg", None), "v2_guard_adverse_frac", 0.5)
                 favorable_bps = getattr(getattr(self, "cfg", None), "v2_guard_favorable_bps", 500.0)
+                max_excess_bps = getattr(getattr(self, "cfg", None), "v2_guard_band_max_excess_bps", 1000.0)
                 try:
                     exp_guards = build_guards_for_plan(
                         plan_obj, guard_observed, algebra_pools=algebra_pools,
@@ -2414,6 +2431,7 @@ class LiveRunner:
                         adverse_frac=adverse_frac,
                         favorable_bps=favorable_bps,
                         excess_bps=excess_bps,
+                        max_excess_bps=max_excess_bps,
                     )
                 except Exception as exc:
                     return False, f"expected guards build failed: {exc}"
@@ -2430,7 +2448,35 @@ class LiveRunner:
                             pid = item.get("poolId") or item.get("pool_id")
                             if pid: obs_map[str(pid).lower()] = item
 
-                for idx, (g, exp_g) in enumerate(zip(guards, exp_guards)):
+                def _guard_key(kind_val: Any, target_val: Any, pid_val: Any, which_val: Any) -> Tuple[int, str, str, int]:
+                    k_int = int(kind_val) if kind_val is not None else 0
+                    t_str = str(target_val).lower() if target_val is not None else ""
+                    if isinstance(pid_val, (bytes, bytearray)):
+                        p_str = "0x" + bytes(pid_val).hex().lower()
+                    elif isinstance(pid_val, str):
+                        p_str = pid_val.lower()
+                    else:
+                        p_str = "0x" + ("0" * 64)
+                    w_int = int(which_val) if which_val is not None else 0
+                    return (k_int, t_str, p_str, w_int)
+
+                exp_map: Dict[Tuple[int, str, str, int], Any] = {}
+                for exp_g in exp_guards:
+                    ekey = _guard_key(exp_g.kind, exp_g.target, exp_g.pool_id, exp_g.which)
+                    if ekey in exp_map:
+                        return False, f"duplicate expected guard key: {ekey}"
+                    exp_map[ekey] = exp_g
+
+                matched_keys = set()
+                for idx, g in enumerate(guards):
+                    gkey = _guard_key(g.get("kind"), g.get("target"), g.get("poolId"), g.get("which"))
+                    if gkey not in exp_map:
+                        return False, f"guard {idx} unexpected key: {gkey}"
+                    if gkey in matched_keys:
+                        return False, f"guard {idx} duplicate guard key: {gkey}"
+                    matched_keys.add(gkey)
+                    exp_g = exp_map[gkey]
+
                     lo = g.get("lo", 0)
                     hi = g.get("hi", 0)
                     if lo > hi:
@@ -2914,7 +2960,9 @@ class LiveRunner:
             s["v2_guard_band"] = self.cfg.v2_guard_band
             s["v2_guard_adverse_frac"] = self.cfg.v2_guard_adverse_frac
             s["v2_guard_favorable_bps"] = self.cfg.v2_guard_favorable_bps
+            s["v2_guard_band_max_excess_bps"] = self.cfg.v2_guard_band_max_excess_bps
             s["v2_guard_band_fallback_exact"] = self.m.v2_guard_band_fallback_exact
+            s["v2_guard_band_fallback_large_excess"] = self.m.v2_guard_band_fallback_large_excess
             if self.cfg.mode == "refuse":
                 s["refuse_guard_comparison"] = {
                     "exact_guard_pass": self.m.exact_guard_pass_count,
@@ -3296,6 +3344,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--v2-guard-band", choices=["exact", "profit_band"], default="exact", help="V2 guard band mode: exact (default) or profit_band")
     p.add_argument("--v2-guard-adverse-frac", type=float, default=0.5, help="fraction of excess_bps allowed in adverse direction (default 0.5, 0 < f <= 0.5)")
     p.add_argument("--v2-guard-favorable-bps", type=float, default=500.0, help="favorable price bound in bps (default 500, 0 < v <= 2000)")
+    p.add_argument("--v2-guard-band-max-excess-bps", type=float, default=1000.0, help="max excess_bps before falling back to exact guards (default 1000, 0 < v <= 2000)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3340,6 +3389,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v2_guard_band=getattr(args, "v2_guard_band", "exact"),
         v2_guard_adverse_frac=float(getattr(args, "v2_guard_adverse_frac", 0.5)),
         v2_guard_favorable_bps=float(getattr(args, "v2_guard_favorable_bps", 500.0)),
+        v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
     )
 
 

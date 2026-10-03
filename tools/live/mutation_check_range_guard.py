@@ -21,6 +21,7 @@ GUARD = "tools/live/range_guard.py"
 RUN = "tools/live/live_runner.py"
 SIG = "tools/live/executor_signer.py"
 PLAN = "tools/live/live_plan.py"
+ARB = "tools/live/arbplan.py"
 TESTS = ["tools/live/test_range_guard.py"]
 
 MUTANTS: List[Tuple[str, str, str, str, str]] = [
@@ -34,8 +35,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # RG02: a 与 b 对调
     (
         "RG02", GUARD,
-        '        d_a = (d_f * d_excess) / d_10k\n        d_b = d_fav / d_10k\n        d_s0 = Decimal(s0)\n\n        term_lo_a = max(Decimal(0), Decimal(1) - d_a)',
-        '        d_b = (d_f * d_excess) / d_10k\n        d_a = d_fav / d_10k\n        d_s0 = Decimal(s0)\n\n        term_lo_a = max(Decimal(0), Decimal(1) - d_a)',
+        '        d_a = (d_f * d_excess) / d_10k\n        # Defensive absolute cap: a <= 0.10 (guarantees lo > 0 and no division by zero)\n        d_a = min(d_a, Decimal("0.10"))\n        d_b = d_fav / d_10k',
+        '        d_b = (d_f * d_excess) / d_10k\n        # Defensive absolute cap: a <= 0.10 (guarantees lo > 0 and no division by zero)\n        d_b = min(d_b, Decimal("0.10"))\n        d_a = d_fav / d_10k',
         "RG02: adverse a and favorable b swapped in compute_v3_v4_bounds",
     ),
     # RG03: f 不封顶
@@ -73,12 +74,12 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '        v2_guard_band = getattr(getattr(self, "cfg", None), "v2_guard_band", "exact")\n        if False and v2_guard_band == "exact":\n            for idx, g in enumerate(guards):\n                if g.get("lo") != g.get("hi"):',
         "RG07: validator allows lo != hi in exact mode",
     ),
-    # RG08: V2 用最好角点而非最坏角点
+    # RG08: V2 reserves box computes r_a without sqrt
     (
         "RG08", GUARD,
-        '        worst_out = (amt_in_fee * r1_lo) // (r0_hi * 10000 + amt_in_fee)\n        while worst_out < target_min and (r1_lo < r1 or r0_hi > r0):',
-        '        r0_hi = int((Decimal(r0) * Decimal(2)).to_integral_value(rounding=ROUND_CEILING))\n        worst_out = (amt_in_fee * r1_hi) // (r0_lo * 10000 + amt_in_fee)\n        while False:',
-        "RG08: V2 reserves box computes best corner instead of worst corner",
+        '        r_a = term_a.sqrt()\n        r_b = (Decimal(1) + d_b).sqrt()',
+        '        r_a = term_a\n        r_b = (Decimal(1) + d_b).sqrt()',
+        "RG08: V2 reserves box computes r_a = term_a without sqrt",
     ),
     # RG09: 开方用 float
     (
@@ -90,8 +91,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # RG10: band 模式下 fallback 计数不加
     (
         "RG10", RUN,
-        '        if getattr(pr, "v2_guard_band_fallback_exact", False):\n            self.m.v2_guard_band_fallback_exact += 1',
-        '        if False and getattr(pr, "v2_guard_band_fallback_exact", False):\n            self.m.v2_guard_band_fallback_exact += 1',
+        '        if getattr(pr, "v2_guard_band_fallback_exact", False):\n            if oid not in self._fallback_exact_order_ids:\n                self._fallback_exact_order_ids.add(oid)\n                self.m.v2_guard_band_fallback_exact += 1',
+        '        if False and getattr(pr, "v2_guard_band_fallback_exact", False):\n            if oid not in self._fallback_exact_order_ids:\n                self._fallback_exact_order_ids.add(oid)\n                self.m.v2_guard_band_fallback_exact += 1',
         "RG10: fallback to exact does not increment v2_guard_band_fallback_exact counter",
     ),
     # RG11: 签名器放宽到 exact 模式（变异为强制要求 lo == hi）
@@ -107,6 +108,83 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '                    if exact_all_pass:\n                        m.exact_guard_pass_count += 1\n                    if guard_all_pass:\n                        m.band_guard_pass_count += 1',
         '                    if exact_all_pass:\n                        pass\n                    if guard_all_pass:\n                        pass',
         "RG12: refuse mode does not track exact_guard_pass and band_guard_pass counts",
+    ),
+    # RG13 (Review R01): direction: V3 zeroForOne inverted
+    (
+        "RG13", GUARD,
+        '        zero_for_one = (_norm_token(token_in) == t0)\n        return "v3", zero_for_one, None',
+        '        zero_for_one = (_norm_token(token_in) != t0)\n        return "v3", zero_for_one, None',
+        "RG13: direction: V3 zeroForOne inverted (V2 untouched)",
+    ),
+    # RG14 (Review R02): direction: V4 zeroForOne inverted
+    (
+        "RG14", GUARD,
+        'zero_for_one = (_norm_token(token_in) == _norm_token(currency0))',
+        'zero_for_one = (_norm_token(token_in) != _norm_token(currency0))',
+        "RG14: direction: V4 zeroForOne inverted",
+    ),
+    # RG15 (Review R03): direction: plan.direction 1/2 execution order swapped
+    (
+        "RG15", GUARD,
+        '    if plan.direction == 1:\n        # legA is firstLeg',
+        '    if plan.direction != 1:\n        # legA is firstLeg',
+        "RG15: direction: plan.direction 1/2 execution order swapped (all venues)",
+    ),
+    # RG16 (Review R04): direction: native ETH (address(0)) no longer mapped to WETH
+    (
+        "RG16", GUARD,
+        'return WETH_ADDR.lower() if s == ZERO_ADDR else s',
+        'return s',
+        "RG16: direction: native ETH (address(0)) no longer mapped to WETH (V4 native key)",
+    ),
+    # RG17 (Review R05): V2 box: direction passed inverted from build_guards_for_plan
+    (
+        "RG17", ARB,
+        'compute_v2_reserves_box(\n                    int(r0), int(r1), zero_for_one,',
+        'compute_v2_reserves_box(\n                    int(r0), int(r1), not zero_for_one,',
+        "RG17: V2 box: direction passed inverted from build_guards_for_plan",
+    ),
+    # RG18 (Review R06): V4 integration: zero_for_one inverted in build_guards_for_plan V4 branch only
+    (
+        "RG18", ARB,
+        '            if use_band:\n                lo, hi = compute_v3_v4_bounds(\n                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps\n                )\n            else:\n                lo, hi = int(val), int(val)\n            guards.append(\n                PoolGuard(kind=3,',
+        '            if use_band:\n                lo, hi = compute_v3_v4_bounds(\n                    int(val), not zero_for_one, float(excess_bps), adverse_frac, favorable_bps\n                )\n            else:\n                lo, hi = int(val), int(val)\n            guards.append(\n                PoolGuard(kind=3,',
+        "RG18: V4 integration: zero_for_one inverted in build_guards_for_plan V4 branch only",
+    ),
+    # RG19 (Review R07): V3 integration: zero_for_one inverted in build_guards_for_plan V3 branch only
+    (
+        "RG19", ARB,
+        '            if use_band:\n                lo, hi = compute_v3_v4_bounds(\n                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps\n                )\n            else:\n                lo, hi = int(val), int(val)\n            guards.append(\n                PoolGuard(kind=2,',
+        '            if use_band:\n                lo, hi = compute_v3_v4_bounds(\n                    int(val), not zero_for_one, float(excess_bps), adverse_frac, favorable_bps\n                )\n            else:\n                lo, hi = int(val), int(val)\n            guards.append(\n                PoolGuard(kind=2,',
+        "RG19: V3 integration: zero_for_one inverted in build_guards_for_plan V3 branch only",
+    ),
+    # RG20 (Review R22): V3/V4 bounds: oneForZero branch uses zeroForOne formulas
+    (
+        "RG20", GUARD,
+        '            lo = int((d_s0 * term_lo_b.sqrt()).to_integral_value(rounding=ROUND_FLOOR))\n            hi = int((d_s0 * term_hi_a.sqrt()).to_integral_value(rounding=ROUND_CEILING))',
+        '            lo = int((d_s0 * term_lo_a.sqrt()).to_integral_value(rounding=ROUND_FLOOR))\n            hi = int((d_s0 * term_hi_b.sqrt()).to_integral_value(rounding=ROUND_CEILING))',
+        "RG20: V3/V4 bounds: oneForZero branch uses the zeroForOne formulas",
+    ),
+    # RG21 (Review R23): direction: V4 reads currency1 as currency0
+    (
+        "RG21", GUARD,
+        '        if len(leg_bytes) < 160:\n            return "unknown", False, None\n        currency0 = _addr_word(leg_bytes[0:32])',
+        '        if len(leg_bytes) < 160:\n            return "unknown", False, None\n        currency0 = _addr_word(leg_bytes[32:64])',
+        "RG21: direction: V4 reads currency1 as currency0",
+    ),
+    # RG22 (MAJOR-2): max_excess_bps cap ignored in arbplan
+    (
+        "RG22", ARB,
+        '            if ex_val <= max_excess_bps and (adverse_frac * ex_val / 10000.0) <= 0.10:',
+        '            if (adverse_frac * ex_val / 10000.0) <= 0.10:',
+        "RG22: max_excess_bps cap ignored in arbplan.py (large excess not falling back to exact)",
+    ),
+    # RG23 (MINOR-1): validator does not match which in key pairing
+    (
+        "RG23", RUN,
+        '                    w_int = int(which_val) if which_val is not None else 0\n                    return (k_int, t_str, p_str, w_int)',
+        '                    w_int = 0\n                    return (k_int, t_str, p_str, w_int)',
+        "RG23: validator does not match which in key pairing (ignores which)",
     ),
 ]
 

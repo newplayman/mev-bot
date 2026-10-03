@@ -698,12 +698,14 @@ def build_guards_for_plan(
     adverse_frac: float = 0.5,
     favorable_bps: float = 500.0,
     excess_bps: Optional[float] = None,
+    max_excess_bps: float = 1000.0,
 ) -> Optional[List[PoolGuard]]:
     """Builds pool state guards for ArbExecutorV2.executeArbGuarded.
     - V2: two guards (reserve0, reserve1)
     - V3: sqrtPriceX96 guard
     - V4: sqrtPriceX96 guard (target=POOL_MANAGER, poolId=keccak256(leg))
-    When guard_band_mode == 'exact' (default) or excess_bps is invalid/missing/<=0, lo=hi=observed.
+    When guard_band_mode == 'exact' (default), excess_bps is invalid/missing/<=0,
+    or excess_bps > max_excess_bps (or a > 0.10), lo=hi=observed (fallback exact).
     When guard_band_mode == 'profit_band' with valid excess_bps, builds range band guards.
     Returns None if any pool is an Algebra pool or if observed state is missing.
     Raises ArbPlanError if total guard count > 4.
@@ -749,7 +751,10 @@ def build_guards_for_plan(
     if guard_band_mode == "profit_band":
         from tools.live.range_guard import is_valid_excess_bps
         if is_valid_excess_bps(excess_bps):
-            use_band = True
+            ex_val = float(excess_bps)
+            # MAJOR-2: excess_bps exceeds max_excess_bps or a > 0.10 -> fallback exact
+            if ex_val <= max_excess_bps and (adverse_frac * ex_val / 10000.0) <= 0.10:
+                use_band = True
 
     guards: List[PoolGuard] = []
 
@@ -839,12 +844,14 @@ def build_arb_executor_v2_calldata(
     adverse_frac: float = 0.5,
     favorable_bps: float = 500.0,
     excess_bps: Optional[float] = None,
+    max_excess_bps: float = 1000.0,
 ) -> Optional[str]:
     """Convenience wrapper: builds guards then encodes executeArbGuarded calldata. Returns None on skip."""
     guards = build_guards_for_plan(
         plan, observed, algebra_pools=algebra_pools,
         guard_band_mode=guard_band_mode, adverse_frac=adverse_frac,
         favorable_bps=favorable_bps, excess_bps=excess_bps,
+        max_excess_bps=max_excess_bps,
     )
     if guards is None:
         return None

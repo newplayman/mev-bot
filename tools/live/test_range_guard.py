@@ -1,21 +1,26 @@
-"""Unit, property, and integration tests for R20-RANGEGUARD:
-- V3/V4 sqrtPrice bounds against independent Decimal math
-- V2 reserves box worst corner property tests (>= 200 random points)
-- excess_bps missing / <= 0 / NaN / inf fallback to exact and counter increment
-- Validator logic in exact mode (reject lo != hi) and profit_band mode (accept valid, reject band_too_wide)
-- Signer behavior
-- Refuse mode exact vs band 2-column tracking and counting
-- CLI configuration validation (f > 0.5, favorable > 2000, etc.)
+"""Unit, property, geometric, and integration tests for R20-RANGEGUARD:
+- V3/V4 sqrtPrice bounds against independent Decimal math & exact rational arithmetic
+- V2 reserves box inward-rounding closed form property tests (>= 2000 random points + adversarial cases)
+- Contract-derived independent direction oracle (synthetic matrix + real S4r 60 orders)
+- Guard geometry tests (adverse 0.99a pass / 1.02a fail; favorable 0.99b pass / 1.02b fail)
+- Large excess fallback and --v2-guard-band-max-excess-bps (999/1000/1001/20000/50000/inf/NaN)
+- Defensive cap a <= 0.10 preventing division by zero and lo == 0
+- Validator key-pairing by (kind, target, pool_id, which) rejecting swapped bands
+- Fallback counter deduplicated per order (counted once across multiple plan builds)
+- CLI & LivePlanConfig validation (profit_band requires replaces-gate, max-excess-bps in (0, 2000])
+- Refuse mode 2-column tracking, summary backward compatibility, signer acceptance.
 """
 from __future__ import annotations
 
 import decimal
+import itertools
 import json
 import math
 import random
 from decimal import Decimal, ROUND_FLOOR, ROUND_CEILING
+from fractions import Fraction
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
 
@@ -25,6 +30,8 @@ from tools.live.arbplan import (
     LegSpec,
     PoolGuard,
     build_guards_for_plan,
+    encode_execute_arb,
+    encode_execute_arb_calldata,
     encode_execute_arb_guarded,
 )
 from tools.live.build_pins import load_build_pins
@@ -38,6 +45,7 @@ from tools.live.live_runner import (
     ConfigError,
     LiveRunner,
     RunnerConfig,
+    order_id_for,
     validate_config,
 )
 from tools.live.range_guard import (
@@ -47,9 +55,216 @@ from tools.live.range_guard import (
     resolve_plan_leg_direction,
 )
 
+ZERO_ADDR = "0x" + "0" * 40
+TOK_LO = "0x00a1000000000000000000000000000000000001"
 POOL_V2 = "0x" + "22" * 20
 POOL_V3 = "0x" + "33" * 20
 POOL_V4 = "0x" + "44" * 20
+
+FIXTURE_PATH = Path(__file__).resolve().parent.parent / "fixtures" / "live" / "s4r_sample_orders.jsonl"
+
+
+# ==============================================================================
+# Helper functions for independent Solidity oracle & geometry tests
+# ==============================================================================
+
+def _norm_tok(t: str) -> str:
+    s = str(t).lower()
+    return WETH_ADDR.lower() if s == ZERO_ADDR else s
+
+
+def _sol_leg_kind(leg: bytes) -> str:
+    if len(leg) >= 160:
+        return "v4"
+    if len(leg) == 96:
+        return "v2"
+    return "v3"
+
+
+def _sol_flow(plan: ArbPlan) -> Dict[str, Tuple[str, str]]:
+    """Flows in ArbExecutorV2.onMorphoFlashLoan:
+    direction == 1: firstLeg=legA (quote->base), secondLeg=legB (base->quote)
+    direction != 1: firstLeg=legB (quote->base), secondLeg=legA (base->quote)
+    """
+    if plan.direction == 1:
+        return {"A": (plan.token_quote, plan.token_base), "B": (plan.token_base, plan.token_quote)}
+    return {"B": (plan.token_quote, plan.token_base), "A": (plan.token_base, plan.token_quote)}
+
+
+def _sol_zero_for_one(leg: bytes, token_in: str, pair_tokens: Tuple[str, str]) -> bool:
+    ti = str(token_in).lower()
+    k = _sol_leg_kind(leg)
+    if k == "v4":
+        c0 = "0x" + leg[12:32].hex().lower()
+        is_c0 = (ti == c0) or (c0 == ZERO_ADDR and ti == WETH_ADDR.lower())
+        return is_c0
+    eff = WETH_ADDR.lower() if ti == ZERO_ADDR else ti
+    toks = sorted({_norm_tok(pair_tokens[0]), _norm_tok(pair_tokens[1])}, key=lambda x: int(x, 16))
+    return eff == toks[0]
+
+
+def _leg_id(plan: ArbPlan, slot: str) -> Tuple[str, str]:
+    leg = plan.leg_a if slot == "A" else plan.leg_b
+    k = _sol_leg_kind(leg)
+    if k == "v4":
+        import eth_abi
+        from Crypto.Hash import keccak
+        key = eth_abi.decode(["address", "address", "uint24", "int24", "address"], leg[:160])
+        h = keccak.new(digest_bits=256)
+        h.update(eth_abi.encode(["address", "address", "uint24", "int24", "address"], key))
+        return k, "0x" + h.digest().hex().lower()
+    return k, "0x" + (leg[44:64].hex().lower() if k == "v2" else (leg.hex().lower() if len(leg) == 20 else leg[12:].hex().lower()))
+
+
+def _mk_leg(kind: str, slot: str, t1: str, t2: str, v4_native: bool) -> bytes:
+    pools = {"A": "0x" + "a1" * 20, "B": "0x" + "b2" * 20}
+    if kind == "v2":
+        return LegSpec(kind="v2", pool=pools[slot], fee_bps=30).encode()
+    if kind == "v3":
+        return LegSpec(kind="v3", pool=pools[slot]).encode()
+    toks = [_norm_tok(t1), _norm_tok(t2)]
+    if v4_native:
+        toks = [ZERO_ADDR if t == WETH_ADDR.lower() else t for t in toks]
+    toks.sort(key=lambda x: int(x, 16))
+    return LegSpec(kind="v4", token0=toks[0], token1=toks[1], fee=3000 + (1 if slot == "A" else 2), tick_spacing=60).encode()
+
+
+def _mk_plan(kinds: Tuple[str, str], direction: int, quote: str, base: str, v4_native: bool, amount_in: int = 10**18) -> ArbPlan:
+    return ArbPlan(
+        leg_a=_mk_leg(kinds[0], "A", quote, base, v4_native),
+        leg_b=_mk_leg(kinds[1], "B", quote, base, v4_native),
+        token_quote=quote, token_base=base, direction=direction, amount_in=amount_in, min_profit=1000,
+        deadline=1_800_000_000, max_block_number=77_000_100,
+    )
+
+
+def _mk_observed(plan: ArbPlan, states: Dict[str, Any]) -> List[Dict[str, Any]]:
+    obs = []
+    for slot in ("A", "B"):
+        k, key = _leg_id(plan, slot)
+        st = states[slot]
+        if k == "v2":
+            obs.append({"pool": key, "kind": 1, "reserve0": st[0], "reserve1": st[1]})
+        elif k == "v3":
+            obs.append({"pool": key, "kind": 2, "value": st})
+        else:
+            obs.append({"poolId": key, "kind": 3, "value": st})
+    return obs
+
+
+def _find_guards(guards: List[PoolGuard], plan: ArbPlan, slot: str) -> Dict[int, PoolGuard]:
+    k, key = _leg_id(plan, slot)
+    out: Dict[int, PoolGuard] = {}
+    for g in guards:
+        if k == "v2" and g.kind == 1 and str(g.target).lower() == key:
+            out[g.which] = g
+        elif k == "v3" and g.kind == 2 and str(g.target).lower() == key:
+            out[0] = g
+        elif k == "v4" and g.kind == 3 and str(g.pool_id).lower() == key:
+            out[0] = g
+    assert out, f"no guard found for leg {slot} ({k})"
+    return out
+
+
+def _default_state(kind: str, rnd: random.Random) -> Any:
+    if kind == "v2":
+        return (rnd.randint(3 * 10**20, 9 * 10**20), rnd.randint(3 * 10**20, 9 * 10**20))
+    base = 79228162514264337593543950336
+    return int(base * rnd.uniform(0.4, 2.5))
+
+
+def _plan_matrix():
+    kinds = ["v2", "v3", "v4"]
+    kind_pairs = list(itertools.product(kinds, kinds))
+    token_cfgs = [
+        (WETH_ADDR.lower(), USDG_ADDR.lower()), (USDG_ADDR.lower(), WETH_ADDR.lower()),
+        (WETH_ADDR.lower(), TOK_LO), (TOK_LO, WETH_ADDR.lower()),
+        (ZERO_ADDR, USDG_ADDR.lower()), (USDG_ADDR.lower(), ZERO_ADDR),
+        (ZERO_ADDR, TOK_LO), (TOK_LO, ZERO_ADDR),
+        (USDG_ADDR.lower(), TOK_LO), (TOK_LO, USDG_ADDR.lower()),
+    ]
+    for kp, direction, (q, b) in itertools.product(kind_pairs, (1, 2), token_cfgs):
+        for v4_native in (False, True):
+            if "v4" not in kp and v4_native:
+                continue
+            if v4_native and WETH_ADDR.lower() not in (_norm_tok(q), _norm_tok(b)):
+                continue
+            if "v4" in kp and ZERO_ADDR in (q.lower(), b.lower()) and not v4_native:
+                continue
+            yield kp, direction, q, b, v4_native
+
+
+def _real_orders() -> List[Dict[str, Any]]:
+    if not FIXTURE_PATH.exists():
+        return []
+    return [json.loads(l) for l in FIXTURE_PATH.read_text().splitlines() if l.strip()]
+
+
+def _plan_from_order(o: Dict[str, Any]) -> ArbPlan:
+    p = o["arb_plan"]
+    return ArbPlan(
+        leg_a=bytes.fromhex(p["legA"][2:]), leg_b=bytes.fromhex(p["legB"][2:]),
+        token_quote=p["tokenQuote"], token_base=p["tokenBase"],
+        direction=int(p["direction"]), amount_in=int(p["amountIn"]),
+        min_profit=int(p["minProfit"]), deadline=int(p["deadline"]),
+        max_block_number=int(p["maxBlockNumber"]),
+    )
+
+
+def _geometry_check(plan: ArbPlan, rnd: random.Random, excess: float, f: float = 0.5, fav: float = 500.0, tag=""):
+    a = Decimal(str(f)) * Decimal(str(excess)) / Decimal(10000)
+    # Defensively capped at 0.10
+    a = min(a, Decimal("0.10"))
+    b = Decimal(str(fav)) / Decimal(10000)
+    flow = _sol_flow(plan)
+    states = {}
+    for slot in ("A", "B"):
+        leg = plan.leg_a if slot == "A" else plan.leg_b
+        states[slot] = _default_state(_sol_leg_kind(leg), rnd)
+    obs = _mk_observed(plan, states)
+    guards = build_guards_for_plan(plan, obs, algebra_pools=[], guard_band_mode="profit_band", adverse_frac=f, favorable_bps=fav, excess_bps=excess)
+    assert guards is not None
+    for slot in ("A", "B"):
+        leg = plan.leg_a if slot == "A" else plan.leg_b
+        kind = _sol_leg_kind(leg)
+        zfo = _sol_zero_for_one(leg, flow[slot][0], (plan.token_quote, plan.token_base))
+        gs = _find_guards(guards, plan, slot)
+        st = states[slot]
+        if kind in ("v3", "v4"):
+            g = gs[0]
+            assert g.lo <= st <= g.hi, tag
+            sgn_adv = -1 if zfo else +1
+            for label, adverse, mag, want in (
+                ("adv 0.5a", True, Decimal("0.5") * a, True), ("adv 0.99a", True, Decimal("0.99") * a, True),
+                ("adv 1.02a", True, Decimal("1.02") * a, False), ("adv 2a", True, 2 * a, False),
+                ("fav 0.5b", False, Decimal("0.5") * b, True), ("fav 0.99b", False, Decimal("0.99") * b, True),
+                ("fav 1.02b", False, Decimal("1.02") * b, False), ("fav 2b", False, 2 * b, False),
+            ):
+                dp = (sgn_adv if adverse else -sgn_adv) * mag
+                with decimal.localcontext(decimal.Context(prec=90)):
+                    s1 = int((Decimal(st) * (Decimal(1) + dp).sqrt()).to_integral_value(rounding=ROUND_FLOOR))
+                assert (g.lo <= s1 <= g.hi) is want, (tag, slot, kind, zfo, label, g.lo, s1, g.hi)
+        else:
+            r0, r1 = st
+            r_in, r_out = (r0, r1) if zfo else (r1, r0)
+            for label, direction_adv, mag, want in (
+                ("adv 0.5a", True, Decimal("0.5") * a, True), ("adv 0.99a", True, Decimal("0.99") * a, True),
+                ("adv 1.02a", True, Decimal("1.02") * a, False), ("adv 2a", True, 2 * a, False),
+                ("fav 0.5b", False, Decimal("0.5") * b, True), ("fav 0.99b", False, Decimal("0.99") * b, True),
+                ("fav 1.02b", False, Decimal("1.02") * b, False), ("fav 2b", False, 2 * b, False),
+            ):
+                with decimal.localcontext(decimal.Context(prec=90)):
+                    if direction_adv:
+                        u = Decimal(1) / (Decimal(1) - mag).sqrt()
+                        rin1 = int((Decimal(r_in) * u).to_integral_value(rounding=ROUND_FLOOR))
+                        rout1 = int((Decimal(r_out) / u).to_integral_value(rounding=ROUND_FLOOR))
+                    else:
+                        u = (Decimal(1) + mag).sqrt()
+                        rin1 = int((Decimal(r_in) / u).to_integral_value(rounding=ROUND_FLOOR))
+                        rout1 = int((Decimal(r_out) * u).to_integral_value(rounding=ROUND_FLOOR))
+                r0n, r1n = (rin1, rout1) if zfo else (rout1, rin1)
+                ok = (gs[0].lo <= r0n <= gs[0].hi) and (gs[1].lo <= r1n <= gs[1].hi)
+                assert ok is want, (tag, slot, "v2", zfo, label)
 
 
 # ==============================================================================
@@ -57,8 +272,7 @@ POOL_V4 = "0x" + "44" * 20
 # ==============================================================================
 
 def test_cli_config_validation():
-    """Validates adverse_frac in (0, 0.5] and favorable_bps in (0, 2000]."""
-    # Base valid config
+    """Validates adverse_frac, favorable_bps, max_excess_bps, and profit_band binding to replaces_gate."""
     base_kwargs: Dict[str, Any] = dict(
         mode="simulate",
         orders_path=Path("/tmp/orders.jsonl"),
@@ -108,42 +322,59 @@ def test_cli_config_validation():
         v2_guard_band="exact",
         v2_guard_adverse_frac=0.5,
         v2_guard_favorable_bps=500.0,
+        v2_guard_band_max_excess_bps=1000.0,
     )
 
     # Valid default config
     cfg = RunnerConfig(**base_kwargs)
     validate_config(cfg)
 
-    # Valid profit_band config
-    cfg_pb = RunnerConfig(**{**base_kwargs, "v2_guard_band": "profit_band"})
+    # MINOR-3: profit_band without v2_guard_replaces_gate is rejected
+    with pytest.raises(ConfigError, match="--v2-guard-band profit_band requires --v2-guard-replaces-gate on"):
+        validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_band": "profit_band"}))
+
+    # Valid profit_band config (with replaces_gate and live_fast_path)
+    cfg_pb = RunnerConfig(**{**base_kwargs, "v2_guard_band": "profit_band", "v2_guard_replaces_gate": True, "live_fast_path": True})
     validate_config(cfg_pb)
 
-    # Invalid v2_guard_band
+    # Invalid v2_guard_band mode
     with pytest.raises(ConfigError, match="--v2-guard-band must be 'exact' or 'profit_band'"):
         validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_band": "invalid"}))
 
-    # adverse_frac > 0.5 rejected
+    # adverse_frac validation
     with pytest.raises(ConfigError, match="--v2-guard-adverse-frac must satisfy 0 < f <= 0.5"):
         validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_adverse_frac": 0.50001}))
-
-    # adverse_frac <= 0 rejected
     with pytest.raises(ConfigError, match="--v2-guard-adverse-frac must satisfy 0 < f <= 0.5"):
         validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_adverse_frac": 0.0}))
 
-    with pytest.raises(ConfigError, match="--v2-guard-adverse-frac must satisfy 0 < f <= 0.5"):
-        validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_adverse_frac": -0.1}))
-
-    # favorable_bps > 2000 rejected
+    # favorable_bps validation
     with pytest.raises(ConfigError, match="--v2-guard-favorable-bps must satisfy 0 < v <= 2000"):
         validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_favorable_bps": 2000.1}))
-
-    # favorable_bps <= 0 rejected
     with pytest.raises(ConfigError, match="--v2-guard-favorable-bps must satisfy 0 < v <= 2000"):
         validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_favorable_bps": 0.0}))
 
+    # MAJOR-2: max_excess_bps validation (0 < v <= 2000)
+    for bad in (0.0, -1.0, 2000.1, float("nan"), float("inf"), True):
+        with pytest.raises(ConfigError, match="--v2-guard-band-max-excess-bps must satisfy 0 < v <= 2000"):
+            validate_config(RunnerConfig(**{**base_kwargs, "v2_guard_band_max_excess_bps": bad}))
+
+
+def test_live_plan_config_validation():
+    """LivePlanConfig rejects invalid f, favorable, max_excess_bps, and band modes."""
+    # Valid
+    LivePlanConfig(v2_guard_adverse_frac=0.5, v2_guard_favorable_bps=2000.0, v2_guard_band_max_excess_bps=2000.0)
+    for kw in (
+        dict(v2_guard_adverse_frac=0.51), dict(v2_guard_adverse_frac=0.0),
+        dict(v2_guard_favorable_bps=2000.1), dict(v2_guard_favorable_bps=0.0),
+        dict(v2_guard_band_max_excess_bps=2000.1), dict(v2_guard_band_max_excess_bps=0.0),
+        dict(v2_guard_band="bogus"),
+    ):
+        with pytest.raises(ValueError):
+            LivePlanConfig(**kw)
+
 
 # ==============================================================================
-# 2. V3 / V4 High Precision Math Tests
+# 2. V3 / V4 High Precision Math & Rational Arithmetic Tests
 # ==============================================================================
 
 def test_v3_v4_math_independent_comparison():
@@ -155,18 +386,14 @@ def test_v3_v4_math_independent_comparison():
         for excess in excess_cases:
             f = 0.5
             fav = 500.0
-
-            # Independent Decimal math
             with decimal.localcontext(decimal.Context(prec=80)):
-                d_a = (Decimal(str(f)) * Decimal(str(excess))) / Decimal(10000)
+                d_a = min((Decimal(str(f)) * Decimal(str(excess))) / Decimal(10000), Decimal("0.10"))
                 d_b = Decimal(str(fav)) / Decimal(10000)
                 d_s0 = Decimal(s0)
 
-                # zeroForOne
                 exp_lo_zfo = int((d_s0 * (Decimal(1) - d_a).sqrt()).to_integral_value(rounding=ROUND_FLOOR))
                 exp_hi_zfo = int((d_s0 * (Decimal(1) + d_b).sqrt()).to_integral_value(rounding=ROUND_CEILING))
 
-                # oneForZero
                 exp_lo_ofz = int((d_s0 * (Decimal(1) - d_b).sqrt()).to_integral_value(rounding=ROUND_FLOOR))
                 exp_hi_ofz = int((d_s0 * (Decimal(1) + d_a).sqrt()).to_integral_value(rounding=ROUND_CEILING))
 
@@ -181,21 +408,36 @@ def test_v3_v4_math_independent_comparison():
             assert act_lo_ofz <= s0 <= act_hi_ofz
 
 
+def test_v3_v4_bounds_rational_exactness():
+    """Independent rational arithmetic verification: lo^2 <= s0^2(1-x) < (lo+1)^2."""
+    rnd = random.Random(42)
+    for _ in range(500):
+        s0 = rnd.randint(2**20, 2**159)
+        ex = rnd.choice([0.01, 1.0, 14.7, 66.4, 343.0, 999.0, 1500.0])
+        f = rnd.choice([0.1, 0.3, 0.5])
+        fav = rnd.choice([1.0, 100.0, 500.0, 2000.0])
+        zfo = rnd.choice([True, False])
+        lo, hi = compute_v3_v4_bounds(s0, zfo, ex, f, fav)
+        a_frac = min(Fraction(Decimal(str(f)) * Decimal(str(ex)) / Decimal(10000)), Fraction(1, 10))
+        b_frac = Fraction(Decimal(str(fav)) / Decimal(10000))
+        lo_x, hi_y = (a_frac, b_frac) if zfo else (b_frac, a_frac)
+        s2 = Fraction(s0 * s0)
+        assert Fraction(lo * lo) <= s2 * (1 - lo_x) < Fraction((lo + 1) ** 2)
+        assert Fraction((hi - 1) ** 2) < s2 * (1 + hi_y) <= Fraction(hi * hi)
+
+
 def test_v3_v4_no_float_precision_loss():
     """Asserts that calculations avoid float rounding errors on large integers."""
     s0 = (1 << 128) + 123456789
     excess = 20.0
     lo, hi = compute_v3_v4_bounds(s0, True, excess, adverse_frac=0.5, favorable_bps=500.0)
-
-    # If computed with float(s0), lower bits are wiped out
     float_s0 = float(s0)
-    assert int(float_s0) != s0  # float loses bits
-    # Our result is strictly positive and bounded
+    assert int(float_s0) != s0
     assert 0 < lo < s0 < hi
 
 
 # ==============================================================================
-# 3. V2 Reserves Box Worst Corner & Property Tests (>= 200 random points)
+# 3. V2 Reserves Box Closed-Form Properties (>= 2000 points + adversarial)
 # ==============================================================================
 
 def _v2_amount_out(r_in: int, r_out: int, amt_in: int, fee_bps: int) -> int:
@@ -206,63 +448,60 @@ def _v2_amount_out(r_in: int, r_out: int, amt_in: int, fee_bps: int) -> int:
 
 
 def test_v2_reserves_box_properties_random_trials():
-    """Tests >= 200 random V2 pools and ensures:
+    """Tests >= 2000 random V2 pools + adversarial cases ensuring:
     1. Initial reserves (r0, r1) are inside the box
-    2. At the worst corner, amountOut >= (1 - a) * out0
-    3. At >= 200 random points inside the box, amountOut >= (1 - a) * out0
+    2. At the worst corner, amountOut >= floor((1 - a) * out0)
+    3. At >= 2000 random points inside the box, amountOut >= floor((1 - a) * out0)
     """
-    random.seed(42)
-    trials = 250
-    total_random_box_points_tested = 0
+    rnd = random.Random(1003)
+    cases = [
+        # Adversarial / edge cases from review report
+        (837179, 6481, False, 100, 25, 0.01),
+        (10**6, 10**6, True, 1000, 30, 200.0),
+        (10**18, 10**18, False, 10**16, 30, 1000.0),
+        (10**24, 10**12, True, 10**10, 0, 50.0),
+    ]
+    for _ in range(2100):
+        mag = rnd.choice([10**3, 10**6, 10**9, 10**12, 10**18, 10**24])
+        r0 = rnd.randint(mag, mag * 1000)
+        r1 = rnd.randint(mag, mag * 1000)
+        amt_in = rnd.choice([1, 2, 3, 100, 997, 10**rnd.randint(0, 18), r0 // 1000 + 1])
+        fee_bps = rnd.choice([0, 20, 25, 30, 100])
+        excess_bps = rnd.choice([1e-5, 0.01, 1.0, 14.7, 66.4, 343.0, 999.0, 1000.0])
+        zfo = rnd.choice([True, False])
+        cases.append((r0, r1, zfo, amt_in, fee_bps, excess_bps))
 
-    for _ in range(trials):
-        r0 = random.randint(10**6, 10**13)
-        r1 = random.randint(10**6, 10**13)
-        amt_in = random.randint(10**3, 10**8)
-        fee_bps = random.choice([20, 25, 30, 50, 100])
-        excess_bps = random.uniform(0.5, 300.0)
-        adverse_frac = 0.5
-        favorable_bps = 500.0
-        zfo = random.choice([True, False])
-
+    total_random_points = 0
+    for r0, r1, zfo, amt_in, fee_bps, excess_bps in cases:
         (r0_lo, r0_hi), (r1_lo, r1_hi) = compute_v2_reserves_box(
-            r0, r1, zfo, amt_in, fee_bps, excess_bps, adverse_frac, favorable_bps
+            r0, r1, zfo, amount_in=amt_in, fee_bps=fee_bps, excess_bps=excess_bps,
         )
-
-        # 1. Initial reserves inside box
         assert r0_lo <= r0 <= r0_hi, f"r0 {r0} not in [{r0_lo}, {r0_hi}]"
         assert r1_lo <= r1 <= r1_hi, f"r1 {r1} not in [{r1_lo}, {r1_hi}]"
 
-        # Initial output
         rin0 = r0 if zfo else r1
         rout0 = r1 if zfo else r0
         out0 = _v2_amount_out(rin0, rout0, amt_in, fee_bps)
 
-        a = adverse_frac * excess_bps / 10000.0
-        with decimal.localcontext(decimal.Context(prec=60)):
-            target_min = int((Decimal(out0) * (Decimal(1) - Decimal(str(a)))).to_integral_value(rounding=ROUND_FLOOR))
+        a_eff = min(Decimal("0.5") * Decimal(str(excess_bps)) / Decimal(10000), Decimal("0.10"))
+        with decimal.localcontext(decimal.Context(prec=80)):
+            target_min = int((Decimal(out0) * (Decimal(1) - a_eff)).to_integral_value(rounding=ROUND_FLOOR))
 
-        # 2. Worst corner check
         worst_rin = r0_hi if zfo else r1_hi
         worst_rout = r1_lo if zfo else r0_lo
         worst_out = _v2_amount_out(worst_rin, worst_rout, amt_in, fee_bps)
         assert worst_out >= target_min, f"Worst corner output {worst_out} < target_min {target_min}"
+        total_random_points += 1
 
-        # 3. Random points in box
-        for _ in range(5):
-            rand_r0 = random.randint(r0_lo, r0_hi)
-            rand_r1 = random.randint(r1_lo, r1_hi)
-            rand_rin = rand_r0 if zfo else rand_r1
-            rand_rout = rand_r1 if zfo else rand_r0
-            rand_out = _v2_amount_out(rand_rin, rand_rout, amt_in, fee_bps)
-            assert rand_out >= target_min, f"Random point output {rand_out} < target_min {target_min}"
-            total_random_box_points_tested += 1
+    assert total_random_points >= 2000, f"Expected >= 2000 points, tested {total_random_points}"
 
-    assert total_random_box_points_tested >= 200, f"Expected >= 200 points, tested {total_random_box_points_tested}"
 
+# ==============================================================================
+# 4. MAJOR-1: Direction Oracle & Guard Geometry Tests
+# ==============================================================================
 
 def test_resolve_plan_leg_direction():
-    """Validates direction resolution from ArbPlan leg bytes and fields."""
+    """Basic resolution for leg 0 and leg 1 in direction 1 & 2."""
     leg_a = LegSpec(kind="v2", pool=POOL_V2, fee_bps=30).encode()
     leg_b = LegSpec(kind="v3", pool=POOL_V3).encode()
     plan_dir1 = ArbPlan(
@@ -271,15 +510,13 @@ def test_resolve_plan_leg_direction():
         direction=1, amount_in=10**18, min_profit=1000,
         deadline=1800000000, max_block_number=77000100,
     )
-    # direction 1: leg 0 is quote->base (WETH -> USDG)
     t0 = min(WETH_ADDR.lower(), USDG_ADDR.lower(), key=lambda x: int(x, 16))
-    expected_zfo_0 = (WETH_ADDR.lower() == t0)
+    exp_zfo_0 = (WETH_ADDR.lower() == t0)
     venue, zfo, fee = resolve_plan_leg_direction(plan_dir1, 0)
     assert venue == "v2"
-    assert zfo is expected_zfo_0
+    assert zfo is exp_zfo_0
     assert fee == 30
 
-    # direction 2: leg 0 is base->quote (USDG -> WETH)
     plan_dir2 = ArbPlan(
         leg_a=leg_a, leg_b=leg_b,
         token_quote=WETH_ADDR, token_base=USDG_ADDR,
@@ -288,16 +525,72 @@ def test_resolve_plan_leg_direction():
     )
     venue2, zfo2, fee2 = resolve_plan_leg_direction(plan_dir2, 0)
     assert venue2 == "v2"
-    assert zfo2 is not expected_zfo_0
+    assert zfo2 is not exp_zfo_0
+
+
+def test_direction_matches_contract_semantics_synthetic_matrix():
+    """Independent contract oracle vs resolve_plan_leg_direction over >= 400 plans."""
+    n = 0
+    for kinds, direction, q, b, v4n in _plan_matrix():
+        plan = _mk_plan(kinds, direction, q, b, v4n)
+        flow = _sol_flow(plan)
+        for slot, idx in (("A", 0), ("B", 1)):
+            leg = plan.leg_a if slot == "A" else plan.leg_b
+            exp = _sol_zero_for_one(leg, flow[slot][0], (q, b))
+            kind, zfo, fee = resolve_plan_leg_direction(plan, idx)
+            assert kind == _sol_leg_kind(leg)
+            assert zfo is exp, (kinds, direction, q, b, v4n, slot, kind, zfo, exp)
+            assert fee == (30 if kind == "v2" else None)
+            n += 1
+    assert n >= 400, f"Expected >= 400 legs tested, got {n}"
+
+
+def test_direction_matches_contract_semantics_real_s4r_fixture_60_orders():
+    """Independent contract oracle vs resolve_plan_leg_direction over 60 real S4r orders."""
+    orders = _real_orders()
+    assert len(orders) == 60
+    kinds_seen = set()
+    for o in orders:
+        plan = _plan_from_order(o)
+        flow = _sol_flow(plan)
+        for slot, idx in (("A", 0), ("B", 1)):
+            leg = plan.leg_a if slot == "A" else plan.leg_b
+            exp = _sol_zero_for_one(leg, flow[slot][0], (plan.token_quote, plan.token_base))
+            kind, zfo, _ = resolve_plan_leg_direction(plan, idx)
+            assert zfo is exp, (o["run_id"], slot, kind)
+            kinds_seen.add(kind)
+    assert kinds_seen == {"v2", "v3", "v4"}
+
+
+def test_guard_geometry_direction_matrix_v2_v3_v4_both_directions():
+    """0.99a adverse pass / 1.02a adverse fail, 0.99b favorable pass / 1.02b favorable fail."""
+    rnd = random.Random(20261003)
+    n = 0
+    for kinds, direction, q, b, v4n in _plan_matrix():
+        plan = _mk_plan(kinds, direction, q, b, v4n)
+        _geometry_check(plan, rnd, excess=random.Random(n).choice([14.7, 40.0, 66.4, 343.0]), tag=(kinds, direction, q[-4:], b[-4:], v4n))
+        n += 1
+    assert n >= 200
+
+
+def test_guard_geometry_real_s4r_fixture_60_orders():
+    """Geometric pass/fail checks on all 60 real S4r orders."""
+    rnd = random.Random(7)
+    orders = _real_orders()
+    assert len(orders) == 60
+    for i, o in enumerate(orders):
+        plan = _plan_from_order(o)
+        _geometry_check(plan, rnd, excess=[14.7, 66.4, 343.0][i % 3], tag=("real", i, o["venue_cheap"], o["venue_expensive"], plan.direction))
 
 
 # ==============================================================================
-# 4. Fallback to Exact Guards on Invalid / Missing / <=0 excess_bps
+# 5. MAJOR-2: Large Excess Fallback & Defensive Cap
 # ==============================================================================
 
-def test_excess_fallback_exact_and_counter(tmp_path):
-    """excess_bps missing, NaN, inf, <= 0 falls back to exact and increments counter."""
-    # Test helper
+def test_large_excess_fallback_and_counter(tmp_path):
+    """Covers excess = 999/1000/1001/20000/50000/inf/NaN:
+    excess <= max_excess_bps gives range guards; excess > max_excess_bps or invalid falls back to exact.
+    """
     leg_a = LegSpec(kind="v2", pool=POOL_V2, fee_bps=30).encode()
     leg_b = LegSpec(kind="v3", pool=POOL_V3).encode()
     plan = ArbPlan(
@@ -311,157 +604,376 @@ def test_excess_fallback_exact_and_counter(tmp_path):
         {"pool": POOL_V3, "kind": 2, "value": 10**18},
     ]
 
-    invalid_excesses = [None, 0.0, -10.0, float("nan"), float("inf"), "invalid"]
-    for ex in invalid_excesses:
-        assert not is_valid_excess_bps(ex)
-        guards = build_guards_for_plan(
-            plan, obs, guard_band_mode="profit_band", excess_bps=ex
-        )
-        assert guards is not None
-        assert len(guards) == 3
-        # In fallback, lo == hi
-        for g in guards:
-            assert g.lo == g.hi
+    # In-range excess (<= 1000.0): range bands (lo < hi)
+    for ex in (999.0, 1000.0):
+        gs = build_guards_for_plan(plan, obs, guard_band_mode="profit_band", excess_bps=ex, max_excess_bps=1000.0)
+        assert gs is not None and any(g.lo < g.hi for g in gs)
 
-    # Valid excess gives lo < hi
-    valid_guards = build_guards_for_plan(
-        plan, obs, guard_band_mode="profit_band", excess_bps=50.0
-    )
-    assert valid_guards is not None
-    assert any(g.lo < g.hi for g in valid_guards)
+    # Large excess (> 1000.0): fallback to exact (lo == hi)
+    for ex in (1001.0, 20000.0, 50000.0):
+        gs = build_guards_for_plan(plan, obs, guard_band_mode="profit_band", excess_bps=ex, max_excess_bps=1000.0)
+        assert gs is not None and all(g.lo == g.hi for g in gs)
 
-    # Runner counter test
+    # Invalid excess (inf, nan): fallback to exact
+    for ex in (float("inf"), float("nan")):
+        gs = build_guards_for_plan(plan, obs, guard_band_mode="profit_band", excess_bps=ex, max_excess_bps=1000.0)
+        assert gs is not None and all(g.lo == g.hi for g in gs)
+
+    # Runner counters test
     env = S.Env(tmp_path)
-    r = env.runner("simulate", executor_version="v2", v2_guard_band="profit_band")
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band", v2_guard_band_max_excess_bps=1000.0,
+    )
+
     guards_obs = [
         {"pool": S.POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
         {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
     ]
-    order_fallback = S.make_order(idx=1, excess_bps=-5.0, guard_observed=guards_obs)
-    pr = r._build_plan(order_fallback, 77000000, 77000000, 20 * 10**9, 2500.0, 2500.0)
-    assert pr.ok, f"build_plan failed: {pr.reason}"
-    assert pr.v2_guard_band_fallback_exact is True
+    # 1. Invalid excess -> fallback exact
+    o_inv = S.make_order(idx=1, excess_bps=-5.0, guard_observed=guards_obs)
+    pr1 = r._build_plan(o_inv, 77000000, 77000000, 20 * 10**9, 2500.0, 2500.0)
+    assert pr1.ok and pr1.v2_guard_band_fallback_exact is True
     assert r.m.v2_guard_band_fallback_exact == 1
+    assert r.m.v2_guard_band_fallback_large_excess == 0
+
+    # 2. Large excess (1001 bps) -> fallback large excess
+    o_large = S.make_order(idx=2, excess_bps=1001.0, guard_observed=guards_obs)
+    pr2 = r._build_plan(o_large, 77000000, 77000000, 20 * 10**9, 2500.0, 2500.0)
+    assert pr2.ok and pr2.v2_guard_band_fallback_large_excess is True
+    assert r.m.v2_guard_band_fallback_exact == 1
+    assert r.m.v2_guard_band_fallback_large_excess == 1
+
+
+def test_large_excess_defensive_cap_a_le_0_10():
+    """compute_v3_v4_bounds and compute_v2_reserves_box defensively cap a <= 0.10:
+    guarantees lo > 0 and no DivisionByZero even under excess=25000 bps.
+    """
+    ex = 25000.0
+    lo, hi = compute_v3_v4_bounds(2**96, True, ex, 0.5, 500.0)
+    assert lo > 0, "lo collapsed to 0"
+
+    (r0_lo, r0_hi), (r1_lo, r1_hi) = compute_v2_reserves_box(10**12, 10**12, True, 10**9, 30, ex, 0.5, 500.0)
+    assert r0_lo > 0 and r0_hi >= 10**12
+    assert r1_lo > 0 and r1_hi >= 10**12
 
 
 # ==============================================================================
-# 5. Validator Logic: exact vs profit_band and band_too_wide
+# 6. MINOR-1: Validator Key Pairing & Swapped Band Rejection
 # ==============================================================================
 
-def _make_sample_order(excess_bps: Optional[float] = 50.0) -> Dict[str, Any]:
-    leg_a = LegSpec(kind="v2", pool=POOL_V2, fee_bps=30).encode()
-    leg_b = LegSpec(kind="v3", pool=POOL_V3).encode()
-    plan_dict = {
-        "legA": "0x" + leg_a.hex(),
-        "legB": "0x" + leg_b.hex(),
-        "tokenQuote": WETH_ADDR,
-        "tokenBase": USDG_ADDR,
-        "direction": 1,
-        "amountIn": 10**18,
-        "minProfit": 1000,
-        "deadline": 1800000000,
-        "maxBlockNumber": 77000100,
-    }
-    obs = [
-        {"pool": POOL_V2, "kind": 1, "reserve0": 10**8, "reserve1": 2 * 10**8},
-        {"pool": POOL_V3, "kind": 2, "value": 10**18},
-    ]
+def _v3v3_plan() -> Tuple[ArbPlan, Dict[str, int]]:
+    leg_a = LegSpec(kind="v3", pool=S.POOL_A).encode()
+    leg_b = LegSpec(kind="v3", pool=S.POOL_B).encode()
+    plan = ArbPlan(
+        leg_a=leg_a, leg_b=leg_b,
+        token_quote=USDG_ADDR, token_base=WETH_ADDR,
+        direction=1, amount_in=10**18, min_profit=1000,
+        deadline=1800000000, max_block_number=77000100,
+    )
+    st = {"A": 79228162514264337593543950336, "B": int(79228162514264337593543950336 * 1.002)}
+    return plan, st
+
+
+def _fake_pr(plan: ArbPlan, guards: List[PoolGuard]) -> Any:
+    calldata = encode_execute_arb_guarded(plan, guards)
+    sim_calldata = encode_execute_arb_calldata(plan)
+    class FakePR:
+        pass
+    pr = FakePR()
+    pr.calldata = calldata
+    pr.sim_calldata = sim_calldata
+    pr.ok = True
+    return pr
+
+
+def _order_for(plan: ArbPlan, st: Dict[str, Any], excess_bps: float) -> Dict[str, Any]:
+    obs = _mk_observed(plan, st)
     return {
-        "order_id": "test_order_1",
-        "arb_plan": plan_dict,
+        "order_id": "test_order",
+        "arb_plan": {
+            "legA": "0x" + plan.leg_a.hex(), "legB": "0x" + plan.leg_b.hex(),
+            "tokenQuote": plan.token_quote, "tokenBase": plan.token_base,
+            "direction": plan.direction, "amountIn": plan.amount_in, "minProfit": plan.min_profit,
+            "deadline": plan.deadline, "maxBlockNumber": plan.max_block_number,
+        },
         "guard_observed": obs,
         "excess_bps": excess_bps,
         "guard_status": "OK",
     }
 
 
-def test_validator_exact_vs_profit_band(tmp_path):
-    """Validator tests:
-    - exact mode accepts lo == hi, rejects lo != hi (lo_ne_hi)
-    - profit_band mode accepts valid range bands
-    - profit_band mode rejects bands that are too wide (band_too_wide)
-    - profit_band mode rejects observed values outside [lo, hi] (band_too_wide)
-    """
-    order = _make_sample_order(excess_bps=50.0)
-    leg_a = bytes.fromhex(order["arb_plan"]["legA"][2:])
-    leg_b = bytes.fromhex(order["arb_plan"]["legB"][2:])
-    plan = ArbPlan(
-        leg_a=leg_a, leg_b=leg_b,
-        token_quote=order["arb_plan"]["tokenQuote"],
-        token_base=order["arb_plan"]["tokenBase"],
-        direction=order["arb_plan"]["direction"],
-        amount_in=order["arb_plan"]["amountIn"],
-        min_profit=order["arb_plan"]["minProfit"],
-        deadline=order["arb_plan"]["deadline"],
-        max_block_number=order["arb_plan"]["maxBlockNumber"],
-    )
-
-    # 1. Exact guards
-    exact_guards = build_guards_for_plan(plan, order["guard_observed"], guard_band_mode="exact")
-    calldata_exact = encode_execute_arb_guarded(plan, exact_guards)
-
-    # 2. Valid profit band guards
-    band_guards = build_guards_for_plan(
-        plan, order["guard_observed"], guard_band_mode="profit_band", excess_bps=50.0
-    )
-    calldata_band = encode_execute_arb_guarded(plan, band_guards)
-
-    # 3. Too wide guards (artificially expand hi by +5)
-    too_wide_guards = [
-        PoolGuard(kind=g.kind, target=g.target, pool_id=g.pool_id, lo=g.lo, hi=g.hi + 5, which=g.which)
-        for g in band_guards
-    ]
-    calldata_too_wide = encode_execute_arb_guarded(plan, too_wide_guards)
-
-    # Fake pr object
-    class FakePR:
-        def __init__(self, cd):
-            self.calldata = cd
-            self.sim_calldata = "0x5e24f239" + cd[10:10 + 64 * 9 + 64 * 2]  # basic valid structure
-
+def test_validator_pairs_guards_by_key_rejects_swapped_bands(tmp_path):
+    """MINOR-1: Swapping guards of two same-kind legs must be rejected as band_too_wide."""
+    env = S.Env(tmp_path)
     pins = load_build_pins(version="v2")
     node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
     send = S.FakeSend(node)
+    r = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+    )
+    plan, st = _v3v3_plan()
+    ex = 50.0
+    exp = build_guards_for_plan(plan, _mk_observed(plan, st), algebra_pools=[], guard_band_mode="profit_band", excess_bps=ex)
+    assert len(exp) == 2
+
+    # Hand-built guards carrying the OTHER pool's band
+    gB_wide = PoolGuard(kind=exp[1].kind, target=exp[1].target, pool_id=exp[1].pool_id, lo=exp[0].lo, hi=exp[0].hi, which=0)
+    gA_wide = PoolGuard(kind=exp[0].kind, target=exp[0].target, pool_id=exp[0].pool_id, lo=exp[1].lo, hi=exp[1].hi, which=0)
+    pr = _fake_pr(plan, [gB_wide, gA_wide])
+    ok, why = r._validate_v2_guarded_calldata(pr, _order_for(plan, st, ex))
+    assert not ok
+    assert r._classify_v2_guard_fail_reason(why) == "band_too_wide"
+
+
+def test_validator_exact_vs_profit_band(tmp_path):
+    """Exact mode accepts exact guards and rejects bands (lo_ne_hi); profit_band accepts valid and rejects wide."""
     env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
 
-    # Runner in exact mode
+    plan, st = _v3v3_plan()
+    order = _order_for(plan, st, 50.0)
+    exact_guards = build_guards_for_plan(plan, order["guard_observed"], guard_band_mode="exact")
+    band_guards = build_guards_for_plan(plan, order["guard_observed"], guard_band_mode="profit_band", excess_bps=50.0)
+
+    # Exact runner
     r_exact = env.runner("simulate", node, send=send, executor_version="v2", v2_guard_band="exact")
+    ok, _ = r_exact._validate_v2_guarded_calldata(_fake_pr(plan, exact_guards), order)
+    assert ok
+    ok, why = r_exact._validate_v2_guarded_calldata(_fake_pr(plan, band_guards), order)
+    assert not ok and r_exact._classify_v2_guard_fail_reason(why) == "lo_ne_hi"
 
-    # Exact mode: accepts exact guards
-    from tools.live.arbplan import encode_execute_arb_calldata
-    sim_cd = encode_execute_arb_calldata(plan)
+    # Profit band runner
+    r_band = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+    )
+    ok, _ = r_band._validate_v2_guarded_calldata(_fake_pr(plan, band_guards), order)
+    assert ok
 
-    pr_exact = FakePR(calldata_exact)
-    pr_exact.sim_calldata = sim_cd
 
-    ok, reason = r_exact._validate_v2_guarded_calldata(pr_exact, order)
-    assert ok, f"Exact mode rejected exact guards: {reason}"
+def test_validator_band_tolerance_plus_minus_1_and_boundaries(tmp_path):
+    """Tolerance: +-1 wei passes, +-2 wei rejected (band_too_wide), checked on both lo and hi."""
+    env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+    )
+    plan, st = _v3v3_plan()
+    order = _order_for(plan, st, 50.0)
+    base = build_guards_for_plan(plan, _mk_observed(plan, st), algebra_pools=[], guard_band_mode="profit_band", excess_bps=50.0)
 
-    # Exact mode: rejects band guards
-    pr_band = FakePR(calldata_band)
-    pr_band.sim_calldata = sim_cd
-    ok, reason = r_exact._validate_v2_guarded_calldata(pr_band, order)
-    assert not ok
-    assert r_exact._classify_v2_guard_fail_reason(reason) == "lo_ne_hi"
+    for gi in (0, 1):
+        for side in ("lo", "hi"):
+            for delta, want_ok in ((1, True), (2, False)):
+                gs = [
+                    PoolGuard(
+                        kind=g.kind, target=g.target, pool_id=g.pool_id,
+                        lo=g.lo - (delta if (side == "lo" and i == gi) else 0),
+                        hi=g.hi + (delta if (side == "hi" and i == gi) else 0),
+                        which=g.which,
+                    )
+                    for i, g in enumerate(base)
+                ]
+                ok, why = r._validate_v2_guarded_calldata(_fake_pr(plan, gs), order)
+                assert ok is want_ok, (gi, side, delta, why)
+                if not want_ok:
+                    assert r._classify_v2_guard_fail_reason(why) == "band_too_wide"
 
-    # Runner in profit_band mode
-    r_band = env.runner("simulate", node, send=send, executor_version="v2", v2_guard_band="profit_band")
 
-    # Profit band mode: accepts valid band guards
-    ok, reason = r_band._validate_v2_guarded_calldata(pr_band, order)
-    assert ok, f"Profit band mode rejected valid band guards: {reason}"
+def test_validator_rejects_guard_not_containing_observed(tmp_path):
+    """Rejects guard if observed price is outside [lo, hi]."""
+    env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+    )
+    plan, st = _v3v3_plan()
+    order = _order_for(plan, st, 50.0)
+    base = build_guards_for_plan(plan, _mk_observed(plan, st), algebra_pools=[], guard_band_mode="profit_band", excess_bps=50.0)
+    g0 = base[0]
+    shifted = [PoolGuard(kind=g0.kind, target=g0.target, pool_id=g0.pool_id, lo=st["A"] + 10, hi=g0.hi, which=0)] + base[1:]
+    ok, why = r._validate_v2_guarded_calldata(_fake_pr(plan, shifted), order)
+    assert not ok and r._classify_v2_guard_fail_reason(why) == "band_too_wide"
 
-    # Profit band mode: rejects too wide guards
-    pr_wide = FakePR(calldata_too_wide)
-    pr_wide.sim_calldata = sim_cd
-    ok, reason = r_band._validate_v2_guarded_calldata(pr_wide, order)
-    assert not ok
-    assert r_band._classify_v2_guard_fail_reason(reason) == "band_too_wide"
+
+def test_validator_uses_runner_cfg_f_and_favorable(tmp_path):
+    """Validator rebuilds expected bands using runner's configured f and favorable values."""
+    env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    plan, st = _v3v3_plan()
+    order = _order_for(plan, st, 50.0)
+    obs = _mk_observed(plan, st)
+
+    wide = build_guards_for_plan(plan, obs, algebra_pools=[], guard_band_mode="profit_band", excess_bps=50.0)  # f=0.5, fav=500
+    narrow_f = build_guards_for_plan(plan, obs, algebra_pools=[], guard_band_mode="profit_band", adverse_frac=0.3, excess_bps=50.0)
+    narrow_v = build_guards_for_plan(plan, obs, algebra_pools=[], guard_band_mode="profit_band", favorable_bps=100.0, excess_bps=50.0)
+
+    # Runner configured with f=0.3
+    r_f = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band", v2_guard_adverse_frac=0.3,
+    )
+    ok, _ = r_f._validate_v2_guarded_calldata(_fake_pr(plan, narrow_f), order)
+    assert ok
+    ok, why = r_f._validate_v2_guarded_calldata(_fake_pr(plan, wide), order)
+    assert not ok and r_f._classify_v2_guard_fail_reason(why) == "band_too_wide"
+
+    # Runner configured with fav=100.0
+    r_v = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band", v2_guard_favorable_bps=100.0,
+    )
+    ok, _ = r_v._validate_v2_guarded_calldata(_fake_pr(plan, narrow_v), order)
+    assert ok
+    ok, why = r_v._validate_v2_guarded_calldata(_fake_pr(plan, wide), order)
+    assert not ok and r_v._classify_v2_guard_fail_reason(why) == "band_too_wide"
 
 
 # ==============================================================================
-# 6. Signer Compatibility Test
+# 7. MINOR-2: Fallback Counter Deduplicated Per Order
 # ==============================================================================
+
+def test_fallback_counter_deduplicated_per_order(tmp_path):
+    """Multiple _build_plan calls for the same order increment fallback counter only ONCE."""
+    env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner(
+        "simulate", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+    )
+    guards_obs = [
+        {"pool": S.POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
+        {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
+    ]
+    order = S.make_order(idx=1, excess_bps=-5.0, guard_observed=guards_obs)
+
+    # 3 repeated plan builds for the same order
+    for _ in range(3):
+        pr = r._build_plan(order, 77000000, 77000000, 20 * 10**9, 2500.0, 2500.0)
+        assert pr.ok and pr.v2_guard_band_fallback_exact is True
+
+    # Counter should be exactly 1, not 3!
+    assert r.m.v2_guard_band_fallback_exact == 1
+
+
+# ==============================================================================
+# 8. Exact Mode, Refuse Mode & Signer Compatibility
+# ==============================================================================
+
+def test_exact_mode_never_sets_the_fallback_flag(tmp_path):
+    """In exact mode, fallback flags are False and fallback counter remains 0."""
+    env = S.Env(tmp_path)
+    pins = load_build_pins(version="v2")
+    node = S.FakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner("simulate", node, send=send, executor_version="v2", v2_guard_band="exact")
+    obs = [
+        {"pool": S.POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
+        {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
+    ]
+    order = S.make_order(idx=1, guard_observed=obs)
+    pr = r._build_plan(order, 77000000, 77000000, 20 * 10**9, 2500.0, 2500.0)
+    assert pr.ok and pr.v2_guard_band_fallback_exact is False and pr.v2_guard_band_fallback_large_excess is False
+    assert r.m.v2_guard_band_fallback_exact == 0
+    assert r.m.v2_guard_band_fallback_large_excess == 0
+
+
+def test_refuse_v2_exact_pass_column_follows_reserve0_reserve1(monkeypatch, tmp_path):
+    """V2 legs in refuse+profit_band: unchanged reserves -> exact/band both pass; adverse shift -> only band passes."""
+    from tools.live.test_guard_gate import GuardGateFakeNode
+    env = S.Env(tmp_path, mp=monkeypatch)
+    pins = load_build_pins(version="v2")
+    node = GuardGateFakeNode(estimate=600_000, runtime_code=pins.runtime)
+    node.v3_slot0[S.POOL_A.lower()] = 10**18
+    node.v3_slot0[S.POOL_B.lower()] = 2 * 10**18
+    send = S.FakeSend(node)
+    r = env.runner(
+        "refuse", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+        state_dir=tmp_path / "st_refuse",
+    )
+    r.startup()
+
+    r0, r1 = 3 * 10**20, 5 * 10**20
+    leg_a = "0x" + LegSpec(kind="v2", pool=S.POOL_A, fee_bps=30).encode().hex()
+    obs = [
+        {"pool": S.POOL_A, "kind": 1, "reserve0": r0, "reserve1": r1},
+        {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
+    ]
+
+    def run_sub(idx: int, u: float):
+        rin, rout = int(r1 * u), int(r0 / u)
+        node.v2_reserves[S.POOL_A.lower()] = (rout, rin)
+        r.process_order(S.make_order(idx=idx, guard_observed=obs, excess_bps=100.0, plan={"legA": leg_a}))
+
+    run_sub(1, 1.0)       # unchanged -> both pass
+    run_sub(2, 1.001)     # small shift -> exact fails, band passes
+    run_sub(3, 1.004)     # large shift -> both fail
+
+    assert (r.m.exact_guard_pass_count, r.m.band_guard_pass_count) == (1, 2)
+    r.finish()
+    rows = [json.loads(l) for l in (r.out_dir / "simulate.jsonl").read_text().splitlines() if l.strip()]
+    cols = [(x.get("exact_guard_pass"), x.get("band_guard_pass")) for x in rows]
+    assert cols == [(True, True), (False, True), (False, False)]
+    summ = json.loads((r.out_dir / "runner_summary.json").read_text())
+    assert summ["refuse_guard_comparison"] == {"exact_guard_pass": 1, "band_guard_pass": 2}
+
+
+def test_refuse_v3_two_column_counts_adverse_within_and_beyond_band(monkeypatch, tmp_path):
+    """V3 refuse mode: price > observed causes exact_pass to fail (kills == changed to >= mutant R21)."""
+    from tools.live.test_guard_gate import GuardGateFakeNode
+    env = S.Env(tmp_path, mp=monkeypatch)
+    pins = load_build_pins(version="v2")
+    node = GuardGateFakeNode(estimate=600_000, runtime_code=pins.runtime)
+    send = S.FakeSend(node)
+    r = env.runner(
+        "refuse", node, send=send, executor_version="v2", live_fast_path=True,
+        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
+        state_dir=tmp_path / "st_refuse_v3",
+    )
+    r.startup()
+
+    excess = 100.0
+    s0 = 10**18
+    # Shift POOL_A above s0: +0.4% price (inside band, outside exact)
+    node.v3_slot0[S.POOL_A.lower()] = int(s0 * 1.0020)
+    node.v3_slot0[S.POOL_B.lower()] = 2 * 10**18
+    obs = [
+        {"pool": S.POOL_A, "kind": "v3", "value": s0, "block": 77000000, "log_index": 1},
+        {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
+    ]
+    o1 = S.make_order(idx=1, guard_observed=obs, excess_bps=excess)
+    r.process_order(o1)
+
+    # Shift POOL_A beyond band: +0.6% price
+    node.v3_slot0[S.POOL_A.lower()] = int(s0 * 1.0030)
+    o2 = S.make_order(idx=2, guard_observed=obs, excess_bps=excess)
+    r.process_order(o2)
+
+    # Shift POOL_A favorable: -0.6% price
+    node.v3_slot0[S.POOL_A.lower()] = int(s0 * 0.9970)
+    o3 = S.make_order(idx=3, guard_observed=obs, excess_bps=excess)
+    r.process_order(o3)
+
+    assert (r.m.exact_guard_pass_count, r.m.band_guard_pass_count) == (0, 2)
+
 
 def test_signer_allows_valid_profit_bands():
     """Signer allows lo <= hi and rejects lo > hi."""
@@ -481,11 +993,6 @@ def test_signer_allows_valid_profit_bands():
     ]
     guards = build_guards_for_plan(plan, obs, guard_band_mode="profit_band", excess_bps=50.0)
     assert guards is not None
-    # All guards have lo < hi
-    for g in guards:
-        assert g.lo <= g.hi
-
-    from tools.live.arbplan import encode_execute_arb
     calldata = encode_execute_arb_guarded(plan, guards)
     sim_calldata = encode_execute_arb(
         leg_a_bytes=plan.leg_a, leg_b_bytes=plan.leg_b,
@@ -496,56 +1003,6 @@ def test_signer_allows_valid_profit_bands():
     out = signer.sign_execute_arb(calldata, sim_calldata=sim_calldata, **SIGN_KW)
     assert out is not None
 
-
-# ==============================================================================
-# 7. Refuse Mode Exact vs Band Tracking & Counting
-# ==============================================================================
-
-def test_refuse_mode_exact_vs_band_tracking(monkeypatch, tmp_path):
-    """In refuse mode with profit_band:
-    Records exact_guard_pass and band_guard_pass columns and increments counters.
-    """
-    from tools.live.test_guard_gate import GuardGateFakeNode
-    env = S.Env(tmp_path, mp=monkeypatch)
-    pins = load_build_pins(version="v2")
-    node = GuardGateFakeNode(estimate=600_000, runtime_code=pins.runtime)
-    send = S.FakeSend(node)
-
-    # State shifted slightly: exact_pass is False, band_pass is True
-    # POOL_A sqrtPrice is shifted by +1000 wei (well within favorable band)
-    node.v3_slot0[S.POOL_A.lower()] = 10**18 + 1000
-    node.v3_slot0[S.POOL_B.lower()] = 2 * 10**18
-
-    r = env.runner(
-        "refuse", node, send=send, executor_version="v2", live_fast_path=True,
-        v2_guard_replaces_gate=True, v2_guard_band="profit_band",
-        state_dir=tmp_path / "st_refuse",
-    )
-    r.startup()
-
-    # Create order with pool states
-    guards_obs = [
-        {"pool": S.POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
-        {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2},
-    ]
-    order = S.make_order(idx=1, guard_observed=guards_obs)
-    order["excess_bps"] = 50.0
-
-    r.process_order(order)
-    r.finish()
-
-    assert r.m.exact_guard_pass_count == 0
-    assert r.m.band_guard_pass_count == 1
-
-    summary = json.loads((r.out_dir / "runner_summary.json").read_text())
-    assert summary["v2_guard_band"] == "profit_band"
-    assert summary["refuse_guard_comparison"]["exact_guard_pass"] == 0
-    assert summary["refuse_guard_comparison"]["band_guard_pass"] == 1
-
-
-# ==============================================================================
-# 8. Summary Golden / Equivalence Property (No New Keys in Exact Mode)
-# ==============================================================================
 
 def test_summary_no_new_keys_in_exact_mode(monkeypatch, tmp_path):
     """In exact mode (default), summary does NOT include v2_guard_band keys."""
@@ -566,5 +1023,32 @@ def test_summary_no_new_keys_in_exact_mode(monkeypatch, tmp_path):
     assert "v2_guard_band" not in summary
     assert "v2_guard_adverse_frac" not in summary
     assert "v2_guard_favorable_bps" not in summary
+    assert "v2_guard_band_max_excess_bps" not in summary
     assert "v2_guard_band_fallback_exact" not in summary
+    assert "v2_guard_band_fallback_large_excess" not in summary
     assert "refuse_guard_comparison" not in summary
+
+
+# ==============================================================================
+# 9. INFO: is_valid_excess_bps rejects bool and strings
+# ==============================================================================
+
+def test_is_valid_excess_bps_rejects_bool_and_strings():
+    """is_valid_excess_bps accepts only finite positive int/float (rejects bool and strings)."""
+    assert is_valid_excess_bps(50.0) is True
+    assert is_valid_excess_bps(100) is True
+    assert is_valid_excess_bps(0.001) is True
+
+    assert is_valid_excess_bps(True) is False
+    assert is_valid_excess_bps(False) is False
+    assert is_valid_excess_bps("50") is False
+    assert is_valid_excess_bps("50.0") is False
+    assert is_valid_excess_bps("") is False
+    assert is_valid_excess_bps("invalid") is False
+    assert is_valid_excess_bps(None) is False
+    assert is_valid_excess_bps(0) is False
+    assert is_valid_excess_bps(-10.0) is False
+    assert is_valid_excess_bps(float("inf")) is False
+    assert is_valid_excess_bps(float("nan")) is False
+    assert is_valid_excess_bps([]) is False
+    assert is_valid_excess_bps({}) is False

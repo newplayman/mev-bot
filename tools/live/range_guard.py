@@ -116,6 +116,8 @@ def compute_v3_v4_bounds(
         d_10k = Decimal(10000)
 
         d_a = (d_f * d_excess) / d_10k
+        # Defensive absolute cap: a <= 0.10 (guarantees lo > 0 and no division by zero)
+        d_a = min(d_a, Decimal("0.10"))
         d_b = d_fav / d_10k
         d_s0 = Decimal(s0)
 
@@ -141,26 +143,32 @@ def compute_v2_reserves_box(
     r0: int,
     r1: int,
     zero_for_one: bool,
-    amount_in: int,
-    fee_bps: int,
-    excess_bps: float,
+    amount_in: Any = None,
+    fee_bps: Any = None,
+    excess_bps: Optional[float] = None,
     adverse_frac: float = 0.5,
     favorable_bps: float = 500.0,
 ) -> Tuple[Tuple[int, int], Tuple[int, int]]:
-    """Computes ((r0_lo, r0_hi), (r1_lo, r1_hi)) 2D box for V2 reserves.
+    """Computes ((r0_lo, r0_hi), (r1_lo, r1_hi)) 2D box for V2 reserves using inward-rounding closed form.
 
     Guarantees that at the worst corner of the box:
         amountOut >= (1 - a) * out0
-    where a = adverse_frac * excess_bps / 1e4.
+    where a = adverse_frac * excess_bps / 1e4, defensively capped at 0.10.
     Favorable direction relaxed according to b = favorable_bps / 1e4.
     """
+    if excess_bps is None:
+        if isinstance(amount_in, (int, float)) and not isinstance(amount_in, bool) and fee_bps is None:
+            excess_bps = float(amount_in)
+
     with decimal.localcontext(decimal.Context(prec=80)):
         d_f = Decimal(str(adverse_frac))
-        d_excess = Decimal(str(excess_bps))
+        d_excess = Decimal(str(excess_bps if excess_bps is not None else 0.0))
         d_fav = Decimal(str(favorable_bps))
         d_10k = Decimal(10000)
 
         d_a = (d_f * d_excess) / d_10k
+        # Defensive absolute cap: a <= 0.10
+        d_a = min(d_a, Decimal("0.10"))
         d_b = d_fav / d_10k
 
         term_a = max(Decimal(0), Decimal(1) - d_a)
@@ -169,57 +177,36 @@ def compute_v2_reserves_box(
 
         if zero_for_one:
             # tokenIn is token0, tokenOut is token1
-            # rin = r0, rout = r1
-            r0_lo = int((Decimal(r0) / r_b).to_integral_value(rounding=ROUND_FLOOR))
-            r0_hi = int((Decimal(r0) / r_a).to_integral_value(rounding=ROUND_CEILING))
+            # Adverse edges: r0_hi = floor(r0 / r_a), r1_lo = ceil(r1 * r_a)
+            r0_hi = int((Decimal(r0) / r_a).to_integral_value(rounding=ROUND_FLOOR))
+            r1_lo = int((Decimal(r1) * r_a).to_integral_value(rounding=ROUND_CEILING))
 
-            r1_lo = int((Decimal(r1) * r_a).to_integral_value(rounding=ROUND_FLOOR))
+            # Favorable edges
+            r0_lo = int((Decimal(r0) / r_b).to_integral_value(rounding=ROUND_FLOOR))
             r1_hi = int((Decimal(r1) * r_b).to_integral_value(rounding=ROUND_CEILING))
         else:
             # tokenIn is token1, tokenOut is token0
-            # rin = r1, rout = r0
-            r0_lo = int((Decimal(r0) * r_a).to_integral_value(rounding=ROUND_FLOOR))
-            r0_hi = int((Decimal(r0) * r_b).to_integral_value(rounding=ROUND_CEILING))
+            # Adverse edges: r1_hi = floor(r1 / r_a), r0_lo = ceil(r0 * r_a)
+            r1_hi = int((Decimal(r1) / r_a).to_integral_value(rounding=ROUND_FLOOR))
+            r0_lo = int((Decimal(r0) * r_a).to_integral_value(rounding=ROUND_CEILING))
 
+            # Favorable edges
             r1_lo = int((Decimal(r1) / r_b).to_integral_value(rounding=ROUND_FLOOR))
-            r1_hi = int((Decimal(r1) / r_a).to_integral_value(rounding=ROUND_CEILING))
+            r0_hi = int((Decimal(r0) * r_b).to_integral_value(rounding=ROUND_CEILING))
 
     r0_lo = max(1, min(r0_lo, r0))
     r0_hi = min(MAX_UINT112, max(r0_hi, r0))
     r1_lo = max(1, min(r1_lo, r1))
     r1_hi = min(MAX_UINT112, max(r1_hi, r1))
 
-    # Defensive guarantee for worst-corner amountOut >= floor((1 - a) * out0)
-    amt_in_fee = amount_in * (10000 - fee_bps)
-    if zero_for_one:
-        out0 = (amt_in_fee * r1) // (r0 * 10000 + amt_in_fee)
-        with decimal.localcontext(decimal.Context(prec=80)):
-            target_min = int((Decimal(out0) * (Decimal(1) - d_a)).to_integral_value(rounding=ROUND_FLOOR))
-        worst_out = (amt_in_fee * r1_lo) // (r0_hi * 10000 + amt_in_fee)
-        while worst_out < target_min and (r1_lo < r1 or r0_hi > r0):
-            if r1_lo < r1:
-                r1_lo += 1
-            if r0_hi > r0:
-                r0_hi -= 1
-            worst_out = (amt_in_fee * r1_lo) // (r0_hi * 10000 + amt_in_fee)
-    else:
-        out0 = (amt_in_fee * r0) // (r1 * 10000 + amt_in_fee)
-        with decimal.localcontext(decimal.Context(prec=80)):
-            target_min = int((Decimal(out0) * (Decimal(1) - d_a)).to_integral_value(rounding=ROUND_FLOOR))
-        worst_out = (amt_in_fee * r0_lo) // (r1_hi * 10000 + amt_in_fee)
-        while worst_out < target_min and (r0_lo < r0 or r1_hi > r1):
-            if r0_lo < r0:
-                r0_lo += 1
-            if r1_hi > r1:
-                r1_hi -= 1
-            worst_out = (amt_in_fee * r0_lo) // (r1_hi * 10000 + amt_in_fee)
-
     return (r0_lo, r0_hi), (r1_lo, r1_hi)
 
 
 def is_valid_excess_bps(excess_bps: Any) -> bool:
-    """Checks whether excess_bps is present, finite, and strictly positive."""
-    if excess_bps is None:
+    """Checks whether excess_bps is present, finite, and strictly positive (rejects bool and strings)."""
+    if excess_bps is None or isinstance(excess_bps, bool):
+        return False
+    if not isinstance(excess_bps, (int, float)):
         return False
     try:
         val = float(excess_bps)

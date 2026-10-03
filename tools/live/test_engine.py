@@ -931,7 +931,7 @@ BASE_LIVE_OPTIONS = sorted([
     "--max-runtime-s", "--max-spend-wei", "--min-block-margin", "--min-deadline-margin-s", "--mode", "--orders-file", "--out-dir",
     "--owner-address", "--poll-interval-ms", "--pool-whitelist", "--queue-policy", "--read-rpc-url", "--receipt-timeout-s",
     "--session-dir", "--stage", "--state-dir", "--submitter-head-source", "--tax-cache", "--v2-guard-replaces-gate",
-    "--v2-guard-band", "--v2-guard-adverse-frac", "--v2-guard-favorable-bps",
+    "--v2-guard-band", "--v2-guard-adverse-frac", "--v2-guard-favorable-bps", "--v2-guard-band-max-excess-bps",
     "--send-idle-reconnect-s", "--send-keepalive", "--send-keepalive-interval-s", "--send-keepalive-max-per-hour", "--send-uncertain-receipt-check-s",
 ])  # build_arg_parser() with r20/guard-gate, r20/send-fix, and r20/range-guard options included, every option string, -h excluded
 

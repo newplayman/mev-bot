@@ -307,6 +307,7 @@ class Engine:
             eng_dict["v2_guard_band"] = self.runner.cfg.v2_guard_band
             eng_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
             eng_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
+            eng_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
         s["engine"] = eng_dict
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"

@@ -134,6 +134,7 @@ class LivePlanConfig:
     v2_guard_band: str = "exact"
     v2_guard_adverse_frac: float = 0.5
     v2_guard_favorable_bps: float = 500.0
+    v2_guard_band_max_excess_bps: float = 1000.0
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -148,6 +149,8 @@ class LivePlanConfig:
             raise ValueError(f"v2_guard_adverse_frac must be in (0, 0.5], got {self.v2_guard_adverse_frac}")
         if not (0 < self.v2_guard_favorable_bps <= 2000.0):
             raise ValueError(f"v2_guard_favorable_bps must be in (0, 2000], got {self.v2_guard_favorable_bps}")
+        if not (isinstance(self.v2_guard_band_max_excess_bps, (int, float)) and not isinstance(self.v2_guard_band_max_excess_bps, bool) and 0 < self.v2_guard_band_max_excess_bps <= 2000.0):
+            raise ValueError(f"v2_guard_band_max_excess_bps must be in (0, 2000], got {self.v2_guard_band_max_excess_bps}")
         if self.v2_guard_band not in ("exact", "profit_band"):
             raise ValueError(f"v2_guard_band must be 'exact' or 'profit_band', got {self.v2_guard_band}")
 
@@ -166,6 +169,7 @@ class LivePlanResult:
     min_profit_raw: int = 0
     breakdown: Dict[str, Any] = field(default_factory=dict)
     v2_guard_band_fallback_exact: bool = False
+    v2_guard_band_fallback_large_excess: bool = False
 
 
 def _reject(code: str, detail: str, **breakdown: Any) -> LivePlanResult:
@@ -439,6 +443,7 @@ def build_live_plan(
         return _reject(PLAN_BUILD_ERROR, str(exc), **breakdown)
 
     v2_fallback_exact = False
+    v2_fallback_large_excess = False
     if cfg.executor_version == "v2":
         guard_status = o.get("guard_status")
         if guard_status is not None and str(guard_status).strip().upper() not in ("OK", ""):
@@ -452,6 +457,10 @@ def build_live_plan(
             from tools.live.range_guard import is_valid_excess_bps
             if not is_valid_excess_bps(excess_bps):
                 v2_fallback_exact = True
+            else:
+                ex_val = float(excess_bps)
+                if ex_val > cfg.v2_guard_band_max_excess_bps or (cfg.v2_guard_adverse_frac * ex_val / 10000.0) > 0.10:
+                    v2_fallback_large_excess = True
 
         try:
             guards = build_guards_for_plan(
@@ -460,6 +469,7 @@ def build_live_plan(
                 adverse_frac=cfg.v2_guard_adverse_frac,
                 favorable_bps=cfg.v2_guard_favorable_bps,
                 excess_bps=excess_bps,
+                max_excess_bps=cfg.v2_guard_band_max_excess_bps,
             )
         except Exception as exc:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"build_guards_for_plan failed: {exc}", **breakdown)
@@ -544,10 +554,17 @@ def build_live_plan(
         if problems:
             return _reject(PLAN_SELF_CHECK_FAILED, f"decoded calldata disagrees with the plan on {problems}", **breakdown)
 
-    breakdown.update({"max_block_number": plan.max_block_number, "deadline": deadline, "l2_head_block": l2_head, "v2_guard_band_fallback_exact": v2_fallback_exact})
+    breakdown.update({
+        "max_block_number": plan.max_block_number,
+        "deadline": deadline,
+        "l2_head_block": l2_head,
+        "v2_guard_band_fallback_exact": v2_fallback_exact,
+        "v2_guard_band_fallback_large_excess": v2_fallback_large_excess,
+    })
     return LivePlanResult(
         ok=True, plan=plan, calldata=calldata, sim_calldata=sim_calldata, min_profit_raw=min_profit_raw,
         breakdown=breakdown, v2_guard_band_fallback_exact=v2_fallback_exact,
+        v2_guard_band_fallback_large_excess=v2_fallback_large_excess,
     )
 
 
