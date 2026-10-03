@@ -125,8 +125,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M04",
         SUB,
-        "            if self.clock.monotonic() >= deadline:\n                return False\n            self.clock.sleep(min(0.5",
-        "            if self.clock.monotonic() >= deadline:\n                return True\n            self.clock.sleep(min(0.5",
+        "            if self.clock.monotonic() >= deadline:\n                return False\n            self.clock.sleep(min(self.cfg.receipt_poll_interval_s",
+        "            if self.clock.monotonic() >= deadline:\n                return True\n            self.clock.sleep(min(self.cfg.receipt_poll_interval_s",
         "轮询窗口到期返回 True (poll window expiry returns True)",
     ),
     (

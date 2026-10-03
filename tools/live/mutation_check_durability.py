@@ -52,8 +52,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "D04",
         RUN,
-        "                pass\n        if hasattr(self, \"durability\"):\n            self.durability.flush()\n",  # re-anchored in engine-final5: finish() now closes the gas-price cache first
-        "                pass\n        pass  # D04: durability flush skipped at finish\n",
+        "            self._fault(\"post_settlement_failed_at_finish\")\n        if hasattr(self, \"durability\"):\n            self.durability.flush()\n",
+        "            self._fault(\"post_settlement_failed_at_finish\")\n        pass  # D04: durability flush skipped at finish\n",
         "finish discipline: durability flush skipped when runner finishes",
     ),
     (
