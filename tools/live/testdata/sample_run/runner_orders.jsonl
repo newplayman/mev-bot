@@ -1,0 +1,5 @@
+{"code": "PLAN_MIN_PROFIT_UNREACHABLE", "detail": "estimated gross 76044 < required minProfit 108279 (raw tokenQuote units)", "order_id": "lr-ENG_winv2-21-0935c51115", "outcome": "rejected_plan", "ts": 1791010041.5257292}
+{"code": "PLAN_MIN_PROFIT_UNREACHABLE", "detail": "estimated gross 69398 < required minProfit 108364 (raw tokenQuote units)", "order_id": "lr-ENG_winv2-7-890df6a769", "outcome": "rejected_plan", "ts": 1791010258.339009}
+{"nonce": 10, "order_id": "lr-ENG_winv2-84-d460026e67", "outcome": "sent", "ts": 1791010684.4447408, "tx_hash": "0x33461d09068542a631d086969a298adbd0dd8c9db14b388c42f76ab24aa906d6"}
+{"gas_wei": 1289230020000, "gross_usd": 0.0, "order_id": "lr-ENG_winv2-84-d460026e67", "outcome": "settled", "pnl_usd": -0.0034543491064853073, "result": "skipped_onchain", "ts": 1791010685.0306578}
+{"nonce": 11, "order_id": "lr-ENG_winv2-72-2ee12d9324", "outcome": "sent", "ts": 1791010859.507613, "tx_hash": "0xa7b7b8c8be01e72005ad832e71296c625c6c00250b5ff3f0a73b251a4ebcdbbc"}

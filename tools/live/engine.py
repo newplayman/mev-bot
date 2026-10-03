@@ -125,8 +125,21 @@ class Engine:
         self.executor_crash: Optional[str] = None
         self._finished = False
         self._summary_mark = (0.0, -1)  # (monotonic of the last periodic summary, orders_seen then)
+        gil_interval = getattr(args, "gil_switch_interval_s", None)
+        if gil_interval is not None:
+            if not (0.0001 <= gil_interval <= 0.005):
+                raise ConfigError(f"--gil-switch-interval-s must be between 0.0001 and 0.005 (got {gil_interval})")
+            sys.setswitchinterval(gil_interval)
+            self._gil_switch_interval_s = gil_interval
+        else:
+            self._gil_switch_interval_s = None
+
         self.runner = LiveRunner(self._runner_config(args), read_transport=read_transport, send_transport=send_transport, clock=clock,
                                  fast_transport=fast_transport, balance_transport=balance_transport)
+        self._trace: Optional[Any] = None
+        if getattr(args, "latency_trace", "off") == "on":
+            from tools.live import latency_trace
+            self._trace = latency_trace.install(self)
 
     # ---- construction ----
     def _runner_config(self, args: argparse.Namespace) -> Any:
@@ -195,6 +208,11 @@ class Engine:
             self.runner.durability.flush()
             if hasattr(self.runner, "_apply_durability_error"):
                 self.runner._apply_durability_error()
+        if self._trace is not None:
+            try:
+                self._trace.close()
+            except Exception:
+                pass
 
     def _shutdown_wait_s(self) -> float:
         return max(SHUTDOWN_WAIT_S, self.runner.cfg.receipt_timeout_s + SHUTDOWN_RECEIPT_MARGIN_S)
@@ -253,6 +271,12 @@ class Engine:
         timing = d.pop("_engine_timing", None) or {}
         cur = self._cur = {"oid": order_id_for(d), "t_send_raw": None}
         self.dispatched += 1
+        if self._trace is not None:
+            try:
+                self._trace.mark_on_order(cur["oid"], timing, d)
+                self._trace.mark_dequeued(cur["oid"], d)
+            except Exception:
+                self._trace.write_errors += 1
         try:
             r.process_order(d, observed_mono=r.clock.monotonic(), backlog=0)
         except Exception as exc:  # noqa: BLE001 -- exactly run()'s handler: fail closed, stop taking orders
@@ -263,6 +287,11 @@ class Engine:
         finally:
             self._cur = None
             self._record(timing, t_deq, cur["t_send_raw"])
+            if self._trace is not None:
+                try:
+                    self._trace.mark_process_return(cur["oid"])
+                except Exception:
+                    self._trace.write_errors += 1
 
     def _record(self, timing: Dict[str, Any], t_deq: int, t_send: Optional[int]) -> None:
         isint = lambda v: isinstance(v, int) and not isinstance(v, bool)  # noqa: E731
@@ -329,6 +358,21 @@ class Engine:
             engine_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
             engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
         s["engine"] = engine_dict
+        if self._gil_switch_interval_s is not None:
+            s["engine"]["gil_switch_interval_s"] = self._gil_switch_interval_s
+        if self._trace is not None:
+            try:
+                self._trace.flush(timeout=0.5)
+            except Exception:
+                pass
+            s["latency_trace"] = {
+                "enabled": True,
+                "orders_traced": self._trace.orders_traced,
+                "write_errors": self._trace.write_errors,
+                "latency_trace_write_errors": self._trace.write_errors,
+                "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
+                "trace_file": str(self._trace.trace_file),
+            }
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"
         ls._write_private_file(str(path) + ".tmp", text, exclusive=False)
@@ -352,6 +396,8 @@ def build_engine_parser() -> argparse.ArgumentParser:
     p.add_argument("--balance-refresh-max-per-hour", type=int, default=BALANCE_REFRESH_MAX_PER_HOUR,
                    help="engine only: hard cap on the EOA balance cache's reads (background polling + after receipts) in any rolling hour; over it the "
                         "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")
+    p.add_argument("--gil-switch-interval-s", type=float, default=None,
+                   help="engine only: set GIL switch interval in seconds via sys.setswitchinterval() (0.0001 <= v <= 0.005)")
     return p
 
 

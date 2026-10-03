@@ -251,6 +251,7 @@ class RunnerConfig:
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
     v4_hook_allowlist: Optional[Path] = None
+    latency_trace: str = "off"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -313,6 +314,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
     if cfg.durability_mode not in DURABILITY_MODES:
         problems.append(f"--durability-mode must be one of {DURABILITY_MODES}")
+    if cfg.latency_trace not in ("off", "on"):
+        problems.append(f"--latency-trace must be 'off' or 'on' (got {cfg.latency_trace!r})")
     if cfg.executor_version not in ("v1", "v2"):
         problems.append("--executor-version must be 'v1' or 'v2'")
     if cfg.order_source not in ORDER_SOURCES:
@@ -1347,6 +1350,10 @@ class LiveRunner:
                 self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
                 self._write_runner_state("canary")
                 self._write_first_run_marker(executor)  # only now: the state was created successfully
+        self._trace: Optional[Any] = None
+        if cfg.latency_trace == "on" and cfg.order_source != "external":
+            from tools.live import latency_trace
+            self._trace = latency_trace.install(self)
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
@@ -1827,9 +1834,21 @@ class LiveRunner:
             self._apply_durability_error()
             return
         self._fp_reads0 = self._fp_reads_end = None
+        trace = getattr(self, "_trace", None)
+        oid = order_id_for(order) if trace is not None and self.cfg.order_source != "external" else None
+        if trace is not None and oid is not None:
+            try:
+                trace.mark_dequeued(oid, order)
+            except Exception:
+                trace.write_errors += 1
         try:
             self._process_order_limited(order, observed_mono, backlog)
         finally:
+            if trace is not None and oid is not None:
+                try:
+                    trace.mark_process_return(oid)
+                except Exception:
+                    trace.write_errors += 1
             if self._fp_reads0 is not None:
                 end = self._fp_reads_end if self._fp_reads_end is not None else self.budget.calls
                 self.m.fp_reads_per_order.append(float(end - self._fp_reads0))
@@ -3055,6 +3074,19 @@ class LiveRunner:
             s["send_reconnects_idle"] = sub.send_reconnects_idle if sub is not None else 0
             s["send_uncertain_recovered"] = sub.send_uncertain_recovered if sub is not None else 0
             s["send_uncertain_unrecovered"] = sub.send_uncertain_unrecovered if sub is not None else 0
+        if getattr(self, "_trace", None) is not None:
+            try:
+                self._trace.flush(timeout=0.5)
+            except Exception:
+                pass
+            s["latency_trace"] = {
+                "enabled": True,
+                "orders_traced": self._trace.orders_traced,
+                "write_errors": self._trace.write_errors,
+                "latency_trace_write_errors": self._trace.write_errors,
+                "latency_trace_dropped": getattr(self._trace, "dropped_orders", 0),
+                "trace_file": str(self._trace.trace_file),
+            }
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:
@@ -3430,6 +3462,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--v2-guard-adverse-frac", type=float, default=0.5, help="fraction of excess_bps allowed in adverse direction (default 0.5, 0 < f <= 0.5)")
     p.add_argument("--v2-guard-favorable-bps", type=float, default=500.0, help="favorable price bound in bps (default 500, 0 < v <= 2000)")
     p.add_argument("--v2-guard-band-max-excess-bps", type=float, default=1000.0, help="max excess_bps before falling back to exact guards (default 1000, 0 < v <= 2000)")
+    p.add_argument("--latency-trace", choices=("off", "on"), default="off", help="per-order timing and latency instrumentation (default off)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3476,6 +3509,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v2_guard_favorable_bps=float(getattr(args, "v2_guard_favorable_bps", 500.0)),
         v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
         v4_hook_allowlist=getattr(args, "v4_hook_allowlist", None),
+        latency_trace=getattr(args, "latency_trace", "off"),
     )
 
 

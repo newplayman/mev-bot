@@ -926,14 +926,14 @@ BASE_LIVE_OPTIONS = sorted([
     "--fast-read-endpoint-env", "--fast-read-host", "--fast-read-max-rps", "--fast-read-secrets-file", "--first-run",
     "--first-run-marker-dir", "--gas-limit-est", "--gas-limit-multiplier", "--gas-price-cache", "--gas-price-refresh-max-per-hour", "--gas-price-refresh-s",
     "--governor-live-trading-config-flag", "--head-poll-ms",
-    "--i-understand-this-sends-real-transactions", "--key-file", "--kill-file", "--limits-file", "--live-fast-path", "--max-clock-ahead-s",
+    "--i-understand-this-sends-real-transactions", "--key-file", "--kill-file", "--latency-trace", "--limits-file", "--live-fast-path", "--max-clock-ahead-s",
     "--max-clock-behind-s", "--max-fee-multiplier", "--max-head-wait-ms", "--max-order-age-ms", "--max-orders", "--max-rpc-calls",
     "--max-runtime-s", "--max-spend-wei", "--min-block-margin", "--min-deadline-margin-s", "--mode", "--orders-file", "--out-dir",
     "--owner-address", "--poll-interval-ms", "--pool-whitelist", "--queue-policy", "--read-rpc-url", "--receipt-timeout-s",
     "--session-dir", "--stage", "--state-dir", "--submitter-head-source", "--tax-cache", "--v2-guard-replaces-gate",
     "--v2-guard-band", "--v2-guard-adverse-frac", "--v2-guard-favorable-bps", "--v2-guard-band-max-excess-bps",
     "--send-idle-reconnect-s", "--send-keepalive", "--send-keepalive-interval-s", "--send-keepalive-max-per-hour", "--send-uncertain-receipt-check-s",
-])  # build_arg_parser() with r20/guard-gate, r20/send-fix, and r20/range-guard options included, every option string, -h excluded
+])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist and r20/latency-instr options included, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():
@@ -983,9 +983,10 @@ def test_8d_the_engine_cli_is_the_shadow_parser_plus_the_live_group_defined_once
     assert (live - {"--session-dir", "--orders-file"}) <= set(opts) and "--orders-file" not in opts and "--session-dir" not in opts
     assert {"--registry-file", "--liquidity-state-file", "--out", "--max-runtime-seconds", "--cu-budget"} <= set(opts)
     src = Path(E.__file__).read_text()
-    assert src.count(".add_argument(") == 1 and '.add_argument("--balance-refresh-max-per-hour"' in src, \
-        "the engine defines ONE option of its own (the balance-cache cap); every live option comes from live_runner.add_live_runner_args"
+    assert src.count(".add_argument(") == 2 and '.add_argument("--balance-refresh-max-per-hour"' in src and '.add_argument("--gil-switch-interval-s"' in src, \
+        "the engine defines TWO options of its own (balance cap and gil switch interval); every live option comes from live_runner.add_live_runner_args"
     assert "--balance-refresh-max-per-hour" in opts and "--balance-refresh-max-per-hour" not in live, "engine-only: live_runner's CLI is unchanged"
+    assert "--gil-switch-interval-s" in opts and "--gil-switch-interval-s" not in live, "engine-only: live_runner's CLI is unchanged"
     with pytest.raises(SystemExit):
         eng.parse_args(ee.argv("refuse") + ["--orders-file", "/x"])
     with pytest.raises(ValueError, match="must already exist"):

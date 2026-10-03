@@ -237,6 +237,9 @@ LIVE_TRADING=1 RH_LIVE_ARMED=1 python3 -m tools.live.engine \
 ```
 
 **建议参数（用户裁决 2026-10-03）**：live 使用 `--conditional-ttl-s 5`。理由：`timestampMax` 在 `submit()` 之前算出，submitter 充值步骤内部若停顿 ≥ ttl，`_send_raw` 会在充值后拒发并 halt（review witness m4，fail-closed 但需人工；该行为在共享路径上，已知并接受），ttl 取 5 s 给 fsync 抖动留出余量；最终闸门之后的剩余窗口仍由 `--min-deadline-margin-s` 复核。
+- **影子落块预测校准推荐值**：推荐指定 `--submit-latency-ms 65`（默认 12.0 不变）。理由：延迟预算分析显示干净单从 planned 到真实 send 开始晚 50~62 ms（中位 ~75 ms vs 假设的 ~12 ms），默认 12.0 ms 导致影子的 WIN/LOSE 预测系统性过度乐观；设置 `--submit-latency-ms 65` 可校准影子落块预测，不影响任何实盘交易决策。
+- **逐单延迟埋点开关**：`--latency-trace {off,on}`（默认 off）。需要详细排查延迟瓶颈时传 `--latency-trace on`，逐单写出 `latency_trace.jsonl`；所有包装器与写盘路径中的埋点异常均已捕获并记录计数，不影响交易路径与发单。注意：live window 开 `--latency-trace on` 需 urllib3>=2（Ohio venv 为 urllib3 2.8.0，已核实；若在 urllib3<2 环境下运行，new_connection 字段因缺失底层连接活性探测属性而不可信）。
+- **GIL 调度间隔开关**：`--gil-switch-interval-s`（默认 None 不调用，有效范围 0.0001 ≤ v ≤ 0.005 秒，推荐值 `0.0005`）。预期可缩短执行器出队交接延迟（具体效果待实测）。
 
 **指标说明（`engine_summary.json`）= runner_summary（平铺，与 §9 同一份）+ `engine` + `engine_options`：**
 - `orders_seen / orders_processed / would_send / sent / settled / rejections.*`、`rejections.skipped_balance_stale`、`window_margin`、`latency_ms.observe_to_sign / detect_to_sign`、`fast_path`、`rpc`、`unresolved_orders`：LiveRunner 原有含义。
