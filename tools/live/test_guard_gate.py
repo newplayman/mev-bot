@@ -28,7 +28,7 @@ from tools.live.arbplan import (
 from tools.live.arbplan_decode import decode_execute_arb_guarded_calldata
 from tools.live.build_pins import load_build_pins
 from tools.live.live_runner import ConfigError, PreChargeSkip, SimOutcome, LiveRunner
-from tools.live.live_submitter import SubmitterHalted, TransportResult
+from tools.live.live_submitter import SubmitterHalted, TransportResult, RpcError
 from tools.live.test_live_runner import read_jsonl, summary
 from tools.live._live_run_test_support import (
     Env, FakeNode, FakeSend, POOL_A, POOL_B, make_order,
@@ -488,7 +488,7 @@ def test_f2_head_source_exception_halts_submitter(env, tmp_path):
 
         # Submitter calls head_source which raises
         def raising_head():
-            raise RuntimeError("head read failed")
+            raise RpcError("head read failed")
         r.submitter._sub.head_source = raising_head
 
         with pytest.raises(SubmitterHalted, match="read failed"):
@@ -616,3 +616,1097 @@ def test_f3_rejects_non_positive_gas_price(env):
         assert cache.refresh_failed >= 1
     finally:
         r.finish()
+
+
+# ===========================================================================================================
+# Transplanted from test_guardgate_witnesses.py (findings and mutation killing tests)
+# ===========================================================================================================
+import os
+import random
+import sys
+from tools.live import _fastpath_golden as G
+from tools.live import _live_run_test_support as S
+from tools.live import fast_read
+from tools.live import live_runner as lr
+from tools.live import live_submitter as ls
+from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, encode_execute_arb_guarded
+from tools.live.arbplan_decode import decode_execute_arb_guarded_calldata
+from tools.live.governor import USDG_ADDR, WETH_ADDR
+from tools.live.live_plan import LivePlanResult
+ROOT_TREE = Path(__file__).resolve().parents[2]
+
+from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS  # noqa: E402
+
+GATE_SEL = "0x5e24f239"
+SEL_RESERVES, SEL_SLOT0, SEL_EXT = "0x0902f1ac", "0x3850c7bd", "0x1e2eaeaf"
+REV = {"code": 3, "message": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY"}
+
+
+# ----------------------------------------------------------------------------------------------------------- fakes / helpers
+class GNode(S.FakeNode):
+    """FakeNode + pool-state answers (kind 1 getReserves, kind 2 slot0, kind 3 extsload), recording every call incl. its block tag."""
+
+    def __init__(self, *a: Any, **k: Any) -> None:
+        super().__init__(*a, **k)
+        self.reserves: Dict[str, Tuple[int, int]] = {}  # pool -> raw words (may exceed uint112)
+        self.slot0: Dict[str, int] = {}  # pool -> first returned word (full 256 bits)
+        self.ext: Dict[str, int] = {}  # slot hex (no 0x, lower) -> returned word
+        self.pool_err: set = set()
+        self.pool_raw: Dict[str, str] = {}  # pool -> raw hex result
+        self.pool_calls: List[Tuple[str, str, Any, str]] = []  # (to, selector, block, data)
+        self.gate_blocks: List[Any] = []
+        self.on_eth_call: Optional[Any] = None
+
+    def post(self, payload: Dict[str, Any]) -> TransportResult:
+        if payload["method"] == "eth_call":
+            tx, params = payload["params"][0], payload["params"]
+            data, to = tx.get("data", ""), tx.get("to", "").lower()
+            blk = params[1] if len(params) > 1 else None
+            if self.on_eth_call is not None:
+                self.on_eth_call(data[:10])
+            if data[:10] in (SEL_RESERVES, SEL_SLOT0, SEL_EXT):
+                self.calls.append({"method": "eth_call", "params": params})
+                self.pool_calls.append((to, data[:10], blk, data))
+                if to in self.pool_err:
+                    return self._err(payload, {"code": -32000, "message": "pool call failed"})
+                if to in self.pool_raw:
+                    return self._ok(payload, self.pool_raw[to])
+                if data[:10] == SEL_RESERVES:
+                    r0, r1 = self.reserves.get(to, (10**18, 2 * 10**18))
+                    return self._ok(payload, "0x" + (r0.to_bytes(32, "big") + r1.to_bytes(32, "big") + (12345).to_bytes(32, "big")).hex())
+                if data[:10] == SEL_SLOT0:
+                    return self._ok(payload, "0x" + self.slot0.get(to, 10**18).to_bytes(32, "big").hex())
+                return self._ok(payload, "0x" + self.ext.get(data[10:].lower(), 10**18).to_bytes(32, "big").hex())
+            if data[:10] == GATE_SEL:
+                self.gate_blocks.append(blk)
+        return super().post(payload)
+
+    def gate_calls(self) -> List[Dict[str, Any]]:
+        return [c for c in self.calls if c["method"] == "eth_call" and str(c["params"][0].get("data", "")).startswith(GATE_SEL)]
+
+    def n(self, method: str) -> int:
+        return sum(1 for c in self.calls if c["method"] == method)
+
+
+def ncalls(node: Any, method: str) -> int:
+    return sum(1 for c in node.calls if c["method"] == method)
+
+
+def v2leg(pool: str) -> str:
+    return "0x" + LegSpec(kind="v2", pool=pool, fee_bps=30).encode().hex()
+
+
+V3_OBS = [{"pool": S.POOL_A, "kind": "v3", "value": 10**18, "block": 77000000, "log_index": 1},
+          {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2}]
+MIX_OBS = [{"pool": S.POOL_A, "kind": "v2", "reserve0": 100, "reserve1": 200, "block": 77000000, "log_index": 1},
+           {"pool": S.POOL_B, "kind": "v3", "value": 2 * 10**18, "block": 77000000, "log_index": 2}]
+
+
+def order(idx: int = 1, *, mix: bool = False, now: float = S.NOW, amount: Optional[int] = None, **over: Any) -> Dict[str, Any]:
+    """v2-executor order. mix=True: legA = V2 pair (2 guards: reserve0/1), legB = V3 pool (1 guard) -> 3 guards."""
+    plan: Dict[str, Any] = {"legA": v2leg(S.POOL_A), "legB": S.v3_leg(S.POOL_B)} if mix else {}
+    if amount is not None:
+        plan["amountIn"] = amount
+    return G.lag_order(n=S.L2_HEAD, idx=idx, now=now, plan=plan, guard_observed=(MIX_OBS if mix else V3_OBS), **over)
+
+
+def node_for(mix: bool = False, **k: Any) -> GNode:
+    node = GNode(estimate=600_000, **k)
+    node.auto_receipt = True
+    node.receipt_profit = 300_000
+    if mix:
+        node.reserves[S.POOL_A.lower()] = (100, 200)
+    node.slot0[S.POOL_A.lower()] = 10**18
+    node.slot0[S.POOL_B.lower()] = 2 * 10**18
+    return node
+
+
+def mk(runner_env: Any, mode: str, node: Any, *, flag: bool = True, send: Any = None, **over: Any) -> Any:
+    send = send if send is not None else S.FakeSend(node)
+    r = runner_env.runner(mode, node, send=send, executor_version="v2", live_fast_path=True, v2_guard_replaces_gate=flag, max_rpc_calls=500, **over)
+    r.send = send  # type: ignore[attr-defined]
+    return r
+
+
+def outcomes(r: Any) -> List[str]:
+    p = r.out_dir / "runner_orders.jsonl"
+    return [json.loads(x)["outcome"] for x in p.read_text().splitlines()] if p.exists() else []
+
+
+def sims(r: Any) -> List[Dict[str, Any]]:
+    p = r.out_dir / "simulate.jsonl"
+    return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    e = S.Env(tmp_path, mp=monkeypatch)
+    return e
+
+
+def guarded_pr(guards: List[PoolGuard]) -> LivePlanResult:
+    plan = ArbPlan(leg_a=LegSpec(kind="v2", pool=S.POOL_A, fee_bps=30).encode(), leg_b=LegSpec(kind="v3", pool=S.POOL_B).encode(),
+                   token_quote=USDG_ADDR, token_base=WETH_ADDR, direction=1, amount_in=1000, min_profit=1,
+                   deadline=int(S.NOW + 100), max_block_number=77_000_100)
+    return LivePlanResult(ok=True, plan=plan, calldata=encode_execute_arb_guarded(plan, guards), sim_calldata=GATE_SEL + "00" * 32, min_profit_raw=1)
+
+
+def rebuild_with_guards(r: Any, make_guards: Any) -> None:
+    """Wrap r._build_plan so the guarded calldata carries guards from make_guards(decoded_guards) (the sim calldata is untouched)."""
+    orig = r._build_plan
+
+    def build(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        if not pr.ok:
+            return pr
+        d = decode_execute_arb_guarded_calldata(pr.calldata)
+        plan = ArbPlan(leg_a=bytes.fromhex(d["legA"][2:]), leg_b=bytes.fromhex(d["legB"][2:]), token_quote=d["tokenQuote"], token_base=d["tokenBase"],
+                       direction=d["direction"], amount_in=d["amountIn"], min_profit=d["minProfit"], deadline=d["deadline"],
+                       max_block_number=d["maxBlockNumber"])
+        gs = [PoolGuard(kind=g["kind"], target=g["target"], lo=g["lo"], hi=g["hi"], pool_id=g["poolId"], which=g["which"]) for g in d["guards"]]
+        pr.calldata = encode_execute_arb_guarded(plan, make_guards(gs))
+        return pr
+
+    r._build_plan = build
+
+
+# ================================================================================================================= findings
+def test_finding_F1_live_on_rejects_loose_guards(env):
+    """User approval: skip the gate ONLY with exact guards (lo == hi == the quote-time value). A guard [0, 2**255] is no guard at all; the
+    runner (and the unchanged signer) accept it, so live+on skips the gate and SENDS. Correct behaviour: the runner refuses before sending."""
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    rebuild_with_guards(r, lambda gs: [PoolGuard(kind=g.kind, target=g.target, lo=0, hi=2**255, pool_id=g.pool_id, which=g.which) for g in gs])
+    r.process_order(order(1))
+    try:
+        assert len(r.send.payloads) == 0, "a loose-guard (lo=0, hi=2**255) tx was signed and broadcast with the final gate skipped"
+    finally:
+        r.finish()
+
+
+def test_finding_F1_zero_guards_do_not_count_as_a_skipped_gate(env):
+    """Guarded calldata with ZERO guards: the runner's only check is calldata != sim_calldata, so it counts a skipped gate and relies on the
+    signer to refuse. Correct behaviour: the runner itself rejects (v2_guard_calldata_missing / plan error) and v2_gate_skipped stays 0."""
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    rebuild_with_guards(r, lambda gs: [])
+    r.process_order(order(1))
+    try:
+        assert r.m.v2_gate_skipped == 0, f"gate counted as skipped with 0 guards (signer later refused: {r.m.rej_other})"
+    finally:
+        r.finish()
+
+
+def test_finding_F1_refuse_table_excludes_gate_infrastructure_errors(env):
+    """2x2 table, guards pass, the gate eth_call dies on a TRANSPORT error: that is not 'the arb would revert'. It must not land in
+    guard_pass_gate_fail (the cell that prices the removed gate)."""
+    node = node_for()
+    node.call_transport_error = "ConnectionError"
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1))
+    try:
+        assert r.m.rpc_errors == 1
+        assert r.m.v2_shadow_table["guard_pass_gate_fail"] == 0, dict(r.m.v2_shadow_table)
+    finally:
+        r.finish()
+
+
+def test_finding_F1_refuse_decision_independent_of_measurement_latency(env):
+    """refuse must decide exactly like live. Same slow eth_call (0.6 s each): live+on makes none (sends); refuse+on measures (gate + guards) BEFORE
+    the window-margin check, burns the deadline margin and skips (skipped_window_margin) where live would send."""
+    results = {}
+    for mode in ("refuse", "live"):
+        sub = Path(str(env.tmp) + "_" + mode)
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+        node = node_for()
+        node.on_eth_call = lambda sel, e=e: e.clock.sleep(0.6)
+        r = mk(e, mode, node)
+        r.startup()
+        r.process_order(order(1))
+        results[mode] = (r.m.fp_submitted, r.m.skipped_window_margin)
+        r.finish()
+    assert results["refuse"] == results["live"], f"(fp_submitted, skipped_window_margin) refuse={results['refuse']} live={results['live']}"
+
+
+def test_finding_F1_refuse_gate_rate_limit_does_not_change_decision(env):
+    """With the fast read endpoint the limiter is impatient: a rate-limited read skips the whole order (skipped_fast_rate_limited). In refuse+on the
+    measurement gate is such a read (FastRateLimited is not caught by _simulate), so refuse skips an order that live+on (no gate read) would send."""
+    results = {}
+    for mode in ("refuse", "live"):
+        sub = Path(str(env.tmp) + "_" + mode)
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+        fast = node_for()
+        fast.clock = e.clock
+        orig = fast.post
+
+        def post(p: Dict[str, Any], orig=orig) -> Any:
+            if p["method"] == "eth_call" and p["params"][0].get("data", "").startswith(GATE_SEL):
+                raise fast_read.FastRateLimited("rate limited (injected on the measurement gate)")
+            return orig(p)
+
+        fast.post = post
+        url = "https://rh-mainnet-123.core.chainstack.com/SK9f3a7c1d5e8b2046a1c3e5f7091b2d4"  # the fixture's fake endpoint (golden test uses the same string)
+        if mode == "live":
+            e.mp.setenv("FAST_RH_URL", url)  # live mode reads os.environ itself; the transport behind it is the fake `fast`
+        r = mk(e, mode, fast, send=S.FakeSend(fast), fast_transport=fast, fast_read_endpoint_env="FAST_RH_URL",
+               **({"env": {"FAST_RH_URL": url}} if mode == "refuse" else {}))
+        r.startup()
+        r.process_order(order(1))
+        results[mode] = (r.m.fp_submitted, r.m.skipped_fast_rate_limited)
+        r.finish()
+    assert results["refuse"] == results["live"], f"(fp_submitted, skipped_fast_rate_limited) refuse={results['refuse']} live={results['live']}"
+
+
+def test_finding_F1_calls_needed_covers_refuse_guard_reads(env):
+    """The per-order RPC allowance (_calls_needed) is 5 in refuse+fast path, but refuse+on reads 5 + (#guards) = 8 with 3 guards: with exactly
+    _calls_needed() left at the start of an order the budget dies inside the order and the SUBMITTER halts (read_error) instead of a clean
+    budget stop. Correct behaviour: _calls_needed accounts for the guard reads (or the order is skipped up front)."""
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.budget.max_calls = r.budget.calls + r._calls_needed()
+    r.process_order(order(1, mix=True))
+    try:
+        assert r.submitter.halted is None, f"submitter halted={r.submitter.halted} (budget refused {r.budget.refused} calls)"
+    finally:
+        r.finish()
+
+
+def _head_fallback_runner(env: Any, src: str, fault: Any) -> Tuple[Any, Any]:
+    node = node_for()
+    over: Dict[str, Any] = dict(nonce_local=True, head_provider=(lambda: None))  # the feed gives nothing -> the RPC answers
+    if src == "provider":
+        over["submitter_head_source"] = "provider"
+    r = mk(env, "refuse", node, flag=False, **over)
+    orig = node.post
+
+    def post(p: Dict[str, Any]) -> Any:
+        if p["method"] == "eth_blockNumber" and r._pre_charge._limits is not None:
+            out = fault()
+            if out is not None:
+                node.calls.append({"method": "eth_blockNumber", "params": []})
+                return out
+        return orig(p)
+
+    node.post = post
+    r.startup()
+    return r, node
+
+
+def test_finding_F2_fast_rate_limited_in_head_source_is_a_free_skip(env, tmp_path):
+    """Old path: FastRateLimited raised by the submitter's head READ propagates out of submit() and _submit() books skipped_fast_rate_limited
+    (free, no halt). New path (head_source): `except Exception` turns it into _halt('read_error') + SubmitterHalted -> the runner stops (exit 4)."""
+    res = {}
+    for src in ("rpc", "provider"):
+        sub = tmp_path / src
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+
+        def fault() -> Any:
+            raise fast_read.FastRateLimited("rate limited (injected)")
+
+        r, _ = _head_fallback_runner(e, src, fault)
+        r.process_order(G.lag_order(n=S.L2_HEAD, idx=1, guard_observed=V3_OBS))
+        res[src] = (r.submitter.halted, r.m.skipped_fast_rate_limited, r.exit_code)
+        r.finish()
+    assert res["rpc"] == (None, 1, 0), res
+    assert res["provider"] == res["rpc"], f"(halted, skipped_fast_rate_limited, exit_code): rpc={res['rpc']} provider={res['provider']}"
+
+
+def test_finding_F2_head_source_fallback_keeps_the_read_retries(env, tmp_path):
+    """Old path: the submitter's eth_blockNumber read is retried READ_RETRIES(3) times; ONE transient failure is invisible. New path: head_source
+    falls back to chain.block_number() with no retry, so the same single failure halts the submitter (persisted in live: needs a human)."""
+    res = {}
+    for src in ("rpc", "provider"):
+        sub = tmp_path / src
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+        budget = {"n": 1}
+
+        def fault() -> Any:
+            if budget["n"] > 0:
+                budget["n"] -= 1
+                return TransportResult(None, None, "ConnectionError")
+            return None
+
+        r, _ = _head_fallback_runner(e, src, fault)
+        r.process_order(G.lag_order(n=S.L2_HEAD, idx=1, guard_observed=V3_OBS))
+        res[src] = (r.submitter.halted, r.exit_code, outcomes(r))
+        r.finish()
+    assert res["rpc"][0] is None, res
+    assert res["provider"] == res["rpc"], f"(halted, exit_code, outcomes): rpc={res['rpc']} provider={res['provider']}"
+
+
+def test_finding_F2_prechargeskip_recognised_by_behaviour_not_class_identity(tmp_path):
+    """live_submitter.py: `from tools.live.live_runner import PreChargeSkip` + isinstance. A PreChargeSkip defined by the SAME file loaded under another
+    module name (e.g. `python -m tools.live.live_runner` => __main__) is not an instance -> halted as read_error. Not reachable from the
+    current entry points (engine imports tools.live.live_runner); latent fragility only."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("lr_alias_for_witness", str(ROOT_TREE / "tools" / "live" / "live_runner.py"))
+    alias = importlib.util.module_from_spec(spec)
+    sys.modules["lr_alias_for_witness"] = alias
+    spec.loader.exec_module(alias)  # type: ignore[union-attr]
+    assert alias.PreChargeSkip is not lr.PreChargeSkip
+    env = S.Env(tmp_path)
+    r = env.runner("refuse", S.FakeNode(estimate=600_000), send=S.FakeSend(), live_fast_path=True)
+    sub = r.submitter._sub
+
+    def raising() -> int:
+        raise alias.PreChargeSkip({"block_margin": 1})
+
+    sub.head_source = raising
+    try:
+        with pytest.raises(alias.PreChargeSkip):
+            sub._submit_locked("0x" + "00" * 8, "oid-1", 1, 1, 1, 0, None, None, None, None, None)
+    finally:
+        r.finish()
+
+
+# ======================================================================================================== mutation witnesses
+def test_mut_live_never_runs_guard_evaluation_and_off_never_skips(env):
+    """spec F1.2: live mode never executes the guard evaluation / the gate; switch off keeps the gate (both modes)."""
+    node = node_for()
+    r = mk(env, "live", node)
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise AssertionError("guard evaluation reached in live mode")
+
+    r._eval_v2_guards = boom
+    r.startup()
+    r.process_order(order(1))
+    try:
+        assert r.m.sent == 1 and node.pool_calls == [] and node.gate_calls() == []
+        assert r.m.v2_shadow_table.total() == 0
+    finally:
+        r.finish()
+
+
+def test_mut_live_on_window_margin_enforced_and_no_send(env):
+    """live+on skips the gate but keeps the window-margin check: the deadline margin is eaten between plan build and the check."""
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    orig = r._build_plan
+
+    def slow(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        env.clock.sleep(2.0)  # plan deadline = now + 3 s, minimum margin 1.5 s -> 1.0 s left
+        return pr
+
+    r._build_plan = slow
+    r.process_order(order(1))
+    try:
+        assert outcomes(r) == ["skipped_window_margin"] and r.m.skipped_window_margin == 1
+        assert r.m.sent == 0 and len(r.send.payloads) == 0 and r.m.would_send == 0
+    finally:
+        r.finish()
+
+
+def test_mut_live_on_ledger_target_block_matches_signed_plan(env):
+    """gov_order.target_block must carry the window actually signed: _fast_tail rebuilds the plan from the newest head and re-sets it BEFORE the
+    v2 branch. The head moves by 3 blocks between the Governor step and that rebuild, so a stale target_block is visible."""
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    orig = r._build_plan
+    calls = {"n": 0}
+
+    def bump_after_second(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        calls["n"] += 1
+        if calls["n"] == 2:  # the 3rd build (inside _fast_tail) sees a head 3 blocks higher -> maxBlockNumber + 3
+            r._max_head += 3
+        return pr
+
+    r._build_plan = bump_after_second
+    seen: Dict[str, Any] = {}
+    real_register = r.ledger.register_order
+
+    def spy(oid: str, **kw: Any) -> Any:
+        seen.update(kw)
+        return real_register(oid, **kw)
+
+    r.ledger.register_order = spy
+    r.process_order(order(1))
+    try:
+        assert calls["n"] == 3 and r.m.sent == 1
+        signed_max_block = decode_execute_arb_guarded_calldata(_signed_calldata(r))["maxBlockNumber"]
+        assert seen["target_block"] == signed_max_block, (seen["target_block"], signed_max_block)
+    finally:
+        r.finish()
+
+
+def _signed_calldata(r: Any) -> str:
+    """The calldata of the single transaction that was sent (decoded from the raw tx the fake sequencer received)."""
+    from eth_account.typed_transactions import TypedTransaction
+    from hexbytes import HexBytes
+
+    raw = r.send.payloads[0]["params"][0]
+    tx = TypedTransaction.from_bytes(HexBytes(raw)).as_dict()
+    return "0x" + bytes(tx["data"]).hex()
+
+
+def test_mut_refuse_gate_uses_sim_calldata_pinned_head_without_estimate(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1))
+    try:
+        gates = node.gate_calls()
+        assert len(gates) == 1, "refuse+on runs exactly one gate eth_call (the measurement)"
+        data = gates[0]["params"][0]["data"]
+        assert data[:10] == GATE_SEL, "the gate simulates the UNGUARDED sim_calldata"
+        assert gates[0]["params"][1] == hex(r._max_head), "the gate is pinned to the highest head seen, never `latest`"
+        assert ncalls(node, "eth_estimateGas") == 0, "the final gate never estimates gas"
+    finally:
+        r.finish()
+
+
+def test_mut_refuse_guard_reads_pinned_to_the_gate_block_and_use_contract_calldata(env):
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1, mix=True))
+    try:
+        blk = hex(r._max_head)
+        assert [c[1] for c in node.pool_calls] == [SEL_RESERVES, SEL_RESERVES, SEL_SLOT0], node.pool_calls
+        assert {c[2] for c in node.pool_calls} == {blk} == {node.gate_blocks[0]}
+        assert node.pool_calls[0][3] == SEL_RESERVES and node.pool_calls[2][3] == SEL_SLOT0, "no extra calldata bytes"
+        assert {c[0] for c in node.pool_calls[:2]} == {S.POOL_A.lower()} and node.pool_calls[2][0] == S.POOL_B.lower()
+    finally:
+        r.finish()
+
+
+def test_mut_refuse_reads_are_budgeted_and_counted(env):
+    """spec F1.2: the guard reads go through the budgeted chain (count against --max-rpc-calls)."""
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    c0 = r.budget.calls
+    r.process_order(order(1, mix=True))
+    try:
+        assert len(node.pool_calls) == 3
+        assert r.budget.calls - c0 >= len(node.pool_calls) + 1, "gate + 3 guard reads are all budgeted"
+        assert r.m.fp_reads_per_order and r.m.fp_reads_per_order[-1] >= len(node.pool_calls) + 1
+    finally:
+        r.finish()
+
+
+def test_mut_eval_all_guards_each_with_its_own_verdict(env):
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    try:
+        g = [PoolGuard(kind=1, target=S.POOL_A, which=0, lo=100, hi=100), PoolGuard(kind=1, target=S.POOL_A, which=1, lo=200, hi=200),
+             PoolGuard(kind=2, target=S.POOL_B, lo=2 * 10**18, hi=2 * 10**18)]
+        ev, ok, err = r._eval_v2_guards(guarded_pr(g), 77_000_050)
+        assert (ok, err) == (True, False) and [e["pass"] for e in ev] == [True, True, True]
+        # the LAST guard fails -> all_pass False, the first two still reported as passing (all guards are evaluated, per-guard verdicts kept)
+        node.slot0[S.POOL_B.lower()] = 5
+        ev, ok, err = r._eval_v2_guards(guarded_pr(g), 77_000_050)
+        assert (ok, err) == (False, False) and [e["pass"] for e in ev] == [True, True, False] and ev[2]["observed_now"] == 5
+        # first guard fails
+        node.slot0[S.POOL_B.lower()] = 2 * 10**18
+        node.reserves[S.POOL_A.lower()] = (101, 200)
+        ev, ok, err = r._eval_v2_guards(guarded_pr(g), 77_000_050)
+        assert (ok, err) == (False, False) and [e["pass"] for e in ev] == [False, True, True]
+        # kind 3 (V4 extsload) verdicts: match passes, any other value fails
+        pid = "0x" + "bb" * 32
+        slot = bytes(keccak(bytes.fromhex("bb" * 32) + (6).to_bytes(32, "big"))).hex()
+        g3 = [PoolGuard(kind=3, target=V4_POOL_MANAGER_ADDRESS, lo=777, hi=777, pool_id=pid)]
+        node.ext[slot] = 777
+        assert r._eval_v2_guards(guarded_pr(g3), 1)[1] is True
+        node.ext[slot] = 778
+        ev3, ok3, err3 = r._eval_v2_guards(guarded_pr(g3), 1)
+        assert (ok3, err3) == (False, False) and ev3[0]["pass"] is False and ev3[0]["observed_now"] == 778
+        node.slot0[S.POOL_B.lower()] = 2 * 10**18
+        # a window [lo, hi] is inclusive on both ends and rejects outside
+        w = [PoolGuard(kind=2, target=S.POOL_B, lo=90, hi=110)]
+        for val, want in ((89, False), (90, True), (100, True), (110, True), (111, False)):
+            node.slot0[S.POOL_B.lower()] = val
+            _, ok, _ = r._eval_v2_guards(guarded_pr(w), 1)
+            assert ok is want, (val, want)
+    finally:
+        r.finish()
+
+
+def test_mut_eval_kind1_value_above_uint112_is_a_failure(env):
+    """ArbExecutorV2.sol:662-664 (m8): observed > type(uint112).max => unsatisfied, even when lo <= observed <= hi."""
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    try:
+        big = (1 << 112)
+        node.reserves[S.POOL_A.lower()] = (big, 200)
+        ev, ok, err = r._eval_v2_guards(guarded_pr([PoolGuard(kind=1, target=S.POOL_A, which=0, lo=big, hi=big)]), 1)
+        assert ok is False and err is False and ev[0]["pass"] is False
+        node.reserves[S.POOL_A.lower()] = ((1 << 112) - 1, 200)  # the maximum itself is fine
+        _, ok, _ = r._eval_v2_guards(guarded_pr([PoolGuard(kind=1, target=S.POOL_A, which=0, lo=(1 << 112) - 1, hi=(1 << 112) - 1)]), 1)
+        assert ok is True
+    finally:
+        r.finish()
+
+
+def test_mut_eval_kind2_kind3_take_the_low_160_bits_of_the_first_word(env):
+    """ArbExecutorV2.sol:677-681 / 697-701: observed := mload(ptr) & (2**160 - 1). slot0()/extsload words carry other fields in the high bits."""
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    try:
+        sqrt = 79228162514264337593543950336  # 2**96, a plausible sqrtPriceX96
+        junk = (0xABCDEF << 200) | sqrt
+        node.slot0[S.POOL_B.lower()] = junk
+        ev, ok, _ = r._eval_v2_guards(guarded_pr([PoolGuard(kind=2, target=S.POOL_B, lo=sqrt, hi=sqrt)]), 1)
+        assert ok is True and ev[0]["observed_now"] == sqrt
+        pid = "0x" + "aa" * 32
+        slot = bytes(keccak(bytes.fromhex("aa" * 32) + (6).to_bytes(32, "big"))).hex()
+        node.ext[slot] = junk
+        g3 = PoolGuard(kind=3, target=V4_POOL_MANAGER_ADDRESS, lo=sqrt, hi=sqrt, pool_id=pid)
+        ev, ok, _ = r._eval_v2_guards(guarded_pr([g3]), 1)
+        assert ok is True and ev[0]["observed_now"] == sqrt
+        # contract:687-691: slot = keccak256(abi.encode(poolId, 6)); calldata = 0x1e2eaeaf ++ slot, sent to the guard's target (PoolManager)
+        c = [x for x in node.pool_calls if x[1] == SEL_EXT][-1]
+        assert c[0] == V4_POOL_MANAGER_ADDRESS.lower() and c[3] == SEL_EXT + slot
+    finally:
+        r.finish()
+
+
+def test_mut_eval_rpc_error_and_short_data_are_eval_errors_not_passes_or_fails(env):
+    node = node_for(mix=True)
+    r = mk(env, "refuse", node)
+    r.startup()
+    try:
+        g = [PoolGuard(kind=1, target=S.POOL_A, which=0, lo=100, hi=100)]
+        node.pool_err.add(S.POOL_A.lower())
+        ev, ok, err = r._eval_v2_guards(guarded_pr(g), 1)
+        assert (ok, err) == (False, True) and ev[0]["observed_now"] is None and ev[0]["pass"] is False
+        node.pool_err.clear()
+        for raw in ("0x", "0x" + "00" * 95):  # < 96 bytes for kind 1
+            node.pool_raw[S.POOL_A.lower()] = raw
+            _, ok, err = r._eval_v2_guards(guarded_pr(g), 1)
+            assert (ok, err) == (False, True), raw
+        node.pool_raw[S.POOL_B.lower()] = "0x" + "00" * 31  # < 32 bytes for kind 2
+        _, ok, err = r._eval_v2_guards(guarded_pr([PoolGuard(kind=2, target=S.POOL_B, lo=0, hi=0)]), 1)
+        assert (ok, err) == (False, True)
+    finally:
+        r.finish()
+
+
+@pytest.mark.parametrize("guards_pass,gate_ok,cell", [
+    (True, True, "guard_pass_gate_ok"), (True, False, "guard_pass_gate_fail"),
+    (False, True, "guard_fail_gate_ok"), (False, False, "guard_fail_gate_fail"),
+])
+def test_mut_refuse_2x2_each_cell_and_decision_is_the_same_in_every_cell(env, guards_pass, gate_ok, cell):
+    node = node_for(mix=True)
+    if not guards_pass:
+        node.reserves[S.POOL_A.lower()] = (999, 200)
+    if not gate_ok:
+        node.call_hook = lambda tx, blk: REV
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1, mix=True))
+    try:
+        assert {k: v for k, v in r.m.v2_shadow_table.items() if v} == {cell: 1}, dict(r.m.v2_shadow_table)
+        # refuse decides like live: always into _submit (refused at send_raw), whatever the gate / the guards say
+        assert outcomes(r) == ["refused_at_send_raw"] and r.m.fp_submitted == 1 and r.m.would_send == 1
+        rec = sims(r)[-1]
+        assert rec["guard_all_pass"] is guards_pass and len(rec["guard_eval"]) == 3
+        assert rec["class"] == ("OK_PROFIT" if gate_ok else rec["class"]) and (rec["class"] == "OK_PROFIT") is gate_ok
+        for e in rec["guard_eval"]:
+            assert set(e) == {"kind", "target", "lo", "hi", "observed_now", "pass"}
+    finally:
+        r.finish()
+
+
+def test_mut_refuse_eval_error_cell(env):
+    node = node_for(mix=True)
+    node.pool_err.add(S.POOL_B.lower())
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1, mix=True))
+    try:
+        assert {k: v for k, v in r.m.v2_shadow_table.items() if v} == {"guard_eval_error": 1}
+        assert outcomes(r) == ["refused_at_send_raw"]
+        assert sims(r)[-1]["guard_all_pass"] is False
+    finally:
+        r.finish()
+
+
+def test_mut_missing_sim_calldata_is_rejected_without_skipping_the_gate(env):
+    node = node_for()
+    r = mk(env, "live", node)
+    r.startup()
+    orig = r._build_plan
+
+    def no_sim(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        pr.sim_calldata = None
+        return pr
+
+    r._build_plan = no_sim
+    r.process_order(order(1))
+    try:
+        assert r.m.rej_plan["v2_guard_calldata_missing"] == 1 and r.m.v2_gate_skipped == 0 and r.m.sent == 0 and len(r.send.payloads) == 0
+        assert outcomes(r) == ["rejected_plan"]
+    finally:
+        r.finish()
+
+
+def test_mut_equal_calldata_is_rejected_in_refuse_too(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    orig = r._build_plan
+
+    def same(*a: Any, **k: Any) -> Any:
+        pr = orig(*a, **k)
+        pr.calldata = pr.sim_calldata
+        return pr
+
+    r._build_plan = same
+    r.process_order(order(1))
+    try:
+        assert r.m.rej_plan["v2_guard_calldata_missing"] == 1 and node.gate_calls() == [] and node.pool_calls == []
+    finally:
+        r.finish()
+
+
+def test_mut_head_source_is_exactly_runner_head_semantics(tmp_path, monkeypatch):
+    """Differential property: LiveRunner._submitter_head() == LiveRunner._head(None) (value, highest head seen, RPC anchor) over 2500 random
+    worlds: feed answers None / bool / 0 / negative / str / float / low / plausible / implausibly far, RPC head jumps back and forth, the anchor ages
+    across the 30 s limit."""
+    boxes = [[None], [None]]
+    rs = []
+    for i in (0, 1):
+        sub = tmp_path / f"r{i}"
+        sub.mkdir()
+        e = S.Env(sub, mp=monkeypatch)
+        node = S.FakeNode(estimate=600_000)
+        r = e.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True, max_rpc_calls=10**6, head_provider=lambda i=i: boxes[i][0])
+        r.startup()
+        rs.append((e, node, r))
+    rng = random.Random(20261003)
+    for step in range(2500):
+        rpc = S.L2_HEAD + rng.randint(-3, 400)
+        dt = rng.choice([0, 0.1, 1, 5, 29, 31, 60])
+        pv = rng.choice([None, True, 0, -5, "x", 3.5, S.L2_HEAD + rng.randint(-50, 300), rs[0][2]._max_head + rng.randint(-5, 150)])
+        for i in (0, 1):
+            rs[i][1].block = rpc
+            rs[i][0].clock.sleep(dt)
+            boxes[i][0] = pv
+        a = rs[0][2]._head()
+        b = rs[1][2]._submitter_head()
+        assert (a, rs[0][2]._max_head, rs[0][2]._rpc_head_seen) == (b, rs[1][2]._max_head, rs[1][2]._rpc_head_seen), (step, pv, rpc, dt)
+
+
+def test_mut_head_source_rpc_fallback_notes_the_rpc_head_and_returns_the_max(tmp_path, monkeypatch):
+    e = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(estimate=600_000)
+    r = e.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True, max_rpc_calls=1000, head_provider=lambda: None)
+    r.startup()
+    node.block = r._max_head + 9
+    assert r._submitter_head() == node.block == r._max_head and r.m.submitter_head_rpc_fallback == 1 and r.m.submitter_head_from_provider == 0
+    # a provider below what was already seen must not lower the answer
+    r.head_provider = lambda: r._max_head - 1
+    top = r._max_head
+    assert r._submitter_head() == top and r.m.submitter_head_from_provider == 1 and r.m.submitter_head_rpc_fallback == 1
+
+
+def test_mut_head_source_nonce_rpc_margin_is_checked_at_the_nonce_read(tmp_path, monkeypatch):
+    """nonce_local False: the original recheck is the one at the eth_getTransactionCount read (after the head read); the new head_source must NOT
+    recheck earlier (so the nonce read still happens), and must give the same journal as the rpc source."""
+    res = {}
+    for src in ("rpc", "provider"):
+        sub = tmp_path / src
+        sub.mkdir()
+        e = S.Env(sub, mp=monkeypatch)
+        node = node_for()
+        ref: List[Any] = []
+        hp = lambda: (S.L2_HEAD + 12) if (ref and ref[0]._pre_charge._limits is not None) else (S.L2_HEAD + 1)  # noqa: E731
+        over: Dict[str, Any] = dict(nonce_local=False, head_provider=hp, min_block_margin=15)
+        if src == "provider":
+            over["submitter_head_source"] = "provider"
+        r = mk(e, "refuse", node, flag=False, **over)
+        ref.append(r)
+        orig = node.post
+
+        def post(p: Dict[str, Any], orig=orig, node=node, r=r) -> Any:
+            if p["method"] == "eth_blockNumber" and r._pre_charge._limits is not None:
+                node.block = S.L2_HEAD + 12
+            return orig(p)
+
+        node.post = post
+        r.startup()
+        n0 = ncalls(node, "eth_getTransactionCount")
+        r.process_order(G.lag_order(n=S.L2_HEAD, idx=1, guard_observed=V3_OBS))
+        res[src] = dict(out=outcomes(r), nonce_reads=ncalls(node, "eth_getTransactionCount") - n0, gov=sorted(r.governor.state.pending_orders),
+                        halted=r.submitter.halted, swm=r.m.skipped_window_margin, journal=[json.loads(x) for x in (r.out_dir / "runner_orders.jsonl").read_text().splitlines()])
+        r.finish()
+    for v in res.values():
+        for j in v["journal"]:
+            j.pop("ts", None)
+    assert res["rpc"]["out"] == ["skipped_window_margin"] and res["rpc"]["nonce_reads"] == 1
+    assert res["provider"] == res["rpc"]
+
+
+def test_mut_head_source_prechargeskip_full_identity_nonce_local(tmp_path, monkeypatch):
+    """PreChargeSkip raised through head_source: journal record, counters, governor reservation, submitter state, ledger, budget semantic all
+    equal to the eth_blockNumber path (only one eth_blockNumber fewer)."""
+    snaps = {}
+    for mode in ("refuse", "live"):
+        for src in ("rpc", "provider"):
+            sub = tmp_path / f"{mode}_{src}"
+            sub.mkdir()
+            e = S.Env(sub, mp=monkeypatch)
+            node = node_for()
+            ref: List[Any] = []
+            hp = lambda: (S.L2_HEAD + 12) if (ref and ref[0]._pre_charge._limits is not None) else (S.L2_HEAD + 1)  # noqa: E731
+            over: Dict[str, Any] = dict(nonce_local=True, head_provider=hp, min_block_margin=15)
+            if src == "provider":
+                over["submitter_head_source"] = "provider"
+            r = mk(e, mode, node, flag=False, **over)
+            ref.append(r)
+            orig = node.post
+
+            def post(p: Dict[str, Any], orig=orig, node=node, r=r) -> Any:
+                if p["method"] == "eth_blockNumber" and r._pre_charge._limits is not None:
+                    node.block = S.L2_HEAD + 12
+                return orig(p)
+
+            node.post = post
+            r.startup()
+            r.process_order(G.lag_order(n=S.L2_HEAD, idx=1, guard_observed=V3_OBS))
+            sb = r.submitter._sub
+            j = [json.loads(x) for x in (r.out_dir / "runner_orders.jsonl").read_text().splitlines()]
+            for x in j:
+                x.pop("ts", None)
+            snaps[(mode, src)] = dict(
+                journal=j, gov=dict(total=r.governor.state.orders_total, pending=sorted(r.governor.state.pending_orders),
+                                    reserved=r.governor.state.daily_gas_wei_reserved, used=r.governor.state.daily_gas_wei_used),
+                sub=dict(halted=sb.halted, in_flight=sb.in_flight, spent=sb.spent_upper, n_sent=sb.n_sent, ids=list(sb.seen_order_ids)),
+                m=(r.m.sent, r.m.skipped_window_margin, r.m.would_send, r.m.fp_submitted, r.m.signed, r.m.refused_at_send_raw),
+                payloads=len(r.send.payloads), stop=(r.stop_reason, r.exit_code), unresolved=r.unresolved, max_head=r._max_head,
+                eth_bn=ncalls(node, "eth_blockNumber"))
+            r.finish()
+    for mode in ("refuse", "live"):
+        a, b = dict(snaps[(mode, "rpc")]), dict(snaps[(mode, "provider")])
+        assert a.pop("eth_bn") == b.pop("eth_bn") + 1, "provider mode must read one eth_blockNumber fewer (the submitter's)"
+        assert a == b, mode
+        assert a["journal"][0]["outcome"] == "skipped_window_margin" and a["journal"][0]["stage"] == "before_charge"
+        assert a["gov"]["pending"] == [] and a["sub"]["spent"] == 0 and a["sub"]["in_flight"] is None
+
+
+def test_mut_submitter_head_source_never_lowers_current_block(env):
+    """LiveSubmitter: current_block = max(head_source(), caller's block) -- a (lagging) head_source must not lower the window the signer checks."""
+    node = S.FakeNode(estimate=600_000)
+    r = env.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True, head_provider=lambda: None, submitter_head_source="provider")
+    sub = r.submitter._sub
+    seen: Dict[str, Any] = {}
+
+    class Stop(Exception):
+        pass
+
+    class SpySigner:
+        def sign_execute_arb(self, *a: Any, **k: Any) -> Any:
+            seen["current_block"] = k.get("current_block")
+            raise Stop()
+
+    sub.signer = SpySigner()  # the real ExecutorSigner is frozen; the stub only records the window the signer would be asked to check
+    sub.head_source = lambda: 100
+    try:
+        with pytest.raises(Stop):
+            sub.submit("0x" + "00" * 8, order_id="oid-hb", nonce=1, gas_limit=1, max_fee_per_gas=1, max_priority_fee_per_gas=0, current_block=200)
+        assert seen["current_block"] == 200
+        sub.head_source = lambda: 300
+        with pytest.raises(Stop):
+            sub.submit("0x" + "01" * 8, order_id="oid-hb2", nonce=1, gas_limit=1, max_fee_per_gas=1, max_priority_fee_per_gas=0, current_block=200)
+        assert seen["current_block"] == 300
+    finally:
+        r.finish()
+
+
+def test_mut_default_head_source_is_none_and_no_threads_when_off(env):
+    """All three switches off => no head_source on the submitter, no gas-price cache object, no cache thread (30fed25 behaviour)."""
+    node = S.FakeNode(estimate=600_000)
+    r = env.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True, executor_version="v2")
+    try:
+        assert r.submitter._sub.head_source is None and r._bg_gas_price_cache is None
+        r.startup()
+        assert not [t for t in threading.enumerate() if t.name == "gas-price-cache"]
+        assert r.cfg.v2_guard_replaces_gate is False and r.cfg.submitter_head_source == "rpc" and r.cfg.gas_price_cache == "sync"
+    finally:
+        r.finish()
+
+
+def test_mut_provider_mode_wires_the_runner_method_into_the_submitter(tmp_path, monkeypatch):
+    e = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(estimate=600_000)
+    r = e.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True, head_provider=lambda: None, submitter_head_source="provider")
+    try:
+        assert r.submitter._sub.head_source == r._submitter_head
+    finally:
+        r.finish()
+
+
+# ------------------------------------------------------------------------------------------------------------------- F3 cache
+def _cache(**kw: Any) -> Tuple[lr.GasPriceCache, Any, S.FakeNode]:
+    node = S.FakeNode(gas_price=33_000_000)
+    clock = ls.SimClock(mono=1000.0)
+    c = lr.GasPriceCache(ls.Reader(node), clock=clock, **kw)
+    return c, clock, node
+
+
+def test_mut_gas_cache_ttl_is_strictly_below_two_seconds(env):
+    node = S.FakeNode(estimate=600_000, gas_price=44_000_000)
+    r = env.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True)
+    try:
+        c = lr.GasPriceCache(ls.Reader(S.FakeNode(gas_price=33_000_000)), clock=r.clock)
+        c.refresh()
+        r._bg_gas_price_cache = c
+        r.cfg.gas_price_cache = "background"
+        n0 = ncalls(node, "eth_gasPrice")
+        env.clock.sleep(1.999)
+        assert r._gas_price() == 33_000_000 and ncalls(node, "eth_gasPrice") == n0 and r.m.gas_price_cache_hits == 1
+        env.clock.sleep(0.001)  # age is now exactly 2.000 (>= GAS_PRICE_TTL_S): the cached value must NOT be used
+        assert r._gas_price() == 44_000_000 and ncalls(node, "eth_gasPrice") == n0 + 1 and r.m.gas_price_cache_stale_fallbacks == 1
+    finally:
+        r.cfg.gas_price_cache = "sync"
+        r.finish()
+
+
+def test_mut_gas_cache_unprimed_and_nonpositive_values_fall_back(env):
+    node = S.FakeNode(estimate=600_000, gas_price=44_000_000)
+    r = env.runner("refuse", node, send=S.FakeSend(node), live_fast_path=True)
+    try:
+        c = lr.GasPriceCache(ls.Reader(S.FakeNode(gas_price=33_000_000)), clock=r.clock)
+        r._bg_gas_price_cache = c
+        r.cfg.gas_price_cache = "background"
+        assert c.get_gas_price_with_age() == (None, None)
+        assert r._gas_price() == 44_000_000 and r.m.gas_price_cache_stale_fallbacks == 1 and r.m.gas_price_cache_hits == 0
+        env.clock.sleep(5)  # also age out the sync cache
+        c._gas_price, c._stamp = 0, r.clock.monotonic()  # a (corrupted) fresh non-positive value must be treated as 'no value'
+        assert r._gas_price() == 44_000_000 and r.m.gas_price_cache_hits == 0
+    finally:
+        r.cfg.gas_price_cache = "sync"
+        r.finish()
+
+
+def test_mut_gas_cache_failed_refresh_does_not_renew_the_stamp():
+    c, clock, node = _cache()
+    assert c.refresh() == 33_000_000
+    clock.sleep(1.5)
+    node.gas_price = 0  # next answers are non-positive -> refresh fails
+    assert c.refresh() is None and c.refresh_failed == 1
+    val, age = c.get_gas_price_with_age()
+    assert val == 33_000_000 and age == pytest.approx(1.5), "a failed refresh must leave value AND stamp alone (the cache simply ages)"
+    clock.sleep(1.0)
+    assert c.get_gas_price_with_age()[1] == pytest.approx(2.5)
+
+
+def test_mut_gas_cache_cap_is_rolling_and_counts_failed_attempts_too():
+    c, clock, node = _cache(max_per_hour=3)
+    node.gas_price = 0
+    assert [c.refresh() for _ in range(3)] == [None, None, None] and c.refresh_failed == 3 and ncalls(node, "eth_gasPrice") == 3
+    node.gas_price = 5
+    assert c.refresh() is None and c.refresh_capped == 1 and ncalls(node, "eth_gasPrice") == 3, "failed attempts count against the hourly cap"
+    clock.sleep(3599.0)
+    assert c.refresh() is None and c.refresh_capped == 2
+    clock.sleep(1.0)  # the oldest attempts are now 3600 s old: the window rolled
+    assert c.refresh() == 5 and ncalls(node, "eth_gasPrice") == 4
+
+
+def test_mut_gas_cache_thread_exits_on_close_and_survives_read_errors():
+    class Flaky:
+        def __init__(self) -> None:
+            self.n = 0
+            self.closed = False
+
+        def post(self, payload: Dict[str, Any]) -> Any:
+            self.n += 1
+            if self.n % 2 == 0:
+                raise RuntimeError("boom")  # not an RpcError: must not kill the thread nor leak
+            return TransportResult(200, {"jsonrpc": "2.0", "id": payload["id"], "result": hex(7)}, None)
+
+        def close(self) -> None:
+            self.closed = True
+
+    tr = Flaky()
+    c = lr.GasPriceCache(ls.Reader(tr), refresh_interval_s=0.01, max_per_hour=100000)
+    c.start()
+    t = c._thread
+    assert t is not None and t.is_alive() and t.name == "gas-price-cache" and t.daemon
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and not (c.refresh_ok >= 3 and c.refresh_failed >= 3):
+        time.sleep(0.01)
+    assert c.refresh_ok >= 3 and c.refresh_failed >= 3 and t.is_alive(), "read errors must not kill the polling thread"
+    t0 = time.monotonic()
+    c.close()
+    assert not t.is_alive() and time.monotonic() - t0 < 1.5 and tr.closed
+    n = tr.n
+    time.sleep(0.1)
+    assert tr.n == n, "no read after close()"
+
+
+def test_mut_runner_finish_stops_the_gas_cache_thread_and_uses_its_own_transport(tmp_path, monkeypatch):
+    e = S.Env(tmp_path, mp=monkeypatch)
+    node = S.FakeNode(estimate=600_000, gas_price=11_000_000)
+    gp = S.FakeNode(gas_price=22_000_000)
+    cfg = e.cfg("refuse", live_fast_path=True, gas_price_cache="background", gas_price_refresh_s=0.01, max_rpc_calls=500, executor_version="v2")
+    r = lr.LiveRunner(cfg, read_transport=node, send_transport=S.FakeSend(node), clock=e.clock, gas_price_transport=gp)
+    r.startup()
+    t = r._bg_gas_price_cache._thread
+    assert t is not None and t.is_alive()
+    b0 = r.budget.calls
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and ncalls(gp, "eth_gasPrice") < 3:
+        time.sleep(0.01)
+    assert ncalls(gp, "eth_gasPrice") >= 3, "the cache refreshes through ITS transport"
+    assert ncalls(node, "eth_gasPrice") == 0 and r.budget.calls == b0, "...never through the runner's read transport / budget (spec: not counted in --max-rpc-calls)"
+    assert r._gas_price() == 22_000_000
+    r.finish()
+    assert not t.is_alive(), "finish() must stop the polling thread"
+    s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    assert s["gas_price_cache_hits"] == 1 and s["gas_price_refresh_ok"] >= 3 and s["gas_price_refresh_failed"] == 0
+
+
+def test_mut_gas_cache_concurrent_readers_never_see_a_torn_pair():
+    """thread-safety smoke: 4 reader threads hammer get_gas_price_with_age() while the poll thread + manual refreshes write; every (value, age)
+    pair is (None, None) or (a positive int that was a served answer, a non-negative age)."""
+    node = S.FakeNode(gas_price=1)
+    served = {1}
+    lock = threading.Lock()
+    orig = node.post
+
+    def post(p: Dict[str, Any]) -> Any:
+        with lock:
+            node.gas_price += 1
+            served.add(node.gas_price)
+        return orig(p)
+
+    node.post = post
+    c = lr.GasPriceCache(ls.Reader(node), refresh_interval_s=0.001, max_per_hour=10**6)
+    bad: List[Any] = []
+    stop = threading.Event()
+
+    def reader() -> None:
+        while not stop.is_set():
+            v, a = c.get_gas_price_with_age()
+            if v is None:
+                if a is not None:
+                    bad.append((v, a))
+            elif not (isinstance(v, int) and v > 0 and a is not None and a >= 0 and v in served):
+                bad.append((v, a))
+
+    ths = [threading.Thread(target=reader) for _ in range(4)]
+    c.start()
+    for t in ths:
+        t.start()
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and c.refresh_ok <= 5:
+        time.sleep(0.01)
+    time.sleep(0.1)
+    stop.set()
+    for t in ths:
+        t.join()
+    c.close()
+    assert c.refresh_ok > 5 and not bad, (c.refresh_ok, bad[:3])
+
+
+def test_mut_config_validation_of_the_new_options(env):
+    node = S.FakeNode(estimate=600_000)
+    cases = [
+        (dict(gas_price_refresh_s=0.0), "gas-price-refresh-s must be positive"),
+        (dict(gas_price_refresh_s=-1.0), "gas-price-refresh-s must be positive"),
+        (dict(gas_price_refresh_max_per_hour=0), "gas-price-refresh-max-per-hour"),
+        (dict(gas_price_cache="turbo"), "gas-price-cache must be"),
+        (dict(submitter_head_source="feed"), "submitter-head-source must be"),
+        (dict(submitter_head_source="provider"), "requires head_provider"),
+        (dict(v2_guard_replaces_gate=True), "requires --executor-version v2"),
+        (dict(v2_guard_replaces_gate=True, executor_version="v2", live_fast_path=False), "requires live_fast_path"),
+    ]
+    for over, msg in cases:
+        with pytest.raises(lr.ConfigError, match=msg):
+            env.runner("refuse", node, send=S.FakeSend(node), **over)
+
+
+def test_mut_cli_flags_parse_into_the_config():
+    p = lr.build_arg_parser()
+    d = p.parse_args(["--mode", "refuse", "--out-dir", "/x", "--tax-cache", "/x", "--orders-file", "/x"])
+    cfg0 = lr.config_from_args(d)
+    assert (cfg0.v2_guard_replaces_gate, cfg0.submitter_head_source, cfg0.gas_price_cache, cfg0.gas_price_refresh_s, cfg0.gas_price_refresh_max_per_hour) == \
+        (False, "rpc", "sync", 1.0, 3600)
+    a = p.parse_args(["--mode", "refuse", "--out-dir", "/x", "--tax-cache", "/x", "--orders-file", "/x", "--v2-guard-replaces-gate", "on", "--submitter-head-source", "provider",
+                      "--gas-price-cache", "background", "--gas-price-refresh-s", "0.5", "--gas-price-refresh-max-per-hour", "100"])
+    cfg = lr.config_from_args(a)
+    assert (cfg.v2_guard_replaces_gate, cfg.submitter_head_source, cfg.gas_price_cache, cfg.gas_price_refresh_s, cfg.gas_price_refresh_max_per_hour) == \
+        (True, "provider", "background", 0.5, 100)
+    with pytest.raises(SystemExit):
+        p.parse_args(["--mode", "refuse", "--out-dir", "/x", "--tax-cache", "/x", "--orders-file", "/x", "--v2-guard-replaces-gate", "maybe"])
+
+
+def test_mut_summary_counters_only_with_the_switch_on(env):
+    node = node_for()
+    r = mk(env, "refuse", node)
+    r.startup()
+    r.process_order(order(1))
+    r.finish()
+    s = json.loads((r.out_dir / "runner_summary.json").read_text())
+    assert s["v2_gate_skipped"] == 1 and set(s["v2_shadow_table"]) == {"guard_pass_gate_ok", "guard_pass_gate_fail", "guard_fail_gate_ok", "guard_fail_gate_fail", "guard_eval_error"}
+    assert "submitter_head_from_provider" not in s and "gas_price_cache_hits" not in s
+    sub = env.tmp / "off"
+    sub.mkdir()
+    e2 = S.Env(sub, mp=env.mp)
+    n2 = node_for()
+    r2 = mk(e2, "refuse", n2, flag=False)
+    r2.startup()
+    r2.process_order(order(1))
+    r2.finish()
+    s2 = json.loads((r2.out_dir / "runner_summary.json").read_text())
+    assert not ({"v2_gate_skipped", "v2_shadow_table", "submitter_head_from_provider", "gas_price_cache_hits"} & set(s2))
+
+
+def test_mut_f1_off_keeps_the_gate_in_both_modes(env):
+    for mode in ("refuse", "live"):
+        sub = Path(str(env.tmp) + "_" + mode)
+        sub.mkdir()
+        e = S.Env(sub, mp=env.mp)
+        node = node_for()
+        node.call_hook = lambda tx, blk: REV
+        r = mk(e, mode, node, flag=False)
+        r.startup()
+        r.process_order(order(1))
+        try:
+            assert len(node.gate_calls()) == 1 and outcomes(r) == ["skipped_dead_at_latest"] and r.m.sent == 0
+            assert r.m.v2_gate_skipped == 0 and node.pool_calls == []
+        finally:
+            r.finish()
+
+
+def test_mut_engine_summary_carries_the_three_switches(tmp_path, monkeypatch):
+    from tools.live.test_engine import EE
+
+    ee = EE(tmp_path, monkeypatch)
+    try:
+        eng = ee.started("refuse")
+        s = eng.summary()
+        assert (s["engine"]["v2_guard_replaces_gate"], s["engine"]["submitter_head_source"], s["engine"]["gas_price_cache"]) == (False, "rpc", "sync")
+        assert "v2_gate_skipped" not in s
+        sub = tmp_path / "on"
+        sub.mkdir()
+        ee2 = EE(sub, monkeypatch)
+        try:
+            eng2 = ee2.started("refuse", executor_version="v2", v2_guard_replaces_gate="on", submitter_head_source="provider")
+            s2 = eng2.summary()
+            assert s2["engine"]["v2_guard_replaces_gate"] is True and s2["engine"]["submitter_head_source"] == "provider"
+            assert s2["v2_gate_skipped"] == 0 and "v2_shadow_table" in s2 and s2["submitter_head_from_provider"] == 0
+        finally:
+            ee2.shutdown_all()
+    finally:
+        ee.shutdown_all()
+

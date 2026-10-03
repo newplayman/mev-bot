@@ -82,6 +82,7 @@ __all__ = [
     "SubmitterHalted",
     "NonceMismatch",
     "SpendCapExceeded",
+    "PassThroughSkip",
     "Reader",
     "HttpTransport",
     "RealClock",
@@ -163,6 +164,11 @@ class NonceMismatch(SubmitterHalted):
 
 
 class SpendCapExceeded(SendRefused):
+    pass
+
+
+class PassThroughSkip(Exception):
+    """Base class for runner-level pre-charge skips that submitter must pass through without halting."""
     pass
 
 
@@ -935,10 +941,15 @@ class LiveSubmitter:
         if self.head_source is not None:
             try:
                 own_head = int(self.head_source())
-            except Exception as ex:
+            except PassThroughSkip as ex:
+                if type(ex).__module__ != "tools.live.live_runner":
+                    raise
                 from tools.live.live_runner import PreChargeSkip
                 if isinstance(ex, PreChargeSkip):
                     raise
+                self._halt("read_error")
+                raise SubmitterHalted(f"read failed: {ex}") from None
+            except RpcError as ex:
                 self._halt("read_error")
                 raise SubmitterHalted(f"read failed: {ex}") from None
             current_block = own_head if current_block is None else max(own_head, current_block)
