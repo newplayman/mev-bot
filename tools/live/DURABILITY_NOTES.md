@@ -13,7 +13,7 @@
 | 序号 | 阶段 | 操作类型 | 文件/目标路径 | 写入函数 (file:line) | 触发上下文 | 哪段恢复/启动代码会读它 (file:line) | 允许推迟? |
 |---|---|---|---|---|---|---|---|
 | 01 | 发送前 | `fsync` | `governor_audit.jsonl` | `tools/live/governor.py:966` (`_append_audit_log`) | `LiveRunner._process_order` 首次风控评估 (`governor.evaluate`) | **无** | **是** (辅助日志) |
-| 02 | 发送前 | `fsync` | `simulate.jsonl` | `tools/live/live_runner.py:1235` (`_append`) | `LiveRunner._write_sim_record` 记录模拟结果与决策 | **无** | **是** (辅助日志) |
+| 02 | 发送前 | `fsync` | `simulate.jsonl` | `tools/live/live_runner.py:1236` (`_append`) | `LiveRunner._write_sim_record` 记录模拟结果与决策 | **无** | **是** (辅助日志) |
 | 03 | 发送前 | `fsync` | `<state>/ledger/receipt_ledger.jsonl` | `tools/live/receipt_ledger.py:312` (`_append_line`) | `LiveRunner._submit` -> `ledger.register_order` (建立 order_id 预留登记) | `tools/live/receipt_ledger.py:375-408` (`_load`)<br>`tools/live/live_runner.py:1372-1390` (`_reconcile_in_flight`) | **否** (核心状态) |
 | 04 | 发送前 | `fsync` | `<state>/governor/governor_state.json.tmp` | `tools/live/governor.py:173` (`_atomic_write_json`) | `LiveRunner._submit` -> `governor.reserve` 预留资金与计数 | `tools/live/governor.py:489-505` (`_load_state`)<br>`tools/live/live_runner.py:1348-1360` (`_check_state_and_stage`) | **否** (核心状态) |
 | 05 | 发送前 | `os.replace` | `<state>/governor/governor_state.json` | `tools/live/governor.py:174` (`_atomic_write_json`) | `governor.reserve` 临时文件原子替换为正式状态 | 同上 | **否** (核心状态) |
@@ -27,7 +27,7 @@
 | -- | **发送时刻** | **RPC** | **`_send_raw`** | `tools/live/live_submitter.py` | **广播已签名交易至 Sequencer** | -- | -- |
 | 13 | 发送后 | `fsync` | `<state>/submitter_state.json.tmp` | `tools/live/live_submitter.py:438` (`_write_private_file`) | `LiveSubmitter._handle_outcome` 广播成功后记录 tx_hash 与 in_flight 标记 | `tools/live/live_submitter.py:587-619` (`_load_state`) | 否 (核心状态) |
 | 14 | 发送后 | `os.replace` | `<state>/submitter_state.json` | `tools/live/live_submitter.py:638` (`_write_state`) | 原子更新提交器状态为 in_flight | 同上 | 否 (核心状态) |
-| 15 | 发送后 | `fsync` | `runner_orders.jsonl` | `tools/live/live_runner.py:1235` (`_append`) | `LiveRunner._journal("sent", ...)` 流水账记录 | **无** | **是** (辅助日志) |
+| 15 | 发送后 | `fsync` | `runner_orders.jsonl` | `tools/live/live_runner.py:1236` (`_append`) | `LiveRunner._journal("sent", ...)` 流水账记录 | **无** | **是** (辅助日志) |
 | 16 | 发送后 | `fsync` | `<state>/ledger/receipt_ledger.jsonl` | `tools/live/receipt_ledger.py:312` (`_append_line`) | `LiveRunner._submit` -> `ledger.bind_tx` (绑定 order_id 与 tx_hash) | `tools/live/receipt_ledger.py:375-408`<br>`tools/live/live_runner.py:1371-1390` | 否 (核心状态) |
 | 17 | 发送后 | `fsync` | `<state>/submitter_state.json.tmp` | `tools/live/live_submitter.py:438` (`_write_private_file`) | `LiveSubmitter._poll_receipt_locked` 轮询回执推进状态 | `tools/live/live_submitter.py:587-619` | 否 (核心状态) |
 | 18 | 发送后 | `os.replace` | `<state>/submitter_state.json` | `tools/live/live_submitter.py:638` (`_write_state`) | 原子更新提交器回执状态 | 同上 | 否 (核心状态) |
@@ -38,9 +38,9 @@
 | 23 | 发送后 | `fsync` | `<state>/ledger/receipt_ledger_snapshot.json.tmp` | `tools/live/governor.py:173` (`_atomic_write_json`) | `ledger._write_snapshot` 周期快照持久化 | `tools/live/receipt_ledger.py:363-373` (`_load`) | 否 (核心状态) |
 | 24 | 发送后 | `os.replace` | `<state>/ledger/receipt_ledger_snapshot.json` | `tools/live/governor.py:174` (`_atomic_write_json`) | 原子更新账本快照 | 同上 | 否 (核心状态) |
 | 25 | 发送后 | `fsync` | `<state>/ledger` (目录) | `tools/live/governor.py:183` (`_atomic_write_json`) | 目录项刷盘 | 同上 | 否 (核心状态) |
-| 26 | 发送后 | `fsync` | `runner_orders.jsonl` | `tools/live/live_runner.py:1235` (`_append`) | `LiveRunner._journal("settled", ...)` 记录最终成交状态 | **无** | **是** (辅助日志) |
+| 26 | 发送后 | `fsync` | `runner_orders.jsonl` | `tools/live/live_runner.py:1236` (`_append`) | `LiveRunner._journal("settled", ...)` 记录最终成交状态 | **无** | **是** (辅助日志) |
 
-此外，运行器产生的事件日志 `runner_events.jsonl`（`LiveRunner._event`，`tools/live/live_runner.py:1235` (`_append`)），以及退出时的 summary 文件（`runner_summary.json` / `engine_summary.json`），启动/恢复代码均**无**读取逻辑。
+此外，运行器产生的事件日志 `runner_events.jsonl`（`LiveRunner._event`，`tools/live/live_runner.py:1236` (`_append`)），以及退出时的 summary 文件（`runner_summary.json` / `engine_summary.json`），启动/恢复代码均**无**读取逻辑。
 
 ---
 

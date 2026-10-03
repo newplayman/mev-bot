@@ -68,7 +68,7 @@ from tools.live import live_submitter as ls  # noqa: E402
 from tools.live import fast_read  # noqa: E402
 from tools.live.build_pins import BuildPinError, BuildPins, load_build_pins  # noqa: E402
 from tools.live import live_submit_adapter as adapter  # noqa: E402
-from tools.live.durability import DURABILITY_MODES, MODE_DEFERRED_AUX, MODE_STRICT, DurabilityCoordinator  # noqa: E402
+from tools.live.durability import AUX_FILENAMES, DURABILITY_MODES, MODE_DEFERRED_AUX, MODE_STRICT, DurabilityCoordinator  # noqa: E402
 from tools.live.executor_signer import ExecutorSigner, KeyFileError  # noqa: E402
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, USDG_ADDR, WETH_ADDR, Governor, kill_file_present, read_live_trading_env_flag  # noqa: E402
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits, read_stage_cap  # noqa: E402
@@ -910,7 +910,8 @@ class LiveRunner:
                     "every order would be skipped as skipped_window_margin"
                 )
         self.durability = DurabilityCoordinator(cfg.durability_mode)
-        self.durability.on_error = lambda reason, exc=None: self.request_stop("durability_flush_error")
+        self._durability_error = False
+        self.durability.on_error = lambda reason, exc=None: setattr(self, "_durability_error", True)
         # live: the Governor is LOADED with the TTL expiry switched off; the runner restores it after its startup
         # reconcile (an unresolved tx must be reconciled BEFORE its reservation is booked as expired-unknown)
         self.governor = Governor(dataclasses.replace(gov_cfg, reservation_ttl_seconds=0.0) if cfg.mode == "live" else gov_cfg)
@@ -1237,7 +1238,7 @@ class LiveRunner:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
             os.write(fd, line.encode())
-            if hasattr(self, "durability") and Path(path).name in ("governor_audit.jsonl", "simulate.jsonl", "runner_orders.jsonl", "runner_events.jsonl"):
+            if hasattr(self, "durability") and Path(path).name in AUX_FILENAMES:
                 self.durability.defer_or_fsync(fd, path)
             else:
                 os.fsync(fd)
@@ -1259,6 +1260,10 @@ class LiveRunner:
     def _fault(self, reason: str) -> None:
         self.exit_code = EXIT_FAULT
         self.request_stop(reason)
+
+    def _apply_durability_error(self) -> None:
+        if getattr(self, "_durability_error", False) and not self._stop:
+            self._fault("durability_flush_error")
 
     # ---- startup self-check ----
     def _check(self, name: str, ok: bool, detail: str = "", skipped: bool = False) -> None:
@@ -1541,6 +1546,7 @@ class LiveRunner:
             self._fp_reads0 = self._fp_reads_end = None
             if hasattr(self, "durability"):
                 self.durability.flush()
+            self._apply_durability_error()
 
     def _process_order_limited(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish. With the fast read endpoint on, the rate limiter is IMPATIENT for the whole order
@@ -2131,6 +2137,7 @@ class LiveRunner:
         if hasattr(self, "durability"):
             self.durability.flush()
         self._await_receipt(oid, out.tx_hash, eth_usd)
+        self._apply_durability_error()
         if cfg.max_orders is not None and m.sent >= cfg.max_orders:
             self.request_stop("max_orders_reached")
 

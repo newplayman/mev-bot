@@ -61,14 +61,14 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         RUN,
         "        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, \"O_NOFOLLOW\", 0), 0o600)\n        try:\n            os.write(fd, line.encode())",
         "        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, \"O_NOFOLLOW\", 0), 0o600)\n        try:\n            if hasattr(self, 'durability') and self.durability.mode == 'deferred_aux' and not getattr(self, '_deferred_write_unlocked', False):\n                pass  # D05: defer OS write until after send\n            else:\n                os.write(fd, line.encode())",
-        "immediate write: deferred_aux defers OS write and flush until later instead of immediate write",
+        "immediate write: auxiliary file OS write skipped under deferred_aux (write dropped)",
     ),
     (
         "D06",
         RUN,
         "        self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,\n                               head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate)",
         "        # D06: simulate record write swapped to run after send instead of before\n        setattr(self, '_post_send_sim', lambda: self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block, head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate))",
-        "write ordering: simulate record writing order broken relative to order submission",
+        "write ordering: simulate record write dropped (scheduled to uncalled post_send hook)",
     ),
     (
         "D07",

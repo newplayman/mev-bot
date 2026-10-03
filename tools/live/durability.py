@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import threading
 from pathlib import Path
@@ -43,8 +44,11 @@ class DurabilityCoordinator:
         self.on_error: Optional[Any] = None
         self._pending_paths: Set[Path] = set()
         self._pending_inodes: Dict[Path, Tuple[int, int]] = {}
+        self._pending_rotated: Set[Path] = set()
         self._lock = threading.RLock()
         self._flush_lock = threading.Lock()
+        self._flush_owner: Optional[int] = None
+        self._resolved_cache: Dict[Any, Path] = {}
 
     def defer_or_fsync(self, fd: int, path: Path | str) -> None:
         """Called immediately after write + flush on an auxiliary log file.
@@ -54,7 +58,10 @@ class DurabilityCoordinator:
         if self.mode == MODE_STRICT:
             os.fsync(fd)
         else:
-            resolved = Path(path).resolve()
+            resolved = self._resolved_cache.get(path)
+            if resolved is None:
+                resolved = Path(path).resolve()
+                self._resolved_cache[path] = resolved
             dev_ino = None
             try:
                 st = os.fstat(fd)
@@ -62,17 +69,30 @@ class DurabilityCoordinator:
             except OSError:
                 pass
             with self._lock:
-                self._pending_paths.add(Path(path).resolve())
+                self._pending_paths.add(resolved)
                 if dev_ino is not None:
+                    if resolved in self._pending_inodes and self._pending_inodes[resolved] != dev_ino:
+                        self._pending_rotated.add(resolved)
                     self._pending_inodes[resolved] = dev_ino
                 self.deferred_fsyncs += 1
+
+    @contextlib.contextmanager
+    def _flush_barrier(self):
+        with self._flush_lock:
+            self._flush_owner = threading.get_ident()
+            try:
+                yield
+            finally:
+                self._flush_owner = None
 
     def flush(self) -> int:
         """Flush all pending deferred fsyncs to physical disk in a single batch.
         Acts as a barrier: concurrent flush calls wait for any active fsyncs to complete.
         Returns the number of files synced.
         """
-        with self._flush_lock:
+        if self._flush_owner == threading.get_ident():
+            return 0
+        with self._flush_barrier():
             with self._lock:
                 if not self._pending_paths:
                     return 0
@@ -101,6 +121,19 @@ class DurabilityCoordinator:
                         st = os.fstat(fd)
                         with self._lock:
                             expected_ino = self._pending_inodes.get(p)
+                            was_rotated = p in self._pending_rotated
+                        if was_rotated:
+                            with self._lock:
+                                self.flush_errors += 1
+                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1
+                                self._pending_rotated.discard(p)
+                            failed_paths.add(p)
+                            if self.on_error is not None:
+                                try:
+                                    self.on_error("durability_flush_error", OSError(f"inode mismatch for {p}"))
+                                except Exception:
+                                    pass
+                            continue
                         if expected_ino is not None and (st.st_dev, st.st_ino) != expected_ino:
                             with self._lock:
                                 self.flush_errors += 1
@@ -114,6 +147,9 @@ class DurabilityCoordinator:
                             continue
                         os.fsync(fd)
                         synced += 1
+                        with self._lock:
+                            self._pending_inodes.pop(p, None)
+                            self._pending_rotated.discard(p)
                     finally:
                         os.close(fd)
                 except OSError as exc:
