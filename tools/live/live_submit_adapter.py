@@ -50,6 +50,7 @@ class AdapterOutcome:
     signed_path: Optional[str] = None
     error: str = ""
     in_flight: Optional[Dict[str, Any]] = None  # the submitter's in-flight record when relevant
+    recovered_from_receipt: bool = False
 
 
 class SubmitAdapter:
@@ -74,6 +75,11 @@ class SubmitAdapter:
         nonce_source: str = "rpc",
         on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
         head_source: Optional[Callable[[], int]] = None,
+        send_keepalive: str = "off",
+        send_idle_reconnect_s: float = 20.0,
+        send_keepalive_interval_s: float = 15.0,
+        send_keepalive_max_per_hour: int = 300,
+        send_uncertain_receipt_check_s: float = 0.0,
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -89,6 +95,11 @@ class SubmitAdapter:
                 read_rpc_url=read_rpc_url,
                 receipt_timeout_seconds=receipt_timeout_s,
                 state_file=state_file,
+                send_keepalive=send_keepalive,
+                send_idle_reconnect_s=send_idle_reconnect_s,
+                send_keepalive_interval_s=send_keepalive_interval_s,
+                send_keepalive_max_per_hour=send_keepalive_max_per_hour,
+                send_uncertain_receipt_check_s=send_uncertain_receipt_check_s,
             )
             self._sub = ls.LiveSubmitter(
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
@@ -201,10 +212,31 @@ class SubmitAdapter:
         if res.mode == "dry_sign":
             return AdapterOutcome(DRY_SIGNED, tx_hash=res.tx_hash, nonce=res.nonce, signed_path=res.signed_path)
         if res.sent:
-            return AdapterOutcome(SENT, tx_hash=res.tx_hash, nonce=res.nonce)
+            return AdapterOutcome(SENT, tx_hash=res.tx_hash, nonce=res.nonce, recovered_from_receipt=getattr(res, "recovered_from_receipt", False))
         if res.note == "conditional_rejected":
             return AdapterOutcome(CONDITIONAL_REJECTED, tx_hash=res.tx_hash, nonce=res.nonce, error=res.note)
         return AdapterOutcome(SEND_REFUSED, error="submit returned without sending")  # pragma: no cover
+
+    # ---- counters ----
+    @property
+    def send_keepalive_pings(self) -> int:
+        return int(self._sub.send_keepalive_pings)
+
+    @property
+    def send_keepalive_failures(self) -> int:
+        return int(self._sub.send_keepalive_failures)
+
+    @property
+    def send_reconnects_idle(self) -> int:
+        return int(self._sub.send_reconnects_idle)
+
+    @property
+    def send_uncertain_recovered(self) -> int:
+        return int(self._sub.send_uncertain_recovered)
+
+    @property
+    def send_uncertain_unrecovered(self) -> int:
+        return int(self._sub.send_uncertain_unrecovered)
 
     # ---- receipts ----
     def poll_receipt(self, timeout_seconds: float) -> Optional[Dict[str, Any]]:

@@ -238,6 +238,11 @@ class RunnerConfig:
     gas_price_refresh_s: float = 1.0
     gas_price_refresh_max_per_hour: int = 3600
     durability_mode: str = MODE_STRICT
+    send_keepalive: str = "off"
+    send_idle_reconnect_s: float = 20.0
+    send_keepalive_interval_s: float = 15.0
+    send_keepalive_max_per_hour: int = 300
+    send_uncertain_receipt_check_s: float = 0.0
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -249,6 +254,16 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.send_keepalive not in ("off", "on"):
+        problems.append(f"--send-keepalive must be 'off' or 'on' (got {cfg.send_keepalive!r})")
+    if cfg.send_idle_reconnect_s <= 0:
+        problems.append("--send-idle-reconnect-s must be > 0")
+    if cfg.send_keepalive_interval_s <= 0:
+        problems.append("--send-keepalive-interval-s must be > 0")
+    if cfg.send_keepalive_max_per_hour <= 0:
+        problems.append("--send-keepalive-max-per-hour must be > 0")
+    if cfg.send_uncertain_receipt_check_s < 0:
+        problems.append("--send-uncertain-receipt-check-s must be >= 0")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -1329,6 +1344,10 @@ class LiveRunner:
             i_understand_this_sends_real_transactions=cfg.i_understand_this_sends_real_transactions,
             nonce_source=("local" if cfg.nonce_local else "rpc"), on_before_send_raw=cfg.on_before_send_raw,
             head_source=head_src,
+            send_keepalive=cfg.send_keepalive, send_idle_reconnect_s=cfg.send_idle_reconnect_s,
+            send_keepalive_interval_s=cfg.send_keepalive_interval_s,
+            send_keepalive_max_per_hour=cfg.send_keepalive_max_per_hour,
+            send_uncertain_receipt_check_s=cfg.send_uncertain_receipt_check_s,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -2610,7 +2629,8 @@ class LiveRunner:
             self.durability.flush()
         m.sent += 1
         self._nonce = nonce + 1
-        self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce)
+        self._journal(oid, "sent", tx_hash=out.tx_hash, nonce=nonce,
+                      **({"send_outcome_recovered_from_receipt": True} if getattr(out, "recovered_from_receipt", False) else {}))
         try:
             assert self.ledger is not None
             self.ledger.bind_tx(oid, out.tx_hash, nonce)
@@ -2746,6 +2766,12 @@ class LiveRunner:
             s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
+        sub = self.submitter
+        s["send_keepalive_pings"] = sub.send_keepalive_pings if sub is not None else 0
+        s["send_keepalive_failures"] = sub.send_keepalive_failures if sub is not None else 0
+        s["send_reconnects_idle"] = sub.send_reconnects_idle if sub is not None else 0
+        s["send_uncertain_recovered"] = sub.send_uncertain_recovered if sub is not None else 0
+        s["send_uncertain_unrecovered"] = sub.send_uncertain_unrecovered if sub is not None else 0
         return s
 
     def _engine_options_summary(self) -> Optional[Dict[str, Any]]:
@@ -3100,6 +3126,11 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--gas-price-cache", choices=["sync", "background"], default="sync", help="gas price cache mode")
     p.add_argument("--gas-price-refresh-s", type=float, default=1.0, help="gas price background refresh interval in seconds")
     p.add_argument("--gas-price-refresh-max-per-hour", type=int, default=3600, help="gas price background refresh max attempts per hour")
+    p.add_argument("--send-keepalive", choices=["off", "on"], default="off", help="send keepalive mode (off or on, default off)")
+    p.add_argument("--send-idle-reconnect-s", type=float, default=20.0, help="idle reconnect threshold in seconds (default 20.0)")
+    p.add_argument("--send-keepalive-interval-s", type=float, default=15.0, help="keepalive ping interval in seconds (default 15.0)")
+    p.add_argument("--send-keepalive-max-per-hour", type=int, default=300, help="max keepalive pings per rolling hour (default 300)")
+    p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0, help="check receipt on transport error in seconds (default 0.0, 0=off)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3136,6 +3167,11 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         gas_price_refresh_s=float(getattr(args, "gas_price_refresh_s", 1.0)),
         gas_price_refresh_max_per_hour=int(getattr(args, "gas_price_refresh_max_per_hour", 3600)),
         durability_mode=getattr(args, "durability_mode", MODE_STRICT),
+        send_keepalive=getattr(args, "send_keepalive", "off"),
+        send_idle_reconnect_s=float(getattr(args, "send_idle_reconnect_s", 20.0)),
+        send_keepalive_interval_s=float(getattr(args, "send_keepalive_interval_s", 15.0)),
+        send_keepalive_max_per_hour=int(getattr(args, "send_keepalive_max_per_hour", 300)),
+        send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
     )
 
 
