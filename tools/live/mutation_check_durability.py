@@ -52,8 +52,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "D04",
         RUN,
-        "    def finish(self) -> None:\n        \"\"\"The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter.\"\"\"\n        if hasattr(self, \"durability\"):\n            self.durability.flush()",
-        "    def finish(self) -> None:\n        \"\"\"The end of run(): book what is still in flight as unresolved, write runner_summary.json, close budget / submitter.\"\"\"\n        pass  # D04: durability flush skipped at finish",
+        "                pass\n        if hasattr(self, \"durability\"):\n            self.durability.flush()\n",  # re-anchored in engine-final5: finish() now closes the gas-price cache first
+        "                pass\n        pass  # D04: durability flush skipped at finish\n",
         "finish discipline: durability flush skipped when runner finishes",
     ),
     (
