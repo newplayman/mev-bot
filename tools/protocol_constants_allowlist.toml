@@ -3,6 +3,9 @@
 # NO market data, price figures, or dynamic transaction outputs may ever be placed in this allowlist.
 
 [contracts]
+# BSC system contract address range bounds (ValidatorSet 0x1000 .. 0x200f) used to tag SYSTEM txs in tools/bsc_block_census.py
+bsc_system_contract_range_low = { address = "0x0000000000000000000000000000000000001000", source = "BSC ValidatorSet system contract (range lower bound)" }
+bsc_system_contract_range_high = { address = "0x000000000000000000000000000000000000200f", source = "BSC system contract range upper bound used for SYSTEM tx tagging" }
 # Uniswap V3 Factory deployed on Robinhood Chain (ID: 4663)
 univ3_factory = { address = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa", source = "Uniswap V3 Factory on Robinhood Chain" }
 
@@ -90,6 +93,15 @@ rialto_router_registry = { address = "0x71a120CbBf3Ce7cD910a3c50fF77aFc62735687E
 rialto_router_current = { address = "0xc94135b63772b91d79d0a2daab2a8801f32359bd", source = "On-chain: Rialto Router Registry getFeature(2)/getFeature(3) both returned this as current router at block 72626274 (2026-09-26, chain 4663); eth_getCode-confirmed contract, 24232-byte runtime bytecode, see tools/propamm_probe.py" }
 
 [tokens]
+# BSC mainnet tokens used by tools/bsc_block_census.py (symbol()/decimals() verified on-chain 2026-10-03 via bsc-rpc.publicnode.com; stables recorded in census token_meta.json)
+wbnb_bsc = { address = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c", source = "WBNB on BSC mainnet (symbol() == WBNB, 2026-10-03)" }
+usdt_bsc = { address = "0x55d398326f99059ff775485246999027b3197955", source = "Binance-Peg USDT on BSC mainnet (symbol() == USDT, decimals 18)" }
+usdc_bsc = { address = "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", source = "Binance-Peg USDC on BSC mainnet (symbol() == USDC, decimals 18)" }
+busd_bsc = { address = "0xe9e7cea3dedca5984780bafc599bd69add087d56", source = "BUSD on BSC mainnet (symbol() == BUSD, decimals 18)" }
+fdusd_bsc = { address = "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409", source = "FDUSD on BSC mainnet (symbol() == FDUSD, decimals 18)" }
+usd1_bsc = { address = "0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d", source = "USD1 on BSC mainnet (symbol() == USD1, decimals 18)" }
+btcb_bsc = { address = "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c", source = "BTCB on BSC mainnet (symbol() == BTCB, 2026-10-03)" }
+eth_bep20_bsc = { address = "0x2170ed0880ac9a755fd29b2688956bd959f933f8", source = "Binance-Peg ETH (BEP20) on BSC mainnet" }
 # Canonical WETH token on Robinhood Chain (ID: 4663)
 weth = { address = "0x0bd7d308f8e1639fab988df18a8011f41eacad73", source = "Canonical WETH token on Robinhood Chain" }
 
@@ -111,6 +123,8 @@ token_net_116f = { address = "0x116f00968269b7bfbad4109ce591d6e74c0601d4", sourc
 token_harmonic_dee5 = { address = "0xdee52f2ab639b6942b0d0f0565400b93b7a0fbe5", source = "Harmonic Agent Token analyzed in R13-H4" }
 
 [pools]
+# PancakeSwap V2 WBNB/USDT pair on BSC mainnet: BNB/USD price source for tools/bsc_block_census.py (Sync-derived median ~768 USDT/WBNB on 2026-10-03 smoke run)
+pancake_v2_wbnb_usdt_bsc = { address = "0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae", source = "PancakeSwap V2 WBNB/USDT pair on BSC mainnet" }
 # Canonical Uniswap V3 WETH/USDG 0.01% pool
 pool_weth_usdg_100 = { address = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca", source = "Canonical Uniswap V3 WETH/USDG 0.01% pool" }
 
@@ -145,6 +159,8 @@ pool_cf22be23 = { address = "0xcf22be23060e10f278b76f0d4c9a625b6a349411", source
 pool_f4d0171f = { address = "0xf4d0171f995d576b972aa982080eaf4da456cf9e", source = "WETH/USDG pool analyzed in R13-H4" }
 
 [topics]
+weth9_deposit = { hash = "0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c", source = "keccak256(Deposit(address,uint256)) WETH9/WBNB event (recomputed via bsc_event_topics.compute_keccak_topic)" }
+weth9_withdrawal = { hash = "0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65", source = "keccak256(Withdrawal(address,uint256)) WETH9/WBNB event (recomputed via bsc_event_topics.compute_keccak_topic)" }
 # Event topic signatures strictly sourced from config/topics.toml or official ABI keccaks
 univ3_swap = { hash = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67", source = "topics.toml: univ3_swap" }
 univ4_swap = { hash = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", source = "topics.toml: univ4_swap" }
