@@ -254,31 +254,30 @@ with tempfile.TemporaryDirectory() as td:
 def check_cli_help_diffs(base: Path):
     print("=== Checking CLI Help Diffs (C2e) ===")
 
+    helpenv = dict(os.environ, COLUMNS="250")
+
     # 1. live_runner.py --help must have 0 diff (byte-identical)
-    p_base_lr = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=base, stdout=subprocess.PIPE, text=True, check=True)
-    p_curr_lr = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True)
+    p_base_lr = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=base, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
+    p_curr_lr = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=ROOT, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
     diff_lr = list(difflib.unified_diff(p_base_lr.stdout.splitlines(keepends=True), p_curr_lr.stdout.splitlines(keepends=True), fromfile="base", tofile="curr"))
     assert not diff_lr, f"live_runner.py --help differs:\n{''.join(diff_lr)}"
     print("  live_runner.py --help: ZERO DIFF PASS")
 
     def scrub_help(text: str) -> str:
-        return re.sub(r'instead of the checked-in default[\s\S]*?chainstack_ru_weights\.toml\),\s*which',
-                      'instead of the checked-in default (<RU_WEIGHTS_PATH>), which', text)
+        return re.sub(r'/[^\s)]+?/config/chainstack_ru_weights\.toml', '<CONFIG_PATH>', text)
+
+    expected_added = [
+        "--v4-hook-allowlist V4_HOOK_ALLOWLIST",
+        "R20: optional path to a V4 hook allowlist TOML file (config/v4_hook_allowlist.toml). When set, allowlisted hooked V4 pools are retained and quoted. Default None (off).",
+    ]
 
     # 2. engine.py --help must only add --v4-hook-allowlist
-    p_base_eng = subprocess.run([sys.executable, "tools/live/engine.py", "--help"], cwd=base, stdout=subprocess.PIPE, text=True, check=True)
-    p_curr_eng = subprocess.run([sys.executable, "tools/live/engine.py", "--help"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True)
+    p_base_eng = subprocess.run([sys.executable, "tools/live/engine.py", "--help"], cwd=base, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
+    p_curr_eng = subprocess.run([sys.executable, "tools/live/engine.py", "--help"], cwd=ROOT, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
     s1_eng = scrub_help(p_base_eng.stdout)
     s2_eng = scrub_help(p_curr_eng.stdout)
     opt1_eng = s1_eng[s1_eng.find("options:"):]
     opt2_eng = s2_eng[s2_eng.find("options:"):]
-    expected_added = [
-        "--v4-hook-allowlist V4_HOOK_ALLOWLIST",
-        "R20: optional path to a V4 hook allowlist TOML file",
-        "(config/v4_hook_allowlist.toml). When set, allowlisted",
-        "hooked V4 pools are retained and quoted. Default None",
-        "(off).",
-    ]
     diff_eng = list(difflib.unified_diff(opt1_eng.splitlines(keepends=True), opt2_eng.splitlines(keepends=True), fromfile="base", tofile="curr"))
     added_eng = [line[1:].strip() for line in diff_eng if line.startswith("+") and not line.startswith("+++")]
     removed_eng = [line[1:].strip() for line in diff_eng if line.startswith("-") and not line.startswith("---")]
@@ -287,8 +286,8 @@ def check_cli_help_diffs(base: Path):
     print("  engine.py --help: only --v4-hook-allowlist added PASS")
 
     # 3. runner.py --help must only add --v4-hook-allowlist
-    p_base_sh = subprocess.run([sys.executable, "tools/shadow/runner.py", "--help"], cwd=base, stdout=subprocess.PIPE, text=True, check=True)
-    p_curr_sh = subprocess.run([sys.executable, "tools/shadow/runner.py", "--help"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True)
+    p_base_sh = subprocess.run([sys.executable, "tools/shadow/runner.py", "--help"], cwd=base, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
+    p_curr_sh = subprocess.run([sys.executable, "tools/shadow/runner.py", "--help"], cwd=ROOT, env=helpenv, stdout=subprocess.PIPE, text=True, check=True)
     s1_sh = scrub_help(p_base_sh.stdout)
     s2_sh = scrub_help(p_curr_sh.stdout)
     opt1_sh = s1_sh[s1_sh.find("options:"):]
