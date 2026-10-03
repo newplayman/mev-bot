@@ -1252,7 +1252,7 @@ class LocalStateStore:
             log_index = int(idx_raw, 16) if isinstance(idx_raw, str) else int(idx_raw or 0)
         except (ValueError, TypeError):
             return None
-        if not (0 <= new_fee < PIPS_DENOMINATOR_V3):
+        if not (0 < new_fee < PIPS_DENOMINATOR_V3):
             return None
         pool = canonical_pool_key(log.get("address") or "")
         return {

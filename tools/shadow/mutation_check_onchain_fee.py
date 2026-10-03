@@ -50,8 +50,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M3",
         "tools/shadow/pipeline.py",
-        '        refresh_s = self.config.v3_onchain_fee_refresh_s if self._is_v3_onchain_fee_pool(pool_meta) else None\n        if not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):\n            return "fresh"',
-        '        refresh_s = None\n        if not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):\n            return "fresh"',
+        '        refresh_s = self.config.v3_onchain_fee_refresh_s if self._is_v3_onchain_fee_pool(pool_meta) else None\n        if not force and not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):\n            return "fresh"',
+        '        refresh_s = None\n        if not force and not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):\n            return "fresh"',
         "M3: refresh interval not applied to on-chain fee pool in _request_window_async",
     ),
 
@@ -104,8 +104,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M10",
         "tools/shadow/pipeline.py",
-        '                        if last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9):',
-        '                        if False and (last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9)):',
+        '                    if self.config.v3_onchain_fee_max_age_s > 0:\n                        now_ns = time.monotonic_ns()\n                        last_conf = win.fee_last_confirmed_monotonic_ns\n                        if last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9):\n                            self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_STALE"] = (',
+        '                    if self.config.v3_onchain_fee_max_age_s > 0:\n                        now_ns = time.monotonic_ns()\n                        last_conf = win.fee_last_confirmed_monotonic_ns\n                        if False and (last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9)):\n                            self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_STALE"] = (',
         "M10: max-age freshness check disabled",
     ),
 
@@ -113,7 +113,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M11",
         "tools/shadow/pipeline.py",
-        '                    if win.onchain_fee_pips is not None:\n                        if is_a:\n                            fee_a_bps = win.onchain_fee_pips / 100.0\n                        else:\n                            fee_b_bps = win.onchain_fee_pips / 100.0',
+        '                    if is_a:\n                        fee_a_bps = win.onchain_fee_pips / 100.0\n                    else:\n                        fee_b_bps = win.onchain_fee_pips / 100.0',
         '                    pass',
         "M11: detection layer still uses registry fee instead of onchain fee",
     ),
@@ -125,6 +125,69 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '    if v3_onchain_fee_venues:\n        extra_v2v3.append(RAMSES_FEE_ADJUSTMENT_TOPIC)',
         '    extra_v2v3.append(RAMSES_FEE_ADJUSTMENT_TOPIC)',
         "M12: FeeAdjustment topic subscribed even when onchain fee venues is empty/off",
+    ),
+
+    # Y2: event topic has wrong signature
+    (
+        "Y2",
+        "tools/shadow/local_state.py",
+        'compute_topic0("FeeAdjustment(uint24,uint24)")',
+        'compute_topic0("FeeAdjusted(uint24,uint24)")',
+        "Y2: event topic has wrong signature",
+    ),
+
+    # Y4: event does not refresh freshness stamp
+    (
+        "Y4",
+        "tools/shadow/pipeline.py",
+        '                win.fee_source = "fee_event"\n                win.fee_last_confirmed_monotonic_ns = now_ns\n',
+        '                win.fee_source = "fee_event"\n',
+        "Y4: event does not refresh freshness stamp",
+    ),
+
+    # Y5: install-time event replay removed
+    (
+        "Y5",
+        "tools/shadow/pipeline.py",
+        'if win.pinned_block is None or adj_evt_id[0] >= win.pinned_block:',
+        'if False:',
+        "Y5: install-time event replay removed",
+    ),
+
+    # Y9b: detection layer ignores on-chain fee on cheap side
+    (
+        "Y9b",
+        "tools/shadow/pipeline.py",
+        '                    if is_a:\n                        fee_a_bps = win.onchain_fee_pips / 100.0',
+        '                    if is_a:\n                        pass',
+        "Y9b: detection layer ignores on-chain fee on cheap side",
+    ),
+
+    # Y10: event applied to unlisted pools too
+    (
+        "Y10",
+        "tools/shadow/pipeline.py",
+        '        if not self._is_v3_onchain_fee_pool(meta):\n            return True  # recognized event on unlisted pool: absorb and skip price path',
+        '        if False:\n            return True',
+        "Y10: event applied to unlisted pools too",
+    ),
+
+    # Y22: expensive leg fee_source always labeled onchain_fee()
+    (
+        "Y22",
+        "tools/shadow/pipeline.py",
+        'rec_extra["fee_source_expensive"] = getattr(win_e_lookup, "fee_source", "onchain_fee()")',
+        'rec_extra["fee_source_expensive"] = "onchain_fee()"',
+        "Y22: expensive leg fee_source always labeled onchain_fee()",
+    ),
+
+    # Y23: install sets no freshness stamp
+    (
+        "Y23",
+        "tools/shadow/pipeline.py",
+        '                        win.fee_last_confirmed_monotonic_ns = time.monotonic_ns()\n                        win.fee_source = "onchain_fee()"',
+        '                        win.fee_source = "onchain_fee()"',
+        "Y23: install sets no freshness stamp",
     ),
 ]
 

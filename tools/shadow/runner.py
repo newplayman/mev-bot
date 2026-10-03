@@ -555,6 +555,15 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
     v3_fee_max_age = getattr(args, "v3_onchain_fee_max_age_s", None)
     if v3_fee_max_age is not None and not (30.0 <= float(v3_fee_max_age) <= 3600.0):
         p.error(f"--v3-onchain-fee-max-age-s must be between 30 and 3600, got {v3_fee_max_age}")
+    ref_val = float(v3_fee_refresh) if v3_fee_refresh is not None else 300.0
+    max_age_val = float(v3_fee_max_age) if v3_fee_max_age is not None else 600.0
+    if max_age_val < 1.5 * ref_val:
+        p.error(f"--v3-onchain-fee-max-age-s ({max_age_val}) must be >= 1.5 * --v3-onchain-fee-refresh-s ({ref_val})")
+    v3_venues_raw = getattr(args, "v3_onchain_fee_venues", None)
+    if v3_venues_raw:
+        venues_list = [v.strip() for v in str(v3_venues_raw).split(",") if v.strip()]
+        if venues_list and getattr(args, "quote_mode", None) != "local2":
+            p.error(f"--v3-onchain-fee-venues requires --quote-mode local2 (got --quote-mode {getattr(args, 'quote_mode', None)})")
 
 
 @dataclass

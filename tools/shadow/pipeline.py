@@ -2114,23 +2114,6 @@ class SignalPipeline:
         k_canon = canonical_pool_key(key)
         return self._watchlist_by_canonical.get(k_canon)
 
-    def _effective_v3_onchain_fee_bps(self, meta: Dict[str, Any]) -> Optional[float]:
-        """R20-RAMSES-FEE: returns fresh, valid on-chain effective fee in bps for listed venues; None otherwise."""
-        if not self._is_v3_onchain_fee_pool(meta):
-            return None
-        if self.local_state_store is None:
-            return None
-        key = canonical_pool_key(meta.get("pool") or meta.get("address"))
-        win = self.local_state_store.windows.get(key)
-        if win is None or not win.initialized or win.onchain_fee_pips is None:
-            return None
-        if self.config.v3_onchain_fee_max_age_s > 0:
-            now_ns = time.monotonic_ns()
-            last_conf = win.fee_last_confirmed_monotonic_ns
-            if last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9):
-                return None
-        return win.onchain_fee_pips / 100.0
-
     def _try_apply_fee_adjustment_event(self, log: Dict[str, Any]) -> bool:
         """R20-RAMSES-FEE: event-driven fee update for Ramses V3 FeeAdjustment logs.
         Updates window.onchain_fee_pips, source, and freshness timestamp in (block, logIndex) order."""
@@ -2147,6 +2130,18 @@ class SignalPipeline:
         evt_id = (dec["block_number"], dec["log_index"])
         now_ns = time.monotonic_ns()
         new_fee = dec["new_fee"]
+        if new_fee <= 0:
+            self.stats.logs_skipped_undecodable += 1
+            return True
+
+        if self.local_state_store is not None:
+            win = self.local_state_store.windows.get(pool)
+            if win is not None and win.initialized:
+                # N1: FeeAdjustment 事件块号 < window.pinned_block 时忽略，不改费率、不刷新新鲜度戳
+                if win.pinned_block is not None and evt_id[0] < win.pinned_block:
+                    return True
+                if win.last_fee_event_id is not None and evt_id <= win.last_fee_event_id:
+                    return True
 
         # Track latest fee adjustment for replay or future window installation
         prev_adj = self._latest_fee_adjustment.get(pool)
@@ -2158,8 +2153,6 @@ class SignalPipeline:
         if self.local_state_store is not None:
             win = self.local_state_store.windows.get(pool)
             if win is not None and win.initialized:
-                if win.last_fee_event_id is not None and evt_id <= win.last_fee_event_id:
-                    return True
                 win.onchain_fee_pips = new_fee
                 win.fee_source = "fee_event"
                 win.fee_last_confirmed_monotonic_ns = now_ns
@@ -3579,7 +3572,7 @@ class SignalPipeline:
                 dq.popleft()
             return len(dq)
 
-    def _request_window_async(self, pool_meta: Dict[str, Any], current_block: Optional[int]) -> str:
+    def _request_window_async(self, pool_meta: Dict[str, Any], current_block: Optional[int], force: bool = False) -> str:
         """Caller thread. Enqueue a pinned-block bootstrap (no window yet / failed
         window) or an age-based refresh (window older than
         local_state_refresh_seconds) of ONE pool. Never blocks, never issues an
@@ -3605,7 +3598,7 @@ class SignalPipeline:
         if key in self._bootstrap_in_flight:
             return "in_flight"
         refresh_s = self.config.v3_onchain_fee_refresh_s if self._is_v3_onchain_fee_pool(pool_meta) else None
-        if not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):
+        if not force and not store.needs_refresh(key, current_block, refresh_interval_seconds=refresh_s):
             return "fresh"
         if pool_meta.get("fee") is None or (is_v4 and pool_meta.get("tickSpacing") is None):
             return "no_fee_or_tickspacing"
@@ -3935,17 +3928,37 @@ class SignalPipeline:
                 if self._is_v3_onchain_fee_pool(meta):
                     key = canonical_pool_key(meta.get("pool") or meta.get("address"))
                     win = self.local_state_store.windows.get(key) if self.local_state_store else None
+                    untrusted = False
+                    is_stale = False
+                    reason = None
                     if win is None or not win.initialized:
+                        untrusted = True
+                    elif win.onchain_fee_pips is None:
+                        untrusted = True
+                        reason = "V3_ONCHAIN_FEE_READ_FAILED"
+                    elif self.config.v3_onchain_fee_max_age_s > 0:
+                        now_ns = time.monotonic_ns()
+                        last_conf = win.fee_last_confirmed_monotonic_ns
+                        if last_conf is None or (now_ns - last_conf) > int(self.config.v3_onchain_fee_max_age_s * 1e9):
+                            untrusted = True
+                            is_stale = True
+                            reason = "V3_ONCHAIN_FEE_STALE"
+
+                    if untrusted:
                         self.stats.signals_skipped_onchain_fee_untrusted += 1
+                        if reason and self._local2_mode:
+                            self.stats.local2_untrusted_by_reason[reason] = (
+                                self.stats.local2_untrusted_by_reason.get(reason, 0) + 1
+                            )
                         blk_num = log.get("blockNumber")
                         b = int(blk_num, 16) if isinstance(blk_num, str) else (blk_num if isinstance(blk_num, int) else None)
-                        self._request_window_async(meta, b)
+                        self._request_window_async(meta, b, force=is_stale)
                         return None
-                    if win.onchain_fee_pips is not None:
-                        if is_a:
-                            fee_a_bps = win.onchain_fee_pips / 100.0
-                        else:
-                            fee_b_bps = win.onchain_fee_pips / 100.0
+
+                    if is_a:
+                        fee_a_bps = win.onchain_fee_pips / 100.0
+                    else:
+                        fee_b_bps = win.onchain_fee_pips / 100.0
 
         kwargs: Dict[str, Any] = dict(
             state_a=state_a, state_b=state_b,
@@ -4991,8 +5004,8 @@ class SignalPipeline:
                             self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_STALE"] = (
                                 self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_STALE", 0) + 1
                             )
-                            self._request_window_async(meta_cheap, signal.block_number)
-                            self._request_window_async(meta_expensive, signal.block_number)
+                            self._request_window_async(meta_cheap, signal.block_number, force=(meta_cheap == meta))
+                            self._request_window_async(meta_expensive, signal.block_number, force=(meta_expensive == meta))
                             return None
 
         t0_cpu = time.perf_counter_ns()

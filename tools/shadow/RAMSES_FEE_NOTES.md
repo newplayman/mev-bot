@@ -48,3 +48,22 @@
 
 - 变异 X8 移除了 `_quote_local2` 中在估价之后对 `win.onchain_fee_pips is None` 的第二次检查。
 - 因为在 `local_prescreen_estimate` 之前的第一道检查已拦截所有未读到费率或已超时的池，并立即发起刷新且返回 `None`，估价过程中 window 不会被替换为空费率，因此第二处检查在运行时属于防御性双重保障（纯等价变异）。
+
+---
+
+## 4. 变异 Y3 与 Y11 等价性说明
+
+- **变异 Y3（窗口级乱序防护 `win.last_fee_event_id`）**：
+  - 变异内容：将 `if win.last_fee_event_id is not None and evt_id <= win.last_fee_event_id:` 替换为 `if False:`。
+  - 等价性原理：在 `_try_apply_fee_adjustment_event` 中，同一池的事件到达时，首先经过池级乱序守卫：
+    ```python
+    prev_adj = self._latest_fee_adjustment.get(pool)
+    if prev_adj is not None and evt_id <= prev_adj[1]:
+        return True
+    ```
+    任何属于历史乱序到达的事件（`evt_id <= prev_adj[1]`）均在此处被直接拦截并退出。因此，在单事件流处理下，到达已初始化 window 处的事件必然满足 `evt_id > win.last_fee_event_id`。窗口级的 `last_fee_event_id` 检查属于防御性的双重防御守卫，在当前架构下逻辑不可达，故变异 Y3 为纯等价变异。
+
+- **变异 Y11（关闭状态下的事件处理器前置守卫）**：
+  - 变异内容：移除 `if not self.config.v3_onchain_fee_venues: return False` 前置判断。
+  - 等价性原理：当 `--v3-onchain-fee-venues` 为空（功能关闭）时，WebSocket feed 订阅的 topics 完全不包含 `RAMSES_FEE_ADJUSTMENT_TOPIC`（由 `compute_subscription_topics` 保证）。因此真实运行中不会收到该事件日志；即使收到模拟日志，后续由于 `self.config.v3_onchain_fee_venues` 为空，`self._is_v3_onchain_fee_pool(meta)` 必然返回 False，直接被吸收忽略。故此顶层前置判断属于纯防御性守卫，变异 Y11 为纯等价变异。
+

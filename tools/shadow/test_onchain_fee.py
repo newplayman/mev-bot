@@ -301,6 +301,18 @@ def test_onchain_fee_read_failure_fail_closed(tmp_path):
     assert len(orders) == 0
     assert p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) >= 1
 
+    # Kills M2B: directly verify _quote_local2 fail-closed guard
+    sig = MispriceSignal(
+        pool_cheap=POOL_RAMSES, pool_expensive=POOL_V2, pair=(WETH_ADDR, USDG_ADDR),
+        price_cheap=1.0, price_expensive=1.05, gap_bps=500.0, hurdle_bps=40.0, excess_bps=460.0,
+        fee_cheap_bps=10.0, fee_expensive_bps=30.0, usd_volume_cheap=1e6, usd_volume_expensive=1e6,
+        block_number=200, detected_local_monotonic_ns=1000,
+    )
+    cnt_before = p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0)
+    res_direct = p._execute_local2_estimate_and_order(sig, wl[POOL_RAMSES], wl[POOL_V2], {}, 1000, time.time(), {})
+    assert res_direct is None
+    assert p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) == cnt_before + 1  # Kills M2B!
+
     # _quote_one_leg must also fail-closed directly
     direct_res = _quote_one_leg(wl[POOL_RAMSES], st_v3, {POOL_RAMSES: win}, WETH_ADDR, 10**18, None)
     assert not direct_res.ok
@@ -449,9 +461,20 @@ def test_W2_stale_fee_fails_closed_and_refreshes(tmp_path):
     orders = p.handle_log(_v2_sync_log(POOL_V2, 200, 1), 1)
     # Must fail-closed: NO order emitted!
     assert orders == []
-    assert p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_STALE", 0) >= 1
     # Must have requested a refresh
     assert POOL_RAMSES in p._bootstrap_in_flight or p.prescreen_stats.bootstrap_jobs_ok >= 1
+
+    # Kills M10: directly verify _quote_local2 stale guard
+    sig = MispriceSignal(
+        pool_cheap=POOL_RAMSES, pool_expensive=POOL_V2, pair=(WETH_ADDR, USDG_ADDR),
+        price_cheap=1.0, price_expensive=1.05, gap_bps=500.0, hurdle_bps=40.0, excess_bps=460.0,
+        fee_cheap_bps=10.0, fee_expensive_bps=30.0, usd_volume_cheap=1e6, usd_volume_expensive=1e6,
+        block_number=200, detected_local_monotonic_ns=1000,
+    )
+    cnt_before = p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_STALE", 0)
+    res_direct = p._execute_local2_estimate_and_order(sig, _wl()[POOL_RAMSES], _wl()[POOL_V2], {}, 1000, time.time(), {})
+    assert res_direct is None
+    assert p.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_STALE", 0) == cnt_before + 1  # Kills M10!
 
     _close(p)
 
@@ -756,3 +779,185 @@ def test_subscription_topics_inclusion():
     # When on: RAMSES_FEE_ADJUSTMENT_TOPIC MUST be in topics
     v2v3_on, _, _ = compute_subscription_topics("local2", "off", v3_onchain_fee_venues=frozenset({"ramses_v3"}))
     assert RAMSES_FEE_ADJUSTMENT_TOPIC in v2v3_on
+
+
+# ===========================================================================
+# 19. 变异杀死测试：Y2, Y4, Y5, Y9b, Y10, Y22, Y23 与 N1-N6 增强测试
+# ===========================================================================
+def test_fee_adjustment_topic0_literal():
+    # Kills Y2: assert exact topic0 literal hash
+    from tools.shadow.local_state import RAMSES_FEE_ADJUSTMENT_TOPIC
+    assert RAMSES_FEE_ADJUSTMENT_TOPIC == "0x0cba87189055d3b5ab05c96fbd641bc766576c9e7cf0d195bdfb58a0c6a6df24"
+
+
+def test_fee_event_refreshes_freshness_stamp(tmp_path):
+    # Kills Y4: FeeAdjustment event must update fee_last_confirmed_monotonic_ns
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl())
+    t0 = win.fee_last_confirmed_monotonic_ns
+    time.sleep(0.01)
+    log = _fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=1200, block=205, log_index=1)
+    p.handle_log(log, time.monotonic_ns())
+    assert win.fee_last_confirmed_monotonic_ns > t0  # Kills Y4: event must refresh freshness timestamp!
+    _close(p)
+
+
+def test_install_time_event_replay_applies_newer_event(tmp_path):
+    # Kills Y5: an event arriving before window bootstrap is installed must be replayed
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p = _make_pipeline_local2(tmp_path, chain, _wl())
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=1700, block=210, log_index=1), time.monotonic_ns())
+    assert _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    w = p.local_state_store.windows[POOL_RAMSES]
+    assert (w.onchain_fee_pips, w.fee_source) == (1700, "fee_event")  # Kills Y5
+    _close(p)
+
+
+def test_out_of_order_event_before_window_creation(tmp_path):
+    # Kills M9: pool-level out-of-order protection even when window is not yet installed
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p = _make_pipeline_local2(tmp_path, chain, _wl())
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=1200, block=201, log_index=5), time.monotonic_ns())
+    assert p._latest_fee_adjustment[POOL_RAMSES][0] == 1200
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=1100, block=201, log_index=2), time.monotonic_ns())
+    assert p._latest_fee_adjustment[POOL_RAMSES][0] == 1200  # Kills M9!
+    _close(p)
+
+
+def test_detection_layer_uses_onchain_fee_on_cheap_side(tmp_path):
+    # Kills Y9b: Ramses pool on cheap side (is_a=True)
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())  # onchain fee = 10 bps
+    wl = {
+        POOL_RAMSES: _v3_meta(POOL_RAMSES, venue="ramses_v3", fee_pips=10000),  # registry fee = 100 bps
+        POOL_V2: _v2_meta(POOL_V2),  # fee = 30 bps
+    }
+    p, win = _boot(tmp_path, chain, wl)
+    assert win.onchain_fee_pips == 1000
+    st_ramses = p.store.states[POOL_RAMSES]
+    st_ramses.price = 1.0000
+    st_v2 = PoolState(
+        pool=POOL_V2, venue="v2", pair=(WETH_ADDR, USDG_ADDR), price=1.0050,
+        block_number=201, tx_hash="0x1", log_index=1,
+        updated_local_monotonic_ns=1000, updated_wall_utc=1000.0,
+    )
+    p.store.states[POOL_V2] = st_v2
+    detected_before = p.stats.signals_detected
+    p._try_signal(st_ramses, st_v2, {"blockNumber": hex(201), "logIndex": hex(1)})
+    assert p.stats.signals_detected == detected_before + 1  # Kills Y9b!
+    _close(p)
+
+
+def test_event_on_unlisted_v3_pool_ignored(tmp_path):
+    # Kills Y10: event on unlisted venue must NOT be applied
+    POOL_UNLISTED = "0x9999999999999999999999999999999999999999"
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    wl = {
+        POOL_RAMSES: _v3_meta(POOL_RAMSES, venue="ramses_v3", fee_pips=1000),
+        POOL_UNLISTED: _v3_meta(POOL_UNLISTED, venue="uniswap_v3", fee_pips=500),
+        POOL_V2: _v2_meta(POOL_V2),
+    }
+    p, win = _boot(tmp_path, chain, wl)
+    unlisted_log = _fee_adj_log(POOL_UNLISTED, old_fee=500, new_fee=600, block=205, log_index=1)
+    p.handle_log(unlisted_log, time.monotonic_ns())
+    assert p.stats.v3_fee_events_applied == 0  # Kills Y10
+    _close(p)
+
+
+def test_fee_source_labeled_on_expensive_side(tmp_path):
+    # Kills Y22: Ramses pool as expensive side carries fee_source_expensive == "fee_event"
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl())
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=1200, block=201, log_index=5), time.monotonic_ns())
+    assert win.fee_source == "fee_event"
+
+    # Make V2 cheaper than Ramses: r0=1.05e18, r1=1e18 -> price ≈ 0.952
+    r0 = int(1.05 * 10**18)
+    r1 = 10**18
+    orders = p.handle_log(_v2_sync_log(POOL_V2, 202, 1, r0=r0, r1=r1), 1)
+    assert len(orders) >= 1
+    o = orders[0]
+    assert o.pool_expensive == POOL_RAMSES
+    assert o.fee_source_expensive == "fee_event"  # Kills Y22!
+    _close(p)
+
+
+def test_install_sets_freshness_stamp(tmp_path):
+    # Kills Y23: window installation must record fee_last_confirmed_monotonic_ns
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p = _make_pipeline_local2(tmp_path, chain, _wl())
+    assert p._request_window_async(_wl()[POOL_RAMSES], 150) == "queued"
+    assert _wait(lambda: p._bootstrap_results.qsize() > 0)
+    item = p._bootstrap_results.queue[0]
+    item[1].fee_last_confirmed_monotonic_ns = 0
+    p.pump_bootstrap_results()
+    win = p.local_state_store.windows[POOL_RAMSES]
+    assert win.fee_last_confirmed_monotonic_ns > 0  # Kills Y23!
+    _close(p)
+
+
+def test_R2_stale_event_older_than_pinned_block_ignored(tmp_path):
+    """N1 / Witness R2: Window pinned at block 200 read fee=1000. A replayed/late FeeAdjustment from block 150 (new=1700) must NOT win."""
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl())
+    assert win.pinned_block == 200 and win.onchain_fee_pips == 1000
+    t0 = win.fee_last_confirmed_monotonic_ns
+    p.handle_log(_fee_adj_log(POOL_RAMSES, old_fee=900, new_fee=1700, block=150, log_index=3), time.monotonic_ns())
+    assert win.onchain_fee_pips == 1000
+    assert win.fee_source == "onchain_fee()"
+    assert win.fee_last_confirmed_monotonic_ns == t0
+    assert p.stats.v3_fee_events_applied == 0
+    _close(p)
+
+
+def test_zero_fee_adjustment_event_ignored_and_counted(tmp_path):
+    # N6: new_fee=0 event must be ignored and counted as undecodable
+    chain = FeeChain({POOL_RAMSES: 1000}, v3=_models())
+    p, win = _boot(tmp_path, chain, _wl())
+    assert win.onchain_fee_pips == 1000
+    undecodable_before = p.stats.logs_skipped_undecodable
+    zero_log = _fee_adj_log(POOL_RAMSES, old_fee=1000, new_fee=0, block=205, log_index=1)
+    p.handle_log(zero_log, time.monotonic_ns())
+    assert win.onchain_fee_pips == 1000
+    assert p.stats.v3_fee_events_applied == 0
+    assert p.stats.logs_skipped_undecodable == undecodable_before + 1
+    _close(p)
+
+
+def test_cli_v3_onchain_fee_requires_local2_and_max_age_ratio():
+    # N2 & N4 CLI validation tests
+    from tools.shadow.runner import build_parser, validate_prescreen_args
+    parser = build_parser()
+
+    # N4: v3_venues with rpc mode must fail
+    args_rpc = parser.parse_args([
+        "--registry-file", "dummy", "--liquidity-state-file", "dummy",
+        "--out", "out/o.jsonl", "--max-runtime-seconds", "10",
+        "--cu-budget", "100", "--quote-mode", "rpc",
+        "--v3-onchain-fee-venues", "ramses_v3",
+    ])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(parser, args_rpc)
+
+    # N2: max-age < 1.5 * refresh_s must fail
+    args_bad_ratio = parser.parse_args([
+        "--registry-file", "dummy", "--liquidity-state-file", "dummy",
+        "--out", "out/o.jsonl", "--max-runtime-seconds", "10",
+        "--cu-budget", "100", "--quote-mode", "local2",
+        "--v3-onchain-fee-venues", "ramses_v3",
+        "--v3-onchain-fee-refresh-s", "300.0",
+        "--v3-onchain-fee-max-age-s", "400.0",
+    ])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(parser, args_bad_ratio)
+
+    # N2: max-age >= 1.5 * refresh_s must pass
+    args_good_ratio = parser.parse_args([
+        "--registry-file", "dummy", "--liquidity-state-file", "dummy",
+        "--out", "out/o.jsonl", "--max-runtime-seconds", "10",
+        "--cu-budget", "100", "--quote-mode", "local2",
+        "--v3-onchain-fee-venues", "ramses_v3",
+        "--v3-onchain-fee-refresh-s", "300.0",
+        "--v3-onchain-fee-max-age-s", "450.0",
+    ])
+    validate_prescreen_args(parser, args_good_ratio)
+
