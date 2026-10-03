@@ -29,7 +29,12 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.live.arbplan import encode_execute_arb
+from tools.live.arbplan import (
+    _extract_leg_target_info,
+    encode_execute_arb,
+    load_algebra_pools,
+    POOL_MANAGER,
+)
 from tools.live.arbplan_decode import decode_execute_arb_guarded_calldata
 from tools.live.receipt_ledger import ARB_SKIPPED_TOPIC0, parse_arb_skipped
 from tools.live.verify_arbplan_calldata import classify_rpc_error
@@ -51,6 +56,63 @@ REVERT_OTHER = "REVERT_OTHER"
 RPC_ERROR = "RPC_ERROR"
 
 BUCKETS = ("<0.01%", "0.01-0.1%", "0.1-1%", ">1%")
+
+# Event topics for intermediate event attribution
+# Uniswap V2 Pair events (Sync, Swap, Mint, Burn)
+# Event signatures:
+#   Sync(uint112 reserve0, uint112 reserve1)
+#   Swap(address sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address to)
+#   Mint(address sender, uint256 amount0, uint256 amount1)
+#   Burn(address sender, uint256 amount0, uint256 amount1, address to)
+V2_SYNC_TOPIC = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+V2_SWAP_TOPIC = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
+
+
+def _compute_topic0(signature: str) -> str:
+    from Crypto.Hash import keccak
+    k = keccak.new(digest_bits=256)
+    k.update(signature.encode("utf-8"))
+    return "0x" + k.hexdigest()
+
+
+V2_MINT_TOPIC = _compute_topic0("Mint(address,uint256,uint256)")
+V2_BURN_TOPIC = _compute_topic0("Burn(address,uint256,uint256,address)")
+
+# Uniswap V3 / Pancakeswap V3 Pool events (Swap, Mint, Burn)
+# Event signatures:
+#   Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)
+#   Swap(address sender, address recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint128 protocolSwapFee0, uint128 protocolSwapFee1)
+#   Mint(address sender, address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+#   Burn(address owner, int24 tickLower, int24 tickUpper, uint128 amount, uint256 amount0, uint256 amount1)
+V3_SWAP_TOPIC_UNISWAP = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+V3_SWAP_TOPIC_PANCAKE = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+V3_SWAP_TOPICS = (V3_SWAP_TOPIC_UNISWAP, V3_SWAP_TOPIC_PANCAKE)
+V3_MINT_TOPIC = "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde"
+V3_BURN_TOPIC = "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c"
+
+# Uniswap V4 PoolManager events (Swap, ModifyLiquidity)
+# Event signatures:
+#   Swap(bytes32 id, address sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+#   ModifyLiquidity(bytes32 id, address sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)
+V4_SWAP_TOPIC = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+V4_MODIFY_LIQUIDITY_TOPIC = "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+
+# Attribution classification constants
+ATTR_EATEN_BY_COMPETITOR = "EATEN_BY_COMPETITOR"
+ATTR_EATEN_BY_OTHER_ARB = "EATEN_BY_OTHER_ARB"
+ATTR_UNRELATED_SWAPS_ONLY = "UNRELATED_SWAPS_ONLY"
+ATTR_NO_INTERVENING_EVENTS = "NO_INTERVENING_EVENTS"
+ATTR_UNKNOWN = "UNKNOWN"
+ATTRIBUTION_CLASSES = (
+    ATTR_EATEN_BY_COMPETITOR,
+    ATTR_EATEN_BY_OTHER_ARB,
+    ATTR_UNRELATED_SWAPS_ONLY,
+    ATTR_NO_INTERVENING_EVENTS,
+    ATTR_UNKNOWN,
+)
+
+DEFAULT_COMPETITOR = "0x2b833798b5f89885" + "83bd3aff2aa1a88cbe9206bf"
+DEFAULT_COMPETITORS = (DEFAULT_COMPETITOR,)
 
 
 class SecretRedactor:
@@ -94,13 +156,20 @@ class RpcBudgetExceeded(RuntimeError):
 class ReadOnlyRpcClient:
     """Minimal, strictly read-only RPC client enforcing a call limit and method whitelist."""
 
-    ALLOWED_METHODS = frozenset({"eth_getTransactionByHash", "eth_getTransactionReceipt", "eth_call"})
+    ALLOWED_METHODS = frozenset({
+        "eth_getTransactionByHash",
+        "eth_getTransactionReceipt",
+        "eth_call",
+        "eth_getLogs",
+        "eth_getBlockByNumber",
+    })
 
-    def __init__(self, endpoint_url: str, max_calls: int = 400, timeout: float = 15.0) -> None:
+    def __init__(self, endpoint_url: str, max_calls: int = 1500, timeout: float = 15.0) -> None:
         self._url = endpoint_url
         self._max_calls = max(1, max_calls)
         self._timeout = timeout
         self.call_count = 0
+        self.calls_by_method: Dict[str, int] = {}
         self._id = 0
 
     def call(self, method: str, params: Sequence[Any]) -> Any:
@@ -112,6 +181,7 @@ class ReadOnlyRpcClient:
             )
 
         self.call_count += 1
+        self.calls_by_method[method] = self.calls_by_method.get(method, 0) + 1
         self._id += 1
         req_payload = {
             "jsonrpc": "2.0",
@@ -391,8 +461,362 @@ def percentile(values: Sequence[float], p: float) -> Optional[float]:
     return d0 + d1
 
 
+def decode_event_name_and_post_state(
+    log: Dict[str, Any], guard_kind: int, which: int
+) -> Tuple[Optional[str], Optional[int]]:
+    """
+    Decodes the event name and (if applicable) post-state value relevant to the guard:
+    - V2 Sync: post-state is reserve0 (which==0) or reserve1 (which==1)
+    - V3 Swap: post-state is sqrtPriceX96
+    - V4 Swap: post-state is sqrtPriceX96
+    Returns (event_name, post_state).
+    """
+    topics = log.get("topics") or []
+    if not topics:
+        return None, None
+    t0 = str(topics[0]).lower()
+    data_hex = log.get("data") or ""
+    if data_hex.startswith("0x"):
+        data_hex = data_hex[2:]
+
+    # V2
+    if t0 == V2_SYNC_TOPIC:
+        post_state = None
+        if len(data_hex) >= 128:
+            r0 = int(data_hex[0:64], 16)
+            r1 = int(data_hex[64:128], 16)
+            post_state = r0 if which == 0 else r1
+        return "Sync", post_state
+    if t0 == V2_SWAP_TOPIC:
+        return "Swap", None
+    if t0 == V2_MINT_TOPIC:
+        return "Mint", None
+    if t0 == V2_BURN_TOPIC:
+        return "Burn", None
+
+    # V3
+    if t0 in V3_SWAP_TOPICS:
+        post_state = None
+        if len(data_hex) >= 192:
+            post_state = int(data_hex[128:192], 16)
+        return "Swap", post_state
+    if t0 == V3_MINT_TOPIC:
+        return "Mint", None
+    if t0 == V3_BURN_TOPIC:
+        return "Burn", None
+
+    # V4
+    if t0 == V4_SWAP_TOPIC:
+        post_state = None
+        if len(data_hex) >= 192:
+            post_state = int(data_hex[128:192], 16)
+        return "Swap", post_state
+    if t0 == V4_MODIFY_LIQUIDITY_TOPIC:
+        return "ModifyLiquidity", None
+
+    return None, None
+
+
+def _parse_int_field(val: Any) -> int:
+    if isinstance(val, str) and val.startswith("0x"):
+        return int(val, 16)
+    return int(val or 0)
+
+
+def _log_sort_key(l: Dict[str, Any]) -> Tuple[int, int, int]:
+    bn = _parse_int_field(l.get("blockNumber"))
+    ti = _parse_int_field(l.get("transactionIndex"))
+    li = _parse_int_field(l.get("logIndex"))
+    return (bn, ti, li)
+
+
+def attribute_intervening_events(
+    client: ReadOnlyRpcClient,
+    decoded_plan: Dict[str, Any],
+    guard_idx: int,
+    observed: int,
+    quote_block: Optional[int],
+    mined_block: int,
+    tx_index: int,
+    competitors: Sequence[str] = DEFAULT_COMPETITORS,
+    tx_cache: Optional[Dict[str, Dict[str, Any]]] = None,
+    algebra_pools: Optional[Container[str]] = None,
+) -> Dict[str, Any]:
+    """
+    Pure attribution function:
+    1. Extracts plan leg pools and the failed guard pool.
+    2. Queries [quote_block-200, quote_block] for the last state event of the failed pool
+       to check if guard matched quote state (guard_matches_quote_state).
+    3. Queries [quote_block+1, mined_block] (truncated to 50 blocks if larger) for state events
+       affecting plan pools, filtered to mined_block transactions < tx_index.
+    4. Gathers unique intervening transactions via eth_getTransactionByHash (cached).
+    5. Checks if the failed pool's last intermediate state matches ArbSkipped observed.
+    6. Classifies attribution:
+       - EATEN_BY_COMPETITOR
+       - EATEN_BY_OTHER_ARB
+       - UNRELATED_SWAPS_ONLY
+       - NO_INTERVENING_EVENTS
+       - UNKNOWN
+    """
+    res: Dict[str, Any] = {
+        "attribution": ATTR_UNKNOWN,
+        "failed_guard_pool": "",
+        "intervening_events": [],
+        "guard_matches_quote_state": "unknown",
+        "observed_matches_last_event": "unknown",
+        "n_intervening_txs": 0,
+        "range_truncated": False,
+        "range_status": "OK",
+    }
+
+    if tx_cache is None:
+        tx_cache = {}
+    if algebra_pools is None:
+        algebra_pools = load_algebra_pools()
+    algebra_set = {str(a).lower() for a in algebra_pools}
+
+    guards = decoded_plan.get("guards") or []
+    if guard_idx >= len(guards):
+        return res
+
+    failed_guard = guards[guard_idx]
+    failed_kind = int(failed_guard.get("kind", 0))
+    target = str(failed_guard.get("target", "")).lower()
+    pool_id = str(failed_guard.get("poolId", "")).lower()
+    which = int(failed_guard.get("which", 0))
+    guard_lo = int(failed_guard.get("lo", 0))
+
+    if failed_kind in (1, 2):
+        failed_guard_pool = target
+    elif failed_kind == 3:
+        failed_guard_pool = f"{target}:{pool_id}"
+    else:
+        return res
+
+    res["failed_guard_pool"] = failed_guard_pool
+
+    # Decode legs
+    try:
+        leg_a_hex = decoded_plan.get("legA", "")
+        leg_b_hex = decoded_plan.get("legB", "")
+        leg_a_bytes = bytes.fromhex(leg_a_hex[2:] if leg_a_hex.startswith("0x") else leg_a_hex)
+        leg_b_bytes = bytes.fromhex(leg_b_hex[2:] if leg_b_hex.startswith("0x") else leg_b_hex)
+        kind_a, addr_a, pid_bytes_a = _extract_leg_target_info(leg_a_bytes)
+        kind_b, addr_b, pid_bytes_b = _extract_leg_target_info(leg_b_bytes)
+    except Exception:
+        return res
+
+    if kind_a == "unknown" or kind_b == "unknown":
+        return res
+    if addr_a.lower() in algebra_set or addr_b.lower() in algebra_set:
+        return res
+
+    def format_pool_key(k: str, addr: str, pid_b: bytes) -> str:
+        if k == "v4":
+            return f"{addr.lower()}:0x{pid_b.hex().lower()}"
+        return addr.lower()
+
+    pool_a_key = format_pool_key(kind_a, addr_a, pid_bytes_a)
+    pool_b_key = format_pool_key(kind_b, addr_b, pid_bytes_b)
+
+    if quote_block is None or quote_block <= 0 or mined_block <= quote_block:
+        return res
+
+    # 1. Check quote-time chain state [quote_block-200, quote_block]
+    try:
+        q_from = max(0, quote_block - 200)
+        q_to = quote_block
+        q_topics: List[Any] = []
+        if failed_kind == 1:
+            q_topics = [[V2_SYNC_TOPIC]]
+        elif failed_kind == 2:
+            q_topics = [list(V3_SWAP_TOPICS)]
+        elif failed_kind == 3:
+            q_topics = [[V4_SWAP_TOPIC], [pool_id]]
+
+        q_req = {
+            "fromBlock": hex(q_from),
+            "toBlock": hex(q_to),
+            "address": target,
+            "topics": q_topics,
+        }
+        q_resp = client.call("eth_getLogs", [q_req])
+        if q_resp.get("ok") and isinstance(q_resp.get("result"), list):
+            q_logs = q_resp["result"]
+            sorted_q_logs = sorted(q_logs, key=_log_sort_key)
+            if sorted_q_logs:
+                last_q_log = sorted_q_logs[-1]
+                _, q_post_state = decode_event_name_and_post_state(last_q_log, failed_kind, which)
+                if q_post_state is not None:
+                    res["guard_matches_quote_state"] = "true" if q_post_state == guard_lo else "false"
+    except RpcBudgetExceeded:
+        return res
+    except Exception as exc:
+        logger.debug("Failed to query quote state logs: %s", exc)
+
+    # 2. Query intermediate events [quote_block+1, mined_block]
+    try:
+        from_block = quote_block + 1
+        to_block = mined_block
+        span = to_block - from_block + 1
+        if span > 50:
+            from_block = mined_block - 49
+            res["range_truncated"] = True
+            res["range_status"] = "RANGE_TRUNCATED"
+
+        addresses = list({addr_a.lower(), addr_b.lower()})
+        logs_req = {
+            "fromBlock": hex(from_block),
+            "toBlock": hex(to_block),
+            "address": addresses,
+        }
+        logs_resp = client.call("eth_getLogs", [logs_req])
+        if not logs_resp.get("ok") or not isinstance(logs_resp.get("result"), list):
+            return res
+        raw_logs = logs_resp["result"]
+    except RpcBudgetExceeded:
+        return res
+    except Exception as exc:
+        logger.debug("Failed to query intervening logs: %s", exc)
+        return res
+
+    # 3. Filter logs and identify pool touched
+    valid_logs: List[Tuple[Dict[str, Any], str, str, Optional[int]]] = []
+    # (log, pool_key, event_name, post_state)
+
+    for l in raw_logs:
+        blk = _parse_int_field(l.get("blockNumber"))
+        t_idx = _parse_int_field(l.get("transactionIndex"))
+        if blk == mined_block and t_idx >= tx_index:
+            continue
+        if blk < from_block or blk > mined_block:
+            continue
+
+        l_addr = str(l.get("address", "")).lower()
+        topics = l.get("topics") or []
+        if not topics:
+            continue
+        t0 = str(topics[0]).lower()
+
+        matched_pool: Optional[str] = None
+        ev_name: Optional[str] = None
+        p_state: Optional[int] = None
+
+        for (k_kind, k_addr, k_pid, k_pool_key) in [
+            (kind_a, addr_a, pid_bytes_a, pool_a_key),
+            (kind_b, addr_b, pid_bytes_b, pool_b_key),
+        ]:
+            if l_addr != k_addr.lower():
+                continue
+            if k_kind == "v2":
+                if t0 in (V2_SYNC_TOPIC, V2_SWAP_TOPIC, V2_MINT_TOPIC, V2_BURN_TOPIC):
+                    matched_pool = k_pool_key
+                    ev_name, p_state = decode_event_name_and_post_state(l, 1, which)
+                    break
+            elif k_kind == "v3":
+                if t0 in (*V3_SWAP_TOPICS, V3_MINT_TOPIC, V3_BURN_TOPIC):
+                    matched_pool = k_pool_key
+                    ev_name, p_state = decode_event_name_and_post_state(l, 2, 0)
+                    break
+            elif k_kind == "v4":
+                if t0 in (V4_SWAP_TOPIC, V4_MODIFY_LIQUIDITY_TOPIC):
+                    if len(topics) > 1 and str(topics[1]).lower() == f"0x{k_pid.hex().lower()}":
+                        matched_pool = k_pool_key
+                        ev_name, p_state = decode_event_name_and_post_state(l, 3, 0)
+                        break
+
+        if matched_pool and ev_name:
+            valid_logs.append((l, matched_pool, ev_name, p_state))
+
+    valid_logs.sort(key=lambda item: _log_sort_key(item[0]))
+
+    # 4. Gather unique transactions
+    competitor_set = {str(c).lower() for c in competitors}
+    tx_touched_pools: Dict[str, Set[str]] = {}
+    for l, p_key, _, _ in valid_logs:
+        tx_h = str(l.get("transactionHash", "")).lower()
+        if tx_h:
+            tx_touched_pools.setdefault(tx_h, set()).add(p_key)
+
+    try:
+        for tx_h in tx_touched_pools:
+            if tx_h not in tx_cache:
+                t_resp = client.call("eth_getTransactionByHash", [tx_h])
+                if t_resp.get("ok") and isinstance(t_resp.get("result"), dict):
+                    td = t_resp["result"]
+                    tx_cache[tx_h] = {
+                        "from": str(td.get("from", "")).lower(),
+                        "to": str(td.get("to", "")).lower(),
+                    }
+                else:
+                    tx_cache[tx_h] = {"from": "", "to": ""}
+    except RpcBudgetExceeded:
+        return res
+
+    intervening_events: List[Dict[str, Any]] = []
+    for l, p_key, ev_name, _ in valid_logs:
+        tx_h = str(l.get("transactionHash", "")).lower()
+        tx_meta = tx_cache.get(tx_h, {"from": "", "to": ""})
+        is_comp = (tx_meta["from"] in competitor_set or tx_meta["to"] in competitor_set)
+        intervening_events.append({
+            "block": _parse_int_field(l.get("blockNumber")),
+            "tx_index": _parse_int_field(l.get("transactionIndex")),
+            "tx_hash": tx_h,
+            "from": tx_meta["from"],
+            "to": tx_meta["to"],
+            "is_competitor": is_comp,
+            "touched_pools": sorted(list(tx_touched_pools.get(tx_h, set()))),
+            "event_name": ev_name,
+        })
+
+    res["intervening_events"] = intervening_events
+    res["n_intervening_txs"] = len(tx_touched_pools)
+
+    # 5. Check observed_matches_last_event
+    failed_pool_logs = [item for item in valid_logs if item[1] == failed_guard_pool]
+    if failed_pool_logs:
+        _, _, _, last_post_state = failed_pool_logs[-1]
+        if last_post_state is not None:
+            res["observed_matches_last_event"] = "true" if last_post_state == observed else "false"
+        else:
+            res["observed_matches_last_event"] = "unknown"
+    else:
+        res["observed_matches_last_event"] = "unknown"
+
+    # 6. Attribution classification
+    failed_pool_tx_hashes = {
+        tx_h for tx_h, pools in tx_touched_pools.items() if failed_guard_pool in pools
+    }
+
+    if not failed_pool_tx_hashes:
+        res["attribution"] = ATTR_NO_INTERVENING_EVENTS
+    else:
+        # Priority 1: EATEN_BY_COMPETITOR
+        has_competitor = any(
+            (tx_cache.get(tx_h, {}).get("from") in competitor_set or tx_cache.get(tx_h, {}).get("to") in competitor_set)
+            for tx_h in failed_pool_tx_hashes
+        )
+        if has_competitor:
+            res["attribution"] = ATTR_EATEN_BY_COMPETITOR
+        else:
+            # Priority 2: EATEN_BY_OTHER_ARB (touches >= 2 plan pools)
+            has_other_arb = any(
+                len(tx_touched_pools.get(tx_h, set())) >= 2
+                for tx_h in failed_pool_tx_hashes
+            )
+            if has_other_arb:
+                res["attribution"] = ATTR_EATEN_BY_OTHER_ARB
+            else:
+                # Priority 3: UNRELATED_SWAPS_ONLY
+                res["attribution"] = ATTR_UNRELATED_SWAPS_ONLY
+
+    return res
+
+
 def generate_summary_md(
-    records: List[Dict[str, Any]], redactor: SecretRedactor
+    records: List[Dict[str, Any]],
+    redactor: SecretRedactor,
+    rpc_calls_by_method: Optional[Dict[str, int]] = None,
 ) -> str:
     """Generates the Markdown summary report from analyzed skips."""
     n_total = len(records)
@@ -457,6 +881,40 @@ def generate_summary_md(
     ok_pct_overall = (total_ok / total_in_buckets * 100.0) if total_in_buckets > 0 else 0.0
     depleted_count = total_min_profit + total_no_edge
     depleted_pct_overall = (depleted_count / total_in_buckets * 100.0) if total_in_buckets > 0 else 0.0
+
+    # Attribution statistics
+    attr_counts = {c: 0 for c in ATTRIBUTION_CLASSES}
+    for r in records:
+        a = r.get("attribution") or ATTR_UNKNOWN
+        attr_counts[a] = attr_counts.get(a, 0) + 1
+
+    # Attribution x Block Delay cross-tabulation
+    # Delay buckets: "1块", "2块", "3-5块", ">5块", "未知/无记录"
+    attr_delay_matrix: Dict[str, Dict[str, int]] = {
+        c: {"1块": 0, "2块": 0, "3-5块": 0, ">5块": 0, "未知/无记录": 0}
+        for c in ATTRIBUTION_CLASSES
+    }
+    for r in records:
+        a = r.get("attribution") or ATTR_UNKNOWN
+        delay = r.get("block_delay")
+        if delay is None:
+            dk = "未知/无记录"
+        elif delay == 1:
+            dk = "1块"
+        elif delay == 2:
+            dk = "2块"
+        elif 3 <= delay <= 5:
+            dk = "3-5块"
+        else:
+            dk = ">5块"
+        if a in attr_delay_matrix:
+            attr_delay_matrix[a][dk] += 1
+
+    # guard_matches_quote_state distribution
+    quote_state_counts = {"true": 0, "false": 0, "unknown": 0}
+    for r in records:
+        qs = str(r.get("guard_matches_quote_state", "unknown")).lower()
+        quote_state_counts[qs] = quote_state_counts.get(qs, 0) + 1
 
     lines: List[str] = [
         "# ArbExecutorV2 空操作 (ArbSkipped) 事后分析报告",
@@ -523,23 +981,137 @@ def generate_summary_md(
     else:
         lines.append("- 无有效落块距离数据 (缺少 quote_block 记录)")
 
-    # Conclusion sentences synthesized by variables
-    conclusion = (
+    # 4. Attribution distribution table
+    lines.extend([
+        "",
+        "## 4. 中间事件归因分布 (Attribution)",
+        "",
+        "| 归因分类 | 交易数 | 占比 | 判定逻辑与特征 |",
+        "|---|---|---|---|",
+    ])
+    attr_desc = {
+        ATTR_EATEN_BY_COMPETITOR: "有对手 tx 触碰失败池",
+        ATTR_EATEN_BY_OTHER_ARB: "有非对手 tx 同时触碰本计划 ≥2 个池",
+        ATTR_UNRELATED_SWAPS_ONLY: "失败池仅被单池普通交易改动",
+        ATTR_NO_INTERVENING_EVENTS: "区间内失败池无任何事件 (守卫值与报价时链上状态不符)",
+        ATTR_UNKNOWN: "解码失败 / 不支持池类型 / RPC预算耗尽",
+    }
+    for c in ATTRIBUTION_CLASSES:
+        cnt = attr_counts[c]
+        pct = (cnt / n_total * 100.0) if n_total > 0 else 0.0
+        lines.append(f"| {c} | {cnt} | {pct:.1f}% | {attr_desc.get(c, '')} |")
+    lines.append(f"| **合计** | **{n_total}** | **100.0%** | |")
+
+    # 5. Attribution x Delay Cross-tabulation
+    lines.extend([
+        "",
+        "## 5. 归因 × 落块距离交叉表",
+        "",
+        "| 归因分类 | 总数 | 1块 | 2块 | 3-5块 | >5块 | 未知/无记录 |",
+        "|---|---|---|---|---|---|---|",
+    ])
+    for c in ATTRIBUTION_CLASSES:
+        tot = attr_counts[c]
+        d_row = attr_delay_matrix[c]
+        lines.append(
+            f"| {c} | {tot} | {d_row['1块']} | {d_row['2块']} | {d_row['3-5块']} | {d_row['>5块']} | {d_row['未知/无记录']} |"
+        )
+    lines.append(
+        f"| **合计** | **{n_total}** | "
+        f"**{sum(attr_delay_matrix[c]['1块'] for c in ATTRIBUTION_CLASSES)}** | "
+        f"**{sum(attr_delay_matrix[c]['2块'] for c in ATTRIBUTION_CLASSES)}** | "
+        f"**{sum(attr_delay_matrix[c]['3-5块'] for c in ATTRIBUTION_CLASSES)}** | "
+        f"**{sum(attr_delay_matrix[c]['>5块'] for c in ATTRIBUTION_CLASSES)}** | "
+        f"**{sum(attr_delay_matrix[c]['未知/无记录'] for c in ATTRIBUTION_CLASSES)}** |"
+    )
+
+    # 6. guard_matches_quote_state distribution
+    lines.extend([
+        "",
+        "## 6. 报价时链上状态与守卫匹配分布 (guard_matches_quote_state)",
+        "",
+        "| 匹配结果 | 交易数 | 占比 | 意义说明 |",
+        "|---|---|---|---|",
+    ])
+    qs_desc = {
+        "true": "报价时链上状态与守卫值完全一致 (报价时本地缓存准确)",
+        "false": "报价时链上状态与守卫值不一致 (报价依据的本地状态已过期/错误)",
+        "unknown": "报价前 200 块区间内无状态事件或无法解析",
+    }
+    for k in ("true", "false", "unknown"):
+        cnt = quote_state_counts[k]
+        pct = (cnt / n_total * 100.0) if n_total > 0 else 0.0
+        lines.append(f"| {k} | {cnt} | {pct:.1f}% | {qs_desc[k]} |")
+    lines.append(f"| **合计** | **{n_total}** | **100.0%** | |")
+
+    # 7. RPC Calls accounting
+    if rpc_calls_by_method:
+        total_rpc_calls = sum(rpc_calls_by_method.values())
+        lines.extend([
+            "",
+            "## 7. RPC 调用统计 (按方法)",
+            "",
+            "| RPC 方法 | 调用次数 |",
+            "|---|---|",
+        ])
+        for meth, cnt in sorted(rpc_calls_by_method.items()):
+            lines.append(f"| `{meth}` | {cnt} |")
+        lines.append(f"| **总计** | **{total_rpc_calls}** |")
+
+    # 8. Dynamic conclusion synthesized from variables
+    c_comp = attr_counts[ATTR_EATEN_BY_COMPETITOR]
+    c_other = attr_counts[ATTR_EATEN_BY_OTHER_ARB]
+    c_unrel = attr_counts[ATTR_UNRELATED_SWAPS_ONLY]
+    c_no_ev = attr_counts[ATTR_NO_INTERVENING_EVENTS]
+    c_unk = attr_counts[ATTR_UNKNOWN]
+
+    attr_parts: List[str] = []
+    if c_comp > 0:
+        attr_parts.append(f"{c_comp} 笔被对手吃掉")
+    else:
+        attr_parts.append("0 笔被对手吃掉")
+
+    if c_other > 0:
+        attr_parts.append(f"{c_other} 笔被其他套利吃掉")
+    else:
+        attr_parts.append("0 笔被其他套利吃掉")
+
+    if c_unrel > 0:
+        attr_parts.append(f"{c_unrel} 笔仅被无关 swap 改动")
+    else:
+        attr_parts.append("0 笔仅被无关 swap 改动")
+
+    if c_no_ev > 0:
+        attr_parts.append(f"{c_no_ev} 笔因守卫与链上初始状态不符且无中间事件")
+    else:
+        attr_parts.append("0 笔无中间事件")
+
+    if c_unk > 0:
+        attr_parts.append(f"{c_unk} 笔归因未知")
+
+    attr_conclusion = f"在全部 {n_total} 笔空操作中，" + "、".join(attr_parts) + "。"
+
+    sim_conclusion = (
         f"在已分析的 {total_in_buckets} 笔分档样本中，共有 {total_ok} 笔（{ok_pct_overall:.1f}%）"
         f"在 blockNumber - 1 上去掉守卫后仍为 OK_PROFIT，表明属于池子轻微变动但套利利润仍存的情况（放宽守卫区间可成交）；"
         f"共有 {depleted_count} 笔（{depleted_pct_overall:.1f}%）模拟回滚为 REVERT_MIN_PROFIT 或 REVERT_NO_EDGE，"
         f"表明套利空间已被他人吃掉或价差自然消失。"
     )
+    skipped_count = sum(1 for r in records if r.get("unguarded_sim_class") == "SKIPPED")
     if total_hist_unavail > 0:
-        conclusion += f" 另外有 {total_hist_unavail} 笔节点未能提供历史状态 (HISTORICAL_STATE_UNAVAILABLE)。"
+        sim_conclusion += f" 另外有 {total_hist_unavail} 笔节点未能提供历史状态 (HISTORICAL_STATE_UNAVAILABLE)。"
+    if skipped_count > 0:
+        sim_conclusion += f" 另外有 {skipped_count} 笔跳过了无守卫模拟 (--skip-unguarded-eth-call)。"
     if is_degenerate:
-        conclusion += f" 需要注意：当前样本数 n = {n_total} < 20 处于 DEGENERATE 状态，统计结论需在后续积累更多样本后进一步确认。"
+        sim_conclusion += f" 需要注意：当前样本数 n = {n_total} < 20 处于 DEGENERATE 状态，统计结论需在后续积累更多样本后进一步确认。"
 
     lines.extend([
         "",
-        "## 4. 分析结论",
+        "## 8. 分析结论",
         "",
-        f"> {conclusion}",
+        f"> **中间事件归因**: {attr_conclusion}",
+        "",
+        f"> **历史状态模拟**: {sim_conclusion}",
         "",
     ])
 
@@ -549,46 +1121,79 @@ def generate_summary_md(
 def analyze_skips(
     run_dirs: Sequence[Path],
     state_dir: Path,
-    secrets_file: Optional[Path],
-    out_dir: Path,
-    max_rpc: int = 400,
+    secrets_file: Optional[Path] = None,
+    out_dir: Optional[Path] = None,
+    max_rpc: int = 1500,
     rpc_client_override: Optional[ReadOnlyRpcClient] = None,
+    rpc_url: Optional[str] = None,
+    skip_unguarded_eth_call: bool = False,
+    competitors: Optional[Sequence[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], str]:
     """
     Main analysis pipeline:
-    1. Discovers sent orders from run_dirs and cross-checks with ledger in state_dir.
-    2. Queries read-only RPC for tx input, receipt, ArbSkipped logs.
-    3. Re-encodes executeArb without guards and simulates via eth_call at blockNumber - 1.
-    4. Writes skips.jsonl and summary.md into out_dir.
+    1. Validates endpoint options (--rpc-url vs --secrets-file).
+    2. Discovers sent orders from run_dirs and cross-checks with ledger in state_dir.
+    3. Queries read-only RPC for tx input, receipt, ArbSkipped logs.
+    4. Attributes intermediate events between quote_block and mined_block.
+    5. Optionally re-encodes executeArb without guards and simulates via eth_call at blockNumber - 1.
+    6. Writes skips.jsonl and summary.md into out_dir.
     """
+    if out_dir is None:
+        raise ValueError("out_dir must be specified")
+
     redactor = SecretRedactor()
 
-    # Track secrets from secrets_file
-    if secrets_file is not None and secrets_file.is_file():
-        try:
-            for line in secrets_file.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    _, v = line.split("=", 1)
-                    val = v.strip().strip("'").strip('"')
-                    redactor.add(val)
-        except Exception:
-            pass
-
-    # Load provider config
-    provider_cfg: Optional[ProviderConfig] = None
+    # Enforce mutual exclusivity of --rpc-url and --secrets-file when no client override
     if rpc_client_override is None:
-        provider_cfg = load_provider_config(secrets_file)
-        redactor.add(provider_cfg.http_url)
-        client = ReadOnlyRpcClient(provider_cfg.http_url, max_calls=max_rpc)
+        has_secrets = secrets_file is not None
+        has_url = bool(rpc_url)
+        if has_secrets == has_url:
+            raise ValueError("Must specify either --rpc-url or --secrets-file, not both or neither")
+        if has_url:
+            if not rpc_url.startswith("https://"):
+                raise ValueError("--rpc-url must start with https://")
+            redactor.add(rpc_url)
+            client = ReadOnlyRpcClient(rpc_url, max_calls=max_rpc)
+        else:
+            if not secrets_file.is_file():
+                raise FileNotFoundError(f"Secrets file not found: {secrets_file}")
+            try:
+                for line in secrets_file.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        _, v = line.split("=", 1)
+                        val = v.strip().strip("'").strip('"')
+                        redactor.add(val)
+            except Exception:
+                pass
+            provider_cfg = load_provider_config(secrets_file)
+            redactor.add(provider_cfg.http_url)
+            client = ReadOnlyRpcClient(provider_cfg.http_url, max_calls=max_rpc)
     else:
         client = rpc_client_override
+        if hasattr(client, "_url"):
+            redactor.add(getattr(client, "_url"))
+        if rpc_url:
+            redactor.add(rpc_url)
+        if secrets_file is not None and secrets_file.is_file():
+            try:
+                for line in secrets_file.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        _, v = line.split("=", 1)
+                        val = v.strip().strip("'").strip('"')
+                        redactor.add(val)
+            except Exception:
+                pass
+
+    active_competitors = competitors or DEFAULT_COMPETITORS
 
     # Discover orders and ledger
     sent_orders, quote_blocks = parse_order_sources(run_dirs)
     ledger_entries = load_ledger_entries(state_dir)
 
     skips_records: List[Dict[str, Any]] = []
+    tx_cache: Dict[str, Dict[str, Any]] = {}
 
     for order in sent_orders:
         oid = order["order_id"]
@@ -640,38 +1245,54 @@ def analyze_skips(
             guard = guards[guard_idx] if guard_idx < len(guards) else {}
             rel_diff, price_rel_diff, abs_diff, bucket = compute_guard_deviation(guard, observed)
 
-            # Re-encode unguarded executeArb calldata
-            leg_a_hex = decoded_plan["legA"]
-            leg_b_hex = decoded_plan["legB"]
-            leg_a_bytes = bytes.fromhex(leg_a_hex[2:] if leg_a_hex.startswith("0x") else leg_a_hex)
-            leg_b_bytes = bytes.fromhex(leg_b_hex[2:] if leg_b_hex.startswith("0x") else leg_b_hex)
-
-            unguarded_calldata = encode_execute_arb(
-                leg_a_bytes=leg_a_bytes,
-                leg_b_bytes=leg_b_bytes,
-                token_quote=decoded_plan["tokenQuote"],
-                token_base=decoded_plan["tokenBase"],
-                direction=int(decoded_plan["direction"]),
-                amount_in=int(decoded_plan["amountIn"]),
-                min_profit=int(decoded_plan["minProfit"]),
-                deadline=int(decoded_plan["deadline"]),
-                max_block_number=int(decoded_plan["maxBlockNumber"]),
-            )
-
-            # Simulate unguarded call on mined_block - 1
-            sim_block = mined_block - 1
-            sim_block_hex = hex(sim_block)
-            eth_call_tx = {
-                "from": signer_addr,
-                "to": v2_contract,
-                "data": unguarded_calldata,
-            }
-
-            call_resp = client.call("eth_call", [eth_call_tx, sim_block_hex])
-            sim_cls, sim_reason = classify_unguarded_call(call_resp)
-
             quote_block = quote_blocks.get(oid)
             block_delay = (mined_block - quote_block) if (quote_block is not None and mined_block > 0) else None
+
+            # Intermediate event attribution
+            attr_res = attribute_intervening_events(
+                client=client,
+                decoded_plan=decoded_plan,
+                guard_idx=guard_idx,
+                observed=observed,
+                quote_block=quote_block,
+                mined_block=mined_block,
+                tx_index=tx_idx,
+                competitors=active_competitors,
+                tx_cache=tx_cache,
+            )
+
+            # Re-encode unguarded executeArb calldata & simulate (optional)
+            sim_block = mined_block - 1
+            if skip_unguarded_eth_call:
+                sim_cls = "SKIPPED"
+                sim_reason = "skipped via --skip-unguarded-eth-call"
+            else:
+                leg_a_hex = decoded_plan["legA"]
+                leg_b_hex = decoded_plan["legB"]
+                leg_a_bytes = bytes.fromhex(leg_a_hex[2:] if leg_a_hex.startswith("0x") else leg_a_hex)
+                leg_b_bytes = bytes.fromhex(leg_b_hex[2:] if leg_b_hex.startswith("0x") else leg_b_hex)
+
+                unguarded_calldata = encode_execute_arb(
+                    leg_a_bytes=leg_a_bytes,
+                    leg_b_bytes=leg_b_bytes,
+                    token_quote=decoded_plan["tokenQuote"],
+                    token_base=decoded_plan["tokenBase"],
+                    direction=int(decoded_plan["direction"]),
+                    amount_in=int(decoded_plan["amountIn"]),
+                    min_profit=int(decoded_plan["minProfit"]),
+                    deadline=int(decoded_plan["deadline"]),
+                    max_block_number=int(decoded_plan["maxBlockNumber"]),
+                )
+
+                sim_block_hex = hex(sim_block)
+                eth_call_tx = {
+                    "from": signer_addr,
+                    "to": v2_contract,
+                    "data": unguarded_calldata,
+                }
+
+                call_resp = client.call("eth_call", [eth_call_tx, sim_block_hex])
+                sim_cls, sim_reason = classify_unguarded_call(call_resp)
 
             item = {
                 "order_id": oid,
@@ -695,6 +1316,14 @@ def analyze_skips(
                 "unguarded_sim_reason": sim_reason,
                 "settled_result": ledger_result or order.get("settled_result"),
                 "ledger_cross_check": cc_status,
+                "attribution": attr_res["attribution"],
+                "failed_guard_pool": attr_res["failed_guard_pool"],
+                "intervening_events": attr_res["intervening_events"],
+                "guard_matches_quote_state": attr_res["guard_matches_quote_state"],
+                "observed_matches_last_event": attr_res["observed_matches_last_event"],
+                "n_intervening_txs": attr_res["n_intervening_txs"],
+                "range_truncated": attr_res["range_truncated"],
+                "range_status": attr_res["range_status"],
             }
             skips_records.append(item)
 
@@ -712,7 +1341,9 @@ def analyze_skips(
             line = json.dumps(rec, ensure_ascii=False)
             f.write(redactor.redact(line) + "\n")
 
-    summary_content = generate_summary_md(skips_records, redactor)
+    summary_content = generate_summary_md(
+        skips_records, redactor, rpc_calls_by_method=getattr(client, "calls_by_method", None)
+    )
     summary_path = out_dir / "summary.md"
     summary_path.write_text(summary_content, encoding="utf-8")
 
@@ -737,8 +1368,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument(
         "--secrets-file",
-        required=True,
-        help="Path to dotenv-style secrets file containing RPC URL.",
+        default=None,
+        help="Path to dotenv-style secrets file containing RPC URL (mutually exclusive with --rpc-url).",
+    )
+    parser.add_argument(
+        "--rpc-url",
+        default=None,
+        help="Direct HTTPS RPC URL (mutually exclusive with --secrets-file).",
     )
     parser.add_argument(
         "--out",
@@ -748,16 +1384,34 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--max-rpc",
         type=int,
-        default=400,
-        help="Maximum number of read-only RPC calls allowed (default: 400).",
+        default=1500,
+        help="Maximum number of read-only RPC calls allowed (default: 1500).",
+    )
+    parser.add_argument(
+        "--skip-unguarded-eth-call",
+        action="store_true",
+        default=False,
+        help="Skip unguarded executeArb eth_call simulation to save RPC calls.",
+    )
+    parser.add_argument(
+        "--competitor",
+        action="append",
+        dest="competitors",
+        help=f"Competitor address to attribute against (repeatable, default: {DEFAULT_COMPETITOR}).",
     )
 
     args = parser.parse_args(argv)
 
+    if bool(args.secrets_file) == bool(args.rpc_url):
+        parser.error("Must specify either --rpc-url or --secrets-file, not both or neither")
+    if args.rpc_url and not args.rpc_url.startswith("https://"):
+        parser.error("--rpc-url must start with https://")
+
     run_dirs = [Path(d).resolve() for d in args.run_dirs]
     state_dir = Path(args.state_dir).resolve()
-    secrets_file = Path(args.secrets_file).resolve()
+    secrets_file = Path(args.secrets_file).resolve() if args.secrets_file else None
     out_dir = Path(args.out).resolve()
+    competitors = args.competitors or list(DEFAULT_COMPETITORS)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
@@ -768,6 +1422,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             secrets_file=secrets_file,
             out_dir=out_dir,
             max_rpc=args.max_rpc,
+            rpc_url=args.rpc_url,
+            skip_unguarded_eth_call=args.skip_unguarded_eth_call,
+            competitors=competitors,
         )
         print(f"Analysis complete: {len(skips)} ArbSkipped transactions processed.")
         print(f"Output written to {out_dir}")

@@ -14,11 +14,18 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import pytest
 
 from tools.live.analyze_v2_skips import (
+    ATTR_EATEN_BY_COMPETITOR,
+    ATTR_EATEN_BY_OTHER_ARB,
+    ATTR_NO_INTERVENING_EVENTS,
+    ATTR_UNKNOWN,
+    ATTR_UNRELATED_SWAPS_ONLY,
+    DEFAULT_COMPETITOR,
+    DEFAULT_COMPETITORS,
     HISTORICAL_STATE_UNAVAILABLE,
     OK_PROFIT,
     REVERT_DEADLINE,
@@ -28,10 +35,17 @@ from tools.live.analyze_v2_skips import (
     REVERT_OTHER,
     RPC_ERROR,
     ReadOnlyRpcClient,
+    RpcBudgetExceeded,
     SecretRedactor,
+    V2_SYNC_TOPIC,
+    V2_SWAP_TOPIC,
+    V3_SWAP_TOPIC_UNISWAP,
+    V4_SWAP_TOPIC,
     analyze_skips,
+    attribute_intervening_events,
     classify_unguarded_call,
     compute_guard_deviation,
+    decode_event_name_and_post_state,
     generate_summary_md,
     is_historical_state_unavailable,
     load_ledger_entries,
@@ -85,22 +99,28 @@ class FakeRpcClient(ReadOnlyRpcClient):
 
     def __init__(
         self,
-        txs: Mapping[str, Any],
-        receipts: Mapping[str, Any],
-        calls: Mapping[str, Any],
-        max_calls: int = 400,
+        txs: Optional[Mapping[str, Any]] = None,
+        receipts: Optional[Mapping[str, Any]] = None,
+        calls: Optional[Mapping[str, Any]] = None,
+        logs: Optional[Sequence[Dict[str, Any]]] = None,
+        logs_handler: Optional[Callable[[Dict[str, Any]], List[Dict[str, Any]]]] = None,
+        max_calls: int = 1500,
+        endpoint_url: str = "https://fake-rpc.example.internal:8545/secretkey999",
     ) -> None:
-        super().__init__("http://fake-rpc.example.internal:8545/secretkey999", max_calls=max_calls)
-        self.txs = dict(txs)
-        self.receipts = dict(receipts)
-        self.calls = dict(calls)
+        super().__init__(endpoint_url, max_calls=max_calls)
+        self.txs = dict(txs or {})
+        self.receipts = dict(receipts or {})
+        self.calls = dict(calls or {})
+        self.logs_list = list(logs or [])
+        self.logs_handler = logs_handler
         self.recorded_calls: List[Tuple[str, Sequence[Any]]] = []
 
     def call(self, method: str, params: Sequence[Any]) -> Any:
         self.recorded_calls.append((method, list(params)))
         self.call_count += 1
+        self.calls_by_method[method] = self.calls_by_method.get(method, 0) + 1
         if self.call_count > self._max_calls:
-            raise RuntimeError(f"Budget exceeded: {self.call_count} > {self._max_calls}")
+            raise RpcBudgetExceeded(f"Budget exceeded: {self.call_count} > {self._max_calls}")
 
         if method == "eth_getTransactionByHash":
             tx_h = str(params[0]).lower()
@@ -123,6 +143,34 @@ class FakeRpcClient(ReadOnlyRpcClient):
                     return {"ok": False, "error": val["error"]}
                 return {"ok": True, "result": val}
             return {"ok": True, "result": "0x0000000000000000000000000000000000000000000000000000000000000001"}
+
+        if method == "eth_getLogs":
+            filt = params[0]
+            if self.logs_handler:
+                return {"ok": True, "result": self.logs_handler(filt)}
+            res_logs = []
+            raw_from = filt.get("fromBlock", "0x0")
+            from_blk = int(raw_from, 16) if isinstance(raw_from, str) and raw_from.startswith("0x") else int(raw_from or 0)
+            raw_to = filt.get("toBlock", "0x0")
+            to_blk = int(raw_to, 16) if isinstance(raw_to, str) and raw_to.startswith("0x") else int(raw_to or 0)
+            target_addrs = filt.get("address")
+            if isinstance(target_addrs, str):
+                target_addrs = [target_addrs.lower()]
+            elif isinstance(target_addrs, (list, tuple)):
+                target_addrs = [str(a).lower() for a in target_addrs]
+            else:
+                target_addrs = None
+
+            for l in self.logs_list:
+                raw_b = l.get("blockNumber", "0x0")
+                b = int(raw_b, 16) if isinstance(raw_b, str) and raw_b.startswith("0x") else int(raw_b or 0)
+                if from_blk <= b <= to_blk:
+                    if target_addrs is None or str(l.get("address", "")).lower() in target_addrs:
+                        res_logs.append(l)
+            return {"ok": True, "result": res_logs}
+
+        if method == "eth_getBlockByNumber":
+            return {"ok": True, "result": {"number": params[0]}}
 
         raise ValueError(f"Unexpected method {method}")
 
@@ -605,5 +653,746 @@ def test_cli_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     assert exit_code == 0
     assert (out_dir / "skips.jsonl").is_file()
     assert (out_dir / "summary.md").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Helpers for Intermediate Event Attribution Tests
+# ---------------------------------------------------------------------------
+def _make_sync_log(
+    pair: str, r0: int, r1: int, blk: int, tx_idx: int, tx_h: str, log_idx: int = 0
+) -> Dict[str, Any]:
+    data = r0.to_bytes(32, "big").hex() + r1.to_bytes(32, "big").hex()
+    return {
+        "address": pair.lower(),
+        "topics": [V2_SYNC_TOPIC],
+        "data": "0x" + data,
+        "blockNumber": hex(blk),
+        "transactionIndex": hex(tx_idx),
+        "transactionHash": tx_h.lower(),
+        "logIndex": hex(log_idx),
+    }
+
+
+def _make_v3_swap_log(
+    pool: str, sqrt_p: int, blk: int, tx_idx: int, tx_h: str, log_idx: int = 0
+) -> Dict[str, Any]:
+    data = (0).to_bytes(32, "big").hex() + (0).to_bytes(32, "big").hex() + sqrt_p.to_bytes(32, "big").hex()
+    return {
+        "address": pool.lower(),
+        "topics": [V3_SWAP_TOPIC_UNISWAP],
+        "data": "0x" + data,
+        "blockNumber": hex(blk),
+        "transactionIndex": hex(tx_idx),
+        "transactionHash": tx_h.lower(),
+        "logIndex": hex(log_idx),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Test 10: Attribution EATEN_BY_COMPETITOR
+# ---------------------------------------------------------------------------
+def test_attribute_eaten_by_competitor():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_comp = "0x" + "aa" * 32
+    comp_addr = DEFAULT_COMPETITOR.lower()
+
+    # Intermediate event in block 105 touches DUMMY_POOL_V2 (failed guard pool)
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_010, 500_000, 105, 1, tx_comp),
+    ]
+    tx_map = {
+        tx_comp: {"from": comp_addr, "to": "0x9999999999999999999999999999999999999999"},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_010,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    assert attr["attribution"] == ATTR_EATEN_BY_COMPETITOR
+    assert attr["failed_guard_pool"] == DUMMY_POOL_V2.lower()
+    assert attr["n_intervening_txs"] == 1
+    assert len(attr["intervening_events"]) == 1
+    ev = attr["intervening_events"][0]
+    assert ev["is_competitor"] is True
+    assert ev["tx_hash"] == tx_comp
+    assert ev["event_name"] == "Sync"
+    assert attr["observed_matches_last_event"] == "true"
+
+
+# ---------------------------------------------------------------------------
+# Test 11: Attribution EATEN_BY_OTHER_ARB
+# ---------------------------------------------------------------------------
+def test_attribute_eaten_by_other_arb():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_other = "0x" + "bb" * 32
+    non_comp = "0x8888888888888888888888888888888888888888"
+
+    # Transaction touches BOTH DUMMY_POOL_V2 and DUMMY_POOL_V3
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_050, 500_000, 105, 1, tx_other, log_idx=0),
+        _make_v3_swap_log(DUMMY_POOL_V3, 2**96 + 10, 105, 1, tx_other, log_idx=1),
+    ]
+    tx_map = {
+        tx_other: {"from": non_comp, "to": "0x7777777777777777777777777777777777777777"},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_050,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    assert attr["attribution"] == ATTR_EATEN_BY_OTHER_ARB
+    assert len(attr["intervening_events"]) == 2
+    ev0 = attr["intervening_events"][0]
+    assert ev0["is_competitor"] is False
+    assert DUMMY_POOL_V2.lower() in ev0["touched_pools"]
+    assert DUMMY_POOL_V3.lower() in ev0["touched_pools"]
+    assert attr["observed_matches_last_event"] == "true"
+
+
+# ---------------------------------------------------------------------------
+# Test 12: Attribution UNRELATED_SWAPS_ONLY
+# ---------------------------------------------------------------------------
+def test_attribute_unrelated_swaps_only():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_user = "0x" + "cc" * 32
+    user_addr = "0x7777777777777777777777777777777777777777"
+
+    # Transaction touches ONLY DUMMY_POOL_V2
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_020, 500_000, 105, 1, tx_user),
+    ]
+    tx_map = {
+        tx_user: {"from": user_addr, "to": DUMMY_POOL_V2.lower()},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_020,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    assert attr["attribution"] == ATTR_UNRELATED_SWAPS_ONLY
+    assert attr["n_intervening_txs"] == 1
+    assert attr["observed_matches_last_event"] == "true"
+
+
+# ---------------------------------------------------------------------------
+# Test 13: Attribution NO_INTERVENING_EVENTS
+# ---------------------------------------------------------------------------
+def test_attribute_no_intervening_events():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # Empty intermediate logs for the failed pool
+    client = FakeRpcClient(txs={}, logs=[])
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    assert attr["attribution"] == ATTR_NO_INTERVENING_EVENTS
+    assert attr["n_intervening_txs"] == 0
+    assert attr["intervening_events"] == []
+    assert attr["observed_matches_last_event"] == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Test 14: Attribution UNKNOWN (Algebra Pool and RPC Budget Exhaustion)
+# ---------------------------------------------------------------------------
+def test_attribute_unknown_cases():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # Case 1: Pool is recognized as Algebra variant -> UNKNOWN
+    client = FakeRpcClient(txs={}, logs=[])
+    attr_alg = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+        algebra_pools={DUMMY_POOL_V2.lower()},
+    )
+    assert attr_alg["attribution"] == ATTR_UNKNOWN
+
+    # Case 2: RPC budget exceeded during intervening logs query
+    tx_fail = "0x" + "ff" * 32
+    logs = [_make_sync_log(DUMMY_POOL_V2, 500_000, 500_000, 105, 1, tx_fail)]
+    tight_client = FakeRpcClient(txs={}, logs=logs, max_calls=1)
+    # The first call will be eth_getLogs for quote state, second call for intervening logs will exceed budget
+    attr_budget = attribute_intervening_events(
+        client=tight_client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+    assert attr_budget["attribution"] == ATTR_UNKNOWN
+
+
+# ---------------------------------------------------------------------------
+# Test 15: Mined Block Index Filtering
+# ---------------------------------------------------------------------------
+def test_mined_block_index_filtering():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_before = "0x" + "11" * 32
+    tx_after = "0x" + "22" * 32
+
+    # In mined_block (110):
+    # tx_before has transactionIndex = 1 (< our tx_index 2) -> retained
+    # tx_after has transactionIndex = 3 (>= our tx_index 2) -> excluded
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_010, 500_000, 110, 1, tx_before),
+        _make_sync_log(DUMMY_POOL_V2, 500_020, 500_000, 110, 3, tx_after),
+    ]
+    tx_map = {
+        tx_before: {"from": "0x3333333333333333333333333333333333333333", "to": DUMMY_POOL_V2.lower()},
+        tx_after: {"from": DEFAULT_COMPETITOR.lower(), "to": DUMMY_POOL_V2.lower()},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_010,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    # tx_after (competitor) was excluded because txIndex 3 >= 2!
+    # Therefore, attribution should be UNRELATED_SWAPS_ONLY from tx_before, NOT EATEN_BY_COMPETITOR
+    assert attr["attribution"] == ATTR_UNRELATED_SWAPS_ONLY
+    assert len(attr["intervening_events"]) == 1
+    assert attr["intervening_events"][0]["tx_hash"] == tx_before
+    assert attr["observed_matches_last_event"] == "true"
+
+
+# ---------------------------------------------------------------------------
+# Test 16: Same Transaction Queried Only Once (tx_cache)
+# ---------------------------------------------------------------------------
+def test_tx_cached_once_per_hash():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_multi = "0x" + "33" * 32
+
+    # Multiple logs produced in the same tx
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_010, 500_000, 105, 1, tx_multi, log_idx=0),
+        _make_v3_swap_log(DUMMY_POOL_V3, 2**96 + 5, 105, 1, tx_multi, log_idx=1),
+    ]
+    tx_map = {
+        tx_multi: {"from": "0x4444444444444444444444444444444444444444", "to": "0x5555555555555555555555555555555555555555"},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    tx_cache = {}
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_010,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+        tx_cache=tx_cache,
+    )
+
+    assert len(attr["intervening_events"]) == 2
+    # Count eth_getTransactionByHash calls for tx_multi
+    tx_calls = [
+        c for c in client.recorded_calls
+        if c[0] == "eth_getTransactionByHash" and c[1][0].lower() == tx_multi
+    ]
+    assert len(tx_calls) == 1
+    assert tx_multi in tx_cache
+
+
+# ---------------------------------------------------------------------------
+# Test 17: Competitor Address Case-Insensitivity
+# ---------------------------------------------------------------------------
+def test_competitor_case_insensitivity():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_comp = "0x" + "44" * 32
+    # Passed with uppercase letters in competitor list
+    competitor_input = "0x2B833798B5F8988583BD3AFF2AA1A88CBE9206BF"
+
+    # Chain returns lowercase
+    logs = [_make_sync_log(DUMMY_POOL_V2, 500_010, 500_000, 105, 1, tx_comp)]
+    tx_map = {
+        tx_comp: {"from": competitor_input.lower(), "to": "0x9999999999999999999999999999999999999999"},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=logs)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_010,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+        competitors=[competitor_input],
+    )
+
+    assert attr["attribution"] == ATTR_EATEN_BY_COMPETITOR
+    assert attr["intervening_events"][0]["is_competitor"] is True
+
+
+# ---------------------------------------------------------------------------
+# Test 18: guard_matches_quote_state (True and False)
+# ---------------------------------------------------------------------------
+def test_guard_matches_quote_state_true_and_false():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+    # guard 0: lo = 500_000
+
+    tx_quote = "0x" + "55" * 32
+
+    # Case 1: Prior state in quote window exactly matches lo (500_000) -> true
+    logs_true = [_make_sync_log(DUMMY_POOL_V2, 500_000, 500_000, 95, 0, tx_quote)]
+    client_true = FakeRpcClient(txs={}, logs=logs_true)
+    attr_true = attribute_intervening_events(
+        client=client_true,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=105,
+        tx_index=2,
+    )
+    assert attr_true["guard_matches_quote_state"] == "true"
+
+    # Case 2: Prior state differs from guard (490_000 != 500_000) -> false
+    logs_false = [_make_sync_log(DUMMY_POOL_V2, 490_000, 500_000, 95, 0, tx_quote)]
+    client_false = FakeRpcClient(txs={}, logs=logs_false)
+    attr_false = attribute_intervening_events(
+        client=client_false,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=105,
+        tx_index=2,
+    )
+    assert attr_false["guard_matches_quote_state"] == "false"
+
+
+# ---------------------------------------------------------------------------
+# Test 19: observed_matches_last_event Check
+# ---------------------------------------------------------------------------
+def test_observed_matches_last_event():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_ev1 = "0x" + "66" * 32
+    tx_ev2 = "0x" + "77" * 32
+
+    # Event 1 (block 102): r0 = 500_010
+    # Event 2 (block 104): r0 = 500_020 (latest prior to our tx)
+    logs = [
+        _make_sync_log(DUMMY_POOL_V2, 500_010, 500_000, 102, 1, tx_ev1),
+        _make_sync_log(DUMMY_POOL_V2, 500_020, 500_000, 104, 1, tx_ev2),
+    ]
+    tx_map = {
+        tx_ev1: {"from": "0x1111111111111111111111111111111111111111", "to": DUMMY_POOL_V2.lower()},
+        tx_ev2: {"from": "0x2222222222222222222222222222222222222222", "to": DUMMY_POOL_V2.lower()},
+    }
+
+    # Case A: observed == 500_020 -> matches last event -> "true"
+    client_match = FakeRpcClient(txs=tx_map, logs=logs)
+    attr_match = attribute_intervening_events(
+        client=client_match,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_020,
+        quote_block=100,
+        mined_block=105,
+        tx_index=2,
+    )
+    assert attr_match["observed_matches_last_event"] == "true"
+
+    # Case B: observed == 500_010 (stale, matches ev1 not ev2) -> "false"
+    client_mismatch = FakeRpcClient(txs=tx_map, logs=logs)
+    attr_mismatch = attribute_intervening_events(
+        client=client_mismatch,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_010,
+        quote_block=100,
+        mined_block=105,
+        tx_index=2,
+    )
+    assert attr_mismatch["observed_matches_last_event"] == "false"
+
+
+# ---------------------------------------------------------------------------
+# Test 20: Range Truncation (>50 Blocks)
+# ---------------------------------------------------------------------------
+def test_range_truncated():
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    recorded_filters: List[Dict[str, Any]] = []
+
+    def logs_handler(filt: Dict[str, Any]) -> List[Dict[str, Any]]:
+        recorded_filters.append(filt)
+        return []
+
+    client = FakeRpcClient(logs_handler=logs_handler)
+
+    # quote_block = 100, mined_block = 160 (span = 60 > 50)
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=160,
+        tx_index=1,
+    )
+
+    assert attr["range_truncated"] is True
+    assert attr["range_status"] == "RANGE_TRUNCATED"
+
+    # Intervening log query is the second call (first was quote state query)
+    assert len(recorded_filters) == 2
+    intervening_filt = recorded_filters[1]
+    # Truncated from_block = 160 - 49 = 111 (0x6f)
+    assert intervening_filt["fromBlock"] == hex(111)
+    assert intervening_filt["toBlock"] == hex(160)
+
+
+# ---------------------------------------------------------------------------
+# Test 21: Endpoint Mutual Exclusivity and HTTPS Validation
+# ---------------------------------------------------------------------------
+def test_endpoint_mutual_exclusivity_and_https(tmp_path: Path):
+    from tools.live.analyze_v2_skips import main
+
+    run_dir = tmp_path / "run_ep"
+    run_dir.mkdir()
+    state_dir = tmp_path / "state_ep"
+    state_dir.mkdir()
+    out_dir = tmp_path / "out_ep"
+    secrets_file = tmp_path / ".env.test"
+    secrets_file.write_text("RH_SHADOW_RPC_HTTP_URL=https://rpc.example.internal\n", encoding="utf-8")
+
+    # 1. Both provided -> error
+    with pytest.raises(SystemExit) as exc1:
+        main([
+            "--run-dirs", str(run_dir),
+            "--state-dir", str(state_dir),
+            "--secrets-file", str(secrets_file),
+            "--rpc-url", "https://rpc.example.internal",
+            "--out", str(out_dir),
+        ])
+    assert exc1.value.code != 0
+
+    # 2. Neither provided -> error
+    with pytest.raises(SystemExit) as exc2:
+        main([
+            "--run-dirs", str(run_dir),
+            "--state-dir", str(state_dir),
+            "--out", str(out_dir),
+        ])
+    assert exc2.value.code != 0
+
+    # 3. HTTP instead of HTTPS -> error
+    with pytest.raises(SystemExit) as exc3:
+        main([
+            "--run-dirs", str(run_dir),
+            "--state-dir", str(state_dir),
+            "--rpc-url", "http://insecure-rpc.example.internal",
+            "--out", str(out_dir),
+        ])
+    assert exc3.value.code != 0
+
+    # 4. In analyze_skips directly
+    with pytest.raises(ValueError, match="Must specify either --rpc-url or --secrets-file"):
+        analyze_skips(
+            run_dirs=[run_dir],
+            state_dir=state_dir,
+            secrets_file=secrets_file,
+            rpc_url="https://valid.example.com",
+            out_dir=out_dir,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Test 22: RPC URL Redaction
+# ---------------------------------------------------------------------------
+def test_rpc_url_redaction(tmp_path: Path):
+    run_dir = tmp_path / "run_redact"
+    run_dir.mkdir()
+    state_dir = tmp_path / "state_redact"
+    state_dir.mkdir()
+    out_dir = tmp_path / "out_redact"
+
+    sensitive_rpc_url = "https://sensitiveuser:supersecretpass12345@rpc.example.com/node"
+
+    fake_client = FakeRpcClient(endpoint_url=sensitive_rpc_url)
+
+    skips, summary = analyze_skips(
+        run_dirs=[run_dir],
+        state_dir=state_dir,
+        secrets_file=None,
+        rpc_url=sensitive_rpc_url,
+        out_dir=out_dir,
+        rpc_client_override=fake_client,
+    )
+
+    skips_file = out_dir / "skips.jsonl"
+    summary_file = out_dir / "summary.md"
+
+    summary_text = summary_file.read_text(encoding="utf-8")
+    assert "supersecretpass12345" not in summary_text
+    assert sensitive_rpc_url not in summary_text
+    if skips_file.is_file() and skips_file.stat().st_size > 0:
+        skips_text = skips_file.read_text(encoding="utf-8")
+        assert "supersecretpass12345" not in skips_text
+        assert sensitive_rpc_url not in skips_text
+
+
+# ---------------------------------------------------------------------------
+# Test 23: --skip-unguarded-eth-call Flag
+# ---------------------------------------------------------------------------
+def test_skip_unguarded_eth_call_flag(tmp_path: Path):
+    run_dir = tmp_path / "run_skip_sim"
+    run_dir.mkdir()
+    state_dir = tmp_path / "state_skip_sim"
+    state_dir.mkdir()
+    out_dir = tmp_path / "out_skip_sim"
+
+    tx_h = "0x" + "88" * 32
+    (run_dir / "runner_orders.jsonl").write_text(
+        json.dumps({"order_id": "ord-skip-sim", "outcome": "sent", "tx_hash": tx_h}) + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "simulate.jsonl").write_text(
+        json.dumps({"order_id": "ord-skip-sim", "quote_block": 100}) + "\n",
+        encoding="utf-8",
+    )
+
+    calldata, _, _ = _build_test_guarded_calldata()
+    tx_map = {tx_h: {"hash": tx_h, "from": DUMMY_SIGNER, "to": DUMMY_EXECUTOR, "input": calldata}}
+    receipts_map = {
+        tx_h: {
+            "blockNumber": hex(105),
+            "transactionIndex": "0x1",
+            "logs": [_build_arb_skipped_log(0, 500_010)],
+        }
+    }
+
+    fake_client = FakeRpcClient(txs=tx_map, receipts=receipts_map, calls={})
+
+    skips, summary = analyze_skips(
+        run_dirs=[run_dir],
+        state_dir=state_dir,
+        secrets_file=None,
+        rpc_url="https://fake.rpc.internal",
+        out_dir=out_dir,
+        skip_unguarded_eth_call=True,
+        rpc_client_override=fake_client,
+    )
+
+    assert len(skips) == 1
+    assert skips[0]["unguarded_sim_class"] == "SKIPPED"
+    assert "skipped via --skip-unguarded-eth-call" in skips[0]["unguarded_sim_reason"]
+
+    # Verify no eth_call was executed
+    eth_calls = [c for c in fake_client.recorded_calls if c[0] == "eth_call"]
+    assert len(eth_calls) == 0
+
+
+# ---------------------------------------------------------------------------
+# Test 24: Comprehensive Summary Report Format
+# ---------------------------------------------------------------------------
+def test_summary_content_comprehensive(tmp_path: Path):
+    redactor = SecretRedactor()
+
+    # Create dummy records covering different attributions and delays
+    records = [
+        {
+            "order_id": "ord-1",
+            "abs_rel_diff": 0.00005,
+            "rel_diff_bucket": "<0.01%",
+            "block_delay": 1,
+            "unguarded_sim_class": OK_PROFIT,
+            "attribution": ATTR_EATEN_BY_COMPETITOR,
+            "guard_matches_quote_state": "true",
+        },
+        {
+            "order_id": "ord-2",
+            "abs_rel_diff": 0.005,
+            "rel_diff_bucket": "0.1-1%",
+            "block_delay": 2,
+            "unguarded_sim_class": REVERT_MIN_PROFIT,
+            "attribution": ATTR_UNRELATED_SWAPS_ONLY,
+            "guard_matches_quote_state": "false",
+        },
+    ]
+
+    rpc_method_counts = {
+        "eth_getTransactionByHash": 10,
+        "eth_getTransactionReceipt": 2,
+        "eth_getLogs": 4,
+        "eth_call": 2,
+    }
+
+    summary = generate_summary_md(records, redactor, rpc_calls_by_method=rpc_method_counts)
+
+    # 1. Status and counts
+    assert "DEGENERATE (n = 2 < 20)" in summary
+    assert "- **总空操作交易数**: 2" in summary
+
+    # 2. Attribution table
+    assert "## 4. 中间事件归因分布 (Attribution)" in summary
+    assert "| EATEN_BY_COMPETITOR | 1 | 50.0% |" in summary
+    assert "| UNRELATED_SWAPS_ONLY | 1 | 50.0% |" in summary
+    assert "| EATEN_BY_OTHER_ARB | 0 | 0.0% |" in summary
+
+    # 3. Attribution x Delay table
+    assert "## 5. 归因 × 落块距离交叉表" in summary
+    assert "| EATEN_BY_COMPETITOR | 1 | 1 | 0 | 0 | 0 | 0 |" in summary
+
+    # 4. guard_matches_quote_state table
+    assert "## 6. 报价时链上状态与守卫匹配分布 (guard_matches_quote_state)" in summary
+    assert "| true | 1 | 50.0% |" in summary
+    assert "| false | 1 | 50.0% |" in summary
+
+    # 5. RPC method counts
+    assert "## 7. RPC 调用统计 (按方法)" in summary
+    assert "| `eth_getTransactionByHash` | 10 |" in summary
+    assert "| `eth_getLogs` | 4 |" in summary
+    assert "| **总计** | **18** |" in summary
+
+    # 6. Dynamic conclusion sentence (handling 0s and non-0s)
+    assert "1 笔被对手吃掉" in summary
+    assert "0 笔被其他套利吃掉" in summary
+    assert "1 笔仅被无关 swap 改动" in summary
+    assert "0 笔无中间事件" in summary
+
+
+# ---------------------------------------------------------------------------
+# Test 25: V4 Pool Intermediate Event Attribution
+# ---------------------------------------------------------------------------
+def test_attribute_v4_pool_intermediate_event():
+    from tools.live.arbplan import POOL_MANAGER, LegSpec, encode_execute_arb_guarded
+    from Crypto.Hash import keccak
+    import eth_abi
+
+    leg_a = LegSpec(kind="v2", pool=DUMMY_POOL_V2, fee_bps=30).encode()
+    leg_b = LegSpec(
+        kind="v4",
+        token0=DUMMY_TOKEN_QUOTE,
+        token1=DUMMY_TOKEN_BASE,
+        fee=3000,
+        tick_spacing=60,
+    ).encode()
+
+    plan = ArbPlan(
+        leg_a=leg_a,
+        leg_b=leg_b,
+        token_quote=DUMMY_TOKEN_QUOTE,
+        token_base=DUMMY_TOKEN_BASE,
+        direction=0,
+        amount_in=1_000_000,
+        min_profit=50_000,
+        deadline=1_900_000_000,
+        max_block_number=80_000_000,
+    )
+
+    key_tuple = (DUMMY_TOKEN_QUOTE, DUMMY_TOKEN_BASE, 3000, 60, "0x0000000000000000000000000000000000000000")
+    key_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key_tuple)
+    k = keccak.new(digest_bits=256)
+    k.update(key_bytes)
+    v4_pool_id = "0x" + k.hexdigest().lower()
+
+    guard_v4 = PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=2**96, hi=2**96)
+    calldata = encode_execute_arb_guarded(plan, [guard_v4])
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    tx_v4 = "0x" + "99" * 32
+    # V4 Swap event on POOL_MANAGER with topics[1] = v4_pool_id
+    sqrt_p = 2**96 + 100
+    v4_data = (
+        (0).to_bytes(32, "big").hex()  # amount0
+        + (0).to_bytes(32, "big").hex()  # amount1
+        + sqrt_p.to_bytes(32, "big").hex()  # sqrtPriceX96
+        + (1000).to_bytes(32, "big").hex()  # liquidity
+        + (0).to_bytes(32, "big").hex()  # tick
+        + (3000).to_bytes(32, "big").hex()  # fee
+    )
+    v4_log = {
+        "address": POOL_MANAGER.lower(),
+        "topics": [V4_SWAP_TOPIC, v4_pool_id, "0x" + "00"*12 + DUMMY_SIGNER[2:].lower()],
+        "data": "0x" + v4_data,
+        "blockNumber": hex(105),
+        "transactionIndex": hex(1),
+        "transactionHash": tx_v4,
+        "logIndex": hex(0),
+    }
+
+    tx_map = {
+        tx_v4: {"from": DEFAULT_COMPETITOR.lower(), "to": POOL_MANAGER.lower()},
+    }
+
+    client = FakeRpcClient(txs=tx_map, logs=[v4_log])
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=sqrt_p,
+        quote_block=100,
+        mined_block=110,
+        tx_index=2,
+    )
+
+    assert attr["attribution"] == ATTR_EATEN_BY_COMPETITOR
+    assert attr["failed_guard_pool"] == f"{POOL_MANAGER.lower()}:{v4_pool_id}"
+    assert attr["observed_matches_last_event"] == "true"
+    assert len(attr["intervening_events"]) == 1
+    assert attr["intervening_events"][0]["event_name"] == "Swap"
+
 
 
