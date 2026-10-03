@@ -1138,6 +1138,7 @@ def test_degenerate_n_less_than_20_not_ranked_and_excluded_from_summation(tmp_pa
     assert "`DEGENERATE`" in rep
     section4 = rep.split("## 4.")[1]
     assert degen["segment_name"] in section4 and "不下结论" in section4      # listed only as "no conclusion"
+    assert "n=0，只说明窗口内未出现" in section4                              # empty observable segments are not "thin samples"
 
 
 # ===========================================================================

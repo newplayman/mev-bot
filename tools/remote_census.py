@@ -2461,8 +2461,13 @@ class RemoteCensusScanner:
                 lines.append(f"{k}. 对手关闭占比 >= 50% 的有效分段：" + "、".join(
                     f"`{s['segment_name']}`（{s['closer_distribution']['competitor']}/{s['closed_count']}）" for s in high_comp) + "。")
                 k += 1
-        if degen_segs:
-            lines.append(f"{k}. 样本不足（n<20, DEGENERATE）的分段不下结论：" + "、".join(f"`{s['segment_name']}`(n={s['episode_count']})" for s in sorted_degen) + "。")
+        thin = [s for s in sorted_degen if s["episode_count"] > 0]
+        empty = [s for s in sorted_degen if s["episode_count"] == 0]
+        if thin:
+            lines.append(f"{k}. 样本不足（1 <= n < 20, DEGENERATE）的分段不下结论：" + "、".join(f"`{s['segment_name']}`(n={s['episode_count']})" for s in thin) + "。")
+            k += 1
+        if empty:
+            lines.append(f"{k}. 本窗口内未出现 episode 的可观测分段（n=0，只说明窗口内未出现，不外推）：" + "、".join(f"`{s['segment_name']}`" for s in empty) + "。")
             k += 1
         if unobservable:
             lines.append(f"{k}. 不可观测分段（见第 0 节）的结论空缺，不得解读为无机会：" + "、".join(f"`{s['segment_name']}`" for s in unobservable) + "。")
@@ -2476,6 +2481,7 @@ class RemoteCensusScanner:
             "## 5. 方法局限（披露）",
             "- 利润为零 RPC 近似：V2/V2 为含费闭式解；V3/V4/混合为不跨 tick 的恒定流动性模型（受 ±1% 深度限制）；TRIANGLE 仅为宽松上界；均不是报价。",
             "- 价格只来自池事件的块末状态；V2 无 Sync、动态费 V4 的 hurdle 见第 0 节；registry 的 V3 fork/Algebra/V4 hook 费率可能与实际不符（见各段 hurdle 不可信计数）。",
+            "- 覆盖只按块区间计：假定每个 getLogs 请求都带完整的地址/topic 过滤；若不同 run 用不同过滤集，区间并集不等于全部事件被覆盖（params_summary 不记录过滤集）。",
             "- 一个 getLogs 响应若被节点静默截断（无报错）无法识别；乱序迟到超过 reorder 窗口的 log 会计数并触发中止判据。",
             "- STOCK 时段优先用 log 的 blockTimestamp、其次 block_time_anchors，最后才是 received_utc（后者在回补采集时不是出块时间）。",
             "",
