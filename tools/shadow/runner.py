@@ -265,7 +265,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-state-refresh-interval-seconds", type=float, default=300.0,
                     help="R16-LOCALQUOTE: periodic full re-init interval per pool, used when "
                          "incremental Mint/Burn/ModifyLiquidity updates are unavailable/stale.")
-    p.add_argument("--local-state-half-width-words", type=int, default=8,
+    p.add_argument("--local-state-half-width-words", type=int, default=8, action=_Explicit,
                     help="R16-LOCALQUOTE: tickBitmap words scanned each side of the current tick "
                          "when bootstrapping/refreshing a pool's local tick window.")
     p.add_argument("--local-prescreen", choices=["off", "audit", "on"], default="off",
@@ -686,6 +686,10 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         if not getattr(args, "prescreen_max_window_age_s_explicit", False):
             prescreen_max_window_age_s = 1800.0
 
+    local_state_half_width_words = args.local_state_half_width_words
+    if (args.quote_mode == "local2" and args.local_half_width_words is None
+            and not getattr(args, "local_state_half_width_words_explicit", False)):
+        local_state_half_width_words = 16
     local_bootstrap_request_cap = args.local_bootstrap_request_cap
     if args.quote_mode == "local2":
         if not getattr(args, "local_bootstrap_request_cap_explicit", False):
@@ -707,7 +711,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         quote_mode=args.quote_mode,
         quote_block_ref_mode=args.quote_block_ref_mode,
         local_state_refresh_interval_seconds=args.local_state_refresh_interval_seconds,
-        local_state_half_width_words=args.local_state_half_width_words,
+        local_state_half_width_words=local_state_half_width_words,
         v2_fee_table=v2_fee_table, tax_probe_cache=tax_probe_cache,
         # R20-LPAUDIT / R20-LPON: local prescreen config
         local_prescreen=args.local_prescreen,

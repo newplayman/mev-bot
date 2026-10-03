@@ -383,6 +383,7 @@ class LocalTickWindow:
     # stays in force. When not None, local quoting of this V3 pool uses it instead of the registry fee.
     onchain_fee_pips: Optional[int] = None
     onchain_fee_attempted: bool = False
+    revision: int = 0  # bumped by every applied Mint/Burn/ModifyLiquidity (per-window dedup fingerprint)
 
 
 class LocalStateStore:
@@ -1138,6 +1139,7 @@ class LocalStateStore:
                 return False
             win.ticks[tick_lower] = win.ticks.get(tick_lower, 0) + delta
             win.ticks[tick_upper] = win.ticks.get(tick_upper, 0) - delta
+            win.revision += 1
             self.mint_burn_applied += 1
             return True
 
@@ -1181,6 +1183,7 @@ class LocalStateStore:
         elif not event_after_state:
             self.mint_burn_liquidity_already_in_state += 1
 
+        win.revision += 1
         self.mint_burn_applied += 1
         return True
 
