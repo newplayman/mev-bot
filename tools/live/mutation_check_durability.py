@@ -112,6 +112,48 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "        if self.mode == MODE_STRICT:\n            if Path(path).name != 'runner_orders.jsonl':\n                os.fsync(fd)",
         "M18 strict: the journal (runner_orders.jsonl) is never fsynced in strict mode",
     ),
+    (
+        "F05",
+        DUR,
+        "        if self._flush_owner == threading.get_ident():\n            return 0\n",
+        "",
+        "N3: the same-thread re-entrancy guard removed (nested flush self-deadlocks)",
+    ),
+    (
+        "F06",
+        DUR,
+        "                        self._pending_rotated.add(resolved)\n",
+        "                        pass\n",
+        "N4: a rotation between two deferred appends is not remembered",
+    ),
+    (
+        "F11",
+        DUR,
+        "                            failed_paths.add(p)\n                            if self.on_error is not None:\n                                try:\n                                    self.on_error(\"durability_flush_error\", OSError(f\"inode mismatch for {p}\"))\n                                except Exception:\n                                    pass\n                            continue\n                        if expected_ino",
+        "                            if self.on_error is not None:\n                                try:\n                                    self.on_error(\"durability_flush_error\", OSError(f\"inode mismatch for {p}\"))\n                                except Exception:\n                                    pass\n                            continue\n                        if expected_ino",
+        "N4: a path that failed the rotation check is forgotten instead of staying pending",
+    ),
+    (
+        "F12",
+        DUR,
+        "                            self._pending_inodes.pop(p, None)\n",
+        "                            pass\n",
+        "N4: the inode record is not dropped after a successful sync (a later benign rotation is flagged)",
+    ),
+    (
+        "F13",
+        DUR,
+        "                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1\n                                self._pending_rotated.discard(p)\n",
+        "                                self.flush_errors_by_category[cat] = self.flush_errors_by_category.get(cat, 0) + 1\n",
+        "N4: the rotation mark is not cleared after it was reported (error repeats on every flush)",
+    ),
+    (
+        "F14",
+        DUR,
+        "            try:\n                yield\n            finally:\n                self._flush_owner = None\n",
+        "            yield\n            self._flush_owner = None\n",
+        "N3: owner not reset when flush raises",
+    ),
 ]
 
 EXTRA = {

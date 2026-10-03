@@ -76,3 +76,9 @@
     2. **本单结束收尾（`finally` 块）**：在 `process_order` 的 `finally` 块中补做冲刷，确保异常传播时已写入的辅助日志落盘。
     3. **进程退出收尾**：在 `runner.finish()` 结束处、以及 `Engine.on_shutdown_begin()` 退出路径末尾，统一进行最终 flush。
   - **发送前效果**：发送前关键路径上辅助文件的 3 次 fsync（2 次 audit + 1 次 simulate）全部消除，仅保留 6 次状态文件 fsync，显著减少发单前的磁盘 I/O 抖动。
+  - **Flush 错误传播语义与失败关闭（Fail-Closed）**：
+    - 任何辅助日志 flush 错误（I/O 错误、文件缺失、inode 轮转冲突）均会标记 `_durability_error`，并通过 `_apply_durability_error()` 无条件置退出码为 `EXIT_FAULT` (4)。
+    - 若停机已在进行中（如 kill file / SIGTERM / 预算耗尽 / max_orders），退出码同样无条件置为 4，并保留首个停机原因（N9）。
+    - 进程或空闲期已记录 durability 错误时，`process_order` 入口立即拦截并停机返回，绝不再评估、预留或发送任何新单（N10）。
+    - 进程收尾（`runner.finish()`）与引擎退出（`Engine.on_shutdown_begin()`）末尾 flush 产生错误时同样触发 apply，且独立 runner `main()` 统一取 `runner.exit_code`，保证退出码绝不被 exit 0 掩盖（N11）。
+    - 审查通过前不在实盘启用。

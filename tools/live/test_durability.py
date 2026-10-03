@@ -17,6 +17,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import threading
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -708,31 +709,41 @@ def test_ledger_discipline_fsync_before_memory(tmp_path, monkeypatch):
 
 
 def test_aux_fsync_error_settles_in_flight_and_halts_with_fault(ee, monkeypatch):
-    """N1 + N2 + N13 + N14: When aux log fsync fails during post-send flush, the already-sent order
+    """N1 + N2 + N12 + N13 + N14 + N15: When aux log fsync fails during post-send flush, the already-sent order
     awaits receipt and settles fully (ledger settled, Governor settled, nonce validated),
-    then halts with EXIT_FAULT, carrying flush_errors in summary and refusing new orders."""
+    then halts with EXIT_FAULT, carrying flush_errors in summary and refusing new orders.
+    N12: verifies order 2 is not evaluated, not reserved, and not sent when max_orders >= 2.
+    N15: path-based EIO injection without depending on open() hook fd tracking."""
     import errno
-    eng = ee.live("canary", durability_mode="deferred_aux")
-    eng._pipeline = FakePipe(L2_HEAD)
-    r = eng.runner
 
     real_fsync = os.fsync
-    real_open = os.open
-    fd_to_path = {}
 
-    def my_open(path, *args, **kwargs):
-        fd = real_open(path, *args, **kwargs)
-        fd_to_path[fd] = str(path)
-        return fd
+    def _fd_path(fd: int) -> str:
+        try:
+            return os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:
+            pass
+        try:
+            import fcntl
+            buf = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024)
+            return buf.split(b"\0", 1)[0].decode()
+        except Exception:
+            return ""
+
+    inject = {"on": False}
 
     def failing_aux_fsync(fd):
-        path = fd_to_path.get(fd, "")
-        if "governor_audit.jsonl" in path:
+        if inject["on"] and "governor_audit.jsonl" in _fd_path(fd):
             raise OSError(errno.EIO, "disk I/O error on aux log")
         return real_fsync(fd)
 
-    monkeypatch.setattr(os, "open", my_open)
     monkeypatch.setattr(os, "fsync", failing_aux_fsync)
+
+    eng = ee.live("window", max_orders=2, durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+
+    inject["on"] = True
     run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
 
     assert r.m.sent == 1
@@ -748,10 +759,67 @@ def test_aux_fsync_error_settles_in_flight_and_halts_with_fault(ee, monkeypatch)
     summ = r.summary()
     assert summ.get("durability", {}).get("flush_errors") == r.durability.flush_errors >= 1
 
-    # Order 2 is refused
+    # N12: Order 2 must not be evaluated, reserved, or sent
+    prev_processed = r.m.orders_processed
     prev_sent = r.m.sent
+    prev_sends = len(ee.send.payloads)
     run_one(eng, mk_order(2, at=r.clock.utc_epoch()))
-    assert r.m.sent == prev_sent
+    assert r.m.orders_processed == prev_processed == 1, "Order 2 was evaluated / processed"
+    assert len(r.governor.state.pending_orders) == 0, "Order 2 was reserved in governor"
+    assert r.m.sent == prev_sent == 1 and len(ee.send.payloads) == prev_sends, "Order 2 was sent"
+
+
+def test_aux_fsync_error_post_receipt_apply_takes_precedence_over_max_orders_reached(tmp_path, monkeypatch):
+    """F01: When post-send flush fails and max_orders is reached on the same order,
+    _apply_durability_error in _submit must run and take precedence over max_orders_reached."""
+    import errno
+    ee = EE(tmp_path / "ee_f01", monkeypatch)
+    real_fsync = os.fsync
+
+    def _fd_path(fd: int) -> str:
+        try:
+            return os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:
+            pass
+        try:
+            import fcntl
+            buf = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024)
+            return buf.split(b"\0", 1)[0].decode()
+        except Exception:
+            return ""
+
+    inject = {"on": False}
+
+    def failing_aux_fsync(fd):
+        if inject["on"] and "governor_audit.jsonl" in _fd_path(fd):
+            raise OSError(errno.EIO, "disk I/O error on aux log")
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", failing_aux_fsync)
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+    inject["on"] = True
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+    assert r.m.sent == 1
+    assert r.stopped is True
+    assert r.stop_reason == "durability_flush_error", f"F01: stop_reason was masked by max_orders: {r.stop_reason}"
+    assert r.exit_code == lr.EXIT_FAULT
+    ee.shutdown_all()
+
+
+def test_apply_durability_error_faults_when_error_is_set(tmp_path, monkeypatch):
+    """F03: _apply_durability_error must fault with EXIT_FAULT even when not previously stopped."""
+    ee = EE(tmp_path / "ee_f03", monkeypatch)
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    r = eng.runner
+    r._durability_error = True
+    assert not r.stopped
+    r._apply_durability_error()
+    assert r.stopped is True
+    assert r.stop_reason == "durability_flush_error"
+    assert r.exit_code == lr.EXIT_FAULT
+    ee.shutdown_all()
 
 
 def test_rotated_and_recreated_file_is_detected_by_the_inode_check(tmp_path):
@@ -915,3 +983,171 @@ def test_aux_whitelist_constant_is_source_of_truth():
         "runner_orders.jsonl",
         "runner_events.jsonl",
     })
+
+
+def test_nested_flush_on_the_same_thread_returns_at_once_and_does_not_deadlock(tmp_path, monkeypatch):
+    """N3 (F05): nested flush on same thread returns 0 immediately without deadlocking."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    f.write_bytes(b"x\n")
+    fd = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd, f)
+    res: Dict[str, Any] = {}
+
+    def fs(_fd):
+        res["nested"] = c.flush()
+
+    monkeypatch.setattr(os, "fsync", fs)
+    t = threading.Thread(target=lambda: res.__setitem__("outer", c.flush()), daemon=True)
+    t.start()
+    t.join(2.0)
+    os.close(fd)
+    assert not t.is_alive(), "nested flush() self-deadlocked"
+    assert res == {"nested": 0, "outer": 1}, res
+
+
+def test_barrier_still_blocks_a_second_thread_and_a_failure_inside_flush_releases_everything(tmp_path, monkeypatch):
+    """N3 (F14): barrier blocks concurrent flush thread, and exception releases lock/owner."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    f.write_bytes(b"x\n")
+    fd = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd, f)
+    gate, entered = threading.Event(), threading.Event()
+    real = os.fsync
+
+    def slow(x):
+        entered.set()
+        gate.wait(3.0)
+        return real(x)
+
+    monkeypatch.setattr(os, "fsync", slow)
+    ta = threading.Thread(target=c.flush, daemon=True)
+    ta.start()
+    assert entered.wait(2.0)
+    tb = threading.Thread(target=c.flush, daemon=True)
+    tb.start()
+    tb.join(0.3)
+    blocked = tb.is_alive()
+    gate.set()
+    ta.join(3)
+    tb.join(3)
+    assert blocked, "second thread's flush() returned while the first was still fsyncing (barrier lost)"
+    assert not ta.is_alive() and not tb.is_alive()
+
+    # an exception that is NOT an OSError escapes flush(): the barrier must not stay locked / owned
+    c.defer_or_fsync(fd, f)
+
+    def boom(_x):
+        raise RuntimeError("not an OSError")
+
+    monkeypatch.setattr(os, "fsync", boom)
+    with pytest.raises(RuntimeError):
+        c.flush()
+    monkeypatch.setattr(os, "fsync", real)
+    assert c._flush_owner is None
+    tc = threading.Thread(target=c.flush, daemon=True)
+    tc.start()
+    tc.join(2.0)
+    os.close(fd)
+    assert not tc.is_alive(), "flush barrier left locked after an exception"
+
+
+def test_mid_batch_rotation_is_counted_once_calls_on_error_once_and_the_retry_syncs_the_new_inode_without_a_second_error(tmp_path, monkeypatch):
+    """N4 (F06, F11, F13, F18): mid-batch rotation flagged once, stays pending, and retries clean."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    errs: List[str] = []
+    c.on_error = lambda reason, exc=None: errs.append(reason)
+    f = tmp_path / "runner_orders.jsonl"
+    f.write_bytes(b"x\n")
+    fd1 = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd1, f)
+    os.rename(f, tmp_path / "runner_orders.jsonl.1")
+    f.write_bytes(b"y\n")
+    fd2 = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd2, f)
+    synced: List[int] = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda x: (synced.append(os.fstat(x).st_ino), real(x))[1])
+    n1 = c.flush()
+    assert c.stats().get("flush_errors") == 1 and errs == ["durability_flush_error"], (c.stats(), errs)
+    assert c.pending_count == 1, "the path must stay pending after a rotation error"
+    n2 = c.flush()
+    os.close(fd1)
+    os.close(fd2)
+    assert c.stats().get("flush_errors") == 1 and errs == ["durability_flush_error"], "the retry must not raise the error a second time"
+    assert n2 == 1 and synced and synced[-1] == os.stat(f).st_ino and c.pending_count == 0, (n1, n2, synced)
+
+
+def test_rotation_between_two_batches_is_not_an_error(tmp_path):
+    """N4 (F12): benign rotation between two distinct batches is not an error."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    f.write_bytes(b"x\n")
+    fd1 = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd1, f)
+    assert c.flush() == 1
+    os.rename(f, tmp_path / "runner_orders.jsonl.1")
+    f.write_bytes(b"y\n")
+    fd2 = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+    c.defer_or_fsync(fd2, f)
+    assert c.flush() == 1
+    os.close(fd1)
+    os.close(fd2)
+    assert c.stats().get("flush_errors", 0) == 0
+
+
+def test_two_rotations_in_one_batch_are_detected(tmp_path):
+    """N4: two consecutive rotations within the same batch are detected."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    fds = []
+    for i in range(3):
+        f.write_bytes(b"x\n")
+        fds.append(os.open(str(f), os.O_WRONLY | os.O_APPEND))
+        c.defer_or_fsync(fds[-1], f)
+        if i < 2:
+            os.rename(f, tmp_path / f"runner_orders.jsonl.{i}")
+    c.flush()
+    for x in fds:
+        os.close(x)
+    assert c.stats().get("flush_errors", 0) >= 1
+
+
+def test_same_inode_many_deferred_appends_in_one_batch_is_not_a_rotation(tmp_path):
+    """N4: multiple appends to the same file in one batch without rotation."""
+    c = d_mod.DurabilityCoordinator("deferred_aux")
+    f = tmp_path / "runner_orders.jsonl"
+    f.write_bytes(b"")
+    for _ in range(5):
+        fd = os.open(str(f), os.O_WRONLY | os.O_APPEND)
+        os.write(fd, b"x\n")
+        c.defer_or_fsync(fd, f)
+        os.close(fd)
+    assert c.flush() == 1 and c.stats().get("flush_errors", 0) == 0
+
+
+def test_governor_audit_non_whitelisted_name_is_fsynced_immediately_and_whitelisted_is_deferred(tmp_path, monkeypatch):
+    """N5 (F08): governor audit log with non-whitelisted name fsyncs immediately, whitelisted name defers."""
+    from tools.live.governor import Governor, GovernorConfig
+    calls: List[int] = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda x: (calls.append(x), real(x))[1])
+    for name, deferred in (("custom_audit.jsonl", False), ("governor_audit.jsonl", True)):
+        gov = Governor(GovernorConfig(audit_log_path=tmp_path / name))
+        dur = d_mod.DurabilityCoordinator("deferred_aux")
+        gov.durability = dur
+        calls.clear()
+        gov._append_audit_log({"event": "probe"})
+        assert (dur.pending_count == 1 and not calls) if deferred else (dur.pending_count == 0 and len(calls) == 1), (name, dur.pending_count, calls)
+
+
+def test_durability_error_flag_starts_false_and_clean_run_does_not_fault(ee):
+    """N1 (F17): verifies _durability_error initial state is False and clean run does not fault."""
+    eng = ee.live("canary", durability_mode="deferred_aux")
+    eng._pipeline = FakePipe(L2_HEAD)
+    r = eng.runner
+    assert getattr(r, "_durability_error", None) is False
+    run_one(eng, mk_order(1, at=r.clock.utc_epoch()))
+    assert r.exit_code == 0
+    assert getattr(r, "_durability_error", None) is False

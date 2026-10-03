@@ -193,6 +193,8 @@ class Engine:
                 self.runner._event("summary_write_failed", error=f"{type(exc).__name__}: {exc}"[:200])
         if hasattr(self.runner, "durability"):
             self.runner.durability.flush()
+            if hasattr(self.runner, "_apply_durability_error"):
+                self.runner._apply_durability_error()
 
     def _shutdown_wait_s(self) -> float:
         return max(SHUTDOWN_WAIT_S, self.runner.cfg.receipt_timeout_s + SHUTDOWN_RECEIPT_MARGIN_S)

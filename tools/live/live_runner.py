@@ -1262,6 +1262,8 @@ class LiveRunner:
         self.request_stop(reason)
 
     def _apply_durability_error(self) -> None:
+        if getattr(self, "_durability_error", False) and self._stop:
+            self.exit_code = EXIT_FAULT
         if getattr(self, "_durability_error", False) and not self._stop:
             self._fault("durability_flush_error")
 
@@ -1536,6 +1538,9 @@ class LiveRunner:
     # ---- one order ----
     def process_order(self, order: Dict[str, Any], observed_mono: Optional[float] = None, backlog: int = 0) -> None:
         """One order, start to finish (the fast-path read counter wraps the whole thing; see _process_order_limited)."""
+        if getattr(self, "_durability_error", False):
+            self._apply_durability_error()
+            return
         self._fp_reads0 = self._fp_reads_end = None
         try:
             self._process_order_limited(order, observed_mono, backlog)
@@ -2425,6 +2430,7 @@ class LiveRunner:
                 self._balance_cache.close()
             except Exception:  # noqa: BLE001 -- never let it skip the summary / the submitter's state lock below
                 pass
+        self._apply_durability_error()
         if self.ledger is not None:
             for e in self.ledger.in_flight():
                 if not any(u.get("order_id") == e["order_id"] for u in self.unresolved):
@@ -2662,6 +2668,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     install_signal_handlers(runner)
     try:
         code = runner.run()
+        if code == EXIT_OK and runner.exit_code != EXIT_OK:
+            code = runner.exit_code
     except Exception as exc:  # noqa: BLE001 -- nothing escapes as a raw traceback: it could carry the fast URL
         print(runner._scrub(scrub_text(f"[live_runner] fatal {type(exc).__name__}: {exc}")), file=sys.stderr)
         return EXIT_FAULT
