@@ -636,6 +636,8 @@ class Metrics:
         self.nonce_check_retries = 0  # re-reads inside the retry window (a node behind / a failing read)
         # R20-SPEED-3 (user-approved 10/3)
         self.v2_gate_skipped = 0
+        self.v2_guard_check_failed = 0
+        self.v2_shadow_gate_error = 0
         self.v2_shadow_table: Counter = Counter()
         self.submitter_head_from_provider = 0
         self.submitter_head_rpc_fallback = 0
@@ -777,6 +779,7 @@ class GasPriceCache:
                 if len(self._refresh_attempts) >= self.max_per_hour:
                     self.refresh_capped += 1
                     return None
+                t_req = self.clock.monotonic()
                 self._refresh_attempts.append(now)
             try:
                 gp = ls._hex_int(self.reader.call("eth_gasPrice"))
@@ -787,7 +790,7 @@ class GasPriceCache:
                     self.refresh_failed += 1; self.last_error = type(exc).__name__
                 return None
             with self._lock:
-                self._gas_price, self._stamp = gp, self.clock.monotonic()
+                self._gas_price, self._stamp = gp, t_req
                 self.refresh_ok += 1
             return gp
 
@@ -831,7 +834,7 @@ class GasPriceCache:
 # ---------------------------------------------------------------------------
 # the runner
 # ---------------------------------------------------------------------------
-class PreChargeSkip(Exception):
+class PreChargeSkip(ls.PassThroughSkip):
     """Raised by _PreChargeGuard: the signed window no longer leaves the minimum margin right before the charge."""
 
     def __init__(self, detail: Dict[str, Any]) -> None:
@@ -1146,6 +1149,20 @@ class LiveRunner:
         self._note_head(self.chain.block_number())
         return self._max_head
 
+    def _read_block_number_with_retry(self) -> int:
+        last: Optional[ls.RpcError] = None
+        for attempt in range(ls.READ_RETRIES + 1):
+            try:
+                return self.chain.block_number()
+            except ls.RpcError as ex:
+                if getattr(ex, "kind", None) in ("refused", "malformed"):
+                    raise
+                last = ex
+                if attempt < ls.READ_RETRIES:
+                    self.clock.sleep(ls.READ_RETRY_SLEEP_S)
+        assert last is not None
+        raise last
+
     def _submitter_head(self) -> int:
         """R20-SPEED-3 (F2): Submitter head source method.
         Feed head preferred; anchors expired/implausible fall back to RPC.
@@ -1157,7 +1174,7 @@ class LiveRunner:
             h = self._max_head
         else:
             self.m.submitter_head_rpc_fallback += 1
-            self._note_head(self.chain.block_number())
+            self._note_head(self._read_block_number_with_retry())
             h = self._max_head
 
         guard = getattr(self, "_pre_charge", None)
@@ -1607,7 +1624,7 @@ class LiveRunner:
 
     def _calls_needed(self) -> int:
         if self.fast_path:
-            return CALLS_PER_ORDER_FAST[self.cfg.mode] + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
+            return CALLS_PER_ORDER_FAST[self.cfg.mode] + (4 if (self.cfg.mode == "refuse" and self.cfg.v2_guard_replaces_gate) else 0) + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
         n = CALLS_PER_ORDER[self.cfg.mode] + (1 if self.cfg.also_latest else 0)
         return n + (LIVE_RECEIPT_CALL_ALLOWANCE if self.cfg.mode == "live" else 0)
 
@@ -2178,6 +2195,111 @@ class LiveRunner:
         worst_usd = worst_wei / 1e18 * eth_usd
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, eth_usd)
 
+    def _validate_v2_guarded_calldata(self, pr: Any) -> Tuple[bool, str]:
+        from tools.live.arbplan_decode import decode_execute_arb_calldata, decode_execute_arb_guarded_calldata
+        from tools.live.arbplan import _extract_leg_target_info
+        from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+
+        calldata = getattr(pr, "calldata", None)
+        sim_calldata = getattr(pr, "sim_calldata", None)
+        if not calldata or not isinstance(calldata, str) or not calldata.startswith("0x"):
+            return False, "calldata missing or not 0x hex"
+        if not sim_calldata or not isinstance(sim_calldata, str) or not sim_calldata.startswith("0x"):
+            return False, "sim_calldata missing or not 0x hex"
+
+        if len(calldata) < 10 or calldata[:10].lower() != "0x38c73b70":
+            return False, "calldata selector is not executeArbGuarded"
+        if len(sim_calldata) < 10 or sim_calldata[:10].lower() != "0x5e24f239":
+            return False, "sim_calldata selector is not executeArb"
+
+        try:
+            d_guarded = decode_execute_arb_guarded_calldata(calldata)
+        except Exception as exc:
+            return False, f"decode executeArbGuarded failed: {exc}"
+
+        try:
+            d_sim = decode_execute_arb_calldata(sim_calldata)
+        except Exception as exc:
+            return False, f"decode executeArb failed: {exc}"
+
+        fields = ("legA", "legB", "tokenQuote", "tokenBase", "direction", "amountIn", "minProfit", "deadline", "maxBlockNumber")
+        for f in fields:
+            val_g = d_guarded.get(f)
+            val_s = d_sim.get(f)
+            if isinstance(val_g, str):
+                if val_g.lower() != str(val_s).lower():
+                    return False, f"plan field {f} mismatch: {val_g} != {val_s}"
+            else:
+                if val_g != val_s:
+                    return False, f"plan field {f} mismatch: {val_g} != {val_s}"
+
+        guards = d_guarded.get("guards") or []
+        if not (1 <= len(guards) <= 4):
+            return False, f"guards count must be between 1 and 4, got {len(guards)}"
+
+        for idx, g in enumerate(guards):
+            if g.get("lo") != g.get("hi"):
+                return False, f"guard {idx} lo != hi: {g.get('lo')} != {g.get('hi')}"
+
+        try:
+            leg_a_bytes = bytes.fromhex(d_guarded["legA"][2:])
+            leg_b_bytes = bytes.fromhex(d_guarded["legB"][2:])
+            info_a = _extract_leg_target_info(leg_a_bytes)
+            info_b = _extract_leg_target_info(leg_b_bytes)
+        except Exception as exc:
+            return False, f"extract leg target info failed: {exc}"
+
+        for name, info in (("legA", info_a), ("legB", info_b)):
+            if info[0] == "unknown":
+                return False, f"{name} venue kind is unknown"
+
+        required_guards: Set[Tuple] = set()
+        for name, info in (("legA", info_a), ("legB", info_b)):
+            kind, target, pool_id_bytes = info[0], info[1].lower(), info[2]
+            if kind == "v2":
+                required_guards.add((1, target, 0))
+                required_guards.add((1, target, 1))
+            elif kind == "v3":
+                required_guards.add((2, target, 0))
+            elif kind == "v4":
+                pool_id = "0x" + pool_id_bytes.hex().lower()
+                required_guards.add((3, V4_POOL_MANAGER_ADDRESS.lower(), 0, pool_id))
+            else:
+                return False, f"{name} unsupported venue kind: {kind}"
+
+        actual_guards: Set[Tuple] = set()
+        for idx, g in enumerate(guards):
+            k = g.get("kind")
+            tgt = str(g.get("target", "")).lower()
+            wh = g.get("which")
+            pid = str(g.get("poolId", "")).lower()
+            if k == 1:
+                if wh not in (0, 1):
+                    return False, f"guard {idx} invalid which for kind 1: {wh}"
+                actual_guards.add((1, tgt, wh))
+            elif k == 2:
+                if wh != 0:
+                    return False, f"guard {idx} invalid which for kind 2: {wh}"
+                actual_guards.add((2, tgt, 0))
+            elif k == 3:
+                if wh != 0:
+                    return False, f"guard {idx} invalid which for kind 3: {wh}"
+                if tgt != V4_POOL_MANAGER_ADDRESS.lower():
+                    return False, f"guard {idx} target must be pool manager for kind 3: {tgt}"
+                actual_guards.add((3, tgt, 0, pid))
+            else:
+                return False, f"guard {idx} invalid kind: {k}"
+
+        missing = required_guards - actual_guards
+        if missing:
+            return False, f"missing required guards: {missing}"
+
+        extra = actual_guards - required_guards
+        if extra:
+            return False, f"extra unexpected guards: {extra}"
+
+        return True, ""
+
     def _fast_tail_v2_guard(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, plan: Any, quote_block: Optional[int],
                             quote_usd: float, head: int, head_first: int, head_lag: Optional[int], wait_ms: float, gas_price: int, eth_usd: float,
                             gas_limit: int, max_fee: int, observed: float, bal: Optional[int], send_head: int) -> None:
@@ -2187,77 +2309,14 @@ class LiveRunner:
             self._journal(oid, "rejected_plan", code="v2_guard_calldata_missing", detail="sim_calldata missing or equals calldata", stage="fast_path")
             return
 
+        valid, fail_reason = self._validate_v2_guarded_calldata(pr)
+        if not valid:
+            m.v2_guard_check_failed += 1
+            m.rej_plan["v2_guard_check_failed"] += 1
+            self._journal(oid, "rejected_plan", code="v2_guard_check_failed", detail=fail_reason, stage="fast_path")
+            return
+
         m.v2_gate_skipped += 1
-        if cfg.mode == "live":
-            sim_record = {
-                "quote_block": quote_block,
-                "head_at_sim": send_head,
-                "head_first": head_first,
-                "head_lag_blocks": head_lag,
-                "wait_ms": round(wait_ms, 1),
-                "sim_block": None,
-                "sim_at_quote_block": None,
-                "sim_at_latest": None,
-                "ts": self.clock.utc_epoch(),
-                "order_id": oid,
-                "class": "GATE_SKIPPED_V2_GUARD",
-                "reason": "gate skipped (v2 guard replaces gate)",
-                "state_basis": "override" if self.override_mode else "deployed",
-                "gas_estimate": None,
-                "gas_estimate_error": None,
-                "realized_profit_raw": None,
-                "profit_floor_raw": pr.min_profit_raw,
-                "call_ms": None,
-                "estimate_ms": None,
-                "l2_head": send_head,
-                "gas_price_wei": gas_price,
-                "eth_usd": eth_usd,
-                "token_quote": pr.plan.token_quote,
-                "token_base": pr.plan.token_base,
-                "amount_in": pr.plan.amount_in,
-                "direction": pr.plan.direction,
-                "pool_cheap": order.get("pool_cheap"),
-                "pool_expensive": order.get("pool_expensive"),
-                "rpc_calls_used": self.budget.calls,
-            }
-            if getattr(self.cfg, "executor_version", "v1") == "v2":
-                def _k8(cd: str) -> str:
-                    if not cd:
-                        return ""
-                    b = bytes.fromhex(cd[2:] if cd.startswith("0x") else cd)
-                    from eth_utils import keccak
-                    return bytes(keccak(b)).hex()[:8]
-
-                k_guarded = _k8(pr.calldata)
-                k_sim = _k8(pr.sim_calldata)
-                sim_record["guarded_calldata_keccak8"] = k_guarded
-                sim_record["sim_calldata_keccak8"] = k_sim
-                sim_record["calldata_guarded_keccak8"] = k_guarded
-                sim_record["calldata_sim_keccak8"] = k_sim
-
-            self._append(self._sim_path, sim_record)
-        else:
-            # refuse mode: decision identical to live, but measure gate and guard evaluation on same block
-            gate = self._simulate(pr.sim_calldata, hex(self._max_head), estimate=False)
-            m.latest_gate_classes[gate.cls] += 1
-            guards_eval, guard_all_pass, eval_err = self._eval_v2_guards(pr, self._max_head)
-            if eval_err:
-                m.v2_shadow_table["guard_eval_error"] += 1
-            elif guard_all_pass:
-                if gate.cls == OK_PROFIT:
-                    m.v2_shadow_table["guard_pass_gate_ok"] += 1
-                else:
-                    m.v2_shadow_table["guard_pass_gate_fail"] += 1
-            else:
-                if gate.cls == OK_PROFIT:
-                    m.v2_shadow_table["guard_fail_gate_ok"] += 1
-                else:
-                    m.v2_shadow_table["guard_fail_gate_fail"] += 1
-
-            self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
-                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate,
-                                   extra={"guard_eval": guards_eval, "guard_all_pass": guard_all_pass})
-            if False and gate.cls != OK_PROFIT: return
 
         send_head = max(send_head, self._max_head)
         b_margin = int(plan.max_block_number) - send_head
@@ -2275,6 +2334,50 @@ class LiveRunner:
         worst_usd = worst_wei / 1e18 * eth_usd
         self._submit(oid, order, pr, gov_order, send_head, gas_limit=gas_limit, max_fee=max_fee,
                      observed=observed, balance=bal, worst_wei=worst_wei, worst_usd=worst_usd, eth_usd=eth_usd)
+
+        if cfg.mode == "live":
+            sim_record = {
+                "quote_block": quote_block,
+                "head_at_sim": send_head,
+            }
+            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)
+        else:
+            gate = None
+            gate_infra_error = False
+            try:
+                gate = self._simulate(pr.sim_calldata, hex(self._max_head), estimate=False)
+                m.latest_gate_classes[gate.cls] += 1
+                if gate.cls == RPC_ERROR or gate.head_unavailable:
+                    gate_infra_error = True
+            except (fast_read.FastRateLimited, ls.RpcError, Exception):
+                gate_infra_error = True
+
+            guards_eval, guard_all_pass, eval_err = [], False, True
+            try:
+                guards_eval, guard_all_pass, eval_err = self._eval_v2_guards(pr, self._max_head)
+            except Exception:
+                eval_err = True
+
+            if eval_err:
+                m.v2_shadow_table["guard_eval_error"] += 1
+            elif gate_infra_error:
+                m.v2_shadow_gate_error += 1
+            elif guard_all_pass:
+                if gate.cls == OK_PROFIT:
+                    m.v2_shadow_table["guard_pass_gate_ok"] += 1
+                else:
+                    m.v2_shadow_table["guard_pass_gate_fail"] += 1
+            else:
+                if gate.cls == OK_PROFIT:
+                    m.v2_shadow_table["guard_fail_gate_ok"] += 1
+                else:
+                    m.v2_shadow_table["guard_fail_gate_fail"] += 1
+
+            if False and gate.cls != OK_PROFIT: return
+            self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate,
+                                   extra={"guard_eval": guards_eval, "guard_all_pass": guard_all_pass})
 
     # ---- simulation ----
     @staticmethod
@@ -2327,7 +2430,7 @@ class LiveRunner:
         out.estimate_ms = (self.clock.monotonic() - t1) * 1000.0
         return out
 
-    def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: SimOutcome, head: int, gas_price: int, eth_usd: float,
+    def _write_sim_record(self, oid: str, order: Mapping[str, Any], pr: Any, sim: Optional[SimOutcome], head: int, gas_price: int, eth_usd: float,
                           *, quote_block: Optional[int], head_first: int, head_lag: Optional[int], wait_ms: float,
                           sim_q: Optional[SimOutcome], sim_l: Optional[SimOutcome],
                           extra: Optional[Dict[str, Any]] = None) -> None:
@@ -2337,20 +2440,20 @@ class LiveRunner:
             "head_first": head_first,  # ... at the first read of this order, before any waiting
             "head_lag_blocks": head_lag,  # quote_block - head_first (positive: the RPC was behind the signal)
             "wait_ms": round(wait_ms, 1),
-            "sim_block": sim.block,
+            "sim_block": sim.block if sim is not None else None,
             "sim_at_quote_block": sim_q.as_dict() if sim_q is not None else None,
             "sim_at_latest": sim_l.as_dict() if sim_l is not None else None,
             "ts": self.clock.utc_epoch(),
             "order_id": oid,
-            "class": sim.cls,
-            "reason": sim.reason,
+            "class": sim.cls if sim is not None else "GATE_SKIPPED_V2_GUARD",
+            "reason": sim.reason if sim is not None else "gate skipped (v2 guard replaces gate)",
             "state_basis": "override" if self.override_mode else "deployed",
-            "gas_estimate": sim.gas_estimate,
-            "gas_estimate_error": sim.gas_estimate_error,
+            "gas_estimate": sim.gas_estimate if sim is not None else None,
+            "gas_estimate_error": sim.gas_estimate_error if sim is not None else None,
             "realized_profit_raw": None,  # eth_call returns no logs/return value: not observable here
             "profit_floor_raw": pr.min_profit_raw,
-            "call_ms": round(sim.call_ms, 2),
-            "estimate_ms": round(sim.estimate_ms, 2),
+            "call_ms": round(sim.call_ms, 2) if sim is not None and sim.call_ms is not None else None,
+            "estimate_ms": round(sim.estimate_ms, 2) if sim is not None and sim.estimate_ms is not None else None,
             "l2_head": head,
             "gas_price_wei": gas_price,
             "eth_usd": eth_usd,
@@ -2738,6 +2841,7 @@ class LiveRunner:
                 "reads_per_order_histogram": {str(int(k)): v for k, v in sorted(Counter(m.fp_reads_per_order).items())},
                 "observe_to_sign_ms": _dist(m.fp_observe_to_sign_ms),
                 "gas_limit_fixed": self._fast_gas_limit() if self.fast_path else None,
+                **({"gate_skipped": self.m.v2_gate_skipped} if self.cfg.v2_guard_replaces_gate else {}),
             },
             "durability": {
                 "mode": self.cfg.durability_mode,
