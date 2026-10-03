@@ -1067,11 +1067,18 @@ def test_estimate_direction_native_eth_v4_leg_equals_v3_leg(tmp_path: Path):
     L, p = 10**20, 1e-3                                      # pair price: WETH per X (raw)
     st_a = {"liquidity": L, "sqrtPriceX96": sq(p)}
     st_b = {"liquidity": L, "sqrtPriceX96": sq(p * 1.02)}
-    st_4 = {"liquidity": L, "sqrtPriceX96": sq(1 / (p * 1.02))}      # token1/token0 = X per ETH (inverse orientation)
+    st_4 = {"liquidity": L, "sqrtPriceX96": sq(1 / p)}               # token1/token0 = X per ETH: inverse orientation of the pair price
     ep = {"pool_a": p3a, "pool_b": p3b, "tokens": [X, WETH_ADDR]}
     same = estimate_trade_and_profit(ep, {p3a: meta3, p3b: meta3}, {p3a: st_a, p3b: st_b}, 2600.0, 0.003, 100.0)
-    rev = estimate_trade_and_profit(dict(ep, pool_b=p4), {p3a: meta3, p4: meta4}, {p3a: st_a, p4: st_4}, 2600.0, 0.003, 100.0)
+    # the reversed V4 leg is the CHEAP leg (pool_a): its sqrtP scales the whole model, so a wrong orientation changes the result
+    rev = estimate_trade_and_profit(dict(ep, pool_a=p4), {p4: meta4, p3b: meta3}, {p4: st_4, p3b: st_b}, 2600.0, 0.003, 100.0)
     assert same[0] is not None and same == rev
+    # ... and as the thin leg that sets the +-1% cap (large excess)
+    st_thin = {"liquidity": L // 10, "sqrtPriceX96": sq(1 / (p * 1.02))}
+    thin_v3 = {"liquidity": L // 10, "sqrtPriceX96": sq(p * 1.02)}
+    cap_same = estimate_trade_and_profit(ep, {p3a: meta3, p3b: meta3}, {p3a: st_a, p3b: thin_v3}, 2600.0, 0.003, 3000.0)
+    cap_rev = estimate_trade_and_profit(dict(ep, pool_b=p4), {p3a: meta3, p4: meta4}, {p3a: st_a, p4: st_thin}, 2600.0, 0.003, 3000.0)
+    assert cap_same[0] is not None and cap_same == cap_rev
 
 
 def test_overall_duration_percentiles_are_asserted_on_a_mixed_distribution(tmp_path: Path):
