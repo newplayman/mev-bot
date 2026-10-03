@@ -1013,6 +1013,10 @@ def compute_spread_between_pools(
         "gap_bps": round(gap_bps, 2),
         "hurdle_bps": round(hurdle_bps, 2),
         "excess_bps": round(excess_bps, 2),
+        # Unrounded values: scan_episodes keeps its original (pre-extraction) numerics.
+        "gap_bps_raw": gap_bps,
+        "hurdle_bps_raw": hurdle_bps,
+        "excess_bps_raw": excess_bps,
         "is_opportunity": excess_bps > 0,
         "is_equal": False,
     }
@@ -1600,9 +1604,9 @@ def scan_episodes(
 
                             cheap = spread["cheap"]
                             expensive = spread["expensive"]
-                            gap_bps = spread["gap_bps"]
-                            hurdle_bps = spread["hurdle_bps"]
-                            excess_bps = spread["excess_bps"]
+                            gap_bps = spread["gap_bps_raw"]
+                            hurdle_bps = spread["hurdle_bps_raw"]
+                            excess_bps = spread["excess_bps_raw"]
 
                             ep_key = (pair_str, cheap, expensive)
                             rev_key = (pair_str, expensive, cheap)
