@@ -445,8 +445,9 @@ def _locked(fn):
 class Governor:
     """Risk gate evaluating order intents against pre-live risk limits."""
 
-    def __init__(self, config: GovernorConfig, state: Optional[GovernorState] = None) -> None:
+    def __init__(self, config: GovernorConfig, state: Optional[GovernorState] = None, durability: Optional[Any] = None) -> None:
         self.config = config
+        self.durability = durability
         # R20-LIVE (A8): thread lock, see _locked.
         self._lock = threading.RLock()
         # R20-LIVE (A8): resolve the day-boundary tz up front; an unknown name raises here (fail-closed)
@@ -963,7 +964,10 @@ class Governor:
         with open(audit_path, "a", encoding="utf-8") as f:
             f.write(line)
             f.flush()
-            os.fsync(f.fileno())
+            if getattr(self, "durability", None) is not None:
+                self.durability.defer_or_fsync(f.fileno(), audit_path)
+            else:
+                os.fsync(f.fileno())
 
     @_locked
     def expire_stale_reservations(self) -> None:
