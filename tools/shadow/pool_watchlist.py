@@ -28,6 +28,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from tools.shadow.hook_policy import EMPTY, HookPolicy
+
 # Robinhood-chain V4 PoolManager singleton -- verified identical to
 # tools.flash_simulation.V4_POOL_MANAGER_ADDRESS.
 V4_POOL_MANAGER_ADDRESS = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
@@ -314,26 +316,20 @@ def _v4_hooks_field_status(meta: Dict[str, Any]) -> str:
 
 def prune_watchlist_exclude_hooked_v4(
     watchlist: Dict[str, Dict[str, Any]],
+    policy: HookPolicy = EMPTY,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
     R20 (--exclude-hooked-v4): drops any V4 pool whose registry 'hooks'
     field is a non-zero address (_v4_hooks_field_status == "nonzero"),
-    EXCEPT a pricing-reference pool (is_pricing_reference_pool -- WETH<->
-    USDG or WETH<->USDC, incl. V4 native-ETH variants), which is ALWAYS
-    retained regardless of its hooks status -- same rationale as
-    prune_watchlist_to_arb_pairs's own pricing-reference exception: dropping
-    the pipeline's only zero-RPC eth_price_usd source would silently fail
-    every net-profit/tax-USD calculation for the whole run
-    (MISSING_ETH_PRICE).
+    EXCEPT:
+      1. A pricing-reference pool (is_pricing_reference_pool -- WETH<->
+         USDG or WETH<->USDC, incl. V4 native-ETH variants), which is ALWAYS
+         retained regardless of its hooks status.
+      2. Pools trusted by policy (policy.trusts(meta) is True), which are
+         retained and tagged with meta["hook_tier"] = policy.tier_for(meta).
 
     V4 pools with an "unknown" hooks status (missing/invalid field) are
-    KEPT -- conservative for coverage, since a missing field is not evidence
-    the pool is safe, but dropping every pool we cannot positively classify
-    would also throw away pools that in fact have hooks==0. These are still
-    separately tagged HOOK_UNKNOWN by the offline gate tools
-    (tools.rh_radar_rollup.classify_v4_hook / tools/shadow/gate_check.py) --
-    this function only decides what the LIVE runner watches, not how the
-    offline gate later classifies orders that did occur.
+    KEPT -- conservative for coverage.
 
     Non-V4 pools (is_v4 falsy) are never touched by this function.
 
@@ -341,11 +337,14 @@ def prune_watchlist_exclude_hooked_v4(
         {"hooked_v4_removed_count": int,   # nonzero-hooks, non-pricing-ref V4 pools dropped
          "hooks_unknown_kept_count": int,  # unknown-hooks V4 pools kept
          "pricing_ref_hooked_kept_count": int}  # nonzero-hooks pricing-ref V4 pools kept
+         and when policy is not EMPTY and has hooks:
+         "hook_allowlist_kept_count": int  # allowlisted hooked V4 pools kept
     """
     pruned: Dict[str, Dict[str, Any]] = {}
     hooked_v4_removed_count = 0
     hooks_unknown_kept_count = 0
     pricing_ref_hooked_kept_count = 0
+    hook_allowlist_kept_count = 0
     for key, meta in watchlist.items():
         if not meta.get("is_v4"):
             pruned[key] = meta
@@ -359,17 +358,25 @@ def prune_watchlist_exclude_hooked_v4(
             pruned[key] = meta
             continue
         # status == "nonzero"
+        if policy is not None and policy.trusts(meta):
+            pool_entry = dict(meta)
+            pool_entry["hook_tier"] = policy.tier_for(meta)
+            pruned[key] = pool_entry
+            hook_allowlist_kept_count += 1
+            continue
         if is_pricing_reference_pool(meta):
             pruned[key] = meta
             pricing_ref_hooked_kept_count += 1
             continue
         hooked_v4_removed_count += 1
 
-    report = {
+    report: Dict[str, Any] = {
         "hooked_v4_removed_count": hooked_v4_removed_count,
         "hooks_unknown_kept_count": hooks_unknown_kept_count,
         "pricing_ref_hooked_kept_count": pricing_ref_hooked_kept_count,
     }
+    if policy is not None and policy is not EMPTY and policy.hooks:
+        report["hook_allowlist_kept_count"] = hook_allowlist_kept_count
     return pruned, report
 
 
@@ -393,6 +400,7 @@ def build_runtime_watchlist(
     min_pool_usd_volume: float = DEFAULT_MIN_POOL_USD_VOLUME,
     watchlist_mode: str = WATCHLIST_MODE_ARB_PAIRS,
     exclude_hooked_v4: bool = False,
+    policy: HookPolicy = EMPTY,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
     R19-RU: build_watchlist() + (mode-dependent) prune_watchlist_to_arb_pairs(),
@@ -407,9 +415,8 @@ def build_runtime_watchlist(
     this parameter existed) additionally runs
     prune_watchlist_exclude_hooked_v4 AFTER the arb-pairs pruning above,
     dropping V4 pools with a non-zero registry hooks address (except
-    pricing-reference pools, which prune_watchlist_exclude_hooked_v4 never
-    drops -- see that function's own docstring). Because removing a hooked
-    pool can leave its arb pair with fewer than 2 pools,
+    pricing-reference pools and allowlisted pools matching policy). Because
+    removing a hooked pool can leave its arb pair with fewer than 2 pools,
     prune_watchlist_to_arb_pairs is RE-APPLIED after the hooked-pool prune
     (only when watchlist_mode == WATCHLIST_MODE_ARB_PAIRS -- "all" mode never
     applies pair-pruning at all, on either pass) so orphaned pairs are
@@ -434,6 +441,7 @@ def build_runtime_watchlist(
             (re-applied after the hooked-pool prune, watchlist_mode ==
             "arb-pairs" only), or None when exclude_hooked_v4 is False or
             watchlist_mode == "all".
+        "hook_allowlist_kept_count": int (only present when policy is not EMPTY)
     """
     if watchlist_mode not in WATCHLIST_MODES:
         raise ValueError(f"unknown watchlist_mode: {watchlist_mode!r} (expected one of {WATCHLIST_MODES})")
@@ -449,7 +457,7 @@ def build_runtime_watchlist(
 
     report["exclude_hooked_v4"] = exclude_hooked_v4
     if exclude_hooked_v4:
-        watchlist, hooked_report = prune_watchlist_exclude_hooked_v4(watchlist)
+        watchlist, hooked_report = prune_watchlist_exclude_hooked_v4(watchlist, policy=policy)
         if watchlist_mode == WATCHLIST_MODE_ARB_PAIRS:
             watchlist, reprune_report = prune_watchlist_to_arb_pairs(watchlist)
             report["hooked_v4_reprune"] = reprune_report
@@ -458,6 +466,8 @@ def build_runtime_watchlist(
         report["hooked_v4_removed_count"] = hooked_report["hooked_v4_removed_count"]
         report["hooks_unknown_kept_count"] = hooked_report["hooks_unknown_kept_count"]
         report["pricing_ref_hooked_kept_count"] = hooked_report["pricing_ref_hooked_kept_count"]
+        if "hook_allowlist_kept_count" in hooked_report:
+            report["hook_allowlist_kept_count"] = hooked_report["hook_allowlist_kept_count"]
     else:
         report["hooked_v4_reprune"] = None
         report["hooked_v4_removed_count"] = 0

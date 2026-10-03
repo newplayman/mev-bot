@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.shadow.hook_policy import EMPTY, HookPolicy, load_hook_policy  # noqa: E402
 from tools.shadow.pool_watchlist import (  # noqa: E402
     WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES, build_runtime_watchlist,
 )
@@ -70,9 +71,12 @@ def build_estimate(
     min_pool_usd_volume: float,
     watchlist_mode: str,
     max_topics_per_filter: int,
+    exclude_hooked_v4: bool = False,
+    hook_policy: HookPolicy = EMPTY,
 ) -> Dict[str, Any]:
     watchlist, report = build_runtime_watchlist(
         registry_file, liquidity_state_file, min_pool_usd_volume, watchlist_mode=watchlist_mode,
+        exclude_hooked_v4=exclude_hooked_v4, policy=hook_policy,
     )
     v4_pool_ids = [k for k, m in watchlist.items() if m.get("is_v4")]
     v4_filters = build_v4_poolid_filters(
@@ -146,12 +150,16 @@ def main() -> None:
     p.add_argument("--min-pool-usd-volume", type=float, default=1000.0)
     p.add_argument("--watchlist-mode", choices=WATCHLIST_MODES, default=WATCHLIST_MODE_ARB_PAIRS)
     p.add_argument("--max-topics-per-filter", type=int, default=DEFAULT_MAX_TOPICS_PER_FILTER)
+    p.add_argument("--exclude-hooked-v4", action="store_true", default=False)
+    p.add_argument("--v4-hook-allowlist", type=Path, default=None)
     p.add_argument("--json", action="store_true", help="Print the estimate as JSON instead of text.")
     args = p.parse_args()
 
+    hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
     estimate = build_estimate(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume,
         args.watchlist_mode, args.max_topics_per_filter,
+        exclude_hooked_v4=args.exclude_hooked_v4, hook_policy=hook_policy,
     )
     if args.json:
         print(json.dumps(estimate, indent=2, sort_keys=True))

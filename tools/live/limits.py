@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.live.governor import ASSET_LABEL_TO_ADDRESS, WETH_ADDR, GovernorConfig  # noqa: E402
-from tools.live.live_plan import LivePlanConfig  # noqa: E402
+from tools.live.live_plan import HookGate, LivePlanConfig  # noqa: E402
 
 DEFAULT_LIMITS_PATH = ROOT / "config" / "live_limits.placeholder.toml"
 
@@ -81,6 +81,59 @@ def _enforce_approved_limits(gov: Dict[str, Any], path: Path) -> None:
         pass  # reported above
     if problems:
         raise LimitsError(f"{path} is marked approved but fails the approved-file checks: " + "; ".join(problems))
+
+
+def _parse_allowed_v4_hooks(raw_table: Any, path: Path) -> Dict[str, HookGate]:
+    if raw_table is None:
+        return {}
+    if not isinstance(raw_table, dict):
+        raise LimitsError(f"{path}: [plan.allowed_v4_hooks] must be a table")
+    if len(raw_table) > 8:
+        raise LimitsError(f"{path}: [plan.allowed_v4_hooks] contains {len(raw_table)} entries, max is 8")
+
+    allowed_entry_keys = {"extra_gas", "gate"}
+    result: Dict[str, HookGate] = {}
+    for raw_addr, entry in raw_table.items():
+        if not isinstance(entry, dict):
+            raise LimitsError(f"{path}: hook entry for {raw_addr} must be a table")
+        s = str(raw_addr).strip()
+        if not (s.startswith("0x") or s.startswith("0X")) or len(s) != 42:
+            raise LimitsError(f"{path}: invalid hook address format: {raw_addr!r}")
+        try:
+            val = int(s[2:], 16)
+        except ValueError:
+            raise LimitsError(f"{path}: non-hex hook address: {raw_addr!r}")
+        addr_lower = s.lower()
+        if addr_lower in result:
+            raise LimitsError(f"{path}: duplicate hook address: {addr_lower}")
+
+        unknown_fields = set(entry.keys()) - allowed_entry_keys
+        if unknown_fields:
+            raise LimitsError(f"{path}: unknown fields in hook {raw_addr}: {sorted(unknown_fields)}")
+
+        extra_gas = entry.get("extra_gas", 0)
+        if isinstance(extra_gas, bool) or not isinstance(extra_gas, int):
+            raise LimitsError(f"{path}: extra_gas must be int for hook {raw_addr}")
+        if not (0 <= extra_gas <= 1_000_000):
+            raise LimitsError(f"{path}: extra_gas {extra_gas} out of bounds [0, 1_000_000] for hook {raw_addr}")
+
+        gate = entry.get("gate", False)
+        if not isinstance(gate, bool):
+            raise LimitsError(f"{path}: gate must be bool for hook {raw_addr}")
+
+        # flags check: bit 3 (BSRD), bit 2 (ASRD)
+        flags = val & 0x3FFF
+        if (flags >> 3) & 1 or (flags >> 2) & 1:
+            raise LimitsError(f"{path}: hook {raw_addr} has delta return permissions (BSRD/ASRD not allowed)")
+
+        # T1 (gate=false) requires bit 7 (BEFORE_SWAP) and bit 6 (AFTER_SWAP) to be 0
+        if not gate:
+            if (flags >> 7) & 1 or (flags >> 6) & 1:
+                raise LimitsError(f"{path}: hook {raw_addr} has before/after swap hooks set; T1 requires bit 7 and bit 6 to be 0")
+
+        result[addr_lower] = HookGate(extra_gas=extra_gas, gate=gate)
+
+    return result
 
 
 def read_stage_cap(path: Path, stage: str) -> Optional[int]:
@@ -198,6 +251,7 @@ def load_live_limits(
     )
 
     plan = raw.get("plan") or {}
+    allowed_v4_hooks = _parse_allowed_v4_hooks(plan.get("allowed_v4_hooks"), path)
     plan_cfg = LivePlanConfig(
         max_amount_in_by_asset=dict(caps_by_addr),
         gas_limit_est=int(plan.get("gas_limit_est", 700_000)),
@@ -207,5 +261,6 @@ def load_live_limits(
         slack_seconds=int(plan.get("slack_seconds", 3)),
         allow_hooked_v4=bool(plan.get("allow_hooked_v4", False)),
         allow_algebra=bool(plan.get("allow_algebra", False)),
+        allowed_v4_hooks=allowed_v4_hooks,
     )
     return LiveLimits(governor=governor_cfg, plan=plan_cfg, approved=approved, source=path, source_sha256=source_sha256)

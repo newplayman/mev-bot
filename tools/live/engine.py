@@ -300,6 +300,17 @@ class Engine:
             "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,
                      "session_stop_requests": self.session_stop_requests},
             "timing_ms": timing,
+            **(
+                {
+                    "hook_allowlist": {
+                        "path": str(self.args.v4_hook_allowlist),
+                        "orders": s.get("hook_allowlist_orders", 0),
+                        "gate_kept": s.get("hook_gate_kept", 0),
+                    }
+                }
+                if getattr(self.args, "v4_hook_allowlist", None) is not None
+                else {}
+            ),
         }
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"

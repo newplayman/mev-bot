@@ -66,3 +66,7 @@ slack_blocks = 25
 slack_seconds = 3
 allow_hooked_v4 = false
 allow_algebra = false
+# R20: optional [plan.allowed_v4_hooks] table (default absent, keep absent)
+# Example:
+# [plan.allowed_v4_hooks]
+# "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000" = { extra_gas = 0, gate = false }

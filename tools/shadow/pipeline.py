@@ -58,6 +58,8 @@ import copy
 from datetime import datetime, timezone
 import json
 import logging
+
+from tools.shadow.hook_policy import EMPTY, HookPolicy
 import math
 import os
 import queue
@@ -335,31 +337,14 @@ def build_pair_index(watchlist: Dict[str, Dict[str, Any]]) -> Dict[Tuple[str, st
     return pair_to_pools
 
 
-def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
+def _hooks_field_nonzero(meta: Dict[str, Any]) -> bool:
     """
     Returns True iff a V4 pool meta's registry 'hooks' field parses to a
-    well-formed, non-zero hex value -- i.e. iff tools.rh_radar_rollup's
-    classify_v4_hook would tag this leg HOOK_RISK (not CLEAN, not
-    UNKNOWN_HOOKS).
-
-    Deliberately does NOT use tools.shadow.local_state.v4_hooks_nonzero: that
-    classifier fails open (treats a missing/blank/non-hex 'hooks' value as
-    hooked whenever it isn't in its own narrow zero-value string set, e.g.
-    a malformed or whitespace-only field), which silently disagrees with
-    classify_v4_hook's conservative UNKNOWN_HOOKS-for-anything-unparseable
-    behavior -- exactly the live/offline hook-risk drift PR #80 (a4a1028)
-    fixed for --exclude-hooked-v4's own hooks-field parser
-    (pool_watchlist._v4_hooks_field_status). This is a field-for-field
-    mirror of THAT parser (isinstance/strip/int(s, 16)), kept local rather
-    than importing tools.rh_radar_rollup.classify_v4_hook or reaching into
-    pool_watchlist's private helper, so a pool this function calls
-    hook-risk is always the SAME pool the offline HOOK_RISK/HOOK_UNKNOWN
-    gate tagging (tools/shadow/gate_check.py, tools/shadow/daily_report.py)
-    would call HOOK_RISK -- a missing/blank/non-hex hooks value is
-    UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
-    either.
+    well-formed, non-zero hex value, regardless of whether it is allowlisted.
+    Used for ETH price source filtering (C7) to always exclude hooked pools.
     """
-    hooks = meta.get("hooks")
+    key_obj = meta.get("key") if isinstance(meta.get("key"), dict) else {}
+    hooks = meta.get("hooks") or key_obj.get("hooks")
     if not isinstance(hooks, str) or not hooks.strip():
         return False
     try:
@@ -367,6 +352,16 @@ def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
     except ValueError:
         return False
     return val != 0
+
+
+def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
+    """
+    Returns True iff a V4 pool meta's registry 'hooks' field parses to a
+    well-formed, non-zero hex value and the pool has not been allowlisted (hook_tier).
+    """
+    if meta.get("hook_tier"):
+        return False
+    return _hooks_field_nonzero(meta)
 
 
 def pool_venue_label(meta: Optional[Dict[str, Any]]) -> str:
@@ -702,6 +697,7 @@ class PipelineConfig:
     #   rate_limit_wait_ms, stats quotes_attempted_by_type, run_summary top-level min_net_profit_usd). Implied by
     #   skip_hooked_signals (the S5 configuration).
     observability_s8: bool = False
+    hook_policy: Optional[Any] = None
 
     # R18-C2 (H2): move blocking eth_call quoting off the caller's own
     # thread (the asyncio loop thread in live mode) into a bounded queue +
@@ -1250,6 +1246,7 @@ class PipelineStats:
     quotes_attempted_by_type: Dict[str, int] = field(default_factory=dict)
     #   quotes that came back ok and priced but whose est_net < min_net_profit_usd: no order is written for them.
     quotes_below_min_net_profit: int = 0
+    signals_hooked_allowlisted_by_tier: Dict[str, int] = field(default_factory=dict)
 
     # R20-LOCAL2: local direct order emission stats
     local2_no_estimate_by_reason: Dict[str, int] = field(default_factory=dict)
@@ -1723,6 +1720,9 @@ class SignalPipeline:
         # R20-S8: observability fields (order is_hooked_*/rate_limit_wait_ms, quotes_attempted_by_type, ...) are only
         # emitted when asked for, or implied by --skip-hooked-signals (the S5 configuration).
         self._obs_s8 = bool(config.observability_s8 or config.skip_hooked_signals)
+        self._hook_allowlist_enabled = bool(
+            config.hook_policy and config.hook_policy is not EMPTY and config.hook_policy.hooks
+        )
         self._prescreen_rng = random.Random(config.prescreen_seed)
         self.local_state_store: Optional[LocalStateStore] = (
             LocalStateStore(
@@ -1842,7 +1842,7 @@ class SignalPipeline:
         if config.eth_price_exclude_hooked:
             _non_hooked_refs = [
                 key for key in self._weth_stable_pools
-                if not (watchlist[key].get("is_v4") and _hooks_field_is_hook_risk(watchlist[key]))
+                if not (watchlist[key].get("is_v4") and _hooks_field_nonzero(watchlist[key]))
             ]
             if _non_hooked_refs or not self._weth_stable_pools:
                 self._weth_stable_pools = _non_hooked_refs
@@ -2271,6 +2271,8 @@ class SignalPipeline:
         if not self._obs_s8:
             stats_dict.pop("quotes_attempted_by_type", None)
             stats_dict.pop("quotes_below_min_net_profit", None)
+        if not self._hook_allowlist_enabled:
+            stats_dict.pop("signals_hooked_allowlisted_by_tier", None)
         if self.on_order is None:
             stats_dict.pop("on_order_errors", None)
         stats_dict.pop("market_refs_nonpositive_gas_price", None)
@@ -3807,6 +3809,13 @@ class SignalPipeline:
             return None
         self.stats.signals_detected += 1
         self.stats.signals_detected_by_type[st_bucket] = self.stats.signals_detected_by_type.get(st_bucket, 0) + 1
+        if self._hook_allowlist_enabled:
+            for m in (meta_a, meta_b):
+                tier = m.get("hook_tier")
+                if tier:
+                    self.stats.signals_hooked_allowlisted_by_tier[tier] = (
+                        self.stats.signals_hooked_allowlisted_by_tier.get(tier, 0) + 1
+                    )
         if self._local2_mode:
             now_mono = time.monotonic()
             c_p = canonical_pool_key(signal.pool_cheap)
