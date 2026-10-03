@@ -54,6 +54,25 @@ impl_b35490d6 = { address = "0xb35490d6f9163de4f80d88dc75c3516eb64c5ae2", source
 # Minimal Flash Arbitrage Contract (local simulation state override target)
 minimal_flash_arb = { address = "0xdeadbeef00000000000000000000000000000001", source = "Local state-override target address in tools/flash_simulation.py" }
 
+# R20-RCENSUS Remote census dynamic fee V3 factories
+dynfee_v3_factory_5481 = { address = "0x5481864ddd46a2d798df0925c23b7846e776e5e3", source = "Dynamic fee V3 factory on Robinhood Chain" }
+dynfee_v3_factory_aa58 = { address = "0xaa5865dc3a60b25d305226d66fd573021f0d8ffb", source = "Dynamic fee V3 factory on Robinhood Chain" }
+
+# R20-RCENSUS Remote census Algebra and non-standard V3 factories
+algebra_v3_factory_f038 = { address = "0xf03875b5ec5eac83cab83a6c2ab17844304aa7a0", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_21fd = { address = "0x21fd9ab06cc927e66013e89b045c26b3ede7bb20", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_28a5 = { address = "0x28a57a4000049ccb5a2f272dcb5483bc692f304e", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_1025 = { address = "0x10253594a832f967994b44f33411940533302acb", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_43b2 = { address = "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_6fdf = { address = "0x6fdf38f92ead1adfc04b73aaa947ab254f6c0916", source = "Algebra V3 factory on Robinhood Chain" }
+algebra_v3_factory_10f7 = { address = "0x10f7d1ef77f58181484936170430df13539c5162", source = "Algebra V3 factory on Robinhood Chain" }
+
+# Uniswap V2 canonical factory on Robinhood Chain
+univ2_factory = { address = "0x8909dc15e40173ff4699343b6eb8132c65e18ec6", source = "Uniswap V2 canonical factory on Robinhood Chain" }
+
+# Observed competitor arbitrageur contract on Robinhood Chain (0x2b83...)
+competitor_2b83 = { address = "0x2b833798b5f8988583bd3aff2aa1a88cbe9206bf", source = "Observed competitor arbitrageur on Robinhood Chain" }
+
 # ArbExecutorV1 historical-replay verification: fixed placeholder "owner" address used ONLY
 # as the eth_call "from" field + storage-slot-0 override value in tools/exec0_verify_replay.py,
 # so the read-only eth_call simulation satisfies ArbExecutorV1's onlyOwner check. Never a real
