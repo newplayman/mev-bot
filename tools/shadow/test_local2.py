@@ -524,7 +524,7 @@ def test_local2_eager_bootstrap_queuing(tmp_path):
         quote_mode="local2",
         local2_microbatch=False,
         async_quoting=False,
-        local_bootstrap_workers=0,  # 0 workers so queue is not consumed instantly
+        local_bootstrap_workers=0,  # NB: the pipeline clamps this to >=1 worker, so the queue is consumed concurrently
     )
     client = MagicMock()
     # Watchlist with:
@@ -552,7 +552,9 @@ def test_local2_eager_bootstrap_queuing(tmp_path):
     pipe.on_new_head(100, time.monotonic_ns())
     # Verify bootstrap queue has items queued
     assert pipe._bootstrap_queue is not None
-    assert pipe._bootstrap_queue.qsize() >= 2
+    # the queue itself races with the (always >=1) bootstrap worker; the producer-side counter is monotonic
+    assert pipe.prescreen_stats.bootstrap_jobs_queued >= 2
+    pipe.close()
 
 
 # ===========================================================================
