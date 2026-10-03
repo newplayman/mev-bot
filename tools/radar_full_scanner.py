@@ -891,13 +891,14 @@ def parse_pool_price_from_log(
     log: Dict[str, Any],
     pool_meta: Dict[str, Any],
     pair: Tuple[str, str],
+    allow_v2_swap: bool = True,
 ) -> Optional[float]:
     """
     Parses midprice / execution price from an EVM event log:
     - Uniswap V4 PoolManager Swap (topic0: 0x40e9cecb...)
     - Uniswap V3 / Pancakeswap V3 Swap (topic0: 0xc42079f9..., 0x19b47279...)
     - Uniswap V2 Sync (topic0: 0x1c411e9a...)
-    - Uniswap V2 Swap (topic0: 0xd78ad95f...)
+    - Uniswap V2 Swap (topic0: 0xd78ad95f..., only if allow_v2_swap is True)
     Returns price normalized as units of pair[1] per 1 unit of pair[0], or None.
     """
     topics = log.get("topics", [])
@@ -936,8 +937,8 @@ def parse_pool_price_from_log(
             r1 = int(data_hex[64:128], 16)
             if r0 > 0 and r1 > 0:
                 raw_ratio = r1 / r0
-    # Uniswap V2 Swap (legacy fallback)
-    elif t0 == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822":
+    # Uniswap V2 Swap (legacy fallback, disabled when allow_v2_swap is False)
+    elif allow_v2_swap and t0 == "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822":
         if len(data_hex) >= 256:
             a0_in = int(data_hex[0:64], 16)
             a1_in = int(data_hex[64:128], 16)
@@ -956,6 +957,65 @@ def parse_pool_price_from_log(
     elif norm_t0 == pair[1] and norm_t1 == pair[0]:
         return 1.0 / raw_ratio if raw_ratio > 0 else None
     return None
+
+
+def compute_spread_between_pools(
+    pool_a_id: str,
+    pool_b_id: str,
+    price_a: float,
+    price_b: float,
+    fee_a_bps: float,
+    fee_b_bps: float,
+) -> Optional[Dict[str, Any]]:
+    """
+    Computes cross-pool spread metrics between two pools on the same pair.
+    Returns:
+      {
+        "cheap": str,
+        "expensive": str,
+        "gap_bps": float,
+        "hurdle_bps": float,
+        "excess_bps": float,
+        "is_opportunity": bool,
+        "is_equal": bool,
+      }
+    or None if prices are invalid, <= 0, or gap_bps >= 1_000_000.
+    """
+    if min(price_a, price_b) <= 0 or not (math.isfinite(price_a) and math.isfinite(price_b)):
+        return None
+
+    if price_a == price_b:
+        hurdle = fee_a_bps + fee_b_bps
+        return {
+            "cheap": pool_a_id,
+            "expensive": pool_b_id,
+            "gap_bps": 0.0,
+            "hurdle_bps": round(hurdle, 2),
+            "excess_bps": round(-hurdle, 2),
+            "is_opportunity": False,
+            "is_equal": True,
+        }
+
+    cheap, expensive = (pool_a_id, pool_b_id) if price_a < price_b else (pool_b_id, pool_a_id)
+    p_min = min(price_a, price_b)
+    p_max = max(price_a, price_b)
+    gap_bps = (p_max - p_min) / p_min * 10000.0
+
+    if gap_bps >= 1_000_000.0 or not math.isfinite(gap_bps):
+        return None
+
+    hurdle_bps = fee_a_bps + fee_b_bps
+    excess_bps = gap_bps - hurdle_bps
+
+    return {
+        "cheap": cheap,
+        "expensive": expensive,
+        "gap_bps": round(gap_bps, 2),
+        "hurdle_bps": round(hurdle_bps, 2),
+        "excess_bps": round(excess_bps, 2),
+        "is_opportunity": excess_bps > 0,
+        "is_equal": False,
+    }
 
 
 
@@ -1532,18 +1592,17 @@ def scan_episodes(
                                 stale_counterparty_ticks += 1
                                 continue
 
-                            p1 = price
-                            p2 = pool_prices[other]
-                            if p1 == p2 or min(p1, p2) <= 0:
+                            spread = compute_spread_between_pools(
+                                p_id, other, price, pool_prices[other], pool_fees[p_id], pool_fees[other]
+                            )
+                            if spread is None or spread["is_equal"]:
                                 continue
 
-                            cheap, expensive = (p_id, other) if p1 < p2 else (other, p_id)
-                            gap_bps = (max(p1, p2) - min(p1, p2)) / min(p1, p2) * 10000.0
-                            # Exclude degenerate prices and unphysical gaps (|gap_bps| >= 1e6)
-                            if gap_bps >= 1_000_000.0 or not math.isfinite(gap_bps):
-                                continue
-                            hurdle_bps = pool_fees[cheap] + pool_fees[expensive]
-                            excess_bps = gap_bps - hurdle_bps
+                            cheap = spread["cheap"]
+                            expensive = spread["expensive"]
+                            gap_bps = spread["gap_bps"]
+                            hurdle_bps = spread["hurdle_bps"]
+                            excess_bps = spread["excess_bps"]
 
                             ep_key = (pair_str, cheap, expensive)
                             rev_key = (pair_str, expensive, cheap)
