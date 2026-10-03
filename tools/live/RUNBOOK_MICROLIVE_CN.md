@@ -306,6 +306,11 @@ python3 -m tools.live.live_runner --mode live --executor-version v2 \
 ```
 - **签名器强要求**：V2 下签 guarded calldata 时强制要求传入 `sim_calldata`，且必须覆盖 plan 中的所有腿池（V2 两项 reserve，V3/V4 一项 sqrtPrice）；
 - **结算与跳过**：链上若触发 `ArbSkipped`，账本记为 `skipped_onchain`，损益记为 `-gas_usd`；默认 `skip_counts_as_failure = true` 会使连续失败计数器递增。
+- **V2 守卫替代闸门开关（`--v2-guard-replaces-gate`，默认 off）**：
+  - 打开（`on`）时，live 模式跳过发送前的闸门 `eth_call`，直接依赖生产的独立精确守卫（lo == hi）在链上拦截滑点；refuse 模式下同步演练闸门与守卫测量并输出 2×2 影子对照表。
+  - **守卫校验失败语义（主脑裁决）**：在 `--v2-guard-replaces-gate on` 时，若守卫校验失败（`_validate_v2_guarded_calldata` 返回 False），系统采取最保守策略：**直接拒单（`rejected_plan: v2_guard_check_failed`），不跑闸门，也不发送**（比走闸门更保守，防止宽松守卫导致非预期发出）。拒单原因按 8 个规范类别分类计数（`v2_guard_check_failed_by_reason.{selector,count,lo_ne_hi,leg_coverage,extra_guard,v4_target,plan_mismatch,decode_error}`）并写入 journal 与 `runner_summary.json`。
+  - **影子闸门异常（`v2_shadow_gate_error` / `GATE_ERROR`）**：在 refuse 测量模式下，若闸门调用因基础设施异常（网络超时、限流等非 RPC 业务错误标为 `GATE_ERROR`，RPC 错误标为 `RPC_ERROR`）失败，记录计入独立的 `v2_shadow_gate_error`（并在 `runner_summary.json` 中导出），不计入 2×2 影子对照表四格，防止基础设施抖动污染对照表。
+  - **运营监控**：上线监控须盯 `v2_guard_check_failed` 与 `v2_guard_check_failed_by_reason`：若持续增长说明系统性误拒。
 
 **② 管理工具指定 V2：**
 `tools.live.executor_admin` 进行紧急暂停或资金提取时必须带 `--executor-version v2`，比对 V2 runtime hash：

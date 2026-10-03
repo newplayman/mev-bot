@@ -637,6 +637,7 @@ class Metrics:
         # R20-SPEED-3 (user-approved 10/3)
         self.v2_gate_skipped = 0
         self.v2_guard_check_failed = 0
+        self.v2_guard_check_failed_by_reason: Counter = Counter()
         self.v2_shadow_gate_error = 0
         self.v2_shadow_table: Counter = Counter()
         self.submitter_head_from_provider = 0
@@ -2300,6 +2301,28 @@ class LiveRunner:
 
         return True, ""
 
+    @staticmethod
+    def _classify_v2_guard_fail_reason(detail: str) -> str:
+        """Classify the failure reason of _validate_v2_guarded_calldata into canonical categories:
+        selector, count, lo_ne_hi, leg_coverage, extra_guard, v4_target, plan_mismatch, decode_error.
+        """
+        d = detail.lower()
+        if "selector" in d:
+            return "selector"
+        if "between 1 and 4" in d or "guards count" in d:
+            return "count"
+        if "lo != hi" in d:
+            return "lo_ne_hi"
+        if "pool manager" in d or "v4_target" in d:
+            return "v4_target"
+        if "extra unexpected guards" in d:
+            return "extra_guard"
+        if "missing required guards" in d or "venue kind" in d or "invalid which" in d:
+            return "leg_coverage"
+        if "plan field" in d or "mismatch" in d:
+            return "plan_mismatch"
+        return "decode_error"
+
     def _fast_tail_v2_guard(self, oid: str, order: Mapping[str, Any], pr: Any, gov_order: GovOrder, plan: Any, quote_block: Optional[int],
                             quote_usd: float, head: int, head_first: int, head_lag: Optional[int], wait_ms: float, gas_price: int, eth_usd: float,
                             gas_limit: int, max_fee: int, observed: float, bal: Optional[int], send_head: int) -> None:
@@ -2309,14 +2332,21 @@ class LiveRunner:
             self._journal(oid, "rejected_plan", code="v2_guard_calldata_missing", detail="sim_calldata missing or equals calldata", stage="fast_path")
             return
 
+        # 守卫校验失败语义（主脑裁决）：直接拒单、不跑闸门、不发送（比走闸门更保守，防止宽松守卫导致非预期发出）
         valid, fail_reason = self._validate_v2_guarded_calldata(pr)
         if not valid:
             m.v2_guard_check_failed += 1
+            reason_cat = self._classify_v2_guard_fail_reason(fail_reason)
+            m.v2_guard_check_failed_by_reason[reason_cat] += 1
             m.rej_plan["v2_guard_check_failed"] += 1
-            self._journal(oid, "rejected_plan", code="v2_guard_check_failed", detail=fail_reason, stage="fast_path")
+            self._journal(oid, "rejected_plan", code="v2_guard_check_failed", reason_category=reason_cat, detail=fail_reason, stage="fast_path")
             return
 
         m.v2_gate_skipped += 1
+
+        if cfg.mode == "live":
+            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
+                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)
 
         send_head = max(send_head, self._max_head)
         b_margin = int(plan.max_block_number) - send_head
@@ -2328,6 +2358,7 @@ class LiveRunner:
             self._journal(oid, "skipped_window_margin", block_margin=b_margin, deadline_margin_s=round(d_margin, 3),
                           min_block_margin=cfg.min_block_margin, min_deadline_margin_s=cfg.min_deadline_margin_s, head=send_head)
             return
+
         m.would_send += 1
         m.fp_submitted += 1
         worst_wei = max_fee * gas_limit
@@ -2335,14 +2366,7 @@ class LiveRunner:
         self._submit(oid, order, pr, gov_order, send_head, gas_limit=gas_limit, max_fee=max_fee,
                      observed=observed, balance=bal, worst_wei=worst_wei, worst_usd=worst_usd, eth_usd=eth_usd)
 
-        if cfg.mode == "live":
-            sim_record = {
-                "quote_block": quote_block,
-                "head_at_sim": send_head,
-            }
-            self._write_sim_record(oid, order, pr, None, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
-                                   head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=None)
-        else:
+        if cfg.mode != "live":
             gate = None
             gate_infra_error = False
             try:
@@ -2352,6 +2376,9 @@ class LiveRunner:
                     gate_infra_error = True
             except (fast_read.FastRateLimited, ls.RpcError, Exception):
                 gate_infra_error = True
+                exc = sys.exc_info()[1]
+                cls = RPC_ERROR if isinstance(exc, ls.RpcError) else "GATE_ERROR"
+                gate = SimOutcome(cls, reason=f"gate call error: {exc}", block=hex(self._max_head))
 
             guards_eval, guard_all_pass, eval_err = [], False, True
             try:
@@ -2374,7 +2401,6 @@ class LiveRunner:
                 else:
                     m.v2_shadow_table["guard_fail_gate_fail"] += 1
 
-            if False and gate.cls != OK_PROFIT: return
             self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
                                    head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate,
                                    extra={"guard_eval": guards_eval, "guard_all_pass": guard_all_pass})
@@ -2702,6 +2728,9 @@ class LiveRunner:
             s["rejections"]["skipped_balance_stale"] = self.m.skipped_balance_stale
         if self.cfg.v2_guard_replaces_gate:
             s["v2_gate_skipped"] = self.m.v2_gate_skipped
+            s["v2_guard_check_failed"] = self.m.v2_guard_check_failed
+            s["v2_guard_check_failed_by_reason"] = dict(self.m.v2_guard_check_failed_by_reason)
+            s["v2_shadow_gate_error"] = self.m.v2_shadow_gate_error
             s["v2_shadow_table"] = {
                 "guard_pass_gate_ok": self.m.v2_shadow_table["guard_pass_gate_ok"],
                 "guard_pass_gate_fail": self.m.v2_shadow_table["guard_pass_gate_fail"],
