@@ -243,6 +243,10 @@ class RunnerConfig:
     send_keepalive_interval_s: float = 15.0
     send_keepalive_max_per_hour: int = 300
     send_uncertain_receipt_check_s: float = 0.0
+    v2_guard_band: str = "exact"
+    v2_guard_adverse_frac: float = 0.5
+    v2_guard_favorable_bps: float = 500.0
+    v2_guard_band_max_excess_bps: float = 1000.0
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -278,6 +282,16 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--send-uncertain-receipt-check-s must be >= 0")
     if cfg.send_keepalive == "on" and cfg.send_idle_reconnect_s < cfg.send_keepalive_interval_s:
         problems.append("--send-idle-reconnect-s cannot be less than --send-keepalive-interval-s when send_keepalive is 'on'")
+    if cfg.v2_guard_band not in ("exact", "profit_band"):
+        problems.append(f"--v2-guard-band must be 'exact' or 'profit_band' (got {cfg.v2_guard_band!r})")
+    if cfg.v2_guard_band == "profit_band" and not cfg.v2_guard_replaces_gate:
+        problems.append("--v2-guard-band profit_band requires --v2-guard-replaces-gate on")
+    if not (isinstance(cfg.v2_guard_adverse_frac, (int, float)) and not isinstance(cfg.v2_guard_adverse_frac, bool) and 0 < cfg.v2_guard_adverse_frac <= 0.5):
+        problems.append(f"--v2-guard-adverse-frac must satisfy 0 < f <= 0.5 (got {cfg.v2_guard_adverse_frac!r})")
+    if not (isinstance(cfg.v2_guard_favorable_bps, (int, float)) and not isinstance(cfg.v2_guard_favorable_bps, bool) and 0 < cfg.v2_guard_favorable_bps <= 2000.0):
+        problems.append(f"--v2-guard-favorable-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_favorable_bps!r})")
+    if not (isinstance(cfg.v2_guard_band_max_excess_bps, (int, float)) and not isinstance(cfg.v2_guard_band_max_excess_bps, bool) and 0 < cfg.v2_guard_band_max_excess_bps <= 2000.0):
+        problems.append(f"--v2-guard-band-max-excess-bps must satisfy 0 < v <= 2000 (got {cfg.v2_guard_band_max_excess_bps!r})")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -673,6 +687,11 @@ class Metrics:
         self.submitter_head_rpc_fallback = 0
         self.gas_price_cache_hits = 0
         self.gas_price_cache_stale_fallbacks = 0
+        # R20-RANGEGUARD (user-approved 10/3)
+        self.v2_guard_band_fallback_exact = 0
+        self.v2_guard_band_fallback_large_excess = 0
+        self.exact_guard_pass_count = 0
+        self.band_guard_pass_count = 0
 
 
 class BalanceCache:
@@ -1090,6 +1109,10 @@ class LiveRunner:
             lim.plan,
             algebra_pools=load_algebra_pools(),
             executor_version=cfg.executor_version,
+            v2_guard_band=cfg.v2_guard_band,
+            v2_guard_adverse_frac=cfg.v2_guard_adverse_frac,
+            v2_guard_favorable_bps=cfg.v2_guard_favorable_bps,
+            v2_guard_band_max_excess_bps=cfg.v2_guard_band_max_excess_bps,
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1122,6 +1145,8 @@ class LiveRunner:
         self._journal_path = self.out_dir / "runner_orders.jsonl"
         self._sim_path = self.out_dir / "simulate.jsonl"
         self._events_path = self.out_dir / "runner_events.jsonl"
+        self._fallback_exact_order_ids: Set[str] = set()
+        self._fallback_large_excess_order_ids: Set[str] = set()
 
     # ---- construction helpers ----
     def _setup_fast_read(self, fast_transport: Any) -> Any:
@@ -1674,10 +1699,20 @@ class LiveRunner:
         """build_live_plan from max(N, head) at the current time (maxBlockNumber and deadline are re-derived)."""
         now = self.clock.utc_epoch()
         plan_cfg = dataclasses.replace(self.plan_cfg, tax_cache=self._load_tax_cache())
-        return build_live_plan(
+        pr = build_live_plan(
             order, l2_head_block=plan_base_block(quote_block, head), now_unix=int(now), gas_price_wei=gas_price, eth_usd=eth_usd,
             quote_token_usd=quote_usd, cfg=plan_cfg, tax_now_unix=now,
         )
+        oid = order_id_for(order) if order else ""
+        if getattr(pr, "v2_guard_band_fallback_exact", False):
+            if oid not in self._fallback_exact_order_ids:
+                self._fallback_exact_order_ids.add(oid)
+                self.m.v2_guard_band_fallback_exact += 1
+        if getattr(pr, "v2_guard_band_fallback_large_excess", False):
+            if oid not in self._fallback_large_excess_order_ids:
+                self._fallback_large_excess_order_ids.add(oid)
+                self.m.v2_guard_band_fallback_large_excess += 1
+        return pr
 
     def _calls_needed(self) -> int:
         if self.fast_path:
@@ -2104,7 +2139,7 @@ class LiveRunner:
         """The fixed gas limit of the fast path: ceil(gas_limit_est x --gas-limit-multiplier). Nothing is estimated."""
         return max(1, math.ceil(int(self.plan_cfg.gas_limit_est) * self.cfg.gas_limit_multiplier))
 
-    def _eval_v2_guards(self, pr: Any, block_num: int) -> Tuple[List[Dict[str, Any]], bool, bool]:
+    def _eval_v2_guards(self, pr: Any, block_num: int, order: Optional[Mapping[str, Any]] = None) -> Tuple[List[Dict[str, Any]], bool, bool]:
         """Evaluate V2 pool guards against chain state pinned to block_num.
         Directly references contracts/ArbExecutorV2.sol lines 638-714.
         Returns: (guard_eval_list, all_pass_bool, eval_error_bool)"""
@@ -2114,6 +2149,19 @@ class LiveRunner:
             guards = decoded.get("guards", [])
         except Exception:
             return ([], False, True)
+
+        obs_map: Dict[str, Dict[str, Any]] = {}
+        if order is not None:
+            guard_obs = order.get("guard_observed") or []
+            if isinstance(guard_obs, (list, tuple)):
+                for item in guard_obs:
+                    if isinstance(item, dict):
+                        p = item.get("pool")
+                        if p:
+                            obs_map[str(p).lower()] = item
+                        pid = item.get("poolId") or item.get("pool_id")
+                        if pid:
+                            obs_map[str(pid).lower()] = item
 
         block_hex = hex(block_num)
         eval_list = []
@@ -2184,14 +2232,44 @@ class LiveRunner:
                 eval_error = True
                 g_pass = False
 
-            eval_list.append({
+            orig_obs = None
+            if kind == 1:
+                item = obs_map.get(str(target).lower())
+                if item is not None:
+                    orig_obs = item.get("reserve0") if which == 0 else item.get("reserve1")
+                elif lo == hi:
+                    orig_obs = lo
+            elif kind == 2:
+                item = obs_map.get(str(target).lower())
+                if item is not None:
+                    orig_obs = item.get("value") if item.get("value") is not None else item.get("sqrt_price_x96")
+                elif lo == hi:
+                    orig_obs = lo
+            elif kind == 3:
+                pid_clean = str(pool_id).lower()
+                item = obs_map.get(pid_clean)
+                if item is not None:
+                    orig_obs = item.get("value") if item.get("value") is not None else item.get("sqrt_price_x96")
+                elif lo == hi:
+                    orig_obs = lo
+
+            exact_pass = False
+            if obs_now is not None and orig_obs is not None and not g_err:
+                exact_pass = (obs_now == int(orig_obs))
+            elif obs_now is not None and lo == hi and not g_err:
+                exact_pass = g_pass
+
+            item_eval: Dict[str, Any] = {
                 "kind": kind,
                 "target": target,
                 "lo": lo,
                 "hi": hi,
                 "observed_now": obs_now,
                 "pass": g_pass,
-            })
+            }
+            if getattr(getattr(self, "cfg", None), "v2_guard_band", "exact") != "exact":
+                item_eval["exact_pass"] = exact_pass
+            eval_list.append(item_eval)
 
         all_pass = (not eval_error) and all(e["pass"] for e in eval_list)
         return (eval_list, all_pass, eval_error)
@@ -2256,10 +2334,11 @@ class LiveRunner:
         worst_usd = worst_wei / 1e18 * eth_usd
         self._submit(oid, order, pr, gov_order, send_head, gas_limit, max_fee, observed, bal, worst_wei, worst_usd, eth_usd)
 
-    def _validate_v2_guarded_calldata(self, pr: Any) -> Tuple[bool, str]:
+    def _validate_v2_guarded_calldata(self, pr: Any, order: Optional[Mapping[str, Any]] = None) -> Tuple[bool, str]:
         from tools.live.arbplan_decode import decode_execute_arb_calldata, decode_execute_arb_guarded_calldata
-        from tools.live.arbplan import _extract_leg_target_info
+        from tools.live.arbplan import _extract_leg_target_info, build_guards_for_plan, ArbPlan
         from tools.shadow.pool_watchlist import V4_POOL_MANAGER_ADDRESS
+        from tools.live.range_guard import is_valid_excess_bps
 
         calldata = getattr(pr, "calldata", None)
         sim_calldata = getattr(pr, "sim_calldata", None)
@@ -2298,9 +2377,11 @@ class LiveRunner:
         if not (1 <= len(guards) <= 4):
             return False, f"guards count must be between 1 and 4, got {len(guards)}"
 
-        for idx, g in enumerate(guards):
-            if g.get("lo") != g.get("hi"):
-                return False, f"guard {idx} lo != hi: {g.get('lo')} != {g.get('hi')}"
+        v2_guard_band = getattr(getattr(self, "cfg", None), "v2_guard_band", "exact")
+        if v2_guard_band == "exact":
+            for idx, g in enumerate(guards):
+                if g.get("lo") != g.get("hi"):
+                    return False, f"guard {idx} lo != hi: {g.get('lo')} != {g.get('hi')}"
 
         try:
             leg_a_bytes = bytes.fromhex(d_guarded["legA"][2:])
@@ -2359,18 +2440,124 @@ class LiveRunner:
         if extra:
             return False, f"extra unexpected guards: {extra}"
 
+        if v2_guard_band == "profit_band":
+            excess_bps = order.get("excess_bps") if order is not None else None
+            if not is_valid_excess_bps(excess_bps):
+                for idx, g in enumerate(guards):
+                    if g.get("lo") != g.get("hi"):
+                        return False, f"guard {idx} lo != hi: {g.get('lo')} != {g.get('hi')}"
+            else:
+                guard_observed = order.get("guard_observed") if order is not None else None
+                if not guard_observed:
+                    return False, "order missing guard_observed for band validation"
+                plan_obj = ArbPlan(
+                    leg_a=leg_a_bytes,
+                    leg_b=leg_b_bytes,
+                    token_quote=d_guarded["tokenQuote"],
+                    token_base=d_guarded["tokenBase"],
+                    direction=d_guarded["direction"],
+                    amount_in=d_guarded["amountIn"],
+                    min_profit=d_guarded["minProfit"],
+                    deadline=d_guarded["deadline"],
+                    max_block_number=d_guarded["maxBlockNumber"],
+                )
+                algebra_pools = getattr(getattr(self, "plan_cfg", None), "algebra_pools", None)
+                adverse_frac = getattr(getattr(self, "cfg", None), "v2_guard_adverse_frac", 0.5)
+                favorable_bps = getattr(getattr(self, "cfg", None), "v2_guard_favorable_bps", 500.0)
+                max_excess_bps = getattr(getattr(self, "cfg", None), "v2_guard_band_max_excess_bps", 1000.0)
+                try:
+                    exp_guards = build_guards_for_plan(
+                        plan_obj, guard_observed, algebra_pools=algebra_pools,
+                        guard_band_mode="profit_band",
+                        adverse_frac=adverse_frac,
+                        favorable_bps=favorable_bps,
+                        excess_bps=excess_bps,
+                        max_excess_bps=max_excess_bps,
+                    )
+                except Exception as exc:
+                    return False, f"expected guards build failed: {exc}"
+
+                if exp_guards is None or len(guards) != len(exp_guards):
+                    return False, f"expected guards mismatch: {len(guards)} != {len(exp_guards) if exp_guards else None}"
+
+                obs_map: Dict[str, Dict[str, Any]] = {}
+                if isinstance(guard_observed, (list, tuple)):
+                    for item in guard_observed:
+                        if isinstance(item, dict):
+                            p = item.get("pool")
+                            if p: obs_map[str(p).lower()] = item
+                            pid = item.get("poolId") or item.get("pool_id")
+                            if pid: obs_map[str(pid).lower()] = item
+
+                def _guard_key(kind_val: Any, target_val: Any, pid_val: Any, which_val: Any) -> Tuple[int, str, str, int]:
+                    k_int = int(kind_val) if kind_val is not None else 0
+                    t_str = str(target_val).lower() if target_val is not None else ""
+                    if isinstance(pid_val, (bytes, bytearray)):
+                        p_str = "0x" + bytes(pid_val).hex().lower()
+                    elif isinstance(pid_val, str):
+                        p_str = pid_val.lower()
+                    else:
+                        p_str = "0x" + ("0" * 64)
+                    w_int = int(which_val) if which_val is not None else 0
+                    return (k_int, t_str, p_str, w_int)
+
+                exp_map: Dict[Tuple[int, str, str, int], Any] = {}
+                for exp_g in exp_guards:
+                    ekey = _guard_key(exp_g.kind, exp_g.target, exp_g.pool_id, exp_g.which)
+                    if ekey in exp_map:
+                        return False, f"duplicate expected guard key: {ekey}"
+                    exp_map[ekey] = exp_g
+
+                matched_keys = set()
+                for idx, g in enumerate(guards):
+                    gkey = _guard_key(g.get("kind"), g.get("target"), g.get("poolId"), g.get("which"))
+                    if gkey not in exp_map:
+                        return False, f"guard {idx} unexpected key: {gkey}"
+                    if gkey in matched_keys:
+                        return False, f"guard {idx} duplicate guard key: {gkey}"
+                    matched_keys.add(gkey)
+                    exp_g = exp_map[gkey]
+
+                    lo = g.get("lo", 0)
+                    hi = g.get("hi", 0)
+                    if lo > hi:
+                        return False, f"guard {idx} band too wide: lo {lo} > hi {hi}"
+
+                    k = g.get("kind")
+                    tgt = str(g.get("target", "")).lower()
+                    wh = g.get("which", 0)
+                    pid = str(g.get("poolId", "")).lower()
+                    obs_item = obs_map.get(pid if k == 3 else tgt)
+                    if not obs_item:
+                        return False, f"guard {idx} observed state missing in order"
+                    if k == 1:
+                        obs_val = obs_item.get("reserve0") if wh == 0 else obs_item.get("reserve1")
+                    else:
+                        obs_val = obs_item.get("value") if obs_item.get("value") is not None else obs_item.get("sqrt_price_x96")
+                    if obs_val is None:
+                        return False, f"guard {idx} observed value missing in order"
+                    obs_val = int(obs_val)
+
+                    if not (lo <= obs_val <= hi):
+                        return False, f"guard {idx} band too wide: observed {obs_val} not in [lo, hi]=[{lo}, {hi}]"
+
+                    if lo < exp_g.lo - 1 or hi > exp_g.hi + 1:
+                        return False, f"guard {idx} band too wide: [{lo}, {hi}] exceeds [{exp_g.lo}, {exp_g.hi}]"
+
         return True, ""
 
     @staticmethod
     def _classify_v2_guard_fail_reason(detail: str) -> str:
         """Classify the failure reason of _validate_v2_guarded_calldata into canonical categories:
-        selector, count, lo_ne_hi, leg_coverage, extra_guard, v4_target, plan_mismatch, decode_error.
+        selector, count, lo_ne_hi, leg_coverage, extra_guard, v4_target, plan_mismatch, decode_error, band_too_wide.
         """
         d = detail.lower()
         if "selector" in d:
             return "selector"
         if "between 1 and 4" in d or "guards count" in d:
             return "count"
+        if "band too wide" in d or "band_too_wide" in d:
+            return "band_too_wide"
         if "lo != hi" in d:
             return "lo_ne_hi"
         if "pool manager" in d or "v4_target" in d:
@@ -2393,7 +2580,7 @@ class LiveRunner:
             return
 
         # 守卫校验失败语义（主脑裁决）：直接拒单、不跑闸门、不发送（比走闸门更保守，防止宽松守卫导致非预期发出）
-        valid, fail_reason = self._validate_v2_guarded_calldata(pr)
+        valid, fail_reason = self._validate_v2_guarded_calldata(pr, order)
         if not valid:
             m.v2_guard_check_failed += 1
             reason_cat = self._classify_v2_guard_fail_reason(fail_reason)
@@ -2442,7 +2629,7 @@ class LiveRunner:
 
             guards_eval, guard_all_pass, eval_err = [], False, True
             try:
-                guards_eval, guard_all_pass, eval_err = self._eval_v2_guards(pr, self._max_head)
+                guards_eval, guard_all_pass, eval_err = self._eval_v2_guards(pr, self._max_head, order=order)
             except Exception:
                 eval_err = True
 
@@ -2461,9 +2648,20 @@ class LiveRunner:
                 else:
                     m.v2_shadow_table["guard_fail_gate_fail"] += 1
 
+            exact_all_pass = (not eval_err) and bool(guards_eval) and all(e.get("exact_pass", False) for e in guards_eval)
+            extra = {"guard_eval": guards_eval, "guard_all_pass": guard_all_pass}
+            if cfg.v2_guard_band != "exact":
+                extra["exact_guard_pass"] = exact_all_pass
+                extra["band_guard_pass"] = guard_all_pass
+                if not eval_err and not gate_infra_error:
+                    if exact_all_pass:
+                        m.exact_guard_pass_count += 1
+                    if guard_all_pass:
+                        m.band_guard_pass_count += 1
+
             self._write_sim_record(oid, order, pr, gate, send_head, gas_price, eth_usd=eth_usd, quote_block=quote_block,
                                    head_first=head_first, head_lag=head_lag, wait_ms=wait_ms, sim_q=None, sim_l=gate,
-                                   extra={"guard_eval": guards_eval, "guard_all_pass": guard_all_pass})
+                                   extra=extra)
 
     # ---- simulation ----
     @staticmethod
@@ -2800,6 +2998,18 @@ class LiveRunner:
                 "guard_fail_gate_fail": self.m.v2_shadow_table["guard_fail_gate_fail"],
                 "guard_eval_error": self.m.v2_shadow_table["guard_eval_error"],
             }
+        if self.cfg.v2_guard_band != "exact":
+            s["v2_guard_band"] = self.cfg.v2_guard_band
+            s["v2_guard_adverse_frac"] = self.cfg.v2_guard_adverse_frac
+            s["v2_guard_favorable_bps"] = self.cfg.v2_guard_favorable_bps
+            s["v2_guard_band_max_excess_bps"] = self.cfg.v2_guard_band_max_excess_bps
+            s["v2_guard_band_fallback_exact"] = self.m.v2_guard_band_fallback_exact
+            s["v2_guard_band_fallback_large_excess"] = self.m.v2_guard_band_fallback_large_excess
+            if self.cfg.mode == "refuse":
+                s["refuse_guard_comparison"] = {
+                    "exact_guard_pass": self.m.exact_guard_pass_count,
+                    "band_guard_pass": self.m.band_guard_pass_count,
+                }
         if self.cfg.submitter_head_source == "provider":
             s["submitter_head_from_provider"] = self.m.submitter_head_from_provider
             s["submitter_head_rpc_fallback"] = self.m.submitter_head_rpc_fallback
@@ -3178,6 +3388,10 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--send-keepalive-interval-s", type=float, default=15.0, help="keepalive ping interval in seconds (default 15.0)")
     p.add_argument("--send-keepalive-max-per-hour", type=int, default=300, help="max keepalive pings per rolling hour (default 300)")
     p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0, help="check receipt on transport error in seconds (default 0.0, 0=off)")
+    p.add_argument("--v2-guard-band", choices=["exact", "profit_band"], default="exact", help="V2 guard band mode: exact (default) or profit_band")
+    p.add_argument("--v2-guard-adverse-frac", type=float, default=0.5, help="fraction of excess_bps allowed in adverse direction (default 0.5, 0 < f <= 0.5)")
+    p.add_argument("--v2-guard-favorable-bps", type=float, default=500.0, help="favorable price bound in bps (default 500, 0 < v <= 2000)")
+    p.add_argument("--v2-guard-band-max-excess-bps", type=float, default=1000.0, help="max excess_bps before falling back to exact guards (default 1000, 0 < v <= 2000)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3219,6 +3433,10 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         send_keepalive_interval_s=float(getattr(args, "send_keepalive_interval_s", 15.0)),
         send_keepalive_max_per_hour=int(getattr(args, "send_keepalive_max_per_hour", 300)),
         send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
+        v2_guard_band=getattr(args, "v2_guard_band", "exact"),
+        v2_guard_adverse_frac=float(getattr(args, "v2_guard_adverse_frac", 0.5)),
+        v2_guard_favorable_bps=float(getattr(args, "v2_guard_favorable_bps", 500.0)),
+        v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
     )
 
 

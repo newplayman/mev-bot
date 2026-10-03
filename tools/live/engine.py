@@ -312,6 +312,11 @@ class Engine:
         if self.runner.cfg.send_keepalive == "on" or self.runner.cfg.send_uncertain_receipt_check_s > 0:
             engine_dict["send_keepalive"] = self.runner.cfg.send_keepalive
             engine_dict["send_uncertain_receipt_check_s"] = self.runner.cfg.send_uncertain_receipt_check_s
+        if self.runner.cfg.v2_guard_band != "exact":
+            engine_dict["v2_guard_band"] = self.runner.cfg.v2_guard_band
+            engine_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
+            engine_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
+            engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
         s["engine"] = engine_dict
         text = self.runner._scrub(json.dumps(s, indent=2, sort_keys=True, default=str))
         path = self.runner.out_dir / "engine_summary.json"
