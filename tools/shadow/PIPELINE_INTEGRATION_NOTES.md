@@ -84,3 +84,14 @@
   pre-existing, unrelated failures elsewhere in `tools/` (compilation-
   dependent tests); nothing in the Governor or its shadow integration
   depends on `solc`.
+
+## 5. Pair Persistence Filter (R20-PERSIST)
+- **Offline table builder** (`tools/persistence_table.py`):
+  Aggregates census `episodes.jsonl.gz` by unordered canonical pair key (`min(a,b):max(a,b)`).
+  Computes n, uncensored duration p50/p25, P(duration<=1), P(alive_end_of_plus3), arbitrage close fraction, last seen block.
+  Excludes left-censored episodes from all metrics; flags `n < 5` as `insufficient`.
+- **Pipeline and Runner filter**:
+  CLI flags: `--pair-persistence-file`, `--min-pair-persist-p50-blocks`, `--max-pair-close-le1-frac`, `--pair-persist-unknown {allow,drop}`.
+  Filtered out signals are dropped with `PAIR_PERSISTENCE_LOW` or `PAIR_PERSISTENCE_UNKNOWN` and written to `dropped_signals.jsonl`.
+  Default off: 100% byte-for-byte equivalent to baseline (no extra stats or run_summary keys emitted).
+  When enabled: records sha256 of table and drop counters in `run_summary.json`.

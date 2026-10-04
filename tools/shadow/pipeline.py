@@ -869,6 +869,14 @@ class PipelineConfig:
     slipstream_dynfee_factories: frozenset[str] = field(default_factory=frozenset)
     slipstream_dynfee_fallback_getfee: bool = False
 
+    # R20-PERSIST: pair persistence filtering
+    pair_persistence_file: Optional[Path] = None
+    min_pair_persist_p50_blocks: int = 0
+    max_pair_close_le1_frac: float = 1.0
+    pair_persist_unknown: str = "allow"
+    pair_persistence_table: Optional[Dict[str, Dict[str, Any]]] = None
+    pair_persistence_sha256: Optional[str] = None
+
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
 QUOTE_QUEUE_DEPTH_SAMPLES_MAX = 4096
@@ -1277,6 +1285,19 @@ class PipelineStats:
     signals_dropped_local_prescreen_by_type: Dict[str, int] = field(default_factory=dict)
     signals_dropped_local_prescreen_by_reason: Dict[str, int] = field(default_factory=dict)
     signals_dropped_local_prescreen_by_hour: Dict[str, int] = field(default_factory=dict)
+    # R20-PERSIST: signals dropped by pair persistence filter
+    signals_dropped_pair_persistence: int = 0
+    signals_dropped_pair_persistence_low: int = 0
+    signals_dropped_pair_persistence_unknown: int = 0
+    signals_dropped_pair_persistence_by_reason: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_pair_persistence_by_type: Dict[str, int] = field(default_factory=dict)
+    signals_dropped_pair_persistence_by_hour: Dict[str, int] = field(default_factory=dict)
+    pair_persistence_lookups: int = 0
+    pair_persistence_hits: int = 0
+    pair_persistence_unknown_allowed: int = 0
+    pair_persistence_unknown_dropped: int = 0
+    pair_persistence_insufficient_allowed: int = 0
+    persistence_key_mismatch_suspected: bool = False
     # R20-S8: emitted ONLY when the matching switch is on (see stats_summary(); popped otherwise so the default
     # summary/snapshot shape is byte-identical).
     #   --skip-hooked-signals: signals skipped after judge_pair because a leg is hooked V4 (never in
@@ -1739,6 +1760,18 @@ class SignalPipeline:
             self.algebra_pools = config.algebra_pools
         from tools.shadow.late_log import LateLogTracker
         self.late_log_tracker = LateLogTracker(enabled=(config.late_log_invalidation == "on"))
+
+        # R20-PERSIST: pair persistence table initialization
+        self._pair_persistence_table: Dict[str, Dict[str, Any]] = {}
+        self.pair_persistence_sha256: Optional[str] = None
+        if config.pair_persistence_table is not None:
+            self._pair_persistence_table = dict(config.pair_persistence_table)
+            self.pair_persistence_sha256 = config.pair_persistence_sha256
+        elif config.pair_persistence_file is not None:
+            from tools.persistence_table import load_persistence_table
+            self._pair_persistence_table, self.pair_persistence_sha256 = load_persistence_table(
+                config.pair_persistence_file
+            )
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) with --local-prescreen off never touches this, so its
@@ -2451,6 +2484,16 @@ class SignalPipeline:
         self.ru_meter.close()
         self.block_time_table.close()
 
+    @property
+    def pair_persistence_enabled(self) -> bool:
+        if self.config.pair_persistence_table is None and self.config.pair_persistence_file is None:
+            return False
+        return bool(
+            self.config.min_pair_persist_p50_blocks > 0
+            or self.config.max_pair_close_le1_frac < 1.0
+            or self.config.pair_persist_unknown == "drop"
+        )
+
     def stats_summary(self) -> Dict[str, Any]:
         """
         R18-C5: everything tools/shadow/daily_report.py needs about THIS
@@ -2464,6 +2507,20 @@ class SignalPipeline:
         stats_dict = asdict(self.stats)
         # R20-LOOPSTALL: bounded ring -> plain list, same key/shape as before.
         stats_dict["quote_queue_depth_samples"] = list(self.stats.quote_queue_depth_samples)
+        if not self.pair_persistence_enabled:
+            # R20-PERSIST: preserve byte-for-byte pre-change PipelineStats shape when filter is off
+            stats_dict.pop("signals_dropped_pair_persistence", None)
+            stats_dict.pop("signals_dropped_pair_persistence_low", None)
+            stats_dict.pop("signals_dropped_pair_persistence_unknown", None)
+            stats_dict.pop("signals_dropped_pair_persistence_by_reason", None)
+            stats_dict.pop("signals_dropped_pair_persistence_by_type", None)
+            stats_dict.pop("signals_dropped_pair_persistence_by_hour", None)
+            stats_dict.pop("pair_persistence_lookups", None)
+            stats_dict.pop("pair_persistence_hits", None)
+            stats_dict.pop("pair_persistence_unknown_allowed", None)
+            stats_dict.pop("pair_persistence_unknown_dropped", None)
+            stats_dict.pop("pair_persistence_insufficient_allowed", None)
+            stats_dict.pop("persistence_key_mismatch_suspected", None)
         if self.config.local_prescreen in ("off", "audit"):
             # R20-LPON: preserve byte-for-byte pre-change PipelineStats shape for off and audit modes
             stats_dict.pop("signals_dropped_local_prescreen", None)
@@ -4366,6 +4423,15 @@ class SignalPipeline:
             self.stats.signals_skipped_unpriced += 1
             return None
 
+        # R20-PERSIST: filter by historical pair persistence before quoting / planning
+        if self.pair_persistence_enabled:
+            persist_drop_reason = self._check_pair_persistence(signal)
+            if persist_drop_reason is not None:
+                self._count_pair_persistence_drop(
+                    signal, meta_cheap=meta_a, meta_expensive=meta_b, reason=persist_drop_reason
+                )
+                return None
+
         # signal.pool_cheap/pool_expensive is whichever of state_a.pool/
         # state_b.pool judge_pair decided was cheaper -- map the ALREADY-
         # resolved fee (never re-resolved) onto whichever side it turned
@@ -5115,6 +5181,87 @@ class SignalPipeline:
                     local_prescreen_data=local_prescreen_data, drop_reason=drop_reason,
                     signal_log_index=signal_log_index,
                 )
+
+    def _check_pair_persistence(self, signal: Any) -> Optional[str]:
+        """R20-PERSIST: check if pair meets historical persistence thresholds."""
+        c_p = getattr(signal, "pool_cheap", "")
+        e_p = getattr(signal, "pool_expensive", "")
+        from tools.persistence_table import make_pair_key
+        pair_key = make_pair_key(c_p, e_p)
+
+        self.stats.pair_persistence_lookups += 1
+        entry = self._pair_persistence_table.get(pair_key)
+        if entry is not None:
+            self.stats.pair_persistence_hits += 1
+
+        if (
+            self.stats.pair_persistence_lookups >= 200
+            and self.stats.pair_persistence_hits == 0
+            and not self.stats.persistence_key_mismatch_suspected
+        ):
+            self.stats.persistence_key_mismatch_suspected = True
+            msg = f"[persistence] WARNING: 0 hits after {self.stats.pair_persistence_lookups} lookups. Suspect pair key mismatch!"
+            logger.warning(msg)
+            print(msg, file=sys.stderr)
+
+        is_insufficient = bool(entry.get("insufficient")) if entry is not None else False
+        is_unknown = (
+            entry is None
+            or is_insufficient
+            or (self.config.min_pair_persist_p50_blocks > 0 and entry.get("duration_p50") is None)
+            or (self.config.max_pair_close_le1_frac < 1.0 and entry.get("close_le1_frac") is None and entry.get("p_duration_le1") is None)
+        )
+
+        if is_unknown:
+            if self.config.pair_persist_unknown == "drop":
+                self.stats.pair_persistence_unknown_dropped += 1
+                return "PAIR_PERSISTENCE_UNKNOWN"
+            if is_insufficient:
+                self.stats.pair_persistence_insufficient_allowed += 1
+            else:
+                self.stats.pair_persistence_unknown_allowed += 1
+            return None
+
+        if self.config.min_pair_persist_p50_blocks > 0:
+            p50 = entry.get("duration_p50")
+            if p50 is not None and p50 < self.config.min_pair_persist_p50_blocks:
+                return "PAIR_PERSISTENCE_LOW"
+
+        if self.config.max_pair_close_le1_frac < 1.0:
+            le1_frac = entry.get("close_le1_frac")
+            if le1_frac is None:
+                le1_frac = entry.get("p_duration_le1")
+            if le1_frac is not None and le1_frac > self.config.max_pair_close_le1_frac:
+                return "PAIR_PERSISTENCE_LOW"
+
+        return None
+
+    def _count_pair_persistence_drop(
+        self, signal: Any, meta_cheap: Dict[str, Any], meta_expensive: Dict[str, Any], reason: str
+    ) -> None:
+        """R20-PERSIST: record a signal dropped by pair persistence filter."""
+        self.stats.signals_dropped_pair_persistence += 1
+        if reason == "PAIR_PERSISTENCE_LOW":
+            self.stats.signals_dropped_pair_persistence_low += 1
+        elif reason == "PAIR_PERSISTENCE_UNKNOWN":
+            self.stats.signals_dropped_pair_persistence_unknown += 1
+        self.stats.signals_dropped_pair_persistence_by_reason[reason] = (
+            self.stats.signals_dropped_pair_persistence_by_reason.get(reason, 0) + 1
+        )
+        b_drop = self._signal_pool_type_bucket(signal, meta_cheap=meta_cheap, meta_expensive=meta_expensive)
+        self.stats.signals_dropped_pair_persistence_by_type[b_drop] = (
+            self.stats.signals_dropped_pair_persistence_by_type.get(b_drop, 0) + 1
+        )
+        hr_drop = utc_hour_key()
+        self.stats.signals_dropped_pair_persistence_by_hour[hr_drop] = (
+            self.stats.signals_dropped_pair_persistence_by_hour.get(hr_drop, 0) + 1
+        )
+        self._write_signal_jsonl(
+            signal,
+            status=reason,
+            reason=reason,
+        )
+        self._note_dropped_signal(signal, reason.lower())
 
     def _enqueue_priority(self, job: "_QuoteJob") -> bool:
         """R20-QSCHED (caller thread): offer `job` to the coalescing priority
