@@ -345,26 +345,193 @@ def cross_check_order_with_ledger(
     return "OK", (l_res or s_res)
 
 
-def infer_guard_s0(guard: Dict[str, Any], s0_hint: Optional[int] = None) -> Tuple[int, str]:
+ZERO_ADDR = "0x" + "0" * 40
+WETH_ADDR_DEFAULT = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
+
+
+def _norm_token_addr(addr: Any) -> str:
+    if not addr:
+        return ""
+    s = str(addr).lower()
+    return WETH_ADDR_DEFAULT if s == ZERO_ADDR else s
+
+
+def _addr_word_hex(word: bytes) -> str:
+    return "0x" + word[12:].hex().lower()
+
+
+def resolve_plan_leg_direction(
+    plan: Any,
+    leg_index: int,
+) -> Tuple[str, Optional[bool]]:
+    """
+    Resolves (venue_kind, zero_for_one) for leg 0 (legA) or leg 1 (legB).
+    Matches ArbExecutorV2 / tools/live/range_guard.py resolution:
+    - direction == 1: legA is firstLeg (quote -> base), legB is secondLeg (base -> quote)
+    - direction != 1 (standard 2 or 0): legB is firstLeg (quote -> base), legA is secondLeg (base -> quote)
+    Returns (venue_kind, zero_for_one). If direction or leg info cannot be determined, zero_for_one is None.
+    """
+    if leg_index not in (0, 1):
+        return "unknown", None
+
+    if isinstance(plan, dict):
+        direction = plan.get("direction")
+        token_quote = plan.get("tokenQuote")
+        token_base = plan.get("tokenBase")
+        leg_raw = plan.get("legA" if leg_index == 0 else "legB", b"")
+    else:
+        direction = getattr(plan, "direction", None)
+        token_quote = getattr(plan, "token_quote", None)
+        token_base = getattr(plan, "token_base", None)
+        leg_raw = getattr(plan, "leg_a" if leg_index == 0 else "leg_b", b"")
+
+    if not token_quote or not token_base or direction is None:
+        return "unknown", None
+
+    if direction == 1:
+        token_in = token_quote if leg_index == 0 else token_base
+        token_out = token_base if leg_index == 0 else token_quote
+    else:
+        token_in = token_base if leg_index == 0 else token_quote
+        token_out = token_quote if leg_index == 0 else token_base
+
+    if isinstance(leg_raw, str):
+        hex_str = leg_raw[2:] if leg_raw.startswith("0x") else leg_raw
+        try:
+            leg_bytes = bytes.fromhex(hex_str)
+        except ValueError:
+            return "unknown", None
+    elif isinstance(leg_raw, (bytes, bytearray)):
+        leg_bytes = bytes(leg_raw)
+    else:
+        return "unknown", None
+
+    venue_kind, target, _ = _extract_leg_target_info(leg_bytes)
+
+    if venue_kind == "v4":
+        if len(leg_bytes) < 160:
+            return "v4", None
+        currency0 = _addr_word_hex(leg_bytes[0:32])
+        zero_for_one = (_norm_token_addr(token_in) == _norm_token_addr(currency0))
+        return "v4", zero_for_one
+
+    if venue_kind in ("v2", "v3"):
+        try:
+            t0 = min(
+                _norm_token_addr(token_quote),
+                _norm_token_addr(token_base),
+                key=lambda x: int(x, 16),
+            )
+            zero_for_one = (_norm_token_addr(token_in) == t0)
+            return venue_kind, zero_for_one
+        except Exception:
+            return venue_kind, None
+
+    return "unknown", None
+
+
+def map_guard_to_leg(
+    plan: Any,
+    guard_index: int,
+) -> Tuple[Optional[int], Optional[str], Optional[bool], Optional[int]]:
+    """
+    Maps guard_index to (leg_index, venue_kind, zero_for_one, which).
+    Matches build_guards_for_plan construction order:
+    - V2 legs generate 2 guards: (which=0: reserve0, which=1: reserve1)
+    - V3/V4 legs generate 1 guard: (which=0: sqrtPriceX96)
+    Returns (leg_index, venue_kind, zero_for_one, which) or (None, None, None, None) if unresolvable.
+    """
+    if plan is None or guard_index is None or guard_index < 0:
+        return None, None, None, None
+
+    if isinstance(plan, dict):
+        leg_a_raw = plan.get("legA", b"")
+        leg_b_raw = plan.get("legB", b"")
+    else:
+        leg_a_raw = getattr(plan, "leg_a", b"")
+        leg_b_raw = getattr(plan, "leg_b", b"")
+
+    def _to_bytes(raw: Any) -> bytes:
+        if isinstance(raw, str):
+            h = raw[2:] if raw.startswith("0x") else raw
+            try:
+                return bytes.fromhex(h)
+            except ValueError:
+                return b""
+        elif isinstance(raw, (bytes, bytearray)):
+            return bytes(raw)
+        return b""
+
+    leg_a_bytes = _to_bytes(leg_a_raw)
+    leg_b_bytes = _to_bytes(leg_b_raw)
+
+    guard_leg_specs: List[Tuple[int, str, Optional[bool], int]] = []
+    for leg_idx, l_bytes in enumerate((leg_a_bytes, leg_b_bytes)):
+        v_kind, target, _ = _extract_leg_target_info(l_bytes)
+        _, zfo = resolve_plan_leg_direction(plan, leg_idx)
+        if v_kind == "v2":
+            guard_leg_specs.append((leg_idx, "v2", zfo, 0))
+            guard_leg_specs.append((leg_idx, "v2", zfo, 1))
+        elif v_kind in ("v3", "v4"):
+            guard_leg_specs.append((leg_idx, v_kind, zfo, 0))
+        else:
+            guard_leg_specs.append((leg_idx, "unknown", None, 0))
+
+    if guard_index < len(guard_leg_specs):
+        leg_idx, v_kind, zfo, leg_which = guard_leg_specs[guard_index]
+        return leg_idx, v_kind, zfo, leg_which
+    return None, None, None, None
+
+
+def determine_favorable_side(
+    kind: int,
+    zero_for_one: Optional[bool],
+    which: int = 0,
+) -> Optional[str]:
+    """
+    Determines favorable boundary side ("lo" or "hi") for a pool guard:
+    - V3/V4 (kind in (2, 3)):
+        zero_for_one -> "hi" favorable (upper edge: s0 * sqrt(1 + b))
+        one_for_zero -> "lo" favorable (lower edge: s0 * sqrt(1 - b))
+    - V2 (kind == 1):
+        zero_for_one:
+            which == 0 (reserve0) -> "lo" favorable (r0 / sqrt(1 + b))
+            which == 1 (reserve1) -> "hi" favorable (r1 * sqrt(1 + b))
+        one_for_zero:
+            which == 0 (reserve0) -> "hi" favorable (r0 * sqrt(1 + b))
+            which == 1 (reserve1) -> "lo" favorable (r1 / sqrt(1 + b))
+    Returns "lo", "hi", or None if zero_for_one is None.
+    """
+    if zero_for_one is None:
+        return None
+
+    if kind in (2, 3):
+        return "hi" if zero_for_one else "lo"
+    elif kind == 1:
+        if zero_for_one:
+            return "lo" if which == 0 else "hi"
+        else:
+            return "hi" if which == 0 else "lo"
+    return None
+
+
+def infer_guard_s0(
+    guard: Dict[str, Any],
+    s0_hint: Optional[int] = None,
+    plan: Optional[Any] = None,
+    guard_index: Optional[int] = None,
+    favorable_side: Optional[str] = None,
+    zero_for_one: Optional[bool] = None,
+) -> Tuple[int, str]:
     """
     Infers quote-time pool state / guard center s0.
     Returns (s0_value, s0_source).
     - If s0_hint is provided or guard contains 's0': returns (s0, "plan").
     - If lo == hi: returns (lo, "plan" if guard.get("from_plan") else "exact").
     - If lo < hi:
-        For kind 2 or 3 (V3/V4 sqrtPrice):
-          Checks favorable buffer (500 bps = 0.05).
-          - Low-side favorable (cheap leg): candidate s0 = round(lo / sqrt(0.95))
-            Valid if candidate <= hi and (hi/candidate)^2 - 1 <= 0.10.
-          - High-side favorable (expensive leg): candidate s0 = round(hi / sqrt(1.05))
-            Valid if candidate >= lo and 1 - (lo/candidate)^2 <= 0.10.
-          - If neither matches the 500 bps pattern, falls back to geometric mean math.isqrt(lo * hi).
-          Returns (s0, "inferred_center").
-        For kind 1 (V2 reserve):
-          - Low-side favorable: candidate s0 = round(lo * math.sqrt(1.05))
-          - High-side favorable: candidate s0 = round(hi / math.sqrt(1.05))
-          - Fallback: (lo + hi) // 2.
-          Returns (s0, "inferred_center").
+        Determines favorable side ("lo" or "hi") from leg direction zeroForOne:
+        - Favorable side known: computes single-sided s0 inverse calculation.
+        - Favorable side unknown: returns (0, "ambiguous") without guessing.
     """
     if s0_hint is not None and s0_hint > 0:
         return int(s0_hint), "plan"
@@ -374,6 +541,7 @@ def infer_guard_s0(guard: Dict[str, Any], s0_hint: Optional[int] = None) -> Tupl
     lo = int(guard.get("lo", 0))
     hi = int(guard.get("hi", 0))
     kind = int(guard.get("kind", 1))
+    which = int(guard.get("which", 0))
 
     if lo <= 0 and hi <= 0:
         return 0, "unknown"
@@ -383,38 +551,51 @@ def infer_guard_s0(guard: Dict[str, Any], s0_hint: Optional[int] = None) -> Tupl
         src = "plan" if guard.get("from_plan") else "exact"
         return lo, src
 
-    # lo < hi
+    # Resolve favorable side
+    fav_side: Optional[str] = favorable_side or guard.get("favorable_side")
+
+    zfo: Optional[bool] = zero_for_one if zero_for_one is not None else guard.get("zero_for_one")
+    if fav_side is None and zfo is not None:
+        fav_side = determine_favorable_side(kind, zfo, which)
+
+    if fav_side is None:
+        p = plan or guard.get("plan")
+        gi = guard_index if guard_index is not None else guard.get("guard_index")
+        if p is not None and gi is not None:
+            _, _, leg_zfo, leg_which = map_guard_to_leg(p, int(gi))
+            effective_which = which if "which" in guard else (leg_which or 0)
+            fav_side = determine_favorable_side(kind, leg_zfo, effective_which)
+
+    if fav_side not in ("lo", "hi"):
+        return 0, "ambiguous"
+
     if kind in (2, 3):
         # V3/V4 sqrtPrice
-        # Candidate 1: low side is -500 bps favorable edge -> s0 = lo / sqrt(0.95)
-        s0_lo = math.isqrt((lo * lo * 10000) // 9500)
-        if s0_lo <= hi:
-            adverse_hi = (float(hi) / float(s0_lo)) ** 2 - 1.0
-            if adverse_hi <= 0.10:
-                return s0_lo, "inferred_center"
-
-        # Candidate 2: high side is +500 bps favorable edge -> s0 = hi / sqrt(1.05)
-        s0_hi = math.isqrt((hi * hi * 10000) // 10500)
-        if s0_hi >= lo:
-            adverse_lo = 1.0 - (float(lo) / float(s0_hi)) ** 2
-            if adverse_lo <= 0.10:
-                return s0_hi, "inferred_center"
-
-        # Fallback to geometric mean of bounds
-        return math.isqrt(lo * hi), "inferred_center"
+        if fav_side == "lo":
+            # Low side favorable (-500 bps) -> s0 = round(lo / sqrt(0.95))
+            s0_lo = math.isqrt((lo * lo * 10000) // 9500)
+            return s0_lo, "inferred_center"
+        else:
+            # High side favorable (+500 bps) -> s0 = round(hi / sqrt(1.05))
+            s0_hi = math.isqrt((hi * hi * 10000) // 10500)
+            return s0_hi, "inferred_center"
     else:
         # V2 reserve
-        s0_lo = math.isqrt((lo * lo * 10500) // 10000)
-        if s0_lo <= hi:
+        if fav_side == "lo":
+            # Low side favorable -> s0 = round(lo * sqrt(1.05))
+            s0_lo = math.isqrt((lo * lo * 10500) // 10000)
             return s0_lo, "inferred_center"
-        s0_hi = math.isqrt((hi * hi * 10000) // 10500)
-        if s0_hi >= lo:
+        else:
+            # High side favorable -> s0 = round(hi / sqrt(1.05))
+            s0_hi = math.isqrt((hi * hi * 10000) // 10500)
             return s0_hi, "inferred_center"
-        return (lo + hi) // 2, "inferred_center"
 
 
 def compute_relative_diff_vs_s0(
-    guard: Dict[str, Any], observed: int, s0: Optional[int] = None
+    guard: Dict[str, Any],
+    observed: int,
+    s0: Optional[int] = None,
+    **kwargs: Any,
 ) -> Optional[float]:
     """
     Computes price relative deviation against quote state s0 / guard center:
@@ -424,9 +605,9 @@ def compute_relative_diff_vs_s0(
     if observed == UINT256_MAX:
         return None
     if s0 is None or s0 <= 0:
-        s0_val, _ = infer_guard_s0(guard)
-        if s0_val <= 0:
-            return 0.0
+        s0_val, s0_src = infer_guard_s0(guard, **kwargs)
+        if s0_src == "ambiguous" or s0_val <= 0:
+            return None
     else:
         s0_val = s0
 
@@ -473,7 +654,13 @@ class GuardDeviation(tuple):
 
 
 def compute_guard_deviation(
-    guard: Dict[str, Any], observed: int, s0: Optional[int] = None
+    guard: Dict[str, Any],
+    observed: int,
+    s0: Optional[int] = None,
+    plan: Optional[Any] = None,
+    guard_index: Optional[int] = None,
+    favorable_side: Optional[str] = None,
+    zero_for_one: Optional[bool] = None,
 ) -> GuardDeviation:
     """
     Computes guard relative deviation:
@@ -481,8 +668,18 @@ def compute_guard_deviation(
     - New s0 baseline: rel_diff_vs_s0, s0, s0_source
     Returns a GuardDeviation tuple subclass (len=4) with attributes for s0 metrics.
     """
-    s0_val, s0_src = infer_guard_s0(guard, s0_hint=s0)
-    rel_diff_s0 = compute_relative_diff_vs_s0(guard, observed, s0=s0_val)
+    s0_val, s0_src = infer_guard_s0(
+        guard,
+        s0_hint=s0,
+        plan=plan,
+        guard_index=guard_index,
+        favorable_side=favorable_side,
+        zero_for_one=zero_for_one,
+    )
+    if s0_src == "ambiguous" or s0_val <= 0:
+        rel_diff_s0 = None
+    else:
+        rel_diff_s0 = compute_relative_diff_vs_s0(guard, observed, s0=s0_val)
 
     if observed == UINT256_MAX:
         return GuardDeviation(None, None, None, "READ_FAILED", rel_diff_vs_s0=None, s0=s0_val, s0_source=s0_src)
@@ -733,7 +930,7 @@ def attribute_intervening_events(
     target = str(failed_guard.get("target", "")).lower()
     pool_id = str(failed_guard.get("poolId", "")).lower()
     which = int(failed_guard.get("which", 0))
-    failed_s0, _ = infer_guard_s0(failed_guard, s0_hint=s0)
+    failed_s0, _ = infer_guard_s0(failed_guard, s0_hint=s0, plan=decoded_plan, guard_index=guard_idx)
 
     if failed_kind in (1, 2):
         failed_guard_pool = target
@@ -985,11 +1182,13 @@ def generate_summary_md(
     valid_diffs = [
         abs(r["rel_diff_vs_s0"])
         for r in records
-        if r.get("rel_diff_vs_s0") is not None
+        if r.get("rel_diff_vs_s0") is not None and r.get("s0_source") != "ambiguous"
     ]
     if not valid_diffs:
         valid_diffs = [
-            r["abs_rel_diff"] for r in records if r.get("abs_rel_diff") is not None
+            r["abs_rel_diff"]
+            for r in records
+            if r.get("abs_rel_diff") is not None and r.get("s0_source") != "ambiguous"
         ]
     p10_diff = percentile(valid_diffs, 10.0)
     p50_diff = percentile(valid_diffs, 50.0)
@@ -1407,7 +1606,7 @@ def analyze_skips(
             observed = int(skip_ev["observed"])
 
             guard = guards[guard_idx] if guard_idx < len(guards) else {}
-            guard_dev = compute_guard_deviation(guard, observed)
+            guard_dev = compute_guard_deviation(guard, observed, plan=decoded_plan, guard_index=guard_idx)
             rel_diff = guard_dev.rel_diff
             price_rel_diff = guard_dev.price_rel_diff
             abs_diff = guard_dev.abs_rel_diff

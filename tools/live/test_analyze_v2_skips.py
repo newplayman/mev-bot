@@ -52,7 +52,8 @@ from tools.live.analyze_v2_skips import (
     parse_order_sources,
     percentile,
 )
-from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, encode_execute_arb_guarded
+import math
+from tools.live.arbplan import ArbPlan, LegSpec, PoolGuard, POOL_MANAGER, encode_execute_arb_guarded
 from tools.live.arbplan_decode import decode_execute_arb_calldata, decode_execute_arb_guarded_calldata
 from tools.live.receipt_ledger import ARB_SKIPPED_TOPIC0
 
@@ -1398,12 +1399,14 @@ def test_attribute_v4_pool_intermediate_event():
 # ---------------------------------------------------------------------------
 # Test 26: Defect 1 - Deviation calculation distinguishes s0 baseline from guard_lo
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 def test_compute_guard_deviation_vs_s0_distinguishes_old_and_new():
     """
     Verifies Defect 1:
     In #4 (lr-ENG_winv2-68-2121c5c25a), guard.lo is the favorable boundary (-500 bps).
     Legacy baseline against guard.lo inflated deviation to +6.39% (+6.4%).
     New baseline against inferred s0 gives +1.073% (+1.07%).
+    Direction unknown marks s0_source='ambiguous' and rel_diff_vs_s0=None.
     """
     # Exact #4 bounds and observed sqrtPrice
     guard_no_s0 = {
@@ -1415,32 +1418,160 @@ def test_compute_guard_deviation_vs_s0_distinguishes_old_and_new():
     }
     observed = 28234394541242086964703
 
-    dev = compute_guard_deviation(guard_no_s0, observed)
+    # 1. Direction unknown -> ambiguous (rel_diff_vs_s0=None, does not guess)
+    dev_ambig = compute_guard_deviation(guard_no_s0, observed)
+    assert dev_ambig.price_rel_diff is not None
+    assert pytest.approx(dev_ambig.price_rel_diff, abs=1e-4) == 0.06393
+    assert dev_ambig.rel_diff_vs_s0 is None
+    assert dev_ambig.s0_source == "ambiguous"
+    assert dev_ambig.s0 == 0
 
-    # Legacy gauge: against guard.lo
+    # 2. Cheap leg (#4, zero_for_one=False) -> low-side favorable -> rel_diff_vs_s0 ≈ +1.07%
+    dev = compute_guard_deviation(guard_no_s0, observed, zero_for_one=False)
     assert dev.price_rel_diff is not None
     assert pytest.approx(dev.price_rel_diff, abs=1e-4) == 0.06393
-    # New gauge: against inferred s0
     assert dev.rel_diff_vs_s0 is not None
     assert pytest.approx(dev.rel_diff_vs_s0, abs=1e-4) == 0.01073
     assert dev.s0_source == "inferred_center"
     assert dev.s0 == 28084095831815316330345
 
-    # When s0 is explicitly provided (e.g. from plan)
+    # 3. When s0 is explicitly provided (e.g. from plan)
     guard_with_s0 = dict(guard_no_s0, s0=28084095831815316330345)
     dev_plan = compute_guard_deviation(guard_with_s0, observed)
     assert pytest.approx(dev_plan.rel_diff_vs_s0, abs=1e-4) == 0.01073
     assert dev_plan.s0_source == "plan"
 
 
+def test_guard_s0_expensive_and_cheap_legs_fixture():
+    """
+    Verifies s0 inference on real fixture order lr-ENG_winv2-115-3704833a72:
+    - guard_index=1, kind=3, lo=28588956650245909324017, hi=29361730612686820098308, observed=28565251774435020463942.
+    - Resolves expensive leg (upper edge favorable): s0 = hi / sqrt(1.05) ≈ 28654.1e18, deviation ≈ -0.6%.
+    - Resolves cheap leg (#4 lr-ENG_winv2-68-2121c5c25a: guard_index 0): deviation ≈ +1.07%.
+    - Unknown direction -> ambiguous.
+    """
+    from Crypto.Hash import keccak
+    import eth_abi
+
+    # Construct two-leg arb plan:
+    # legA: V3 pool (DUMMY_POOL_V3)
+    # legB: V4 pool (currency0=DUMMY_TOKEN_QUOTE)
+    # direction=0:
+    # legA is secondLeg (tokenBase -> tokenQuote). token_in = tokenBase.
+    # token0 = min(quote, base) = quote. token_in != token0 -> zero_for_one is False (cheap leg).
+    # legB is firstLeg (tokenQuote -> tokenBase). token_in = tokenQuote.
+    # currency0 = tokenQuote. token_in == currency0 -> zero_for_one is True (expensive leg).
+    leg_a = LegSpec(kind="v3", pool=DUMMY_POOL_V3).encode()
+
+    key_tuple = (DUMMY_TOKEN_QUOTE, DUMMY_TOKEN_BASE, 3000, 60, "0x0000000000000000000000000000000000000000")
+    key_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key_tuple)
+    k = keccak.new(digest_bits=256)
+    k.update(key_bytes)
+    v4_pool_id = "0x" + k.hexdigest().lower()
+
+    leg_b = LegSpec(
+        kind="v4",
+        token0=DUMMY_TOKEN_QUOTE,
+        token1=DUMMY_TOKEN_BASE,
+        fee=3000,
+        tick_spacing=60,
+    ).encode()
+
+    plan = ArbPlan(
+        leg_a=leg_a,
+        leg_b=leg_b,
+        token_quote=DUMMY_TOKEN_QUOTE,
+        token_base=DUMMY_TOKEN_BASE,
+        direction=0,
+        amount_in=1_000_000,
+        min_profit=10_000,
+        deadline=1_900_000_000,
+        max_block_number=80_000_000,
+    )
+
+    # #115 expensive leg parameters
+    lo_exp = 28588956650245909324017
+    hi_exp = 29361730612686820098308
+    obs_exp = 28565251774435020463942
+
+    # #4 cheap leg parameters
+    lo_chp = 27372990643261052034531
+    hi_chp = 28124245236852135164382
+    obs_chp = 28234394541242086964703
+
+    guard0 = PoolGuard(kind=2, target=DUMMY_POOL_V3, lo=lo_chp, hi=hi_chp)
+    guard1 = PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=lo_exp, hi=hi_exp)
+
+    calldata = encode_execute_arb_guarded(plan, [guard0, guard1])
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # Expensive leg at guard_index 1:
+    dev_exp = compute_guard_deviation(decoded["guards"][1], obs_exp, plan=decoded, guard_index=1)
+    s0_exp_expected = math.isqrt((hi_exp * hi_exp * 10000) // 10500)
+    assert dev_exp.s0 == s0_exp_expected
+    assert dev_exp.s0 == 28654115046816247536788
+    assert dev_exp.s0_source == "inferred_center"
+    # Price relative deviation against s0 ≈ -0.62% (vs -5.16% under legacy wrong interpretation)
+    assert pytest.approx(dev_exp.rel_diff_vs_s0, abs=1e-4) == -0.00619
+    assert abs(dev_exp.rel_diff_vs_s0 - (-0.0516)) > 0.04
+
+    # Cheap leg at guard_index 0:
+    dev_chp = compute_guard_deviation(decoded["guards"][0], obs_chp, plan=decoded, guard_index=0)
+    s0_chp_expected = math.isqrt((lo_chp * lo_chp * 10000) // 9500)
+    assert dev_chp.s0 == s0_chp_expected
+    assert dev_chp.s0 == 28084095831815316330345
+    assert dev_chp.s0_source == "inferred_center"
+    assert pytest.approx(dev_chp.rel_diff_vs_s0, abs=1e-4) == 0.01073
+
+    # Direction unknown -> ambiguous
+    dev_ambig = compute_guard_deviation(decoded["guards"][1], obs_exp)
+    assert dev_ambig.s0_source == "ambiguous"
+    assert dev_ambig.rel_diff_vs_s0 is None
+    assert dev_ambig.s0 == 0
+
+
+def test_guard_direction_resolution_and_v2_favorable_sides():
+    """Verifies V2 and V3/V4 favorable edge resolution and direction determination."""
+    from tools.live.analyze_v2_skips import determine_favorable_side, infer_guard_s0
+
+    # V3 / V4 sqrtPrice
+    assert determine_favorable_side(kind=2, zero_for_one=True) == "hi"
+    assert determine_favorable_side(kind=2, zero_for_one=False) == "lo"
+    assert determine_favorable_side(kind=3, zero_for_one=True) == "hi"
+    assert determine_favorable_side(kind=3, zero_for_one=False) == "lo"
+
+    # V2 reserves
+    assert determine_favorable_side(kind=1, zero_for_one=True, which=0) == "lo"
+    assert determine_favorable_side(kind=1, zero_for_one=True, which=1) == "hi"
+    assert determine_favorable_side(kind=1, zero_for_one=False, which=0) == "hi"
+    assert determine_favorable_side(kind=1, zero_for_one=False, which=1) == "lo"
+
+    # Unknown direction
+    assert determine_favorable_side(kind=1, zero_for_one=None) is None
+    assert determine_favorable_side(kind=2, zero_for_one=None) is None
+
+    # V2 reverse-calculations
+    g_v2 = {"kind": 1, "lo": 1000000, "hi": 1050000, "which": 0}
+    # zero_for_one=True, which=0 -> lo favorable: s0 = isqrt(lo^2 * 10500 // 10000)
+    s0_v2_lo, src_lo = infer_guard_s0(g_v2, zero_for_one=True)
+    assert src_lo == "inferred_center"
+    assert s0_v2_lo == math.isqrt((1000000**2 * 10500) // 10000)
+
+    # zero_for_one=False, which=0 -> hi favorable: s0 = isqrt(hi^2 * 10000 // 10500)
+    s0_v2_hi, src_hi = infer_guard_s0(g_v2, zero_for_one=False)
+    assert src_hi == "inferred_center"
+    assert s0_v2_hi == math.isqrt((1050000**2 * 10000) // 10500)
+
+
 def test_summary_percentiles_use_rel_diff_vs_s0_new_gauge():
-    """Verifies that summary.md percentiles use rel_diff_vs_s0 rather than abs_rel_diff."""
+    """Verifies that summary.md percentiles use rel_diff_vs_s0 rather than abs_rel_diff and excludes ambiguous."""
     redactor = SecretRedactor()
     records = [
         {
             "order_id": "ord-gauge-1",
             "abs_rel_diff": 0.06393,      # Legacy: 6.39%
             "rel_diff_vs_s0": 0.01073,    # New: 1.07%
+            "s0_source": "inferred_center",
             "rel_diff_bucket": ">1%",
             "block_delay": 3,
             "unguarded_sim_class": OK_PROFIT,
@@ -1451,17 +1582,29 @@ def test_summary_percentiles_use_rel_diff_vs_s0_new_gauge():
             "order_id": "ord-gauge-2",
             "abs_rel_diff": 0.1710,       # Legacy: 17.1%
             "rel_diff_vs_s0": 0.1130,     # New: 11.3%
+            "s0_source": "inferred_center",
             "rel_diff_bucket": ">1%",
             "block_delay": 3,
             "unguarded_sim_class": OK_PROFIT,
             "attribution": ATTR_UNRELATED_SWAPS_ONLY,
             "guard_matches_quote_state": "true",
         },
+        {
+            "order_id": "ord-gauge-ambig",
+            "abs_rel_diff": 0.50,         # Outlier legacy
+            "rel_diff_vs_s0": None,       # Ambiguous excluded
+            "s0_source": "ambiguous",
+            "rel_diff_bucket": ">1%",
+            "block_delay": 3,
+            "unguarded_sim_class": OK_PROFIT,
+            "attribution": ATTR_UNRELATED_SWAPS_ONLY,
+            "guard_matches_quote_state": "false",
+        },
     ]
 
     summary = generate_summary_md(records, redactor)
-    # p50 with new gauge: (1.073% + 11.30%) / 2 = 6.1865%
-    # p50 with legacy gauge: (6.393% + 17.10%) / 2 = 11.7465%
+    # p50 with new gauge (excluding ambiguous): (1.073% + 11.30%) / 2 = 6.1865%
+    # If ambiguous was included, p50 would be different
     assert "6.1865%" in summary
     assert "11.7465%" not in summary
 

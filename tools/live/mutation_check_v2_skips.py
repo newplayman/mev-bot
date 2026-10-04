@@ -38,7 +38,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "V02",
         ANALYZER,
-        '    # Deviation percentile statistics (using new s0 baseline rel_diff_vs_s0, falling back to abs_rel_diff)\n    valid_diffs = [\n        abs(r["rel_diff_vs_s0"])\n        for r in records\n        if r.get("rel_diff_vs_s0") is not None\n    ]',
+        '    # Deviation percentile statistics (using new s0 baseline rel_diff_vs_s0, falling back to abs_rel_diff)\n    valid_diffs = [\n        abs(r["rel_diff_vs_s0"])\n        for r in records\n        if r.get("rel_diff_vs_s0") is not None and r.get("s0_source") != "ambiguous"\n    ]',
         '    # V02: legacy gauge in summary percentiles\n    valid_diffs = [r["abs_rel_diff"] for r in records if r.get("abs_rel_diff") is not None]',
         "Defect 1: summary.md percentiles use legacy abs_rel_diff instead of rel_diff_vs_s0",
     ),
@@ -76,6 +76,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '    plan_touched_tx_hashes = {\n        tx_h for tx_h, pools in tx_touched_pools.items() if pools & plan_pools\n    }',
         '    # V07: only checks failed_guard_pool\n    plan_touched_tx_hashes = {tx_h for tx_h, pools in tx_touched_pools.items() if failed_guard_pool in pools}',
         "Defect 3: attribution ignores transactions touching non-failed plan legs",
+    ),
+    (
+        "V08",
+        ANALYZER,
+        '    if kind in (2, 3):\n        return "hi" if zero_for_one else "lo"',
+        '    if kind in (2, 3):\n        return "lo" if zero_for_one else "hi"  # V08: swapped favorable side determination',
+        "Defect 4: swapped favorable side determination for V3/V4 pool guards",
+    ),
+    (
+        "V09",
+        ANALYZER,
+        '    if fav_side not in ("lo", "hi"):\n        return 0, "ambiguous"',
+        '    if fav_side not in ("lo", "hi"):\n        return math.isqrt((lo * lo * 10000) // 9500), "inferred_center"  # V09: still guess when direction unknown',
+        "Defect 4: still guesses favorable side when direction is unknown instead of marking ambiguous",
+    ),
+    (
+        "V10",
+        ANALYZER,
+        '    if guard_index < len(guard_leg_specs):\n        leg_idx, v_kind, zfo, leg_which = guard_leg_specs[guard_index]',
+        '    if guard_index < len(guard_leg_specs):\n        leg_idx, v_kind, zfo, leg_which = guard_leg_specs[0]  # V10: ignore guard_index and always use leg 0',
+        "Defect 4: ignores guard_index mapping and always uses leg 0",
     ),
 ]
 
