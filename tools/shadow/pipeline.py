@@ -1274,6 +1274,12 @@ class PipelineStats:
     signals_dropped_pair_persistence_by_reason: Dict[str, int] = field(default_factory=dict)
     signals_dropped_pair_persistence_by_type: Dict[str, int] = field(default_factory=dict)
     signals_dropped_pair_persistence_by_hour: Dict[str, int] = field(default_factory=dict)
+    pair_persistence_lookups: int = 0
+    pair_persistence_hits: int = 0
+    pair_persistence_unknown_allowed: int = 0
+    pair_persistence_unknown_dropped: int = 0
+    pair_persistence_insufficient_allowed: int = 0
+    persistence_key_mismatch_suspected: bool = False
     # R20-S8: emitted ONLY when the matching switch is on (see stats_summary(); popped otherwise so the default
     # summary/snapshot shape is byte-identical).
     #   --skip-hooked-signals: signals skipped after judge_pair because a leg is hooked V4 (never in
@@ -2373,6 +2379,12 @@ class SignalPipeline:
             stats_dict.pop("signals_dropped_pair_persistence_by_reason", None)
             stats_dict.pop("signals_dropped_pair_persistence_by_type", None)
             stats_dict.pop("signals_dropped_pair_persistence_by_hour", None)
+            stats_dict.pop("pair_persistence_lookups", None)
+            stats_dict.pop("pair_persistence_hits", None)
+            stats_dict.pop("pair_persistence_unknown_allowed", None)
+            stats_dict.pop("pair_persistence_unknown_dropped", None)
+            stats_dict.pop("pair_persistence_insufficient_allowed", None)
+            stats_dict.pop("persistence_key_mismatch_suspected", None)
         if self.config.local_prescreen in ("off", "audit"):
             # R20-LPON: preserve byte-for-byte pre-change PipelineStats shape for off and audit modes
             stats_dict.pop("signals_dropped_local_prescreen", None)
@@ -4830,18 +4842,38 @@ class SignalPipeline:
         e_p = getattr(signal, "pool_expensive", "")
         from tools.persistence_table import make_pair_key
         pair_key = make_pair_key(c_p, e_p)
-        entry = self._pair_persistence_table.get(pair_key)
 
+        self.stats.pair_persistence_lookups += 1
+        entry = self._pair_persistence_table.get(pair_key)
+        if entry is not None:
+            self.stats.pair_persistence_hits += 1
+
+        if (
+            self.stats.pair_persistence_lookups >= 200
+            and self.stats.pair_persistence_hits == 0
+            and not self.stats.persistence_key_mismatch_suspected
+        ):
+            self.stats.persistence_key_mismatch_suspected = True
+            msg = f"[persistence] WARNING: 0 hits after {self.stats.pair_persistence_lookups} lookups. Suspect pair key mismatch!"
+            logger.warning(msg)
+            print(msg, file=sys.stderr)
+
+        is_insufficient = bool(entry.get("insufficient")) if entry is not None else False
         is_unknown = (
             entry is None
-            or bool(entry.get("insufficient"))
+            or is_insufficient
             or (self.config.min_pair_persist_p50_blocks > 0 and entry.get("duration_p50") is None)
             or (self.config.max_pair_close_le1_frac < 1.0 and entry.get("close_le1_frac") is None and entry.get("p_duration_le1") is None)
         )
 
         if is_unknown:
             if self.config.pair_persist_unknown == "drop":
+                self.stats.pair_persistence_unknown_dropped += 1
                 return "PAIR_PERSISTENCE_UNKNOWN"
+            if is_insufficient:
+                self.stats.pair_persistence_insufficient_allowed += 1
+            else:
+                self.stats.pair_persistence_unknown_allowed += 1
             return None
 
         if self.config.min_pair_persist_p50_blocks > 0:

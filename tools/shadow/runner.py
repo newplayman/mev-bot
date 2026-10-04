@@ -610,7 +610,18 @@ def validate_persistence_args(p: argparse.ArgumentParser, args: argparse.Namespa
     le1 = getattr(args, "max_pair_close_le1_frac", 1.0)
     if le1 is not None and not (0.0 <= float(le1) <= 1.0):
         p.error(f"--max-pair-close-le1-frac must be between 0.0 and 1.0, got {le1}")
+    unknown = getattr(args, "pair_persist_unknown", "allow")
     f = getattr(args, "pair_persistence_file", None)
+
+    # MAJOR-2: Any non-default threshold or unknown=drop requires --pair-persistence-file
+    is_non_default = (
+        (p50 is not None and int(p50) > 0)
+        or (le1 is not None and float(le1) < 1.0)
+        or (unknown is not None and unknown == "drop")
+    )
+    if is_non_default and f is None:
+        p.error("Pair persistence thresholds / drop policy configured without --pair-persistence-file")
+
     if f is not None and not Path(f).is_file():
         p.error(f"--pair-persistence-file not found: {f}")
 
@@ -1299,6 +1310,12 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                         "signals_dropped": pipeline.stats.signals_dropped_pair_persistence,
                         "signals_dropped_low": pipeline.stats.signals_dropped_pair_persistence_low,
                         "signals_dropped_unknown": pipeline.stats.signals_dropped_pair_persistence_unknown,
+                        "lookups": pipeline.stats.pair_persistence_lookups,
+                        "hits": pipeline.stats.pair_persistence_hits,
+                        "unknown_allowed": pipeline.stats.pair_persistence_unknown_allowed,
+                        "unknown_dropped": pipeline.stats.pair_persistence_unknown_dropped,
+                        "insufficient_allowed": pipeline.stats.pair_persistence_insufficient_allowed,
+                        "persistence_key_mismatch_suspected": pipeline.stats.persistence_key_mismatch_suspected,
                     }
                 if hooks is not None and hooks.extra_summary is not None:
                     try:

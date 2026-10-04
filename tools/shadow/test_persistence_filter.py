@@ -348,8 +348,8 @@ def test_persistence_table_file_loading_and_sha256(tmp_path: Path, monkeypatch: 
     assert len(res["pipeline"].pair_persistence_sha256) == 64
 
 
-def test_cli_argument_validation():
-    """Verify validate_persistence_args errors on invalid CLI input."""
+def test_cli_argument_validation(tmp_path: Path):
+    """Verify validate_persistence_args errors on invalid CLI input and enforces MAJOR-2."""
     p = build_parser()
 
     # Negative min p50
@@ -373,9 +373,233 @@ def test_cli_argument_validation():
     with pytest.raises(SystemExit):
         validate_persistence_args(p, args_missing_file)
 
-    # Valid arguments
+    # MAJOR-2: Thresholds configured without --pair-persistence-file MUST error
+    args_no_file_p50 = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                     "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                     "--min-pair-persist-p50-blocks", "5"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_no_file_p50)
+
+    args_no_file_le1 = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                     "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                     "--max-pair-close-le1-frac", "0.5"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_no_file_le1)
+
+    args_no_file_drop = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                      "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                      "--pair-persist-unknown", "drop"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_no_file_drop)
+
+    # MAJOR-2: Also verify for live engine parser
+    from tools.live.engine import build_engine_parser
+    ep = build_engine_parser()
+    ep_args_no_file = ep.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                     "--secrets-file", "s", "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                     "--tax-cache", "t",
+                                     "--min-pair-persist-p50-blocks", "5"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(ep, ep_args_no_file)
+
+    # Default arguments (no thresholds, unknown allow, no file) -> Valid
+    args_default = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                 "--max-runtime-seconds", "1", "--cu-budget", "1"])
+    validate_persistence_args(p, args_default)
+
+    # Valid arguments with existing file
+    tbl_file = tmp_path / "valid_table.json"
+    tbl_file.write_text("{}", encoding="utf-8")
     args_ok = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
                             "--max-runtime-seconds", "1", "--cu-budget", "1",
                             "--min-pair-persist-p50-blocks", "5", "--max-pair-close-le1-frac", "0.5",
-                            "--pair-persist-unknown", "drop"])
+                            "--pair-persist-unknown", "drop",
+                            "--pair-persistence-file", str(tbl_file)])
     validate_persistence_args(p, args_ok)  # should not raise
+
+
+def test_p50_boundary_exact_equal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutant P08 killer: p50 == min_pair_persist_p50_blocks MUST NOT be dropped."""
+    table = _make_table(p50=5.0, close_le1=0.1)
+    res = _run_signal_test(
+        tmp_path / "p50_boundary",
+        monkeypatch,
+        {
+            "pair_persistence_table": table,
+            "min_pair_persist_p50_blocks": 5,
+        },
+    )
+    assert len(res["orders"]) == 1
+    assert res["stats"]["signals_dropped_pair_persistence"] == 0
+
+
+def test_le1_boundary_exact_equal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutant P09 killer: close_le1_frac == max_pair_close_le1_frac MUST NOT be dropped."""
+    table = _make_table(p50=10.0, close_le1=0.4)
+    res = _run_signal_test(
+        tmp_path / "le1_boundary",
+        monkeypatch,
+        {
+            "pair_persistence_table": table,
+            "max_pair_close_le1_frac": 0.4,
+        },
+    )
+    assert len(res["orders"]) == 1
+    assert res["stats"]["signals_dropped_pair_persistence"] == 0
+
+
+def test_enabled_with_unknown_drop_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutant P11 killer: when thresholds are default (p50=0, le1=1.0) but unknown=drop with table, filter MUST be enabled."""
+    table = {}  # Pair not in table
+    res = _run_signal_test(
+        tmp_path / "unknown_drop_only",
+        monkeypatch,
+        {
+            "pair_persistence_table": table,
+            "min_pair_persist_p50_blocks": 0,
+            "max_pair_close_le1_frac": 1.0,
+            "pair_persist_unknown": "drop",
+        },
+    )
+    assert res["pipeline"].pair_persistence_enabled is True
+    assert len(res["orders"]) == 0
+    assert res["stats"]["signals_dropped_pair_persistence"] == 1
+    assert res["stats"]["signals_dropped_pair_persistence_unknown"] == 1
+
+
+def test_by_reason_counter_incremented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutant P13 killer: signals_dropped_pair_persistence_by_reason counter MUST be incremented."""
+    table = _make_table(p50=1.0)
+    res = _run_signal_test(
+        tmp_path / "by_reason",
+        monkeypatch,
+        {
+            "pair_persistence_table": table,
+            "min_pair_persist_p50_blocks": 5,
+        },
+    )
+    assert len(res["orders"]) == 0
+    p = res["pipeline"]
+    assert p.stats.signals_dropped_pair_persistence_by_reason.get("PAIR_PERSISTENCE_LOW") == 1
+
+
+def test_run_summary_persistence_block_not_written_when_off(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutant P16 killer: run_session MUST NOT write pair_persistence block in run_summary.json when filter is disabled."""
+    from types import SimpleNamespace
+    import tools.shadow.runner as runner_mod
+
+    reg_file = tmp_path / "reg.json"
+    reg_file.write_text("{}", encoding="utf-8")
+    liq_file = tmp_path / "liq.json"
+    liq_file.write_text("{}", encoding="utf-8")
+    sec_file = tmp_path / "sec.json"
+    sec_file.write_text("{}", encoding="utf-8")
+    out_file = tmp_path / "out.jsonl"
+    summary_path = tmp_path / "run_summary.json"
+
+    args = runner_mod.build_parser().parse_args([
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--out", str(out_file),
+        "--secrets-file", str(sec_file),
+        "--max-runtime-seconds", "1",
+        "--cu-budget", "1",
+        "--eth-price-usd", "2700.0",
+        "--block-clock", "newheads",
+    ])
+
+    monkeypatch.setattr(runner_mod, "build_runtime_watchlist", lambda *a, **kw: ({}, {"after_prune": {"pricing_ref_pools": 1}}))
+    monkeypatch.setattr(runner_mod, "load_v2_fee_table", lambda *a, **kw: {})
+    monkeypatch.setattr(runner_mod, "load_default_gas_estimate", lambda *a, **kw: (150000, "default"))
+    monkeypatch.setattr(runner_mod, "load_provider_config", lambda *a, **kw: SimpleNamespace(ws_url="ws://127.0.0.1:8546"))
+
+    class FakeClient:
+        request_count = 0
+        def stats(self):
+            return {}
+
+    monkeypatch.setattr(runner_mod, "JsonRpcHttpClient", lambda *a, **kw: FakeClient())
+
+    class FakeFeed:
+        message_counts = {}
+        async def run_forever(self, max_runtime_seconds=None):
+            pass
+        def is_alive(self):
+            return True
+        def stats(self):
+            return {}
+        def health(self):
+            return {"healthy": True}
+
+    monkeypatch.setattr(runner_mod, "WsFeedRunner", lambda *a, **kw: FakeFeed())
+
+    ret = runner_mod.run_session(args, hooks=runner_mod.SessionHooks(on_started=lambda p, l: None))
+    assert ret == 0
+    assert summary_path.is_file()
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert "pair_persistence" not in summary, "pair_persistence must NOT be present in run_summary when filter is disabled"
+
+
+def test_major3_observability_counters_and_suspected_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """
+    MAJOR-3:
+    Verify lookups, hits, unknown_allowed, unknown_dropped, insufficient_allowed counters,
+    and suspected key mismatch warning / flag when lookups >= 200 and hits == 0.
+    """
+    table_hit = _make_table(p50=10.0, close_le1=0.1)
+    res_hit = _run_signal_test(
+        tmp_path / "hit_obs",
+        monkeypatch,
+        {
+            "pair_persistence_table": table_hit,
+            "min_pair_persist_p50_blocks": 5,
+        },
+    )
+    p_hit = res_hit["pipeline"]
+    assert p_hit.stats.pair_persistence_lookups == 1
+    assert p_hit.stats.pair_persistence_hits == 1
+    assert p_hit.stats.pair_persistence_unknown_allowed == 0
+    assert p_hit.stats.pair_persistence_insufficient_allowed == 0
+    assert p_hit.stats.persistence_key_mismatch_suspected is False
+
+    # Insufficient pair allowed
+    table_insuf = _make_table(p50=10.0, close_le1=0.1, insufficient=True, n=2)
+    res_insuf = _run_signal_test(
+        tmp_path / "insuf_obs",
+        monkeypatch,
+        {
+            "pair_persistence_table": table_insuf,
+            "min_pair_persist_p50_blocks": 5,
+            "pair_persist_unknown": "allow",
+        },
+    )
+    p_insuf = res_insuf["pipeline"]
+    assert p_insuf.stats.pair_persistence_hits == 1
+    assert p_insuf.stats.pair_persistence_insufficient_allowed == 1
+    assert p_insuf.stats.pair_persistence_unknown_allowed == 0
+
+    # Unknown pair allowed (empty table)
+    res_unk_allow = _run_signal_test(
+        tmp_path / "unk_allow_obs",
+        monkeypatch,
+        {
+            "pair_persistence_table": {},
+            "min_pair_persist_p50_blocks": 5,
+            "pair_persist_unknown": "allow",
+        },
+    )
+    p_unk = res_unk_allow["pipeline"]
+    assert p_unk.stats.pair_persistence_hits == 0
+    assert p_unk.stats.pair_persistence_unknown_allowed == 1
+
+    # Suspected mismatch: emulate 200 lookups with 0 hits on empty table
+    mock_signal = MagicMock()
+    mock_signal.pool_cheap = "0x" + "11" * 20
+    mock_signal.pool_expensive = "0x" + "22" * 20
+
+    for _ in range(199):
+        p_unk._check_pair_persistence(mock_signal)
+    assert p_unk.stats.pair_persistence_lookups == 200
+    assert p_unk.stats.pair_persistence_hits == 0
+    assert p_unk.stats.persistence_key_mismatch_suspected is True
+

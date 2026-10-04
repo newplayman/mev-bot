@@ -39,8 +39,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M02",
         "tools/persistence_table.py",
-        'uncensored_durs: List[float] = [float(e["duration_blocks"]) for e in uncensored_eps if "duration_blocks" in e]',
-        'uncensored_durs: List[float] = [float(e["duration_blocks"]) for e in eps if "duration_blocks" in e]',
+        'if is_censored:',
+        'if False and is_censored:',
         "M02: Censored episodes included in duration calculation",
     ),
 
@@ -89,21 +89,21 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "M07: Dropped signal not incremented in counters",
     ),
 
-    # M08: p50 用均值
+    # M08: p50 偶数取下中位
     (
         "M08",
         "tools/persistence_table.py",
-        'dur_p50 = float(statistics.median(sorted_durs))',
-        'dur_p50 = float(statistics.mean(sorted_durs))',
-        "M08: p50 calculated using mean instead of median",
+        'return (v1 + v2) / 2.0',
+        'return float(v1)',
+        "M08: p50 uses lower median instead of average of two middle values",
     ),
 
     # M09: le1 比例分母错
     (
         "M09",
         "tools/persistence_table.py",
-        'close_le1_frac = round(le1_count / uncensored_n, 6)',
-        'close_le1_frac = round(le1_count / n, 6)',
+        'close_le1_frac = round(le1_count / stats.uncensored_n, 6)',
+        'close_le1_frac = round(le1_count / stats.n, 6)',
         "M09: close_le1_frac denominator wrong (uses total n instead of uncensored_n)",
     ),
 
@@ -114,6 +114,69 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         'if bool(ep.get("left_censored")):',
         'if False and bool(ep.get("left_censored")):',
         "M10: Left-censored episodes not excluded",
+    ),
+
+    # M11 (P08): p50 阈值边界 < 变 <=
+    (
+        "M11",
+        "tools/shadow/pipeline.py",
+        'if p50 is not None and p50 < self.config.min_pair_persist_p50_blocks:',
+        'if p50 is not None and p50 <= self.config.min_pair_persist_p50_blocks:',
+        "M11 (P08): min_p50 threshold strictly less mutated to less-or-equal (< -> <=)",
+    ),
+
+    # M12 (P09): le1 阈值边界 > 变 >=
+    (
+        "M12",
+        "tools/shadow/pipeline.py",
+        'if le1_frac is not None and le1_frac > self.config.max_pair_close_le1_frac:',
+        'if le1_frac is not None and le1_frac >= self.config.max_pair_close_le1_frac:',
+        "M12 (P09): max_le1 threshold strictly greater mutated to greater-or-equal (> -> >=)",
+    ),
+
+    # M13 (P11): 仅 unknown=drop 时不启用
+    (
+        "M13",
+        "tools/shadow/pipeline.py",
+        '            or self.config.pair_persist_unknown == "drop"\n',
+        '',
+        "M13 (P11): pair_persistence_enabled ignores pair_persist_unknown == drop",
+    ),
+
+    # M14 (P13): by_reason 未自增
+    (
+        "M14",
+        "tools/shadow/pipeline.py",
+        "        self.stats.signals_dropped_pair_persistence_by_reason[reason] = (\n            self.stats.signals_dropped_pair_persistence_by_reason.get(reason, 0) + 1\n        )\n",
+        "",
+        "M14 (P13): signals_dropped_pair_persistence_by_reason counter not incremented",
+    ),
+
+    # M15 (P15): sha256 截断末尾字节
+    (
+        "M15",
+        "tools/persistence_table.py",
+        'sha256_hex = hashlib.sha256(raw_bytes).hexdigest()',
+        'sha256_hex = hashlib.sha256(raw_bytes[:-1]).hexdigest()',
+        "M15 (P15): sha256 computed over truncated raw bytes",
+    ),
+
+    # M16 (P16): 关闭时也写 pair_persistence
+    (
+        "M16",
+        "tools/shadow/runner.py",
+        'if getattr(pipeline, "pair_persistence_enabled", False):',
+        'if True:',
+        "M16 (P16): run_summary pair_persistence block written even when filter is disabled",
+    ),
+
+    # M17 (P22): arbitrage_close_frac 分母错
+    (
+        "M17",
+        "tools/persistence_table.py",
+        'arb_close_frac = round(stats.arb_close_count / stats.uncensored_n, 6)',
+        'arb_close_frac = round(stats.arb_close_count / stats.n, 6)',
+        "M17 (P22): arbitrage_close_frac denominator uncensored_n -> n",
     ),
 ]
 
