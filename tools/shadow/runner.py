@@ -393,6 +393,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 300.0.")
     p.add_argument("--v3-onchain-fee-max-age-s", type=float, default=600.0,
                     help="R20-RAMSES-FEE: maximum age in seconds for on-chain fee freshness before marking local2 untrusted (30 <= v <= 3600). Default 600.0.")
+    p.add_argument("--slipstream-dynfee-factories", type=str, default="",
+                    help="R20-SLIPSTREAM-FEE: comma-separated list of Aerodrome Slipstream factory addresses with dynamic fees (e.g. 0x5481...,0xaa58...).")
+    p.add_argument("--slipstream-dynfee-fallback-getfee", choices=["on", "off"], default="off",
+                    help="R20-SLIPSTREAM-FEE: fallback to 1 getFee eth_call on signal when observations are insufficient (default off).")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -834,6 +838,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         v3_onchain_fee_venues=frozenset(v.strip().lower() for v in (getattr(args, "v3_onchain_fee_venues", "") or "").split(",") if v.strip()),
         v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 300.0) or 300.0),
         v3_onchain_fee_max_age_s=float(getattr(args, "v3_onchain_fee_max_age_s", 600.0) or 600.0),
+        slipstream_dynfee_factories=frozenset(v.strip().lower() for v in (getattr(args, "slipstream_dynfee_factories", "") or "").split(",") if v.strip()),
+        slipstream_dynfee_fallback_getfee=(getattr(args, "slipstream_dynfee_fallback_getfee", "off") == "on"),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,

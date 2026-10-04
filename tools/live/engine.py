@@ -416,6 +416,16 @@ class Engine:
                 if getattr(self.args, "v3_onchain_fee_venues", None)
                 else {}
             ),
+            **(
+                {
+                    "slipstream_dynfee": {
+                        "factories": sorted(v.strip().lower() for v in str(self.args.slipstream_dynfee_factories).split(",") if v.strip()),
+                        "fallback_getfee": getattr(self.args, "slipstream_dynfee_fallback_getfee", "off"),
+                    }
+                }
+                if getattr(self.args, "slipstream_dynfee_factories", None)
+                else {}
+            ),
         }
         if self.runner.cfg.send_keepalive == "on" or self.runner.cfg.send_uncertain_receipt_check_s > 0:
             engine_dict["send_keepalive"] = self.runner.cfg.send_keepalive

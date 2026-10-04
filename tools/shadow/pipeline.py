@@ -93,9 +93,15 @@ from tools.shadow.calldata import build_exec_sim_arb_v4_calldata  # noqa: E402
 from tools.shadow.detect import judge_pair  # noqa: E402
 from tools.shadow.local_quote import local_quote_signal  # noqa: E402
 from tools.shadow.hook_policy import EMPTY, HookPolicy  # noqa: E402
-from tools.shadow.local_state import LocalStateStore, canonical_pool_key, v4_hooks_nonzero  # noqa: E402
+from tools.shadow.local_state import LocalStateStore, canonical_pool_key, v4_hooks_nonzero, _eth_call_raw  # noqa: E402
 from tools.shadow.provider import (  # noqa: E402
     PRIORITY_BOOTSTRAP, PRIORITY_SIDE, RATE_LIMITED_LOCAL, PriorityClient, call_with_priority, is_local_rate_limited,
+)
+from tools.shadow.slipstream_fee import (  # noqa: E402
+    DEFAULT_SLIPSTREAM_FACTORIES,
+    SEL_GET_FEE,
+    SlipstreamPoolTracker,
+    compute_slipstream_fee,
 )
 from tools.shadow.quote import (  # noqa: E402
     DEFAULT_MEDIAN_GAS_USED, QuoteResult, lookup_cached_tax_status, quote_signal,
@@ -853,6 +859,9 @@ class PipelineConfig:
     v3_onchain_fee_venues: frozenset[str] = field(default_factory=frozenset)
     v3_onchain_fee_refresh_s: float = 300.0
     v3_onchain_fee_max_age_s: float = 600.0
+    # R20-SLIPSTREAM-FEE: factories for dynamic Slipstream fee modeling
+    slipstream_dynfee_factories: frozenset[str] = field(default_factory=frozenset)
+    slipstream_dynfee_fallback_getfee: bool = False
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -2092,12 +2101,60 @@ class SignalPipeline:
         self._wakeup_scheduled_count: int = 0
         self._wakeup_coalesced_count: int = 0
         self._wakeup_degraded_count: int = 0
+        # R20-SLIPSTREAM-FEE: per-pool tracker for Aerodrome Slipstream dynamic fee modeling
+        self._slipstream_factories: frozenset[str] = frozenset(
+            f.lower() for f in (config.slipstream_dynfee_factories or ()) if f
+        )
+        self._slipstream_trackers: Dict[str, SlipstreamPoolTracker] = {}
+        self._slipstream_untrusted_reasons: Dict[str, int] = {}
+        self._fee_computed_vs_registry_mismatch: int = 0
 
     def set_event_loop(self, loop: Optional[Any]) -> None:
         """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
         with self._wakeup_lock:
             self._wakeup_pending = False
         self._event_loop = loop
+
+    def _is_slipstream_pool(self, pool_meta: Optional[Dict[str, Any]]) -> bool:
+        """R20-SLIPSTREAM-FEE: True if pool is a V3 pool created by a configured Slipstream factory."""
+        if not self._slipstream_factories or pool_meta is None or not pool_meta.get("is_v3"):
+            return False
+        fac = str(pool_meta.get("factory", "")).strip().lower()
+        return bool(fac and fac in self._slipstream_factories)
+
+    def _record_slipstream_untrusted_reason(self, reason: str) -> None:
+        self._slipstream_untrusted_reasons[reason] = (
+            self._slipstream_untrusted_reasons.get(reason, 0) + 1
+        )
+
+    def _get_block_timestamp(
+        self, block_number: Optional[int], received_monotonic_ns: Optional[int] = None
+    ) -> Optional[int]:
+        if block_number is not None and self.block_time_table is not None:
+            ts = self.block_time_table.source_arrival(block_number, "block_clock")
+            if ts is None:
+                ts = self.block_time_table.source_arrival(block_number, "logs")
+            if ts is None:
+                ts = self.block_time_table._table.get(block_number)
+            if ts is not None:
+                return int(ts)
+        if received_monotonic_ns is not None:
+            return int(self._wall_utc_from_monotonic_ns(received_monotonic_ns))
+        return None
+
+    def _call_slipstream_getfee_fallback(self, module_addr: str, pool_addr: str) -> Optional[int]:
+        if self.config.cu_budget is not None and self.stats.cu_used >= self.config.cu_budget:
+            return None
+        data = SEL_GET_FEE + canonical_pool_key(pool_addr)[2:].rjust(64, "0")
+        try:
+            res, _err = _eth_call_raw(self.client, module_addr, data, "latest")
+            self.stats.cu_used += CU_WEIGHTS.get("eth_call", 26)
+            self._record_ru("eth_call", n=1)
+            if res and len(res) >= 66:
+                return int(res[:66], 16)
+        except Exception:
+            return None
+        return None
 
     def _is_v3_onchain_fee_pool(self, pool_meta: Optional[Dict[str, Any]]) -> bool:
         """R20-RAMSES-FEE: True if pool is a V3 pool belonging to a configured on-chain fee venue."""
@@ -2369,7 +2426,7 @@ class SignalPipeline:
             stats_dict.pop("quotes_below_min_net_profit", None)
         if not self._hook_allowlist_enabled:
             stats_dict.pop("signals_hooked_allowlisted_by_tier", None)
-        if not self.config.v3_onchain_fee_venues:
+        if not self.config.v3_onchain_fee_venues and not self._slipstream_factories:
             stats_dict.pop("signals_skipped_onchain_fee_untrusted", None)
             stats_dict.pop("v3_fee_events_applied", None)
         if self.on_order is None:
@@ -2448,6 +2505,10 @@ class SignalPipeline:
             if "local2" in summary:
                 summary["local2"]["v3_fee_registry_mismatch"] = mismatch_count
                 summary["local2"]["v3_fee_events_applied"] = events_applied
+        if self._slipstream_factories:
+            summary["slipstream_pools_tracked"] = len(self._slipstream_trackers)
+            summary["fee_untrusted_reasons"] = dict(self._slipstream_untrusted_reasons)
+            summary["fee_computed_vs_registry_mismatch"] = self._fee_computed_vs_registry_mismatch
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
                 continue
@@ -3435,6 +3496,18 @@ class SignalPipeline:
         if self.stats.last_block is None or updated.block_number > self.stats.last_block:
             self.stats.last_block = updated.block_number
         self._note_block(updated.block_number, received_monotonic_ns)
+        if self._slipstream_factories and updated.venue == "v3":
+            meta = self._get_watchlist_meta(updated.pool)
+            if self._is_slipstream_pool(meta):
+                pk = canonical_pool_key(updated.pool)
+                tracker = self._slipstream_trackers.get(pk)
+                if tracker is not None:
+                    b_ts = self._get_block_timestamp(updated.block_number, received_monotonic_ns)
+                    if b_ts is not None and updated.tick is not None:
+                        tracker.on_swap(b_ts, updated.tick)
+                    else:
+                        tracker.mark_gap()
+                        self._record_slipstream_untrusted_reason("SLIPSTREAM_NO_TIMESTAMP")
 
         # Check EVERY other pool sharing this pair, not just until the first
         # profitable signal -- an update can simultaneously mispricing-cross
@@ -3556,8 +3629,10 @@ class SignalPipeline:
             # V3 rows in data/pool_registry.json never carry tickSpacing (see
             # tools/shadow/local_state.py's init_v3_window docstring) -- pass
             # None so it is fetched on-chain via the pool's own tickSpacing().
+            slip_fac = pool_meta.get("factory", "").lower() if self._is_slipstream_pool(pool_meta) else None
             self.local_state_store.init_v3_window(
                 PriorityClient(self.client, PRIORITY_BOOTSTRAP), pool_key, None, fee_pips, block_ref="latest", current_block=current_block,
+                slipstream_factory=slip_fac,
             )
         # R20-LPAUDIT: account the ACTUAL request count (was a fixed 2*hw+4 = 20,
         # under-counting the N per-tick ticks() reads); the cu_budget PRE-check
@@ -3726,9 +3801,11 @@ class SignalPipeline:
                         else:
                             read_fee = None
                             fee_required = False
+                        slip_fac = meta.get("factory", "").lower() if self._is_slipstream_pool(meta) else None
                         win = scratch.init_v3_window(
                             proxy, key, None, fee_pips, block_ref=block_ref, current_block=pinned,
                             read_fee=read_fee, fee_required=fee_required,
+                            slipstream_factory=slip_fac,
                         )
             except _BootstrapCapReached:
                 err = "REQUEST_CAP_REACHED"
@@ -3811,6 +3888,20 @@ class SignalPipeline:
                         reg_fee = int(target_meta.get("fee", win.fee_pips) if target_meta else win.fee_pips)
                         if win.onchain_fee_pips != reg_fee:
                             self._v3_fee_mismatch_pools.add(key)
+                if self._is_slipstream_pool(target_meta):
+                    tracker = self._slipstream_trackers.get(key)
+                    if tracker is None:
+                        tracker = SlipstreamPoolTracker(
+                            pool=key,
+                            factory=str(target_meta.get("factory", "")).lower(),
+                        )
+                        self._slipstream_trackers[key] = tracker
+                    if win.slipstream_cfg is not None:
+                        tracker.cfg = win.slipstream_cfg
+                        tracker.module = win.slipstream_module
+                        tracker.tick_spacing_fee = getattr(win, "slipstream_tick_spacing_fee", 0)
+                        tracker.default_cap = getattr(win, "slipstream_default_cap", 10000)
+                        tracker.default_scale = getattr(win, "slipstream_default_scale", 10_000_000)
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -3980,6 +4071,54 @@ class SignalPipeline:
                         fee_a_bps = win.onchain_fee_pips / 100.0
                     else:
                         fee_b_bps = win.onchain_fee_pips / 100.0
+
+        if self._slipstream_factories:
+            for state, meta, is_a in ((state_a, meta_a, True), (state_b, meta_b, False)):
+                if self._is_slipstream_pool(meta):
+                    key = canonical_pool_key(meta.get("pool") or meta.get("address"))
+                    tracker = self._slipstream_trackers.get(key)
+                    win = self.local_state_store.windows.get(key) if self.local_state_store else None
+                    blk_num = log.get("blockNumber")
+                    b = int(blk_num, 16) if isinstance(blk_num, str) else (blk_num if isinstance(blk_num, int) else None)
+                    now_ts = self._get_block_timestamp(b, received_monotonic_ns)
+
+                    fee = None
+                    reason = None
+                    if tracker is None or win is None or not win.initialized:
+                        reason = "SLIPSTREAM_NOT_INITIALIZED"
+                    else:
+                        fee, reason = tracker.get_effective_fee(now_ts, state.tick)
+
+                    if fee is None and self.config.slipstream_dynfee_fallback_getfee and tracker and tracker.module:
+                        fee = self._call_slipstream_getfee_fallback(tracker.module, meta.get("pool") or meta.get("address"))
+                        if fee is None:
+                            reason = "SLIPSTREAM_FALLBACK_GETFEE_FAILED"
+                        else:
+                            reason = None
+
+                    if fee is None:
+                        self.stats.signals_skipped_onchain_fee_untrusted += 1
+                        if reason:
+                            self._record_slipstream_untrusted_reason(reason)
+                            if self._local2_mode:
+                                self.stats.local2_untrusted_by_reason[reason] = (
+                                    self.stats.local2_untrusted_by_reason.get(reason, 0) + 1
+                                )
+                        self._request_window_async(meta, b)
+                        return None
+
+                    if win is not None:
+                        win.onchain_fee_pips = fee
+                        win.fee_source = "slipstream_dyn"
+                        win.fee_last_confirmed_monotonic_ns = time.monotonic_ns()
+                    reg_fee = int(meta.get("fee", 0) or 0)
+                    if fee != reg_fee:
+                        self._fee_computed_vs_registry_mismatch += 1
+
+                    if is_a:
+                        fee_a_bps = fee / 100.0
+                    else:
+                        fee_b_bps = fee / 100.0
 
         kwargs: Dict[str, Any] = dict(
             state_a=state_a, state_b=state_b,
@@ -5029,6 +5168,19 @@ class SignalPipeline:
                             self._request_window_async(meta_expensive, signal.block_number, force=(meta_expensive == meta))
                             return None
 
+        if self._slipstream_factories:
+            for side, meta, win in (("cheap", meta_cheap, win_c_lookup), ("expensive", meta_expensive, win_e_lookup)):
+                if self._is_slipstream_pool(meta):
+                    key = canonical_pool_key(meta.get("pool") or meta.get("address"))
+                    tracker = self._slipstream_trackers.get(key)
+                    if win is None or not win.initialized or tracker is None or win.onchain_fee_pips is None:
+                        reason = getattr(tracker, "last_untrusted_reason", None) or "SLIPSTREAM_UNTRUSTED"
+                        self._record_slipstream_untrusted_reason(reason)
+                        self.stats.local2_untrusted_by_reason[reason] = (
+                            self.stats.local2_untrusted_by_reason.get(reason, 0) + 1
+                        )
+                        return None
+
         t0_cpu = time.perf_counter_ns()
         from tools.shadow.local_quote import local_prescreen_estimate
         try:
@@ -5082,6 +5234,14 @@ class SignalPipeline:
                 if win is None or not win.initialized or win.onchain_fee_pips is None:
                     self.stats.local2_untrusted_by_reason["V3_ONCHAIN_FEE_READ_FAILED"] = (
                         self.stats.local2_untrusted_by_reason.get("V3_ONCHAIN_FEE_READ_FAILED", 0) + 1
+                    )
+                    return None
+            if self._is_slipstream_pool(meta):
+                if win is None or not win.initialized or win.onchain_fee_pips is None:
+                    reason = "SLIPSTREAM_UNTRUSTED"
+                    self._record_slipstream_untrusted_reason(reason)
+                    self.stats.local2_untrusted_by_reason[reason] = (
+                        self.stats.local2_untrusted_by_reason.get(reason, 0) + 1
                     )
                     return None
 
@@ -5159,6 +5319,14 @@ class SignalPipeline:
             rec_extra["fee_bps_cheap"] = int(win_c_lookup.onchain_fee_pips / 100.0)
         if self._is_v3_onchain_fee_pool(meta_expensive) and win_e_lookup is not None and win_e_lookup.onchain_fee_pips is not None:
             rec_extra["fee_source_expensive"] = getattr(win_e_lookup, "fee_source", "onchain_fee()")
+            rec_extra["fee_bps_expensive"] = int(win_e_lookup.onchain_fee_pips / 100.0)
+
+        # R20-SLIPSTREAM-FEE: mark fee_source_* as slipstream_dyn when dynamic fee was used
+        if self._is_slipstream_pool(meta_cheap) and win_c_lookup is not None and win_c_lookup.onchain_fee_pips is not None:
+            rec_extra["fee_source_cheap"] = "slipstream_dyn"
+            rec_extra["fee_bps_cheap"] = int(win_c_lookup.onchain_fee_pips / 100.0)
+        if self._is_slipstream_pool(meta_expensive) and win_e_lookup is not None and win_e_lookup.onchain_fee_pips is not None:
+            rec_extra["fee_source_expensive"] = "slipstream_dyn"
             rec_extra["fee_bps_expensive"] = int(win_e_lookup.onchain_fee_pips / 100.0)
 
         order = self._finalize_quote_result(
