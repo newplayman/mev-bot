@@ -8,7 +8,7 @@ the offline test suite (tools/live/test_send_path_probe.py) MUST fail. Mutant gr
   A*  the 22 adversarial review mutants (A01-A22) of the safety review
   F*  fix1 mutants (F1 simulate from + dual condition, F2 BlockRazor, F3 required args, F4 feed trigger,
       F5 rate limit before trigger, F6 fail-closed engine detection, F7 secret scrubbing, F8 secret files,
-      F9 start state + limits, F10 pre-send checks, F11/F12 loop + report, F14 read RPC budget)
+      F9 start state + limits, F10 pre-send checks (+ W* engine watcher, P* V3 pool selection), F11/F12 loop + report, F14 read RPC budget)
 
 Mechanism: each mutant is applied IN MEMORY through an import hook (sitecustomize + custom loader) in a fresh pytest
 subprocess; nothing in the repository is copied, written or removed (the only temp artefact is one small directory
@@ -79,7 +79,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("M16", PROBE_FILE, '    if not p.exists():\n        raise ProbeRefused(f"{what} file does not exist', '    if False:\n        raise ProbeRefused(f"{what} file does not exist', "drop missing secret file check"),
     # ------------------------------------------------------------------ review mutants A01-A22
     ("A01", PROBE_FILE, "        for feed_block, feed_mono_ns, feed_utc in feed_source:\n            check_probe_kill_file(self.kill_file)\n", "        for feed_block, feed_mono_ns, feed_utc in feed_source:\n            pass\n", "A01 drop loop-top kill check"),
-    ("A02", PROBE_FILE, "            self._engine_check()\n            check_probe_kill_file(self.kill_file)\n\n            t_send_start", "            check_probe_kill_file(self.kill_file)\n\n            t_send_start", "A02 drop pre-send engine check inside the loop"),
+    ("A02", PROBE_FILE, "            watcher.assert_clear()  # cached (<= max_age_s), fail-closed; no ps on the trigger path\n", "", "A02 drop pre-send engine check inside the loop"),
     ("A03", PROBE_FILE, "        simulate_probe_tx(\n            self.reader,\n            self.signer.executor_address,\n            probe_plan.calldata_hex,", "        (lambda *a, **k: None)(\n            self.reader,\n            self.signer.executor_address,\n            probe_plan.calldata_hex,", "A03 drop pre-arm dual-condition simulation"),
     ("A04", PROBE_FILE, "if last_sent_block > 0 and (feed_block - last_sent_block) < self.block_step_interval:", "if False:", "A04 drop block step interval gap check"),
     ("A05", PROBE_FILE, "            last_sent_block = feed_block\n            nonce += 1", "            last_sent_block = feed_block\n            pass", "A05 drop nonce increment"),
@@ -180,12 +180,25 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("F9k", PROBE_FILE, "        if eoa_balance_wei < self.min_balance_wei:", "        if False:", "F9 loop start balance floor dropped"),
     ("F9l", PROBE_FILE, "        if self.ledger_path.exists():", "        if False:", "F9 append to an earlier run's ledger allowed"),
     ("F9m", PROBE_FILE, '        gp = _read_hex_int(self.reader.post_json_rpc("eth_gasPrice", []), "gas price")\n        if gp <= 0:\n            raise ProbeRefused("eth_gasPrice returned 0")', "        gp = 10**8", "F9 gas price read failure falls back to a constant"),
-    ("F9n", PROBE_FILE, "    if pool_address.lower() not in {x.lower() for x in pool_list}:", "    if False:", "F9 --pool not required to be whitelisted"),
+    ("F9n", PROBE_FILE, "        if args.pool.lower() not in {x.lower() for x in pool_list}:", "        if False:", "F9 --pool not required to be whitelisted"),
     ("F9o", PROBE_FILE, "    if len(set(req)) != len(req) or any(x not in PATH_CHOICES for x in req):", "    if False:", "F9 --paths not validated"),
     ("F9p", PROBE_FILE, '    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(args.executor_address)):', "    if False:", "F9 executor address not validated"),
     # ------------------------------------------------------------------ F10 pre-send kill check
-    ("F10a", PROBE_FILE, "            self._engine_check()\n            check_probe_kill_file(self.kill_file)\n\n            t_send_start", "            self._engine_check()\n\n            t_send_start", "F10 drop final kill check right before send"),
+    ("F10a", PROBE_FILE, "            check_probe_kill_file(self.kill_file)  # synchronous stat\n", "", "F10 drop final (synchronous) kill check right before send"),
     ("F10b", PROBE_FILE, "    except ProbeHalted as ex:  # nothing has been sent yet: this is a refusal to start\n        raise ProbeRefused(str(ex)) from None", "    except ProbeHalted as ex:\n        pass", "F10 start-up kill file ignored in main()"),
+    # ------------------------------------------------------------------ F10 engine watcher (cached check off the trigger path)
+    ("W1", PROBE_FILE, "        self._engine_check()  # full synchronous check at arming time (off the trigger path)\n", "", "W1 no full synchronous engine check when arming"),
+    ("W2", PROBE_FILE, "        if last_ok is None or (self._clock() - last_ok) > self.max_age_s:", "        if last_ok is None:", "W2 stale engine cache accepted"),
+    ("W3", PROBE_FILE, "        if self._thread is None or not self._thread.is_alive():", "        if False:", "W3 dead watcher thread accepted"),
+    ("W4", PROBE_FILE, "        if failure is not None:\n            raise EngineGuardStale(f\"Engine check unavailable", "        if False:\n            raise EngineGuardStale(f\"Engine check unavailable", "W4 failed (ps) engine check treated as clear"),
+    ("W5", PROBE_FILE, "        if latched is not None:\n            raise EngineRunningError(latched)", "        if False:\n            raise EngineRunningError(latched)", "W5 engine sighting not latched"),
+    ("W6", PROBE_FILE, '                self._failure = ("unavailable", f"{type(ex).__name__}: {scrub_text(ex)}")', "                self._last_ok = self._clock()", "W6 ps failure in the watcher counts as a clean check (fail-open)"),
+    ("W7", PROBE_FILE, "            watcher.assert_clear()  # cached (<= max_age_s), fail-closed; no ps on the trigger path\n", "            self._engine_check()\n", "W7 synchronous ps check back on the trigger path"),
+    ("W8", PROBE_FILE, "        while not self._stop.wait(self.poll_s):\n            self.refresh()", "        while not self._stop.wait(self.poll_s):\n            pass", "W8 background thread never re-checks"),
+    ("W9", PROBE_FILE, "    def start(self) -> None:\n        self.refresh()\n", "    def start(self) -> None:\n", "W9 watcher starts without an initial check"),
+    ("P1", PROBE_FILE, "        try:\n            fetch_slot0_sqrt_price(reader, cand)\n        except ProbeRefused:\n            continue\n        return cand", "        return cand", "P1 probe pool = first whitelist entry instead of first V3 pool"),
+    ("P2", PROBE_FILE, '    raise ProbeRefused("No V3 pool (slot0() readable) found in the pool whitelist: refusing to start")', "    return pool_list[0]", "P2 no V3 pool in whitelist does not refuse"),
+    ("P3", PROBE_FILE, '        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", cand):\n            continue', "        pass", "P3 V4 pool ids probed as pool candidates"),
     # ------------------------------------------------------------------ F11 / F12 loop + report
     ("F11a", PROBE_FILE, "            entry.k = block_num - feed_block", "            entry.k = block_num - feed_block + 1", "F11 k computed off by one"),
     ("F11b", PROBE_FILE, "                cost_wei = gas_used * egp", "                cost_wei = 0", "F12 cost of a (non-skip) receipt not booked"),

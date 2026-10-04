@@ -54,7 +54,9 @@ from tools.live.send_path_probe import (
     PROBE_GAS_LIMIT,
     ChannelSender,
     EiraSender,
+    EngineGuardStale,
     EngineRunningError,
+    EngineWatcher,
     NonSkipReceipt,
     PollFeedSource,
     ProbeHalted,
@@ -78,6 +80,7 @@ from tools.live.send_path_probe import (
     main,
     register_secret,
     scrub_text,
+    select_v3_pool,
     simulate_probe_tx,
     validate_feed_url,
     validate_probe_url,
@@ -313,6 +316,10 @@ def make_probe(
         tr = sender_transports.setdefault(p, FakeTransport(urls[p]))
         cls = EiraSender if p == "B" else ChannelSender
         senders[p] = cls(p, urls[p], tr)
+    # deterministic tests: the engine watcher thread only does its initial check (poll 1 h) and the cache never
+    # goes stale (max age 60 s) unless a test says otherwise
+    kw.setdefault("engine_poll_s", 3600.0)
+    kw.setdefault("engine_max_age_s", 60.0)
     probe = SendPathProbe(
         signer=signer,
         reader=reader,
@@ -828,22 +835,6 @@ def test_trigger_to_send_latency_recorded(tmp_path: Path):
     assert line["send_rtt_ms"] == pytest.approx((line["send_end_mono_ns"] - line["send_start_mono_ns"]) / 1e6)
 
 
-def test_pre_send_check_time_recorded(tmp_path: Path):
-    def slow_engine_check():
-        end = time.monotonic_ns() + 4_000_000
-        while time.monotonic_ns() < end:
-            pass
-
-    probe, reader, _ = make_probe(tmp_path, engine_check=slow_engine_check)
-    skip_receipts(reader)
-    probe.run_probe_loop(ListFeed([ev(B0)]), 1, 10**18)
-    line = ledger_lines(tmp_path)[0]
-    assert line["pre_send_check_ms"] >= 4.0
-    assert line["trigger_to_send_ms"] >= 0.0
-    data, md = generate_report(tmp_path / "probe_out")
-    assert data["by_path"]["A"]["pre_send_check_p50_ms"] >= 4.0 and "engine+kill checks" in md
-
-
 def test_loop_ledger_error_is_scrubbed(tmp_path: Path):
     register_secret("LEAKME#?@token9")
     probe, reader, _ = make_probe(tmp_path)
@@ -1092,23 +1083,26 @@ def test_loop_kill_file_checked_at_loop_top(tmp_path: Path, sleeps):
     assert probe.path_counts["A"] == 1
 
 
-def test_kill_file_checked_immediately_before_send(tmp_path: Path, sleeps):
+def test_kill_file_checked_synchronously_immediately_before_send(tmp_path: Path, sleeps, monkeypatch):
+    """The kill file is a SYNCHRONOUS stat as the very last check: it fires even when the cached engine state
+    (checked just before) was clear and the kill file appeared after the loop-top check."""
     kill = tmp_path / "PROBE_STOP"
-    calls = [0]
+    real_assert = EngineWatcher.assert_clear
 
-    def engine_check():
-        calls[0] += 1
-        if calls[0] == 2:  # the pre-send engine check (1st call is the start-up check)
-            kill.write_text("HALT")
+    def assert_then_kill(self):
+        real_assert(self)
+        kill.write_text("HALT")  # appears right after the (cached) engine verdict, before the kill check
 
-    probe, reader, trs = make_probe(tmp_path, per_path=2, kill_file=str(kill), engine_check=engine_check)
+    monkeypatch.setattr(EngineWatcher, "assert_clear", assert_then_kill)
+    probe, reader, trs = make_probe(tmp_path, per_path=2, kill_file=str(kill))
     skip_receipts(reader)
     with pytest.raises(ProbeHalted, match="Kill file"):
         probe.run_probe_loop(ListFeed([ev(B0)]), 1, 10**18)
     assert trs["A"].count("eth_sendRawTransaction") == 0
 
 
-def test_engine_checked_immediately_before_send(tmp_path: Path, sleeps):
+def test_engine_appearing_mid_run_stops_before_next_send(tmp_path: Path, sleeps):
+    """An engine that appears after the first tx: the watcher tick observes it, the pre-send cache read refuses."""
     started = [False]
 
     def engine_check():
@@ -1120,12 +1114,185 @@ def test_engine_checked_immediately_before_send(tmp_path: Path, sleeps):
 
     def feed():
         yield ev(B0, 0)
-        started[0] = True  # an engine appears after the first tx was sent / the second one was armed
+        started[0] = True
+        probe._engine_watcher.refresh()  # == what the background tick does within <= poll_s
         yield ev(B0 + 2, 1)
 
     with pytest.raises(EngineRunningError):
         probe.run_probe_loop(feed(), 1, 10**18)
     assert trs["A"].count("eth_sendRawTransaction") == 1
+
+
+def test_engine_synchronously_checked_when_arming(tmp_path: Path, sleeps):
+    """Arming runs a FULL synchronous check even if the watcher cache still says clear."""
+    started = [False]
+
+    def engine_check():
+        if started[0]:
+            raise EngineRunningError("Engine started right before arming")
+
+    probe, reader, trs = make_probe(tmp_path, per_path=3, engine_check=engine_check)
+
+    def on_receipt(params):
+        started[0] = True  # after tx 1 was sent, before tx 2 is armed; the watcher cache is NOT refreshed
+        return make_mock_receipt(block_num=B0 + 1)
+
+    reader.set_handler("eth_getTransactionReceipt", on_receipt)
+    with pytest.raises(EngineRunningError):
+        probe.run_probe_loop(ListFeed([ev(B0), ev(B0 + 2, 1)]), 1, 10**18)
+    assert trs["A"].count("eth_sendRawTransaction") == 1
+
+
+def test_stale_engine_cache_refuses_send_and_halts(tmp_path: Path, sleeps):
+    probe, reader, trs = make_probe(tmp_path, per_path=2, engine_poll_s=3600.0, engine_max_age_s=1e-9)
+    skip_receipts(reader)
+    with pytest.raises(EngineGuardStale, match="stale"):
+        probe.run_probe_loop(ListFeed([ev(B0)]), 1, 10**18)
+    assert trs["A"].count("eth_sendRawTransaction") == 0
+    assert issubclass(EngineGuardStale, ProbeHalted)
+
+
+def test_dead_engine_watcher_refuses_send(tmp_path: Path, sleeps, monkeypatch):
+    def start_dead(self):
+        self.refresh()
+        self._thread = threading.Thread(target=lambda: None)
+        self._thread.start()
+        self._thread.join()
+
+    monkeypatch.setattr(EngineWatcher, "start", start_dead)
+    probe, reader, trs = make_probe(tmp_path, per_path=2)
+    skip_receipts(reader)
+    with pytest.raises(EngineGuardStale, match="not running"):
+        probe.run_probe_loop(ListFeed([ev(B0)]), 1, 10**18)
+    assert trs["A"].count("eth_sendRawTransaction") == 0
+
+
+def test_engine_ps_failure_makes_loop_refuse(tmp_path: Path, sleeps):
+    """ps failing in the background tick -> state 'unavailable' -> no send, halt."""
+    broken = [False]
+
+    def engine_check():
+        if broken[0]:
+            raise ProbeRefused("Failed to inspect processes via ps (exit code 1)")
+
+    probe, reader, trs = make_probe(tmp_path, per_path=3, engine_check=engine_check)
+    skip_receipts(reader)
+
+    def feed():
+        yield ev(B0, 0)
+        broken[0] = True
+        probe._engine_watcher.refresh()
+        yield ev(B0 + 2, 1)
+
+    with pytest.raises(EngineGuardStale, match="unavailable"):
+        probe.run_probe_loop(feed(), 1, 10**18)
+    assert trs["A"].count("eth_sendRawTransaction") == 1
+
+
+def test_engine_watcher_states_with_fake_clock():
+    now = [100.0]
+    state: Dict[str, Any] = {"exc": None}
+
+    def check():
+        if state["exc"] is not None:
+            raise state["exc"]
+
+    w = EngineWatcher(check, poll_s=3600, max_age_s=0.25, clock=lambda: now[0])
+    # never checked / thread not started -> not clear
+    with pytest.raises(EngineGuardStale):
+        w.assert_clear()
+    w._thread = threading.Thread(target=lambda: time.sleep(5), daemon=True)  # a live thread
+    w._thread.start()
+    with pytest.raises(EngineGuardStale, match="stale"):
+        w.assert_clear()  # no successful check yet
+    w.refresh()
+    w.assert_clear()  # fresh and clear
+    now[0] += 0.25
+    w.assert_clear()  # exactly at max age is still fine
+    now[0] += 0.001
+    with pytest.raises(EngineGuardStale, match="stale"):
+        w.assert_clear()
+    # ps failure -> unavailable, then recovers with the next good check
+    state["exc"] = ProbeRefused("Failed to inspect processes via ps")
+    w.refresh()
+    with pytest.raises(EngineGuardStale, match="unavailable"):
+        w.assert_clear()
+    state["exc"] = FileNotFoundError("ps")
+    w.refresh()
+    with pytest.raises(EngineGuardStale, match="unavailable"):
+        w.assert_clear()
+    state["exc"] = None
+    w.refresh()
+    w.assert_clear()
+    # an engine sighting is LATCHED: later clean checks do not clear it
+    state["exc"] = EngineRunningError("Live engine is currently running (PIDs: [9])")
+    w.refresh()
+    with pytest.raises(EngineRunningError):
+        w.assert_clear()
+    state["exc"] = None
+    w.refresh()
+    with pytest.raises(EngineRunningError):
+        w.assert_clear()
+
+
+def test_engine_watcher_background_thread_refreshes_and_stops():
+    calls = []
+    ev3 = threading.Event()
+
+    def check():
+        calls.append(1)
+        if len(calls) >= 4:
+            ev3.set()
+
+    w = EngineWatcher(check, poll_s=0.01, max_age_s=5.0)
+    w.start()
+    try:
+        assert ev3.wait(5.0), "background thread must keep re-checking"
+        w.assert_clear()
+    finally:
+        w.stop()
+    w._thread.join(2.0)
+    assert not w._thread.is_alive()
+    with pytest.raises(EngineGuardStale, match="not running"):
+        w.assert_clear()
+
+
+def test_pre_send_check_time_recorded(tmp_path: Path, monkeypatch):
+    real_assert = EngineWatcher.assert_clear
+
+    def slow_assert(self):
+        end = time.monotonic_ns() + 4_000_000
+        while time.monotonic_ns() < end:
+            pass
+        real_assert(self)
+
+    monkeypatch.setattr(EngineWatcher, "assert_clear", slow_assert)
+    probe, reader, _ = make_probe(tmp_path)
+    skip_receipts(reader)
+    probe.run_probe_loop(ListFeed([ev(B0)]), 1, 10**18)
+    line = ledger_lines(tmp_path)[0]
+    assert line["pre_send_check_ms"] >= 4.0
+    data, md = generate_report(tmp_path / "probe_out")
+    assert data["by_path"]["A"]["pre_send_check_p50_ms"] >= 4.0 and "engine+kill checks" in md
+
+
+def test_pre_send_path_runs_no_ps(tmp_path: Path):
+    """The engine check on the trigger path is a cache read: the sync checker is NOT called per trigger."""
+    calls = [0]
+
+    def engine_check():
+        calls[0] += 1
+
+    probe, reader, _ = make_probe(tmp_path, per_path=1, engine_check=engine_check)
+    skip_receipts(reader)
+    n_before = [0]
+
+    def feed():
+        n_before[0] = calls[0]
+        yield ev(B0)
+
+    probe.run_probe_loop(feed(), 1, 10**18)
+    assert calls[0] == n_before[0]  # no engine check call between the trigger and the send
 
 
 def test_engine_checked_at_loop_start(tmp_path: Path):
@@ -1135,6 +1302,7 @@ def test_engine_checked_at_loop_start(tmp_path: Path):
     with pytest.raises(EngineRunningError):
         probe.run_probe_loop(ListFeed([]), 1, 10**18)  # empty feed: only the start-up check can refuse
     assert trs["A"].count("eth_sendRawTransaction") == 0
+    assert not (tmp_path / "probe_out" / "run_meta.json").exists()  # refused before anything was written
 
 
 def test_loop_kill_file_present_at_start(tmp_path: Path):
@@ -1144,6 +1312,7 @@ def test_loop_kill_file_present_at_start(tmp_path: Path):
     with pytest.raises(ProbeHalted):
         probe.run_probe_loop(ListFeed([]), 1, 10**18)  # empty feed: only the start-up check can halt
     assert trs["A"].count("eth_sendRawTransaction") == 0
+    assert not (tmp_path / "probe_out" / "run_meta.json").exists()
 
 
 def test_loop_simulation_failure_refuses(tmp_path: Path):
@@ -1678,6 +1847,59 @@ def test_main_pool_must_be_whitelisted_and_paths_validated(menv, capsys):
     assert main(menv.args(paths="A,D")) == 2 and "--paths" in capsys.readouterr().err
     assert main(menv.args(paths="A,A")) == 2
     assert main(menv.args(paths="")) == 2
+
+
+def test_select_v3_pool_first_v3_not_first_entry():
+    v2 = "0x" + "b2" * 20
+    v4 = "0x" + "d4" * 32
+    v3a, v3b = "0x" + "a1" * 20, "0x" + "a3" * 20
+    reader = FakeTransport(READ_URL)
+
+    def eth_call(params):
+        to = params[0]["to"]
+        if to in (v2,):
+            return RpcResponse(200, {"error": {"code": -32000, "message": "execution reverted"}}, "execution reverted")
+        return "0x" + hex(100_000_000_000_000)[2:].zfill(64)
+
+    reader.set_handler("eth_call", eth_call)
+    assert select_v3_pool(reader, [v2, v4, v3a, v3b]) == v3a  # skips the V2 pair and the V4 id
+    assert select_v3_pool(reader, [v3b, v3a]) == v3b
+    with pytest.raises(ProbeRefused, match="No V3 pool"):
+        select_v3_pool(reader, [v2, v4])
+    with pytest.raises(ProbeRefused, match="No V3 pool"):
+        select_v3_pool(reader, [])
+    # V4 ids are never probed
+    assert all(p[0]["to"] != v4 for m, p in reader.calls if m == "eth_call")
+    # explicit pool must be readable
+    assert select_v3_pool(reader, [v2, v3a], v3a) == v3a
+    with pytest.raises(ProbeRefused):
+        select_v3_pool(reader, [v2, v3a], v2)
+
+
+def test_main_probe_pool_is_first_v3_pool(menv, capsys):
+    v2 = "0x" + "b2" * 20
+    menv.wl.write_text(json.dumps([v2, POOL_V3]))
+    seen: List[str] = []
+
+    def eth_call(params):
+        to = params[0].get("to")
+        if params[0].get("data") == "0x3850c7bd":
+            seen.append(to)
+            if to == v2:
+                return RpcResponse(200, {"error": {"code": -32000, "message": "execution reverted"}}, "execution reverted")
+            return "0x" + hex(100_000_000_000_000)[2:].zfill(64)
+        frm = params[0].get("from")
+        data = params[0].get("data", "")
+        if data.startswith("0x5e24f239"):
+            return RpcResponse(200, {"error": {"code": -32000, "message": "execution reverted: INSUFFICIENT_PROFIT"}}, "x")
+        return "0x"
+
+    menv.reader_handlers["eth_call"] = eth_call
+    assert main(menv.args("preflight")) == 0, capsys.readouterr().err
+    assert seen[0] == v2 and POOL_V3 in seen  # tried the first entry, fell through to the V3 pool
+    # whitelist without any V3 pool -> refuse to start
+    menv.wl.write_text(json.dumps([v2]))
+    assert main(menv.args("preflight")) == 2 and "No V3 pool" in capsys.readouterr().err
 
 
 def test_main_start_state_failures(menv, capsys):

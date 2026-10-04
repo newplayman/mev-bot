@@ -29,8 +29,8 @@
 5. **严格顺序 nonce**：启动时 `pending nonce == latest nonce`（否则说明有在途交易，拒绝）；nonce/余额/区块号/gasPrice 任何一次读取失败即**中止**（绝不回落为 0 或常量）；同一时刻最多 1 笔在途，拿到合法回执后才 nonce+1；回执 10 s 超时 → 立即停止并报告，**绝不重发、绝不加价替换**。
 6. **非跳过回执即停**：status≠1、缺 `ArbSkipped`、出现 `ArbExecuted` 均立即停机并以退出码 3 + 醒目 `CRITICAL` 告警；该笔 gas 成本**照样入账**。
 7. **双重绝对上限**：`--per-path` 默认 20、绝对上限 40；`--max-total-spend-wei` 默认 3e14、绝对上限 1e15；累计花费 ≥ 上限立即停止。
-8. **引擎互斥（fail-closed，F6/F10）**：用 `ps -eo pid,ppid,args` 解析 argv，仅当 `-m` 与 `tools.live.engine` **相邻**（或 `-mtools.live.engine` / `tools/live/engine.py` 脚本）才算引擎进程；**没有任何命令行子串豁免**（含 "agy" 的引擎同样会被检出）；只排除探针自身 pid 及其父进程链；`ps` 缺失/超时/非 0 退出/空输出一律**拒绝**。启动时检查一次，**每笔发送前最后一刻再检查一次**。
-9. **kill file**（`--kill-file /home/ubuntu/rh/secrets/PROBE_STOP`，存在或不可读即停，fail-closed）：启动时、每个 feed 事件循环顶、**每笔发送前最后一刻**、回执轮询的每一轮、通道限速等待的每个 250 ms 切片都会检查。
+8. **引擎互斥（fail-closed，F6/F10）**：用 `ps -eo pid,ppid,args` 解析 argv，仅当 `-m` 与 `tools.live.engine` **相邻**（或 `-mtools.live.engine` / `tools/live/engine.py` 脚本）才算引擎进程；**没有任何命令行子串豁免**（含 "agy" 的引擎同样会被检出）；只排除探针自身 pid 及其父进程链；`ps` 缺失/超时/非 0 退出/空输出一律**拒绝**。检查分三处：启动时同步检查；**每次布防（`_arm_next_tx`）同步做一次完整检查**；**发送前最后一刻只读后台缓存**——后台线程每 150 ms 重跑一次检查（`ps` 解析，fail-closed），发送前要求缓存新鲜度 ≤250 ms 且状态为"无引擎"，否则拒发并停机（`EngineGuardStale`，退出码 3）：缓存过期、后台线程死亡、`ps` 失败/超时（状态置为"不可发"）都会拒发；一旦看到引擎进程即锁存（本次运行内不会再放行）。这样 `ps` 不在触发路径上。
+9. **kill file**（`--kill-file /home/ubuntu/rh/secrets/PROBE_STOP`，存在或不可读即停，fail-closed）：启动时、每个 feed 事件循环顶、**每笔发送前最后一刻（同步 stat，不走缓存）**、回执轮询的每一轮、通道限速等待的每个 250 ms 切片都会检查。
 10. **读 RPC 预算 (F14)**：公共读 RPC 默认 ≤4 rps（`--read-rps`）、总量上限 5000 次（`--read-call-budget`），429 指数退避（1 s、2 s），超预算即停。
 11. **异常即停**：任何异常终止整个运行，不吞异常；`main` 只输出一行脱敏文本（已登记的密钥/token 内容、`Bearer ...`、`X-Api-Key: ...`、URL userinfo 均被替换为 `[REDACTED]`），不打印带局部变量的 traceback。退出码：0 正常，2 拒绝启动（未发任何交易），3 运行中止（含非跳过回执/超时/广播失败/超支），4 其它意外错误。
 
@@ -39,12 +39,12 @@
 ## 3. 测量设计（时间基准，F4/F5）
 
 - **真实 feed 触发**：默认 `--feed-mode feed`，复用 `tools.shadow.seq_feed.SeqFeedClient` 订阅官方 feed `wss://feed.mainnet.chain.robinhood.com`（RFC7692 压缩；仅允许该主机，`--feed-url` 其它值被拒）。feed 线程死亡或 30 s 无事件 → 停机。
-- **预构造 + 预模拟 + 预签名**：在等待触发块的空闲期就把"下一 nonce"的交易构造、双条件模拟、签好；feed 块到达时关键路径上**只有**"引擎检查 + kill 检查 → 发送"。
+- **预构造 + 预模拟 + 预签名**：在等待触发块的空闲期就把"下一 nonce"的交易构造、双条件模拟、签好；feed 块到达时关键路径上**只有**"引擎缓存读取 + kill 文件 stat → 发送"。
   - 排队积压的旧 feed 事件在每次布防后被**丢弃**（`drain`），触发必须是布防之后新到的块。
   - 若距预模拟已超过 M 个块（`--max-stale-blocks`，默认 20）则**不发**，先重建重模拟，并跳过这个触发块。
   - 每笔至少间隔 2 个块；A→B→C 轮转。
 - **限速等待在布防之前（F5）**：B（2/s）、C（1 笔/5 s）的限速窗口在**布防阶段**等满（可被 kill file 打断），触发后绝不 sleep。发送路径内无任何等待（429 退避那一笔除外，已标记并从 k 统计剔除）。
-- **账本记录**：每笔记录 N、feed 到达（单调钟 + UTC）、`trigger→send_start`（`trigger_to_send_ms`，其中**包含**发送前的引擎+kill 检查耗时，单独记在 `pre_send_check_ms`；macOS 实测一次 `ps` 约 35 ms，Linux VPS 通常更低，请以报告中 `[ ]` 内的 p50 为准扣除）、发送 RTT、发送→回执可见（受 4 rps 读预算限制，分辨率约 250 ms）、落块号 L、txIndex、gasUsed、effectiveGasPrice、成本、通道返回 hash 与本地 hash 是否一致。
+- **账本记录**：每笔记录 N、feed 到达（单调钟 + UTC）、`trigger→send_start`（`trigger_to_send_ms`，其中**包含**发送前的引擎缓存读取 + kill stat 耗时，单独记在 `pre_send_check_ms`，现在应接近 0；报告 `[ ]` 内为其 p50）、发送 RTT、发送→回执可见（受 4 rps 读预算限制，分辨率约 250 ms）、落块号 L、txIndex、gasUsed、effectiveGasPrice、成本、通道返回 hash 与本地 hash 是否一致。
 - `--feed-mode poll` 仅作后备：用 `eth_blockNumber` 轮询发现新块，k 系统性偏大、有 0~250 ms+RTT 的发现误差。运行时 stderr 与报告都会**醒目标注"时间基准=轮询"**，**不可**与车队 k=1 直接比较。
 - 每次运行在 `--out-dir` 写 `run_meta.json`（含 feed_mode）；`report` 据此标注时间基准。`--out-dir` 内已有 `probe_ledger.jsonl` 则拒绝（不会往旧账本追加）。
 
@@ -73,7 +73,7 @@ read -s -p "BlockRazor Token: " BR_TOKEN && echo -n "$BR_TOKEN" > /home/ubuntu/r
 现网参数（上机前**核实**）：
 - 执行器地址：`0x742a5a4734c8fd002c7d0a4a6c868873cb34718d`（取自 `engine_window_v2.sh` 的 `$V2`）
 - 限额文件：`/home/ubuntu/rh/secrets/live_limits.approved.v2.toml`（若文件含 `[stages]`，必须加 `--limits-stage <与引擎相同的 stage>`）
-- 池白名单：与引擎同一份，取自 `engine_common_v2.sh` 的 `WHITELIST`（下文 `$WHITELIST` 为占位，**不是真实路径**）；探针默认用白名单第一项作探针池，必须是 V3 池，可用 `--pool <addr>` 指定（须在白名单内）
+- 池白名单：与引擎同一份，Ohio 现网为 `/home/ubuntu/rh/live_cfg/pools_whitelist.20261004b.json`（上机前核实仍是当前版本）；探针池默认取白名单中**第一个 V3 池**（逐项用 `slot0()` 探测，跳过 V2 pair 与 V4 pool id），白名单里找不到 V3 池则**拒绝启动**；也可用 `--pool <addr>` 指定（须在白名单内且 `slot0()` 可读）
 - kill file：`/home/ubuntu/rh/secrets/PROBE_STOP`
 
 ---
@@ -86,7 +86,7 @@ read -s -p "BlockRazor Token: " BR_TOKEN && echo -n "$BR_TOKEN" > /home/ubuntu/r
 
 ```bash
 cd /path/to/mev-bot   # 示意：仓库根目录
-WHITELIST=<取自 engine_common_v2.sh 的 WHITELIST>   # 核实，与引擎同一份
+WHITELIST=/home/ubuntu/rh/live_cfg/pools_whitelist.20261004b.json   # 与引擎同一份；上机前核实
 
 python3 -m tools.live.send_path_probe preflight \
   --key-file /home/ubuntu/rh/secrets/live_key \
@@ -153,7 +153,7 @@ python3 -m tools.live.send_path_probe report "$RUN_DIR" --eth-usd 2500   # 2500 
 **报告表头示例（示意，非实测）**：
 
 ```markdown
-| Path | Sent | Valid (k) | k=1 Ratio | k=0 | k=1 | k=2 | k=3 | k>=4 | Trig->Send p50/p90 (ms) [engine+kill checks p50] | RTT p50/p90 (ms) | Send->Receipt p50/p90 (ms) | txIdx (min/p50/p90/max) |
+| Path | Sent | Valid (k) | k=1 Ratio | k=0 | k=1 | k=2 | k=3 | k>=4 | Trig->Send p50/p90 (ms) [of which engine+kill checks p50] | RTT p50/p90 (ms) | Send->Receipt p50/p90 (ms) | txIdx (min/p50/p90/max) |
 | **A** | 10 | 10 | 10.0% | 0 | 1 | 8 | 1 | 0 | 40/55 [35] | 12/20 | 480/760 | 8/14/20/22 |
 ```
 
@@ -176,6 +176,6 @@ python3 -m tools.live.send_path_probe report "$RUN_DIR" --eth-usd 2500   # 2500 
 ## 7. 已知限制 / 注意事项
 
 - 只检查 `tools.live.engine` 进程；`live_runner` 或其它使用同一钱包的进程需由操作人员自行确认已停止。
-- 探针池 = 白名单第一项（或 `--pool`）；若不是 V3 池，slot0 读取失败，探针**拒绝启动**（安全失败）。
+- 探针池 = 白名单中第一个 V3 池（或 `--pool`）；白名单里没有 V3 池则探针**拒绝启动**（安全失败）。
 - 单笔读 RPC 预算使"发送→回执可见"的分辨率约 250 ms；k 以回执的块号为准，不受影响。
 - BlockRazor 的 200/hash 不代表被接受；以回执为准，无回执即停（顺序 nonce 规则不变）。

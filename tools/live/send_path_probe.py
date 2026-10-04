@@ -380,6 +380,83 @@ def check_no_engine_running(proc_check: Optional[Callable[[], List[int]]] = None
         raise EngineRunningError(f"Live engine is currently running (PIDs: {pids}). Probe refused to avoid nonce clash.")
 
 
+class EngineGuardStale(ProbeHalted):
+    """The cached engine-check state is unusable (stale / watcher dead / ps failed): sending is not allowed."""
+
+
+class EngineWatcher:
+    """Keeps the live-engine check OFF the trigger path (F10).
+
+    A background thread re-runs the (fail-closed, ps-parsing) engine check every `poll_s` and caches the outcome.
+    `assert_clear()` is what runs right before a send: it only READS the cache and refuses unless
+      - the watcher thread is alive,
+      - the last check is no older than `max_age_s` (default 250 ms; poll_s is kept well below that),
+      - the last check found no engine and did not fail.
+    A ps failure / timeout puts the state at "not clear" (cache cannot become fresh again until a check succeeds);
+    a detected engine is LATCHED (an engine that was seen once is never forgotten during this run).
+    """
+
+    def __init__(
+        self,
+        check: Callable[[], None],
+        *,
+        poll_s: float = 0.15,
+        max_age_s: float = 0.25,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._check = check
+        self.poll_s = poll_s
+        self.max_age_s = max_age_s
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._last_ok: Optional[float] = None
+        self._failure: Optional[Tuple[str, str]] = None  # (kind, message); kind in {"engine", "unavailable"}
+        self._engine_latched: Optional[str] = None
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def refresh(self) -> None:
+        """Run one check now and update the cached state (also what the background thread calls)."""
+        try:
+            self._check()
+        except EngineRunningError as ex:
+            with self._lock:
+                self._engine_latched = str(ex)
+                self._failure = ("engine", str(ex))
+            return
+        except Exception as ex:  # noqa: BLE001 - ps failed / timed out / anything else: fail closed
+            with self._lock:
+                self._failure = ("unavailable", f"{type(ex).__name__}: {scrub_text(ex)}")
+            return
+        with self._lock:
+            self._failure = None
+            self._last_ok = self._clock()
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.poll_s):
+            self.refresh()
+
+    def start(self) -> None:
+        self.refresh()
+        self._thread = threading.Thread(target=self._loop, name="probe-engine-watch", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def assert_clear(self) -> None:
+        with self._lock:
+            latched, failure, last_ok = self._engine_latched, self._failure, self._last_ok
+        if latched is not None:
+            raise EngineRunningError(latched)
+        if self._thread is None or not self._thread.is_alive():
+            raise EngineGuardStale("Engine watcher thread is not running: refusing to send")
+        if failure is not None:
+            raise EngineGuardStale(f"Engine check unavailable ({failure[1]}): refusing to send")
+        if last_ok is None or (self._clock() - last_ok) > self.max_age_s:
+            raise EngineGuardStale(f"Engine check result is stale (> {self.max_age_s}s): refusing to send")
+
+
 def check_probe_kill_file(kill_path_str: str) -> None:
     """Fail closed if kill file exists or path is invalid."""
     exp = os.path.expanduser(kill_path_str)
@@ -831,6 +908,8 @@ class SendPathProbe:
         limits: Optional[LiveLimits] = None,
         min_balance_wei: int = DEFAULT_MIN_BALANCE_WEI,
         engine_check: Optional[Callable[[], None]] = None,
+        engine_poll_s: float = 0.15,
+        engine_max_age_s: float = 0.25,
     ) -> None:
         if per_path > ABSOLUTE_MAX_PER_PATH:
             raise ProbeRefused(f"--per-path {per_path} exceeds absolute maximum {ABSOLUTE_MAX_PER_PATH}")
@@ -860,6 +939,9 @@ class SendPathProbe:
         self.min_balance_wei = min_balance_wei
         # engine checker is injectable for tests; the default is the real fail-closed ps parser
         self._engine_check: Callable[[], None] = engine_check if engine_check is not None else (lambda: check_no_engine_running())
+        self.engine_poll_s = engine_poll_s
+        self.engine_max_age_s = engine_max_age_s
+        self._engine_watcher: Optional[EngineWatcher] = None
 
         self.ledger_path = self.out_dir / "probe_ledger.jsonl"
         self.cumulative_spent_wei = 0
@@ -956,6 +1038,7 @@ class SendPathProbe:
         The channel's rate-limit wait happens HERE, before the trigger block is selected (F5)."""
         sender = self.senders[path]
         sender.wait_rate_limit(on_tick=lambda: check_probe_kill_file(self.kill_file))
+        self._engine_check()  # full synchronous check at arming time (off the trigger path)
 
         latest_b = _read_hex_int(self.reader.post_json_rpc("eth_blockNumber", []), "block number")
         if ref_block is not None and ref_block > latest_b:
@@ -1109,6 +1192,15 @@ class SendPathProbe:
             raise ProbeRefused(f"{self.ledger_path} already exists: refusing to append to an earlier run (use a fresh --out-dir)")
         self._write_run_meta(feed_mode, start_nonce)
 
+        watcher = EngineWatcher(self._engine_check, poll_s=self.engine_poll_s, max_age_s=self.engine_max_age_s)
+        self._engine_watcher = watcher
+        watcher.start()
+        try:
+            self._loop(feed_source, start_nonce, watcher)
+        finally:
+            watcher.stop()
+
+    def _loop(self, feed_source: Iterable[Tuple[int, int, float]], start_nonce: int, watcher: EngineWatcher) -> None:
         nonce = start_nonce
         last_sent_block = 0
 
@@ -1136,8 +1228,8 @@ class SendPathProbe:
 
             # F10: final safety checks immediately before the send (the ONLY work on the trigger path)
             t_check_start = time.monotonic_ns()
-            self._engine_check()
-            check_probe_kill_file(self.kill_file)
+            watcher.assert_clear()  # cached (<= max_age_s), fail-closed; no ps on the trigger path
+            check_probe_kill_file(self.kill_file)  # synchronous stat
 
             t_send_start = time.monotonic_ns()
             pre_send_check_ms = (t_send_start - t_check_start) / 1_000_000.0
@@ -1497,7 +1589,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--key-file", type=Path, required=True, help="Signer 0600 private key file (required; same file as the engine's --key-file)")
         sp.add_argument("--executor-address", required=True, help="Deployed ArbExecutorV2 address (required)")
         sp.add_argument("--pool-whitelist", type=Path, required=True, help="Pool whitelist file (required; same file as the engine)")
-        sp.add_argument("--pool", default=None, help="Probe pool (V3) address; must be in the whitelist (default: first whitelist entry)")
+        sp.add_argument("--pool", default=None, help="Probe pool (V3) address; must be in the whitelist (default: the first V3 pool of the whitelist; none -> refuse)")
         sp.add_argument("--limits-file", type=Path, required=True, help="Approved live limits TOML file (required, enforced)")
         sp.add_argument("--limits-stage", default=None, help="Limits TOML stage name (required iff the file defines [stages])")
         sp.add_argument("--eth-usd", type=float, default=None, help="ETH/USD (only used if the limits file expresses the borrow cap in USD)")
@@ -1533,6 +1625,24 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rep.add_argument("--feed-mode", choices=list(FEED_MODES), default=None, help="Override the time base (default: read from run_meta.json)")
 
     return p
+
+
+def select_v3_pool(reader: ProbeTransport, pool_list: Sequence[str], explicit: Optional[str] = None) -> str:
+    """The probe pool must be a V3 pool (slot0() readable). Default: the FIRST V3 pool of the whitelist (V2 pairs and
+    V4 pool ids, which cannot answer slot0(), are skipped); no V3 pool -> refuse. Whitelist entries of 0x+64 hex are
+    V4 pool ids and never candidates."""
+    if explicit:
+        fetch_slot0_sqrt_price(reader, explicit)  # raises ProbeRefused if it is not a readable V3 pool
+        return explicit
+    for cand in pool_list:
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", cand):
+            continue
+        try:
+            fetch_slot0_sqrt_price(reader, cand)
+        except ProbeRefused:
+            continue
+        return cand
+    raise ProbeRefused("No V3 pool (slot0() readable) found in the pool whitelist: refusing to start")
 
 
 def enforce_limits_on_probe(limits: LiveLimits, *, max_total_spend_wei: int) -> None:
@@ -1622,11 +1732,11 @@ def _main_impl(args: Any) -> int:
         raise ProbeRefused(f"pool whitelist: {type(exc).__name__}") from None
     if not pool_list:
         raise ProbeRefused("Pool whitelist is empty")
-    pool_address = args.pool if args.pool else pool_list[0]
-    if pool_address.lower() not in {x.lower() for x in pool_list}:
-        raise ProbeRefused("--pool is not in the pool whitelist")
-    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", pool_address):
-        raise ProbeRefused("The probe pool must be a V3 pool address (0x + 40 hex)")
+    if args.pool:
+        if args.pool.lower() not in {x.lower() for x in pool_list}:
+            raise ProbeRefused("--pool is not in the pool whitelist")
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", args.pool):
+            raise ProbeRefused("The probe pool must be a V3 pool address (0x + 40 hex)")
 
     # F9: the limits file really applies
     limits = _load_limits(args)
@@ -1640,6 +1750,8 @@ def _main_impl(args: Any) -> int:
 
     read_limiter = ReadRpcRateLimiter(max_rps=args.read_rps, max_calls=args.read_call_budget)
     reader = ProbeTransport(args.read_rpc_url, allowed_hosts=frozenset({"rpc.mainnet.chain.robinhood.com"}), rate_limiter=read_limiter)
+
+    pool_address = select_v3_pool(reader, pool_list, args.pool)
 
     senders: Dict[str, ChannelSender] = {}
     if "A" in req_paths:
