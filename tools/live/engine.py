@@ -233,7 +233,17 @@ class Engine:
             pipeline.on_new_head = _hooked_on_new_head
         if hasattr(pipeline, "late_log_tracker") and pipeline.late_log_tracker is not None:
             pipeline.late_log_tracker = self.late_log_tracker
+        if pipeline is not None:
+            reg = getattr(pipeline, "hook_model_registry", None) or getattr(pipeline, "_hook_model_registry", None)
+            if reg is None and getattr(pipeline, "config", None) is not None:
+                reg = getattr(pipeline.config, "hook_model_registry", None)
+            if reg is not None and getattr(self, "runner", None) is not None:
+                self.runner.set_hook_model_registry(reg)
         self.start_executor()
+
+    def set_hook_model_registry(self, registry: Any) -> None:
+        if getattr(self, "runner", None) is not None:
+            self.runner.set_hook_model_registry(registry)
 
     def start_executor(self) -> None:
         if self._thread is None and not self._stop.is_set():

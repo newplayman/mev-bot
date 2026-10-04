@@ -109,6 +109,12 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      '                            if is_trusted:\n                                allowed_modeled = True',
      '                            if True:\n                                allowed_modeled = True',
      "M17: dynfee allows untrusted pool models when allow_modeled_hook_dynfee is on"),
+
+    # M18: dynfee trusts order field hook_model_trusted instead of registry
+    ("M18", "tools/live/live_plan.py",
+     '                            if cfg.v4_hook_model_registry is not None:\n                                m = cfg.v4_hook_model_registry.get_model(hook_lower)\n                                if m is not None and m.is_trusted(info.pool_id):\n                                    is_trusted = True',
+     '                            if o.get("hook_model_trusted") is True:\n                                is_trusted = True',
+     "M18: dynfee trusts order field hook_model_trusted instead of registry"),
 ]
 
 

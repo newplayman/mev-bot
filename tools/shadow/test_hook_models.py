@@ -1171,4 +1171,205 @@ def test_R20_e5e7_bootstrap_exception_untrusted():
     assert m.pools[POOL_E5E7_ID].untrusted_reason == "HOOK_VIEW_READ_FAILED"
 
 
+def test_periodic_hook_model_refresh_advancing_clock_keeps_pool_trusted():
+    """B1: Advancing fake clock across multiple refresh intervals calls refresh and keeps pool trusted."""
+    import asyncio
+    from tools.shadow.runner import _periodic_hook_model_refresh
+
+    m = Hook64e9Model()
+    t0_ns = 1_000_000_000
+    m.init_pool(POOL_64E9_ID, 100, 1, True, refresh_interval_s=30.0, now_ns=t0_ns)
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    reg.models[HOOK_64E9] = m
+    wl = {POOL_64E9_ID: {"is_v4": True, "hooks": HOOK_64E9}}
+
+    # At 59s: trusted; at 61s: without refresh, untrusted
+    assert m.is_trusted(POOL_64E9_ID, now_ns=t0_ns + int(59 * 1e9))
+    assert not m.is_trusted(POOL_64E9_ID, now_ns=t0_ns + int(61 * 1e9))
+    # Re-init for the loop
+    m.init_pool(POOL_64E9_ID, 100, 1, True, refresh_interval_s=30.0, now_ns=t0_ns)
+
+    class FakeClient:
+        call_count = 0
+        def call_raw(self, method, params, **kw):
+            FakeClient.call_count += 1
+            return {"ok": True, "result": "0x" + (150).to_bytes(32, "big").hex() + (2).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()}
+        def eth_call(self, tx, blk="latest"):
+            FakeClient.call_count += 1
+            return "0x" + (150).to_bytes(32, "big").hex() + (2).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()
+
+    client = FakeClient()
+    stop_event = asyncio.Event()
+
+    current_ns = [t0_ns]
+    durations_slept = []
+
+    async def fake_sleep(duration):
+        if FakeClient.call_count >= 3:
+            stop_event.set()
+            return
+        durations_slept.append(duration)
+        current_ns[0] += int(duration * 1e9)
+
+    async def run_test():
+        await _periodic_hook_model_refresh(
+            hook_model_registry=reg,
+            watchlist=wl,
+            client=client,
+            refresh_interval_s=30.0,
+            stop_event=stop_event,
+            now_fn=lambda: current_ns[0],
+            sleep_fn=fake_sleep,
+        )
+
+    asyncio.run(run_test())
+
+    # 1. 3 cycles slept with exact 30.0s interval
+    assert durations_slept == [30.0, 30.0, 30.0]
+    # 2. Refresh was called on each cycle
+    assert client.call_count == 3
+    # 3. Clock is now at t0 + 90s, well beyond 2 * 30s = 60s
+    assert current_ns[0] == t0_ns + int(90 * 1e9)
+    # 4. Pool is STILL trusted because refresh was called!
+    assert m.is_trusted(POOL_64E9_ID, now_ns=current_ns[0])
+    assert m.pools[POOL_64E9_ID].fee_pips == 150
+    assert m.pools[POOL_64E9_ID].b_bps == 2
+
+    # 5. Single failure test: failed refresh does NOT clear existing trusted parameters
+    class FailOnceClient:
+        def eth_call(self, tx, blk="latest"):
+            return "0x"  # invalid / failure
+
+    failures = reg.refresh(wl, FailOnceClient(), now_ns=current_ns[0] + int(5 * 1e9))
+    assert failures == {POOL_64E9_ID: 1}
+    # Parameters and trust NOT cleared
+    assert m.is_trusted(POOL_64E9_ID, now_ns=current_ns[0] + int(5 * 1e9))
+    assert m.pools[POOL_64E9_ID].fee_pips == 150
+
+    # 6. Exceeding 2x interval without refresh becomes untrusted
+    assert not m.is_trusted(POOL_64E9_ID, now_ns=current_ns[0] + int(61 * 1e9))
+    assert m.get_untrusted_reason(POOL_64E9_ID, now_ns=current_ns[0] + int(61 * 1e9)) == "HOOK_REFRESH_TIMEOUT"
+
+
+def test_run_session_schedules_hook_model_refresh(tmp_path):
+    """B1: run_session schedules _periodic_hook_model_refresh with correct refresh_interval_s (kills M26, M27)."""
+    from unittest.mock import patch
+    import tools.shadow.runner as runner_mod
+    from types import SimpleNamespace
+
+    parser = runner_mod.build_parser()
+    args = parser.parse_args([
+        "--registry-file", "data/pool_registry.json",
+        "--liquidity-state-file", "data/liquidity_state.json",
+        "--out", str(tmp_path / "out.jsonl"),
+        "--max-runtime-seconds", "10",
+        "--cu-budget", "100",
+        "--v4-hook-models", HOOK_64E9,
+        "--v4-hook-model-refresh-s", "120.0",
+    ])
+
+    wl = {
+        POOL_64E9_ID: {
+            "pool": POOL_64E9_ID,
+            "pool_id": POOL_64E9_ID,
+            "is_v4": True,
+            "hooks": HOOK_64E9,
+            "venue": "v4",
+            "token0": "0x1111111111111111111111111111111111111111",
+            "token1": "0x2222222222222222222222222222222222222222",
+            "fee": 100,
+        }
+    }
+
+    class FakeFeed:
+        message_counts = {}
+
+        def __init__(self, *args, **kwargs):
+            self.message_counts = {}
+
+        async def run_forever(self, max_runtime_seconds=None):
+            return
+
+        def is_alive(self):
+            return True
+
+        def stats(self):
+            return {}
+
+        def health(self):
+            return {"healthy": True}
+
+        def pool_pushes_summary(self):
+            return {}
+
+    class FakeClient:
+        request_count = 0
+        def stats(self):
+            return {}
+        def call_raw(self, method, params, **kw):
+            return {"ok": True, "result": "0x" + (100).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()}
+        def eth_call(self, tx, blk="latest"):
+            return "0x" + (100).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()
+
+    scheduled_calls = []
+
+    async def mock_periodic(*a, **kw):
+        scheduled_calls.append((a, kw))
+        return
+
+    with patch.object(runner_mod, "build_runtime_watchlist", return_value=(wl, {"after_prune": {"pricing_ref_pools": 1}})), \
+         patch.object(runner_mod, "load_v2_fee_table", return_value={}), \
+         patch.object(runner_mod, "load_default_gas_estimate", return_value=(150000, "default")), \
+         patch.object(runner_mod, "load_provider_config", return_value=SimpleNamespace(ws_url="ws://127.0.0.1:8546")), \
+         patch.object(runner_mod, "JsonRpcHttpClient", return_value=FakeClient()), \
+         patch.object(runner_mod.tax_cache_mod, "load_cache", return_value={}), \
+         patch.object(runner_mod.tax_cache_mod, "inspect_cache", return_value={
+             "resolved_path": "cache.json", "exists": True, "entry_count": 1,
+             "rule_version": "v1", "newest_entry_age_s": 1, "oldest_entry_age_s": 1,
+             "missing_or_empty": False,
+         }), \
+         patch.object(runner_mod, "WsFeedRunner", FakeFeed), \
+         patch.object(runner_mod, "_periodic_hook_model_refresh", side_effect=mock_periodic):
+        rc = runner_mod.run_session(args)
+        assert rc == 0
+
+    # Must have been scheduled exactly once
+    assert len(scheduled_calls) == 1, "Periodic refresh was not scheduled in run_session (kills M26)"
+    call_args, call_kw = scheduled_calls[0]
+    interval_passed = call_kw.get("refresh_interval_s")
+    assert interval_passed == 120.0, f"refresh_interval_s={interval_passed}, expected 120.0 (kills M27)"
+
+
+def test_hook_model_refresh_not_called_in_log_hot_path():
+    """B1: hook model refresh must not be called synchronously in handle_log hot path (kills M28)."""
+    from unittest.mock import MagicMock
+
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    m = Hook64e9Model()
+    m.init_pool(POOL_64E9_ID, 100, 1, True)
+    reg.models[HOOK_64E9] = m
+
+    meta = {
+        "pool": POOL_64E9_ID, "pool_id": POOL_64E9_ID, "is_v4": True, "hooks": HOOK_64E9, "fee": 100,
+        "token0": "0x01", "token1": "0x02",
+        "hook_model": HOOK_64E9, "hook_model_instance": m,
+    }
+    cfg = PipelineConfig(v4_hook_models=frozenset([HOOK_64E9]), hook_model_registry=reg)
+    client = MagicMock()
+    pipe = SignalPipeline(watchlist={POOL_64E9_ID: meta}, client=client, writer=MagicMock(), config=cfg)
+
+    # Spy/mock registry.refresh
+    reg.refresh = MagicMock(side_effect=RuntimeError("refresh must not run on hot path!"))
+
+    log = {
+        "address": POOL_64E9_ID,
+        "blockNumber": 100,
+        "logIndex": 1,
+        "topics": ["0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"],
+        "data": "0x" + (1000).to_bytes(32, "big").hex() + (2000).to_bytes(32, "big").hex(),
+    }
+    pipe.handle_log(log, 1000)
+    assert reg.refresh.call_count == 0, "registry.refresh was called synchronously in handle_log (kills M28)"
+
+
 

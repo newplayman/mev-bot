@@ -417,17 +417,6 @@ def build_live_plan(
                                 m = cfg.v4_hook_model_registry.get_model(hook_lower)
                                 if m is not None and m.is_trusted(info.pool_id):
                                     is_trusted = True
-                            elif o.get("hook_model_trusted") is True:
-                                is_trusted = True
-                            elif (
-                                (o.get("fee_source_cheap") == "hook_model" and str(o.get("pool_cheap", "")).lower() == info.pool_id.lower())
-                                or (o.get("fee_source_expensive") == "hook_model" and str(o.get("pool_expensive", "")).lower() == info.pool_id.lower())
-                            ):
-                                is_trusted = True
-                            elif o.get("hook_model_instance") is not None:
-                                inst = o["hook_model_instance"]
-                                if hasattr(inst, "is_trusted") and inst.is_trusted(info.pool_id):
-                                    is_trusted = True
                             if is_trusted:
                                 allowed_modeled = True
                     if not allowed_modeled:

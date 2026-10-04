@@ -2127,6 +2127,33 @@ class SignalPipeline:
             self._wakeup_pending = False
         self._event_loop = loop
 
+    @property
+    def hook_model_registry(self) -> Optional[Any]:
+        return self._hook_model_registry
+
+    def refresh_hook_models(self, now_ns: Optional[int] = None) -> Dict[str, int]:
+        """R20-HOOK-MODELS: off-loop refresh of all modeled Class-D hook pools in the watchlist."""
+        if not self._hook_models_enabled or self._hook_model_registry is None:
+            return {}
+        priority_client = PriorityClient(self.client, PRIORITY_SIDE)
+        try:
+            failures = self._hook_model_registry.refresh(
+                self.watchlist,
+                priority_client,
+                now_ns=now_ns,
+            )
+            if failures:
+                for pid, cnt in failures.items():
+                    self.stats.hook_model_untrusted_reasons["HOOK_REFRESH_FAILED"] = (
+                        self.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_FAILED", 0) + cnt
+                    )
+            return failures
+        except Exception:
+            self.stats.hook_model_untrusted_reasons["HOOK_REFRESH_EXCEPTION"] = (
+                self.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_EXCEPTION", 0) + 1
+            )
+            return {}
+
     def _is_v3_onchain_fee_pool(self, pool_meta: Optional[Dict[str, Any]]) -> bool:
         """R20-RAMSES-FEE: True if pool is a V3 pool belonging to a configured on-chain fee venue."""
         if pool_meta is None or not pool_meta.get("is_v3"):

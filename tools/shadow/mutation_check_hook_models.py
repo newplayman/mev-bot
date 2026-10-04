@@ -244,6 +244,33 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '            except Exception as e:\n                model.init_pool(pid, 0, 100)\n\n    return untrusted_counts',
         "M25: e5e7 untrusted-on-bootstrap-failure swallowed",
     ),
+
+    # M26 (B1): periodic hook model refresh scheduling removed from runner
+    (
+        "M26",
+        "tools/shadow/runner.py",
+        '        if hook_model_registry is not None:\n            hook_refresh_task = asyncio.ensure_future(\n                _periodic_hook_model_refresh(',
+        '        if False and hook_model_registry is not None:\n            hook_refresh_task = asyncio.ensure_future(\n                _periodic_hook_model_refresh(',
+        "M26: periodic hook model refresh scheduling removed from runner",
+    ),
+
+    # M27 (B1): periodic hook model refresh interval unit error (*1000)
+    (
+        "M27",
+        "tools/shadow/runner.py",
+        'refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),\n                    stop_event=stop_event,\n                    pipeline=pipeline,',
+        'refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0) * 1000.0,\n                    stop_event=stop_event,\n                    pipeline=pipeline,',
+        "M27: periodic hook model refresh interval unit error (*1000)",
+    ),
+
+    # M28 (B1): hook model refresh executed synchronously in handle_log hot path
+    (
+        "M28",
+        "tools/shadow/pipeline.py",
+        '    def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:\n        self._last_log_activity_wall_utc = time.time()',
+        '    def handle_log(self, log: Dict[str, Any], received_monotonic_ns: int) -> List[ShadowOrder]:\n        if self._hook_model_registry is not None:\n            self._hook_model_registry.refresh(self.watchlist, self.client)\n        self._last_log_activity_wall_utc = time.time()',
+        "M28: hook model refresh executed synchronously in handle_log hot path",
+    ),
 ]
 
 

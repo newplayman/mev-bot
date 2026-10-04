@@ -80,7 +80,7 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
     build_runtime_watchlist, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
 )
-from tools.shadow.provider import JsonRpcHttpClient, RpcRateLimiter, load_provider_config  # noqa: E402
+from tools.shadow.provider import JsonRpcHttpClient, PriorityClient, PRIORITY_SIDE, RpcRateLimiter, load_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
@@ -610,6 +610,48 @@ class SessionHooks:
     extra_summary: Optional[Callable[[], Dict[str, Any]]] = None
 
 
+async def _periodic_hook_model_refresh(
+    hook_model_registry: Any,
+    watchlist: Dict[str, Dict[str, Any]],
+    client: Any,
+    refresh_interval_s: float,
+    stop_event: asyncio.Event,
+    pipeline: Optional[Any] = None,
+    now_fn: Optional[Callable[[], int]] = None,
+    sleep_fn: Optional[Callable[[float], Any]] = None,
+) -> None:
+    """R20-HOOK-MODELS: background off-loop periodic refresh for Class-D V4 hook models."""
+    priority_client = PriorityClient(client, PRIORITY_SIDE)
+    loop = asyncio.get_running_loop()
+    while not stop_event.is_set():
+        try:
+            if sleep_fn is not None:
+                await sleep_fn(refresh_interval_s)
+            else:
+                await asyncio.wait_for(stop_event.wait(), timeout=refresh_interval_s)
+                break
+        except asyncio.TimeoutError:
+            pass
+        if stop_event.is_set():
+            break
+        try:
+            now_ns = now_fn() if now_fn is not None else None
+            failures = await loop.run_in_executor(
+                None,
+                lambda: hook_model_registry.refresh(watchlist, priority_client, now_ns=now_ns),
+            )
+            if failures and pipeline is not None:
+                for pid, cnt in failures.items():
+                    pipeline.stats.hook_model_untrusted_reasons["HOOK_REFRESH_FAILED"] = (
+                        pipeline.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_FAILED", 0) + cnt
+                    )
+        except Exception:
+            if pipeline is not None:
+                pipeline.stats.hook_model_untrusted_reasons["HOOK_REFRESH_EXCEPTION"] = (
+                    pipeline.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_EXCEPTION", 0) + 1
+                )
+
+
 def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) -> int:
     # Hard safety gate: refuses to start at all if a future edit ever
     # introduces a signing/broadcast path anywhere under tools/shadow/.
@@ -1084,8 +1126,22 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         stop_waiter = asyncio.ensure_future(stop_event.wait())
         # R20-LOOPSTALL: NOT part of the FIRST_COMPLETED wait set -- it only observes.
         probe_task = asyncio.ensure_future(loop_lag_probe.run())
+        hook_refresh_task = None
+        if hook_model_registry is not None:
+            hook_refresh_task = asyncio.ensure_future(
+                _periodic_hook_model_refresh(
+                    hook_model_registry=hook_model_registry,
+                    watchlist=watchlist,
+                    client=http_client,
+                    refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
+                    stop_event=stop_event,
+                    pipeline=pipeline,
+                )
+            )
         await asyncio.wait([*tasks, stop_waiter], return_when=asyncio.FIRST_COMPLETED)
         probe_task.cancel()
+        if hook_refresh_task is not None:
+            hook_refresh_task.cancel()
         if not stop_waiter.done():
             stop_waiter.cancel()
         for t in tasks:
@@ -1107,6 +1163,11 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             await probe_task
         except asyncio.CancelledError:
             pass
+        if hook_refresh_task is not None:
+            try:
+                await hook_refresh_task
+            except asyncio.CancelledError:
+                pass
 
     async def _run_with_shutdown_wiring() -> None:
         loop = asyncio.get_running_loop()

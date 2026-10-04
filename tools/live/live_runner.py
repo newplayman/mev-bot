@@ -262,6 +262,7 @@ class RunnerConfig:
     async_post_settlement: str = "off"
     allow_modeled_hook_dynfee: str = "off"
     v4_hook_models: str = ""
+    v4_hook_model_registry: Optional[Any] = None
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -1245,6 +1246,7 @@ class LiveRunner:
             deny_pools=effective_deny_pools,
             allow_modeled_hook_dynfee=(cfg.allow_modeled_hook_dynfee == "on"),
             v4_hook_models=enabled_hook_models,
+            v4_hook_model_registry=getattr(cfg, "v4_hook_model_registry", None),
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1514,6 +1516,10 @@ class LiveRunner:
     def set_late_log_tracker(self, tracker: Any) -> None:
         """send_raw 前检查只在经 Engine 注入 pre_send_hook 时生效"""
         self.late_log_tracker = tracker
+
+    def set_hook_model_registry(self, registry: Any) -> None:
+        """Injects V4 hook model registry into the live plan configuration."""
+        self.plan_cfg = dataclasses.replace(self.plan_cfg, v4_hook_model_registry=registry)
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
