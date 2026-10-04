@@ -935,7 +935,8 @@ BASE_LIVE_OPTIONS = sorted([
     "--send-idle-reconnect-s", "--send-keepalive", "--send-keepalive-interval-s", "--send-keepalive-max-per-hour", "--send-uncertain-receipt-check-s",
     "--head-anchor-refresh", "--head-anchor-refresh-s", "--dedupe-reserve-fsync", "--await-head-mode", "--receipt-poll-interval-s", "--async-post-settlement",
     "--allow-modeled-hook-dynfee", "--v4-hook-models",
-])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, and r20/hook-models options included, every option string, -h excluded
+    "--gas-price-stale-ok-s",
+])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, and r20/latency2 options included, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():
