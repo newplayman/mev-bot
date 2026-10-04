@@ -810,7 +810,7 @@ class LiveSubmitter:
         os.replace(tmp, self._state_path)
 
     def _halt(self, reason: str) -> None:
-        if self.halted is None:
+        if self.halted is None or reason == "spend_settle_negative":
             self.halted = reason
         try:
             self._write_state()
@@ -1414,16 +1414,12 @@ class LiveSubmitter:
                     seen_hash = rc.get("transactionHash")
                     if seen_hash is not None and (not isinstance(seen_hash, str) or seen_hash.lower() != tx_hash):
                         raise RpcError("receipt is for a different transaction", kind="malformed")
-                    gas_u = _hex_int(rc.get("gasUsed"))
-                    eff_p = _hex_int(rc.get("effectiveGasPrice"))
-                    if gas_u <= 0 or eff_p <= 0:
-                        raise RpcError("receipt gas metrics non-positive", kind="malformed")
                     parsed = {
                         "tx_hash": tx_hash,
                         "block_number": _hex_int(rc.get("blockNumber")),
                         "status": _hex_int(rc.get("status")),
-                        "gas_used": gas_u,
-                        "effective_gas_price": eff_p,
+                        "gas_used": _hex_int(rc.get("gasUsed")),
+                        "effective_gas_price": _hex_int(rc.get("effectiveGasPrice")),
                         "l1_fields": {k: rc[k] for k in ("gasUsedForL1", "l1BlockNumber", "l1GasUsed", "l1Fee") if k in rc},
                     }
                 except RpcError:
@@ -1432,6 +1428,11 @@ class LiveSubmitter:
                 parsed["actual_cost_wei"] = parsed["gas_used"] * parsed["effective_gas_price"]
                 parsed["raw"] = rc  # R20-LIVE-RUN: the full receipt (logs) so the ledger can price ArbExecuted
                 if self.cfg.spend_cap_settle_actual == "on":
+                    gas_u = parsed["gas_used"]
+                    eff_p = parsed["effective_gas_price"]
+                    if gas_u <= 0 or eff_p <= 0:
+                        self._halt("malformed_receipt")
+                        raise SubmitterHalted("malformed receipt: non-positive gas metrics")
                     worst = int(self.in_flight.get("worst_wei", 0))
                     actual_fee = int(parsed["actual_cost_wei"])
                     diff = worst - actual_fee

@@ -496,3 +496,36 @@ RH_LIVE_ARMED=1 python3 -m tools.live.executor_admin --executor-address $EXECUTO
   1. `--send-keepalive {off,on}`（默认 off）：仅作用于发送传输（排序器连接）。开启后，发送前若 Session 距上次成功收到响应超过 `--send-idle-reconnect-s`（默认 20.0s），先新建 Session 再发送；后台守护线程每 `--send-keepalive-interval-s`（默认 15.0s）向排序器发送轻量 `eth_chainId` 心跳，加锁互斥且发送优先；心跳请求设置 1.0s 超时（底层 requests connect/read 各 1.0s，最坏阻塞约 2.0s），避免阻塞发送通道；参数受约束 `--send-idle-reconnect-s >= --send-keepalive-interval-s`；心跳失败不 halt 仅计数并强制下次发送前重建连接；每小时心跳硬上限 `--send-keepalive-max-per-hour`（默认 300 次）。
   2. `--send-uncertain-receipt-check-s`（默认 0 = 关闭，建议设为 10，参数与运行时均受硬上限 120.0s 夹紧）：仅在发送分类为 `transport_error` 时生效。在判定 halt 之前，通过读传输轮询 `eth_getTransactionReceipt`（不超过该秒数，生产传输链上单次读超时根据剩余窗口动态夹紧）。查到回执且 `transactionHash`、`from` 与已签名交易一致时，视为正常发送成功（走 SENT 路径结算、记录 `send_outcome_recovered_from_receipt=true`），避免因超时网络丢包而误停机；若未查到则保持原样 fail-closed halt 保护，绝不重发交易。
   3. **指标与摘要输出**：`run_summary.json` 中的 5 项统计键（`send_keepalive_pings`、`send_keepalive_failures`、`send_reconnects_idle`、`send_uncertain_recovered`、`send_uncertain_unrecovered`）以及 `engine_summary.json` 对应键仅在开启对应功能（`--send-keepalive on` 或 `--send-uncertain-receipt-check-s > 0`）时出现，默认关闭时不写入，确保默认关闭下的输出与基线 100% 严格等价。
+
+## 10. 实际花费结算（--spend-cap-settle-actual）三种 Halt 人工处置流程（I1/I2）
+
+当开启 `--spend-cap-settle-actual on` 运行时，提交器在回执结算环节对资金安全执行三重护栏（全部 fail-closed 永久停机，禁止自动解除）：
+
+### 10.1 真实花费超最坏预期（`actual > worst`，halt 原因：`malformed_receipt`）
+- **现象与风险**：回执结算时链上实际消耗 `actual_fee = gasUsed * effectiveGasPrice` 大于签名时的 worst-case（`gas_limit * max_fee_per_gas`）。在标准 Arbitrum Orbit 机制下属于链端或排序器计费异常。提交器日志报警 `receipt actual cost ... exceeds worst ...; halting without negative refund`，保持 worst-case 不进行负数退款，不夹紧，保留 `in_flight`，停止后续所有发单。
+- **注意**：此时 `submitter_state.json` 中的 `spent_upper_wei` 暂时低于链上真实消耗（因为仅计入了 worst）。
+- **人工处置步骤**：
+  1. 查验链上真实交易：通过区块浏览器或备用 RPC 节点核查该笔交易真实 `gasUsed` 与 `effectiveGasPrice`，确认是否确有链端异常超额计费。
+  2. 计算超额部分：`excess_wei = actual_fee - worst_wei`。
+  3. **清理状态时手工补计超额**：操作员人工编辑 `$STATE/submitter_state.json` 清除状态时，**必须把超额部分手工加回**：
+     `spent_upper_wei = spent_upper_wei + excess_wei`
+     确保本地累计花费上限永不低于链上真实消耗。
+  4. 确认账本已记录该交易后，将 `in_flight` 置为 `null`，`halted` 置为 `null`。
+  5. 查明排序器或 RPC 节点异常根因后方可重新启动。
+
+### 10.2 回执数值畸形（非正数 gas 等，halt 原因：`malformed_receipt`）
+- **现象**：在 `on` 模式下，回执中 `gasUsed <= 0` 或 `effectiveGasPrice <= 0`，或回执格式损坏、字段非合法 hex、回执 tx hash 与签名不匹配。提交器立即 halt 并拒绝结算，保留 `in_flight`。
+- **人工处置步骤**：
+  1. 检查 RPC 节点状态，确认是否为当前节点的 RPC 代理缓存或网关返回了畸形 JSON-RPC 结果。
+  2. 使用备用 RPC 节点直接调用 `eth_getTransactionReceipt` 查询原始回执。
+  3. 若原始回执在链上正常，人工核算真实费用并更新 `spent_upper_wei`，清理 `in_flight` 和 `halted`；若该笔交易在链上并未成功出块或伪造，按未决单据对账流程处理。
+
+### 10.3 负回调 / 状态下溢（`new_spent < 0`，halt 原因：`spend_settle_negative`）
+- **现象**：结算计算 `new_spent = spent_upper - diff < 0`。正常运行中 `spent_upper >= worst >= diff`，绝不可能出现负数；发生此情况表明 `$STATE/submitter_state.json` 曾被外部非受控修改，或操作员在有交易在途（in-flight）时人为重置了 `spent_upper_wei`。
+- **安全保证**：提交器拒绝执行扣减，内存与磁盘均不修改数值（防止负数），将 halt 明确记录为 `spend_settle_negative`，禁止启动恢复。
+- **人工处置步骤**：
+  1. **严禁盲目清空 halt 重启**。
+  2. 查阅操作审计日志与文件修改时间，查清状态被篡改的原因。
+  3. 从链上重新抓取当日/本 session 所有已发送成功的交易收据，重新累加实际 gas 费用总额，将真实准确的累计花费写入 `spent_upper_wei`。
+  4. 确认 `in_flight` 交易终态后清理 `in_flight`，将 `halted` 置为 `null` 恢复。
+
