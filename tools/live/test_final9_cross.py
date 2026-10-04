@@ -11,6 +11,8 @@ with or swallow each other:
 4. gas-price-stale-ok + spend-settle (Live execution: gas price caching & receipt cost settlement)
 5. hook-dynfee + gas-price-stale-ok + spend-settle (All 3 Live flags concurrent via CLI parser)
 6. Full end-to-end multi-feature combination across Shadow and Live pipelines.
+7. (rc1) persistence no-threshold/entry validation, slipstream base-fee fail-closed vs persistence counters,
+   tickword on + slipstream dynfee, spend-settle on + gas-stale-ok recommended window.
 """
 from __future__ import annotations
 
@@ -147,7 +149,7 @@ def test_cross_pipeline_slipstream_and_tickword_and_persistence(tmp_path: Path):
 
     cfg = PipelineConfig(
         slipstream_dynfee_factories=frozenset([FACTORY_SLIP.lower()]),
-        local2_word_boundary_steps=True,
+        local2_word_boundary_steps="on",
         pair_persistence_table=persist_table,
         min_pair_persist_p50_blocks=10.0,
         max_pair_close_le1_frac=0.5,
@@ -385,12 +387,12 @@ def test_cross_full_shadow_and_live_integration_flow(tmp_path: Path, monkeypatch
 
     shadow_cfg = PipelineConfig(
         slipstream_dynfee_factories=frozenset([FACTORY_SLIP.lower()]),
-        local2_word_boundary_steps=True,
+        local2_word_boundary_steps="on",
         pair_persistence_table=p_table,
         min_pair_persist_p50_blocks=10.0,
         max_pair_close_le1_frac=0.2,
     )
-    assert shadow_cfg.local2_word_boundary_steps is True
+    assert shadow_cfg.local2_word_boundary_steps == "on"
     assert FACTORY_SLIP.lower() in shadow_cfg.slipstream_dynfee_factories
     assert pair_k in shadow_cfg.pair_persistence_table
 
@@ -429,3 +431,321 @@ def test_cross_full_shadow_and_live_integration_flow(tmp_path: Path, monkeypatch
     assert runner.m.sent == 1
     assert runner.m.settled["success"] == 1
     assert runner.submitter._sub.spent_upper < 10**14
+
+
+# ===========================================================================
+# 7. final9-rc1 additions (R20 fix rounds): behaviours that only exist after
+#    persistence-filter fix2 / slipstream-fee fix3+fix4 / tickword fix1+fix2 /
+#    spend-settle fix2 / latency2 fix2 are merged together.
+# ===========================================================================
+import argparse  # noqa: E402
+import contextlib  # noqa: E402
+import dataclasses  # noqa: E402
+import io  # noqa: E402
+
+import tools.shadow.local_quote as local_quote_mod  # noqa: E402
+import tools.shadow.pipeline as pipeline_mod  # noqa: E402
+import tools.test_shadow_quote_wakeup as Q  # noqa: E402
+import tools.shadow.test_slipstream_fee as TS  # noqa: E402
+from tools.live.engine import build_engine_parser  # noqa: E402
+from tools.persistence_table import load_persistence_table  # noqa: E402
+from tools.shadow.amm_state import PoolState  # noqa: E402
+from tools.shadow.pipeline import AtomicRotatingJsonlWriter  # noqa: E402
+from tools.shadow.runner import validate_persistence_args  # noqa: E402
+
+
+_ENGINE_BASE = [
+    "--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+    "--secrets-file", "s", "--max-runtime-seconds", "1", "--cu-budget", "1",
+    "--tax-cache", "t",
+]
+
+
+def _persist_row(pair_key: str, p50: float, close_le1: float) -> Dict[str, Any]:
+    return _make_sample_persistence_table(pair_key, p50=p50, close_le1=close_le1)[pair_key]
+
+
+def _validate_engine(extra: List[str]) -> argparse.Namespace:
+    ep = build_engine_parser()
+    args = ep.parse_args(_ENGINE_BASE + extra)
+    validate_persistence_args(ep, args)
+    return args
+
+
+def _expect_exit(extra: List[str]) -> str:
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err), pytest.raises(SystemExit):
+        _validate_engine(extra)
+    return err.getvalue()
+
+
+def test_cross_rc1_persistence_no_threshold_rejects_startup_and_validates_entries(tmp_path: Path):
+    """
+    persistence-filter fix2 together with the other new switches on one command line:
+    * a table file with NO active threshold is refused at startup (engine parser, all other new flags on);
+    * thresholds without a file are refused;
+    * the recommended first-window flag set is accepted (and all other new flags parse alongside it);
+    * malformed table entries are refused when the table is loaded AND when a pipeline is constructed
+      from the file (no silent "filter off" fallback); `_meta` is parsed and never treated as a pair.
+    """
+    key = make_pair_key(POOL_CHEAP, POOL_EXP)
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps({
+        "_meta": {"generated_at_utc": "2999-01-01T00:00:00Z", "source_max_block": 123},
+        "pairs": {key: _persist_row(key, 15.0, 0.05)},
+    }), encoding="utf-8")
+
+    other_new_flags = [
+        "--local2-word-boundary-steps", "on",
+        "--slipstream-dynfee-factories", FACTORY_SLIP,
+        "--spend-cap-settle-actual", "on",
+        "--gas-price-stale-ok-s", "3",
+    ]
+
+    # (a) file without any active threshold -> refused, regardless of the other new flags
+    assert "provided without active threshold" in _expect_exit(
+        ["--pair-persistence-file", str(good)] + other_new_flags)
+    assert "provided without active threshold" in _expect_exit(
+        ["--pair-persistence-file", str(good), "--pair-persist-unknown", "allow"] + other_new_flags)
+
+    # (b) thresholds / drop policy without a file -> refused
+    assert "configured without --pair-persistence-file" in _expect_exit(
+        ["--max-pair-close-le1-frac", "0.10"] + other_new_flags)
+    assert "configured without --pair-persistence-file" in _expect_exit(
+        ["--pair-persist-unknown", "drop"] + other_new_flags)
+
+    # (c) recommended first-window combination is accepted and every flag lands on the namespace
+    args = _validate_engine([
+        "--pair-persistence-file", str(good), "--max-pair-close-le1-frac", "0.10",
+        "--pair-persist-unknown", "allow", "--pair-persistence-max-age-hours", "100000",
+    ] + other_new_flags)
+    assert args.max_pair_close_le1_frac == 0.10
+    assert args.pair_persist_unknown == "allow"
+    assert args.local2_word_boundary_steps == "on"
+    assert args.spend_cap_settle_actual == "on"
+    assert args.gas_price_stale_ok_s == 3.0
+    assert FACTORY_SLIP in args.slipstream_dynfee_factories
+
+    # (d) negative max age refused
+    assert "--pair-persistence-max-age-hours must be >= 0.0" in _expect_exit(
+        ["--pair-persistence-file", str(good), "--max-pair-close-le1-frac", "0.10",
+         "--pair-persistence-max-age-hours", "-1"])
+
+    # (e) table loader: `_meta` parsed, not a pair; malformed entry refused
+    tbl, sha = load_persistence_table(good)
+    assert set(tbl.keys()) == {key}
+    assert tbl.meta["source_max_block"] == 123 and len(sha) == 64
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({key: dict(_persist_row(key, 15.0, 0.05), duration_p50="15")}), encoding="utf-8")
+    with pytest.raises(ValueError, match="expected finite float/int"):
+        load_persistence_table(bad)
+    # ... and the startup validator turns a bad table into a clean refusal when the age check loads it
+    assert "Failed to validate table age" in _expect_exit(
+        ["--pair-persistence-file", str(bad), "--max-pair-close-le1-frac", "0.10",
+         "--pair-persistence-max-age-hours", "24"])
+
+    # (f) a pipeline built from the bad file must raise at construction (never silently run unfiltered)
+    cfg = PipelineConfig(
+        eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="x", async_quoting=False,
+        pair_persistence_file=bad, max_pair_close_le1_frac=0.10,
+    )
+    with pytest.raises(ValueError, match="expected finite float/int"):
+        SignalPipeline(watchlist=Q.WATCHLIST, client=Q._UnusedClient(),
+                       writer=AtomicRotatingJsonlWriter(tmp_path / "o.jsonl"), config=cfg)
+
+    # (g) a good file populates table + meta on the pipeline
+    cfg_ok = PipelineConfig(
+        eth_price_usd=2700.0, base_fee_wei=1, run_mode="live", run_id="x", async_quoting=False,
+        pair_persistence_file=good, max_pair_close_le1_frac=0.10,
+    )
+    p = SignalPipeline(watchlist=Q.WATCHLIST, client=Q._UnusedClient(),
+                       writer=AtomicRotatingJsonlWriter(tmp_path / "o2.jsonl"), config=cfg_ok)
+    assert p.pair_persistence_enabled
+    assert key in p._pair_persistence_table and "_meta" not in p._pair_persistence_table
+    assert p.pair_persistence_meta.get("source_max_block") == 123
+    p.close()
+
+
+class _BaseFeeUnavailableChain(TS.SlipChain):
+    """SlipChain whose factory.tickSpacingToFee(ts) read always fails while the module's baseFee is 0."""
+
+    def __init__(self, *a: Any, **kw: Any):
+        super().__init__(*a, **kw)
+        self.dyn_cfg = (0, 0, 0)  # baseFee 0 -> tickSpacingToFee is required
+
+    def _v3_field(self, to: str, cd: bytes):
+        if "0x" + cd[:4].hex() == TS.SEL_TICK_SPACING_TO_FEE:
+            return False, b""
+        return super()._v3_field(to, cd)
+
+    def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+        if method == "eth_call" and params and isinstance(params[0], dict):
+            if params[0].get("data", "").startswith(TS.SEL_TICK_SPACING_TO_FEE):
+                return {"ok": False, "error": "call failed"}
+        return super().call_raw(method, params)
+
+
+def test_cross_rc1_slipstream_base_fee_fail_closed_and_persistence_counters_independent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """
+    slipstream fix3/fix4 N1 (base fee unavailable -> fail closed + counter) running in the SAME pipeline as an
+    active pair-persistence filter: neither counter may swallow, inflate or reset the other, and both must
+    be exported in stats_summary().
+    """
+    monkeypatch.setattr(pipeline_mod, "quote_signal", lambda **kw: Q._ok_quote())
+    wl = TS.make_watchlist()
+    wl.update(Q.WATCHLIST)
+    key = make_pair_key(Q.POOL_CHEAP, Q.POOL_EXP)
+    table = {key: _persist_row(key, p50=1.0, close_le1=0.9)}  # clearly transient pair -> must be dropped
+    chain = _BaseFeeUnavailableChain(
+        {TS.POOL_SLIPSTREAM: 3000},
+        v3={TS.POOL_SLIPSTREAM: TS._fee_models()[list(TS._fee_models().keys())[0]]},
+    )
+    cfg = PipelineConfig(
+        eth_price_usd=2500.0, base_fee_wei=1_000_000_000, run_mode="live", run_id="x9rc1",
+        quote_mode="local2", local2_microbatch=False, local2_verify_sample_pct=0.0,
+        v2_fee_table=TS.FEE_TABLE, min_net_profit_usd=-1e18, async_quoting=False,
+        local_bootstrap_mode="batch", local_bootstrap_workers=1,
+        slipstream_dynfee_factories=frozenset([TS.FACTORY_5481.lower()]),
+        pair_persistence_table=table, min_pair_persist_p50_blocks=5.0,
+        max_pair_close_le1_frac=0.10, pair_persist_unknown="allow",
+        signals_jsonl_path=tmp_path / "signals.jsonl",
+    )
+    p = SignalPipeline(watchlist=wl, client=chain,
+                       writer=AtomicRotatingJsonlWriter(tmp_path / "orders.jsonl"), config=cfg)
+    p.feed_head = 200
+    try:
+        assert p.pair_persistence_enabled
+        orders: List[Any] = []
+        p.on_order = lambda order, timing: orders.append(order)
+
+        # 1) slipstream bootstrap fails closed: no tracker, base-fee failure counted once, persistence untouched
+        assert p._request_window_async(p.watchlist[TS.POOL_SLIPSTREAM], 200) == "queued"
+        TS._wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+        assert p.local_state_store.slipstream_base_fee_read_failures == 1
+        assert TS.POOL_SLIPSTREAM not in p._slipstream_trackers
+        assert p.stats.pair_persistence_lookups == 0
+        assert p.stats.signals_dropped_pair_persistence == 0
+
+        # 2) persistence drop on an unrelated V2 pair: counted, base-fee counter untouched, no order
+        Q._seed_pool(p)
+        p.handle_log(Q._sync_log(Q.POOL_EXP, 1000, 10_000 * 10**18, 22_000_000 * 10**6, "0xb", log_index=1), 0)
+        assert orders == []
+        assert p.stats.pair_persistence_lookups >= 1
+        assert p.stats.pair_persistence_hits >= 1
+        assert p.stats.signals_dropped_pair_persistence == 1
+        assert p.stats.signals_dropped_pair_persistence_low == 1
+        assert p.stats.signals_dropped_pair_persistence_by_reason == {"PAIR_PERSISTENCE_LOW": 1}
+        assert p.local_state_store.slipstream_base_fee_read_failures == 1
+
+        # 3) both are exported side by side
+        s = p.stats_summary()
+        assert s["slipstream_base_fee_read_failures"] == 1
+        assert s["stats"]["signals_dropped_pair_persistence"] == 1
+        assert s["stats"]["signals_dropped_pair_persistence_by_reason"] == {"PAIR_PERSISTENCE_LOW": 1}
+        assert s["slipstream_pools_tracked"] == 0
+    finally:
+        TS._close(p)
+
+
+@pytest.mark.parametrize("wb_mode", ["on", "off"])
+def test_cross_rc1_tickword_on_and_slipstream_dyn_fee_both_effective(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wb_mode: str
+):
+    """
+    --local2-word-boundary-steps on together with --slipstream-dynfee-factories: the Slipstream dynamic fee
+    (2700 pips from the timeline) is applied to the quote AND word_boundary_steps reaches the swap-step
+    engine (True for "on", False for "off") for the very same signal.
+    """
+    seen: List[Dict[str, Any]] = []
+    orig = local_quote_mod.quote_leg_v3_v4
+
+    def spy(*a: Any, **kw: Any):
+        # signature: (sqrt, tick, liquidity, fee_pips, tick_spacing, window, zero_for_one, amount_in, ...)
+        seen.append({"fee_pips": a[3] if len(a) > 3 else kw.get("fee_pips"),
+                     "wb": kw.get("word_boundary_steps"), "ts": a[4] if len(a) > 4 else kw.get("tick_spacing")})
+        return orig(*a, **kw)
+
+    monkeypatch.setattr(local_quote_mod, "quote_leg_v3_v4", spy)
+
+    p = TS.make_pipeline(tmp_path, factories=TS.FACTORY_5481, fallback_getfee="off",
+                         cfg_extra={"local2_word_boundary_steps": wb_mode})
+    try:
+        assert p._request_window_async(p.watchlist[TS.POOL_SLIPSTREAM], 200) == "queued"
+        TS._wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+        tracker = p._slipstream_trackers.get(TS.POOL_SLIPSTREAM)
+        assert tracker is not None
+        tracker.cfg = (2000, 10000, 10_000_000)
+        win = p.local_state_store.windows[TS.POOL_SLIPSTREAM]
+        cur = win.tick or 0
+        now_ts = 1600
+        tracker.timeline.pts.clear()
+        tracker.timeline.feed(now_ts - 600, cur - 70)
+        p.store.states[TS.POOL_SLIPSTREAM] = PoolState(
+            pool=TS.POOL_SLIPSTREAM, venue="v3", pair=(TS.WETH_ADDR, TS.USDG_ADDR), price=1.0,
+            block_number=200, tx_hash="0x0", log_index=0, updated_local_monotonic_ns=1000,
+            updated_wall_utc=float(now_ts), sqrt_price_x96=win.sqrt_price_x96,
+            liquidity=win.liquidity, tick=cur,
+        )
+        p.on_new_head(200, 1000, header_timestamp=int(now_ts))
+        r0, r1 = 10**18, int(1.05 * 10**18)
+        data = "0x" + r0.to_bytes(32, "big").hex() + r1.to_bytes(32, "big").hex()
+        orders = p.handle_log({
+            "address": TS.POOL_V2, "topics": [TS.V2_SYNC_TOPIC], "data": data,
+            "blockNumber": hex(200), "transactionHash": "0x1", "logIndex": hex(1),
+        }, 1000)
+        assert len(orders) == 1
+        assert win.onchain_fee_pips == 2700
+        assert orders[0].fee_source_cheap == "slipstream_dyn"
+        assert p.config.local2_word_boundary_steps == wb_mode
+        assert seen, "local2 quote must have reached quote_leg_v3_v4 for the slipstream leg"
+        assert all(c["wb"] is (wb_mode == "on") for c in seen), seen
+        assert any(c["fee_pips"] == 2700 for c in seen), seen
+        assert all(c["ts"] and c["ts"] > 0 for c in seen), seen
+    finally:
+        TS._close(p)
+
+
+def test_cross_rc1_spend_settle_on_and_gas_stale_ok_recommended_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """
+    --spend-cap-settle-actual on + --gas-price-stale-ok-s 3 (the recommended first-window value, lowest legal
+    value after latency2 fix2) concurrently:
+    * config validation accepts 3, rejects (0,3) and >15, and requires max_fee_multiplier >= 1.5;
+    * spend cap is settled to EXACTLY gasUsed * effectiveGasPrice for every order (not the worst case);
+    * the stale-ok window does not interfere: the second order inside the window is sent and settled too.
+    """
+    env = Env(tmp_path, mp=monkeypatch)
+    base_cfg = env.cfg("simulate")
+    lr.validate_config(dataclasses.replace(base_cfg, gas_price_stale_ok_s=3.0, spend_cap_settle_actual="on"))
+    for bad in (0.5, 2.9, 15.1, float("nan")):
+        with pytest.raises(Exception):
+            lr.validate_config(dataclasses.replace(base_cfg, gas_price_stale_ok_s=bad, spend_cap_settle_actual="on"))
+    with pytest.raises(Exception):
+        lr.validate_config(dataclasses.replace(
+            base_cfg, gas_price_stale_ok_s=3.0, spend_cap_settle_actual="on", max_fee_multiplier=1.2))
+
+    node = FakeNode(estimate=700_000)
+    node.auto_receipt = True
+    node.receipt_gas_used = 51_000
+    send = FakeSend(node)
+    runner = env.runner(
+        "live", node, send=send, gas_price_stale_ok_s=3.0, spend_cap_settle_actual="on",
+        stage="window", max_orders=2,
+    )
+    runner.startup()
+    eff_price = node.gas_price
+
+    spent0 = runner.submitter._sub.spent_upper
+    o1 = make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD, plan={"amountIn": 25_000_011})
+    runner.process_order(o1)
+    assert runner.m.sent == 1 and runner.m.settled["success"] == 1
+    assert runner.submitter._sub.spent_upper - spent0 == 51_000 * eff_price
+
+    o2 = make_order(now=env.clock.utc_epoch(), idx=2, n=L2_HEAD, plan={"amountIn": 25_000_012})
+    runner.process_order(o2)
+    assert runner.m.sent == 2 and runner.m.settled["success"] == 2
+    assert runner.submitter._sub.spent_upper - spent0 == 2 * 51_000 * eff_price
+    assert runner.summary()["gas_price_stale_ok_s"] == 3.0
