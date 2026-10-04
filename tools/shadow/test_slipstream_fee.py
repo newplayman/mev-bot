@@ -30,6 +30,7 @@ from tools.shadow.pipeline import (
 from tools.shadow.runner import compute_subscription_topics
 from tools.shadow.slipstream_fee import (
     DEFAULT_FACTORY_PARAMS,
+    DEFAULT_MODULE_FOR_FACTORY,
     FACTORY_5481,
     FACTORY_AA58,
     MODULE_5481,
@@ -285,7 +286,7 @@ class SlipChain(FeeChain):
     (cap, scale, secondsAgo); `fail_params` makes every one of those reads fail (multicall sub-call AND
     plain eth_call). `dyn_cfg` is what module.dynamicFeeConfig(pool) answers (base, cap, scale)."""
 
-    def __init__(self, *a: Any, module_params: Optional[Dict[str, Any]] = None, fail_params: bool = False, **kw: Any):
+    def __init__(self, *a: Any, module_params: Optional[Dict[str, Any]] = None, fail_params: bool = False, factory_modules: Optional[Dict[str, str]] = None, **kw: Any):
         super().__init__(*a, **kw)
         self.module_params = {
             MODULE_5481.lower(): (10000, 10_000_000, 600),
@@ -293,11 +294,19 @@ class SlipChain(FeeChain):
         }
         for k, v in (module_params or {}).items():
             self.module_params[k.lower()] = v
+        self.factory_modules = {k.lower(): v.lower() for k, v in DEFAULT_MODULE_FOR_FACTORY.items()}
+        for k, v in (factory_modules or {}).items():
+            self.factory_modules[k.lower()] = v.lower()
         self.fail_params = fail_params
         self.param_reads = 0
         self.dyn_cfg = (2000, 0, 0)
 
     def _v3_field(self, to: str, cd: bytes):
+        if "0x" + cd[:4].hex() == SEL_SWAP_FEE_MODULE:
+            mod = self.factory_modules.get(to.lower())
+            if mod:
+                return True, bytes.fromhex(mod[2:].rjust(64, "0"))
+            return False, b""
         if "0x" + cd[:4].hex() == SEL_DYNAMIC_FEE_CONFIG and to.lower() in self.module_params:
             return True, b"".join(bytes.fromhex(_w_hex(x)) for x in self.dyn_cfg)
         idx = {SEL_DEFAULT_FEE_CAP: 0, SEL_DEFAULT_SCALING_FACTOR: 1, SEL_SECONDS_AGO: 2}.get("0x" + cd[:4].hex())
@@ -921,7 +930,7 @@ def test_x17_fallback_getfee_respects_cu_budget(tmp_path: Path):
 
 def test_x18_x19_bootstrap_cfg_and_tickspacing_parsing(tmp_path: Path):
     """Kills X18 & X19: verifies bootstrap cfg cap/scale word order and tickSpacingToFee reading."""
-    class CustomChain(FeeChain):
+    class CustomChain(SlipChain):
         def _v3_field(self, to: str, cd: bytes):
             sel = "0x" + cd[:4].hex()
             if sel == SEL_DYNAMIC_FEE_CONFIG:
@@ -1660,10 +1669,11 @@ def test_m2_params_read_through_plain_eth_call_fallback_path():
     """M2: multicall sub-calls fail but the eth_call fallback answers: match -> OK, mismatch -> plain MISMATCH."""
     from tools.shadow.local_state import LocalStateStore
 
-    class RawOnly(FeeChain):
-        def __init__(self, cap: int, *a: Any, sec: int = 600, **kw: Any):
-            super().__init__(*a, **kw)
+    class RawOnly(SlipChain):
+        def __init__(self, cap: int, *a: Any, scale: int = 10_000_000, sec: int = 600, **kw: Any):
+            super().__init__(*a, fail_params=True, **kw)
             self.cap = cap
+            self.scale = scale
             self.sec = sec
 
         def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
@@ -1673,7 +1683,7 @@ def test_m2_params_read_through_plain_eth_call_fallback_path():
                 if data.startswith(SEL_DEFAULT_FEE_CAP):
                     return {"ok": True, "result": "0x" + _w_hex(self.cap)}
                 if data.startswith(SEL_DEFAULT_SCALING_FACTOR):
-                    return {"ok": True, "result": "0x" + _w_hex(10_000_000)}
+                    return {"ok": True, "result": "0x" + _w_hex(self.scale)}
                 if data.startswith(SEL_SECONDS_AGO):
                     return {"ok": True, "result": "0x" + _w_hex(self.sec)}
             return super().call_raw(method, params)
@@ -1691,3 +1701,178 @@ def test_m2_params_read_through_plain_eth_call_fallback_path():
     bad_sec = RawOnly(10000, {POOL_SLIPSTREAM: 3000}, v3=v3, sec=300)  # secondsAgo changed
     win = _store_init(bad_sec, LocalStateStore(bootstrap_mode="batch"))
     assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+    # Y6d: defaultScalingFactor comparison in plain eth_call fallback path
+    bad_scale = RawOnly(10000, {POOL_SLIPSTREAM: 3000}, v3=v3, scale=9_999_999)
+    win = _store_init(bad_scale, LocalStateStore(bootstrap_mode="batch"))
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+
+
+def test_n1_tick_spacing_fee_read_failure_or_zero_fails_closed(tmp_path: Path):
+    """N1: tickSpacingToFee read failure or zero base fee fails closed and increments slipstream_base_fee_read_failures."""
+    from tools.shadow.local_state import LocalStateStore
+
+    class FailTsFeeChain(SlipChain):
+        def __init__(self, *a: Any, ts_fee: Optional[int] = None, fail_ts: bool = True, **kw: Any):
+            super().__init__(*a, **kw)
+            self.dyn_cfg = (0, 0, 0)  # base=0 requires tickSpacingToFee
+            self.ts_fee = ts_fee
+            self.fail_ts = fail_ts
+
+        def _v3_field(self, to: str, cd: bytes):
+            sel = "0x" + cd[:4].hex()
+            if sel == SEL_TICK_SPACING_TO_FEE:
+                if self.fail_ts:
+                    return False, b""
+                return True, bytes.fromhex(_w_hex(self.ts_fee or 0))
+            return super()._v3_field(to, cd)
+
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            if method == "eth_call" and params and isinstance(params[0], dict):
+                data = params[0].get("data", "")
+                if data.startswith(SEL_TICK_SPACING_TO_FEE):
+                    if self.fail_ts:
+                        return {"ok": False, "error": "call failed"}
+                    return {"ok": True, "result": "0x" + _w_hex(self.ts_fee or 0)}
+            return super().call_raw(method, params)
+
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+
+    # Case 1: read failure
+    chain_fail = FailTsFeeChain({POOL_SLIPSTREAM: 3000}, v3=v3, fail_ts=True)
+    st1 = LocalStateStore(bootstrap_mode="batch")
+    win1 = _store_init(chain_fail, st1)
+    assert win1.initialized is False
+    assert win1.init_reason == "SLIPSTREAM_BASE_FEE_UNAVAILABLE"
+    assert st1.slipstream_base_fee_read_failures == 1
+
+    # Case 2: read returns 0
+    chain_zero = FailTsFeeChain({POOL_SLIPSTREAM: 3000}, v3=v3, fail_ts=False, ts_fee=0)
+    st2 = LocalStateStore(bootstrap_mode="batch")
+    win2 = _store_init(chain_zero, st2)
+    assert win2.initialized is False
+    assert win2.init_reason == "SLIPSTREAM_BASE_FEE_UNAVAILABLE"
+    assert st2.slipstream_base_fee_read_failures == 1
+
+    # Case 3: pipeline integration: job failed, base_fee_read_failures incremented on pipeline store
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=chain_fail)
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+    assert p.local_state_store.slipstream_base_fee_read_failures == 1
+    assert POOL_SLIPSTREAM not in p._slipstream_trackers
+    _close(p)
+
+    # Case 4: success when ts_fee > 0
+    chain_ok = FailTsFeeChain({POOL_SLIPSTREAM: 3000}, v3=v3, fail_ts=False, ts_fee=100)
+    st3 = LocalStateStore(bootstrap_mode="batch")
+    win3 = _store_init(chain_ok, st3)
+    assert win3.initialized is True
+    assert win3.slipstream_tick_spacing_fee == 100
+    assert st3.slipstream_base_fee_read_failures == 0
+
+
+def test_n2_swaps_before_first_install_buffered_and_folded_in(tmp_path: Path):
+    """N2: Swaps arriving while the first bootstrap is in flight are buffered and folded in at install time."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps.update({200: 1000, 201: 1010, 202: 1020, 203: 1030, 204: 1040, 210: 1300})
+    p.feed_head = 200
+
+    # Enqueue bootstrap at block 200
+    assert p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200) in ("queued", "in_flight")
+
+    # Swaps arrive while bootstrap is in flight (before pump_bootstrap_results)
+    _orig_pump = p.pump_bootstrap_results
+    p.pump_bootstrap_results = lambda *a, **k: None  # hold back pump
+    class DummyW:
+        sqrt_price_x96 = 2**96
+        liquidity = 10**15
+    dummy_w = DummyW()
+    p.handle_log(_swap_log(dummy_w, 201, 2583), 1000)
+    p.handle_log(_swap_log(dummy_w, 202, 2613), 1000)
+    assert POOL_SLIPSTREAM not in p._slipstream_trackers
+    assert len(p._slipstream_preinstall_swaps.get(POOL_SLIPSTREAM, [])) == 2
+
+    # Restore pump and finish bootstrap install
+    p.pump_bootstrap_results = _orig_pump
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    assert POOL_SLIPSTREAM in p._slipstream_trackers
+    tracker = p._slipstream_trackers[POOL_SLIPSTREAM]
+    assert len(p._slipstream_preinstall_swaps.get(POOL_SLIPSTREAM, [])) == 0
+    assert list(tracker.timeline.pts) == [(1000, 2553), (1010, 2583), (1020, 2613)]
+    assert tracker.max_seen_block == 202
+
+    # Next swap at 1300, tick 2613
+    p.handle_log(_swap_log(dummy_w, 210, 2613), 1000)
+    now = 1600
+    fee_model, _ = tracker.get_effective_fee(now, 2613)
+
+    # Oracle ground truth with all 4 swaps
+    oracle_t = SlipstreamPoolTracker(pool=POOL_SLIPSTREAM, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    for ts, tk in ((1000, 2553), (1010, 2583), (1020, 2613), (1300, 2613)):
+        oracle_t.on_swap(ts, tk)
+    oracle_fee, _ = oracle_t.get_effective_fee(now, 2613)
+    assert fee_model == oracle_fee == 2020
+    _close(p)
+
+
+def test_n4_factory_swap_fee_module_mismatch_fails_closed(tmp_path: Path):
+    """N4: if factory.swapFeeModule() does not match DEFAULT_MODULE_FOR_FACTORY, fail-closed."""
+    from tools.shadow.local_state import LocalStateStore
+
+    # Mismatched module returned by factory
+    bad_chain = SlipChain(
+        {POOL_SLIPSTREAM: 3000},
+        v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]},
+        factory_modules={FACTORY_5481: "0x" + "88" * 20},
+    )
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(bad_chain, store)
+    assert win.initialized is False
+    assert win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH: MODULE_MISMATCH"
+    assert store.slipstream_params_mismatch_count == 1
+
+    # Pipeline integration: factory marked bad in _slipstream_params_bad
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=bad_chain)
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+    assert FACTORY_5481.lower() in p._slipstream_params_bad
+    _close(p)
+
+
+def test_n33_multi_factory_params_bad_discards_only_current_factory(tmp_path: Path):
+    """N33: success of factory B discards only factory B from _slipstream_params_bad, preserving factory A."""
+    pool_aa58 = "0xaa58000000000000000000000000000000000001"
+    v3 = {
+        POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]],
+        pool_aa58: _fee_models()[list(_fee_models().keys())[0]],
+    }
+    chain = SlipChain({POOL_SLIPSTREAM: 3000, pool_aa58: 3000}, v3=v3)
+    p = make_pipeline(tmp_path, factories=f"{FACTORY_5481},{FACTORY_AA58}", custom_client=chain)
+    p.watchlist[pool_aa58] = {
+        "pool": pool_aa58,
+        "address": pool_aa58,
+        "token0": WETH_ADDR,
+        "token1": USDG_ADDR,
+        "factory": FACTORY_AA58,
+        "fee": 3000,
+        "fee_bps": 30.0,
+        "tickSpacing": 10,
+        "is_v2": False,
+        "is_v3": True,
+        "venue": "slipstream_v3",
+    }
+
+    # Wait for initial eager bootstrap of pool 1 to complete
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok >= 1)[1])
+
+    # Factory 5481 is now marked bad (e.g. from subsequent failed verification)
+    p._slipstream_params_bad.add(FACTORY_5481.lower())
+    assert FACTORY_5481.lower() in p._slipstream_params_bad
+
+    # Bootstrap pool from factory AA58
+    assert p._request_window_async(p.watchlist[pool_aa58], 200) in ("queued", "in_flight")
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok >= 2)[1])
+
+    # Factory 5481 MUST STILL BE in _slipstream_params_bad (Kills N33)
+    assert FACTORY_5481.lower() in p._slipstream_params_bad
+    assert FACTORY_AA58.lower() not in p._slipstream_params_bad
+    _close(p)

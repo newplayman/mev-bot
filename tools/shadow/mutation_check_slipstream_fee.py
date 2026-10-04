@@ -632,6 +632,62 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         'self._slipstream_module_verified[slip_mod] = True',
         'Y17: failed verification cached as OK',
     ),
+    (
+        'F1',
+        'tools/shadow/local_state.py',
+        '            if slip_tsfee <= 0:',
+        '            if False:',
+        'F1: N1 tickSpacingToFee read failure treated as ok',
+    ),
+    (
+        'F2',
+        'tools/shadow/local_state.py',
+        '            if slip_tsfee <= 0:',
+        '            if slip_tsfee < 0:',
+        'F2: N1 base fee == 0 allowed to proceed',
+    ),
+    (
+        'F3',
+        'tools/shadow/local_state.py',
+        '                self.slipstream_base_fee_read_failures += 1\n',
+        '                pass\n',
+        'F3: N1 base fee read failure counter not incremented',
+    ),
+    (
+        'F4',
+        'tools/shadow/pipeline.py',
+        '                    buf = self._slipstream_preinstall_swaps.setdefault(pk, [])\n                    if len(buf) < 256:\n                        buf.append((updated.block_number, updated.tick))',
+        '                    pass',
+        'F4: N2 swaps before install not buffered',
+    ),
+    (
+        'F5',
+        'tools/shadow/pipeline.py',
+        '                        pre_swaps = self._slipstream_preinstall_swaps.pop(key, [])',
+        '                        pre_swaps = []',
+        'F5: N2 preinstall swaps not folded in on install',
+    ),
+    (
+        'F6',
+        'tools/shadow/local_state.py',
+        '                    if not m_ok or onchain_mod is None or onchain_mod != expected_mod.lower():',
+        '                    if False:',
+        'F6: N4 factory swapFeeModule mismatch not enforced',
+    ),
+    (
+        'F7',
+        'tools/shadow/pipeline.py',
+        '                            self._slipstream_params_bad.discard(tracker.factory)',
+        '                            self._slipstream_params_bad.clear()',
+        'F7: N33 params_bad cleared instead of discarded on success',
+    ),
+    (
+        'F8',
+        'tools/shadow/local_state.py',
+        '(exp_scale is None or chain_scale == exp_scale) and \\\n                           (chain_sec == WINDOW_SECONDS):\n                            v_ok = True\n                self._slipstream_module_verified[slip_mod] = v_ok',
+        '(True) and \\\n                           (chain_sec == WINDOW_SECONDS):\n                            v_ok = True\n                self._slipstream_module_verified[slip_mod] = v_ok',
+        'F8: Y6d defaultScalingFactor check removed on eth_call fallback path',
+    ),
 ]
 
 

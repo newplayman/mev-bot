@@ -47,3 +47,10 @@
 - **INFO**：`seq_feed` 不再用 `except TypeError` 回退，改为按签名一次探测（`_callback_takes_header_ts`：≥3 个位置参数或 `*args` 才传 header 时间戳；回调对象被替换时重新探测）。下游回调内部抛 TypeError 只被调用一次并原样上抛。
 - **M4**：新增端到端测试（真实录制帧 → SeqFeedClient → runner.main 构建的 on_block 闭包 →（可选 Engine hook）→ pipeline.on_new_head 存链上时间戳；pipeline 级锚点安装 `(pinned 块链上 ts, slot0 tick)`），变异 Y1/Y2/Y10/Y11/Y12/Y14/Y15/Y16/Y18 全部被杀（Y15 因 M1 重构对应到“缓冲超时不标 gap”与 Y15b“无 tick 的 swap 不标 gap”；Y6 拆成 Y6a/Y6b 两条路径；Y4/Y5/Y17 沿用复审原文），另有 Z*/A*/B*/C*/D*/E* 新变异，见 `mutation_check_slipstream_fee.py`。
 - **M5（做了，与复审建议的方式不同）**：复审建议“空闲 gap 在 now−reset_ts≥600 s 时自动恢复”。我没有采用：乱序到达时 reset 点的 tick 可能不是真实最终 tick，空闲恢复会把一个可能错 1 tick 的状态当可信。改为：窗口刷新安装时若该池处于 gap，且没有比 pinned 块更新的 swap 被见到（`max_seen_block <= pinned_block`）、也没有缓冲中的 swap，则用 pinned 块链上时间戳 + slot0 tick 重新锚定（`reanchor_if_gap`），之后仍需满 600 s。gap 之后第一笔被喂入的 swap 以 `reset()` 重置 `_reset_ts`，因此 gap 清除总是需要从该点起满 600 s。
+
+## 9. fix3（第三轮复审 N1–N5）
+- **N1 基础费 fail-closed (MAJOR)**：`cfg.base == 0` 的池的基础费取自 `factory.tickSpacingToFee(ts)`。若读取失败或返回 `base == 0`（Slipstream 真实基础费恒 >0），窗口标记 `initialized=False`，`init_reason="SLIPSTREAM_BASE_FEE_UNAVAILABLE"`，不报价，累加 `slipstream_base_fee_read_failures` 计数。
+- **N2 首次安装前 Swap 有界缓冲 (MINOR)**：在首个窗口 bootstrap in flight 期间到达的 Swap 日志，按池缓冲在 `_slipstream_preinstall_swaps` 中；窗口与 tracker 首次安装时按块号折入（跳过 `blk <= win.pinned_block`，按序折入 `blk > win.pinned_block` 的日志），消除首个可用窗口内的 TWAP 误差。
+- **N4 工厂 swapFeeModule 链上核验 (MINOR)**：引导时在步骤 1 的 aggregate3 multicall 中核验 `factory.swapFeeModule()`。若与本地常量 `DEFAULT_MODULE_FOR_FACTORY` 不一致或读取失败，窗口 fail-closed（`SLIPSTREAM_PARAMS_MISMATCH: MODULE_MISMATCH`），将工厂加入 `_slipstream_params_bad` 使该工厂所有池退出报价并记录告警，严禁静默改用新地址。
+- **N3 测试缺口补齐**：补齐 N33（多工厂时 `params_bad` 成功时仅 discard 本工厂而不 clear 全局）与 Y6d（`eth_call` 回退路径 `defaultScalingFactor` 不匹配用例）。
+- **INFO 生产路径 TTL 说明**：生产路径引导中每个后台 job 使用全新的临时 `scratch` `LocalStateStore`（无跨 job 共享状态），因此 `TTL=300 s` 在生产路径并不跨 job 生效；每次引导与刷新都对 module 参数及基础费进行严格的链上重新校验，属于更保守的安全设计。

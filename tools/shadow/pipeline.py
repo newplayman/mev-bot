@@ -2121,6 +2121,8 @@ class SignalPipeline:
         # fix2 M2: factories whose module parameters failed (re)verification -> untrusted until a
         # later bootstrap of a pool of that factory verifies them again
         self._slipstream_params_bad: Set[str] = set()
+        # fix3 N2: buffer swap logs before the first window / tracker is installed
+        self._slipstream_preinstall_swaps: Dict[str, List[Tuple[int, Optional[int]]]] = {}
 
     def set_event_loop(self, loop: Optional[Any]) -> None:
         """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
@@ -3557,6 +3559,11 @@ class SignalPipeline:
                         tracker.defer_swap(updated.block_number, updated.tick, self._slipstream_clock())
                         self._slipstream_pending_pools.add(pk)
                         self._slipstream_flush_pending(pk)
+                else:
+                    # fix3 N2: buffer swap logs before the first window / tracker is installed
+                    buf = self._slipstream_preinstall_swaps.setdefault(pk, [])
+                    if len(buf) < 256:
+                        buf.append((updated.block_number, updated.tick))
 
         # Check EVERY other pool sharing this pair, not just until the first
         # profitable signal -- an update can simultaneously mispricing-cross
@@ -3960,6 +3967,24 @@ class SignalPipeline:
                         if win.slipstream_module:
                             # fix2 M2: this job (re)verified the module parameters on-chain
                             self._slipstream_params_bad.discard(tracker.factory)
+                        pre_swaps = self._slipstream_preinstall_swaps.pop(key, [])
+                        for blk, tk in pre_swaps:
+                            if tracker.max_seen_block is None or blk > tracker.max_seen_block:
+                                tracker.max_seen_block = blk
+                            if win.pinned_block is not None and blk <= win.pinned_block:
+                                continue
+                            b_ts = self._get_block_timestamp(blk)
+                            if tk is None:
+                                tracker.pending.clear()
+                                self._slipstream_pending_pools.discard(key)
+                                tracker.mark_gap()
+                                self._record_slipstream_untrusted_reason("SLIPSTREAM_NO_TIMESTAMP")
+                            elif b_ts is not None and len(tracker.pending) == 0:
+                                tracker.on_swap(b_ts, tk, block_number=blk)
+                            else:
+                                tracker.defer_swap(blk, tk, self._slipstream_clock())
+                                self._slipstream_pending_pools.add(key)
+                                self._slipstream_flush_pending(key)
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -3991,6 +4016,8 @@ class SignalPipeline:
                     _fac = str((_fmeta or {}).get("factory", "")).strip().lower()
                     if _fac and self._is_slipstream_pool(_fmeta):
                         self._slipstream_params_bad.add(_fac)
+                if win is not None and "SLIPSTREAM_BASE_FEE_UNAVAILABLE" in (win.init_reason or ""):
+                    store.slipstream_base_fee_read_failures += 1
                 if key in self._eager_bootstrap_pools and key in self.watchlist:
                     _n = self._eager_retries.get(key, 0)
                     if _n < 3 and self.watchlist[key] not in self._eager_retry:
