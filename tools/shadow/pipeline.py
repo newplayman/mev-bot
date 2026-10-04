@@ -708,6 +708,7 @@ class PipelineConfig:
     local2_budget_defaults_applied: bool = False  # True: caller already resolved local2 budget defaults
     local_half_width_words: Optional[int] = None
     local2_partial_grid_policy: str = "interior"  # R20-L2COV: "strict" | "interior"
+    local2_word_boundary_steps: str = "off"  # R20-TICKWORD: "off" | "on"
 
     # R20-S8 (all default off = byte-for-byte the pre-S8 behaviour, orders/stats/summary unchanged):
     # skip_hooked_signals: a signal with a hooked-V4 leg (pool-type bucket contains "v4h") is skipped right after
@@ -4584,6 +4585,7 @@ class SignalPipeline:
                 pool_states=self.store.states, local_windows=(self.local_state_store.windows if self.local_state_store else {}),
                 eth_price_usd=self.config.eth_price_usd, flashloan_cap_wei_by_asset=self.config.flashloan_caps_wei,
                 v2_fee_table=self.config.v2_fee_table,
+                word_boundary_steps=(self.config.local2_word_boundary_steps == "on"),
             )
             local_quote_latency_ms = local_result.latency_ms
             if local_result.quote.ok:
@@ -5540,6 +5542,7 @@ class SignalPipeline:
                 min_net_profit_usd=self.config.min_net_profit_usd,
                 prune_directions=self.config.local_prescreen_prune_directions,
                 unsupported_v3_variants=self.config.unsupported_v3_variants,
+                word_boundary_steps=(self.config.local2_word_boundary_steps == "on"),
             )
         except Exception:
             logger.exception("local2 estimate failed")

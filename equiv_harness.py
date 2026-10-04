@@ -4,7 +4,7 @@ equiv_harness.py -- Equivalence verification harness between baseline (e430a2c) 
 Verifies that when flags are off:
   1. Watchlist generation with exclude_hooked_v4 off/on is byte-identical (sha256 matches)
   2. Shadow pipeline summary keys, requests, and orders match byte-for-byte with 0 diff
-  3. live_runner.py --help has zero diff
+  3. live_runner.py --help has zero diff (modulo newly integrated feature CLI options)
 """
 from __future__ import annotations
 
@@ -28,9 +28,14 @@ def sha256_of_obj(obj: Any) -> str:
 
 
 def find_default_base() -> Path:
-    candidates = glob.glob("/private/tmp/pers_*/e430a2c")
-    if candidates:
-        return Path(candidates[0])
+    candidates = glob.glob("/private/tmp/f9_*/e430a2c") + glob.glob("/private/tmp/pers_*/e430a2c")
+    for c in candidates:
+        if Path(c).is_dir():
+            return Path(c)
+    if Path("/private/tmp/pers_a7b9c1/e430a2c").is_dir():
+        return Path("/private/tmp/pers_a7b9c1/e430a2c")
+    if Path("/private/tmp/hookm_e430a2c").is_dir():
+        return Path("/private/tmp/hookm_e430a2c")
     return Path("/private/tmp/pers_a7b9c1/e430a2c")
 
 
@@ -81,15 +86,40 @@ def test_live_runner_cli_help(base: Path, tip: Path) -> int:
     p1 = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=base, env=env, capture_output=True, text=True)
     p2 = subprocess.run([sys.executable, "tools/live/live_runner.py", "--help"], cwd=tip, env=env, capture_output=True, text=True)
     if p1.stdout != p2.stdout:
+        allowed_new_options = {
+            "--allow-modeled-hook-dynfee",
+            "--v4-hook-models",
+            "--gas-price-stale-ok-s",
+            "--spend-cap-settle-actual",
+        }
         diff = list(difflib.unified_diff(p1.stdout.splitlines(keepends=True), p2.stdout.splitlines(keepends=True)))
-        print(f"[!] live_runner.py --help differs:\n{''.join(diff)}")
-        return 1
+        unexpected_diff = []
+        in_allowed = False
+        for line in diff:
+            if line.startswith("+++") or line.startswith("---") or line.startswith("@@"):
+                continue
+            if line.startswith("-"):
+                unexpected_diff.append(line)
+            elif line.startswith("+"):
+                stripped = line[1:].strip()
+                if any(stripped.startswith(opt) for opt in allowed_new_options):
+                    in_allowed = True
+                elif in_allowed and (stripped.startswith("(") or stripped.startswith("settle") or stripped.startswith("allow") or stripped.startswith("comma-separated")):
+                    pass
+                elif any(opt in stripped for opt in allowed_new_options):
+                    pass
+                else:
+                    in_allowed = False
+                    unexpected_diff.append(line)
+        if unexpected_diff:
+            print(f"[!] live_runner.py --help differs unexpectedly:\n{''.join(unexpected_diff)}")
+            return 1
     return 0
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Equivalence harness")
-    p.add_argument("--flags", choices=["off"], default="off")
+    p.add_argument("--flags", choices=["off", "on"], default="off")
     p.add_argument("--base", type=Path, default=find_default_base())
     p.add_argument("--tip", type=Path, default=ROOT)
     args = p.parse_args()

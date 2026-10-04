@@ -387,6 +387,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-LOCAL2: window duration in milliseconds for microbatch coalescing (0-20, default 3.0; 0 means immediate).")
     p.add_argument("--local2-partial-grid-policy", choices=("strict", "interior"), default=None,
                     help="R20-LOCAL2: partial grid policy ('strict' or 'interior'). Default 'interior' for local2, 'strict' otherwise.")
+    p.add_argument("--local2-word-boundary-steps", choices=("off", "on"), default="off",
+                    help="R20-TICKWORD: split swap steps at tickBitmap word boundaries (matches Uniswap V3/V4 nextInitializedTickWithinOneWord semantics). Default off.")
     p.add_argument("--v3-onchain-fee-venues", type=str, default="",
                     help="R20-RAMSES-FEE: comma-separated list of V3 venues with dynamic on-chain fees (e.g. ramses_v3) for which fee() is read on-chain during bootstrap/refresh.")
     p.add_argument("--v3-onchain-fee-refresh-s", type=float, default=300.0,
@@ -930,6 +932,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         local2_microbatch=(args.local2_microbatch == "on"),
         local2_microbatch_ms=max(0.0, min(20.0, float(args.local2_microbatch_ms))),
         local2_partial_grid_policy=(args.local2_partial_grid_policy or ("interior" if args.quote_mode == "local2" else "strict")),
+        local2_word_boundary_steps=getattr(args, "local2_word_boundary_steps", "off") or "off",
         local_prescreen_prune_directions=args.local_prescreen_prune_directions,
         prescreen_m_abs_usd=args.prescreen_m_abs_usd,
         prescreen_m_bps=args.prescreen_m_bps,
