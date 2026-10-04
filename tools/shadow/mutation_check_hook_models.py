@@ -213,8 +213,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M22",
         "tools/shadow/pipeline.py",
-        '                    if is_a:\n                        fee_a_bps = eff_fee\n                    else:\n                        fee_b_bps = eff_fee\n\n        kwargs',
-        '                    if is_a:\n                        fee_a_bps = eff_fee\n\n        kwargs',
+        '                    if is_a:\n                        fee_a_bps = eff_fee\n                    else:\n                        fee_b_bps = eff_fee',
+        '                    if is_a:\n                        fee_a_bps = eff_fee',
         "M22: pipeline hurdle override applied only to leg A",
     ),
 
