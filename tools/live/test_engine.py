@@ -938,7 +938,6 @@ BASE_LIVE_OPTIONS = sorted([
 ])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, and r20/spend-settle options included, every option string, -h excluded
 
 
-
 def test_8a_live_runner_cli_is_unchanged():
     opts = sorted(o for a in lr.build_arg_parser()._actions for o in a.option_strings if o not in ("-h", "--help"))
     assert opts == BASE_LIVE_OPTIONS, set(opts) ^ set(BASE_LIVE_OPTIONS)

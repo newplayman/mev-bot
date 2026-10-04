@@ -1834,9 +1834,10 @@ class LiveRunner:
                 parsed = self.submitter.poll_receipt(0.0)
             except adapter.HaltError:
                 parsed = None
-            if parsed is not None and entry is not None:
-                self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
-                self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
+            if parsed is not None:
+                if entry is not None:
+                    self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
+                    self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
                 if self.cfg.spend_cap_settle_actual == "on":
                     settle_info = parsed.get("spend_settled")
                     if settle_info:

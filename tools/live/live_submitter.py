@@ -62,6 +62,7 @@ import copy
 import fcntl
 import inspect
 import json
+import logging
 import math
 import os
 import re
@@ -100,6 +101,8 @@ __all__ = [
     "DEFAULT_MAX_SPEND_WEI",
     "ABSOLUTE_MAX_SPEND_WEI",
 ]
+
+logger = logging.getLogger("live_submitter")
 
 CHAIN_ID = 4663
 SEQUENCER_URL = "https://sequencer.mainnet.chain.robinhood.com"
@@ -1411,12 +1414,16 @@ class LiveSubmitter:
                     seen_hash = rc.get("transactionHash")
                     if seen_hash is not None and (not isinstance(seen_hash, str) or seen_hash.lower() != tx_hash):
                         raise RpcError("receipt is for a different transaction", kind="malformed")
+                    gas_u = _hex_int(rc.get("gasUsed"))
+                    eff_p = _hex_int(rc.get("effectiveGasPrice"))
+                    if gas_u <= 0 or eff_p <= 0:
+                        raise RpcError("receipt gas metrics non-positive", kind="malformed")
                     parsed = {
                         "tx_hash": tx_hash,
                         "block_number": _hex_int(rc.get("blockNumber")),
                         "status": _hex_int(rc.get("status")),
-                        "gas_used": _hex_int(rc.get("gasUsed")),
-                        "effective_gas_price": _hex_int(rc.get("effectiveGasPrice")),
+                        "gas_used": gas_u,
+                        "effective_gas_price": eff_p,
                         "l1_fields": {k: rc[k] for k in ("gasUsedForL1", "l1BlockNumber", "l1GasUsed", "l1Fee") if k in rc},
                     }
                 except RpcError:
@@ -1428,8 +1435,18 @@ class LiveSubmitter:
                     worst = int(self.in_flight.get("worst_wei", 0))
                     actual_fee = int(parsed["actual_cost_wei"])
                     diff = worst - actual_fee
+                    if diff < 0:
+                        logger.warning(
+                            "receipt actual cost %d exceeds worst %d for order %s; halting without negative refund",
+                            actual_fee, worst, self.in_flight.get("order_id"),
+                        )
+                        self._halt("malformed_receipt")
+                        raise SubmitterHalted("malformed receipt: actual cost exceeds worst")
+                    new_spent = self.spent_upper - diff
+                    if new_spent < 0:
+                        self._halt("spend_settle_negative")
+                        raise SubmitterHalted(f"spend_settle_negative: {new_spent}")
                     self.spent_upper -= diff
-                    assert self.spent_upper >= 0, f"spent_upper must not be negative: {self.spent_upper}"
                     parsed["spend_settled"] = {
                         "order_id": self.in_flight.get("order_id"),
                         "worst": worst,
