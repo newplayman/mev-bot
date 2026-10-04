@@ -121,9 +121,10 @@ def window_bounds(rng: random.Random, ts: int, pool: dict, t: int) -> Tuple[int,
 _HASH_WORKER_CODE = """
 import argparse, hashlib, json, os, random, sys
 
-def run(tree, n, seed, explicit_off):
-    sys.path.insert(0, tree)
+def run(tree, harness_dir, n, seed, explicit_off):
+    sys.path.insert(0, harness_dir)
     from tools.shadow.equiv_check_tickword import gen_pool, gen_state, window_bounds
+    sys.path.insert(0, tree)
     from tools.shadow.local_state import LocalTickWindow
     from tools.shadow.local_quote import quote_leg_v3_v4
     import inspect
@@ -165,22 +166,26 @@ def run(tree, n, seed, explicit_off):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--tree", required=True)
+    p.add_argument("--harness-dir", required=True)
     p.add_argument("--n", type=int, default=20000)
     p.add_argument("--seed", type=int, default=77)
     p.add_argument("--explicit-off", action="store_true")
     args = p.parse_args()
-    res = run(args.tree, args.n, args.seed, args.explicit_off)
+    res = run(args.tree, args.harness_dir, args.n, args.seed, args.explicit_off)
     print(json.dumps(res))
 """
 
 
 def compute_hash_in_subprocess(tree: str, n: int, seed: int, explicit_off: bool = False) -> Dict[str, Any]:
+    harness_dir = str(Path(__file__).resolve().parent.parent.parent)
     cmd = [
         sys.executable,
         "-c",
         _HASH_WORKER_CODE,
         "--tree",
         str(Path(tree).resolve()),
+        "--harness-dir",
+        harness_dir,
         "--n",
         str(n),
         "--seed",
@@ -188,7 +193,10 @@ def compute_hash_in_subprocess(tree: str, n: int, seed: int, explicit_off: bool 
     ]
     if explicit_off:
         cmd.append("--explicit-off")
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if p.returncode != 0:
+        print(f"Error computing hash on {tree}:\n{p.stderr}", file=sys.stderr)
+        p.check_returncode()
     return json.loads(p.stdout.strip())
 
 
