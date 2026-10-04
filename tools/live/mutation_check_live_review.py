@@ -169,7 +169,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("F03", RUN, "    if os.path.lexists(m):\n        try:\n            info", "    if False:\n        try:\n            info", "runner: the marker is never looked at"),
     ("F04", RUN, "        write_first_run_marker(self.cfg.first_run_marker_dir, self.signer.address, executor,", "        write_first_run_marker(self.state_root, self.signer.address, executor,", "runner: the marker lives INSIDE the state dir"),
     ("F05", RUN, "str(self.state_root), self.limits.source_sha256, self.clock.utc_epoch())", 'str(self.state_root), "", self.clock.utc_epoch())', "runner: the marker does not record the limits hash"),
-    ("m11", RUN, "    if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):", "    if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier > 0.0):",
+    ("m11", RUN, "    elif not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):", "    elif not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier > 0.0):",
      "runner: a max-fee multiplier below 1.0 is accepted"),
 ]
 
