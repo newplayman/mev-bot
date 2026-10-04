@@ -45,6 +45,10 @@ from tools.live._live_test_support import (
 )
 from tools.live.executor_signer import ExecutorSigner, Redacted
 from tools.live.receipt_ledger import ARB_EXECUTED_TOPIC0, ARB_SKIPPED_TOPIC0
+from tools.live.arbplan_decode import (
+    decode_execute_arb_calldata,
+    decode_execute_arb_guarded_calldata,
+)
 import tools.live.send_path_probe as spp
 from tools.live.send_path_probe import (
     ABSOLUTE_MAX_PER_PATH,
@@ -405,9 +409,10 @@ def test_secret_file_perms_and_no_leak(tmp_path: Path):
     key_file = tmp_path / "test.key"
     key_file.write_bytes(secret_content)
 
-    key_file.chmod(0o644)
-    with pytest.raises(ProbeRefused, match="0600"):
-        load_probe_secret_file(str(key_file))
+    for bad_mode in (0o640, 0o660, 0o644, 0o700, 0o666, 0o604):
+        key_file.chmod(bad_mode)
+        with pytest.raises(ProbeRefused, match="0600"):
+            load_probe_secret_file(str(key_file))
 
     key_file.chmod(0o600)
     redacted = load_probe_secret_file(str(key_file))
@@ -545,7 +550,9 @@ def test_kill_file_halts(tmp_path: Path):
 # ---------------------------------------------------------------------------
 def test_probe_tx_construction_and_guaranteed_skip():
     observed = 100_000_000
-    constructed = construct_probe_plan(POOL_V3, observed)
+    ref_block = 70_000_000
+    ref_time = 1_700_000_000.0
+    constructed = construct_probe_plan(POOL_V3, observed, current_block=ref_block, current_time=ref_time)
     assert (constructed.guard.lo, constructed.guard.hi) == (1, 10)
     assert not (constructed.guard.lo <= observed <= constructed.guard.hi)
     assert constructed.guard.kind == 2
@@ -554,6 +561,25 @@ def test_probe_tx_construction_and_guaranteed_skip():
     assert constructed.plan.min_profit == 1
     assert constructed.calldata_hex.startswith("0x38c73b70")
     assert constructed.sim_calldata.startswith("0x5e24f239")
+
+    # Time and block margin assertions: plan must give sufficient margin (+60 >= 30 margin)
+    assert constructed.plan.deadline == int(ref_time) + 60
+    assert constructed.plan.max_block_number == ref_block + 60
+    assert constructed.plan.deadline - int(ref_time) >= 30
+    assert constructed.plan.max_block_number - ref_block >= 30
+
+    # Ensure calldata encodes the exact same margins
+    decoded_guarded = decode_execute_arb_guarded_calldata(constructed.calldata_hex)
+    assert decoded_guarded["deadline"] == int(ref_time) + 60
+    assert decoded_guarded["maxBlockNumber"] == ref_block + 60
+    assert decoded_guarded["deadline"] - int(ref_time) >= 30
+    assert decoded_guarded["maxBlockNumber"] - ref_block >= 30
+
+    decoded_sim = decode_execute_arb_calldata(constructed.sim_calldata)
+    assert decoded_sim["deadline"] == int(ref_time) + 60
+    assert decoded_sim["maxBlockNumber"] == ref_block + 60
+    assert decoded_sim["deadline"] - int(ref_time) >= 30
+    assert decoded_sim["maxBlockNumber"] - ref_block >= 30
 
     # tiny observed price (uninitialised-like): interval still excludes it
     c2 = construct_probe_plan(POOL_V3, 50)
@@ -835,6 +861,44 @@ def test_trigger_to_send_latency_recorded(tmp_path: Path):
     assert line["send_rtt_ms"] == pytest.approx((line["send_end_mono_ns"] - line["send_start_mono_ns"]) / 1e6)
 
 
+def test_latency_metrics_definition_and_timestamps(tmp_path: Path):
+    """trigger_to_send_ms MUST use t_send_start (not t_send_end).
+    send_to_receipt_ms MUST use t_send_start (not t_send_end) and measure until receipt reception."""
+    probe, reader, _ = make_probe(tmp_path)
+    skip_receipts(reader)
+
+    orig_send_tx = probe.senders["A"].send_tx
+    def slow_send_tx(raw):
+        time.sleep(0.030)  # 30 ms
+        return orig_send_tx(raw)
+
+    orig_poll = probe.poll_receipt
+    def slow_poll(tx_hash):
+        time.sleep(0.040)  # 40 ms
+        return orig_poll(tx_hash)
+
+    probe.senders["A"].send_tx = slow_send_tx
+    probe.poll_receipt = slow_poll
+
+    feed_mono = time.monotonic_ns() - 10_000_000  # arrived 10 ms ago
+    def feed():
+        yield (B0, feed_mono, time.time())
+
+    probe.run_probe_loop(feed(), 1, 10**18)
+    line = ledger_lines(tmp_path)[0]
+
+    expected_trig = (line["send_start_mono_ns"] - line["feed_arrival_mono_ns"]) / 1_000_000.0
+    wrong_trig = (line["send_end_mono_ns"] - line["feed_arrival_mono_ns"]) / 1_000_000.0
+    assert abs(line["trigger_to_send_ms"] - expected_trig) < 0.1
+    # send_tx took >= 30ms, so wrong_trig is > 20ms higher
+    assert (wrong_trig - line["trigger_to_send_ms"]) >= 20.0
+
+    # send_to_receipt_ms is from send_start to receipt poll completion (>= 30ms send + 40ms poll = 70ms)
+    assert line["send_to_receipt_ms"] >= 60.0
+    # If send_to_receipt_ms used send_end, it would be around 40ms, not >= 60ms
+    assert line["send_to_receipt_ms"] >= (line["send_rtt_ms"] + 30.0)
+
+
 def test_loop_ledger_error_is_scrubbed(tmp_path: Path):
     register_secret("LEAKME#?@token9")
     probe, reader, _ = make_probe(tmp_path)
@@ -899,6 +963,19 @@ def test_spend_cap_halts(tmp_path: Path, sleeps):
         probe.run_probe_loop(ListFeed([ev(B0 + 2 * i, i) for i in range(6)]), 1, 10**18)
     assert trs["A"].count("eth_sendRawTransaction") == 2  # stops right after crossing the cap
     assert len(ledger_lines(tmp_path)) == 2  # each tx booked exactly once
+
+
+def test_spend_cap_exact_equality_boundary(tmp_path: Path, sleeps):
+    """When cumulative_spent_wei EXACTLY equals max_total_spend_wei, it MUST halt immediately (>= not >)."""
+    cap = 10**12
+    probe, reader, trs = make_probe(tmp_path, per_path=10, max_total_spend_wei=cap)
+    # 50,000 gas * 20,000,000 wei = 1,000,000,000,000 wei (1e12)
+    skip_receipts(reader, gas_used=50_000, effective_gas_price=20_000_000)
+    with pytest.raises(SpendCapExceeded):
+        probe.run_probe_loop(ListFeed([ev(B0 + 2 * i, i) for i in range(5)]), 1, 10**18)
+    assert probe.cumulative_spent_wei == cap
+    assert trs["A"].count("eth_sendRawTransaction") == 1  # halts immediately on exact equality
+    assert len(ledger_lines(tmp_path)) == 1
 
 
 def test_broadcast_failure_halts(tmp_path: Path, sleeps):
@@ -1034,6 +1111,34 @@ def test_send_tx_never_sleeps(sleeps):
     assert s.is_rate_limit_ready() is False
     s.send_tx("0xabcd")
     assert sleeps == []
+
+
+def test_zero_rpc_on_trigger_path(tmp_path: Path, sleeps):
+    """From the moment a feed item arrives to the moment send_tx is invoked,
+    ZERO RPC calls (reader or transports) must be made."""
+    probe, reader, trs = make_probe(tmp_path, per_path=1)
+    skip_receipts(reader)
+
+    counts: Dict[str, int] = {}
+    called = [False]
+
+    def feed():
+        counts["r_at_feed"] = len(reader.calls)
+        counts["t_at_feed"] = len(trs["A"].calls)
+        yield ev(B0, 0)
+
+    orig_send_tx = probe.senders["A"].send_tx
+    def spy_send_tx(raw_tx_hex):
+        r_at_send = len(reader.calls)
+        t_at_send = len(trs["A"].calls)
+        assert r_at_send == counts["r_at_feed"], f"Reader called on trigger path: {r_at_send - counts['r_at_feed']} extra calls"
+        assert t_at_send == counts["t_at_feed"], f"Transport called on trigger path: {t_at_send - counts['t_at_feed']} extra calls"
+        called[0] = True
+        return orig_send_tx(raw_tx_hex)
+
+    probe.senders["A"].send_tx = spy_send_tx
+    probe.run_probe_loop(feed(), 1, 10**18)
+    assert called[0] is True
 
 
 def test_wait_rate_limit_enforced(sleeps):
@@ -1842,6 +1947,29 @@ def test_main_limits_signer_cap_applies(menv):
     assert captured["executor_version"] == "v2"
 
 
+def test_main_limits_wired_to_probe(menv, capsys, monkeypatch):
+    """main() must wire the parsed limits object to SendPathProbe; passing limits=None is fatal."""
+    passed_limits = []
+    real_init = SendPathProbe.__init__
+
+    def spy_init(self, *a, **kw):
+        passed_limits.append(kw.get("limits"))
+        real_init(self, *a, **kw)
+
+    monkeypatch.setattr(SendPathProbe, "__init__", spy_init)
+    rc = main(menv.args("preflight"))
+    assert rc == 0
+    assert len(passed_limits) == 1
+    assert passed_limits[0] is not None
+    assert passed_limits[0].approved is True
+
+    # Functional test: when governor min_eoa_balance in limits is higher than balance,
+    # probe rejects with code 2. If limits was None, this check would be bypassed.
+    menv.limits = create_test_limits_file(menv.tmp / "high_floor", min_eoa=2 * 10**18)
+    assert main(menv.args("preflight")) == 2
+    assert "below required minimum 2000000000000000000" in capsys.readouterr().err
+
+
 def test_main_pool_must_be_whitelisted_and_paths_validated(menv, capsys):
     assert main(menv.args(extra=["--pool", "0x" + "ee" * 20])) == 2 and "whitelist" in capsys.readouterr().err
     assert main(menv.args(paths="A,D")) == 2 and "--paths" in capsys.readouterr().err
@@ -1984,6 +2112,101 @@ def test_main_run_non_skip_is_loud_exit_3(menv, capsys, monkeypatch):
     rc = main(menv.args("run", paths="A", extra=["--feed-mode", "poll"]))
     err = capsys.readouterr().err
     assert rc == 3 and "CRITICAL" in err and "HALTED" in err
+
+
+def test_main_run_bc_channels_e2e_no_secret_leak(menv, capsys, monkeypatch):
+    """B and C channels end-to-end: run_meta.json, probe_ledger.jsonl, report and stdout/stderr
+    must NEVER contain the Eira API key or BlockRazor token (using secrets with '#?@')."""
+    fake_eira_key = "eira_api_key_#?@_SUPERSECRET_987"
+    fake_br_token = "br_token_#?@_SUPERSECRET_654"
+    eira_p = menv.secrets / "eira_send.key"
+    eira_p.write_text(fake_eira_key)
+    eira_p.chmod(0o600)
+    br_p = menv.secrets / "blockrazor_send.token"
+    br_p.write_text(fake_br_token)
+    br_p.chmod(0o600)
+
+    monkeypatch.setattr(spp, "SeqFeedSource", _NeverSeqFeed)
+    blocks = iter(range(B0, B0 + 10_000))
+    menv.reader_handlers["eth_blockNumber"] = lambda p: hex(next(blocks))
+    menv.reader_handlers["eth_getTransactionReceipt"] = lambda p: make_mock_receipt(block_num=B0 + 3, gas_used=45_000)
+
+    menv.sender_handlers["eth_sendRawTransaction"] = lambda p: RpcResponse(
+        200, {"jsonrpc": "2.0", "id": 1, "result": "0x" + "bb" * 32}, None, "0x" + "bb" * 32
+    )
+
+    rc = main(menv.args("run", paths="B,C", extra=["--per-path", "1", "--feed-mode", "poll"]))
+    out = capsys.readouterr()
+    assert rc == 0, out.err
+
+    out_dir = menv.tmp / "out"
+    assert (out_dir / "run_meta.json").exists()
+    assert (out_dir / "probe_ledger.jsonl").exists()
+    assert (out_dir / "probe_report.json").exists()
+    assert (out_dir / "probe_report.md").exists()
+
+    run_meta_text = (out_dir / "run_meta.json").read_text()
+    ledger_text = (out_dir / "probe_ledger.jsonl").read_text()
+    rep_json_text = (out_dir / "probe_report.json").read_text()
+    rep_md_text = (out_dir / "probe_report.md").read_text()
+
+    for secret in (fake_eira_key, fake_br_token, menv.key_hex):
+        assert secret not in run_meta_text, f"{secret} leaked into run_meta.json"
+        assert secret not in ledger_text, f"{secret} leaked into probe_ledger.jsonl"
+        assert secret not in rep_json_text, f"{secret} leaked into probe_report.json"
+        assert secret not in rep_md_text, f"{secret} leaked into probe_report.md"
+        assert secret not in out.out, f"{secret} leaked into stdout"
+        assert secret not in out.err, f"{secret} leaked into stderr"
+
+
+def test_main_probe_halted_exit_code_is_3(menv, capsys, monkeypatch):
+    """When ProbeHalted occurs during run (e.g. receipt timeout or broadcast fail), main() returns 3 (not 0)."""
+    monkeypatch.setattr(spp, "SeqFeedSource", _NeverSeqFeed)
+    blocks = iter(range(B0, B0 + 10_000))
+    menv.reader_handlers["eth_blockNumber"] = lambda p: hex(next(blocks))
+    def timeout_handler(params):
+        raise ReceiptTimeout("Receipt timed out after 30.0s")
+    menv.reader_handlers["eth_getTransactionReceipt"] = timeout_handler
+    rc = main(menv.args("run", paths="A", extra=["--feed-mode", "poll"]))
+    err = capsys.readouterr().err
+    assert rc == 3
+    assert "HALTED:" in err and "ReceiptTimeout" in err
+
+
+def test_main_probe_refused_exit_code_is_2(menv, capsys):
+    """When ProbeRefused occurs, main() returns 2 (not 0)."""
+    rc = main(menv.args("preflight", paths="INVALID"))
+    err = capsys.readouterr().err
+    assert rc == 2
+    assert "REFUSED:" in err
+
+
+def test_main_keyboard_interrupt_during_receipt_poll_writes_ledger_and_exits_3(menv, capsys, monkeypatch):
+    """When KeyboardInterrupt occurs during receipt polling:
+    1. The ledger entry for the in-flight tx (including tx_hash) must be persisted.
+    2. The run halts with exit code 3."""
+    monkeypatch.setattr(spp, "SeqFeedSource", _NeverSeqFeed)
+    blocks = iter(range(B0, B0 + 10_000))
+    menv.reader_handlers["eth_blockNumber"] = lambda p: hex(next(blocks))
+
+    def interrupt_receipt(params):
+        raise KeyboardInterrupt("Simulated Ctrl-C while waiting for receipt")
+
+    menv.reader_handlers["eth_getTransactionReceipt"] = interrupt_receipt
+
+    rc = main(menv.args("run", paths="A", extra=["--feed-mode", "poll"]))
+    out = capsys.readouterr()
+    assert rc == 3
+    assert "HALTED: ProbeHalted: Interrupted while waiting for receipt" in out.err
+
+    out_dir = menv.tmp / "out"
+    ledger_p = out_dir / "probe_ledger.jsonl"
+    assert ledger_p.exists()
+    lines = [json.loads(line) for line in ledger_p.read_text().strip().splitlines() if line]
+    assert len(lines) == 1
+    assert lines[0]["tx_hash"] is not None and lines[0]["tx_hash"].startswith("0x")
+    assert "KeyboardInterrupt" in lines[0]["error"]
+    assert lines[0]["path"] == "A"
 
 
 def test_main_report_subcommand(tmp_path: Path, capsys):

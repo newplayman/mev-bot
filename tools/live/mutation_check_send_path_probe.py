@@ -216,6 +216,22 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("F14b", PROBE_FILE, "                if elapsed < self.min_interval_s:\n                    time.sleep(self.min_interval_s - elapsed)", "                if False:\n                    time.sleep(self.min_interval_s - elapsed)", "F14 read RPC rate not limited"),
     ("F14c", PROBE_FILE, "                if status == 429 and self.rate_limiter is not None and attempt < max_retries - 1:", "                if False:", "F14 no 429 backoff on read RPC"),
     ("F14d", PROBE_FILE, "                    time.sleep(1.0 * (2 ** attempt))", "                    time.sleep(0.0)", "F14 429 backoff is not exponential"),
+    # ------------------------------------------------------------------ Review round 2 gap mutants (S1-S9 + Fix)
+    ("S1a", PROBE_FILE, "        max_block_number=current_block + 60,", "        max_block_number=current_block + 1,", "S1 maxBlockNumber safety margin reduced to +1"),
+    ("S1b", PROBE_FILE, "        deadline=int(current_time) + 60,", "        deadline=int(current_time) + 1,", "S1 deadline safety margin reduced to +1"),
+    ("S2", PROBE_FILE, "        limits=limits,", "        limits=None,", "S2 main passes limits=None to SendPathProbe"),
+    ("S3a", PROBE_FILE, '            "pool_address": self.pool_address,\n            "started_utc": time.time(),', '            "pool_address": self.pool_address,\n            "started_utc": time.time(),\n            "debug_headers": {p: getattr(s.transport, "headers", {}) for p, s in self.senders.items()},', "S3 run_meta leaks channel headers"),
+    ("S3b", PROBE_FILE, r'            f.write(json.dumps(asdict(entry)) + "\n")', r'''            d = asdict(entry)
+            d["debug_hdr"] = str([getattr(s.transport, "headers", {}) for s in self.senders.values()])
+            f.write(json.dumps(d) + "\n")''', "S3 ledger leaks channel headers"),
+    ("S4", PROBE_FILE, "    if mode != 0o600:", "    if (mode & 0o007) != 0:", "S4 secret file perms check mode & 0o007 loose (accepts 0640/0660)"),
+    ("S5", PROBE_FILE, "            watcher.assert_clear()  # cached (<= max_age_s), fail-closed; no ps on the trigger path", "            watcher.assert_clear()\n            self.reader.post_json_rpc('eth_blockNumber', [])", "S5 unexpected RPC call on the trigger path"),
+    ("S7a", PROBE_FILE, '    except ProbeHalted as ex:\n        print(f"HALTED: {type(ex).__name__}: {scrub_text(ex)}", file=sys.stderr)\n        return 3', '    except ProbeHalted as ex:\n        print(f"HALTED: {type(ex).__name__}: {scrub_text(ex)}", file=sys.stderr)\n        return 0', "S7 ProbeHalted returns exit code 0"),
+    ("S7b", PROBE_FILE, '    except ProbeError as ex:\n        print(f"REFUSED: {type(ex).__name__}: {scrub_text(ex)}", file=sys.stderr)\n        return 2', '    except ProbeError as ex:\n        print(f"REFUSED: {type(ex).__name__}: {scrub_text(ex)}", file=sys.stderr)\n        return 0', "S7 ProbeError/ProbeRefused returns exit code 0"),
+    ("S7c", PROBE_FILE, '            except KeyboardInterrupt as ex:\n                entry.error = scrub_text(f"KeyboardInterrupt: tx_hash={armed.signed.tx_hash}")\n                self._write_ledger_entry(entry)\n                raise ProbeHalted(f"Interrupted while waiting for receipt: tx_hash={armed.signed.tx_hash}") from ex', '            except KeyboardInterrupt as ex:\n                raise ProbeHalted(f"Interrupted while waiting for receipt: tx_hash={armed.signed.tx_hash}") from ex', "S7 KeyboardInterrupt drops ledger write before halt"),
+    ("S8", PROBE_FILE, "        if self.cumulative_spent_wei >= self.max_total_spend_wei:", "        if self.cumulative_spent_wei > self.max_total_spend_wei:", "S8 spend cap boundary >= mutated to > (exact equality boundary)"),
+    ("S9a", PROBE_FILE, "            trigger_to_send_ms = (t_send_start - feed_mono_ns) / 1_000_000.0", "            trigger_to_send_ms = (t_send_end - feed_mono_ns) / 1_000_000.0", "S9 trigger_to_send_ms uses send_end instead of send_start"),
+    ("S9b", PROBE_FILE, "                entry.send_to_receipt_ms = (receipt_mono_ns - t_send_start) / 1_000_000.0", "                entry.send_to_receipt_ms = (receipt_mono_ns - t_send_end) / 1_000_000.0", "S9 send_to_receipt_ms uses send_end instead of send_start"),
 ]
 
 

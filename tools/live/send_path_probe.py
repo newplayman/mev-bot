@@ -1289,6 +1289,10 @@ class SendPathProbe:
                 entry.k = block_num - feed_block
                 entry.tx_index = tx_idx
                 entry.is_skipped = is_skip
+            except KeyboardInterrupt as ex:
+                entry.error = scrub_text(f"KeyboardInterrupt: tx_hash={armed.signed.tx_hash}")
+                self._write_ledger_entry(entry)
+                raise ProbeHalted(f"Interrupted while waiting for receipt: tx_hash={armed.signed.tx_hash}") from ex
             except Exception as ex:
                 entry.error = scrub_text(f"{type(ex).__name__}: {ex}")
                 self._write_ledger_entry(entry)
