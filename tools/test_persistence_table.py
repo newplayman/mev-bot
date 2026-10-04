@@ -104,6 +104,26 @@ def test_censored_episodes_excluded_from_duration_and_le1():
     assert entry["insufficient"] is True
 
 
+def test_censored_long_frac_boundary_and_alive_flag():
+    """Mutants N22 and N23 killers: censored_long_frac strictly includes dur == threshold and alive_end_of_plus3."""
+    pa = "0x1111111111111111111111111111111111111111"
+    pb = "0x2222222222222222222222222222222222222222"
+    key = make_pair_key(pa, pb)
+    # 1. Exact boundary dur == censored_long_threshold (default 3) -> MUST count as censored_long
+    eps_exact = [
+        {"pool_a": pa, "pool_b": pb, "duration_blocks": 3, "censored": True, "open_block": 1},
+    ]
+    tbl_exact, _ = build_persistence_table(eps_exact, censored_long_threshold=3)
+    assert tbl_exact[key]["censored_long_frac"] == 1.0, "N22 killer: dur == threshold must count"
+
+    # 2. alive_end_of_plus3 flag when duration_blocks is None or < 3
+    eps_alive = [
+        {"pool_a": pa, "pool_b": pb, "duration_blocks": 1, "censored": True, "open_block": 1, "alive_end_of_plus3": True},
+    ]
+    tbl_alive, _ = build_persistence_table(eps_alive, censored_long_threshold=3)
+    assert tbl_alive[key]["censored_long_frac"] == 1.0, "N23 killer: alive_end_of_plus3 must count"
+
+
 def test_p50_is_true_median_not_mean():
     pa = "0x1111111111111111111111111111111111111111"
     pb = "0x2222222222222222222222222222222222222222"
@@ -314,13 +334,51 @@ def test_cli_compact_default_and_full(tmp_path: Path):
 
 
 def test_max_rss_mb_exceeded_exits():
-    """Verify --max-rss-mb limit violation terminates with non-zero exit code."""
+    """Verify max_rss_mb limit violation in build_persistence_table raises RuntimeError (MINOR-F)."""
     pa = "0x1111111111111111111111111111111111111111"
     pb = "0x2222222222222222222222222222222222222222"
     eps = [{"pool_a": pa, "pool_b": pb, "duration_blocks": 5, "censored": False, "open_block": 1}]
-    with pytest.raises(SystemExit) as exc_info:
+    with pytest.raises(RuntimeError, match="Maximum RSS exceeded"):
         build_persistence_table(eps, max_rss_mb=0.0001)  # Exceeds immediately
-    assert exc_info.value.code == 1
+
+
+def test_max_rss_mb_exceeded_cli_exit(tmp_path: Path):
+    """MINOR-F: CLI main() catches RuntimeError and exits with code 1."""
+    pa = "0x1111111111111111111111111111111111111111"
+    pb = "0x2222222222222222222222222222222222222222"
+    ep_file = tmp_path / "eps.jsonl"
+    ep_file.write_text(json.dumps({"pool_a": pa, "pool_b": pb, "duration_blocks": 5, "open_block": 1}) + "\n", encoding="utf-8")
+    out_file = tmp_path / "out.json"
+    rc = cli_main([str(ep_file), "--out-json", str(out_file), "--max-rss-mb", "0.0001"])
+    assert rc == 1
+    assert not out_file.exists()
+
+
+def test_periodic_rss_guard_exceeded(monkeypatch: pytest.MonkeyPatch):
+    """Mutant N16 killer: periodic RSS check at 1,000,000 episodes raises RuntimeError when max_rss_mb exceeded."""
+    def _gen_1m_episodes():
+        for i in range(1_000_001):
+            yield {
+                "episode_id": i,
+                "type": "CROSS_POOL",
+                "hurdle_status": "OK",
+                "pool_a": "0x1111111111111111111111111111111111111111",
+                "pool_b": "0x2222222222222222222222222222222222222222",
+                "open_block": 100,
+            }
+
+    import tools.persistence_table as pt_mod
+    rss_calls = 0
+    def mock_rss():
+        nonlocal rss_calls
+        rss_calls += 1
+        if rss_calls == 1:
+            return 5000.0  # periodic check triggers RuntimeError
+        return 10.0  # final check is below limit
+    monkeypatch.setattr(pt_mod, "get_rss_mb", mock_rss)
+    with pytest.raises(RuntimeError, match="Maximum RSS exceeded"):
+        build_persistence_table(_gen_1m_episodes(), max_rss_mb=4000.0)
+    assert rss_calls == 1, "Must fail at periodic check, before final check"
 
 
 def test_streaming_memory_under_500k_episodes():

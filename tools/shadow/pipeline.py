@@ -861,6 +861,8 @@ class PipelineConfig:
     pair_persist_unknown: str = "allow"
     pair_persistence_table: Optional[Dict[str, Dict[str, Any]]] = None
     pair_persistence_sha256: Optional[str] = None
+    pair_persistence_max_age_hours: float = 0.0
+    pair_persistence_meta: Dict[str, Any] = field(default_factory=dict)
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -1746,14 +1748,17 @@ class SignalPipeline:
         # R20-PERSIST: pair persistence table initialization
         self._pair_persistence_table: Dict[str, Dict[str, Any]] = {}
         self.pair_persistence_sha256: Optional[str] = None
+        self.pair_persistence_meta: Dict[str, Any] = {}
         if config.pair_persistence_table is not None:
             self._pair_persistence_table = dict(config.pair_persistence_table)
             self.pair_persistence_sha256 = config.pair_persistence_sha256
+            self.pair_persistence_meta = dict(getattr(config.pair_persistence_table, "meta", getattr(config, "pair_persistence_meta", {})))
         elif config.pair_persistence_file is not None:
             from tools.persistence_table import load_persistence_table
             self._pair_persistence_table, self.pair_persistence_sha256 = load_persistence_table(
                 config.pair_persistence_file
             )
+            self.pair_persistence_meta = dict(getattr(self._pair_persistence_table, "meta", {}))
 
         # R16-LOCALQUOTE: only constructed when actually needed -- "rpc" mode
         # (the default) with --local-prescreen off never touches this, so its

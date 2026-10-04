@@ -115,10 +115,23 @@ def test_persistence_filter_off_by_default(tmp_path: Path, monkeypatch: pytest.M
     """When off (default), filter is disabled, signals pass, and stats keys match baseline."""
     res = _run_signal_test(tmp_path / "default", monkeypatch, {})
     assert len(res["orders"]) == 1
-    # Check that persistence drop keys are NOT in summary stats when off (preserves baseline shape)
-    assert "signals_dropped_pair_persistence" not in res["stats"]
-    assert "signals_dropped_pair_persistence_low" not in res["stats"]
-    assert "signals_dropped_pair_persistence_unknown" not in res["stats"]
+    # Check that persistence drop keys are NOT in summary stats when off (preserves baseline shape, kills N21)
+    pers_keys = [
+        "signals_dropped_pair_persistence",
+        "signals_dropped_pair_persistence_low",
+        "signals_dropped_pair_persistence_unknown",
+        "signals_dropped_pair_persistence_by_reason",
+        "signals_dropped_pair_persistence_by_type",
+        "signals_dropped_pair_persistence_by_hour",
+        "pair_persistence_lookups",
+        "pair_persistence_hits",
+        "pair_persistence_unknown_allowed",
+        "pair_persistence_unknown_dropped",
+        "pair_persistence_insufficient_allowed",
+        "persistence_key_mismatch_suspected",
+    ]
+    for k in pers_keys:
+        assert k not in res["stats"], f"Key {k} leaked into stats when filter is disabled"
     assert not res["pipeline"].pair_persistence_enabled
 
     # When no persistence file or table is provided, filter is off even if unknown=drop or min_p50>0
@@ -132,7 +145,8 @@ def test_persistence_filter_off_by_default(tmp_path: Path, monkeypatch: pytest.M
     )
     assert len(res_no_file["orders"]) == 1
     assert not res_no_file["pipeline"].pair_persistence_enabled
-    assert "signals_dropped_pair_persistence" not in res_no_file["stats"]
+    for k in pers_keys:
+        assert k not in res_no_file["stats"]
 
 
 def test_min_p50_threshold_filtering(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -277,6 +291,7 @@ def test_unknown_strategy_missing_pair(tmp_path: Path, monkeypatch: pytest.Monke
     assert len(res_drop["orders"]) == 0
     assert res_drop["stats"]["signals_dropped_pair_persistence"] == 1
     assert res_drop["stats"]["signals_dropped_pair_persistence_unknown"] == 1
+    assert res_drop["pipeline"].stats.pair_persistence_unknown_dropped == 1
     assert len(res_drop["dropped_signals"]) == 1
     assert res_drop["dropped_signals"][0]["reason"] == "PAIR_PERSISTENCE_UNKNOWN"
 
@@ -297,6 +312,7 @@ def test_unknown_strategy_insufficient_sample(tmp_path: Path, monkeypatch: pytes
     )
     assert len(res_drop["orders"]) == 0
     assert res_drop["stats"]["signals_dropped_pair_persistence_unknown"] == 1
+    assert res_drop["pipeline"].stats.pair_persistence_unknown_dropped == 1
 
     # When allow: passes
     res_allow = _run_signal_test(
@@ -407,9 +423,32 @@ def test_cli_argument_validation(tmp_path: Path):
                                  "--max-runtime-seconds", "1", "--cu-budget", "1"])
     validate_persistence_args(p, args_default)
 
-    # Valid arguments with existing file
+    # Create dummy table file for testing
     tbl_file = tmp_path / "valid_table.json"
     tbl_file.write_text("{}", encoding="utf-8")
+
+    # MINOR-B: --pair-persistence-file provided without active threshold MUST error
+    args_file_only = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                   "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                   "--pair-persistence-file", str(tbl_file)])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_file_only)
+
+    args_file_only_allow = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                         "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                         "--pair-persist-unknown", "allow",
+                                         "--pair-persistence-file", str(tbl_file)])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_file_only_allow)
+
+    # Negative max age hours MUST error
+    args_neg_age = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                                 "--max-runtime-seconds", "1", "--cu-budget", "1",
+                                 "--pair-persistence-max-age-hours", "-1.0"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_neg_age)
+
+    # Valid arguments with existing file and active threshold
     args_ok = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
                             "--max-runtime-seconds", "1", "--cu-budget", "1",
                             "--min-pair-persist-p50-blocks", "5", "--max-pair-close-le1-frac", "0.5",
@@ -602,4 +641,254 @@ def test_major3_observability_counters_and_suspected_mismatch(tmp_path: Path, mo
     assert p_unk.stats.pair_persistence_lookups == 200
     assert p_unk.stats.pair_persistence_hits == 0
     assert p_unk.stats.persistence_key_mismatch_suspected is True
+
+
+def test_run_summary_persistence_block_written_when_enabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Mutants N18, N19, N20 killers: run_session writes exact values into run_summary.json pair_persistence."""
+    from types import SimpleNamespace
+    import tools.shadow.runner as runner_mod
+
+    reg_file = tmp_path / "reg.json"
+    reg_file.write_text("{}", encoding="utf-8")
+    liq_file = tmp_path / "liq.json"
+    liq_file.write_text("{}", encoding="utf-8")
+    sec_file = tmp_path / "sec.json"
+    sec_file.write_text("{}", encoding="utf-8")
+    out_file = tmp_path / "out.jsonl"
+    summary_path = tmp_path / "run_summary.json"
+
+    tbl_file = tmp_path / "table.json"
+    tbl_data = {
+        "_meta": {
+            "generated_at_utc": "2026-10-04T12:00:00Z",
+            "source_max_block": 12345,
+        },
+        "pairs": {
+            PAIR_KEY: {
+                "duration_p50": 10.0,
+                "close_le1_frac": 0.1,
+                "p_duration_le1": 0.1,
+                "insufficient": False,
+                "censored_long_frac": 0.0,
+            }
+        },
+    }
+    tbl_file.write_text(json.dumps(tbl_data), encoding="utf-8")
+
+    args = runner_mod.build_parser().parse_args([
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--out", str(out_file),
+        "--secrets-file", str(sec_file),
+        "--max-runtime-seconds", "1",
+        "--cu-budget", "1",
+        "--eth-price-usd", "2700.0",
+        "--block-clock", "newheads",
+        "--pair-persistence-file", str(tbl_file),
+        "--min-pair-persist-p50-blocks", "5",
+    ])
+
+    monkeypatch.setattr(runner_mod, "build_runtime_watchlist", lambda *a, **kw: ({}, {"after_prune": {"pricing_ref_pools": 1}}))
+    monkeypatch.setattr(runner_mod, "load_v2_fee_table", lambda *a, **kw: {})
+    monkeypatch.setattr(runner_mod, "load_default_gas_estimate", lambda *a, **kw: (150000, "default"))
+    monkeypatch.setattr(runner_mod, "load_provider_config", lambda *a, **kw: SimpleNamespace(ws_url="ws://127.0.0.1:8546"))
+
+    class FakeClient:
+        request_count = 0
+        def stats(self):
+            return {}
+
+    monkeypatch.setattr(runner_mod, "JsonRpcHttpClient", lambda *a, **kw: FakeClient())
+
+    class FakeFeed:
+        message_counts = {}
+        async def run_forever(self, max_runtime_seconds=None):
+            pass
+        def is_alive(self):
+            return True
+        def stats(self):
+            return {}
+        def health(self):
+            return {"healthy": True}
+
+    monkeypatch.setattr(runner_mod, "WsFeedRunner", lambda *a, **kw: FakeFeed())
+
+    def _on_started(pipeline, loop):
+        # Simulate lookups, hits, and mismatch flag
+        mock_sig = MagicMock()
+        mock_sig.pool_cheap = POOL_A
+        mock_sig.pool_expensive = POOL_B
+        pipeline._check_pair_persistence(mock_sig)
+        assert pipeline.stats.pair_persistence_lookups == 1
+        assert pipeline.stats.pair_persistence_hits == 1
+
+        # Simulate key mismatch to test N20
+        pipeline.stats.persistence_key_mismatch_suspected = True
+
+    ret = runner_mod.run_session(args, hooks=runner_mod.SessionHooks(on_started=_on_started))
+    assert ret == 0
+    assert summary_path.is_file()
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert "pair_persistence" in summary
+    pers = summary["pair_persistence"]
+
+    # Strict value assertions (killing N18, N19, N20)
+    assert pers["lookups"] == 1, f"Expected lookups==1, got {pers['lookups']}"
+    assert pers["hits"] == 1, f"Expected hits==1, got {pers['hits']}"
+    assert pers["persistence_key_mismatch_suspected"] is True, f"Expected suspected==True, got {pers['persistence_key_mismatch_suspected']}"
+    assert pers["unknown_allowed"] == 0
+    assert pers["unknown_dropped"] == 0
+    assert pers["insufficient_allowed"] == 0
+    assert pers["generated_at_utc"] == "2026-10-04T12:00:00Z"
+    assert pers["source_max_block"] == 12345
+
+
+def test_load_persistence_table_shape_validation(tmp_path: Path):
+    """MINOR-D: load_persistence_table validates entry shape and rejects non-dict, bad numeric, or non-dict root (N30)."""
+    from tools.persistence_table import load_persistence_table
+
+    # 1. Non-dict root (list) -> raises ValueError (kills N30)
+    p_list = tmp_path / "tbl_list.json"
+    p_list.write_text("[1, 2, 3]", encoding="utf-8")
+    with pytest.raises(ValueError, match="expected dict"):
+        load_persistence_table(p_list)
+
+    # 2. Non-dict entry value -> raises ValueError
+    p_bad_val = tmp_path / "tbl_bad_val.json"
+    p_bad_val.write_text(json.dumps({"0x11:0x22": "not a dict"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="expected dict"):
+        load_persistence_table(p_bad_val)
+
+    # 3. Numeric field is string -> raises ValueError
+    p_str_num = tmp_path / "tbl_str_num.json"
+    p_str_num.write_text(json.dumps({"0x11:0x22": {"duration_p50": "10.0"}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="expected finite float/int"):
+        load_persistence_table(p_str_num)
+
+    # 4. Numeric field is bool -> raises ValueError
+    p_bool_num = tmp_path / "tbl_bool_num.json"
+    p_bool_num.write_text(json.dumps({"0x11:0x22": {"duration_p50": True}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="expected finite float/int"):
+        load_persistence_table(p_bool_num)
+
+    # 5. Numeric field is NaN -> raises ValueError
+    p_nan_num = tmp_path / "tbl_nan_num.json"
+    p_nan_num.write_text(json.dumps({"0x11:0x22": {"duration_p50": float("nan")}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="non-finite value"):
+        load_persistence_table(p_nan_num)
+
+    # 6. Numeric field is inf -> raises ValueError
+    p_inf_num = tmp_path / "tbl_inf_num.json"
+    p_inf_num.write_text(json.dumps({"0x11:0x22": {"close_le1_frac": float("inf")}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="non-finite value"):
+        load_persistence_table(p_inf_num)
+
+    # 7. Boolean field is string -> raises ValueError
+    p_bad_bool = tmp_path / "tbl_bad_bool.json"
+    p_bad_bool.write_text(json.dumps({"0x11:0x22": {"insufficient": "yes"}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid boolean value"):
+        load_persistence_table(p_bad_bool)
+
+
+def test_backward_compatibility_old_and_new_meta_format(tmp_path: Path):
+    """MINOR-E: Seamlessly load legacy dict format and new meta format."""
+    from tools.persistence_table import load_persistence_table
+
+    # Old format: flat key -> dict
+    old_file = tmp_path / "old.json"
+    old_file.write_text(json.dumps({
+        PAIR_KEY: {
+            "duration_p50": 10.0,
+            "close_le1_frac": 0.2,
+            "insufficient": False,
+        }
+    }), encoding="utf-8")
+    tbl_old, sha_old = load_persistence_table(old_file)
+    assert PAIR_KEY in tbl_old
+    assert tbl_old.meta == {}
+
+    # New format: {"_meta": ..., "pairs": ...}
+    new_file = tmp_path / "new.json"
+    new_file.write_text(json.dumps({
+        "_meta": {
+            "generated_at_utc": "2026-10-04T12:00:00Z",
+            "source_max_block": 99999,
+        },
+        "pairs": {
+            PAIR_KEY: {
+                "duration_p50": 10.0,
+                "close_le1_frac": 0.2,
+                "insufficient": False,
+            }
+        }
+    }), encoding="utf-8")
+    tbl_new, sha_new = load_persistence_table(new_file)
+    assert PAIR_KEY in tbl_new
+    assert tbl_new.meta["generated_at_utc"] == "2026-10-04T12:00:00Z"
+    assert tbl_new.meta["source_max_block"] == 99999
+
+
+def test_pair_persistence_max_age_hours(tmp_path: Path):
+    """MINOR-E: --pair-persistence-max-age-hours validates table freshness against generated_at_utc."""
+    p = build_parser()
+    f = tmp_path / "old_table.json"
+    f.write_text(json.dumps({
+        "_meta": {
+            "generated_at_utc": "2020-01-01T00:00:00Z",
+        },
+        "pairs": {
+            PAIR_KEY: {"duration_p50": 10.0}
+        }
+    }), encoding="utf-8")
+
+    # Table is years old, max-age 24 hours -> must error
+    args_stale = p.parse_args(["--registry-file", "x", "--liquidity-state-file", "y", "--out", "o",
+                               "--max-runtime-seconds", "1", "--cu-budget", "1",
+                               "--pair-persistence-file", str(f),
+                               "--min-pair-persist-p50-blocks", "5",
+                               "--pair-persistence-max-age-hours", "24.0"])
+    with pytest.raises(SystemExit):
+        validate_persistence_args(p, args_stale)
+
+
+def test_engine_main_calls_persistence_validation(tmp_path: Path, capsys: pytest.CaptureFixture):
+    """Mutant N25 killer: engine.main must call validate_persistence_args."""
+    from tools.live.engine import main
+    r = tmp_path / "r.json"; r.write_text("{}", encoding="utf-8")
+    l = tmp_path / "l.json"; l.write_text("{}", encoding="utf-8")
+    s = tmp_path / "s.json"; s.write_text("{}", encoding="utf-8")
+    tax = tmp_path / "tax.json"; tax.write_text("{}", encoding="utf-8")
+    o = tmp_path / "out.jsonl"
+    base = [
+        "--registry-file", str(r),
+        "--liquidity-state-file", str(l),
+        "--out", str(o),
+        "--secrets-file", str(s),
+        "--tax-cache", str(tax),
+        "--mode", "refuse",
+        "--max-runtime-seconds", "1",
+        "--cu-budget", "1",
+    ]
+
+    # 1. Invalid persistence arg -> validate_persistence_args must exit
+    with pytest.raises(SystemExit):
+        main(base + ["--min-pair-persist-p50-blocks", "-1"])
+    out, err = capsys.readouterr()
+    assert "--min-pair-persist-p50-blocks must be >= 0" in err
+
+    # 2. Threshold configured without pair_persistence_file -> validate_persistence_args must exit
+    with pytest.raises(SystemExit):
+        main(base + ["--min-pair-persist-p50-blocks", "5"])
+    out, err = capsys.readouterr()
+    assert "configured without --pair-persistence-file" in err
+
+    # 3. File provided without active threshold (MINOR-B) -> validate_persistence_args must exit
+    dummy = tmp_path / "t.json"
+    dummy.write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(base + ["--pair-persistence-file", str(dummy)])
+    out, err = capsys.readouterr()
+    assert "provided without active threshold" in err
+
+
 

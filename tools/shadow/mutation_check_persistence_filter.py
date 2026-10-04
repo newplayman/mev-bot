@@ -178,6 +178,132 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         'arb_close_frac = round(stats.arb_close_count / stats.n, 6)',
         "M17 (P22): arbitrage_close_frac denominator uncensored_n -> n",
     ),
+
+    # M18 (N08): unknown_dropped 计数未自增
+    (
+        "M18",
+        "tools/shadow/pipeline.py",
+        "self.stats.pair_persistence_unknown_dropped += 1\n",
+        "pass\n",
+        "M18 (N08): unknown_dropped counter not incremented",
+    ),
+
+    # M19 (N16): 周期 RSS 守卫失效
+    (
+        "M19",
+        "tools/persistence_table.py",
+        "if rss_mb > max_rss_mb:",
+        "if False:",
+        "M19 (N16): periodic RSS guard disabled",
+    ),
+
+    # M20 (N18): run_summary lookups 字段错
+    (
+        "M20",
+        "tools/shadow/runner.py",
+        '"lookups": pipeline.stats.pair_persistence_lookups,',
+        '"lookups": 0,',
+        "M20 (N18): run_summary lookups field wrong",
+    ),
+
+    # M21 (N19): run_summary hits 字段错
+    (
+        "M21",
+        "tools/shadow/runner.py",
+        '"hits": pipeline.stats.pair_persistence_hits,',
+        '"hits": 0,',
+        "M21 (N19): run_summary hits field wrong",
+    ),
+
+    # M22 (N20): run_summary key_mismatch flag 丢失
+    (
+        "M22",
+        "tools/shadow/runner.py",
+        '"persistence_key_mismatch_suspected": pipeline.stats.persistence_key_mismatch_suspected,',
+        '"persistence_key_mismatch_suspected": False,',
+        "M22 (N20): run_summary key_mismatch flag dropped",
+    ),
+
+    # M23 (N21): stats pop of lookups 键丢失
+    (
+        "M23",
+        "tools/shadow/pipeline.py",
+        '            stats_dict.pop("pair_persistence_lookups", None)\n',
+        "            pass\n",
+        "M23 (N21): stats pop of pair_persistence_lookups removed (off-shape leak)",
+    ),
+
+    # M24 (N22): censored_long > 变 >=
+    (
+        "M24",
+        "tools/persistence_table.py",
+        "dur >= censored_long_threshold",
+        "dur > censored_long_threshold",
+        "M24 (N22): censored_long uses > instead of >=",
+    ),
+
+    # M25 (N23): censored_long 忽略 alive flag
+    (
+        "M25",
+        "tools/persistence_table.py",
+        'censored_long_threshold <= 3 and bool(ep.get("alive_end_of_plus3"))',
+        "False",
+        "M25 (N23): censored_long ignores alive flag",
+    ),
+
+    # M26 (N25): engine.main 去掉 validate_persistence_args
+    (
+        "M26",
+        "tools/live/engine.py",
+        "    validate_persistence_args(p, args)\n",
+        "    pass\n",
+        "M26 (N25): engine main skips validate_persistence_args",
+    ),
+
+    # M27 (N30): loader 对非 dict 顶层静默接受
+    (
+        "M27",
+        "tools/persistence_table.py",
+        '    if not isinstance(data, dict):\n        raise ValueError(f"Invalid persistence table format in {path}: expected dict")',
+        "    if not isinstance(data, dict):\n        data = {}",
+        "M27 (N30): loader accepts non-dict root silently",
+    ),
+
+    # M28 (MINOR-B): 有文件无阈值守卫失效
+    (
+        "M28",
+        "tools/shadow/runner.py",
+        "    if f is not None and not is_non_default:",
+        "    if False:",
+        "M28 (MINOR-B): CLI guard (file w/o active threshold) disabled",
+    ),
+
+    # M29 (MINOR-D entry dict): loader entry 非 dict 校验失效
+    (
+        "M29",
+        "tools/persistence_table.py",
+        "    if not isinstance(entry, dict):",
+        "    if False:",
+        "M29 (MINOR-D): loader accepts non-dict entry silently",
+    ),
+
+    # M30 (MINOR-D non-finite): loader 数值非有限校验失效
+    (
+        "M30",
+        "tools/persistence_table.py",
+        "            if not math.isfinite(v):",
+        "            if False:",
+        "M30 (MINOR-D): loader accepts non-finite values silently",
+    ),
+
+    # M31 (MINOR-D type check): loader 数值类型校验失效
+    (
+        "M31",
+        "tools/persistence_table.py",
+        "            if type(v) is bool or not isinstance(v, (int, float)):",
+        "            if False:",
+        "M31 (MINOR-D): loader accepts non-numeric types silently",
+    ),
 ]
 
 

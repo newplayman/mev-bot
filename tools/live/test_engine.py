@@ -2322,3 +2322,20 @@ def test_V2b_the_engine_gates_unguarded_and_sends_guarded_under_v2(ee):
     assert ("0x" + bytes(tx.as_dict()["data"]).hex()).startswith(EXECUTE_ARB_GUARDED_SELECTOR), "the transaction that is signed carries the guards"
     sim = read_jsonl(r.out_dir / "simulate.jsonl")[-1]
     assert sim["calldata_guarded_keccak8"] != sim["calldata_sim_keccak8"] and r.m.head_provider_used >= 1
+
+
+def test_engine_main_persistence_args_validation(ee):
+    """Mutant N25 killer: engine.main MUST call validate_persistence_args and enforce persistence constraints."""
+    # 1. Negative p50 -> must trigger parser.error (SystemExit)
+    with pytest.raises(SystemExit):
+        E.main(ee.argv("refuse") + ["--min-pair-persist-p50-blocks", "-1"])
+
+    # 2. Non-default threshold without pair_persistence_file -> must trigger parser.error (SystemExit)
+    with pytest.raises(SystemExit):
+        E.main(ee.argv("refuse") + ["--min-pair-persist-p50-blocks", "5"])
+
+    # 3. File provided without active threshold (MINOR-B) -> must trigger parser.error (SystemExit)
+    dummy_file = ee.tmp / "empty_table.json"
+    dummy_file.write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        E.main(ee.argv("refuse") + ["--pair-persistence-file", str(dummy_file)])
