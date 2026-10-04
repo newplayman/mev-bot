@@ -260,6 +260,9 @@ class RunnerConfig:
     await_head_mode: str = "poll"
     receipt_poll_interval_s: float = 0.5
     async_post_settlement: str = "off"
+    allow_modeled_hook_dynfee: str = "off"
+    v4_hook_models: str = ""
+    v4_hook_model_registry: Optional[Any] = None
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -1224,6 +1227,13 @@ class LiveRunner:
                     logger.warning("[live_runner] V4 hook %s in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", hook_addr)
                     print(f"[live_runner] WARNING: V4 hook {hook_addr} in shadow allowlist is not in signed limits allowed_v4_hooks; ignoring", file=sys.stderr)
             effective_deny_pools = shadow_policy.deny_pools
+        enabled_hook_models = frozenset()
+        if cfg.v4_hook_models:
+            try:
+                from tools.shadow.v4_hook_models import parse_v4_hook_models
+                enabled_hook_models = parse_v4_hook_models(cfg.v4_hook_models)
+            except ValueError as e:
+                logger.warning("[live_runner] invalid --v4-hook-models: %s", e)
         self.plan_cfg = dataclasses.replace(
             lim.plan,
             algebra_pools=load_algebra_pools(),
@@ -1234,6 +1244,9 @@ class LiveRunner:
             v2_guard_band_max_excess_bps=cfg.v2_guard_band_max_excess_bps,
             allowed_v4_hooks=effective_allowed_v4_hooks,
             deny_pools=effective_deny_pools,
+            allow_modeled_hook_dynfee=(cfg.allow_modeled_hook_dynfee == "on"),
+            v4_hook_models=enabled_hook_models,
+            v4_hook_model_registry=getattr(cfg, "v4_hook_model_registry", None),
             **({"gas_limit_est": int(cfg.gas_limit_est)} if cfg.gas_limit_est else {}),
         )
         self.gov_floor_wei = gov_cfg.min_eoa_balance_wei
@@ -1503,6 +1516,10 @@ class LiveRunner:
     def set_late_log_tracker(self, tracker: Any) -> None:
         """send_raw 前检查只在经 Engine 注入 pre_send_hook 时生效"""
         self.late_log_tracker = tracker
+
+    def set_hook_model_registry(self, registry: Any) -> None:
+        """Injects V4 hook model registry into the live plan configuration."""
+        self.plan_cfg = dataclasses.replace(self.plan_cfg, v4_hook_model_registry=registry)
 
     # ---- the external "first run done" marker ----
     def _marker_path(self, executor: str) -> Path:
@@ -3771,6 +3788,8 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--await-head-mode", choices=["poll", "event"], default="poll", help="await head mode in v2 guard path (poll or event, default poll)")
     p.add_argument("--receipt-poll-interval-s", type=float, default=0.5, help="receipt polling sleep interval in seconds (default 0.5, 0.1 <= v <= 1.0)")
     p.add_argument("--async-post-settlement", choices=["off", "on"], default="off", help="async post-settlement balance refresh and nonce check (default off)")
+    p.add_argument("--allow-modeled-hook-dynfee", choices=["off", "on"], default="off", help="allow V4 pools with dynamic fee (0x800000) if hook is modeled and trusted (default off)")
+    p.add_argument("--v4-hook-models", type=str, default="", help="comma-separated list of modeled V4 hook addresses")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3824,6 +3843,8 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         await_head_mode=getattr(args, "await_head_mode", "poll"),
         receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
         async_post_settlement=getattr(args, "async_post_settlement", "off"),
+        allow_modeled_hook_dynfee=getattr(args, "allow_modeled_hook_dynfee", "off"),
+        v4_hook_models=getattr(args, "v4_hook_models", ""),
     )
 
 

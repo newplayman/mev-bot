@@ -148,6 +148,9 @@ class LivePlanConfig:
     # R20 hook allowlist: hook address -> HookGate(extra_gas, gate). Default empty (fail closed).
     allowed_v4_hooks: Mapping[str, HookGate] = field(default_factory=dict)
     deny_pools: FrozenSet[str] = field(default_factory=frozenset)
+    allow_modeled_hook_dynfee: bool = False
+    v4_hook_models: FrozenSet[str] = field(default_factory=frozenset)
+    v4_hook_model_registry: Optional[Any] = None
 
     def __post_init__(self) -> None:
         if self.gas_limit_est <= 0:
@@ -405,10 +408,22 @@ def build_live_plan(
                         f"replay evidence exists",
                     )
                 if info.fee == 0x800000:
-                    return _reject(
-                        PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE,
-                        f"{label}: V4 pool has hooks {info.hooks} with dynamic fee (0x800000); dynamic fee pools are never allowed",
-                    )
+                    allowed_modeled = False
+                    if cfg.allow_modeled_hook_dynfee:
+                        norm_models = {h.lower() for h in cfg.v4_hook_models}
+                        if hook_lower in norm_models:
+                            is_trusted = False
+                            if cfg.v4_hook_model_registry is not None:
+                                m = cfg.v4_hook_model_registry.get_model(hook_lower)
+                                if m is not None and m.is_trusted(info.pool_id):
+                                    is_trusted = True
+                            if is_trusted:
+                                allowed_modeled = True
+                    if not allowed_modeled:
+                        return _reject(
+                            PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE,
+                            f"{label}: V4 pool has hooks {info.hooks} with dynamic fee (0x800000); dynamic fee pools are never allowed",
+                        )
                 if cfg.deny_pools and (info.pool_id.lower() in cfg.deny_pools or info.pool_id in cfg.deny_pools):
                     return _reject(
                         PLAN_POOL_HOOK_DENIED,

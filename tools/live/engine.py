@@ -233,7 +233,17 @@ class Engine:
             pipeline.on_new_head = _hooked_on_new_head
         if hasattr(pipeline, "late_log_tracker") and pipeline.late_log_tracker is not None:
             pipeline.late_log_tracker = self.late_log_tracker
+        if pipeline is not None:
+            reg = getattr(pipeline, "hook_model_registry", None) or getattr(pipeline, "_hook_model_registry", None)
+            if reg is None and getattr(pipeline, "config", None) is not None:
+                reg = getattr(pipeline.config, "hook_model_registry", None)
+            if reg is not None and getattr(self, "runner", None) is not None:
+                self.runner.set_hook_model_registry(reg)
         self.start_executor()
+
+    def set_hook_model_registry(self, registry: Any) -> None:
+        if getattr(self, "runner", None) is not None:
+            self.runner.set_hook_model_registry(registry)
 
     def start_executor(self) -> None:
         if self._thread is None and not self._stop.is_set():
@@ -466,7 +476,7 @@ def build_engine_parser() -> argparse.ArgumentParser:
     p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
     # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
     # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
-    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version"))
+    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version", "--v4-hook-models"))
     getattr(p, "add_argument")(
         "--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
         help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw",

@@ -80,7 +80,7 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
     build_runtime_watchlist, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
 )
-from tools.shadow.provider import JsonRpcHttpClient, RpcRateLimiter, load_provider_config  # noqa: E402
+from tools.shadow.provider import JsonRpcHttpClient, PriorityClient, PRIORITY_SIDE, RpcRateLimiter, load_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
@@ -528,6 +528,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--v4-hook-allowlist", type=Path, default=None,
                     help="R20: optional path to a V4 hook allowlist TOML file (config/v4_hook_allowlist.toml). "
                          "When set, allowlisted hooked V4 pools are retained and quoted. Default None (off).")
+    p.add_argument("--v4-hook-models", type=str, default="",
+                    help="R20: optional comma-separated list of modeled Class-D V4 hook addresses "
+                         "(e.g. 0x64e9ae10...,0xe5e70264...). "
+                         "When set, pools with modeled hooks are retained, accurately modeled, and quoted. Default empty (off).")
+    p.add_argument("--v4-hook-model-refresh-s", type=float, default=300.0,
+                    help="R20: periodic refresh interval in seconds for V4 hook models (30 <= v <= 3600). Default 300.0.")
     p.add_argument("--tax-cache-file", type=Path, default=None,
                     help="R20: path to the persistent transfer-tax probe cache (see "
                          "tools/rh_tax_probe_cache.py). Defaults to that module's own "
@@ -591,6 +597,9 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
         venues_list = [v.strip() for v in str(v3_venues_raw).split(",") if v.strip()]
         if venues_list and getattr(args, "quote_mode", None) != "local2":
             p.error(f"--v3-onchain-fee-venues requires --quote-mode local2 (got --quote-mode {getattr(args, 'quote_mode', None)})")
+    v4_refresh = getattr(args, "v4_hook_model_refresh_s", None)
+    if v4_refresh is not None and not (30.0 <= float(v4_refresh) <= 3600.0):
+        p.error(f"--v4-hook-model-refresh-s must be between 30 and 3600, got {v4_refresh}")
 
 
 @dataclass
@@ -599,6 +608,48 @@ class SessionHooks:
     on_started: Optional[Callable[[Any, asyncio.AbstractEventLoop], None]] = None
     on_shutdown_begin: Optional[Callable[[], None]] = None
     extra_summary: Optional[Callable[[], Dict[str, Any]]] = None
+
+
+async def _periodic_hook_model_refresh(
+    hook_model_registry: Any,
+    watchlist: Dict[str, Dict[str, Any]],
+    client: Any,
+    refresh_interval_s: float,
+    stop_event: asyncio.Event,
+    pipeline: Optional[Any] = None,
+    now_fn: Optional[Callable[[], int]] = None,
+    sleep_fn: Optional[Callable[[float], Any]] = None,
+) -> None:
+    """R20-HOOK-MODELS: background off-loop periodic refresh for Class-D V4 hook models."""
+    priority_client = PriorityClient(client, PRIORITY_SIDE)
+    loop = asyncio.get_running_loop()
+    while not stop_event.is_set():
+        try:
+            if sleep_fn is not None:
+                await sleep_fn(refresh_interval_s)
+            else:
+                await asyncio.wait_for(stop_event.wait(), timeout=refresh_interval_s)
+                break
+        except asyncio.TimeoutError:
+            pass
+        if stop_event.is_set():
+            break
+        try:
+            now_ns = now_fn() if now_fn is not None else None
+            failures = await loop.run_in_executor(
+                None,
+                lambda: hook_model_registry.refresh(watchlist, priority_client, now_ns=now_ns),
+            )
+            if failures and pipeline is not None:
+                for pid, cnt in failures.items():
+                    pipeline.stats.hook_model_untrusted_reasons["HOOK_REFRESH_FAILED"] = (
+                        pipeline.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_FAILED", 0) + cnt
+                    )
+        except Exception:
+            if pipeline is not None:
+                pipeline.stats.hook_model_untrusted_reasons["HOOK_REFRESH_EXCEPTION"] = (
+                    pipeline.stats.hook_model_untrusted_reasons.get("HOOK_REFRESH_EXCEPTION", 0) + 1
+                )
 
 
 def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) -> int:
@@ -622,12 +673,20 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # startup log line prints, the counts written into run_summary.json's
     # "watchlist" key, and the counts the offline estimator prints can never
     # drift apart from what this runner actually subscribes to.
+    v4_hook_models_raw = getattr(args, "v4_hook_models", "") or ""
+    try:
+        from tools.shadow.v4_hook_models import parse_v4_hook_models, V4HookModelRegistry, bootstrap_hook_models
+        enabled_hook_models = parse_v4_hook_models(v4_hook_models_raw)
+    except ValueError as e:
+        print(f"[!] FATAL: invalid --v4-hook-models: {e}", file=sys.stderr)
+        sys.exit(1)
+    hook_model_registry = V4HookModelRegistry(enabled_hook_models) if enabled_hook_models else None
     hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
     if args.v4_hook_allowlist is not None and not args.exclude_hooked_v4:
         print("[!] WARNING: --v4-hook-allowlist provided without --exclude-hooked-v4; hook allowlist has no pruning effect on watchlist", file=sys.stderr)
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
-        exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy,
+        exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy, hook_models=enabled_hook_models,
     )
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
@@ -791,6 +850,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         skip_hooked_signals=args.skip_hooked_signals, eth_price_exclude_hooked=args.eth_price_exclude_hooked,
         observability_s8=args.s8_observability,  # R20-S8
         hook_policy=hook_policy,
+        v4_hook_models=enabled_hook_models,
+        hook_model_registry=hook_model_registry,
+        v4_hook_model_refresh_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
@@ -985,6 +1047,17 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
+    if hook_model_registry is not None:
+        untrusted_reasons = bootstrap_hook_models(
+            hook_model_registry,
+            watchlist,
+            http_client,
+            refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
+        )
+        for r, cnt in untrusted_reasons.items():
+            pipeline.stats.hook_model_untrusted_reasons[r] = (
+                pipeline.stats.hook_model_untrusted_reasons.get(r, 0) + cnt
+            )
 
     # R20: live-incident follow-up (2026-09-28 Ohio S1) -- the operator
     # stopped this runner with a plain SIGTERM and, because nothing here
@@ -1053,8 +1126,22 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         stop_waiter = asyncio.ensure_future(stop_event.wait())
         # R20-LOOPSTALL: NOT part of the FIRST_COMPLETED wait set -- it only observes.
         probe_task = asyncio.ensure_future(loop_lag_probe.run())
+        hook_refresh_task = None
+        if hook_model_registry is not None:
+            hook_refresh_task = asyncio.ensure_future(
+                _periodic_hook_model_refresh(
+                    hook_model_registry=hook_model_registry,
+                    watchlist=watchlist,
+                    client=http_client,
+                    refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
+                    stop_event=stop_event,
+                    pipeline=pipeline,
+                )
+            )
         await asyncio.wait([*tasks, stop_waiter], return_when=asyncio.FIRST_COMPLETED)
         probe_task.cancel()
+        if hook_refresh_task is not None:
+            hook_refresh_task.cancel()
         if not stop_waiter.done():
             stop_waiter.cancel()
         for t in tasks:
@@ -1076,6 +1163,11 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             await probe_task
         except asyncio.CancelledError:
             pass
+        if hook_refresh_task is not None:
+            try:
+                await hook_refresh_task
+            except asyncio.CancelledError:
+                pass
 
     async def _run_with_shutdown_wiring() -> None:
         loop = asyncio.get_running_loop()
@@ -1172,6 +1264,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                         best_effort_summary["extra_subscription_pushes"] = pipeline.prescreen_stats.liquidity_logs_received
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
+                    if enabled_hook_models:
+                        best_effort_summary["hook_pools_enabled"] = pipeline.stats.hook_pools_enabled
+                        best_effort_summary["hook_model_untrusted_reasons"] = dict(pipeline.stats.hook_model_untrusted_reasons)
                     if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
                         best_effort_summary["feed_recording"] = feed_frame_recorder.stats()
                     if hooks is not None and hooks.extra_summary is not None:
@@ -1223,6 +1318,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                 if not args.exclude_hooked_v4:
                     ha_dict["warning"] = "exclude_hooked_v4_disabled"
                 run_summary["hook_allowlist"] = ha_dict
+            if enabled_hook_models:
+                run_summary["hook_pools_enabled"] = pipeline.stats.hook_pools_enabled
+                run_summary["hook_model_untrusted_reasons"] = dict(pipeline.stats.hook_model_untrusted_reasons)
             # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)
