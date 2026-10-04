@@ -317,6 +317,7 @@ def _v4_hooks_field_status(meta: Dict[str, Any]) -> str:
 def prune_watchlist_exclude_hooked_v4(
     watchlist: Dict[str, Dict[str, Any]],
     policy: HookPolicy = EMPTY,
+    hook_models: FrozenSet[str] = frozenset(),
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
     R20 (--exclude-hooked-v4): drops any V4 pool whose registry 'hooks'
@@ -331,6 +332,8 @@ def prune_watchlist_exclude_hooked_v4(
          (MISSING_ETH_PRICE).
       2. Pools trusted by policy (policy.trusts(meta) is True), which are
          retained and tagged with meta["hook_tier"] = policy.tier_for(meta).
+      3. Pools whose hook address is in hook_models, which are retained
+         and tagged with meta["hook_model"] = hooks.
 
     V4 pools with an "unknown" hooks status (missing/invalid field) are
     KEPT -- conservative for coverage, since a missing field is not evidence
@@ -349,12 +352,16 @@ def prune_watchlist_exclude_hooked_v4(
          "pricing_ref_hooked_kept_count": int}  # nonzero-hooks pricing-ref V4 pools kept
          and when policy is not EMPTY and has hooks:
          "hook_allowlist_kept_count": int  # allowlisted hooked V4 pools kept
+         and when hook_models is not empty:
+         "hook_models_kept_count": int  # modeled hooked V4 pools kept
     """
     pruned: Dict[str, Dict[str, Any]] = {}
     hooked_v4_removed_count = 0
     hooks_unknown_kept_count = 0
     pricing_ref_hooked_kept_count = 0
     hook_allowlist_kept_count = 0
+    hook_models_kept_count = 0
+    norm_models = {str(h).lower() for h in hook_models} if hook_models else set()
     for key, meta in watchlist.items():
         if not meta.get("is_v4"):
             pruned[key] = meta
@@ -368,6 +375,14 @@ def prune_watchlist_exclude_hooked_v4(
             pruned[key] = meta
             continue
         # status == "nonzero"
+        key_obj = meta.get("key") if isinstance(meta.get("key"), dict) else {}
+        hooks_addr = str(meta.get("hooks") or key_obj.get("hooks") or "").strip().lower()
+        if norm_models and hooks_addr in norm_models:
+            pool_entry = dict(meta)
+            pool_entry["hook_model"] = hooks_addr
+            pruned[key] = pool_entry
+            hook_models_kept_count += 1
+            continue
         if policy is not None and policy.trusts(meta):
             pool_entry = dict(meta)
             pool_entry["hook_tier"] = policy.tier_for(meta)
@@ -387,6 +402,8 @@ def prune_watchlist_exclude_hooked_v4(
     }
     if policy is not None and policy is not EMPTY and policy.hooks:
         report["hook_allowlist_kept_count"] = hook_allowlist_kept_count
+    if norm_models:
+        report["hook_models_kept_count"] = hook_models_kept_count
     return pruned, report
 
 
@@ -411,6 +428,7 @@ def build_runtime_watchlist(
     watchlist_mode: str = WATCHLIST_MODE_ARB_PAIRS,
     exclude_hooked_v4: bool = False,
     policy: HookPolicy = EMPTY,
+    hook_models: FrozenSet[str] = frozenset(),
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
     R19-RU: build_watchlist() + (mode-dependent) prune_watchlist_to_arb_pairs(),
@@ -467,7 +485,7 @@ def build_runtime_watchlist(
 
     report["exclude_hooked_v4"] = exclude_hooked_v4
     if exclude_hooked_v4:
-        watchlist, hooked_report = prune_watchlist_exclude_hooked_v4(watchlist, policy=policy)
+        watchlist, hooked_report = prune_watchlist_exclude_hooked_v4(watchlist, policy=policy, hook_models=hook_models)
         if watchlist_mode == WATCHLIST_MODE_ARB_PAIRS:
             watchlist, reprune_report = prune_watchlist_to_arb_pairs(watchlist)
             report["hooked_v4_reprune"] = reprune_report
@@ -478,6 +496,8 @@ def build_runtime_watchlist(
         report["pricing_ref_hooked_kept_count"] = hooked_report["pricing_ref_hooked_kept_count"]
         if "hook_allowlist_kept_count" in hooked_report:
             report["hook_allowlist_kept_count"] = hooked_report["hook_allowlist_kept_count"]
+        if "hook_models_kept_count" in hooked_report:
+            report["hook_models_kept_count"] = hooked_report["hook_models_kept_count"]
     else:
         report["hooked_v4_reprune"] = None
         report["hooked_v4_removed_count"] = 0

@@ -385,6 +385,26 @@ def _quote_one_leg(
     token0 = norm_token(pool_meta.get("token0", ""))
     zero_for_one = (token_in == token0)
     if is_v4:
+        hook_model = pool_meta.get("hook_model_instance")
+        if hook_model is not None:
+            pid = pool_meta.get("pool") or pool_meta.get("id") or pool_meta.get("pool_id")
+            if not hook_model.is_trusted(pid):
+                return LocalLegResult(ok=False, reason="HOOK_MODEL_UNTRUSTED")
+            tick_spacing = int(pool_meta.get("tickSpacing", 1) or 1)
+            res = hook_model.quote_leg(
+                pool_id=pid,
+                pool_meta=pool_meta,
+                pool_state=state,
+                window=window,
+                zero_for_one=zero_for_one,
+                amount_in=amount_in,
+                tick_spacing=tick_spacing,
+            )
+            if info is not None:
+                info["fee_pips"] = int(hook_model.effective_fee_bps(pid, zero_for_one, state) * 100)
+                if res.ok:
+                    info["ticks_crossed"] = getattr(res, "ticks_crossed", 0)
+            return res
         # R20-LQFIX: the actual swapFee (Swap-log fee > slot0 protocol+lp fee > registry LP fee).
         fee_opt, _fee_src = v4_effective_fee_pips(pool_meta, state, window, zero_for_one)
         if fee_opt is None:
@@ -726,6 +746,12 @@ def _leg_fee_fraction(meta: Dict[str, Any], state: Any, win: Optional[LocalTickW
                       v2_fee_table: Optional[Dict[str, Any]]) -> Optional[float]:
     if meta.get("is_v4"):
         zfo = norm_token(tok_in) == norm_token(meta.get("token0", ""))
+        hook_model = meta.get("hook_model_instance")
+        if hook_model is not None:
+            pid = meta.get("pool") or meta.get("id") or meta.get("pool_id")
+            if not hook_model.is_trusted(pid):
+                return None
+            return hook_model.effective_fee_bps(pid, zfo, state) / 10000.0
         fee, _src = v4_effective_fee_pips(meta, state, win, zfo)
         return None if fee is None else fee / PIPS_DENOMINATOR
     if meta.get("is_v3"):

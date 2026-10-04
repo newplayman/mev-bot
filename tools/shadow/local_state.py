@@ -1286,7 +1286,7 @@ class LocalStateStore:
 # ---------------------------------------------------------------------------
 
 def v4_hooks_nonzero(pool_meta: Dict[str, Any]) -> bool:
-    if pool_meta.get("hook_tier"):
+    if pool_meta.get("hook_tier") or pool_meta.get("hook_model"):
         return False
     hooks = str(pool_meta.get("hooks", ZERO_ADDRESS) or ZERO_ADDRESS).lower()
     return hooks not in (ZERO_ADDRESS, "0x0", "", "0")

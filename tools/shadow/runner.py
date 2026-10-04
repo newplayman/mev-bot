@@ -528,6 +528,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--v4-hook-allowlist", type=Path, default=None,
                     help="R20: optional path to a V4 hook allowlist TOML file (config/v4_hook_allowlist.toml). "
                          "When set, allowlisted hooked V4 pools are retained and quoted. Default None (off).")
+    p.add_argument("--v4-hook-models", type=str, default="",
+                    help="R20: optional comma-separated list of modeled Class-D V4 hook addresses "
+                         "(e.g. 0x64e9ae10...,0xe5e70264...). "
+                         "When set, pools with modeled hooks are retained, accurately modeled, and quoted. Default empty (off).")
     p.add_argument("--tax-cache-file", type=Path, default=None,
                     help="R20: path to the persistent transfer-tax probe cache (see "
                          "tools/rh_tax_probe_cache.py). Defaults to that module's own "
@@ -622,12 +626,20 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     # startup log line prints, the counts written into run_summary.json's
     # "watchlist" key, and the counts the offline estimator prints can never
     # drift apart from what this runner actually subscribes to.
+    v4_hook_models_raw = getattr(args, "v4_hook_models", "") or ""
+    try:
+        from tools.shadow.v4_hook_models import parse_v4_hook_models, V4HookModelRegistry, bootstrap_hook_models
+        enabled_hook_models = parse_v4_hook_models(v4_hook_models_raw)
+    except ValueError as e:
+        print(f"[!] FATAL: invalid --v4-hook-models: {e}", file=sys.stderr)
+        sys.exit(1)
+    hook_model_registry = V4HookModelRegistry(enabled_hook_models) if enabled_hook_models else None
     hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
     if args.v4_hook_allowlist is not None and not args.exclude_hooked_v4:
         print("[!] WARNING: --v4-hook-allowlist provided without --exclude-hooked-v4; hook allowlist has no pruning effect on watchlist", file=sys.stderr)
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
-        exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy,
+        exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy, hook_models=enabled_hook_models,
     )
     addrs, _needs_v4 = watchlist_addresses_for_subscription(watchlist)
     v4_pool_ids = watchlist_v4_pool_ids(watchlist)
@@ -791,6 +803,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         skip_hooked_signals=args.skip_hooked_signals, eth_price_exclude_hooked=args.eth_price_exclude_hooked,
         observability_s8=args.s8_observability,  # R20-S8
         hook_policy=hook_policy,
+        v4_hook_models=enabled_hook_models,
+        hook_model_registry=hook_model_registry,
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
@@ -985,6 +999,12 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     print(f"[*] block_clock={args.block_clock} block_clock_fallback_newheads={args.block_clock_fallback_newheads} "
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
+    if hook_model_registry is not None:
+        untrusted_reasons = bootstrap_hook_models(hook_model_registry, watchlist, http_client)
+        for r, cnt in untrusted_reasons.items():
+            pipeline.stats.hook_model_untrusted_reasons[r] = (
+                pipeline.stats.hook_model_untrusted_reasons.get(r, 0) + cnt
+            )
 
     # R20: live-incident follow-up (2026-09-28 Ohio S1) -- the operator
     # stopped this runner with a plain SIGTERM and, because nothing here
@@ -1172,6 +1192,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                         best_effort_summary["extra_subscription_pushes"] = pipeline.prescreen_stats.liquidity_logs_received
                     best_effort_summary["shutdown_reason"] = shutdown_state["reason"]
                     best_effort_summary["shutdown_timeout_exceeded"] = True
+                    if enabled_hook_models:
+                        best_effort_summary["hook_pools_enabled"] = pipeline.stats.hook_pools_enabled
+                        best_effort_summary["hook_model_untrusted_reasons"] = dict(pipeline.stats.hook_model_untrusted_reasons)
                     if feed_frame_recorder is not None and "feed_recording" not in best_effort_summary:
                         best_effort_summary["feed_recording"] = feed_frame_recorder.stats()
                     if hooks is not None and hooks.extra_summary is not None:
@@ -1223,6 +1246,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                 if not args.exclude_hooked_v4:
                     ha_dict["warning"] = "exclude_hooked_v4_disabled"
                 run_summary["hook_allowlist"] = ha_dict
+            if enabled_hook_models:
+                run_summary["hook_pools_enabled"] = pipeline.stats.hook_pools_enabled
+                run_summary["hook_model_untrusted_reasons"] = dict(pipeline.stats.hook_model_untrusted_reasons)
             # R20-S3FIX: WS subscribe-ack / per-sub-id push / unknown-sub_id-drop
             # diagnostics (see WsFeedRunner.diagnostics).
             run_summary["ws_feed"] = _ws_feed_diagnostics(feed)

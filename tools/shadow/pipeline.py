@@ -376,7 +376,7 @@ def _hooks_field_is_hook_risk(meta: Dict[str, Any]) -> bool:
     UNKNOWN_HOOKS there, not HOOK_RISK, so it must not count as 'v4h' here
     either.
     """
-    if meta.get("hook_tier"):
+    if meta.get("hook_tier") or meta.get("hook_model"):
         return False
     return _hooks_field_nonzero(meta)
 
@@ -853,6 +853,9 @@ class PipelineConfig:
     v3_onchain_fee_venues: frozenset[str] = field(default_factory=frozenset)
     v3_onchain_fee_refresh_s: float = 300.0
     v3_onchain_fee_max_age_s: float = 600.0
+    # R20-HOOK-MODELS: modeled Class-D hooks and registry
+    v4_hook_models: frozenset[str] = field(default_factory=frozenset)
+    hook_model_registry: Optional[Any] = None
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -1052,6 +1055,9 @@ class PipelineStats:
     logs_skipped_undecodable: int = 0
     v3_fee_events_applied: int = 0
     signals_skipped_onchain_fee_untrusted: int = 0
+    signals_skipped_hook_model_untrusted: int = 0
+    hook_pools_enabled: int = 0
+    hook_model_untrusted_reasons: Dict[str, int] = field(default_factory=dict)
     signals_detected: int = 0
     quotes_attempted: int = 0
     quotes_skipped_cu_budget: int = 0
@@ -1753,6 +1759,27 @@ class SignalPipeline:
         self._hook_allowlist_enabled = bool(
             config.hook_policy and config.hook_policy is not EMPTY and config.hook_policy.hooks
         )
+        # R20-HOOK-MODELS
+        from tools.shadow.v4_hook_models import V4HookModelRegistry
+        self._hook_models_enabled = bool(config.v4_hook_models or config.hook_model_registry)
+        if config.hook_model_registry is not None:
+            self._hook_model_registry = config.hook_model_registry
+        elif config.v4_hook_models:
+            self._hook_model_registry = V4HookModelRegistry(config.v4_hook_models)
+        else:
+            self._hook_model_registry = None
+
+        if self._hook_model_registry is not None:
+            pools_enabled = 0
+            for p_key, meta in self.watchlist.items():
+                if meta.get("is_v4"):
+                    key_obj = meta.get("key") if isinstance(meta.get("key"), dict) else {}
+                    hooks = str(meta.get("hooks") or key_obj.get("hooks") or meta.get("hook_model") or "").strip().lower()
+                    if hooks and self._hook_model_registry.is_hook_enabled(hooks):
+                        meta["hook_model"] = hooks
+                        meta["hook_model_instance"] = self._hook_model_registry.get_model(hooks)
+                        pools_enabled += 1
+            self.stats.hook_pools_enabled = pools_enabled
         self._prescreen_rng = random.Random(config.prescreen_seed)
         self.local_state_store: Optional[LocalStateStore] = (
             LocalStateStore(
@@ -2372,6 +2399,10 @@ class SignalPipeline:
         if not self.config.v3_onchain_fee_venues:
             stats_dict.pop("signals_skipped_onchain_fee_untrusted", None)
             stats_dict.pop("v3_fee_events_applied", None)
+        if not self._hook_models_enabled:
+            stats_dict.pop("hook_pools_enabled", None)
+            stats_dict.pop("hook_model_untrusted_reasons", None)
+            stats_dict.pop("signals_skipped_hook_model_untrusted", None)
         if self.on_order is None:
             stats_dict.pop("on_order_errors", None)
         stats_dict.pop("market_refs_nonpositive_gas_price", None)
@@ -2448,6 +2479,9 @@ class SignalPipeline:
             if "local2" in summary:
                 summary["local2"]["v3_fee_registry_mismatch"] = mismatch_count
                 summary["local2"]["v3_fee_events_applied"] = events_applied
+        if self._hook_models_enabled:
+            summary["hook_pools_enabled"] = self.stats.hook_pools_enabled
+            summary["hook_model_untrusted_reasons"] = dict(self.stats.hook_model_untrusted_reasons)
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
                 continue
@@ -3428,6 +3462,23 @@ class SignalPipeline:
             )
 
         self.stats.logs_applied += 1
+        # R20-HOOK-MODELS: F updates dynamically on Swap event's fee field
+        if self._hook_models_enabled and self._hook_model_registry:
+            meta = self.watchlist.get(updated.pool)
+            if meta and meta.get("hook_model_instance"):
+                model = meta["hook_model_instance"]
+                from tools.shadow.v4_hook_models import Hook64e9Model
+                if isinstance(model, Hook64e9Model):
+                    fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz
+                    if fee is not None:
+                        model.update_fee(updated.pool, fee)
+                    else:
+                        data = log.get("data")
+                        if isinstance(data, str) and len(data) >= 2 + 64 * 6:
+                            raw_data = data[2:]
+                            fee_val = int(raw_data[320:384], 16)
+                            if 0 <= fee_val < 1_000_000:
+                                model.update_fee(updated.pool, fee_val)
         if self._audit_mode or self._on_mode or self._local2_mode:
             self._note_swap_position(updated.pool, updated.block_number, updated.log_index)  # R20-LQ2
         if self.stats.first_block is None or updated.block_number < self.stats.first_block:
@@ -3980,6 +4031,25 @@ class SignalPipeline:
                         fee_a_bps = win.onchain_fee_pips / 100.0
                     else:
                         fee_b_bps = win.onchain_fee_pips / 100.0
+
+        # R20-HOOK-MODELS: effective cost override for modeled V4 hook pools
+        if self._hook_models_enabled and self._hook_model_registry:
+            for state, meta, is_a in ((state_a, meta_a, True), (state_b, meta_b, False)):
+                hook_model = meta.get("hook_model_instance")
+                if hook_model is not None:
+                    pid = meta.get("pool") or meta.get("id") or meta.get("pool_id")
+                    if not hook_model.is_trusted(pid):
+                        reason = hook_model.get_untrusted_reason(pid) or "HOOK_MODEL_UNTRUSTED"
+                        self.stats.signals_skipped_hook_model_untrusted += 1
+                        self.stats.hook_model_untrusted_reasons[reason] = (
+                            self.stats.hook_model_untrusted_reasons.get(reason, 0) + 1
+                        )
+                        return None
+                    eff_fee = hook_model.effective_fee_bps(pid, zero_for_one=True, pool_state=state)
+                    if is_a:
+                        fee_a_bps = eff_fee
+                    else:
+                        fee_b_bps = eff_fee
 
         kwargs: Dict[str, Any] = dict(
             state_a=state_a, state_b=state_b,
