@@ -83,6 +83,7 @@ class SubmitAdapter:
         send_uncertain_receipt_check_s: float = 0.0,
         dedupe_reserve_fsync: str = "off",
         receipt_poll_interval_s: float = 0.5,
+        spend_cap_settle_actual: str = "off",
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -105,6 +106,7 @@ class SubmitAdapter:
                 send_uncertain_receipt_check_s=send_uncertain_receipt_check_s,
                 dedupe_reserve_fsync=dedupe_reserve_fsync,
                 receipt_poll_interval_s=receipt_poll_interval_s,
+                spend_cap_settle_actual=spend_cap_settle_actual,
             )
             self._sub = ls.LiveSubmitter(
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,

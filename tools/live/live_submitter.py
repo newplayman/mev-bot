@@ -365,6 +365,7 @@ class SubmitterConfig:
     send_uncertain_receipt_check_s: float = 0.0
     dedupe_reserve_fsync: str = "off"
     receipt_poll_interval_s: float = 0.5
+    spend_cap_settle_actual: str = "off"
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -372,6 +373,8 @@ class SubmitterConfig:
         m = self.max_spend_wei
         if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
+        if self.spend_cap_settle_actual not in ("off", "on"):
+            raise SendRefused("spend_cap_settle_actual must be 'off' or 'on'")
         if self.send_keepalive not in ("off", "on"):
             raise SendRefused("send_keepalive must be 'off' or 'on'")
         for name, val in [
@@ -437,6 +440,7 @@ def add_cli_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0)
     p.add_argument("--dedupe-reserve-fsync", choices=["off", "on"], default="off")
     p.add_argument("--receipt-poll-interval-s", type=float, default=0.5)
+    p.add_argument("--spend-cap-settle-actual", choices=["off", "on"], default="off")
 
 
 def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> SubmitterConfig:
@@ -451,6 +455,7 @@ def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> S
         send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
         dedupe_reserve_fsync=getattr(args, "dedupe_reserve_fsync", "off"),
         receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
+        spend_cap_settle_actual=getattr(args, "spend_cap_settle_actual", "off"),
         **kwargs,
     )
 
@@ -1419,6 +1424,18 @@ class LiveSubmitter:
                     raise SubmitterHalted("malformed receipt") from None
                 parsed["actual_cost_wei"] = parsed["gas_used"] * parsed["effective_gas_price"]
                 parsed["raw"] = rc  # R20-LIVE-RUN: the full receipt (logs) so the ledger can price ArbExecuted
+                if self.cfg.spend_cap_settle_actual == "on":
+                    worst = int(self.in_flight.get("worst_wei", 0))
+                    actual_fee = int(parsed["actual_cost_wei"])
+                    diff = worst - actual_fee
+                    self.spent_upper -= diff
+                    assert self.spent_upper >= 0, f"spent_upper must not be negative: {self.spent_upper}"
+                    parsed["spend_settled"] = {
+                        "order_id": self.in_flight.get("order_id"),
+                        "worst": worst,
+                        "actual": actual_fee,
+                        "spent_upper_after": self.spent_upper,
+                    }
                 self.in_flight = None
                 self._write_state()
                 return parsed
