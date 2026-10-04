@@ -82,6 +82,7 @@ module.
 """
 from __future__ import annotations
 
+import logging
 import sys
 import time
 from dataclasses import dataclass, field
@@ -89,6 +90,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from Crypto.Hash import keccak
+
+logger = logging.getLogger(__name__)
+_WARNED_BASE_FEE_UNAVAILABLE = False
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -461,6 +465,7 @@ class LocalStateStore:
         self._slipstream_module_verified_at: Dict[str, float] = {}
         self.slipstream_params_mismatch_count = 0
         self.slipstream_params_read_failures = 0
+        self.slipstream_base_fee_read_failures = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -881,10 +886,9 @@ class LocalStateStore:
             slip_def_cap = def_p.get("cap", 10000)
             slip_def_scale = def_p.get("scale", 10_000_000)
             slip_mod = DEFAULT_MODULE_FOR_FACTORY.get(fac_lower)
-            if slip_mod is None:
-                slip_mod_idx = len(calls1)
-                calls1.append((slipstream_factory, bytes.fromhex(SEL_SWAP_FEE_MODULE[2:])))
-            else:
+            slip_mod_idx = len(calls1)
+            calls1.append((slipstream_factory, bytes.fromhex(SEL_SWAP_FEE_MODULE[2:])))
+            if slip_mod is not None:
                 slip_cfg_idx = len(calls1)
                 p_pad = pool_addr[2:].rjust(64, "0")
                 calls1.append((slip_mod, bytes.fromhex(SEL_DYNAMIC_FEE_CONFIG[2:] + p_pad)))
@@ -915,8 +919,20 @@ class LocalStateStore:
             if slip_mod_idx is not None and slip_mod_idx < len(res1):
                 m_ok, m_rd = res1[slip_mod_idx]
                 m_raw = _sub_hex(m_ok, m_rd)
+                onchain_mod: Optional[str] = None
                 if m_raw and len(m_raw) >= 66:
-                    slip_mod = "0x" + m_raw[-40:].lower()
+                    onchain_mod = "0x" + m_raw[-40:].lower()
+                expected_mod = DEFAULT_MODULE_FOR_FACTORY.get(fac_lower)
+                if expected_mod is not None:
+                    if not m_ok or onchain_mod is None or onchain_mod != expected_mod.lower():
+                        self.slipstream_params_mismatch_count += 1
+                        logger.warning(
+                            "Slipstream swapFeeModule mismatch for factory %s: onchain=%s expected=%s",
+                            slipstream_factory, onchain_mod, expected_mod,
+                        )
+                        return fail("SLIPSTREAM_PARAMS_MISMATCH: MODULE_MISMATCH", 1 if tick_spacing is None else tick_spacing)
+                elif onchain_mod:
+                    slip_mod = onchain_mod
             if slip_cfg_idx is not None and slip_cfg_idx < len(res1):
                 c_ok, c_rd = res1[slip_cfg_idx]
                 c_raw = _sub_hex(c_ok, c_rd)
@@ -1031,6 +1047,16 @@ class LocalStateStore:
             self.bootstrap_calls += 1
             if ts_raw and len(ts_raw) >= 2 + 64:
                 slip_tsfee = int(ts_raw[:66], 16)
+            if slip_tsfee <= 0:
+                self.slipstream_base_fee_read_failures += 1
+                global _WARNED_BASE_FEE_UNAVAILABLE
+                if not _WARNED_BASE_FEE_UNAVAILABLE:
+                    _WARNED_BASE_FEE_UNAVAILABLE = True
+                    logger.warning(
+                        "Slipstream tickSpacingToFee unavailable or returned zero for factory %s pool %s: fee=%s",
+                        slipstream_factory, pool_addr, slip_tsfee,
+                    )
+                return fail("SLIPSTREAM_BASE_FEE_UNAVAILABLE", tick_spacing)
 
         tick_index = tick // tick_spacing if tick_spacing else tick
         ticks, min_t, max_t, phantom_count, scan_err = self._scan_v3_bitmap_batch(
