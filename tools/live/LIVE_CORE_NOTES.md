@@ -18,9 +18,22 @@ Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending 
 - Spend cap settlement (`--spend-cap-settle-actual`): On Robinhood / Arbitrum Orbit (CHAIN_ID=4663),
   total execution cost is `gasUsed x effectiveGasPrice`. If migrating to OP-stack chains where L1 data fee
   is billed separately (`l1Fee`), actual fee calculation must be revisited to avoid under-counting spend.
-  Settlement bounds enforce `gasUsed > 0`, `effectiveGasPrice > 0`, and `actual <= worst`; if actual exceeds worst,
-  worst cost is kept without clamp and submitter halts. Calculating `new_spent = spent_upper - diff` validates
-  `new_spent >= 0` before mutating in-memory or persisted state (m2, independent of assertions).
+  When enabled (`--spend-cap-settle-actual on`), settlement bounds enforce `gasUsed > 0`, `effectiveGasPrice > 0`,
+  and `actual <= worst` (in default `off` mode, gasUsed=0 or effectiveGasPrice=0 receipts parse cleanly without halt,
+  matching baseline e430a2c). Calculating `new_spent = spent_upper - diff` validates `new_spent >= 0` before mutating
+  in-memory or persisted state (m2, independent of assertions).
+  **Manual halt handling runbook (I1/I2)**:
+  1. `actual > worst` (`malformed_receipt`): Chain actual fee exceeds signed worst-case (`gas_limit * max_fee_per_gas`).
+     Submitter halts and keeps worst-case without clamping (so `spent_upper` temporarily under-counts actual spend).
+     *Action*: Human must inspect on-chain tx, verify real fee, and **manually credit the overage when clearing state**
+     (`spent_upper_wei += (actual - worst)` in `submitter_state.json`), clear `in_flight`, set `halted` to `null`.
+  2. Malformed numeric receipt (`malformed_receipt`): Receipt returns `gasUsed <= 0` or `effectiveGasPrice <= 0` in `on` mode,
+     or missing/invalid fields/hash mismatch. Submitter halts and keeps worst-case and `in_flight`.
+     *Action*: Verify RPC node responses against backup/archive node. If valid on chain, reconcile fee and clear `in_flight`/`halted`.
+  3. Negative settlement refund (`spend_settle_negative`): Calculated `new_spent = spent_upper - diff < 0`.
+     Indicates `spent_upper_wei` was externally tampered or reset while an order was in flight.
+     *Action*: Do NOT blindly clear halt. Audit state file modifications, re-sum actual cumulative spend from session receipts,
+     write true total into `spent_upper_wei`, reconcile `in_flight` order, and clear `halted`.
 - Governor is authoritative for what it has booked. A ledger entry whose reservation vanished from
   `Governor.pending_orders` (TTL expiry, or a crash between `record_outcome` and the ledger commit) is closed as
   `governor_settled`; a receipt arriving afterwards is a `late_receipt` and is never booked a second time

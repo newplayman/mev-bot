@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R20-SPEND-SETTLE: Mutation check for submitter session spend cap settlement.
 
-Validates that each bug / regression (SS01~SS17) is detected and killed by tests in tools/live/test_spend_settle.py:
+Validates that each bug / regression (SS01~SS17, N01~N14) is detected and killed by tests in tools/live/test_spend_settle.py:
 - SS01 (R03): 回调用 worst 而非 actual (settles using worst instead of actual)
 - SS02 (R01): 回执未知也回调 (settles even when receipt is unknown / timed out)
 - SS03 (R02): 回调两次 (settles twice / double discount)
@@ -19,6 +19,7 @@ Validates that each bug / regression (SS01~SS17) is detected and killed by tests
 - SS15 (R14): on 模式 cap 检查忽略新单 worst (on ignores new order's worst in cap check)
 - SS16 (R16): actual > worst 时夹紧为 0 释放而非 halt (actual clamped to <= worst)
 - SS17 (W13): 允许非正 gas 指标回执 (skip gasUsed / effectiveGasPrice > 0 check)
+- N01~N14: 复审第2轮新增变异 (overage tolerance, negative bounds, memory-only halt, missing worst_wei, etc.)
 
 Usage:
     python3 -m tools.live.mutation_check_spend_settle [--only SS01,SS02] [--jobs 3]
@@ -72,15 +73,15 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "SS05",
         SUB,
-        "                if self.cfg.spend_cap_settle_actual == \"on\":\n                    worst = int(self.in_flight.get(\"worst_wei\", 0))",
-        "                if True:\n                    worst = int(self.in_flight.get(\"worst_wei\", 0))",
+        "                if self.cfg.spend_cap_settle_actual == \"on\":\n",
+        "                if True:\n",
         "off 也回调 (settles even when spend_cap_settle_actual is off)",
     ),
     (
         "SS06",
         SUB,
-        "                        \"gas_used\": gas_u,",
-        "                        \"gas_used\": 700000,",
+        "                        \"gas_used\": _hex_int(rc.get(\"gasUsed\")),\n",
+        "                        \"gas_used\": 700000,\n",
         "actual 用 gasLimit 而非 gasUsed (actual cost uses gasLimit instead of gasUsed)",
     ),
     (
@@ -93,8 +94,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "SS08",
         SUB,
-        "                if self.cfg.spend_cap_settle_actual == \"on\":\n                    worst = int(self.in_flight.get(\"worst_wei\", 0))",
-        "                if self.cfg.spend_cap_settle_actual == \"on\" and parsed[\"status\"] == 1:\n                    worst = int(self.in_flight.get(\"worst_wei\", 0))",
+        "                if self.cfg.spend_cap_settle_actual == \"on\":\n",
+        "                if self.cfg.spend_cap_settle_actual == \"on\" and parsed[\"status\"] == 1:\n",
         "revert 不回调 (does not settle reverted transactions)",
     ),
     (
@@ -156,9 +157,107 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "SS17_W13",
         SUB,
-        "                    if gas_u <= 0 or eff_p <= 0:\n                        raise RpcError(\"receipt gas metrics non-positive\", kind=\"malformed\")",
+        "                    gas_u = parsed[\"gas_used\"]\n                    eff_p = parsed[\"effective_gas_price\"]\n                    if gas_u <= 0 or eff_p <= 0:\n                        self._halt(\"malformed_receipt\")\n                        raise SubmitterHalted(\"malformed receipt: non-positive gas metrics\")",
         "                    pass",
         "W13: 允许非正 gas 指标回执 (skip gasUsed / effectiveGasPrice > 0 check)",
+    ),
+    (
+        "N01",
+        SUB,
+        "                    if diff < 0:\n",
+        "                    if diff < -(10**12):\n",
+        "N01: over-worst 容忍 1e12 (tolerate small overage: diff < -1e12)",
+    ),
+    (
+        "N02",
+        SUB,
+        "if new_spent < 0:",
+        "if new_spent < -1:",
+        "N02: negative guard 容忍 -1 (new_spent < -1)",
+    ),
+    (
+        "N03",
+        SUB,
+        "                        self._halt(\"malformed_receipt\")\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "N03: over-worst 分支 raise 但不 _halt",
+    ),
+    (
+        "N04",
+        SUB,
+        "                        self._halt(\"malformed_receipt\")\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "                        self._halt(\"malformed_receipt\")\n                        self.in_flight = None\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "N04: over-worst 分支先清 in_flight",
+    ),
+    (
+        "N05",
+        SUB,
+        "                    new_spent = self.spent_upper - diff\n",
+        "                    new_spent = self.spent_upper - diff\n                    self.spent_upper -= diff\n",
+        "N05: 先 mutate 再检查 (spent_upper -= diff before negative guard)",
+    ),
+    (
+        "N06",
+        SUB,
+        "if gas_u <= 0 or eff_p <= 0:",
+        "if gas_u <= 0 and eff_p <= 0:",
+        "N06: gas guard 使用 and 代替 or",
+    ),
+    (
+        "N07",
+        SUB,
+        "                        self._halt(\"malformed_receipt\")\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "                        self.halted = self.halted or \"malformed_receipt\"\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "N07: over-worst 分支仅内存 halt (不落盘)",
+    ),
+    (
+        "N08",
+        RUN,
+        "                    self._event(\"startup_recovered_submitter_in_flight\", order_id=oid, tx_hash=txh)\n                if self.cfg.spend_cap_settle_actual == \"on\":\n                    settle_info = parsed.get(\"spend_settled\")",
+        "                    self._event(\"startup_recovered_submitter_in_flight\", order_id=oid, tx_hash=txh)\n                if False:\n                    settle_info = parsed.get(\"spend_settled\")",
+        "N08: 启动恢复 spend_settled journal 关闭",
+    ),
+    (
+        "N09",
+        SUB,
+        "seen_hash.lower() != tx_hash",
+        "False",
+        "N09: 回执 tx hash 校验去掉",
+    ),
+    (
+        "N10",
+        SUB,
+        "                    if diff < 0:\n",
+        "                    if diff <= 0:\n",
+        "N10: 边界 actual == worst 也 halt (diff <= 0)",
+    ),
+    (
+        "N11",
+        SUB,
+        "if new_spent < 0:",
+        "if new_spent <= 0:",
+        "N11: 边界 new_spent == 0 也 halt (new_spent <= 0)",
+    ),
+    (
+        "N12",
+        SUB,
+        "                        self._halt(\"malformed_receipt\")\n                        raise SubmitterHalted(\"malformed receipt: actual cost exceeds worst\")",
+        "                        self._halt(\"malformed_receipt\")\n                        diff = 0",
+        "N12: over-worst 分支夹紧为 0 后继续结算 (不 raise)",
+    ),
+    (
+        "N13",
+        SUB,
+        "worst = int(self.in_flight.get(\"worst_wei\", 0))",
+        "worst = int(self.in_flight.get(\"worst_wei\", parsed[\"actual_cost_wei\"]))",
+        "N13: in_flight 缺 worst_wei 时默认 actual (default 0 -> actual)",
+    ),
+    (
+        "N14",
+        SUB,
+        "if gas_u <= 0 or eff_p <= 0:",
+        "if eff_p <= 0:",
+        "N14: gas guard 去掉 gasUsed 项 (eff price only)",
     ),
 ]
 

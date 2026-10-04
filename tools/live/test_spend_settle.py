@@ -422,6 +422,137 @@ def test_crash_recovery_matrix_first_replace_point(tmp_path, monkeypatch, sim_ti
     sub3.close()
 
 
+def test_crash_recovery_matrix_open_point(tmp_path, monkeypatch, sim_time):
+    """Crash at the os.open point (opening state.json.tmp):
+    Restarted state has spent_upper >= actual (fail-closed, equals worst),
+    reconciliation replay settles exactly once (spent_upper == actual),
+    and a subsequent restart keeps spent_upper == actual.
+    """
+    actual = ACTUAL_FEE
+    p = tmp_path / "crash_open"
+    p.mkdir(parents=True, exist_ok=True)
+    r = Rig(p, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="c_open")
+    rc = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    r.read.receipts[res.tx_hash] = rc
+    orig_open = os.open
+
+    def crashing_open(path, *a, **k):
+        if str(path).endswith("state.json.tmp"):
+            raise OSError("simulated crash at open")
+        return orig_open(path, *a, **k)
+
+    monkeypatch.setattr(os, "open", crashing_open)
+    with pytest.raises(OSError, match="simulated crash at open"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    monkeypatch.setattr(os, "open", orig_open)
+    r.sub.close()
+
+    from tools.live.test_live_submitter import FakeRead
+    sub2 = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: rc}))
+    assert sub2.spent_upper >= actual
+    assert sub2.halted == "in_flight_unresolved_at_start"
+    assert sub2.poll_receipt(timeout_seconds=1.0) is not None
+    assert sub2.spent_upper == actual
+    assert sub2.release_start_halt() is True
+    sub2.close()
+
+    sub3 = r.another()
+    assert sub3.spent_upper == actual
+    sub3.close()
+
+
+def test_crash_recovery_matrix_fchmod_point(tmp_path, monkeypatch, sim_time):
+    """Crash at the os.fchmod point on the newly opened tmp state file:
+    Restarted state has spent_upper >= actual, replay settles exactly once.
+    """
+    actual = ACTUAL_FEE
+    p = tmp_path / "crash_fchmod"
+    p.mkdir(parents=True, exist_ok=True)
+    r = Rig(p, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="c_fchmod")
+    rc = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    r.read.receipts[res.tx_hash] = rc
+    orig_fchmod = os.fchmod
+
+    def crashing_fchmod(*a, **k):
+        raise OSError("simulated crash at fchmod")
+
+    monkeypatch.setattr(os, "fchmod", crashing_fchmod)
+    with pytest.raises(OSError, match="simulated crash at fchmod"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    monkeypatch.setattr(os, "fchmod", orig_fchmod)
+    r.sub.close()
+
+    from tools.live.test_live_submitter import FakeRead
+    sub2 = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: rc}))
+    assert sub2.spent_upper >= actual
+    assert sub2.halted == "in_flight_unresolved_at_start"
+    assert sub2.poll_receipt(timeout_seconds=1.0) is not None
+    assert sub2.spent_upper == actual
+    assert sub2.release_start_halt() is True
+    sub2.close()
+
+    sub3 = r.another()
+    assert sub3.spent_upper == actual
+    sub3.close()
+
+
+def test_crash_recovery_matrix_replace_after_point(tmp_path, monkeypatch, sim_time):
+    """Crash immediately after atomic os.replace succeeds:
+    The new state file is already in place. Restarted state has spent_upper == actual,
+    in_flight is None, not halted, and subsequent poll does not double-settle.
+    """
+    actual = ACTUAL_FEE
+    p = tmp_path / "crash_rep_after"
+    p.mkdir(parents=True, exist_ok=True)
+    r = Rig(p, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="c_rep_after")
+    rc = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    r.read.receipts[res.tx_hash] = rc
+    orig_replace = os.replace
+
+    def replace_then_crash(src, dst):
+        orig_replace(src, dst)
+        raise OSError("simulated crash after replace")
+
+    monkeypatch.setattr(os, "replace", replace_then_crash)
+    with pytest.raises(OSError, match="simulated crash after replace"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    monkeypatch.setattr(os, "replace", orig_replace)
+    r.sub.close()
+
+    from tools.live.test_live_submitter import FakeRead
+    sub2 = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: rc}))
+    assert sub2.spent_upper >= actual
+    assert sub2.in_flight is None
+    assert sub2.spent_upper == actual
+    assert sub2.halted is None
+    assert sub2.poll_receipt(timeout_seconds=0.0) is None
+    assert sub2.spent_upper == actual
+    sub2.close()
+
+    sub3 = r.another()
+    assert sub3.spent_upper == actual
+    assert sub3.in_flight is None
+    sub3.close()
+
+
 def test_crash_recovery_matrix_second_replace_point_kills_r05(tmp_path, monkeypatch, sim_time):
     """W07: Crash at the 2nd replace point catches any two-write settle mutant (R05).
     In R05, decrement is persisted while in_flight is still set, so replay would double-decrement
@@ -594,7 +725,20 @@ def test_receipt_actual_exceeding_worst_halts_and_keeps_worst(tmp_path, monkeypa
     assert r.sub.in_flight is not None
     assert r.state()["spent_upper_wei"] == worst
     assert r.state()["in_flight"] is not None
+    assert r.state()["halted"] == "malformed_receipt"
+    n = len(r.send.payloads)
+    with pytest.raises(ls.SubmitterHalted):
+        _submit_n(r, 1)
+    assert len(r.send.payloads) == n
     r.sub.close()
+
+    from tools.live.test_live_submitter import FakeRead
+    sub2 = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: r.read.receipts[res.tx_hash]}))
+    assert sub2.halted == "malformed_receipt"
+    assert sub2.spent_upper == worst
+    assert sub2.in_flight is not None
+    assert sub2.release_start_halt() is False
+    sub2.close()
 
 
 def test_receipt_non_positive_gas_metrics_halts_and_keeps_worst(tmp_path, monkeypatch, sim_time):
@@ -707,3 +851,278 @@ def test_startup_recovery_entry_none_records_spend_settled_journal(env):
     # start_halt was lifted
     assert runner2.submitter._sub.halted is None
     runner2.submitter.close()
+
+
+# ---------------------------------------------------------------------------
+# 14. Boundaries, witness tests, and off-mode regression suite (M1, N1, N2)
+# ---------------------------------------------------------------------------
+def test_actual_equal_worst_settles_with_zero_release(tmp_path, monkeypatch, sim_time):
+    """V03 & kills N10: boundary actual == worst must settle cleanly with zero release (not halt)."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_eq")
+    gl, mf = SIGN_KW["gas_limit"], SIGN_KW["max_fee_per_gas"]
+    worst = gl * mf
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(gl),
+        effectiveGasPrice=hex(mf),
+        transactionHash=res.tx_hash,
+    )
+    parsed = r.sub.poll_receipt(timeout_seconds=1.0)
+    assert parsed is not None
+    assert r.sub.spent_upper == worst
+    assert r.sub.in_flight is None
+    assert r.sub.halted is None
+    r.sub.close()
+
+
+def test_actual_just_above_worst_halts(tmp_path, monkeypatch, sim_time):
+    """V03b & kills N01: actual just above worst (by gas_limit wei, 7e5 << 1e12) must halt."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_just_above")
+    gl, mf = SIGN_KW["gas_limit"], SIGN_KW["max_fee_per_gas"]
+    worst = r.sub.spent_upper
+    # effectiveGasPrice = mf + 1 -> actual = worst + gl
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(gl),
+        effectiveGasPrice=hex(mf + 1),
+        transactionHash=res.tx_hash,
+    )
+    with pytest.raises(ls.SubmitterHalted, match="actual cost exceeds worst"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    assert r.sub.spent_upper == worst
+    assert r.sub.in_flight is not None
+    assert r.sub.halted == "malformed_receipt"
+    r.sub.close()
+
+
+def test_new_spent_zero_ok(tmp_path, monkeypatch, sim_time):
+    """V04 & kills N11: boundary new_spent == 0 is valid and must settle cleanly without halt."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_zero_spent")
+    diff = WORST_FEE - ACTUAL_FEE
+    r.sub.spent_upper = diff  # so new_spent = diff - diff = 0
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    parsed = r.sub.poll_receipt(timeout_seconds=1.0)
+    assert parsed is not None
+    assert r.sub.spent_upper == 0
+    assert r.sub.in_flight is None
+    assert r.sub.halted is None
+    r.sub.close()
+
+
+def test_new_spent_minus_one_halts_no_mutation(tmp_path, monkeypatch, sim_time):
+    """V04b & kills N02: boundary new_spent == -1 must halt and not mutate memory or disk."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_neg_one")
+    diff = WORST_FEE - ACTUAL_FEE
+    r.sub.spent_upper = diff - 1  # so new_spent = (diff - 1) - diff = -1
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    with pytest.raises(ls.SubmitterHalted, match="spend_settle_negative"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    assert r.sub.spent_upper == diff - 1
+    assert r.sub.in_flight is not None
+    assert r.sub.halted == "spend_settle_negative"
+    assert r.state()["spent_upper_wei"] == diff - 1
+    assert r.state()["halted"] == "spend_settle_negative"
+    r.sub.close()
+
+
+def test_missing_worst_wei_defaults_to_zero_and_halts_over_worst(tmp_path, monkeypatch, sim_time):
+    """Kills N13: when in_flight record lacks 'worst_wei' key, default must be 0, causing
+    actual > worst (0) to halt immediately with malformed_receipt."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_no_worst")
+    assert "worst_wei" in r.sub.in_flight
+    del r.sub.in_flight["worst_wei"]
+    worst = r.sub.spent_upper
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    with pytest.raises(ls.SubmitterHalted, match="actual cost exceeds worst"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    assert r.sub.halted == "malformed_receipt"
+    assert r.sub.spent_upper == worst
+    assert r.sub.in_flight is not None
+    r.sub.close()
+
+
+def test_receipt_tx_hash_mismatch_halts_and_keeps_worst(tmp_path, monkeypatch, sim_time):
+    """Kills N09: receipt with mismatched transactionHash must be rejected as malformed,
+    halting submitter and keeping in_flight."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_hash_mismatch")
+    worst = r.sub.spent_upper
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash="0x" + "bb" * 32,
+    )
+    with pytest.raises(ls.SubmitterHalted, match="malformed receipt"):
+        r.sub.poll_receipt(timeout_seconds=1.0)
+    assert r.sub.halted == "malformed_receipt"
+    assert r.sub.spent_upper == worst
+    assert r.sub.in_flight is not None
+    r.sub.close()
+
+
+def test_off_mode_zero_gas_or_price_receipt_parses_without_halt(tmp_path, monkeypatch, sim_time):
+    """M1 regression & V06/V06b: in off mode, receipts with gasUsed=0 or effectiveGasPrice=0
+    must parse successfully and not halt submitter, matching baseline e430a2c."""
+    # Sub-case A: gasUsed == 0
+    p1 = tmp_path / "off_zero_gas"
+    p1.mkdir(parents=True, exist_ok=True)
+    r1 = Rig(p1, monkeypatch)  # default off
+    res1 = r1.submit(order_id="o_off_zero_gas")
+    r1.read.receipts[res1.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed="0x0",
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res1.tx_hash,
+    )
+    parsed1 = r1.sub.poll_receipt(timeout_seconds=1.0)
+    assert parsed1 is not None
+    assert parsed1["gas_used"] == 0
+    assert r1.sub.spent_upper == WORST_FEE
+    assert r1.sub.in_flight is None
+    assert r1.sub.halted is None
+    r1.sub.close()
+
+    # Sub-case B: effectiveGasPrice == 0
+    p2 = tmp_path / "off_zero_price"
+    p2.mkdir(parents=True, exist_ok=True)
+    r2 = Rig(p2, monkeypatch)  # default off
+    res2 = r2.submit(order_id="o_off_zero_price")
+    r2.read.receipts[res2.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice="0x0",
+        transactionHash=res2.tx_hash,
+    )
+    parsed2 = r2.sub.poll_receipt(timeout_seconds=1.0)
+    assert parsed2 is not None
+    assert parsed2["effective_gas_price"] == 0
+    assert r2.sub.spent_upper == WORST_FEE
+    assert r2.sub.in_flight is None
+    assert r2.sub.halted is None
+    r2.sub.close()
+
+
+def test_off_mode_actual_gt_worst_receipt_unchanged(tmp_path, monkeypatch, sim_time):
+    """V06c: in off mode, receipt with actual > worst parses cleanly, does not settle,
+    and leaves spent_upper at worst."""
+    r = Rig(tmp_path, monkeypatch)  # default off
+    res = r.submit(order_id="o_off_gt_worst")
+    r.read.receipts[res.tx_hash] = _receipt(
+        status="0x1",
+        gasUsed=hex(1_000_000),
+        effectiveGasPrice=hex(200_000_000),
+        transactionHash=res.tx_hash,
+    )
+    parsed = r.sub.poll_receipt(timeout_seconds=1.0)
+    assert parsed is not None
+    assert "spend_settled" not in parsed
+    assert r.sub.spent_upper == WORST_FEE
+    assert r.sub.in_flight is None
+    assert r.sub.halted is None
+    r.sub.close()
+
+
+def test_replay_and_release_paths_exclusive(tmp_path, monkeypatch, sim_time):
+    """V07: replay and release paths are mutually exclusive; subsequent polls or stray
+    release calls never double-discount spent_upper."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit()
+    rc = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    r.read.receipts[res.tx_hash] = rc
+    assert r.sub.poll_receipt(timeout_seconds=1.0) is not None
+    for _ in range(3):
+        assert r.sub.poll_receipt(timeout_seconds=0.0) is None
+        r.sub._release_charge("o1")
+        assert r.sub.spent_upper == ACTUAL_FEE
+    r.sub.close()
+
+    from tools.live.test_live_submitter import FakeRead
+    for _ in range(2):
+        s = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: rc}))
+        assert s.spent_upper == ACTUAL_FEE
+        assert s.in_flight is None
+        assert s.poll_receipt(0.0) is None
+        assert s.spent_upper == ACTUAL_FEE
+        s.close()
+
+
+def test_spent_upper_tracks_real_spend_and_cap_binds(tmp_path, monkeypatch, sim_time):
+    """V08: across multiple orders, spent_upper tracks cumulative real spend accurately,
+    and SpendCapExceeded binds when accumulated actual costs reach cap."""
+    cap = WORST_FEE + 3 * ACTUAL_FEE
+    r = Rig(tmp_path, monkeypatch, max_spend=cap, spend_cap_settle_actual="on")
+    real = 0
+    sent = 0
+    for i in range(10):
+        try:
+            res = _submit_n(r, i)
+        except ls.SpendCapExceeded:
+            break
+        sent += 1
+        r.read.receipts[res.tx_hash] = _receipt(
+            status="0x1",
+            gasUsed=hex(ACTUAL_GAS_USED),
+            effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+            transactionHash=res.tx_hash,
+        )
+        r.sub.poll_receipt(timeout_seconds=1.0)
+        real += ACTUAL_FEE
+        assert r.sub.spent_upper >= real
+    assert sent == 4
+    assert r.sub.spent_upper == real == sent * ACTUAL_FEE
+    r.sub.close()
+
+
+def test_tampered_state_lower_spent_halts_not_negative_and_not_persisted(tmp_path, monkeypatch, sim_time):
+    """V10: if an operator tampers state file by lowering spent_upper while a transaction is in flight,
+    settlement calculation detects underflow (new_spent < 0), halts as spend_settle_negative,
+    refuses to mutate spent_upper to negative, keeps in_flight, and release_start_halt refuses to lift."""
+    r = Rig(tmp_path, monkeypatch, spend_cap_settle_actual="on")
+    res = r.submit(order_id="o_tamper")
+    r.sub.close()
+    st = r.state()
+    st["spent_upper_wei"] = 5  # tamper state while tx is in flight
+    Path(r.state_file).write_text(json.dumps(st))
+    from tools.live.test_live_submitter import FakeRead
+    rc = _receipt(
+        status="0x1",
+        gasUsed=hex(ACTUAL_GAS_USED),
+        effectiveGasPrice=hex(EFFECTIVE_GAS_PRICE),
+        transactionHash=res.tx_hash,
+    )
+    s = r.another(read=FakeRead(address=r.signer.address, receipts={res.tx_hash: rc}))
+    with pytest.raises(ls.SubmitterHalted, match="spend_settle_negative"):
+        s.poll_receipt(timeout_seconds=1.0)
+    assert s.spent_upper == 5
+    assert r.state()["spent_upper_wei"] == 5
+    assert r.state()["halted"] == "spend_settle_negative"
+    assert s.in_flight is not None
+    assert s.release_start_halt() is False
+    s.close()
+
