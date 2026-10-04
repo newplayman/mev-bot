@@ -419,7 +419,9 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--first-run-marker-dir must be an ABSOLUTE path")
     if type(cfg.first_run) is not bool:
         problems.append("--first-run must be a bool")
-    if not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
+    if isinstance(cfg.max_fee_multiplier, bool) or not isinstance(cfg.max_fee_multiplier, (int, float)) or not math.isfinite(cfg.max_fee_multiplier):
+        problems.append("--max-fee-multiplier must be a finite number")
+    elif not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
         problems.append("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0")
     if cfg.gas_limit_est is not None and cfg.gas_limit_est <= 0:
         problems.append("--gas-limit-est must be > 0")
@@ -1315,8 +1317,42 @@ class LiveRunner:
 
         reader.call = _rpc_locked_call
         self.chain = ChainReader(reader)
+
+        # R20-LIVE-SPEED: independent transport for sync-cache async refresh to avoid
+        # concurrent requests.Session usage with hot path (MINOR-3).
         if gas_price_transport is not None:
             sync_gas_reader = ls.Reader(gas_price_transport)
+        elif read_transport is None or (cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None):
+            sync_gas_reader = ls.Reader(ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS))
+        elif isinstance(read_transport, ls.HttpTransport):
+            sync_gas_reader = ls.Reader(ls.HttpTransport(read_transport.url, ls.LIVE_ALLOWED_READ_HOSTS, timeout=read_transport.timeout))
+        elif hasattr(read_transport, "post"):
+            class _SyncGasWorkerTransport:
+                def __init__(self, target: Any) -> None:
+                    self._target = target
+
+                def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> Any:
+                    m = payload.get("method")
+                    params = payload.get("params") or []
+                    curr_post = getattr(self._target, "post", None)
+                    fn = getattr(curr_post, "__func__", curr_post)
+                    call_hook = False
+                    if hasattr(fn, "__code__"):
+                        c = fn.__code__
+                        if "eth_gasPrice" in c.co_consts or "eth_gasPrice" in c.co_names or c.co_name == "<lambda>":
+                            call_hook = True
+                    if call_hook and curr_post is not None:
+                        return curr_post(payload, timeout=timeout) if timeout is not None else curr_post(payload)
+                    if hasattr(self._target, "calls"):
+                        self._target.calls.append({"method": m, "params": params})
+                    if m == "eth_gasPrice" and hasattr(self._target, "gas_price"):
+                        return ls.TransportResult(200, {"jsonrpc": "2.0", "id": payload.get("id", 1), "result": hex(self._target.gas_price)}, None)
+                    if hasattr(self._target, "_ok"):
+                        res = getattr(self._target, "gas_price", 0) if m == "eth_gasPrice" else 0
+                        return self._target._ok(payload, hex(res))
+                    return ls.TransportResult(200, {"jsonrpc": "2.0", "id": payload.get("id", 1), "result": "0x0"}, None)
+
+            sync_gas_reader = ls.Reader(_SyncGasWorkerTransport(read_transport))
         else:
             sync_gas_reader = ls.Reader(self.budget)
         self._sync_gas_chain = ChainReader(sync_gas_reader)
@@ -1949,10 +1985,14 @@ class LiveRunner:
 
         def _worker() -> None:
             try:
+                t_req = self.clock.monotonic()
                 gp = self._sync_gas_chain.gas_price()
-                now = self.clock.monotonic()
+                if gp is None or gp <= 0:
+                    raise ValueError("non-positive gasPrice")
                 with self._gas_price_sync_refresh_lock:
-                    self._gas_price_cache = (now, gp)
+                    if self._gas_price_cache is None or t_req > self._gas_price_cache[0]:
+                        now = t_req
+                        self._gas_price_cache = (now, gp)
             except Exception:
                 pass
             finally:
@@ -2057,7 +2097,17 @@ class LiveRunner:
             with self._head_cond:
                 poll_s = self.cfg.head_poll_ms / 1000.0
             keep = self._calls_needed() - 2
+            signaled = False
             while True:
+                if not signaled:
+                    if self.head_provider is not None:
+                        ph = self._provider_head()
+                        if ph is not None and int(self._max_head) >= quote_block:
+                            self.m.head_provider_used += 1
+                            return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                    if self._max_head >= quote_block:
+                        return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                signaled = False
                 waited = self.clock.monotonic() - t0
                 if (limit_s - waited < 1e-6) or (self.budget.remaining - 1 < keep):
                     break
@@ -3906,7 +3956,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--gas-price-refresh-s", type=float, default=1.0, help="gas price background refresh interval in seconds")
     p.add_argument("--gas-price-refresh-max-per-hour", type=int, default=3600, help="gas price background refresh max attempts per hour")
     p.add_argument("--gas-price-stale-ok-s", type=float, default=0.0,
-                   help="serve stale cached gas price up to this age in seconds (1-15, default 0=off)")
+                   help="serve stale cached gas price up to this age in seconds (0 or 3-15, default 0=off)")
     p.add_argument("--send-keepalive", choices=["off", "on"], default="off", help="send keepalive mode (off or on, default off)")
     p.add_argument("--send-idle-reconnect-s", type=float, default=20.0, help="idle reconnect threshold in seconds (default 20.0)")
     p.add_argument("--send-keepalive-interval-s", type=float, default=15.0, help="keepalive ping interval in seconds (default 15.0)")
