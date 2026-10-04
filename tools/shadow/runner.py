@@ -576,6 +576,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="R20-PERSIST: maximum fraction of closed episodes in <=1 block allowed for a pair. Default 1.0 (disabled).")
     p.add_argument("--pair-persist-unknown", choices=["allow", "drop"], default="allow",
                    help="R20-PERSIST: strategy for pairs with unknown/insufficient historical data: allow (default) or drop.")
+    p.add_argument("--pair-persistence-max-age-hours", type=float, default=0.0,
+                   help="R20-PERSIST: maximum age in hours for pair persistence table. Default 0.0 (disabled).")
     add_governor_cli_arguments(p)
     return p
 
@@ -636,6 +638,9 @@ def validate_persistence_args(p: argparse.ArgumentParser, args: argparse.Namespa
         p.error(f"--max-pair-close-le1-frac must be between 0.0 and 1.0, got {le1}")
     unknown = getattr(args, "pair_persist_unknown", "allow")
     f = getattr(args, "pair_persistence_file", None)
+    max_age = getattr(args, "pair_persistence_max_age_hours", 0.0)
+    if max_age is not None and float(max_age) < 0.0:
+        p.error(f"--pair-persistence-max-age-hours must be >= 0.0, got {max_age}")
 
     # MAJOR-2: Any non-default threshold or unknown=drop requires --pair-persistence-file
     is_non_default = (
@@ -646,8 +651,28 @@ def validate_persistence_args(p: argparse.ArgumentParser, args: argparse.Namespa
     if is_non_default and f is None:
         p.error("Pair persistence thresholds / drop policy configured without --pair-persistence-file")
 
+    # MINOR-B: Providing --pair-persistence-file without active threshold must error
+    if f is not None and not is_non_default:
+        p.error("--pair-persistence-file provided without active threshold; requires --max-pair-close-le1-frac or --min-pair-persist-p50-blocks")
+
     if f is not None and not Path(f).is_file():
         p.error(f"--pair-persistence-file not found: {f}")
+
+    if f is not None and max_age is not None and float(max_age) > 0.0:
+        from tools.persistence_table import load_persistence_table
+        try:
+            tbl, _ = load_persistence_table(f)
+            gen_utc = tbl.meta.get("generated_at_utc")
+            if gen_utc:
+                from datetime import datetime, timezone
+                gen_dt = datetime.fromisoformat(gen_utc.replace("Z", "+00:00"))
+                age_h = (datetime.now(timezone.utc) - gen_dt).total_seconds() / 3600.0
+                if age_h > float(max_age):
+                    p.error(f"--pair-persistence-file is older than {max_age} hours (age: {age_h:.1f}h)")
+        except SystemExit:
+            raise
+        except Exception as e:
+            p.error(f"Failed to validate table age for --pair-persistence-file: {e}")
 
 
 @dataclass
@@ -974,6 +999,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         min_pair_persist_p50_blocks=args.min_pair_persist_p50_blocks,
         max_pair_close_le1_frac=args.max_pair_close_le1_frac,
         pair_persist_unknown=args.pair_persist_unknown,
+        pair_persistence_max_age_hours=getattr(args, "pair_persistence_max_age_hours", 0.0),
     )
 
     writer = AtomicRotatingJsonlWriter(args.out)
@@ -1421,7 +1447,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                     if hasattr(pipeline, "late_log_tracker"):
                         run_summary["late_log_seen_same_block"] = pipeline.late_log_tracker.late_log_seen_same_block
                 if getattr(pipeline, "pair_persistence_enabled", False):
-                    run_summary["pair_persistence"] = {
+                    pers_summary = {
                         "sha256": pipeline.pair_persistence_sha256,
                         "signals_dropped": pipeline.stats.signals_dropped_pair_persistence,
                         "signals_dropped_low": pipeline.stats.signals_dropped_pair_persistence_low,
@@ -1433,6 +1459,11 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                         "insufficient_allowed": pipeline.stats.pair_persistence_insufficient_allowed,
                         "persistence_key_mismatch_suspected": pipeline.stats.persistence_key_mismatch_suspected,
                     }
+                    if getattr(pipeline, "pair_persistence_meta", None):
+                        for mk in ("generated_at_utc", "source_max_block"):
+                            if mk in pipeline.pair_persistence_meta:
+                                pers_summary[mk] = pipeline.pair_persistence_meta[mk]
+                    run_summary["pair_persistence"] = pers_summary
                 if hooks is not None and hooks.extra_summary is not None:
                     try:
                         run_summary["engine"] = hooks.extra_summary()

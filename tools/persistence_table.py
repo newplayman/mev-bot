@@ -11,7 +11,7 @@ Computes:
   - P(alive_end_of_plus3)
   - arbitrage-closed fraction
   - last seen block number
-  - insufficient mark (n < 5)
+  - insufficient mark (uncensored_n < min_samples)
 
 Outputs:
   - JSON table (key -> pair metrics)
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
@@ -191,6 +192,7 @@ def build_persistence_table(
     left_censored_count = 0
     excluded_type_or_hurdle = 0
     dedup_dropped = 0
+    source_max_block: Optional[int] = None
 
     for ep in episodes:
         total_episodes += 1
@@ -202,8 +204,7 @@ def build_persistence_table(
                 file=sys.stderr,
             )
             if rss_mb > max_rss_mb:
-                print(f"[ERROR] Maximum RSS exceeded: {rss_mb:.1f} MB > {max_rss_mb} MB", file=sys.stderr)
-                sys.exit(1)
+                raise RuntimeError(f"Maximum RSS exceeded: {rss_mb:.1f} MB > {max_rss_mb} MB")
 
         # MINOR-5: Only CROSS_POOL and hurdle_status != UNKNOWN
         ep_type = ep.get("type", "CROSS_POOL")
@@ -269,12 +270,13 @@ def build_persistence_table(
             op_int = int(op_blk)
             if stats.last_seen_block is None or op_int > stats.last_seen_block:
                 stats.last_seen_block = op_int
+            if source_max_block is None or op_int > source_max_block:
+                source_max_block = op_int
 
     # Final RSS check
     final_rss_mb = get_rss_mb()
     if final_rss_mb > max_rss_mb:
-        print(f"[ERROR] Maximum RSS exceeded: {final_rss_mb:.1f} MB > {max_rss_mb} MB", file=sys.stderr)
-        sys.exit(1)
+        raise RuntimeError(f"Maximum RSS exceeded: {final_rss_mb:.1f} MB > {max_rss_mb} MB")
 
     table: Dict[str, Dict[str, Any]] = {}
     for pair_key, stats in sorted(pairs_map.items()):
@@ -321,6 +323,8 @@ def build_persistence_table(
         }
 
     meta = {
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source_max_block": source_max_block,
         "total_episodes_processed": total_episodes,
         "left_censored_excluded": left_censored_count,
         "excluded_type_or_hurdle": excluded_type_or_hurdle,
@@ -411,7 +415,50 @@ def generate_markdown_summary(
     return "\n".join(lines)
 
 
-def load_persistence_table(path: Union[str, Path]) -> Tuple[Dict[str, Dict[str, Any]], str]:
+class PersistenceTable(dict):
+    """Dictionary holding pair persistence records with attached metadata."""
+
+    def __init__(self, *args, meta: Optional[Dict[str, Any]] = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.meta = meta or {}
+
+
+def _validate_table_entry(pair_key: str, entry: Any) -> None:
+    """MINOR-D: Validate persistence table entry shape before running pipeline."""
+    if not isinstance(entry, dict):
+        raise ValueError(f"Invalid persistence table entry for {pair_key}: expected dict, got {type(entry).__name__}")
+
+    numeric_fields = {
+        "duration_p50",
+        "duration_p25",
+        "close_le1_frac",
+        "p_duration_le1",
+        "censored_long_frac",
+        "p_alive_end_of_plus3",
+        "arbitrage_close_frac",
+        "n",
+        "uncensored_n",
+        "censored_n",
+        "last_seen_block",
+    }
+    for k, v in entry.items():
+        if k in numeric_fields:
+            if v is None:
+                continue
+            if type(v) is bool or not isinstance(v, (int, float)):
+                raise ValueError(
+                    f"Invalid numeric value for {k} in entry {pair_key}: expected finite float/int, got {v!r}"
+                )
+            if not math.isfinite(v):
+                raise ValueError(
+                    f"Invalid numeric value for {k} in entry {pair_key}: non-finite value ({v})"
+                )
+        elif k == "insufficient":
+            if v is not None and not isinstance(v, bool):
+                raise ValueError(f"Invalid boolean value for insufficient in entry {pair_key}: got {v!r}")
+
+
+def load_persistence_table(path: Union[str, Path]) -> Tuple[PersistenceTable, str]:
     """Load JSON persistence table and compute its raw SHA256 hex string."""
     p = Path(path)
     if not p.is_file():
@@ -419,13 +466,23 @@ def load_persistence_table(path: Union[str, Path]) -> Tuple[Dict[str, Dict[str, 
     raw_bytes = p.read_bytes()
     sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
     data = json.loads(raw_bytes.decode("utf-8"))
-    if isinstance(data, dict) and "pairs" in data and isinstance(data["pairs"], dict):
-        table = data["pairs"]
-    elif isinstance(data, dict):
-        table = data
-    else:
+    if not isinstance(data, dict):
         raise ValueError(f"Invalid persistence table format in {path}: expected dict")
-    return table, sha256_hex
+
+    meta: Dict[str, Any] = {}
+    if "pairs" in data and isinstance(data["pairs"], dict):
+        table = data["pairs"]
+        if isinstance(data.get("_meta"), dict):
+            meta = data["_meta"]
+    else:
+        table = {k: v for k, v in data.items() if k != "_meta"}
+        if isinstance(data.get("_meta"), dict):
+            meta = data["_meta"]
+
+    for k, v in table.items():
+        _validate_table_entry(k, v)
+
+    return PersistenceTable(table, meta=meta), sha256_hex
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -451,7 +508,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             censored_long_threshold=args.censored_long_threshold,
             max_rss_mb=args.max_rss_mb,
         )
-    except RuntimeError as e:
+    except (RuntimeError, MemoryError) as e:
         print(f"[ERROR] {e}", file=sys.stderr)
         return 1
 
@@ -463,6 +520,16 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # Determine JSON output format: compact (default) or full
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_meta = {
+        "generated_at_utc": meta["generated_at_utc"],
+        "source_max_block": meta["source_max_block"],
+        "total_episodes_processed": meta["total_episodes_processed"],
+        "valid_episodes": meta["valid_episodes"],
+        "unique_pairs": meta["unique_pairs"],
+        "sufficient_pairs": meta["sufficient_pairs"],
+        "insufficient_pairs": meta["insufficient_pairs"],
+        "min_samples": meta["min_samples"],
+    }
     if not args.full:
         compact_table = {
             k: {
@@ -474,11 +541,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             }
             for k, v in table.items()
         }
+        out_payload = {
+            "_meta": out_meta,
+            "pairs": compact_table,
+        }
         with open(args.out_json, "w", encoding="utf-8") as f:
-            json.dump(compact_table, f, separators=(",", ":"), ensure_ascii=False)
+            json.dump(out_payload, f, separators=(",", ":"), ensure_ascii=False)
     else:
+        out_payload = {
+            "_meta": out_meta,
+            "pairs": table,
+        }
         with open(args.out_json, "w", encoding="utf-8") as f:
-            json.dump(table, f, indent=2, sort_keys=True, ensure_ascii=False)
+            json.dump(out_payload, f, indent=2, sort_keys=True, ensure_ascii=False)
 
     print(f"[*] Persistence table built: {meta['unique_pairs']} pairs ({meta['sufficient_pairs']} sufficient, {meta['insufficient_pairs']} insufficient).")
     print(f"[*] Written JSON to {args.out_json}")
