@@ -127,6 +127,16 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "M12: FeeAdjustment topic subscribed even when onchain fee venues is empty/off",
     ),
 
+    # M13: run_session does not pass v3_onchain_fee_venues to configure_feed_subscriptions
+    (
+        "M13",
+        "tools/shadow/runner.py",
+        '        v3_onchain_fee_venues=v3_venues,\n    )',
+        '    )',
+        "M13: run_session does not pass v3_onchain_fee_venues to configure_feed_subscriptions",
+    ),
+
+
     # Y2: event topic has wrong signature
     (
         "Y2",

@@ -985,3 +985,116 @@ def test_R9_detection_skips_stale(tmp_path):
     assert p.stats.signals_detected == 0 and p.stats.signals_skipped_onchain_fee_untrusted == 1
     _close(p)
 
+
+# ===========================================================================
+# 17. run_session 级测试：v3_onchain_fee_venues 传递给 configure_feed_subscriptions (m1)
+# ===========================================================================
+@pytest.mark.parametrize("ws_mode", ["split", "unified"])
+@pytest.mark.parametrize("enable_ramses", [True, False])
+def test_run_session_wires_v3_onchain_fee_venues_to_subscription_topics(
+    tmp_path: Path, ws_mode: str, enable_ramses: bool
+) -> None:
+    """m1: run_session wires v3_onchain_fee_venues to configure_feed_subscriptions (runner.py:940).
+    Under both split and unified subscription modes:
+      - when ramses_v3 enabled: subscribed topics contains FeeAdjustment topic0
+        0x0cba87189055d3b5ab05c96fbd641bc766576c9e7cf0d195bdfb58a0c6a6df24 exactly once
+      - when disabled: FeeAdjustment topic0 appears exactly 0 times.
+    """
+    from types import SimpleNamespace
+    import tools.shadow.runner as runner_mod
+
+    FEE_TOPIC0 = "0x0cba87189055d3b5ab05c96fbd641bc766576c9e7cf0d195bdfb58a0c6a6df24"
+    assert RAMSES_FEE_ADJUSTMENT_TOPIC.lower() == FEE_TOPIC0.lower()
+
+    reg = tmp_path / "reg.json"
+    liq = tmp_path / "liq.json"
+    sec = tmp_path / "sec.json"
+    out = tmp_path / "out.jsonl"
+    for f in (reg, liq, sec):
+        f.write_text("{}")
+
+    argv = [
+        "--registry-file", str(reg),
+        "--liquidity-state-file", str(liq),
+        "--out", str(out),
+        "--secrets-file", str(sec),
+        "--max-runtime-seconds", "1",
+        "--cu-budget", "1",
+        "--eth-price-usd", "2700.0",
+        "--quote-mode", "local2",
+        "--ws-v4-subscription", ws_mode,
+    ]
+    if enable_ramses:
+        argv.extend(["--v3-onchain-fee-venues", "ramses_v3"])
+
+    args = runner_mod.build_parser().parse_args(argv)
+
+    wl = {
+        POOL_RAMSES: {
+            "address": POOL_RAMSES,
+            "pool": POOL_RAMSES,
+            "is_v3": True,
+            "is_v2": False,
+            "is_v4": False,
+            "venue": "ramses_v3",
+            "token0": WETH_ADDR,
+            "token1": USDG_ADDR,
+            "fee": 1000,
+            "fee_bps": 10.0,
+            "tickSpacing": 10,
+            "usd_volume": 1_000_000.0,
+        }
+    }
+
+    captured_topics: List[str] = []
+
+    class FakeFeed:
+        message_counts = {}
+
+        def __init__(self, **kw):
+            captured_topics.extend(kw.get("topics", []))
+
+        async def run_forever(self, max_runtime_seconds=None):
+            pass
+
+        def is_alive(self):
+            return True
+
+        def stats(self):
+            return {}
+
+        def health(self):
+            return {"healthy": True}
+
+        def pool_pushes_summary(self):
+            return {}
+
+    class FakeClient:
+        request_count = 0
+
+        def stats(self):
+            return {}
+
+    with patch.object(runner_mod, "build_runtime_watchlist", return_value=(wl, {"after_prune": {"pricing_ref_pools": 1}})), \
+         patch.object(runner_mod, "load_v2_fee_table", return_value={}), \
+         patch.object(runner_mod, "load_default_gas_estimate", return_value=(150000, "default")), \
+         patch.object(runner_mod, "load_provider_config", return_value=SimpleNamespace(ws_url="ws://127.0.0.1:8546")), \
+         patch.object(runner_mod, "JsonRpcHttpClient", return_value=FakeClient()), \
+         patch.object(runner_mod.tax_cache_mod, "load_cache", return_value={}), \
+         patch.object(runner_mod.tax_cache_mod, "inspect_cache", return_value={
+             "resolved_path": "cache.json", "exists": True, "entry_count": 1,
+             "rule_version": "v1", "newest_entry_age_s": 1, "oldest_entry_age_s": 1,
+             "missing_or_empty": False,
+         }), \
+         patch.object(runner_mod, "WsFeedRunner", FakeFeed):
+        rc = runner_mod.run_session(args)
+        assert rc == 0
+
+    topics_lower = [t.lower() for t in captured_topics]
+    expected_count = 1 if enable_ramses else 0
+    assert topics_lower.count(FEE_TOPIC0.lower()) == expected_count, (
+        f"mode={ws_mode} enable_ramses={enable_ramses}: expected topic0 count {expected_count}, "
+        f"got {topics_lower.count(FEE_TOPIC0.lower())} in {captured_topics}"
+    )
+
+
