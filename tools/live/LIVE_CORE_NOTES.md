@@ -15,6 +15,12 @@ Branch `r20/live-core`. Everything here is offline and keyless. Signing/sending 
 - Receipts: gas = `gasUsed x effectiveGasPrice` as reported. On Nitro the L1 part is already inside `gasUsed`
   (`gasUsedForL1` is a subset), so it is stored under `settlement["l1"]` and NOT added again (`l1_fee_wei`
   reserved, always `None` for now).
+- Spend cap settlement (`--spend-cap-settle-actual`): On Robinhood / Arbitrum Orbit (CHAIN_ID=4663),
+  total execution cost is `gasUsed x effectiveGasPrice`. If migrating to OP-stack chains where L1 data fee
+  is billed separately (`l1Fee`), actual fee calculation must be revisited to avoid under-counting spend.
+  Settlement bounds enforce `gasUsed > 0`, `effectiveGasPrice > 0`, and `actual <= worst`; if actual exceeds worst,
+  worst cost is kept without clamp and submitter halts. Calculating `new_spent = spent_upper - diff` validates
+  `new_spent >= 0` before mutating in-memory or persisted state (m2, independent of assertions).
 - Governor is authoritative for what it has booked. A ledger entry whose reservation vanished from
   `Governor.pending_orders` (TTL expiry, or a crash between `record_outcome` and the ledger commit) is closed as
   `governor_settled`; a receipt arriving afterwards is a `late_receipt` and is never booked a second time

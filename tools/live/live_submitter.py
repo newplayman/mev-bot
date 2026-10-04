@@ -62,6 +62,7 @@ import copy
 import fcntl
 import inspect
 import json
+import logging
 import math
 import os
 import re
@@ -100,6 +101,8 @@ __all__ = [
     "DEFAULT_MAX_SPEND_WEI",
     "ABSOLUTE_MAX_SPEND_WEI",
 ]
+
+logger = logging.getLogger("live_submitter")
 
 CHAIN_ID = 4663
 SEQUENCER_URL = "https://sequencer.mainnet.chain.robinhood.com"
@@ -365,6 +368,7 @@ class SubmitterConfig:
     send_uncertain_receipt_check_s: float = 0.0
     dedupe_reserve_fsync: str = "off"
     receipt_poll_interval_s: float = 0.5
+    spend_cap_settle_actual: str = "off"
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -372,6 +376,8 @@ class SubmitterConfig:
         m = self.max_spend_wei
         if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
+        if self.spend_cap_settle_actual not in ("off", "on"):
+            raise SendRefused("spend_cap_settle_actual must be 'off' or 'on'")
         if self.send_keepalive not in ("off", "on"):
             raise SendRefused("send_keepalive must be 'off' or 'on'")
         for name, val in [
@@ -437,6 +443,7 @@ def add_cli_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--send-uncertain-receipt-check-s", type=float, default=0.0)
     p.add_argument("--dedupe-reserve-fsync", choices=["off", "on"], default="off")
     p.add_argument("--receipt-poll-interval-s", type=float, default=0.5)
+    p.add_argument("--spend-cap-settle-actual", choices=["off", "on"], default="off")
 
 
 def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> SubmitterConfig:
@@ -451,6 +458,7 @@ def config_from_args(args: argparse.Namespace, out_dir: str, **kwargs: Any) -> S
         send_uncertain_receipt_check_s=float(getattr(args, "send_uncertain_receipt_check_s", 0.0)),
         dedupe_reserve_fsync=getattr(args, "dedupe_reserve_fsync", "off"),
         receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
+        spend_cap_settle_actual=getattr(args, "spend_cap_settle_actual", "off"),
         **kwargs,
     )
 
@@ -1406,12 +1414,16 @@ class LiveSubmitter:
                     seen_hash = rc.get("transactionHash")
                     if seen_hash is not None and (not isinstance(seen_hash, str) or seen_hash.lower() != tx_hash):
                         raise RpcError("receipt is for a different transaction", kind="malformed")
+                    gas_u = _hex_int(rc.get("gasUsed"))
+                    eff_p = _hex_int(rc.get("effectiveGasPrice"))
+                    if gas_u <= 0 or eff_p <= 0:
+                        raise RpcError("receipt gas metrics non-positive", kind="malformed")
                     parsed = {
                         "tx_hash": tx_hash,
                         "block_number": _hex_int(rc.get("blockNumber")),
                         "status": _hex_int(rc.get("status")),
-                        "gas_used": _hex_int(rc.get("gasUsed")),
-                        "effective_gas_price": _hex_int(rc.get("effectiveGasPrice")),
+                        "gas_used": gas_u,
+                        "effective_gas_price": eff_p,
                         "l1_fields": {k: rc[k] for k in ("gasUsedForL1", "l1BlockNumber", "l1GasUsed", "l1Fee") if k in rc},
                     }
                 except RpcError:
@@ -1419,6 +1431,28 @@ class LiveSubmitter:
                     raise SubmitterHalted("malformed receipt") from None
                 parsed["actual_cost_wei"] = parsed["gas_used"] * parsed["effective_gas_price"]
                 parsed["raw"] = rc  # R20-LIVE-RUN: the full receipt (logs) so the ledger can price ArbExecuted
+                if self.cfg.spend_cap_settle_actual == "on":
+                    worst = int(self.in_flight.get("worst_wei", 0))
+                    actual_fee = int(parsed["actual_cost_wei"])
+                    diff = worst - actual_fee
+                    if diff < 0:
+                        logger.warning(
+                            "receipt actual cost %d exceeds worst %d for order %s; halting without negative refund",
+                            actual_fee, worst, self.in_flight.get("order_id"),
+                        )
+                        self._halt("malformed_receipt")
+                        raise SubmitterHalted("malformed receipt: actual cost exceeds worst")
+                    new_spent = self.spent_upper - diff
+                    if new_spent < 0:
+                        self._halt("spend_settle_negative")
+                        raise SubmitterHalted(f"spend_settle_negative: {new_spent}")
+                    self.spent_upper -= diff
+                    parsed["spend_settled"] = {
+                        "order_id": self.in_flight.get("order_id"),
+                        "worst": worst,
+                        "actual": actual_fee,
+                        "spent_upper_after": self.spent_upper,
+                    }
                 self.in_flight = None
                 self._write_state()
                 return parsed

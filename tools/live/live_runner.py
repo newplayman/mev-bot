@@ -264,6 +264,7 @@ class RunnerConfig:
     v4_hook_models: str = ""
     v4_hook_model_registry: Optional[Any] = None
     gas_price_stale_ok_s: float = 0.0
+    spend_cap_settle_actual: str = "off"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -275,6 +276,8 @@ def _is_checksummed(addr: str) -> bool:
 def validate_config(cfg: RunnerConfig) -> None:
     """Static validation; raises ConfigError listing every problem found."""
     problems: List[str] = []
+    if cfg.spend_cap_settle_actual not in ("off", "on"):
+        problems.append(f"--spend-cap-settle-actual must be 'off' or 'on' (got {cfg.spend_cap_settle_actual!r})")
     if cfg.send_keepalive not in ("off", "on"):
         problems.append(f"--send-keepalive must be 'off' or 'on' (got {cfg.send_keepalive!r})")
 
@@ -1647,6 +1650,7 @@ class LiveRunner:
             send_uncertain_receipt_check_s=cfg.send_uncertain_receipt_check_s,
             dedupe_reserve_fsync=cfg.dedupe_reserve_fsync,
             receipt_poll_interval_s=cfg.receipt_poll_interval_s,
+            spend_cap_settle_actual=cfg.spend_cap_settle_actual,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -1893,9 +1897,20 @@ class LiveRunner:
                 parsed = self.submitter.poll_receipt(0.0)
             except adapter.HaltError:
                 parsed = None
-            if parsed is not None and entry is not None:
-                self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
-                self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
+            if parsed is not None:
+                if entry is not None:
+                    self.ledger.settle_from_receipt(parsed["raw"], eth_usd=self.eth_usd_start, token_usd=tok)
+                    self._event("startup_recovered_submitter_in_flight", order_id=oid, tx_hash=txh)
+                if self.cfg.spend_cap_settle_actual == "on":
+                    settle_info = parsed.get("spend_settled")
+                    if settle_info:
+                        self._journal(
+                            oid,
+                            "spend_settled",
+                            worst=settle_info["worst"],
+                            actual=settle_info["actual"],
+                            spent_upper_after=settle_info["spent_upper_after"],
+                        )
                 if self.submitter.release_start_halt():  # receipt booked + slot freed: the only halt this recovery may lift
                     self._event("startup_released_start_halt", order_id=oid)
         for e in self.ledger.in_flight():
@@ -3323,6 +3338,16 @@ class LiveRunner:
                 sr = settle_order_receipt(self.ledger, parsed["raw"], eth_usd=eth_usd)
                 self.m.settled[sr.result or sr.outcome] += 1
                 self._journal(oid, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                if self.cfg.spend_cap_settle_actual == "on":
+                    settle_info = parsed.get("spend_settled")
+                    if settle_info:
+                        self._journal(
+                            oid,
+                            "spend_settled",
+                            worst=settle_info["worst"],
+                            actual=settle_info["actual"],
+                            spent_upper_after=settle_info["spent_upper_after"],
+                        )
                 if self.cfg.async_post_settlement == "on":
                     self._start_async_post_settlement(oid)
                 else:
@@ -3900,6 +3925,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--async-post-settlement", choices=["off", "on"], default="off", help="async post-settlement balance refresh and nonce check (default off)")
     p.add_argument("--allow-modeled-hook-dynfee", choices=["off", "on"], default="off", help="allow V4 pools with dynamic fee (0x800000) if hook is modeled and trusted (default off)")
     p.add_argument("--v4-hook-models", type=str, default="", help="comma-separated list of modeled V4 hook addresses")
+    p.add_argument("--spend-cap-settle-actual", choices=["off", "on"], default="off", help="settle submitter spend cap from actual receipt cost (default off)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -3956,6 +3982,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         allow_modeled_hook_dynfee=getattr(args, "allow_modeled_hook_dynfee", "off"),
         v4_hook_models=getattr(args, "v4_hook_models", ""),
         gas_price_stale_ok_s=float(getattr(args, "gas_price_stale_ok_s", 0.0)),
+        spend_cap_settle_actual=getattr(args, "spend_cap_settle_actual", "off"),
     )
 
 
