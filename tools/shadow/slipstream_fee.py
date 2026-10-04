@@ -232,11 +232,11 @@ class SlipstreamPoolTracker:
             self.timeline.feed(block_ts, tick)
         self.timeline.prune(block_ts, self.window_seconds)
 
-    def mark_gap(self) -> None:
+    def mark_gap(self, reason: str = "SLIPSTREAM_SEQUENCE_GAP") -> None:
         self.timeline.pts.clear()
         self.timeline.gap_detected = True
         self.timeline.gap_resets += 1
-        self.last_untrusted_reason = "SLIPSTREAM_SEQUENCE_GAP"
+        self.last_untrusted_reason = reason
 
     # ---- M1: bounded wait for the on-chain block timestamp ----
     def defer_swap(self, block_number: int, tick: int, now_mono_s: float) -> None:
@@ -314,6 +314,8 @@ class SlipstreamPoolTracker:
             # a swap of this pool is not folded into the timeline yet (waiting for its block timestamp)
             self.last_untrusted_reason = "SLIPSTREAM_PENDING_TIMESTAMP"
             return None, "SLIPSTREAM_PENDING_TIMESTAMP"
+        if self.timeline.gap_detected and self.last_untrusted_reason and self.last_untrusted_reason != "SLIPSTREAM_SEQUENCE_GAP":
+            return None, self.last_untrusted_reason
         if self.timeline.gap_detected:
             self.last_untrusted_reason = "SLIPSTREAM_SEQUENCE_GAP"
         if self.timeline.gap_detected:

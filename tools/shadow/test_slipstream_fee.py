@@ -49,6 +49,7 @@ from tools.shadow.slipstream_fee import (
 )
 from tools.test_local_prescreen_audit import _close, _wait
 from tools.test_shadow_lq2 import FeeChain, _fee_models
+from tools.shadow.local_state import LocalStateStore
 
 
 # ---------------------------------------------------------------------------
@@ -1466,9 +1467,9 @@ def test_m2_param_read_failure_fails_closed(tmp_path: Path):
     _close(p)
 
 
-def _store_init(chain: Any, store: Any, block: int = 100):
+def _store_init(chain: Any, store: Any, block: int = 100, slipstream_factory: str = FACTORY_5481):
     return store.init_v3_window(
-        chain, POOL_SLIPSTREAM, None, 3000, block_ref=hex(block), current_block=block, slipstream_factory=FACTORY_5481,
+        chain, POOL_SLIPSTREAM, None, 3000, block_ref=hex(block), current_block=block, slipstream_factory=slipstream_factory,
     )
 
 
@@ -1876,3 +1877,237 @@ def test_n33_multi_factory_params_bad_discards_only_current_factory(tmp_path: Pa
     assert FACTORY_5481.lower() in p._slipstream_params_bad
     assert FACTORY_AA58.lower() not in p._slipstream_params_bad
     _close(p)
+
+
+def test_r1_n1_short_raw_tickspacing_rejected():
+    """R1 / N1: short raw result (< 66 chars) from tickSpacingToFee must fail closed even if non-zero hex."""
+    class ShortTsChain(SlipChain):
+        def call_raw(self, method, params):
+            if method == "eth_call" and params and isinstance(params[0], dict) and params[0].get("data", "").startswith(SEL_TICK_SPACING_TO_FEE):
+                return {"ok": True, "result": "0x1234"}
+            return super().call_raw(method, params)
+
+        def _v3_field(self, to, cd):
+            sel = "0x" + cd[:4].hex()
+            if sel == SEL_DYNAMIC_FEE_CONFIG:
+                return True, bytes.fromhex(_w_hex(0) * 3)
+            if sel == SEL_TICK_SPACING_TO_FEE:
+                return False, b""
+            return super()._v3_field(to, cd)
+
+    ch = ShortTsChain({POOL_SLIPSTREAM: 3000}, v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]})
+    st = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(ch, st)
+    assert win.initialized is False
+    assert win.init_reason == "SLIPSTREAM_BASE_FEE_UNAVAILABLE"
+    assert st.slipstream_base_fee_read_failures == 1
+
+
+def test_r10_n4_unknown_factory_module_discovery():
+    """R10 / N4: unknown factory discovers module on-chain via swapFeeModule and reads dynamic fee configuration."""
+    unk_fac = "0x9999999999999999999999999999999999999999"
+    unk_mod = "0x8888888888888888888888888888888888888888"
+    chain = SlipChain(
+        {POOL_SLIPSTREAM: 3000},
+        v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]},
+        factory_modules={unk_fac: unk_mod},
+        module_params={unk_mod: (10000, 10_000_000, 600)},
+    )
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(chain, store, slipstream_factory=unk_fac)
+    assert win.initialized is True
+    assert win.slipstream_module == unk_mod.lower()
+
+
+def test_r11_n4_module_mismatch_prefix_weak_comparison():
+    """R11 / N4: module mismatch where first 10 hex characters match must still fail closed (full 20 bytes compare)."""
+    same_prefix_mod = MODULE_5481[:10] + "0" * 32
+    assert same_prefix_mod.lower() != MODULE_5481.lower()
+    chain = SlipChain(
+        {POOL_SLIPSTREAM: 3000},
+        v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]},
+        factory_modules={FACTORY_5481: same_prefix_mod},
+    )
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(chain, store)
+    assert win.initialized is False
+    assert win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH: MODULE_MISMATCH"
+    assert store.slipstream_params_mismatch_count == 1
+
+
+def test_r13_n4_swap_fee_module_read_failed_fails_closed():
+    """R13 / N4: swapFeeModule sub-call revert or empty return fails closed as MODULE_MISMATCH."""
+    class RevertingModuleChain(SlipChain):
+        def _v3_field(self, to, cd):
+            sel = "0x" + cd[:4].hex()
+            if sel == SEL_SWAP_FEE_MODULE:
+                return False, b""  # revert
+            return super()._v3_field(to, cd)
+
+    chain = RevertingModuleChain(
+        {POOL_SLIPSTREAM: 3000},
+        v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]},
+    )
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(chain, store)
+    assert win.initialized is False
+    assert win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH: MODULE_MISMATCH"
+    assert store.slipstream_params_mismatch_count == 1
+
+
+def test_r14_r15_n2_fold_skips_boundary_pinned_block(tmp_path: Path):
+    """R14/R15 / N2: preinstall swaps with blk <= pinned_block must be skipped; only strictly > pinned are folded."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps.update({199: 990, 200: 1000, 201: 1010})
+    p.feed_head = 200
+    class DW:
+        sqrt_price_x96 = 2**96
+        liquidity = 10**15
+    dw = DW()
+    orig = p.pump_bootstrap_results
+    p.pump_bootstrap_results = lambda *a, **k: None
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    p.handle_log(_swap_log(dw, 199, 2500), 1000)
+    p.handle_log(_swap_log(dw, 200, 2550), 1000)
+    p.handle_log(_swap_log(dw, 201, 2600), 1000)
+    p.pump_bootstrap_results = orig
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr = p._slipstream_trackers[POOL_SLIPSTREAM]
+    # Only blk 201 should be folded in after anchor at blk 200; 199 and 200 skipped
+    assert len(tr.timeline.pts) == 2
+    assert [pt[0] for pt in tr.timeline.pts] == [1000, 1010]
+    assert [pt[1] for pt in tr.timeline.pts] == [2553, 2600]
+    _close(p)
+
+
+def test_r18_n2_fold_tick_none_marks_gap(tmp_path: Path):
+    """R18 / N2: a preinstall swap with tick=None must mark gap fail-closed."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps[200] = 1000
+    p._onchain_block_timestamps[201] = 1010
+    p.feed_head = 200
+    orig = p.pump_bootstrap_results
+    p.pump_bootstrap_results = lambda *a, **k: None
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    p._slipstream_preinstall_swaps.setdefault(POOL_SLIPSTREAM.lower(), []).append((201, None))
+    p.pump_bootstrap_results = orig
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr = p._slipstream_trackers[POOL_SLIPSTREAM]
+    assert tr.timeline.gap_detected is True
+    _close(p)
+
+
+def test_r19_n2_fold_unknown_timestamp_deferred_not_dropped(tmp_path: Path):
+    """R19 / N2: preinstall swap with unknown block timestamp must be deferred to pending, never dropped."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps[200] = 1000
+    # block 201 timestamp missing
+    p.feed_head = 200
+    class DW:
+        sqrt_price_x96 = 2**96
+        liquidity = 10**15
+    dw = DW()
+    orig = p.pump_bootstrap_results
+    p.pump_bootstrap_results = lambda *a, **k: None
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    p.handle_log(_swap_log(dw, 201, 2600), 1000)
+    p.pump_bootstrap_results = orig
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr = p._slipstream_trackers[POOL_SLIPSTREAM]
+    assert len(tr.pending) == 1
+    assert POOL_SLIPSTREAM.lower() in p._slipstream_pending_pools
+    fee, reason = tr.get_effective_fee(1600, 2600)
+    assert fee is None
+    assert reason == "SLIPSTREAM_PENDING_TIMESTAMP"
+    _close(p)
+
+
+def test_r20_n2_fold_preserves_order_when_pending_nonempty(tmp_path: Path):
+    """R20 / N2: preinstall swap with known timestamp must defer if pending is nonempty to preserve order."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps[200] = 1000
+    # block 201 timestamp missing; block 202 timestamp present
+    p._onchain_block_timestamps[202] = 1020
+    p.feed_head = 200
+    class DW:
+        sqrt_price_x96 = 2**96
+        liquidity = 10**15
+    dw = DW()
+    orig = p.pump_bootstrap_results
+    p.pump_bootstrap_results = lambda *a, **k: None
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    p.handle_log(_swap_log(dw, 201, 2580), 1000)
+    p.handle_log(_swap_log(dw, 202, 2610), 1000)
+    p.pump_bootstrap_results = orig
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr = p._slipstream_trackers[POOL_SLIPSTREAM]
+    # Both swaps must be in pending to preserve FIFO ordering (blk 202 must not jump ahead)
+    assert len(tr.pending) == 2
+    assert len(tr.timeline.pts) == 1  # Only slot0 anchor point
+    _close(p)
+
+
+def test_n5_r4_buffer_overflow_fail_closed_and_cap_semantics(tmp_path: Path):
+    """N5-r4: preinstall buffer cap is exactly 256. 256 swaps do not overflow; 257th triggers overflow,
+
+    fails closed with SLIPSTREAM_PREINSTALL_BUFFER_OVERFLOW until successful reanchor.
+    Counters exported to stats_summary.
+    """
+    class DW:
+        sqrt_price_x96 = 2**96
+        liquidity = 10**15
+    dw = DW()
+
+    # Case A: Exactly 256 swaps -> does NOT overflow
+    p1 = make_pipeline(tmp_path / "p1", factories=FACTORY_5481)
+    p1._onchain_block_timestamps.update({200: 1000, 201: 1010})
+    p1.feed_head = 200
+    orig1 = p1.pump_bootstrap_results
+    p1.pump_bootstrap_results = lambda *a, **k: None
+    p1._request_window_async(p1.watchlist[POOL_SLIPSTREAM], 200)
+    for i in range(255):
+        p1.handle_log(_swap_log(dw, 50 + i // 4, 2553, li=1 + i % 4), 1000)
+    p1.handle_log(_swap_log(dw, 201, 2583), 1000)  # Total 256 swaps
+    assert p1.slipstream_preinstall_buffer_overflow_count == 0
+    p1.pump_bootstrap_results = orig1
+    _wait(lambda: (p1.pump_bootstrap_results(), p1.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr1 = p1._slipstream_trackers[POOL_SLIPSTREAM]
+    assert tr1.timeline.gap_detected is False
+    _close(p1)
+
+    # Case B: 257 swaps -> OVERFLOWS, marks gap fail-closed
+    p2 = make_pipeline(tmp_path / "p2", factories=FACTORY_5481)
+    p2._onchain_block_timestamps.update({200: 1000, 201: 1010, 202: 1020, 210: 1300})
+    p2.feed_head = 200
+    orig2 = p2.pump_bootstrap_results
+    p2.pump_bootstrap_results = lambda *a, **k: None
+    p2._request_window_async(p2.watchlist[POOL_SLIPSTREAM], 200)
+    for i in range(255):
+        p2.handle_log(_swap_log(dw, 50 + i // 4, 2553, li=1 + i % 4), 1000)
+    p2.handle_log(_swap_log(dw, 201, 2583), 1000)  # 256th
+    p2.handle_log(_swap_log(dw, 202, 2613), 1000)  # 257th -> triggers overflow
+    assert p2.slipstream_preinstall_buffer_overflow_count == 1
+    p2.pump_bootstrap_results = orig2
+    _wait(lambda: (p2.pump_bootstrap_results(), p2.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    tr2 = p2._slipstream_trackers[POOL_SLIPSTREAM]
+    assert tr2.timeline.gap_detected is True
+    assert tr2.last_untrusted_reason == "SLIPSTREAM_PREINSTALL_BUFFER_OVERFLOW"
+    fee, why = tr2.get_effective_fee(1600, 2613)
+    assert fee is None
+    assert why == "SLIPSTREAM_PREINSTALL_BUFFER_OVERFLOW"
+
+    # Verify summary exports
+    summ = p2.stats_summary()
+    assert summ["slipstream_preinstall_buffer_overflow_count"] == 1
+    assert "slipstream_base_fee_read_failures" in summ
+    assert "slipstream_params_mismatch_count" in summ
+    assert "slipstream_params_read_failures" in summ
+    assert summ["fee_untrusted_reasons"].get("SLIPSTREAM_PREINSTALL_BUFFER_OVERFLOW") == 1
+
+    # Reanchor recovery on subsequent successful refresh
+    p2._onchain_block_timestamps[300] = 2000
+    p2.feed_head = 300
+    p2._request_window_async(p2.watchlist[POOL_SLIPSTREAM], 300, force=True)
+    _wait(lambda: (p2.pump_bootstrap_results(), p2.prescreen_stats.bootstrap_jobs_ok == 2)[1])
+    assert tr2.timeline.gap_detected is False
+    _close(p2)

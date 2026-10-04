@@ -92,6 +92,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from Crypto.Hash import keccak
 
 logger = logging.getLogger(__name__)
+_WARNED_BASE_FEE_UNAVAILABLE = False
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -1048,6 +1049,13 @@ class LocalStateStore:
                 slip_tsfee = int(ts_raw[:66], 16)
             if slip_tsfee <= 0:
                 self.slipstream_base_fee_read_failures += 1
+                global _WARNED_BASE_FEE_UNAVAILABLE
+                if not _WARNED_BASE_FEE_UNAVAILABLE:
+                    _WARNED_BASE_FEE_UNAVAILABLE = True
+                    logger.warning(
+                        "Slipstream tickSpacingToFee unavailable or returned zero for factory %s pool %s: fee=%s",
+                        slipstream_factory, pool_addr, slip_tsfee,
+                    )
                 return fail("SLIPSTREAM_BASE_FEE_UNAVAILABLE", tick_spacing)
 
         tick_index = tick // tick_spacing if tick_spacing else tick
