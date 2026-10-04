@@ -419,9 +419,11 @@ class LocalStateStore:
         self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8,
         bootstrap_mode: str = "legacy", multicall_max_subcalls: int = DEFAULT_MULTICALL_MAX_SUBCALLS,
         read_v3_fee: bool = False,
+        slipstream_params_refresh_s: Optional[float] = None,
     ) -> None:
         self.windows: Dict[str, LocalTickWindow] = {}
         self.refresh_interval_seconds = refresh_interval_seconds
+        self.slipstream_params_refresh_s = float(slipstream_params_refresh_s) if slipstream_params_refresh_s is not None else refresh_interval_seconds
         self.half_width_words = half_width_words
         # R20-LBATCH: "legacy" = one eth_call per tickSpacing/slot0/liquidity/word/tick (the
         # original path, kept for fallback / A-B comparison); "batch" = Multicall3.aggregate3
@@ -456,7 +458,9 @@ class LocalStateStore:
         # than trusted with a fabricated liquidityNet=0.
         self.phantom_ticks_excluded = 0
         self._slipstream_module_verified: Dict[str, bool] = {}
+        self._slipstream_module_verified_at: Dict[str, float] = {}
         self.slipstream_params_mismatch_count = 0
+        self.slipstream_params_read_failures = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -947,14 +951,24 @@ class LocalStateStore:
         # F5: Verify module parameters (defaultFeeCap, defaultScalingFactor, secondsAgo) against model
         if slipstream_factory and slip_mod:
             fac_lower = slipstream_factory.lower()
-            if slip_mod not in self._slipstream_module_verified:
+            ttl = self.slipstream_params_refresh_s if self.slipstream_params_refresh_s is not None else self.refresh_interval_seconds
+            now_mono = time.monotonic()
+            v_cached = self._slipstream_module_verified.get(slip_mod)
+            v_ts = self._slipstream_module_verified_at.get(slip_mod, 0.0)
+            if v_cached is True and (now_mono - v_ts < ttl):
+                needs_verify = False
+            else:
+                needs_verify = True
+
+            if needs_verify:
                 calls_v = [
                     (slip_mod, bytes.fromhex(SEL_DEFAULT_FEE_CAP[2:])),
                     (slip_mod, bytes.fromhex(SEL_DEFAULT_SCALING_FACTOR[2:])),
                     (slip_mod, bytes.fromhex(SEL_SECONDS_AGO[2:])),
                 ]
                 res_v, _ = self._multicall3(client, calls_v, block_ref)
-                v_ok = True
+                v_ok = False
+                v_read_failed = True  # fail-closed (M2): stays True unless all three values were read
                 exp_p = DEFAULT_FACTORY_PARAMS.get(fac_lower, {})
                 exp_cap = exp_p.get("cap")
                 exp_scale = exp_p.get("scale")
@@ -963,15 +977,14 @@ class LocalStateStore:
                     r_scale = _sub_hex(*res_v[1])
                     r_sec = _sub_hex(*res_v[2])
                     if r_cap and r_scale and r_sec:
+                        v_read_failed = False
                         chain_cap = int(r_cap[:66], 16)
                         chain_scale = int(r_scale[:66], 16)
                         chain_sec = int(r_sec[:66], 16)
-                        if (exp_cap is not None and chain_cap != exp_cap) or \
-                           (exp_scale is not None and chain_scale != exp_scale) or \
-                           (chain_sec != WINDOW_SECONDS):
-                            v_ok = False
-                    else:
-                        v_ok = False
+                        if (exp_cap is None or chain_cap == exp_cap) and \
+                           (exp_scale is None or chain_scale == exp_scale) and \
+                           (chain_sec == WINDOW_SECONDS):
+                            v_ok = True
                 else:
                     raw_cap, _ = _eth_call_raw(client, slip_mod, SEL_DEFAULT_FEE_CAP, block_ref)
                     self.bootstrap_calls += 1
@@ -980,18 +993,22 @@ class LocalStateStore:
                     raw_sec, _ = _eth_call_raw(client, slip_mod, SEL_SECONDS_AGO, block_ref)
                     self.bootstrap_calls += 1
                     if raw_cap and raw_scale and raw_sec:
+                        v_read_failed = False
                         chain_cap = int(raw_cap[:66], 16)
                         chain_scale = int(raw_scale[:66], 16)
                         chain_sec = int(raw_sec[:66], 16)
-                        if (exp_cap is not None and chain_cap != exp_cap) or \
-                           (exp_scale is not None and chain_scale != exp_scale) or \
-                           (chain_sec != WINDOW_SECONDS):
-                            v_ok = False
+                        if (exp_cap is None or chain_cap == exp_cap) and \
+                           (exp_scale is None or chain_scale == exp_scale) and \
+                           (chain_sec == WINDOW_SECONDS):
+                            v_ok = True
                 self._slipstream_module_verified[slip_mod] = v_ok
+                self._slipstream_module_verified_at[slip_mod] = now_mono
                 if not v_ok:
                     self.slipstream_params_mismatch_count += 1
-            if not self._slipstream_module_verified.get(slip_mod, False):
-                return fail("SLIPSTREAM_PARAMS_MISMATCH", tick_spacing)
+                    if v_read_failed:
+                        self.slipstream_params_read_failures += 1
+                        return fail("SLIPSTREAM_PARAMS_MISMATCH: READ_FAILED", tick_spacing)
+                    return fail("SLIPSTREAM_PARAMS_MISMATCH", tick_spacing)
 
         # If module was discovered dynamically and cfg wasn't read yet, read it now
         if slipstream_factory and slip_mod and slip_cfg is None:

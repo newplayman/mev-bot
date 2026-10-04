@@ -38,3 +38,12 @@
 - 引导期间所有额外的 `eth_call`（读取 module、cfg、参数核验）均严格计入 `bootstrap_calls`。
 - `last_untrusted_reason` 明确赋值至各个不可信原因枚举（`SLIPSTREAM_NOT_INITIALIZED`, `SLIPSTREAM_NO_TIMESTAMP`, `SLIPSTREAM_SEQUENCE_GAP`, `SLIPSTREAM_WINDOW_NOT_FULL`, `SLIPSTREAM_PARAMS_MISMATCH` 等）。
 - `fee_computed_vs_registry_mismatch` 统计按照池地址进行去重（`_slipstream_mismatch_pools`），确保单个池子无论触发多少次 Swap 仅记录一次。
+
+## 8. fix2（第二轮复审 M1–M5 + INFO）
+所有新行为仅在 `--slipstream-dynfee-factories` 非空时生效；关闭时 `on_new_head` 不再存任何块时间戳（`_onchain_block_timestamps` 保持空），与 e430a2c 等价。
+- **M2 参数校验 fail-closed + TTL**：`defaultFeeCap/defaultScalingFactor/secondsAgo` 三项**任一读取失败**（Multicall 子调用与 eth_call 回退都失败）即视为不可信：窗口 `initialized=False`，`init_reason="SLIPSTREAM_PARAMS_MISMATCH: READ_FAILED"`，计入 `slipstream_params_read_failures` 与 `slipstream_params_mismatch_count`；不缓存。校验通过结果在同一 `LocalStateStore` 内缓存 TTL = `--v3-onchain-fee-refresh-s`（默认 300 s，无新开关），到期重验。生产引导走的是每个 job 一个新 scratch store（缓存本来就不跨 job），即每次引导/刷新都会重验。刷新失败时 `_bootstrap` 会保留旧的好窗口，所以 pipeline 额外维护 `_slipstream_params_bad`（按工厂）：重验失败 → 该工厂所有池 `SLIPSTREAM_PARAMS_UNVERIFIED`（不报价），直到该工厂下一次引导校验通过才解除。未做：module 地址仍是常量，未核对 `factory.swapFeeModule()`。
+- **M1 有界缓冲**：Swap 日志早于其块的 feed 帧（取不到链上时间戳）时，不再 `mark_gap` 清空时间线，而是进入每池 FIFO 缓冲（`PENDING_MAX_BLOCKS=3`、`PENDING_MAX_AGE_S=2.0`、`PENDING_MAX_ENTRIES=64`）；`on_new_head` 到帧后按序冲刷；最老一条等待超过 2 s、或 feed head 领先其块号 >3、或队列溢出才 `mark_gap` + `SLIPSTREAM_NO_TIMESTAMP`。缓冲非空期间该池 `get_effective_fee` 返回 `SLIPSTREAM_PENDING_TIMESTAMP`（不报价，因为时间线尚缺一笔 swap）。已有缓冲时新到的 swap（即使已有时间戳）也排在后面，保序。
+- **M3**：pipeline 调用 `tracker.on_swap(b_ts, tick, block_number=...)`，块号回退检测在生产路径生效（同一整秒内的乱序块也会被抓到）。选择“接线”而非删代码。
+- **INFO**：`seq_feed` 不再用 `except TypeError` 回退，改为按签名一次探测（`_callback_takes_header_ts`：≥3 个位置参数或 `*args` 才传 header 时间戳；回调对象被替换时重新探测）。下游回调内部抛 TypeError 只被调用一次并原样上抛。
+- **M4**：新增端到端测试（真实录制帧 → SeqFeedClient → runner.main 构建的 on_block 闭包 →（可选 Engine hook）→ pipeline.on_new_head 存链上时间戳；pipeline 级锚点安装 `(pinned 块链上 ts, slot0 tick)`），变异 Y1/Y2/Y10/Y11/Y12/Y14/Y15/Y16/Y18 全部被杀（Y15 因 M1 重构对应到“缓冲超时不标 gap”与 Y15b“无 tick 的 swap 不标 gap”；Y6 拆成 Y6a/Y6b 两条路径；Y4/Y5/Y17 沿用复审原文），另有 Z*/A*/B*/C*/D*/E* 新变异，见 `mutation_check_slipstream_fee.py`。
+- **M5（做了，与复审建议的方式不同）**：复审建议“空闲 gap 在 now−reset_ts≥600 s 时自动恢复”。我没有采用：乱序到达时 reset 点的 tick 可能不是真实最终 tick，空闲恢复会把一个可能错 1 tick 的状态当可信。改为：窗口刷新安装时若该池处于 gap，且没有比 pinned 块更新的 swap 被见到（`max_seen_block <= pinned_block`）、也没有缓冲中的 swap，则用 pinned 块链上时间戳 + slot0 tick 重新锚定（`reanchor_if_gap`），之后仍需满 600 s。gap 之后第一笔被喂入的 swap 以 `reset()` 重置 `_reset_ts`，因此 gap 清除总是需要从该点起满 600 s。

@@ -98,6 +98,8 @@ from tools.shadow.provider import (  # noqa: E402
     PRIORITY_BOOTSTRAP, PRIORITY_SIDE, RATE_LIMITED_LOCAL, PriorityClient, call_with_priority, is_local_rate_limited,
 )
 from tools.shadow.slipstream_fee import (  # noqa: E402
+    PENDING_MAX_AGE_S as SLIPSTREAM_PENDING_MAX_AGE_S,
+    PENDING_MAX_BLOCKS as SLIPSTREAM_PENDING_MAX_BLOCKS,
     DEFAULT_SLIPSTREAM_FACTORIES,
     SEL_GET_FEE,
     SlipstreamPoolTracker,
@@ -1770,6 +1772,7 @@ class SignalPipeline:
                     else config.local_state_refresh_interval_seconds
                 ),
                 half_width_words=config.local_state_half_width_words,
+                slipstream_params_refresh_s=config.v3_onchain_fee_refresh_s,
             )
             if (config.quote_mode != "rpc" or self._audit_mode or self._on_mode) else None
         )
@@ -2110,6 +2113,14 @@ class SignalPipeline:
         self._fee_computed_vs_registry_mismatch: int = 0
         self._slipstream_mismatch_pools: Set[str] = set()
         self._onchain_block_timestamps: Dict[int, int] = {}
+        # fix2 M1: pools with swaps queued while waiting for their block's on-chain timestamp
+        self._slipstream_pending_pools: Set[str] = set()
+        self._slipstream_clock: Callable[[], float] = time.monotonic  # tests may replace
+        self._slipstream_pending_max_blocks: int = SLIPSTREAM_PENDING_MAX_BLOCKS
+        self._slipstream_pending_max_age_s: float = SLIPSTREAM_PENDING_MAX_AGE_S
+        # fix2 M2: factories whose module parameters failed (re)verification -> untrusted until a
+        # later bootstrap of a pool of that factory verifies them again
+        self._slipstream_params_bad: Set[str] = set()
 
     def set_event_loop(self, loop: Optional[Any]) -> None:
         """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
@@ -2135,6 +2146,25 @@ class SignalPipeline:
         if block_number is not None:
             return self._onchain_block_timestamps.get(block_number)
         return None
+
+    def _slipstream_flush_pending(self, pool_key: str) -> None:
+        """fix2 M1: fold queued swaps of one pool into its timeline once their block timestamps are known;
+        give up (mark_gap, SLIPSTREAM_NO_TIMESTAMP) after the bounded wait."""
+        tracker = self._slipstream_trackers.get(pool_key)
+        if tracker is None:
+            self._slipstream_pending_pools.discard(pool_key)
+            return
+        timed_out = tracker.flush_pending(
+            self._get_block_timestamp,
+            self._slipstream_clock(),
+            self._current_feed_head(),
+            max_blocks=self._slipstream_pending_max_blocks,
+            max_age_s=self._slipstream_pending_max_age_s,
+        )
+        if timed_out:
+            self._record_slipstream_untrusted_reason("SLIPSTREAM_NO_TIMESTAMP")
+        if not tracker.pending:
+            self._slipstream_pending_pools.discard(pool_key)
 
     def _call_slipstream_getfee_fallback(self, module_addr: str, pool_addr: str) -> Optional[int]:
         if self.config.cu_budget is not None and self.stats.cu_used >= self.config.cu_budget:
@@ -2655,7 +2685,7 @@ class SignalPipeline:
         received_monotonic_ns: int,
         header_timestamp: Optional[int] = None,
     ) -> None:
-        if header_timestamp is not None:
+        if header_timestamp is not None and self._slipstream_factories:
             self._onchain_block_timestamps[block_number] = int(header_timestamp)
             if len(self._onchain_block_timestamps) > 40000:
                 cutoff = sorted(self._onchain_block_timestamps.keys())[-20000]
@@ -2668,6 +2698,9 @@ class SignalPipeline:
         _prev_head = self.feed_head
         if self.feed_head is None or block_number > self.feed_head:
             self.feed_head = block_number
+        if self._slipstream_pending_pools:
+            for _pk in list(self._slipstream_pending_pools):
+                self._slipstream_flush_pending(_pk)
         if self._local2_mode:
             if self._local2_microbatch_pending and (_prev_head is None or block_number > _prev_head):
                 self.flush_pending(before_block=block_number)
@@ -3508,13 +3541,22 @@ class SignalPipeline:
                 pk = canonical_pool_key(updated.pool)
                 tracker = self._slipstream_trackers.get(pk)
                 if tracker is not None:
+                    if tracker.max_seen_block is None or updated.block_number > tracker.max_seen_block:
+                        tracker.max_seen_block = updated.block_number
                     b_ts = self._get_block_timestamp(updated.block_number)
-                    if b_ts is not None and updated.tick is not None:
-                        tracker.last_block_number = updated.block_number
-                        tracker.on_swap(b_ts, updated.tick)
-                    else:
+                    if updated.tick is None:
+                        tracker.pending.clear()
+                        self._slipstream_pending_pools.discard(pk)
                         tracker.mark_gap()
                         self._record_slipstream_untrusted_reason("SLIPSTREAM_NO_TIMESTAMP")
+                    elif b_ts is not None and not tracker.pending:
+                        tracker.on_swap(b_ts, updated.tick, block_number=updated.block_number)
+                    else:
+                        # fix2 M1: timestamp of this block not known yet (log beat its feed frame) or an
+                        # earlier swap is still queued (keep order): wait a bounded time, do not wipe.
+                        tracker.defer_swap(updated.block_number, updated.tick, self._slipstream_clock())
+                        self._slipstream_pending_pools.add(pk)
+                        self._slipstream_flush_pending(pk)
 
         # Check EVERY other pool sharing this pair, not just until the first
         # profitable signal -- an update can simultaneously mispricing-cross
@@ -3912,6 +3954,12 @@ class SignalPipeline:
                         boot_ts = self._get_block_timestamp(win.pinned_block)
                         if boot_ts is not None and win.tick is not None and not tracker.timeline.pts:
                             tracker.set_anchor(boot_ts, win.tick, block_number=win.pinned_block)
+                        elif boot_ts is not None and win.tick is not None:
+                            # fix2 M5: a gap left an idle pool unusable -- re-seed from the fresh slot0 tick
+                            tracker.reanchor_if_gap(boot_ts, win.tick, block_number=win.pinned_block)
+                        if win.slipstream_module:
+                            # fix2 M2: this job (re)verified the module parameters on-chain
+                            self._slipstream_params_bad.discard(tracker.factory)
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -3937,6 +3985,12 @@ class SignalPipeline:
                 ps.bootstrap_jobs_failed += 1
                 if win is not None and "SLIPSTREAM_PARAMS_MISMATCH" in (win.init_reason or ""):
                     store.slipstream_params_mismatch_count += 1
+                    # fix2 M2: parameters unverifiable/mismatched -> the whole factory is untrusted, even
+                    # for pools whose (older, previously good) window a failed refresh would keep
+                    _fmeta = self._get_watchlist_meta(key)
+                    _fac = str((_fmeta or {}).get("factory", "")).strip().lower()
+                    if _fac and self._is_slipstream_pool(_fmeta):
+                        self._slipstream_params_bad.add(_fac)
                 if key in self._eager_bootstrap_pools and key in self.watchlist:
                     _n = self._eager_retries.get(key, 0)
                     if _n < 3 and self.watchlist[key] not in self._eager_retry:
@@ -4100,6 +4154,9 @@ class SignalPipeline:
                         reason = "SLIPSTREAM_NOT_INITIALIZED"
                         if tracker is not None:
                             tracker.last_untrusted_reason = reason
+                    elif str(meta.get("factory", "")).strip().lower() in self._slipstream_params_bad:
+                        reason = "SLIPSTREAM_PARAMS_UNVERIFIED"
+                        tracker.last_untrusted_reason = reason
                     else:
                         fee, reason = tracker.get_effective_fee(now_ts, state.tick)
 

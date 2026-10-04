@@ -279,11 +279,42 @@ def make_watchlist(factory: str = FACTORY_5481, static_fee: int = 3000) -> Dict[
     }
 
 
+class SlipChain(FeeChain):
+    """FeeChain + the DynamicSwapFeeModule parameter getters (defaultFeeCap / defaultScalingFactor /
+    secondsAgo) that the fix2 (M2) fail-closed verification needs. `module_params` maps module address ->
+    (cap, scale, secondsAgo); `fail_params` makes every one of those reads fail (multicall sub-call AND
+    plain eth_call). `dyn_cfg` is what module.dynamicFeeConfig(pool) answers (base, cap, scale)."""
+
+    def __init__(self, *a: Any, module_params: Optional[Dict[str, Any]] = None, fail_params: bool = False, **kw: Any):
+        super().__init__(*a, **kw)
+        self.module_params = {
+            MODULE_5481.lower(): (10000, 10_000_000, 600),
+            MODULE_AA58.lower(): (50000, 0, 600),
+        }
+        for k, v in (module_params or {}).items():
+            self.module_params[k.lower()] = v
+        self.fail_params = fail_params
+        self.param_reads = 0
+        self.dyn_cfg = (2000, 0, 0)
+
+    def _v3_field(self, to: str, cd: bytes):
+        if "0x" + cd[:4].hex() == SEL_DYNAMIC_FEE_CONFIG and to.lower() in self.module_params:
+            return True, b"".join(bytes.fromhex(_w_hex(x)) for x in self.dyn_cfg)
+        idx = {SEL_DEFAULT_FEE_CAP: 0, SEL_DEFAULT_SCALING_FACTOR: 1, SEL_SECONDS_AGO: 2}.get("0x" + cd[:4].hex())
+        if idx is not None and to.lower() in self.module_params:
+            self.param_reads += 1
+            if self.fail_params:
+                return False, b""
+            return True, bytes.fromhex(_w_hex(self.module_params[to.lower()][idx]))
+        return super()._v3_field(to, cd)
+
+
 def make_pipeline(
     tmp_path: Path,
     factories: str = "",
     fallback_getfee: str = "off",
     custom_client: Optional[Any] = None,
+    cfg_extra: Optional[Dict[str, Any]] = None,
 ) -> SignalPipeline:
     wl = make_watchlist()
     slip_factories = frozenset(f.strip().lower() for f in factories.split(",") if f.strip())
@@ -302,9 +333,10 @@ def make_pipeline(
         local_bootstrap_workers=1,
         slipstream_dynfee_factories=slip_factories,
         slipstream_dynfee_fallback_getfee=(fallback_getfee == "on"),
+        **(cfg_extra or {}),
     )
     v3_models = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
-    client = custom_client or FeeChain({POOL_SLIPSTREAM: 3000}, v3=v3_models)
+    client = custom_client or SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3_models)
     writer = AtomicRotatingJsonlWriter(tmp_path / "orders.jsonl")
     p = SignalPipeline(watchlist=wl, client=client, writer=writer, config=cfg)
     p.feed_head = 200
@@ -445,7 +477,7 @@ def test_fallback_getfee_when_observations_insufficient(tmp_path: Path):
     When --slipstream-dynfee-fallback-getfee is on, insufficient observations trigger
     a single getFee eth_call, allowing the signal to be quoted.
     """
-    class MockClient(FeeChain):
+    class MockClient(SlipChain):
         def __init__(self):
             v3_models = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
             super().__init__({POOL_SLIPSTREAM: 3000}, v3=v3_models)
@@ -1042,3 +1074,620 @@ def test_f5_module_parameters_mismatch_fails_closed(tmp_path: Path):
     _close(p)
 
 
+
+
+# ---------------------------------------------------------------------------
+# fix2 (round-2 review M1-M5 + INFO): fail-closed param verification with TTL, bounded wait for the
+# on-chain block timestamp, block_number on the production path, capability-probed seq_feed callback,
+# end-to-end feed -> runner -> engine -> pipeline wiring, anchor installation, idle-gap re-anchoring.
+# ---------------------------------------------------------------------------
+
+FIXTURE_FEED = Path(__file__).resolve().parent.parent / "fixtures" / "seqfeed" / "rh_seq_feed_raw_2026-09-26T0714Z.jsonl"
+
+
+def _swap_log(win: Any, block: int, tick: int, li: int = 1) -> Dict[str, Any]:
+    return {
+        "address": POOL_SLIPSTREAM,
+        "topics": [V3_SWAP_TOPIC, "0x" + "00" * 12 + "aa" * 20, "0x" + "00" * 12 + "bb" * 20],
+        "data": "0x" + _w_hex(10**15) + _w_hex(-10**15) + _w_hex(win.sqrt_price_x96) + _w_hex(win.liquidity) + _w_hex(tick),
+        "blockNumber": hex(block),
+        "transactionHash": "0x%x" % (block * 100 + li),
+        "logIndex": hex(li),
+    }
+
+
+def _boot(p: SignalPipeline, anchor_ts: Optional[int] = None, block: int = 200):
+    """Bootstrap the Slipstream pool at `block` (the feed head); optionally with the pinned block's on-chain ts known."""
+    if anchor_ts is not None:
+        p.on_new_head(block, 1000, header_timestamp=anchor_ts)  # (local2 mode: also queues the eager bootstrap)
+    assert p._request_window_async(p.watchlist[POOL_SLIPSTREAM], block) in ("queued", "in_flight")
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+    return p._slipstream_trackers[POOL_SLIPSTREAM], p.local_state_store.windows[POOL_SLIPSTREAM]
+
+
+def _fixture_frames() -> List[str]:
+    frames = [ln.rstrip("\n") for ln in FIXTURE_FEED.read_text().splitlines() if ln.strip()]
+    assert len(frames) >= 3
+    return frames
+
+
+def _expected_feed_blocks(frames: List[str]) -> Dict[int, int]:
+    from tools.shadow.seq_feed import SEQUENCE_TO_BLOCK_OFFSET
+    out: Dict[int, int] = {}
+    for fr in frames:
+        for m in json.loads(fr)["messages"]:
+            out[int(m["sequenceNumber"]) + SEQUENCE_TO_BLOCK_OFFSET] = int(m["message"]["message"]["header"]["timestamp"])
+    return out
+
+
+def _runner_with_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """runner.main() with --block-clock feed + Slipstream factories, every network piece faked; returns
+    (the REAL SignalPipeline runner built, the on_block closure runner.py handed to SeqFeedClient)."""
+    import sys
+    from tools import test_shadow_runner_offsetchecker_wiring as W
+    from tools.shadow import runner as runner_mod
+
+    W._patch_common(monkeypatch, tmp_path, "feed")
+    built: List[SignalPipeline] = []
+    real = runner_mod.SignalPipeline
+
+    def spy(*a: Any, **kw: Any) -> SignalPipeline:
+        built.append(real(*a, **kw))
+        return built[-1]
+
+    monkeypatch.setattr(runner_mod, "SignalPipeline", spy)
+    monkeypatch.setattr(sys, "argv", sys.argv + ["--quote-mode", "local2", "--slipstream-dynfee-factories", FACTORY_5481])
+    runner_mod.main()
+    assert len(built) == 1
+    built[0].set_feed_health_check(None)  # the faked WsFeedRunner's health object is not a full FeedHealth
+    return built[0], W._RecordingSeqFeedClient.last_instance.on_block
+
+
+def test_e2e_feed_frames_reach_pipeline_with_onchain_timestamps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """M4/Y9/Y10: real recorded sequencer frames -> SeqFeedClient -> the on_block closure runner.py builds ->
+    SignalPipeline.on_new_head: every block's on-chain header.timestamp must be stored under its block number."""
+    from tools.shadow.seq_feed import SeqFeedClient
+    pipeline, on_block = _runner_with_pipeline(tmp_path, monkeypatch)
+    frames = _fixture_frames()
+    expected = _expected_feed_blocks(frames)
+    client = SeqFeedClient(on_block=on_block)
+    for fr in frames:
+        client._handle_frame(fr)
+    assert client.stats.blocks_delivered == len(expected)
+    assert pipeline._onchain_block_timestamps == expected
+    blk = sorted(expected)[0]
+    assert pipeline._get_block_timestamp(blk) == expected[blk]
+    _close(pipeline)
+
+
+def test_e2e_engine_hook_forwards_header_timestamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """M4/Y10: the same path with the live Engine's on_new_head hook installed in between (*args/**kwargs)."""
+    import threading
+    from tools.live.engine import Engine
+    from tools.shadow.seq_feed import SeqFeedClient
+    pipeline, on_block = _runner_with_pipeline(tmp_path, monkeypatch)
+
+    class _Runner:
+        def __init__(self) -> None:
+            self.heads: List[int] = []
+
+        def notify_head(self, b: int) -> None:
+            self.heads.append(b)
+
+    eng = object.__new__(Engine)
+    eng._thread = None
+    eng._stop = threading.Event()
+    eng._stop.set()  # start_executor() becomes a no-op
+    eng.runner = _Runner()
+    eng.late_log_tracker = getattr(pipeline, "late_log_tracker", None)
+    eng.on_started(pipeline, None)
+
+    frames = _fixture_frames()
+    expected = _expected_feed_blocks(frames)
+    client = SeqFeedClient(on_block=on_block)
+    for fr in frames:
+        client._handle_frame(fr)
+    assert pipeline._onchain_block_timestamps == expected
+    assert sorted(set(eng.runner.heads)) == sorted(expected)
+    _close(pipeline)
+
+
+def test_seq_feed_callback_signature_probe_two_three_and_varargs():
+    """INFO: the 3rd argument is passed iff the callback can take it; decided by signature, not by TypeError."""
+    from tools.shadow.seq_feed import SeqFeedClient
+    fr = _fixture_frames()[0]
+    two: List[Any] = []
+    three: List[Any] = []
+    var: List[Any] = []
+    SeqFeedClient(on_block=lambda b, ns: two.append((b, ns)))._handle_frame(fr)
+    SeqFeedClient(on_block=lambda b, ns, ts=None: three.append((b, ts)))._handle_frame(fr)
+    SeqFeedClient(on_block=lambda *a: var.append(a))._handle_frame(fr)
+    exp = _expected_feed_blocks([fr])
+    assert [b for b, _ in two] == list(exp) and all(len(x) == 2 for x in two)
+    assert three == list(exp.items())
+    assert [(a[0], a[2]) for a in var] == list(exp.items())
+
+
+def test_seq_feed_downstream_typeerror_calls_callback_once():
+    """INFO: a TypeError raised INSIDE the downstream callback must not trigger a second (legacy-signature) call."""
+    from tools.shadow.seq_feed import SeqFeedClient
+    fr = _fixture_frames()[0]
+    calls: List[Any] = []
+
+    def cb(b: int, ns: int, ts: Optional[int] = None) -> None:
+        calls.append(ts)
+        raise TypeError("bug inside the downstream handler")
+
+    client = SeqFeedClient(on_block=cb)
+    with pytest.raises(TypeError):
+        client._handle_frame(fr)
+    assert len(calls) == 1 and calls[0] is not None
+
+
+def test_seq_feed_reprobes_when_callback_replaced():
+    from tools.shadow.seq_feed import SeqFeedClient
+    fr = _fixture_frames()[0]
+    got: List[Any] = []
+    client = SeqFeedClient(on_block=lambda b, ns: got.append(("two", b)))
+    client._handle_frame(fr)
+    client.on_block = lambda b, ns, ts: got.append(("three", ts))
+    client._handle_frame(fr)
+    assert got[0][0] == "two" and got[-1][0] == "three" and got[-1][1] is not None
+
+
+def test_default_off_never_stores_block_timestamps(tmp_path: Path):
+    """Equivalence: without --slipstream-dynfee-factories on_new_head keeps no timestamp table at all."""
+    p = make_pipeline(tmp_path, factories="")
+    p.on_new_head(201, 1000, header_timestamp=1700)
+    assert p._onchain_block_timestamps == {}
+    assert p._slipstream_pending_pools == set()
+    _close(p)
+
+
+def test_pipeline_installs_anchor_from_pinned_block_ts_and_slot0_tick(tmp_path: Path):
+    """M4/Y1/Y13/Y14/Y16: window install seeds the timeline with (on-chain ts of the PINNED block, slot0 tick)."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    p._onchain_block_timestamps[201] = 5555  # decoy: the ts of a block that is NOT the pinned one
+    tracker, win = _boot(p, anchor_ts=1000, block=200)
+    assert win.pinned_block == 200 and win.tick is not None
+    assert list(tracker.timeline.pts) == [(1000, win.tick)]
+    assert tracker.last_block_number == 200
+    assert tracker.timeline.gap_detected is False
+    _close(p)
+
+
+def test_pipeline_without_pinned_ts_installs_no_anchor(tmp_path: Path):
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=None)
+    assert list(tracker.timeline.pts) == []
+    _close(p)
+
+
+def test_m3_pipeline_passes_block_number_to_tracker(tmp_path: Path):
+    """M3: the production path hands the log's block number to on_swap (regression detection is live)."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    seen: List[Any] = []
+    orig = tracker.on_swap
+
+    def spy(block_ts: Any, tick: int, block_number: Any = None) -> None:
+        seen.append((block_ts, tick, block_number))
+        orig(block_ts, tick, block_number=block_number)
+
+    tracker.on_swap = spy  # type: ignore[method-assign]
+    p.on_new_head(201, 1000, header_timestamp=1002)
+    p.handle_log(_swap_log(win, 201, win.tick + 5), 1000)
+    assert seen == [(1002, win.tick + 5, 201)]
+    assert tracker.last_block_number == 201
+    assert tracker.max_seen_block == 201
+    _close(p)
+
+
+def test_m3_block_number_regression_resets_timeline_and_flags_gap():
+    """M3: tracker-level -- a log block number going backwards (even with a non-decreasing second) -> gap."""
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    t.on_swap(1000, 100, block_number=10)
+    t.on_swap(1000, 101, block_number=11)
+    t.on_swap(1000, 102, block_number=9)  # same second, older block
+    assert t.timeline.gap_detected is True
+    assert t.last_untrusted_reason == "SLIPSTREAM_SEQUENCE_GAP"
+    assert t.timeline.gap_resets == 1
+
+
+def test_m1_swap_before_feed_frame_waits_then_is_folded_in(tmp_path: Path):
+    """M1: a Swap log that beats its feed frame must NOT wipe the timeline; it waits (bounded) for the block ts."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    p.handle_log(_swap_log(win, 201, win.tick + 3), 1000)  # block 201 has no on-chain ts yet
+    assert len(tracker.pending) == 1
+    assert list(tracker.timeline.pts) == [(1000, win.tick)]  # anchor untouched
+    assert tracker.timeline.gap_detected is False and tracker.timeline.gap_resets == 0
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_NO_TIMESTAMP", 0) == 0
+    assert tracker.get_effective_fee(1700, win.tick) == (None, "SLIPSTREAM_PENDING_TIMESTAMP")
+    p.on_new_head(201, 2000, header_timestamp=1002)  # the frame shows up
+    assert len(tracker.pending) == 0 and not p._slipstream_pending_pools
+    assert list(tracker.timeline.pts)[-1] == (1002, win.tick + 3)
+    assert tracker.timeline.gap_detected is False
+    assert tracker.last_block_number == 201 and tracker.max_seen_block == 201
+    _close(p)
+
+
+def test_m1_pending_swaps_keep_order_behind_an_unresolved_one(tmp_path: Path):
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    p.on_new_head(202, 1000, header_timestamp=1002)  # 202's ts known, 201's not
+    p.feed_head = 200
+    p.handle_log(_swap_log(win, 201, win.tick + 1), 1000)
+    p.handle_log(_swap_log(win, 202, win.tick + 2), 1000)  # must queue BEHIND 201 although its ts is known
+    assert [(b, t) for b, t, _ in tracker.pending] == [(201, win.tick + 1), (202, win.tick + 2)]
+    assert list(tracker.timeline.pts) == [(1000, win.tick)]
+    p.on_new_head(201, 2000, header_timestamp=1001)
+    assert list(tracker.timeline.pts) == [(1000, win.tick), (1001, win.tick + 1), (1002, win.tick + 2)]
+    assert tracker.timeline.gap_detected is False and not tracker.pending
+    _close(p)
+
+
+def test_m1_pending_times_out_after_max_age_and_marks_gap(tmp_path: Path):
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    clk = [100.0]
+    p._slipstream_clock = lambda: clk[0]
+    p.handle_log(_swap_log(win, 201, win.tick + 3), 1000)
+    clk[0] = 101.9  # 1.9 s <= 2 s: still waiting
+    p.on_new_head(200, 3000)
+    assert len(tracker.pending) == 1 and tracker.timeline.gap_detected is False
+    clk[0] = 102.1  # > 2 s: give up
+    p.on_new_head(200, 4000)
+    assert len(tracker.pending) == 0 and not p._slipstream_pending_pools
+    assert tracker.timeline.gap_detected is True and list(tracker.timeline.pts) == []
+    assert tracker.timeline.gap_resets == 1
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_NO_TIMESTAMP", 0) == 1
+    assert tracker.last_untrusted_reason == "SLIPSTREAM_NO_TIMESTAMP"
+    _close(p)
+
+
+def test_m1_pending_times_out_when_feed_head_runs_more_than_three_blocks_ahead(tmp_path: Path):
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    p._slipstream_clock = lambda: 100.0  # time never expires: only the block bound can
+    p.handle_log(_swap_log(win, 201, win.tick + 3), 1000)
+    p.on_new_head(204, 3000, header_timestamp=1010)  # head - blk == 3: still waiting
+    assert len(tracker.pending) == 1 and tracker.timeline.gap_detected is False
+    p.on_new_head(205, 4000, header_timestamp=1011)  # 4 > 3: give up
+    assert len(tracker.pending) == 0 and tracker.timeline.gap_detected is True
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_NO_TIMESTAMP", 0) == 1
+    _close(p)
+
+
+def test_m1_pending_queue_overflow_gives_up():
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    for i in range(5):
+        t.defer_swap(100 + i, 10 + i, 0.0)
+    assert t.flush_pending(lambda b: None, 0.0, 100, max_entries=4) is True
+    assert not t.pending and t.timeline.gap_detected
+
+
+def test_mark_gap_clears_timeline_and_recovery_needs_a_fresh_600_seconds():
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    t.on_swap(1000, 100)
+    t.mark_gap()
+    assert t.timeline.gap_detected is True and list(t.timeline.pts) == []
+    t.on_swap(1100, 101)  # first swap after the gap: recovery needs a fresh 600 s from HERE
+    assert t.timeline.gap_detected is True and t.timeline._reset_ts == 1100
+    t.on_swap(1699, 102)
+    assert t.timeline.gap_detected is True
+    t.on_swap(1700, 103)
+    assert t.timeline.gap_detected is False
+
+
+def test_gap_recovery_needs_a_full_600_seconds_after_reset():
+    """Y2: the gap flag clears only once 600 s have accumulated since the reset point (599 s: still gap)."""
+    tl = SlipstreamTimeline()
+    tl.feed(1000, 100)
+    tl.feed(900, 50)  # backwards: reset at 900, gap
+    assert tl.gap_detected and list(tl.pts) == [(900, 50)] and tl.gap_resets == 1
+    tl.feed(1000, 60)
+    assert tl.gap_detected is True
+    tl.feed(1499, 61)  # 599 s after the reset
+    assert tl.gap_detected is True
+    tl.feed(1500, 62)  # 600 s
+    assert tl.gap_detected is False
+
+
+def test_backward_timestamp_replaces_the_timeline_with_the_new_point():
+    """Y12: a backwards timestamp RESETS (pts = [that point]); it is not just flagged."""
+    tl = SlipstreamTimeline()
+    tl.feed(1000, 100)
+    tl.feed(1100, 110)
+    tl.feed(1099, 111)
+    assert list(tl.pts) == [(1099, 111)]
+    assert tl.gap_detected is True and tl.gap_resets == 1 and tl._reset_ts == 1099
+
+
+def test_m5_reanchor_after_gap_from_slot0(tmp_path: Path):
+    """M5: after a gap, the next window install re-seeds the idle pool from the fresh slot0 tick + pinned ts."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    tracker.on_swap(1100, 7, block_number=201)
+    tracker.on_swap(1099, 8, block_number=202)  # backwards second -> reset + gap, idle afterwards
+    assert tracker.timeline.gap_detected is True
+    tracker.max_seen_block = 202
+    p.on_new_head(210, 5000, header_timestamp=1300)
+    p.feed_head = 210
+    assert p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 210, force=True) == "queued"
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 2)[1])
+    win2 = p.local_state_store.windows[POOL_SLIPSTREAM]
+    assert win2.pinned_block == 210
+    assert tracker.timeline.gap_detected is False
+    assert list(tracker.timeline.pts) == [(1300, win2.tick)]
+    assert tracker.get_effective_fee(1899, win2.tick)[1] == "SLIPSTREAM_WINDOW_NOT_FULL"
+    assert tracker.get_effective_fee(1900, win2.tick)[1] is None
+    _close(p)
+
+
+def test_m5_no_reanchor_if_a_newer_swap_was_seen_or_pending():
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    t.on_swap(1000, 100, block_number=10)
+    t.on_swap(999, 99, block_number=11)  # gap
+    t.max_seen_block = 15
+    assert t.reanchor_if_gap(2000, 5, block_number=12) is False  # a swap at block 15 is newer than the anchor
+    t.max_seen_block = 12
+    t.defer_swap(13, 1, 0.0)
+    assert t.reanchor_if_gap(2000, 5, block_number=12) is False  # pending swap
+    t.pending.clear()
+    assert t.reanchor_if_gap(2000, 5, block_number=None) is False
+    assert t.reanchor_if_gap(2000, 5, block_number=12) is True
+    assert list(t.timeline.pts) == [(2000, 5)] and t.timeline.gap_detected is False and t.last_block_number == 12
+    # not in gap -> untouched
+    assert t.reanchor_if_gap(3000, 9, block_number=20) is False
+
+
+def test_m2_param_read_failure_fails_closed(tmp_path: Path):
+    """M2: if the module parameter reads fail (multicall sub-calls AND eth_call fallback) the window is NOT trusted."""
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3, fail_params=True)
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=chain)
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+    assert win.initialized is False
+    assert win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH: READ_FAILED"
+    assert p.local_state_store.slipstream_params_mismatch_count >= 1
+    assert FACTORY_5481.lower() in p._slipstream_params_bad
+    _close(p)
+
+
+def _store_init(chain: Any, store: Any, block: int = 100):
+    return store.init_v3_window(
+        chain, POOL_SLIPSTREAM, None, 3000, block_ref=hex(block), current_block=block, slipstream_factory=FACTORY_5481,
+    )
+
+
+@pytest.mark.parametrize("params", [(9999, 10_000_000, 600), (10000, 9_999_999, 600), (10000, 10_000_000, 300)])
+def test_m2_each_param_mismatch_fails_closed(params):
+    """Y6 & co: defaultFeeCap, defaultScalingFactor and secondsAgo are each enforced."""
+    from tools.shadow.local_state import LocalStateStore
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3, module_params={MODULE_5481: params})
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(chain, store)
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+    assert store.slipstream_params_mismatch_count == 1 and store.slipstream_params_read_failures == 0
+    ok_chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3)
+    assert _store_init(ok_chain, LocalStateStore(bootstrap_mode="batch")).init_reason == "OK"
+
+
+def test_m2_verification_is_cached_only_for_the_ttl(monkeypatch: pytest.MonkeyPatch):
+    """M2: the 'verified' flag expires after slipstream_params_refresh_s; a failing re-verification fails closed."""
+    import types
+    from tools.shadow import local_state as ls
+    clock = [1000.0]
+    monkeypatch.setattr(ls, "time", types.SimpleNamespace(
+        monotonic=lambda: clock[0], monotonic_ns=time.monotonic_ns, time=time.time, sleep=time.sleep))
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3)
+    store = ls.LocalStateStore(bootstrap_mode="batch", slipstream_params_refresh_s=100.0)
+    assert _store_init(chain, store).initialized
+    assert chain.param_reads == 3
+    clock[0] += 99.0
+    assert _store_init(chain, store).initialized
+    assert chain.param_reads == 3  # cached inside the TTL
+    clock[0] += 2.0  # 101 s since verification
+    assert _store_init(chain, store).initialized
+    assert chain.param_reads == 6  # re-verified
+    # now the owner changes a default AFTER the TTL: the re-verification must catch it
+    chain.module_params[MODULE_5481.lower()] = (9999, 10_000_000, 600)
+    clock[0] += 101.0
+    win = _store_init(chain, store)
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+    # ... and a read failure after the TTL is fail-closed too (the stale 'verified' is not trusted)
+    chain.module_params[MODULE_5481.lower()] = (10000, 10_000_000, 600)
+    clock[0] += 1.0
+    assert _store_init(chain, store).initialized  # verified again
+    chain.fail_params = True
+    clock[0] += 101.0
+    win = _store_init(chain, store)
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH: READ_FAILED"
+    assert store.slipstream_params_read_failures == 1
+
+
+def test_m2_ttl_defaults_to_refresh_interval_and_pipeline_wires_config(tmp_path: Path):
+    from tools.shadow.local_state import LocalStateStore
+    assert LocalStateStore(refresh_interval_seconds=123.0).slipstream_params_refresh_s == 123.0
+    assert LocalStateStore(slipstream_params_refresh_s=7.0).slipstream_params_refresh_s == 7.0
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, cfg_extra={"v3_onchain_fee_refresh_s": 77.0})
+    assert p.local_state_store.slipstream_params_refresh_s == 77.0
+    _close(p)
+
+
+def test_m2_failed_reverification_makes_factory_untrusted_until_it_verifies_again(tmp_path: Path):
+    """M2: a failed refresh keeps the old window, but the factory's quoting stops (PARAMS_UNVERIFIED) until a
+    later bootstrap verifies the module parameters again."""
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3)
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=chain)
+    tracker, win = _boot(p, anchor_ts=1000)
+    tracker.cfg = (2000, 10000, 10_000_000)
+    tracker.timeline.pts.clear()
+    tracker.timeline.feed(1000, win.tick)
+    p.store.states[POOL_SLIPSTREAM] = PoolState(
+        pool=POOL_SLIPSTREAM, venue="v3", pair=(WETH_ADDR, USDG_ADDR), price=1.0, block_number=200, tx_hash="0x0",
+        log_index=0, updated_local_monotonic_ns=1000, updated_wall_utc=1700.0, sqrt_price_x96=win.sqrt_price_x96,
+        liquidity=win.liquidity, tick=win.tick,
+    )
+    p.on_new_head(201, 1000, header_timestamp=1700)
+
+    def sync(li: int) -> Dict[str, Any]:
+        r0, r1 = 10**18, int(1.05 * 10**18)
+        return {"address": POOL_V2, "topics": [V2_SYNC_TOPIC],
+                "data": "0x" + r0.to_bytes(32, "big").hex() + r1.to_bytes(32, "big").hex(),
+                "blockNumber": hex(201), "transactionHash": "0x%x" % li, "logIndex": hex(li)}
+
+    assert len(p.handle_log(sync(1), 1000)) == 1  # trusted baseline: quoted
+    chain.fail_params = True
+    p.feed_head = 202
+    assert p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 202, force=True) == "queued"
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+    assert p.local_state_store.windows[POOL_SLIPSTREAM].initialized is True  # old good window kept ...
+    assert FACTORY_5481.lower() in p._slipstream_params_bad
+    assert len(p.handle_log(sync(2), 1000)) == 0  # ... but the factory is no longer trusted
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_PARAMS_UNVERIFIED", 0) >= 1
+    chain.fail_params = False
+    p._bootstrap_fail_until.clear()
+    assert p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 202, force=True) == "queued"
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 2)[1])
+    assert FACTORY_5481.lower() not in p._slipstream_params_bad
+    _close(p)
+
+
+def test_y11_registry_mismatch_counted_once_per_pool(tmp_path: Path):
+    """Y11: fee_computed_vs_registry_mismatch is per pool, not per evaluation."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    tracker.cfg = (2000, 10000, 10_000_000)  # fee 2000 != registry 3000
+    tracker.timeline.pts.clear()
+    tracker.timeline.feed(1000, win.tick)
+    p.store.states[POOL_SLIPSTREAM] = PoolState(
+        pool=POOL_SLIPSTREAM, venue="v3", pair=(WETH_ADDR, USDG_ADDR), price=1.0, block_number=200, tx_hash="0x0",
+        log_index=0, updated_local_monotonic_ns=1000, updated_wall_utc=1700.0, sqrt_price_x96=win.sqrt_price_x96,
+        liquidity=win.liquidity, tick=win.tick,
+    )
+    p.on_new_head(201, 1000, header_timestamp=1700)
+    r0, r1 = 10**18, int(1.05 * 10**18)
+    for li in (1, 2, 3):
+        p.handle_log({"address": POOL_V2, "topics": [V2_SYNC_TOPIC],
+                      "data": "0x" + r0.to_bytes(32, "big").hex() + (r1 + li).to_bytes(32, "big").hex(),
+                      "blockNumber": hex(201), "transactionHash": "0x%x" % li, "logIndex": hex(li)}, 1000)
+    assert p._slipstream_mismatch_pools == {POOL_SLIPSTREAM}
+    assert p._fee_computed_vs_registry_mismatch == 1
+    _close(p)
+
+
+def test_y18_every_bootstrap_eth_call_is_counted():
+    """Y18: tickSpacingToFee, dynamicFeeConfig and the parameter reads all count in bootstrap_calls."""
+    from tools.shadow.local_state import LocalStateStore
+
+    class BaseZeroChain(SlipChain):
+        def _v3_field(self, to: str, cd: bytes):
+            if to.lower() == MODULE_5481.lower() and "0x" + cd[:4].hex() == SEL_DYNAMIC_FEE_CONFIG:
+                return False, b""  # forces the lone-eth_call cfg path (served by call_raw below)
+            return super()._v3_field(to, cd)
+
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            data = params[0].get("data", "") if isinstance(params[0], dict) else ""
+            if method == "eth_call" and data.startswith(SEL_DYNAMIC_FEE_CONFIG):
+                self.requests.append({"to": params[0]["to"], "sel": SEL_DYNAMIC_FEE_CONFIG, "ref": params[1], "nsub": 1, "n": len(self.requests) + 1})
+                return {"ok": True, "result": "0x" + _w_hex(0) + _w_hex(0) + _w_hex(0)}
+            if method == "eth_call" and data.startswith(SEL_TICK_SPACING_TO_FEE):
+                self.requests.append({"to": params[0]["to"], "sel": SEL_TICK_SPACING_TO_FEE, "ref": params[1], "nsub": 1, "n": len(self.requests) + 1})
+                return {"ok": True, "result": "0x" + _w_hex(2500)}
+            return super().call_raw(method, params)
+
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = BaseZeroChain({POOL_SLIPSTREAM: 3000}, v3=v3)
+    store = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(chain, store)
+    assert win.initialized and win.slipstream_cfg == (0, 0, 0) and win.slipstream_tick_spacing_fee == 2500
+    sels = [r["sel"] for r in chain.requests]
+    assert SEL_TICK_SPACING_TO_FEE in sels
+    assert store.bootstrap_calls == len(chain.requests) == win.bootstrap_calls
+
+
+def test_m1_expiry_is_also_checked_when_another_swap_arrives(tmp_path: Path):
+    """M1: no on_new_head needed -- the next Swap log of the pool also expires an over-aged queue."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    clk = [100.0]
+    p._slipstream_clock = lambda: clk[0]
+    p.handle_log(_swap_log(win, 201, win.tick + 1, li=1), 1000)
+    assert len(tracker.pending) == 1
+    clk[0] = 103.0
+    p.handle_log(_swap_log(win, 201, win.tick + 2, li=2), 1000)
+    assert len(tracker.pending) == 0 and tracker.timeline.gap_detected is True
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_NO_TIMESTAMP", 0) == 1
+    _close(p)
+
+
+def test_swap_with_missing_tick_clears_pending_and_marks_gap(tmp_path: Path):
+    """Defensive branch (a V3 Swap without a decoded tick): drop everything queued, gap, NO_TIMESTAMP."""
+    import dataclasses
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    tracker, win = _boot(p, anchor_ts=1000)
+    p.handle_log(_swap_log(win, 201, win.tick + 1, li=1), 1000)  # no ts for 201 -> pending
+    assert len(tracker.pending) == 1
+    orig = p.store.update_from_log
+    p.store.update_from_log = lambda log, **kw: dataclasses.replace(orig(log, **kw), tick=None)  # type: ignore[method-assign]
+    p.handle_log(_swap_log(win, 201, win.tick + 2, li=2), 1000)
+    assert len(tracker.pending) == 0 and not p._slipstream_pending_pools
+    assert tracker.timeline.gap_detected is True and list(tracker.timeline.pts) == []
+    assert p._slipstream_untrusted_reasons.get("SLIPSTREAM_NO_TIMESTAMP", 0) == 1
+    _close(p)
+
+
+def test_m2_failed_verification_is_not_trusted_on_an_immediate_retry():
+    """Y17: a mismatch/failed verification is never served from the cache, even within the TTL."""
+    from tools.shadow.local_state import LocalStateStore
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    chain = SlipChain({POOL_SLIPSTREAM: 3000}, v3=v3, module_params={MODULE_5481: (9999, 10_000_000, 600)})
+    store = LocalStateStore(bootstrap_mode="batch", slipstream_params_refresh_s=1e9)
+    for n in (1, 2):
+        win = _store_init(chain, store)
+        assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+        assert store.slipstream_params_mismatch_count == n and chain.param_reads == 3 * n
+
+
+def test_m2_params_read_through_plain_eth_call_fallback_path():
+    """M2: multicall sub-calls fail but the eth_call fallback answers: match -> OK, mismatch -> plain MISMATCH."""
+    from tools.shadow.local_state import LocalStateStore
+
+    class RawOnly(FeeChain):
+        def __init__(self, cap: int, *a: Any, sec: int = 600, **kw: Any):
+            super().__init__(*a, **kw)
+            self.cap = cap
+            self.sec = sec
+
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            data = params[0].get("data", "") if isinstance(params[0], dict) else ""
+            to = params[0].get("to", "").lower() if isinstance(params[0], dict) else ""
+            if method == "eth_call" and to == MODULE_5481.lower():
+                if data.startswith(SEL_DEFAULT_FEE_CAP):
+                    return {"ok": True, "result": "0x" + _w_hex(self.cap)}
+                if data.startswith(SEL_DEFAULT_SCALING_FACTOR):
+                    return {"ok": True, "result": "0x" + _w_hex(10_000_000)}
+                if data.startswith(SEL_SECONDS_AGO):
+                    return {"ok": True, "result": "0x" + _w_hex(self.sec)}
+            return super().call_raw(method, params)
+
+    v3 = {POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]}
+    good = RawOnly(10000, {POOL_SLIPSTREAM: 3000}, v3=v3)
+    st_ok = LocalStateStore(bootstrap_mode="batch")
+    assert _store_init(good, st_ok).initialized
+    assert st_ok.slipstream_params_mismatch_count == 0
+    bad = RawOnly(9999, {POOL_SLIPSTREAM: 3000}, v3=v3)
+    st_bad = LocalStateStore(bootstrap_mode="batch")
+    win = _store_init(bad, st_bad)
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
+    assert st_bad.slipstream_params_read_failures == 0 and st_bad.slipstream_params_mismatch_count == 1
+    bad_sec = RawOnly(10000, {POOL_SLIPSTREAM: 3000}, v3=v3, sec=300)  # secondsAgo changed
+    win = _store_init(bad_sec, LocalStateStore(bootstrap_mode="batch"))
+    assert win.initialized is False and win.init_reason == "SLIPSTREAM_PARAMS_MISMATCH"
