@@ -113,22 +113,40 @@ class SlipstreamTimeline:
 
     def __init__(self, t0: Optional[int] = None, tick0: Optional[int] = None) -> None:
         self.pts: deque[Tuple[int, int]] = deque()
+        self._reset_ts: Optional[int] = None
         if t0 is not None and tick0 is not None:
             self.pts.append((int(t0), int(tick0)))
+            self._reset_ts = int(t0)
         self.gap_detected: bool = False
+        self.gap_resets: int = 0
+
+    def reset(self, t0: Optional[int] = None, tick0: Optional[int] = None) -> None:
+        self.pts.clear()
+        if t0 is not None and tick0 is not None:
+            self.pts.append((int(t0), int(tick0)))
+            self._reset_ts = int(t0)
+        else:
+            self._reset_ts = None
+        self.gap_detected = False
 
     def feed(self, ts: int, tick_after: int) -> None:
         ts = int(ts)
         tick_after = int(tick_after)
         if not self.pts:
             self.pts.append((ts, tick_after))
+            if self._reset_ts is None:
+                self._reset_ts = ts
         elif self.pts[-1][0] == ts:
             # Same integer second: last swap executed in this second wins
             self.pts[-1] = (ts, tick_after)
         elif ts > self.pts[-1][0]:
             self.pts.append((ts, tick_after))
+            if self.gap_detected and self._reset_ts is not None and ts - self._reset_ts >= WINDOW_SECONDS:
+                self.gap_detected = False
         else:
             # Timestamp went backward -> out-of-order / sequence disruption
+            self.reset(ts, tick_after)
+            self.gap_resets += 1
             self.gap_detected = True
 
     def integral(self, a: int, b: int) -> int:
@@ -174,32 +192,70 @@ class SlipstreamPoolTracker:
     last_effective_fee: Optional[int] = None
     last_untrusted_reason: Optional[str] = None
     window_seconds: int = WINDOW_SECONDS
+    last_block_number: Optional[int] = None
 
-    def on_swap(self, block_ts: Optional[int], tick: int) -> None:
+    def on_swap(self, block_ts: Optional[int], tick: int, block_number: Optional[int] = None) -> None:
+        if block_ts is None:
+            self.timeline.pts.clear()
+            self.timeline.gap_resets += 1
+            self.last_untrusted_reason = "SLIPSTREAM_NO_TIMESTAMP"
         if block_ts is None:
             self.timeline.gap_detected = True
             return
-        self.timeline.feed(block_ts, tick)
+
+        if block_number is not None:
+            if self.last_block_number is not None and block_number < self.last_block_number:
+                # Log block number went backward -> backfill / reorg disruption
+                self.timeline.reset(block_ts, tick)
+                self.timeline.gap_resets += 1
+                self.timeline.gap_detected = True
+                self.last_block_number = block_number
+                self.last_untrusted_reason = "SLIPSTREAM_SEQUENCE_GAP"
+                return
+            self.last_block_number = block_number
+
+        if self.timeline.gap_detected and not self.timeline.pts:
+            self.timeline.reset(block_ts, tick)
+            self.timeline.gap_detected = True
+        else:
+            self.timeline.feed(block_ts, tick)
         self.timeline.prune(block_ts, self.window_seconds)
 
     def mark_gap(self) -> None:
+        self.timeline.pts.clear()
         self.timeline.gap_detected = True
+        self.timeline.gap_resets += 1
+        self.last_untrusted_reason = "SLIPSTREAM_SEQUENCE_GAP"
+
+    def set_anchor(self, anchor_ts: int, anchor_tick: int, block_number: Optional[int] = None) -> None:
+        """Seeds initial timeline anchor from bootstrap slot0 tick and pinned block timestamp."""
+        if not self.timeline.pts:
+            self.timeline.reset(anchor_ts, anchor_tick)
+            if block_number is not None:
+                self.last_block_number = block_number
 
     def get_effective_fee(
         self, now_ts: Optional[int], current_tick: Optional[int]
     ) -> Tuple[Optional[int], Optional[str]]:
         if self.cfg is None:
+            self.last_untrusted_reason = "SLIPSTREAM_CONFIG_MISSING"
             return None, "SLIPSTREAM_CONFIG_MISSING"
         if now_ts is None:
+            self.last_untrusted_reason = "SLIPSTREAM_NO_TIMESTAMP"
             return None, "SLIPSTREAM_NO_TIMESTAMP"
         if current_tick is None:
+            self.last_untrusted_reason = "SLIPSTREAM_NO_TICK"
             return None, "SLIPSTREAM_NO_TICK"
+        if self.timeline.gap_detected:
+            self.last_untrusted_reason = "SLIPSTREAM_SEQUENCE_GAP"
         if self.timeline.gap_detected:
             return None, "SLIPSTREAM_SEQUENCE_GAP"
         if not self.timeline.pts or self.timeline.pts[0][0] > int(now_ts) - self.window_seconds:
+            self.last_untrusted_reason = "SLIPSTREAM_WINDOW_NOT_FULL"
             return None, "SLIPSTREAM_WINDOW_NOT_FULL"
         twap = self.timeline.twap_tick(int(now_ts), self.window_seconds)
         if twap is None:
+            self.last_untrusted_reason = "SLIPSTREAM_TWAP_UNAVAILABLE"
             return None, "SLIPSTREAM_TWAP_UNAVAILABLE"
         fee = compute_slipstream_fee(
             cfg=self.cfg,
@@ -210,4 +266,5 @@ class SlipstreamPoolTracker:
             tick_spacing_fee=self.tick_spacing_fee,
         )
         self.last_effective_fee = fee
+        self.last_untrusted_reason = None
         return fee, None

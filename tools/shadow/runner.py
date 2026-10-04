@@ -595,6 +595,15 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
         venues_list = [v.strip() for v in str(v3_venues_raw).split(",") if v.strip()]
         if venues_list and getattr(args, "quote_mode", None) != "local2":
             p.error(f"--v3-onchain-fee-venues requires --quote-mode local2 (got --quote-mode {getattr(args, 'quote_mode', None)})")
+    if str(getattr(args, "slipstream_dynfee_fallback_getfee", "off")).lower() in ("on", "true", "1"):
+        p.error("--slipstream-dynfee-fallback-getfee is not permitted in live execution because synchronous RPC on the signal hot path is prohibited; keep off")
+    slip_factories = getattr(args, "slipstream_dynfee_factories", None)
+    if slip_factories:
+        fac_list = [f.strip() for f in str(slip_factories).split(",") if f.strip()]
+        if fac_list:
+            bootstrap_mode = getattr(args, "local_bootstrap_mode", None)
+            if bootstrap_mode == "legacy":
+                p.error("--slipstream-dynfee-factories is incompatible with --local-bootstrap-mode legacy (requires batch bootstrap)")
 
 
 @dataclass
@@ -897,8 +906,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                 offset_checker.record_log(block_number=block_number, tx_hash=tx_hash)
         pipeline.handle_log(log, received_ns)
 
-    def on_new_head(block_number, received_ns):
-        pipeline.on_new_head(block_number, received_ns)
+    def on_new_head(block_number, received_ns, header_timestamp=None):
+        pipeline.on_new_head(block_number, received_ns, header_timestamp=header_timestamp)
 
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")

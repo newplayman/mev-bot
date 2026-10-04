@@ -789,14 +789,25 @@ class SeqFeedClient:
             if self.stats.last_sequence_number is None or seq > self.stats.last_sequence_number:
                 self.stats.last_sequence_number = seq
 
+            msg_inner = (m.get("message") or {}).get("message", {})
+            header = msg_inner.get("header") or {}
+            header_ts_raw = header.get("timestamp")
+            header_ts = None
+            if header_ts_raw is not None:
+                try:
+                    header_ts = int(header_ts_raw)
+                except (ValueError, TypeError):
+                    header_ts = None
+
             block_number = seq + SEQUENCE_TO_BLOCK_OFFSET
             received_ns = time.monotonic_ns()
-            self.on_block(block_number, received_ns)
+            try:
+                self.on_block(block_number, received_ns, header_ts)
+            except TypeError:
+                self.on_block(block_number, received_ns)
             self.stats.blocks_delivered += 1
 
             if self.on_tx_hashes is not None or self.enable_l2_decode:
-                msg_inner = (m.get("message") or {}).get("message", {})
-                header = msg_inner.get("header") or {}
                 header_kind = header.get("kind")
                 if header_kind is not None:
                     self.stats._bump_header_kind(header_kind)

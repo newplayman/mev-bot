@@ -35,6 +35,9 @@ from tools.shadow.slipstream_fee import (
     MODULE_5481,
     MODULE_AA58,
     SEL_DYNAMIC_FEE_CONFIG,
+    SEL_DEFAULT_FEE_CAP,
+    SEL_DEFAULT_SCALING_FACTOR,
+    SEL_SECONDS_AGO,
     SEL_GET_FEE,
     SEL_SWAP_FEE_MODULE,
     SEL_TICK_SPACING_TO_FEE,
@@ -348,6 +351,9 @@ def test_window_not_full_fails_closed(tmp_path: Path):
         tick=win.tick or 0,
     )
 
+    # Wire onchain block timestamp for block 200
+    p.on_new_head(200, 1000, header_timestamp=1600)
+
     # Send a V2 Sync log to trigger signal, but timeline has NO observations yet (window not full)
     r0 = 10**18
     r1 = int(1.05 * 10**18)
@@ -406,8 +412,8 @@ def test_dynamic_fee_used_in_hurdle_and_quote(tmp_path: Path):
         tick=current_tick,
     )
 
-    # Wire block time table arrival for block 200 to now_ts
-    p.block_time_table.record(200, float(now_ts), source="block_clock")
+    # Wire onchain block timestamp for block 200 to now_ts
+    p.on_new_head(200, 1000, header_timestamp=int(now_ts))
 
     r0 = 10**18
     r1 = int(1.05 * 10**18)
@@ -554,7 +560,8 @@ def test_detection_hurdle_uses_dynamic_fee_to_pass_signal(tmp_path: Path):
         liquidity=win.liquidity,
         tick=current_tick,
     )
-    p.block_time_table.record(200, float(now_ts), source="block_clock")
+    # Wire onchain block timestamp for block 200 to now_ts
+    p.on_new_head(200, 1000, header_timestamp=int(now_ts))
 
     # V2 reserve price ratio = 1.0040 (gap = 40 bps).
     # If static fee 50 bps was used: hurdle = 50 + 30 = 80 bps > 40 bps -> excess < 0 (no signal!)
@@ -637,4 +644,401 @@ def test_local_quote_uses_dynamic_fee_not_registry_fee():
     _quote_one_leg(meta, state, {POOL_SLIPSTREAM: win_static}, WETH_ADDR, 10**14, None, info=info_static)
     assert info_dyn.get("fee_pips") == 100
     assert info_static.get("fee_pips") == 3000
+
+
+# ---------------------------------------------------------------------------
+# Witnesses & Mutation-Killing Tests (W1-W5, X1-X23, F4-F7)
+# ---------------------------------------------------------------------------
+
+def _w_bytes(x: int) -> bytes:
+    return (x % (1 << 256)).to_bytes(32, "big")
+
+
+def _w_hex(x: int) -> str:
+    return _w_bytes(x).hex()
+
+
+def test_w1_sticky_gap_recoverable():
+    """W1: One out-of-order timestamp triggers reset, but full 600s re-accumulation recovers trustworthiness."""
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    t.on_swap(1000, 100)
+    t.on_swap(1100, 110)
+    t.on_swap(1099, 111)  # out-of-order by 1 s -> triggers reset & gap flag
+    assert t.timeline.gap_detected is True
+    # In next 30 swaps across 1800s, timeline re-warms past 600s
+    for i in range(1, 30):
+        t.on_swap(1200 + i * 60, 120 + i)
+    fee, reason = t.get_effective_fee(3200, 150)
+    assert fee is not None
+    assert reason is None
+    assert t.timeline.gap_detected is False
+
+
+def test_w2_idle_pool_anchor():
+    """W2: Idle pool seeded with slot0.tick anchor at bootstrap can quote after 600s warm-up."""
+    t = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    t.set_anchor(anchor_ts=1000, anchor_tick=100)
+    # 2 hours later, no swap occurred
+    tw = t.timeline.twap_tick(8200)
+    assert tw == 100
+    fee, reason = t.get_effective_fee(8200, 100)
+    assert fee is not None
+    assert reason is None
+
+
+def test_w3_backfill_resets_timeline():
+    """W3: Reconnect / backfill with backwards block numbers resets timeline and fails closed during warm-up."""
+    bf = SlipstreamPoolTracker(pool="0x" + "11" * 20, factory=FACTORY_5481, cfg=(2000, 0, 0))
+    bf.on_swap(500, 300, block_number=200)
+    bf.on_swap(300, 100, block_number=190)  # backwards block number -> reset
+    assert bf.timeline.gap_detected is True
+    # At now=620 (only 120s after reset), window is not full
+    fee, reason = bf.get_effective_fee(620, 300)
+    assert fee is None
+    assert reason in ("SLIPSTREAM_WINDOW_NOT_FULL", "SLIPSTREAM_SEQUENCE_GAP")
+
+
+def test_w4_x1_negative_tick_trunc_div():
+    """W4 & X1: Solidity trunc_div truncates toward zero on negative ticks (Solidity signed integer division)."""
+    # Live pool 0x153cd4cd: integ = -296984 * 600 - 60 (average -296984.1)
+    # trunc_div gives -296984, whereas Python // floor division gives -296985
+    tl = SlipstreamTimeline()
+    tl.feed(1000, -296984)
+    tl.feed(1540, -296985)
+    tw = tl.twap_tick(now=1600)
+    assert tw == -296984  # kills X1: floor // would produce -296985
+
+
+def test_w5_pipeline_block_timestamp_semantic():
+    """W5: SignalPipeline._get_block_timestamp does NOT use arrival times or wall clock."""
+    import inspect
+    from tools.shadow import pipeline as P
+    src = inspect.getsource(P.SignalPipeline._get_block_timestamp)
+    bad_lines = [l.strip() for l in src.splitlines() if "source_arrival" in l or "_wall_utc" in l or "_table.get" in l]
+    assert bad_lines == []
+
+
+def test_x7_gap_flag_ignored_in_twap_tick():
+    """Kills X7: gap_detected must cause twap_tick to return None."""
+    tl = SlipstreamTimeline(t0=1000, tick0=100)
+    tl.gap_detected = True
+    assert tl.twap_tick(now=1600) is None
+
+
+def test_x8_gap_flag_ignored_in_get_effective_fee():
+    """Kills X8: gap_detected must cause get_effective_fee to return SLIPSTREAM_SEQUENCE_GAP."""
+    tracker = SlipstreamPoolTracker(pool="0x1", factory=FACTORY_5481, cfg=(2000, 10000, 10_000_000))
+    tracker.timeline.pts.append((1000, 100))
+    tracker.timeline.gap_detected = True
+    fee, reason = tracker.get_effective_fee(1600, 100)
+    assert fee is None
+    assert reason == "SLIPSTREAM_SEQUENCE_GAP"
+
+
+def test_x9_prune_anchor_boundary():
+    """Kills X9: prune must keep points at boundary (<= cutoff vs < cutoff)."""
+    tl = SlipstreamTimeline()
+    tl.pts.append((900, 50))
+    tl.pts.append((1000, 100))
+    tl.pts.append((1200, 200))
+    tl.prune(now=1600, window_seconds=600)  # cutoff = 1000; pts[1][0] == 1000
+    assert len(tl.pts) == 2
+    assert tl.pts[0] == (1000, 100)
+
+
+def test_x10_integral_segment_end_clamp():
+    """Kills X10: integral segment end must clamp to b, not use nxt directly."""
+    tl = SlipstreamTimeline()
+    tl.pts.append((1000, 100))
+    tl.pts.append((1500, 200))
+    # Window [1000, 1200]: length is 200, integral is 200 * 100 = 20000
+    integ = tl.integral(1000, 1200)
+    assert integ == 20000
+
+
+def test_x11_swap_with_none_ts_flags_gap():
+    """Kills X11: on_swap with None block_ts must flag gap_detected."""
+    tracker = SlipstreamPoolTracker(pool="0x1", factory=FACTORY_5481)
+    tracker.on_swap(None, 100)
+    assert tracker.timeline.gap_detected is True
+    assert tracker.last_untrusted_reason == "SLIPSTREAM_NO_TIMESTAMP"
+
+
+def test_x13_factory_case_insensitive(tmp_path: Path):
+    """Kills X13: factory matching must be case-insensitive."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481.lower())
+    assert p._is_slipstream_pool({"factory": FACTORY_5481.upper(), "is_v3": True}) is True
+    _close(p)
+
+
+def test_x14_x15_hurdle_pips_to_bps_precision(tmp_path: Path):
+    """Kills X14 & X15: verifies pips/100.0 (bps) precision on detection hurdle for both legs."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, fallback_getfee="off")
+    p.watchlist[POOL_SLIPSTREAM]["fee"] = 500  # 500 pips = 5.0 bps
+    p.watchlist[POOL_SLIPSTREAM]["fee_bps"] = 5.0
+
+    req_status = p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+
+    tracker = p._slipstream_trackers.get(POOL_SLIPSTREAM)
+    assert tracker is not None
+    # Dynamic fee = 500 pips = 5.0 bps
+    tracker.cfg = (500, 10000, 0)
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+    now_ts = 1600
+    tracker.timeline.pts.clear()
+    current_tick = win.tick or 0
+    tracker.timeline.feed(now_ts - 600, current_tick)
+
+    p.store.states[POOL_SLIPSTREAM] = PoolState(
+        pool=POOL_SLIPSTREAM,
+        venue="v3",
+        pair=(WETH_ADDR, USDG_ADDR),
+        price=1.0,
+        block_number=200,
+        tx_hash="0x0",
+        log_index=0,
+        updated_local_monotonic_ns=1000,
+        updated_wall_utc=float(now_ts),
+        sqrt_price_x96=win.sqrt_price_x96,
+        liquidity=win.liquidity,
+        tick=current_tick,
+    )
+    p.on_new_head(200, 1000, header_timestamp=int(now_ts))
+
+    # V2 fee = 30 bps. Total hurdle = 5.0 + 30.0 = 35.0 bps.
+    # Spread = 32.0 bps (1.0032).
+    # Since 32.0 < 35.0, this does NOT clear the hurdle!
+    # If mutant divides by 10000 (/10000 -> 0.05 bps), hurdle would be 30.05 < 32.0 -> false signal detected.
+    r0 = 10**18
+    r1 = int(1.0032 * 10**18)
+    data = "0x" + r0.to_bytes(32, "big").hex() + r1.to_bytes(32, "big").hex()
+    sync_log = {
+        "address": POOL_V2,
+        "topics": [V2_SYNC_TOPIC],
+        "data": data,
+        "blockNumber": hex(200),
+        "transactionHash": "0x1",
+        "logIndex": hex(1),
+    }
+    p.handle_log(sync_log, 1000)
+    assert p.stats.signals_detected == 0  # Kills X15 (leg B)
+
+    # Now trigger with POOL_SLIPSTREAM as updated (state_a) to kill X14 (leg A)
+    # Set V2 price back to 1.0
+    p.store.states[POOL_V2].reserve0 = 10**18
+    p.store.states[POOL_V2].reserve1 = 10**18
+    p.store.states[POOL_V2].price = 1.0
+    # Slipstream sqrt_price_x96 corresponding to price 1.0032
+    sqrt_p = int((1.0032 ** 0.5) * (2 ** 96))
+    swap_slip = {
+        "address": POOL_SLIPSTREAM,
+        "topics": [V3_SWAP_TOPIC, "0x" + "00" * 12 + "aa" * 20, "0x" + "00" * 12 + "bb" * 20],
+        "data": "0x" + _w_hex(10**15) + _w_hex(-10**15) + _w_hex(sqrt_p) + _w_hex(win.liquidity) + _w_hex(current_tick),
+        "blockNumber": hex(200),
+        "transactionHash": "0x2",
+        "logIndex": hex(2),
+    }
+    p.handle_log(swap_slip, 1000)
+    assert p.stats.signals_detected == 0  # Kills X14 (leg A)
+    _close(p)
+
+
+def test_x16_handle_log_feeds_tracker(tmp_path: Path):
+    """Kills X16: Swap logs processed by handle_log must feed the pool tracker."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, fallback_getfee="off")
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+
+    tracker = p._slipstream_trackers[POOL_SLIPSTREAM]
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+
+    p.on_new_head(201, 1000, header_timestamp=1700)
+    swap_log = {
+        "address": POOL_SLIPSTREAM,
+        "topics": [V3_SWAP_TOPIC, "0x" + "00" * 12 + "aa" * 20, "0x" + "00" * 12 + "bb" * 20],
+        "data": "0x" + _w_hex(10**15) + _w_hex(-10**15) + _w_hex(win.sqrt_price_x96) + _w_hex(win.liquidity) + _w_hex(win.tick + 25),
+        "blockNumber": hex(201),
+        "transactionHash": "0x201",
+        "logIndex": hex(1),
+    }
+    p.handle_log(swap_log, 1000)
+    assert len(tracker.timeline.pts) >= 1
+    assert tracker.timeline.pts[-1] == (1700, win.tick + 25)  # Kills X16
+    _close(p)
+
+
+def test_x17_fallback_getfee_respects_cu_budget(tmp_path: Path):
+    """Kills X17: fallback getFee must return None when cu_budget is exceeded."""
+    class RespChain(FeeChain):
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            if method == "eth_call" and params and isinstance(params[0], dict):
+                data = params[0].get("data", "")
+                if data.startswith(SEL_GET_FEE):
+                    return {"ok": True, "result": "0x" + _w_hex(2500)}
+            return super().call_raw(method, params)
+
+    c = RespChain({POOL_SLIPSTREAM: 3000})
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, fallback_getfee="on", custom_client=c)
+    p.config.cu_budget = 100
+    p.stats.cu_used = 150
+    fee = p._call_slipstream_getfee_fallback(MODULE_5481, POOL_SLIPSTREAM)
+    assert fee is None  # Kills X17
+    _close(p)
+
+
+def test_x18_x19_bootstrap_cfg_and_tickspacing_parsing(tmp_path: Path):
+    """Kills X18 & X19: verifies bootstrap cfg cap/scale word order and tickSpacingToFee reading."""
+    class CustomChain(FeeChain):
+        def _v3_field(self, to: str, cd: bytes):
+            sel = "0x" + cd[:4].hex()
+            if sel == SEL_DYNAMIC_FEE_CONFIG:
+                return True, bytes.fromhex(_w_hex(0) + _w_hex(3000) + _w_hex(5000000))
+            if sel == SEL_TICK_SPACING_TO_FEE:
+                return True, bytes.fromhex(_w_hex(2500))
+            if sel == SEL_DEFAULT_FEE_CAP:
+                return True, bytes.fromhex(_w_hex(10000))
+            if sel == SEL_DEFAULT_SCALING_FACTOR:
+                return True, bytes.fromhex(_w_hex(10_000_000))
+            if sel == SEL_SECONDS_AGO:
+                return True, bytes.fromhex(_w_hex(600))
+            return super()._v3_field(to, cd)
+
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            if method == "eth_call" and params and isinstance(params[0], dict):
+                data = params[0].get("data", "")
+                if data.startswith(SEL_DYNAMIC_FEE_CONFIG):
+                    # return (base=0, cap=3000, scale=5000000)
+                    return {"ok": True, "result": "0x" + _w_hex(0) + _w_hex(3000) + _w_hex(5000000)}
+                if data.startswith(SEL_TICK_SPACING_TO_FEE):
+                    return {"ok": True, "result": "0x" + _w_hex(2500)}
+                if data.startswith(SEL_DEFAULT_FEE_CAP):
+                    return {"ok": True, "result": "0x" + _w_hex(10000)}
+                if data.startswith(SEL_DEFAULT_SCALING_FACTOR):
+                    return {"ok": True, "result": "0x" + _w_hex(10_000_000)}
+                if data.startswith(SEL_SECONDS_AGO):
+                    return {"ok": True, "result": "0x" + _w_hex(600)}
+            return super().call_raw(method, params)
+
+    custom_c = CustomChain({POOL_SLIPSTREAM: 3000}, v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]})
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=custom_c)
+
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+    assert win.slipstream_cfg == (0, 3000, 5000000)
+    assert win.slipstream_cfg[1] == 3000      # Kills X19: cap must not be scale
+    assert win.slipstream_cfg[2] == 5000000   # Kills X19: scale must not be cap
+    assert win.slipstream_tick_spacing_fee == 2500  # Kills X18: tsfee must be 2500
+    _close(p)
+
+
+def test_x21_local2_prescreen_requires_onchain_fee(tmp_path: Path):
+    """Kills X21: local2 prescreen drops signal when onchain_fee_pips is None."""
+    from tools.shadow.detect import MispriceSignal
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, fallback_getfee="off")
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_ok == 1)[1])
+
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+    win.onchain_fee_pips = None  # Force None to test prescreen rejection
+
+    p.store.states[POOL_SLIPSTREAM] = PoolState(
+        pool=POOL_SLIPSTREAM, venue="v3", pair=(WETH_ADDR, USDG_ADDR), price=1.0,
+        block_number=200, tx_hash="0x0", log_index=0, updated_local_monotonic_ns=1000,
+        updated_wall_utc=1600.0, sqrt_price_x96=win.sqrt_price_x96, liquidity=win.liquidity, tick=win.tick or 0,
+    )
+    p.store.states[POOL_V2] = PoolState(
+        pool=POOL_V2, venue="v2", pair=(WETH_ADDR, USDG_ADDR), price=1.0,
+        block_number=200, tx_hash="0x0", log_index=0, updated_local_monotonic_ns=1000,
+        updated_wall_utc=1600.0, reserve0=10**18, reserve1=int(1.05 * 10**18),
+    )
+
+    sig = MispriceSignal(
+        pool_cheap=POOL_SLIPSTREAM,
+        pool_expensive=POOL_V2,
+        pair=(WETH_ADDR, USDG_ADDR),
+        price_cheap=1.0,
+        price_expensive=1.05,
+        gap_bps=500.0,
+        hurdle_bps=40.0,
+        excess_bps=460.0,
+        fee_cheap_bps=10.0,
+        fee_expensive_bps=30.0,
+        usd_volume_cheap=1e6,
+        usd_volume_expensive=1e6,
+        block_number=200,
+        detected_local_monotonic_ns=1000,
+    )
+    res = p._execute_local2_estimate_and_order(
+        sig, p.watchlist[POOL_SLIPSTREAM], p.watchlist[POOL_V2], {}, 1000, time.time(), {}
+    )
+    assert res is None
+    assert p.stats.local2_untrusted_by_reason.get("SLIPSTREAM_UNTRUSTED", 0) >= 1  # Kills X21
+    _close(p)
+
+
+def test_x23_summary_fee_untrusted_reasons(tmp_path: Path):
+    """Kills X23: summary must include fee_untrusted_reasons dict."""
+    p = make_pipeline(tmp_path, factories=FACTORY_5481)
+    summary = p.stats_summary()
+    assert "fee_untrusted_reasons" in summary  # Kills X23
+    assert isinstance(summary["fee_untrusted_reasons"], dict)
+    _close(p)
+
+
+def test_f4_f6_cli_validation():
+    """Validates F4 (rejects fallback getFee on hot path) and F6 (rejects legacy bootstrap with slipstream)."""
+    from tools.shadow.runner import build_parser, validate_prescreen_args
+    parser = build_parser()
+
+    # F6: legacy + slipstream
+    args_f6 = parser.parse_args([
+        "--registry-file", "dummy", "--liquidity-state-file", "dummy",
+        "--out", "out/o.jsonl", "--max-runtime-seconds", "10",
+        "--cu-budget", "100", "--quote-mode", "local2",
+        "--slipstream-dynfee-factories", FACTORY_5481,
+        "--local-bootstrap-mode", "legacy",
+    ])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(parser, args_f6)
+
+    # F4: fallback getfee enabled
+    args_f4 = parser.parse_args([
+        "--registry-file", "dummy", "--liquidity-state-file", "dummy",
+        "--out", "out/o.jsonl", "--max-runtime-seconds", "10",
+        "--cu-budget", "100", "--quote-mode", "local2",
+        "--slipstream-dynfee-fallback-getfee", "on",
+    ])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(parser, args_f4)
+
+
+def test_f5_module_parameters_mismatch_fails_closed(tmp_path: Path):
+    """F5: When module default params do not match hardcoded model constants, bootstrap fails closed."""
+    class BadModuleChain(FeeChain):
+        def call_raw(self, method: str, params: Any) -> Dict[str, Any]:
+            if method == "eth_call" and params and isinstance(params[0], dict):
+                data = params[0].get("data", "")
+                if data.startswith(SEL_DEFAULT_FEE_CAP):
+                    # Return mismatched cap 9999 (model expects 10000)
+                    return {"ok": True, "result": "0x" + _w_hex(9999)}
+                if data.startswith(SEL_DEFAULT_SCALING_FACTOR):
+                    return {"ok": True, "result": "0x" + _w_hex(10_000_000)}
+                if data.startswith(SEL_SECONDS_AGO):
+                    return {"ok": True, "result": "0x" + _w_hex(600)}
+            return super().call_raw(method, params)
+
+    bad_c = BadModuleChain({POOL_SLIPSTREAM: 3000}, v3={POOL_SLIPSTREAM: _fee_models()[list(_fee_models().keys())[0]]})
+    p = make_pipeline(tmp_path, factories=FACTORY_5481, custom_client=bad_c)
+    p._request_window_async(p.watchlist[POOL_SLIPSTREAM], 200)
+    _wait(lambda: (p.pump_bootstrap_results(), p.prescreen_stats.bootstrap_jobs_failed == 1)[1])
+    win = p.local_state_store.windows[POOL_SLIPSTREAM]
+    assert win.initialized is False
+    assert "SLIPSTREAM_PARAMS_MISMATCH" in win.init_reason
+    assert p.prescreen_stats.bootstrap_jobs_failed >= 1
+    assert p.local_state_store.slipstream_params_mismatch_count >= 1
+    _close(p)
+
 

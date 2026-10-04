@@ -215,14 +215,14 @@ class Engine:
         if pipeline is not None and hasattr(pipeline, "on_new_head"):
             orig_on_new_head = pipeline.on_new_head
 
-            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int) -> None:
+            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int, *args: Any, **kwargs: Any) -> None:
                 if getattr(self, "runner", None) is not None:
                     try:
                         self.runner.notify_head(block_number)
                     except Exception:
                         pass
                 try:
-                    orig_on_new_head(block_number, received_monotonic_ns)
+                    orig_on_new_head(block_number, received_monotonic_ns, *args, **kwargs)
                 finally:
                     if getattr(self, "runner", None) is not None:
                         try:

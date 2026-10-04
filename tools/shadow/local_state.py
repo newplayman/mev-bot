@@ -203,9 +203,13 @@ RAMSES_FEE_ADJUSTMENT_TOPIC = compute_topic0("FeeAdjustment(uint24,uint24)")
 from tools.shadow.slipstream_fee import (
     DEFAULT_FACTORY_PARAMS,
     DEFAULT_MODULE_FOR_FACTORY,
+    SEL_DEFAULT_FEE_CAP,
+    SEL_DEFAULT_SCALING_FACTOR,
     SEL_DYNAMIC_FEE_CONFIG,
+    SEL_SECONDS_AGO,
     SEL_SWAP_FEE_MODULE,
     SEL_TICK_SPACING_TO_FEE,
+    WINDOW_SECONDS,
 )
 
 
@@ -451,6 +455,8 @@ class LocalStateStore:
         # _scan_v3_bitmap's comment. Excluded from the ticks dict rather
         # than trusted with a fabricated liquidityNet=0.
         self.phantom_ticks_excluded = 0
+        self._slipstream_module_verified: Dict[str, bool] = {}
+        self.slipstream_params_mismatch_count = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -917,7 +923,6 @@ class LocalStateStore:
                         int(h[64:128], 16),
                         int(h[128:192], 16),
                     )
-
         k = 0
         if tick_spacing is None:
             ts_ok, ts_rd = res1[0]
@@ -939,10 +944,60 @@ class LocalStateStore:
             return fail("SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED", tick_spacing)
         liquidity = int(liq_raw, 16)
 
+        # F5: Verify module parameters (defaultFeeCap, defaultScalingFactor, secondsAgo) against model
+        if slipstream_factory and slip_mod:
+            fac_lower = slipstream_factory.lower()
+            if slip_mod not in self._slipstream_module_verified:
+                calls_v = [
+                    (slip_mod, bytes.fromhex(SEL_DEFAULT_FEE_CAP[2:])),
+                    (slip_mod, bytes.fromhex(SEL_DEFAULT_SCALING_FACTOR[2:])),
+                    (slip_mod, bytes.fromhex(SEL_SECONDS_AGO[2:])),
+                ]
+                res_v, _ = self._multicall3(client, calls_v, block_ref)
+                v_ok = True
+                exp_p = DEFAULT_FACTORY_PARAMS.get(fac_lower, {})
+                exp_cap = exp_p.get("cap")
+                exp_scale = exp_p.get("scale")
+                if res_v and len(res_v) == 3 and all(r[0] for r in res_v):
+                    r_cap = _sub_hex(*res_v[0])
+                    r_scale = _sub_hex(*res_v[1])
+                    r_sec = _sub_hex(*res_v[2])
+                    if r_cap and r_scale and r_sec:
+                        chain_cap = int(r_cap[:66], 16)
+                        chain_scale = int(r_scale[:66], 16)
+                        chain_sec = int(r_sec[:66], 16)
+                        if (exp_cap is not None and chain_cap != exp_cap) or \
+                           (exp_scale is not None and chain_scale != exp_scale) or \
+                           (chain_sec != WINDOW_SECONDS):
+                            v_ok = False
+                    else:
+                        v_ok = False
+                else:
+                    raw_cap, _ = _eth_call_raw(client, slip_mod, SEL_DEFAULT_FEE_CAP, block_ref)
+                    self.bootstrap_calls += 1
+                    raw_scale, _ = _eth_call_raw(client, slip_mod, SEL_DEFAULT_SCALING_FACTOR, block_ref)
+                    self.bootstrap_calls += 1
+                    raw_sec, _ = _eth_call_raw(client, slip_mod, SEL_SECONDS_AGO, block_ref)
+                    self.bootstrap_calls += 1
+                    if raw_cap and raw_scale and raw_sec:
+                        chain_cap = int(raw_cap[:66], 16)
+                        chain_scale = int(raw_scale[:66], 16)
+                        chain_sec = int(raw_sec[:66], 16)
+                        if (exp_cap is not None and chain_cap != exp_cap) or \
+                           (exp_scale is not None and chain_scale != exp_scale) or \
+                           (chain_sec != WINDOW_SECONDS):
+                            v_ok = False
+                self._slipstream_module_verified[slip_mod] = v_ok
+                if not v_ok:
+                    self.slipstream_params_mismatch_count += 1
+            if not self._slipstream_module_verified.get(slip_mod, False):
+                return fail("SLIPSTREAM_PARAMS_MISMATCH", tick_spacing)
+
         # If module was discovered dynamically and cfg wasn't read yet, read it now
         if slipstream_factory and slip_mod and slip_cfg is None:
             p_pad = pool_addr[2:].rjust(64, "0")
             c_raw, _ = _eth_call_raw(client, slip_mod, SEL_DYNAMIC_FEE_CONFIG + p_pad, block_ref)
+            self.bootstrap_calls += 1
             if c_raw and len(c_raw) >= 2 + 64 * 3:
                 h = c_raw[2:]
                 slip_cfg = (
@@ -956,6 +1011,7 @@ class LocalStateStore:
         if slipstream_factory and slip_cfg and slip_cfg[0] == 0:
             ts_hex = hex(tick_spacing % (1 << 256))[2:].rjust(64, "0")
             ts_raw, _ = _eth_call_raw(client, slipstream_factory, SEL_TICK_SPACING_TO_FEE + ts_hex, block_ref)
+            self.bootstrap_calls += 1
             if ts_raw and len(ts_raw) >= 2 + 64:
                 slip_tsfee = int(ts_raw[:66], 16)
 

@@ -2108,6 +2108,8 @@ class SignalPipeline:
         self._slipstream_trackers: Dict[str, SlipstreamPoolTracker] = {}
         self._slipstream_untrusted_reasons: Dict[str, int] = {}
         self._fee_computed_vs_registry_mismatch: int = 0
+        self._slipstream_mismatch_pools: Set[str] = set()
+        self._onchain_block_timestamps: Dict[int, int] = {}
 
     def set_event_loop(self, loop: Optional[Any]) -> None:
         """R20-ENGPREP: wires the asyncio event loop for threadsafe immediate quote-result wakeup."""
@@ -2130,16 +2132,8 @@ class SignalPipeline:
     def _get_block_timestamp(
         self, block_number: Optional[int], received_monotonic_ns: Optional[int] = None
     ) -> Optional[int]:
-        if block_number is not None and self.block_time_table is not None:
-            ts = self.block_time_table.source_arrival(block_number, "block_clock")
-            if ts is None:
-                ts = self.block_time_table.source_arrival(block_number, "logs")
-            if ts is None:
-                ts = self.block_time_table._table.get(block_number)
-            if ts is not None:
-                return int(ts)
-        if received_monotonic_ns is not None:
-            return int(self._wall_utc_from_monotonic_ns(received_monotonic_ns))
+        if block_number is not None:
+            return self._onchain_block_timestamps.get(block_number)
         return None
 
     def _call_slipstream_getfee_fallback(self, module_addr: str, pool_addr: str) -> Optional[int]:
@@ -2655,7 +2649,19 @@ class SignalPipeline:
         In CPython, reading an int/None reference attribute is atomic."""
         return self._current_feed_head()
 
-    def on_new_head(self, block_number: int, received_monotonic_ns: int) -> None:
+    def on_new_head(
+        self,
+        block_number: int,
+        received_monotonic_ns: int,
+        header_timestamp: Optional[int] = None,
+    ) -> None:
+        if header_timestamp is not None:
+            self._onchain_block_timestamps[block_number] = int(header_timestamp)
+            if len(self._onchain_block_timestamps) > 40000:
+                cutoff = sorted(self._onchain_block_timestamps.keys())[-20000]
+                self._onchain_block_timestamps = {
+                    b: ts for b, ts in self._onchain_block_timestamps.items() if b >= cutoff
+                }
         wall_utc = self._wall_utc_from_monotonic_ns(received_monotonic_ns)
         if self.block_time_table.record(block_number, wall_utc, source="block_clock"):
             self.block_time_table_source_counts["block_clock"] += 1
@@ -3502,8 +3508,9 @@ class SignalPipeline:
                 pk = canonical_pool_key(updated.pool)
                 tracker = self._slipstream_trackers.get(pk)
                 if tracker is not None:
-                    b_ts = self._get_block_timestamp(updated.block_number, received_monotonic_ns)
+                    b_ts = self._get_block_timestamp(updated.block_number)
                     if b_ts is not None and updated.tick is not None:
+                        tracker.last_block_number = updated.block_number
                         tracker.on_swap(b_ts, updated.tick)
                     else:
                         tracker.mark_gap()
@@ -3902,6 +3909,9 @@ class SignalPipeline:
                         tracker.tick_spacing_fee = getattr(win, "slipstream_tick_spacing_fee", 0)
                         tracker.default_cap = getattr(win, "slipstream_default_cap", 10000)
                         tracker.default_scale = getattr(win, "slipstream_default_scale", 10_000_000)
+                        boot_ts = self._get_block_timestamp(win.pinned_block)
+                        if boot_ts is not None and win.tick is not None and not tracker.timeline.pts:
+                            tracker.set_anchor(boot_ts, win.tick, block_number=win.pinned_block)
                 # Local quoting reads sqrtPriceX96/tick/liquidity from the pool STATE
                 # (PoolStateStore), not from the window. A state no newer than the snapshot
                 # block is OLDER than the snapshot, whose slot0 + liquidity all come from the
@@ -3925,6 +3935,8 @@ class SignalPipeline:
                         ps.window_liquidity_only_overrides += 1
             else:
                 ps.bootstrap_jobs_failed += 1
+                if win is not None and "SLIPSTREAM_PARAMS_MISMATCH" in (win.init_reason or ""):
+                    store.slipstream_params_mismatch_count += 1
                 if key in self._eager_bootstrap_pools and key in self.watchlist:
                     _n = self._eager_retries.get(key, 0)
                     if _n < 3 and self.watchlist[key] not in self._eager_retry:
@@ -4080,12 +4092,14 @@ class SignalPipeline:
                     win = self.local_state_store.windows.get(key) if self.local_state_store else None
                     blk_num = log.get("blockNumber")
                     b = int(blk_num, 16) if isinstance(blk_num, str) else (blk_num if isinstance(blk_num, int) else None)
-                    now_ts = self._get_block_timestamp(b, received_monotonic_ns)
+                    now_ts = self._get_block_timestamp(b)
 
                     fee = None
                     reason = None
                     if tracker is None or win is None or not win.initialized:
                         reason = "SLIPSTREAM_NOT_INITIALIZED"
+                        if tracker is not None:
+                            tracker.last_untrusted_reason = reason
                     else:
                         fee, reason = tracker.get_effective_fee(now_ts, state.tick)
 
@@ -4113,7 +4127,9 @@ class SignalPipeline:
                         win.fee_last_confirmed_monotonic_ns = time.monotonic_ns()
                     reg_fee = int(meta.get("fee", 0) or 0)
                     if fee != reg_fee:
-                        self._fee_computed_vs_registry_mismatch += 1
+                        if key not in self._slipstream_mismatch_pools:
+                            self._slipstream_mismatch_pools.add(key)
+                            self._fee_computed_vs_registry_mismatch += 1
 
                     if is_a:
                         fee_a_bps = fee / 100.0
@@ -5167,19 +5183,6 @@ class SignalPipeline:
                             self._request_window_async(meta_cheap, signal.block_number, force=(meta_cheap == meta))
                             self._request_window_async(meta_expensive, signal.block_number, force=(meta_expensive == meta))
                             return None
-
-        if self._slipstream_factories:
-            for side, meta, win in (("cheap", meta_cheap, win_c_lookup), ("expensive", meta_expensive, win_e_lookup)):
-                if self._is_slipstream_pool(meta):
-                    key = canonical_pool_key(meta.get("pool") or meta.get("address"))
-                    tracker = self._slipstream_trackers.get(key)
-                    if win is None or not win.initialized or tracker is None or win.onchain_fee_pips is None:
-                        reason = getattr(tracker, "last_untrusted_reason", None) or "SLIPSTREAM_UNTRUSTED"
-                        self._record_slipstream_untrusted_reason(reason)
-                        self.stats.local2_untrusted_by_reason[reason] = (
-                            self.stats.local2_untrusted_by_reason.get(reason, 0) + 1
-                        )
-                        return None
 
         t0_cpu = time.perf_counter_ns()
         from tools.shadow.local_quote import local_prescreen_estimate
