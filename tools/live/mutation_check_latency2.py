@@ -56,7 +56,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "L2M05",
         RUN,
         """                with self._head_cond:
-                    self._head_cond.wait(timeout=step)
+                    signaled = self._head_cond.wait(timeout=step)
                 if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
                     self._head_wait_expired = True
                     break
@@ -66,7 +66,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
                         self.m.head_provider_used += 1
                         return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True""",
         """                with self._head_cond:
-                    self._head_cond.wait(timeout=step)
+                    signaled = self._head_cond.wait(timeout=step)
                 if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
                     self._head_wait_expired = True
                     break
@@ -97,6 +97,55 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "max_fee = max(1, math.ceil(gas_price * cfg.max_fee_multiplier))",
         "max_fee = max(1, math.ceil((gas_price + 100) * cfg.max_fee_multiplier))  # L2M08",
         "maxFee calculation formula modified unexpectedly",
+    ),
+    (
+        "L2M09",
+        RUN,
+        "elif stale_ok_s > 0 and c_age <= stale_ok_s:",
+        "elif stale_ok_s > 0 and c_age <= 1e9:  # L2M09: sync-cache stale window unbounded",
+        "sync-cache stale window unbounded",
+    ),
+    (
+        "L2M10",
+        RUN,
+        "                self.m.gas_price_stale_served += 1\n                self._trigger_sync_gas_price_refresh_async()\n                self._record_trace_gas_price_age(c_age)",
+        "                self.m.gas_price_stale_served += 1\n                self._record_trace_gas_price_age(c_age)  # L2M10: no refresh triggered",
+        "sync-cache stale path never triggers a refresh",
+    ),
+    (
+        "L2M11",
+        RUN,
+        "            if self._gas_price_sync_refreshing or self.stopped:",
+        "            if self.stopped:  # L2M11: sync refresh dedupe removed",
+        "sync async-refresh dedupe removed (queue storm)",
+    ),
+    (
+        "L2M12",
+        RUN,
+        "                    self._gas_price_cache = (now, gp)\n            except Exception:\n                pass",
+        "                    self._gas_price_cache = (now - 100.0, gp)  # L2M12: ancient stamp\n            except Exception:\n                pass",
+        "sync async-refresh stores an ancient stamp (value fresh, age never resets)",
+    ),
+    (
+        "L2M13",
+        RUN,
+        "            finally:\n                with self._lock:\n                    self._refreshing = False",
+        "            finally:\n                pass  # L2M13: bg refreshing flag never released",
+        "bg refreshing flag never released (async refresh wedges after the first one)",
+    ),
+    (
+        "L2M14",
+        RUN,
+        "                self._trigger_sync_gas_price_refresh_async()\n                self._record_trace_gas_price_age(c_age)",
+        "                self._trigger_sync_gas_price_refresh_async()\n                self._record_trace_gas_price_age(0.0)  # L2M14: wrong age",
+        "trace age wrong in the sync-cache stale branch",
+    ),
+    (
+        "L2M15",
+        RUN,
+        "                if self._max_head >= quote_block:\n                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True\n                if signaled:",
+        "                if self._max_head >= quote_block - 1:\n                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True\n                if signaled:  # L2M15",
+        "event wake shortcut off by one block (weaker head check)",
     ),
 ]
 

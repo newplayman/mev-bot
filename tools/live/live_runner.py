@@ -335,8 +335,10 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
     if isinstance(cfg.gas_price_stale_ok_s, bool) or not isinstance(cfg.gas_price_stale_ok_s, (int, float)) or math.isnan(cfg.gas_price_stale_ok_s) or math.isinf(cfg.gas_price_stale_ok_s):
         problems.append("--gas-price-stale-ok-s must be a finite number")
-    elif cfg.gas_price_stale_ok_s != 0 and not (1.0 <= cfg.gas_price_stale_ok_s <= 15.0):
-        problems.append("--gas-price-stale-ok-s must be 0 (disabled) or between 1 and 15 seconds")
+    elif cfg.gas_price_stale_ok_s != 0 and not (3.0 <= cfg.gas_price_stale_ok_s <= 15.0):
+        problems.append("--gas-price-stale-ok-s must be 0 (disabled) or between 3 and 15 seconds")
+    elif cfg.gas_price_stale_ok_s > 0 and cfg.max_fee_multiplier < 1.5:
+        problems.append("--gas-price-stale-ok-s requires --max-fee-multiplier >= 1.5")
     if cfg.durability_mode not in DURABILITY_MODES:
         problems.append(f"--durability-mode must be one of {DURABILITY_MODES}")
     if cfg.latency_trace not in ("off", "on"):
@@ -899,6 +901,8 @@ class GasPriceCache:
         def _worker() -> None:
             try:
                 self.refresh()
+            except Exception:
+                pass
             finally:
                 with self._lock:
                     self._refreshing = False
@@ -1295,6 +1299,11 @@ class LiveRunner:
 
         reader.call = _rpc_locked_call
         self.chain = ChainReader(reader)
+        if gas_price_transport is not None:
+            sync_gas_reader = ls.Reader(gas_price_transport)
+        else:
+            sync_gas_reader = ls.Reader(self.budget)
+        self._sync_gas_chain = ChainReader(sync_gas_reader)
 
         # signer / submitter (not in plain simulate mode)
         if cfg.mode in ("dry_sign", "refuse", "live"):
@@ -1908,7 +1917,7 @@ class LiveRunner:
 
         def _worker() -> None:
             try:
-                gp = self.chain.gas_price()
+                gp = self._sync_gas_chain.gas_price()
                 now = self.clock.monotonic()
                 with self._gas_price_sync_refresh_lock:
                     self._gas_price_cache = (now, gp)
@@ -2017,13 +2026,6 @@ class LiveRunner:
                 poll_s = self.cfg.head_poll_ms / 1000.0
             keep = self._calls_needed() - 2
             while True:
-                if self.head_provider is not None:
-                    ph = self._provider_head()
-                    if ph is not None and int(self._max_head) >= quote_block:
-                        self.m.head_provider_used += 1
-                        return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
-                if self._max_head >= quote_block:
-                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
                 waited = self.clock.monotonic() - t0
                 if (limit_s - waited < 1e-6) or (self.budget.remaining - 1 < keep):
                     break
@@ -2039,7 +2041,7 @@ class LiveRunner:
                     step = min(step, rem_exp)
                 # (removed: isinstance(self.clock, ls.SimClock) test-only branch)
                 with self._head_cond:
-                    self._head_cond.wait(timeout=step)
+                    signaled = self._head_cond.wait(timeout=step)
                 if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
                     self._head_wait_expired = True
                     break
@@ -2050,6 +2052,8 @@ class LiveRunner:
                         return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
                 if self._max_head >= quote_block:
                     return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                if signaled:
+                    continue
                 try:
                     head = self._head(need=quote_block)
                 except ls.RpcError:
