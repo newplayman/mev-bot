@@ -1740,6 +1740,11 @@ class SignalPipeline:
                     "applied to local state store (quote_mode=%s)",
                     config.quote_mode,
                 )
+        if config.quote_mode == "rpc" and config.local2_word_boundary_steps == "on":
+            logger.warning(
+                "--local2-word-boundary-steps on has no effect under --quote-mode rpc "
+                "(only takes effect under --quote-mode local2)"
+            )
         if self._local2_mode and not config.local2_budget_defaults_applied:
             if config.local_half_width_words is None and config.local_state_half_width_words == 8:
                 config.local_state_half_width_words = 16
@@ -5331,6 +5336,7 @@ class SignalPipeline:
             min_net_profit_usd=self.config.min_net_profit_usd,
             prune_directions=self.config.local_prescreen_prune_directions,
             unsupported_v3_variants=self.config.unsupported_v3_variants,  # R20-LQ2
+            word_boundary_steps=(self.config.local2_word_boundary_steps == "on"),
         )
         data = res.to_dict()
         # Bootstrap (first use / failed) AND age-based refresh, both enqueue-only.

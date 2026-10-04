@@ -207,14 +207,19 @@ def quote_leg_v3_v4(
     total_out = 0
     ticks_crossed = 0
     sorted_ticks = sorted(window.ticks.keys())
-    ts = max(1, tick_spacing)
 
     # Bound iterations: at most one step per initialized tick in range, plus
     # one final partial step -- a runaway loop would indicate a state bug,
     # not legitimate math, so this is a defensive cap, not a tuning knob.
     # When word_boundary_steps is enabled, uninitialized word boundaries may also be stepped through.
-    max_words = max(1, (window.max_observed_tick - window.min_observed_tick) // (256 * ts) + 4) if word_boundary_steps else 0
-    max_iterations = len(sorted_ticks) + max_words + 8 if word_boundary_steps else len(sorted_ticks) + 4
+    if word_boundary_steps:
+        if tick_spacing is None or tick_spacing <= 0:
+            return LocalLegResult(ok=False, reason="INVALID_TICK_SPACING")
+        ts = int(tick_spacing)
+        max_words = max(1, (window.max_observed_tick - window.min_observed_tick) // (256 * ts) + 4)
+        max_iterations = len(sorted_ticks) + max_words + 8
+    else:
+        max_iterations = len(sorted_ticks) + 4
     iterations = 0
 
     while rem > 0:
@@ -441,7 +446,17 @@ def _quote_one_leg(
         onchain_fee = getattr(window, "onchain_fee_pips", None)
         if onchain_fee is not None:
             fee_pips = int(onchain_fee)
-    tick_spacing = int(pool_meta.get("tickSpacing", 1) or 1)
+    # R20-TICKWORD: tick_spacing resolution. Production V3 registry/watchlist rows carry no tickSpacing;
+    # the true spacing is read during bootstrap into window.tick_spacing.
+    # Prefer window.tick_spacing, fall back to meta, and only then default to 1 for off mode.
+    # If unresolvable in on mode with word boundary steps, fail-closed.
+    window_ts = getattr(window, "tick_spacing", 0) or 0
+    meta_ts = pool_meta.get("tickSpacing", 0) or 0
+    tick_spacing = int(window_ts or meta_ts or 0)
+    if word_boundary_steps and tick_spacing <= 0:
+        return LocalLegResult(ok=False, reason="INVALID_TICK_SPACING")
+    if tick_spacing <= 0:
+        tick_spacing = 1
 
     res = quote_leg_v3_v4(
         sqrt_price_x96=state.sqrt_price_x96, tick=state.tick, liquidity=state.liquidity,

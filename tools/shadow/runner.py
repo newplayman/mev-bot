@@ -627,6 +627,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     hook_policy = load_hook_policy(args.v4_hook_allowlist) if args.v4_hook_allowlist is not None else EMPTY
     if args.v4_hook_allowlist is not None and not args.exclude_hooked_v4:
         print("[!] WARNING: --v4-hook-allowlist provided without --exclude-hooked-v4; hook allowlist has no pruning effect on watchlist", file=sys.stderr)
+    if getattr(args, "quote_mode", None) == "rpc" and getattr(args, "local2_word_boundary_steps", "off") == "on":
+        print("[!] WARNING: --local2-word-boundary-steps on has no effect under --quote-mode rpc (only takes effect under --quote-mode local2)", file=sys.stderr)
     watchlist, watchlist_report = build_runtime_watchlist(
         args.registry_file, args.liquidity_state_file, args.min_pool_usd_volume, watchlist_mode=args.watchlist_mode,
         exclude_hooked_v4=args.exclude_hooked_v4, policy=hook_policy,

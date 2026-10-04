@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Mutation testing for local2 V3/V4 word-boundary swap step splitting (R20-TICKWORD).
-Mutants M1..M7 against tools/shadow/test_tickword.py.
-All mutants must be KILLED.
+Tests mutants against tools/shadow/test_tickword.py.
+Includes review adversarial mutants (K1-K17) plus M1-M7.
+Note: K4 (min_clamp) and K5 (max_clamp) are excluded because they are equivalent mutants
+(probe clamp_probe.py proved that dropping the clamp only changes failure reasons under extreme
+ticks/amounts like STATE_RANGE_INCOMPLETE -> TICK_OUT_OF_BOUNDS with identical values and ok states).
+All active mutants must be KILLED.
 """
 from __future__ import annotations
 
@@ -19,11 +23,15 @@ from typing import List, Tuple
 ROOT = Path(__file__).resolve().parent.parent.parent
 TESTS = ["tools/shadow/test_tickword.py"]
 
+LQ = "tools/shadow/local_quote.py"
+PL = "tools/shadow/pipeline.py"
+RN = "tools/shadow/runner.py"
+
 MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M1: 不拆步
     (
         "M1",
-        "tools/shadow/local_quote.py",
+        LQ,
         "        if word_boundary_steps:\n            if zero_for_one:",
         "        if False and word_boundary_steps:\n            if zero_for_one:",
         "M1: 不拆步 (word_boundary_steps disabled, falls back to legacy candidate)",
@@ -31,7 +39,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M2: 边界差一 (下边界 +1)
     (
         "M2",
-        "tools/shadow/local_quote.py",
+        LQ,
         "                word_boundary_tick = (word_pos * 256) * ts",
         "                word_boundary_tick = (word_pos * 256 + 1) * ts",
         "M2: 边界差一 (lower word boundary off by one tick)",
@@ -39,7 +47,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M3: 方向反 (zero_for_one 走向了上边界)
     (
         "M3",
-        "tools/shadow/local_quote.py",
+        LQ,
         "                word_boundary_tick = (word_pos * 256) * ts\n                cand = sorted_ticks[idx - 1] if idx > 0 else None",
         "                word_boundary_tick = (word_pos * 256 + 255) * ts\n                cand = sorted_ticks[idx - 1] if idx > 0 else None",
         "M3: 方向反 (zero_for_one takes upper boundary instead of lower)",
@@ -47,7 +55,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M4: 字大小错 (256 改为 128)
     (
         "M4",
-        "tools/shadow/local_quote.py",
+        LQ,
         "                word_pos = (curr_tick // ts) >> 8",
         "                word_pos = (curr_tick // ts) >> 7",
         "M4: 字大小错 (word shift 7 instead of 8, word size 128 instead of 256)",
@@ -55,7 +63,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M5: 拆步后不更新 liquidity
     (
         "M5",
-        "tools/shadow/local_quote.py",
+        LQ,
         "        if curr_price == next_price:\n            if ((zero_for_one and next_tick <= window.min_observed_tick)\n                    or (not zero_for_one and next_tick >= window.max_observed_tick)) and rem > 0:\n                return LocalLegResult(ok=False, reason=\"STATE_RANGE_INCOMPLETE\")\n            if step_initialized:\n                liq_net = window.ticks.get(next_tick, 0)\n                if zero_for_one:\n                    curr_liq -= liq_net",
         "        if curr_price == next_price:\n            if ((zero_for_one and next_tick <= window.min_observed_tick)\n                    or (not zero_for_one and next_tick >= window.max_observed_tick)) and rem > 0:\n                return LocalLegResult(ok=False, reason=\"STATE_RANGE_INCOMPLETE\")\n            if False and step_initialized:\n                liq_net = window.ticks.get(next_tick, 0)\n                if zero_for_one:\n                    curr_liq -= liq_net",
         "M5: 拆步后不更新 liquidity (skip liquidity update when crossing initialized tick)",
@@ -63,7 +71,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M6: off 也生效
     (
         "M6",
-        "tools/shadow/local_quote.py",
+        LQ,
         "        if word_boundary_steps:\n            if zero_for_one:",
         "        if True:\n            if zero_for_one:",
         "M6: off 也生效 (word boundary steps always active even when flag is off)",
@@ -71,10 +79,162 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     # M7: 上边界差一
     (
         "M7",
-        "tools/shadow/local_quote.py",
+        LQ,
         "                word_boundary_tick = (word_pos * 256 + 255) * ts",
         "                word_boundary_tick = (word_pos * 256 + 254) * ts",
         "M7: 上边界差一 (upper word boundary off by one tick)",
+    ),
+    # K1_zfo_trunc: zfo 向 0 取整
+    (
+        "K1_zfo_trunc",
+        LQ,
+        "word_pos = (curr_tick // ts) >> 8",
+        "word_pos = int(curr_tick / ts) >> 8",
+        "K1: zfo compressed uses truncation toward 0 instead of floor (negative non-multiple ticks)",
+    ),
+    # K1b_ofz_trunc: ofz compressed+1 向 0 取整
+    (
+        "K1b_ofz_trunc",
+        LQ,
+        "next_comp = (curr_tick // ts) + 1",
+        "next_comp = int(curr_tick / ts) + 1",
+        "K1b: ofz compressed+1 uses truncation toward 0",
+    ),
+    # K2_ofz_no_plus1: ofz 漏 +1
+    (
+        "K2_ofz_no_plus1",
+        LQ,
+        "next_comp = (curr_tick // ts) + 1",
+        "next_comp = (curr_tick // ts)",
+        "K2: ofz forgets compressed+1 (word of current tick instead of next tick)",
+    ),
+    # K3a_zfo_no_minus1_main: zfo 未初始化边界主路径漏 -1
+    (
+        "K3a_zfo_no_minus1_main",
+        LQ,
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "K3a: zfo uninitialized boundary: state.tick = tickNext (missing -1) in main step path",
+    ),
+    # K3b_ofz_plus1_main: ofz 未初始化边界主路径多加 1
+    (
+        "K3b_ofz_plus1_main",
+        LQ,
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick + 1\n        elif amount_in_used == 0",
+        "K3b: ofz uninitialized boundary: state.tick = tickNext + 1 in main step path",
+    ),
+    # K3c_zfo_no_minus1_zeroliq: zfo 零流动性快路径漏 -1
+    (
+        "K3c_zfo_no_minus1_zeroliq",
+        LQ,
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n            continue",
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick\n                else:\n                    curr_tick = next_tick\n            continue",
+        "K3c: zfo uninitialized boundary: missing -1 in curr_liq==0 fast path",
+    ),
+    # K6a_zfo_init_at_word_start: 字首已初始化 tick 判成字外
+    (
+        "K6a_zfo_init_at_word_start",
+        LQ,
+        "if cand is not None and cand >= word_boundary_tick:",
+        "if cand is not None and cand > word_boundary_tick:",
+        "K6a: zfo: initialized tick exactly at word start treated as outside word",
+    ),
+    # K6b_ofz_init_at_word_end: 字尾已初始化 tick 判成字外
+    (
+        "K6b_ofz_init_at_word_end",
+        LQ,
+        "if cand is not None and cand <= word_boundary_tick:",
+        "if cand is not None and cand < word_boundary_tick:",
+        "K6b: ofz: initialized tick exactly at word end treated as outside word",
+    ),
+    # K7_uninit_counts_crossed: 未初始化边界计入 ticks_crossed
+    (
+        "K7_uninit_counts_crossed",
+        LQ,
+        "            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "            else:\n                ticks_crossed += 1\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "K7: uninitialized boundary counted in ticks_crossed",
+    ),
+    # K8_prescreen_est_not_forwarded: local_prescreen_estimate 不透传
+    (
+        "K8_prescreen_est_not_forwarded",
+        LQ,
+        "tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,\n                word_boundary_steps=word_boundary_steps,\n",
+        "tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,\n",
+        "K8: local_prescreen_estimate does not forward flag to local_quote_two_leg",
+    ),
+    # K9_pipeline_local2_est_not_forwarded: pipeline local2 路径不透传
+    (
+        "K9_pipeline_local2_est_not_forwarded",
+        PL,
+        "unsupported_v3_variants=self.config.unsupported_v3_variants,\n                word_boundary_steps=(self.config.local2_word_boundary_steps == \"on\"),\n            )\n        except Exception:",
+        "unsupported_v3_variants=self.config.unsupported_v3_variants,\n            )\n        except Exception:",
+        "K9: pipeline _execute_local2_estimate_and_order does not forward flag to local_prescreen_estimate",
+    ),
+    # K10_pipeline_local_signal_not_forwarded: pipeline local 路径不透传
+    (
+        "K10_pipeline_local_signal_not_forwarded",
+        PL,
+        "v2_fee_table=self.config.v2_fee_table,\n                word_boundary_steps=(self.config.local2_word_boundary_steps == \"on\"),\n            )\n            local_quote_latency_ms",
+        "v2_fee_table=self.config.v2_fee_table,\n            )\n            local_quote_latency_ms",
+        "K10: pipeline local/local+verify path does not forward flag to local_quote_signal",
+    ),
+    # K11_runner_not_forwarded: runner 恒传 off
+    (
+        "K11_runner_not_forwarded",
+        RN,
+        "local2_word_boundary_steps=getattr(args, \"local2_word_boundary_steps\", \"off\") or \"off\",",
+        "local2_word_boundary_steps=\"off\",",
+        "K11: runner always builds PipelineConfig with off",
+    ),
+    # K12_one_leg_not_forwarded: _quote_one_leg 不透传
+    (
+        "K12_one_leg_not_forwarded",
+        LQ,
+        "        zero_for_one=zero_for_one, amount_in=amount_in,\n        word_boundary_steps=word_boundary_steps,\n    )",
+        "        zero_for_one=zero_for_one, amount_in=amount_in,\n    )",
+        "K12: _quote_one_leg does not forward flag to quote_leg_v3_v4",
+    ),
+    # K13_signal_not_forwarded: local_quote_signal 不透传
+    (
+        "K13_signal_not_forwarded",
+        LQ,
+        "local_windows=local_windows, v2_fee_table=v2_fee_table, tok_quote_decimals=decimals,\n            word_boundary_steps=word_boundary_steps,\n",
+        "local_windows=local_windows, v2_fee_table=v2_fee_table, tok_quote_decimals=decimals,\n",
+        "K13: local_quote_signal does not forward flag to local_quote_two_leg",
+    ),
+    # K14_iter_cap_too_small: 上限不含字步
+    (
+        "K14_iter_cap_too_small",
+        LQ,
+        "max_iterations = len(sorted_ticks) + max_words + 8",
+        "max_iterations = len(sorted_ticks) + 4",
+        "K14: on-mode iteration cap ignores uninitialized word steps",
+    ),
+    # K15_init_cross_no_minus1: 已初始化 tick 越过漏 -1
+    (
+        "K15_init_cross_no_minus1",
+        LQ,
+        "            if step_initialized:\n                liq_net = window.ticks.get(next_tick, 0)\n                if zero_for_one:\n                    curr_liq -= liq_net\n                    curr_tick = next_tick - 1\n                else:\n                    curr_liq += liq_net\n                    curr_tick = next_tick\n                ticks_crossed += 1\n            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "            if step_initialized:\n                liq_net = window.ticks.get(next_tick, 0)\n                if zero_for_one:\n                    curr_liq -= liq_net\n                    curr_tick = next_tick\n                else:\n                    curr_liq += liq_net\n                    curr_tick = next_tick\n                ticks_crossed += 1\n            else:\n                if zero_for_one:\n                    curr_tick = next_tick - 1\n                else:\n                    curr_tick = next_tick\n        elif amount_in_used == 0",
+        "K15: zfo crossing of an INITIALIZED tick: state.tick = tickNext (missing -1)",
+    ),
+    # K16_ts_from_window_ignored_ts_1: tickSpacing 恒 1
+    (
+        "K16_ts_from_window_ignored_ts_1",
+        LQ,
+        "        ts = int(tick_spacing)\n",
+        "        ts = 1\n",
+        "K16: tickSpacing ignored (always 1) in quote_leg_v3_v4",
+    ),
+    # K17_prescreen_impl_not_forwarded: _prescreen_estimate_impl 不透传 (F2 缺陷)
+    (
+        "K17_prescreen_impl_not_forwarded",
+        PL,
+        "            unsupported_v3_variants=self.config.unsupported_v3_variants,  # R20-LQ2\n            word_boundary_steps=(self.config.local2_word_boundary_steps == \"on\"),\n        )",
+        "            unsupported_v3_variants=self.config.unsupported_v3_variants,  # R20-LQ2\n        )",
+        "K17: pipeline _prescreen_estimate_impl does not forward word_boundary_steps to local_prescreen_estimate",
     ),
 ]
 
@@ -161,7 +321,7 @@ def control() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
-    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--jobs", type=int, default=3)
     args = ap.parse_args()
     only = {x for x in args.only.split(",") if x}
     c = control()
