@@ -76,10 +76,18 @@ class DummyPoolState:
     tick: int
     liquidity: int
     lp_fee: int = 0
+    v4_swap_fee_zfo: Any = None
+    v4_swap_fee_ofz: Any = None
     pool: str = ""
     venue: str = "v4"
     price: float = 1.0
     block_number: int = 100
+
+    def __post_init__(self):
+        if self.lp_fee and self.v4_swap_fee_zfo is None:
+            self.v4_swap_fee_zfo = self.lp_fee
+        if self.lp_fee and self.v4_swap_fee_ofz is None:
+            self.v4_swap_fee_ofz = self.lp_fee
 
 
 def _make_dummy_window() -> LocalTickWindow:
@@ -518,4 +526,649 @@ def test_pipeline_try_signal_incorporates_effective_fee():
     # fee_a_bps must equal 51.0 (effective hook fee), NOT 1.0 (raw pool fee)!
     assert captured_kwargs.get("fee_a_bps") == 51.0
     assert captured_kwargs.get("fee_b_bps") == 30.0
+
+
+# ---------------------------------------------------------------------------
+# Review Witnesses & Mutants Kills
+# ---------------------------------------------------------------------------
+SWAP_TOPIC = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+
+
+def _swap_log(zfo, fee, block, idx, pid=POOL_64E9_ID):
+    a0, a1 = (-100, 100) if zfo else (100, -100)
+    w = lambda v: (v % (1 << 256)).to_bytes(32, "big").hex()
+    data = (
+        "0x"
+        + w(a0)
+        + w(a1)
+        + hex(4113921198654034019224082)[2:].zfill(64)
+        + hex(3910736539112028)[2:].zfill(64)
+        + w(-197325)
+        + hex(fee)[2:].zfill(64)
+    )
+    return {
+        "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "topics": [SWAP_TOPIC, pid, "0x000000000000000000000000742a5a4734c8fd002c7d0a4a6c868873cb34718d"],
+        "data": data,
+        "blockNumber": hex(block),
+        "logIndex": hex(idx),
+        "transactionHash": "0xabc%d" % idx,
+    }
+
+
+def _pipe_64e9(pid=POOL_64E9_ID):
+    model = Hook64e9Model()
+    model.init_pool(pid, fee_pips=100, b_bps=1, enabled=True)
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    reg.models[HOOK_64E9] = model
+    meta = {
+        "pool": pid,
+        "pool_id": pid,
+        "is_v4": True,
+        "hooks": HOOK_64E9,
+        "fee": 0x800000,
+        "token0": "0x01",
+        "token1": "0x02",
+        "hook_model": HOOK_64E9,
+        "hook_model_instance": model,
+    }
+    cfg = PipelineConfig(v4_hook_models=frozenset([HOOK_64E9]), hook_model_registry=reg)
+    return model, SignalPipeline(watchlist={pid: meta}, client=MagicMock(), writer=MagicMock(), config=cfg)
+
+
+def test_W1_F_update_uses_stale_other_direction_fee():
+    """zfo swap with fee 300, then ofz swap with fee 700: the model's F must be 700 (latest Swap fee)."""
+    model, pipe = _pipe_64e9()
+    pipe.handle_log(_swap_log(True, 300, 101, 1), 1)
+    assert model.pools[POOL_64E9_ID].fee_pips == 300
+    pipe.handle_log(_swap_log(False, 700, 102, 1), 2)
+    assert model.pools[POOL_64E9_ID].fee_pips == 700
+
+
+def test_W1b_ofz_only_then_zfo_then_ofz():
+    model, pipe = _pipe_64e9()
+    pipe.handle_log(_swap_log(False, 300, 101, 1), 1)
+    pipe.handle_log(_swap_log(True, 700, 102, 1), 2)
+    pipe.handle_log(_swap_log(False, 900, 103, 1), 3)
+    assert model.pools[POOL_64E9_ID].fee_pips == 900
+
+
+def test_W2_and_A1_production_client_with_call_raw():
+    """Real JsonRpcHttpClient shape with fake in-memory transport must succeed and initialize trusted pool."""
+    import json
+    from tools.shadow.provider import JsonRpcHttpClient, ProviderConfig
+
+    client = JsonRpcHttpClient(ProviderConfig(http_url="http://127.0.0.1:9/"), keepalive=True)
+    assert not hasattr(client, "eth_call") and not hasattr(client, "call") and not callable(client)
+    assert hasattr(client, "call_raw")
+
+    def fake_post(body):
+        req = json.loads(body.decode("utf-8"))
+        assert req["method"] == "eth_call"
+        raw_res = "0x" + (100).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()
+        resp = {"jsonrpc": "2.0", "id": req["id"], "result": raw_res}
+        return {"status": 200, "data": json.dumps(resp).encode("utf-8")}
+
+    client._post_keepalive = fake_post
+
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    counts = bootstrap_hook_models(reg, {POOL_64E9_ID: {"is_v4": True, "hooks": HOOK_64E9}}, client)
+    assert client.request_count == 1
+    assert counts == {}
+    assert reg.get_model(HOOK_64E9).is_trusted(POOL_64E9_ID)
+
+
+def test_W2b_call_raw_only_client():
+    class C:
+        def call_raw(self, method, params):
+            return {
+                "ok": True,
+                "result": "0x"
+                + (100).to_bytes(32, "big").hex()
+                + (1).to_bytes(32, "big").hex()
+                + (1).to_bytes(32, "big").hex(),
+            }
+
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    bootstrap_hook_models(reg, {POOL_64E9_ID: {"is_v4": True, "hooks": HOOK_64E9}}, C())
+    assert reg.get_model(HOOK_64E9).is_trusted(POOL_64E9_ID)
+
+
+def test_W3_e5e7_effective_fee_ignores_pool_fee_with_real_poolstate():
+    from tools.shadow.amm_state import PoolState
+
+    m = HookE5e7Model()
+    m.init_pool(POOL_E5E7_ID, creator_bps=100, hook_fee_bps=100)
+    st = PoolState(
+        pool=POOL_E5E7_ID,
+        venue="v4",
+        pair=("a", "b"),
+        price=1.0,
+        block_number=1,
+        log_index=0,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=0,
+        updated_wall_utc=0.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+    st.v4_swap_fee_zfo = 3000
+    assert not hasattr(st, "lp_fee")
+    assert m.effective_fee_bps(POOL_E5E7_ID, True, st) == 230.0
+
+
+def test_W4_e5e7_hookfeebps_read_failure_fail_closed():
+    reg = V4HookModelRegistry(frozenset([HOOK_E5E7]))
+    cfg = "0x" + "".join((0).to_bytes(32, "big").hex() for _ in range(13))
+
+    class C:
+        def eth_call(self, tx, blk):
+            return cfg if tx["data"].startswith("0xad091230") else "0x"
+
+    pid = POOL_E5E7_ID
+    bootstrap_hook_models(reg, {pid: {"is_v4": True, "hooks": HOOK_E5E7}}, C())
+    assert not reg.get_model(HOOK_E5E7).is_trusted(pid)
+
+
+def test_W5_refresh_methods_exist():
+    import tools.shadow.v4_hook_models as hm
+
+    assert hasattr(hm.Hook64e9Model, "refresh")
+    assert hasattr(hm.HookE5e7Model, "refresh")
+    assert hasattr(hm.V4HookModelRegistry, "refresh")
+
+
+def test_R01_64e9_bootstrap_decodes_f_and_b_correctly():
+    """Kills R01: 64e9 bootstrap must not swap F and b."""
+    raw = "0x" + (100).to_bytes(32, "big").hex() + (2).to_bytes(32, "big").hex() + (1).to_bytes(32, "big").hex()
+
+    class C:
+        def eth_call(self, tx, blk):
+            return raw
+
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    bootstrap_hook_models(reg, {POOL_64E9_ID: {"is_v4": True, "hooks": HOOK_64E9}}, C())
+    m = reg.get_model(HOOK_64E9)
+    assert m.pools[POOL_64E9_ID].fee_pips == 100
+    assert m.pools[POOL_64E9_ID].b_bps == 2
+
+
+def test_R02_64e9_bootstrap_enabled_word():
+    """Kills R02: enabled must come from word 2, not word 1."""
+    # word 0 = 100 (F), word 1 = 5 (b != 0), word 2 = 0 (enabled = False)
+    raw = "0x" + (100).to_bytes(32, "big").hex() + (5).to_bytes(32, "big").hex() + (0).to_bytes(32, "big").hex()
+
+    class C:
+        def eth_call(self, tx, blk):
+            return raw
+
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    bootstrap_hook_models(reg, {POOL_64E9_ID: {"is_v4": True, "hooks": HOOK_64E9}}, C())
+    m = reg.get_model(HOOK_64E9)
+    assert not m.is_trusted(POOL_64E9_ID)
+    assert m.pools[POOL_64E9_ID].untrusted_reason == "HOOK_DISABLED"
+
+    # Also test refresh directly
+    m2 = Hook64e9Model()
+    m2.init_pool(POOL_64E9_ID, 100, 1, True)
+    ok = m2.refresh(POOL_64E9_ID, C())
+    assert not ok
+    assert not m2.is_trusted(POOL_64E9_ID)
+    assert m2.pools[POOL_64E9_ID].untrusted_reason == "HOOK_DISABLED"
+
+
+def test_R03_e5e7_creator_bps_word7():
+    """Kills R03: creatorBps must be decoded from word 7, not word 6."""
+    words = [0] * 13
+    words[6] = 999
+    words[7] = 250
+    raw_cfg = "0x" + "".join(w.to_bytes(32, "big").hex() for w in words)
+    raw_fee = "0x" + (100).to_bytes(32, "big").hex()
+
+    class C:
+        def eth_call(self, tx, blk):
+            return raw_cfg if tx["data"].startswith("0xad091230") else raw_fee
+
+    reg = V4HookModelRegistry(frozenset([HOOK_E5E7]))
+    bootstrap_hook_models(reg, {POOL_E5E7_ID: {"is_v4": True, "hooks": HOOK_E5E7}}, C())
+    m = reg.get_model(HOOK_E5E7)
+    assert m.pools[POOL_E5E7_ID].creator_bps == 250
+
+    # Also test refresh directly
+    m2 = HookE5e7Model()
+    m2.init_pool(POOL_E5E7_ID, 0, 0)
+    ok = m2.refresh(POOL_E5E7_ID, C())
+    assert ok
+    assert m2.pools[POOL_E5E7_ID].creator_bps == 250
+
+
+def test_R04_R05_selectors():
+    """Kills R04, R05: selector constants check."""
+    from tools.shadow.v4_hook_models import SEL_07EF2190, SEL_HOOK_FEE_BPS
+
+    assert SEL_07EF2190 == "0x07ef2190"
+    assert SEL_HOOK_FEE_BPS == "0xea26abcf"
+
+
+def test_R06_update_fee_range_guard():
+    """Kills R06: update_fee must reject fee_pips >= 1_000_000."""
+    m = Hook64e9Model()
+    m.init_pool(POOL_64E9_ID, 100, 1, True)
+    m.update_fee(POOL_64E9_ID, 1_500_000)
+    assert m.pools[POOL_64E9_ID].fee_pips == 100
+
+
+def test_R07_R10_local_quote_quote_one_leg():
+    """Kills R07, R10: _quote_one_leg must call hook_model and enforce is_trusted."""
+    from tools.shadow.amm_state import PoolState
+    from tools.shadow.local_quote import _quote_one_leg
+    from tools.shadow.local_state import LocalStateStore, LocalTickWindow
+
+    store = LocalStateStore()
+    win = LocalTickWindow()
+    win.initialized = True
+    win.min_observed_tick = -887272
+    win.max_observed_tick = 887272
+    win.ticks = {-197340: 1000, -197280: -1000}
+    store.windows[POOL_64E9_ID] = win
+    st = PoolState(
+        pool=POOL_64E9_ID,
+        venue="v4",
+        pair=("a", "b"),
+        price=1.0,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=0,
+        updated_wall_utc=0.0,
+        sqrt_price_x96=4113921198654034019224082,
+        tick=-197325,
+        liquidity=3910736539112028,
+    )
+    m = Hook64e9Model()
+    m.init_pool(POOL_64E9_ID, 100, 1, True)
+    meta = {
+        "pool": POOL_64E9_ID,
+        "is_v4": True,
+        "hooks": HOOK_64E9,
+        "fee": 100,
+        "tickSpacing": 60,
+        "token0": "0x01",
+        "hook_model_instance": m,
+    }
+
+    res = _quote_one_leg(meta, st, store.windows, "0x01", 34837889631952, None)
+    assert res.ok
+    assert res.amount_out == 93911
+
+    # R10: untrusted must fail
+    m.set_untrusted(POOL_64E9_ID, "HOOK_DISABLED")
+    res_untrusted = _quote_one_leg(meta, st, store.windows, "0x01", 34837889631952, None)
+    assert not res_untrusted.ok
+    assert res_untrusted.reason == "HOOK_MODEL_UNTRUSTED"
+
+    # R10: test that _quote_one_leg itself enforces is_trusted even if model.quote_leg would return ok
+    class FakeBypassModel:
+        def is_trusted(self, pid):
+            return False
+
+        def quote_leg(self, *args, **kwargs):
+            from tools.shadow.local_quote import LocalLegResult
+            return LocalLegResult(ok=True, amount_out=999999)
+
+    meta_bypass = dict(meta, hook_model_instance=FakeBypassModel())
+    res_bypass = _quote_one_leg(meta_bypass, st, store.windows, "0x01", 34837889631952, None)
+    assert not res_bypass.ok
+    assert res_bypass.reason == "HOOK_MODEL_UNTRUSTED"
+
+
+def test_R08_R09_leg_fee_fraction():
+    """Kills R08, R09: _leg_fee_fraction must respect hook_model and fail on untrusted."""
+    from tools.shadow.amm_state import PoolState
+    from tools.shadow.local_quote import _leg_fee_fraction
+
+    m = Hook64e9Model()
+    m.init_pool(POOL_64E9_ID, 100, 1, True)
+    meta = {"pool": POOL_64E9_ID, "is_v4": True, "hooks": HOOK_64E9, "fee": 100, "hook_model_instance": m}
+    st = PoolState(
+        pool=POOL_64E9_ID,
+        venue="v4",
+        pair=("a", "b"),
+        price=1.0,
+        block_number=1,
+        log_index=0,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=0,
+        updated_wall_utc=0.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+    frac = _leg_fee_fraction(meta, st, True, "0x01", None)
+    assert frac == pytest.approx(0.0002)  # (1.0 + 1.0) / 10000 = 0.0002
+
+    # R09: untrusted returns None
+    m.set_untrusted(POOL_64E9_ID, "HOOK_DISABLED")
+    assert _leg_fee_fraction(meta, st, True, "0x01", None) is None
+
+
+def test_R11_e5e7_quote_uses_v4_effective_fee_pips():
+    """Kills R11: HookE5e7Model.quote_leg must use v4_effective_fee_pips, not fee_pips=0."""
+    from tools.shadow.amm_state import PoolState
+    from tools.shadow.local_state import LocalTickWindow
+
+    m = HookE5e7Model()
+    m.init_pool(POOL_E5E7_ID, creator_bps=0, hook_fee_bps=0)
+    st = PoolState(
+        pool=POOL_E5E7_ID,
+        venue="v4",
+        pair=("a", "b"),
+        price=1.0,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=0,
+        updated_wall_utc=0.0,
+        sqrt_price_x96=79228162514264337593543950336,
+        tick=0,
+        liquidity=10**18,
+    )
+    win = LocalTickWindow()
+    win.initialized = True
+    win.min_observed_tick = -887272
+    win.max_observed_tick = 887272
+    win.ticks = {-60: 10**18, 60: -(10**18)}
+    meta = {"pool": POOL_E5E7_ID, "is_v4": True, "fee": 3000, "tickSpacing": 60}
+    res_fee = m.quote_leg(POOL_E5E7_ID, meta, st, win, True, 10**15, 60)
+    assert res_fee.ok
+
+    res_zero = quote_leg_v3_v4(st.sqrt_price_x96, st.tick, st.liquidity, 0, 60, win, True, 10**15)
+    assert res_fee.amount_out < res_zero.amount_out
+
+
+def test_R14_pipeline_hurdle_override_leg_b():
+    """Kills R14: hook hurdle override must apply to leg B as well as leg A."""
+    from tools.shadow.amm_state import PoolState
+
+    registry = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    model = registry.get_model(HOOK_64E9)
+    model.init_pool(POOL_64E9_ID, fee_pips=5000, b_bps=1, enabled=True)
+
+    meta_a = {
+        "pool": "0xpool_a",
+        "pool_id": "0xpool_a",
+        "is_v4": False,
+        "fee": 30,
+        "usd_volume": 10000.0,
+        "token0": "0x01",
+        "token1": "0x02",
+    }
+    meta_b = {
+        "pool": POOL_64E9_ID,
+        "pool_id": POOL_64E9_ID,
+        "is_v4": True,
+        "hooks": HOOK_64E9,
+        "fee": 100,
+        "tickSpacing": 60,
+        "hook_model": HOOK_64E9,
+        "hook_model_instance": model,
+        "usd_volume": 10000.0,
+        "token0": "0x01",
+        "token1": "0x02",
+    }
+    wl = {"0xpool_a": meta_a, POOL_64E9_ID: meta_b}
+    cfg = PipelineConfig(
+        v4_hook_models=frozenset([HOOK_64E9]),
+        hook_model_registry=registry,
+        min_pool_usd_volume=1000.0,
+    )
+    pipe = SignalPipeline(watchlist=wl, client=MagicMock(), writer=MagicMock(), config=cfg)
+
+    state_a = PoolState(
+        pool="0xpool_a",
+        venue="v3",
+        pair=("0x01", "0x02"),
+        price=1.00,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=1000,
+        updated_wall_utc=1000.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+    state_b = PoolState(
+        pool=POOL_64E9_ID,
+        venue="v4",
+        pair=("0x01", "0x02"),
+        price=1.05,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=1000,
+        updated_wall_utc=1000.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+
+    captured_kwargs = {}
+    orig_judge = pipe.judge_pair if hasattr(pipe, "judge_pair") else judge_pair
+
+    def mock_judge(**kwargs):
+        captured_kwargs.update(kwargs)
+        return orig_judge(**kwargs)
+
+    import tools.shadow.pipeline as pl_mod
+
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(pl_mod, "judge_pair", mock_judge)
+    try:
+        pipe._try_signal(state_a, state_b, {"blockNumber": 100})
+    finally:
+        monkey.undo()
+
+    assert captured_kwargs.get("fee_a_bps") == 30.0
+    assert captured_kwargs.get("fee_b_bps") == 51.0  # (5000 / 100) + 1.0
+
+
+def test_R16_v4_hooks_nonzero_regular_pool():
+    """Kills R16: v4_hooks_nonzero must return True for regular hooked pool without hook_model or hook_tier."""
+    meta = {"hooks": "0x1234567890123456789012345678901234567890"}
+    assert v4_hooks_nonzero(meta) is True
+
+
+def test_refresh_timeout_marks_pool_untrusted():
+    """Minor 1: pool with age > 2 * refresh_interval must become untrusted."""
+    m = Hook64e9Model()
+    m.init_pool(POOL_64E9_ID, 100, 1, True, refresh_interval_s=300.0)
+    assert m.is_trusted(POOL_64E9_ID)
+
+    now_ns = m.pools[POOL_64E9_ID].last_success_ns + int(601 * 1e9)
+    assert not m.is_trusted(POOL_64E9_ID, now_ns=now_ns)
+    assert m.get_untrusted_reason(POOL_64E9_ID, now_ns=now_ns) == "HOOK_REFRESH_TIMEOUT"
+
+
+def test_view_bounds_checking():
+    """Minor 3: values exceeding bounds fail-closed."""
+    m64 = Hook64e9Model()
+    m64.init_pool(POOL_64E9_ID, fee_pips=100, b_bps=10001, enabled=True)
+    assert not m64.is_trusted(POOL_64E9_ID)
+    assert m64.pools[POOL_64E9_ID].untrusted_reason == "HOOK_VIEW_OUT_OF_BOUNDS"
+
+    me5 = HookE5e7Model()
+    me5.init_pool(POOL_E5E7_ID, creator_bps=6000, hook_fee_bps=5000)
+    assert not me5.is_trusted(POOL_E5E7_ID)
+    assert me5.pools[POOL_E5E7_ID].untrusted_reason == "HOOK_VIEW_OUT_OF_BOUNDS"
+
+
+def test_order_fee_provenance_records_hook_model():
+    """Minor 4: order carries effective fee and hook_model provenance."""
+    from tools.shadow.amm_state import PoolState
+
+    registry = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    model = registry.get_model(HOOK_64E9)
+    model.init_pool(POOL_64E9_ID, fee_pips=100, b_bps=1, enabled=True)
+
+    from tools.radar_full_scanner import USDG_ADDR, WETH_ADDR
+
+    meta_a = {
+        "pool": POOL_64E9_ID,
+        "pool_id": POOL_64E9_ID,
+        "is_v4": True,
+        "hooks": HOOK_64E9,
+        "fee": 0x800000,
+        "tickSpacing": 60,
+        "hook_model": HOOK_64E9,
+        "hook_model_instance": model,
+        "usd_volume": 10000.0,
+        "token0": WETH_ADDR,
+        "token1": USDG_ADDR,
+    }
+    meta_b = {
+        "pool": "0xpool_b",
+        "pool_id": "0xpool_b",
+        "is_v4": False,
+        "fee": 30,
+        "usd_volume": 10000.0,
+        "token0": WETH_ADDR,
+        "token1": USDG_ADDR,
+    }
+    wl = {POOL_64E9_ID: meta_a, "0xpool_b": meta_b}
+    cfg = PipelineConfig(
+        v4_hook_models=frozenset([HOOK_64E9]),
+        hook_model_registry=registry,
+        min_pool_usd_volume=1000.0,
+        eth_price_usd=2500.0,
+        base_fee_wei=1_000_000_000,
+    )
+    pipe = SignalPipeline(watchlist=wl, client=MagicMock(), writer=MagicMock(), config=cfg)
+    pipe._local2_mode = False
+
+    state_a = PoolState(
+        pool=POOL_64E9_ID,
+        venue="v4",
+        pair=(WETH_ADDR, USDG_ADDR),
+        price=1.00,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=1000,
+        updated_wall_utc=1000.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+    state_b = PoolState(
+        pool="0xpool_b",
+        venue="v3",
+        pair=(WETH_ADDR, USDG_ADDR),
+        price=1.10,
+        block_number=100,
+        log_index=1,
+        tx_hash="0x0",
+        updated_local_monotonic_ns=1000,
+        updated_wall_utc=1000.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+
+    captured_extra = {}
+    orig_finalize = pipe._finalize_quote_result
+
+    def mock_finalize(*args, **kwargs):
+        captured_extra.update(kwargs.get("record_extra") or {})
+        return orig_finalize(*args, **kwargs)
+
+    pipe._finalize_quote_result = mock_finalize
+
+    pipe._try_signal(state_a, state_b, {"blockNumber": 100, "data": "0x", "logIndex": "0x1"})
+
+    assert captured_extra.get("fee_source_cheap") == "hook_model"
+    assert captured_extra.get("fee_status_cheap") == "VERIFIED"
+    assert captured_extra.get("fee_bps_cheap") == 2  # (100 / 100) + 1 = 2
+
+
+def test_cli_v4_hook_model_refresh_validation():
+    """Minor 1: CLI validation for --v4-hook-model-refresh-s."""
+    from tools.shadow.runner import build_parser, validate_prescreen_args
+
+    p = build_parser()
+    base_args = [
+        "--registry-file", "data/pool_registry.json",
+        "--liquidity-state-file", "data/liquidity_state.json",
+        "--max-runtime-seconds", "10",
+        "--out", "/tmp/out.jsonl",
+        "--cu-budget", "100",
+    ]
+    # Out of range low
+    args_low = p.parse_args(base_args + ["--v4-hook-model-refresh-s", "29"])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(p, args_low)
+    # Out of range high
+    args_high = p.parse_args(base_args + ["--v4-hook-model-refresh-s", "3601"])
+    with pytest.raises(SystemExit):
+        validate_prescreen_args(p, args_high)
+    # Valid
+    args_ok = p.parse_args(base_args + ["--v4-hook-model-refresh-s", "120"])
+    validate_prescreen_args(p, args_ok)
+    assert args_ok.v4_hook_model_refresh_s == 120.0
+
+
+def test_R15_pipeline_f_update_fallback_prefers_zfo():
+    """Kills R15: when log has no full calldata, fallback fee update prefers zfo over ofz."""
+    from tools.shadow.amm_state import PoolState
+
+    model, pipe = _pipe_64e9()
+    short_log = {
+        "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "topics": [SWAP_TOPIC, POOL_64E9_ID, "0x000000000000000000000000742a5a4734c8fd002c7d0a4a6c868873cb34718d"],
+        "data": "0x",
+        "blockNumber": "0x100",
+        "logIndex": "0x1",
+        "transactionHash": "0xabc",
+    }
+    st = PoolState(
+        pool=POOL_64E9_ID,
+        venue="v4",
+        pair=("0x01", "0x02"),
+        price=1.0,
+        block_number=0x100,
+        log_index=1,
+        tx_hash="0xabc",
+        updated_local_monotonic_ns=0,
+        updated_wall_utc=0.0,
+        sqrt_price_x96=1,
+        tick=0,
+        liquidity=1,
+    )
+    st.v4_swap_fee_zfo = 300
+    st.v4_swap_fee_ofz = 700
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(pipe.store, "update_from_log", lambda *args, **kwargs: st)
+    try:
+        pipe.handle_log(short_log, 1)
+    finally:
+        monkey.undo()
+    # Fallback must prefer zfo (300) over ofz (700)
+    assert model.pools[POOL_64E9_ID].fee_pips == 300
+
+
+def test_R20_e5e7_bootstrap_exception_untrusted():
+    """Kills R20: exception during bootstrap marks pool untrusted, does not initialize trusted."""
+    class FailClient:
+        def eth_call(self, tx, blk):
+            raise RuntimeError("rpc network failure")
+
+    reg = V4HookModelRegistry(frozenset([HOOK_E5E7]))
+    counts = bootstrap_hook_models(reg, {POOL_E5E7_ID: {"is_v4": True, "hooks": HOOK_E5E7}}, FailClient())
+    assert counts.get("HOOK_VIEW_READ_FAILED") == 1
+    m = reg.get_model(HOOK_E5E7)
+    assert not m.is_trusted(POOL_E5E7_ID)
+    assert m.pools[POOL_E5E7_ID].untrusted_reason == "HOOK_VIEW_READ_FAILED"
+
+
 

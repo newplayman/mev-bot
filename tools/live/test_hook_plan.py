@@ -611,3 +611,74 @@ def test_e2_closed_engine_summary_no_hook_keys(tmp_path: Path, monkeypatch: pyte
     s = eng.summary()
     assert not [k for k in s if "hook" in k.lower()], f"Unexpected hook keys in summary root: {s}"
     assert not [k for k in s.get("engine", {}) if "hook" in k.lower()], f"Unexpected hook keys in engine summary: {s.get('engine')}"
+
+
+def test_allow_modeled_hook_dynfee_unit():
+    """Unit tests for --allow-modeled-hook-dynfee."""
+    from tools.shadow.v4_hook_models import V4HookModelRegistry, Hook64e9Model, HOOK_64E9
+    from Crypto.Hash import keccak
+
+    la = v4_leg(HOOK_64E9, fee=0x800000)
+    pid = "0x" + keccak.new(digest_bits=256).update(bytes.fromhex(la[2:])).hexdigest().lower()
+    order = dummy_order(la, v3_leg())
+
+    # 1. Default off: rejected
+    c_def = cfg(allowed_v4_hooks={HOOK_64E9: HookGate(0, False)})
+    res1 = plan_for(order, c=c_def)
+    assert not res1.ok
+    assert res1.reject_code == PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE
+
+    # 2. On but hook not in v4_hook_models (even if model is trusted in registry): rejected
+    m_trusted = Hook64e9Model()
+    m_trusted.init_pool(pid, fee_pips=100, b_bps=1, enabled=True)
+    reg_with_trusted = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    reg_with_trusted.models[HOOK_64E9] = m_trusted
+
+    c_not_modeled = cfg(
+        allowed_v4_hooks={HOOK_64E9: HookGate(0, False)},
+        allow_modeled_hook_dynfee=True,
+        v4_hook_models=frozenset(["0x" + "1" * 40]),
+        v4_hook_model_registry=reg_with_trusted,
+    )
+    res2 = plan_for(order, c=c_not_modeled)
+    assert not res2.ok
+    assert res2.reject_code == PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE
+
+    # 3. On, hook in v4_hook_models, but untrusted in registry: rejected
+    m = Hook64e9Model()
+    m.init_pool(pid, fee_pips=100, b_bps=1, enabled=False)
+    reg = V4HookModelRegistry(frozenset([HOOK_64E9]))
+    reg.models[HOOK_64E9] = m
+    c_untrusted = cfg(
+        allowed_v4_hooks={HOOK_64E9: HookGate(0, False)},
+        allow_modeled_hook_dynfee=True,
+        v4_hook_models=frozenset([HOOK_64E9]),
+        v4_hook_model_registry=reg,
+    )
+    res3 = plan_for(order, c=c_untrusted)
+    assert not res3.ok
+    assert res3.reject_code == PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE
+
+    # 4. On, hook in v4_hook_models and trusted: allowed
+    m.init_pool(pid, fee_pips=100, b_bps=1, enabled=True)
+    c_trusted = cfg(
+        allowed_v4_hooks={HOOK_64E9: HookGate(0, False)},
+        allow_modeled_hook_dynfee=True,
+        v4_hook_models=frozenset([HOOK_64E9]),
+        v4_hook_model_registry=reg,
+    )
+    res4 = plan_for(order, c=c_trusted)
+    assert res4.ok
+
+
+def test_allow_modeled_hook_dynfee_cli():
+    """CLI argument tests for --allow-modeled-hook-dynfee."""
+    from tools.live.live_runner import build_arg_parser
+
+    parser = build_arg_parser()
+    base = ["--out-dir", "/tmp", "--tax-cache", "/tmp", "--orders-file", "/tmp/orders.jsonl"]
+    args_off = parser.parse_args(base + ["--allow-modeled-hook-dynfee", "off"])
+    assert args_off.allow_modeled_hook_dynfee == "off"
+    args_on = parser.parse_args(base + ["--allow-modeled-hook-dynfee", "on"])
+    assert args_on.allow_modeled_hook_dynfee == "on"
+

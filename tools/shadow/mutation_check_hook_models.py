@@ -69,7 +69,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M06",
         "tools/shadow/pipeline.py",
-        '        # R20-HOOK-MODELS: F updates dynamically on Swap event\'s fee field\n        if self._hook_models_enabled and self._hook_model_registry:\n            meta = self.watchlist.get(updated.pool)\n            if meta and meta.get("hook_model_instance"):\n                model = meta["hook_model_instance"]\n                from tools.shadow.v4_hook_models import Hook64e9Model\n                if isinstance(model, Hook64e9Model):\n                    fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz\n                    if fee is not None:\n                        model.update_fee(updated.pool, fee)\n                    else:\n                        data = log.get("data")\n                        if isinstance(data, str) and len(data) >= 2 + 64 * 6:\n                            raw_data = data[2:]\n                            fee_val = int(raw_data[320:384], 16)\n                            if 0 <= fee_val < 1_000_000:\n                                model.update_fee(updated.pool, fee_val)',
+        '        # R20-HOOK-MODELS: F updates dynamically on Swap event\'s fee field\n        if self._hook_models_enabled and self._hook_model_registry:\n            meta = self.watchlist.get(updated.pool)\n            if meta and meta.get("hook_model_instance"):\n                model = meta["hook_model_instance"]\n                from tools.shadow.v4_hook_models import Hook64e9Model\n                if isinstance(model, Hook64e9Model):\n                    data = log.get("data")\n                    raw_data = (data[2:] if data.startswith("0x") else data) if isinstance(data, str) else ""\n                    fee = None\n                    if len(raw_data) >= 384:\n                        amount0 = int.from_bytes(bytes.fromhex(raw_data[0:64]), "big", signed=True)\n                        amount1 = int.from_bytes(bytes.fromhex(raw_data[64:128]), "big", signed=True)\n                        if amount0 < 0:\n                            fee = updated.v4_swap_fee_zfo\n                        elif amount0 > 0 and amount1 < 0:\n                            fee = updated.v4_swap_fee_ofz\n                        if fee is None:\n                            fee_val = int(raw_data[320:384], 16)\n                            if 0 <= fee_val < 1_000_000:\n                                fee = fee_val\n                    elif updated.v4_swap_fee_zfo is not None or updated.v4_swap_fee_ofz is not None:\n                        fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz\n\n                    if fee is not None:\n                        model.update_fee(updated.pool, fee)',
         '        # R20-HOOK-MODELS: F updates dynamically on Swap event\'s fee field\n        if False and self._hook_models_enabled:\n            pass',
         "M06: F does not update dynamically on Swap fee field",
     ),
@@ -108,6 +108,141 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '        pure_out = res.amount_out\n        cut_creator = (pure_out * cfg.creator_bps) // 10000\n        cut_hook = (pure_out * cfg.hook_fee_bps) // 10000\n        actual_out = max(0, pure_out - cut_creator - cut_hook)',
         '        pure_out = res.amount_out\n        actual_out = max(0, pure_out - (pure_out * (cfg.creator_bps + cfg.hook_fee_bps)) // 10000)',
         "M10: e5e7 combined truncation instead of separate floor truncation",
+    ),
+
+    # M11 (R01): 64e9 bootstrap decodes F/b swapped
+    (
+        "M11",
+        "tools/shadow/v4_hook_models.py",
+        'f_pips = int(data_hex[0:64], 16)\n                b_bps = int(data_hex[64:128], 16)',
+        'f_pips = int(data_hex[64:128], 16)\n                b_bps = int(data_hex[0:64], 16)',
+        "M11: 64e9 bootstrap decodes F/b swapped",
+    ),
+
+    # M12 (R02): 64e9 bootstrap enabled word wrong (word 1)
+    (
+        "M12",
+        "tools/shadow/v4_hook_models.py",
+        'b_bps = int(data_hex[64:128], 16)\n                enabled = int(data_hex[128:192], 16) != 0',
+        'b_bps = int(data_hex[64:128], 16)\n                enabled = int(data_hex[64:128], 16) != 0',
+        "M12: 64e9 bootstrap enabled word wrong (word 1)",
+    ),
+
+    # M13 (R03): e5e7 creatorBps word index 6
+    (
+        "M13",
+        "tools/shadow/v4_hook_models.py",
+        '# word 7 (index 7)\n                creator_bps = int(cfg_hex[64 * 7 : 64 * 8], 16)',
+        '# word 7 (index 7)\n                creator_bps = int(cfg_hex[64 * 6 : 64 * 7], 16)',
+        "M13: e5e7 creatorBps word index 6",
+    ),
+
+    # M14 (R04): e5e7 hookFeeBps selector wrong
+    (
+        "M14",
+        "tools/shadow/v4_hook_models.py",
+        'SEL_HOOK_FEE_BPS = "0xea26abcf"',
+        'SEL_HOOK_FEE_BPS = "0xea26abcc"',
+        "M14: e5e7 hookFeeBps selector wrong",
+    ),
+
+    # M15 (R05): 64e9 view selector wrong
+    (
+        "M15",
+        "tools/shadow/v4_hook_models.py",
+        'SEL_07EF2190 = "0x07ef2190"',
+        'SEL_07EF2190 = "0x07ef2191"',
+        "M15: 64e9 view selector wrong",
+    ),
+
+    # M16 (R06): update_fee range guard removed (F>=1e6 accepted)
+    (
+        "M16",
+        "tools/shadow/v4_hook_models.py",
+        'if 0 <= fee_pips < 1_000_000:',
+        'if True:',
+        "M16: update_fee range guard removed (F>=1e6 accepted)",
+    ),
+
+    # M17 (R07): local_quote _quote_one_leg hook branch bypassed
+    (
+        "M17",
+        "tools/shadow/local_quote.py",
+        'if hook_model is not None:\n            pid = pool_meta.get("pool") or pool_meta.get("id") or pool_meta.get("pool_id")\n            if not hook_model.is_trusted(pid):\n                return LocalLegResult(ok=False, reason="HOOK_MODEL_UNTRUSTED")\n            tick_spacing',
+        'if False:\n            pid = pool_meta.get("pool") or pool_meta.get("id") or pool_meta.get("pool_id")\n            if not hook_model.is_trusted(pid):\n                return LocalLegResult(ok=False, reason="HOOK_MODEL_UNTRUSTED")\n            tick_spacing',
+        "M17: local_quote _quote_one_leg hook branch bypassed",
+    ),
+
+    # M18 (R08): _leg_fee_fraction hook branch bypassed
+    (
+        "M18",
+        "tools/shadow/local_quote.py",
+        '        hook_model = meta.get("hook_model_instance")\n        if hook_model is not None:\n            pid = meta.get',
+        '        hook_model = meta.get("hook_model_instance")\n        if False:\n            pid = meta.get',
+        "M18: _leg_fee_fraction hook branch bypassed",
+    ),
+
+    # M19 (R09): _leg_fee_fraction ignores untrusted
+    (
+        "M19",
+        "tools/shadow/local_quote.py",
+        '            if not hook_model.is_trusted(pid):\n                return None\n            return hook_model.effective_fee_bps',
+        '            return hook_model.effective_fee_bps',
+        "M19: _leg_fee_fraction ignores untrusted",
+    ),
+
+    # M20 (R10): _quote_one_leg ignores untrusted
+    (
+        "M20",
+        "tools/shadow/local_quote.py",
+        '            if not hook_model.is_trusted(pid):\n                return LocalLegResult(ok=False, reason="HOOK_MODEL_UNTRUSTED")\n            tick_spacing',
+        '            tick_spacing',
+        "M20: _quote_one_leg ignores untrusted",
+    ),
+
+    # M21 (R11): e5e7 quote ignores v4_effective_fee_pips
+    (
+        "M21",
+        "tools/shadow/v4_hook_models.py",
+        '        res = quote_leg_v3_v4(\n            sqrt_price_x96=pool_state.sqrt_price_x96,\n            tick=pool_state.tick,\n            liquidity=pool_state.liquidity,\n            fee_pips=fee_opt,\n            tick_spacing=tick_spacing,\n            window=window,\n            zero_for_one=zero_for_one,\n            amount_in=amount_in,\n        )\n        if not res.ok:',
+        '        res = quote_leg_v3_v4(\n            sqrt_price_x96=pool_state.sqrt_price_x96,\n            tick=pool_state.tick,\n            liquidity=pool_state.liquidity,\n            fee_pips=0,\n            tick_spacing=tick_spacing,\n            window=window,\n            zero_for_one=zero_for_one,\n            amount_in=amount_in,\n        )\n        if not res.ok:',
+        "M21: e5e7 quote ignores v4_effective_fee_pips (fee=0)",
+    ),
+
+    # M22 (R14): pipeline hurdle override applied only to leg A
+    (
+        "M22",
+        "tools/shadow/pipeline.py",
+        '                    if is_a:\n                        fee_a_bps = eff_fee\n                    else:\n                        fee_b_bps = eff_fee\n\n        kwargs',
+        '                    if is_a:\n                        fee_a_bps = eff_fee\n\n        kwargs',
+        "M22: pipeline hurdle override applied only to leg A",
+    ),
+
+    # M23 (R15): pipeline F update fallback prefers ofz over zfo
+    (
+        "M23",
+        "tools/shadow/pipeline.py",
+        'elif updated.v4_swap_fee_zfo is not None or updated.v4_swap_fee_ofz is not None:\n                        fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz',
+        'elif updated.v4_swap_fee_zfo is not None or updated.v4_swap_fee_ofz is not None:\n                        fee = updated.v4_swap_fee_ofz if updated.v4_swap_fee_ofz is not None else updated.v4_swap_fee_zfo',
+        "M23: pipeline F update fallback prefers ofz over zfo",
+    ),
+
+    # M24 (R16): v4_hooks_nonzero blindly trusted
+    (
+        "M24",
+        "tools/shadow/local_state.py",
+        '    if pool_meta.get("hook_tier") or pool_meta.get("hook_model"):\n        return False',
+        '    return False',
+        "M24: v4_hooks_nonzero hook_model tag trusted blindly (always False)",
+    ),
+
+    # M25 (R20): e5e7 untrusted-on-bootstrap-failure swallowed
+    (
+        "M25",
+        "tools/shadow/v4_hook_models.py",
+        '            except Exception as e:\n                model.set_untrusted(pid, "HOOK_VIEW_READ_FAILED")\n                untrusted_counts["HOOK_VIEW_READ_FAILED"] = untrusted_counts.get("HOOK_VIEW_READ_FAILED", 0) + 1\n\n    return untrusted_counts',
+        '            except Exception as e:\n                model.init_pool(pid, 0, 100)\n\n    return untrusted_counts',
+        "M25: e5e7 untrusted-on-bootstrap-failure swallowed",
     ),
 ]
 

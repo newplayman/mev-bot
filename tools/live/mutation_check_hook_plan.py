@@ -97,6 +97,18 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
      '        if cfg.v2_guard_replaces_gate:\n            if not pr.needs_gate:',
      '        if cfg.v2_guard_replaces_gate:\n            if not (pr.needs_gate and cfg.mode == "refuse"):',
      "R45: needs_gate honoured only in refuse mode (live skips the gate for c52)"),
+
+    # M16: dynfee allows unmodeled hooks when allow_modeled_hook_dynfee is on
+    ("M16", "tools/live/live_plan.py",
+     '                    if cfg.allow_modeled_hook_dynfee:\n                        norm_models = {h.lower() for h in cfg.v4_hook_models}\n                        if hook_lower in norm_models:',
+     '                    if cfg.allow_modeled_hook_dynfee:\n                        norm_models = {h.lower() for h in cfg.v4_hook_models}\n                        if True:',
+     "M16: dynfee allows unmodeled hooks when allow_modeled_hook_dynfee is on"),
+
+    # M17: dynfee allows untrusted pool models when allow_modeled_hook_dynfee is on
+    ("M17", "tools/live/live_plan.py",
+     '                            if is_trusted:\n                                allowed_modeled = True',
+     '                            if True:\n                                allowed_modeled = True',
+     "M17: dynfee allows untrusted pool models when allow_modeled_hook_dynfee is on"),
 ]
 
 

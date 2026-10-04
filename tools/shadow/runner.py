@@ -532,6 +532,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20: optional comma-separated list of modeled Class-D V4 hook addresses "
                          "(e.g. 0x64e9ae10...,0xe5e70264...). "
                          "When set, pools with modeled hooks are retained, accurately modeled, and quoted. Default empty (off).")
+    p.add_argument("--v4-hook-model-refresh-s", type=float, default=300.0,
+                    help="R20: periodic refresh interval in seconds for V4 hook models (30 <= v <= 3600). Default 300.0.")
     p.add_argument("--tax-cache-file", type=Path, default=None,
                     help="R20: path to the persistent transfer-tax probe cache (see "
                          "tools/rh_tax_probe_cache.py). Defaults to that module's own "
@@ -595,6 +597,9 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
         venues_list = [v.strip() for v in str(v3_venues_raw).split(",") if v.strip()]
         if venues_list and getattr(args, "quote_mode", None) != "local2":
             p.error(f"--v3-onchain-fee-venues requires --quote-mode local2 (got --quote-mode {getattr(args, 'quote_mode', None)})")
+    v4_refresh = getattr(args, "v4_hook_model_refresh_s", None)
+    if v4_refresh is not None and not (30.0 <= float(v4_refresh) <= 3600.0):
+        p.error(f"--v4-hook-model-refresh-s must be between 30 and 3600, got {v4_refresh}")
 
 
 @dataclass
@@ -805,6 +810,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         hook_policy=hook_policy,
         v4_hook_models=enabled_hook_models,
         hook_model_registry=hook_model_registry,
+        v4_hook_model_refresh_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
         submit_latency_ms=args.submit_latency_ms, eth_price_usd=args.eth_price_usd, base_fee_wei=base_fee_wei,
         cu_budget=args.cu_budget, run_mode="live", run_id=args.run_id,
         closing_horizon_blocks=args.closing_horizon_blocks,
@@ -1000,7 +1006,12 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
           f"(chainstack_newheads_subscribed={wire_newheads_on_chainstack}, "
           f"seq_feed_active={seq_client is not None})")
     if hook_model_registry is not None:
-        untrusted_reasons = bootstrap_hook_models(hook_model_registry, watchlist, http_client)
+        untrusted_reasons = bootstrap_hook_models(
+            hook_model_registry,
+            watchlist,
+            http_client,
+            refresh_interval_s=float(getattr(args, "v4_hook_model_refresh_s", 300.0) or 300.0),
+        )
         for r, cnt in untrusted_reasons.items():
             pipeline.stats.hook_model_untrusted_reasons[r] = (
                 pipeline.stats.hook_model_untrusted_reasons.get(r, 0) + cnt

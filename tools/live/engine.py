@@ -466,7 +466,7 @@ def build_engine_parser() -> argparse.ArgumentParser:
     p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
     # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
     # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
-    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version"))
+    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version", "--v4-hook-models"))
     getattr(p, "add_argument")(
         "--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
         help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw",

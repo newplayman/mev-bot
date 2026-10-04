@@ -856,6 +856,7 @@ class PipelineConfig:
     # R20-HOOK-MODELS: modeled Class-D hooks and registry
     v4_hook_models: frozenset[str] = field(default_factory=frozenset)
     hook_model_registry: Optional[Any] = None
+    v4_hook_model_refresh_s: float = 300.0
 
 
 # R20-LOOPSTALL: see PipelineStats.quote_queue_depth_samples.
@@ -2482,6 +2483,7 @@ class SignalPipeline:
         if self._hook_models_enabled:
             summary["hook_pools_enabled"] = self.stats.hook_pools_enabled
             summary["hook_model_untrusted_reasons"] = dict(self.stats.hook_model_untrusted_reasons)
+            summary["v4_hook_model_refresh_s"] = self.config.v4_hook_model_refresh_s
         for name, fn in self._summary_providers.items():
             if name == "quote_result_pickup_ms" and self.config.quote_result_wakeup != "on":
                 continue
@@ -3469,16 +3471,25 @@ class SignalPipeline:
                 model = meta["hook_model_instance"]
                 from tools.shadow.v4_hook_models import Hook64e9Model
                 if isinstance(model, Hook64e9Model):
-                    fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz
-                    if fee is not None:
-                        model.update_fee(updated.pool, fee)
-                    else:
-                        data = log.get("data")
-                        if isinstance(data, str) and len(data) >= 2 + 64 * 6:
-                            raw_data = data[2:]
+                    data = log.get("data")
+                    raw_data = (data[2:] if data.startswith("0x") else data) if isinstance(data, str) else ""
+                    fee = None
+                    if len(raw_data) >= 384:
+                        amount0 = int.from_bytes(bytes.fromhex(raw_data[0:64]), "big", signed=True)
+                        amount1 = int.from_bytes(bytes.fromhex(raw_data[64:128]), "big", signed=True)
+                        if amount0 < 0:
+                            fee = updated.v4_swap_fee_zfo
+                        elif amount0 > 0 and amount1 < 0:
+                            fee = updated.v4_swap_fee_ofz
+                        if fee is None:
                             fee_val = int(raw_data[320:384], 16)
                             if 0 <= fee_val < 1_000_000:
-                                model.update_fee(updated.pool, fee_val)
+                                fee = fee_val
+                    elif updated.v4_swap_fee_zfo is not None or updated.v4_swap_fee_ofz is not None:
+                        fee = updated.v4_swap_fee_zfo if updated.v4_swap_fee_zfo is not None else updated.v4_swap_fee_ofz
+
+                    if fee is not None:
+                        model.update_fee(updated.pool, fee)
         if self._audit_mode or self._on_mode or self._local2_mode:
             self._note_swap_position(updated.pool, updated.block_number, updated.log_index)  # R20-LQ2
         if self.stats.first_block is None or updated.block_number < self.stats.first_block:
@@ -4167,6 +4178,33 @@ class SignalPipeline:
         meta_expensive = self.watchlist[signal.pool_expensive]
         fee_bps_cheap_int = int(fee_res_cheap.fee_bps)
         fee_bps_expensive_int = int(fee_res_expensive.fee_bps)
+        fee_source_cheap = fee_res_cheap.source
+        fee_source_expensive = fee_res_expensive.source
+        fee_status_cheap = fee_res_cheap.fee_status
+        fee_status_expensive = fee_res_expensive.fee_status
+
+        # R20-HOOK-MODELS: record modeled effective fee and hook_model source
+        if self._hook_models_enabled and self._hook_model_registry:
+            if meta_cheap.get("hook_model_instance"):
+                hm = meta_cheap["hook_model_instance"]
+                pid_c = meta_cheap.get("pool") or meta_cheap.get("id") or meta_cheap.get("pool_id")
+                if hm.is_trusted(pid_c):
+                    st_c = self.store.states.get(signal.pool_cheap) if self.store else None
+                    eff = hm.effective_fee_bps(pid_c, zero_for_one=True, pool_state=st_c, pool_meta=meta_cheap)
+                    fee_bps_cheap_int = int(round(eff))
+                    fee_source_cheap = "hook_model"
+                    fee_status_cheap = "VERIFIED"
+            if meta_expensive.get("hook_model_instance"):
+                hm = meta_expensive["hook_model_instance"]
+                pid_e = meta_expensive.get("pool") or meta_expensive.get("id") or meta_expensive.get("pool_id")
+                if hm.is_trusted(pid_e):
+                    st_e = self.store.states.get(signal.pool_expensive) if self.store else None
+                    eff = hm.effective_fee_bps(pid_e, zero_for_one=True, pool_state=st_e, pool_meta=meta_expensive)
+                    fee_bps_expensive_int = int(round(eff))
+                    fee_source_expensive = "hook_model"
+                    fee_status_expensive = "VERIFIED"
+            if fee_status_cheap == "VERIFIED" and fee_status_expensive == "VERIFIED":
+                fee_status = "VERIFIED"
 
         # R18-C5: everything needed for a zero-RPC offline re-judgment of
         # THIS signal that is already known before quoting even starts --
@@ -4174,8 +4212,8 @@ class SignalPipeline:
         # path (local, sync rpc, async rpc) into the final ShadowOrder.
         record_extra: Dict[str, Any] = dict(
             fee_status=fee_status,
-            fee_status_cheap=fee_res_cheap.fee_status, fee_status_expensive=fee_res_expensive.fee_status,
-            fee_source_cheap=fee_res_cheap.source, fee_source_expensive=fee_res_expensive.source,
+            fee_status_cheap=fee_status_cheap, fee_status_expensive=fee_status_expensive,
+            fee_source_cheap=fee_source_cheap, fee_source_expensive=fee_source_expensive,
             # Nit (PR #60 review): computed ONCE here, reused by
             # _finalize_quote_result for BOTH build_exec_sim_arb_v4_calldata
             # and the final ShadowOrder -- previously recomputed a second
