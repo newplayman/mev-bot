@@ -393,6 +393,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 300.0.")
     p.add_argument("--v3-onchain-fee-max-age-s", type=float, default=600.0,
                     help="R20-RAMSES-FEE: maximum age in seconds for on-chain fee freshness before marking local2 untrusted (30 <= v <= 3600). Default 600.0.")
+    p.add_argument("--slipstream-dynfee-factories", type=str, default="",
+                    help="R20-SLIPSTREAM-FEE: comma-separated list of Aerodrome Slipstream factory addresses with dynamic fees (e.g. 0x5481...,0xaa58...).")
+    p.add_argument("--slipstream-dynfee-fallback-getfee", choices=["on", "off"], default="off",
+                    help="R20-SLIPSTREAM-FEE: fallback to 1 getFee eth_call on signal when observations are insufficient (default off).")
     p.add_argument(
         "--bytecode-dir", type=Path, default=None,
         help=(
@@ -600,6 +604,15 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
     v4_refresh = getattr(args, "v4_hook_model_refresh_s", None)
     if v4_refresh is not None and not (30.0 <= float(v4_refresh) <= 3600.0):
         p.error(f"--v4-hook-model-refresh-s must be between 30 and 3600, got {v4_refresh}")
+    if str(getattr(args, "slipstream_dynfee_fallback_getfee", "off")).lower() in ("on", "true", "1"):
+        p.error("--slipstream-dynfee-fallback-getfee is not permitted in live execution because synchronous RPC on the signal hot path is prohibited; keep off")
+    slip_factories = getattr(args, "slipstream_dynfee_factories", None)
+    if slip_factories:
+        fac_list = [f.strip() for f in str(slip_factories).split(",") if f.strip()]
+        if fac_list:
+            bootstrap_mode = getattr(args, "local_bootstrap_mode", None)
+            if bootstrap_mode == "legacy":
+                p.error("--slipstream-dynfee-factories is incompatible with --local-bootstrap-mode legacy (requires batch bootstrap)")
 
 
 @dataclass
@@ -896,6 +909,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         v3_onchain_fee_venues=frozenset(v.strip().lower() for v in (getattr(args, "v3_onchain_fee_venues", "") or "").split(",") if v.strip()),
         v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 300.0) or 300.0),
         v3_onchain_fee_max_age_s=float(getattr(args, "v3_onchain_fee_max_age_s", 600.0) or 600.0),
+        slipstream_dynfee_factories=frozenset(v.strip().lower() for v in (getattr(args, "slipstream_dynfee_factories", "") or "").split(",") if v.strip()),
+        slipstream_dynfee_fallback_getfee=(getattr(args, "slipstream_dynfee_fallback_getfee", "off") == "on"),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
         quote_worker_threads=args.quote_worker_threads, max_quote_lag_blocks=args.max_quote_lag_blocks,
         quote_scheduler=args.quote_scheduler,
@@ -953,8 +968,8 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
                 offset_checker.record_log(block_number=block_number, tx_hash=tx_hash)
         pipeline.handle_log(log, received_ns)
 
-    def on_new_head(block_number, received_ns):
-        pipeline.on_new_head(block_number, received_ns)
+    def on_new_head(block_number, received_ns, header_timestamp=None):
+        pipeline.on_new_head(block_number, received_ns, header_timestamp=header_timestamp)
 
     if provider_config.ws_url is None:
         raise RuntimeError("Live mode requires a WS URL (RH_SHADOW_RPC_WS_URL); HTTP-only is not supported here.")

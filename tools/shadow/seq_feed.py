@@ -82,6 +82,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
 import json
 import queue
 import sys
@@ -668,6 +669,24 @@ class SeqFeedStats:
         }
 
 
+def _callback_takes_header_ts(fn: Any) -> bool:
+    """fix2 (INFO): capability probe, decided ONCE per callback instead of an `except TypeError` fallback
+    (which re-invoked the callback whenever the downstream code itself raised TypeError). True iff `fn`
+    can take (block_number, received_ns, header_timestamp) positionally. Unknown signature -> False
+    (legacy 2-argument call)."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    n_pos = 0
+    for prm in sig.parameters.values():
+        if prm.kind is inspect.Parameter.VAR_POSITIONAL:
+            return True
+        if prm.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
+            n_pos += 1
+    return n_pos >= 3
+
+
 class SeqFeedClient:
     """
     Async client for the RH public sequencer feed. For every message in
@@ -696,7 +715,7 @@ class SeqFeedClient:
 
     def __init__(
         self,
-        on_block: Callable[[int, int], None],
+        on_block: Callable[..., None],
         feed_url: str = FEED_URL,
         expected_version: int = EXPECTED_MESSAGE_VERSION,
         long_disconnect_seconds: float = 5.0,
@@ -705,6 +724,8 @@ class SeqFeedClient:
         enable_l2_decode: bool = False,
     ) -> None:
         self.on_block = on_block
+        self._on_block_probed: Any = None
+        self._on_block_takes_ts: bool = False
         self.feed_url = feed_url
         self.expected_version = expected_version
         self.long_disconnect_seconds = long_disconnect_seconds
@@ -789,14 +810,28 @@ class SeqFeedClient:
             if self.stats.last_sequence_number is None or seq > self.stats.last_sequence_number:
                 self.stats.last_sequence_number = seq
 
+            msg_inner = (m.get("message") or {}).get("message", {})
+            header = msg_inner.get("header") or {}
+            header_ts_raw = header.get("timestamp")
+            header_ts = None
+            if header_ts_raw is not None:
+                try:
+                    header_ts = int(header_ts_raw)
+                except (ValueError, TypeError):
+                    header_ts = None
+
             block_number = seq + SEQUENCE_TO_BLOCK_OFFSET
             received_ns = time.monotonic_ns()
-            self.on_block(block_number, received_ns)
+            if self.on_block is not self._on_block_probed:  # (re)probe only if the callback object changed
+                self._on_block_takes_ts = _callback_takes_header_ts(self.on_block)
+                self._on_block_probed = self.on_block
+            if self._on_block_takes_ts:
+                self.on_block(block_number, received_ns, header_ts)
+            else:
+                self.on_block(block_number, received_ns)
             self.stats.blocks_delivered += 1
 
             if self.on_tx_hashes is not None or self.enable_l2_decode:
-                msg_inner = (m.get("message") or {}).get("message", {})
-                header = msg_inner.get("header") or {}
                 header_kind = header.get("kind")
                 if header_kind is not None:
                     self.stats._bump_header_kind(header_kind)

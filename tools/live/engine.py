@@ -215,14 +215,14 @@ class Engine:
         if pipeline is not None and hasattr(pipeline, "on_new_head"):
             orig_on_new_head = pipeline.on_new_head
 
-            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int) -> None:
+            def _hooked_on_new_head(block_number: int, received_monotonic_ns: int, *args: Any, **kwargs: Any) -> None:
                 if getattr(self, "runner", None) is not None:
                     try:
                         self.runner.notify_head(block_number)
                     except Exception:
                         pass
                 try:
-                    orig_on_new_head(block_number, received_monotonic_ns)
+                    orig_on_new_head(block_number, received_monotonic_ns, *args, **kwargs)
                 finally:
                     if getattr(self, "runner", None) is not None:
                         try:
@@ -424,6 +424,16 @@ class Engine:
                     }
                 }
                 if getattr(self.args, "v3_onchain_fee_venues", None)
+                else {}
+            ),
+            **(
+                {
+                    "slipstream_dynfee": {
+                        "factories": sorted(v.strip().lower() for v in str(self.args.slipstream_dynfee_factories).split(",") if v.strip()),
+                        "fallback_getfee": getattr(self.args, "slipstream_dynfee_fallback_getfee", "off"),
+                    }
+                }
+                if getattr(self.args, "slipstream_dynfee_factories", None)
                 else {}
             ),
         }

@@ -200,6 +200,18 @@ V3_BURN_TOPIC = compute_topic0("Burn(address,int24,int24,uint128,uint256,uint256
 V4_MODIFY_LIQUIDITY_TOPIC = compute_topic0("ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")
 RAMSES_FEE_ADJUSTMENT_TOPIC = compute_topic0("FeeAdjustment(uint24,uint24)")
 
+from tools.shadow.slipstream_fee import (
+    DEFAULT_FACTORY_PARAMS,
+    DEFAULT_MODULE_FOR_FACTORY,
+    SEL_DEFAULT_FEE_CAP,
+    SEL_DEFAULT_SCALING_FACTOR,
+    SEL_DYNAMIC_FEE_CONFIG,
+    SEL_SECONDS_AGO,
+    SEL_SWAP_FEE_MODULE,
+    SEL_TICK_SPACING_TO_FEE,
+    WINDOW_SECONDS,
+)
+
 
 def _eth_call_raw(client: Any, to: str, data: str, block_ref: Any) -> Tuple[Optional[str], Optional[str]]:
     """
@@ -388,6 +400,11 @@ class LocalTickWindow:
     fee_last_confirmed_monotonic_ns: Optional[int] = None
     fee_source: str = "onchain_fee()"
     last_fee_event_id: Optional[Tuple[int, int]] = None
+    slipstream_cfg: Optional[Tuple[int, int, int]] = None
+    slipstream_module: Optional[str] = None
+    slipstream_tick_spacing_fee: int = 0
+    slipstream_default_cap: int = 10000
+    slipstream_default_scale: int = 10_000_000
     revision: int = 0  # bumped by every applied Mint/Burn/ModifyLiquidity (per-window dedup fingerprint)
 
 
@@ -402,9 +419,11 @@ class LocalStateStore:
         self, refresh_interval_seconds: float = 300.0, half_width_words: int = 8,
         bootstrap_mode: str = "legacy", multicall_max_subcalls: int = DEFAULT_MULTICALL_MAX_SUBCALLS,
         read_v3_fee: bool = False,
+        slipstream_params_refresh_s: Optional[float] = None,
     ) -> None:
         self.windows: Dict[str, LocalTickWindow] = {}
         self.refresh_interval_seconds = refresh_interval_seconds
+        self.slipstream_params_refresh_s = float(slipstream_params_refresh_s) if slipstream_params_refresh_s is not None else refresh_interval_seconds
         self.half_width_words = half_width_words
         # R20-LBATCH: "legacy" = one eth_call per tickSpacing/slot0/liquidity/word/tick (the
         # original path, kept for fallback / A-B comparison); "batch" = Multicall3.aggregate3
@@ -438,6 +457,10 @@ class LocalStateStore:
         # _scan_v3_bitmap's comment. Excluded from the ticks dict rather
         # than trusted with a fabricated liquidityNet=0.
         self.phantom_ticks_excluded = 0
+        self._slipstream_module_verified: Dict[str, bool] = {}
+        self._slipstream_module_verified_at: Dict[str, float] = {}
+        self.slipstream_params_mismatch_count = 0
+        self.slipstream_params_read_failures = 0
 
     # ---- bootstrap / refresh (eth_call, off the per-signal hot path) ----
 
@@ -445,6 +468,7 @@ class LocalStateStore:
         self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
         block_ref: Any = "latest", current_block: Optional[int] = None,
         read_fee: Optional[bool] = None, fee_required: bool = False,
+        slipstream_factory: Optional[str] = None,
     ) -> LocalTickWindow:
         """
         tick_spacing: pass None to fetch it on-chain via the pool's own
@@ -461,6 +485,7 @@ class LocalStateStore:
             return self._init_v3_window_batch(
                 client, pool_addr, tick_spacing, fee_pips, block_ref, current_block,
                 read_fee=read_fee, fee_required=fee_required,
+                slipstream_factory=slipstream_factory,
             )
         pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
@@ -822,6 +847,7 @@ class LocalStateStore:
         self, client: Any, pool_addr: str, tick_spacing: Optional[int], fee_pips: int,
         block_ref: Any, current_block: Optional[int],
         read_fee: Optional[bool] = None, fee_required: bool = False,
+        slipstream_factory: Optional[str] = None,
     ) -> LocalTickWindow:
         pool_addr = canonical_pool_key(pool_addr)
         start_calls = self.bootstrap_calls
@@ -843,6 +869,26 @@ class LocalStateStore:
         calls1.append((pool_addr, bytes.fromhex(SEL_LIQUIDITY[2:])))
         if do_read_fee:
             calls1.append((pool_addr, bytes.fromhex(SEL_FEE[2:])))  # R20-LQ2: last, so existing indices hold
+
+        slip_cfg_idx: Optional[int] = None
+        slip_mod_idx: Optional[int] = None
+        slip_mod: Optional[str] = None
+        slip_def_cap = 10000
+        slip_def_scale = 10_000_000
+        if slipstream_factory:
+            fac_lower = slipstream_factory.lower()
+            def_p = DEFAULT_FACTORY_PARAMS.get(fac_lower, {})
+            slip_def_cap = def_p.get("cap", 10000)
+            slip_def_scale = def_p.get("scale", 10_000_000)
+            slip_mod = DEFAULT_MODULE_FOR_FACTORY.get(fac_lower)
+            if slip_mod is None:
+                slip_mod_idx = len(calls1)
+                calls1.append((slipstream_factory, bytes.fromhex(SEL_SWAP_FEE_MODULE[2:])))
+            else:
+                slip_cfg_idx = len(calls1)
+                p_pad = pool_addr[2:].rjust(64, "0")
+                calls1.append((slip_mod, bytes.fromhex(SEL_DYNAMIC_FEE_CONFIG[2:] + p_pad)))
+
         res1, err1 = self._multicall3(client, calls1, block_ref)
         if res1 is None:
             if tick_spacing is None:
@@ -852,7 +898,8 @@ class LocalStateStore:
         # never fails the window; its failure is counted apart from the slot0/tick sub-call failures.
         onchain_fee: Optional[int] = None
         if do_read_fee:
-            fee_ok, fee_rd = res1[len(calls1) - 1]
+            fee_call_idx = 3 if tick_spacing is None else 2
+            fee_ok, fee_rd = res1[fee_call_idx]
             fee_raw = _sub_hex(fee_ok, fee_rd)
             if fee_raw is not None and len(fee_raw) >= 2 + 64:
                 fv = int(fee_raw[:66], 16)
@@ -863,6 +910,23 @@ class LocalStateStore:
                 if not fee_ok:
                     self.multicall_subcall_failures -= 1  # parse() counted it; keep that counter about slot0/ticks
 
+        slip_cfg: Optional[Tuple[int, int, int]] = None
+        if slipstream_factory and res1:
+            if slip_mod_idx is not None and slip_mod_idx < len(res1):
+                m_ok, m_rd = res1[slip_mod_idx]
+                m_raw = _sub_hex(m_ok, m_rd)
+                if m_raw and len(m_raw) >= 66:
+                    slip_mod = "0x" + m_raw[-40:].lower()
+            if slip_cfg_idx is not None and slip_cfg_idx < len(res1):
+                c_ok, c_rd = res1[slip_cfg_idx]
+                c_raw = _sub_hex(c_ok, c_rd)
+                if c_raw and len(c_raw) >= 2 + 64 * 3:
+                    h = c_raw[2:]
+                    slip_cfg = (
+                        int(h[0:64], 16),
+                        int(h[64:128], 16),
+                        int(h[128:192], 16),
+                    )
         k = 0
         if tick_spacing is None:
             ts_ok, ts_rd = res1[0]
@@ -883,6 +947,90 @@ class LocalStateStore:
             # Never write liquidity=0 into the window (and from there into PoolState.liquidity).
             return fail("SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED", tick_spacing)
         liquidity = int(liq_raw, 16)
+
+        # F5: Verify module parameters (defaultFeeCap, defaultScalingFactor, secondsAgo) against model
+        if slipstream_factory and slip_mod:
+            fac_lower = slipstream_factory.lower()
+            ttl = self.slipstream_params_refresh_s if self.slipstream_params_refresh_s is not None else self.refresh_interval_seconds
+            now_mono = time.monotonic()
+            v_cached = self._slipstream_module_verified.get(slip_mod)
+            v_ts = self._slipstream_module_verified_at.get(slip_mod, 0.0)
+            if v_cached is True and (now_mono - v_ts < ttl):
+                needs_verify = False
+            else:
+                needs_verify = True
+
+            if needs_verify:
+                calls_v = [
+                    (slip_mod, bytes.fromhex(SEL_DEFAULT_FEE_CAP[2:])),
+                    (slip_mod, bytes.fromhex(SEL_DEFAULT_SCALING_FACTOR[2:])),
+                    (slip_mod, bytes.fromhex(SEL_SECONDS_AGO[2:])),
+                ]
+                res_v, _ = self._multicall3(client, calls_v, block_ref)
+                v_ok = False
+                v_read_failed = True  # fail-closed (M2): stays True unless all three values were read
+                exp_p = DEFAULT_FACTORY_PARAMS.get(fac_lower, {})
+                exp_cap = exp_p.get("cap")
+                exp_scale = exp_p.get("scale")
+                if res_v and len(res_v) == 3 and all(r[0] for r in res_v):
+                    r_cap = _sub_hex(*res_v[0])
+                    r_scale = _sub_hex(*res_v[1])
+                    r_sec = _sub_hex(*res_v[2])
+                    if r_cap and r_scale and r_sec:
+                        v_read_failed = False
+                        chain_cap = int(r_cap[:66], 16)
+                        chain_scale = int(r_scale[:66], 16)
+                        chain_sec = int(r_sec[:66], 16)
+                        if (exp_cap is None or chain_cap == exp_cap) and \
+                           (exp_scale is None or chain_scale == exp_scale) and \
+                           (chain_sec == WINDOW_SECONDS):
+                            v_ok = True
+                else:
+                    raw_cap, _ = _eth_call_raw(client, slip_mod, SEL_DEFAULT_FEE_CAP, block_ref)
+                    self.bootstrap_calls += 1
+                    raw_scale, _ = _eth_call_raw(client, slip_mod, SEL_DEFAULT_SCALING_FACTOR, block_ref)
+                    self.bootstrap_calls += 1
+                    raw_sec, _ = _eth_call_raw(client, slip_mod, SEL_SECONDS_AGO, block_ref)
+                    self.bootstrap_calls += 1
+                    if raw_cap and raw_scale and raw_sec:
+                        v_read_failed = False
+                        chain_cap = int(raw_cap[:66], 16)
+                        chain_scale = int(raw_scale[:66], 16)
+                        chain_sec = int(raw_sec[:66], 16)
+                        if (exp_cap is None or chain_cap == exp_cap) and \
+                           (exp_scale is None or chain_scale == exp_scale) and \
+                           (chain_sec == WINDOW_SECONDS):
+                            v_ok = True
+                self._slipstream_module_verified[slip_mod] = v_ok
+                self._slipstream_module_verified_at[slip_mod] = now_mono
+                if not v_ok:
+                    self.slipstream_params_mismatch_count += 1
+                    if v_read_failed:
+                        self.slipstream_params_read_failures += 1
+                        return fail("SLIPSTREAM_PARAMS_MISMATCH: READ_FAILED", tick_spacing)
+                    return fail("SLIPSTREAM_PARAMS_MISMATCH", tick_spacing)
+
+        # If module was discovered dynamically and cfg wasn't read yet, read it now
+        if slipstream_factory and slip_mod and slip_cfg is None:
+            p_pad = pool_addr[2:].rjust(64, "0")
+            c_raw, _ = _eth_call_raw(client, slip_mod, SEL_DYNAMIC_FEE_CONFIG + p_pad, block_ref)
+            self.bootstrap_calls += 1
+            if c_raw and len(c_raw) >= 2 + 64 * 3:
+                h = c_raw[2:]
+                slip_cfg = (
+                    int(h[0:64], 16),
+                    int(h[64:128], 16),
+                    int(h[128:192], 16),
+                )
+
+        # If baseFee == 0, fetch tickSpacingToFee(ts)
+        slip_tsfee = 0
+        if slipstream_factory and slip_cfg and slip_cfg[0] == 0:
+            ts_hex = hex(tick_spacing % (1 << 256))[2:].rjust(64, "0")
+            ts_raw, _ = _eth_call_raw(client, slipstream_factory, SEL_TICK_SPACING_TO_FEE + ts_hex, block_ref)
+            self.bootstrap_calls += 1
+            if ts_raw and len(ts_raw) >= 2 + 64:
+                slip_tsfee = int(ts_raw[:66], 16)
 
         tick_index = tick // tick_spacing if tick_spacing else tick
         ticks, min_t, max_t, phantom_count, scan_err = self._scan_v3_bitmap_batch(
@@ -905,6 +1053,11 @@ class LocalStateStore:
             onchain_fee_required=bool(fee_required),
             fee_last_confirmed_monotonic_ns=(time.monotonic_ns() if onchain_fee is not None else None),
             fee_source="onchain_fee()",
+            slipstream_cfg=slip_cfg,
+            slipstream_module=slip_mod,
+            slipstream_tick_spacing_fee=slip_tsfee,
+            slipstream_default_cap=slip_def_cap,
+            slipstream_default_scale=slip_def_scale,
         )
         self.windows[pool_addr] = win
         return win
