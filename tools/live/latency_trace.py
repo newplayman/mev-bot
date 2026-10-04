@@ -380,8 +380,17 @@ class LatencyTrace:
                     "cpu_time": {},
                     "feed_head_at_send": None,
                     "feed_head_arrival_at_send": None,
+                    "gas_price_age_s": None,
                 }
             return self._orders[order_id]
+
+    def mark_gas_price(self, age_s: float, order_id: Optional[str] = None) -> None:
+        oid = order_id or getattr(_tls, "current_order_id", None)
+        if oid is None:
+            return
+        rec = self._get_or_create(oid)
+        with self._lock:
+            rec["gas_price_age_s"] = float(age_s)
 
     def set_active_order(self, order_id: Optional[str]) -> None:
         _tls.current_order_id = order_id

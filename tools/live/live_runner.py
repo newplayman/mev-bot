@@ -260,6 +260,7 @@ class RunnerConfig:
     await_head_mode: str = "poll"
     receipt_poll_interval_s: float = 0.5
     async_post_settlement: str = "off"
+    gas_price_stale_ok_s: float = 0.0
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -332,6 +333,10 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--gas-price-refresh-s must be positive")
     if type(cfg.gas_price_refresh_max_per_hour) is not int or cfg.gas_price_refresh_max_per_hour < 1:
         problems.append("--gas-price-refresh-max-per-hour must be an int >= 1")
+    if isinstance(cfg.gas_price_stale_ok_s, bool) or not isinstance(cfg.gas_price_stale_ok_s, (int, float)) or math.isnan(cfg.gas_price_stale_ok_s) or math.isinf(cfg.gas_price_stale_ok_s):
+        problems.append("--gas-price-stale-ok-s must be a finite number")
+    elif cfg.gas_price_stale_ok_s != 0 and not (1.0 <= cfg.gas_price_stale_ok_s <= 15.0):
+        problems.append("--gas-price-stale-ok-s must be 0 (disabled) or between 1 and 15 seconds")
     if cfg.durability_mode not in DURABILITY_MODES:
         problems.append(f"--durability-mode must be one of {DURABILITY_MODES}")
     if cfg.latency_trace not in ("off", "on"):
@@ -704,6 +709,8 @@ class Metrics:
         self.submitter_head_rpc_fallback = 0
         self.gas_price_cache_hits = 0
         self.gas_price_cache_stale_fallbacks = 0
+        self.gas_price_stale_served = 0
+        self.gas_price_sync_fallback = 0
         # R20-RANGEGUARD (user-approved 10/3)
         self.v2_guard_band_fallback_exact = 0
         self.v2_guard_band_fallback_large_excess = 0
@@ -712,6 +719,14 @@ class Metrics:
         self.hook_allowlist_orders = 0
         self.hook_gate_kept = 0
         self.head_anchor_fallback_sync = 0
+
+    @property
+    def stale_served(self) -> int:
+        return self.gas_price_stale_served
+
+    @property
+    def sync_fallback(self) -> int:
+        return self.gas_price_sync_fallback
 
 
 class BalanceCache:
@@ -837,6 +852,7 @@ class GasPriceCache:
         self.last_error: Optional[str] = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._refreshing: bool = False
 
     def refresh(self) -> Optional[int]:
         """One read. Returns positive gasPrice, or None on failure or if capped."""
@@ -873,6 +889,23 @@ class GasPriceCache:
                 return (None, None)
             age = self.clock.monotonic() - self._stamp
             return (self._gas_price, age)
+
+    def trigger_refresh_async(self) -> bool:
+        with self._lock:
+            if self._refreshing or self._stop.is_set():
+                return False
+            self._refreshing = True
+
+        def _worker() -> None:
+            try:
+                self.refresh()
+            finally:
+                with self._lock:
+                    self._refreshing = False
+
+        t = threading.Thread(target=_worker, name="gas-price-async-refresh", daemon=True)
+        t.start()
+        return True
 
     def start(self) -> None:
         if self._thread is None:
@@ -1282,6 +1315,10 @@ class LiveRunner:
         self._events_path = self.out_dir / "runner_events.jsonl"
         self._fallback_exact_order_ids: Set[str] = set()
         self._fallback_large_excess_order_ids: Set[str] = set()
+        self._gas_price_sync_refreshing: bool = False
+        self._gas_price_sync_refresh_lock = threading.Lock()
+        self._cur_order_id: Optional[str] = None
+        self._last_gas_price_age_s: Optional[float] = None
 
     # ---- construction helpers ----
     def _setup_fast_read(self, fast_transport: Any) -> Any:
@@ -1863,20 +1900,73 @@ class LiveRunner:
     def _token_usd(eth_usd: float) -> Dict[str, Tuple[int, float]]:
         return {WETH_ADDR.lower(): (18, float(eth_usd)), USDG_ADDR.lower(): (6, STABLE_USD)}
 
+    def _trigger_sync_gas_price_refresh_async(self) -> bool:
+        with self._gas_price_sync_refresh_lock:
+            if self._gas_price_sync_refreshing or self.stopped:
+                return False
+            self._gas_price_sync_refreshing = True
+
+        def _worker() -> None:
+            try:
+                gp = self.chain.gas_price()
+                now = self.clock.monotonic()
+                with self._gas_price_sync_refresh_lock:
+                    self._gas_price_cache = (now, gp)
+            except Exception:
+                pass
+            finally:
+                with self._gas_price_sync_refresh_lock:
+                    self._gas_price_sync_refreshing = False
+
+        t = threading.Thread(target=_worker, name="gas-price-sync-async-refresh", daemon=True)
+        t.start()
+        return True
+
+    def _record_trace_gas_price_age(self, age: float) -> None:
+        self._last_gas_price_age_s = float(age)
+        trace = getattr(self, "_trace", None)
+        if trace is not None:
+            try:
+                trace.mark_gas_price(age, order_id=self._cur_order_id)
+            except Exception:
+                pass
+
     # ---- RPC helpers ----
     def _gas_price(self) -> int:
+        stale_ok_s = self.cfg.gas_price_stale_ok_s
         if self.cfg.gas_price_cache == "background" and self._bg_gas_price_cache is not None:
             val, age = self._bg_gas_price_cache.get_gas_price_with_age()
-            if val is not None and isinstance(val, int) and val > 0 and age is not None and age < GAS_PRICE_TTL_S:
-                self.m.gas_price_cache_hits += 1
-                return val
+            if val is not None and isinstance(val, int) and val > 0 and age is not None:
+                if age < GAS_PRICE_TTL_S:
+                    self.m.gas_price_cache_hits += 1
+                    self._record_trace_gas_price_age(age)
+                    return val
+                elif stale_ok_s > 0 and age <= stale_ok_s:
+                    self.m.gas_price_stale_served += 1
+                    self._bg_gas_price_cache.trigger_refresh_async()
+                    self._record_trace_gas_price_age(age)
+                    return val
             self.m.gas_price_cache_stale_fallbacks += 1
+            if stale_ok_s > 0:
+                self.m.gas_price_sync_fallback += 1
 
         now = self.clock.monotonic()
-        if self._gas_price_cache is not None and now - self._gas_price_cache[0] < GAS_PRICE_TTL_S:
-            return self._gas_price_cache[1]
+        if self._gas_price_cache is not None:
+            c_age = now - self._gas_price_cache[0]
+            if c_age < GAS_PRICE_TTL_S:
+                self._record_trace_gas_price_age(c_age)
+                return self._gas_price_cache[1]
+            elif stale_ok_s > 0 and c_age <= stale_ok_s:
+                self.m.gas_price_stale_served += 1
+                self._trigger_sync_gas_price_refresh_async()
+                self._record_trace_gas_price_age(c_age)
+                return self._gas_price_cache[1]
+
+        if stale_ok_s > 0 and (self.cfg.gas_price_cache != "background" or self._bg_gas_price_cache is None):
+            self.m.gas_price_sync_fallback += 1
         gp = self.chain.gas_price()
-        self._gas_price_cache = (now, gp)
+        self._gas_price_cache = (self.clock.monotonic(), gp)
+        self._record_trace_gas_price_age(0.0)
         return gp
 
     def _build_plan(self, order: Mapping[str, Any], quote_block: Optional[int], head: int, gas_price: int, eth_usd: float,
@@ -1953,6 +2043,13 @@ class LiveRunner:
                 if expires_epoch is not None and self.clock.utc_epoch() > expires_epoch:
                     self._head_wait_expired = True
                     break
+                if self.head_provider is not None:
+                    ph = self._provider_head()
+                    if ph is not None and int(self._max_head) >= quote_block:
+                        self.m.head_provider_used += 1
+                        return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
+                if self._max_head >= quote_block:
+                    return self._max_head, (self.clock.monotonic() - t0) * 1000.0, True
                 try:
                     head = self._head(need=quote_block)
                 except ls.RpcError:
@@ -2087,6 +2184,7 @@ class LiveRunner:
         m.orders_seen += 1
         observed = self.clock.monotonic() if observed_mono is None else observed_mono
         oid = order_id_for(order)
+        self._cur_order_id = oid
         if oid in self._seen_ids:
             m.duplicates += 1
             return
@@ -3347,6 +3445,12 @@ class LiveRunner:
             s["gas_price_cache_stale_fallbacks"] = self.m.gas_price_cache_stale_fallbacks
             s["gas_price_refresh_ok"] = self._bg_gas_price_cache.stats()["refresh_ok"] if self._bg_gas_price_cache else 0
             s["gas_price_refresh_failed"] = self._bg_gas_price_cache.stats()["refresh_failed"] if self._bg_gas_price_cache else 0
+        if self.cfg.gas_price_stale_ok_s > 0:
+            s["gas_price_stale_ok_s"] = self.cfg.gas_price_stale_ok_s
+            s["gas_price_stale_served"] = self.m.gas_price_stale_served
+            s["gas_price_sync_fallback"] = self.m.gas_price_sync_fallback
+            s["stale_served"] = self.m.gas_price_stale_served
+            s["sync_fallback"] = self.m.gas_price_sync_fallback
         if self.cfg.head_anchor_refresh == "background":
             s["head_anchor_fallback_sync"] = self.m.head_anchor_fallback_sync
             if self._bg_anchor_refresher is not None:
@@ -3755,6 +3859,8 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--gas-price-cache", choices=["sync", "background"], default="sync", help="gas price cache mode")
     p.add_argument("--gas-price-refresh-s", type=float, default=1.0, help="gas price background refresh interval in seconds")
     p.add_argument("--gas-price-refresh-max-per-hour", type=int, default=3600, help="gas price background refresh max attempts per hour")
+    p.add_argument("--gas-price-stale-ok-s", type=float, default=0.0,
+                   help="serve stale cached gas price up to this age in seconds (1-15, default 0=off)")
     p.add_argument("--send-keepalive", choices=["off", "on"], default="off", help="send keepalive mode (off or on, default off)")
     p.add_argument("--send-idle-reconnect-s", type=float, default=20.0, help="idle reconnect threshold in seconds (default 20.0)")
     p.add_argument("--send-keepalive-interval-s", type=float, default=15.0, help="keepalive ping interval in seconds (default 15.0)")
@@ -3824,6 +3930,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         await_head_mode=getattr(args, "await_head_mode", "poll"),
         receipt_poll_interval_s=float(getattr(args, "receipt_poll_interval_s", 0.5)),
         async_post_settlement=getattr(args, "async_post_settlement", "off"),
+        gas_price_stale_ok_s=float(getattr(args, "gas_price_stale_ok_s", 0.0)),
     )
 
 
