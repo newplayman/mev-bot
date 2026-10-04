@@ -675,23 +675,97 @@ def test_f5_off_mode_does_not_touch_tick_spacing():
 def test_info_quote_mode_rpc_with_on_warning():
     """
     INFO：当 --quote-mode rpc 时开启 --local2-word-boundary-steps on，
-    在 runner 启动以及 Pipeline 实例化时向 stderr 打印告警信息。
+    在 SignalPipeline 实例化时发出告警，且措辞为：该开关只影响 local2 报价与 local prescreen 估算。
+    告警只发一次（runner 不重复告警）。若删掉 pipeline 中的真实告警，此测试必失败。
     """
-    cfg = PipelineConfig(quote_mode="rpc", local2_word_boundary_steps="on")
-    with patch("tools.shadow.pipeline.logger.warning") as mock_warn:
-        pipe = object.__new__(SignalPipeline)
-        pipe.config = cfg
-        pipe._local2_mode = False
-        pipe._audit_mode = False
-        pipe._on_mode = False
-        class DummyStore:
-            inherit_v2_swap_reserves = False
-        pipe.store = DummyStore()
+    from unittest.mock import MagicMock, patch
 
-        if cfg.quote_mode == "rpc" and cfg.local2_word_boundary_steps == "on":
-            from tools.shadow.pipeline import logger
-            logger.warning(
-                "--local2-word-boundary-steps on has no effect under --quote-mode rpc "
-                "(only takes effect under --quote-mode local2)"
-            )
-        mock_warn.assert_called_once()
+    # 1. on 模式：真实实例化 SignalPipeline，必须触发 logger.warning
+    cfg_on = PipelineConfig(quote_mode="rpc", local2_word_boundary_steps="on")
+    with patch("tools.shadow.pipeline.logger.warning") as mock_warn:
+        SignalPipeline(watchlist={}, client=MagicMock(), writer=MagicMock(), config=cfg_on)
+        assert mock_warn.called, "SignalPipeline should log a warning when quote_mode=rpc and local2_word_boundary_steps=on"
+        warn_msgs = [call.args[0] for call in mock_warn.call_args_list if call.args]
+        assert any("该开关只影响 local2 报价与 local prescreen 估算" in m for m in warn_msgs), (
+            f"Warning message did not match expected phrasing: {warn_msgs}"
+        )
+
+    # 2. off 模式：真实实例化 SignalPipeline，不得发出该告警
+    cfg_off = PipelineConfig(quote_mode="rpc", local2_word_boundary_steps="off")
+    with patch("tools.shadow.pipeline.logger.warning") as mock_warn_off:
+        SignalPipeline(watchlist={}, client=MagicMock(), writer=MagicMock(), config=cfg_off)
+        warn_msgs_off = [call.args[0] for call in mock_warn_off.call_args_list if call.args]
+        assert not any("该开关只影响 local2 报价与 local prescreen 估算" in m for m in warn_msgs_off)
+
+
+# ===========================================================================
+# 7. 复审对抗变异覆盖测试：K21（off 缺失 ts 仍报价）与 K22（on 模式无效 ts 守卫）
+# ===========================================================================
+
+def test_k21_off_mode_unresolvable_tick_spacing_still_quotes():
+    """
+    K21: off 模式下，当 window.tick_spacing 与 pool_meta 均缺失/为 0 时，
+    必须保持回退至 tick_spacing=1 并正常报价，而不是像 on 模式那样 fail-closed。
+    若变异体在 off 模式也 fail-closed，此测试失败。
+    """
+    p = refswap.sqrt_ratio_at_tick(0)
+    state = PoolState(
+        pool="0x1111", venue="v3", pair=("0xaa", "0xbb"), price=1.0,
+        block_number=1, tx_hash="0x0", log_index=0,
+        updated_local_monotonic_ns=1, updated_wall_utc=1.0,
+        sqrt_price_x96=p, tick=0, liquidity=10**18,
+    )
+    win = LocalTickWindow(
+        ticks={-500: 10**18, 500: -10**18},
+        min_observed_tick=-2000,
+        max_observed_tick=2000,
+        tick_spacing=0,  # window 无有效 tick_spacing
+        fee_pips=500,
+        initialized=True,
+        init_reason="OK",
+        sqrt_price_x96=p,
+        tick=0,
+        liquidity=10**18,
+    )
+    meta = {"pool": "0x1111", "token0": "0xaa", "token1": "0xbb", "fee": 500, "is_v3": True, "is_v4": False}
+    # word_boundary_steps=False (off 模式)
+    res = _quote_one_leg(
+        meta,
+        state,
+        {"0x1111": win},
+        "0xaa",
+        1000,
+        None,
+        None,
+        word_boundary_steps=False,
+    )
+    assert res.ok is True, f"off mode should succeed but got: {res.reason}"
+    assert res.reason == "OK"
+
+
+def test_k22_quote_leg_v3_v4_on_mode_invalid_tick_spacing_fails_closed():
+    """
+    K22: 纵深防御测试：直接调用 quote_leg_v3_v4 时，若开启 word_boundary_steps=True，
+    而 tick_spacing 为 0 或 None，必须 fail-closed 返回 INVALID_TICK_SPACING。
+    若变异体移除了此守卫，此测试失败。
+    """
+    p = refswap.sqrt_ratio_at_tick(0)
+    win = LocalTickWindow(
+        ticks={0: 10**18},
+        min_observed_tick=-1000,
+        max_observed_tick=1000,
+        tick_spacing=60,
+        fee_pips=500,
+        initialized=True,
+        init_reason="OK",
+        sqrt_price_x96=p,
+        tick=0,
+        liquidity=10**18,
+    )
+    for invalid_ts in [0, -1, None]:
+        res = quote_leg_v3_v4(
+            p, 0, 10**18, 500, invalid_ts, win, True, 10**15, word_boundary_steps=True
+        )
+        assert res.ok is False, f"Expected failure for tick_spacing={invalid_ts}, but got ok"
+        assert res.reason == "INVALID_TICK_SPACING", f"Expected INVALID_TICK_SPACING for tick_spacing={invalid_ts}, got {res.reason}"
+

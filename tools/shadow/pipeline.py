@@ -1742,8 +1742,7 @@ class SignalPipeline:
                 )
         if config.quote_mode == "rpc" and config.local2_word_boundary_steps == "on":
             logger.warning(
-                "--local2-word-boundary-steps on has no effect under --quote-mode rpc "
-                "(only takes effect under --quote-mode local2)"
+                "--local2-word-boundary-steps on: 该开关只影响 local2 报价与 local prescreen 估算"
             )
         if self._local2_mode and not config.local2_budget_defaults_applied:
             if config.local_half_width_words is None and config.local_state_half_width_words == 8:

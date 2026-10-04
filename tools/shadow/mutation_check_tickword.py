@@ -236,6 +236,22 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "            unsupported_v3_variants=self.config.unsupported_v3_variants,  # R20-LQ2\n        )",
         "K17: pipeline _prescreen_estimate_impl does not forward word_boundary_steps to local_prescreen_estimate",
     ),
+    # K21_off_also_failclosed: off 模式也 fail-closed
+    (
+        "K21_off_also_failclosed",
+        LQ,
+        "    if word_boundary_steps and tick_spacing <= 0:\n        return LocalLegResult(ok=False, reason=\"INVALID_TICK_SPACING\")\n    if tick_spacing <= 0:",
+        "    if tick_spacing <= 0:\n        return LocalLegResult(ok=False, reason=\"INVALID_TICK_SPACING\")\n    if tick_spacing <= 0:",
+        "K21: off mode also fail-closed when tickSpacing unresolvable (changes off behaviour)",
+    ),
+    # K22_no_invalid_ts_guard: quote_leg_v3_v4 on 模式缺失无效 ts 守卫
+    (
+        "K22_no_invalid_ts_guard",
+        LQ,
+        "        if tick_spacing is None or tick_spacing <= 0:\n            return LocalLegResult(ok=False, reason=\"INVALID_TICK_SPACING\")\n        ts = int(tick_spacing)",
+        "        ts = int(tick_spacing)",
+        "K22: quote_leg_v3_v4 on-mode invalid tick_spacing guard removed",
+    ),
 ]
 
 

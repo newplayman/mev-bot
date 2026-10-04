@@ -23,11 +23,25 @@
 6. **INFO 模式提示告警**:
    - 在 `--quote-mode rpc` 下若开启 `--local2-word-boundary-steps on`，在 runner 启动与 `SignalPipeline` 实例化时向 stderr / logger 告警一次，提示该开关仅对 local2 生效。
 
+## Fix2 变更与第二轮复审修复 (APPROVE_WITH_MINORS)
+1. **N1 tools/shadow/equiv_check_tickword.py 独立性约束与阳性对照自测**:
+   - worker 子进程重构为内联独立生成器，以目标树为 cwd 与 sys.path[0]，不导入 harness 树的 `tools` 包，并显式断言 `local_quote` 实际加载路径位于目标树内，彻底消除模块缓存污染问题。
+   - 使用 `ThreadPoolExecutor` 对 base、tip default-off 与 tip explicit-off 进行并发哈希计算，80000 例全量验证在 ~3 秒内完成。
+   - 新增 `tools/shadow/test_equiv_check_tickword.py`，包含阴性对照（同树 0 差异）与阳性对照（变异树默认 off 改为 on 必定报错退出并报哈希不一致）。
+2. **N2 告警只发一次与措辞修正、真实断言**:
+   - 去掉 `runner.py` 中的重复告警，保留 `SignalPipeline` 实例化时的 `logger.warning`，确保全生命周期只告警一次。
+   - 告警措辞精准修正为：“`--local2-word-boundary-steps on: 该开关只影响 local2 报价与 local prescreen 估算`”（反映出 prescreen estimate 在 rpc 模式下同样受其控制的实际行为）。
+   - `test_info_quote_mode_rpc_with_on_warning` 改为真实实例化 `SignalPipeline` 并捕获 `logger.warning` 校验，删掉真实告警时测试必挂。
+3. **K21 & K22 变异用例补齐并全部 KILLED**:
+   - 增加 `test_k21_off_mode_unresolvable_tick_spacing_still_quotes`：验证 off 模式下 window 与 meta 均缺失 tick_spacing 时仍回退 1 正常报价，杀 K21。
+   - 增加 `test_k22_quote_leg_v3_v4_on_mode_invalid_tick_spacing_fails_closed`：验证 quote_leg_v3_v4 开启 on 模式且 tick_spacing 无效时纵深防御 fail-closed 返回 `INVALID_TICK_SPACING`，杀 K22。
+   - `tools/shadow/mutation_check_tickword.py` 变异体增至 28 个（M1..M7 + K1..K17 + K21 + K22），28/28 全部 KILLED。
+
 ## 验证结论
 - `python3 -m pytest -q -p no:cacheprovider tools`: 全量通过。
-- `python3 -m tools.shadow.mutation_check_tickword --jobs 3`: 26 mutants 全部 KILLED。
+- `python3 -m tools.shadow.mutation_check_tickword --jobs 3`: 28 mutants 全部 KILLED。
 - `python3 -m tools.shadow.mutation_check_onchain_fee --jobs 3`: 20 mutants 全部 KILLED。
 - `python3 -m tools.live.mutation_check_engine --jobs 3`: 125 mutants 全部 KILLED。
-- `tools/shadow/equiv_check_tickword.py --base <base> --tip <tip>`: 0 差异。
-- `tools/shadow/equiv_check_onchain_fee.py`: 0 差异。
+- `tools/shadow/equiv_check_tickword.py --base <e430a2c 解压树> --tip <tip>`: 80000 cases，base=tip_default=tip_explicit sha256 均为 `35d22844645c25d0718c6b197c2c3d81646641906a894013387bfa4197ec88d5`，确凿 0 差异。
+- `tools/shadow/test_equiv_check_tickword.py`: 阳性对照与阴性对照全部通过。
 - 独立参考随机与边界对照：on 模式 0 mismatch。
