@@ -94,8 +94,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
 
     # ---- F3: GasPrice background cache (G14 - G17) ----
     ("G14", RUN,
-     'val is not None and isinstance(val, int) and val > 0 and age is not None and age < GAS_PRICE_TTL_S:',
-     'val is not None and isinstance(val, int) and val > 0 and age is not None and age < 20.0:',
+     '                if age < GAS_PRICE_TTL_S:',
+     '                if age < 20.0:',
      "G14: gas_price background cache age threshold relaxed beyond 2.0s"),
 
     ("G15", RUN,

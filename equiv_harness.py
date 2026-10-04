@@ -92,27 +92,38 @@ def test_live_runner_cli_help(base: Path, tip: Path) -> int:
             "--gas-price-stale-ok-s",
             "--spend-cap-settle-actual",
         }
-        diff = list(difflib.unified_diff(p1.stdout.splitlines(keepends=True), p2.stdout.splitlines(keepends=True)))
-        unexpected_diff = []
-        in_allowed = False
-        for line in diff:
-            if line.startswith("+++") or line.startswith("---") or line.startswith("@@"):
-                continue
-            if line.startswith("-"):
-                unexpected_diff.append(line)
-            elif line.startswith("+"):
-                stripped = line[1:].strip()
-                if any(stripped.startswith(opt) for opt in allowed_new_options):
-                    in_allowed = True
-                elif in_allowed and (stripped.startswith("(") or stripped.startswith("settle") or stripped.startswith("allow") or stripped.startswith("comma-separated")):
-                    pass
-                elif any(opt in stripped for opt in allowed_new_options):
-                    pass
+
+        def clean_help_options(text: str) -> str:
+            lines = text.splitlines()
+            cleaned = []
+            skipping_allowed = False
+            in_options = False
+            for line in lines:
+                if "options:" in line.lower():
+                    in_options = True
+                    cleaned.append("options:")
+                    continue
+                if not in_options:
+                    # Usage section wraps differently when options are added
+                    continue
+                if line.startswith("  -") or line.startswith("  --"):
+                    if any(line.strip().startswith(opt) for opt in allowed_new_options):
+                        skipping_allowed = True
+                        continue
+                    else:
+                        skipping_allowed = False
+                        cleaned.append(line)
+                elif skipping_allowed:
+                    continue
                 else:
-                    in_allowed = False
-                    unexpected_diff.append(line)
-        if unexpected_diff:
-            print(f"[!] live_runner.py --help differs unexpectedly:\n{''.join(unexpected_diff)}")
+                    cleaned.append(line)
+            return "\n".join(cleaned)
+
+        base_clean = clean_help_options(p1.stdout)
+        tip_clean = clean_help_options(p2.stdout)
+        if base_clean != tip_clean:
+            diff = list(difflib.unified_diff(base_clean.splitlines(keepends=True), tip_clean.splitlines(keepends=True)))
+            print(f"[!] live_runner.py --help differs unexpectedly:\n{''.join(diff)}")
             return 1
     return 0
 
