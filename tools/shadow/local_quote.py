@@ -191,6 +191,7 @@ def quote_leg_v2(reserve_in: int, reserve_out: int, amount_in: int, fee: V2FeeRe
 def quote_leg_v3_v4(
     sqrt_price_x96: int, tick: int, liquidity: int, fee_pips: int, tick_spacing: int,
     window: LocalTickWindow, zero_for_one: bool, amount_in: int,
+    word_boundary_steps: bool = False,
 ) -> LocalLegResult:
     if amount_in <= 0:
         return LocalLegResult(ok=False, reason="ZERO_AMOUNT_IN")
@@ -206,11 +207,14 @@ def quote_leg_v3_v4(
     total_out = 0
     ticks_crossed = 0
     sorted_ticks = sorted(window.ticks.keys())
+    ts = max(1, tick_spacing)
 
     # Bound iterations: at most one step per initialized tick in range, plus
     # one final partial step -- a runaway loop would indicate a state bug,
     # not legitimate math, so this is a defensive cap, not a tuning knob.
-    max_iterations = len(sorted_ticks) + 4
+    # When word_boundary_steps is enabled, uninitialized word boundaries may also be stepped through.
+    max_words = max(1, (window.max_observed_tick - window.min_observed_tick) // (256 * ts) + 4) if word_boundary_steps else 0
+    max_iterations = len(sorted_ticks) + max_words + 8 if word_boundary_steps else len(sorted_ticks) + 4
     iterations = 0
 
     while rem > 0:
@@ -223,10 +227,35 @@ def quote_leg_v3_v4(
         # R20-LQFIX: bisect instead of re-scanning sorted_ticks each iteration (same
         # result: zfo -> greatest tick <= curr_tick; oneForZero -> smallest tick > curr_tick).
         idx = bisect_right(sorted_ticks, curr_tick)
-        if zero_for_one:
-            next_tick = sorted_ticks[idx - 1] if idx > 0 else max(MIN_TICK, window.min_observed_tick)
+        step_initialized = True
+        if word_boundary_steps:
+            if zero_for_one:
+                word_pos = (curr_tick // ts) >> 8
+                word_boundary_tick = (word_pos * 256) * ts
+                cand = sorted_ticks[idx - 1] if idx > 0 else None
+                if cand is not None and cand >= word_boundary_tick:
+                    next_tick = cand
+                    step_initialized = True
+                else:
+                    next_tick = max(MIN_TICK, word_boundary_tick)
+                    step_initialized = False
+            else:
+                next_comp = (curr_tick // ts) + 1
+                word_pos = next_comp >> 8
+                word_boundary_tick = (word_pos * 256 + 255) * ts
+                cand = sorted_ticks[idx] if idx < len(sorted_ticks) else None
+                if cand is not None and cand <= word_boundary_tick:
+                    next_tick = cand
+                    step_initialized = True
+                else:
+                    next_tick = min(MAX_TICK, word_boundary_tick)
+                    step_initialized = False
         else:
-            next_tick = sorted_ticks[idx] if idx < len(sorted_ticks) else min(MAX_TICK, window.max_observed_tick)
+            if zero_for_one:
+                next_tick = sorted_ticks[idx - 1] if idx > 0 else max(MIN_TICK, window.min_observed_tick)
+            else:
+                next_tick = sorted_ticks[idx] if idx < len(sorted_ticks) else min(MAX_TICK, window.max_observed_tick)
+            step_initialized = True
 
         if next_tick < MIN_TICK or next_tick > MAX_TICK:
             return LocalLegResult(ok=False, reason="TICK_OUT_OF_BOUNDS")
@@ -242,14 +271,20 @@ def quote_leg_v3_v4(
             curr_price = next_price
             if curr_price == sqrt_price_x96 and rem == amount_in:
                 pass  # first iteration, no-op guard against infinite loop on identical price
-            liq_net = window.ticks.get(next_tick, 0)
-            if zero_for_one:
-                curr_liq -= liq_net
-                curr_tick = next_tick - 1
+            if step_initialized:
+                liq_net = window.ticks.get(next_tick, 0)
+                if zero_for_one:
+                    curr_liq -= liq_net
+                    curr_tick = next_tick - 1
+                else:
+                    curr_liq += liq_net
+                    curr_tick = next_tick
+                ticks_crossed += 1
             else:
-                curr_liq += liq_net
-                curr_tick = next_tick
-            ticks_crossed += 1
+                if zero_for_one:
+                    curr_tick = next_tick - 1
+                else:
+                    curr_tick = next_tick
             continue
 
         sqrt_price_next, amount_in_used, amount_out, _fee_amount = compute_swap_step(
@@ -263,14 +298,20 @@ def quote_leg_v3_v4(
             if ((zero_for_one and next_tick <= window.min_observed_tick)
                     or (not zero_for_one and next_tick >= window.max_observed_tick)) and rem > 0:
                 return LocalLegResult(ok=False, reason="STATE_RANGE_INCOMPLETE")
-            liq_net = window.ticks.get(next_tick, 0)
-            if zero_for_one:
-                curr_liq -= liq_net
-                curr_tick = next_tick - 1
+            if step_initialized:
+                liq_net = window.ticks.get(next_tick, 0)
+                if zero_for_one:
+                    curr_liq -= liq_net
+                    curr_tick = next_tick - 1
+                else:
+                    curr_liq += liq_net
+                    curr_tick = next_tick
+                ticks_crossed += 1
             else:
-                curr_liq += liq_net
-                curr_tick = next_tick
-            ticks_crossed += 1
+                if zero_for_one:
+                    curr_tick = next_tick - 1
+                else:
+                    curr_tick = next_tick
         elif amount_in_used == 0 and amount_out == 0:
             # No progress possible (liquidity exhausted mid-range) -- avoid
             # spinning forever; report honestly rather than looping.
@@ -288,6 +329,7 @@ def local_quote_two_leg(
     tok_quote_decimals: int = 18,
     direction: int = 1,
     leg_info: Optional[Dict[str, Any]] = None,
+    word_boundary_steps: bool = False,
 ) -> Tuple[QuoteResult, float]:
     """
     R20-LQ2: `leg_info` (optional out-dict, default None = nothing recorded, behaviour unchanged) receives
@@ -329,11 +371,11 @@ def local_quote_two_leg(
 
     info1: Optional[Dict[str, Any]] = {} if leg_info is not None else None
     info2: Optional[Dict[str, Any]] = {} if leg_info is not None else None
-    leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table, info1)
+    leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table, info1, word_boundary_steps=word_boundary_steps)
     if not leg1.ok:
         return _fail(f"LEG1_{leg1.reason}")
 
-    leg2 = _quote_one_leg(meta2, state2, local_windows, tok_base, leg1.amount_out, v2_fee_table, info2)
+    leg2 = _quote_one_leg(meta2, state2, local_windows, tok_base, leg1.amount_out, v2_fee_table, info2, word_boundary_steps=word_boundary_steps)
     if not leg2.ok:
         return _fail(f"LEG2_{leg2.reason}")
     if leg_info is not None:
@@ -358,6 +400,7 @@ def _quote_one_leg(
     pool_meta: Dict[str, Any], state: Any, local_windows: Dict[str, LocalTickWindow],
     token_in: str, amount_in: int, v2_fee_table: Optional[Dict[str, Any]],
     info: Optional[Dict[str, Any]] = None,
+    word_boundary_steps: bool = False,
 ) -> LocalLegResult:
     """R20-LQ2: `info` (optional out-dict) gets `fee_pips` (the fee used; V2 converted to pips) and
     `ticks_crossed` (V3/V4 only) when the leg ran."""
@@ -404,6 +447,7 @@ def _quote_one_leg(
         sqrt_price_x96=state.sqrt_price_x96, tick=state.tick, liquidity=state.liquidity,
         fee_pips=fee_pips, tick_spacing=tick_spacing, window=window,
         zero_for_one=zero_for_one, amount_in=amount_in,
+        word_boundary_steps=word_boundary_steps,
     )
     if info is not None:
         info["fee_pips"] = fee_pips
@@ -523,6 +567,7 @@ def local_quote_signal(
     v2_fee_table: Optional[Dict[str, Any]] = None,
     min_probe_amount_units: int = 1_000,
     max_search_evals: int = 40,
+    word_boundary_steps: bool = False,
 ) -> LocalQuoteSignalResult:
     """
     signal: tools.shadow.detect.MispriceSignal (pair, pool_cheap,
@@ -569,6 +614,7 @@ def local_quote_signal(
             pool_meta_cheap=pool_meta_cheap, pool_meta_expensive=pool_meta_expensive,
             state_cheap=state_cheap, state_expensive=state_expensive,
             local_windows=local_windows, v2_fee_table=v2_fee_table, tok_quote_decimals=decimals,
+            word_boundary_steps=word_boundary_steps,
         )
 
     hi = cap if (cap is not None and cap > min_probe_amount_units) else min_probe_amount_units * 1000
@@ -777,6 +823,7 @@ def local_prescreen_estimate(
     min_net_profit_usd: float = 0.0,
     prune_directions: bool = False,
     unsupported_v3_variants: Optional[UnsupportedV3Variants] = None,
+    word_boundary_steps: bool = False,
 ) -> LocalPrescreenResult:
     """R20-LPAUDIT: pure-local 2-direction sizing & net-profit estimation for
     the prescreen audit. Zero RPC. Evaluates direction 1 (leg 1 on
@@ -918,6 +965,7 @@ def local_prescreen_estimate(
                 state_cheap=state_cheap, state_expensive=state_expensive,
                 local_windows=local_windows, v2_fee_table=v2_fee_table,
                 tok_quote_decimals=decimals, direction=dir_idx, leg_info=info,
+                word_boundary_steps=word_boundary_steps,
             )
             if q.ok:
                 grid_leg_info[(dir_idx, amount_in)] = info
