@@ -1395,4 +1395,483 @@ def test_attribute_v4_pool_intermediate_event():
     assert attr["intervening_events"][0]["event_name"] == "Swap"
 
 
+# ---------------------------------------------------------------------------
+# Test 26: Defect 1 - Deviation calculation distinguishes s0 baseline from guard_lo
+# ---------------------------------------------------------------------------
+def test_compute_guard_deviation_vs_s0_distinguishes_old_and_new():
+    """
+    Verifies Defect 1:
+    In #4 (lr-ENG_winv2-68-2121c5c25a), guard.lo is the favorable boundary (-500 bps).
+    Legacy baseline against guard.lo inflated deviation to +6.39% (+6.4%).
+    New baseline against inferred s0 gives +1.073% (+1.07%).
+    """
+    # Exact #4 bounds and observed sqrtPrice
+    guard_no_s0 = {
+        "kind": 3,
+        "target": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "poolId": "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995",
+        "lo": 27372990643261052034531,
+        "hi": 28124245236852135164382,
+    }
+    observed = 28234394541242086964703
+
+    dev = compute_guard_deviation(guard_no_s0, observed)
+
+    # Legacy gauge: against guard.lo
+    assert dev.price_rel_diff is not None
+    assert pytest.approx(dev.price_rel_diff, abs=1e-4) == 0.06393
+    # New gauge: against inferred s0
+    assert dev.rel_diff_vs_s0 is not None
+    assert pytest.approx(dev.rel_diff_vs_s0, abs=1e-4) == 0.01073
+    assert dev.s0_source == "inferred_center"
+    assert dev.s0 == 28084095831815316330345
+
+    # When s0 is explicitly provided (e.g. from plan)
+    guard_with_s0 = dict(guard_no_s0, s0=28084095831815316330345)
+    dev_plan = compute_guard_deviation(guard_with_s0, observed)
+    assert pytest.approx(dev_plan.rel_diff_vs_s0, abs=1e-4) == 0.01073
+    assert dev_plan.s0_source == "plan"
+
+
+def test_summary_percentiles_use_rel_diff_vs_s0_new_gauge():
+    """Verifies that summary.md percentiles use rel_diff_vs_s0 rather than abs_rel_diff."""
+    redactor = SecretRedactor()
+    records = [
+        {
+            "order_id": "ord-gauge-1",
+            "abs_rel_diff": 0.06393,      # Legacy: 6.39%
+            "rel_diff_vs_s0": 0.01073,    # New: 1.07%
+            "rel_diff_bucket": ">1%",
+            "block_delay": 3,
+            "unguarded_sim_class": OK_PROFIT,
+            "attribution": ATTR_UNRELATED_SWAPS_ONLY,
+            "guard_matches_quote_state": "true",
+        },
+        {
+            "order_id": "ord-gauge-2",
+            "abs_rel_diff": 0.1710,       # Legacy: 17.1%
+            "rel_diff_vs_s0": 0.1130,     # New: 11.3%
+            "rel_diff_bucket": ">1%",
+            "block_delay": 3,
+            "unguarded_sim_class": OK_PROFIT,
+            "attribution": ATTR_UNRELATED_SWAPS_ONLY,
+            "guard_matches_quote_state": "true",
+        },
+    ]
+
+    summary = generate_summary_md(records, redactor)
+    # p50 with new gauge: (1.073% + 11.30%) / 2 = 6.1865%
+    # p50 with legacy gauge: (6.393% + 17.10%) / 2 = 11.7465%
+    assert "6.1865%" in summary
+    assert "11.7465%" not in summary
+
+
+# ---------------------------------------------------------------------------
+# Test 27: Defect 2 - guard_matches_quote_state compares with s0 (tolerance 1e-9)
+# ---------------------------------------------------------------------------
+def test_guard_matches_quote_state_with_s0_distinguishes_old_and_new():
+    """
+    Verifies Defect 2:
+    Comparing on-chain state with guard_lo is false under ranged guards.
+    Comparing with s0 (relative tolerance 1e-9) yields true when state matches s0.
+    Distinguishes true, false, and unknown.
+    """
+    from tools.live.arbplan import POOL_MANAGER, LegSpec, encode_execute_arb_guarded
+    from Crypto.Hash import keccak
+    import eth_abi
+
+    leg_a = LegSpec(kind="v2", pool=DUMMY_POOL_V2, fee_bps=30).encode()
+    leg_b = LegSpec(
+        kind="v4",
+        token0=DUMMY_TOKEN_QUOTE,
+        token1=DUMMY_TOKEN_BASE,
+        fee=3000,
+        tick_spacing=60,
+    ).encode()
+
+    plan = ArbPlan(
+        leg_a=leg_a,
+        leg_b=leg_b,
+        token_quote=DUMMY_TOKEN_QUOTE,
+        token_base=DUMMY_TOKEN_BASE,
+        direction=0,
+        amount_in=1_000_000,
+        min_profit=50_000,
+        deadline=1_900_000_000,
+        max_block_number=80_000_000,
+    )
+    key_tuple = (DUMMY_TOKEN_QUOTE, DUMMY_TOKEN_BASE, 3000, 60, "0x0000000000000000000000000000000000000000")
+    key_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key_tuple)
+    k = keccak.new(digest_bits=256)
+    k.update(key_bytes)
+    v4_pool_id = "0x" + k.hexdigest().lower()
+
+    # Ranged guard: lo != hi. s0 is center:
+    lo = 27372990643261052034531
+    hi = 28124245236852135164382
+    s0 = 28084095831815316330345
+
+    guard_v4 = PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=lo, hi=hi)
+    calldata = encode_execute_arb_guarded(plan, [guard_v4])
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # Helper to construct a V4 swap log at quote_block
+    def make_quote_log(post_sqrt: int) -> Dict[str, Any]:
+        v4_data = (
+            (0).to_bytes(32, "big").hex()
+            + (0).to_bytes(32, "big").hex()
+            + post_sqrt.to_bytes(32, "big").hex()
+            + (1000).to_bytes(32, "big").hex()
+            + (0).to_bytes(32, "big").hex()
+            + (3000).to_bytes(32, "big").hex()
+        )
+        return {
+            "address": POOL_MANAGER.lower(),
+            "topics": [V4_SWAP_TOPIC, v4_pool_id, "0x" + "00"*12 + DUMMY_SIGNER[2:].lower()],
+            "data": "0x" + v4_data,
+            "blockNumber": hex(100),
+            "transactionIndex": hex(1),
+            "transactionHash": "0x" + "11"*32,
+            "logIndex": hex(5),
+        }
+
+    # Case 1: On-chain state matches s0 exactly (post_sqrt == s0 != guard_lo)
+    # Old logic: post_sqrt == guard_lo -> False!
+    # New logic: abs(post_sqrt - s0)/s0 <= 1e-9 -> True!
+    client_match = FakeRpcClient(logs=[make_quote_log(s0)])
+    attr_match = attribute_intervening_events(
+        client=client_match,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=s0,
+        quote_block=100,
+        mined_block=105,
+        tx_index=1,
+    )
+    assert attr_match["guard_matches_quote_state"] == "true"
+
+    # Case 2: On-chain state matches within 1e-9 tolerance
+    close_s0 = s0 + int(s0 * 5e-10)
+    client_close = FakeRpcClient(logs=[make_quote_log(close_s0)])
+    attr_close = attribute_intervening_events(
+        client=client_close,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=s0,
+        quote_block=100,
+        mined_block=105,
+        tx_index=1,
+    )
+    assert attr_close["guard_matches_quote_state"] == "true"
+
+    # Case 3: On-chain state deviates significantly (e.g. 1e-7 relative difference)
+    deviated_s0 = s0 + int(s0 * 1e-6)
+    client_dev = FakeRpcClient(logs=[make_quote_log(deviated_s0)])
+    attr_dev = attribute_intervening_events(
+        client=client_dev,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=s0,
+        quote_block=100,
+        mined_block=105,
+        tx_index=1,
+    )
+    assert attr_dev["guard_matches_quote_state"] == "false"
+
+    # Case 4: No logs found -> "unknown"
+    client_no_log = FakeRpcClient(logs=[])
+    attr_no_log = attribute_intervening_events(
+        client=client_no_log,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=s0,
+        quote_block=100,
+        mined_block=105,
+        tx_index=1,
+    )
+    assert attr_no_log["guard_matches_quote_state"] == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Test 28: Defect 3 - Intermediate event range includes quote_block
+# ---------------------------------------------------------------------------
+def test_intervening_events_includes_quote_block_distinguishes_old_and_new():
+    """
+    Verifies Defect 3:
+    Events occurring within quote_block with logIndex > trigger_log_index are captured.
+    In legacy code, from_block = quote_block + 1 dropped all events in quote_block,
+    causing spurious NO_INTERVENING_EVENTS classifications.
+    Events with logIndex <= trigger_log_index inside quote_block are properly ignored.
+    """
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # quote_block = 100, mined_block = 102
+    # Trigger logIndex = 68 (encoded in order_id lr-ENG_winv2-68-xxx)
+    tx_early = "0x" + "aa"*32
+    tx_late = "0x" + "bb"*32
+
+    # Event in quote_block with logIndex 50 <= 68 (should be filtered out)
+    log_early = {
+        "address": DUMMY_POOL_V2.lower(),
+        "topics": [V2_SWAP_TOPIC],
+        "data": "0x" + "00"*128,
+        "blockNumber": hex(100),
+        "transactionIndex": hex(1),
+        "transactionHash": tx_early,
+        "logIndex": hex(50),
+    }
+
+    # Late event in quote_block with logIndex 80 > 68 (must be captured)
+    log_late = {
+        "address": DUMMY_POOL_V2.lower(),
+        "topics": [V2_SWAP_TOPIC],
+        "data": "0x" + "00"*128,
+        "blockNumber": hex(100),
+        "transactionIndex": hex(2),
+        "transactionHash": tx_late,
+        "logIndex": hex(80),
+    }
+
+    client = FakeRpcClient(
+        txs={
+            tx_early: {"from": "0x1111", "to": "0x2222"},
+            tx_late: {"from": "0x3333", "to": "0x4444"},
+        },
+        logs=[log_early, log_late],
+    )
+
+    attr = attribute_intervening_events(
+        client=client,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=102,
+        tx_index=5,
+        order_id="lr-ENG_winv2-68-2121c5c25a",
+    )
+
+    # Under new logic: log_late is captured -> NOT NO_INTERVENING_EVENTS!
+    assert attr["attribution"] != ATTR_NO_INTERVENING_EVENTS
+    assert attr["attribution"] == ATTR_UNRELATED_SWAPS_ONLY
+    assert len(attr["intervening_events"]) == 1
+    assert attr["intervening_events"][0]["tx_hash"] == tx_late
+    assert attr["intervening_events"][0]["block"] == 100
+
+
+# ---------------------------------------------------------------------------
+# Test 29: Defect 3 - Attribution counts tx touching any plan pool
+# ---------------------------------------------------------------------------
+def test_attribution_touches_any_plan_pool_distinguishes_old_and_new():
+    """
+    Verifies Defect 3 attribution logic:
+    A transaction touching ANY plan pool is counted, not just failed_guard_pool.
+    Touching >= 2 plan pools classifies as EATEN_BY_OTHER_ARB.
+    """
+    calldata, plan, guards = _build_test_guarded_calldata()
+    decoded = decode_execute_arb_guarded_calldata(calldata)
+
+    # Guard 0 is on DUMMY_POOL_V2.
+    # An intermediate transaction touches ONLY DUMMY_POOL_V3 (the other plan leg).
+    tx_arb = "0x" + "cc"*32
+    log_v3 = {
+        "address": DUMMY_POOL_V3.lower(),
+        "topics": [V3_SWAP_TOPIC_UNISWAP],
+        "data": "0x" + "00"*192,
+        "blockNumber": hex(101),
+        "transactionIndex": hex(1),
+        "transactionHash": tx_arb,
+        "logIndex": hex(1),
+    }
+
+    client_single = FakeRpcClient(
+        txs={tx_arb: {"from": "0x9999", "to": "0x8888"}},
+        logs=[log_v3],
+    )
+
+    attr_single = attribute_intervening_events(
+        client=client_single,
+        decoded_plan=decoded,
+        guard_idx=0,  # failed guard is pool V2
+        observed=500_000,
+        quote_block=100,
+        mined_block=102,
+        tx_index=5,
+    )
+    # Under new logic: touching V3 is counted as intervening -> UNRELATED_SWAPS_ONLY (1 plan pool)
+    # Under old logic: since it did not touch V2 (failed_guard_pool), it was NO_INTERVENING_EVENTS!
+    assert attr_single["attribution"] == ATTR_UNRELATED_SWAPS_ONLY
+
+    # Now if the transaction touches BOTH plan pools (>= 2 plan pools) -> EATEN_BY_OTHER_ARB
+    log_v2 = {
+        "address": DUMMY_POOL_V2.lower(),
+        "topics": [V2_SWAP_TOPIC],
+        "data": "0x" + "00"*128,
+        "blockNumber": hex(101),
+        "transactionIndex": hex(1),
+        "transactionHash": tx_arb,
+        "logIndex": hex(2),
+    }
+
+    client_multi = FakeRpcClient(
+        txs={tx_arb: {"from": "0x9999", "to": "0x8888"}},
+        logs=[log_v3, log_v2],
+    )
+    attr_multi = attribute_intervening_events(
+        client=client_multi,
+        decoded_plan=decoded,
+        guard_idx=0,
+        observed=500_000,
+        quote_block=100,
+        mined_block=102,
+        tx_index=5,
+    )
+    assert attr_multi["attribution"] == ATTR_EATEN_BY_OTHER_ARB
+
+
+# ---------------------------------------------------------------------------
+# Test 30: End-to-End Offline Fixture for #4 (lr-ENG_winv2-68-2121c5c25a)
+# ---------------------------------------------------------------------------
+def test_offline_fixture_order4_end_to_end(tmp_path: Path):
+    """
+    Offline end-to-end fixture replicating #4 (lr-ENG_winv2-68-2121c5c25a):
+    - Asserts rel_diff_vs_s0 ≈ +1.07% (vs legacy price_rel_diff ≈ +6.39%).
+    - Asserts interval includes late V4 swap in quote_block (logIndex 80 > 68),
+      so attribution is NO LONGER NO_INTERVENING_EVENTS.
+    - Tests deduplication of touched_pools.
+    """
+    from tools.live.arbplan import POOL_MANAGER, LegSpec, encode_execute_arb_guarded
+    from Crypto.Hash import keccak
+    import eth_abi
+
+    run_dir = tmp_path / "run_order4"
+    run_dir.mkdir()
+    state_dir = tmp_path / "state_order4"
+    state_dir.mkdir()
+    out_dir = tmp_path / "out_order4"
+
+    order_id = "lr-ENG_winv2-68-2121c5c25a"
+    tx_hash = "0x00925ba83def1769866f62fae47ffe5c960eb51ff4d913b5fd48a576955cc543"
+    quote_block = 79230496
+    mined_block = 79230499
+
+    (run_dir / "runner_orders.jsonl").write_text(
+        json.dumps({"order_id": order_id, "outcome": "sent", "tx_hash": tx_hash}) + "\n"
+        + json.dumps({"order_id": order_id, "outcome": "settled", "result": "skipped_onchain"}) + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "simulate.jsonl").write_text(
+        json.dumps({"order_id": order_id, "quote_block": quote_block}) + "\n",
+        encoding="utf-8",
+    )
+
+    # Leg A: V4 pool 0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995
+    # Leg B: V3 pool DUMMY_POOL_V3
+    key_tuple = (DUMMY_TOKEN_QUOTE, DUMMY_TOKEN_BASE, 3000, 60, "0x0000000000000000000000000000000000000000")
+    key_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key_tuple)
+    k = keccak.new(digest_bits=256)
+    k.update(key_bytes)
+    v4_pool_id = "0x" + k.hexdigest().lower()
+
+    leg_a = LegSpec(
+        kind="v4",
+        token0=DUMMY_TOKEN_QUOTE,
+        token1=DUMMY_TOKEN_BASE,
+        fee=3000,
+        tick_spacing=60,
+    ).encode()
+    leg_b = LegSpec(kind="v3", pool=DUMMY_POOL_V3).encode()
+
+    plan = ArbPlan(
+        leg_a=leg_a,
+        leg_b=leg_b,
+        token_quote=DUMMY_TOKEN_QUOTE,
+        token_base=DUMMY_TOKEN_BASE,
+        direction=0,
+        amount_in=25_000_000,
+        min_profit=96_698,
+        deadline=1_900_000_000,
+        max_block_number=80_000_000,
+    )
+
+    # #4 guard values
+    lo = 27372990643261052034531
+    hi = 28124245236852135164382
+    observed = 28234394541242086964703
+    guard0 = PoolGuard(kind=3, target=POOL_MANAGER, pool_id=v4_pool_id, lo=lo, hi=hi)
+    calldata = encode_execute_arb_guarded(plan, [guard0])
+
+    # Receipt for order tx: ArbSkipped event with guard_index 0, observed
+    receipts_map = {
+        tx_hash: {
+            "blockNumber": hex(mined_block),
+            "transactionIndex": hex(8),
+            "logs": [_build_arb_skipped_log(0, observed)],
+        }
+    }
+    tx_map = {
+        tx_hash: {"hash": tx_hash, "from": DUMMY_SIGNER, "to": DUMMY_EXECUTOR, "input": calldata}
+    }
+
+    # Intervening log: Late V4 swap in quote_block with logIndex 80 > trigger li 68
+    tx_interv = "0x" + "77" * 32
+    tx_map[tx_interv] = {"from": "0xaaaa", "to": POOL_MANAGER.lower()}
+    v4_data = (
+        (0).to_bytes(32, "big").hex()
+        + (0).to_bytes(32, "big").hex()
+        + observed.to_bytes(32, "big").hex()
+        + (1000).to_bytes(32, "big").hex()
+        + (0).to_bytes(32, "big").hex()
+        + (3000).to_bytes(32, "big").hex()
+    )
+    late_v4_log = {
+        "address": POOL_MANAGER.lower(),
+        "topics": [V4_SWAP_TOPIC, v4_pool_id, "0x" + "00"*12 + DUMMY_SIGNER[2:].lower()],
+        "data": "0x" + v4_data,
+        "blockNumber": hex(quote_block),
+        "transactionIndex": hex(4),
+        "transactionHash": tx_interv,
+        "logIndex": hex(80),
+    }
+
+    client = FakeRpcClient(
+        txs=tx_map,
+        receipts=receipts_map,
+        logs=[late_v4_log],
+    )
+
+    skips, summary = analyze_skips(
+        run_dirs=[run_dir],
+        state_dir=state_dir,
+        secrets_file=None,
+        rpc_url="https://fake.rpc.internal",
+        out_dir=out_dir,
+        skip_unguarded_eth_call=True,
+        rpc_client_override=client,
+    )
+
+    assert len(skips) == 1
+    rec = skips[0]
+
+    # 1. Assert Defect 1: rel_diff_vs_s0 ≈ +1.07%, while price_rel_diff remains legacy ≈ +6.39%
+    assert pytest.approx(rec["rel_diff_vs_s0"], abs=1e-4) == 0.01073
+    assert pytest.approx(rec["price_rel_diff"], abs=1e-4) == 0.06393
+    assert rec["s0_source"] == "inferred_center"
+    assert rec["s0"] == 28084095831815316330345
+
+    # 2. Assert Defect 3: intervening interval captured late swap in quote_block
+    # so attribution is NO LONGER NO_INTERVENING_EVENTS
+    assert rec["attribution"] != ATTR_NO_INTERVENING_EVENTS
+    assert rec["attribution"] == ATTR_UNRELATED_SWAPS_ONLY
+    assert len(rec["intervening_events"]) == 1
+    assert rec["intervening_events"][0]["block"] == quote_block
+    assert rec["observed_matches_last_event"] == "true"
+
+    # 3. Assert touched_pools deduplication
+    pools = rec["intervening_events"][0]["touched_pools"]
+    assert len(pools) == len(set(pools))
+
+
+
 

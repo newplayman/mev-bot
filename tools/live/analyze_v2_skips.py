@@ -345,21 +345,151 @@ def cross_check_order_with_ledger(
     return "OK", (l_res or s_res)
 
 
-def compute_guard_deviation(
-    guard: Dict[str, Any], observed: int
-) -> Tuple[Optional[float], Optional[float], Optional[float], str]:
+def infer_guard_s0(guard: Dict[str, Any], s0_hint: Optional[int] = None) -> Tuple[int, str]:
     """
-    Computes guard relative deviation:
-    - V2 reserves (kind 1): (observed - g) / g
-    - V3/V4 sqrtPrice (kind 2, 3): relative price diff = (observed / g)^2 - 1
-    Returns (rel_diff, price_rel_diff, abs_rel_diff, bucket_name).
+    Infers quote-time pool state / guard center s0.
+    Returns (s0_value, s0_source).
+    - If s0_hint is provided or guard contains 's0': returns (s0, "plan").
+    - If lo == hi: returns (lo, "plan" if guard.get("from_plan") else "exact").
+    - If lo < hi:
+        For kind 2 or 3 (V3/V4 sqrtPrice):
+          Checks favorable buffer (500 bps = 0.05).
+          - Low-side favorable (cheap leg): candidate s0 = round(lo / sqrt(0.95))
+            Valid if candidate <= hi and (hi/candidate)^2 - 1 <= 0.10.
+          - High-side favorable (expensive leg): candidate s0 = round(hi / sqrt(1.05))
+            Valid if candidate >= lo and 1 - (lo/candidate)^2 <= 0.10.
+          - If neither matches the 500 bps pattern, falls back to geometric mean math.isqrt(lo * hi).
+          Returns (s0, "inferred_center").
+        For kind 1 (V2 reserve):
+          - Low-side favorable: candidate s0 = round(lo * math.sqrt(1.05))
+          - High-side favorable: candidate s0 = round(hi / math.sqrt(1.05))
+          - Fallback: (lo + hi) // 2.
+          Returns (s0, "inferred_center").
+    """
+    if s0_hint is not None and s0_hint > 0:
+        return int(s0_hint), "plan"
+    if guard.get("s0") is not None and int(guard["s0"]) > 0:
+        return int(guard["s0"]), "plan"
+
+    lo = int(guard.get("lo", 0))
+    hi = int(guard.get("hi", 0))
+    kind = int(guard.get("kind", 1))
+
+    if lo <= 0 and hi <= 0:
+        return 0, "unknown"
+    if lo <= 0:
+        return hi, "inferred_center"
+    if hi <= 0 or lo == hi:
+        src = "plan" if guard.get("from_plan") else "exact"
+        return lo, src
+
+    # lo < hi
+    if kind in (2, 3):
+        # V3/V4 sqrtPrice
+        # Candidate 1: low side is -500 bps favorable edge -> s0 = lo / sqrt(0.95)
+        s0_lo = math.isqrt((lo * lo * 10000) // 9500)
+        if s0_lo <= hi:
+            adverse_hi = (float(hi) / float(s0_lo)) ** 2 - 1.0
+            if adverse_hi <= 0.10:
+                return s0_lo, "inferred_center"
+
+        # Candidate 2: high side is +500 bps favorable edge -> s0 = hi / sqrt(1.05)
+        s0_hi = math.isqrt((hi * hi * 10000) // 10500)
+        if s0_hi >= lo:
+            adverse_lo = 1.0 - (float(lo) / float(s0_hi)) ** 2
+            if adverse_lo <= 0.10:
+                return s0_hi, "inferred_center"
+
+        # Fallback to geometric mean of bounds
+        return math.isqrt(lo * hi), "inferred_center"
+    else:
+        # V2 reserve
+        s0_lo = math.isqrt((lo * lo * 10500) // 10000)
+        if s0_lo <= hi:
+            return s0_lo, "inferred_center"
+        s0_hi = math.isqrt((hi * hi * 10000) // 10500)
+        if s0_hi >= lo:
+            return s0_hi, "inferred_center"
+        return (lo + hi) // 2, "inferred_center"
+
+
+def compute_relative_diff_vs_s0(
+    guard: Dict[str, Any], observed: int, s0: Optional[int] = None
+) -> Optional[float]:
+    """
+    Computes price relative deviation against quote state s0 / guard center:
+    - V2 reserves (kind 1): (observed - s0) / s0
+    - V3/V4 sqrtPrice (kind 2, 3): (observed / s0)^2 - 1
     """
     if observed == UINT256_MAX:
-        return None, None, None, "READ_FAILED"
+        return None
+    if s0 is None or s0 <= 0:
+        s0_val, _ = infer_guard_s0(guard)
+        if s0_val <= 0:
+            return 0.0
+    else:
+        s0_val = s0
+
+    kind = int(guard.get("kind", 1))
+    obs_f = float(observed)
+    s0_f = float(s0_val)
+
+    if kind == 1:
+        return (obs_f - s0_f) / s0_f
+    else:
+        ratio = obs_f / s0_f
+        return (ratio ** 2) - 1.0
+
+
+class GuardDeviation(tuple):
+    """Backwards-compatible 4-tuple (rel_diff, price_rel_diff, abs_rel_diff, bucket) with s0 metadata."""
+    rel_diff: Optional[float]
+    price_rel_diff: Optional[float]
+    abs_rel_diff: Optional[float]
+    bucket: str
+    rel_diff_vs_s0: Optional[float]
+    s0: int
+    s0_source: str
+
+    def __new__(
+        cls,
+        rel_diff: Optional[float],
+        price_rel_diff: Optional[float],
+        abs_rel_diff: Optional[float],
+        bucket: str,
+        rel_diff_vs_s0: Optional[float] = None,
+        s0: int = 0,
+        s0_source: str = "unknown",
+    ):
+        obj = super().__new__(cls, (rel_diff, price_rel_diff, abs_rel_diff, bucket))
+        obj.rel_diff = rel_diff
+        obj.price_rel_diff = price_rel_diff
+        obj.abs_rel_diff = abs_rel_diff
+        obj.bucket = bucket
+        obj.rel_diff_vs_s0 = rel_diff_vs_s0
+        obj.s0 = s0
+        obj.s0_source = s0_source
+        return obj
+
+
+def compute_guard_deviation(
+    guard: Dict[str, Any], observed: int, s0: Optional[int] = None
+) -> GuardDeviation:
+    """
+    Computes guard relative deviation:
+    - Legacy baseline (guard.lo): rel_diff, price_rel_diff, abs_rel_diff, bucket
+    - New s0 baseline: rel_diff_vs_s0, s0, s0_source
+    Returns a GuardDeviation tuple subclass (len=4) with attributes for s0 metrics.
+    """
+    s0_val, s0_src = infer_guard_s0(guard, s0_hint=s0)
+    rel_diff_s0 = compute_relative_diff_vs_s0(guard, observed, s0=s0_val)
+
+    if observed == UINT256_MAX:
+        return GuardDeviation(None, None, None, "READ_FAILED", rel_diff_vs_s0=None, s0=s0_val, s0_source=s0_src)
 
     g = int(guard.get("lo", 0))
     if g <= 0:
-        return 0.0, 0.0, 0.0, "<0.01%"
+        return GuardDeviation(0.0, 0.0, 0.0, "<0.01%", rel_diff_vs_s0=rel_diff_s0, s0=s0_val, s0_source=s0_src)
 
     kind = int(guard.get("kind", 1))
     obs_f = float(observed)
@@ -386,7 +516,15 @@ def compute_guard_deviation(
     else:
         bucket = ">1%"
 
-    return rel_diff, price_rel_diff, abs_diff, bucket
+    return GuardDeviation(
+        rel_diff,
+        price_rel_diff,
+        abs_diff,
+        bucket,
+        rel_diff_vs_s0=rel_diff_s0,
+        s0=s0_val,
+        s0_source=s0_src,
+    )
 
 
 def is_historical_state_unavailable(error: Any) -> bool:
@@ -541,19 +679,22 @@ def attribute_intervening_events(
     competitors: Sequence[str] = DEFAULT_COMPETITORS,
     tx_cache: Optional[Dict[str, Dict[str, Any]]] = None,
     algebra_pools: Optional[Container[str]] = None,
+    trigger_log_index: Optional[int] = None,
+    order_id: Optional[str] = None,
+    s0: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Pure attribution function:
     1. Extracts plan leg pools and the failed guard pool.
     2. Queries [quote_block-200, quote_block] for the last state event of the failed pool
-       to check if guard matched quote state (guard_matches_quote_state).
-    3. Queries [quote_block+1, mined_block] (truncated to 50 blocks if larger) for state events
-       affecting plan pools, filtered to mined_block transactions < tx_index.
+       to check if guard matched quote state (guard_matches_quote_state) relative to s0 (tolerance 1e-9).
+    3. Queries [quote_block, mined_block] (truncated to 50 blocks if larger) for state events
+       affecting plan pools, filtered to mined_block transactions < tx_index and quote_block logIndex > trigger_log_index.
     4. Gathers unique intervening transactions via eth_getTransactionByHash (cached).
     5. Checks if the failed pool's last intermediate state matches ArbSkipped observed.
-    6. Classifies attribution:
+    6. Classifies attribution touching any plan pool:
        - EATEN_BY_COMPETITOR
-       - EATEN_BY_OTHER_ARB
+       - EATEN_BY_OTHER_ARB (touches >= 2 plan pools)
        - UNRELATED_SWAPS_ONLY
        - NO_INTERVENING_EVENTS
        - UNKNOWN
@@ -575,6 +716,14 @@ def attribute_intervening_events(
         algebra_pools = load_algebra_pools()
     algebra_set = {str(a).lower() for a in algebra_pools}
 
+    if trigger_log_index is None and order_id:
+        m = re.search(r"[-_](?:li)?(\d+)[-_]", order_id)
+        if m:
+            try:
+                trigger_log_index = int(m.group(1))
+            except ValueError:
+                pass
+
     guards = decoded_plan.get("guards") or []
     if guard_idx >= len(guards):
         return res
@@ -584,7 +733,7 @@ def attribute_intervening_events(
     target = str(failed_guard.get("target", "")).lower()
     pool_id = str(failed_guard.get("poolId", "")).lower()
     which = int(failed_guard.get("which", 0))
-    guard_lo = int(failed_guard.get("lo", 0))
+    failed_s0, _ = infer_guard_s0(failed_guard, s0_hint=s0)
 
     if failed_kind in (1, 2):
         failed_guard_pool = target
@@ -619,7 +768,7 @@ def attribute_intervening_events(
     pool_a_key = format_pool_key(kind_a, addr_a, pid_bytes_a)
     pool_b_key = format_pool_key(kind_b, addr_b, pid_bytes_b)
 
-    if quote_block is None or quote_block <= 0 or mined_block <= quote_block:
+    if quote_block is None or quote_block <= 0 or mined_block < quote_block:
         return res
 
     # 1. Check quote-time chain state [quote_block-200, quote_block]
@@ -648,15 +797,19 @@ def attribute_intervening_events(
                 last_q_log = sorted_q_logs[-1]
                 _, q_post_state = decode_event_name_and_post_state(last_q_log, failed_kind, which)
                 if q_post_state is not None:
-                    res["guard_matches_quote_state"] = "true" if q_post_state == guard_lo else "false"
+                    if failed_s0 > 0:
+                        rel_err = abs(float(q_post_state) - float(failed_s0)) / float(failed_s0)
+                        res["guard_matches_quote_state"] = "true" if rel_err <= 1e-9 else "false"
+                    else:
+                        res["guard_matches_quote_state"] = "true" if q_post_state == failed_s0 else "false"
     except RpcBudgetExceeded:
         return res
     except Exception as exc:
         logger.debug("Failed to query quote state logs: %s", exc)
 
-    # 2. Query intermediate events [quote_block+1, mined_block]
+    # 2. Query intermediate events [quote_block, mined_block]
     try:
-        from_block = quote_block + 1
+        from_block = quote_block
         to_block = mined_block
         span = to_block - from_block + 1
         if span > 50:
@@ -687,7 +840,11 @@ def attribute_intervening_events(
     for l in raw_logs:
         blk = _parse_int_field(l.get("blockNumber"))
         t_idx = _parse_int_field(l.get("transactionIndex"))
+        l_idx = _parse_int_field(l.get("logIndex"))
+
         if blk == mined_block and t_idx >= tx_index:
+            continue
+        if blk == quote_block and trigger_log_index is not None and l_idx <= trigger_log_index:
             continue
         if blk < from_block or blk > mined_block:
             continue
@@ -765,7 +922,7 @@ def attribute_intervening_events(
             "from": tx_meta["from"],
             "to": tx_meta["to"],
             "is_competitor": is_comp,
-            "touched_pools": sorted(list(tx_touched_pools.get(tx_h, set()))),
+            "touched_pools": sorted(list(set(tx_touched_pools.get(tx_h, set())))),
             "event_name": ev_name,
         })
 
@@ -783,26 +940,27 @@ def attribute_intervening_events(
     else:
         res["observed_matches_last_event"] = "unknown"
 
-    # 6. Attribution classification
-    failed_pool_tx_hashes = {
-        tx_h for tx_h, pools in tx_touched_pools.items() if failed_guard_pool in pools
+    # 6. Attribution classification: check any tx touching any plan pool
+    plan_pools = {pool_a_key, pool_b_key}
+    plan_touched_tx_hashes = {
+        tx_h for tx_h, pools in tx_touched_pools.items() if pools & plan_pools
     }
 
-    if not failed_pool_tx_hashes:
+    if not plan_touched_tx_hashes:
         res["attribution"] = ATTR_NO_INTERVENING_EVENTS
     else:
         # Priority 1: EATEN_BY_COMPETITOR
         has_competitor = any(
             (tx_cache.get(tx_h, {}).get("from") in competitor_set or tx_cache.get(tx_h, {}).get("to") in competitor_set)
-            for tx_h in failed_pool_tx_hashes
+            for tx_h in plan_touched_tx_hashes
         )
         if has_competitor:
             res["attribution"] = ATTR_EATEN_BY_COMPETITOR
         else:
             # Priority 2: EATEN_BY_OTHER_ARB (touches >= 2 plan pools)
             has_other_arb = any(
-                len(tx_touched_pools.get(tx_h, set())) >= 2
-                for tx_h in failed_pool_tx_hashes
+                len(tx_touched_pools.get(tx_h, set()) & plan_pools) >= 2
+                for tx_h in plan_touched_tx_hashes
             )
             if has_other_arb:
                 res["attribution"] = ATTR_EATEN_BY_OTHER_ARB
@@ -823,10 +981,16 @@ def generate_summary_md(
     is_degenerate = n_total < 20
     status_label = f"DEGENERATE (n = {n_total} < 20)" if is_degenerate else f"NORMAL (n = {n_total})"
 
-    # Deviation percentile statistics (using abs_rel_diff where available)
+    # Deviation percentile statistics (using new s0 baseline rel_diff_vs_s0, falling back to abs_rel_diff)
     valid_diffs = [
-        r["abs_rel_diff"] for r in records if r.get("abs_rel_diff") is not None
+        abs(r["rel_diff_vs_s0"])
+        for r in records
+        if r.get("rel_diff_vs_s0") is not None
     ]
+    if not valid_diffs:
+        valid_diffs = [
+            r["abs_rel_diff"] for r in records if r.get("abs_rel_diff") is not None
+        ]
     p10_diff = percentile(valid_diffs, 10.0)
     p50_diff = percentile(valid_diffs, 50.0)
     p90_diff = percentile(valid_diffs, 90.0)
@@ -1243,7 +1407,14 @@ def analyze_skips(
             observed = int(skip_ev["observed"])
 
             guard = guards[guard_idx] if guard_idx < len(guards) else {}
-            rel_diff, price_rel_diff, abs_diff, bucket = compute_guard_deviation(guard, observed)
+            guard_dev = compute_guard_deviation(guard, observed)
+            rel_diff = guard_dev.rel_diff
+            price_rel_diff = guard_dev.price_rel_diff
+            abs_diff = guard_dev.abs_rel_diff
+            bucket = guard_dev.bucket
+            rel_diff_vs_s0 = guard_dev.rel_diff_vs_s0
+            s0_val = guard_dev.s0
+            s0_src = guard_dev.s0_source
 
             quote_block = quote_blocks.get(oid)
             block_delay = (mined_block - quote_block) if (quote_block is not None and mined_block > 0) else None
@@ -1259,6 +1430,8 @@ def analyze_skips(
                 tx_index=tx_idx,
                 competitors=active_competitors,
                 tx_cache=tx_cache,
+                order_id=oid,
+                s0=s0_val,
             )
 
             # Re-encode unguarded executeArb calldata & simulate (optional)
@@ -1311,6 +1484,9 @@ def analyze_skips(
                 "price_rel_diff": price_rel_diff,
                 "abs_rel_diff": abs_diff,
                 "rel_diff_bucket": bucket,
+                "rel_diff_vs_s0": rel_diff_vs_s0,
+                "s0": s0_val,
+                "s0_source": s0_src,
                 "sim_block": sim_block,
                 "unguarded_sim_class": sim_cls,
                 "unguarded_sim_reason": sim_reason,
