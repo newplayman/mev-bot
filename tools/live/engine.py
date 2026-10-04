@@ -41,7 +41,7 @@ from tools.live.live_runner import (  # noqa: E402
     BALANCE_REFRESH_MAX_PER_HOUR, EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
     config_from_args, order_id_for, scrub_text,
 )
-from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parser, run_session, validate_prescreen_args  # noqa: E402
+from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parser, run_session, validate_persistence_args, validate_prescreen_args  # noqa: E402
 from tools.shadow.shadow_order import ShadowOrder  # noqa: E402
 
 ENGINE_VERSION = "0.1"
@@ -483,8 +483,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p = build_engine_parser()
     args = p.parse_args(argv)
     validate_prescreen_args(p, args)
+    validate_persistence_args(p, args)
     # BEFORE anything is created (a live --first-run writes its marker when the runner is built): the shadow session's own inputs must exist
-    missing = [str(f) for f in (args.registry_file, args.liquidity_state_file, args.secrets_file) if f is not None and not Path(f).is_file()]
+    missing = [str(f) for f in (args.registry_file, args.liquidity_state_file, args.secrets_file, args.pair_persistence_file) if f is not None and not Path(f).is_file()]
     if missing:
         print(f"[engine] config error: shadow input file(s) not found: {', '.join(missing)}", file=sys.stderr)
         return EXIT_CONFIG
