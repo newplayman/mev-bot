@@ -30,8 +30,11 @@ def find_function_name(lines, target_line_idx):
             return m.group(1)
     return "unknown"
 
-def grep_exact_location(search_text, search_dir=SRC_DIR):
-    """Search for the exact line in Rust files containing search_text."""
+def grep_exact_location(search_text, err_msg=None, search_dir=SRC_DIR):
+    """Search for the exact line in Rust files containing search_text.
+    If err_msg is provided, ensures that err_msg is present on the check line or within
+    the next 3 lines, disambiguating check expressions with identical code (such as
+    'if g.which != 0' for v3 vs v4)."""
     for root, _, files in os.walk(search_dir):
         for f in sorted(files):
             if not f.endswith(".rs"):
@@ -40,6 +43,10 @@ def grep_exact_location(search_text, search_dir=SRC_DIR):
             lines = path.read_text(encoding="utf-8").splitlines()
             for idx, line in enumerate(lines):
                 if search_text in line:
+                    if err_msg:
+                        window = lines[idx : min(len(lines), idx + 4)]
+                        if not any(err_msg in w for w in window):
+                            continue
                     rel_path = path.relative_to(RH_SIGNER_DIR)
                     fn_name = find_function_name(lines, idx)
                     return str(rel_path), idx + 1, fn_name
@@ -52,7 +59,7 @@ SIGNER_RULES_SPEC = [
     ("refuse_signer_chain_id_mismatch", "chainId 非 4663", "chainId must be 4663", 'if obj["chainId"].as_u64() != Some(CHAIN_ID)'),
     ("refuse_signer_value_nonzero", "value 不为 0", "value must be 0", 'if obj["value"].as_i64() != Some(0) && obj["value"].as_u64() != Some(0)'),
     ("refuse_signer_to_not_executor", "to 非绑定的执行器地址", "to must be the pinned ArbExecutorV1 address", 'if to.to_lowercase() != self.executor_hex.to_lowercase()'),
-    ("refuse_signer_extra_keys", "tx 包含额外字段 (如 accessList)", "tx has unexpected fields (accessList and extra keys are not allowed)", 'if obj.len() != expected_keys.len()'),
+    ("refuse_signer_extra_keys", "tx 包含额外字段 (如 accessList)", "tx has unexpected fields (accessList and extra keys are not allowed)", '!expected_keys.iter().all(|k| obj.contains_key(*k))'),
     ("refuse_signer_gas_zero", "gas limit <= 0", "gas out of bounds", 'if gas == 0 || gas > self.max_gas_limit'),
     ("refuse_signer_gas_exceeds_max", "gas limit 超过上限", "gas out of bounds", 'if gas == 0 || gas > self.max_gas_limit'),
     ("refuse_signer_fee_zero", "maxFeePerGas <= 0", "maxFeePerGas out of bounds", 'if max_fee == 0 || max_fee > self.max_fee_per_gas'),
@@ -81,10 +88,10 @@ SIGNER_RULES_SPEC = [
     ("refuse_signer_guard_target_mismatch_v2", "V2 守卫目标池不在计划中", "guard kind 1 target must be a V2 pair in the plan", '!v2_pools.contains(&target_hex)'),
     ("refuse_signer_guard_which_nonzero_v3", "V3 守卫 which != 0", "guard which must be 0 for kind 2", 'if g.which != 0'),
     ("refuse_signer_guard_target_mismatch_v3", "V3 守卫目标池不在计划中", "guard kind 2 target must be a V3 pool in the plan", '!v3_pools.contains(&target_hex)'),
-    ("refuse_signer_guard_which_nonzero_v4", "V4 守卫 which != 0", "guard which must be 0 for kind 3", 'if target_hex != POOL_MANAGER.to_lowercase()'),
+    ("refuse_signer_guard_which_nonzero_v4", "V4 守卫 which != 0", "guard which must be 0 for kind 3", 'if g.which != 0'),
     ("refuse_signer_guard_v4_target_not_pool_manager", "V4 守卫 target 非 PoolManager", "guard kind 3 target must be PoolManager", 'if target_hex != POOL_MANAGER.to_lowercase()'),
     ("refuse_signer_guard_v4_pool_id_mismatch", "V4 守卫 poolId 不在计划中", "guard kind 3 poolId not in plan", '!v4_pool_ids.contains(&pool_id_hex)'),
-    ("refuse_signer_guard_v2_missing_reserve1", "V2 池缺少 reserve1 守卫", "requires both reserve0 and reserve1 guards", '!seen_v2_guards.contains(&(pair.clone(), 0))'),
+    ("refuse_signer_guard_v2_missing_reserve1", "V2 池缺少 reserve1 守卫", "requires both reserve0 and reserve1 guards", '!seen_v2_guards.contains(&(pair.clone(), 1))'),
     ("refuse_signer_guard_v3_missing", "V3 池缺少 sqrtPrice 守卫", "requires a sqrtPrice guard", '!seen_v3_guards.contains(&pool)'),
     ("refuse_signer_guard_v4_missing", "V4 池缺少 sqrtPrice 守卫", "requires a sqrtPrice guard", '!seen_v4_guards.contains(&pid)'),
     ("refuse_signer_min_profit_zero", "minProfit <= 0", "minProfit must be > 0", 'if plan.min_profit == 0'),
@@ -218,20 +225,20 @@ def main():
     lines_md.append("|---|---|---|---|---|---|")
 
     for idx, (case_id, desc, err_msg, search_pattern) in enumerate(SIGNER_RULES_SPEC, 1):
-        rel_path, line_no, fn_name = grep_exact_location(search_pattern, SRC_DIR)
+        rel_path, line_no, fn_name = grep_exact_location(search_pattern, err_msg=err_msg, search_dir=SRC_DIR)
         if not rel_path:
             # Fallback to err_msg if pattern not directly matched
-            rel_path, line_no, fn_name = grep_exact_location(err_msg, SRC_DIR)
+            rel_path, line_no, fn_name = grep_exact_location(err_msg, err_msg=None, search_dir=SRC_DIR)
             if not rel_path:
                 rel_path, line_no, fn_name = "src/signer.rs", 1, "unknown"
 
-        # Verify referenced line
+        # Verify referenced line: the line or one of the next 3 lines must contain err_msg
         check_path = RH_SIGNER_DIR / rel_path
         file_lines = check_path.read_text(encoding="utf-8").splitlines()
-        ref_line = file_lines[line_no - 1] if 1 <= line_no <= len(file_lines) else ""
-        has_match = (err_msg in ref_line) or (search_pattern in ref_line) or (search_pattern.strip('"') in ref_line)
+        window_lines = file_lines[line_no - 1 : min(len(file_lines), line_no - 1 + 4)] if 1 <= line_no <= len(file_lines) else []
+        has_match = any(err_msg in l for l in window_lines)
         if not has_match:
-            print(f"[!] Warning: Row {idx} ({case_id}) line {line_no} does not contain error or comparison: {ref_line.strip()}")
+            print(f"[!] Warning: Row {idx} ({case_id}) line {line_no} window [+{line_no}..+{line_no+3}] does not contain expected error: {err_msg}")
             sys.exit(1)
 
         lines_md.append(f"| {idx} | `{case_id}` | {desc} | `{err_msg}` | `{fn_name}` | [`{rel_path}:{line_no}`]({rel_path}#L{line_no}) |")
@@ -249,7 +256,7 @@ def main():
         sev = item["severity"]
         desc = item["desc"]
         search = item["loc_search"]
-        rel_path, line_no, fn_name = grep_exact_location(search, SRC_DIR)
+        rel_path, line_no, fn_name = grep_exact_location(search, search_dir=SRC_DIR)
         if not rel_path:
             if "run_mutations.py" in search:
                 rel_path = "tools/run_mutations.py"

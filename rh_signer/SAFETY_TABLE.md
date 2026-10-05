@@ -13,7 +13,7 @@
 | 2 | `refuse_signer_chain_id_mismatch` | chainId 非 4663 | `chainId must be 4663` | `assert_tx_json_impl` | [`src/signer.rs:651`](src/signer.rs#L651) |
 | 3 | `refuse_signer_value_nonzero` | value 不为 0 | `value must be 0` | `assert_tx_json_impl` | [`src/signer.rs:647`](src/signer.rs#L647) |
 | 4 | `refuse_signer_to_not_executor` | to 非绑定的执行器地址 | `to must be the pinned ArbExecutorV1 address` | `assert_tx_json_impl` | [`src/signer.rs:641`](src/signer.rs#L641) |
-| 5 | `refuse_signer_extra_keys` | tx 包含额外字段 (如 accessList) | `tx has unexpected fields (accessList and extra keys are not allowed)` | `assert_tx_json_impl` | [`src/signer.rs:630`](src/signer.rs#L630) |
+| 5 | `refuse_signer_extra_keys` | tx 包含额外字段 (如 accessList) | `tx has unexpected fields (accessList and extra keys are not allowed)` | `assert_tx_json_impl` | [`src/signer.rs:631`](src/signer.rs#L631) |
 | 6 | `refuse_signer_gas_zero` | gas limit <= 0 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:592`](src/signer.rs#L592) |
 | 7 | `refuse_signer_gas_exceeds_max` | gas limit 超过上限 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:592`](src/signer.rs#L592) |
 | 8 | `refuse_signer_fee_zero` | maxFeePerGas <= 0 | `maxFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:595`](src/signer.rs#L595) |
@@ -40,12 +40,12 @@
 | 29 | `refuse_signer_guard_lo_gt_hi` | 守卫 lo > hi | `guard lo > hi` | `validate_plan_calldata_impl` | [`src/signer.rs:394`](src/signer.rs#L394) |
 | 30 | `refuse_signer_guard_which_invalid_v2` | V2 守卫 which 既非 0 也非 1 | `guard which invalid for kind 1` | `validate_plan_calldata_impl` | [`src/signer.rs:403`](src/signer.rs#L403) |
 | 31 | `refuse_signer_guard_target_mismatch_v2` | V2 守卫目标池不在计划中 | `guard kind 1 target must be a V2 pair in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:406`](src/signer.rs#L406) |
-| 32 | `refuse_signer_guard_which_nonzero_v3` | V3 守卫 which != 0 | `guard which must be 0 for kind 2` | `validate_plan_calldata_impl` | [`src/signer.rs:403`](src/signer.rs#L403) |
+| 32 | `refuse_signer_guard_which_nonzero_v3` | V3 守卫 which != 0 | `guard which must be 0 for kind 2` | `validate_plan_calldata_impl` | [`src/signer.rs:414`](src/signer.rs#L414) |
 | 33 | `refuse_signer_guard_target_mismatch_v3` | V3 守卫目标池不在计划中 | `guard kind 2 target must be a V3 pool in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:417`](src/signer.rs#L417) |
-| 34 | `refuse_signer_guard_which_nonzero_v4` | V4 守卫 which != 0 | `guard which must be 0 for kind 3` | `validate_plan_calldata_impl` | [`src/signer.rs:428`](src/signer.rs#L428) |
+| 34 | `refuse_signer_guard_which_nonzero_v4` | V4 守卫 which != 0 | `guard which must be 0 for kind 3` | `validate_plan_calldata_impl` | [`src/signer.rs:425`](src/signer.rs#L425) |
 | 35 | `refuse_signer_guard_v4_target_not_pool_manager` | V4 守卫 target 非 PoolManager | `guard kind 3 target must be PoolManager` | `validate_plan_calldata_impl` | [`src/signer.rs:428`](src/signer.rs#L428) |
 | 36 | `refuse_signer_guard_v4_pool_id_mismatch` | V4 守卫 poolId 不在计划中 | `guard kind 3 poolId not in plan` | `validate_plan_calldata_impl` | [`src/signer.rs:431`](src/signer.rs#L431) |
-| 37 | `refuse_signer_guard_v2_missing_reserve1` | V2 池缺少 reserve1 守卫 | `requires both reserve0 and reserve1 guards` | `validate_plan_calldata_impl` | [`src/signer.rs:444`](src/signer.rs#L444) |
+| 37 | `refuse_signer_guard_v2_missing_reserve1` | V2 池缺少 reserve1 守卫 | `requires both reserve0 and reserve1 guards` | `validate_plan_calldata_impl` | [`src/signer.rs:445`](src/signer.rs#L445) |
 | 38 | `refuse_signer_guard_v3_missing` | V3 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:455`](src/signer.rs#L455) |
 | 39 | `refuse_signer_guard_v4_missing` | V4 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:464`](src/signer.rs#L464) |
 | 40 | `refuse_signer_min_profit_zero` | minProfit <= 0 | `minProfit must be > 0` | `validate_plan_calldata_impl` | [`src/signer.rs:486`](src/signer.rs#L486) |

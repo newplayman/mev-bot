@@ -39,9 +39,20 @@ def main():
         print(f"[!] `cargo build --release` failed with exit code {ret}:\n{stderr}")
         sys.exit(1)
 
-    rlib_path = signer_dir / "target" / "release" / "librh_signer.rlib"
-    if not rlib_path.exists():
-        print(f"[!] Release artifact not found at {rlib_path}")
+    candidate_paths = []
+    if "CARGO_TARGET_DIR" in os.environ:
+        candidate_paths.append(Path(os.environ["CARGO_TARGET_DIR"]) / "release" / "librh_signer.rlib")
+    candidate_paths.append(signer_dir / "target" / "release" / "librh_signer.rlib")
+    candidate_paths.append(signer_dir.parent / "target" / "release" / "librh_signer.rlib")
+
+    rlib_path = None
+    for p in candidate_paths:
+        if p.is_file():
+            rlib_path = p
+            break
+    if not rlib_path:
+        checked_str = "\n".join(f"  - {p}" for p in candidate_paths)
+        print(f"[!] Release artifact not found. Checked locations:\n{checked_str}")
         sys.exit(1)
 
     rlib_size = rlib_path.stat().st_size

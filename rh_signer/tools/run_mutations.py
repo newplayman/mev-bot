@@ -16,6 +16,7 @@ Strictly adheres to Anti-Fabrication:
 - All numbers, ratios, and outputs directly computed from execution results.
 """
 
+import argparse
 import os
 import subprocess
 import sys
@@ -388,7 +389,7 @@ def compile_tests():
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return p.returncode, p.stdout
 
-def run_tests():
+def run_tests(skip_patterns=None):
     cmd = [
         "cargo", "test", "--release",
         "--lib",
@@ -397,14 +398,23 @@ def run_tests():
         "--test", "test_signer",
         "--", "--nocapture"
     ]
+    if skip_patterns:
+        for pat in skip_patterns:
+            cmd.extend(["--skip", pat])
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return p.returncode, p.stdout
 
 def main():
+    parser = argparse.ArgumentParser(description="rh_signer mutation test runner")
+    parser.add_argument("--skip", action="append", default=[], help="Skip tests matching pattern in cargo test")
+    args = parser.parse_args()
+
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     os.chdir(base_dir)
 
     print(f"[*] Starting mutation run for {len(MUTANTS)} critical rules in rh_signer...")
+    if args.skip:
+        print(f"[*] Skipping tests matching: {args.skip}")
     start_time = time.time()
 
     # Step 0: Ensure baseline tests compile and pass
@@ -414,7 +424,7 @@ def main():
         print(comp_out)
         sys.exit(1)
 
-    ret, out = run_tests()
+    ret, out = run_tests(args.skip)
     if ret != 0:
         print("[!] Baseline test suite failed! Cannot run mutation testing.")
         print(out)
@@ -467,7 +477,7 @@ def main():
                 print(f"[{m['id']}] COMPILE_ERROR - {m['category']}: {compile_err_msg}")
             else:
                 # Step 2: Run test suite.
-                test_ret, test_output = run_tests()
+                test_ret, test_output = run_tests(args.skip)
                 if test_ret != 0:
                     killed += 1
                     killing_test = "test_suite_failure"
