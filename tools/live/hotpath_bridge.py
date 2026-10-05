@@ -42,10 +42,13 @@ from tools.live.governor import (
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits
 from tools.live.receipt_ledger import (
     ReceiptError,
+    ReceiptLedger,
+    SettleResult,
     normalize_receipt,
     parse_arb_executed,
     parse_arb_skipped,
 )
+from tools.live.live_runner import settle_order_receipt
 
 log = logging.getLogger("tools.live.hotpath_bridge")
 
@@ -56,6 +59,37 @@ MAX_LEASE_ORDERS = 3
 MAX_LEASE_SPEND_WEI = 6_000_000_000_000_000  # 6e15 wei
 DEFAULT_LEASE_TTL_S = 60.0
 DEFAULT_ETH_USD = 2000.0
+
+
+class NullGovernor:
+    """Minimal Governor stub backing settle_ledger to execute settle_order_receipt."""
+
+    def __init__(self) -> None:
+        self.state = type("State", (), {"pending_orders": {}})()
+
+    def reserve(
+        self,
+        order_id: str,
+        gas_wei_estimate: int,
+        target_block: Optional[int] = None,
+        worst_loss_usd: float = 0.0,
+        persist: bool = True,
+        **kw: Any,
+    ) -> None:
+        self.state.pending_orders[order_id] = {
+            "gas_wei_estimate": gas_wei_estimate,
+            "target_block": target_block,
+            "worst_loss_usd": worst_loss_usd,
+        }
+
+    def record_outcome(
+        self,
+        order_id: str,
+        result: str,
+        realized_pnl_usd: float,
+        gas_spent_wei: int,
+    ) -> None:
+        self.state.pending_orders.pop(order_id, None)
 
 
 class DummyShadowOrder:
@@ -120,6 +154,7 @@ class BridgeConfig:
     receipt_timeout_s: float = RECEIPT_POLL_TIMEOUT_S
     heartbeat_timeout_s: float = HEARTBEAT_TIMEOUT_S
     listen: bool = False
+    executor_address: Optional[str] = None
 
 
 class HotpathBridge:
@@ -139,6 +174,17 @@ class HotpathBridge:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self.events_path = self.out_dir / "bridge_events.jsonl"
         self.journal_path = self.out_dir / "runner_orders.jsonl"
+
+        self.executor_address = config.executor_address.lower() if config.executor_address else None
+        self._sent_orders: Dict[str, Dict[str, Any]] = {}
+        self._settle_gov = NullGovernor()
+        ledger_dir = (Path(self.cfg.state_dir) if self.cfg.state_dir else self.out_dir) / "ledger"
+        self.settle_ledger = ReceiptLedger(
+            ledger_dir,
+            self._settle_gov,
+            executor_address=self.executor_address,
+            clock=self.clock,
+        )
 
         self.seq = 0
         self.rx_seq = 0
@@ -291,10 +337,10 @@ class HotpathBridge:
                 try:
                     raw_receipt = self.rpc.get_receipt(tx_hash)
                     if raw_receipt is not None:
-                        result, pnl, gas = self._parse_receipt_outcome(raw_receipt)
-                        self.gov.record_outcome(order_id, result, pnl, gas)
-                        self.log_journal(order_id, "settled", result=result, gas_wei=gas, pnl_usd=pnl)
-                        self.log_event("OPEN_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=result)
+                        sr = self._settle_order_receipt(order_id, raw_receipt)
+                        self.gov.record_outcome(order_id, sr.result, sr.pnl_usd, sr.gas_wei)
+                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                        self.log_event("OPEN_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)
                         settled = True
                 except Exception as exc:
                     self.log_event("OPEN_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))
@@ -302,7 +348,7 @@ class HotpathBridge:
             if not settled:
                 # If cannot resolve receipt, record as expired_unknown
                 self.gov.record_outcome(order_id, "expired_unknown", 0.0, 0)
-                self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, pnl_usd=0.0)
+                self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, gross_usd=0.0, pnl_usd=0.0)
                 self.log_event("OPEN_ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
         self.log_event("RECONCILE_OPEN_ORDERS_COMPLETE")
 
@@ -440,6 +486,10 @@ class HotpathBridge:
 
     def handle_hello(self, msg: Dict[str, Any]) -> None:
         self.rust_hello = msg
+        executor = msg.get("executor")
+        if executor:
+            self.executor_address = str(executor).lower()
+            self.settle_ledger.executor_address = str(executor).lower()
         self.log_event(
             "HELLO_RECEIVED",
             instance_id=msg.get("instance_id"),
@@ -486,6 +536,15 @@ class HotpathBridge:
         lease["orders_left"] = max(0, lease["orders_left"] - 1)
         lease["spend_left_wei"] = max(0, lease["spend_left_wei"] - worst_case_wei)
 
+        # Context tracking for backtracking tx_hash and ledger binding
+        self._sent_orders[order_id] = {
+            "tx_hash": tx_hash,
+            "nonce": nonce,
+            "worst_case_wei": worst_case_wei,
+            "quote_block": quote_block,
+            "lease_id": lease_id,
+        }
+
         # 1. Reserve actual order
         self.gov.reserve(order_id, gas_wei_estimate=worst_case_wei, target_block=quote_block)
 
@@ -496,38 +555,28 @@ class HotpathBridge:
         self.log_journal(order_id, "sent", tx_hash=tx_hash, nonce=nonce)
         self.log_event("ORDER_SENT_RECORDED", order_id=order_id, worst_case_wei=worst_case_wei)
 
-    def _parse_receipt_outcome(
-        self, raw_receipt: Mapping[str, Any]
-    ) -> Tuple[str, float, int]:
-        """Calculates result, realized_pnl_usd, and gas_spent_wei from raw receipt."""
+    def _settle_order_receipt(
+        self, order_id: str, raw_receipt: Mapping[str, Any]
+    ) -> SettleResult:
+        """Settles an order receipt using production live_runner.settle_order_receipt."""
         rcpt = normalize_receipt(raw_receipt)
-        gas_wei = rcpt.gas_wei
-        gas_usd = float(Decimal(gas_wei) / Decimal(10**18) * Decimal(str(self.cfg.eth_usd)))
-
-        if rcpt.status != 1:
-            return "revert", -gas_usd, gas_wei
-
-        skipped = parse_arb_skipped(rcpt.logs)
-        executed = parse_arb_executed(rcpt.logs)
-
-        if skipped and executed:
-            return "revert", -gas_usd, gas_wei
-        if skipped:
-            return "skipped_onchain", -gas_usd, gas_wei
-
-        # Gross profit from ArbExecuted logs
-        gross_usd = Decimal(0)
-        for ev in executed:
-            realized = int(ev["realizedProfit"])
-            # Default quote token WETH (18) or USDG/USDC (6)
-            token = str(ev.get("tokenQuote", "")).lower()
-            if token == WETH_ADDR.lower():
-                gross_usd += (Decimal(realized) / Decimal(10**18)) * Decimal(str(self.cfg.eth_usd))
-            else:
-                gross_usd += Decimal(realized) / Decimal(10**6)
-
-        pnl_usd = float(gross_usd) - gas_usd
-        return "success", pnl_usd, gas_wei
+        tx_hash = rcpt.tx_hash
+        sent_info = self._sent_orders.get(order_id) or {}
+        worst_case = sent_info.get("worst_case_wei", rcpt.gas_wei or 50000)
+        worst_usd = float(Decimal(worst_case) / Decimal(10**18) * Decimal(str(self.cfg.eth_usd)))
+        if order_id not in self.settle_ledger._entries:
+            self.settle_ledger.register_order(
+                order_id,
+                gas_wei_estimate=worst_case,
+                worst_loss_usd=worst_usd,
+                target_block=sent_info.get("quote_block"),
+            )
+        nonce = sent_info.get("nonce", 0)
+        try:
+            self.settle_ledger.bind_tx(order_id, tx_hash, nonce if nonce is not None else 0)
+        except Exception:
+            pass
+        return settle_order_receipt(self.settle_ledger, raw_receipt, eth_usd=self.cfg.eth_usd)
 
     def handle_order_outcome(self, msg: Dict[str, Any]) -> None:
         """Step 3: Fetch receipt via read RPC, verify, record outcome, then outcome_ack."""
@@ -537,23 +586,24 @@ class HotpathBridge:
         rust_deltas = msg.get("token_deltas")
 
         tx_hash = msg.get("tx_hash")
-        # In a real run or test, if tx_hash is not in order_outcome, look up or require it
+        # Backtrack tx_hash from sent records if missing in outcome
+        if not tx_hash and order_id in self._sent_orders:
+            tx_hash = self._sent_orders[order_id].get("tx_hash")
+
         # Poll receipt from RPC
         raw_receipt = None
-        if self.rpc is not None:
-            # If tx_hash not provided directly in msg, we might have it from sent journal or passed in
-            if tx_hash:
-                raw_receipt = self.rpc.get_receipt(tx_hash)
-
-        if raw_receipt is None and self.rpc is not None and not tx_hash:
-            # If tx_hash missing, cannot fetch receipt
-            pass
+        if self.rpc is not None and tx_hash:
+            raw_receipt = self.rpc.get_receipt(tx_hash)
 
         outcome_recorded = False
         revoked = False
 
         if raw_receipt is not None:
-            real_result, pnl_usd, real_gas = self._parse_receipt_outcome(raw_receipt)
+            sr = self._settle_order_receipt(order_id, raw_receipt)
+            real_result = sr.result
+            real_gas = sr.gas_wei
+            gross_usd = sr.gross_usd
+            pnl_usd = sr.pnl_usd
 
             # Cross-check against Rust reported values
             mismatch = False
@@ -580,12 +630,14 @@ class HotpathBridge:
 
             # Record outcome with Python's computed real values
             self.gov.record_outcome(order_id, real_result, pnl_usd, real_gas)
-            self.log_journal(order_id, "settled", result=real_result, gas_wei=real_gas, pnl_usd=pnl_usd)
+            self.log_journal(order_id, "settled", result=real_result, gas_wei=real_gas, gross_usd=gross_usd, pnl_usd=pnl_usd)
             outcome_recorded = True
         else:
             # 30 s no receipt or unavailable -> expired_unknown (full reserved gas charged)
             self.gov.record_outcome(order_id, "expired_unknown", 0.0, 0)
-            self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, pnl_usd=0.0)
+            self.revoke_lease("MISSING_RECEIPT_OR_TX_HASH")
+            revoked = True
+            self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, gross_usd=0.0, pnl_usd=0.0)
             self.log_event("ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
             outcome_recorded = True
 
@@ -780,6 +832,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ETH/USD price")
     p.add_argument("--listen", action="store_true", default=False,
                    help="Listen on ctl-sock rather than connect")
+    p.add_argument("--executor-address", default=None,
+                   help="ArbExecutor contract address for receipt log parsing")
     add_governor_cli_arguments(p)
     return p
 
@@ -821,6 +875,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         stage=args.stage,
         eth_usd=args.eth_usd,
         listen=args.listen,
+        executor_address=args.executor_address,
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)

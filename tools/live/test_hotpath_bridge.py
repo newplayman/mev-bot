@@ -30,6 +30,50 @@ from tools.live.hotpath_bridge import (
     MAX_LEASE_ORDERS,
     MAX_LEASE_SPEND_WEI,
 )
+from tools.live.receipt_ledger import (
+    ARB_EXECUTED_TOPIC0,
+    ARB_SKIPPED_TOPIC0,
+    ReceiptLedger,
+)
+from tools.live.live_runner import settle_order_receipt
+
+
+def _word(n: int) -> str:
+    return n.to_bytes(32, "big").hex()
+
+
+def _pad(a: str) -> str:
+    return "0x" + a.lower().replace("0x", "").zfill(64)
+
+
+def arb_skipped_log(guard_index: int, observed: int, address: str = "0x" + "aa" * 20) -> Dict[str, Any]:
+    return {
+        "address": address,
+        "topics": [ARB_SKIPPED_TOPIC0],
+        "data": "0x" + _word(guard_index) + _word(observed),
+    }
+
+
+def arb_executed_log(
+    realized: int, address: str = "0x" + "aa" * 20, token_quote: str = WETH_ADDR
+) -> Dict[str, Any]:
+    return {
+        "address": address,
+        "topics": [ARB_EXECUTED_TOPIC0, _pad(token_quote), _pad(USDG_ADDR)],
+        "data": "0x" + _word(1) + _word(10**18) + _word(1000) + _word(realized),
+    }
+
+
+def load_jsonl(path: Path) -> List[Dict[str, Any]]:
+    if not path.exists():
+        return []
+    out = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                out.append(json.loads(line))
+    return out
 
 
 class FakeRpcClient:
@@ -45,6 +89,9 @@ class FakeRpcClient:
 
     def get_receipt(self, tx_hash: str) -> Optional[Dict[str, Any]]:
         return self.receipts.get(tx_hash.lower())
+
+    def set_raw_receipt(self, tx_hash: str, raw: Dict[str, Any]) -> None:
+        self.receipts[tx_hash.lower()] = dict(raw)
 
     def set_receipt(
         self,
@@ -224,6 +271,7 @@ def setup_bridge_and_peer(
     rpc: Optional[FakeRpcClient] = None,
     clock: Optional[MockClock] = None,
     grant_leases: bool = True,
+    executor_address: Optional[str] = None,
 ) -> Tuple[HotpathBridge, FakeRustPeer, MockClock, FakeRpcClient]:
     clock = clock or MockClock()
     gov = gov or make_test_governor(tmp_path)
@@ -237,6 +285,7 @@ def setup_bridge_and_peer(
         grant_leases=grant_leases,
         receipt_timeout_s=30.0,
         heartbeat_timeout_s=3.0,
+        executor_address=executor_address,
     )
     bridge = HotpathBridge(cfg, gov, rpc, clock=clock)
     bridge.attach_socket(s_bridge)
@@ -608,3 +657,244 @@ def test_lease_renewal_refreshes_ttl(tmp_path: Path, monkeypatch: pytest.MonkeyP
     # Verify Governor created_at_utc was refreshed
     new_created_at = bridge.gov.state.pending_orders[lease_order_id]["created_at_utc"]
     assert new_created_at > orig_created_at
+
+
+def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Test exact match across 3 real receipt types between LiveRunner path and Bridge path."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+
+    executor_addr = "0x" + "aa" * 20
+    eth_usd = 2000.0
+
+    # 构造 3 类真实形态 receipt:
+    # 1. ArbSkipped (status=1, logs 包含 ArbSkipped event)
+    tx_skip = "0x" + "11" * 32
+    rcpt_skip = {
+        "transactionHash": tx_skip,
+        "status": 1,
+        "gasUsed": 30000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 10001,
+        "logs": [arb_skipped_log(guard_index=1, observed=1000, address=executor_addr)],
+    }
+
+    # 2. status=0 回滚 (status=0, logs=[])
+    tx_revert = "0x" + "22" * 32
+    rcpt_revert = {
+        "transactionHash": tx_revert,
+        "status": 0,
+        "gasUsed": 21000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 10002,
+        "logs": [],
+    }
+
+    # 3. ArbExecuted 成功且有利润 (status=1, logs 包含 ArbExecuted event, realizedProfit = 0.05 WETH = 100 USD)
+    tx_exec = "0x" + "33" * 32
+    rcpt_exec = {
+        "transactionHash": tx_exec,
+        "status": 1,
+        "gasUsed": 40000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 10003,
+        "logs": [arb_executed_log(realized=5 * 10**16, address=executor_addr, token_quote=WETH_ADDR)],
+    }
+
+    orders = [
+        ("ord_1_skip", tx_skip, 1, 100_000_000_000, "skipped_onchain", rcpt_skip),
+        ("ord_2_revert", tx_revert, 2, 100_000_000_000, "revert", rcpt_revert),
+        ("ord_3_exec", tx_exec, 3, 100_000_000_000, "success", rcpt_exec),
+    ]
+
+    # -------------------------------------------------------------
+    # (a) 现网 LiveRunner 结算与 Governor 记账路径
+    # -------------------------------------------------------------
+    path_runner = tmp_path / "live_runner"
+    (path_runner / "gov").mkdir(parents=True, exist_ok=True)
+    gov_runner = make_test_governor(path_runner / "gov")
+    ledger_runner = ReceiptLedger(
+        path_runner / "ledger",
+        gov_runner,
+        executor_address=executor_addr,
+        executor_version="v2",
+    )
+    journal_runner = path_runner / "runner_orders.jsonl"
+    journal_runner.parent.mkdir(parents=True, exist_ok=True)
+
+    for oid, txh, nonce, worst_wei, expected_res, raw_rcpt in orders:
+        worst_usd = float(Decimal(worst_wei) / Decimal(10**18) * Decimal(str(eth_usd)))
+        # 现网发单前在 ledger 登记
+        ledger_runner.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+        ledger_runner.bind_tx(oid, txh, nonce)
+        # 真实调用 live_runner.settle_order_receipt
+        sr = settle_order_receipt(ledger_runner, raw_rcpt, eth_usd=eth_usd)
+        # 现网记账函数写入 journal (live_runner.py:3549)
+        with open(journal_runner, "a", encoding="utf-8") as f:
+            rec = {
+                "order_id": oid,
+                "outcome": "settled",
+                "result": sr.result,
+                "gas_wei": sr.gas_wei,
+                "gross_usd": sr.gross_usd,
+                "pnl_usd": sr.pnl_usd,
+            }
+            f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+
+    # -------------------------------------------------------------
+    # (b) 桥接路径
+    # -------------------------------------------------------------
+    path_bridge = tmp_path / "bridge"
+    (path_bridge / "gov").mkdir(parents=True, exist_ok=True)
+    gov_bridge = make_test_governor(path_bridge / "gov")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(
+        path_bridge,
+        gov=gov_bridge,
+        executor_address=executor_addr,
+    )
+    bridge.startup_reconcile()
+
+    # 握手带有 executor 地址
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[],
+    )
+    bridge.poll_once()
+
+    grants = [m for m in peer.read_msgs() if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    lease_id = grants[0]["lease_id"]
+
+    for oid, txh, nonce, worst_wei, expected_res, raw_rcpt in orders:
+        rpc.set_raw_receipt(txh, raw_rcpt)
+        peer.send_order_sent(
+            order_id=oid,
+            lease_id=lease_id,
+            tx_hash=txh,
+            nonce=nonce,
+            worst_case_wei=worst_wei,
+        )
+        bridge.poll_once()
+
+        # Rust 上报 outcome
+        peer.send_order_outcome(
+            order_id=oid,
+            result=expected_res,
+            gas_spent_wei=raw_rcpt["gasUsed"] * raw_rcpt["effectiveGasPrice"],
+            tx_hash=txh,
+        )
+        bridge.poll_once()
+
+        acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+        assert len(acks) > 0
+        assert acks[-1]["order_id"] == oid
+
+    # 释放 lease 预留以做等价比较
+    bridge.revoke_lease("TEST_COMPLETE")
+
+    # -------------------------------------------------------------
+    # 断言逐字段相等
+    # -------------------------------------------------------------
+    # 1. runner_orders 的 settled 记录 (result, gas_wei, gross_usd, pnl_usd)
+    recs_runner = [r for r in load_jsonl(journal_runner) if r.get("outcome") == "settled"]
+    recs_bridge = [r for r in load_jsonl(bridge.journal_path) if r.get("outcome") == "settled"]
+    assert len(recs_runner) == len(recs_bridge) == 3
+
+    for r_run, r_bri in zip(recs_runner, recs_bridge):
+        assert r_bri["order_id"] == r_run["order_id"]
+        assert r_bri["result"] == r_run["result"]
+        assert r_bri["gas_wei"] == r_run["gas_wei"]
+        assert pytest.approx(r_bri["gross_usd"], abs=1e-6) == r_run["gross_usd"]
+        assert pytest.approx(r_bri["pnl_usd"], abs=1e-6) == r_run["pnl_usd"]
+
+    # 2. Governor 状态 (orders_total, daily_gas_wei_used, daily_loss_usd, consecutive_failures, pending_orders)
+    assert gov_bridge.state.orders_total == gov_runner.state.orders_total
+    assert gov_bridge.state.daily_gas_wei_used == gov_runner.state.daily_gas_wei_used
+    assert pytest.approx(gov_bridge.state.daily_loss_usd, abs=1e-6) == gov_runner.state.daily_loss_usd
+    assert gov_bridge.state.consecutive_failures == gov_runner.state.consecutive_failures
+    assert gov_bridge.state.pending_orders == gov_runner.state.pending_orders
+
+
+def test_order_outcome_without_tx_hash_backtracks_sent_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """When order_outcome omits tx_hash, bridge backtracks tx_hash from sent records."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx_hash = "0x" + "77" * 32
+    rpc.set_receipt(tx_hash, status=1, gas_used=25000, effective_gas_price=10**9)
+
+    # 1. order_sent 附带 tx_hash
+    peer.send_order_sent(
+        order_id="o_backtrack",
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        nonce=15,
+        worst_case_wei=60000,
+    )
+    bridge.poll_once()
+
+    # 2. order_outcome 故意不传 tx_hash (None)
+    peer.send_order_outcome(
+        order_id="o_backtrack",
+        result="success",
+        gas_spent_wei=25000 * 10**9,
+        tx_hash=None,
+    )
+    bridge.poll_once()
+
+    # 3. 桥接成功根据 order_id 回溯 sent 记录获取 tx_hash 并结算
+    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == "o_backtrack"
+    assert acks[0]["governor_ok"] is True
+    assert bridge.gov.state.daily_gas_wei_used == 25000 * 10**9
+    assert "o_backtrack" not in bridge.gov.state.pending_orders
+
+
+def test_missing_tx_hash_fails_closed_expired_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """When tx_hash is missing in both sent and outcome, bridge fails closed and charges expired_unknown."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    # 1. order_sent 也没有 tx_hash (传空)
+    peer.send_order_sent(
+        order_id="o_notx",
+        lease_id=lease_id,
+        tx_hash="",
+        nonce=16,
+        worst_case_wei=80000,
+    )
+    bridge.poll_once()
+
+    # 2. order_outcome 同样没有 tx_hash
+    peer.send_order_outcome(
+        order_id="o_notx",
+        result="success",
+        gas_spent_wei=20000,
+        tx_hash=None,
+    )
+    bridge.poll_once()
+
+    # 3. 缺字段 fail-closed: 立即 revoke lease 并按 expired_unknown 全额记账
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "MISSING_RECEIPT_OR_TX_HASH" in revokes[0]["reason"]
+    assert bridge.gov.state.daily_gas_wei_used == 80000
+    assert bridge.gov.state.expired_unknown_count == 1
+    assert "o_notx" not in bridge.gov.state.pending_orders

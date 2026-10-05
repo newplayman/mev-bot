@@ -118,3 +118,21 @@ python -m tools.live.hotpath_bridge \
 4. **异常测试**：
    - 在 state 目录下 `touch LIVE_STOP`，确认桥接在 1 秒内发出 `revoke_lease`。
    - 人为构造单飞冲突（未等 ack 连发），确认桥接发出 `ORDER_SENT_BEFORE_PREVIOUS_ACK` 撤销指令。
+
+---
+
+## 四、对接口 CTL_INTERFACE_v0.3 的建议
+
+在 r20/hotpath-bridge fix1 落地及现网生产代码复用审查中，发现若干跨进程契约可进一步强化的接口点，建议在 CTL_INTERFACE_v0.3 规范中做如下演进：
+
+1. **`order_outcome` 必须附带 `tx_hash`**：
+   - **现状**：v0.2 规范中 `order_outcome` 消息仅定义了 `order_id`、`result`、`gas_spent_wei` 等，未强制要求携带 `tx_hash`。Python 端需要根据 `order_id` 回溯内存中的 `order_sent` 记录获取 `tx_hash`。若遭遇非正常重放或重启，无法独立查验链上回执。
+   - **建议**：v0.3 中 `order_outcome` 必须显式携带 `tx_hash` 字段（0x-hex 格式），使 outcome 成为自闭环的结算凭据。
+
+2. **Rust 侧引入空闲心跳机制（双向活跃检测）**：
+   - **现状**：当前心跳由 Python 端每 1 s 单向发送给 Rust，Rust 仅在收到后处理；Rust 在没有订单生成的空闲期间不主动发送消息，Python 仅能通过 TCP/UDS 连接断开检测判断对端生死。
+   - **建议**：在没有交易发生的空闲时段，Rust hotpath 侧周期性（例如每 1 s）发送空闲心跳或 `idle_ping`/`lease_ack`，Python 侧据此维护高精度双向心跳超时断开（> 3 s 超时 fail-closed 撤销租约）。
+
+3. **`token_deltas` 数据结构规范化**：
+   - **现状**：v0.2 规范中 `token_deltas` 结构定义模糊，未明确定义资产地址规范（大小写/0x前缀）、精度、以及有符号余额变动的数值类型（字符串 hex vs 整数 vs 浮点数）。
+   - **建议**：在 v0.3 中正式标准化 `token_deltas` 为结构体数组：`[{"token": "0x...", "delta_raw": int, "decimals": int}]`，正数表示盈利入账，负数表示支出或滑点损失，以便桥接做严密的二阶损益与滑点交叉核验。

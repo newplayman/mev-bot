@@ -115,6 +115,20 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "        if False and not self.rust_hello.get(\"state_flock_held\"):\n            return False, \"STATE_FLOCK_NOT_HELD\"",
         "key validation: lease granted even when rust_hello reports state_flock_held=false",
     ),
+    (
+        "M13",
+        BRIDGE_FILE,
+        "            pnl_usd = sr.pnl_usd",
+        "            pnl_usd = float(gross_usd)  # mutant: bypass settle_order_receipt pnl",
+        "settlement: bypass settle_order_receipt pnl with self-computed pnl",
+    ),
+    (
+        "M14",
+        BRIDGE_FILE,
+        "            real_result = sr.result",
+        "            real_result = 'success' if sr.result == 'skipped_onchain' else sr.result",
+        "classification: skipped_onchain outcome misclassified as success",
+    ),
 ]
 
 
