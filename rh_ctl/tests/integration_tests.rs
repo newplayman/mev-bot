@@ -1,0 +1,900 @@
+use rh_ctl::clock::MockClock;
+use rh_ctl::error::RefusalReason;
+use rh_ctl::events::EventsLogger;
+use rh_ctl::flock::StateFlock;
+use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+use rh_ctl::journal::PresendJournal;
+use rh_ctl::kill_file::KillFileChecker;
+use rh_ctl::server::{ControlPlaneServer, ServerConfig};
+use rh_ctl::tracker::OutcomeTracker;
+use rh_ctl::types::*;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// Helper to create a secure test environment with 0700 directory permissions.
+struct TestEnv {
+    _temp_dir: tempfile::TempDir,
+    sock_path: PathBuf,
+    state_file: PathBuf,
+    kill_file: PathBuf,
+    journal_path: PathBuf,
+    events_path: PathBuf,
+}
+
+impl TestEnv {
+    fn new() -> Self {
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        // Ensure parent directory has 0700 permissions per spec
+        std::fs::set_permissions(temp_dir.path(), std::fs::Permissions::from_mode(0o700))
+            .expect("set 0700");
+
+        let sock_path = temp_dir.path().join("ctl.sock");
+        let state_file = temp_dir.path().join("submitter_state.json");
+        let kill_file = temp_dir.path().join("LIVE_STOP");
+        let journal_path = temp_dir.path().join("presend_intent.bin");
+        let events_path = temp_dir.path().join("events.jsonl");
+
+        Self {
+            _temp_dir: temp_dir,
+            sock_path,
+            state_file,
+            kill_file,
+            journal_path,
+            events_path,
+        }
+    }
+}
+
+/// Helper to create a Gate and Server with injected mock clock.
+fn setup_system(
+    env: &TestEnv,
+    clock: Arc<MockClock>,
+    initial_nonce: u64,
+) -> (Arc<Gate>, ControlPlaneServer) {
+    let state_flock = StateFlock::acquire(&env.state_file);
+    assert!(state_flock.is_held(), "state flock must be held");
+
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).expect("open journal"));
+    let events = Arc::new(EventsLogger::open(&env.events_path).expect("open events"));
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate_config = GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 2,
+        initial_nonce,
+    };
+
+    let gate = Arc::new(Gate::new(
+        clock.clone(),
+        gate_config,
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    ));
+
+    let server_config = ServerConfig {
+        socket_path: env.sock_path.clone(),
+        instance_id: "rh-hotpath-test-1".to_string(),
+        version: "0.2.0".to_string(),
+        mode: "live".to_string(),
+        address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
+        executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        armed: true,
+    };
+
+    let server =
+        ControlPlaneServer::start(server_config, gate.clone(), clock).expect("start UDS server");
+
+    // Wait a brief moment for server to bind
+    std::thread::sleep(Duration::from_millis(20));
+
+    (gate, server)
+}
+
+fn read_line_timeout(reader: &mut BufReader<UnixStream>, timeout_ms: u64) -> String {
+    let mut line = String::new();
+    let start = Instant::now();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => panic!("unexpected EOF"),
+            Ok(_) => return line,
+            Err(ref e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                if start.elapsed().as_millis() > timeout_ms as u128 {
+                    panic!("read_line timed out after {} ms", timeout_ms);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) => panic!("read_line error: {}", e),
+        }
+    }
+}
+
+// ============================================================================
+// 1. Full Protocol Flow Test:
+//    hello -> grant -> orders -> outcome -> ack -> next order
+// ============================================================================
+#[test]
+fn test_full_protocol_flow() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_700_000_000_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    // Fake Python client connects
+    let stream = UnixStream::connect(&env.sock_path).expect("connect to UDS");
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // 1. Client receives `hello` message
+    let hello_line = read_line_timeout(&mut reader, 1000);
+    let hello_val: serde_json::Value = serde_json::from_str(&hello_line).expect("parse hello");
+    assert_eq!(hello_val["type"], "hello");
+    assert_eq!(hello_val["mode"], "live");
+    assert_eq!(hello_val["state_flock_held"], true);
+    assert_eq!(hello_val["armed"], true);
+    assert_eq!(hello_val["local_nonce"], 100);
+
+    // 2. Client sends `grant_lease`
+    let grant = serde_json::json!({
+        "type": "grant_lease",
+        "seq": 1,
+        "ts_ms": 1_700_000_000_010u64,
+        "lease_id": "lease-flow-1",
+        "max_orders": 3,
+        "max_spend_wei": 6_000_000_000_000_000u64,
+        "max_gas_wei_per_order": 2_000_000_000_000_000u64,
+        "ttl_s": 60,
+        "nonce_expected": 100
+    });
+    writeln!(writer, "{}", grant).unwrap();
+    writer.flush().unwrap();
+
+    // 3. Client receives `lease_ack`
+    let ack_line = read_line_timeout(&mut reader, 1000);
+    let ack_val: serde_json::Value = serde_json::from_str(&ack_line).expect("parse lease_ack");
+    assert_eq!(ack_val["type"], "lease_ack");
+    assert_eq!(ack_val["lease_id"], "lease-flow-1");
+    assert_eq!(ack_val["orders_left"], 3);
+
+    // 4. Client sends heartbeat
+    let hb = serde_json::json!({
+        "type": "heartbeat",
+        "seq": 2,
+        "ts_ms": 1_700_000_000_020u64,
+        "governor_ok": true,
+        "daily_remaining_wei": 5_000_000_000_000_000u64,
+        "lease_id": "lease-flow-1",
+        "lease_ttl_refreshed": false
+    });
+    writeln!(writer, "{}", hb).unwrap();
+    writer.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(30));
+
+    // 5. Hot thread checks & reserves Order 1
+    let order1 = CheckOrder {
+        order_id: "ord-001".to_string(),
+        quote_block: 500,
+        head_block: 500,
+        nonce: 100,
+        worst_case_wei: 2_000_000_000_000_000,
+    };
+    let permit1 = gate.check_and_reserve(&order1).expect("reserve order1");
+    let sent1 = gate
+        .commit_sent(permit1, "0xhash1".to_string(), 1500)
+        .expect("commit order1");
+    assert_eq!(sent1.order_id, "ord-001");
+    assert_eq!(sent1.nonce, 100);
+
+    // 6. Client receives `order_sent`
+    let sent_line = read_line_timeout(&mut reader, 1000);
+    let sent_val: serde_json::Value = serde_json::from_str(&sent_line).expect("parse order_sent");
+    assert_eq!(sent_val["type"], "order_sent");
+    assert_eq!(sent_val["order_id"], "ord-001");
+    assert_eq!(sent_val["tx_hash"], "0xhash1");
+
+    // 7. Node / tracker reports outcome
+    gate.report_outcome(
+        "ord-001",
+        OutcomeResult::Success,
+        1_200_000_000_000_000,
+        Some(501),
+        Some(1),
+        serde_json::json!({"pnl": 50}),
+    )
+    .expect("report outcome");
+
+    // 8. Client receives `order_outcome`
+    let outcome_line = read_line_timeout(&mut reader, 1000);
+    let outcome_val: serde_json::Value =
+        serde_json::from_str(&outcome_line).expect("parse order_outcome");
+    assert_eq!(outcome_val["type"], "order_outcome");
+    assert_eq!(outcome_val["order_id"], "ord-001");
+    assert_eq!(outcome_val["result"], "success");
+
+    // 9. Hot thread tries Order 2 BEFORE outcome_ack: MUST be refused!
+    let order2 = CheckOrder {
+        order_id: "ord-002".to_string(),
+        quote_block: 501,
+        head_block: 501,
+        nonce: 101,
+        worst_case_wei: 2_000_000_000_000_000,
+    };
+    let refusal = gate.check_and_reserve(&order2).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::PreviousOutcomeAckPending);
+
+    // 10. Client sends `outcome_ack`
+    let ack_msg = serde_json::json!({
+        "type": "outcome_ack",
+        "seq": 3,
+        "ts_ms": 1_700_000_000_050u64,
+        "order_id": "ord-001",
+        "governor_ok": true,
+        "lease_remaining_orders": 2,
+        "lease_remaining_wei": 4_800_000_000_000_000u64
+    });
+    writeln!(writer, "{}", ack_msg).unwrap();
+    writer.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(30));
+
+    // 11. Now Order 2 succeeds!
+    let permit2 = gate.check_and_reserve(&order2).expect("reserve order2");
+    let sent2 = gate
+        .commit_sent(permit2, "0xhash2".to_string(), 1200)
+        .expect("commit order2");
+    assert_eq!(sent2.order_id, "ord-002");
+    assert_eq!(sent2.nonce, 101);
+
+    server.shutdown();
+}
+
+// ============================================================================
+// 2. Individual Fail-Closed Tests
+// ============================================================================
+
+#[test]
+fn test_fail_closed_lease_expiry() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let grant = GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-exp".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 60,
+        nonce_expected: 100,
+    };
+    gate.grant_lease(&grant).unwrap();
+
+    let hb = Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-exp".to_string(),
+        lease_ttl_refreshed: false,
+    };
+    gate.process_heartbeat(&hb);
+
+    let order = CheckOrder {
+        order_id: "ord-exp".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    // Valid before expiry
+    let permit = gate.check_and_reserve(&order).expect("valid before expiry");
+    drop(permit);
+
+    // Advance clock past 60s
+    clock.advance_ms(60_001);
+    // Provide fresh heartbeat so heartbeat doesn't trigger first
+    gate.process_heartbeat(&hb);
+
+    let refusal = gate.check_and_reserve(&order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::LeaseExpired);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_fail_closed_heartbeat_timeout_at_3001ms() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let grant = GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-hb".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    };
+    gate.grant_lease(&grant).unwrap();
+
+    let hb = Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-hb".to_string(),
+        lease_ttl_refreshed: false,
+    };
+    gate.process_heartbeat(&hb);
+
+    let order = CheckOrder {
+        order_id: "ord-hb".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    // At 2,999 ms: heartbeat still valid
+    clock.advance_ms(2_999);
+    let permit = gate.check_and_reserve(&order).expect("valid at 2999ms");
+    drop(permit);
+
+    // Advance 2 ms more -> total 3,001 ms elapsed since heartbeat: MUST FAIL
+    clock.advance_ms(2);
+    let refusal = gate.check_and_reserve(&order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::HeartbeatTimeout);
+
+    // New heartbeat restores operation
+    gate.process_heartbeat(&hb);
+    let permit = gate.check_and_reserve(&order).expect("valid after heartbeat restored");
+    drop(permit);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_fail_closed_kill_file_appears() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let grant = GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-kf".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    };
+    gate.grant_lease(&grant).unwrap();
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-kf".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    let order = CheckOrder {
+        order_id: "ord-kf".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    // Order passes before kill file
+    let permit = gate.check_and_reserve(&order).unwrap();
+    drop(permit);
+
+    // Create LIVE_STOP file
+    std::fs::write(&env.kill_file, b"STOP").unwrap();
+
+    // Next check synchronously detects LIVE_STOP and refuses
+    let refusal = gate.check_and_reserve(&order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::KillFilePresent);
+
+    // Remove kill file -> passes again
+    std::fs::remove_file(&env.kill_file).unwrap();
+    let permit = gate.check_and_reserve(&order).unwrap();
+    drop(permit);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_fail_closed_flock_held_by_another_process() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+
+    // Acquire lock first simulating another process holding it
+    let existing_flock = StateFlock::acquire(&env.state_file);
+    assert!(existing_flock.is_held());
+
+    // Try to start gate with another StateFlock on the same file
+    let second_flock = StateFlock::acquire(&env.state_file);
+    assert!(!second_flock.is_held(), "second flock must fail acquisition");
+
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate = Gate::new(
+        clock,
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 2,
+            initial_nonce: 100,
+        },
+        second_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    );
+
+    assert!(!gate.is_state_flock_held());
+
+    let order = CheckOrder {
+        order_id: "ord-flock".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+
+    let refusal = gate.check_and_reserve(&order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::StateFlockNotHeld);
+}
+
+#[test]
+fn test_fail_closed_nonce_mismatch() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-nonce".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    })
+    .unwrap();
+
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-nonce".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    // Order with mismatched nonce (101 instead of expected 100)
+    let order = CheckOrder {
+        order_id: "ord-nonce-bad".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 101,
+        worst_case_wei: 1_000,
+    };
+
+    let refusal = gate.check_and_reserve(&order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::NonceMismatch);
+
+    // Gate must now be latched into halted state
+    assert!(gate.is_halted());
+
+    // Even with nonce 100, future orders must fail HALTED
+    let order_fixed = CheckOrder {
+        order_id: "ord-nonce-fixed".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let refusal2 = gate.check_and_reserve(&order_fixed).unwrap_err();
+    assert_eq!(refusal2.reason, RefusalReason::Halted);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_fail_closed_stale_quote() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-stale".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    })
+    .unwrap();
+
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-stale".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    // max_quote_lag_blocks = 2.
+    // head = 100 -> min_valid = 100 - 2 = 98.
+    // quote_block = 97 -> stale!
+    let stale_order = CheckOrder {
+        order_id: "ord-stale".to_string(),
+        quote_block: 97,
+        head_block: 100,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+
+    let refusal = gate.check_and_reserve(&stale_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::StaleQuoteBlock);
+
+    // Fresh quote_block = 98 -> succeeds!
+    let fresh_order = CheckOrder {
+        order_id: "ord-fresh".to_string(),
+        quote_block: 98,
+        head_block: 100,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let permit = gate.check_and_reserve(&fresh_order).unwrap();
+    drop(permit);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_fail_closed_spend_insufficient() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-spend".to_string(),
+        max_orders: 3,
+        max_spend_wei: 1_000_000_000,
+        max_gas_wei_per_order: 1_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    })
+    .unwrap();
+
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000,
+        lease_id: "lease-spend".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    // Order demands 2_000_000_000 wei > lease remaining 1_000_000_000
+    let big_order = CheckOrder {
+        order_id: "ord-big".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 2_000_000_000,
+    };
+
+    let refusal = gate.check_and_reserve(&big_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::SpendInsufficient);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_single_client_second_rejected() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (_gate, server) = setup_system(&env, clock, 100);
+
+    // Client 1 connects
+    let stream1 = UnixStream::connect(&env.sock_path).expect("client 1 connect");
+    let mut reader1 = BufReader::new(stream1.try_clone().unwrap());
+
+    // Client 1 receives hello
+    let hello = read_line_timeout(&mut reader1, 1000);
+    assert!(hello.contains("\"type\":\"hello\""));
+
+    // Client 2 connects while client 1 is active
+    let stream2 = UnixStream::connect(&env.sock_path).expect("client 2 connect");
+    let mut reader2 = BufReader::new(stream2);
+    let mut line2 = String::new();
+    let res = reader2.read_line(&mut line2);
+
+    // Second client connection must be closed / dropped immediately (EOF = 0 bytes)
+    assert!(res.is_ok());
+    assert_eq!(res.unwrap(), 0, "client 2 must receive EOF immediately");
+
+    server.shutdown();
+}
+
+#[test]
+fn test_strict_parsing_malformed_and_unknown() {
+    // 1. Unknown type -> returns Ok(None) (ignored)
+    let unknown_type = r#"{"type":"unknown_future_message","seq":1,"ts_ms":1000}"#;
+    assert_eq!(parse_inbound_line(unknown_type), Ok(None));
+
+    // 2. Unknown field in grant_lease -> returns Ok(None) (ignored)
+    let unknown_field = r#"{"type":"grant_lease","seq":1,"ts_ms":1000,"lease_id":"L1","max_orders":3,"max_spend_wei":1000,"max_gas_wei_per_order":100,"ttl_s":60,"nonce_expected":10,"extra_unrecognized_field":123}"#;
+    assert_eq!(parse_inbound_line(unknown_field), Ok(None));
+
+    // 3. Malformed number -> rejected Err
+    let malformed_num = r#"{"type":"grant_lease","seq":"invalid_number","ts_ms":1000,"lease_id":"L1","max_orders":3,"max_spend_wei":1000,"max_gas_wei_per_order":100,"ttl_s":60,"nonce_expected":10}"#;
+    assert!(parse_inbound_line(malformed_num).is_err());
+
+    // 4. max_orders > 3 -> rejected Err
+    let max_orders_exceeded = r#"{"type":"grant_lease","seq":1,"ts_ms":1000,"lease_id":"L1","max_orders":4,"max_spend_wei":1000,"max_gas_wei_per_order":100,"ttl_s":60,"nonce_expected":10}"#;
+    assert!(parse_inbound_line(max_orders_exceeded).is_err());
+}
+
+#[test]
+fn test_journal_crash_recovery_torn_tail() {
+    let env = TestEnv::new();
+
+    // 1. First run: write order1 intent + outcome, and order2 intent
+    {
+        let journal = PresendJournal::open(&env.journal_path).expect("open journal");
+
+        let order1 = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq: 1,
+            ts_ms: 1000,
+            order_id: "ord-rec-1".to_string(),
+            lease_id: "L1".to_string(),
+            nonce: 10,
+            tx_hash: "0x111".to_string(),
+            worst_case_wei: 1_000,
+            quote_block: 10,
+            head_block_at_send: 10,
+            journal_seq: 1,
+            t_int_ns: 500,
+        };
+        journal.append_intent(&order1).unwrap();
+        journal.append_outcome("ord-rec-1", "success", 800).unwrap();
+
+        let order2 = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq: 2,
+            ts_ms: 1001,
+            order_id: "ord-rec-2".to_string(),
+            lease_id: "L1".to_string(),
+            nonce: 11,
+            tx_hash: "0x222".to_string(),
+            worst_case_wei: 2_000,
+            quote_block: 11,
+            head_block_at_send: 11,
+            journal_seq: 2,
+            t_int_ns: 600,
+        };
+        journal.append_intent(&order2).unwrap();
+    }
+
+    // 2. Simulate mid-write crash on order 3: append partial torn bytes to tail
+    {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&env.journal_path)
+            .unwrap();
+        // Write torn tail: magic + 10 partial bytes (less than 24 byte header)
+        file.write_all(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc").unwrap();
+        file.sync_data().unwrap();
+    }
+
+    // 3. Crash recovery on startup: open journal and recover open orders
+    {
+        let journal = PresendJournal::open(&env.journal_path).expect("open journal after crash");
+        let open_orders = journal.recover_open_orders().expect("recover open orders");
+
+        // Order 1 is completed. Order 2 is uncompleted intent. Order 3 was torn tail and truncated.
+        assert_eq!(open_orders.len(), 1, "must recover exactly order 2");
+        assert_eq!(open_orders[0].order_id, "ord-rec-2");
+        assert_eq!(open_orders[0].nonce, 11);
+
+        // Can continue writing valid records after recovery
+        let order4 = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq: 3,
+            ts_ms: 1002,
+            order_id: "ord-rec-4".to_string(),
+            lease_id: "L1".to_string(),
+            nonce: 12,
+            tx_hash: "0x444".to_string(),
+            worst_case_wei: 1_500,
+            quote_block: 12,
+            head_block_at_send: 12,
+            journal_seq: 4,
+            t_int_ns: 400,
+        };
+        journal.append_intent(&order4).unwrap();
+    }
+}
+
+#[test]
+fn test_tracker_30s_timeout_expired_unknown() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-to".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    })
+    .unwrap();
+
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-to".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    let order = CheckOrder {
+        order_id: "ord-timeout".to_string(),
+        quote_block: 10,
+        head_block: 10,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    let permit = gate.check_and_reserve(&order).unwrap();
+    gate.commit_sent(permit, "0xtx".to_string(), 1000).unwrap();
+
+    // At 29.999 s, no timeout yet
+    clock.advance_ms(29_999);
+    let outcome = gate.poll_timeouts().unwrap();
+    assert!(outcome.is_none());
+
+    // At 30.001 s, timeout triggered -> expired_unknown
+    clock.advance_ms(2);
+    let outcome = gate.poll_timeouts().unwrap();
+    assert!(outcome.is_some());
+    let o = outcome.unwrap();
+    assert_eq!(o.order_id, "ord-timeout");
+    assert_eq!(o.result, OutcomeResult::ExpiredUnknown);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_gate_latency_micro_benchmark() {
+    let env = TestEnv::new();
+    let clock = Arc::new(rh_ctl::clock::SystemClock::new());
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate = Gate::new(
+        clock,
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 2,
+            initial_nonce: 100,
+        },
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    );
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-bench".to_string(),
+        max_orders: 3,
+        max_spend_wei: 100_000_000_000_000_000,
+        max_gas_wei_per_order: 10_000_000_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    })
+    .unwrap();
+
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 100_000_000_000_000_000,
+        lease_id: "lease-bench".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    let order = CheckOrder {
+        order_id: "bench-order".to_string(),
+        quote_block: 5000,
+        head_block: 5000,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    // Warm-up
+    for _ in 0..1_000 {
+        if let Ok(permit) = gate.check_and_reserve(&order) {
+            drop(permit);
+        }
+    }
+
+    // Benchmark 10,000 runs
+    const N: usize = 10_000;
+    let mut latencies_ns = Vec::with_capacity(N);
+    for _ in 0..N {
+        let t0 = Instant::now();
+        let res = gate.check_and_reserve(&order);
+        let dur = t0.elapsed().as_nanos() as u64;
+        latencies_ns.push(dur);
+        if let Ok(permit) = res {
+            drop(permit);
+        }
+    }
+
+    latencies_ns.sort_unstable();
+    let n = latencies_ns.len();
+    let p50 = latencies_ns[n * 50 / 100];
+    let p90 = latencies_ns[n * 90 / 100];
+    let p99 = latencies_ns[n * 99 / 100];
+
+    println!(
+        "\n--- Integration Test Gate Latency (n = {}): p50 = {} ns, p90 = {} ns, p99 = {} ns ---",
+        n, p50, p90, p99
+    );
+
+    // Dynamic anti-fabrication assertion
+    assert!(n >= 30, "sample size must not be degenerate");
+    assert!(p50 <= 2_000, "gate p50 ({} ns) must be <= 2000 ns", p50);
+}

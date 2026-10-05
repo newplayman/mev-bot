@@ -1,0 +1,644 @@
+use crate::clock::DynClock;
+use crate::error::{CtlError, Refusal, RefusalReason};
+use crate::events::EventsLogger;
+use crate::flock::StateFlock;
+use crate::journal::PresendJournal;
+use crate::kill_file::KillFileChecker;
+use crate::seqlock::SeqLock;
+use crate::tracker::{InFlightOrder, OutcomeTracker};
+use crate::types::{
+    GrantLease, Halted, Heartbeat, LeaseAck, OrderOutcome, OrderSent, OutboundMessage, OutboundRefused,
+    OutcomeAck, OutcomeResult,
+};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+/// Snapshot of the lease state stored in a lock-free SeqLock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeaseSnapshot {
+    pub active: bool,
+    pub lease_id_bytes: [u8; 64],
+    pub lease_id_len: usize,
+    pub orders_left: u32,
+    pub spend_left_wei: u128,
+    pub max_gas_wei_per_order: u128,
+    pub ttl_s: u64,
+    pub expiry_monotonic_ns: u64,
+    pub nonce_expected: u64,
+}
+
+impl Default for LeaseSnapshot {
+    fn default() -> Self {
+        Self {
+            active: false,
+            lease_id_bytes: [0u8; 64],
+            lease_id_len: 0,
+            orders_left: 0,
+            spend_left_wei: 0,
+            max_gas_wei_per_order: 0,
+            ttl_s: 0,
+            expiry_monotonic_ns: 0,
+            nonce_expected: 0,
+        }
+    }
+}
+
+impl LeaseSnapshot {
+    pub fn lease_id_str(&self) -> &str {
+        std::str::from_utf8(&self.lease_id_bytes[..self.lease_id_len]).unwrap_or("")
+    }
+}
+
+/// Parameters for checking an order on the hot path.
+#[derive(Debug, Clone)]
+pub struct CheckOrder {
+    pub order_id: String,
+    pub quote_block: u64,
+    pub head_block: u64,
+    pub nonce: u64,
+    pub worst_case_wei: u128,
+}
+
+/// Permit returned on a successful `check_and_reserve`.
+/// Zero heap allocations on creation.
+/// Must be consumed by `commit_sent` or `abort`.
+pub struct Permit<'a> {
+    pub order: &'a CheckOrder,
+    pub lease_id_bytes: [u8; 64],
+    pub lease_id_len: usize,
+    pub committed: bool,
+    in_flight_ref: &'a AtomicBool,
+}
+
+impl<'a> Permit<'a> {
+    pub fn lease_id(&self) -> &str {
+        std::str::from_utf8(&self.lease_id_bytes[..self.lease_id_len]).unwrap_or("")
+    }
+}
+
+impl<'a> std::fmt::Debug for Permit<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Permit")
+            .field("order", &self.order)
+            .field("lease_id", &self.lease_id())
+            .field("committed", &self.committed)
+            .finish()
+    }
+}
+
+impl<'a> Drop for Permit<'a> {
+    fn drop(&mut self) {
+        if !self.committed {
+            self.in_flight_ref.store(false, Ordering::Release);
+        }
+    }
+}
+
+/// Gate configuration parameters.
+#[derive(Debug, Clone)]
+pub struct GateConfig {
+    pub mode: String,
+    pub armed: bool,
+    pub cli_confirmed: bool,
+    pub max_quote_lag_blocks: u64,
+    pub initial_nonce: u64,
+}
+
+/// Fail-closed Gate enforcing all items of §4 of RUST_HOTPATH_SPEC_CN.md & CTL_INTERFACE_DRAFT_CN.md.
+pub struct Gate {
+    clock: DynClock,
+    config: GateConfig,
+    state_flock: StateFlock,
+    kill_checker: KillFileChecker,
+    lease: SeqLock<LeaseSnapshot>,
+
+    halted: AtomicBool,
+    halt_reason: Mutex<Option<String>>,
+
+    governor_ok: AtomicBool,
+    has_heartbeat: AtomicBool,
+    last_heartbeat_monotonic_ns: AtomicU64,
+
+    in_flight: AtomicBool,
+    outcome_ack_pending: AtomicBool,
+    last_sent_order_id: Mutex<Option<String>>,
+    local_nonce: AtomicU64,
+
+    seq_counter: AtomicU64,
+    journal: Arc<PresendJournal>,
+    events: Arc<EventsLogger>,
+    tracker: Arc<OutcomeTracker>,
+    outbound_tx: Mutex<Option<Sender<OutboundMessage>>>,
+
+    // Observability counters per RefusalReason
+    refusal_counters: [AtomicU64; 14],
+}
+
+impl Gate {
+    pub fn new(
+        clock: DynClock,
+        config: GateConfig,
+        state_flock: StateFlock,
+        kill_checker: KillFileChecker,
+        journal: Arc<PresendJournal>,
+        events: Arc<EventsLogger>,
+        tracker: Arc<OutcomeTracker>,
+    ) -> Self {
+        let initial_nonce = config.initial_nonce;
+        Self {
+            clock,
+            config,
+            state_flock,
+            kill_checker,
+            lease: SeqLock::new(LeaseSnapshot::default()),
+            halted: AtomicBool::new(false),
+            halt_reason: Mutex::new(None),
+            governor_ok: AtomicBool::new(false),
+            has_heartbeat: AtomicBool::new(false),
+            last_heartbeat_monotonic_ns: AtomicU64::new(0),
+            in_flight: AtomicBool::new(false),
+            outcome_ack_pending: AtomicBool::new(false),
+            last_sent_order_id: Mutex::new(None),
+            local_nonce: AtomicU64::new(initial_nonce),
+            seq_counter: AtomicU64::new(1),
+            journal,
+            events,
+            tracker,
+            outbound_tx: Mutex::new(None),
+            refusal_counters: Default::default(),
+        }
+    }
+
+    pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
+        let mut slot = self.outbound_tx.lock().unwrap();
+        *slot = Some(tx);
+    }
+
+    pub fn next_seq(&self) -> u64 {
+        self.seq_counter.fetch_add(1, Ordering::SeqCst)
+    }
+
+    pub fn local_nonce(&self) -> u64 {
+        self.local_nonce.load(Ordering::Acquire)
+    }
+
+    pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
+        self.journal.recover_open_orders()
+    }
+
+    pub fn is_state_flock_held(&self) -> bool {
+        self.state_flock.is_held()
+    }
+
+    pub fn is_halted(&self) -> bool {
+        self.halted.load(Ordering::Acquire)
+    }
+
+    pub fn halt(&self, reason: &str) {
+        let was_halted = self.halted.swap(true, Ordering::SeqCst);
+        if !was_halted {
+            {
+                let mut slot = self.halt_reason.lock().unwrap();
+                *slot = Some(reason.to_string());
+            }
+
+            let seq = self.next_seq();
+            let ts_ms = self.clock.wall_now_ms();
+            let msg = Halted {
+                msg_type: "halted".to_string(),
+                seq,
+                ts_ms,
+                reason: reason.to_string(),
+            };
+
+            self.events.log(ts_ms, "halted", &msg);
+            self.send_outbound(OutboundMessage::Halted(msg));
+        }
+    }
+
+    /// Hot-path lock-free check & reserve (< 2 µs typical).
+    /// Enforces §4 items 1-8.
+    pub fn check_and_reserve<'a>(&'a self, order: &'a CheckOrder) -> Result<Permit<'a>, Refusal> {
+        let now_ns = self.clock.monotonic_now_ns();
+
+        // 1. Check Halted Latch (§4 item 8)
+        if self.halted.load(Ordering::Acquire) {
+            return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+
+        // 2. Check Rust-side keys (§4 item 5)
+        if self.config.mode == "live" && (!self.config.armed || !self.config.cli_confirmed) {
+            return Err(self.record_refusal(order, RefusalReason::KeysNotMet));
+        }
+
+        // 3. Check submitter state flock held (§4 item 5)
+        if !self.state_flock.is_held() {
+            return Err(self.record_refusal(order, RefusalReason::StateFlockNotHeld));
+        }
+
+        // 4. Check LIVE_STOP kill file presence via synchronous stat() (§4 item 4)
+        let (kill_present, _stat_cost_ns) = self.kill_checker.check_present();
+        if kill_present {
+            return Err(self.record_refusal(order, RefusalReason::KillFilePresent));
+        }
+
+        // 5. Check in-flight slot (in-flight <= 1) (§4 item 6)
+        if self
+            .in_flight
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Err(self.record_refusal(order, RefusalReason::InFlightFull));
+        }
+
+        // 6. Check stale quote block (§4 item 6)
+        let min_quote_block = order.head_block.saturating_sub(self.config.max_quote_lag_blocks);
+        if order.quote_block < min_quote_block {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::StaleQuoteBlock));
+        }
+
+        // 7. Check outcome ack for previous order (§4 item 3)
+        if self.outcome_ack_pending.load(Ordering::Acquire) {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::PreviousOutcomeAckPending));
+        }
+
+        // 8. Check heartbeat age <= 3.0 s and governor_ok (§4 item 2)
+        if !self.governor_ok.load(Ordering::Acquire) {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::GovernorNotOk));
+        }
+        if !self.has_heartbeat.load(Ordering::Acquire) {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::HeartbeatTimeout));
+        }
+        let last_hb = self.last_heartbeat_monotonic_ns.load(Ordering::Acquire);
+        if now_ns.saturating_sub(last_hb) > 3_000_000_000 {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::HeartbeatTimeout));
+        }
+
+        // 9. Check lease via SeqLock (§4 item 1)
+        let lease = self.lease.read();
+        if !lease.active {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::NoValidLease));
+        }
+        if now_ns >= lease.expiry_monotonic_ns {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::LeaseExpired));
+        }
+        if lease.orders_left == 0 {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::OrdersLeftZero));
+        }
+        if lease.spend_left_wei < order.worst_case_wei {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::SpendInsufficient));
+        }
+
+        // 10. Check Nonce match (§4 item 8)
+        let expected_nonce = lease.nonce_expected;
+        if order.nonce != expected_nonce {
+            self.in_flight.store(false, Ordering::Release);
+            self.halt(&format!(
+                "NONCE_MISMATCH: expected {}, order has {}",
+                expected_nonce, order.nonce
+            ));
+            return Err(self.record_refusal(order, RefusalReason::NonceMismatch));
+        }
+
+        Ok(Permit {
+            order,
+            lease_id_bytes: lease.lease_id_bytes,
+            lease_id_len: lease.lease_id_len,
+            committed: false,
+            in_flight_ref: &self.in_flight,
+        })
+    }
+
+    /// Consumes the permit, appends to presend journal with fdatasync,
+    /// debits the lease, advances nonce, and pushes order_sent.
+    pub fn commit_sent(
+        &self,
+        mut permit: Permit<'_>,
+        tx_hash: String,
+        t_int_ns: u64,
+    ) -> Result<OrderSent, CtlError> {
+        if permit.committed {
+            return Err(CtlError::ProtocolViolation("Permit already committed".to_string()));
+        }
+
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let mut order_sent = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq,
+            ts_ms,
+            order_id: permit.order.order_id.clone(),
+            lease_id: permit.lease_id().to_string(),
+            nonce: permit.order.nonce,
+            tx_hash,
+            worst_case_wei: permit.order.worst_case_wei,
+            quote_block: permit.order.quote_block,
+            head_block_at_send: permit.order.head_block,
+            journal_seq: 0,
+            t_int_ns,
+        };
+
+        // 1. Presend journal durable append (fdatasync) BEFORE send can proceed
+        let journal_seq = self.journal.append_intent(&order_sent)?;
+        order_sent.journal_seq = journal_seq;
+
+        // 2. Debit lease locally
+        let worst_case = permit.order.worst_case_wei;
+        self.lease.modify(|l| {
+            l.orders_left = l.orders_left.saturating_sub(1);
+            l.spend_left_wei = l.spend_left_wei.saturating_sub(worst_case);
+            l.nonce_expected = l.nonce_expected.saturating_add(1);
+        });
+
+        // 3. Set outcome ack pending gate and advance nonce
+        self.outcome_ack_pending.store(true, Ordering::Release);
+        self.local_nonce
+            .store(permit.order.nonce.saturating_add(1), Ordering::Release);
+        {
+            let mut last_id = self.last_sent_order_id.lock().unwrap();
+            *last_id = Some(permit.order.order_id.clone());
+        }
+
+        // 4. Register in tracker
+        let now_monotonic = self.clock.monotonic_now_ns();
+        self.tracker.track_sent(InFlightOrder {
+            order_id: permit.order.order_id.clone(),
+            lease_id: permit.lease_id().to_string(),
+            nonce: permit.order.nonce,
+            worst_case_wei: permit.order.worst_case_wei,
+            sent_at_monotonic_ns: now_monotonic,
+        });
+
+        // 5. Log and notify
+        self.events.log(ts_ms, "order_sent", &order_sent);
+        self.send_outbound(OutboundMessage::OrderSent(order_sent.clone()));
+
+        permit.committed = true;
+        Ok(order_sent)
+    }
+
+    /// Aborts an uncommitted permit.
+    pub fn abort(&self, mut permit: Permit<'_>, reason: &str) -> Result<(), CtlError> {
+        if permit.committed {
+            return Err(CtlError::ProtocolViolation("Cannot abort a committed permit".to_string()));
+        }
+
+        self.journal.append_aborted(&permit.order.order_id, reason)?;
+        self.in_flight.store(false, Ordering::Release);
+
+        let ts_ms = self.clock.wall_now_ms();
+        self.events.log(
+            ts_ms,
+            "order_aborted",
+            &serde_json::json!({
+                "order_id": permit.order.order_id,
+                "reason": reason,
+            }),
+        );
+
+        permit.committed = true;
+        Ok(())
+    }
+
+    /// Reports an outcome for an order, clears in-flight, refunds lease, and pushes order_outcome.
+    pub fn report_outcome(
+        &self,
+        order_id: &str,
+        result: OutcomeResult,
+        gas_spent_wei: u128,
+        block: Option<u64>,
+        receipt_status: Option<u64>,
+        token_deltas: serde_json::Value,
+    ) -> Result<Option<OrderOutcome>, CtlError> {
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+
+        if let Some(settlement) = self.tracker.report_outcome(
+            seq,
+            ts_ms,
+            order_id,
+            result.clone(),
+            gas_spent_wei,
+            block,
+            receipt_status,
+            token_deltas,
+        ) {
+            // Settle lease refund: worst_case - actual gas spent
+            if settlement.refund_wei > 0 {
+                self.lease.modify(|l| {
+                    l.spend_left_wei = l.spend_left_wei.saturating_add(settlement.refund_wei);
+                });
+            }
+
+            // In-flight cleared
+            self.in_flight.store(false, Ordering::Release);
+
+            // Presend journal durable outcome
+            self.journal
+                .append_outcome(order_id, result.as_str(), gas_spent_wei)?;
+
+            self.events.log(ts_ms, "order_outcome", &settlement.outcome);
+            self.send_outbound(OutboundMessage::OrderOutcome(settlement.outcome.clone()));
+
+            Ok(Some(settlement.outcome))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Polls outcome tracker for 30s timeouts. If timed out, reports expired_unknown.
+    pub fn poll_timeouts(&self) -> Result<Option<OrderOutcome>, CtlError> {
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let now_ns = self.clock.monotonic_now_ns();
+
+        if let Some(settlement) = self.tracker.check_timeouts(seq, ts_ms, now_ns) {
+            self.in_flight.store(false, Ordering::Release);
+
+            self.journal.append_outcome(
+                &settlement.order_id,
+                OutcomeResult::ExpiredUnknown.as_str(),
+                settlement.gas_spent_wei,
+            )?;
+
+            self.events.log(ts_ms, "order_outcome", &settlement.outcome);
+            self.send_outbound(OutboundMessage::OrderOutcome(settlement.outcome.clone()));
+
+            Ok(Some(settlement.outcome))
+        } else {
+            Ok(None)
+        }
+    }
+
+    // ========================================================================
+    // Control plane updates from Python
+    // ========================================================================
+
+    pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        let current_nonce = self.local_nonce.load(Ordering::Acquire);
+        if grant.nonce_expected != current_nonce {
+            let reason = format!(
+                "grant_lease nonce_expected {} does not match local_nonce {}",
+                grant.nonce_expected, current_nonce
+            );
+            self.halt(&reason);
+            return Err(CtlError::ProtocolViolation(reason));
+        }
+
+        let now_ns = self.clock.monotonic_now_ns();
+        let expiry_ns = now_ns.saturating_add(grant.ttl_s.saturating_mul(1_000_000_000));
+
+        let mut id_bytes = [0u8; 64];
+        let id_bytes_slice = grant.lease_id.as_bytes();
+        let id_len = id_bytes_slice.len().min(64);
+        id_bytes[..id_len].copy_from_slice(&id_bytes_slice[..id_len]);
+
+        self.lease.write(LeaseSnapshot {
+            active: true,
+            lease_id_bytes: id_bytes,
+            lease_id_len: id_len,
+            orders_left: grant.max_orders,
+            spend_left_wei: grant.max_spend_wei,
+            max_gas_wei_per_order: grant.max_gas_wei_per_order,
+            ttl_s: grant.ttl_s,
+            expiry_monotonic_ns: expiry_ns,
+            nonce_expected: grant.nonce_expected,
+        });
+
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let ack = LeaseAck {
+            msg_type: "lease_ack".to_string(),
+            seq,
+            ts_ms,
+            lease_id: grant.lease_id.clone(),
+            orders_left: grant.max_orders,
+            spend_left_wei: grant.max_spend_wei,
+        };
+
+        self.events.log(ts_ms, "lease_granted", &grant.lease_id);
+        self.send_outbound(OutboundMessage::LeaseAck(ack.clone()));
+
+        Ok(ack)
+    }
+
+    pub fn revoke_lease(&self, lease_id: &str, reason: &str) {
+        self.lease.modify(|l| {
+            if l.lease_id_str() == lease_id {
+                l.active = false;
+            }
+        });
+
+        let ts_ms = self.clock.wall_now_ms();
+        self.events.log(
+            ts_ms,
+            "lease_revoked",
+            &serde_json::json!({
+                "lease_id": lease_id,
+                "reason": reason,
+            }),
+        );
+    }
+
+    pub fn process_heartbeat(&self, hb: &Heartbeat) {
+        let now_ns = self.clock.monotonic_now_ns();
+        self.last_heartbeat_monotonic_ns
+            .store(now_ns, Ordering::Release);
+        self.has_heartbeat.store(true, Ordering::Release);
+        self.governor_ok.store(hb.governor_ok, Ordering::Release);
+
+        if !hb.governor_ok {
+            // governor_ok = false treated as revoke per spec
+            self.lease.modify(|l| l.active = false);
+        } else if hb.lease_ttl_refreshed {
+            self.lease.modify(|l| {
+                if l.active && l.lease_id_str() == hb.lease_id {
+                    l.expiry_monotonic_ns =
+                        now_ns.saturating_add(l.ttl_s.saturating_mul(1_000_000_000));
+                }
+            });
+        }
+
+        let ts_ms = self.clock.wall_now_ms();
+        self.events.log(ts_ms, "heartbeat", &hb.lease_id);
+    }
+
+    pub fn process_outcome_ack(&self, ack: &OutcomeAck) {
+        let last_id = self.last_sent_order_id.lock().unwrap();
+        if let Some(ref expected_id) = *last_id {
+            if expected_id == &ack.order_id {
+                if !ack.governor_ok {
+                    self.halt("outcome_ack governor_ok = false");
+                } else {
+                    self.outcome_ack_pending.store(false, Ordering::Release);
+                }
+            }
+        }
+
+        let ts_ms = self.clock.wall_now_ms();
+        self.events.log(ts_ms, "outcome_ack", &ack.order_id);
+    }
+
+    pub fn mark_connection_lost(&self) {
+        self.governor_ok.store(false, Ordering::Release);
+        self.has_heartbeat.store(false, Ordering::Release);
+        let ts_ms = self.clock.wall_now_ms();
+        self.events.log(ts_ms, "connection_lost", &"lost");
+    }
+
+    fn record_refusal(&self, order: &CheckOrder, reason: RefusalReason) -> Refusal {
+        let idx = reason as usize;
+        if idx < self.refusal_counters.len() {
+            self.refusal_counters[idx].fetch_add(1, Ordering::Relaxed);
+        }
+
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let outbound = OutboundRefused {
+            msg_type: "refused".to_string(),
+            seq,
+            ts_ms,
+            order_id: order.order_id.clone(),
+            reason: reason.as_str().to_string(),
+            quote_block: order.quote_block,
+            head_block: order.head_block,
+        };
+
+        self.events.log(ts_ms, "refused", &outbound);
+        self.send_outbound(OutboundMessage::Refused(outbound));
+
+        Refusal {
+            order_id: order.order_id.clone(),
+            reason,
+            quote_block: order.quote_block,
+            head_block: order.head_block,
+        }
+    }
+
+    fn send_outbound(&self, msg: OutboundMessage) {
+        if let Ok(slot) = self.outbound_tx.lock() {
+            if let Some(ref tx) = *slot {
+                let _ = tx.send(msg);
+            }
+        }
+    }
+
+    pub fn refusal_count(&self, reason: RefusalReason) -> u64 {
+        let idx = reason as usize;
+        if idx < self.refusal_counters.len() {
+            self.refusal_counters[idx].load(Ordering::Relaxed)
+        } else {
+            0
+        }
+    }
+}

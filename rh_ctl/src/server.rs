@@ -1,0 +1,325 @@
+use crate::clock::DynClock;
+use crate::error::CtlError;
+use crate::gate::Gate;
+use crate::types::{
+    parse_inbound_line, Hello, InboundMessage, OutboundMessage,
+};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+#[derive(Debug, Clone)]
+pub struct ServerConfig {
+    pub socket_path: PathBuf,
+    pub instance_id: String,
+    pub version: String,
+    pub mode: String,
+    pub address: String,
+    pub executor: String,
+    pub armed: bool,
+}
+
+pub struct ControlPlaneServer {
+    config: ServerConfig,
+    running: Arc<AtomicBool>,
+    server_thread: Option<JoinHandle<()>>,
+}
+
+/// Verifies that the parent directory of `path` has 0700 permissions and is owned by current uid.
+pub fn verify_parent_dir(path: &Path) -> Result<(), CtlError> {
+    let parent = path.parent().ok_or_else(|| {
+        CtlError::DirectoryPermission("Socket path has no parent directory".to_string())
+    })?;
+
+    if !parent.exists() {
+        return Err(CtlError::DirectoryPermission(format!(
+            "Parent directory {:?} does not exist",
+            parent
+        )));
+    }
+
+    let metadata = std::fs::metadata(parent)?;
+    let mode = metadata.permissions().mode() & 0o777;
+    if mode != 0o700 {
+        return Err(CtlError::DirectoryPermission(format!(
+            "Parent directory {:?} permissions 0{:o} != 0700",
+            parent, mode
+        )));
+    }
+
+    let current_uid = unsafe { libc::geteuid() };
+    if metadata.uid() != current_uid {
+        return Err(CtlError::DirectoryPermission(format!(
+            "Parent directory {:?} uid {} != current uid {}",
+            parent,
+            metadata.uid(),
+            current_uid
+        )));
+    }
+
+    Ok(())
+}
+
+impl ControlPlaneServer {
+    /// Starts the blocking UDS server on its own thread.
+    pub fn start(
+        config: ServerConfig,
+        gate: Arc<Gate>,
+        clock: DynClock,
+    ) -> Result<Self, CtlError> {
+        // 1. Verify parent directory permissions (0700 & current uid)
+        verify_parent_dir(&config.socket_path)?;
+
+        // 2. Remove stale socket file if it exists
+        if config.socket_path.exists() {
+            let _ = std::fs::remove_file(&config.socket_path);
+        }
+
+        // 3. Bind UnixListener
+        let listener = UnixListener::bind(&config.socket_path)?;
+        listener.set_nonblocking(true)?;
+
+        let (outbound_tx, outbound_rx) = channel::<OutboundMessage>();
+        gate.set_outbound_sender(outbound_tx.clone());
+
+        let running = Arc::new(AtomicBool::new(true));
+        let running_clone = Arc::clone(&running);
+        let config_clone = config.clone();
+
+        let server_thread = thread::Builder::new()
+            .name("rh_ctl_uds_server".to_string())
+            .spawn(move || {
+                Self::run_loop(
+                    listener,
+                    config_clone,
+                    gate,
+                    clock,
+                    outbound_rx,
+                    running_clone,
+                );
+            })?;
+
+        Ok(Self {
+            config,
+            running,
+            server_thread: Some(server_thread),
+        })
+    }
+
+    fn run_loop(
+        listener: UnixListener,
+        config: ServerConfig,
+        gate: Arc<Gate>,
+        clock: DynClock,
+        outbound_rx: Receiver<OutboundMessage>,
+        running: Arc<AtomicBool>,
+    ) {
+        let mut active_client: Option<(Arc<AtomicBool>, Sender<OutboundMessage>)> = None;
+
+        while running.load(Ordering::Relaxed) {
+            // Check if active client disconnected
+            if let Some((ref is_conn, _)) = active_client {
+                if !is_conn.load(Ordering::Acquire) {
+                    active_client = None;
+                }
+            }
+
+            // Check for incoming connections
+            match listener.accept() {
+                Ok((stream, _addr)) => {
+                    let has_active = active_client
+                        .as_ref()
+                        .is_some_and(|(c, _)| c.load(Ordering::Acquire));
+
+                    if has_active {
+                        // Enforce single-client rule: reject second connection immediately
+                        drop(stream);
+                    } else {
+                        // Ensure accepted stream is in blocking mode
+                        let _ = stream.set_nonblocking(false);
+                        let _ = stream.set_read_timeout(Some(Duration::from_millis(50)));
+                        let _ = stream.set_write_timeout(Some(Duration::from_millis(1000)));
+
+                        let is_connected = Arc::new(AtomicBool::new(true));
+                        let is_connected_writer = Arc::clone(&is_connected);
+                        let is_connected_reader = Arc::clone(&is_connected);
+                        let (client_tx, client_rx) = channel::<OutboundMessage>();
+
+                        // Clone stream for reading and writing
+                        if let Ok(reader_stream) = stream.try_clone() {
+                            let writer_stream = stream;
+
+                            // Send `hello` message immediately
+                            let open_orders = gate
+                                .recover_open_orders_from_journal()
+                                .unwrap_or_default();
+
+                            let hello = Hello {
+                                msg_type: "hello".to_string(),
+                                seq: gate.next_seq(),
+                                ts_ms: clock.wall_now_ms(),
+                                instance_id: config.instance_id.clone(),
+                                version: config.version.clone(),
+                                mode: config.mode.clone(),
+                                address: config.address.clone(),
+                                executor: config.executor.clone(),
+                                state_flock_held: gate.is_state_flock_held(),
+                                armed: config.armed,
+                                local_nonce: gate.local_nonce(),
+                                open_orders,
+                            };
+
+                            let _ = client_tx.send(OutboundMessage::Hello(hello));
+
+                            // Spawn dedicated writer thread for this client
+                            let running_writer = Arc::clone(&running);
+                            thread::spawn(move || {
+                                Self::client_writer_loop(
+                                    writer_stream,
+                                    client_rx,
+                                    is_connected_writer,
+                                    running_writer,
+                                );
+                            });
+
+                            // Spawn dedicated reader thread for this client
+                            let gate_for_reader = Arc::clone(&gate);
+                            let running_reader = Arc::clone(&running);
+                            thread::spawn(move || {
+                                Self::client_reader_loop(
+                                    reader_stream,
+                                    gate_for_reader,
+                                    is_connected_reader,
+                                    running_reader,
+                                );
+                            });
+
+                            active_client = Some((is_connected, client_tx));
+                        }
+                    }
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    // Small sleep when idle in accept
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => {
+                    break;
+                }
+            }
+
+            // Route any outbound messages to the active client
+            while let Ok(msg) = outbound_rx.try_recv() {
+                if let Some((ref is_conn, ref client_tx)) = active_client {
+                    if is_conn.load(Ordering::Acquire) {
+                        let _ = client_tx.send(msg);
+                    }
+                }
+            }
+        }
+
+        // Clean up socket file on exit
+        let _ = std::fs::remove_file(&config.socket_path);
+    }
+
+    fn client_writer_loop(
+        mut stream: UnixStream,
+        rx: Receiver<OutboundMessage>,
+        is_connected: Arc<AtomicBool>,
+        running: Arc<AtomicBool>,
+    ) {
+        while running.load(Ordering::Relaxed) && is_connected.load(Ordering::Relaxed) {
+            match rx.recv_timeout(Duration::from_millis(10)) {
+                Ok(msg) => {
+                    if let Ok(serialized) = serde_json::to_string(&msg) {
+                        let line = format!("{}\n", serialized);
+                        if stream.write_all(line.as_bytes()).is_err() {
+                            is_connected.store(false, Ordering::Release);
+                            break;
+                        }
+                        let _ = stream.flush();
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    continue;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    break;
+                }
+            }
+        }
+    }
+
+    fn client_reader_loop(
+        stream: UnixStream,
+        gate: Arc<Gate>,
+        is_connected: Arc<AtomicBool>,
+        running: Arc<AtomicBool>,
+    ) {
+        let mut reader = BufReader::new(stream);
+        let mut line = String::new();
+
+        while running.load(Ordering::Relaxed) && is_connected.load(Ordering::Relaxed) {
+            line.clear();
+            match reader.read_line(&mut line) {
+                Ok(0) => {
+                    // Client disconnected (EOF) -> Connection lost
+                    is_connected.store(false, Ordering::Release);
+                    gate.mark_connection_lost();
+                    break;
+                }
+                Ok(_) => {
+                    match parse_inbound_line(&line) {
+                        Ok(Some(msg)) => match msg {
+                            InboundMessage::GrantLease(grant) => {
+                                let _ = gate.grant_lease(&grant);
+                            }
+                            InboundMessage::RevokeLease(rev) => {
+                                gate.revoke_lease(&rev.lease_id, &rev.reason);
+                            }
+                            InboundMessage::Heartbeat(hb) => {
+                                gate.process_heartbeat(&hb);
+                            }
+                            InboundMessage::OutcomeAck(ack) => {
+                                gate.process_outcome_ack(&ack);
+                            }
+                        },
+                        Ok(None) => {}
+                        Err(_) => {}
+                    }
+                }
+                Err(ref e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    continue;
+                }
+                Err(_) => {
+                    is_connected.store(false, Ordering::Release);
+                    gate.mark_connection_lost();
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn shutdown(mut self) {
+        self.running.store(false, Ordering::SeqCst);
+        if let Some(thread) = self.server_thread.take() {
+            let _ = thread.join();
+        }
+        let _ = std::fs::remove_file(&self.config.socket_path);
+    }
+}
+
+impl Drop for ControlPlaneServer {
+    fn drop(&mut self) {
+        self.running.store(false, Ordering::SeqCst);
+        let _ = std::fs::remove_file(&self.config.socket_path);
+    }
+}
