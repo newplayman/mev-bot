@@ -152,7 +152,7 @@ fn test_fail_closed_missing_outcome_ack() {
             100,
             Some(input.l2_head_block),
             Some(1),
-            serde_json::json!({}),
+            Vec::new(),
         )
         .expect("report outcome");
 

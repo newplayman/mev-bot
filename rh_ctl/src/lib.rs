@@ -18,7 +18,7 @@ pub use gate::{CheckOrder, Gate, GateConfig, LeaseSnapshot, Permit};
 pub use journal::PresendJournal;
 pub use kill_file::KillFileChecker;
 pub use seqlock::SeqLock;
-pub use server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
+pub use server::{verify_parent_dir, ControlPlaneServer, ServerConfig, TraceLogger};
 pub use tracker::{InFlightOrder, InFlightSettlement, OutcomeTracker};
 pub use types::*;
 

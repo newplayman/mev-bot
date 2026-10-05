@@ -158,7 +158,7 @@ fn test_latency_p50_p99_measurement_against_mock() {
                 1000,
                 Some(input.l2_head_block),
                 Some(1),
-                serde_json::json!({}),
+                Vec::new(),
             )
             .expect("report outcome");
 

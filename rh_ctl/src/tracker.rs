@@ -1,5 +1,4 @@
-use crate::types::{OrderOutcome, OutcomeResult};
-use serde_json::Value;
+use crate::types::{OrderOutcome, OutcomeResult, TokenDelta};
 use std::sync::Mutex;
 
 const TIMEOUT_NANOS: u64 = 30_000_000_000; // 30 seconds
@@ -11,6 +10,7 @@ pub struct InFlightOrder {
     pub nonce: u64,
     pub worst_case_wei: u128,
     pub sent_at_monotonic_ns: u64,
+    pub tx_hash: String,
 }
 
 #[derive(Debug, Clone)]
@@ -53,7 +53,7 @@ impl OutcomeTracker {
         gas_spent_wei: u128,
         block: Option<u64>,
         receipt_status: Option<u64>,
-        token_deltas: Value,
+        token_deltas: Vec<TokenDelta>,
     ) -> Option<InFlightSettlement> {
         let mut slot = self.in_flight.lock().unwrap();
         let in_flight = slot.as_ref()?;
@@ -69,6 +69,7 @@ impl OutcomeTracker {
             seq,
             ts_ms,
             order_id: in_flight.order_id.clone(),
+            tx_hash: in_flight.tx_hash.clone(),
             result,
             gas_spent_wei,
             block,
@@ -100,11 +101,12 @@ impl OutcomeTracker {
                 seq,
                 ts_ms,
                 order_id: in_flight.order_id.clone(),
+                tx_hash: in_flight.tx_hash.clone(),
                 result: OutcomeResult::ExpiredUnknown,
                 gas_spent_wei: in_flight.worst_case_wei,
                 block: None,
                 receipt_status: None,
-                token_deltas: serde_json::json!({}),
+                token_deltas: Vec::new(),
             };
 
             Some(InFlightSettlement {

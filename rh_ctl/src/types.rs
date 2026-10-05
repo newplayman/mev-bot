@@ -98,17 +98,35 @@ pub struct OrderSent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenDelta {
+    pub token: String,
+    pub holder: String,
+    pub amount: String,
+}
+
+impl TokenDelta {
+    pub fn new(token: impl Into<String>, holder: impl Into<String>, amount: impl Into<String>) -> Self {
+        Self {
+            token: token.into(),
+            holder: holder.into(),
+            amount: amount.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OrderOutcome {
     #[serde(rename = "type")]
     pub msg_type: String,
     pub seq: u64,
     pub ts_ms: u64,
     pub order_id: String,
+    pub tx_hash: String,
     pub result: OutcomeResult,
     pub gas_spent_wei: u128,
     pub block: Option<u64>,
     pub receipt_status: Option<u64>,
-    pub token_deltas: serde_json::Value,
+    pub token_deltas: Vec<TokenDelta>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,7 +152,7 @@ pub struct LeaseAck {
     pub msg_type: String,
     pub seq: u64,
     pub ts_ms: u64,
-    pub lease_id: String,
+    pub lease_id: Option<String>,
     pub orders_left: u32,
     pub spend_left_wei: u128,
 }

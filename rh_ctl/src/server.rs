@@ -23,6 +23,52 @@ pub struct ServerConfig {
     pub address: String,
     pub executor: String,
     pub armed: bool,
+    pub trace_path: Option<PathBuf>,
+}
+
+#[derive(Clone)]
+pub struct TraceLogger {
+    file: Arc<std::sync::Mutex<std::fs::File>>,
+}
+
+impl TraceLogger {
+    pub fn open(path: &Path) -> Result<Self, std::io::Error> {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let mut opts = std::fs::OpenOptions::new();
+        opts.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let file = opts.open(path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+        Ok(Self {
+            file: Arc::new(std::sync::Mutex::new(file)),
+        })
+    }
+
+    pub fn log_msg(&self, direction: &str, ts_ms: u64, msg: &serde_json::Value) {
+        let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("unknown");
+        let entry = serde_json::json!({
+            "direction": direction,
+            "msg_type": msg_type,
+            "ts_ms": ts_ms,
+            "msg": msg,
+        });
+        if let Ok(line) = serde_json::to_string(&entry) {
+            if let Ok(mut f) = self.file.lock() {
+                let _ = writeln!(f, "{}", line);
+                let _ = f.flush();
+            }
+        }
+    }
 }
 
 pub struct ControlPlaneServer {
@@ -81,6 +127,12 @@ impl ControlPlaneServer {
             let _ = std::fs::remove_file(&config.socket_path);
         }
 
+        let trace_logger = if let Some(ref tp) = config.trace_path {
+            Some(TraceLogger::open(tp)?)
+        } else {
+            None
+        };
+
         // 3. Bind UnixListener
         let listener = UnixListener::bind(&config.socket_path)?;
         listener.set_nonblocking(true)?;
@@ -101,6 +153,7 @@ impl ControlPlaneServer {
                     gate,
                     clock,
                     outbound_rx,
+                    trace_logger,
                     running_clone,
                 );
             })?;
@@ -118,9 +171,11 @@ impl ControlPlaneServer {
         gate: Arc<Gate>,
         clock: DynClock,
         outbound_rx: Receiver<OutboundMessage>,
+        trace_logger: Option<TraceLogger>,
         running: Arc<AtomicBool>,
     ) {
         let mut active_client: Option<(Arc<AtomicBool>, Sender<OutboundMessage>)> = None;
+        let mut last_activity_ns = clock.monotonic_now_ns();
 
         while running.load(Ordering::Relaxed) {
             // Check if active client disconnected
@@ -176,13 +231,18 @@ impl ControlPlaneServer {
                             };
 
                             let _ = client_tx.send(OutboundMessage::Hello(hello));
+                            last_activity_ns = clock.monotonic_now_ns();
 
                             // Spawn dedicated writer thread for this client
                             let running_writer = Arc::clone(&running);
+                            let trace_for_writer = trace_logger.clone();
+                            let clock_for_writer = clock.clone();
                             thread::spawn(move || {
                                 Self::client_writer_loop(
                                     writer_stream,
                                     client_rx,
+                                    trace_for_writer,
+                                    clock_for_writer,
                                     is_connected_writer,
                                     running_writer,
                                 );
@@ -191,10 +251,14 @@ impl ControlPlaneServer {
                             // Spawn dedicated reader thread for this client
                             let gate_for_reader = Arc::clone(&gate);
                             let running_reader = Arc::clone(&running);
+                            let trace_for_reader = trace_logger.clone();
+                            let clock_for_reader = clock.clone();
                             thread::spawn(move || {
                                 Self::client_reader_loop(
                                     reader_stream,
                                     gate_for_reader,
+                                    trace_for_reader,
+                                    clock_for_reader,
                                     is_connected_reader,
                                     running_reader,
                                 );
@@ -218,6 +282,20 @@ impl ControlPlaneServer {
                 if let Some((ref is_conn, ref client_tx)) = active_client {
                     if is_conn.load(Ordering::Acquire) {
                         let _ = client_tx.send(msg);
+                        last_activity_ns = clock.monotonic_now_ns();
+                    }
+                }
+            }
+
+            // Idle heartbeat: Rust sends lease_ack every 1s while idle (Rust -> Python heartbeat)
+            if let Some((ref is_conn, ref client_tx)) = active_client {
+                if is_conn.load(Ordering::Acquire) {
+                    let now_ns = clock.monotonic_now_ns();
+                    if now_ns.saturating_sub(last_activity_ns) >= 1_000_000_000 {
+                        let idle_ack = gate.create_idle_lease_ack();
+                        if client_tx.send(OutboundMessage::LeaseAck(idle_ack)).is_ok() {
+                            last_activity_ns = now_ns;
+                        }
                     }
                 }
             }
@@ -230,6 +308,8 @@ impl ControlPlaneServer {
     fn client_writer_loop(
         mut stream: UnixStream,
         rx: Receiver<OutboundMessage>,
+        trace_logger: Option<TraceLogger>,
+        clock: DynClock,
         is_connected: Arc<AtomicBool>,
         running: Arc<AtomicBool>,
     ) {
@@ -237,6 +317,11 @@ impl ControlPlaneServer {
             match rx.recv_timeout(Duration::from_millis(10)) {
                 Ok(msg) => {
                     if let Ok(serialized) = serde_json::to_string(&msg) {
+                        if let Some(ref logger) = trace_logger {
+                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&serialized) {
+                                logger.log_msg("tx", clock.wall_now_ms(), &val);
+                            }
+                        }
                         let line = format!("{}\n", serialized);
                         if stream.write_all(line.as_bytes()).is_err() {
                             is_connected.store(false, Ordering::Release);
@@ -258,6 +343,8 @@ impl ControlPlaneServer {
     fn client_reader_loop(
         stream: UnixStream,
         gate: Arc<Gate>,
+        trace_logger: Option<TraceLogger>,
+        clock: DynClock,
         is_connected: Arc<AtomicBool>,
         running: Arc<AtomicBool>,
     ) {
@@ -274,6 +361,11 @@ impl ControlPlaneServer {
                     break;
                 }
                 Ok(_) => {
+                    if let Some(ref logger) = trace_logger {
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&line) {
+                            logger.log_msg("rx", clock.wall_now_ms(), &val);
+                        }
+                    }
                     match parse_inbound_line(&line) {
                         Ok(Some(msg)) => match msg {
                             InboundMessage::GrantLease(grant) => {

@@ -1,8 +1,8 @@
 mod common;
 
-use common::{create_test_mock_sender, create_test_signer, get_golden_path, TestEnv};
+use common::{create_test_mock_sender, create_test_signer, get_golden_path, TestEnvSystem};
 use rh_ctl::server::{ControlPlaneServer, ServerConfig};
-use rh_ctl::types::OutcomeResult;
+use rh_ctl::types::{OutcomeResult, TokenDelta};
 use rh_sender::mock_server::MockTlsServer;
 use rh_sender::types::Mode as SenderMode;
 use rh_submit::{SubmitInput, SubmitMode, Submitter};
@@ -40,18 +40,19 @@ fn test_fake_python_ctl_client_over_real_uds() {
 
     let input = load_first_golden_input();
 
-    // Start gate unleased with initial nonce equal to input nonce
-    let test_env = TestEnv::new_unleased(input.nonce);
+    // Start gate unleased with real SystemClock and initial nonce equal to input nonce
+    let test_env = TestEnvSystem::new_unleased(input.nonce);
 
     // 1. Start ControlPlaneServer on the real UDS socket path
     let server_config = ServerConfig {
         socket_path: test_env.sock_path.clone(),
         instance_id: "rh-hotpath-submit-py".to_string(),
-        version: "0.2.0".to_string(),
+        version: "0.3.0".to_string(),
         mode: "live".to_string(),
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: common::EXECUTOR_ADDRESS.to_string(),
         armed: true,
+        trace_path: None,
     };
 
     let _server = ControlPlaneServer::start(server_config, test_env.gate.clone(), test_env.clock.clone())
@@ -115,7 +116,11 @@ fn test_fake_python_ctl_client_over_real_uds() {
             1500,
             Some(input.l2_head_block),
             Some(1),
-            serde_json::json!({"pnl": 100}),
+            vec![TokenDelta::new(
+                "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                common::EXECUTOR_ADDRESS,
+                "100",
+            )],
         )
         .expect("report outcome");
 

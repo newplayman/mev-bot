@@ -231,6 +231,67 @@ impl TestEnv {
     }
 }
 
+pub struct TestEnvSystem {
+    pub temp_dir: tempfile::TempDir,
+    pub state_file: PathBuf,
+    pub kill_file: PathBuf,
+    pub journal_path: PathBuf,
+    pub events_path: PathBuf,
+    pub sock_path: PathBuf,
+    pub clock: Arc<rh_ctl::clock::SystemClock>,
+    pub gate: Arc<Gate>,
+}
+
+impl TestEnvSystem {
+    pub fn new_unleased(initial_nonce: u64) -> Self {
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        std::fs::set_permissions(temp_dir.path(), std::fs::Permissions::from_mode(0o700))
+            .expect("set 0700 permissions");
+
+        let state_file = temp_dir.path().join("submitter_state.json");
+        let kill_file = temp_dir.path().join("LIVE_STOP");
+        let journal_path = temp_dir.path().join("presend_intent.bin");
+        let events_path = temp_dir.path().join("events.jsonl");
+        let sock_path = temp_dir.path().join("ctl.sock");
+
+        let clock = Arc::new(rh_ctl::clock::SystemClock::new());
+        let state_flock = StateFlock::acquire(&state_file);
+        let kill_checker = KillFileChecker::new(kill_file.clone());
+        let journal = Arc::new(PresendJournal::open(&journal_path).expect("open journal"));
+        let events = Arc::new(EventsLogger::open(&events_path).expect("open events"));
+        let tracker = Arc::new(OutcomeTracker::new());
+
+        let gate_config = GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce,
+        };
+
+        let gate = Arc::new(Gate::new(
+            clock.clone(),
+            gate_config,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        ));
+
+        Self {
+            temp_dir,
+            state_file,
+            kill_file,
+            journal_path,
+            events_path,
+            sock_path,
+            clock,
+            gate,
+        }
+    }
+}
+
 pub fn create_test_mock_sender(mock_server: &MockTlsServer, mode: SenderMode) -> (Sender, LiveKeys) {
     let cfg = SenderConfig {
         mode,

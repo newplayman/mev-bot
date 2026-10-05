@@ -89,6 +89,7 @@ fn setup_system(
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
         armed: true,
+        trace_path: None,
     };
 
     let server =
@@ -214,7 +215,11 @@ fn test_full_protocol_flow() {
         1_200_000_000_000_000,
         Some(501),
         Some(1),
-        serde_json::json!({"pnl": 50}),
+        vec![TokenDelta::new(
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+            "50",
+        )],
     )
     .expect("report outcome");
 
@@ -224,7 +229,13 @@ fn test_full_protocol_flow() {
         serde_json::from_str(&outcome_line).expect("parse order_outcome");
     assert_eq!(outcome_val["type"], "order_outcome");
     assert_eq!(outcome_val["order_id"], "ord-001");
+    assert_eq!(outcome_val["tx_hash"], "0xhash1");
     assert_eq!(outcome_val["result"], "success");
+    let deltas = outcome_val["token_deltas"].as_array().expect("array deltas");
+    assert_eq!(deltas.len(), 1);
+    assert_eq!(deltas[0]["token"], "0x0bd7d308f8e1639fab988df18a8011f41eacad73");
+    assert_eq!(deltas[0]["holder"], "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+    assert_eq!(deltas[0]["amount"], "50");
 
     // 9. Hot thread tries Order 2 BEFORE outcome_ack: MUST be refused!
     let order2 = CheckOrder {
@@ -897,4 +908,176 @@ fn test_gate_latency_micro_benchmark() {
     // Dynamic anti-fabrication assertion
     assert!(n >= 30, "sample size must not be degenerate");
     assert!(p50 <= 2_000, "gate p50 ({} ns) must be <= 2000 ns", p50);
+}
+
+#[test]
+fn test_idle_lease_ack_cadence_with_injected_clock() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_700_000_000_000));
+    let (_gate, server) = setup_system(&env, clock.clone(), 100);
+
+    // Python client connects
+    let stream = UnixStream::connect(&env.sock_path).expect("connect to UDS");
+    stream.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // 1. Receive hello
+    let hello_line = read_line_timeout(&mut reader, 1000);
+    assert!(hello_line.contains("\"type\":\"hello\""));
+
+    // 2. Client is idle without lease.
+    // Advance clock by 900 ms -> should NOT send lease_ack yet (< 1000 ms)
+    clock.advance_ms(900);
+    let mut buf = String::new();
+    let res = reader.read_line(&mut buf);
+    assert!(res.is_err(), "no idle lease_ack before 1000 ms");
+
+    // Advance clock by remaining 100 ms (total 1000 ms = 1 s ± 100 ms)
+    clock.advance_ms(100);
+    let idle_ack_line = read_line_timeout(&mut reader, 1000);
+    let idle_ack: serde_json::Value = serde_json::from_str(&idle_ack_line).expect("parse idle ack");
+    assert_eq!(idle_ack["type"], "lease_ack");
+    assert!(idle_ack["lease_id"].is_null(), "unleased idle ack must have lease_id=null");
+    assert_eq!(idle_ack["orders_left"], 0);
+    assert_eq!(idle_ack["spend_left_wei"], 0);
+
+    // 3. Grant a lease
+    let grant = serde_json::json!({
+        "type": "grant_lease",
+        "seq": 1,
+        "ts_ms": 1_700_000_001_000u64,
+        "lease_id": "lease-cadence-test",
+        "max_orders": 3,
+        "max_spend_wei": 6_000_000_000_000_000u64,
+        "max_gas_wei_per_order": 2_000_000_000_000_000u64,
+        "ttl_s": 60,
+        "nonce_expected": 100
+    });
+    writeln!(writer, "{}", grant).unwrap();
+    writer.flush().unwrap();
+
+    // 4. Receives immediate lease_ack from grant
+    let grant_ack_line = read_line_timeout(&mut reader, 1000);
+    let grant_ack: serde_json::Value = serde_json::from_str(&grant_ack_line).expect("parse grant ack");
+    assert_eq!(grant_ack["type"], "lease_ack");
+    assert_eq!(grant_ack["lease_id"], "lease-cadence-test");
+    assert_eq!(grant_ack["orders_left"], 3);
+
+    // 5. Idle while holding active lease.
+    // Advance clock by 1000 ms
+    clock.advance_ms(1000);
+    let leased_idle_line = read_line_timeout(&mut reader, 1000);
+    let leased_idle_ack: serde_json::Value = serde_json::from_str(&leased_idle_line).expect("parse leased idle ack");
+    assert_eq!(leased_idle_ack["type"], "lease_ack");
+    assert_eq!(leased_idle_ack["lease_id"], "lease-cadence-test");
+    assert_eq!(leased_idle_ack["orders_left"], 3);
+    assert_eq!(leased_idle_ack["spend_left_wei"], 6_000_000_000_000_000u64);
+
+    // 6. Another 1000 ms passes -> another heartbeat
+    clock.advance_ms(1000);
+    let leased_idle_line2 = read_line_timeout(&mut reader, 1000);
+    let leased_idle_ack2: serde_json::Value = serde_json::from_str(&leased_idle_line2).expect("parse second leased idle ack");
+    assert_eq!(leased_idle_ack2["type"], "lease_ack");
+    assert_eq!(leased_idle_ack2["lease_id"], "lease-cadence-test");
+
+    server.shutdown();
+}
+
+#[test]
+fn test_trace_logging_to_file_permissions_0600() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_700_000_000_000));
+    let trace_path = env._temp_dir.path().join("ctl_trace.jsonl");
+
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate_config = GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 2,
+        initial_nonce: 100,
+    };
+
+    let gate = Arc::new(Gate::new(
+        clock.clone(),
+        gate_config,
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    ));
+
+    let server_config = ServerConfig {
+        socket_path: env.sock_path.clone(),
+        instance_id: "rh-hotpath-test-trace".to_string(),
+        version: "0.3.0".to_string(),
+        mode: "live".to_string(),
+        address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
+        executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        armed: true,
+        trace_path: Some(trace_path.clone()),
+    };
+
+    let server = ControlPlaneServer::start(server_config, gate, clock).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+
+    // Connect and send a grant_lease
+    let stream = UnixStream::connect(&env.sock_path).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // Read hello
+    let _ = read_line_timeout(&mut reader, 1000);
+
+    // Send grant_lease
+    let grant = serde_json::json!({
+        "type": "grant_lease",
+        "seq": 1,
+        "ts_ms": 1_700_000_000_010u64,
+        "lease_id": "trace-lease",
+        "max_orders": 3,
+        "max_spend_wei": 6_000_000_000_000_000u64,
+        "max_gas_wei_per_order": 2_000_000_000_000_000u64,
+        "ttl_s": 60,
+        "nonce_expected": 100
+    });
+    writeln!(writer, "{}", grant).unwrap();
+    writer.flush().unwrap();
+
+    // Read lease_ack
+    let _ = read_line_timeout(&mut reader, 1000);
+
+    // Give writer thread time to flush
+    std::thread::sleep(Duration::from_millis(50));
+
+    // Check ctl_trace.jsonl permissions: MUST BE 0600
+    let meta = std::fs::metadata(&trace_path).expect("trace file metadata");
+    let mode = meta.permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "ctl_trace.jsonl permissions 0{:o} != 0600", mode);
+
+    // Read trace lines
+    let content = std::fs::read_to_string(&trace_path).unwrap();
+    let lines: Vec<&str> = content.lines().filter(|l| !l.trim().is_empty()).collect();
+    assert!(lines.len() >= 3, "expected at least hello(tx), grant_lease(rx), lease_ack(tx)");
+
+    let tx_hello: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(tx_hello["direction"], "tx");
+    assert_eq!(tx_hello["msg"]["type"], "hello");
+
+    let rx_grant: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
+    assert_eq!(rx_grant["direction"], "rx");
+    assert_eq!(rx_grant["msg"]["type"], "grant_lease");
+
+    let tx_ack: serde_json::Value = serde_json::from_str(lines[2]).unwrap();
+    assert_eq!(tx_ack["direction"], "tx");
+    assert_eq!(tx_ack["msg"]["type"], "lease_ack");
+
+    server.shutdown();
 }

@@ -8,7 +8,7 @@ use crate::seqlock::SeqLock;
 use crate::tracker::{InFlightOrder, OutcomeTracker};
 use crate::types::{
     GrantLease, Halted, Heartbeat, LeaseAck, OrderOutcome, OrderSent, OutboundMessage, OutboundRefused,
-    OutcomeAck, OutcomeResult,
+    OutcomeAck, OutcomeResult, TokenDelta,
 };
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
@@ -438,6 +438,7 @@ impl Gate {
             nonce: permit.order.nonce,
             worst_case_wei: permit.order.worst_case_wei,
             sent_at_monotonic_ns: now_monotonic,
+            tx_hash: tx_hash.clone(),
         });
 
         // 5. Log and notify
@@ -480,7 +481,7 @@ impl Gate {
         gas_spent_wei: u128,
         block: Option<u64>,
         receipt_status: Option<u64>,
-        token_deltas: serde_json::Value,
+        token_deltas: Vec<TokenDelta>,
     ) -> Result<Option<OrderOutcome>, CtlError> {
         let seq = self.next_seq();
         let ts_ms = self.clock.wall_now_ms();
@@ -583,7 +584,7 @@ impl Gate {
             msg_type: "lease_ack".to_string(),
             seq,
             ts_ms,
-            lease_id: grant.lease_id.clone(),
+            lease_id: Some(grant.lease_id.clone()),
             orders_left: grant.max_orders,
             spend_left_wei: grant.max_spend_wei,
         };
@@ -592,6 +593,35 @@ impl Gate {
         self.send_outbound(OutboundMessage::LeaseAck(ack.clone()));
 
         Ok(ack)
+    }
+
+    /// Generates an idle lease_ack message (heartbeat from Rust to Python).
+    /// If an active lease is held and unexpired, includes current orders_left and spend_left_wei.
+    /// Otherwise returns lease_id = None (null in JSON).
+    pub fn create_idle_lease_ack(&self) -> LeaseAck {
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let now_ns = self.clock.monotonic_now_ns();
+        let lease = self.lease.read();
+        if lease.active && now_ns < lease.expiry_monotonic_ns {
+            LeaseAck {
+                msg_type: "lease_ack".to_string(),
+                seq,
+                ts_ms,
+                lease_id: Some(lease.lease_id_str().to_string()),
+                orders_left: lease.orders_left,
+                spend_left_wei: lease.spend_left_wei,
+            }
+        } else {
+            LeaseAck {
+                msg_type: "lease_ack".to_string(),
+                seq,
+                ts_ms,
+                lease_id: None,
+                orders_left: 0,
+                spend_left_wei: 0,
+            }
+        }
     }
 
     pub fn revoke_lease(&self, lease_id: &str, reason: &str) {

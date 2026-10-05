@@ -13,7 +13,7 @@
 
 use crate::types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
 use rh_ctl::gate::{CheckOrder, Gate};
-use rh_ctl::types::{OrderOutcome, OrderSent, OutcomeAck, OutcomeResult};
+use rh_ctl::types::{OrderOutcome, OrderSent, OutcomeAck, OutcomeResult, TokenDelta};
 use rh_plan::{build_live_plan, LivePlanConfig};
 use rh_sender::types::{LiveKeys, Mode as SenderMode, SendError, SignedRawTx};
 use rh_sender::Sender;
@@ -294,7 +294,7 @@ impl Submitter {
         gas_spent_wei: u128,
         block: Option<u64>,
         receipt_status: Option<u64>,
-        token_deltas: serde_json::Value,
+        token_deltas: Vec<TokenDelta>,
     ) -> Result<Option<OrderOutcome>, SubmitError> {
         self.gate
             .report_outcome(

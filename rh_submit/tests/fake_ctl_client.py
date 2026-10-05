@@ -58,6 +58,17 @@ def main():
     local_nonce = hello_data.get("local_nonce", 0)
     print(f"[Python] Connected, received hello with local_nonce={local_nonce}")
 
+    # 1.5 Verify v0.3 idle heartbeat while unleased (cadence 1 s ± 100 ms)
+    t_wait_start = time.time()
+    unleased_ack_line = read_line(sock, timeout_sec=2.0)
+    t_wait_elapsed = time.time() - t_wait_start
+    unleased_ack = json.loads(unleased_ack_line)
+    assert unleased_ack.get("type") == "lease_ack", f"expected lease_ack, got {unleased_ack}"
+    assert unleased_ack.get("lease_id") is None, f"expected null lease_id, got {unleased_ack.get('lease_id')}"
+    assert unleased_ack.get("orders_left") == 0
+    assert unleased_ack.get("spend_left_wei") == 0
+    print(f"[Python] Received unleased idle lease_ack in {t_wait_elapsed:.3f}s (cadence target 1s)")
+
     # 2. Send `grant_lease`
     lease_id = "py-test-lease-01"
     grant_msg = {
@@ -102,12 +113,23 @@ def main():
     tx_hash = sent_data["tx_hash"]
     print(f"[Python] Received order_sent: order_id={order_id}, tx_hash={tx_hash}")
 
-    # 6. Receive `order_outcome`
+    # 6. Receive `order_outcome` and verify v0.3 deltas:
+    #    (a) tx_hash present and matching order_sent
+    #    (b) token_deltas schema: [{"token": "0x...", "holder": "0x...", "amount": "<signed decimal string>"}]
     outcome_line = read_line(sock, timeout_sec=10.0)
     outcome_data = json.loads(outcome_line)
     assert outcome_data.get("type") == "order_outcome", f"expected order_outcome, got {outcome_data}"
     assert outcome_data.get("order_id") == order_id
-    print(f"[Python] Received order_outcome: order_id={order_id}, result={outcome_data.get('result')}")
+    assert outcome_data.get("tx_hash") == tx_hash, f"outcome tx_hash {outcome_data.get('tx_hash')} != sent tx_hash {tx_hash}"
+
+    token_deltas = outcome_data.get("token_deltas")
+    assert isinstance(token_deltas, list), f"token_deltas must be list, got {type(token_deltas)}"
+    for delta in token_deltas:
+        assert isinstance(delta.get("token"), str) and delta["token"].startswith("0x"), f"invalid token in delta: {delta}"
+        assert isinstance(delta.get("holder"), str) and delta["holder"].startswith("0x"), f"invalid holder in delta: {delta}"
+        assert isinstance(delta.get("amount"), str), f"invalid amount (must be decimal string) in delta: {delta}"
+        int(delta["amount"])  # Must parse as signed decimal integer
+    print(f"[Python] Verified v0.3 deltas: tx_hash={tx_hash}, token_deltas={token_deltas}")
 
     # 7. Send `outcome_ack`
     outcome_ack_msg = {

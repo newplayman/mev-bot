@@ -101,7 +101,7 @@ impl TestGateEnv {
             100,
             Some(100),
             Some(1),
-            serde_json::json!({}),
+            Vec::new(),
         );
         self.gate.process_outcome_ack(&OutcomeAck {
             seq: self.gate.next_seq(),

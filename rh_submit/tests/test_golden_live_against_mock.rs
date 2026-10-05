@@ -132,7 +132,7 @@ fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
                 1000,
                 Some(input.l2_head_block),
                 Some(1),
-                serde_json::json!({}),
+                Vec::new(),
             )
             .expect("report outcome");
 
@@ -237,7 +237,7 @@ fn test_golden_refuse_mode_writes_nothing_to_socket() {
                 1000,
                 Some(input.l2_head_block),
                 Some(1),
-                serde_json::json!({}),
+                Vec::new(),
             )
             .expect("report outcome");
 

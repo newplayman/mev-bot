@@ -2568,11 +2568,13 @@ name = "rh_submit"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "libc",
  "rh_ctl",
  "rh_plan",
  "rh_sender",
  "rh_signer",
  "rh_submit",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
