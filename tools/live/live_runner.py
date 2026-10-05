@@ -269,6 +269,7 @@ class RunnerConfig:
     v4_hook_model_registry: Optional[Any] = None
     gas_price_stale_ok_s: float = 0.0
     spend_cap_settle_actual: str = "off"
+    presend_durability: str = "strict"
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -338,6 +339,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append("--receipt-poll-interval-s must be between 0.1 and 1.0")
     if cfg.async_post_settlement not in ("off", "on"):
         problems.append(f"--async-post-settlement must be 'off' or 'on' (got {cfg.async_post_settlement!r})")
+    if cfg.presend_durability not in ("strict", "journal"):
+        problems.append(f"--presend-durability must be 'strict' or 'journal' (got {cfg.presend_durability!r})")
     if cfg.v2_guard_replaces_gate:
         if cfg.executor_version != "v2":
             problems.append("--v2-guard-replaces-gate requires --executor-version v2")
@@ -1210,6 +1213,7 @@ class LiveRunner:
         self._tax_cache: Optional[Dict[str, Any]] = None
         self._tax_sig: Optional[Tuple[int, int]] = None
         self.unresolved: List[Dict[str, Any]] = []
+        self.presend_journal: Optional[Any] = None
 
         self.out_dir = Path(ls._ensure_private_dir(str(cfg.out_dir)))
         # STATE (Governor counters, ledger, submitter replay protection, stage) lives in --state-dir, REPORTS in --out-dir:
@@ -1600,12 +1604,20 @@ class LiveRunner:
             self.submitter = self._make_adapter(read_t, send_transport, cfg)
         except adapter.AdapterConfigError as exc:
             raise ConfigError(f"submitter: {exc}") from None
+        self.presend_journal: Optional[Any] = None
+        if cfg.mode == "live" and cfg.presend_durability == "journal":
+            from tools.live.presend_journal import PresendJournal
+            self.presend_journal = PresendJournal(self.state_root, clock=self.clock.utc_epoch)
+            self.presend_journal.initialize()
         if cfg.mode == "live":
+            sub = getattr(self.submitter, "_sub", self.submitter)
             self.ledger = ReceiptLedger(
                 self.state_root / "ledger", self.governor,
                 executor_address=executor,
                 clock=self.clock.utc_epoch,
                 executor_version=cfg.executor_version,
+                presend_journal=self.presend_journal,
+                submitter=sub,
             )
             if cfg.first_run:
                 self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
@@ -1705,6 +1717,7 @@ class LiveRunner:
             dedupe_reserve_fsync=cfg.dedupe_reserve_fsync,
             receipt_poll_interval_s=cfg.receipt_poll_interval_s,
             spend_cap_settle_actual=cfg.spend_cap_settle_actual,
+            presend_durability=cfg.presend_durability,
         )
 
     def plan_cfg_quote_tokens(self) -> List[str]:
@@ -1823,6 +1836,23 @@ class LiveRunner:
     def startup(self) -> None:
         cfg = self.cfg
         self._check("kill_file_absent", not kill_file_present(cfg.kill_file), f"kill file {cfg.kill_file} (present, unreadable, or its directory is missing)")
+        # R20-PRESEND-JOURNAL: Fail-closed on uncompleted intents in strict mode
+        sr = getattr(self, "state_root", None)
+        pj_check = getattr(self, "presend_journal", None)
+        if pj_check is None and sr is not None and (sr / "presend_intent.jsonl").is_file():
+            from tools.live.presend_journal import PresendJournal
+            pj_check = PresendJournal(sr, clock=self.clock.utc_epoch)
+        if pj_check is not None and getattr(self, "cfg", None) is not None:
+            unc = pj_check.load_uncompleted_intents()
+            if cfg.presend_durability != "journal" and unc:
+                self._check(
+                    "no_uncompleted_presend_intents",
+                    False,
+                    f"found {len(unc)} uncompleted presend intent(s) in {pj_check.path}. "
+                    f"Refusing startup in {cfg.presend_durability} mode: switch to --presend-durability journal to recover, "
+                    "or run 'python -m tools.live.presend_journal --mark-aborted <order_id> --confirm-nonce-unused' "
+                    "if nonce was unused on-chain.",
+                )
         cache = self._load_tax_cache(force=True)
         self._check("tax_cache_present", bool(cfg.tax_cache_path.is_file() and (cache.get("tax_results") or {})),
                     f"{cfg.tax_cache_path} has {len(cache.get('tax_results') or {})} entries")
@@ -1847,7 +1877,11 @@ class LiveRunner:
                         f"local clock - latest block timestamp = {skew:+.2f} s (allowed: at most {cfg.max_clock_behind_s} s behind, "
                         f"{cfg.max_clock_ahead_s} s ahead)")
         if self.ledger is not None:
+            if cfg.presend_durability == "journal":
+                self._recover_presend_journal()
             self._reconcile_in_flight()  # book any receipt that arrived while we were down, BEFORE the halt check
+            if cfg.presend_durability == "journal":
+                self._finish_presend_recovery()
             # ... and only THEN let the Governor expire stale reservations (it was loaded with the expiry off)
             self.governor.config = self._gov_cfg
             self.governor.expire_stale_reservations()
@@ -1990,6 +2024,30 @@ class LiveRunner:
         left = self.ledger.in_flight()
         self._check("no_unresolved_in_flight", not left and self.submitter.in_flight is None,
                     f"{len(left)} unresolved in-flight order(s) in the ledger; submitter in_flight={self.submitter.in_flight}")
+
+    def _recover_presend_journal(self) -> None:
+        """R20-PRESEND-JOURNAL: Reconstruct Governor reservation, Submitter in_flight / spent_upper,
+        and Ledger registration for any uncompleted intent before reconciling in-flight transactions."""
+        pj = self.presend_journal or (getattr(self.submitter, "presend_journal", None) if self.submitter else None)
+        if pj is None:
+            return
+        sub = getattr(self.submitter, "_sub", self.submitter)
+        recovered = pj.recover(self.governor, sub, self.ledger)
+        for oid in recovered:
+            self._event("presend_journal_recovered", order_id=oid)
+        self._presend_recovered_ids = list(recovered)
+
+    def _finish_presend_recovery(self) -> None:
+        """After in-flight reconciliation, mark any recovered order whose receipt has settled as completed."""
+        pj = self.presend_journal or (getattr(self.submitter, "presend_journal", None) if self.submitter else None)
+        if pj is None:
+            return
+        for oid in getattr(self, "_presend_recovered_ids", []):
+            entry = self.ledger.get(oid) if self.ledger else None
+            if self.governor is not None and hasattr(self.governor, "_persist_state"):
+                self.governor._persist_state()
+            if entry and entry.get("state") == "settled":
+                pj.record_completed(oid, entry.get("tx_hash"), fsync=True)
 
     @staticmethod
     def _token_usd(eth_usd: float) -> Dict[str, Tuple[int, float]]:
@@ -3229,6 +3287,12 @@ class LiveRunner:
     # ---- sign / submit ----
     def _release_pre(self, oid: str) -> None:
         """Nothing was charged: give the pre-reservation (Governor + ledger) back."""
+        pj = self.presend_journal or (getattr(self.submitter, "presend_journal", None) if self.submitter else None)
+        if pj is not None:
+            try:
+                pj.record_aborted(oid, reason="release_pre", fsync=True)
+            except Exception:
+                pass
         if self.ledger is None:
             return
         self.governor.release_reservation(oid)
@@ -3264,7 +3328,10 @@ class LiveRunner:
             # the runner reserves FIRST (ledger entry + Governor reservation); LiveSubmitter then upgrades it
             try:
                 assert self.ledger is not None
-                self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
+                if cfg.presend_durability == "journal":
+                    self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block, persist=False)
+                else:
+                    self.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=gov_order.target_block)
             except (LedgerError, LedgerCorrupt) as exc:
                 self._event("ledger_failure_before_send", order_id=oid, error=str(exc)[:200])
                 self._fault("ledger_failure_before_send")
@@ -3359,6 +3426,17 @@ class LiveRunner:
             self.unresolved.append({"order_id": oid, "tx_hash": out.tx_hash, "state": "sent_not_in_ledger"})
             self._fault("ledger_failure_after_send")
             return
+        if cfg.presend_durability == "journal":
+            if self.governor is not None and hasattr(self.governor, "_persist_state"):
+                self.governor._persist_state()
+            if self.submitter is not None:
+                if hasattr(self.submitter, "_write_state"):
+                    self.submitter._write_state()
+                elif hasattr(getattr(self.submitter, "_sub", None), "_write_state"):
+                    self.submitter._sub._write_state()
+            pj = self.presend_journal or (getattr(self.submitter, "presend_journal", None) if self.submitter else None)
+            if pj is not None:
+                pj.record_completed(oid, out.tx_hash, fsync=True)
         if hasattr(self, "durability"):
             self.durability.flush()
         self._await_receipt(oid, out.tx_hash, eth_usd)
@@ -4008,6 +4086,8 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--allow-modeled-hook-dynfee", choices=["off", "on"], default="off", help="allow V4 pools with dynamic fee (0x800000) if hook is modeled and trusted (default off)")
     p.add_argument("--v4-hook-models", type=str, default="", help="comma-separated list of modeled V4 hook addresses")
     p.add_argument("--spend-cap-settle-actual", choices=["off", "on"], default="off", help="settle submitter spend cap from actual receipt cost (default off)")
+    p.add_argument("--presend-durability", choices=["strict", "journal"], default="strict",
+                   help="presend durability mode: strict (default, 4 fsyncs) or journal (single intent fsync)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -4069,6 +4149,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v4_hook_models=getattr(args, "v4_hook_models", ""),
         gas_price_stale_ok_s=float(getattr(args, "gas_price_stale_ok_s", 0.0)),
         spend_cap_settle_actual=getattr(args, "spend_cap_settle_actual", "off"),
+        presend_durability=getattr(args, "presend_durability", "strict"),
     )
 
 

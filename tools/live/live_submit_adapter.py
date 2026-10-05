@@ -84,6 +84,7 @@ class SubmitAdapter:
         dedupe_reserve_fsync: str = "off",
         receipt_poll_interval_s: float = 0.5,
         spend_cap_settle_actual: str = "off",
+        presend_durability: str = "strict",
     ) -> None:
         live = mode == "live"
         self.mode = mode
@@ -107,6 +108,7 @@ class SubmitAdapter:
                 dedupe_reserve_fsync=dedupe_reserve_fsync,
                 receipt_poll_interval_s=receipt_poll_interval_s,
                 spend_cap_settle_actual=spend_cap_settle_actual,
+                presend_durability=presend_durability,
             )
             self._sub = ls.LiveSubmitter(
                 cfg, signer, governor=governor, send_transport=send_transport, read_transport=read_transport,
@@ -122,6 +124,10 @@ class SubmitAdapter:
 
     def release_start_halt(self) -> bool:
         return self._sub.release_start_halt()
+
+    @property
+    def presend_journal(self) -> Any:
+        return getattr(self._sub, "presend_journal", None)
 
     def halt(self, reason: str) -> None:
         """Fail-closed stop (R20-ENGINE nonce check): halts the submitter through LiveSubmitter._halt -- persisted in its state file,

@@ -369,10 +369,13 @@ class SubmitterConfig:
     dedupe_reserve_fsync: str = "off"
     receipt_poll_interval_s: float = 0.5
     spend_cap_settle_actual: str = "off"
+    presend_durability: str = "strict"
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
             raise SendRefused(f"mode must be one of {MODES}")
+        if self.presend_durability not in ("strict", "journal"):
+            raise SendRefused("presend_durability must be 'strict' or 'journal'")
         m = self.max_spend_wei
         if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):
             raise SendRefused(f"max_spend_wei must be an int in (0, {ABSOLUTE_MAX_SPEND_WEI}]")
@@ -563,6 +566,7 @@ class LiveSubmitter:
         head_source: Optional[Callable[[], int]] = None,
         on_before_send_raw: Optional[Callable[[str, Any], None]] = None,
         pre_send_hook: Optional[Callable[..., None]] = None,
+        presend_journal: Optional[Any] = None,
     ) -> None:
         live = cfg.mode == "live"
         if live and env is not None:
@@ -613,6 +617,14 @@ class LiveSubmitter:
         self._stop_keepalive = threading.Event()
         self._keepalive_thread: Optional[threading.Thread] = None
         self._heartbeat_dispatched: bool = False
+        self.presend_journal = presend_journal
+        if self.presend_journal is None and live and cfg.state_path and cfg.presend_durability == "journal":
+            try:
+                from tools.live.presend_journal import PresendJournal
+                self.presend_journal = PresendJournal(os.path.dirname(cfg.state_path), clock=getattr(self.clock, "utc_epoch", time.time))
+                self.presend_journal.initialize()
+            except Exception:
+                pass
         self._state_path = cfg.state_path
         _ensure_private_dir(os.path.dirname(self._state_path))
         self._acquire_lock()
@@ -791,7 +803,45 @@ class LiveSubmitter:
             self._halt("state_file_missing_or_corrupt")
             raise SubmitterHalted("state file missing or corrupt") from None
 
+    def _write_presend_intent(self) -> None:
+        if self.presend_journal is None:
+            raise RuntimeError("presend_journal is required in journal durability mode but is None")
+        if not getattr(self, "_active_charge_params", None):
+            raise RuntimeError("cannot write presend intent without active charge params")
+        order_id, signed, calldata_hash, order, worst = self._active_charge_params
+        g = self.governor
+        gov_res = {}
+        if g is not None:
+            p_entry = g.state.pending_orders.get(order_id) or {}
+            gov_res = {
+                "gas_wei_estimate": p_entry.get("gas_wei_estimate", worst),
+                "day_key": str(getattr(g.state, "current_day", "")),
+                "target_block": p_entry.get("target_block"),
+                "worst_loss_usd": p_entry.get("worst_loss_usd"),
+            }
+        plan_sum = {
+            "amountIn": signed.plan.get("amountIn") if isinstance(signed.plan, dict) else None,
+            "tokenQuote": signed.plan.get("tokenQuote") if isinstance(signed.plan, dict) else None,
+            "calldata_hash": calldata_hash,
+            "target_block": getattr(order, "target_block", None) if order is not None else None,
+        }
+        raw_tx_bytes = signed.raw if isinstance(signed.raw, bytes) else bytes.fromhex(str(signed.raw)[2:] if str(signed.raw).startswith("0x") else str(signed.raw))
+        raw_tx_keccak = _keccak_hex(raw_tx_bytes)
+        self.presend_journal.record_intent(
+            order_id=order_id,
+            nonce=signed.nonce,
+            tx_hash=signed.tx_hash,
+            raw_tx_keccak=raw_tx_keccak,
+            worst_wei=worst,
+            governor_reservation=gov_res,
+            plan_summary=plan_sum,
+            fsync=True,
+        )
+
     def _write_state(self) -> None:
+        if getattr(self, "_in_charge", False) and self.cfg.presend_durability == "journal":
+            self._write_presend_intent()
+            return
         payload = {
             "version": 1,
             "binding": self._binding(),
@@ -1065,7 +1115,11 @@ class LiveSubmitter:
                 target = new_target
                 prev_loss = prev.get("worst_loss_usd")
                 req_loss = new_loss
-                if self.cfg.dedupe_reserve_fsync == "on" and bool(prev) and _accepts_kw(g.reserve, "persist"):
+                is_journal = (self.cfg.presend_durability == "journal")
+                if is_journal and _accepts_kw(g.reserve, "persist"):
+                    force_kw = {"force_no_persist": True} if _accepts_kw(g.reserve, "force_no_persist") else {}
+                    g.reserve(order_id, new_gas, target, persist=False, **kw, **force_kw)
+                elif self.cfg.dedupe_reserve_fsync == "on" and bool(prev) and _accepts_kw(g.reserve, "persist"):
                     if prev_gas == new_gas and prev.get("target_block") == target and prev_loss == req_loss:
                         g.reserve(order_id, new_gas, target, persist=False, **kw)
                     else:
@@ -1084,6 +1138,8 @@ class LiveSubmitter:
             }
             self.seen_order_ids.append(order_id)
             self.seen_calldata_hashes.append(calldata_hash)
+            self._active_charge_params = (order_id, signed, calldata_hash, order, worst)
+            self._in_charge = True
             try:
                 self._write_state()
             except OSError:
@@ -1094,6 +1150,9 @@ class LiveSubmitter:
                     else:
                         g.release_reservation(order_id)
                 raise SendRefused("cannot persist the charge; nothing was sent") from None
+            finally:
+                self._in_charge = False
+                self._active_charge_params = None
         return worst
 
     def submit(
@@ -1259,6 +1318,8 @@ class LiveSubmitter:
         if self.governor is not None:
             self.governor.release_reservation(order_id)
         self._write_state()
+        if self.presend_journal is not None:
+            self.presend_journal.record_aborted(order_id, reason="conditional_rejected", fsync=True)
 
     def _handle_outcome(
         self, order_id: str, signed: SignedExecArb, outcome: SendOutcome, gov_allowed: Optional[bool], nonce_ok: bool
