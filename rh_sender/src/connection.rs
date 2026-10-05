@@ -1,0 +1,275 @@
+//! Low-level pre-warmed keep-alive TLS connection and framing.
+
+use rustls::pki_types::ServerName;
+use rustls::{ClientConfig, ClientConnection};
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// Size of pre-allocated buffers for zero-allocation send path.
+pub const PREALLOC_BUFFER_SIZE: usize = 16 * 1024;
+
+/// Connection keep-alive idle interval threshold (15 seconds).
+pub const KEEP_ALIVE_IDLE_SECS: u64 = 15;
+
+/// Pre-warmed TLS keep-alive connection to sequencer.
+pub struct PreWarmedConnection {
+    stream: TcpStream,
+    tls: ClientConnection,
+    write_buf: Vec<u8>,
+    read_buf: Vec<u8>,
+    host: String,
+    last_activity: Instant,
+    connection_idx: usize,
+    healthy: bool,
+}
+
+impl PreWarmedConnection {
+    /// Connects, completes TLS handshake, and prepares pre-allocated buffers.
+    pub fn connect(
+        addr: SocketAddr,
+        host: &str,
+        tls_config: Arc<ClientConfig>,
+        connection_idx: usize,
+    ) -> Result<Self, std::io::Error> {
+        let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5))?;
+        stream.set_nodelay(true)?;
+        stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+        stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+
+        let server_name = ServerName::try_from(host.to_string())
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+
+        let tls = ClientConnection::new(tls_config, server_name)
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+
+        // Complete TLS handshake immediately during warmup
+        let mut conn = Self {
+            stream,
+            tls,
+            write_buf: Vec::with_capacity(PREALLOC_BUFFER_SIZE),
+            read_buf: Vec::with_capacity(PREALLOC_BUFFER_SIZE),
+            host: host.to_string(),
+            last_activity: Instant::now(),
+            connection_idx,
+            healthy: true,
+        };
+
+        conn.complete_handshake()?;
+        Ok(conn)
+    }
+
+    fn complete_handshake(&mut self) -> Result<(), std::io::Error> {
+        while self.tls.is_handshaking() {
+            while self.tls.wants_write() {
+                self.tls.write_tls(&mut self.stream)?;
+            }
+            if self.tls.wants_read() {
+                self.tls.read_tls(&mut self.stream)?;
+                self.tls
+                    .process_new_packets()
+                    .map_err(|e| std::io::Error::other(e.to_string()))?;
+            }
+        }
+        while self.tls.wants_write() {
+            self.tls.write_tls(&mut self.stream)?;
+        }
+        self.stream.flush()?;
+        Ok(())
+    }
+
+    pub fn connection_idx(&self) -> usize {
+        self.connection_idx
+    }
+
+    pub fn last_activity(&self) -> Instant {
+        self.last_activity
+    }
+
+    /// Returns true if the connection is currently healthy and open.
+    pub fn is_healthy(&self) -> bool {
+        self.healthy
+    }
+
+    /// Marks this connection as broken/unhealthy so that maintenance can reconnect.
+    pub fn mark_broken(&mut self) {
+        self.healthy = false;
+    }
+
+    /// Zero-allocation write of pre-formatted HTTP/1.1 request bytes.
+    pub fn write_http_request(&mut self, request_bytes: &[u8]) -> Result<usize, std::io::Error> {
+        if !self.healthy {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotConnected,
+                "connection is marked unhealthy",
+            ));
+        }
+
+        // 1. Push payload into TLS record layer
+        let write_res = (|| {
+            let mut writer = self.tls.writer();
+            writer.write_all(request_bytes)?;
+            while self.tls.wants_write() {
+                self.tls.write_tls(&mut self.stream)?;
+            }
+            self.stream.flush()?;
+            Ok(())
+        })();
+
+        if let Err(e) = write_res {
+            self.healthy = false;
+            return Err(e);
+        }
+
+        self.last_activity = Instant::now();
+        Ok(request_bytes.len())
+    }
+
+    /// Reads an HTTP/1.1 response, parsing headers and Content-Length.
+    pub fn read_http_response(&mut self) -> Result<(u16, String), std::io::Error> {
+        let read_start = Instant::now();
+        let timeout = Duration::from_secs(5);
+        let mut temp_chunk = [0u8; 4096];
+
+        // Read until we have complete HTTP headers and full body
+        loop {
+            // 1. Drain any available plaintext from TLS reader
+            {
+                let mut reader = self.tls.reader();
+                while let Ok(n) = reader.read(&mut temp_chunk) {
+                    if n == 0 {
+                        break;
+                    }
+                    self.read_buf.extend_from_slice(&temp_chunk[..n]);
+                }
+            }
+
+            // 2. Check if read_buf contains a complete HTTP response
+            if let Some(pos) = find_header_end(&self.read_buf) {
+                let header_part = match std::str::from_utf8(&self.read_buf[..pos]) {
+                    Ok(s) => s,
+                    Err(_) => {
+                        self.healthy = false;
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "invalid HTTP headers utf8",
+                        ));
+                    }
+                };
+
+                let (status, content_len) = match parse_http_headers(header_part) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        self.healthy = false;
+                        return Err(e);
+                    }
+                };
+                let total_needed = pos + content_len;
+
+                if self.read_buf.len() >= total_needed {
+                    let body_str = String::from_utf8_lossy(&self.read_buf[pos..total_needed]).to_string();
+                    self.read_buf.drain(..total_needed);
+                    self.last_activity = Instant::now();
+                    return Ok((status, body_str));
+                }
+            }
+
+            // 3. Need more data from socket
+            match self.tls.read_tls(&mut self.stream) {
+                Ok(0) => {
+                    self.healthy = false;
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "connection closed by peer while reading HTTP response",
+                    ));
+                }
+                Ok(_) => {
+                    if let Err(e) = self.tls.process_new_packets() {
+                        self.healthy = false;
+                        return Err(std::io::Error::other(e.to_string()));
+                    }
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                    if read_start.elapsed() >= timeout {
+                        self.healthy = false;
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::TimedOut,
+                            "HTTP response read timed out after 5s",
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_micros(200));
+                }
+                Err(e) => {
+                    self.healthy = false;
+                    return Err(e);
+                }
+            }
+        }
+    }
+
+    /// Sends a lightweight keep-alive request (eth_chainId) to prevent idle timeouts.
+    pub fn send_keep_alive_ping(&mut self) -> Result<(), std::io::Error> {
+        self.write_buf.clear();
+        let body = r#"{"jsonrpc":"2.0","id":0,"method":"eth_chainId","params":[]}"#;
+        let req = format!(
+            "POST / HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+            self.host,
+            body.len(),
+            body
+        );
+        if let Err(e) = self.write_http_request(req.as_bytes()) {
+            self.healthy = false;
+            return Err(e);
+        }
+        if let Err(e) = self.read_http_response() {
+            self.healthy = false;
+            return Err(e);
+        }
+        Ok(())
+    }
+}
+
+fn find_header_end(buf: &[u8]) -> Option<usize> {
+    for i in 0..buf.len().saturating_sub(3) {
+        if &buf[i..i + 4] == b"\r\n\r\n" {
+            return Some(i + 4);
+        }
+    }
+    None
+}
+
+fn parse_http_headers(headers: &str) -> Result<(u16, usize), std::io::Error> {
+    let mut lines = headers.split("\r\n");
+    let status_line = lines
+        .next()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "missing status line"))?;
+
+    let mut parts = status_line.split_whitespace();
+    let _version = parts.next();
+    let status_code_str = parts.next().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidData, "missing status code")
+    })?;
+    let status_code = status_code_str
+        .parse::<u16>()
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+
+    let mut content_length = 0;
+    for line in lines {
+        if line.is_empty() {
+            break;
+        }
+        let mut kv = line.splitn(2, ':');
+        match (kv.next(), kv.next()) {
+            (Some(k), Some(v)) if k.trim().eq_ignore_ascii_case("content-length") => {
+                content_length = v
+                    .trim()
+                    .parse::<usize>()
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+            }
+            _ => {}
+        }
+    }
+
+    Ok((status_code, content_length))
+}
