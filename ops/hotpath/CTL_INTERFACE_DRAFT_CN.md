@@ -1,5 +1,7 @@
-# rh-hotpath ⇄ Python Governor 控制接口草案 v0.2（ctl.sock）
+# rh-hotpath ⇄ Python Governor 控制接口 v0.3（ctl.sock）
 
+> v0.3（2026-10-05 22:10Z）= v0.2 + 实盘主脑桥接（r20/hotpath-bridge 3a2282f，tools/live/HOTPATH_BRIDGE_NOTES.md）三条建议：(1) `order_outcome` 增加 `tx_hash`；(2) Rust 空闲时每 1 s 主动发 `lease_ack`（当前 lease 余量，无 lease 时 `lease_id=null`），作为 Rust→Python 心跳；(3) `token_deltas` 结构固定为 `[{"token": "0x…", "holder": "0x…(executor_address)", "amount": "<十进制有符号字符串>"}]`。其余与 v0.2 相同。
+>
 > 节点会话 2026-10-05。v0.2 = v0.1 + 实盘主脑对照 `tools/live/governor.py`（final12；L564-612 TTL 过期、L883-1008 reserve/record_outcome/release_reservation）的审阅意见，**Governor 零改动**。原则：Python Governor 唯一权威；Rust 只在有效 lease 内、且上一单已被 Python 记账确认后才发单；任何不确定一律停止发新单（fail-closed）。
 
 ## 1. 传输
@@ -18,9 +20,9 @@
 | type | 字段 | 语义 |
 |---|---|---|
 | `hello` | `instance_id`, `version`, `mode`, `address`, `executor`, `state_flock_held`, `armed`, `local_nonce`, `open_orders`(未结 order_sent 列表) | 连接后首条；`state_flock_held=false` → Python 拒发 lease |
-| `lease_ack` | `lease_id`, `orders_left`, `spend_left_wei` | |
+| `lease_ack` | `lease_id`(或 null), `orders_left`, `spend_left_wei` | 收到 grant 后立即回；**v0.3：空闲时每 1 s 也发一次**（Rust→Python 心跳；Python 超过 3 s 未收到即视为 Rust 失联，停止续发 lease） |
 | `order_sent` | `order_id`, `lease_id`, `nonce`, `tx_hash`, `worst_case_wei`, `quote_block`, `head_block_at_send`, `journal_seq`, `t_int_ns` | 先写 presend journal（fdatasync）+ 本地扣减 lease，再发送，发送后立即推送 |
-| `order_outcome` | `order_id`, `result`∈{success, revert, not_included, expired_unknown, skipped_onchain}, `gas_spent_wei`, `block`, `receipt_status`, `token_deltas` | `token_deltas` 仅供 Python 交叉核对 |
+| `order_outcome` | `order_id`, `tx_hash`(v0.3), `result`∈{success, revert, not_included, expired_unknown, skipped_onchain}, `gas_spent_wei`, `block`, `receipt_status`, `token_deltas` | `token_deltas`（v0.3 结构：`[{token, holder=executor_address, amount=十进制有符号字符串}]`）仅供 Python 交叉核对 |
 | `refused` | `order_id`, `reason`, `quote_block`, `head_block` | 全部回报（recon 与现网 runner_orders 对齐） |
 | `halted` | `reason` | 永久停止发单，需人工处理 |
 
