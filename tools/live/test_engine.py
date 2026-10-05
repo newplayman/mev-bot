@@ -992,10 +992,16 @@ def test_8d_the_engine_cli_is_the_shadow_parser_plus_the_live_group_defined_once
     assert (live - {"--session-dir", "--orders-file"}) <= set(opts) and "--orders-file" not in opts and "--session-dir" not in opts
     assert {"--registry-file", "--liquidity-state-file", "--out", "--max-runtime-seconds", "--cu-budget"} <= set(opts)
     src = Path(E.__file__).read_text()
-    assert src.count(".add_argument(") == 2 and '.add_argument("--balance-refresh-max-per-hour"' in src and '.add_argument("--gil-switch-interval-s"' in src, \
-        "the engine defines TWO options of its own (balance cap and gil switch interval); every live option comes from live_runner.add_live_runner_args"
+    assert src.count(".add_argument(") == 4 and \
+        '.add_argument("--durability-mode"' in src and \
+        '.add_argument("--balance-refresh-max-per-hour"' in src and \
+        '.add_argument("--gil-switch-interval-s"' in src and \
+        '.add_argument("--max-dequeue-quote-lag-blocks"' in src, \
+        "the engine defines FOUR options of its own (durability mode, balance cap, gil switch interval, and max dequeue quote lag blocks); every live option comes from live_runner.add_live_runner_args"
+    assert "--durability-mode" in opts and "--durability-mode" not in live, "engine-only: live_runner's CLI is unchanged"
     assert "--balance-refresh-max-per-hour" in opts and "--balance-refresh-max-per-hour" not in live, "engine-only: live_runner's CLI is unchanged"
     assert "--gil-switch-interval-s" in opts and "--gil-switch-interval-s" not in live, "engine-only: live_runner's CLI is unchanged"
+    assert "--max-dequeue-quote-lag-blocks" in opts and "--max-dequeue-quote-lag-blocks" not in live, "engine-only: live_runner's CLI is unchanged"
     with pytest.raises(SystemExit):
         eng.parse_args(ee.argv("refuse") + ["--orders-file", "/x"])
     with pytest.raises(ValueError, match="must already exist"):

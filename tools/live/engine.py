@@ -567,20 +567,16 @@ def build_engine_parser() -> argparse.ArgumentParser:
     # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
     # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
     add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version", "--v4-hook-models", "--effective-fee-hurdle", "--min-effective-excess-bps"))
-    getattr(p, "add_argument")(
-        "--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
-        help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw",
-    )
+    p.add_argument("--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
+                   help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw")
     p.add_argument("--balance-refresh-max-per-hour", type=int, default=BALANCE_REFRESH_MAX_PER_HOUR,
                    help="engine only: hard cap on the EOA balance cache's reads (background polling + after receipts) in any rolling hour; over it the "
                         "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")
     p.add_argument("--gil-switch-interval-s", type=float, default=None,
                    help="engine only: set GIL switch interval in seconds via sys.setswitchinterval() (0.0001 <= v <= 0.005)")
-    getattr(p, "add_argument")(
-        "--max-dequeue-quote-lag-blocks", type=int, default=None,
-        help="engine only: max allowed lag in blocks between current block-clock head and order quote block at dequeue time. "
-             "When set, orders with lag > N or when block clock is unknown/stale are dropped before process_order (default None=off; recommended 1)",
-    )
+    p.add_argument("--max-dequeue-quote-lag-blocks", type=int, default=None,
+                   help="engine only: max allowed lag in blocks between current block-clock head and order quote block at dequeue time. "
+                        "When set, orders with lag > N or when block clock is unknown/stale are dropped before process_order (default None=off; recommended 1)")
     return p
 
 
