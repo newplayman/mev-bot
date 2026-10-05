@@ -4,15 +4,99 @@ use crate::compare::{
 use crate::config::Config;
 use crate::loader::{load_watchlist, open_reader, CorpusReader, OracleReader};
 use crate::report::write_reports;
-use crate::types::{MismatchCategory, MismatchEntry, PoolId};
-use rh_core::amm_state::PoolStateStore;
-use rh_core::detect::{judge_pair, MAX_EXCESS_BPS_DEFAULT};
+use crate::types::{MismatchCategory, MismatchEntry, PoolId, RuntimeWatchlist};
+use rh_core::amm_state::{PoolState, PoolStateStore};
+use rh_core::detect::{judge_pair, MispriceSignal, MAX_EXCESS_BPS_DEFAULT};
 use rh_core::types::LogRef;
 
 pub const V4_POOL_MANAGER_ADDRESS: [u8; 20] = [
     0x83, 0x66, 0xa3, 0x9c, 0xc6, 0x70, 0xb4, 0x00, 0x1a, 0x11, 0x21, 0xb8, 0xf6, 0xa4, 0x43,
     0xa6, 0x43, 0xe4, 0x09, 0x51,
 ];
+
+/// Pre-judge gates mirroring Python SignalPipeline._try_signal (tools/shadow/pipeline.py ~L4335-L4505)
+fn try_signal(
+    state_a: &PoolState,
+    state_b: &PoolState,
+    watchlist: &RuntimeWatchlist,
+    stats: &mut CompareStats,
+    min_pool_usd_volume: f64,
+) -> Option<MispriceSignal> {
+    let prop_a = watchlist.pool_props.get(&state_a.pool)?;
+    let prop_b = watchlist.pool_props.get(&state_b.pool)?;
+
+    // 1. Fee resolution ok check (pipeline.py L4353-L4355)
+    if !prop_a.fee_ok || !prop_b.fee_ok {
+        stats.signals_skipped_fee_unresolved += 1;
+        return None;
+    }
+
+    let mut fee_a_bps = prop_a.fee_bps;
+    let mut fee_b_bps = prop_b.fee_bps;
+
+    // 2. V3 onchain fee venues check (pipeline.py L4360-L4389)
+    // In offline replay, windows are not bootstrapped (win is None),
+    // so any pool in v3_onchain_fee_venues is untrusted.
+    if !watchlist.v3_onchain_venues.is_empty() {
+        let a_is_v3_onchain = prop_a.is_v3
+            && prop_a
+                .venue
+                .as_ref()
+                .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+        let b_is_v3_onchain = prop_b.is_v3
+            && prop_b
+                .venue
+                .as_ref()
+                .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+
+        if a_is_v3_onchain || b_is_v3_onchain {
+            stats.signals_skipped_onchain_fee_untrusted += 1;
+            return None;
+        }
+    }
+
+    // 3. V4 effective fee override (pipeline.py L4475-L4486 / local_quote.py L154-L177)
+    // Priority:
+    // 1. last Swap-log fee seen for this direction: PoolState.v4_swap_fee_zfo
+    // 2. slot0 (none offline)
+    // 3. registry fee (already prop.fee_bps)
+    if prop_a.is_v4 {
+        if let Some(logged) = state_a.v4_swap_fee_zfo {
+            if logged < 1_000_000 {
+                fee_a_bps = logged as f64 / 100.0;
+                stats.v4_effective_fee_swap_log_applied += 1;
+            }
+        }
+    }
+    if prop_b.is_v4 {
+        if let Some(logged) = state_b.v4_swap_fee_zfo {
+            if logged < 1_000_000 {
+                fee_b_bps = logged as f64 / 100.0;
+                stats.v4_effective_fee_swap_log_applied += 1;
+            }
+        }
+    }
+
+    let vol_a = prop_a.usd_volume.unwrap_or(0.0);
+    let vol_b = prop_b.usd_volume.unwrap_or(0.0);
+
+    let sig = judge_pair(
+        state_a,
+        state_b,
+        fee_a_bps,
+        fee_b_bps,
+        vol_a,
+        vol_b,
+        MAX_EXCESS_BPS_DEFAULT,
+        min_pool_usd_volume,
+    );
+
+    if sig.is_some() {
+        stats.signals_detected += 1;
+    }
+
+    sig
+}
 
 pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
     let watchlist = load_watchlist(&config.watchlist)?;
@@ -101,7 +185,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                     compare_signals(
                         &[],
                         &orc.signals,
-                        &watchlist,
                         orc.i,
                         blk,
                         idx,
@@ -203,7 +286,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                         compare_signals(
                             &[],
                             &orc.signals,
-                            &watchlist,
                             orc.i,
                             blk,
                             idx,
@@ -227,7 +309,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                             config.max_mismatches,
                         );
 
-                        // Generate judge_pair signals
+                        // Generate judge_pair signals through pre-judge gates
                         let mut rust_signals = Vec::new();
                         if let Some(other_pools) = watchlist.pair_to_pools.get(&updated_state.pair) {
                             for other_id in other_pools {
@@ -239,35 +321,11 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                     None => continue,
                                 };
 
-                                let fee_a = watchlist
-                                    .pool_props
-                                    .get(&updated_state.pool)
-                                    .map(|p| p.fee_bps)
-                                    .unwrap_or(0.0);
-                                let fee_b = watchlist
-                                    .pool_props
-                                    .get(other_id)
-                                    .map(|p| p.fee_bps)
-                                    .unwrap_or(0.0);
-                                let vol_a = watchlist
-                                    .pool_props
-                                    .get(&updated_state.pool)
-                                    .map(|p| p.usd_volume.unwrap_or(0.0))
-                                    .unwrap_or(0.0);
-                                let vol_b = watchlist
-                                    .pool_props
-                                    .get(other_id)
-                                    .map(|p| p.usd_volume.unwrap_or(0.0))
-                                    .unwrap_or(0.0);
-
-                                if let Some(sig) = judge_pair(
+                                if let Some(sig) = try_signal(
                                     updated_state,
                                     other_state,
-                                    fee_a,
-                                    fee_b,
-                                    vol_a,
-                                    vol_b,
-                                    MAX_EXCESS_BPS_DEFAULT,
+                                    &watchlist,
+                                    &mut stats,
                                     config.min_pool_usd_volume,
                                 ) {
                                     rust_signals.push(sig);
@@ -279,7 +337,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                         compare_signals(
                             &rust_signals,
                             &orc.signals,
-                            &watchlist,
                             orc.i,
                             blk,
                             idx,

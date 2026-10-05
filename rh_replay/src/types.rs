@@ -298,31 +298,29 @@ pub struct OracleRecord {
 #[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MismatchCategory {
-    DYNAMIC_FEE,
-    ULP_PLATFORM,
-    FEE_LIQUIDITY_EVENT_CONSUMED,
     APPLIED_MISMATCH,
     SKIP_REASON_MISMATCH,
     STATE_FIELD_MISMATCH,
     STATE_PRESENCE_MISMATCH,
     SIGNAL_COUNT_MISMATCH,
     SIGNAL_FIELD_MISMATCH,
-    OTHER,
+    SIGNALS_SKIPPED_ONCHAIN_FEE_UNTRUSTED,
+    SIGNALS_SKIPPED_FEE_UNRESOLVED,
+    UNEXPLAINED,
 }
 
 impl MismatchCategory {
     pub fn as_str(&self) -> &'static str {
         match self {
-            Self::DYNAMIC_FEE => "DYNAMIC_FEE",
-            Self::ULP_PLATFORM => "ULP_PLATFORM",
-            Self::FEE_LIQUIDITY_EVENT_CONSUMED => "FEE_LIQUIDITY_EVENT_CONSUMED",
             Self::APPLIED_MISMATCH => "APPLIED_MISMATCH",
             Self::SKIP_REASON_MISMATCH => "SKIP_REASON_MISMATCH",
             Self::STATE_FIELD_MISMATCH => "STATE_FIELD_MISMATCH",
             Self::STATE_PRESENCE_MISMATCH => "STATE_PRESENCE_MISMATCH",
             Self::SIGNAL_COUNT_MISMATCH => "SIGNAL_COUNT_MISMATCH",
             Self::SIGNAL_FIELD_MISMATCH => "SIGNAL_FIELD_MISMATCH",
-            Self::OTHER => "OTHER",
+            Self::SIGNALS_SKIPPED_ONCHAIN_FEE_UNTRUSTED => "SIGNALS_SKIPPED_ONCHAIN_FEE_UNTRUSTED",
+            Self::SIGNALS_SKIPPED_FEE_UNRESOLVED => "SIGNALS_SKIPPED_FEE_UNRESOLVED",
+            Self::UNEXPLAINED => "UNEXPLAINED",
         }
     }
 }

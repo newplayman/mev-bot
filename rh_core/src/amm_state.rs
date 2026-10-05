@@ -2,8 +2,8 @@
 //! Bit-exact port of `tools/shadow/amm_state.py` and referenced `tools/radar_full_scanner.py` helpers.
 
 use crate::types::{
-    decode_i256_to_i32, normalize_token_addr, u256_to_f64, LogRef, PoolId, PoolMeta, Venue,
-    VenueKind,
+    c_pow, decode_i256_to_i32, normalize_token_addr, u256_div_to_f64, u256_to_f64, LogRef,
+    PoolId, PoolMeta, Venue, VenueKind,
 };
 use ruint::aliases::U256;
 use serde::{Deserialize, Serialize};
@@ -392,7 +392,7 @@ impl PoolStateStore {
                 let sqrt_p = U256::from_be_slice(&log.data[64..96]);
                 if sqrt_p > U256::from(MIN_SQRT_P_BOUND) && sqrt_p < MAX_SQRT_P_BOUND {
                     let ratio = u256_to_f64(sqrt_p) / TWO_96_F64;
-                    Some(ratio.powf(2.0))
+                    Some(c_pow(ratio, 2.0))
                 } else {
                     None
                 }
@@ -404,7 +404,7 @@ impl PoolStateStore {
                 let sqrt_p = U256::from_be_slice(&log.data[64..96]);
                 if sqrt_p > U256::from(MIN_SQRT_P_BOUND) && sqrt_p < MAX_SQRT_P_BOUND {
                     let ratio = u256_to_f64(sqrt_p) / TWO_96_F64;
-                    Some(ratio.powf(2.0))
+                    Some(c_pow(ratio, 2.0))
                 } else {
                     None
                 }
@@ -416,7 +416,7 @@ impl PoolStateStore {
                 let r0 = U256::from_be_slice(&log.data[0..32]);
                 let r1 = U256::from_be_slice(&log.data[32..64]);
                 if !r0.is_zero() && !r1.is_zero() {
-                    Some(u256_to_f64(r1) / u256_to_f64(r0))
+                    Some(u256_div_to_f64(r1, r0))
                 } else {
                     None
                 }
@@ -432,7 +432,7 @@ impl PoolStateStore {
                 let a0 = if !a0_in.is_zero() { a0_in } else { a0_out };
                 let a1 = if !a0_in.is_zero() { a1_out } else { a1_in };
                 if !a0.is_zero() && !a1.is_zero() {
-                    Some(u256_to_f64(a1) / u256_to_f64(a0))
+                    Some(u256_div_to_f64(a1, a0))
                 } else {
                     None
                 }

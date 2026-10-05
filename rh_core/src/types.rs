@@ -204,6 +204,85 @@ pub fn u256_to_f64(n: U256) -> f64 {
     }
 }
 
+type U1024 = ruint::Uint<1024, 16>;
+
+/// Correctly-rounded U256 / U256 -> f64 division matching Python's int true division
+/// (`num / den` with IEEE 754 round-to-nearest-even semantics).
+pub fn u256_div_to_f64(num: U256, den: U256) -> f64 {
+    if num.is_zero() {
+        return 0.0;
+    }
+    if den.is_zero() {
+        return f64::INFINITY;
+    }
+
+    let n_bits = num.bit_len() as i32;
+    let d_bits = den.bit_len() as i32;
+    let k = n_bits - d_bits;
+
+    let ge = if k >= 0 {
+        if k >= 256 {
+            false
+        } else {
+            num >= (den << (k as usize))
+        }
+    } else {
+        let neg_k = -k;
+        if neg_k >= 256 {
+            true
+        } else {
+            (num << (neg_k as usize)) >= den
+        }
+    };
+
+    let mut e = if ge { k } else { k - 1 };
+
+    let shift = 52 - e;
+    let num_1024 = U1024::from(num);
+    let den_1024 = U1024::from(den);
+
+    let (dividend, divisor) = if shift >= 0 {
+        (num_1024 << (shift as usize), den_1024)
+    } else {
+        (num_1024, den_1024 << ((-shift) as usize))
+    };
+
+    let q_1024 = dividend / divisor;
+    let rem_1024 = dividend % divisor;
+
+    let mut q = q_1024.as_limbs()[0];
+
+    // Round half to even
+    let rem2 = rem_1024 << 1;
+    if rem2 > divisor {
+        q += 1;
+    } else if rem2 == divisor && (q & 1) != 0 {
+        q += 1;
+    }
+
+    // Overflow check for 53-bit mantissa
+    if q == (1u64 << 53) {
+        q >>= 1;
+        e += 1;
+    }
+
+    let biased_exp = ((e + 1023) as u64) << 52;
+    let mantissa = q & ((1u64 << 52) - 1);
+    f64::from_bits(biased_exp | mantissa)
+}
+
+/// Calls libm pow with y hidden behind std::hint::black_box so LLVM cannot rewrite it to x * x.
+#[inline]
+pub fn c_pow(x: f64, y: f64) -> f64 {
+    extern "C" {
+        fn pow(x: f64, y: f64) -> f64;
+    }
+    #[allow(unsafe_code)]
+    unsafe {
+        pow(x, std::hint::black_box(y))
+    }
+}
+
 /// Signed decoding of a 32-byte big-endian slice into `i32`, matching Python's
 /// `int.from_bytes(b, "big", signed=True)`.
 pub fn decode_i256_to_i32(b: &[u8]) -> i32 {
@@ -305,5 +384,41 @@ mod tests {
         neg[30] = 0x1b;
         neg[31] = 0xfe;
         assert_eq!(decode_i256_to_i32(&neg), -58370);
+    }
+
+    #[test]
+    fn test_u256_div_to_f64_cases() {
+        // Case 282 (V2 Sync):
+        // r0 = 2932052195257437304
+        // r1 = 20673642187031895135622
+        // Oracle expected: 0x1.b8ae97cd4752cp+12
+        let r0 = U256::from_str("2932052195257437304").unwrap();
+        let r1 = U256::from_str("20673642187031895135622").unwrap();
+        let price_282 = u256_div_to_f64(r1, r0);
+        let exp_282 = parse_hex_float("0x1.b8ae97cd4752cp+12").unwrap();
+        assert_eq!(price_282.to_bits(), exp_282.to_bits(), "Case 282 V2 Sync price mismatch");
+
+        // Case 474 (V2 Swap):
+        // a0 = 581468180923060
+        // a1 = 287058330368196622450
+        // Oracle expected: 0x1.e21b9f02c18c4p+18
+        let a0 = U256::from_str("581468180923060").unwrap();
+        let a1 = U256::from_str("287058330368196622450").unwrap();
+        let price_474 = u256_div_to_f64(a1, a0);
+        let exp_474 = parse_hex_float("0x1.e21b9f02c18c4p+18").unwrap();
+        assert_eq!(price_474.to_bits(), exp_474.to_bits(), "Case 474 V2 Swap price mismatch");
+    }
+
+    #[test]
+    fn test_v3_pow_case() {
+        // Case 973 (V3 Swap):
+        // sqrt_p = 4125910755812219305734759
+        // Oracle expected: 0x1.74b9ff50727b2p-29
+        let sqrt_p = U256::from_str("4125910755812219305734759").unwrap();
+        let two_96 = 79228162514264337593543950336.0f64;
+        let ratio = u256_to_f64(sqrt_p) / two_96;
+        let price_973 = c_pow(ratio, 2.0);
+        let exp_973 = parse_hex_float("0x1.74b9ff50727b2p-29").unwrap();
+        assert_eq!(price_973.to_bits(), exp_973.to_bits(), "Case 973 V3 Swap price mismatch");
     }
 }

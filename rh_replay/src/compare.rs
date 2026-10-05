@@ -1,6 +1,5 @@
 use crate::types::{
     format_address, format_b256, parse_u64_flexible, MismatchCategory, MismatchEntry, OracleSignal,
-    RuntimeWatchlist,
 };
 use rh_core::amm_state::PoolState;
 use rh_core::detect::MispriceSignal;
@@ -39,21 +38,6 @@ pub fn is_fee_or_liquidity_topic(topic: &[u8; 32]) -> bool {
         || topic == &V4_MODIFY_LIQUIDITY_TOPIC
 }
 
-/// Checks whether two f64 values differ by at most 1 ULP.
-pub fn is_1_ulp_diff(a: f64, b: f64) -> bool {
-    let bits_a = a.to_bits();
-    let bits_b = b.to_bits();
-    if bits_a == bits_b {
-        return true;
-    }
-    // Signs must match
-    if (bits_a >> 63) != (bits_b >> 63) {
-        return false;
-    }
-    let diff = (bits_a as i64).abs_diff(bits_b as i64);
-    diff == 1
-}
-
 /// Statistics collected during replay comparison.
 #[derive(Debug, Default, Clone)]
 pub struct CompareStats {
@@ -68,6 +52,10 @@ pub struct CompareStats {
     pub state_field_totals: HashMap<String, u64>,
     pub signal_exact_matches: u64,
     pub signal_mismatches: u64,
+    pub signals_detected: u64,
+    pub signals_skipped_onchain_fee_untrusted: u64,
+    pub signals_skipped_fee_unresolved: u64,
+    pub v4_effective_fee_swap_log_applied: u64,
     pub mismatch_categories: HashMap<String, u64>,
 }
 
@@ -128,7 +116,6 @@ pub fn compare_pool_state(
         }
         (Some(rs), Some(ov)) => {
             let mut field_mismatches: Vec<String> = Vec::new();
-            let mut ulp_price_mismatch = false;
 
             // 1. pool
             let pool_match = rs.pool.to_hex() == ov.get("pool").and_then(|v| v.as_str()).unwrap_or("");
@@ -165,16 +152,7 @@ pub fn compare_pool_state(
             // 4. price
             let orc_price_str = ov.get("price").and_then(|v| v.as_str()).unwrap_or("");
             let price_match = if let Ok(orc_price) = parse_hex_float(orc_price_str) {
-                let rust_bits = rs.price.to_bits();
-                let orc_bits = orc_price.to_bits();
-                if rust_bits == orc_bits {
-                    true
-                } else if is_1_ulp_diff(rs.price, orc_price) {
-                    ulp_price_mismatch = true;
-                    false
-                } else {
-                    false
-                }
+                rs.price.to_bits() == orc_price.to_bits()
             } else {
                 false
             };
@@ -322,18 +300,13 @@ pub fn compare_pool_state(
             }
 
             if !field_mismatches.is_empty() {
-                let cat = if ulp_price_mismatch && field_mismatches.len() == 1 {
-                    MismatchCategory::ULP_PLATFORM
-                } else {
-                    MismatchCategory::STATE_FIELD_MISMATCH
-                };
-                stats.record_category(cat);
+                stats.record_category(MismatchCategory::STATE_FIELD_MISMATCH);
                 if mismatches.len() < max_mismatches {
                     mismatches.push(MismatchEntry {
                         i,
                         block,
                         log_index,
-                        category: cat.as_str().to_string(),
+                        category: MismatchCategory::STATE_FIELD_MISMATCH.as_str().to_string(),
                         message: format!("PoolState field mismatch on: {:?}", field_mismatches),
                         rust_side: serde_json::to_value(rs).unwrap_or(serde_json::Value::Null),
                         oracle_side: ov.clone(),
@@ -349,7 +322,6 @@ pub fn compare_pool_state(
 pub fn compare_signals(
     rust_signals: &[MispriceSignal],
     orc_signals: &[OracleSignal],
-    watchlist: &RuntimeWatchlist,
     i: u64,
     block: u64,
     log_index: u64,
@@ -359,15 +331,14 @@ pub fn compare_signals(
 ) {
     if rust_signals.len() == orc_signals.len() {
         let mut all_matched = true;
-        let mut has_non_ulp_mismatch = false;
-        let mut has_dynamic_fee_leg = false;
+        let mut diff_reasons = Vec::new();
 
-        for (rs, os) in rust_signals.iter().zip(orc_signals.iter()) {
+        for (idx, (rs, os)) in rust_signals.iter().zip(orc_signals.iter()).enumerate() {
             let cheap_match = rs.pool_cheap.to_hex() == os.pool_cheap;
             let exp_match = rs.pool_expensive.to_hex() == os.pool_expensive;
             let blk_match = rs.block_number == os.block_number;
 
-            // Check floats
+            // Bit-exact float comparisons
             let p_cheap_match = parse_hex_float(&os.price_cheap).map(|v| rs.price_cheap.to_bits() == v.to_bits()).unwrap_or(false);
             let p_exp_match = parse_hex_float(&os.price_expensive).map(|v| rs.price_expensive.to_bits() == v.to_bits()).unwrap_or(false);
             let gap_match = parse_hex_float(&os.gap_bps).map(|v| rs.gap_bps.to_bits() == v.to_bits()).unwrap_or(false);
@@ -378,25 +349,9 @@ pub fn compare_signals(
             let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| rs.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
             let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| rs.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
 
-            if is_pool_dynamic_fee(rs.pool_cheap, watchlist) || is_pool_dynamic_fee(rs.pool_expensive, watchlist) {
-                has_dynamic_fee_leg = true;
-            }
-
-            if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match {
+            if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match || !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
                 all_matched = false;
-                has_non_ulp_mismatch = true;
-            } else if !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
-                all_matched = false;
-                // Check if all float mismatches are at most 1 ULP
-                let p_c_ulp = parse_hex_float(&os.price_cheap).map(|v| is_1_ulp_diff(rs.price_cheap, v)).unwrap_or(false);
-                let p_e_ulp = parse_hex_float(&os.price_expensive).map(|v| is_1_ulp_diff(rs.price_expensive, v)).unwrap_or(false);
-                let gap_ulp = parse_hex_float(&os.gap_bps).map(|v| is_1_ulp_diff(rs.gap_bps, v)).unwrap_or(false);
-                let hurdle_ulp = parse_hex_float(&os.hurdle_bps).map(|v| is_1_ulp_diff(rs.hurdle_bps, v)).unwrap_or(false);
-                let excess_ulp = parse_hex_float(&os.excess_bps).map(|v| is_1_ulp_diff(rs.excess_bps, v)).unwrap_or(false);
-
-                if !p_c_ulp || !p_e_ulp || !gap_ulp || !hurdle_ulp || !excess_ulp {
-                    has_non_ulp_mismatch = true;
-                }
+                diff_reasons.push(format!("signal[{idx}] field diff"));
             }
         }
 
@@ -404,21 +359,14 @@ pub fn compare_signals(
             stats.signal_exact_matches += 1;
         } else {
             stats.signal_mismatches += 1;
-            let cat = if has_dynamic_fee_leg {
-                MismatchCategory::DYNAMIC_FEE
-            } else if !has_non_ulp_mismatch {
-                MismatchCategory::ULP_PLATFORM
-            } else {
-                MismatchCategory::SIGNAL_FIELD_MISMATCH
-            };
-            stats.record_category(cat);
+            stats.record_category(MismatchCategory::SIGNAL_FIELD_MISMATCH);
             if mismatches.len() < max_mismatches {
                 mismatches.push(MismatchEntry {
                     i,
                     block,
                     log_index,
-                    category: cat.as_str().to_string(),
-                    message: "Signals field mismatch within same count".to_string(),
+                    category: MismatchCategory::SIGNAL_FIELD_MISMATCH.as_str().to_string(),
+                    message: format!("Signals field mismatch within same count: {:?}", diff_reasons),
                     rust_side: serde_json::to_value(rust_signals).unwrap_or(serde_json::Value::Null),
                     oracle_side: serde_json::to_value(orc_signals).unwrap_or(serde_json::Value::Null),
                 });
@@ -426,39 +374,13 @@ pub fn compare_signals(
         }
     } else {
         stats.signal_mismatches += 1;
-
-        // Categorize count difference:
-        // Check if any signal (in rust or in oracle) involves a pool from v3_onchain_venues
-        let mut involves_dynamic_fee = false;
-        for s in rust_signals {
-            if is_pool_dynamic_fee(s.pool_cheap, watchlist) || is_pool_dynamic_fee(s.pool_expensive, watchlist) {
-                involves_dynamic_fee = true;
-                break;
-            }
-        }
-        if !involves_dynamic_fee {
-            for s in orc_signals {
-                if let (Ok(p_c), Ok(p_e)) = (s.pool_cheap.parse(), s.pool_expensive.parse()) {
-                    if is_pool_dynamic_fee(p_c, watchlist) || is_pool_dynamic_fee(p_e, watchlist) {
-                        involves_dynamic_fee = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        let cat = if involves_dynamic_fee {
-            MismatchCategory::DYNAMIC_FEE
-        } else {
-            MismatchCategory::SIGNAL_COUNT_MISMATCH
-        };
-        stats.record_category(cat);
+        stats.record_category(MismatchCategory::SIGNAL_COUNT_MISMATCH);
         if mismatches.len() < max_mismatches {
             mismatches.push(MismatchEntry {
                 i,
                 block,
                 log_index,
-                category: cat.as_str().to_string(),
+                category: MismatchCategory::SIGNAL_COUNT_MISMATCH.as_str().to_string(),
                 message: format!(
                     "Signal count mismatch: Rust produced {} signals, Oracle recorded {}",
                     rust_signals.len(),
@@ -469,19 +391,4 @@ pub fn compare_signals(
             });
         }
     }
-}
-
-fn is_pool_dynamic_fee(pool_id: rh_core::types::PoolId, watchlist: &RuntimeWatchlist) -> bool {
-    if let Some(prop) = watchlist.pool_props.get(&pool_id) {
-        if let Some(venue) = &prop.venue {
-            if watchlist.v3_onchain_venues.contains(&venue.to_lowercase()) {
-                return true;
-            }
-        }
-        // V4 pools without static hook fee can have effective protocol fee
-        if prop.is_v4 {
-            return true;
-        }
-    }
-    false
 }

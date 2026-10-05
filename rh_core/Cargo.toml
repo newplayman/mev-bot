@@ -20,4 +20,4 @@ smallvec = { version = "1.16", features = ["serde"] }
 tempfile = "3"
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
