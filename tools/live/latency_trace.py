@@ -375,7 +375,7 @@ class LatencyTrace:
                     "head_reads": [],
                     "governor_reserves": [],
                     "signing": None,
-                    "fsync": {"count": 0, "pre_send_count": 0, "post_send_count": 0, "total_ms": 0.0, "calls": []},
+                    "fsync": {"count": 0, "pre_send_count": 0, "post_send_count": 0, "pre_send_ms": 0.0, "post_send_ms": 0.0, "total_ms": 0.0, "calls": []},
                     "send_raw": None,
                     "cpu_time": {},
                     "feed_head_at_send": None,
@@ -516,12 +516,16 @@ class LatencyTrace:
             f["count"] += 1
             if phase == "pre_send":
                 f["pre_send_count"] += 1
+                f["pre_send_ms"] = round(f.get("pre_send_ms", 0.0) + elapsed_ms, 3)
             else:
                 f["post_send_count"] += 1
+                f["post_send_ms"] = round(f.get("post_send_ms", 0.0) + elapsed_ms, 3)
             f["total_ms"] = round(f["total_ms"] + elapsed_ms, 3)
             f["calls"].append({"elapsed_ms": round(elapsed_ms, 3), "fd": fd, "phase": phase})
             rec["fsync_count"] = f["count"]
             rec["fsync_total_ms"] = f["total_ms"]
+            rec["fsync_pre_send_count"] = f["pre_send_count"]
+            rec["fsync_pre_send_ms"] = f.get("pre_send_ms", 0.0)
 
     def mark_send_start(self, order_id: Optional[str] = None) -> Tuple[int, float]:
         start_mono = time.monotonic_ns()

@@ -887,6 +887,7 @@ class Governor:
         target_block: Optional[int] = None,
         worst_loss_usd: Optional[float] = None,
         persist: bool = True,
+        force_no_persist: bool = False,
     ) -> None:
         """Step 2 of the lifecycle: reserve `gas_wei_estimate` against the
         daily gas cap for an order that evaluate() allowed (or would have
@@ -903,7 +904,8 @@ class Governor:
         previous = self.state.pending_orders.get(order_id)
         if previous is None:
             self.state.orders_total += 1  # R20-LIVE: a re-reserve of the same id is not a new order
-            persist = True  # Never skip persist if there was no previous pending order (e.g. expired by _expire_stale_reservations)
+            if not force_no_persist:
+                persist = True  # Never skip persist if there was no previous pending order (e.g. expired by _expire_stale_reservations)
         previous_gas = previous["gas_wei_estimate"] if previous is not None else 0
         self.state.daily_gas_wei_reserved += gas_wei_estimate - previous_gas
         created_at = (previous["created_at_utc"] if (not persist and previous is not None and "created_at_utc" in previous) else time.time())

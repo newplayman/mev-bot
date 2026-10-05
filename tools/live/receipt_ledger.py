@@ -300,6 +300,7 @@ class ReceiptLedger:
         self.alerts: List[Dict[str, Any]] = []
         self._seq = 0
         self._events_since_snapshot = 0
+        self._unpersisted_registers: Dict[str, Dict[str, Any]] = {}
         self._load()
         self.sync_with_governor()
 
@@ -468,6 +469,7 @@ class ReceiptLedger:
         gas_wei_estimate: int,
         worst_loss_usd: float,
         target_block: Optional[int] = None,
+        persist: bool = True,
     ) -> None:
         """Records the reservation in the ledger (durably), THEN reserves it in the Governor. The caller must
         have already obtained an allowed Governor.evaluate() decision."""
@@ -476,14 +478,18 @@ class ReceiptLedger:
                 raise LedgerError(f"order_id {order_id!r} already registered (state={self._entries[order_id].state})")
             if gas_wei_estimate <= 0:
                 raise LedgerError("gas_wei_estimate must be > 0")
-            self._commit(
-                "register", order_id=order_id,
-                reservation={
-                    "gas_wei_estimate": int(gas_wei_estimate), "worst_loss_usd": float(worst_loss_usd),
-                    "target_block": target_block, "created_at_utc": self._clock(),
-                },
-            )
-            self.governor.reserve(order_id, int(gas_wei_estimate), target_block, worst_loss_usd=float(worst_loss_usd))
+            reservation = {
+                "gas_wei_estimate": int(gas_wei_estimate), "worst_loss_usd": float(worst_loss_usd),
+                "target_block": target_block, "created_at_utc": self._clock(),
+            }
+            if persist:
+                self._commit("register", order_id=order_id, reservation=reservation)
+                self.governor.reserve(order_id, int(gas_wei_estimate), target_block, worst_loss_usd=float(worst_loss_usd))
+            else:
+                self._entries[order_id] = _Entry(order_id=order_id, state=STATE_RESERVED, reservation=dict(reservation))
+                self._unpersisted_registers[order_id] = reservation
+                kw_force = {"force_no_persist": True} if hasattr(self.governor, "reserve") else {}
+                self.governor.reserve(order_id, int(gas_wei_estimate), target_block, worst_loss_usd=float(worst_loss_usd), persist=False, **kw_force)
 
     def bind_tx(self, order_id: str, tx_hash: str, nonce: int) -> None:
         """Binds order_id to the transaction that carries it. Re-binding the same order to a REPLACEMENT tx
@@ -503,6 +509,9 @@ class ReceiptLedger:
                 raise LedgerError(f"nonce {nonce} already used by in-flight order {n_owner!r}")
             if e.tx_hash == h and e.nonce == int(nonce):
                 return  # idempotent
+            if order_id in self._unpersisted_registers:
+                res = self._unpersisted_registers.pop(order_id)
+                self._commit("register", order_id=order_id, reservation=res)
             self._commit("bind_tx", order_id=order_id, tx_hash=h, nonce=int(nonce))
 
     def sync_with_governor(self) -> Dict[str, List[str]]:
@@ -516,6 +525,7 @@ class ReceiptLedger:
             pending = set(self.governor.state.pending_orders)
             for oid, e in list(self._entries.items()):
                 if e.state != STATE_SETTLED and oid not in pending:
+                    self._unpersisted_registers.pop(oid, None)
                     self._commit("settle", order_id=oid, settlement={
                         "source": "governor_settled", "result": "unknown", "settled_at_utc": self._clock(),
                         "note": "reservation no longer pending in Governor (TTL expiry or crash between "

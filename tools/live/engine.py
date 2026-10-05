@@ -399,6 +399,7 @@ class Engine:
             "v2_guard_replaces_gate": self.runner.cfg.v2_guard_replaces_gate,
             "submitter_head_source": self.runner.cfg.submitter_head_source,
             "gas_price_cache": self.runner.cfg.gas_price_cache,
+            "presend_durability": getattr(self.runner.cfg, "presend_durability", "strict"),
             "mailbox": {"received": self.mailbox.received, "superseded": self.mailbox.superseded, "dispatched": self.dispatched,
                         "dropped_not_accepting": self.not_accepting_drops},
             "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,

@@ -937,7 +937,8 @@ BASE_LIVE_OPTIONS = sorted([
     "--allow-modeled-hook-dynfee", "--v4-hook-models",
     "--gas-price-stale-ok-s",
     "--spend-cap-settle-actual",
-])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, r20/latency2, and r20/spend-settle options included, every option string, -h excluded
+    "--presend-durability",
+])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, r20/latency2, r20/spend-settle, and r20/presend-journal options included, every option string, -h excluded
 
 
 def test_8a_live_runner_cli_is_unchanged():
