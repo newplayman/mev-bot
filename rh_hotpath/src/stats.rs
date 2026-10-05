@@ -252,6 +252,8 @@ pub struct RunMetadataReport {
 pub struct SummaryReport {
     pub counts: CountsReport,
     pub parse_ns: ParseNsReport,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feed_frame_compressed_bytes: Option<ParseNsDistribution>,
     pub node_first_log_minus_feed_ms: PerBlockJoinReport,
     pub block_continuity: BlockContinuityReport,
     pub run_metadata: RunMetadataReport,
@@ -276,6 +278,7 @@ pub struct LiveCounters {
 pub struct StatsCollector {
     pub node_hist: Histogram<u64>,
     pub feed_hist: Histogram<u64>,
+    pub feed_compressed_bytes_hist: Histogram<u64>,
     pub feed_arrivals: HashMap<u64, u64>,
     pub node_first_log: HashMap<u64, u64>,
     pub feed_gap_tracker: FeedGapTracker,
@@ -294,6 +297,8 @@ impl StatsCollector {
             node_hist: Histogram::new_with_bounds(1, 10_000_000_000, 3)
                 .expect("valid histogram bounds"),
             feed_hist: Histogram::new_with_bounds(1, 10_000_000_000, 3)
+                .expect("valid histogram bounds"),
+            feed_compressed_bytes_hist: Histogram::new_with_bounds(1, 100_000_000, 3)
                 .expect("valid histogram bounds"),
             feed_arrivals: HashMap::new(),
             node_first_log: HashMap::new(),
@@ -315,6 +320,9 @@ impl StatsCollector {
             HotpathEvent::FeedMsg(msg) => {
                 let parse_ns = msg.parsed_ns.saturating_sub(msg.recv_ns).max(1);
                 let _ = self.feed_hist.record(parse_ns);
+                if let Some(bytes) = msg.frame_compressed_bytes {
+                    let _ = self.feed_compressed_bytes_hist.record(bytes.max(1));
+                }
                 self.feed_arrivals.entry(msg.seq).or_insert(msg.recv_ns);
                 self.feed_gap_tracker.record_seq(msg.seq);
             }
@@ -380,9 +388,16 @@ impl StatsCollector {
             git_commit,
         };
 
+        let feed_frame_compressed_bytes = if !self.feed_compressed_bytes_hist.is_empty() {
+            Some(compute_parse_ns_distribution(&self.feed_compressed_bytes_hist))
+        } else {
+            None
+        };
+
         SummaryReport {
             counts,
             parse_ns,
+            feed_frame_compressed_bytes,
             node_first_log_minus_feed_ms: join,
             block_continuity: continuity,
             run_metadata: metadata,

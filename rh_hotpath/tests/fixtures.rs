@@ -186,3 +186,116 @@ fn test_malformed_frames_no_panic() {
         let _ = feed_res; // should be Err or Other, never panic
     }
 }
+
+#[test]
+fn test_decompression_microbenchmark_real_captured_feed_frame() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let fixture_path = manifest_dir.join("tests/fixtures/feed_frames.jsonl");
+    let content = fs::read_to_string(&fixture_path).expect("fixture file exists");
+    let line1 = content.lines().next().expect("has first line");
+
+    // 1. Compress using flate2 raw DEFLATE with sync flush (RFC 7692 format)
+    use flate2::{Compress, Compression, FlushCompress};
+    let mut compressor = Compress::new_with_window_bits(Compression::default(), false, 15);
+    let mut compressed = Vec::new();
+    let uncompressed_bytes = line1.as_bytes();
+    let mut input = uncompressed_bytes;
+    while !input.is_empty() {
+        compressed.reserve(4096);
+        let before = (compressor.total_in(), compressor.total_out());
+        compressor.compress_vec(input, &mut compressed, FlushCompress::None).unwrap();
+        let consumed = (compressor.total_in() - before.0) as usize;
+        if consumed == 0 && compressor.total_out() == before.1 {
+            break;
+        }
+        input = &input[consumed..];
+    }
+    loop {
+        compressed.reserve(4096);
+        let before = compressor.total_out();
+        compressor.compress_vec(&[], &mut compressed, FlushCompress::Sync).unwrap();
+        if compressor.total_out() == before {
+            break;
+        }
+    }
+    assert!(compressed.ends_with(&[0x00, 0x00, 0xff, 0xff]));
+    compressed.truncate(compressed.len() - 4); // Strip RFC 7692 trailer
+
+    let comp_len = compressed.len();
+    let uncomp_len = uncompressed_bytes.len();
+    let ratio = comp_len as f64 / uncomp_len as f64;
+
+    // 2. Setup ws-pmd Decoder
+    let mut request = http::HeaderMap::new();
+    let offer = ws_pmd::ClientOffer::install(ws_pmd::ClientConfig::new(), &mut request).unwrap();
+    let mut resp_headers = http::HeaderMap::new();
+    resp_headers.append(
+        http::header::SEC_WEBSOCKET_EXTENSIONS,
+        http::HeaderValue::from_static("permessage-deflate"),
+    );
+    let agreed = offer
+        .seal(&request)
+        .unwrap()
+        .finish(&resp_headers, ws_pmd::PmdComposition::Compatible)
+        .unwrap()
+        .unwrap();
+
+    let (_enc, mut decoder) = agreed.into_codecs(ws_pmd::EncoderConfig::new());
+
+    // Warmup
+    for _ in 0..100 {
+        let decomp = decoder
+            .decompress(&compressed, true, ws_pmd::DecompressedLimit::bytes(1 << 20))
+            .unwrap();
+        assert_eq!(decomp.len(), uncomp_len);
+    }
+
+    // Benchmark 2000 iterations
+    let iterations = 2000usize;
+    let mut latencies_ns = Vec::with_capacity(iterations);
+    for _ in 0..iterations {
+        let t0 = std::time::Instant::now();
+        let decomp = decoder
+            .decompress(&compressed, true, ws_pmd::DecompressedLimit::bytes(1 << 20))
+            .unwrap();
+        let elapsed_ns = t0.elapsed().as_nanos() as u64;
+        latencies_ns.push(elapsed_ns);
+        assert_eq!(decomp.len(), uncomp_len);
+    }
+
+    latencies_ns.sort_unstable();
+    let min_ns = latencies_ns[0];
+    let p50_ns = latencies_ns[iterations / 2];
+    let p90_ns = latencies_ns[(iterations as f64 * 0.90) as usize];
+    let p99_ns = latencies_ns[(iterations as f64 * 0.99) as usize];
+    let max_ns = latencies_ns[iterations - 1];
+    let mean_ns = latencies_ns.iter().sum::<u64>() as f64 / iterations as f64;
+
+    println!(
+        "\n=== FEED FRAME DECOMPRESSION MICROBENCHMARK ===\n\
+         Uncompressed: {} bytes\n\
+         Compressed:   {} bytes (ratio: {:.3})\n\
+         Iterations:   {}\n\
+         Min:          {} ns ({:.2} us)\n\
+         p50:          {} ns ({:.2} us)\n\
+         p90:          {} ns ({:.2} us)\n\
+         p99:          {} ns ({:.2} us)\n\
+         Max:          {} ns ({:.2} us)\n\
+         Mean:         {:.1} ns ({:.2} us)\n\
+         ================================================",
+        uncomp_len, comp_len, ratio, iterations,
+        min_ns, min_ns as f64 / 1000.0,
+        p50_ns, p50_ns as f64 / 1000.0,
+        p90_ns, p90_ns as f64 / 1000.0,
+        p99_ns, p99_ns as f64 / 1000.0,
+        max_ns, max_ns as f64 / 1000.0,
+        mean_ns, mean_ns / 1000.0
+    );
+
+    assert!(p50_ns > 0, "p50 must be > 0");
+    assert!(
+        p50_ns < 1_000_000,
+        "p50 decompression should be well under 1ms (got {} ns)",
+        p50_ns
+    );
+}

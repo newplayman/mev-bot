@@ -3,15 +3,12 @@ use crate::clock::mono_ns;
 use crate::event::{
     decode_hex_exact, parse_hex_u64, truncate_snippet, HotpathEvent, NodeLogEvent, COMPILED_TOPICS,
 };
+use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
 use serde::{Deserialize, Serialize};
-use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tungstenite::client::IntoClientRequest;
-use tungstenite::stream::MaybeTlsStream;
-use tungstenite::Message;
 
 #[derive(Serialize)]
 struct LogsFilter<'a> {
@@ -145,20 +142,6 @@ pub fn parse_node_frame(
     Ok(NodeParsedFrame::Ignored)
 }
 
-fn set_ws_options(ws: &mut tungstenite::WebSocket<MaybeTlsStream<TcpStream>>) {
-    match ws.get_ref() {
-        MaybeTlsStream::Plain(tcp) => {
-            let _ = tcp.set_nodelay(true);
-            let _ = tcp.set_read_timeout(Some(Duration::from_millis(500)));
-        }
-        MaybeTlsStream::Rustls(tls) => {
-            let _ = tls.get_ref().set_nodelay(true);
-            let _ = tls.get_ref().set_read_timeout(Some(Duration::from_millis(500)));
-        }
-        _ => {}
-    }
-}
-
 pub struct NodeIngestConfig {
     pub node_ws: String,
     pub addresses: Vec<String>,
@@ -175,22 +158,19 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
     }
     let _ = pin_current_thread("node_ingest", config.node_core);
 
+    let tls_config = if config.node_ws.starts_with("wss://") {
+        crate::feed::build_tls_client_config(&[]).ok()
+    } else {
+        None
+    };
+
     let mut backoff = Duration::from_millis(500);
     let max_backoff = Duration::from_secs(10);
     let mut ever_connected = false;
 
     while !config.stop_flag.load(Ordering::Relaxed) {
-        let request = match config.node_ws.as_str().into_client_request() {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("[node] invalid URL request: {}", e);
-                std::thread::sleep(backoff);
-                continue;
-            }
-        };
-
-        match tungstenite::connect(request) {
-            Ok((mut ws, _response)) => {
+        match WebSocket::connect(&config.node_ws, &[], tls_config.clone(), true) {
+            Ok(mut ws) => {
                 if ever_connected {
                     config.counters.reconnects_node.fetch_add(1, Ordering::Relaxed);
                     let _ = config.tx.try_send(HotpathEvent::reconnect(
@@ -200,7 +180,8 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 }
                 ever_connected = true;
                 backoff = Duration::from_millis(500);
-                set_ws_options(&mut ws);
+                let _ = ws.set_nodelay(true);
+                let _ = ws.set_read_timeout(Some(Duration::from_millis(500)));
 
                 // Send one eth_blockNumber on connect (id: 1)
                 let bn_req = BlockNumberRequest {
@@ -210,8 +191,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     params: [],
                 };
                 if let Ok(json) = serde_json::to_string(&bn_req) {
-                    let _ = ws.write(Message::Text(json));
-                    let _ = ws.flush();
+                    let _ = ws.write_text(&json);
                 }
 
                 // Send eth_subscribe (id: 2)
@@ -228,16 +208,16 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     ),
                 };
                 if let Ok(json) = serde_json::to_string(&sub_req) {
-                    if let Err(e) = ws.write(Message::Text(json)).and_then(|_| ws.flush()) {
+                    if let Err(e) = ws.write_text(&json) {
                         eprintln!("[node] failed to send eth_subscribe: {}", e);
                         continue;
                     }
                 }
 
                 while !config.stop_flag.load(Ordering::Relaxed) {
-                    let msg = match ws.read() {
+                    let msg = match ws.read_message() {
                         Ok(m) => m,
-                        Err(tungstenite::Error::Io(ref e))
+                        Err(WsError::Io(ref e))
                             if e.kind() == std::io::ErrorKind::WouldBlock
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
@@ -256,7 +236,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     let t_recv = mono_ns();
 
                     match msg {
-                        Message::Text(text) => {
+                        WsMessage::Text(text, _) => {
                             config.counters.node_frames.fetch_add(1, Ordering::Relaxed);
                             let t_parsed_start = mono_ns();
                             let parsed = parse_node_frame(&text, t_recv, t_parsed_start);
@@ -304,11 +284,10 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                             }
                         }
-                        Message::Ping(payload) => {
-                            let _ = ws.write(Message::Pong(payload));
-                            let _ = ws.flush();
-                        }
-                        Message::Close(_) => {
+                        WsMessage::Binary(_, _) => {}
+                        WsMessage::Ping(_) => {}
+                        WsMessage::Pong(_) => {}
+                        WsMessage::Close(_) => {
                             eprintln!("[node] connection closed by peer");
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "node",
@@ -316,7 +295,6 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             ));
                             break;
                         }
-                        _ => {}
                     }
                 }
             }

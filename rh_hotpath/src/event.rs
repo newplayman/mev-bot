@@ -141,6 +141,8 @@ pub struct FeedMsgEvent {
     pub parsed_ns: u64,
     pub seq: u64,
     pub n_msgs_in_frame: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_compressed_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -232,6 +234,7 @@ mod tests {
             parsed_ns: 200,
             seq: 72896478,
             n_msgs_in_frame: 1,
+            frame_compressed_bytes: None,
         });
         let json = serde_json::to_string(&ev).unwrap();
         assert!(json.contains(r#""kind":"feed_msg""#));
@@ -239,6 +242,18 @@ mod tests {
 
         let de: HotpathEvent = serde_json::from_str(&json).unwrap();
         assert_eq!(ev, de);
+
+        let ev_comp = HotpathEvent::FeedMsg(FeedMsgEvent {
+            recv_ns: 100,
+            parsed_ns: 200,
+            seq: 72896478,
+            n_msgs_in_frame: 1,
+            frame_compressed_bytes: Some(512),
+        });
+        let json_comp = serde_json::to_string(&ev_comp).unwrap();
+        assert!(json_comp.contains(r#""frame_compressed_bytes":512"#));
+        let de_comp: HotpathEvent = serde_json::from_str(&json_comp).unwrap();
+        assert_eq!(ev_comp, de_comp);
     }
 
     #[test]

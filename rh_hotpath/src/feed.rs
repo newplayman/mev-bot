@@ -1,17 +1,13 @@
 use crate::affinity::pin_current_thread;
 use crate::clock::mono_ns;
 use crate::event::{truncate_snippet, FeedMsgEvent, HotpathEvent};
+use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
-use serde::Deserialize;
 use rustls_pki_types::CertificateDer;
-use std::net::TcpStream;
+use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tungstenite::client::IntoClientRequest;
-use tungstenite::http::HeaderValue;
-use tungstenite::stream::MaybeTlsStream;
-use tungstenite::Message;
 
 pub fn build_tls_client_config(
     extra_root_certs: &[CertificateDer<'static>],
@@ -29,61 +25,15 @@ pub fn build_tls_client_config(
     Ok(Arc::new(config))
 }
 
-#[allow(clippy::result_large_err)]
 pub fn connect_feed_ws(
     feed_url: &str,
-    request: tungstenite::http::Request<()>,
     tls_config: Arc<rustls::ClientConfig>,
-) -> Result<
-    (
-        tungstenite::WebSocket<MaybeTlsStream<TcpStream>>,
-        tungstenite::handshake::client::Response,
-    ),
-    tungstenite::Error,
-> {
-    let uri = request.uri();
-    let mode = tungstenite::client::uri_mode(uri)?;
-    let host = uri.host().ok_or(tungstenite::error::Error::Url(
-        tungstenite::error::UrlError::NoHostName,
-    ))?;
-    let host_cleaned = if host.starts_with('[') && host.ends_with(']') {
-        &host[1..host.len() - 1]
-    } else {
-        host
-    };
-    let port = uri.port_u16().unwrap_or(match mode {
-        tungstenite::stream::Mode::Plain => 80,
-        tungstenite::stream::Mode::Tls => 443,
-    });
-
-    use std::net::ToSocketAddrs;
-    let addrs = (host_cleaned, port)
-        .to_socket_addrs()
-        .map_err(tungstenite::Error::Io)?;
-    let mut tcp_stream = None;
-    for addr in addrs {
-        if let Ok(stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(5)) {
-            tcp_stream = Some(stream);
-            break;
-        }
-    }
-    let tcp_stream = tcp_stream.ok_or_else(|| {
-        tungstenite::Error::Url(tungstenite::error::UrlError::UnableToConnect(
-            feed_url.to_string(),
-        ))
-    })?;
-
-    let connector = tungstenite::Connector::Rustls(tls_config);
-    tungstenite::client_tls_with_config(request, tcp_stream, None, Some(connector)).map_err(
-        |e| match e {
-            tungstenite::HandshakeError::Failure(f) => f,
-            tungstenite::HandshakeError::Interrupted(_) => {
-                tungstenite::Error::Io(std::io::Error::new(
-                    std::io::ErrorKind::Interrupted,
-                    "handshake interrupted",
-                ))
-            }
-        },
+) -> Result<WebSocket, WsError> {
+    WebSocket::connect(
+        feed_url,
+        &[("Arbitrum-Feed-Client-Version", "2")],
+        Some(tls_config),
+        true, // Offer and negotiate permessage-deflate
     )
 }
 
@@ -125,25 +75,12 @@ pub fn parse_feed_frame(
                     parsed_ns,
                     seq: msg.sequence_number,
                     n_msgs_in_frame: n_msgs,
+                    frame_compressed_bytes: None,
                 });
             }
             Ok(FeedParseResult::Messages(events))
         }
         _ => Ok(FeedParseResult::Other),
-    }
-}
-
-fn set_ws_options(ws: &mut tungstenite::WebSocket<MaybeTlsStream<TcpStream>>) {
-    match ws.get_ref() {
-        MaybeTlsStream::Plain(tcp) => {
-            let _ = tcp.set_nodelay(true);
-            let _ = tcp.set_read_timeout(Some(Duration::from_millis(500)));
-        }
-        MaybeTlsStream::Rustls(tls) => {
-            let _ = tls.get_ref().set_nodelay(true);
-            let _ = tls.get_ref().set_read_timeout(Some(Duration::from_millis(500)));
-        }
-        _ => {}
     }
 }
 
@@ -180,22 +117,8 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
     let mut ever_connected = false;
 
     while !config.stop_flag.load(Ordering::Relaxed) {
-        let mut request = match config.feed_url.as_str().into_client_request() {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("[feed] invalid URL request: {}", e);
-                std::thread::sleep(backoff);
-                continue;
-            }
-        };
-
-        request.headers_mut().insert(
-            "Arbitrum-Feed-Client-Version",
-            HeaderValue::from_static("2"),
-        );
-
-        match connect_feed_ws(&config.feed_url, request, tls_config.clone()) {
-            Ok((mut ws, _response)) => {
+        match connect_feed_ws(&config.feed_url, tls_config.clone()) {
+            Ok(mut ws) => {
                 if ever_connected {
                     config.counters.reconnects_feed.fetch_add(1, Ordering::Relaxed);
                     let _ = config.tx.try_send(HotpathEvent::reconnect(
@@ -205,12 +128,13 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                 }
                 ever_connected = true;
                 backoff = Duration::from_millis(500);
-                set_ws_options(&mut ws);
+                let _ = ws.set_nodelay(true);
+                let _ = ws.set_read_timeout(Some(Duration::from_millis(500)));
 
                 while !config.stop_flag.load(Ordering::Relaxed) {
-                    let msg = match ws.read() {
+                    let msg = match ws.read_message() {
                         Ok(m) => m,
-                        Err(tungstenite::Error::Io(ref e))
+                        Err(WsError::Io(ref e))
                             if e.kind() == std::io::ErrorKind::WouldBlock
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
@@ -229,7 +153,7 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                     let t_recv = mono_ns();
 
                     match msg {
-                        Message::Text(text) => {
+                        WsMessage::Text(text, metrics) => {
                             config.counters.feed_frames.fetch_add(1, Ordering::Relaxed);
                             let t_parsed_start = mono_ns();
                             let parsed = parse_feed_frame(&text, t_recv, t_parsed_start);
@@ -239,8 +163,11 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                                 Ok(FeedParseResult::Messages(events)) => {
                                     config.counters.feed_msgs
                                         .fetch_add(events.len() as u64, Ordering::Relaxed);
-                                    for mut ev in events {
+                                    for (idx, mut ev) in events.into_iter().enumerate() {
                                         ev.parsed_ns = t_parsed;
+                                        if idx == 0 && metrics.compressed {
+                                            ev.frame_compressed_bytes = Some(metrics.compressed_wire_bytes as u64);
+                                        }
                                         if config.tx.try_send(HotpathEvent::FeedMsg(ev)).is_err() {
                                             config.counters.dropped.fetch_add(1, Ordering::Relaxed);
                                         }
@@ -264,11 +191,10 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                                 }
                             }
                         }
-                        Message::Ping(payload) => {
-                            let _ = ws.write(Message::Pong(payload));
-                            let _ = ws.flush();
-                        }
-                        Message::Close(_) => {
+                        WsMessage::Binary(_, _) => {}
+                        WsMessage::Ping(_) => {}
+                        WsMessage::Pong(_) => {}
+                        WsMessage::Close(_) => {
                             eprintln!("[feed] connection closed by peer");
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "feed",
@@ -276,7 +202,6 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                             ));
                             break;
                         }
-                        _ => {}
                     }
                 }
             }
@@ -322,6 +247,7 @@ mod tests {
                 assert_eq!(events[0].n_msgs_in_frame, 1);
                 assert_eq!(events[0].recv_ns, 100);
                 assert_eq!(events[0].parsed_ns, 200);
+                assert_eq!(events[0].frame_compressed_bytes, None);
             }
             FeedParseResult::Other => panic!("expected Messages"),
         }
