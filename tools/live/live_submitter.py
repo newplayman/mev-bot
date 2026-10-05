@@ -188,9 +188,36 @@ class RpcError(SubmitterError):
 # ---------------------------------------------------------------------------
 # Endpoint validation, clocks, transports
 # ---------------------------------------------------------------------------
-def validate_endpoint(url: str, allowed_hosts: frozenset, what: str) -> str:
+def _validate_node_endpoint(url: str, allowed_hosts: frozenset, what: str) -> str:
+    """validate_endpoint(allow_rfc1918=True): the exact allow-listed RFC1918 private IPv4 host, http or https, explicit or default port."""
+    from tools.live.node_provider import is_rfc1918_ipv4
+    if not isinstance(url, str) or not url.isascii() or any(ord(c) <= 0x20 or ord(c) == 0x7F or c in "\\#?%@" for c in url):
+        raise SendRefused(f"{what}: malformed url (control/whitespace/special characters)")
+    try:
+        u = urlparse(url)
+        host = (u.hostname or "").lower()
+        port = u.port
+    except ValueError:
+        raise SendRefused(f"{what}: malformed url") from None
+    if host not in allowed_hosts or not is_rfc1918_ipv4(host):
+        raise SendRefused(f"{what} host is not an allow-listed RFC1918 private IPv4")
+    if u.scheme not in ("http", "https"):
+        raise SendRefused(f"{what}: scheme must be http or https")
+    if u.username is not None or u.password is not None:
+        raise SendRefused(f"{what}: userinfo not allowed")
+    if u.path not in ("", "/") or u.params or u.query or u.fragment:
+        raise SendRefused(f"{what}: path/query not allowed")
+    return f"{u.scheme}://{host}:{port or (443 if u.scheme == 'https' else 80)}"
+
+
+def validate_endpoint(url: str, allowed_hosts: frozenset, what: str, *, allow_rfc1918: bool = False) -> str:
     """https only, exact host allow-list, no userinfo / custom port / path / query / control characters.
-    Returns the NORMALISED url (``https://<lowercase host>``) -- use the return value, not the input."""
+    Returns the NORMALISED url (``https://<lowercase host>``) -- use the return value, not the input.
+    NODE-READ ONLY (``allow_rfc1918=True``, never set for the sequencer / public read hosts): an allow-listed host that is an RFC1918
+    private IPv4 literal may use plain http or https and any port; the result is ``<scheme>://<host>:<port>``. Every other host
+    keeps the https-only rule."""
+    if allow_rfc1918:
+        return _validate_node_endpoint(url, allowed_hosts, what)
     if not isinstance(url, str) or not url.isascii() or any(ord(c) <= 0x20 or ord(c) == 0x7F or c in "\\#?%@" for c in url):
         raise SendRefused(f"{what}: malformed url (control/whitespace/special characters)")
     try:
@@ -206,6 +233,16 @@ def validate_endpoint(url: str, allowed_hosts: frozenset, what: str) -> str:
     if u.path not in ("", "/") or u.params or u.query or u.fragment:
         raise SendRefused(f"{what}: path/query not allowed")
     return f"https://{host}"
+
+
+def _assert_official_send_target(url: str) -> None:
+    """NODE-PROVIDER invariant: a transaction goes ONLY to the official sequencer https host -- never to a node URL, an RFC1918 IP or any
+    other host. Raises SendRefused (the node_provider NodeConfigError is converted so every caller's SendRefused handling applies)."""
+    from tools.live.node_provider import NodeConfigError, assert_not_node_send_target
+    try:
+        assert_not_node_send_target(url)
+    except NodeConfigError as exc:
+        raise SendRefused(f"send target refused: {exc}") from None
 
 
 class RealClock:
@@ -252,8 +289,8 @@ class HttpTransport:
     """JSON-RPC over a kept-alive requests.Session. Host allow-list is enforced in the constructor.
     Never follows redirects (a 3xx is returned as its status and judged a failure by every consumer)."""
 
-    def __init__(self, url: str, allowed_hosts: frozenset, timeout: float = 5.0) -> None:
-        self.url = validate_endpoint(url, allowed_hosts, "endpoint")
+    def __init__(self, url: str, allowed_hosts: frozenset, timeout: float = 5.0, *, allow_rfc1918: bool = False) -> None:
+        self.url = validate_endpoint(url, allowed_hosts, "endpoint", allow_rfc1918=allow_rfc1918)
         self.timeout = timeout
         self._session = None
 
@@ -266,6 +303,9 @@ class HttpTransport:
         return s
 
     def post(self, payload: Dict[str, Any], timeout: Optional[float] = None) -> TransportResult:
+        from tools.live.node_provider import is_send_method
+        if is_send_method(payload.get("method") if isinstance(payload, dict) else None):
+            _assert_official_send_target(self.url)  # a read/node transport (or any non-sequencer host) can never carry a send
         if self._session is None:
             self._session = self._new_session()
         to = timeout
@@ -967,6 +1007,7 @@ class LiveSubmitter:
         self._require_keys()
         if not isinstance(signed, SignedExecArb):
             raise SendRefused("_send_raw takes the SignedExecArb produced by ExecutorSigner")
+        _assert_official_send_target(self.cfg.sequencer_url)
         if self._send_transport is None:
             raise SendRefused("no send transport")
         flight = self.in_flight

@@ -98,6 +98,21 @@ def load_provider_config(secrets_file: Optional[Path] = None) -> ProviderConfig:
     return ProviderConfig(http_url=http_url, ws_url=ws_url)
 
 
+def node_provider_config(node_read_http: Optional[str], node_read_ws: Optional[str], node_read_allow_host: Optional[str]) -> ProviderConfig:
+    """NODE PROVIDER (engine --node-read-http/--node-read-ws/--node-read-allow-host): the shadow session's reads + log WS on the operator's OWN
+    Nitro node instead of the env / --secrets-file endpoint. The URLs carry no key; they are validated here a second time (exact RFC1918 private
+    IPv4 allow-host, plain http/ws only for that host) so a caller that bypassed the runner's config check still cannot point the feed elsewhere.
+    Raises RuntimeError (never returns a half-configured provider)."""
+    from tools.live.node_provider import NodeConfigError, validate_node_read_endpoints
+    try:
+        http_url, ws_url, _host = validate_node_read_endpoints(node_read_http, node_read_ws, node_read_allow_host)
+    except NodeConfigError as exc:
+        raise RuntimeError(f"node read endpoints: {exc}") from None
+    if http_url is None or ws_url is None:
+        raise RuntimeError("node read endpoints: --node-read-http and --node-read-ws are both required")
+    return ProviderConfig(http_url=http_url, ws_url=ws_url)
+
+
 class _ThreadConnStats:
     """R20-KEEPALIVE: per-thread transport counters. Only ever mutated by its
     owning thread (so no lock is needed for the increments); read, possibly

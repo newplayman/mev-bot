@@ -80,7 +80,7 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS, WATCHLIST_MODE_ARB_PAIRS, WATCHLIST_MODES,
     build_runtime_watchlist, watchlist_addresses_for_subscription, watchlist_v4_pool_ids,
 )
-from tools.shadow.provider import JsonRpcHttpClient, PriorityClient, PRIORITY_SIDE, RpcRateLimiter, load_provider_config  # noqa: E402
+from tools.shadow.provider import JsonRpcHttpClient, PriorityClient, PRIORITY_SIDE, RpcRateLimiter, load_provider_config, node_provider_config  # noqa: E402
 from tools.shadow.ru_meter import DEFAULT_RU_WEIGHTS_TOML_PATH, load_ru_weights  # noqa: E402
 from tools.shadow.shadow_order import AtomicRotatingJsonlWriter  # noqa: E402
 from tools.shadow.loop_lag import LoopLagProbe  # noqa: E402
@@ -873,7 +873,25 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
             )
             sys.exit(1)
 
-    provider_config = load_provider_config(args.secrets_file)
+    # NODE PROVIDER (engine only; every flag default off => the else branch below is byte-for-byte the old line): the node's own http + ws.
+    node_read_http = getattr(args, "node_read_http", None)
+    node_read_ws = getattr(args, "node_read_ws", None)
+    node_read_allow_host = getattr(args, "node_read_allow_host", None)
+    node_mode = node_read_http is not None or node_read_ws is not None or node_read_allow_host is not None
+    ru_limit_off = getattr(args, "ru_limit_mode", "chainstack") == "off"
+    if ru_limit_off and not node_mode:
+        print("[!] FATAL: --ru-limit-mode off requires the node read endpoints (on Chainstack it would bill without a limit)", file=sys.stderr)
+        sys.exit(1)
+    if node_mode:
+        try:
+            provider_config = node_provider_config(node_read_http, node_read_ws, node_read_allow_host)
+        except RuntimeError as exc:
+            print(f"[!] FATAL: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(f"[*] NODE PROVIDER: reads http={provider_config.http_url} ws={provider_config.ws_url} "
+              f"(Chainstack is NOT used: env RH_SHADOW_RPC_* / --secrets-file are ignored) ru_limit_mode={getattr(args, 'ru_limit_mode', 'chainstack')}")
+    else:
+        provider_config = load_provider_config(args.secrets_file)
     # R20-KEEPALIVE: --rpc-keepalive off restores the legacy urlopen-per-call path.
     # R20-RPS: --rpc-rate-limit off passes no limiter -> exactly the pre-R20-RPS client.
     rpc_bootstrap_max_rps = args.rpc_bootstrap_max_rps
@@ -999,7 +1017,7 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         async_side_http=True,
         signals_jsonl_path=signals_jsonl_path,
         ru_meter_out_path=ru_meter_out_path, ru_meter_flush_interval_seconds=args.ru_meter_flush_interval_seconds,
-        ru_budget_per_hour=args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None,
+        ru_budget_per_hour=None if ru_limit_off else (args.ru_budget_per_hour if args.ru_budget_per_hour > 0 else None),
         ru_weights=ru_weights, ru_weights_default=ru_weights_default,
         median_gas_used=median_gas_used, gas_source=gas_source,
         market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,

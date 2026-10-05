@@ -940,7 +940,8 @@ BASE_LIVE_OPTIONS = sorted([
     "--effective-fee-hurdle", "--min-effective-excess-bps", "--v2-guard-residual-cap",
     "--v2-guard-residual-gas",
     "--presend-durability",
-])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, r20/latency2, r20/spend-settle, r20/effective-fee, and r20/presend-journal options included, every option string, -h excluded
+    "--node-read-http", "--node-read-ws", "--node-read-allow-host", "--ru-limit-mode", "--node-max-lag-blocks",
+])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, r20/latency2, r20/spend-settle, r20/effective-fee, r20/presend-journal and r20/node-provider options included, every option string, -h excluded
 
 
 

@@ -115,8 +115,12 @@ class OneSlotMailbox:
 
 class Engine:
     def __init__(self, args: argparse.Namespace, *, clock: Any = None, read_transport: Any = None, send_transport: Any = None,
-                 fast_transport: Any = None, balance_transport: Any = None) -> None:
+                 fast_transport: Any = None, balance_transport: Any = None, official_startup_transport: Any = None) -> None:
         self.args = args
+        # NODE PROVIDER (default off): with --node-read-http the shadow's log WS is the node's; while that feed is not healthy (WS down /
+        # reconnecting / backfilling / an unresolved gap) NO order is processed (fail closed -- never send on a silent data gap).
+        self._node_mode = getattr(args, "node_read_http", None) is not None
+        self.node_feed_unhealthy_drops = 0
         def _on_mailbox_evicted(evicted_item: Dict[str, Any]) -> None:
             if hasattr(self, "late_log_tracker") and self.late_log_tracker and self.late_log_tracker.enabled:
                 self.late_log_tracker.mark_completed(order_id_for(evicted_item), invalidated=False)
@@ -167,6 +171,7 @@ class Engine:
             fast_transport=fast_transport,
             balance_transport=balance_transport,
             pre_send_hook=pre_send_hook,
+            official_startup_transport=official_startup_transport,
         )
         self.runner.set_late_log_tracker(self.late_log_tracker)
         self._trace: Optional[Any] = None
@@ -332,8 +337,27 @@ class Engine:
             return False
         return True
 
+    def _node_feed_ok(self) -> bool:
+        """NODE PROVIDER fail-closed gate: True only when the shadow pipeline exists, its feed-health check answers, the node's logs WS is live and
+        no data gap is open or unresolved. Anything else (no pipeline, no answer, an exception) is NOT ok."""
+        p = self._pipeline
+        fn = getattr(p, "_feed_health", None) if p is not None else None
+        if not callable(fn):
+            return False
+        try:
+            h = fn()
+        except Exception:  # noqa: BLE001
+            return False
+        return h is not None and bool(getattr(h, "healthy", False)) and not bool(getattr(h, "has_unresolved_data_gap", True))
+
     def _dispatch(self, d: Dict[str, Any]) -> None:
         r = self.runner
+        if self._node_mode and not self._node_feed_ok():
+            self.node_feed_unhealthy_drops += 1
+            if self.late_log_tracker and self.late_log_tracker.enabled:
+                self.late_log_tracker.mark_completed(order_id_for(d), invalidated=False)
+            r._event("node_feed_unhealthy_drop", order_id=order_id_for(d), drops=self.node_feed_unhealthy_drops)
+            return
         t_deq = time.monotonic_ns()
         timing = d.pop("_engine_timing", None) or {}
         cur = self._cur = {"oid": order_id_for(d), "t_send_raw": None}
@@ -405,6 +429,9 @@ class Engine:
             "executor": {"alive": bool(t is not None and t.is_alive()), "crash": self.executor_crash,
                      "session_stop_requests": self.session_stop_requests},
             "timing_ms": timing,
+            **({"node_provider": {"read_http": self.args.node_read_http, "read_ws": getattr(self.args, "node_read_ws", None),
+                                  "ru_limit_mode": getattr(self.args, "ru_limit_mode", "chainstack"),
+                                  "feed_unhealthy_drops": self.node_feed_unhealthy_drops}} if self._node_mode else {}),
             **(
                 {
                     "hook_allowlist": {

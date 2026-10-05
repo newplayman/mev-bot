@@ -270,6 +270,11 @@ class RunnerConfig:
     gas_price_stale_ok_s: float = 0.0
     spend_cap_settle_actual: str = "off"
     presend_durability: str = "strict"
+    node_read_http: Optional[str] = None
+    node_read_ws: Optional[str] = None
+    node_read_allow_host: Optional[str] = None
+    ru_limit_mode: str = "chainstack"
+    node_max_lag_blocks: int = 3
 
 
 def _is_checksummed(addr: str) -> bool:
@@ -283,6 +288,26 @@ def validate_config(cfg: RunnerConfig) -> None:
     problems: List[str] = []
     if cfg.spend_cap_settle_actual not in ("off", "on"):
         problems.append(f"--spend-cap-settle-actual must be 'off' or 'on' (got {cfg.spend_cap_settle_actual!r})")
+    if cfg.ru_limit_mode not in ("chainstack", "off"):
+        problems.append(f"--ru-limit-mode must be 'chainstack' or 'off' (got {cfg.ru_limit_mode!r})")
+    if not isinstance(cfg.node_max_lag_blocks, int) or isinstance(cfg.node_max_lag_blocks, bool) or cfg.node_max_lag_blocks < 0:
+        problems.append(f"--node-max-lag-blocks must be a non-negative int (got {cfg.node_max_lag_blocks!r})")
+    # NODE PROVIDER (all default off): the private Nitro node as the ONE read channel; sends stay on the official sequencer https host.
+    if cfg.node_read_http is not None or cfg.node_read_ws is not None or cfg.node_read_allow_host is not None:
+        from tools.live.node_provider import NodeConfigError, assert_not_node_send_target, validate_node_read_endpoints
+        try:
+            norm_http, norm_ws, norm_host = validate_node_read_endpoints(cfg.node_read_http, cfg.node_read_ws, cfg.node_read_allow_host)
+        except NodeConfigError as exc:
+            problems.append(f"node read endpoints: {exc}")
+        else:
+            if cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
+                problems.append("--node-read-http/--node-read-ws cannot be combined with the fast read endpoint options (ONE read channel)")
+            try:
+                assert_not_node_send_target(cfg.sequencer_url, allow_host=norm_host, node_http_url=norm_http, node_ws_url=norm_ws)
+            except NodeConfigError as exc:
+                problems.append(f"sequencer send target: {exc}")
+    elif cfg.ru_limit_mode == "off":
+        problems.append("--ru-limit-mode off requires the node read endpoints (--node-read-http/--node-read-ws): on Chainstack it would bill without a limit")
     if cfg.send_keepalive not in ("off", "on"):
         problems.append(f"--send-keepalive must be 'off' or 'on' (got {cfg.send_keepalive!r})")
 
@@ -1177,9 +1202,11 @@ class LiveRunner:
         gas_price_transport: Any = None,
         head_anchor_transport: Any = None,
         pre_send_hook: Optional[Callable[..., None]] = None,
+        official_startup_transport: Any = None,
     ) -> None:
         validate_config(cfg)
         self.cfg = cfg
+        self._official_startup_transport = official_startup_transport
         self.pre_send_hook = pre_send_hook
         self.head_provider = cfg.head_provider  # R20-ENGINE: None => the RPC head only (the old behaviour)
         if cfg.mode == "live" and clock is not None and type(clock) is not ls.RealClock:
@@ -1323,7 +1350,11 @@ class LiveRunner:
         self.fast_display: Optional[str] = None
         self.fast_host: Optional[str] = None
         channel = "public"
-        if cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
+        if cfg.node_read_http is not None:
+            channel = "node"
+            if read_transport is None:
+                read_transport = self._node_read_transport()
+        elif cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None:
             read_transport = self._setup_fast_read(fast_transport)
             channel = fast_read.FAST_CHANNEL
         elif read_transport is None:
@@ -1344,6 +1375,8 @@ class LiveRunner:
         # concurrent requests.Session usage with hot path (MINOR-3).
         if gas_price_transport is not None:
             sync_gas_reader = ls.Reader(gas_price_transport)
+        elif cfg.node_read_http is not None:
+            sync_gas_reader = ls.Reader(self._node_read_transport())
         elif read_transport is None or (cfg.fast_read_secrets_file is not None or cfg.fast_read_endpoint_env is not None):
             sync_gas_reader = ls.Reader(ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS))
         elif isinstance(read_transport, ls.HttpTransport):
@@ -1404,6 +1437,12 @@ class LiveRunner:
         self._last_gas_price_age_s: Optional[float] = None
 
     # ---- construction helpers ----
+    def _node_read_transport(self) -> Any:
+        """NODE PROVIDER: a NEW read transport (own session) on the private Nitro node: exactly the allow-listed RFC1918 host, http or https.
+        It can never carry a send (HttpTransport.post refuses every send method on a non-sequencer host)."""
+        cfg = self.cfg
+        return ls.HttpTransport(cfg.node_read_http, frozenset({cfg.node_read_allow_host}), allow_rfc1918=True)
+
     def _setup_fast_read(self, fast_transport: Any) -> Any:
         """-> the rate-limited fast transport that becomes the ONE read transport. The URL exists only inside this
         function and the transport object (`_secret_url`); `fast_transport` (tests) replaces the HTTP part, the URL is
@@ -1428,7 +1467,10 @@ class LiveRunner:
         free), never on the paid fast endpoint. Its reads are capped per rolling hour (cfg.balance_refresh_max_per_hour)."""
         cfg = self.cfg
         if balance_transport is None:
-            balance_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+            if cfg.node_read_http is not None:
+                balance_transport = self._node_read_transport()
+            else:
+                balance_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         assert self.eoa_address is not None  # refuse / live (validate_config) always have the signer
         return BalanceCache(ls.Reader(balance_transport), self.eoa_address, max_per_hour=cfg.balance_refresh_max_per_hour, clock=self.clock)
 
@@ -1466,7 +1508,10 @@ class LiveRunner:
     def _make_head_anchor_refresher(self, head_anchor_transport: Any) -> HeadAnchorRefresher:
         cfg = self.cfg
         if head_anchor_transport is None:
-            head_anchor_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+            if cfg.node_read_http is not None:
+                head_anchor_transport = self._node_read_transport()
+            else:
+                head_anchor_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         return HeadAnchorRefresher(
             ls.Reader(head_anchor_transport),
             on_anchor=self._on_bg_anchor,
@@ -1491,7 +1536,10 @@ class LiveRunner:
         """R20-SPEED-3 (F3): gasPrice cache reads through its OWN transport on the PUBLIC read RPC."""
         cfg = self.cfg
         if gas_price_transport is None:
-            gas_price_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
+            if cfg.node_read_http is not None:
+                gas_price_transport = self._node_read_transport()
+            else:
+                gas_price_transport = ls.HttpTransport(cfg.read_rpc_url, ls.LIVE_ALLOWED_READ_HOSTS)
         return GasPriceCache(ls.Reader(gas_price_transport), refresh_interval_s=cfg.gas_price_refresh_s,
                              max_per_hour=cfg.gas_price_refresh_max_per_hour, clock=self.clock)
 
@@ -1866,6 +1914,19 @@ class LiveRunner:
         except ls.RpcError as exc:
             self._check("chain_id", False, f"read failed: {exc}")
         self._check("chain_id", cid == CHAIN_ID, f"eth_chainId={cid}, expected {CHAIN_ID}")
+        if cfg.node_read_http is not None:
+            # NODE PROVIDER self-check: the node's chain id is the live chain's and its head is within --node-max-lag-blocks of the OFFICIAL read RPC
+            from tools.live.node_provider import OFFICIAL_READ_RPC_URL, NodeStartupCheckFailed, check_node_startup
+            official_transport = self._official_startup_transport
+            if official_transport is None:
+                official_transport = ls.HttpTransport(OFFICIAL_READ_RPC_URL, ls.LIVE_ALLOWED_READ_HOSTS)
+            try:
+                node_bn, official_bn = check_node_startup(self.chain.reader, ls.Reader(official_transport), max_lag_blocks=cfg.node_max_lag_blocks)
+            except NodeStartupCheckFailed as exc:
+                self._check("node_startup_sync", False, str(exc))
+            except ls.RpcError as exc:
+                self._check("node_startup_sync", False, f"node / official read failed: {exc}")
+            self._check("node_startup_sync", True, f"node_block={node_bn}, official_block={official_bn}")
         if self.signer is not None:
             # deadline / timestampMax are computed from the LOCAL clock but enforced against the chain's time
             try:
@@ -4088,6 +4149,19 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--spend-cap-settle-actual", choices=["off", "on"], default="off", help="settle submitter spend cap from actual receipt cost (default off)")
     p.add_argument("--presend-durability", choices=["strict", "journal"], default="strict",
                    help="presend durability mode: strict (default, 4 fsyncs) or journal (single intent fsync)")
+    p.add_argument("--node-read-http", default=None,
+                   help="own Nitro node HTTP read RPC (e.g. http://172.31.19.150:8547): ALL reads (quotes, head, gas, balance, nonce, receipt) go there instead of "
+                        "the Chainstack / public RPC. Needs --node-read-ws and --node-read-allow-host. Sends still go ONLY to the official sequencer https host")
+    p.add_argument("--node-read-ws", default=None,
+                   help="own Nitro node WS (e.g. ws://172.31.19.150:8548): the log subscription goes there (engine; the shadow session reads it). Needs --node-read-http")
+    p.add_argument("--node-read-allow-host", default=None,
+                   help="the node's EXACT host: an RFC1918 private IPv4 literal (10/8, 172.16/12, 192.168/16). Plain http/ws is allowed ONLY for this host; "
+                        "both node URLs must name it exactly")
+    p.add_argument("--ru-limit-mode", choices=["chainstack", "off"], default="chainstack",
+                   help="chainstack (default): the Chainstack RU budget / degradation ladder as before. off: RU is still counted (ru_meter.jsonl) but never limits "
+                        "or degrades anything -- only allowed together with the node read endpoints. --max-rpc-calls / --cu-budget stay in force")
+    p.add_argument("--node-max-lag-blocks", type=int, default=3,
+                   help="node mode startup: refuse to start when the node's head is more than this many blocks behind the official read RPC (default 3)")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -4150,6 +4224,11 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         gas_price_stale_ok_s=float(getattr(args, "gas_price_stale_ok_s", 0.0)),
         spend_cap_settle_actual=getattr(args, "spend_cap_settle_actual", "off"),
         presend_durability=getattr(args, "presend_durability", "strict"),
+        node_read_http=getattr(args, "node_read_http", None),
+        node_read_ws=getattr(args, "node_read_ws", None),
+        node_read_allow_host=getattr(args, "node_read_allow_host", None),
+        ru_limit_mode=getattr(args, "ru_limit_mode", "chainstack"),
+        node_max_lag_blocks=int(getattr(args, "node_max_lag_blocks", 3)),
     )
 
 
