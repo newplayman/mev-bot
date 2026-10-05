@@ -1,0 +1,62 @@
+{
+  "pools": {
+    "0x1111111111111111111111111111111111111111": {
+      "pool": "0x1111111111111111111111111111111111111111",
+      "address": "0x1111111111111111111111111111111111111111",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 3000,
+      "is_v3": false,
+      "is_v4": false,
+      "status": "RESOLVED"
+    },
+    "0x2222222222222222222222222222222222222222": {
+      "pool": "0x2222222222222222222222222222222222222222",
+      "address": "0x2222222222222222222222222222222222222222",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fee": 3000,
+      "is_v3": false,
+      "is_v4": false,
+      "status": "RESOLVED"
+    },
+    "0x3333333333333333333333333333333333333333": {
+      "pool": "0x3333333333333333333333333333333333333333",
+      "address": "0x3333333333333333333333333333333333333333",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fee": 3000,
+      "is_v3": false,
+      "is_v4": false,
+      "status": "RESOLVED"
+    },
+    "0x4444444444444444444444444444444444444444": {
+      "pool": "0x4444444444444444444444444444444444444444",
+      "address": "0x4444444444444444444444444444444444444444",
+      "venue": "ramses_v3",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fee": 3000,
+      "is_v3": true,
+      "is_v4": false,
+      "tickSpacing": 60,
+      "status": "RESOLVED"
+    },
+    "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e": {
+      "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "pool_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "fee": 125,
+      "is_v3": false,
+      "is_v4": true,
+      "tickSpacing": 60,
+      "hooks": "0x0000000000000000000000000000000000000000",
+      "status": "RESOLVED"
+    }
+  }
+}
