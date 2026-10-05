@@ -1,0 +1,28 @@
+[package]
+name = "rh_submit"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+test-mock = ["rh_sender/test-mock", "rh_ctl/test-helpers"]
+
+[dependencies]
+rh_ctl = { path = "../rh_ctl" }
+rh_sender = { path = "../rh_sender" }
+rh_plan = { path = "../rh_plan" }
+rh_signer = { path = "../rh_signer" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+hex = "0.4"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+trybuild = "1.0"
+sha2 = "0.10"
+rh_ctl = { path = "../rh_ctl", features = ["test-helpers"] }
+rh_sender = { path = "../rh_sender", features = ["test-mock"] }
+rh_signer = { path = "../rh_signer", features = ["test-internals"] }
+rh_submit = { path = ".", features = ["test-mock"] }

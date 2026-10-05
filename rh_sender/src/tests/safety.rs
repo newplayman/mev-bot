@@ -204,6 +204,7 @@ fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_live_bad_permit", 13);
+    let check_order = make_order(&tx);
 
     // Case 1: uncommitted permit
     {

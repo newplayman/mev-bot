@@ -210,6 +210,16 @@ impl Gate {
         self.seq_counter.fetch_add(1, Ordering::SeqCst)
     }
 
+    #[inline]
+    pub fn wall_now_ms(&self) -> u64 {
+        self.clock.wall_now_ms()
+    }
+
+    #[inline]
+    pub fn monotonic_now_ns(&self) -> u64 {
+        self.clock.monotonic_now_ns()
+    }
+
     pub fn local_nonce(&self) -> u64 {
         self.local_nonce.load(Ordering::Acquire)
     }
@@ -230,6 +240,18 @@ impl Gate {
 
     pub fn is_halted(&self) -> bool {
         self.halted.load(Ordering::Acquire)
+    }
+
+    pub fn is_governor_ok(&self) -> bool {
+        self.governor_ok.load(Ordering::Acquire)
+    }
+
+    pub fn current_lease_id(&self) -> String {
+        self.lease.read().lease_id_str().to_string()
+    }
+
+    pub fn is_outcome_ack_pending(&self) -> bool {
+        self.outcome_ack_pending.load(Ordering::Acquire)
     }
 
     pub fn halt(&self, reason: &str) {

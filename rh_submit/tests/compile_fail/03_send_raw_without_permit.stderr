@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/03_send_raw_without_permit.rs:16:40
+   |
+16 |     let _ = sender.send_raw(&tx, None, &"not_a_permit", false);
+   |                    --------            ^^^^^^^^^^^^^^^ expected `&Permit<'_>`, found `&&str`
+   |                    |
+   |                    arguments to this method are incorrect
+   |
+   = note: expected reference `&Permit<'_>`
+              found reference `&&'static str`
+note: method defined here
+  --> $RH_SENDER/src/sender.rs
+   |
+   |     pub fn send_raw(
+   |            ^^^^^^^^

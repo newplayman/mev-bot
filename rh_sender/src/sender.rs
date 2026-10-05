@@ -1,6 +1,6 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
-use crate::connection::{PreWarmedConnection, KEEP_ALIVE_IDLE_SECS, PREALLOC_BUFFER_SIZE};
+use crate::connection::{PreWarmedConnection, PREALLOC_BUFFER_SIZE};
 use crate::types::{
     HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
 };
@@ -514,7 +514,7 @@ fn run_maintenance_loop(
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
-                && now.duration_since(conn.last_activity()) >= Duration::from_secs(KEEP_ALIVE_IDLE_SECS)
+                && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
                 && conn.send_keep_alive_ping().is_err()
             {
                 conn.mark_broken();

@@ -13,6 +13,11 @@ pub const PREALLOC_BUFFER_SIZE: usize = 16 * 1024;
 /// Connection keep-alive idle interval threshold (15 seconds).
 pub const KEEP_ALIVE_IDLE_SECS: u64 = 15;
 
+#[cfg(not(any(test, feature = "test-mock")))]
+pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_secs(KEEP_ALIVE_IDLE_SECS);
+#[cfg(any(test, feature = "test-mock"))]
+pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_millis(100);
+
 /// Pre-warmed TLS keep-alive connection to sequencer.
 pub struct PreWarmedConnection {
     stream: TcpStream,

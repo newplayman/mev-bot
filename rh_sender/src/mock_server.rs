@@ -201,7 +201,7 @@ fn handle_client(
     shared: MockServerShared,
 ) {
     let _ = stream.set_nodelay(true);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(20)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
 
     let mut tls = match ServerConnection::new(shared.server_config) {

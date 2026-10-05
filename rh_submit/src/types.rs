@@ -1,0 +1,226 @@
+//! Types and data models for rh_submit.
+
+use rh_ctl::error::Refusal;
+use rh_sender::types::{Mode as SenderMode, SendError, SendOutcome};
+use rh_signer::error::SignRefused;
+use serde::{Deserialize, Serialize};
+
+/// Operational mode of the submit chain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum SubmitMode {
+    /// Default mode: runs full planning, gate check, signing, journal fdatasync,
+    /// builds exact raw HTTP request bytes, and safely refuses at the socket choke point.
+    #[default]
+    Refuse,
+    /// Live mode: sends transactions over pre-warmed TLS socket.
+    Live,
+}
+
+impl From<SubmitMode> for SenderMode {
+    fn from(mode: SubmitMode) -> Self {
+        match mode {
+            SubmitMode::Refuse => SenderMode::Refuse,
+            SubmitMode::Live => SenderMode::Live,
+        }
+    }
+}
+
+/// Standard golden input structure containing accepted order and execution environment.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubmitInput {
+    pub order: serde_json::Value,
+    pub l2_head_block: u64,
+    pub now_unix: f64,
+    pub gas_price_wei: u128,
+    pub eth_usd: f64,
+    pub quote_token_usd: f64,
+    pub gas_limit: u64,
+    pub nonce: u64,
+    pub max_fee_per_gas: u128,
+    pub max_priority_fee_per_gas: u128,
+    pub config: serde_json::Value,
+    pub min_profit_floor: Option<u128>,
+}
+
+impl SubmitInput {
+    /// Parses SubmitInput from the golden `inputs` JSON structure.
+    pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
+        let order = val
+            .get("order")
+            .cloned()
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'order'".into()))?;
+
+        let l2_head_block = val
+            .get("l2_head_block")
+            .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|i| i as u64)))
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'l2_head_block'".into()))?;
+
+        let now_unix = val
+            .get("now_unix")
+            .and_then(|v| v.as_f64().or_else(|| v.as_i64().map(|i| i as f64)))
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'now_unix'".into()))?;
+
+        let gas_price_wei = val
+            .get("gas_price_wei")
+            .and_then(|v| {
+                v.as_u64()
+                    .map(|n| n as u128)
+                    .or_else(|| v.as_i64().map(|n| n as u128))
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+            })
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_price_wei'".into()))?;
+
+        let eth_usd = val
+            .get("eth_usd")
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'eth_usd'".into()))?;
+
+        let quote_token_usd = val
+            .get("quote_token_usd")
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'quote_token_usd'".into()))?;
+
+        let gas_limit = val
+            .get("gas_limit")
+            .or_else(|| val.get("gas_limit_est"))
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_limit'".into()))?;
+
+        let nonce = val
+            .get("nonce")
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| SubmitError::InvalidInput("missing 'nonce'".into()))?;
+
+        let max_fee_per_gas = val
+            .get("max_fee_per_gas")
+            .and_then(|v| {
+                v.as_u64()
+                    .map(|n| n as u128)
+                    .or_else(|| v.as_i64().map(|n| n as u128))
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+            })
+            .unwrap_or(gas_price_wei);
+
+        let max_priority_fee_per_gas = val
+            .get("max_priority_fee_per_gas")
+            .and_then(|v| {
+                v.as_u64()
+                    .map(|n| n as u128)
+                    .or_else(|| v.as_i64().map(|n| n as u128))
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+            })
+            .unwrap_or(max_fee_per_gas);
+
+        let config = val
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}));
+
+        let min_profit_floor = val.get("min_profit_floor").and_then(|v| {
+            v.as_u64()
+                .map(|n| n as u128)
+                .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+        });
+
+        Ok(Self {
+            order,
+            l2_head_block,
+            now_unix,
+            gas_price_wei,
+            eth_usd,
+            quote_token_usd,
+            gas_limit,
+            nonce,
+            max_fee_per_gas,
+            max_priority_fee_per_gas,
+            config,
+            min_profit_floor,
+        })
+    }
+
+    /// Extracts or computes order identifier.
+    pub fn order_id(&self) -> String {
+        self.order
+            .get("order_id")
+            .or_else(|| self.order.get("id"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("ord_{}", self.nonce))
+    }
+
+    /// Extracts quote block number.
+    pub fn quote_block(&self) -> u64 {
+        self.order
+            .get("quote_block")
+            .or_else(|| self.order.get("block"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(self.l2_head_block)
+    }
+
+    /// Worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
+    pub fn worst_case_wei(&self) -> u128 {
+        (self.gas_limit as u128).saturating_mul(self.max_fee_per_gas)
+    }
+}
+
+/// Timing trace for each phase of the submit pipeline.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubmitTiming {
+    pub plan_ns: u64,
+    pub gate_reserve_ns: u64,
+    pub sign_ns: u64,
+    pub commit_fdatasync_ns: u64,
+    pub send_raw_ns: u64,
+    pub total_ns: u64,
+}
+
+/// Result returned after executing a submit pipeline step.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubmitOutcome {
+    pub order_id: String,
+    pub tx_hash: String,
+    pub nonce: u64,
+    pub raw_tx_hex: String,
+    pub raw_tx_bytes: Vec<u8>,
+    pub request_bytes: Vec<u8>,
+    pub send_outcome: Option<SendOutcome>,
+    pub timing: SubmitTiming,
+    pub refused_by_mode: bool,
+}
+
+/// Comprehensive errors across the submit pipeline.
+#[derive(Debug, thiserror::Error)]
+pub enum SubmitError {
+    #[error("planning failed: code={code}, detail={detail}")]
+    PlanError { code: String, detail: String },
+
+    #[error("gate check_and_reserve refused: {0:?}")]
+    GateRefused(Refusal),
+
+    #[error("signer refused: {0:?}")]
+    SignRefused(SignRefused),
+
+    #[error("gate commit_sent failed: {0}")]
+    GateCommitError(rh_ctl::error::CtlError),
+
+    #[error("sender error: {0}")]
+    SendError(SendError),
+
+    #[error("submitter is halted: {0}")]
+    Halted(String),
+
+    #[error("critical safety check: TEST_BYPASSES_COMPILED is compiled into rh_sender")]
+    TestBypassesCompiled,
+
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+
+    #[error("ctl error: {0}")]
+    Ctl(rh_ctl::error::CtlError),
+}
+
+impl From<rh_ctl::error::CtlError> for SubmitError {
+    fn from(e: rh_ctl::error::CtlError) -> Self {
+        SubmitError::Ctl(e)
+    }
+}

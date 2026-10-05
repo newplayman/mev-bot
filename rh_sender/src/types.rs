@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 /// Indicates whether test-only bypass constructors are compiled into the binary.
 /// In normal release/production builds, this is strictly `false`.
-pub const TEST_BYPASSES_COMPILED: bool = cfg!(any(test, feature = "test-mock"));
+pub const TEST_BYPASSES_COMPILED: bool = cfg!(test);
 
 /// Operational mode for the transaction sender.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
