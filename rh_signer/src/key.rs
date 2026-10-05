@@ -6,7 +6,7 @@ use std::fs::File;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::io::FromRawFd;
 use std::path::Path;
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 pub struct RedactedKey {
     signing_key: SigningKey,
@@ -170,7 +170,7 @@ pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError
 
     let mut file = unsafe { File::from_raw_fd(fd) };
     use std::io::Read;
-    let mut buf = vec![0u8; 4096];
+    let mut buf = Zeroizing::new(vec![0u8; 4096]);
     let n = file
         .read(&mut buf)
         .map_err(|_| KeyFileError("cannot read key file".into()))?;
@@ -179,7 +179,6 @@ pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError
     let trimmed = match std::str::from_utf8(content_slice) {
         Ok(s) => s.trim(),
         Err(_) => {
-            buf.zeroize();
             return Err(KeyFileError("key file is not 64 hex characters".into()));
         }
     };
@@ -193,25 +192,20 @@ pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError
     };
 
     if hex_str.len() != 64 || !hex_str.chars().all(|c| c.is_ascii_hexdigit()) {
-        buf.zeroize();
         return Err(KeyFileError("key file is not 64 hex characters".into()));
     }
 
-    let mut key_bytes = [0u8; 32];
-    if hex::decode_to_slice(hex_str, &mut key_bytes).is_err() {
-        buf.zeroize();
+    let mut key_bytes = Zeroizing::new([0u8; 32]);
+    if hex::decode_to_slice(hex_str, key_bytes.as_mut_slice()).is_err() {
         return Err(KeyFileError("key file is not 64 hex characters".into()));
     }
-    buf.zeroize();
 
-    if key_bytes == [0u8; 32] || key_bytes >= SECPK1_N {
-        key_bytes.zeroize();
+    if *key_bytes == [0u8; 32] || *key_bytes >= SECPK1_N {
         return Err(KeyFileError("invalid private key".into()));
     }
 
-    let signing_key = SigningKey::from_slice(&key_bytes)
+    let signing_key = SigningKey::from_slice(&*key_bytes)
         .map_err(|_| KeyFileError("invalid private key".into()))?;
-    key_bytes.zeroize();
 
     Ok(RedactedKey { signing_key })
 }

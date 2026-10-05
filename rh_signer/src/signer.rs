@@ -1,6 +1,6 @@
 use crate::abi::{
     decode_execute_arb, decode_execute_arb_guarded, encode_execute_arb, encode_execute_arb_guarded,
-    extract_leg_target_info, keccak256, parse_leg_pool_id, POOL_MANAGER,
+    extract_leg_target_info, is_checksum_address, keccak256, parse_leg_pool_id, POOL_MANAGER,
 };
 use crate::error::SignRefused;
 use crate::key::RedactedKey;
@@ -64,10 +64,14 @@ impl ExecutorSigner {
         let addr = key.ethereum_address();
         let address = format!("0x{}", hex::encode(addr));
 
-        let exec_clean = executor_address
-            .strip_prefix("0x")
-            .or_else(|| executor_address.strip_prefix("0X"))
-            .unwrap_or(executor_address);
+        if !is_checksum_address(executor_address) {
+            return Err("executor_address must be a checksummed address".to_string());
+        }
+
+        let exec_clean = match executor_address.strip_prefix("0x") {
+            Some(s) => s,
+            None => executor_address,
+        };
         let exec_bytes: [u8; 20] = hex::decode(exec_clean)
             .map_err(|_| "executor_address is not valid hex".to_string())?
             .try_into()
@@ -87,7 +91,9 @@ impl ExecutorSigner {
             if b == [0u8; 20] {
                 return Err("token whitelist must not contain zero address".to_string());
             }
-            tokens_set.insert(b);
+            if !tokens_set.insert(b) {
+                return Err(format!("allowed_tokens has duplicate keys: {}", t));
+            }
         }
 
         let mut pools_set = HashSet::new();
@@ -100,7 +106,10 @@ impl ExecutorSigner {
             if b.iter().all(|&x| x == 0) {
                 return Err("pool whitelist must not contain zero pool".to_string());
             }
-            pools_set.insert(format!("0x{}", hex::encode(&b)).to_lowercase());
+            let norm_pool = format!("0x{}", hex::encode(&b)).to_lowercase();
+            if !pools_set.insert(norm_pool) {
+                return Err(format!("allowed_pools has duplicate keys: {}", p));
+            }
         }
 
         if tokens_set.is_empty() || pools_set.is_empty() {
@@ -114,10 +123,15 @@ impl ExecutorSigner {
                 .map_err(|_| format!("cap token {} not valid hex", k))?
                 .try_into()
                 .map_err(|_| format!("cap token {} not 20 bytes", k))?;
+            if b == [0u8; 20] {
+                return Err("cap token must not be zero address".to_string());
+            }
             if v == 0 {
                 return Err("cap must be positive".to_string());
             }
-            caps.insert(b, v);
+            if caps.insert(b, v).is_some() {
+                return Err("max_amount_in_by_token has duplicate keys (case variants of the same address)".to_string());
+            }
         }
 
         if caps.is_empty() {
@@ -168,6 +182,7 @@ impl ExecutorSigner {
         self.max_fee_per_gas
     }
 
+    #[cfg(any(test, feature = "test-internals"))]
     pub fn validate_plan_calldata(
         &self,
         calldata_hex: &str,
@@ -176,15 +191,38 @@ impl ExecutorSigner {
         min_profit_floor: Option<u128>,
         sim_calldata: Option<&str>,
     ) -> Result<ArbPlan, SignRefused> {
+        self.validate_plan_calldata_impl(calldata_hex, now, current_block, min_profit_floor, sim_calldata)
+    }
+
+    #[cfg(not(any(test, feature = "test-internals")))]
+    pub(crate) fn validate_plan_calldata(
+        &self,
+        calldata_hex: &str,
+        now: f64,
+        current_block: i64,
+        min_profit_floor: Option<u128>,
+        sim_calldata: Option<&str>,
+    ) -> Result<ArbPlan, SignRefused> {
+        self.validate_plan_calldata_impl(calldata_hex, now, current_block, min_profit_floor, sim_calldata)
+    }
+
+    fn validate_plan_calldata_impl(
+        &self,
+        calldata_hex: &str,
+        now: f64,
+        current_block: i64,
+        min_profit_floor: Option<u128>,
+        sim_calldata: Option<&str>,
+    ) -> Result<ArbPlan, SignRefused> {
+        if !now.is_finite() {
+            return Err(SignRefused("now must be a finite positive number".into()));
+        }
+
         if !calldata_hex.starts_with("0x") {
             return Err(SignRefused("data must be a 0x hex string".into()));
         }
 
-        let sel = if calldata_hex.len() >= 10 {
-            &calldata_hex[..10]
-        } else {
-            ""
-        };
+        let sel = calldata_hex.get(..10).unwrap_or("");
 
         if !sel.eq_ignore_ascii_case("0x5e24f239") && !sel.eq_ignore_ascii_case("0x38c73b70") {
             return Err(SignRefused(
@@ -192,7 +230,7 @@ impl ExecutorSigner {
             ));
         }
 
-        let calldata_bytes = hex::decode(&calldata_hex[2..]).map_err(|_| {
+        let calldata_bytes = hex::decode(calldata_hex.get(2..).unwrap_or("")).map_err(|_| {
             SignRefused("calldata does not decode as an executeArbGuarded plan".into())
         })?;
 
@@ -211,13 +249,14 @@ impl ExecutorSigner {
             return Err(SignRefused("sim_calldata must be a 0x hex string".into()));
         }
 
-        if sim_cd.len() < 10 || !sim_cd[..10].eq_ignore_ascii_case("0x5e24f239") {
+        let sim_sel = sim_cd.get(..10).unwrap_or("");
+        if !sim_sel.eq_ignore_ascii_case("0x5e24f239") {
             return Err(SignRefused(
                 "sim_calldata selector must be executeArb (0x5e24f239)".into(),
             ));
         }
 
-        let sim_bytes = hex::decode(&sim_cd[2..]).map_err(|_| {
+        let sim_bytes = hex::decode(sim_cd.get(2..).unwrap_or("")).map_err(|_| {
             SignRefused("sim_calldata does not decode as an executeArb ArbPlan".into())
         })?;
         let sim_plan = decode_execute_arb(&sim_bytes)?;
@@ -475,7 +514,51 @@ impl ExecutorSigner {
         Ok(plan)
     }
 
+    #[cfg(any(test, feature = "test-internals"))]
     pub fn assert_tx_json(
+        &self,
+        tx: &serde_json::Value,
+        now: f64,
+        current_block: i64,
+        min_profit_floor: Option<u128>,
+        sim_calldata: Option<&str>,
+    ) -> Result<ArbPlan, SignRefused> {
+        self.assert_tx_json_impl(tx, now, current_block, min_profit_floor, sim_calldata)
+    }
+
+    #[allow(dead_code)]
+    #[cfg(not(any(test, feature = "test-internals")))]
+    pub(crate) fn assert_tx_json(
+        &self,
+        tx: &serde_json::Value,
+        now: f64,
+        current_block: i64,
+        min_profit_floor: Option<u128>,
+        sim_calldata: Option<&str>,
+    ) -> Result<ArbPlan, SignRefused> {
+        self.assert_tx_json_impl(tx, now, current_block, min_profit_floor, sim_calldata)
+    }
+
+    fn validate_gas_fee_prio(
+        &self,
+        gas: u64,
+        max_fee: u128,
+        max_prio: u128,
+    ) -> Result<(), SignRefused> {
+        if gas == 0 || gas > self.max_gas_limit {
+            return Err(SignRefused("gas out of bounds".into()));
+        }
+        if max_fee == 0 || max_fee > self.max_fee_per_gas {
+            return Err(SignRefused("maxFeePerGas out of bounds".into()));
+        }
+        if max_prio > max_fee {
+            return Err(SignRefused("maxPriorityFeePerGas out of bounds".into()));
+        }
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    fn assert_tx_json_impl(
         &self,
         tx: &serde_json::Value,
         now: f64,
@@ -529,20 +612,25 @@ impl ExecutorSigner {
             return Err(SignRefused("type must be 2 (EIP-1559)".into()));
         }
 
-        let gas = obj["gas"].as_i64().unwrap_or(-1);
-        if gas <= 0 || (gas as u64) > self.max_gas_limit {
+        let gas = if obj["gas"].is_boolean() {
             return Err(SignRefused("gas out of bounds".into()));
-        }
+        } else {
+            obj["gas"].as_number().and_then(|n| n.as_u64()).ok_or_else(|| SignRefused("gas out of bounds".into()))?
+        };
 
-        let mf = obj["maxFeePerGas"].as_i64().unwrap_or(-1);
-        if mf <= 0 || (mf as u128) > self.max_fee_per_gas {
+        let mf = if obj["maxFeePerGas"].is_boolean() {
             return Err(SignRefused("maxFeePerGas out of bounds".into()));
-        }
+        } else {
+            obj["maxFeePerGas"].as_number().and_then(|n| n.as_u128()).ok_or_else(|| SignRefused("maxFeePerGas out of bounds".into()))?
+        };
 
-        let mp = obj["maxPriorityFeePerGas"].as_i64().unwrap_or(-1);
-        if mp < 0 || mp > mf {
+        let mp = if obj["maxPriorityFeePerGas"].is_boolean() {
             return Err(SignRefused("maxPriorityFeePerGas out of bounds".into()));
-        }
+        } else {
+            obj["maxPriorityFeePerGas"].as_number().and_then(|n| n.as_u128()).ok_or_else(|| SignRefused("maxPriorityFeePerGas out of bounds".into()))?
+        };
+
+        self.validate_gas_fee_prio(gas, mf, mp)?;
 
         if obj["nonce"].is_boolean() || !obj["nonce"].is_number() {
             return Err(SignRefused("nonce must be an int in [0, 2**64)".into()));
@@ -581,17 +669,7 @@ impl ExecutorSigner {
             return Err(SignRefused("now must be a finite positive number".into()));
         }
 
-        if gas_limit == 0 || gas_limit > self.max_gas_limit {
-            return Err(SignRefused("gas out of bounds".into()));
-        }
-
-        if max_fee_per_gas == 0 || max_fee_per_gas > self.max_fee_per_gas {
-            return Err(SignRefused("maxFeePerGas out of bounds".into()));
-        }
-
-        if max_priority_fee_per_gas > max_fee_per_gas {
-            return Err(SignRefused("maxPriorityFeePerGas out of bounds".into()));
-        }
+        self.validate_gas_fee_prio(gas_limit, max_fee_per_gas, max_priority_fee_per_gas)?;
 
         let plan = self.validate_plan_calldata(
             calldata_hex,
@@ -601,7 +679,7 @@ impl ExecutorSigner {
             sim_calldata,
         )?;
 
-        let calldata_bytes = hex::decode(&calldata_hex[2..])
+        let calldata_bytes = hex::decode(calldata_hex.get(2..).unwrap_or(""))
             .map_err(|_| SignRefused("signing failed".into()))?;
 
         let unsigned_tx = encode_eip1559_unsigned_payload(
@@ -617,6 +695,21 @@ impl ExecutorSigner {
 
         let sighash = keccak256(&unsigned_tx);
         let (sig, recid) = self.key.sign_prehash_eip1559(&sighash)?;
+
+        // F4: recover signer address and require it equals self.address
+        let recovered_vk = k256::ecdsa::VerifyingKey::recover_from_prehash(&sighash, &sig, recid)
+            .map_err(|_| SignRefused("recovered signer address does not match expected address".into()))?;
+        let encoded_point = recovered_vk.to_encoded_point(false);
+        let pub_bytes = encoded_point.as_bytes().get(1..).ok_or_else(|| {
+            SignRefused("recovered signer address does not match expected address".into())
+        })?;
+        let pub_hash = keccak256(pub_bytes);
+        let recovered_addr: [u8; 20] = pub_hash.get(12..32)
+            .and_then(|s| s.try_into().ok())
+            .ok_or_else(|| SignRefused("recovered signer address does not match expected address".into()))?;
+        if recovered_addr != self.key.ethereum_address() {
+            return Err(SignRefused("recovered signer address does not match expected address".into()));
+        }
 
         let r_bytes: [u8; 32] = sig.r().to_bytes().into();
         let s_bytes: [u8; 32] = sig.s().to_bytes().into();
