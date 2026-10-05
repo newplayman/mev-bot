@@ -166,9 +166,13 @@ pub struct NodeIngestConfig {
     pub tx: Sender<HotpathEvent>,
     pub stop_flag: Arc<AtomicBool>,
     pub counters: crate::stats::LiveCounters,
+    pub health: Option<crate::health::HealthTracker>,
 }
 
 pub fn run_node_ingest(config: NodeIngestConfig) {
+    if let Some(ref h) = config.health {
+        h.mark_started(crate::health::WorkerId::NodeIngest);
+    }
     let _ = pin_current_thread("node_ingest", config.node_core);
 
     let mut backoff = Duration::from_millis(500);
@@ -280,6 +284,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Ok(NodeParsedFrame::Ack(_id)) => {
                                     // Ack received
+                                    config.counters.node_sub_acked.store(true, Ordering::Relaxed);
                                 }
                                 Ok(NodeParsedFrame::Ignored) => {
                                     // Non-log frame
@@ -328,6 +333,11 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 backoff = (backoff * 2).min(max_backoff);
             }
         }
+    }
+
+    if let Some(ref h) = config.health {
+        let stop_requested = config.stop_flag.load(Ordering::Relaxed);
+        h.mark_exited(crate::health::WorkerId::NodeIngest, stop_requested);
     }
 }
 

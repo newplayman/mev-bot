@@ -2,7 +2,7 @@ use crate::event::HotpathEvent;
 use hdrhistogram::Histogram;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -270,6 +270,7 @@ pub struct LiveCounters {
     pub reconnects_node: Arc<AtomicU64>,
     pub reconnects_feed: Arc<AtomicU64>,
     pub node_start_block: Arc<AtomicU64>,
+    pub node_sub_acked: Arc<AtomicBool>,
 }
 
 pub struct StatsCollector {

@@ -69,7 +69,11 @@ pub fn run_writer(
     rx: Receiver<HotpathEvent>,
     stop_flag: Arc<AtomicBool>,
     stats: Arc<Mutex<StatsCollector>>,
+    health: Option<crate::health::HealthTracker>,
 ) -> anyhow::Result<()> {
+    if let Some(ref h) = health {
+        h.mark_started(crate::health::WorkerId::Writer);
+    }
     let _ = pin_current_thread("writer", writer_core);
 
     let events_path = out_dir.join("events.jsonl");
@@ -116,5 +120,9 @@ pub fn run_writer(
     }
 
     writer.flush()?;
+    if let Some(ref h) = health {
+        let stop_requested = stop_flag.load(Ordering::Relaxed);
+        h.mark_exited(crate::health::WorkerId::Writer, stop_requested);
+    }
     Ok(())
 }
